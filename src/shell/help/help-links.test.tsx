@@ -147,7 +147,8 @@ describe('bileşen yardımı ve bağlantılar (G-137, G-138)', () => {
     renderShell(fakeHelp({ loadComponent: vi.fn(async () => Promise.reject(new Error('x'))) }));
     await userEvent.click(compMark());
     const p = within(await panelReady());
-    expect(await p.findByText('Bu bileşen için yardım metni yok.')).toBeInTheDocument();
+    expect(await p.findByText(/Yardım yüklenemedi/)).toBeInTheDocument();
+    expect(p.queryByText('Bu bileşen için yardım metni yok.')).toBeNull();
     expect(p.queryAllByRole('link', { name: /Tur|Belge|Destek talebi/ })).toHaveLength(0);
   });
 

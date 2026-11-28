@@ -350,6 +350,51 @@ test.describe('bileşen yardımı ve bağlantılar', () => {
   });
 });
 
+// QA bulgusu (AJA-2702, AJA-2715): yardım isteği başarısız olur.
+// Beklenen: panel hata olduğunu söyler. "Yardım metni yok" yazmaz.
+// Sabit panelde kullanıcı aynı işarete yeniden basar ve istek yeniden gider.
+// Çekmece sayfayı kapatır. Bu yüzden kullanıcı önce çekmeceyi kapatır, sonra işarete basar.
+// Sahte sunucu bu senaryoda ilk yardım isteğine hata verir, sonraki isteği karşılar.
+test.describe('yardım isteği başarısız olursa', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() =>
+      sessionStorage.setItem('atonota.mock-senaryo', 'yardim-ilk-istek-hatasi'),
+    );
+  });
+
+  test('panel hatayı söyler; işarete yeniden basınca yardım gelir', async ({ page }) => {
+    await openRecord(page);
+    await tab(page).click();
+    await modeSwitch(page).click();
+    await page.keyboard.press('Escape');
+    const component = page.getByRole('button', { name: 'Kayıt formu bileşeninin yardımı' });
+    await component.click();
+    const p = panel(page);
+    const alert = p.getByRole('alert').filter({ hasText: 'Yardım yüklenemedi' });
+    await expect(alert).toBeVisible();
+    await expect(p.getByText('Bu bileşen için yardım metni yok.')).toHaveCount(0);
+    const size = await alert.evaluate((el) =>
+      Math.min(
+        ...[el, ...el.querySelectorAll('*')].map((n) => parseFloat(getComputedStyle(n).fontSize)),
+      ),
+    );
+    expect(size).toBeGreaterThanOrEqual(14);
+    expect(await overflowX(page)).toBeLessThanOrEqual(0);
+    expect(await p.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+
+    if (docked(page)) {
+      await expect(p).toHaveAttribute('data-mode', 'dock');
+    } else {
+      await page.keyboard.press('Escape');
+      await expect(p).toBeHidden();
+    }
+    await component.click();
+    await expect(p.getByRole('link', { name: 'Belge' })).toBeVisible();
+    await expect(alert).toHaveCount(0);
+    await expect(tab(page)).toHaveAttribute('aria-expanded', 'true');
+  });
+});
+
 test.describe('sağ yuva ve çekmece', () => {
   test('geniş ekranda panel içerikle yan yana durur', async ({ page }) => {
     test.skip(!docked(page), 'yalnız yan yana sığan genişlik');

@@ -70,7 +70,7 @@ const answer = (over: Partial<ShellHelpAnswer> = {}): ShellHelpAnswer => ({
   ...over,
 });
 
-function renderShell(help?: ShellHelpData) {
+function renderShell(help?: ShellHelpData, doctype?: string) {
   const viewData: ShellViewData = help ? { help } : {};
   render(
     <MemoryRouter initialEntries={['/ilk']}>
@@ -80,7 +80,13 @@ function renderShell(help?: ShellHelpData) {
           <input id="baslik" />
           <Link to="/diger">Diğer sayfa</Link>
           <HelpMarker
-            target={{ kind: 'field', label: 'Başlık', fieldname: 'title', description: 'Kısa ad.' }}
+            target={{
+              kind: 'field',
+              label: 'Başlık',
+              fieldname: 'title',
+              description: 'Kısa ad.',
+              doctype,
+            }}
           />
           <HelpMarker
             target={{ kind: 'component', componentId: 'record-form', label: 'Kayıt formu' }}
@@ -186,6 +192,9 @@ describe('bulgu 5: sabit moddan çekmeceye geçiş', () => {
   });
 });
 
+const FAILED = /Yardım yüklenemedi/;
+const EMPTY = 'Bu bileşen için yardım metni yok.';
+
 describe('bulgu 6: başarısız yardım isteği', () => {
   it('hata önbelleğe alınmaz; işaret yeniden açılınca istek yeniden gider', async () => {
     localStorage.setItem(SELF_HELP_KEY, 'on');
@@ -197,7 +206,7 @@ describe('bulgu 6: başarısız yardım isteği', () => {
     renderShell({ loadComponent, loadField: vi.fn() });
     await userEvent.click(compMark());
     const p = within(await panelReady());
-    expect(await p.findByText('Bu bileşen için yardım metni yok.')).toBeInTheDocument();
+    expect(await p.findByText(FAILED)).toBeInTheDocument();
     await userEvent.keyboard('{Escape}');
     await userEvent.click(compMark());
     await panelReady();
@@ -218,5 +227,95 @@ describe('bulgu 6: başarısız yardım isteği', () => {
     await panelReady();
     expect(p.getByText('Kaydı bu formda düzenlersiniz.')).toBeInTheDocument();
     expect(loadComponent).toHaveBeenCalledTimes(1);
+  });
+});
+
+/**
+ * QA bulgusu (AJA-2702, AJA-2715): sabit panel açık kalır.
+ * Kullanıcı aynı işarete yeniden basar. Önceki istek başarısızsa istek yeniden gider.
+ */
+describe('AJA-2715: sabit panel açıkken aynı işarete yeniden basma', () => {
+  it('önceki istek başarısızsa istek yeniden gider ve yardım görünür', async () => {
+    localStorage.setItem(SELF_HELP_KEY, 'on');
+    mockMedia({ compact: false, dock: true });
+    const loadComponent = vi
+      .fn<ShellHelpData['loadComponent']>()
+      .mockRejectedValueOnce(new Error('ağ'))
+      .mockResolvedValue(answer());
+    renderShell({ loadComponent, loadField: vi.fn() });
+    await userEvent.click(compMark());
+    const p = within(await panelReady());
+    expect(await p.findByText(FAILED)).toBeInTheDocument();
+    // Panel açık kalır. Kullanıcı paneli kapatmadan aynı işarete basar.
+    await userEvent.click(compMark());
+    expect(await p.findByText('Kaydı bu formda düzenlersiniz.')).toBeInTheDocument();
+    expect(p.queryByText(FAILED)).toBeNull();
+    expect(loadComponent).toHaveBeenCalledTimes(2);
+    expect(tab()).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('istek başarısız olunca panel hata olduğunu söyler; "yardım metni yok" yazmaz', async () => {
+    localStorage.setItem(SELF_HELP_KEY, 'on');
+    mockMedia({ compact: false, dock: true });
+    const loadComponent = vi
+      .fn<ShellHelpData['loadComponent']>()
+      .mockRejectedValue(new Error('ağ'));
+    renderShell({ loadComponent, loadField: vi.fn() });
+    await userEvent.click(compMark());
+    const p = within(await panelReady());
+    const alert = await p.findByRole('alert');
+    expect(alert).toHaveTextContent(FAILED);
+    expect(p.queryByText(EMPTY)).toBeNull();
+    // İkinci deneme de başarısız olur. İleti kalır ve istek yeniden gitmiştir.
+    await userEvent.click(compMark());
+    await waitFor(() => expect(loadComponent).toHaveBeenCalledTimes(2));
+    expect(await p.findByRole('alert')).toHaveTextContent(FAILED);
+    expect(p.queryByText(EMPTY)).toBeNull();
+  });
+
+  it('başarılı yanıt saklanır; açık panelde aynı işarete basmak yeni istek göndermez', async () => {
+    localStorage.setItem(SELF_HELP_KEY, 'on');
+    mockMedia({ compact: false, dock: true });
+    const loadComponent = vi.fn<ShellHelpData['loadComponent']>().mockResolvedValue(answer());
+    renderShell({ loadComponent, loadField: vi.fn() });
+    await userEvent.click(compMark());
+    const p = within(await panelReady());
+    expect(await p.findByText('Kaydı bu formda düzenlersiniz.')).toBeInTheDocument();
+    await userEvent.click(compMark());
+    await userEvent.click(compMark());
+    expect(p.getByText('Kaydı bu formda düzenlersiniz.')).toBeInTheDocument();
+    expect(loadComponent).toHaveBeenCalledTimes(1);
+  });
+
+  it('sunucu yardım vermezse panel "yardım metni yok" yazar; hata iletisi çıkmaz', async () => {
+    localStorage.setItem(SELF_HELP_KEY, 'on');
+    mockMedia({ compact: false, dock: true });
+    const loadComponent = vi.fn<ShellHelpData['loadComponent']>().mockResolvedValue(null);
+    renderShell({ loadComponent, loadField: vi.fn() });
+    await userEvent.click(compMark());
+    const p = within(await panelReady());
+    expect(await p.findByText(EMPTY)).toBeInTheDocument();
+    expect(p.queryByRole('alert')).toBeNull();
+    // "Yardım yok" da bir yanıttır. Yeniden basmak yeni istek göndermez.
+    await userEvent.click(compMark());
+    expect(loadComponent).toHaveBeenCalledTimes(1);
+  });
+
+  it('alan yardımı başarısız olursa alan açıklaması kalır ve hata iletisi görünür', async () => {
+    localStorage.setItem(SELF_HELP_KEY, 'on');
+    mockMedia({ compact: false, dock: true });
+    const loadField = vi
+      .fn<ShellHelpData['loadField']>()
+      .mockRejectedValueOnce(new Error('ağ'))
+      .mockResolvedValue(answer({ content: 'Başlığı kısa yazın.' }));
+    renderShell({ loadComponent: vi.fn(), loadField }, 'Örnek Kayıt');
+    await userEvent.click(fieldMark());
+    const p = within(await panelReady());
+    expect(await p.findByRole('alert')).toHaveTextContent(FAILED);
+    expect(p.getByText('Kısa ad.')).toBeInTheDocument();
+    await userEvent.click(fieldMark());
+    expect(await p.findByText('Başlığı kısa yazın.')).toBeInTheDocument();
+    expect(p.queryByRole('alert')).toBeNull();
+    expect(loadField).toHaveBeenCalledTimes(2);
   });
 });
