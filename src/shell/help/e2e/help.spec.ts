@@ -184,6 +184,70 @@ test.describe('ilk yük', () => {
   });
 });
 
+// PR #40 incelemesi, bulgu 2 (AJA-2668).
+// Beklenen: panel parçası inmezse kabuk ve yazılan girdi yerinde kalır. Kullanıcı hata iletisini görür.
+// Kulakçığa yeniden basınca parça yeniden istenir ve panel açılır.
+test.describe('panel parçası inmezse', () => {
+  test('kabuk yerinde kalır; yeniden deneme paneli açar', async ({ page }) => {
+    await openRecord(page);
+    const field = page.getByRole('textbox', { name: new RegExp(FIELD) });
+    await field.fill('Taslak');
+    const chunk = '**/HelpPanel-*.js';
+    await page.route(chunk, (route) => route.abort());
+    await tab(page).click();
+    const alert = page.getByRole('alert').filter({ hasText: 'Yardım yüklenemedi' });
+    await expect(alert).toBeVisible();
+    await expect(field).toHaveValue('Taslak');
+    await expect(tab(page)).toHaveAttribute('aria-expanded', 'false');
+    expect(await overflowX(page)).toBeLessThanOrEqual(0);
+    await page.unroute(chunk);
+    await tab(page).click();
+    await expect(modeSwitch(page)).toBeVisible();
+    await expect(alert).toHaveCount(0);
+  });
+});
+
+// PR #40 incelemesi, küçük not 8 (AJA-2668).
+// Beklenen: kulakçığın ve sayfa yardım işaretinin dokunma alanı `--hit-target` kadardır.
+// Bu değer ince işaretçide 44 px, dokunmatik ekranda 48 px olur.
+test.describe('dokunma alanı', () => {
+  const hitTarget = (page: Page) =>
+    page.evaluate(() =>
+      parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hit-target')),
+    );
+
+  test('kulakçığın dokunma alanı en az dokunma alanı tokenı kadardır', async ({ page }) => {
+    await openRecord(page);
+    const hit = await hitTarget(page);
+    expect(hit).toBeGreaterThanOrEqual(44);
+    const box = await tab(page).boundingBox();
+    if (!box) throw new Error('kulakçık görünmüyor');
+    expect(box.height).toBeGreaterThanOrEqual(hit);
+    // Kulakçık sağ kenardadır. Dokunma katmanı içeri doğru genişler.
+    const inner = { x: box.x + box.width - hit + 1, y: box.y + box.height / 2 };
+    const onTab = await page.evaluate(
+      ({ x, y }) => !!document.elementFromPoint(x, y)?.closest('.shell-help-tab'),
+      inner,
+    );
+    expect(onTab).toBe(true);
+    await page.mouse.click(inner.x, inner.y);
+    await expect(tab(page)).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  test('sayfa yardım işareti en az dokunma alanı tokenı kadardır', async ({ page }) => {
+    await openRecord(page);
+    const hit = await hitTarget(page);
+    await tab(page).click();
+    await modeSwitch(page).click();
+    await page.keyboard.press('Escape');
+    await expect(panel(page)).toBeHidden();
+    const box = await page.getByRole('button', { name: 'Bu sayfanın yardımı' }).boundingBox();
+    if (!box) throw new Error('sayfa yardım işareti görünmüyor');
+    expect(box.height).toBeGreaterThanOrEqual(hit);
+    expect(box.width).toBeGreaterThanOrEqual(hit);
+  });
+});
+
 test.describe('kendi kendine destek modu', () => {
   test('mod kapalıyken alan işareti yoktur; açılınca alan adıyla görünür', async ({ page }) => {
     await openRecord(page);
