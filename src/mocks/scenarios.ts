@@ -39,6 +39,10 @@ const SCENARIOS: Record<string, () => void> = {
       if (leave.status === 'Open') mockState.leaves.delete(leave.name);
     }
   },
+  /** İlk yardım isteği sunucu hatası (500) alır. Sonraki istekler yanıt alır. */
+  'yardim-ilk-istek-hatasi': () => {
+    mockState.helpFailures = 1;
+  },
   /** Ana sayfa özet ucu sunucu hatası (500) verir. */
   'ana-sayfa-hata': () => {
     mockState.home.failure = true;

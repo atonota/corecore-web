@@ -104,6 +104,8 @@ export const mockState: {
   installations: { installation_id: string; scope: 'mobile' | 'pwa'; revoked: boolean }[];
   /** Doluysa model geçidi bu hatayı verir. Testler hata ekranını böyle sınar. */
   gatewayFailure: GatewayFailure | undefined;
+  /** Hata alacak yardım isteklerinin sayısı. Her hata sayıyı bir azaltır (G-137). */
+  helpFailures: number;
   /** Çıkış ucunun yanıtı. Testler hata yolunu böyle sınar. */
   logoutOutcome: LogoutOutcome;
   /** Giriş platformu kayıtları. Yalnız açık olanlar yanıta girer (G-159). */
@@ -133,6 +135,7 @@ export const mockState: {
   localSignInMethods: SAMPLE_LOCAL_SIGN_IN_METHODS,
   gatewayFailure: undefined,
   logoutOutcome: 'ok',
+  helpFailures: 0,
   aiProviders: new Map(sampleAiProviders.map((item) => [item.name, { ...item }])),
   aiAccounts: new Map(sampleAiAccounts.map((item) => [item.name, { ...item }])),
   aiConnections: new Map(sampleAiConnections.map((item) => [item.name, { ...item }])),
@@ -227,6 +230,7 @@ export function resetMockState(): void {
   mockState.signedIn = true;
   mockState.gatewayFailure = undefined;
   mockState.logoutOutcome = 'ok';
+  mockState.helpFailures = 0;
   mockState.loginProviders = sampleLoginProviders.map((item) => ({ ...item }));
   mockState.linkedAccounts = new Set(sampleLinkedProviders);
   mockState.localSignInMethods = SAMPLE_LOCAL_SIGN_IN_METHODS;
@@ -615,6 +619,13 @@ function guard(request: Request, { write }: { write: boolean }): Response | unde
     return frappeError(400, 'CSRFTokenError');
   }
   return undefined;
+}
+
+/** Sıradaki yardım isteği hata alacaksa sunucu hatasını döner ve sayacı azaltır. */
+function helpFailure(): Response | undefined {
+  if (mockState.helpFailures <= 0) return undefined;
+  mockState.helpFailures -= 1;
+  return frappeError(500, 'Exception');
 }
 
 function message(body: JsonBodyType, init?: ResponseInit) {
@@ -1252,6 +1263,8 @@ export const handlers = [
   http.get('*/api/method/platform_core.api.help.get_component_help', ({ request }) => {
     const denied = guard(request, { write: false });
     if (denied) return denied;
+    const failed = helpFailure();
+    if (failed) return failed;
     const id = new URL(request.url).searchParams.get('component_id');
     return message(id === sampleComponentHelp.component_id ? sampleComponentHelp : null);
   }),
@@ -1259,6 +1272,8 @@ export const handlers = [
   http.get('*/api/method/platform_core.api.help.get_field_help', ({ request }) => {
     const denied = guard(request, { write: false });
     if (denied) return denied;
+    const failed = helpFailure();
+    if (failed) return failed;
     const params = new URL(request.url).searchParams;
     const doctype = params.get('doctype') ?? '';
     const fieldname = params.get('fieldname') ?? '';

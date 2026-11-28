@@ -1,4 +1,4 @@
-import { ArrowSquareOut, X } from '@phosphor-icons/react';
+import { ArrowSquareOut, WarningCircle, X } from '@phosphor-icons/react';
 import { forwardRef, useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -17,6 +17,14 @@ export type HelpPanelMode = 'dock' | 'drawer';
 
 interface Loaded {
   key: string;
+  answer: ShellHelpAnswer | null;
+  /** İstek başarısız oldu. Bu, sunucunun "yardım yok" yanıtından ayrıdır. */
+  failed: boolean;
+}
+
+interface ServerHelp {
+  loading: boolean;
+  failed: boolean;
   answer: ShellHelpAnswer | null;
 }
 
@@ -43,31 +51,45 @@ function requestOf(target: HelpTarget, help: ShellHelpData | undefined) {
  * Alan ya da bileşen bölümünün metni.
  * Sıra: sunucu yardımı, sonra alan açıklaması, sonra "yardım metni yok".
  * Sunucu yanıtı beklenirken yedek metin yoksa "yükleniyor" yazılır.
+ * İstek başarısızsa "yardım metni yok" yazılmaz: yardımın olup olmadığı bilinmez.
+ * Bu durumda panel ayrı bir hata iletisi gösterir.
  */
-function targetText(
-  target: HelpTarget,
-  server: { loading: boolean; answer: ShellHelpAnswer | null },
-): string {
+function targetText(target: HelpTarget, server: ServerHelp): string | null {
   const fromServer = server.answer?.content?.trim();
   if (fromServer) return fromServer;
   const fallback = target.kind === 'field' ? target.description?.trim() : undefined;
   if (fallback) return fallback;
   if (server.loading) return t.help.loading;
+  if (server.failed) return null;
   return target.kind === 'component' ? t.help.componentEmpty : t.help.fieldEmpty;
 }
 
 /**
  * Konunun sunucu yardımını okur (G-138).
- * İstek başarısız olursa yardım yok sayılır. Panel açık kalır ve bağlantı çizilmez.
- * Başarılı yanıt saklanır. Hata saklanmaz: panel yeniden açılınca istek yeniden gider.
+ * İstek başarısız olursa panel açık kalır, hata iletisi görünür ve bağlantı çizilmez.
+ * Başarılı yanıt saklanır. Hata saklanmaz. İstek iki durumda yeniden gider:
+ * panel yeniden açılınca ya da kullanıcı açık panelde yardımı yeniden isteyince (`attempt`).
+ * Sabit panel açık kalır. Kullanıcı aynı işarete basınca konu ve açık durumu değişmez.
+ * Bu yüzden kabuk her açma isteğinde `attempt` sayısını artırır.
  */
-function useServerHelp(target: HelpTarget, open: boolean) {
+function useServerHelp(target: HelpTarget, open: boolean, attempt: number): ServerHelp {
   const help = useViewData()?.help;
   const request = requestOf(target, help);
   const key = request?.key ?? null;
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   // Son başarılı isteğin konusu ve kaynağı. Aynı konu yeniden açılınca istek yinelenmez.
   const done = useRef<{ key: string; help: ShellHelpData | undefined } | null>(null);
+  // Yeniden deneme sayısı. Yalnız başarısız isteğin ardından gelen yeni istekte artar.
+  // Böylece süren istek kesilmez ve başarılı yanıt yeniden istenmez.
+  const [retry, setRetry] = useState(0);
+  const [seenAttempt, setSeenAttempt] = useState(attempt);
+  if (seenAttempt !== attempt) {
+    setSeenAttempt(attempt);
+    if (loaded?.failed && loaded.key === key) {
+      setLoaded(null);
+      setRetry((n) => n + 1);
+    }
+  }
 
   useEffect(() => {
     if (!request || !open) return undefined;
@@ -77,22 +99,23 @@ function useServerHelp(target: HelpTarget, open: boolean) {
       (answer) => {
         if (controller.signal.aborted) return;
         done.current = { key: request.key, help };
-        setLoaded({ key: request.key, answer });
+        setLoaded({ key: request.key, answer, failed: false });
       },
       () => {
         if (controller.signal.aborted) return;
         done.current = null;
-        setLoaded({ key: request.key, answer: null });
+        setLoaded({ key: request.key, answer: null, failed: true });
       },
     );
     return () => controller.abort();
-    // İstek konu değişince ya da panel yeniden açılınca yenilenir. `request` her çizimde yeni nesnedir.
+    // İstek konu değişince, panel yeniden açılınca ya da yeniden denemede yenilenir.
+    // `request` her çizimde yeni nesnedir.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, help, open]);
+  }, [key, help, open, retry]);
 
-  if (!key) return { loading: false, answer: null };
-  if (loaded?.key !== key) return { loading: true, answer: null };
-  return { loading: false, answer: loaded.answer };
+  if (!key) return { loading: false, failed: false, answer: null };
+  if (loaded?.key !== key) return { loading: true, failed: false, answer: null };
+  return { loading: false, failed: loaded.failed, answer: loaded.answer };
 }
 
 interface HelpPanelProps {
@@ -100,6 +123,8 @@ interface HelpPanelProps {
   /** `dock` içerikle yan yana durur. `drawer` tam ekran modal çekmecedir. */
   mode: HelpPanelMode;
   target: HelpTarget;
+  /** Kullanıcının kaçıncı açma isteği olduğu. Açık panelde aynı işarete basınca da artar. */
+  attempt: number;
   selfHelp: boolean;
   onSelfHelpChange: (on: boolean) => void;
   onClose: () => void;
@@ -113,14 +138,15 @@ interface HelpPanelProps {
  * odak korunur. Yalnız yerleşim öznitelikleri değişir; öğe yeniden kurulmaz.
  */
 export const HelpPanel = forwardRef<HTMLElement, HelpPanelProps>(function HelpPanel(
-  { open, mode, target, selfHelp, onSelfHelpChange, onClose, tasks },
+  { open, mode, target, attempt, selfHelp, onSelfHelpChange, onClose, tasks },
   ref,
 ) {
   const titleId = useId();
   const switchLabelId = useId();
   const drawer = mode === 'drawer';
   const links = tasks.filter((a): a is QuickAction & { to: string } => !!a.to);
-  const server = useServerHelp(target, open);
+  const server = useServerHelp(target, open, attempt);
+  const text = target.kind === 'page' ? null : targetText(target, server);
   const related = server.answer ? helpLinks(server.answer) : [];
 
   return (
@@ -154,7 +180,13 @@ export const HelpPanel = forwardRef<HTMLElement, HelpPanelProps>(function HelpPa
             <h3 id={`${titleId}-field`} className="shell-help-h">
               {target.label}
             </h3>
-            <p className="shell-muted">{targetText(target, server)}</p>
+            {text && <p className="shell-muted">{text}</p>}
+            {server.failed && (
+              <div className="shell-hd-err" role="alert">
+                <WarningCircle aria-hidden="true" />
+                <span>{t.help.answerFailed}</span>
+              </div>
+            )}
           </section>
         )}
 

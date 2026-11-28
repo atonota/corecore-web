@@ -103,6 +103,9 @@ export const t = {
     loading: 'Yardım yükleniyor.',
     loadFailed:
       'Yardım yüklenemedi. Bağlantınızı denetleyin. Sonra “Yardım” düğmesine yeniden basın.',
+    /** Panel açıldı ama konunun yardımı sunucudan okunamadı. */
+    answerFailed:
+      'Yardım yüklenemedi. Bağlantınızı denetleyin. Sonra yardım işaretine yeniden basın.',
     newTab: 'Yeni sekmede açılır.',
     links: 'İlgili bağlantılar',
     tour: 'Tur',

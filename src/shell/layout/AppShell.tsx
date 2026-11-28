@@ -344,6 +344,8 @@ export function AppShell({ children, assistant }: AppShellProps) {
   const [HelpPanel, setHelpPanelView] = useState(lazyHelpPanel);
   // Panel parçası inmezse kabuk yerinde kalır ve bu ileti görünür.
   const [helpFailed, setHelpFailed] = useState(false);
+  // Kullanıcının açma isteklerinin sayısı. Açık panel bu sayıyla başarısız yardım isteğini yeniler.
+  const [helpAttempt, setHelpAttempt] = useState(0);
   const helpTrigger = useRef<HTMLElement | null>(null);
   const helpReturn = useRef(false);
   // Kullanıcı paneli açınca odak panele taşınır. Sayfa değişimi odağı taşımaz.
@@ -364,6 +366,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
     setHelpFailed(false);
     setHelpLoaded(true);
     setHelpTarget(target);
+    setHelpAttempt((n) => n + 1);
     setAssistOpen(false);
     setHelpOpen(true);
   }, []);
@@ -645,6 +648,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
                     open={helpOpen}
                     mode={helpMode}
                     target={helpTarget}
+                    attempt={helpAttempt}
                     selfHelp={selfHelp}
                     onSelfHelpChange={changeSelfHelp}
                     onClose={closeHelp}
