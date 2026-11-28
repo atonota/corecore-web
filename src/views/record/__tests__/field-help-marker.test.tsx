@@ -67,4 +67,11 @@ describe('etiketi gizli alanın yardım işareti', () => {
     renderField({ ...check, fieldtype: 'Data', component: 'input' }, vi.fn(), true);
     expect(screen.queryByRole('button', { name: /alanının yardımı/ })).toBeNull();
   });
+
+  // Alt tablonun onay kutusu da etiketini gizler. Hücrede yine işaret çizilmez.
+  // Çizilseydi işaret üst belgenin türüyle alt tablo alanını sorardı.
+  it('tablo hücresindeki onay kutusunda yardım işareti çizilmez', () => {
+    renderField(check, vi.fn(), true);
+    expect(screen.queryByRole('button', { name: /alanının yardımı/ })).toBeNull();
+  });
 });
