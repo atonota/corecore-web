@@ -219,6 +219,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
         isDirty={isDirty}
         error={error}
         hideLabel
+        helpBesideControl
       >
         {(a11y) => (
           <Checkbox

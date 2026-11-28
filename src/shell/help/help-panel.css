@@ -34,7 +34,7 @@
 .shell-help-title {
   margin: 0;
   font-size: var(--shell-fs-lg);
-  font-weight: 600;
+  font-weight: var(--shell-hd-title-fw);
   line-height: calc(var(--shell-fs-lg) + var(--shell-lh-add));
 }
 
@@ -54,7 +54,7 @@
 .shell-help-h {
   margin: 0;
   font-size: var(--shell-fs-md);
-  font-weight: 600;
+  font-weight: var(--shell-hd-title-fw);
   line-height: calc(var(--shell-fs-md) + var(--shell-lh-add));
 }
 

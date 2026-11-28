@@ -20,6 +20,11 @@ export interface FieldShellProps {
   error?: string | undefined;
   sourceNote?: string | undefined;
   hideLabel?: boolean | undefined;
+  /**
+   * Etiket gizliyken yardım işaretini kontrolün yanında çizer.
+   * Onay kutusu etiketini kendi çizer; işareti bu yolla alır. Tablo hücresinde işaret çizilmez.
+   */
+  helpBesideControl?: boolean | undefined;
   children: (a11y: FieldControlA11yProps) => ReactNode;
   /** Uzun metin alanının yardımcı düğmesi. Etiket kimliğini alır; düğme alan adıyla tanımlanır. */
   assistAction?: ((labelId: string) => ReactNode) | undefined;
@@ -34,6 +39,7 @@ export function FieldShell(props: FieldShellProps) {
     error,
     sourceNote,
     hideLabel = false,
+    helpBesideControl = false,
     children,
     assistAction,
   } = props;
@@ -54,6 +60,22 @@ export function FieldShell(props: FieldShellProps) {
   if (sourceNote) describedIds.push(sourceId);
   const ariaDescribedBy = describedIds.length > 0 ? describedIds.join(' ') : undefined;
   const displayLabel = field.label ?? field.fieldname;
+  const helpMarker = (
+    <HelpMarker
+      target={{
+        kind: 'field',
+        label: displayLabel,
+        fieldname: field.fieldname,
+        description: field.description,
+      }}
+    />
+  );
+  const control = children({
+    controlId,
+    labelId,
+    ariaDescribedBy,
+    ariaInvalid: Boolean(error),
+  });
 
   return (
     <div
@@ -71,14 +93,7 @@ export function FieldShell(props: FieldShellProps) {
               </span>
             ) : null}
           </label>
-          <HelpMarker
-            target={{
-              kind: 'field',
-              label: displayLabel,
-              fieldname: field.fieldname,
-              description: field.description,
-            }}
-          />
+          {helpMarker}
           {field.sensitivity === 'restricted' ? (
             <span className="rv-pill rv-pill--warning">
               {formatRecordMessage(locale, 'restrictedBadge')}
@@ -91,12 +106,14 @@ export function FieldShell(props: FieldShellProps) {
         </span>
       )}
 
-      {children({
-        controlId,
-        labelId,
-        ariaDescribedBy,
-        ariaInvalid: Boolean(error),
-      })}
+      {hideLabel && helpBesideControl ? (
+        <div className="rv-field-header">
+          {control}
+          {helpMarker}
+        </div>
+      ) : (
+        control
+      )}
 
       {error ? (
         <p id={errorId} className="rv-field-error">

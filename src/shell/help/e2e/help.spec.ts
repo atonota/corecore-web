@@ -188,19 +188,20 @@ test.describe('ilk yük', () => {
 // Beklenen: panel parçası inmezse kabuk ve yazılan girdi yerinde kalır. Kullanıcı hata iletisini görür.
 // Kulakçığa yeniden basınca parça yeniden istenir ve panel açılır.
 test.describe('panel parçası inmezse', () => {
-  test('kabuk yerinde kalır; yeniden deneme paneli açar', async ({ page }) => {
+  test('kabuk yerinde kalır; yeniden deneme paneli açar', async ({ page, context }) => {
     await openRecord(page);
     const field = page.getByRole('textbox', { name: new RegExp(FIELD) });
     await field.fill('Taslak');
-    const chunk = '**/HelpPanel-*.js';
-    await page.route(chunk, (route) => route.abort());
+    // Sahte sunucunun servis işçisi isteği karşılar. Bu yüzden `page.route` parçayı kesemez.
+    // Bağlantı kesilir. Böylece parça isteği telefonun çevrimdışı kalması gibi başarısız olur.
+    await context.setOffline(true);
     await tab(page).click();
     const alert = page.getByRole('alert').filter({ hasText: 'Yardım yüklenemedi' });
     await expect(alert).toBeVisible();
     await expect(field).toHaveValue('Taslak');
     await expect(tab(page)).toHaveAttribute('aria-expanded', 'false');
     expect(await overflowX(page)).toBeLessThanOrEqual(0);
-    await page.unroute(chunk);
+    await context.setOffline(false);
     await tab(page).click();
     await expect(modeSwitch(page)).toBeVisible();
     await expect(alert).toHaveCount(0);

@@ -21,6 +21,7 @@ import { ASSIST_PANEL_ID, AssistPanel, type AssistPanelApi, AssistPanelContext }
 import { FocusDimProvider } from '../focus-dim';
 import type { HelpApi, HelpTarget } from '../help/context';
 import { HelpContext, readSelfHelp, writeSelfHelp } from '../help/context';
+import { HelpBoundary } from '../help/HelpBoundary';
 import { HelpMarker } from '../help/HelpMarker';
 import { isDarkColor } from '../focus-dim/isDarkColor';
 import { WorkspaceIdentity } from '../header/WorkspaceIdentity';
@@ -57,9 +58,11 @@ const STORAGE_KEY = 'atonota.shell.sidebar';
 // G-137: yardım paneli ilk yüke girmez. Kod kulakçık ilk kez açılınca iner.
 // Kulakçığa fare gelince ya da odak gelince indirme önceden başlar.
 const loadHelpPanel = () => import('../help/HelpPanel');
-const HelpPanel = lazy(() => loadHelpPanel().then((m) => ({ default: m.HelpPanel })));
+// `React.lazy` başarısız indirmeyi saklar. Bu yüzden her yeni denemede yeni bir bileşen kurulur.
+const lazyHelpPanel = () => lazy(() => loadHelpPanel().then((m) => ({ default: m.HelpPanel })));
 const preloadHelpPanel = () => {
-  void loadHelpPanel();
+  // Ön yükleme başarısız olabilir. Hata burada yutulur; kullanıcı kulakçığa basınca yeniden denenir.
+  loadHelpPanel().catch(() => undefined);
 };
 
 /**
@@ -338,12 +341,27 @@ export function AppShell({ children, assistant }: AppShellProps) {
   // Panel tembel yüklenir. Öğe DOM'a girince odak etkisi yeniden çalışsın diye durumda tutulur.
   const [helpPanel, setHelpPanel] = useState<HTMLElement | null>(null);
   const [helpLoaded, setHelpLoaded] = useState(false);
+  const [HelpPanel, setHelpPanelView] = useState(lazyHelpPanel);
+  // Panel parçası inmezse kabuk yerinde kalır ve bu ileti görünür.
+  const [helpFailed, setHelpFailed] = useState(false);
   const helpTrigger = useRef<HTMLElement | null>(null);
   const helpReturn = useRef(false);
+  // Kullanıcı paneli açınca odak panele taşınır. Sayfa değişimi odağı taşımaz.
+  const helpFocus = useRef(false);
   const helpModal = helpOpen && helpMode === 'drawer';
+
+  // Sayfa değişince panel eski alanın yardımını bırakır ve sayfa yardımına döner.
+  const { pathname } = useLocation();
+  const [helpPath, setHelpPath] = useState(pathname);
+  if (helpPath !== pathname) {
+    setHelpPath(pathname);
+    setHelpTarget({ kind: 'page' });
+  }
 
   const openHelp = useCallback((target: HelpTarget, trigger: HTMLElement | null) => {
     helpTrigger.current = trigger;
+    helpFocus.current = true;
+    setHelpFailed(false);
     setHelpLoaded(true);
     setHelpTarget(target);
     setAssistOpen(false);
@@ -352,8 +370,17 @@ export function AppShell({ children, assistant }: AppShellProps) {
 
   const closeHelp = useCallback(() => {
     helpReturn.current = true;
+    helpFocus.current = false;
     setHelpOpen(false);
   }, []);
+
+  // Panel parçası inmedi. Panel kapanır, odak açan öğeye döner ve sonraki basış yeniden dener.
+  const failHelp = useCallback(() => {
+    setHelpLoaded(false);
+    setHelpPanelView(lazyHelpPanel);
+    setHelpFailed(true);
+    closeHelp();
+  }, [closeHelp]);
 
   const changeSelfHelp = useCallback((on: boolean) => {
     setSelfHelp(on);
@@ -441,22 +468,34 @@ export function AppShell({ children, assistant }: AppShellProps) {
     }
   }, [modalOpen, helpModal, helpOpen]);
 
-  // Panel açılınca odak panele taşınır. Yerleşim değişince odak yerinde kalır.
+  // Kullanıcı paneli açınca odak panele taşınır. Odak zaten paneldeyse yerinde kalır.
+  // Çekmece modaldır ve geri kalan kabuğu kapatır. Panel sabit moddan çekmeceye geçince
+  // dışarıda kalan odak da panele taşınır. Sabit modda sayfa değişimi odağı taşımaz.
   useEffect(() => {
     if (!helpOpen) return;
     const p = helpPanel;
-    if (!p || p.contains(document.activeElement)) return;
+    if (!p || !(helpFocus.current || helpModal)) return;
+    helpFocus.current = false;
+    if (p.contains(document.activeElement)) return;
     p.querySelector<HTMLElement>('[data-help-close]')?.focus();
-  }, [helpOpen, helpTarget, helpPanel]);
+  }, [helpOpen, helpTarget, helpPanel, helpModal]);
 
+  // Çekmece modaldır: Escape her yerden kapatır. Sabit panel modal değildir: Escape yalnız
+  // odak panelde, paneli açan öğede ya da hiçbir öğede değilken kapatır. Böylece formdaki bir
+  // açılır listeyi Escape ile kapatan kullanıcı yardım panelini de kapatmış olmaz.
   useEffect(() => {
     if (!helpOpen) return undefined;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.defaultPrevented) closeHelp();
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      const at = e.target instanceof Node ? e.target : null;
+      const own =
+        at === document.body ||
+        [helpPanel, helpTab.current, helpTrigger.current].some((el) => !!at && el?.contains(at));
+      if (helpModal || own) closeHelp();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [helpOpen, closeHelp]);
+  }, [helpOpen, helpModal, helpPanel, closeHelp]);
 
   // Açılınca odak çekmeceye geçer. Odak zaten içerideyse yerinde kalır.
   useEffect(() => {
@@ -576,6 +615,12 @@ export function AppShell({ children, assistant }: AppShellProps) {
                   <span>{t.pages.accountKindError}</span>
                 </div>
               )}
+              {helpFailed && (
+                <div className="shell-hd-err" role="alert">
+                  <WarningCircle aria-hidden="true" />
+                  <span>{t.help.loadFailed}</span>
+                </div>
+              )}
               {selfHelp && (
                 <div className="shell-help-bar">
                   <HelpMarker target={{ kind: 'page' }} />
@@ -593,18 +638,20 @@ export function AppShell({ children, assistant }: AppShellProps) {
               {assistant}
             </AssistPanel>
             {helpLoaded ? (
-              <Suspense fallback={helpPlaceholder}>
-                <HelpPanel
-                  ref={setHelpPanel}
-                  open={helpOpen}
-                  mode={helpMode}
-                  target={helpTarget}
-                  selfHelp={selfHelp}
-                  onSelfHelpChange={changeSelfHelp}
-                  onClose={closeHelp}
-                  tasks={quickActions}
-                />
-              </Suspense>
+              <HelpBoundary fallback={helpPlaceholder} onError={failHelp}>
+                <Suspense fallback={helpPlaceholder}>
+                  <HelpPanel
+                    ref={setHelpPanel}
+                    open={helpOpen}
+                    mode={helpMode}
+                    target={helpTarget}
+                    selfHelp={selfHelp}
+                    onSelfHelpChange={changeSelfHelp}
+                    onClose={closeHelp}
+                    tasks={quickActions}
+                  />
+                </Suspense>
+              </HelpBoundary>
             ) : (
               helpPlaceholder
             )}

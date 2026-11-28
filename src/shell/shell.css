@@ -2003,8 +2003,22 @@ html:has(.shell[data-layout='compact']) {
   box-shadow: var(--shell-shadow);
   color: var(--shell-tx);
   font-size: var(--shell-fs);
-  font-weight: 600;
+  font-weight: var(--shell-hd-title-fw);
   cursor: pointer;
+  translate: 0 -50%;
+}
+
+/* Dokunma katmanı. Kulakçığın görünen genişliği dardır; dokunma alanı `--hit-target` kadardır
+   (ince işaretçide 44 px, dokunmatik ekranda 48 px). Katman içeri doğru genişler: kulakçık sağ
+   kenara yapışıktır. */
+.shell-help-tab::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: 0;
+  width: max(100%, var(--hit-target));
+  min-height: var(--hit-target);
+  height: 100%;
   translate: 0 -50%;
 }
 
@@ -2068,7 +2082,9 @@ html:has(.shell[data-layout='compact']) {
   display: inline-flex;
   align-items: center;
   gap: var(--shell-space-sm);
-  min-height: var(--shell-hd-btn-h);
+  /* Dokunma alanı tokendır: ince işaretçide 44 px, dokunmatik ekranda 48 px. */
+  min-width: var(--hit-target);
+  min-height: max(var(--shell-hd-btn-h), var(--hit-target));
   padding: 0 var(--shell-space-ml);
   border-radius: var(--shell-radius);
   color: var(--shell-tx);

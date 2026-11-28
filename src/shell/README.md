@@ -368,6 +368,7 @@ Sayfanın sağ kenarında "Yardım" kulakçığı durur. Kulakçık bir düğmed
 - Panel AI panelinin sağ yuvasını kullanır. Genişlik kaynaktaki `aiStudio.layout.right` değeridir.
 - Panel yan yana sığmazsa tam ekran çekmece olur. Eşik sidebar, panel ve 600 px okunur içerik toplamıdır.
 - Escape paneli kapatır. Odak paneli açan öğeye döner: kulakçık ya da alan işareti.
+- Çekmece modunda Escape her yerden kapatır. Sabit modda Escape yalnız odak panelde, paneli açan öğede ya da hiçbir öğede değilken kapatır. Örneğin formdaki açılır listeyi Escape ile kapatmak paneli kapatmaz.
 - Panel kodu ilk yüke girmez. Kulakçık ilk kez açılınca panel parçası iner.
 - Fare ya da odak kulakçığa gelince indirme önceden başlar.
 - Panel inene kadar boş ve gizli bir yer tutucu durur. Böylece `aria-controls` her zaman var olan bir öğeyi gösterir.
@@ -391,3 +392,15 @@ Bileşen yardımı ve bağlantılar da yapıldı (G-137, G-138).
 - Örneğin `javascript:` ile başlayan adres çizilmez.
 - Sunucu sözleşmesi `contracts/openapi/platform_core-help.openapi.yaml` dosyasıdır. Sürüm `0.2.0` olur.
 - Uygulama girişi bağlantıyı `src/app/view-data.ts` içinde kurar. Kabuk API istemcisi kurmaz.
+
+PR #40 incelemesinden sonra şu kurallar eklendi (AJA-2668).
+
+- Panel parçası inmezse kabuk ve form yerinde kalır. Panel kapanır ve içerikte "Yardım yüklenemedi" iletisi görünür. Hata sınırı `help/HelpBoundary.tsx` dosyasıdır.
+- Kullanıcı kulakçığa yeniden basınca parça yeniden istenir.
+- "Tur", "Belge" ve "Destek talebi" bağlantıları yeni sekmede açılır. Bağlantılar `rel="noopener noreferrer"` taşır. Böylece kullanıcı kaydedilmemiş formunu kaybetmez.
+- Site içi yardım yolları bu arayüzün sayfası değildir. Örneğin `/tours/record` yolu sitenin kendi sayfasıdır. Bu yüzden yönlendiriciden geçmez.
+- Sayfa değişince panel alan yardımını bırakır ve sayfa yardımına döner. Odak yerinde kalır.
+- Panel sabit moddan çekmeceye geçince odak panele taşınır. Örneğin kullanıcı telefonu çevirince bu olur.
+- Başarısız yardım isteği saklanmaz. Kullanıcı işareti yeniden açınca istek yeniden gider. Başarılı yanıt saklanır.
+- Onay kutusu alanının yardım işareti kutunun yanında durur. Tablo hücresinde işaret çizilmez.
+- Kulakçığın görünen genişliği 32 px kalır. Dokunma katmanı `--hit-target` kadar genişler. Sayfa yardım işareti de `--hit-target` kadar yüksektir.

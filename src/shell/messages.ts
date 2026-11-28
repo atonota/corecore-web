@@ -101,6 +101,9 @@ export const t = {
     componentMarker: (label: string) => `${label} bileşeninin yardımı`,
     componentEmpty: 'Bu bileşen için yardım metni yok.',
     loading: 'Yardım yükleniyor.',
+    loadFailed:
+      'Yardım yüklenemedi. Bağlantınızı denetleyin. Sonra “Yardım” düğmesine yeniden basın.',
+    newTab: 'Yeni sekmede açılır.',
     links: 'İlgili bağlantılar',
     tour: 'Tur',
     doc: 'Belge',

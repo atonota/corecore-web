@@ -1,5 +1,5 @@
-import { X } from '@phosphor-icons/react';
-import { forwardRef, useEffect, useId, useState } from 'react';
+import { ArrowSquareOut, X } from '@phosphor-icons/react';
+import { forwardRef, useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { Switch } from '@/components/controls/Switch';
@@ -59,28 +59,36 @@ function targetText(
 /**
  * Konunun sunucu yardımını okur (G-138).
  * İstek başarısız olursa yardım yok sayılır. Panel açık kalır ve bağlantı çizilmez.
+ * Başarılı yanıt saklanır. Hata saklanmaz: panel yeniden açılınca istek yeniden gider.
  */
-function useServerHelp(target: HelpTarget) {
+function useServerHelp(target: HelpTarget, open: boolean) {
   const help = useViewData()?.help;
   const request = requestOf(target, help);
   const key = request?.key ?? null;
   const [loaded, setLoaded] = useState<Loaded | null>(null);
+  // Son başarılı isteğin konusu ve kaynağı. Aynı konu yeniden açılınca istek yinelenmez.
+  const done = useRef<{ key: string; help: ShellHelpData | undefined } | null>(null);
 
   useEffect(() => {
-    if (!request) return undefined;
+    if (!request || !open) return undefined;
+    if (done.current?.key === request.key && done.current.help === help) return undefined;
     const controller = new AbortController();
     request.load(controller.signal).then(
       (answer) => {
-        if (!controller.signal.aborted) setLoaded({ key: request.key, answer });
+        if (controller.signal.aborted) return;
+        done.current = { key: request.key, help };
+        setLoaded({ key: request.key, answer });
       },
       () => {
-        if (!controller.signal.aborted) setLoaded({ key: request.key, answer: null });
+        if (controller.signal.aborted) return;
+        done.current = null;
+        setLoaded({ key: request.key, answer: null });
       },
     );
     return () => controller.abort();
-    // İstek yalnız konu değişince yenilenir. `request` her çizimde yeni nesnedir.
+    // İstek konu değişince ya da panel yeniden açılınca yenilenir. `request` her çizimde yeni nesnedir.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, help]);
+  }, [key, help, open]);
 
   if (!key) return { loading: false, answer: null };
   if (loaded?.key !== key) return { loading: true, answer: null };
@@ -112,7 +120,7 @@ export const HelpPanel = forwardRef<HTMLElement, HelpPanelProps>(function HelpPa
   const switchLabelId = useId();
   const drawer = mode === 'drawer';
   const links = tasks.filter((a): a is QuickAction & { to: string } => !!a.to);
-  const server = useServerHelp(target);
+  const server = useServerHelp(target, open);
   const related = server.answer ? helpLinks(server.answer) : [];
 
   return (
@@ -156,15 +164,27 @@ export const HelpPanel = forwardRef<HTMLElement, HelpPanelProps>(function HelpPa
               {t.help.links}
             </h3>
             {/* Adres sunucudan gelir ve `safeHelpHref` denetiminden geçmiştir. */}
+            {/* Bağlantı yeni sekmede açılır. Böylece kullanıcı kaydedilmemiş formunu kaybetmez. */}
+            {/* Site içi yollar (tur, destek) bu arayüzün sayfası değildir; yönlendiriciden geçmez. */}
             <ul className="shell-help-tasks">
               {related.map((link) => (
                 <li key={link.key}>
-                  <a className="shell-item" href={link.href}>
+                  <a
+                    className="shell-item"
+                    href={link.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-describedby={`${titleId}-newtab`}
+                  >
                     <span>{t.help[link.key]}</span>
+                    <ArrowSquareOut aria-hidden="true" />
                   </a>
                 </li>
               ))}
             </ul>
+            <p id={`${titleId}-newtab`} hidden>
+              {t.help.newTab}
+            </p>
           </section>
         )}
 
