@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { createFormatter, parseFrappeDatetime } from './format';
 
@@ -119,6 +119,71 @@ describe('yaz saati gecesinde tekrarlanan saat ayrı görünür (AJA-1931)', () 
     expect(en.frappeDateTime('2026-10-25T03:30:00+00:00')).toBe('Sunday, 25 October 2026 at 03:30');
     // Mart'ta atlanan saat tekrarlanmaz. Bu yüzden kısaltma eklenmez.
     expect(en.frappeDateTime('2026-03-29T02:30:00+01:00')).toBe('Sunday, 29 March 2026 at 02:30');
+  });
+});
+
+describe('saat dilimi yazmayan değer kısaltma almaz (AJA-2912)', () => {
+  const en = createFormatter({ language: 'en', timeZone: 'Europe/London', currency: null });
+  const first = '2026-10-25T01:30:00+01:00';
+  const second = '2026-10-25T01:30:00Z';
+
+  it('saat dilimi yazmayan değer tekrarlanan saatte kısaltmasız yazılır', () => {
+    // Bu değer Londra'da iki ayrı anı gösterebilir. Ekran hangi an olduğunu bilemez.
+    expect(en.frappeDateTime('2026-10-25 01:30:00')).toBe('Sunday, 25 October 2026 at 01:30');
+    expect(en.frappeTime('2026-10-25 01:30:00')).toBe('01:30');
+  });
+
+  it('saat farkı yazan değer kısaltma alır', () => {
+    expect(en.frappeDateTime(first)).toBe('Sunday, 25 October 2026 at 01:30 BST');
+    expect(en.frappeDateTime(second)).toBe('Sunday, 25 October 2026 at 01:30 GMT');
+    expect(en.frappeTime(first)).toBe('01:30 BST');
+    expect(en.frappeTime(second)).toBe('01:30 GMT');
+  });
+
+  it('time() tekrarlanan saatte iki anı ayırır', () => {
+    expect(en.time(new Date(first))).toBe('01:30 BST');
+    expect(en.time(new Date(second))).toBe('01:30 GMT');
+  });
+
+  it('time() tekrarlanmayan saatte eski metni yazar', () => {
+    expect(en.time(new Date('2026-10-25T03:30:00Z'))).toBe('03:30');
+    // 02:00 GMT tekrarlanan saatin dışındadır.
+    expect(en.time(new Date('2026-10-25T02:00:00Z'))).toBe('02:00');
+    expect(en.dateTime(new Date('2026-10-25T02:00:00Z'))).toBe('Sunday, 25 October 2026 at 02:00');
+    // Mart'ta atlanan saat tekrarlanmaz.
+    expect(en.time(new Date('2026-03-29T02:30:00+01:00'))).toBe('02:30');
+    expect(en.frappeTime('2026-03-29T02:30:00+01:00')).toBe('02:30');
+    expect(en.frappeDateTime('2026-03-29 02:30:00')).toBe('Sunday, 29 March 2026 at 02:30');
+  });
+
+  it('okunamayan değer için saat yazılmaz', () => {
+    expect(en.frappeTime('yarın')).toBeUndefined();
+  });
+
+  it('saat farkı biçimleyicisi aynı saat dilimi için yalnız bir kez kurulur', () => {
+    // Bu saat dilimini başka test kullanmaz. Sayım bu yüzden sıfırdan başlar.
+    const zone = 'Pacific/Auckland';
+    const original = Intl.DateTimeFormat;
+    let built = 0;
+    const spy = vi.spyOn(Intl, 'DateTimeFormat').mockImplementation(function (
+      locales?: Intl.LocalesArgument,
+      options?: Intl.DateTimeFormatOptions,
+    ) {
+      if (options?.hourCycle === 'h23' && options.timeZone === zone) built += 1;
+      return new original(locales, options);
+    } as typeof Intl.DateTimeFormat);
+    try {
+      const nz = createFormatter({ language: 'en', timeZone: zone, currency: null });
+      nz.dateTime(new Date('2026-11-27T06:05:00Z'));
+      nz.time(new Date('2026-11-27T07:05:00Z'));
+      nz.frappeDateTime('2026-11-27 09:05:00');
+      createFormatter({ language: 'tr', timeZone: zone, currency: null }).frappeDateTime(
+        '2026-11-28 09:05:00',
+      );
+    } finally {
+      spy.mockRestore();
+    }
+    expect(built).toBe(1);
   });
 });
 
