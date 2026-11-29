@@ -104,3 +104,46 @@ describe('eylem ve durum ayrı anahtardır', () => {
     expect(fixture('en-GB', 'door.action.open')).toBe(fixture('en-GB', 'door.status.open'));
   });
 });
+
+describe('bozuk ileti ekranı düşürmez', () => {
+  const broken = createTranslator({
+    source: 'en-GB',
+    catalogs: {
+      'en-GB': {
+        'a.ok': 'Saved {name}.',
+        'a.sourceBroken': 'Broken } source',
+      },
+      tr: {
+        'a.ok': 'Kaydedildi } {name}',
+        'a.sourceBroken': 'Bozuk } çeviri',
+      },
+    },
+  });
+
+  it('çeviri bozuksa kaynak katalogdaki metin görünür', () => {
+    expect(broken('tr', 'a.ok', { name: 'Ayşe' })).toBe('Saved Ayşe.');
+  });
+
+  it('kaynak metin de bozuksa anahtarın kendisi görünür', () => {
+    expect(broken('tr', 'a.sourceBroken')).toBe('a.sourceBroken');
+    expect(broken('en-GB', 'a.sourceBroken')).toBe('a.sourceBroken');
+  });
+
+  it('formatMessage bozuk iletide hata vermeyi sürdürür', () => {
+    expect(() => formatMessage('en-GB', 'Broken } source')).toThrow(MessageFormatError);
+  });
+});
+
+describe('çoğulda sayı olmayan değer', () => {
+  const message = '{count, plural, =0 {No files} one {# file} other {# files}}';
+
+  it('boş metin sıfır sayılmaz; yer tutucu görünür', () => {
+    expect(formatMessage('en-GB', message, { count: '' })).toBe('{count}');
+    expect(formatMessage('en-GB', message, { count: '  ' })).toBe('{count}');
+  });
+
+  it('sayı yazan metin sayı sayılır', () => {
+    expect(formatMessage('en-GB', message, { count: '0' })).toBe('No files');
+    expect(formatMessage('en-GB', message, { count: '2' })).toBe('2 files');
+  });
+});

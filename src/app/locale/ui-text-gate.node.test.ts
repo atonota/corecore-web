@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -47,9 +47,9 @@ function project(files: Record<string, string>, allow: string[] = []): string {
   return dir;
 }
 
-function runGate(dir: string): { code: number; output: string } {
+function runGate(dir: string, gate = GATE): { code: number; output: string } {
   try {
-    const output = execFileSync(process.execPath, [GATE, dir], { encoding: 'utf8', stdio: 'pipe' });
+    const output = execFileSync(process.execPath, [gate, dir], { encoding: 'utf8', stdio: 'pipe' });
     return { code: 0, output };
   } catch (error) {
     const e = error as { status: number; stdout: string; stderr: string };
@@ -247,11 +247,217 @@ describe('gömülü metin kapısı', () => {
   it('test, önizleme ve örnek veri dosyalarını taramaz', () => {
     const dir = project({
       'src/a/A.test.tsx': 'export const T = () => <p>Test metni</p>;\n',
+      'src/a/preview/index.html': '<!doctype html>\n',
       'src/a/preview/P.tsx': 'export const P = () => <p>Önizleme</p>;\n',
+      'src/a/harness/index.html': '<!doctype html>\n',
+      'src/a/harness/H.tsx': 'export const H = () => <p>Deneme</p>;\n',
       'src/mocks/M.tsx': 'export const M = () => <p>Örnek</p>;\n',
     });
     expect(scanEmbeddedText(dir)).toEqual([]);
   });
+
+  it('deneme sayfası olmayan `preview` ve `harness` klasörünü tarar', () => {
+    const dir = project({
+      'src/modules/invoice/preview/InvoicePreview.tsx':
+        'export const P = () => <p>Fatura önizlemesi</p>;\n',
+      'src/modules/test/harness/Harness.tsx': 'export const H = () => <p>Deneme düzeneği</p>;\n',
+    });
+    expect(scanEmbeddedText(dir).map((h: { file: string }) => h.file)).toEqual([
+      'src/modules/invoice/preview/InvoicePreview.tsx',
+      'src/modules/test/harness/Harness.tsx',
+    ]);
+  });
+
+  it(
+    'sembolik bağlı yoldan çalışınca da gömülü metni yakalar',
+    () => {
+      const dir = project({ 'src/new/Widget.tsx': 'export const W = () => <p>Yeni metin</p>;\n' });
+      const linkParent = mkdtempSync(join(tmpdir(), 'ui-text-gate-link-'));
+      temps.push(linkParent);
+      const link = join(linkParent, 'depo');
+      symlinkSync(ROOT, link, 'dir');
+      const result = runGate(dir, join(link, 'scripts', 'ui-text-gate.mjs'));
+      expect(result.code).not.toBe(0);
+      expect(result.output).toContain('src/new/Widget.tsx');
+    },
+    SPAWN_TIMEOUT,
+  );
+
+  it('`+` ile birleştirilen metni, dizi içindeki metni ve şablondaki koşullu metni yakalar', () => {
+    const hits = findEmbeddedText(
+      [
+        'export function A({ x, n }: { x: boolean; n: number }) {',
+        '  return (',
+        "    <div title={'Kayıt: ' + n}>",
+        "      <b>{'Toplam: ' + n}</b>",
+        "      <i>{n + ' satır ' + (x ? 'seçili' : 'boş')}</i>",
+        "      {['Liste', x && 'Ek']}",
+        "      {`${n} ${x ? 'açık' : 'kapalı'}`}",
+        '    </div>',
+        '  );',
+        '}',
+      ].join('\n'),
+      'src/x/A.tsx',
+    );
+    expect(hits.map((h: { text: string }) => h.text)).toEqual([
+      'Kayıt:',
+      'Toplam:',
+      'satır',
+      'seçili',
+      'boş',
+      'Liste',
+      'Ek',
+      'açık',
+      'kapalı',
+    ]);
+  });
+
+  it('sayı toplamını ve katalog çağrısının birleşimini metin saymaz', () => {
+    const hits = findEmbeddedText(
+      [
+        'export function A({ n }: { n: number }) {',
+        "  return <p className={'box ' + n}>{n + 1}{m('x.a') + ' · ' + n}{[n, m('x.b')]}</p>;",
+        '}',
+      ].join('\n'),
+      'src/x/A.tsx',
+    );
+    expect(hits).toEqual([]);
+  });
+
+  it('yalnız HTML varlığı içeren metni metin saymaz', () => {
+    const hits = findEmbeddedText(
+      [
+        'export function A() {',
+        '  return (',
+        '    <p title="&nbsp;">',
+        '      <span>&nbsp;&middot;&#160;&#xA0;</span>',
+        '      <b>&nbsp;Kayıt&nbsp;</b>',
+        '    </p>',
+        '  );',
+        '}',
+      ].join('\n'),
+      'src/x/A.tsx',
+    );
+    expect(hits.map((h: { text: string }) => h.text)).toEqual(['&nbsp;Kayıt&nbsp;']);
+  });
+
+  it('`children` özniteliğindeki ve öznitelik içindeki nesnenin metnini yakalar', () => {
+    const hits = findEmbeddedText(
+      [
+        'export function A({ x }: { x: boolean }) {',
+        '  return (',
+        '    <Form>',
+        '      <Button children="Metin" />',
+        "      <Select options={[{ value: 'a', label: 'Seçenek' }, { value: 'b', label: x ? 'Bir' : 'İki' }]} />",
+        "      <Menu items={[{ key: 'k', title: 'Başlık', children: [{ key: 'c', label: 'Alt öğe' }] }]} />",
+        "      <Item rules={[{ required: true, message: 'Bu alan zorunlu' }]} />",
+        "      <Steps items={x ? [{ description: 'Açıklama' }] : []} />",
+        '    </Form>',
+        '  );',
+        '}',
+      ].join('\n'),
+      'src/x/A.tsx',
+    );
+    expect(hits.map((h: { text: string }) => h.text)).toEqual([
+      'Metin',
+      'Seçenek',
+      'Bir',
+      'İki',
+      'Başlık',
+      'Alt öğe',
+      'Bu alan zorunlu',
+      'Açıklama',
+    ]);
+  });
+
+  it('öznitelik içindeki nesnede katalog metnini ve metin taşımayan alanı yakalamaz', () => {
+    const hits = findEmbeddedText(
+      [
+        'export function A() {',
+        "  return <Select style={{ color: 'red' }} options={[{ value: 'deger', key: 'anahtar', label: m('x.a') }]} />;",
+        '}',
+      ].join('\n'),
+      'src/x/A.tsx',
+    );
+    expect(hits).toEqual([]);
+  });
+
+  it('satır içi izin yorumu aynı satırdaki ve sonraki satırdaki metni geçirir', () => {
+    const hits = findEmbeddedText(
+      [
+        'export function A() {',
+        '  return (',
+        '    <head>',
+        '      {/* ui-text-gate: allow sahip=AJA-2894 neden=Görünüm ayarı ekran metni değildir */}',
+        '      <meta name="viewport" content="width=device-width" />',
+        '      <meta content="width=device-width" /> {/* ui-text-gate: allow sahip=AJA-2894 neden=Görünüm ayarı ekran metni değildir */}',
+        '      <meta content="initial-scale=one" />',
+        '    </head>',
+        '  );',
+        '}',
+      ].join('\n'),
+      'src/x/A.tsx',
+    );
+    expect(hits.map((h: { line: number; text: string }) => [h.line, h.text])).toEqual([
+      [7, 'initial-scale=one'],
+    ]);
+  });
+
+  it('sahibi ya da nedeni eksik izin yorumu metni geçirmez ve hata sayılır', () => {
+    const hits = findEmbeddedText(
+      [
+        'export function A() {',
+        '  return (',
+        '    <head>',
+        '      {/* ui-text-gate: allow */}',
+        '      <meta content="width=device-width" />',
+        '      {/* ui-text-gate: allow sahip=AJA-2894 neden=kısa */}',
+        '      <meta content="initial-scale=one" />',
+        '    </head>',
+        '  );',
+        '}',
+      ].join('\n'),
+      'src/x/A.tsx',
+    );
+    expect(hits.map((h: { line: number; kind?: string }) => [h.line, h.kind ?? 'text'])).toEqual([
+      [4, 'comment'],
+      [5, 'text'],
+      [6, 'comment'],
+      [7, 'text'],
+    ]);
+  });
+
+  it('metin geçirmeyen izin yorumu hata sayılır', () => {
+    const hits = findEmbeddedText(
+      [
+        'export function A() {',
+        '  // ui-text-gate: allow sahip=AJA-2894 neden=Burada gömülü metin kalmadı',
+        '  return <p>{1}</p>;',
+        '}',
+      ].join('\n'),
+      'src/x/A.tsx',
+    );
+    expect(hits.map((h: { line: number; kind?: string }) => [h.line, h.kind])).toEqual([
+      [2, 'comment'],
+    ]);
+  });
+
+  it(
+    'izin listesindeki dosyada da bozuk izin yorumu kapıyı düşürür',
+    () => {
+      const dir = project(
+        {
+          'src/old/Old.tsx':
+            'export const O = () => (\n  // ui-text-gate: allow\n  <p>Eski metin</p>\n);\n',
+        },
+        ['src/old/Old.tsx'],
+      );
+      const result = runGate(dir);
+      expect(result.code).not.toBe(0);
+      expect(result.output).toContain('src/old/Old.tsx:2');
+    },
+    SPAWN_TIMEOUT,
+  );
 });
 
 describe('depodaki durum', () => {
