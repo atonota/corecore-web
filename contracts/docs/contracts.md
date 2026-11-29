@@ -1,23 +1,36 @@
 # Bileşenler arası sözleşmeler
 
+Ürün adı `PRODUCT_NAME` ayarından gelir. Alan adı `BRAND_DOMAIN` ayarından gelir.
+İki değer [ortak marka dosyasında](../brand.env) tutulur.
+Bu belgedeki `<PRODUCT_NAME>` ve `<BRAND_DOMAIN>` alanlarını bu değerlerle doldurun.
+
 Bu dosya backend bileşenlerinin ortak adlarını tutar. İşler paralel yürür. Bu yüzden herkes aynı adları kullanmalıdır. Bir adı değiştirmek gerekirse raporda isteyin. Orkestratör bu dosyayı günceller.
 
 Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyalarındadır. OpenAPI, uçları tarif eden belge biçimidir. Her uç sahibi kendi dosyasını yazar:
 
-| Dosya | Sahip iş |
-| --- | --- |
-| `contracts/platform_core-identity.openapi.yaml` | platform-core-kimlik |
-| `contracts/platform_core-shell.openapi.yaml` | platform-core-kabuk |
-| `contracts/press_tr.openapi.yaml` | press-tr |
-| `contracts/identity_sync.openapi.yaml` | identity-sync |
-| `contracts/platform_core-model-gateway.openapi.yaml` | platform-core-gecit |
-| `contracts/platform_core-ai.openapi.yaml` | platform-core-yz |
+| Dosya | Sahip iş | Durum |
+| --- | --- | --- |
+| `contracts/platform_core-identity.openapi.yaml` | platform-core-kimlik | Etkin |
+| `contracts/platform_core-shell.openapi.yaml` | platform-core-kabuk | Etkin |
+| `contracts/platform_core-collection.openapi.yaml` | platform-core-kabuk | Etkin |
+| `contracts/press_tr.openapi.yaml` | press-tr | Etkin |
+| `contracts/identity_sync.openapi.yaml` | identity-sync | Etkin |
+| `contracts/platform_core-model-gateway.openapi.yaml` | platform-core-gecit | Etkin |
+| `contracts/platform_core-ai.openapi.yaml` | platform-core-yz | Etkin |
+| `contracts/platform_core-access.openapi.yaml` | erisim-kurali | Etkin |
+| `contracts/platform_core-mobile.openapi.yaml` | platform-core-mobil | Etkin |
+| `contracts/hrms_tr.openapi.yaml` | ilk-dikey-dilim | Etkin |
+| `contracts/platform_core-help.openapi.yaml` | platform-core-yardim | Etkin |
+| `contracts/platform_core-reseller.openapi.yaml` | platform-core-bayi | Etkin |
+| `contracts/platform_core-app-modules.openapi.yaml` | platform-core-kabuk | Etkin |
+
+“Etkin” durumu, sözleşmedeki uçların kodda çalıştığını gösterir. `contracts/` klasörüne eklenen her sözleşme bu tabloya da yazılır. `dev/ai_readiness/test_call_registry.py` testi tabloda olmayan sözleşmeyi yakalar.
 
 ## 1. Marka
 
-- Kimlik ürününün adı “AtonotA Login”dir. Ad tam olarak böyle yazılır (Proje kaydı O-51).
-- Düğme metni “AtonotA Login ile oturum aç” olur.
-- Giriş adresi üretimde `https://api.login.atonota.net` olur. alpha, beta ve rc ortamlarında adres `https://api.login.<ortam>.atonota.net` olur (Proje kaydı O-51).
+- Kimlik ürününün adı `PRODUCT_NAME` ayarından gelir.
+- Düğme metni `<PRODUCT_NAME> ile oturum aç` olur.
+- Giriş adresi üretimde `https://api.login.<BRAND_DOMAIN>` olur. alpha, beta ve rc ortamlarında adres `https://api.login.<ortam>.<BRAND_DOMAIN>` olur (Proje kaydı O-51).
 - Kod marka adını ve alan adını ayardan okur. Kodda sabit yazmayın.
 
 ## 2. Keycloak
@@ -28,7 +41,7 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 - Tarayıcının gördüğü adres `keycloak_public_url` ayarıdır.
 - Belirteçteki `iss` değeri `<keycloak_public_url>/realms/platform` olur.
 - Sunucu Keycloak'a başka adresten ulaşacaksa `keycloak_internal_url` ayarını kullanın. Bu ayar boşsa genel adres kullanılır.
-- Realm'in görünen adı “AtonotA Login” olur. Realm adı, istemci kimlikleri ve tema adı değişmez. Giriş ve e-posta teması `atonota` adını taşır.
+- Realm'in görünen adı `PRODUCT_NAME` ayarından gelir. Realm adı, istemci kimlikleri ve tema adı değişmez. Giriş ve e-posta teması `atonota` adını taşır.
 - Tema Keycloak'ın kendi tema yapısıyla kurulur (Proje kaydı O-4).
 - Varsayılan dil Türkçedir. İkinci dil İngilizcedir.
 
@@ -43,6 +56,8 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `site-tenant1-service` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
 | `identity-sync` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
 | `press-service` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
+| `site-ops` | Gizli sırlı | Yetkilendirme kodu ve PKCE (S256) | `<operasyon sitesi adresi>/api/method/platform_core.api.auth.keycloak_callback` | `<operasyon sitesi adresi>/api/method/platform_core.api.keycloak_backchannel_logout` |
+| `agent-service` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
 | `mobile-app` | Açık istemci | Yetkilendirme kodu ve PKCE (S256) | `ATONOTA_MOBILE_REDIRECT_URI` | `<kiracı adresi>/api/method/platform_core.api.keycloak_backchannel_logout` |
 | `account-console` | Açık istemci | Yetkilendirme kodu ve PKCE (S256) | Realm dosyasındaki Keycloak hesap sayfaları | Yok |
 
@@ -54,7 +69,9 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 - Keycloak bir istemciye tek çıkış adresi verir. Bu adres `site-tenant1` sitesidir. Yeni kiracının telefon oturumu bu bildirimi almaz. O oturum en çok 300 saniye daha açık kalır.
 - Yeni kiracı için aynı biçimi kullanın. Örneğin `site-kiraci2` yazın.
 - Her kiracının iki istemcisi vardır. `site-<kiracı>` yalnız tarayıcı girişi içindir. Servis hesabı kapalıdır ve isteğe bağlı servis kapsamı taşımaz. `site-<kiracı>-service` yalnız servis hesabıdır. Tarayıcı akışı kapalıdır. Kiracının iki istemcisi içinde `aud-identity-sync` kapsamını yalnız servis istemcisi isteyebilir. Böylece tarayıcı girişi servis hedefli belirteç alamaz. Press'teki `press` ve `press-service` ayrımı da böyledir.
-- `agent-service`, `ops-bff` ve `site-ops` bu turda yoktur.
+- `site-ops` operasyon sitesinin istemcisidir (G-77). Çalışan oturum sınırlarını kullanır: 1 saat boşta kalma ve 24 saat toplam süre.
+- `agent-service` yapay zekâ aracı servisinin istemcisidir (G-77, G-148). Kiracı ayarındaki `ai_agent_audience` değeri bu adı taşır. İstemcinin tarayıcı akışı ve isteğe bağlı hedef kapsamı yoktur.
+- `ops-bff` bu turda yoktur.
 
 ### Hedef kapsamları
 
@@ -251,6 +268,106 @@ Ayrı arayüz üretimde aynı kökende düz dosya olarak sunulur. Dosyalar kirac
 
 Yedek dil, kullanıcının dili bilinmeyince seçilen dildir. Yedek dil MVP'de iki tarafta farklıdır. Arayüzün yedek dili `tr` değeridir. Backend'in son yedeği `en` değeridir. Bu fark bilinçli bir MVP kararıdır. Açılış verisinde `user.language` her zaman doludur. Arayüz bu değeri kullanırsa iki taraf aynı dili gösterir. Varsayılan dil işi iki yedeği birlikte değiştirir.
 
+### Yerel ayar ve pazar
+
+Açılış verisi `locale` alanını taşır. Alanın şeması `Locale` bileşenidir. Sözleşmenin kaynağı `contracts/platform_core-shell.openapi.yaml` dosyasıdır.
+
+Bu alan yalnız okunur. Açılış verisi bir şey yazmaz.
+
+Her değer ayrı bir alandadır. İstemci bir alanı başka bir alandan çıkarmaz. Örneğin dil seçmek pazar açmaz. Dil seçmek parayı ve fatura ülkesini de değiştirmez.
+
+Örnek bir oturum şöyle olabilir. Arayüz Almancadır. Fatura adresi Türkiye'dedir. Fiyatlar avrodur. Bu oturum geçerlidir.
+
+| Alan | Tür | Örnek | Ayar boşsa değer |
+| --- | --- | --- | --- |
+| `language_tag` | Metin. BCP 47 dil etiketi. | `en-GB` | `en-GB` |
+| `language` | Metin. ISO 639 dil kodu. | `en` | `en` |
+| `region` | Metin ya da `null`. ISO 3166-1 iki harfli kod. | `GB` | `GB` |
+| `time_zone` | Metin. IANA saat dilimi adı. | `Europe/Istanbul` | Sitenin `formatting.time_zone` değeri |
+| `transaction_currency` | Metin ya da `null`. ISO 4217 para kodu. | `EUR` | `null` |
+| `billing_country` | Metin ya da `null`. ISO 3166-1 iki harfli kod. | `TR` | `null` |
+| `measurement_system` | Metin. Değer `metric` ya da `imperial` olur. | `metric` | `metric` |
+| `selected_market` | Metin ya da `null`. İki büyük harfli pazar kodu. | `TR` | `open_markets` listesinin ilk öğesi |
+| `open_markets` | Metin listesi. Öğeler tekrar etmez. | `["TR"]` | `["TR"]` |
+
+Alanların kuralları şunlardır:
+
+- `language_tag` alanı `language` ve `region` alanlarından kurulur. İstemci etiketi bölüp dili bulmaz. İstemci `language` alanını okur.
+- `region` alanı sayı ve tarih biçimini seçer. Bu alan pazarı ve fatura ülkesini seçmez.
+- `region` alanı yalnız dil etiketinde bölge yoksa `null` olur. Örneğin etiket `tr` ise bölge `null` olur.
+- `time_zone` alanı kullanıcının saat dilimidir. Kullanıcı saat dilimi seçmediyse sunucu sitenin saat dilimini yazar.
+- `transaction_currency` alanı fiyat ve ödeme parasıdır. Sunucu önce kiracının ayarına bakar. Sonra seçili pazarın parasına bakar. İkisi de yoksa değer `null` olur.
+- Para `null` ise istemci fiyat göstermez. İstemci fiyatlı bir eylem de sunmaz.
+- `billing_country` alanı kiracının fatura adresindeki ülkedir. Fatura adresi yoksa değer `null` olur.
+- `selected_market` her zaman `open_markets` listesindedir. Kayıtlı pazar listede yoksa sunucu `null` yazar. Bu durumda istemci kullanıcıdan pazar seçmesini ister.
+- Ürün sahibi pazar listesini henüz ilan etmedi. Liste gelene kadar yalnız `TR` pazarı açıktır.
+
+Kullanıcı ayarı ve kiracı ayarı boş olabilir. Bu durumda tam dil etiketi `en-GB` olur (Karar 44). Şemada bu değer `default` anahtarıyla yazılıdır.
+
+Bu üç durum ayrı ayrı denenir:
+
+1. Kullanıcı ayarı boştur. Sunucu kiracı ayarını kullanır.
+2. Kiracı ayarı da boştur. Sunucu tablodaki boş değerleri yazar.
+3. Seçili pazar açık değildir. Sunucu `selected_market` alanına `null` yazar.
+
+Eski alanlar kalır. `user.language` alanı yanıtın dilini taşımaya devam eder. `formatting.time_zone` alanı sitenin saat dilimini taşımaya devam eder. Eski istemci `locale` alanını okumaz ve bozulmaz.
+
+`locale` alanı sözleşmede şimdilik isteğe bağlıdır. Sunucu bu alanı artık her yanıtta üretir. Alanı `platform_core/shell/session_locale.py` dosyası doldurur. Kısa açılış yanıtında da `locale` alanı kalır.
+
+Sunucu ayarları Frappe varsayılanlarından okur:
+
+1. Dil önce kullanıcının `User.language` alanından okunur. Bu alan boşsa `System Settings.language` okunur. İkisi de boşsa `en-GB` kullanılır.
+2. Saat dilimi önce `User.time_zone` alanından okunur. Değer geçersizse sitenin saat dilimi kullanılır.
+3. Kullanıcı ayarları `market` ve `measurement_system` anahtarlarıdır. Bu anahtarların sahibi kullanıcıdır.
+4. Kiracı ayarları `market`, `transaction_currency` ve `billing_country` anahtarlarıdır. Bu anahtarlar genel varsayılandır.
+5. Kullanıcı ölçü sistemi seçmediyse bölge karar verir. Bölge `GB` ya da `US` ise değer `imperial` olur. Öteki bölgelerde değer `metric` olur.
+
+Kullanıcının ölçü seçimini `set_measurement_system` işlevi yazar. Bu işlev yalnız `metric` ve `imperial` değerini kabul eder.
+
+Açılış yanıtının önbellek anahtarı bütün `locale` alanını içerir. Böylece iki pazar ya da iki para birimi aynı yanıtı paylaşmaz.
+
+Takvim günü ile an iki ayrı türdür:
+
+- Takvim günü `CalendarDate` türüdür. Biçimi `YYYY-MM-DD` olur. Örnek: `2026-11-27`. Takvim günü saat ve saat dilimi taşımaz. İstemci takvim gününü saat dilimine göre kaydırmaz. Örneğin doğum günü ve fatura tarihi takvim günüdür.
+- An `Instant` türüdür. An, saat dilimi farkı olan ISO 8601 zamanıdır. Örnek: `2026-11-27T09:30:00+03:00` ya da `2026-11-27T06:30:00Z`. Farkı olmayan zaman geçersizdir. İstemci anı `time_zone` alanına göre gösterir.
+
+Sözleşme testi `apps/platform_core/platform_core/tests/test_shell_contract.py` dosyasındaki `TestLocaleContract` sınıfıdır. Test şema kopyasını denetler. Kopya `apps/platform_core/platform_core/tests/shell_contract_components.json` dosyasıdır. Kopya `generate_snapshot.py` ile üretilir.
+
+### Takvim günü ve an
+
+Takvim günü ile an ayrı türdür. Kod `platform_core/time_values.py` dosyasındadır (AJA-1769).
+
+Bu bölüm yukarıdaki iki türün sunucudaki karşılığını anlatır. `CalendarDay` sınıfı `CalendarDate` şemasının karşılığıdır. `parse_instant` işlevi `Instant` şemasını okur. İki ad aynı türü anlatır.
+
+- Takvim günü saatsiz bir tarihtir. Örneğin teslim günü bir takvim günüdür.
+- Takvim günü saat dilimiyle kaymaz. `2026-03-29` her saat diliminde `2026-03-29` kalır.
+- API takvim gününü `YYYY-MM-DD` biçiminde verir. Saat ya da fark içeren değer takvim günü sayılmaz.
+- An, zamanda tek bir noktadır. Örneğin kapanış anı bir andır.
+- Sunucu anı UTC olarak saklar. Saklanan değer `+00:00` farkını taşır.
+- Dışarıdan gelen an `Instant` şemasının biçiminde olur. Örnek: `2026-11-27T09:30:00+03:00`. Farksız değeri sunucu reddeder.
+- Sunucu şemaya uymayan anı da reddeder. Örneğin `T` yerine boşluk, eksik saniye ve `+0300` yazımı reddedilir.
+- Sunucu saniyenin kesrinde en çok 6 basamak kabul eder. Daha uzun kesir sessizce kısaltılmaz, reddedilir.
+- Farkın dakikası en çok 59 olur. Örneğin `+03:99` ve `+00:60` reddedilir. `Instant` şeması da bu kuralı taşır.
+- Sunucu yalnız 1 ile 9999 arasındaki yılları işler. UTC'ye çevrilince bu aralıktan çıkan an reddedilir. Örneğin `0001-01-01T00:00:00+03:00` reddedilir. Hata yine `ValueError` olur.
+- Metin olmayan girdi de reddedilir. Takvim günü ve an bu durumda aynı hatayı verir: `ValueError`.
+- API kapanış anını üç alanla verir:
+  - `closes_at` alanı UTC değeridir.
+  - `time_zone` alanı okurun saat dilimidir. Örneğin `Europe/Istanbul`.
+  - `closes_at_local` alanı aynı anı okurun saatiyle ve farkıyla verir.
+- Bildirim metni `closes_at_local` değerinin aynısını yazar. Böylece API ve bildirim aynı anı gösterir.
+- Eski tarihlerde bazı saat dilimlerinin farkı saniye taşır. Örneğin 1900 yılında İstanbul'un farkı `+01:56:56` idi. `Instant` şeması saniyeli farkı taşımaz. Bu yüzden sunucu böyle bir `closes_at_local` değeri üretmez ve `ValueError` verir.
+- `closing_instant` işlevi yalnız `datetime` değeri alır. Metin ya da boş değer gelirse `ValueError` verir.
+- Yaz saati geçişinde bazı saatler hiç yaşanmaz. Örneğin 29 Mart 2026 Pazar günü Londra'da 01:30 yoktur. Sunucu bu saati reddeder.
+- Bazı saatler iki kez yaşanır. Örneğin 25 Ekim 2026 Pazar günü Londra'da 01:30 iki kezdir.
+- Yerel saat iki kez yaşanıyorsa yazan taraf `fold` değerini verir. `fold=0` ilk saattir. `fold=1` ikinci saattir.
+- `fold` verilmezse sunucu yazmayı reddeder. Böylece saklanan an tek kalır.
+- Kod yerel saati saat dilimiyle birlikte de alabilir. Örneğin `ZoneInfo("Europe/London")` ile. Sunucu bu saati de duvar saati sayar. Aynı yaz saati kuralları geçerlidir.
+- Girdinin saat dilimi `time_zone` değerinden farklıysa sunucu `ValueError` verir.
+- Sabit farklı girdi anını korur. Örneğin `datetime.timezone` ile `+01:00` farklı bir saat doğrudan UTC'ye çevrilir.
+- Sunucu öteki saat dilimi nesnelerini reddeder ve `ValueError` verir. Bu nesnelerin yaz saati kuralı denetlenemez.
+- `fold` yalnız `0` ya da `1` olur. Sunucu öteki değerleri her saatte reddeder. Örneğin `2` ve `True` reddedilir.
+- Saat dilimi dilden ve pazardan ayrıdır. Dil seçmek saat dilimini değiştirmez.
+
 ### Website User için yöntem izin listesi
 
 - Website User yalnız izin listesindeki yöntemleri çağırabilir. Öteki her yöntem 403 döner. Kural `/api/method`, `/api/v1/method`, `/api/v2/method` ve `cmd` biçimlerinin hepsine uygulanır.
@@ -423,7 +540,7 @@ Ayarlar `site_config.json` dosyasında durur. Sır taşıyan ayar depoya girmez.
 | `keycloak_service_client_id` | `site-tenant1-service` ya da `press-service` | Servis belirteci için |
 | `keycloak_service_client_secret` | Sahte değer | Yalnız site ayarında ve `.env` dosyasında |
 | `mobile_allow_development_http` | Kapalı | Yalnız geliştirmede açılır. `developer_mode` da açık olmalıdır. Mobil iptal isteği yalnız yerel kimlik servisine HTTP ile gider. Keycloak belirteç adresi HTTPS kalır. |
-| `kimlik_marka_adi` | `AtonotA Login` | Düğme metni bundan üretilir |
+| `identity_brand_name` | `<PRODUCT_NAME>` | Düğme metni bundan üretilir |
 | `platform_panel_url` | `http://kiraci1.localhost:<port>/panel` | Çıkıştan sonraki adres |
 | `hrms_tr_retention_days` | Ayar verilmez | Hukuk sorumlusu süreyi gün olarak belirler. |
 
@@ -704,3 +821,49 @@ Parça metni yalnız iş sürerken tutulur. Bekleyen metin için iki süre sın�
 | `platform_core.api.model.file_job_status` | POST | İşin sahibi ya da yönetici | Parça planını, tahmini maliyeti ve parça durumlarını gösterir. Parça metnini dönmez. |
 | `platform_core.api.model.start_file_job` | POST | İşin sahibi ya da yönetici | Planlanmış işin parçalarını kuyruğa koyar. Her parça ücretli olabilir. |
 | `platform_core.api.model.retry_file_chunk` | POST | İşin sahibi ya da yönetici | Başarısız tek parçayı yeniden kuyruğa koyar. |
+
+## 12. Uygulama modülü listesi (G-103)
+
+Arayüz, siteye kurulu uygulamaları girişten sonra bu adresten okur.
+
+`GET /api/method/platform_core.api.app_modules.get_manifest`
+
+Sunucu, sitenin geçerli oturum çerezini ister. İstek alanı gerekmez.
+Sunucu yanıtı `Cache-Control: private, no-store` ile gönderir.
+Frappe, aşağıdaki veriyi yanıtın `message` alanına koyar.
+
+```json
+{
+  "message": {
+    "version": 1,
+    "apps": [
+      {
+        "name": "sample",
+        "screens": [{"id": "overview", "title": "Overview"}],
+        "help_topics": [{"id": "start", "title": "Getting started"}],
+        "tools": [{"name": "sample_list"}]
+      }
+    ]
+  }
+}
+```
+
+Sunucu yalnız o sitede kurulu uygulamaları ada göre sıralar.
+Tanım yoksa ilgili liste boş gelir.
+
+- Uygulama, ekranları `hooks.py` dosyasındaki `app_module_screens` listesine yazar.
+- Uygulama, yardım konularını `app_module_help_topics` listesine yazar.
+- Her listede `id` ve `title` boş olmayan metinlerdir.
+- Her `id`, kendi listesinde benzersiz olmalıdır.
+- Ekran ve yardım başlıkları, giriş yapan herkese açık olmalıdır.
+- Sunucu, araç adlarını mevcut `ai_tools` kaydından alır.
+- Sunucu, kullanıcının rolüne açık olan uygulama araçlarını listeler.
+- Veri okuma ve araç çalıştırma izinlerini ilgili sunucu uçları denetler.
+
+Arayüz paketi ortak renk, yazı ve boşluk değerlerini
+`@platform/design-tokens` paketinden alır. Bu ortak değerler tasarım tokenı olarak anılır.
+Örneğin düğme rengi, paketin kendi renk kodu yerine ortak ana eylem değerini kullanır.
+
+Bu ucun OpenAPI tanımı `contracts/platform_core-app-modules.openapi.yaml` dosyasındadır.
+
+[Arayüz devir notu](handoff/app-module-manifest.md)

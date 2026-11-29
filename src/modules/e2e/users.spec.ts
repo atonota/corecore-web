@@ -62,6 +62,11 @@ test('assigns a role profile on the user record', async ({ page }) => {
   await expectInViewport(page, 'Rol profilini değiştir');
   await page.getByRole('button', { name: 'Rol profilini değiştir' }).click();
   const dialog = page.getByRole('dialog');
+  // The dialog opens with a zoom motion. A click during the motion can miss the button:
+  // the button is small and moves between the press and the release (AJA-2778).
+  // antd removes the motion classes when the motion ends.
+  await expect(dialog).toBeVisible();
+  await expect(dialog).not.toHaveClass(/ant-zoom-/);
   // antd Select is chosen with the keyboard: focus, down arrow and Enter.
   await dialog.getByRole('combobox', { name: 'Rol profili' }).focus();
   await page.keyboard.press('ArrowDown');
