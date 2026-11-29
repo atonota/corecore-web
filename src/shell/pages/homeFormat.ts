@@ -14,11 +14,12 @@ export function formatDay(value: string, format: Formatter): string {
  * Writes the server time, e.g. Sunday 22 November 2026 at 09:05 (Turkish UI example).
  * The Frappe value is read in the site's time zone. The time is also written in the site's time zone (IC-13).
  * If the time cannot be read, only the day is written. The shell does not make up a time.
+ * A value without a time zone gets no abbreviation on a daylight saving night. The shell does not make up a time zone either.
  */
 export function formatMoment(value: string, format: Formatter): string {
   const day = formatDay(value, format);
-  const instant = format.parseFrappeDatetime(value);
-  return instant ? m.moment(day, format.time(instant)) : m.single(day);
+  const time = format.frappeTime(value);
+  return time ? m.moment(day, time) : m.single(day);
 }
 
 /** The request's owner and type. Example: "<person name>: <leave type name>" (sample person 3, sample annual leave). */
