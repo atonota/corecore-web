@@ -350,7 +350,9 @@ export function AppShell({ children, assistant }: AppShellProps) {
   const helpReturn = useRef(false);
   // Kullanıcı paneli açınca odak panele taşınır. Sayfa değişimi odağı taşımaz.
   const helpFocus = useRef(false);
-  const helpModal = helpOpen && helpMode === 'drawer';
+  // Çekmece, panel ekrana çizilince modal olur. Panel parçası gecikirse ekranda panel yoktur.
+  // O sırada kabuk etkileşime açık kalır ve kullanıcı kulakçığa dokunarak çıkar.
+  const helpModal = helpOpen && helpMode === 'drawer' && helpPanel !== null;
 
   // Sayfa değişince panel eski alanın yardımını bırakır ve sayfa yardımına döner.
   const { pathname } = useLocation();
@@ -667,7 +669,12 @@ export function AppShell({ children, assistant }: AppShellProps) {
               aria-controls="shell-help"
               onPointerEnter={preloadHelpPanel}
               onFocus={preloadHelpPanel}
-              onClick={() => (helpOpen ? closeHelp() : openHelp({ kind: 'page' }, helpTab.current))}
+              onClick={() => {
+                if (!helpOpen) return openHelp({ kind: 'page' }, helpTab.current);
+                // Kullanıcı kulakçığa bastı. Odak kulakçıkta kalır, paneli açan işarete gitmez.
+                helpTrigger.current = helpTab.current;
+                return closeHelp();
+              }}
             >
               <Question aria-hidden="true" />
               <span className="shell-help-tab-t">{t.help.tab}</span>

@@ -2045,6 +2045,11 @@ html:has(.shell[data-layout='compact']) {
   right: var(--shell-help-w);
 }
 
+/* Geniş ekranda yapay zekâ paneli sağ sütundur. Kulakçık panelin üstüne binmez, soluna geçer. */
+.shell[data-layout='wide'][data-assist='open'] .shell-help-tab {
+  right: var(--shell-assist-w);
+}
+
 .shell-help {
   display: flex;
   flex-direction: column;
@@ -2060,6 +2065,21 @@ html:has(.shell[data-layout='compact']) {
 .shell-help[hidden] {
   display: none;
   opacity: 0;
+}
+
+/* Sabit panel kapanınca ızgara hemen iki sütuna döner. Panel solarken hâlâ çizilir.
+   Panel bu sürede akıştan çıkar ve içerik hücresinin sağ kenarında, eski yerinde kalır.
+   Böylece panel alt satıra düşmez; kenar çubuğu ve içerik sıçramaz. */
+.shell[data-layout='wide'] {
+  position: relative;
+}
+
+.shell[data-layout='wide'] > .shell-help[hidden] {
+  position: absolute;
+  grid-area: 2 / 2;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: var(--shell-help-w);
 }
 
 @starting-style {
@@ -2101,10 +2121,23 @@ html:has(.shell[data-layout='compact']) {
   right: var(--shell-space-ml);
 }
 
+/* Görünen işaret küçük kalır; dokunma alanı `--hit-target` kadardır (ince işaretçide 44 px,
+   dokunmatik ekranda 48 px). Dikey boşluk dokunma katmanına yer açar. Böylece katman alttaki
+   giriş alanının altında kalmaz. */
 .shell-help-mark {
   width: var(--shell-avatar);
   height: var(--shell-avatar);
+  margin-block: calc((var(--hit-target) - var(--shell-avatar)) / 2);
   color: var(--shell-tx2);
+}
+
+.shell-help-mark::before {
+  content: '';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: var(--hit-target);
+  height: var(--hit-target);
+  transform: translate(-50%, -50%);
 }
 
 .shell-help-mark::after {
