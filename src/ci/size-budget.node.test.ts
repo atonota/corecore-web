@@ -122,9 +122,10 @@ describe('evaluateBudget', () => {
 });
 
 describe('scripts/size-budget.json', () => {
-  it('holds every limit with a date and the owner rule', () => {
+  it('holds every limit with a date, the architect rule and the approval', () => {
     const budget = readBudgetFile(BUDGET_FILE);
-    expect(budget.rule).toBe('Sınırı yalnız proje sahibi yükseltir.');
+    expect(budget.rule).toBe('Sınırı yalnız sistem mimarı yükseltir.');
+    expect(budget.status).toBe('Onaylandı. Mimar kararı, 29 Kasım 2026 Pazar (AJA-3128).');
     expect(budget.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(Object.keys(budget.limits).sort()).toEqual([
       'initialAllGzipBytes',
@@ -172,7 +173,7 @@ describe('initial-load.mjs --check (static part)', () => {
       writeFileSync(
         path,
         JSON.stringify({
-          rule: 'Sınırı yalnız proje sahibi yükseltir.',
+          rule: 'Sınırı yalnız sistem mimarı yükseltir.',
           date: '2026-11-27',
           limits: {
             initialJsGzipBytes: value,

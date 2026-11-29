@@ -14,7 +14,7 @@ import { join, relative, sep } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 export const BYTES_PER_KB = 1000;
-export const OWNER_RULE = 'Sınırı yalnız proje sahibi yükseltir.';
+export const LIMIT_RULE = 'Sınırı yalnız sistem mimarı yükseltir.';
 
 /** Every limit the gate checks. A missing limit is a violation, so a typo cannot switch a check off. */
 export const LIMIT_KEYS = [
@@ -36,11 +36,11 @@ export function kb(bytes) {
 /**
  * Reads the budget file and checks its shape.
  * @param {string} path
- * @returns {{ rule: string; date: string; limits: Record<string, number> }}
+ * @returns {{ rule: string; date: string; status?: string; limits: Record<string, number> }}
  */
 export function readBudgetFile(path) {
   const budget = JSON.parse(readFileSync(path, 'utf8'));
-  if (budget.rule !== OWNER_RULE) throw new Error(`${path}: "rule" alanı "${OWNER_RULE}" olmalı.`);
+  if (budget.rule !== LIMIT_RULE) throw new Error(`${path}: "rule" alanı "${LIMIT_RULE}" olmalı.`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(budget.date)))
     throw new Error(`${path}: "date" alanı YYYY-AA-GG biçiminde olmalı.`);
   if (typeof budget.limits !== 'object' || budget.limits === null)
@@ -213,7 +213,7 @@ export function formatBudgetReport(result) {
   lines.push(
     result.ok
       ? 'Sınır içinde.'
-      : `Sınır aşıldı:\n- ${result.violations.join('\n- ')}\n${OWNER_RULE} Önce kodu küçültün.`,
+      : `Sınır aşıldı:\n- ${result.violations.join('\n- ')}\n${LIMIT_RULE} Önce kodu küçültün.`,
   );
   return lines.join('\n');
 }
