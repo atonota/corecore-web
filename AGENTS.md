@@ -129,6 +129,10 @@ Bu akış müşterinin 27 Kasım 2026 Cuma günkü kararıdır. Commit, PR, birl
 4. GitHub CI, PR üzerinde koşar.
 5. QA ve Committer ajanları PR'ı kural listesiyle inceler (AJA-1303).
 6. İnceleme ve birleştirme ProPR'da yürür. PR'ı ProPR birleştirir.
+   - QA ve Committer onay verince Committer PR'a `auto-merge` etiketini koyar. Committer etiketi onaydan önce koymaz.
+   - ProPR bu etiketle GitHub'ın otomatik birleştirmesini açar. Zorunlu denetimler geçince GitHub PR'ı birleştirir.
+   - PR `.github/` ya da `.propr/` yolunu değiştirirse PR'ı ProPR birleştirmez. Bu PR'ı proje sahibi birleştirir.
+   - Bu istisna yalnız proje sahibi içindir. Ajanlar için 7. adımdaki yasak aynen geçerlidir.
 7. Hiçbir ajan `main` dalına doğrudan push etmez. Hiçbir ajan PR'ı GitHub düğmesiyle birleştirmez. Hiçbir ajan `gh pr merge` komutunu kullanmaz.
 
 ProPR notu:
