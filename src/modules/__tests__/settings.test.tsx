@@ -1,7 +1,7 @@
 // Kiracı ayarları ve marka ekranı (G-97 parça 1, AJA-2491).
 // Ayar formları elle yazılmaz. Formu kayıt katmanı (`RecordView`) türün şemasından çizer.
 import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { ApiClient } from '@/api';
 import type * as RecordModule from '@/views/record';
@@ -40,6 +40,14 @@ async function openPage(path: string, client: ModuleClient, locale: 'tr' | 'en' 
     </ModuleProvider>,
   );
 }
+
+// Sayfa parçaları ilk kez yüklenirken tam koşuda 5 saniyeyi aşabilir.
+// Parçalar testlerden önce bir kez yüklenir. Süre `routes.test.ts` ile aynıdır.
+beforeAll(async () => {
+  await Promise.all(
+    moduleRegistrations.filter((m) => m.path.startsWith('/settings')).map((m) => m.load()),
+  );
+}, 30_000);
 
 afterEach(() => {
   cleanup();
