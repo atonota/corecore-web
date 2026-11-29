@@ -14,11 +14,12 @@ export function formatDay(value: string, format: Formatter): string {
  * Sunucu zamanını yazar: "22 Kasım 2026 Pazar günü, saat 09:05."
  * Frappe değeri sitenin saat dilimiyle okunur. Saat yine sitenin saat diliminde yazılır (IC-13).
  * Saat okunamazsa yalnız gün yazılır. Kabuk saat uydurmaz.
+ * Saat dilimi yazmayan değer yaz saati gecesinde kısaltma almaz. Kabuk saat dilimi de uydurmaz.
  */
 export function formatMoment(value: string, format: Formatter): string {
   const day = formatDay(value, format);
-  const instant = format.parseFrappeDatetime(value);
-  return instant ? m.moment(day, format.time(instant)) : m.single(day);
+  const time = format.frappeTime(value);
+  return time ? m.moment(day, time) : m.single(day);
 }
 
 /** Talebin sahibi ve türü. Örnek: "Örnek Kişi 3: Örnek Yıllık İzin". */
