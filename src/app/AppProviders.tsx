@@ -9,7 +9,8 @@ import { startFocusMode } from '@/engines/focus-mode';
 import { startHitAreaEngine } from '@/engines/hit-area';
 
 import { LanguageProvider, useLocaleBundle, type SiteFormatting } from './locale';
-import { ThemeModeProvider, useThemeMode, type ThemeModeChoice } from './theme-mode';
+import { ThemeModeProvider } from './ThemeModeProvider';
+import { useThemeMode, type ThemeModeChoice } from './theme-mode';
 import { usePrefersReducedMotion } from './use-reduced-motion';
 
 /** Gövde zemini ve metin rengi antd tokenlarından gelir; sayfa kökü de temaya uyar. */
