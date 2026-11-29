@@ -5,8 +5,14 @@ import { describe, expect, it } from 'vitest';
 
 import { buildRecordAntdTheme, buildRecordCssVariables } from '../views/record/tokens';
 import { buildAntdTheme } from './antd-theme';
-import { darkVariables, rootVariables } from './css-variables';
-import { radiusLadder, radiusViolations } from './radius';
+import { buildDesignCss, darkVariables, rootVariables } from './css-variables';
+import {
+  cssRadiusViolations,
+  inlineRadiusViolations,
+  popupRadiusSelectors,
+  radiusLadder,
+  radiusViolations,
+} from './radius';
 
 /** Karar 45: `radius.md` yönergesindeki basamak listesi. */
 const YONERGE = [0, 3, 5, 7, 9, 13, 17, 21, 25, 29];
@@ -73,6 +79,62 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
     expect(radiusViolations('calc(var(--radius) + 5px)')).toEqual(['calc(var(--radius) + 5px)']);
   });
 
+  it('kapsül yalnız yükseklik tokenının yarısıdır', () => {
+    expect(radiusViolations('calc(var(--btn-h-sm) / 2)')).toEqual([]);
+    expect(radiusViolations('calc(var(--row-height) / 2)')).toEqual([]);
+    expect(radiusViolations('calc(20px / 2)')).toEqual(['calc(20px / 2)']);
+    expect(radiusViolations('calc(var(--radius) / 2)')).toEqual(['calc(var(--radius) / 2)']);
+    expect(radiusViolations('calc(var(--card-padding) / 2)')).toEqual(['calc(var(--card-padding) / 2)']);
+  });
+
+  it('basamak değişkenleri yönergedeki adları ve değerleri taşır (radius.md 7.1)', () => {
+    expect(rootVariables()).toMatchObject({
+      '--r-none': '0px',
+      '--r-micro': '3px',
+      '--r-control': '5px',
+      '--r-ring': '7px',
+      '--r-menu': '9px',
+      '--r-surface': '13px',
+      '--r-surface-lg': '17px',
+      '--r-panel': '21px',
+      '--r-shell-sm': '25px',
+      '--r-shell': '29px',
+    });
+    expect(radiusViolations('var(--r-surface-lg) var(--r-menu)')).toEqual([]);
+    expect(radiusViolations('var(--r-huge)')).toEqual(['var(--r-huge)']);
+  });
+
+  it('CSS içinde tanımlanan köşe değişkeni de denetlenir', () => {
+    expect(cssRadiusViolations('.a { --foo-radius: 10px; }')).toEqual(['--foo-radius: 10px']);
+    expect(cssRadiusViolations('.a { --r-odd: 4px; }')).toEqual(['--r-odd: 4px']);
+    expect(cssRadiusViolations('.a { border-radius: 10px; }')).toEqual(['border-radius: 10px']);
+    expect(cssRadiusViolations('.a { border-start-end-radius: 6px }')).toEqual([
+      'border-start-end-radius: 6px',
+    ]);
+    expect(
+      cssRadiusViolations('/* --x-radius: 10px */ .a { --foo-radius: 9px; border-radius: var(--foo-radius); }'),
+    ).toEqual([]);
+  });
+
+  it('TSX içindeki satır içi köşe değeri de denetlenir', () => {
+    expect(inlineRadiusViolations('<div style={{ borderRadius: 10 }} />')).toEqual(['borderRadius: 10']);
+    expect(inlineRadiusViolations("const s = { borderRadius: '10px' };")).toEqual([
+      "borderRadius: '10px'",
+    ]);
+    expect(inlineRadiusViolations('const t = { borderRadiusLG: 6 };')).toEqual(['borderRadiusLG: 6']);
+    expect(inlineRadiusViolations("const v = { '--foo-radius': '10px' };")).toEqual([
+      "'--foo-radius': '10px'",
+    ]);
+    expect(
+      inlineRadiusViolations(
+        "const ok = { borderRadius: 9, borderRadiusSM: 0, borderTopLeftRadius: '50%', '--x-radius': 'var(--radius)' };",
+      ),
+    ).toEqual([]);
+    // Değer bir addan gelirse satır geçer. Adın değerini tema ve değişken testleri denetler.
+    expect(inlineRadiusViolations('const t = { borderRadius: radiusStep.control };')).toEqual([]);
+    expect(inlineRadiusViolations('interface P { borderRadius: number }')).toEqual([]);
+  });
+
   it.each([
     ['control-size-config.json', designSource],
     ['design-system.json', designSystem],
@@ -118,11 +180,38 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
 
   it('kontrol köşesi her boyutta 5 px kalır (Kural 1)', () => {
     const { components } = buildAntdTheme('light');
-    for (const name of ['Button', 'Input', 'InputNumber', 'Select', 'DatePicker'] as const) {
+    for (const name of [
+      'Button',
+      'Input',
+      'InputNumber',
+      'Select',
+      'DatePicker',
+      'Cascader',
+      'Mentions',
+      'Radio',
+      'Pagination',
+      'ColorPicker',
+      'Space',
+    ] as const) {
       const c = components?.[name] as Record<string, unknown> | undefined;
       for (const key of ['borderRadius', 'borderRadiusSM', 'borderRadiusLG']) {
         expect(c?.[key], `${name}.${key}`).toBe(5);
       }
     }
+  });
+
+  it('açılır kutu 9 px köşe alır, kontrol 5 px kalır (radius.md 5.3)', () => {
+    const rules = buildDesignCss()
+      .split('\n')
+      .filter((line) => line.includes('border-radius: var(--r-menu)'));
+    expect(rules).toHaveLength(1);
+    const selectors = (rules[0] ?? '').split('{')[0] ?? '';
+    for (const [name, selector] of Object.entries(popupRadiusSelectors)) {
+      expect(selectors, name).toContain(selector);
+    }
+    expect(Object.keys(popupRadiusSelectors)).toEqual(['Select', 'Cascader', 'Mentions', 'DatePicker']);
+    expect(rootVariables()['--r-menu']).toBe('9px');
+    // Projenin kendi bitişik açılır kutusu bu kuralın dışındadır. O kutu kaynak karara göre 5 px alır.
+    expect(popupRadiusSelectors.Select).toContain(':not(.atonota-control-popup)');
   });
 });
