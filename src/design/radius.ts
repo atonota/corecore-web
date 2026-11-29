@@ -78,6 +78,45 @@ export function cssRadiusViolations(css: string): string[] {
 }
 
 /**
+ * Bir TS ya da TSX kaynağındaki blok yorumlarını siler.
+ * Tırnak içindeki `/*` yorum açmaz. Örnek: `accept: 'image/*'`.
+ * Satır yorumundaki `/*` de yorum açmaz. Satır yorumu yerinde kalır.
+ * Tek ve çift tırnaklı metin satır sonunda biter. Böylece JSX metnindeki kesme işareti kodu yutmaz.
+ */
+function stripBlockComments(source: string): string {
+  let out = '';
+  let quote = '';
+  let i = 0;
+  while (i < source.length) {
+    const ch = source[i] ?? '';
+    const pair = source.slice(i, i + 2);
+    if (quote) {
+      if (ch === '\\') {
+        out += pair;
+        i += 2;
+        continue;
+      }
+      if (ch === quote || (ch === '\n' && quote !== '`')) quote = '';
+      out += ch;
+      i += 1;
+    } else if (pair === '/*') {
+      const end = source.indexOf('*/', i + 2);
+      i = end === -1 ? source.length : end + 2;
+    } else if (pair === '//') {
+      const end = source.indexOf('\n', i);
+      const stop = end === -1 ? source.length : end;
+      out += source.slice(i, stop);
+      i = stop;
+    } else {
+      if (ch === "'" || ch === '"' || ch === '`') quote = ch;
+      out += ch;
+      i += 1;
+    }
+  }
+  return out;
+}
+
+/**
  * Bir TS ya da TSX kaynağındaki izinsiz satır içi köşe değerlerini döndürür.
  * Yalnız yazılı değer taranır: sayı ya da metin. Örnek: `style={{ borderRadius: 10 }}`.
  * Değer bir addan gelirse satır geçer. Adın değerini tema ve değişken testleri denetler.
@@ -87,7 +126,7 @@ export function inlineRadiusViolations(source: string): string[] {
   const property = new RegExp(String.raw`\b(border\w*Radius\w*)\s*:\s*${literal}`, 'g');
   const variable = new RegExp(String.raw`(['"]--(?:[\w-]*radius[\w-]*|r-[\w-]+)['"])\s*:\s*${literal}`, 'g');
   // Yorumlar taranmaz: blok yorumu ve satır başındaki `//` yorumu.
-  const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  const code = stripBlockComments(source).replace(/^\s*\/\/.*$/gm, '');
   return [property, variable].flatMap((pattern) =>
     [...code.matchAll(pattern)].flatMap((m) => {
       const raw = m[2] ?? '';
@@ -169,6 +208,7 @@ export function radiusComponentTokens(cardRadius: number) {
     ColorPicker: anchorAllSizes,
     // Space.Compact eki tek kontrol gibi davranır (Kural 10).
     Space: anchorAllSizes,
+    // Kap 7 px olur: 5 px iç öğe + 2 px iç boşluk. Büyük iç öğe için `segmentedLargeInnerSelectors` kuralına bakın.
     Segmented: { borderRadius: ring, borderRadiusSM: control, borderRadiusLG: ring },
     Popover: { borderRadiusLG: surfaceLg },
     Card: { borderRadiusLG: cardRadius },
@@ -191,6 +231,17 @@ export const popupRadiusSelectors = {
   Mentions: '.ant-mentions-dropdown.ant-mentions-dropdown',
   DatePicker: '.ant-picker-dropdown.ant-picker-dropdown .ant-picker-panel-container',
 } as const;
+
+/**
+ * Büyük Segmented kontrolünün iç öğesi ve kayan göstergesi.
+ * antd 5.29.3 varsayılan kabı `borderRadius`, büyük kabı `borderRadiusLG` ile çizer.
+ * antd büyük iç öğeyi ve göstergeyi yine `borderRadius` ile çizer. Bu token kap için 7 px'tir.
+ * Tek token iki değeri taşıyamaz. Bu yüzden büyük iç öğe köşesini ayrı kuraldan alır: 5 px.
+ * antd kuralı üç sınıf taşır. Bu seçici dört sınıfla onu geçer. Yuvarlak biçim (`shape="round"`) kapsül kalır.
+ */
+export const segmentedLargeInnerSelectors = ['item', 'thumb'].map(
+  (part) => `.ant-segmented.ant-segmented-lg:not(.ant-segmented-shape-round) .ant-segmented-${part}`,
+);
 
 type Components = NonNullable<ThemeConfig['components']>;
 

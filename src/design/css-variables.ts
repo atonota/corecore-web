@@ -5,7 +5,7 @@
  */
 import { readCspNonce } from './csp-nonce';
 import { dropdownAnimation, duration, easing, instantMs } from './motion';
-import { popupRadiusSelectors, radiusCssVariables } from './radius';
+import { popupRadiusSelectors, radiusCssVariables, segmentedLargeInnerSelectors } from './radius';
 import type { ThemeMode } from './source';
 import {
   danger,
@@ -308,6 +308,11 @@ function popupRadiusCss(): string {
   return `${Object.values(popupRadiusSelectors).join(', ')} { border-radius: var(--r-menu); }`;
 }
 
+/** Büyük Segmented kontrolünde iç öğe ve gösterge 5 px köşe alır. Kap 7 px kalır. */
+function segmentedRadiusCss(): string {
+  return `${segmentedLargeInnerSelectors.join(', ')} { border-radius: var(--r-control); }`;
+}
+
 /**
  * Dropdown açılış hareketi (kaynak: dropdown.animation). Controls işi bu adı kullanır.
  * Eğri varsayılan eğridir, süre kısa dropdown süresidir (AJA-997). Eğilme yoktur.
@@ -369,6 +374,7 @@ export function buildDesignCss(): string {
     hitArea.css,
     hitTargetCss(),
     popupRadiusCss(),
+    segmentedRadiusCss(),
     dropdownMotionCss(),
     reducedMotionCss(),
   ].join('\n\n');
