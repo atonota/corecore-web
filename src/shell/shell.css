@@ -137,7 +137,6 @@
 .shell-tg::after,
 .shell-iconbtn::after,
 .shell-fly-ai::after,
-.shell-kb-card::after,
 .shell-bar-item::after {
   content: '';
   position: absolute;
@@ -155,7 +154,6 @@ html[data-focus-mode='keyboard'] .shell-ws:focus-visible::after,
 html[data-focus-mode='keyboard'] .shell-tg:focus-visible::after,
 html[data-focus-mode='keyboard'] .shell-iconbtn:focus-visible::after,
 html[data-focus-mode='keyboard'] .shell-fly-ai:focus-visible::after,
-html[data-focus-mode='keyboard'] .shell-kb-card:focus-visible::after,
 html[data-focus-mode='keyboard'] .shell-bar-item:focus-visible::after {
   opacity: 1;
 }
@@ -187,7 +185,6 @@ html[data-focus-mode='keyboard']
   .shell-tg::after,
   .shell-iconbtn::after,
   .shell-fly-ai::after,
-  .shell-kb-card::after,
   .shell-bar-item::after {
     display: none;
   }
@@ -1722,6 +1719,16 @@ html:has(.shell[data-layout='compact']) {
   background: var(--shell-bg-c);
   box-shadow: var(--shell-shadow);
   cursor: pointer;
+}
+
+/*
+ * Klavye odağı alt kenarda düz bir çizgidir (genel kural, css-variables.ts).
+ * Çizginin değdiği alt köşeler odakta radiussuz olur. Böylece çizgi 21 px köşeyi izleyip kıvrılmaz.
+ * Kart, kabuğun ikinci alt çizgisini kullanmaz. Gösterge tektir.
+ */
+html[data-focus-mode='keyboard'] .shell-kb-card:focus-visible {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
 }
 
 .shell-kb-card small {

@@ -96,9 +96,12 @@ Kapı CSS dosyalarını, kaynak kodunu ve `control-size-config.json` dosyasını
 İzinli basamaklar 0, 3, 5, 7, 9, 13, 17, 21, 25 ve 29 px olur.
 Kapı hesaplanan değerleri denetlemez. Tokenlar ve kapsül yüzdeleri geçerlidir.
 Hesaplanan değer `calc()`, `min()`, `max()` ve `clamp()` içindeki değerdir.
+Fonksiyon çağrısının içindeki değer de hesaplanan değerdir. Örneğin kapı `outerRadius()` çağrısını kabul eder.
 Kapı birimi büyük ve küçük harf ayırmadan okur. `px` ve `%` dışındaki birim hatadır. Örneğin `10pt` hatadır.
 Kapı TS ve TSX içinde koşullu değeri, `as` dönüşümünü ve `style.borderRadius` atamasını da denetler.
 Kapı yalnız köşe anahtarlarını ve köşe token haritalarını denetler. Örneğin `radius` ve `cardRadius` haritadır.
+Harita doğrudan yazılan nesnedir. Kapı `Object.freeze()` dışındaki çağrının içini harita saymaz.
+Kapı çağrının içindeki `borderRadius: 10` yazımını yine reddeder.
 CSS hataları bildirimin kendi satırını gösterir.
 JSX `radius` özniteliği ve kısa nesne yazımı bu kapının kapsamı dışındadır.
 JSON hataları alan yolunu gösterir. Satır numarası göstermez.

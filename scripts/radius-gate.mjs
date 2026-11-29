@@ -82,8 +82,15 @@ export function findRadiusViolations(source, file) {
     const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
     const lineOf = (node) => ast.getLineAndCharacterOfPosition(node.getStart(ast)).line + 1;
     const unquote = (text) => text.replace(/^['"`]|['"`]$/g, '');
+    /** `Object.freeze({ card: 5 })` is still an authored map. Any other call is computed geometry. */
+    const computes = (node) =>
+      ts.isFunctionLike(node) ||
+      ts.isNewExpression(node) ||
+      (ts.isCallExpression(node) && node.expression.getText(ast) !== 'Object.freeze');
     const inRadiusTokens = (node) => {
       for (let parent = node.parent; parent; parent = parent.parent) {
+        // `outerRadius([{ r: 5, dx: 24, dy: 24 }])` takes geometry, not corners. Stay out of it.
+        if (computes(parent)) return false;
         if (
           (ts.isVariableDeclaration(parent) || ts.isPropertyAssignment(parent)) &&
           radiusTokenMap(unquote(parent.name.getText(ast)))

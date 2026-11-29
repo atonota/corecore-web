@@ -158,6 +158,27 @@ describe('authored radius gate', () => {
     }
   });
 
+  // ProPR bulgusu 1 (ikinci inceleme): çağrı hesaplanan değerdir. Kapı çağrının içine girmez.
+  it.each([
+    'const panelRadius = outerRadius([{ r: 5, dx: 24, dy: 24 }], { w: 320, h: 48 });',
+    'const cardRadius = outerRadius([{ r: 4, dx: 10, dy: 10 }]);',
+    'const style = { borderRadius: outerRadius([{ r: 4, dx: 10, dy: 10 }], { w: 30, h: 30 }) };',
+    'const radii = { card: outerRadius([{ r: 4, dx: 10, dy: 10 }]), control: 5 };',
+    'const cardRadius = innerRadius(21, 4);',
+    'const cardRadius = () => outerRadius([{ r: 4, dx: 10, dy: 10 }]);',
+  ])('accepts the computed radius %s', (code) => {
+    expect(findRadiusViolations(code, 'src/shell/Card.tsx')).toEqual([]);
+  });
+  it.each([
+    'const style = { borderRadius: 10 };',
+    'const radii = { card: outerRadius([{ r: 4, dx: 10, dy: 10 }]), control: 10 };',
+    'const cardRadius = Object.freeze({ sm: 10 });',
+    'const panelRadius = pick({ borderRadius: 10 });',
+    'const panelRadius = () => ({ borderRadius: 10 });',
+  ])('still rejects the authored corner %s', (code) => {
+    expect(findRadiusViolations(code, 'src/shell/Card.tsx')).toHaveLength(1);
+  });
+
   // ProPR bulgusu 5: satır, bildirimin kendi satırıdır.
   it('reports the line of the declaration itself', () => {
     expect(

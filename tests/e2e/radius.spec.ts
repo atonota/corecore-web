@@ -172,3 +172,65 @@ test('the user row keeps a straight keyboard focus line on its 21px card', async
   await expect(page.locator('html')).not.toHaveAttribute('data-focus-mode', 'keyboard');
   expect((await corners()).bottom).toEqual(['21px', '21px']);
 });
+
+// ProPR bulgusu 2 (PR #4, ikinci inceleme): `.shell-kb-card` 21 px köşelidir ve odak alır.
+// Odak çizgisi köşeyi izleyip kıvrılıyordu. Ayrıca ikinci bir alt çizgi de görünüyordu.
+// Bu sınıfı henüz hiçbir ekran çizmez. Test, gerçek kabuğun içine bir kart düğmesi ekler.
+test('the knowledge card keeps one straight keyboard focus line on its 21px corner', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' });
+  await page.goto('/administration');
+  const main = page.getByRole('main');
+  await expect(main).toBeVisible();
+  await main.evaluate((el) => {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'shell-kb-card';
+    card.dataset['testid'] = 'kb-card-probe';
+    card.textContent = 'Bilgi kartı';
+    el.prepend(card);
+  });
+  const card = page.getByTestId('kb-card-probe');
+  await expect(card).toBeVisible();
+  const read = () =>
+    card.evaluate((el) => {
+      const style = getComputedStyle(el);
+      const line = getComputedStyle(el, '::after');
+      return {
+        top: [style.borderTopLeftRadius, style.borderTopRightRadius],
+        bottom: [style.borderBottomLeftRadius, style.borderBottomRightRadius],
+        shadow: style.boxShadow,
+        outline: style.outlineStyle,
+        // İkinci çizgi yoktur: ya hiç çizilmez ya da görünmez.
+        secondLine: line.content !== 'none' && line.opacity !== '0',
+      };
+    });
+  // Odak yokken dört köşe de 21 px olur. Odak çizgisi yoktur.
+  const rest = await read();
+  expect(rest.top).toEqual(['21px', '21px']);
+  expect(rest.bottom).toEqual(['21px', '21px']);
+  expect(rest.shadow).not.toMatch(/ 0px -2px 0px 0px inset/);
+  expect(rest.secondLine).toBe(false);
+
+  for (let step = 0; step < 60; step += 1) {
+    await page.keyboard.press('Tab');
+    if (await card.evaluate((el) => el === document.activeElement)) break;
+  }
+  await expect(card).toBeFocused();
+  await expect(page.locator('html')).toHaveAttribute('data-focus-mode', 'keyboard');
+
+  const focused = await read();
+  // Klavye odağı görünür kalır: alt kenarda tek, düz bir iç çizgi vardır. Çevreleyen halka yoktur.
+  expect(focused.outline).toBe('none');
+  expect(focused.shadow).toMatch(/ 0px -2px 0px 0px inset$/);
+  expect(focused.shadow.split('inset').length - 1).toBe(1);
+  expect(focused.secondLine).toBe(false);
+  expect(focused.top).toEqual(['21px', '21px']);
+  expect(focused.bottom).toEqual(['0px', '0px']);
+
+  // Fare kullanılınca görünür odak kapanır ve köşeler geri gelir.
+  await page.locator('html').dispatchEvent('pointerdown');
+  await expect(page.locator('html')).not.toHaveAttribute('data-focus-mode', 'keyboard');
+  expect((await read()).bottom).toEqual(['21px', '21px']);
+});
