@@ -69,8 +69,8 @@ test.describe('Sohbet dar ekranda taşmaz (AJA-1782)', () => {
     const link = log.locator('a.ai-link').first();
     await expect(link).toBeVisible();
     await expect(link).toHaveAttribute('href', /^https:\/\/beispiel\.example\//);
-    // Only the link may break anywhere. The copied address stays unchanged.
-    expect(await link.evaluate((el) => getComputedStyle(el).overflowWrap)).toBe('anywhere');
+    // A link can break within an overlong word. The copied address stays unchanged.
+    expect(await link.evaluate((el) => getComputedStyle(el).overflowWrap)).toBe('break-word');
     expect(await link.getAttribute('href')).toBe(await link.textContent());
     await insideLog(page, link);
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
