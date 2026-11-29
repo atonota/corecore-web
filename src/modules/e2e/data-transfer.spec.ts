@@ -96,3 +96,37 @@ test('kullanıcı kişisel veri indirme talebi açar', async ({ page }) => {
   ).toBeVisible();
   await expectReadableLayout(page);
 });
+
+/** "Yönetim" sayfasında bir kullanıcı kaydını açar. Kayıt başlığının ölçülerini verir. */
+async function userTitleStyle(page: Page) {
+  await expect(page.getByRole('heading', { name: 'Yönetim', level: 1 })).toBeVisible();
+  const list = page.getByRole('list', { name: 'Kullanıcı listesi' });
+  await list.getByRole('button', { name: /Örnek Çalışan/ }).click();
+  const title = page.getByRole('heading', { name: 'Örnek Çalışan', level: 3 });
+  await expect(title).toBeVisible();
+  return title.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return {
+      fontSize: style.fontSize,
+      marginTop: style.marginTop,
+      marginBottom: style.marginBottom,
+    };
+  });
+}
+
+// AJA-3379: sayfanın CSS dosyası tarayıcıda kalır. Kural başka modül sayfasına sızmamalı.
+test('veri aktarımı sayfası açıldıktan sonra başka modül sayfasının h3 başlığı değişmez', async ({
+  page,
+}) => {
+  await page.goto('/administration');
+  const expected = await userTitleStyle(page);
+
+  await page.goto(PATH);
+  await expect(page.getByRole('heading', { level: 1, name: 'Veri aktarımı' })).toBeVisible();
+  // Sayfa yeniden yüklenmez. Böylece "Veri aktarımı" sayfasının CSS dosyası tarayıcıda kalır.
+  await page.evaluate(() => {
+    window.history.pushState({}, '', '/administration');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  expect(await userTitleStyle(page)).toEqual(expected);
+});
