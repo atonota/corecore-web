@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import { findWrapViolations, readWrapAllowList, scanWrapProject } from '../../scripts/wrap-gate.mjs';
@@ -86,10 +89,31 @@ describe('wrap gate: overflow-wrap: anywhere', () => {
     }
   });
 
-  it('the project has no violation today; .ai-files is in the allow list', () => {
+  it('the project has no violation today and needs no allow list entry (AJA-3216)', () => {
     expect(scanWrapProject()).toEqual([]);
-    expect(readWrapAllowList()).toContainEqual(
-      expect.objectContaining({ dosya: 'src/ai/studio/studio.css', secici: '.ai-files' }),
-    );
+    expect(readWrapAllowList()).toEqual([]);
+  });
+
+  it('no product style in the repository uses anywhere or break-all (AJA-3216)', () => {
+    const root = process.cwd();
+    const forbidden = /(?:overflow-wrap|word-wrap)\s*:\s*anywhere|word-break\s*:\s*break-all/;
+    const found: string[] = [];
+    const walk = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        if (['node_modules', 'dist', 'coverage', '.git', 'test-results', 'playwright-report'].includes(name)) continue;
+        const full = join(dir, name);
+        if (statSync(full).isDirectory()) walk(full);
+        else if (/\.(css|scss|less|html)$/.test(name)) {
+          readFileSync(full, 'utf8')
+            .split('\n')
+            .forEach((line, i) => {
+              if (forbidden.test(line)) found.push(`${relative(root, full)}:${i + 1}`);
+            });
+        }
+      }
+    };
+    walk(join(root, 'src'));
+    walk(join(root, 'design'));
+    expect(found).toEqual([]);
   });
 });
