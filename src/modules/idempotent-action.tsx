@@ -43,12 +43,19 @@ export function IdempotentAction<T>({
     if (pending) return;
     setPending(true);
     setOutcome(null);
-    void runner.run(name, send).then((result) => {
+    const settle = (result: ActionOutcome<T>) => {
       if (!mounted.current) return;
       setPending(false);
       setOutcome(result);
-      if (result.status === 'done') onDone?.(result.value);
-    });
+    };
+    // Beklenmeyen ret de bekleme durumunu kapatır. İsteğin gidip gitmediği bilinmez.
+    void runner.run(name, send).then(
+      (result) => {
+        settle(result);
+        if (mounted.current && result.status === 'done') onDone?.(result.value);
+      },
+      (error: unknown) => settle({ status: 'uncertain', error }),
+    );
   }, [name, onDone, pending, runner, send]);
 
   return (
@@ -83,6 +90,8 @@ function OutcomeNotice<T>({ outcome }: { outcome: ActionOutcome<T> }) {
       return <Alert type="warning" message={copy.keyReused} />;
     case 'stale':
       return <Alert type="info" message={copy.staleKey} />;
+    case 'unstored':
+      return <Alert type="warning" message={copy.keyNotStored} />;
     case 'uncertain':
       return <Alert type="warning" message={copy.actionUncertain} />;
     case 'failed':

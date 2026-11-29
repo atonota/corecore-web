@@ -84,12 +84,14 @@ export function createKeyStore({
 /**
  * Eylemin sonucu.
  * - `done`: sunucu işi yaptı ya da ilk sonucu yeniden verdi.
- * - `conflict`: kayıt başkası tarafından değişti (`VersionConflictError`).
+ * - `conflict`: kayıt başkası tarafından değişti. `conflict` türündeki her yanıt buraya düşer.
  * - `reused`: aynı anahtar başka bilgilerle gitti (`IdempotencyKeyReusedError`).
  * - `uncertain`: yanıt gelmedi. Anahtar saklı kalır. Sonraki basış aynı anahtarı gönderir.
  * - `stale`: anahtar 23 saatten eski. Önce liste yeniden okunur.
+ * - `unstored`: tarayıcı deposu anahtarı saklayamadı. İstek hiç gitmedi.
  * - `failed`: sunucu isteği reddetti. Kesin rette anahtar silinir.
  *   Oturum, CSRF ve hız sınırı reddinde anahtar saklı kalır. Sonraki basış aynı anahtarı gönderir.
+ *   Oturum sorgusu sonuç vermeyen 403 yanıtında da anahtar saklı kalır.
  */
 export type ActionOutcome<T> =
   | { status: 'done'; value: T }
@@ -97,6 +99,7 @@ export type ActionOutcome<T> =
   | { status: 'reused'; error: ApiError }
   | { status: 'uncertain'; error: unknown }
   | { status: 'stale' }
+  | { status: 'unstored'; error: unknown }
   | { status: 'failed'; error: unknown };
 
 export interface RunnerDeps {
@@ -113,6 +116,13 @@ const KEY_REUSED = 'IdempotencyKeyReusedError';
 /** Eski izin uçları düz `TimestampMismatchError` (417) verebilir. İkisi de çakışmadır (sözleşme 7. bölüm). */
 const VERSION_CONFLICT = new Set(['VersionConflictError', 'TimestampMismatchError']);
 
+/** Çakışma ekranını açan yanıt. Kodsuz 409 ve öteki çakışma kodları da `conflict` türündedir. */
+function isConflict(error: ApiError): boolean {
+  return (
+    error.kind === 'conflict' || (error.code !== undefined && VERSION_CONFLICT.has(error.code))
+  );
+}
+
 /**
  * Sunucu bu retleri çoğunlukla iş anahtarı denetiminden önce verir.
  * Sunucu anahtarı hiç görmemiş olabilir. Önceki bir deneme işi yapmış da olabilir.
@@ -123,6 +133,18 @@ const KEY_KEEPING_REJECTIONS = new Set<ApiError['kind']>([
   'csrf',
   'rate_limited',
 ]);
+
+/**
+ * Anahtarı saklı tutan ret mi?
+ * Belirsiz 403 yanıtında istemci oturumu sorar. Sorgu sonuç vermezse `needsSessionCheck` doğru kalır.
+ * Oturum bitmiş olabilir. Bu yüzden anahtar saklı kalır. Kesin 403 yanıtında anahtar silinir.
+ */
+function keepsKey(error: ApiError): boolean {
+  return (
+    KEY_KEEPING_REJECTIONS.has(error.kind) ||
+    (error.kind === 'forbidden' && error.needsSessionCheck)
+  );
+}
 
 /** "İşleniyor" yanıtında en az bu kadar beklenir. `Retry-After: 0` art arda istek göndertmez. */
 export const MIN_IN_PROGRESS_WAIT_MS = 1000;
@@ -142,9 +164,23 @@ export function createIdempotentRunner({
     name: string,
     send: (key: string) => Promise<T>,
   ): Promise<ActionOutcome<T>> {
-    const entry = store.obtain(name);
+    // Depo dolu ya da kapalı olabilir. Silme hatası sonucu değiştirmez.
+    const clear = () => {
+      try {
+        store.clear(name);
+      } catch {
+        // Anahtar depoda kalır. Sunucu aynı anahtarda ilk sonucu yeniden verir.
+      }
+    };
+    let entry: StoredKey;
+    try {
+      entry = store.obtain(name);
+    } catch (error) {
+      // Anahtar saklanamadı. Saklanmayan anahtarla istek gitmez, çünkü yeniden deneme aynı anahtarı bulamaz.
+      return { status: 'unstored', error };
+    }
     if (store.isStale(entry)) {
-      store.clear(name);
+      clear();
       return { status: 'stale' };
     }
     let attempts = 0;
@@ -152,7 +188,7 @@ export function createIdempotentRunner({
     for (;;) {
       try {
         const value = await send(entry.key);
-        store.clear(name);
+        clear();
         return { status: 'done', value };
       } catch (error) {
         if (!(error instanceof ApiError)) return { status: 'uncertain', error };
@@ -173,11 +209,11 @@ export function createIdempotentRunner({
           continue;
         }
         if (error.code === KEY_REUSED) {
-          store.clear(name);
+          clear();
           return { status: 'reused', error };
         }
-        if (error.code !== undefined && VERSION_CONFLICT.has(error.code)) {
-          store.clear(name);
+        if (isConflict(error)) {
+          clear();
           return { status: 'conflict', error };
         }
         // Sunucu hatası ve bozuk yanıt kesin değildir. Anahtar saklı kalır.
@@ -188,7 +224,7 @@ export function createIdempotentRunner({
         ) {
           return { status: 'uncertain', error };
         }
-        if (!KEY_KEEPING_REJECTIONS.has(error.kind)) store.clear(name);
+        if (!keepsKey(error)) clear();
         return { status: 'failed', error };
       }
     }

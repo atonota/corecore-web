@@ -63,6 +63,8 @@ const en = {
   staleKey: 'This action is more than 23 hours old. Reload the list to see the result.',
   actionUncertain:
     'We did not get an answer. Press the button again. The action will not run twice.',
+  keyNotStored:
+    'Your browser could not save this action. Nothing was sent. Free up browser storage and try again.',
   actionDone: 'Done.',
   rateLimited: 'The server rejected the request limit. Wait before reading again.',
   requestRejected: 'The server rejected the request. Check the record details.',
@@ -282,6 +284,8 @@ const tr: Record<keyof typeof en, string> = {
   keyReused: 'Bu işlem başka bilgilerle gönderilmiş. Sayfayı yenileyin ve yeniden deneyin.',
   staleKey: 'Bu işlem 23 saatten eski. Sonucu görmek için listeyi yenileyin.',
   actionUncertain: 'Yanıt gelmedi. Düğmeye yeniden basın. İşlem iki kez yapılmaz.',
+  keyNotStored:
+    'Tarayıcınız bu işlemi saklayamadı. İstek gönderilmedi. Tarayıcının deposunu boşaltın ve yeniden deneyin.',
   actionDone: 'İşlem tamam.',
   rateLimited: 'Kısa sürede çok istek gönderdiniz. Biraz bekleyip tekrar deneyin.',
   requestRejected: 'Sunucu isteği reddetti. Kayıt bilgilerini kontrol edin.',

@@ -44,6 +44,7 @@ export class ApiError extends Error {
   /**
    * Belirsiz 403 yanıtında doğrudur. Oturum bitmiş olabilir.
    * İstemci oturumu ayrı ve önbelleksiz bir istekle doğrular.
+   * Oturum sorgusu sonuç vermezse değer doğru kalır. Oturum açıksa değer yanlış olur.
    */
   readonly needsSessionCheck: boolean;
 
