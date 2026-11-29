@@ -348,7 +348,7 @@
 .ai-files {
   margin: 0;
   padding-left: var(--ai-gap-md);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .ai-facts {
@@ -480,10 +480,11 @@ html[data-focus-mode='keyboard'] .ai-scope .ant-btn.ant-btn:focus-visible {
 
 /*
  * Reply text on a narrow phone (AJA-1782). Prose wraps between words.
- * Only a long link may break anywhere. Code keeps its lines and scrolls in its own box.
+ * A link breaks within a word only if it cannot fit on its own line.
+ * Code keeps its lines and scrolls in its own box.
  */
 .ai-link {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .ai-code {
