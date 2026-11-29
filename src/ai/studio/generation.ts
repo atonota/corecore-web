@@ -1,3 +1,5 @@
+import { foldCode } from '@/app/locale/code';
+
 /**
  * Identity of one reply generation.
  * Every stream chunk carries all three IDs. A chunk without them is not written to the screen.
@@ -33,7 +35,10 @@ export function acceptChunk(
   );
 }
 
-/** Creates a lower-case UUID 4. The idempotency key contract (AJA-1749) asks for this format. */
+/**
+ * Creates a lower-case UUID 4. The idempotency key contract (AJA-1749) asks for this format.
+ * The key is a code. `foldCode` lower-cases it without the user's language (GILT 10).
+ */
 export function newIdempotencyKey(): string {
-  return crypto.randomUUID().toLowerCase();
+  return foldCode(crypto.randomUUID());
 }
