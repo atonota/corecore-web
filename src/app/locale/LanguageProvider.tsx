@@ -7,8 +7,8 @@ import { resolveLanguage, type AppLanguage } from './language';
 import { localeBundle } from './locale-map';
 
 /**
- * Uygulamanın tek dil bağlamı. Dil, açılış verisindeki kullanıcı dilinden gelir.
- * Oturum açılmadan önce dil yedek dildir.
+ * The application's single language context. The language comes from the user language in the boot data.
+ * Before sign-in, the language is the fallback language.
  */
 export function LanguageProvider({
   initialLanguage,
@@ -16,13 +16,13 @@ export function LanguageProvider({
   children,
 }: {
   initialLanguage?: string | null | undefined;
-  /** Başlangıç saat dilimi ve para birimi. Testler buradan verir. */
+  /** Initial time zone and currency. Tests pass them in here. */
   initialFormatting?: SiteFormatting | undefined;
   children: ReactNode;
 }) {
   const [language, setResolved] = useState<AppLanguage>(() => resolveLanguage(initialLanguage));
   const [formatting, setFormattingState] = useState<SiteFormatting>(() => initialFormatting ?? {});
-  // İşlevler sabit kalır. Dil değişince açılış verisi yeniden istenmez.
+  // The functions stay stable. Boot data is not re-requested when the language changes.
   const setLanguage = useCallback<LanguageState['setLanguage']>(
     (raw) => setResolved(resolveLanguage(raw)),
     [],
@@ -43,8 +43,8 @@ export function LanguageProvider({
     () => ({ language, setLanguage, formatting, setFormatting }),
     [language, setLanguage, formatting, setFormatting],
   );
-  // Day.js dili genel bir ayardır. Çocuklar çizilmeden önce kurulur; tarih seçici ilk çizimde doğru dili alır.
-  // Çağrı aynı dille tekrarlansa da sonuç değişmez.
+  // The Day.js locale is a global setting. It is set before children render, so the date picker gets the right locale on first render.
+  // Repeating the call with the same locale does not change the result.
   dayjs.locale(localeBundle(language).dayjs);
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 }
