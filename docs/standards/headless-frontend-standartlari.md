@@ -255,6 +255,16 @@ GILT dört işin ortak adıdır: küreselleştirme, i18n, yerelleştirme ve çev
 
 **GV-2 (ZORUNLU).** `dangerouslySetInnerHTML` ve `innerHTML` kullanmayın. Zorunluysa temizleyici kullanın ve tek ortak bileşende toplayın.
 
+ESLint kuralı HTML basan yazımı `src/components/safe-html/` klasörünün dışında reddeder. Kural şu yazımları yakalar:
+
+- `dangerouslySetInnerHTML` ve `srcDoc` özniteliği,
+- `innerHTML`, `outerHTML` ve `srcdoc` ataması. Köşeli parantezli yazım da buna dahildir. Örneğin `el["innerHTML"] = x` reddedilir.
+- ilk değeri `srcdoc` olan `setAttribute` çağrısı,
+- `insertAdjacentHTML`, `createContextualFragment` ve `parseFromString` çağrısı,
+- `document.write` ve `document.writeln` çağrısı.
+
+Kuralın bir sınırı vardır. Kural yalnız söz dizimine bakar. Bu yüzden dolaylı yazımı tam yakalayamaz. Örneğin `Object.assign(el, { innerHTML: x })` kuraldan geçer. Adı değişkende duran yazım da kuraldan geçer. Trusted Types bu yazımları tarayıcıda çalışırken raporlar. Trusted Types, HTML yazımını bir güvenlik ilkesinden geçiren tarayıcı özelliğidir.
+
 **GV-3 (ZORUNLU).** Bağlantı türünü ve hedefini izin listesiyle doğrulayın. İç yönlendirmede aynı kökeni doğrulayın.
 
 **GV-4 (ZORUNLU).** Tarayıcı deposuna oturum belirteci ve gizli veri yazmayın. Kalıcı depoya yalnız gereken alanı yazın.
