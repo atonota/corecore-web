@@ -133,6 +133,7 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
     // Değer bir addan gelirse satır geçer. Adın değerini tema ve değişken testleri denetler.
     expect(inlineRadiusViolations('const t = { borderRadius: radiusStep.control };')).toEqual([]);
     expect(inlineRadiusViolations('interface P { borderRadius: number }')).toEqual([]);
+    expect(inlineRadiusViolations('/** Örnek: borderRadius: 10 */\n// borderRadius: 10\n')).toEqual([]);
   });
 
   it.each([

@@ -114,6 +114,20 @@ test.describe('temel kapılar', () => {
     expect(await page.locator('select').count()).toBe(0);
   });
 
+  test('açılır kutu 9 px köşe alır, kapalı alan 5 px kalır (radius.md, AJA-2911)', async ({
+    page,
+  }) => {
+    const root = page.getByTestId('select-md');
+    await root.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    const box = (await root.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + 1);
+    const popup = page.locator('.ant-select-dropdown');
+    await expect(popup).toBeVisible();
+    await expect(popup).toHaveCSS('border-radius', '9px');
+    await expect(root.locator('.ant-select-selector')).toHaveCSS('border-radius', '5px');
+    await expect(page.locator('.ant-select-item-option').first()).toHaveCSS('border-radius', '5px');
+  });
+
   test('dropdown ve select listesi tarayıcı yerel select değildir', async ({ page }) => {
     expect(await page.locator('select').count()).toBe(0);
   });

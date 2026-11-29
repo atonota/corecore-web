@@ -5,6 +5,7 @@
  */
 import { readCspNonce } from './csp-nonce';
 import { dropdownAnimation, duration, easing, instantMs } from './motion';
+import { popupRadiusSelectors, radiusCssVariables } from './radius';
 import type { ThemeMode } from './source';
 import {
   danger,
@@ -124,6 +125,7 @@ export function rootVariables(): Record<string, string> {
     '--danger-bg-active': danger.light.backgroundActive,
     '--radius': px(radius.control),
     '--card-radius': px(radius.card),
+    ...radiusCssVariables,
     '--hit-expand': String(hitArea.expand),
     '--hit-min-target': px(hitArea.minTarget),
     '--hit-target': px(hitTarget.fine),
@@ -301,6 +303,11 @@ function focusCss(): string {
   ].join('\n');
 }
 
+/** antd açılır kutusu 9 px köşe alır. Kontrolün kendisi 5 px kalır (radius.md 5.3). */
+function popupRadiusCss(): string {
+  return `${Object.values(popupRadiusSelectors).join(', ')} { border-radius: var(--r-menu); }`;
+}
+
 /**
  * Dropdown açılış hareketi (kaynak: dropdown.animation). Controls işi bu adı kullanır.
  * Eğri varsayılan eğridir, süre kısa dropdown süresidir (AJA-997). Eğilme yoktur.
@@ -361,6 +368,7 @@ export function buildDesignCss(): string {
     focusCss(),
     hitArea.css,
     hitTargetCss(),
+    popupRadiusCss(),
     dropdownMotionCss(),
     reducedMotionCss(),
   ].join('\n\n');

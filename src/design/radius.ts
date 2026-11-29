@@ -33,24 +33,72 @@ function splitTopLevel(value: string): string[] {
   return parts;
 }
 
-/** Kapsül biçimi: `50%` ya da yüksekliğin yarısı, örneğin `calc(var(--tag-h) / 2)`. */
+/**
+ * Kapsül biçimi: `50%` ya da bir yükseklik tokenının yarısı, örneğin `calc(var(--tag-h) / 2)`.
+ * Yükseklik tokenının adında `h` ya da `height` parçası bulunur. Örnek: `--btn-h-sm`.
+ * Sabit sayının yarısı kapsül sayılmaz. Örneğin `calc(20px / 2)` reddedilir.
+ */
 function isCapsule(part: string): boolean {
-  return part === '50%' || /^calc\(.+\/\s*2\)$/.test(part);
+  return part === '50%' || /^calc\(var\(--(?:\w+-)*(?:h|height)(?:-\w+)*\)\s*\/\s*2\)$/.test(part);
 }
+
+const STEP_NAMES = 'none|micro|control|ring|menu|surface|surface-lg|panel|shell-sm|shell';
+/** Köşe tokenı: adında `radius` geçen değişken ya da basamak değişkeni (`--r-menu` gibi). */
+const RADIUS_VAR = new RegExp(`^var\\(--(?:[\\w-]*radius[\\w-]*|r-(?:${STEP_NAMES}))\\)$`);
 
 /**
  * Bir CSS `border-radius` değerindeki izinsiz parçaları döndürür.
  * Boş dizi değerin yönergeye uyduğunu gösterir.
- * Köşe tokenı (`var(--…radius…)`) kabul edilir. Tokenın değerini ayrı test denetler.
+ * Köşe tokenı kabul edilir. Tokenın değerini ayrı test denetler.
  */
 export function radiusViolations(value: string): string[] {
   const clean = value.replace(/!important/g, '').trim();
   return splitTopLevel(clean).filter((part) => {
     if (part === '0' || isCapsule(part)) return false;
-    if (/^var\(--[\w-]*radius[\w-]*\)$/.test(part)) return false;
+    if (RADIUS_VAR.test(part)) return false;
     const px = /^(\d+(?:\.\d+)?)px$/.exec(part);
     return !(px && isLadderRadius(Number(px[1])));
   });
+}
+
+/**
+ * Bir stil dosyasındaki izinsiz köşe bildirimlerini döndürür.
+ * İki yazım taranır: `border-radius` ailesi ve köşe değişkeni tanımı.
+ * Köşe değişkeninin adında `radius` geçer ya da ad `--r-` ile başlar. Örnek: `--foo-radius: 10px`.
+ */
+export function cssRadiusViolations(css: string): string[] {
+  const clean = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const declaration = /(--[\w-]+|\bborder(?:-[a-z]+)*-radius)\s*:\s*([^;{}]+)/g;
+  return [...clean.matchAll(declaration)].flatMap((m) => {
+    const name = m[1] ?? '';
+    const value = (m[2] ?? '').trim();
+    if (name.startsWith('--') && !/radius/.test(name) && !name.startsWith('--r-')) return [];
+    return radiusViolations(value).length > 0 ? [`${name}: ${value}`] : [];
+  });
+}
+
+/**
+ * Bir TS ya da TSX kaynağındaki izinsiz satır içi köşe değerlerini döndürür.
+ * Yalnız yazılı değer taranır: sayı ya da metin. Örnek: `style={{ borderRadius: 10 }}`.
+ * Değer bir addan gelirse satır geçer. Adın değerini tema ve değişken testleri denetler.
+ */
+export function inlineRadiusViolations(source: string): string[] {
+  const literal = String.raw`(-?\d+(?:\.\d+)?|(['"\`])[^'"\`\n]*\3)`;
+  const property = new RegExp(String.raw`\b(border\w*Radius\w*)\s*:\s*${literal}`, 'g');
+  const variable = new RegExp(String.raw`(['"]--(?:[\w-]*radius[\w-]*|r-[\w-]+)['"])\s*:\s*${literal}`, 'g');
+  // Yorumlar taranmaz: blok yorumu ve satır başındaki `//` yorumu.
+  const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  return [property, variable].flatMap((pattern) =>
+    [...code.matchAll(pattern)].flatMap((m) => {
+      const raw = m[2] ?? '';
+      const quoted = m[3] !== undefined;
+      const text = quoted ? raw.slice(1, -1) : raw;
+      // Şablon metnindeki `${…}` bir addan gelir. O değeri değişken testleri denetler.
+      if (quoted && text.includes('${')) return [];
+      const ok = quoted ? radiusViolations(text).length === 0 : isLadderRadius(Number(text));
+      return ok ? [] : [`${m[1]}: ${raw}`];
+    }),
+  );
 }
 
 const [none, micro, control, ring, menu, surface, surfaceLg, panel, shellSm, shell] =
@@ -70,9 +118,23 @@ export const radiusStep = {
   shell,
 } as const;
 
+/** Basamak CSS değişkenleri (radius.md 7.1). Stil dosyaları köşeyi bu adlarla alır. */
+export const radiusCssVariables = {
+  '--r-none': `${none}px`,
+  '--r-micro': `${micro}px`,
+  '--r-control': `${control}px`,
+  '--r-ring': `${ring}px`,
+  '--r-menu': `${menu}px`,
+  '--r-surface': `${surface}px`,
+  '--r-surface-lg': `${surfaceLg}px`,
+  '--r-panel': `${panel}px`,
+  '--r-shell-sm': `${shellSm}px`,
+  '--r-shell': `${shell}px`,
+} as const;
+
 /**
  * Global antd köşe tokenları (radius.md 7.3).
- * `borderRadiusLG` açılır listeyi çizer: 5 + 4 px iç boşluk = 9.
+ * `borderRadiusLG` açılır menüyü çizer: 5 + 4 px iç boşluk = 9.
  */
 export const radiusGlobalTokens = {
   borderRadiusXS: micro,
@@ -82,7 +144,10 @@ export const radiusGlobalTokens = {
   borderRadiusOuter: control,
 } as const;
 
-/** Kontrol köşesi her boyutta 5 px kalır (Kural 1). */
+/**
+ * Kontrol köşesi her boyutta 5 px kalır (Kural 1).
+ * antd bu bileşenlerde `size="large"` iken `borderRadiusLG` tokenını okur.
+ */
 const anchorAllSizes = {
   borderRadius: control,
   borderRadiusSM: control,
@@ -99,6 +164,11 @@ export function radiusComponentTokens(cardRadius: number) {
     DatePicker: anchorAllSizes,
     Cascader: anchorAllSizes,
     Mentions: anchorAllSizes,
+    Radio: anchorAllSizes,
+    Pagination: anchorAllSizes,
+    ColorPicker: anchorAllSizes,
+    // Space.Compact eki tek kontrol gibi davranır (Kural 10).
+    Space: anchorAllSizes,
     Segmented: { borderRadius: ring, borderRadiusSM: control, borderRadiusLG: ring },
     Popover: { borderRadiusLG: surfaceLg },
     Card: { borderRadiusLG: cardRadius },
@@ -107,6 +177,20 @@ export function radiusComponentTokens(cardRadius: number) {
     Message: { borderRadiusLG: surfaceLg },
   } as const;
 }
+
+/**
+ * antd açılır kutularının seçicileri.
+ * antd bu kutuda da bileşenin `borderRadiusLG` tokenını okur. Kontrol 5 px'e sabitlenince kutu da 5 px olur.
+ * Bu yüzden kutunun köşesi ayrı verilir: 9 px (radius.md 5.3, 5 + 4 px iç boşluk).
+ * Projenin kendi bitişik açılır kutusu (`.atonota-control-popup`) dışarıda kalır.
+ * O kutunun iç boşluğu yoktur ve kaynak karara göre 5 px köşe alır.
+ */
+export const popupRadiusSelectors = {
+  Select: '.ant-select-dropdown:not(.atonota-control-popup)',
+  Cascader: '.ant-cascader-dropdown:not(.atonota-control-popup)',
+  Mentions: '.ant-mentions-dropdown.ant-mentions-dropdown',
+  DatePicker: '.ant-picker-dropdown.ant-picker-dropdown .ant-picker-panel-container',
+} as const;
 
 type Components = NonNullable<ThemeConfig['components']>;
 
