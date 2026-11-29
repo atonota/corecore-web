@@ -117,6 +117,19 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
     ).toEqual([]);
   });
 
+  it('CSS metnindeki yorum işareti yorum açmaz, metin bildirim sayılmaz', () => {
+    expect(
+      cssRadiusViolations('.a::before { content: "/*"; } .b { border-radius: 10px; } .c::after { content: "*/"; }'),
+    ).toEqual(['border-radius: 10px']);
+    expect(
+      cssRadiusViolations(".a::before { content: '/*'; } .b { border-radius: 10px; } .c::after { content: '*/'; }"),
+    ).toEqual(['border-radius: 10px']);
+    expect(cssRadiusViolations('.a::before { content: "border-radius: 10px"; }')).toEqual([]);
+    expect(cssRadiusViolations('.a::before { content: "a\\"b"; } .b { border-radius: 10px; }')).toEqual([
+      'border-radius: 10px',
+    ]);
+  });
+
   it('TSX içindeki satır içi köşe değeri de denetlenir', () => {
     expect(inlineRadiusViolations('<div style={{ borderRadius: 10 }} />')).toEqual(['borderRadius: 10']);
     expect(inlineRadiusViolations("const s = { borderRadius: '10px' };")).toEqual([
