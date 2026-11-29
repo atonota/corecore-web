@@ -1,5 +1,5 @@
 {
-  "_aciklama": "Gömülü metin kapısının geçici izinleri (AJA-1365). Her kayıt bir dosya yolu, sahip alan ve neden içerir. Dosya kataloğa taşınınca kayıt silinir. Liste yalnız kısalır.",
+  "_aciklama": "Gömülü metin kapısının geçici izinleri (AJA-1365). Her kayıt bir dosya yolu, sahip alan ve neden içerir. Dosya kataloğa taşınınca kayıt silinir. Liste yalnız kısalır. Kapının taramadığı yerde metni olan dosya `kapsamDisi` listesine yazılır.",
   "izinler": [
     {
       "dosya": "src/ai/studio/AiStudio.tsx",
@@ -145,6 +145,13 @@
       "dosya": "src/views/collection/views/TimesheetView.tsx",
       "sahip": "views-collection",
       "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
+    }
+  ],
+  "kapsamDisi": [
+    {
+      "dosya": "src/ai/studio/content.tsx",
+      "sahip": "ai-studio",
+      "neden": "Metinler dosya düzeyindeki nesnededir, kapı bu nesneyi taramaz. Metinler ayrı işte kataloğa taşınacak (AJA-2951)."
     }
   ]
 }

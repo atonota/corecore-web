@@ -51,7 +51,7 @@ function ActionDropdown({
   items,
   style = 'classic',
   selectedKey,
-  searchLabel = 'Menüde ara',
+  searchLabel,
   onSelect,
   menuLabel,
   onAction,
@@ -226,7 +226,7 @@ function ActionDropdown({
           <div id={`${popupId}-surface`} onKeyDown={handlePopupKey}>
             {style === 'searchable' && (
               <Input
-                aria-label={searchLabel}
+                aria-label={searchLabel ?? m('controls.dropdown.searchLabel')}
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
               />

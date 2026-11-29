@@ -14,7 +14,12 @@
  * - Öznitelik içindeki nesnenin metin alanı: `options={[{ label: 'Seçenek' }]}`.
  * Harf içermeyen metin sayılmaz. Örnek: `·`, `/`, `—`. HTML varlığı da harf sayılmaz: `&nbsp;`.
  *
- * Kapı, öznitelik dışında tanımlanan nesneyi görmez. Örnek: `const options = [{ label: 'Ad' }]`.
+ * Kapı üç yeri taramaz:
+ * - Parametrenin varsayılan değeri. Örnek: `function A({ label = 'Ara' })`.
+ * - Öznitelik dışında tanımlanan nesne. Örnek: `const options = [{ label: 'Ad' }]`.
+ * - Geri çağrının döndürdüğü metin. Örnek: `render={() => 'Metin'}`.
+ * Böyle metni olduğu bilinen dosya izin dosyasının `kapsamDisi` listesine yazılır. Her kayıt
+ * dosya yolu, sahip ve en az 10 karakterlik neden ister. Dosya silinince kayıt da silinir.
  *
  * Test, örnek veri ve e2e dosyaları taranmaz. `preview` ve `harness` klasörü yalnız deneme
  * sayfasıysa taranmaz. Deneme sayfası klasöründe `index.html` dosyası bulunur.
@@ -263,13 +268,42 @@ export function readAllowList(root) {
   return JSON.parse(readFileSync(path, 'utf8')).izinler ?? [];
 }
 
-/** Kapının sonucu: izinsiz metinler ve gereksiz kalan izin kayıtları. */
+/**
+ * Kapsam dışı listesi. Kapının taramadığı yerde metni olduğu bilinen dosyalar buraya yazılır.
+ * Her kayıt `{ dosya, sahip, neden }` biçimindedir. Kapı bu dosyalar için "metin kalmadı" demez.
+ */
+export function readOutOfScope(root) {
+  const path = join(root, ALLOW_FILE);
+  if (!existsSync(path)) return [];
+  return JSON.parse(readFileSync(path, 'utf8')).kapsamDisi ?? [];
+}
+
+/** Kapsam dışı kaydının eksikleri. Dönüş: `{ kind: 'list', file, text }` listesi. */
+function outOfScopeProblems(root, entries) {
+  return entries.flatMap((entry) => {
+    const file = String(entry.dosya ?? '');
+    const problems = [];
+    if (!file || !existsSync(join(root, file)))
+      problems.push('kapsam dışı kaydının dosyası yok. Kaydı silin');
+    if (!String(entry.sahip ?? '').trim()) problems.push('kapsam dışı kaydı sahip ister');
+    if (String(entry.neden ?? '').trim().length < ALLOW_MIN_REASON)
+      problems.push(`kapsam dışı kaydı en az ${ALLOW_MIN_REASON} karakterlik neden ister`);
+    return problems.map((text) => ({ kind: 'list', file: file || ALLOW_FILE, text }));
+  });
+}
+
+/** Kapının sonucu: izinsiz metinler, bozuk kayıtlar ve gereksiz kalan izin kayıtları. */
 export function checkEmbeddedText(root) {
   const allowed = new Set(readAllowList(root).map((entry) => entry.dosya));
+  const outOfScope = readOutOfScope(root);
+  const known = new Set([...allowed, ...outOfScope.map((entry) => entry.dosya)]);
   const hits = scanEmbeddedText(root);
   const withText = new Set(hits.filter((hit) => hit.kind !== 'comment').map((hit) => hit.file));
   return {
-    violations: hits.filter((hit) => hit.kind === 'comment' || !allowed.has(hit.file)),
+    violations: [
+      ...hits.filter((hit) => hit.kind === 'comment' || !known.has(hit.file)),
+      ...outOfScopeProblems(root, outOfScope),
+    ],
     stale: [...allowed].filter((file) => !withText.has(file)),
   };
 }
@@ -289,15 +323,17 @@ if (isMain()) {
   const { violations, stale } = checkEmbeddedText(root);
   for (const hit of violations)
     console.error(
-      hit.kind === 'comment'
-        ? `${hit.file}:${hit.line}: ${hit.text}.`
-        : `${hit.file}:${hit.line}: gömülü metin "${hit.text}". Metni kataloğa taşıyın.`,
+      hit.kind === 'list'
+        ? `${hit.file}: ${hit.text}.`
+        : hit.kind === 'comment'
+          ? `${hit.file}:${hit.line}: ${hit.text}.`
+          : `${hit.file}:${hit.line}: gömülü metin "${hit.text}". Metni kataloğa taşıyın.`,
     );
   for (const file of stale)
     console.error(`${file}: gömülü metin kalmadı. Dosyayı ${ALLOW_FILE} listesinden çıkarın.`);
   if (violations.length || stale.length) {
     console.error(
-      `Gömülü metin kapısı başarısız: ${violations.length} metin, ${stale.length} gereksiz izin.`,
+      `Gömülü metin kapısı başarısız: ${violations.length} bulgu, ${stale.length} gereksiz izin.`,
     );
     process.exit(1);
   }

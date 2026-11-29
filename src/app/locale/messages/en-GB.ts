@@ -6,6 +6,9 @@
  */
 export const enGB = {
   'controls.dropdown.noResults': 'No results.',
+  'controls.dropdown.searchLabel': 'Search the menu',
+  'controls.switch.status.off': 'Off',
+  'controls.switch.status.on': 'On',
   'genui.choices.label': 'Suggestions',
   'genui.json.unknownBlock': 'This block was not recognised. Showing the raw data.',
   'genui.kpis.label': 'Indicators',

@@ -20,6 +20,7 @@ import type {
 import { forwardRef } from 'react';
 import type { CSSProperties, ForwardedRef, ReactElement, ReactNode, RefAttributes } from 'react';
 
+import { useMessage } from '@/app/locale';
 import { designSource, primary } from '@/design';
 
 import './controls.css';
@@ -165,11 +166,6 @@ export const Radio = Object.assign(RadioControl, { Button: RadioButton, Group: R
 
 type SwitchRef = HTMLButtonElement;
 
-/** Source `choice.switch.showText`: the track shows its state. Callers may pass their own text. */
-const switchText = choice.switch.showText
-  ? { checkedChildren: 'Açık', unCheckedChildren: 'Kapalı' }
-  : {};
-
 /**
  * The checked track is the solid primary color in both themes, so its text uses the light
  * primary text (black 85 %, source `primary.light`). The unchecked text is set in controls.css.
@@ -185,6 +181,14 @@ const switchTheme: ThemeConfig = {
  * `choice.switch.squared`: the track uses the control radius (`.atonota-switch-squared`).
  */
 export const Switch = forwardRef<SwitchRef, SwitchProps>(function Switch(props, ref) {
+  const m = useMessage();
+  // Source `choice.switch.showText`: the track shows its state. Callers may pass their own text.
+  const switchText = choice.switch.showText
+    ? {
+        checkedChildren: m('controls.switch.status.on'),
+        unCheckedChildren: m('controls.switch.status.off'),
+      }
+    : {};
   return (
     <Themed name="switch">
       <ConfigProvider theme={switchTheme}>

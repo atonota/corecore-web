@@ -7,6 +7,9 @@ import type { MessageKey } from './en-GB';
  */
 export const tr: Catalog<MessageKey> = {
   'controls.dropdown.noResults': 'Sonuç yok.',
+  'controls.dropdown.searchLabel': 'Menüde ara',
+  'controls.switch.status.off': 'Kapalı',
+  'controls.switch.status.on': 'Açık',
   'genui.choices.label': 'Öneriler',
   'genui.json.unknownBlock': 'Bu blok tanınmadı. Ham veri gösteriliyor.',
   'genui.kpis.label': 'Göstergeler',
