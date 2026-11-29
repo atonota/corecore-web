@@ -162,7 +162,9 @@ function render(locale: string, parts: Part[], values: MessageValues, count?: nu
       const value = values[part.name];
       out += value === undefined ? `{${part.name}}` : String(value);
     } else {
-      const value = Number(values[part.name]);
+      // Boş metin sayı değildir. `Number('')` sıfır verir ve `=0` biçimini seçerdi.
+      const raw = values[part.name];
+      const value = typeof raw === 'string' && raw.trim() === '' ? Number.NaN : Number(raw);
       if (!Number.isFinite(value)) {
         out += `{${part.name}}`;
         continue;
@@ -191,6 +193,10 @@ export type Catalog<K extends string> = Readonly<Partial<Record<K, string>>>;
 /**
  * Katalog takımından çevirici kurar. İleti önce istenen dilde aranır.
  * Çeviri eksikse kaynak katalogdaki metin görünür. Anahtar hiç yoksa anahtarın kendisi görünür.
+ *
+ * Bozuk ileti ekranı düşürmez. Çeviri çözülemezse kaynak metin görünür. Kaynak metin de
+ * çözülemezse anahtar görünür. Katalog testi bozuk iletiyi derlemeden önce yakalar (catalog.test.ts).
+ * `formatMessage` ise hata vermeyi sürdürür.
  */
 export function createTranslator<K extends string>(options: {
   source: string;
@@ -198,9 +204,18 @@ export function createTranslator<K extends string>(options: {
 }): (locale: string, key: K, values?: MessageValues) => string {
   const { source, catalogs } = options;
   return (locale, key, values = {}) => {
-    const own = catalogs[locale]?.[key];
-    const message = own ?? catalogs[source]?.[key];
-    if (message === undefined) return key;
-    return formatMessage(own === undefined ? source : locale, message, values);
+    const candidates: [string, string | undefined][] = [
+      [locale, catalogs[locale]?.[key]],
+      [source, catalogs[source]?.[key]],
+    ];
+    for (const [language, message] of candidates) {
+      if (message === undefined) continue;
+      try {
+        return formatMessage(language, message, values);
+      } catch (error) {
+        if (!(error instanceof MessageFormatError)) throw error;
+      }
+    }
+    return key;
   };
 }
