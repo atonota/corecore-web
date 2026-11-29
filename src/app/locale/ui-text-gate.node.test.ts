@@ -10,6 +10,7 @@ import {
   checkEmbeddedText,
   findEmbeddedText,
   readAllowList,
+  readOutOfScope,
   scanEmbeddedText,
 } from '../../../scripts/ui-text-gate.mjs';
 
@@ -30,7 +31,11 @@ afterEach(() => {
   for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-function project(files: Record<string, string>, allow: string[] = []): string {
+function project(
+  files: Record<string, string>,
+  allow: string[] = [],
+  unseen: { dosya: string; sahip?: string; neden?: string }[] = [],
+): string {
   const dir = mkdtempSync(join(tmpdir(), 'ui-text-gate-'));
   temps.push(dir);
   for (const [path, text] of Object.entries(files)) {
@@ -42,6 +47,7 @@ function project(files: Record<string, string>, allow: string[] = []): string {
     join(dir, 'scripts', 'ui-text-gate.allow.json'),
     JSON.stringify({
       izinler: allow.map((dosya) => ({ dosya, sahip: 'test', neden: 'test kaydı' })),
+      kapsamDisi: unseen,
     }),
   );
   return dir;
@@ -240,6 +246,49 @@ describe('gömülü metin kapısı', () => {
       const result = runGate(dir);
       expect(result.code).not.toBe(0);
       expect(result.output).toContain('src/old/Clean.tsx');
+    },
+    SPAWN_TIMEOUT,
+  );
+
+  it(
+    'kapının görmediği metni taşıyan dosya kapsam dışı listesinde durabilir',
+    () => {
+      const dir = project(
+        { 'src/old/content.tsx': "export const ITEMS = [{ label: 'Rapor' }];\n" },
+        [],
+        [{ dosya: 'src/old/content.tsx', sahip: 'test', neden: 'Metinler ayrı işte taşınacak.' }],
+      );
+      expect(runGate(dir).code).toBe(0);
+    },
+    SPAWN_TIMEOUT,
+  );
+
+  it(
+    'kapsam dışı kaydı var olan dosyayı, sahibi ve nedeni ister',
+    () => {
+      const file = { 'src/old/content.tsx': "export const ITEMS = [{ label: 'Rapor' }];\n" };
+      const missing = runGate(
+        project(
+          file,
+          [],
+          [{ dosya: 'src/old/Gone.tsx', sahip: 'test', neden: 'Metinler ayrı işte.' }],
+        ),
+      );
+      expect(missing.code).not.toBe(0);
+      expect(missing.output).toContain('src/old/Gone.tsx');
+      const noReason = runGate(
+        project(file, [], [{ dosya: 'src/old/content.tsx', sahip: 'test' }]),
+      );
+      expect(noReason.code).not.toBe(0);
+      expect(noReason.output).toContain('src/old/content.tsx');
+      const noOwner = runGate(
+        project(
+          file,
+          [],
+          [{ dosya: 'src/old/content.tsx', neden: 'Metinler ayrı işte taşınacak.' }],
+        ),
+      );
+      expect(noOwner.code).not.toBe(0);
     },
     SPAWN_TIMEOUT,
   );
@@ -483,6 +532,22 @@ describe('depodaki durum', () => {
       'src/genui/blocks/ChoicesView.tsx',
     ])
       expect(allowed).not.toContain(file);
+  });
+
+  it('AI Studio içerik dosyası kapsam dışı listesindedir ve nedeni yazılıdır', () => {
+    const entry = readOutOfScope(ROOT).find(
+      (item: { dosya: string }) => item.dosya === 'src/ai/studio/content.tsx',
+    );
+    expect(entry?.sahip).toBeTruthy();
+    expect(entry?.neden.length).toBeGreaterThanOrEqual(10);
+  });
+
+  it('metni kataloğa taşınan kontrol dosyaları hiçbir listede değildir', () => {
+    const listed = [...readAllowList(ROOT), ...readOutOfScope(ROOT)].map(
+      (entry: { dosya: string }) => entry.dosya,
+    );
+    expect(listed).not.toContain('src/components/controls/Dropdown.tsx');
+    expect(listed).not.toContain('src/components/controls/ChoiceControls.tsx');
   });
 
   it('derleme komutları kapıyı önce çalıştırır', () => {

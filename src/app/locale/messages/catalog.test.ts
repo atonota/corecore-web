@@ -37,6 +37,9 @@ describe('ürün kataloğu', () => {
 describe('taşınan Türkçe metinler aynen kalır', () => {
   it.each([
     ['controls.dropdown.noResults', {}, 'Sonuç yok.'],
+    ['controls.dropdown.searchLabel', {}, 'Menüde ara'],
+    ['controls.switch.status.on', {}, 'Açık'],
+    ['controls.switch.status.off', {}, 'Kapalı'],
     ['genui.json.unknownBlock', {}, 'Bu blok tanınmadı. Ham veri gösteriliyor.'],
     ['genui.kpis.label', {}, 'Göstergeler'],
     ['genui.source.title', {}, 'Kaynak'],
@@ -45,6 +48,12 @@ describe('taşınan Türkçe metinler aynen kalır', () => {
     ['genui.table.rowCount', { count: 1 }, '1 satır'],
   ] as const)('%s', (key, values, text) => {
     expect(translate('tr', key, values)).toBe(text);
+  });
+
+  it('kontrol metinlerinin İngilizce karşılığı vardır', () => {
+    expect(translate('en', 'controls.dropdown.searchLabel')).toBe('Search the menu');
+    expect(translate('en', 'controls.switch.status.on')).toBe('On');
+    expect(translate('en', 'controls.switch.status.off')).toBe('Off');
   });
 
   it('İngilizce satır sayısı tekil ve çoğulu ayırır', () => {
