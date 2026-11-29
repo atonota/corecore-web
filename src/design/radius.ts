@@ -67,7 +67,7 @@ export function radiusViolations(value: string): string[] {
  * Köşe değişkeninin adında `radius` geçer ya da ad `--r-` ile başlar. Örnek: `--foo-radius: 10px`.
  */
 export function cssRadiusViolations(css: string): string[] {
-  const clean = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const clean = stripCssCommentsAndStrings(css);
   const declaration = /(--[\w-]+|\bborder(?:-[a-z]+)*-radius)\s*:\s*([^;{}]+)/g;
   return [...clean.matchAll(declaration)].flatMap((m) => {
     const name = m[1] ?? '';
@@ -75,6 +75,33 @@ export function cssRadiusViolations(css: string): string[] {
     if (name.startsWith('--') && !/radius/.test(name) && !name.startsWith('--r-')) return [];
     return radiusViolations(value).length > 0 ? [`${name}: ${value}`] : [];
   });
+}
+
+/**
+ * Bir CSS kaynağındaki yorumları siler ve metinlerin içini boşaltır.
+ * Tırnak içindeki `/*` yorum açmaz. Örnek: `content: "/*"`.
+ * Metnin içi bildirim sayılmaz. Örnek: `content: "border-radius: 10px"`.
+ * Tırnaklar yerinde kalır. Böylece bildirimin sınırları bozulmaz.
+ */
+function stripCssCommentsAndStrings(css: string): string {
+  let out = '';
+  let i = 0;
+  while (i < css.length) {
+    const ch = css[i] ?? '';
+    if (css.startsWith('/*', i)) {
+      const end = css.indexOf('*/', i + 2);
+      i = end === -1 ? css.length : end + 2;
+    } else if (ch === '"' || ch === "'") {
+      let j = i + 1;
+      while (j < css.length && css[j] !== ch && css[j] !== '\n') j += css[j] === '\\' ? 2 : 1;
+      out += ch + ch;
+      i = css[j] === '\n' ? j : j + 1;
+    } else {
+      out += ch;
+      i += 1;
+    }
+  }
+  return out;
 }
 
 /**
