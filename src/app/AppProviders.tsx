@@ -9,7 +9,8 @@ import { startFocusMode } from '@/engines/focus-mode';
 import { startHitAreaEngine } from '@/engines/hit-area';
 
 import { LanguageProvider, useLocaleBundle, type SiteFormatting } from './locale';
-import { ThemeModeProvider, useThemeMode, type ThemeModeChoice } from './theme-mode';
+import { ThemeModeProvider } from './ThemeModeProvider';
+import { useThemeMode, type ThemeModeChoice } from './theme-mode';
 import { usePrefersReducedMotion } from './use-reduced-motion';
 
 /** Body background and text colour come from antd tokens; the page root follows the theme too. */

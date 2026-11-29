@@ -482,7 +482,7 @@ html[data-focus-mode='keyboard'] .ai-scope .ant-btn.ant-btn:focus-visible {
  * Reply text on a narrow phone (AJA-1782). Prose wraps between words.
  * Only a long link may break anywhere. Code keeps its lines and scrolls in its own box.
  */
-.ai-link {
+a.ai-link {
   overflow-wrap: anywhere;
 }
 

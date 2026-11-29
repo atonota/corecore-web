@@ -10,6 +10,7 @@ import { devBackendPlugin, devBackendProxy, readDevBackend } from './vite/dev-ba
 import { e2eEnvPlugin } from './vite/e2e-env.ts';
 import { mockWorkerPlugin } from './vite/mock-worker-plugin.ts';
 import { runtimeDesignSource } from './vite/runtime-design-source.ts';
+import { SECURITY_HEADERS } from './vite/security-headers.ts';
 
 /**
  * e2e build (`vite build --mode e2e`): each feature's standalone harness pages are bundled too.
@@ -87,12 +88,14 @@ export default defineConfig(({ mode }) => {
       host: '127.0.0.1',
       port: 5173,
       strictPort: true,
+      headers: { ...SECURITY_HEADERS },
       ...(backend ? { proxy: devBackendProxy(backend) } : {}),
     },
     preview: {
       host: '127.0.0.1',
       port: 4173,
       strictPort: true,
+      headers: { ...SECURITY_HEADERS },
     },
     test: {
       environment: 'jsdom',

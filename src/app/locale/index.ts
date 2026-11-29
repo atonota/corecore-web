@@ -12,14 +12,16 @@ export {
   type Formatter,
   type SiteFormatting,
 } from './format';
+export { LanguageProvider } from './LanguageProvider';
 export {
-  LanguageProvider,
   useFormat,
   useLanguage,
   useLocaleBundle,
   useSetFormatting,
   useSetLanguage,
-} from './LanguageProvider';
+} from './language-context';
+export { capitalizeCode, codeMatches, foldCode } from './code';
+export { compareText, foldText, textMatches } from './text';
 export {
   distanceUnit,
   readBootLocale,
