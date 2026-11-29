@@ -11,6 +11,7 @@ import {
   inlineRadiusViolations,
   popupRadiusSelectors,
   radiusLadder,
+  segmentedLargeInnerSelectors,
   radiusViolations,
 } from './radius';
 
@@ -136,6 +137,23 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
     expect(inlineRadiusViolations('/** Örnek: borderRadius: 10 */\n// borderRadius: 10\n')).toEqual([]);
   });
 
+  it('tırnak içindeki `/*` yorum açmaz, sonraki kod denetlenir', () => {
+    const tail = '\nconst s = { borderRadius: 10 };\n/* son */\n';
+    expect(inlineRadiusViolations(`const a = { accept: 'image/*' };${tail}`)).toEqual(['borderRadius: 10']);
+    expect(inlineRadiusViolations(`const a = { accept: "image/*" };${tail}`)).toEqual(['borderRadius: 10']);
+    expect(inlineRadiusViolations(`const a = \`image/*\`;${tail}`)).toEqual(['borderRadius: 10']);
+    // Satır yorumundaki `/*` de yorum açmaz.
+    expect(inlineRadiusViolations(`// örnek: image/*${tail}`)).toEqual(['borderRadius: 10']);
+    // Yorumun içindeki tırnak metin açmaz. Yorum yine silinir.
+    expect(inlineRadiusViolations("/* don't: borderRadius: 10 */\nconst s = { borderRadius: 4 };")).toEqual([
+      'borderRadius: 4',
+    ]);
+    // Metnin içindeki `/*` ve `*/` çifti de yorum sayılmaz.
+    expect(inlineRadiusViolations("const u = 'a/*b*/c'; const s = { borderRadius: 10 };")).toEqual([
+      'borderRadius: 10',
+    ]);
+  });
+
   it.each([
     ['control-size-config.json', designSource],
     ['design-system.json', designSystem],
@@ -214,5 +232,36 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
     expect(rootVariables()['--r-menu']).toBe('9px');
     // Projenin kendi bitişik açılır kutusu bu kuralın dışındadır. O kutu kaynak karara göre 5 px alır.
     expect(popupRadiusSelectors.Select).toContain(':not(.atonota-control-popup)');
+  });
+
+  it('büyük Segmented kontrolünde kap 7 px, iç öğe 5 px olur', () => {
+    // antd 5.29.3: kap `borderRadius`, büyük kap `borderRadiusLG`, büyük iç öğe ve gösterge `borderRadius` okur.
+    // Tek token iki değeri taşıyamaz. Bu yüzden büyük iç öğenin köşesi ayrı kuralla verilir.
+    expect(buildAntdTheme('light').components?.Segmented).toMatchObject({
+      borderRadius: 7,
+      borderRadiusSM: 5,
+      borderRadiusLG: 7,
+    });
+    const rules = buildDesignCss()
+      .split('\n')
+      .filter((line) => line.includes('.ant-segmented-lg') && line.includes('border-radius'));
+    expect(rules).toEqual([`${segmentedLargeInnerSelectors.join(', ')} { border-radius: var(--r-control); }`]);
+    expect(rootVariables()['--r-control']).toBe('5px');
+    expect(segmentedLargeInnerSelectors).toHaveLength(2);
+    for (const selector of segmentedLargeInnerSelectors) {
+      // antd kuralı üç sınıf taşır. Bu kural dört sınıfla onu geçer. Yuvarlak biçim kapsül kalır.
+      expect(selector).toMatch(
+        /^\.ant-segmented\.ant-segmented-lg:not\(\.ant-segmented-shape-round\) \.ant-segmented-(item|thumb)$/,
+      );
+    }
+  });
+
+  it('TypeScript içinde üretilen tasarım CSS\'i köşe denetiminden geçer', () => {
+    const css = buildDesignCss();
+    // Denetim boş metinde de geçer. Bu yüzden köşe bildirimlerinin varlığı ayrıca sayılır.
+    expect((css.match(/border-radius\s*:/g) ?? []).length).toBeGreaterThanOrEqual(1);
+    expect((css.match(/--r-[\w-]+\s*:/g) ?? []).length).toBe(10);
+    expect(cssRadiusViolations(css)).toEqual([]);
+    expect(cssRadiusViolations(`${css}\n.x { border-radius: 10px; }`)).toEqual(['border-radius: 10px']);
   });
 });

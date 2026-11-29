@@ -15,6 +15,9 @@ function files(dir: string, keep: (name: string) => boolean): string[] {
   });
 }
 
+const isSource = (name: string) =>
+  /\.tsx?$/.test(name) && !/\.(test|spec)\.tsx?$/.test(name) && !name.endsWith('.d.ts');
+
 const rel = (file: string) => file.slice(root.length + 1);
 const noComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
 
@@ -43,10 +46,7 @@ describe('stil dosyalarında köşe (Karar 45, radius.md)', () => {
   });
 
   it('TS ve TSX dosyalarında satır içi köşe değeri basamaktan gelir', () => {
-    const sources = files(
-      root,
-      (name) => /\.tsx?$/.test(name) && !/\.(test|spec)\.tsx?$/.test(name) && !name.endsWith('.d.ts'),
-    );
+    const sources = files(root, isSource);
     expect(sources.length).toBeGreaterThan(0);
     const hits = sources.flatMap((file) =>
       inlineRadiusViolations(readFileSync(file, 'utf8')).map((v) => `${rel(file)}: ${v}`),
@@ -54,13 +54,31 @@ describe('stil dosyalarında köşe (Karar 45, radius.md)', () => {
     expect(hits).toEqual([]);
   });
 
-  it('kart köşesi tokenını yalnız kart kullanır', () => {
+  // Kart köşesinin iki adı vardır: `--card-radius` ve kayıt görünümündeki `--rv-card-radius`.
+  const cardRadiusUse = /var\(\s*--(?:rv-)?card-radius\b/;
+
+  it('kart köşesi tokenını stil dosyalarında yalnız kartlar kullanır', () => {
     const users = files(root, (name) => name.endsWith('.css')).flatMap((file) =>
       rules(rel(file))
-        .filter(([, body]) => body.includes('var(--card-radius)'))
+        .filter(([, body]) => cardRadiusUse.test(body))
         .map(([selector]) => `${rel(file)}: ${selector}`),
     );
-    expect(users).toEqual(['components/controls/controls.css: .atonota-card.ant-card']);
+    expect(users.sort()).toEqual([
+      'components/controls/controls.css: .atonota-card.ant-card',
+      'views/record/RecordView.css: .rv-section-card',
+      'views/record/RecordView.css: .rv-state-card',
+    ]);
+  });
+
+  it('kart köşesi tokenını TS ve TSX dosyaları kullanmaz', () => {
+    expect(cardRadiusUse.test("style={{ borderRadius: 'var(--card-radius)' }}")).toBe(true);
+    expect(cardRadiusUse.test("style={{ borderRadius: 'var(--rv-card-radius, 21px)' }}")).toBe(true);
+    // Değişkenin tanımı kullanım değildir.
+    expect(cardRadiusUse.test("'--card-radius': px(radius.card),")).toBe(false);
+    const users = files(root, isSource)
+      .filter((file) => cardRadiusUse.test(readFileSync(file, 'utf8')))
+      .map(rel);
+    expect(users).toEqual([]);
   });
 
   // Her öğenin basamağı radius.md 4. bölümdeki karar sırasından gelir.
