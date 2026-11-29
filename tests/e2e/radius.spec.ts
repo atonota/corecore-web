@@ -167,9 +167,8 @@ test('the user row keeps a straight keyboard focus line on its 21px card', async
   expect(focused.bottom).toEqual(['0px', '0px']);
 
   // Fare kullanılınca görünür odak kapanır ve köşeler geri gelir.
-  await page.mouse.move(1, 1);
-  await page.mouse.down();
-  await page.mouse.up();
+  // Olay doğrudan gönderilir. Gerçek tıklama yatay telefonda menü bağlantısına denk gelir ve sayfayı değiştirir.
+  await page.locator('html').dispatchEvent('pointerdown');
   await expect(page.locator('html')).not.toHaveAttribute('data-focus-mode', 'keyboard');
   expect((await corners()).bottom).toEqual(['21px', '21px']);
 });
