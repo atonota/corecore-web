@@ -1,5 +1,5 @@
 import type { Formatter } from '@/app/locale';
-import { htmlToPlainText } from '@/components/safe-html';
+import { htmlToPlainText } from '@/components/safe-html/plain-text';
 
 import type { CollectionField, CollectionRow, SummaryState } from './types';
 import { cellText } from './model';

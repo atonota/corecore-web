@@ -6,7 +6,8 @@ import tseslint from 'typescript-eslint';
 
 const HTML_SINK_MESSAGE = 'HTML yalnız SafeHtml bileşeniyle basılır (GV-2).';
 const HTML_SINK_PROPERTY = '/^(innerHTML|outerHTML|srcdoc)$/';
-const HTML_SINK_CALL = '/^(insertAdjacentHTML|createContextualFragment|parseFromString)$/';
+const HTML_SINK_CALL =
+  '/^(insertAdjacentHTML|createContextualFragment|parseFromString|setHTMLUnsafe|parseHTMLUnsafe)$/';
 const DOCUMENT_NAME = '/^(document|contentDocument)$/';
 const DOCUMENT_OBJECT = `:matches([callee.object.name=${DOCUMENT_NAME}], [callee.object.property.name=${DOCUMENT_NAME}])`;
 // Öznitelik adı HTML belgesinde büyük ve küçük harf ayırmaz.

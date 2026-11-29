@@ -21,7 +21,7 @@ if (!container) {
 }
 const root = container;
 
-// Trusted Types varsayılan ilkesi ilk stil öğesinden önce kurulur (GV-2, AJA-2283).
+// Trusted Types varsayılan ilkesi ilk çizimden önce kurulur (GV-2, AJA-2283).
 // Sahte sunucu açıksa yalnız onun işçi adresine izin verilir. Koşul `startApiMocks` ile aynıdır.
 const mocksOn =
   import.meta.env.VITE_API_MOCKS !== 'off' &&
