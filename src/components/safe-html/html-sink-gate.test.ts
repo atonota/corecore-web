@@ -14,6 +14,7 @@ async function ruleIds(code: string, filePath: string): Promise<string[]> {
 }
 
 const DANGEROUS = 'export const X = () => <div dangerouslySetInnerHTML={{ __html: "x" }} />;\n';
+const SRCDOC = 'export const F = (h: string) => <iframe title="x" srcDoc={h} />;\n';
 const INNER = 'export function f(el: HTMLElement): void {\n  el.innerHTML = "x";\n}\n';
 
 describe('HTML basma kapısı (GV-2)', () => {
@@ -25,6 +26,10 @@ describe('HTML basma kapısı (GV-2)', () => {
 
   it('innerHTML ataması başka dosyada geçerse kırmızı olur', async () => {
     expect(await ruleIds(INNER, 'src/modules/ornek/dom.ts')).toContain('no-restricted-syntax');
+  });
+
+  it('iframe srcDoc özniteliği başka dosyada geçerse kırmızı olur', async () => {
+    expect(await ruleIds(SRCDOC, 'src/modules/ornek/Frame.tsx')).toContain('no-restricted-syntax');
   });
 
   it('SafeHtml klasöründe izin verir', async () => {

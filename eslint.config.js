@@ -49,7 +49,7 @@ export default tseslint.config(
       'no-restricted-syntax': [
         'error',
         {
-          selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+          selector: 'JSXAttribute[name.name=/^(dangerouslySetInnerHTML|srcDoc)$/]',
           message: 'HTML yalnız SafeHtml bileşeniyle basılır (GV-2).',
         },
         {
