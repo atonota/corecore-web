@@ -125,3 +125,51 @@ test('a direct Ant Design Select also opens a 9px panel', async ({ page }) => {
     fromConfig: 'var(--r-menu)',
   });
 });
+
+// ProPR bulgusu 1 (PR #4): 21 px köşeli satırda odak çizgisi köşeyi izleyip kıvrılıyordu.
+// Çizginin değdiği alt köşeler odakta 0 px olur. Üst köşeler 21 px kalır.
+test('the user row keeps a straight keyboard focus line on its 21px card', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' });
+  await page.goto('/administration');
+  const row = page.getByRole('list', { name: 'Kullanıcı listesi' }).getByRole('button').first();
+  await expect(row).toBeVisible();
+  const corners = () =>
+    row.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return {
+        top: [style.borderTopLeftRadius, style.borderTopRightRadius],
+        bottom: [style.borderBottomLeftRadius, style.borderBottomRightRadius],
+        shadow: style.boxShadow,
+        outline: style.outlineStyle,
+      };
+    });
+  // Odak yokken dört köşe de 21 px olur ve çizgi yoktur.
+  expect(await corners()).toEqual({
+    top: ['21px', '21px'],
+    bottom: ['21px', '21px'],
+    shadow: 'none',
+    outline: 'none',
+  });
+
+  for (let step = 0; step < 40; step += 1) {
+    await page.keyboard.press('Tab');
+    if (await row.evaluate((el) => el === document.activeElement)) break;
+  }
+  await expect(row).toBeFocused();
+  await expect(page.locator('html')).toHaveAttribute('data-focus-mode', 'keyboard');
+
+  const focused = await corners();
+  // Klavye odağı görünür kalır: alt kenarda tek, düz bir iç çizgi vardır. Çevreleyen halka yoktur.
+  expect(focused.outline).toBe('none');
+  expect(focused.shadow).toMatch(/ 0px -2px 0px 0px inset$/);
+  expect(focused.shadow.split('inset').length - 1).toBe(1);
+  expect(focused.top).toEqual(['21px', '21px']);
+  expect(focused.bottom).toEqual(['0px', '0px']);
+
+  // Fare kullanılınca görünür odak kapanır ve köşeler geri gelir.
+  await page.mouse.move(1, 1);
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(page.locator('html')).not.toHaveAttribute('data-focus-mode', 'keyboard');
+  expect((await corners()).bottom).toEqual(['21px', '21px']);
+});

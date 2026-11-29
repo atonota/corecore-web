@@ -23,6 +23,8 @@ import {
   typography,
 } from './tokens';
 
+const menuPopupCorner = { borderRadius: 'var(--r-menu)' };
+
 /**
  * ConfigProvider bileşen ayarları (AD-2: önce token, sonra `classNames` ve `styles`).
  * antd 5.29.3'te büyük kontrol ve açılır panel aynı `borderRadiusLG` tokenını paylaşır.
@@ -30,8 +32,11 @@ import {
  * (node_modules/antd/es/select/index.js:117). Sarmalanmış Select kendi değerini verir.
  */
 export const antdComponentConfig = {
-  select: { styles: { popup: { root: { borderRadius: 'var(--r-menu)' } } } },
-} satisfies Pick<ConfigProviderProps, 'select'>;
+  select: { styles: { popup: { root: menuPopupCorner } } },
+  // Cascader ve TreeSelect, Select'in bileşen tokenını kullanır. Panelleri ayrı ayar ister.
+  cascader: { styles: { popup: { root: menuPopupCorner } } },
+  treeSelect: { styles: { popup: { root: menuPopupCorner } } },
+} satisfies Pick<ConfigProviderProps, 'select' | 'cascader' | 'treeSelect'>;
 
 export interface BuildThemeOptions {
   /** `prefers-reduced-motion: reduce` açıkken antd hareketi kapanır. */
@@ -223,10 +228,13 @@ export function buildAntdTheme(mode: ThemeMode, options: BuildThemeOptions = {})
     Radio: anchorAllSizes,
     Tag: { borderRadiusSM: radius.micro },
     Checkbox: { borderRadiusSM: radius.micro },
+    // İç öğe kaptan iz boşluğu (2 px) kadar içeridedir: iç köşe = kap köşesi - 2 (yönerge 7.2).
+    // Orta boy: kap `borderRadius` 7, öğe `borderRadiusSM` 5.
+    // Büyük boy: kap `borderRadiusLG` 9, öğe `borderRadius` 7.
     Segmented: {
       borderRadius: radius.ring,
       borderRadiusSM: radius.control,
-      borderRadiusLG: radius.ring,
+      borderRadiusLG: radius.menu,
     },
     Popover: { borderRadiusLG: radius['surface-lg'] },
     Card: { borderRadiusLG: radius.panel, borderRadiusSM: radius['surface-lg'] },

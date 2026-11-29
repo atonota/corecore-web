@@ -95,6 +95,11 @@ Bileşenler `--r-*` tokenlarını kullanır. `--r-ring` odak için kullanılmaz.
 Kapı CSS dosyalarını, kaynak kodunu ve `control-size-config.json` dosyasını tarar.
 İzinli basamaklar 0, 3, 5, 7, 9, 13, 17, 21, 25 ve 29 px olur.
 Kapı hesaplanan değerleri denetlemez. Tokenlar ve kapsül yüzdeleri geçerlidir.
+Hesaplanan değer `calc()`, `min()`, `max()` ve `clamp()` içindeki değerdir.
+Kapı birimi büyük ve küçük harf ayırmadan okur. `px` ve `%` dışındaki birim hatadır. Örneğin `10pt` hatadır.
+Kapı TS ve TSX içinde koşullu değeri, `as` dönüşümünü ve `style.borderRadius` atamasını da denetler.
+Kapı yalnız köşe anahtarlarını ve köşe token haritalarını denetler. Örneğin `radius` ve `cardRadius` haritadır.
+CSS hataları bildirimin kendi satırını gösterir.
 JSX `radius` özniteliği ve kısa nesne yazımı bu kapının kapsamı dışındadır.
 JSON hataları alan yolunu gösterir. Satır numarası göstermez.
 `npm test` ve `npm run lint` bu kapıyı çalıştırır.

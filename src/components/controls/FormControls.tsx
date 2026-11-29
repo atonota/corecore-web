@@ -131,6 +131,7 @@ const SelectField = forwardRef(function Select<Value, Option extends SelectOptio
     dropdownClassName,
     popupRender,
     dropdownRender,
+    dropdownStyle,
     ...props
   }: SelectProps<Value, Option>,
   ref: ForwardedRef<SelectRef>,
@@ -160,9 +161,13 @@ const SelectField = forwardRef(function Select<Value, Option extends SelectOptio
       // The attached panel keeps its flush corners from controls.css. antd uses
       // `styles.popup.root` before the ConfigProvider value, so an own object blocks
       // the app-wide inline corner (node_modules/antd/es/select/index.js:117).
+      // antd reads `dropdownStyle` only when that object is missing, so it is merged here.
       styles={{
         ...props.styles,
-        popup: { ...props.styles?.popup, root: { ...props.styles?.popup?.root } },
+        popup: {
+          ...props.styles?.popup,
+          root: { ...dropdownStyle, ...props.styles?.popup?.root },
+        },
       }}
       classNames={{
         ...classNames,

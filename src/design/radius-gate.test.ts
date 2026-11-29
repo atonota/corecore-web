@@ -86,6 +86,126 @@ describe('authored radius gate', () => {
       ),
     ).toEqual([]);
   });
+  // ProPR bulgusu 2: birim büyük-küçük harf ayırmadan okunur. `px` ve `%` dışındaki birim hatadır.
+  it.each(['10pt', '10PX', '0.5rem', '1em', '5PT', '21pt', '2vmin', '1.5ch'])(
+    'rejects unknown or off-ladder unit %s',
+    (value) => {
+      expect(
+        findRadiusViolations(`.card { border-radius: ${value}; }`, 'src/card.css'),
+      ).toHaveLength(1);
+    },
+  );
+  it('accepts a ladder step written with an upper-case px unit', () => {
+    expect(findRadiusViolations('.card { border-radius: 21PX; }', 'src/card.css')).toEqual([]);
+  });
+
+  // ProPR bulgusu 3: TS ve TSX içindeki öteki yazımlar da denetlenir.
+  it.each([
+    'const style = { borderRadius: `10px` };',
+    'const style = { borderRadius: on ? 10 : 5 };',
+    'const style = { borderRadius: on ? 5 : "10px" };',
+    'const style = { borderRadius: "10px" as string };',
+    'const style = { borderRadius: (10) };',
+    'const style = { borderRadius: value ?? 10 };',
+    'const style = { borderRadius: value || "10px" };',
+    'const style = { borderRadius: 10 satisfies number };',
+    'const style = { borderRadius: `10px ${other}` };',
+    'const style = { "border-radius": "10px" };',
+    'el.style.borderRadius = "10px";',
+    'el.style.borderTopLeftRadius = on ? "10px" : "5px";',
+    'el.style["borderRadius"] = "10px";',
+    'el.style.setProperty("border-radius", "10px");',
+    'el.style.setProperty("--r-panel", "10px");',
+    'const node = <div style={{ borderRadius: on ? 10 : 5 }} />;',
+  ])('rejects the TS and TSX spelling %s', (code) => {
+    expect(findRadiusViolations(code, 'src/shell/Card.tsx')).toHaveLength(1);
+  });
+  it.each([
+    'const style = { borderRadius: `21px` };',
+    'const style = { borderRadius: on ? 21 : 5 };',
+    'const style = { borderRadius: "21px" as string };',
+    'const style = { borderRadius: `${size}px` };',
+    'const style = { borderRadius: on ? h / 2 : 5 };',
+    'const style = { borderRadius: innerRadius(21, 12) };',
+    'el.style.borderRadius = "5px";',
+    'el.style.borderRadius = `${size}px`;',
+    'el.style.setProperty("border-radius", "var(--r-panel)");',
+    'el.style.setProperty("padding", "10px");',
+    'el.style.padding = "10px";',
+  ])('accepts the TS and TSX spelling %s', (code) => {
+    expect(findRadiusViolations(code, 'src/shell/Card.tsx')).toEqual([]);
+  });
+
+  // ProPR bulgusu 4: adında "radius" geçen her nesne köşe token haritası değildir.
+  it('does not report spacing inside an object whose name only contains "radius"', () => {
+    for (const code of [
+      'const radiusBox = { padding: 12 };',
+      'const radiusDemo = { gap: 10, layout: { padding: 12 } };',
+      'const config = { radiusPreview: { width: 110 } };',
+    ]) {
+      expect(findRadiusViolations(code, 'src/shell/Card.tsx')).toEqual([]);
+    }
+  });
+  it('still checks token maps named radius, radii or ending with Radius', () => {
+    for (const code of [
+      'const radii = { card: 10 };',
+      'const cardRadius = { sm: 10 };',
+      'const theme = { radius: { card: 10 } };',
+      'const radiusTokens = { card: 10 };',
+      'const radiusBox = { borderRadius: 10 };',
+    ]) {
+      expect(findRadiusViolations(code, 'src/shell/Card.tsx')).toHaveLength(1);
+    }
+  });
+
+  // ProPR bulgusu 5: satır, bildirimin kendi satırıdır.
+  it('reports the line of the declaration itself', () => {
+    expect(
+      findRadiusViolations('.card {\n  color: red;\n  border-radius: 10px;\n}\n', 'src/card.css'),
+    ).toEqual([{ file: 'src/card.css', line: 3, reason: 'border-radius: 10px' }]);
+    expect(
+      findRadiusViolations(
+        '.a { border-radius: 5px; }\n\n.b {\n  padding: 0;\n\n  border-radius:\n    10px;\n}\n',
+        'src/card.css',
+      ),
+    ).toEqual([{ file: 'src/card.css', line: 6, reason: 'border-radius: 10px' }]);
+    expect(
+      findRadiusViolations(
+        'const a = 1;\nconst css = `\n.card {\n  color: red;\n  border-radius: 10px;\n}`;\n',
+        'src/design/css-variables.ts',
+      ),
+    ).toEqual([{ file: 'src/design/css-variables.ts', line: 5, reason: 'border-radius: 10px' }]);
+    expect(
+      findRadiusViolations(
+        'const style = {\n  borderRadius: on\n    ? 5\n    : 10,\n};\n',
+        'src/shell/Card.tsx',
+      ),
+    ).toEqual([{ file: 'src/shell/Card.tsx', line: 4, reason: 'borderRadius: 10' }]);
+  });
+
+  // ProPR bulgusu 8: hesaplanan değer denetlenmez (AGENTS.md "Köşe kuralları").
+  it('does not report numbers inside calc, min, max or clamp', () => {
+    for (const value of [
+      'calc(var(--r-panel) - 1px)',
+      'calc(var(--r-panel) - var(--pad, 12px))',
+      'max(calc(var(--r-panel) - 12px), 2px)',
+      'min(1rem, 4vw)',
+      'CLAMP(2px, 1vw, 10px)',
+    ]) {
+      expect(findRadiusViolations(`.card { border-radius: ${value}; }`, 'src/card.css')).toEqual(
+        [],
+      );
+    }
+  });
+  it('still reports an authored literal next to a computed value', () => {
+    expect(
+      findRadiusViolations(
+        '.card { border-radius: calc(var(--r-panel) - 1px) 10px; }',
+        'src/card.css',
+      ),
+    ).toEqual([{ file: 'src/card.css', line: 1, reason: 'border-radius: 10px' }]);
+  });
+
   it('fails the executable gate for a new invalid CSS file', () => {
     const root = mkdtempSync(join(tmpdir(), 'radius-gate-'));
     try {

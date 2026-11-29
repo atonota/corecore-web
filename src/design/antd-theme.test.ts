@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { antdComponentConfig, buildAntdTheme } from './antd-theme';
 import { blendOver, contrastRatio, darkenToContrast } from './color';
+import { innerRadius } from './radius';
 import { danger, palette, primary, textDescription } from './tokens';
 
 /** `rgba(r,g,b,a)` -> blendOver için renk ve opaklık. */
@@ -226,5 +227,27 @@ describe('buildAntdTheme', () => {
     expect(antdComponentConfig.select?.styles?.popup?.root).toEqual({
       borderRadius: 'var(--r-menu)',
     });
+  });
+
+  // ProPR bulgusu 7: Cascader ve TreeSelect paneli Select tokenını kullanır. Köşe ayrıca verilir.
+  it.each(['cascader', 'treeSelect'] as const)(
+    '%s açılır paneli de köşesini menü radius değişkeninden alır',
+    (component) => {
+      expect(antdComponentConfig[component]?.styles?.popup?.root).toEqual({
+        borderRadius: 'var(--r-menu)',
+      });
+    },
+  );
+
+  // ProPR bulgusu 9: Segmented iç öğesi kapsayıcıdan iz boşluğu kadar içeridedir.
+  // antd eşlemesi (segmented/style/index.js): orta boy kap `borderRadius`, öğe `borderRadiusSM`.
+  // Büyük boy kap `borderRadiusLG`, öğe `borderRadius`.
+  it.each(['light', 'dark'] as const)('%s temada Segmented köşeleri eş merkezlidir', (mode) => {
+    const theme = buildAntdTheme(mode);
+    const segmented = theme.components?.Segmented;
+    const inset = antdThemeApi.getDesignToken(theme).lineWidthBold;
+    expect(inset).toBe(2);
+    expect(innerRadius(Number(segmented?.borderRadius), inset)).toBe(segmented?.borderRadiusSM);
+    expect(innerRadius(Number(segmented?.borderRadiusLG), inset)).toBe(segmented?.borderRadius);
   });
 });

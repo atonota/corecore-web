@@ -30,6 +30,14 @@
 .users-row:hover {
   background: var(--bg-elevated);
 }
+/*
+ * Klavye odağı alt kenarda düz bir çizgidir (genel kural, css-variables.ts).
+ * Çizginin değdiği alt köşeler odakta radiussuz olur. Böylece çizgi 21 px köşeyi izleyip kıvrılmaz.
+ */
+html[data-focus-mode='keyboard'] .users-row:focus-visible {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
 .users-name {
   font-weight: var(--font-weight-sm);
 }
