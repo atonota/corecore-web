@@ -4,6 +4,7 @@ import { ApiError } from './errors';
 import {
   IDEMPOTENCY_HEADER,
   KEY_MAX_AGE_MS,
+  MIN_IN_PROGRESS_WAIT_MS,
   createIdempotentRunner,
   createKeyStore,
   idempotencyKeyName,
@@ -158,6 +159,80 @@ describe('idempotent runner', () => {
     });
     expect(keys[1]).not.toBe(keys[0]);
   });
+
+  it.each(['session_expired', 'csrf', 'rate_limited'] as const)(
+    'keeps the key after a %s rejection, so the next run sends the same key',
+    async (kind) => {
+      const storage = memoryStorage();
+      const store = createKeyStore({ storage, uuid: sequentialUuid() });
+      const runner = createIdempotentRunner({ store, sleep: noSleep });
+      const keys: string[] = [];
+      const outcome = await runner.run(name, (key) => {
+        keys.push(key);
+        return Promise.reject(new ApiError({ kind, status: kind === 'rate_limited' ? 429 : 401 }));
+      });
+      expect(outcome.status).toBe('failed');
+      expect(storage.getItem(name)).not.toBeNull();
+      await runner.run(name, (key) => {
+        keys.push(key);
+        return Promise.resolve('ok');
+      });
+      expect(keys).toHaveLength(2);
+      expect(keys[1]).toBe(keys[0]);
+    },
+  );
+
+  it('does not open a second record when the session ends during a retry', async () => {
+    const store = createKeyStore({ storage: memoryStorage(), uuid: sequentialUuid() });
+    const runner = createIdempotentRunner({ store, sleep: noSleep });
+    // Sahte sunucu. Her yeni anahtar için bir kayıt açar. Aynı anahtarda ilk sonucu yeniden verir.
+    const records = new Map<string, string>();
+    let call = 0;
+    const send = (key: string) => {
+      call += 1;
+      // 1. İlk istek: sunucu işi yapar ama yanıt kaybolur.
+      if (call === 1) {
+        records.set(key, `TICKET-${records.size + 1}`);
+        return Promise.reject(new ApiError({ kind: 'network', status: 0 }));
+      }
+      // 2. ve 3. Yeniden deneme: oturum bitmiştir. Sunucu anahtara bakmadan 401 verir.
+      if (call === 2) return Promise.reject(new ApiError({ kind: 'session_expired', status: 401 }));
+      // 4. ve 5. Kullanıcı yeniden giriş yapmıştır ve düğmeye basar.
+      if (!records.has(key)) records.set(key, `TICKET-${records.size + 1}`);
+      return Promise.resolve({ name: records.get(key) });
+    };
+
+    expect((await runner.run(name, send)).status).toBe('failed');
+    expect(await runner.run(name, send)).toEqual({ status: 'done', value: { name: 'TICKET-1' } });
+    expect(records.size).toBe(1);
+  });
+
+  it.each([0, 0.2])(
+    'waits at least one second when the server says Retry-After: %s',
+    async (retryAfterSeconds) => {
+      const store = createKeyStore({ storage: memoryStorage(), uuid: sequentialUuid() });
+      const sleep = vi.fn(noSleep);
+      const runner = createIdempotentRunner({ store, sleep });
+      let call = 0;
+      const send = () => {
+        call += 1;
+        return call === 1
+          ? Promise.reject(
+              new ApiError({
+                kind: 'conflict',
+                status: 409,
+                code: 'IdempotencyInProgressError',
+                retryAfterSeconds,
+              }),
+            )
+          : Promise.resolve('ok');
+      };
+      expect(await runner.run(name, send)).toEqual({ status: 'done', value: 'ok' });
+      expect(sleep).toHaveBeenCalledTimes(1);
+      expect(sleep).toHaveBeenCalledWith(MIN_IN_PROGRESS_WAIT_MS);
+      expect(MIN_IN_PROGRESS_WAIT_MS).toBe(1000);
+    },
+  );
 
   it('does not resend a key older than 23 hours on its own', async () => {
     const storage = memoryStorage();
