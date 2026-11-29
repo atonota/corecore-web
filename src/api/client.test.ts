@@ -126,6 +126,31 @@ describe('API istemcisi', () => {
     expect(onSessionExpired).toHaveBeenCalledTimes(1);
   });
 
+  it('belirsiz 403 sonrası oturum sorgusu sonuç vermezse oturum denetimi işareti kalır', async () => {
+    mockServer.use(
+      http.get('*/api/method/platform_core.api.shell.get_bootstrap', () =>
+        HttpResponse.json({ exc_type: 'PermissionError' }, { status: 403 }),
+      ),
+      http.get('*/api/method/frappe.auth.get_logged_user', () => HttpResponse.error()),
+    );
+    const { api, onSessionExpired } = setup();
+
+    // Oturum bitmiş olabilir. Çağıran bu işarete bakar ve iş anahtarını saklar.
+    await expect(api.getBootstrap()).rejects.toMatchObject({
+      kind: 'forbidden',
+      needsSessionCheck: true,
+    });
+    expect(onSessionExpired).not.toHaveBeenCalled();
+  });
+
+  it('belirsiz 403 sonrası oturum açıksa oturum denetimi işareti kalkar', async () => {
+    const { api } = setup();
+    await expect(api.getDocType('Başka Kayıt')).rejects.toMatchObject({
+      kind: 'forbidden',
+      needsSessionCheck: false,
+    });
+  });
+
   it('belirsiz 403 sonrası oturum açıksa yetki reddi verir', async () => {
     const realFetch = globalThis.fetch;
     const caches: string[] = [];

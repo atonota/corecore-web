@@ -121,6 +121,46 @@ describe('idempotent action on screen', () => {
     expect(screen.getByTestId('subject')).toHaveTextContent('Old subject');
   });
 
+  it('leaves the processing state and warns when the browser cannot store the key', async () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('quota', 'QuotaExceededError');
+    });
+    const send = vi.fn(() => Promise.resolve(initial));
+    try {
+      render(wrap(<TicketScreen initial={initial} send={send} />));
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      expect(await screen.findByText(/Your browser could not save this action/)).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Save' })).not.toHaveAttribute('aria-busy');
+      expect(send).not.toHaveBeenCalled();
+    } finally {
+      setItem.mockRestore();
+    }
+  });
+
+  it('leaves the processing state when the runner promise rejects', async () => {
+    const broken = { run: () => Promise.reject(new Error('unexpected')) } as ReturnType<
+      typeof runner
+    >;
+    render(
+      wrap(<TicketScreen initial={initial} send={() => Promise.resolve(initial)} run={broken} />),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText(/We did not get an answer/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Save' })).not.toHaveAttribute('aria-busy');
+  });
+
+  it('shows the conflict message for a 409 without a code', async () => {
+    const send = vi.fn(() => Promise.reject(new ApiError({ kind: 'conflict', status: 409 })));
+    render(wrap(<TicketScreen initial={initial} send={send} />));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('This record changed after you opened it.')).toBeVisible();
+    expect(screen.getByText(/Your changes are still in the form/)).toBeVisible();
+    expect(screen.getByTestId('subject')).toHaveTextContent('Old subject');
+  });
+
   it('keeps the newer result when an old response arrives late', async () => {
     const late = deferred<Ticket>();
     const fresh = deferred<Ticket>();

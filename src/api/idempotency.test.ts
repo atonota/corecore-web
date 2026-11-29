@@ -234,6 +234,111 @@ describe('idempotent runner', () => {
     },
   );
 
+  it('turns a storage failure into an outcome and sends nothing', async () => {
+    // Depo doluysa `setItem` hata fırlatır. Anahtar saklanamazsa istek gitmez.
+    const storage = memoryStorage();
+    storage.setItem = () => {
+      throw new DOMException('quota', 'QuotaExceededError');
+    };
+    const runner = createIdempotentRunner({
+      store: createKeyStore({ storage, uuid: sequentialUuid() }),
+      sleep: noSleep,
+    });
+    const send = vi.fn(() => Promise.resolve('ok'));
+    expect((await runner.run(name, send)).status).toBe('unstored');
+    expect(send).not.toHaveBeenCalled();
+    // Süren istek kaydı da silinir. Sonraki basış yeniden dener.
+    expect((await runner.run(name, send)).status).toBe('unstored');
+  });
+
+  it('still reports done when the key cannot be removed after the answer', async () => {
+    const storage = memoryStorage();
+    storage.removeItem = () => {
+      throw new DOMException('denied', 'SecurityError');
+    };
+    const runner = createIdempotentRunner({
+      store: createKeyStore({ storage, uuid: sequentialUuid() }),
+      sleep: noSleep,
+    });
+    expect(await runner.run(name, () => Promise.resolve('ok'))).toEqual({
+      status: 'done',
+      value: 'ok',
+    });
+  });
+
+  it('keeps the key after a 403 when the session check gave no answer', async () => {
+    const storage = memoryStorage();
+    const runner = createIdempotentRunner({
+      store: createKeyStore({ storage, uuid: sequentialUuid() }),
+      sleep: noSleep,
+    });
+    const keys: string[] = [];
+    // Oturum sorgusu sonuç vermedi. Oturum bitmiş olabilir.
+    const outcome = await runner.run(name, (key) => {
+      keys.push(key);
+      return Promise.reject(
+        new ApiError({ kind: 'forbidden', status: 403, needsSessionCheck: true }),
+      );
+    });
+    expect(outcome.status).toBe('failed');
+    expect(storage.getItem(name)).not.toBeNull();
+    await runner.run(name, (key) => {
+      keys.push(key);
+      return Promise.resolve('ok');
+    });
+    expect(keys[1]).toBe(keys[0]);
+  });
+
+  it('forgets the key after a definite 403', async () => {
+    const storage = memoryStorage();
+    const runner = createIdempotentRunner({
+      store: createKeyStore({ storage, uuid: sequentialUuid() }),
+      sleep: noSleep,
+    });
+    const keys: string[] = [];
+    const outcome = await runner.run(name, (key) => {
+      keys.push(key);
+      return Promise.reject(new ApiError({ kind: 'forbidden', status: 403, code: 'not_owner' }));
+    });
+    expect(outcome.status).toBe('failed');
+    expect(storage.getItem(name)).toBeNull();
+    await runner.run(name, (key) => {
+      keys.push(key);
+      return Promise.resolve('ok');
+    });
+    expect(keys[1]).not.toBe(keys[0]);
+  });
+
+  it.each([
+    ['a 409 without a code', undefined],
+    ['document_changed', 'document_changed'],
+    ['operation_conflict', 'operation_conflict'],
+  ])('reports %s as a conflict and forgets the key', async (_label, code) => {
+    const storage = memoryStorage();
+    const runner = createIdempotentRunner({
+      store: createKeyStore({ storage, uuid: sequentialUuid() }),
+      sleep: noSleep,
+    });
+    const outcome = await runner.run(name, () =>
+      Promise.reject(new ApiError({ kind: 'conflict', status: 409, code })),
+    );
+    expect(outcome.status).toBe('conflict');
+    expect(storage.getItem(name)).toBeNull();
+  });
+
+  it('still reports a reused key as reused when the server answers 409', async () => {
+    const runner = createIdempotentRunner({
+      store: createKeyStore({ storage: memoryStorage(), uuid: sequentialUuid() }),
+      sleep: noSleep,
+    });
+    const outcome = await runner.run(name, () =>
+      Promise.reject(
+        new ApiError({ kind: 'conflict', status: 409, code: 'IdempotencyKeyReusedError' }),
+      ),
+    );
+    expect(outcome.status).toBe('reused');
+  });
+
   it('does not resend a key older than 23 hours on its own', async () => {
     const storage = memoryStorage();
     let clock = 0;
