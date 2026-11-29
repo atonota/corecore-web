@@ -382,7 +382,7 @@ describe('gömülü metin kapısı', () => {
     expect(hits).toEqual([]);
   });
 
-  it('satır içi izin yorumu aynı satırdaki ve sonraki satırdaki metni geçirir', () => {
+  it('satır içi izin yorumu yanındaki satırı ya da tek başınaysa sonraki satırı geçirir', () => {
     const hits = findEmbeddedText(
       [
         'export function A() {',
