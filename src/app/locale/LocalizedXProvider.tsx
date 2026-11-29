@@ -1,7 +1,7 @@
 import { XProvider } from '@ant-design/x';
 import type { ReactNode } from 'react';
 
-import { useLocaleBundle } from './LanguageProvider';
+import { useLocaleBundle } from './language-context';
 
 /**
  * Ant Design X sağlayıcısı. Dil, uygulama dilinin birleşik X nesnesidir.

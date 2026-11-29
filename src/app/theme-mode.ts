@@ -1,12 +1,4 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from 'react';
+import { createContext, useContext } from 'react';
 
 import type { ThemeMode } from '@/design/source';
 
@@ -14,9 +6,9 @@ export type ThemeModeChoice = ThemeMode | 'system';
 
 export const THEME_MODE_STORAGE_KEY = 'atonota.theme-mode';
 export const THEME_ATTR = 'data-theme';
-const DARK_QUERY = '(prefers-color-scheme: dark)';
+export const DARK_QUERY = '(prefers-color-scheme: dark)';
 
-interface ThemeModeContextValue {
+export interface ThemeModeContextValue {
   /** Kullanıcının seçimi: açık, koyu veya sistem. */
   choice: ThemeModeChoice;
   /** Ekrana uygulanan tema. */
@@ -24,7 +16,7 @@ interface ThemeModeContextValue {
   setChoice: (choice: ThemeModeChoice) => void;
 }
 
-const ThemeModeContext = createContext<ThemeModeContextValue | null>(null);
+export const ThemeModeContext = createContext<ThemeModeContextValue | null>(null);
 
 function isChoice(value: unknown): value is ThemeModeChoice {
   return value === 'light' || value === 'dark' || value === 'system';
@@ -39,7 +31,7 @@ export function readStoredChoice(storage: Storage | undefined = safeStorage()): 
   }
 }
 
-function safeStorage(): Storage | undefined {
+export function safeStorage(): Storage | undefined {
   try {
     return typeof window !== 'undefined' ? window.localStorage : undefined;
   } catch {
@@ -47,7 +39,7 @@ function safeStorage(): Storage | undefined {
   }
 }
 
-function systemPrefersDark(): boolean {
+export function systemPrefersDark(): boolean {
   return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
     ? window.matchMedia(DARK_QUERY).matches
     : false;
@@ -62,45 +54,6 @@ export function resolveThemeMode(choice: ThemeModeChoice, prefersDark: boolean):
 export function applyThemeToDocument(mode: ThemeMode, doc: Document = document): void {
   doc.documentElement.setAttribute(THEME_ATTR, mode);
   doc.documentElement.style.colorScheme = mode;
-}
-
-export function ThemeModeProvider({
-  children,
-  initialChoice,
-}: {
-  children: ReactNode;
-  initialChoice?: ThemeModeChoice;
-}) {
-  const [choice, setChoiceState] = useState<ThemeModeChoice>(
-    () => initialChoice ?? readStoredChoice(),
-  );
-  const [prefersDark, setPrefersDark] = useState<boolean>(systemPrefersDark);
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    const mql = window.matchMedia(DARK_QUERY);
-    const onChange = (e: MediaQueryListEvent) => setPrefersDark(e.matches);
-    mql.addEventListener('change', onChange);
-    return () => mql.removeEventListener('change', onChange);
-  }, []);
-
-  const resolved = resolveThemeMode(choice, prefersDark);
-
-  useEffect(() => {
-    applyThemeToDocument(resolved);
-  }, [resolved]);
-
-  const setChoice = useCallback((next: ThemeModeChoice) => {
-    setChoiceState(next);
-    try {
-      safeStorage()?.setItem(THEME_MODE_STORAGE_KEY, next);
-    } catch {
-      // Depolama kapalıysa seçim yalnız oturumda kalır.
-    }
-  }, []);
-
-  const value = useMemo(() => ({ choice, resolved, setChoice }), [choice, resolved, setChoice]);
-  return <ThemeModeContext.Provider value={value}>{children}</ThemeModeContext.Provider>;
 }
 
 export function useThemeMode(): ThemeModeContextValue {
