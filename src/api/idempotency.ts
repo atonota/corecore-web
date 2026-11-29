@@ -88,7 +88,8 @@ export function createKeyStore({
  * - `reused`: aynı anahtar başka bilgilerle gitti (`IdempotencyKeyReusedError`).
  * - `uncertain`: yanıt gelmedi. Anahtar saklı kalır. Sonraki basış aynı anahtarı gönderir.
  * - `stale`: anahtar 23 saatten eski. Önce liste yeniden okunur.
- * - `failed`: sunucu kesin bir hatayla reddetti.
+ * - `failed`: sunucu isteği reddetti. Kesin rette anahtar silinir.
+ *   Oturum, CSRF ve hız sınırı reddinde anahtar saklı kalır. Sonraki basış aynı anahtarı gönderir.
  */
 export type ActionOutcome<T> =
   | { status: 'done'; value: T }
@@ -111,6 +112,21 @@ const IN_PROGRESS = 'IdempotencyInProgressError';
 const KEY_REUSED = 'IdempotencyKeyReusedError';
 /** Eski izin uçları düz `TimestampMismatchError` (417) verebilir. İkisi de çakışmadır (sözleşme 7. bölüm). */
 const VERSION_CONFLICT = new Set(['VersionConflictError', 'TimestampMismatchError']);
+
+/**
+ * Sunucu bu retleri çoğunlukla iş anahtarı denetiminden önce verir.
+ * Sunucu anahtarı hiç görmemiş olabilir. Önceki bir deneme işi yapmış da olabilir.
+ * Bu yüzden anahtar saklı kalır. Yeni anahtar aynı kaydı ikinci kez açardı.
+ */
+const KEY_KEEPING_REJECTIONS = new Set<ApiError['kind']>([
+  'session_expired',
+  'csrf',
+  'rate_limited',
+]);
+
+/** "İşleniyor" yanıtında en az bu kadar beklenir. `Retry-After: 0` art arda istek göndertmez. */
+export const MIN_IN_PROGRESS_WAIT_MS = 1000;
+const DEFAULT_IN_PROGRESS_WAIT_MS = 2000;
 
 const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -143,7 +159,11 @@ export function createIdempotentRunner({
         if (error.code === IN_PROGRESS) {
           polls += 1;
           if (polls > maxInProgressPolls) return { status: 'uncertain', error };
-          await sleep((error.retryAfterSeconds ?? 2) * 1000);
+          const waitMs =
+            error.retryAfterSeconds === undefined
+              ? DEFAULT_IN_PROGRESS_WAIT_MS
+              : error.retryAfterSeconds * 1000;
+          await sleep(Math.max(MIN_IN_PROGRESS_WAIT_MS, waitMs));
           continue;
         }
         if (error.kind === 'network' || error.kind === 'timeout') {
@@ -168,7 +188,7 @@ export function createIdempotentRunner({
         ) {
           return { status: 'uncertain', error };
         }
-        store.clear(name);
+        if (!KEY_KEEPING_REJECTIONS.has(error.kind)) store.clear(name);
         return { status: 'failed', error };
       }
     }
