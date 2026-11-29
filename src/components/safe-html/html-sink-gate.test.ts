@@ -17,6 +17,12 @@ const DANGEROUS = 'export const X = () => <div dangerouslySetInnerHTML={{ __html
 const SRCDOC = 'export const F = (h: string) => <iframe title="x" srcDoc={h} />;\n';
 const INNER = 'export function f(el: HTMLElement): void {\n  el.innerHTML = "x";\n}\n';
 
+const DOM_FILE = 'src/modules/ornek/dom.ts';
+
+function inFunction(statement: string): string {
+  return `export function f(el: HTMLElement, range: Range): unknown {\n  return [el, range, ${statement}];\n}\n`;
+}
+
 describe('HTML basma kapısı (GV-2)', () => {
   it('dangerouslySetInnerHTML başka dosyada geçerse kırmızı olur', async () => {
     expect(await ruleIds(DANGEROUS, 'src/modules/ornek/Page.tsx')).toContain(
@@ -34,5 +40,49 @@ describe('HTML basma kapısı (GV-2)', () => {
 
   it('SafeHtml klasöründe izin verir', async () => {
     expect(await ruleIds(DANGEROUS, 'src/components/safe-html/SafeHtml.tsx')).toEqual([]);
+  });
+
+  it.each(['innerHTML', 'outerHTML', 'srcdoc'])(
+    'köşeli parantezli %s ataması kırmızı olur',
+    async (name) => {
+      expect(await ruleIds(inFunction(`(el["${name}"] = "x")`), DOM_FILE)).toContain(
+        'no-restricted-syntax',
+      );
+      expect(await ruleIds(inFunction(`(el[\`${name}\`] = "x")`), DOM_FILE)).toContain(
+        'no-restricted-syntax',
+      );
+    },
+  );
+
+  it.each(['el.setAttribute("srcdoc", "x")', 'el["setAttribute"]("SrcDoc", "x")'])(
+    'srcdoc yazan setAttribute çağrısı kırmızı olur: %s',
+    async (call) => {
+      expect(await ruleIds(inFunction(call), DOM_FILE)).toContain('no-restricted-syntax');
+    },
+  );
+
+  it('başka öznitelik yazan setAttribute çağrısına izin verir', async () => {
+    expect(await ruleIds(inFunction('el.setAttribute("title", "x")'), DOM_FILE)).toEqual([]);
+  });
+
+  it.each([
+    'document.write("x")',
+    'document.writeln("x")',
+    'window.document.write("x")',
+    'document["write"]("x")',
+  ])('belgeye HTML yazan çağrı kırmızı olur: %s', async (call) => {
+    expect(await ruleIds(inFunction(call), DOM_FILE)).toContain('no-restricted-syntax');
+  });
+
+  it('createContextualFragment çağrısı kırmızı olur', async () => {
+    expect(await ruleIds(inFunction('range.createContextualFragment("x")'), DOM_FILE)).toContain(
+      'no-restricted-syntax',
+    );
+  });
+
+  it('parseFromString çağrısı kırmızı olur', async () => {
+    expect(
+      await ruleIds(inFunction('new DOMParser().parseFromString("x", "text/html")'), DOM_FILE),
+    ).toContain('no-restricted-syntax');
   });
 });
