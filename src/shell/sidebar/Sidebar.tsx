@@ -143,6 +143,15 @@ export function Sidebar({
 
   const isActive = (to: string) => isPathActive(to, location.pathname);
 
+  // Menüde alt yolu olan bağlantı yalnız kendi adresinde etkindir (AJA-3377).
+  // Örnek: "/settings/branding" açıkken "Genel ayarlar" (`/settings`) etkin sayılmaz.
+  // Böylece yalnız bir bağlantı `aria-current="page"` alır.
+  const leafPaths = nav.flatMap((e) => (e.kind === 'group' ? [] : [e.to]));
+  const hasChildLeaf = (to: string) => {
+    const base = to.replace(/\/+$/, '');
+    return leafPaths.some((p) => p !== to && p.startsWith(`${base}/`));
+  };
+
   // Üst düzey öğeler arasında yukarı ve aşağı ok tuşları gezinir.
   const onNavKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
@@ -218,7 +227,7 @@ export function Sidebar({
     const link = (
       <NavLink
         to={l.to}
-        end={l.to === '/'}
+        end={l.to === '/' || hasChildLeaf(l.to)}
         className="shell-item"
         data-nav-link=""
         data-sb-top=""
