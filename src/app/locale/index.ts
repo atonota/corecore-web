@@ -22,3 +22,10 @@ export {
 } from './LanguageProvider';
 export { capitalizeCode, codeMatches, foldCode } from './code';
 export { compareText, foldText, textMatches } from './text';
+export {
+  distanceUnit,
+  readBootLocale,
+  type BootLocale,
+  type DistanceUnit,
+  type MeasurementSystem,
+} from './market';
