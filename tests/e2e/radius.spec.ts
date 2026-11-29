@@ -182,7 +182,8 @@ test('the knowledge card keeps one straight keyboard focus line on its 21px corn
   await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' });
   await page.goto('/administration');
   const main = page.getByRole('main');
-  await expect(main).toBeVisible();
+  // Kart, sayfa yerleştikten sonra eklenir. Erken eklenen kartı kabuğun yeniden çizimi siler.
+  await expect(page.getByRole('list', { name: 'Kullanıcı listesi' })).toBeVisible();
   await main.evaluate((el) => {
     const card = document.createElement('button');
     card.type = 'button';
