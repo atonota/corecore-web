@@ -9,6 +9,7 @@
 // Sahte ilerleme yoktur. Aktarım sonucu yalnız kullanıcı "Sonucu göster" deyince okunur.
 import { Alert, Button, Select } from 'antd';
 import { useId, useMemo, useState } from 'react';
+import { localeBundle, textMatches } from '@/app/locale';
 import { useModule } from '../context';
 import { failureKind, useMutation, useRead, type FailureKind } from '../data';
 import { useCopy } from '../messages';
@@ -74,6 +75,7 @@ function DoctypeSelect({
   onChange: (doctype: string) => void;
 }) {
   const t = useDataTransferCopy();
+  const intl = localeBundle(useModule()?.locale ?? 'tr').intl;
   const id = useId();
   if (doctypes.length === 0) return <Alert type="info" message={t.noDoctypes} />;
   return (
@@ -86,6 +88,8 @@ function DoctypeSelect({
         options={doctypes.map((doctype) => ({ value: doctype, label: doctype }))}
         onChange={onChange}
         showSearch
+        // antd'nin kendi süzgeci kullanıcının dilini dikkate almaz (GILT 10).
+        filterOption={(input, option) => textMatches(String(option?.label ?? ''), input, intl)}
       />
     </div>
   );
