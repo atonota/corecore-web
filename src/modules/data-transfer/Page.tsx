@@ -292,7 +292,7 @@ function MappingForm({
   const labelOf = (value: string) =>
     options.find((option) => option.value === value)?.label ?? value;
   return (
-    <section className="module-stack" aria-label={t.mapping}>
+    <section className="module-stack data-transfer-mapping" aria-label={t.mapping}>
       <h3>{t.mapping}</h3>
       <p>{t.rowCount(prepared.preview.rows)}</p>
       <p>{t.mappingNote}</p>

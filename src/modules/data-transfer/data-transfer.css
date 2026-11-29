@@ -9,7 +9,8 @@
 .data-transfer-field label {
   overflow-wrap: break-word;
 }
-.module-page h3 {
+/* Kural yalnız bu sayfanın eşleme bölümünü etkiler. Ortak `.module-page` sınıfına yazılmaz. */
+.data-transfer-mapping h3 {
   margin: 0;
   font-size: var(--module-font);
 }
