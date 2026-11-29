@@ -319,3 +319,31 @@ describe('AJA-2715: sabit panel açıkken aynı işarete yeniden basma', () => {
     expect(loadField).toHaveBeenCalledTimes(2);
   });
 });
+
+/**
+ * ProPR bulgusu 4 (AJA-2947): paneli bir alan işareti açar, kullanıcı kulakçıktan kapatır.
+ * Beklenen: odak kullanıcının bastığı kulakçıkta kalır. Odak alan işaretine gitmez.
+ */
+describe('AJA-2947: paneli kulakçıktan kapatma', () => {
+  it('paneli alan işareti açtıysa kulakçık kapatınca odak kulakçığa döner', async () => {
+    localStorage.setItem(SELF_HELP_KEY, 'on');
+    mockMedia({ compact: false, dock: true });
+    renderShell();
+    await userEvent.click(fieldMark());
+    await panelReady();
+    await userEvent.click(tab());
+    expect(holder()).toHaveAttribute('hidden');
+    expect(tab()).toHaveFocus();
+  });
+
+  it('Escape yine paneli açan alan işaretine döner', async () => {
+    localStorage.setItem(SELF_HELP_KEY, 'on');
+    mockMedia({ compact: false, dock: true });
+    renderShell();
+    await userEvent.click(fieldMark());
+    await panelReady();
+    await userEvent.keyboard('{Escape}');
+    expect(holder()).toHaveAttribute('hidden');
+    expect(fieldMark()).toHaveFocus();
+  });
+});

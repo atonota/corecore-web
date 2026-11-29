@@ -479,3 +479,113 @@ test('bağlantılı bileşen paneli axe denetiminden geçer', async ({ page }) =
     .analyze();
   expect(result.violations).toEqual([]);
 });
+
+// ProPR bulguları 3, 4, 5 ve 6 (AJA-2947).
+test.describe('AJA-2947: ProPR bulguları', () => {
+  async function modeOn(page: Page) {
+    await openRecord(page);
+    await tab(page).click();
+    await modeSwitch(page).click();
+    await page.keyboard.press('Escape');
+    await expect(panel(page)).toBeHidden();
+  }
+
+  // Bulgu 3. Beklenen: sabit panel solarken yerinde kalır. Kenar çubuğu ve içerik sıçramaz.
+  test('sabit panel kapanırken panel ve içerik yerinden oynamaz', async ({ page }) => {
+    test.skip(!docked(page), 'yalnız yan yana sığan genişlik');
+    await openRecord(page);
+    await tab(page).click();
+    await expect(panel(page)).toBeVisible();
+    await motionDone(page);
+    const frames = await page.evaluate(async () => {
+      const snap = () => {
+        const p = document.getElementById('shell-help') as HTMLElement;
+        const m = document.getElementById('main') as HTMLElement;
+        const pr = p.getBoundingClientRect();
+        const mr = m.getBoundingClientRect();
+        return {
+          shown: getComputedStyle(p).display !== 'none',
+          panel: [pr.left, pr.top, pr.width, pr.height].map(Math.round),
+          mainLeft: Math.round(mr.left),
+          mainHeight: Math.round(mr.height),
+        };
+      };
+      const out = [snap()];
+      document.querySelector<HTMLElement>('.shell-help-tab')?.click();
+      for (let i = 0; i < 3; i += 1) {
+        await new Promise((done) => requestAnimationFrame(done));
+        out.push(snap());
+      }
+      return out;
+    });
+    const open = frames[0];
+    if (!open) throw new Error('ölçüm yok');
+    // Solma süren karelerde panel hâlâ çizilir. Bu karelerde yerleşim açık hâldeki gibidir.
+    for (const frame of frames.slice(1).filter((f) => f.shown)) {
+      expect(frame.panel).toEqual(open.panel);
+      expect(frame.mainLeft).toBe(open.mainLeft);
+      expect(frame.mainHeight).toBe(open.mainHeight);
+    }
+    await expect(panel(page)).toBeHidden();
+  });
+
+  // Bulgu 4. Beklenen: kullanıcı kulakçığa basarak kapatır. Odak kulakçıkta kalır, sayfa kaymaz.
+  test('paneli alan işareti açar; kulakçık kapatınca odak kulakçıkta kalır', async ({ page }) => {
+    test.skip(!docked(page), 'çekmece modunda kulakçık panelin altındadır');
+    await modeOn(page);
+    await marker(page).click();
+    await expect(panel(page).getByRole('heading', { name: FIELD })).toBeVisible();
+    await tab(page).click();
+    await expect(panel(page)).toBeHidden();
+    await expect(tab(page)).toBeFocused();
+  });
+
+  // Bulgu 5. Beklenen: geniş ekranda kulakçık yapay zekâ panelinin üstüne binmez.
+  test('kulakçık açık yapay zekâ panelinin üstüne binmez', async ({ page }) => {
+    await openRecord(page);
+    const wide = (await page.locator('.shell').getAttribute('data-layout')) === 'wide';
+    test.skip(!wide, 'telefonda yapay zekâ paneli modaldır ve kulakçığı örter');
+    await page.getByRole('button', { name: 'Asistan', exact: true }).click();
+    const assist = page.locator('.shell-assist');
+    await expect(assist).toBeVisible();
+    await motionDone(page);
+    const a = await assist.boundingBox();
+    const b = await tab(page).boundingBox();
+    if (!a || !b) throw new Error('panel ya da kulakçık görünmüyor');
+    expect(Math.round(b.x + b.width)).toBeLessThanOrEqual(Math.round(a.x) + 1);
+    // Kulakçık yine çalışır: yardımı açar ve yapay zekâ panelini kapatır.
+    await tab(page).click();
+    await expect(tab(page)).toHaveAttribute('aria-expanded', 'true');
+    await expect(assist).toBeHidden();
+  });
+
+  // Bulgu 6. Beklenen: alan yardım işaretinin dokunma alanı `--hit-target` kadardır.
+  // Görünen işaret küçük kalır. Dokunma katmanı dört yöne taşar ve başka kontrolün altında kalmaz.
+  test('alan yardım işaretinin dokunma alanı en az dokunma alanı tokenı kadardır', async ({
+    page,
+  }) => {
+    await modeOn(page);
+    const hits = await marker(page).evaluate((mark) => {
+      // İşaret ekranın ortasına gelir. Böylece sabit üst ve alt çubuk ölçümü örtmez.
+      mark.scrollIntoView({ block: 'center' });
+      const hit = parseFloat(
+        getComputedStyle(document.documentElement).getPropertyValue('--hit-target'),
+      );
+      const r = mark.getBoundingClientRect();
+      const reach = hit / 2 - 1;
+      const on = (dx: number, dy: number) => {
+        const at = document.elementFromPoint(r.left + r.width / 2 + dx, r.top + r.height / 2 + dy);
+        return !!at && mark.contains(at);
+      };
+      return {
+        hit,
+        left: on(-reach, 0),
+        right: on(reach, 0),
+        top: on(0, -reach),
+        bottom: on(0, reach),
+      };
+    });
+    expect(hits.hit).toBeGreaterThanOrEqual(44);
+    expect(hits).toEqual({ hit: hits.hit, left: true, right: true, top: true, bottom: true });
+  });
+});
