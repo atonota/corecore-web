@@ -117,7 +117,11 @@ const CheckboxGroup = forwardRef(function CheckboxGroup<Value>(
   props: CheckboxGroupProps<Value> & RefAttributes<HTMLDivElement>,
 ) => ReactElement;
 
-export const Checkbox = Object.assign(CheckboxControl, { Group: CheckboxGroup });
+/** Compound component: `Checkbox.Group` is attached below, like antd's own Checkbox. */
+export const Checkbox = CheckboxControl as typeof CheckboxControl & {
+  Group: typeof CheckboxGroup;
+};
+Checkbox.Group = CheckboxGroup;
 
 type RadioRef = GetRef<typeof AntRadio>;
 
@@ -161,7 +165,13 @@ const RadioGroup = forwardRef<HTMLDivElement, RadioGroupProps>(function RadioGro
   );
 });
 
-export const Radio = Object.assign(RadioControl, { Button: RadioButton, Group: RadioGroup });
+/** Compound component: `Radio.Button` and `Radio.Group` are attached below, like antd's own Radio. */
+export const Radio = RadioControl as typeof RadioControl & {
+  Button: typeof RadioButton;
+  Group: typeof RadioGroup;
+};
+Radio.Button = RadioButton;
+Radio.Group = RadioGroup;
 
 type SwitchRef = HTMLButtonElement;
 
