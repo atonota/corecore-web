@@ -80,6 +80,13 @@ describe('HTML basma kapısı (GV-2)', () => {
     );
   });
 
+  it.each(['el.setHTMLUnsafe("x")', 'Document.parseHTMLUnsafe("x")'])(
+    'temizlemeden HTML yazan yeni çağrı kırmızı olur: %s',
+    async (call) => {
+      expect(await ruleIds(inFunction(call), DOM_FILE)).toContain('no-restricted-syntax');
+    },
+  );
+
   it('parseFromString çağrısı kırmızı olur', async () => {
     expect(
       await ruleIds(inFunction('new DOMParser().parseFromString("x", "text/html")'), DOM_FILE),
