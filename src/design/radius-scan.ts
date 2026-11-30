@@ -84,9 +84,16 @@ const UNARY_OPERATORS = new Map<ts.SyntaxKind, (a: Constant) => Constant>([
   [ts.SyntaxKind.ExclamationToken, (a) => !a],
 ]);
 
-/** Değeri bir addan, çağrıdan ya da tanınmayan ifadeden gelen sonuç. */
-const UNKNOWN = Symbol('bilinmeyen');
-type Possible = Constant | typeof UNKNOWN;
+/**
+ * Olası bir sonuç. Sonuç ya bir sabittir ya da değeri bilinmeyen bir düğümdür.
+ * Bilinmeyen düğüm bir ad, çağrı ya da tanınmayan ifadedir. Örnek: `count`, `theme.radius`, `height / 2`.
+ * Bilinmeyen düğüm yalnız kendi içinde yaprak yaprak taranır. Koşulu belirleyen sabit sonuç sayılmaz.
+ */
+type Possible = Constant | ts.Node;
+
+function isConstant(value: Possible): value is Constant {
+  return typeof value !== 'object';
+}
 
 /** Bir ifadenin olası sonuç sayısı bunu aşarsa hesap bırakılır ve yaprak tarama kuralı sürer. */
 const MAX_COMBINATIONS = 64;
@@ -100,7 +107,7 @@ function unique(values: Possible[]): Possible[] | undefined {
  * İfadenin alabileceği bütün sonuçları JavaScript kuralıyla hesaplar.
  * Koşulda iki dal da, `??`, `||` ve `&&` işleçlerinde iki taraf da olası sonuçtur.
  * Örnek: `(a ? 3 : 5) * 2` sonucu 6 ve 10 olur. `4 + 5` 9, `'5' * 2` 10, `10 + 'px'` '10px' olur.
- * Bir ad ya da tanınmayan ifade `UNKNOWN` olur. Olası sonuç sayısı 64'ü aşarsa `undefined` döner.
+ * Bir ad ya da tanınmayan ifade kendi düğümüyle döner. Olası sonuç sayısı 64'ü aşarsa `undefined` döner.
  */
 function possibleValues(node: ts.Expression): Possible[] | undefined {
   const value = unwrap(node);
@@ -121,7 +128,7 @@ function possibleValues(node: ts.Expression): Possible[] | undefined {
       const next: Possible[] = [];
       for (const text of texts) {
         for (const part of parts) {
-          next.push(text === UNKNOWN || part === UNKNOWN ? UNKNOWN : text + String(part) + span.literal.text);
+          next.push(isConstant(text) && isConstant(part) ? text + String(part) + span.literal.text : value);
         }
       }
       const merged = unique(next);
@@ -133,10 +140,10 @@ function possibleValues(node: ts.Expression): Possible[] | undefined {
   if (ts.isPrefixUnaryExpression(value)) {
     const operator = UNARY_OPERATORS.get(value.operator);
     const operands = operator && possibleValues(value.operand);
-    if (operator === undefined || operands === undefined) return [UNKNOWN];
-    return unique(operands.map((operand) => (operand === UNKNOWN ? UNKNOWN : operator(operand))));
+    if (operator === undefined || operands === undefined) return [value];
+    return unique(operands.map((operand) => (isConstant(operand) ? operator(operand) : value)));
   }
-  if (!ts.isBinaryExpression(value)) return [UNKNOWN];
+  if (!ts.isBinaryExpression(value)) return [value];
   const kind = value.operatorToken.kind;
   const left = possibleValues(value.left);
   const right = possibleValues(value.right);
@@ -146,10 +153,12 @@ function possibleValues(node: ts.Expression): Possible[] | undefined {
     kind === ts.SyntaxKind.BarBarToken ||
     kind === ts.SyntaxKind.AmpersandAmpersandToken
   ) {
-    // Kısa devre: her olası sol değer için sonuç ayrı hesaplanır. Sol değer bilinmiyorsa iki taraf da olasıdır.
+    // Kısa devre: her olası sol değer için sonuç ayrı hesaplanır.
+    // Sol değer bilinmiyorsa sonuç ya sol değerin kendisi ya da sağ taraftır.
+    // Örnek: `(count ?? 10) && theme.radius` sonucu `count` ya da `theme.radius` olur. 10 yalnız koşulu belirler.
     const results: Possible[] = [];
     for (const a of left) {
-      if (a === UNKNOWN) results.push(a, ...right);
+      if (!isConstant(a)) results.push(a, ...right);
       else if (kind === ts.SyntaxKind.QuestionQuestionToken) results.push(a);
       else if (kind === ts.SyntaxKind.BarBarToken) results.push(...(a ? [a] : right));
       else results.push(...(a ? right : [a]));
@@ -158,10 +167,10 @@ function possibleValues(node: ts.Expression): Possible[] | undefined {
   }
   if (kind === ts.SyntaxKind.CommaToken) return right;
   const operator = BINARY_OPERATORS.get(kind);
-  if (operator === undefined) return [UNKNOWN];
+  if (operator === undefined) return [value];
   const results: Possible[] = [];
   for (const a of left) {
-    for (const b of right) results.push(a === UNKNOWN || b === UNKNOWN ? UNKNOWN : operator(a, b));
+    for (const b of right) results.push(isConstant(a) && isConstant(b) ? operator(a, b) : value);
   }
   return unique(results);
 }
@@ -169,7 +178,8 @@ function possibleValues(node: ts.Expression): Possible[] | undefined {
 /** Tek bir sabit sonuç varsa döndürür. Örnek: `4 + 5` 9 olur. Ad, koşul ya da seçenek varsa `undefined` döner. */
 function constantValue(node: ts.Expression): Constant | undefined {
   const values = possibleValues(node);
-  return values?.length === 1 && values[0] !== UNKNOWN ? values[0] : undefined;
+  const [first] = values ?? [];
+  return values?.length === 1 && first !== undefined && isConstant(first) ? first : undefined;
 }
 
 /** Yalnız yazılı sayılardan oluşan hesabı çözer. Örnek: `4 + 5` 9 olur. Bir ad ya da metin varsa `undefined` döner. */
@@ -192,20 +202,24 @@ function isAllowedTemplateText(text: string): boolean {
 function isAllowedValue(node: ts.Node): boolean {
   if (ts.isTypeNode(node)) return true;
   const value = ts.isExpression(node) ? unwrap(node) : node;
-  if (ts.isExpression(value)) {
-    // Olası her sonuç denetlenir. Örnek: `(a ? 3 : 5) * 2` sonuçları 6 ve 10 olur, ikisi de reddedilir.
-    const possible = possibleValues(value);
-    if (possible !== undefined) {
-      const allowed = possible.every((result) => {
-        if (result === UNKNOWN || typeof result === 'boolean') return true;
-        if (typeof result === 'number') return !Number.isFinite(result) || isLadderRadius(result);
-        return radiusViolations(result).length === 0;
-      });
-      if (!allowed) return false;
-      // Bütün sonuçlar sabit ve izinliyse değer geçer. Bir ad varsa yaprak tarama sürer.
-      if (!possible.includes(UNKNOWN)) return true;
-    }
-  }
+  if (!ts.isExpression(value)) return isAllowedLeaves(value);
+  // Olası her sonuç denetlenir. Örnek: `(a ? 3 : 5) * 2` sonuçları 6 ve 10 olur, ikisi de reddedilir.
+  // Bilinmeyen sonuç yalnız kendi düğümünde taranır. Örnek: `(count ?? 10) && theme.radius` geçer.
+  const possible = possibleValues(value);
+  if (possible === undefined) return isAllowedLeaves(value);
+  return possible.every((result) => {
+    if (!isConstant(result)) return isAllowedLeaves(result);
+    if (typeof result === 'boolean') return true;
+    if (typeof result === 'number') return !Number.isFinite(result) || isLadderRadius(result);
+    return radiusViolations(result).length === 0;
+  });
+}
+
+/**
+ * Değeri bilinmeyen bir düğümün sayı ve metin yapraklarını denetler.
+ * Alt ifadeler yine `isAllowedValue` ile denetlenir. Alt düğüm her zaman daha küçüktür, bu yüzden tarama biter.
+ */
+function isAllowedLeaves(value: ts.Node): boolean {
   if (ts.isStringLiteral(value) || ts.isNoSubstitutionTemplateLiteral(value)) {
     return radiusViolations(value.text).length === 0;
   }
