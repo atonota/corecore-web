@@ -2,6 +2,7 @@
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
 
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -195,5 +196,18 @@ describe('üretim derlemesi (vite build)', () => {
     }
     // Giriş ekranının antd modülleri tek parçadadır. Bkz. vite.config.ts `antd-initial`.
     expect(initialAssets(outDir).some((p) => /^assets\/antd-initial-/.test(p))).toBe(true);
+  });
+
+  it('every JS chunk stays within the single-chunk size limit (scripts/size-budget.json)', () => {
+    // The size gate (npm run perf:budget) measures gzip level 9. The antd-initial group must split
+    // into pieces under the limit. Only the system architect raises the limit.
+    const budget = JSON.parse(
+      readFileSync(join(process.cwd(), 'scripts', 'size-budget.json'), 'utf8'),
+    ) as { limits: { singleJsGzipBytes: number } };
+    const limit = budget.limits.singleJsGzipBytes;
+    for (const name of readdirSync(join(outDir, 'assets')).filter((f) => f.endsWith('.js'))) {
+      const gzip = gzipSync(readFileSync(join(outDir, 'assets', name)), { level: 9 }).length;
+      expect(gzip, `${name}: ${gzip} B gzip, limit ${limit} B`).toBeLessThanOrEqual(limit);
+    }
   });
 });
