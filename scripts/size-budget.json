@@ -14,5 +14,12 @@
     "totalJsGzipBytes": 715000,
     "totalAllGzipBytes": 888000,
     "initialTransferBytes": 284000
+  },
+  "phoneBefore": {
+    "commit": "d8516ec",
+    "measuredOn": "30 Kasım 2026 Pazartesi günü d8516ec üretim derlemesi. Bu commit geniş parça ayrılmadan önceki son committir (AJA-3667). Değer giriş ve kabuk dosyalarının toplamıdır. Bu değer sınır değildir, yalnız raporda karşılaştırılır.",
+    "phoneInitialJsGzipBytes": 557810,
+    "phoneInitialCssGzipBytes": 17343,
+    "phoneInitialAllGzipBytes": 716539
   }
 }

@@ -1,9 +1,11 @@
 import { Table as TableIcon } from '@phosphor-icons/react';
 import { Table } from 'antd';
+import { useMessage } from '@/app/locale';
 
 import type { TableBlock, TableCell } from '../types';
 
 export function TableView({ block }: { block: TableBlock }) {
+  const m = useMessage();
   // The row key column is always an ID. The others are descriptions and wrap.
   const columns = block.columns.map((column) => {
     const kind = column.key === block.rowKey ? 'id' : (column.kind ?? 'text');
@@ -23,7 +25,9 @@ export function TableView({ block }: { block: TableBlock }) {
       <header className="genui-card-h">
         <TableIcon aria-hidden />
         <strong>{block.title}</strong>
-        <span className="genui-muted">{block.rows.length} satır</span>
+        <span className="genui-muted">
+          {m('genui.table.rowCount', { count: block.rows.length })}
+        </span>
       </header>
       {/* The table scrolls horizontally in its own container. The page does not overflow. */}
       <div className="genui-table-scroll">

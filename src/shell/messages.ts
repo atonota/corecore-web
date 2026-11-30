@@ -88,6 +88,34 @@ export const t = {
       save: 'Kaydet',
     },
   },
+  help: {
+    tab: 'Yardım',
+    title: 'Yardım',
+    close: 'Yardımı kapat',
+    pageHelp: 'Sayfa yardımı',
+    pageEmpty:
+      'Bu sayfa için yazılı yardım henüz yok. Alanların yardımını görmek için destek modunu açın.',
+    pageMarker: 'Bu sayfanın yardımı',
+    fieldMarker: (label: string) => `${label} alanının yardımı`,
+    fieldEmpty: 'Bu alan için yardım metni yok.',
+    componentMarker: (label: string) => `${label} bileşeninin yardımı`,
+    componentEmpty: 'Bu bileşen için yardım metni yok.',
+    loading: 'Yardım yükleniyor.',
+    loadFailed:
+      'Yardım yüklenemedi. Bağlantınızı denetleyin. Sonra “Yardım” düğmesine yeniden basın.',
+    /** Panel açıldı ama konunun yardımı sunucudan okunamadı. */
+    answerFailed:
+      'Yardım yüklenemedi. Bağlantınızı denetleyin. Sonra yardım işaretine yeniden basın.',
+    newTab: 'Yeni sekmede açılır.',
+    links: 'İlgili bağlantılar',
+    tour: 'Tur',
+    doc: 'Belge',
+    support: 'Destek talebi',
+    tasks: 'Sık görevler',
+    tasksEmpty: 'Bu sayfada sık görev yok.',
+    mode: 'Kendi kendine destek modu',
+    modeText: 'Mod açıkken alanların ve sayfanın yanında yardım işaretleri görünür.',
+  },
   demo: {
     title: 'Kabuk denemesi',
     linkBefore: 'Sorunuz varsa',

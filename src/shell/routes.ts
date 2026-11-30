@@ -40,6 +40,7 @@ import { createElement, lazy } from 'react';
 
 import { DEMO_PATH_PREFIX } from '@/app/demo-mode';
 
+import type { AppLanguage } from '@/app/locale';
 import type { ModuleRegistration } from '@/modules';
 import { moduleRegistrations } from '@/modules';
 import type { RouteObject } from 'react-router-dom';
@@ -47,6 +48,8 @@ import type { RouteObject } from 'react-router-dom';
 export interface RouteEntry {
   path: string;
   label: string;
+  /** The menu label in each language (AJA-3611). The menu follows the account's language. */
+  labels?: Readonly<Record<AppLanguage, string>>;
   icon: Icon;
   load: () => Promise<{ default: ComponentType }>;
 }
@@ -64,6 +67,7 @@ export const shellFeatures = {
 export const aiStudioRoute: RouteEntry = {
   path: '/panel/ai',
   label: 'AI Studio',
+  labels: { en: 'AI Studio', tr: 'AI Studio' },
   icon: Sparkle,
   load: () => import('@/ai/studio/AiStudioPage'),
 };
@@ -100,6 +104,7 @@ const moduleIcons: Record<string, Icon> = {
 export const moduleRoutes: RouteEntry[] = moduleRegistrations.map((m) => ({
   path: m.path,
   label: m.label.tr,
+  labels: m.label,
   icon: moduleIcons[m.id] ?? SquaresFour,
   load: modulePage(m.load, m.path),
 }));
@@ -109,10 +114,17 @@ export const moduleRoutes: RouteEntry[] = moduleRegistrations.map((m) => ({
  * These rows are added before the collection paths and match before them.
  */
 export const lazyRoutes: RouteEntry[] = [
-  { path: '/', label: 'Ana sayfa', icon: House, load: () => import('./pages/HomePage') },
+  {
+    path: '/',
+    label: 'Ana sayfa',
+    labels: { en: 'Home', tr: 'Ana sayfa' },
+    icon: House,
+    load: () => import('./pages/HomePage'),
+  },
   {
     path: '/asistan',
     label: 'Asistan',
+    labels: { en: 'Assistant', tr: 'Asistan' },
     icon: Sparkle,
     load: () => import('./pages/AssistantPage'),
   },
@@ -147,6 +159,12 @@ export const lazyRoutes: RouteEntry[] = [
           label: 'Yüzey denemesi',
           icon: Flask,
           load: () => import('@/genui/demo/GenuiDemoPage'),
+        },
+        {
+          path: '/_demo/tour',
+          label: 'Tur denemesi',
+          icon: Flask,
+          load: () => import('./tour/demo/TourDemoPage'),
         },
       ]
     : []),

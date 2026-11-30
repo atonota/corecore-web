@@ -1,10 +1,12 @@
 import { Sparkle } from '@phosphor-icons/react';
 import { Tooltip } from 'antd';
-import { Fragment, useCallback, useEffect, useId, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 
+import { useLanguage } from '@/app/locale';
+
 import type { QuickAction } from '../nav';
-import { groupNavigation } from '../nav';
+import { groupNavigation, localizeNav } from '../nav';
 import { isPathActive } from '../navMatch';
 import { t } from '../messages';
 import { routes } from '../paths';
@@ -15,10 +17,8 @@ import { CommandBox } from './CommandBox';
 import type { CommandMode } from './CommandBox';
 import type { FlyoutContent, OpenedBy } from './FlyoutItem';
 import { FlyoutItem } from './FlyoutItem';
-import { RailToggle } from './RailToggle';
+import { useWideKit } from '../layout/wideKit';
 import { SidebarFooter } from './SidebarFooter';
-import { Glide } from './Glide';
-import { useGlide } from './useGlide';
 import { WorkspaceSwitcher } from './WorkspaceSwitcher';
 
 export type SidebarVariant = 'solid' | 'rail';
@@ -54,7 +54,7 @@ const COMMAND_ID = 'command';
 export function Sidebar({
   variant,
   onVariantChange,
-  nav,
+  nav: sourceNav,
   agents,
   workspaces,
   quickActions = [],
@@ -65,7 +65,13 @@ export function Sidebar({
   commandMode,
   onCommandModeChange,
 }: SidebarProps) {
-  const rail = variant === 'rail' && !compact;
+  // Rail, the right-hand panel and the gliding background come from the wide-screen chunk.
+  // Until it arrives the sidebar is drawn solid (AJA-3667).
+  const kit = useWideKit(!compact);
+  const rail = variant === 'rail' && kit !== null;
+  // The menu follows the account's language (AJA-3611). The page text does the same.
+  const language = useLanguage();
+  const nav = useMemo(() => localizeNav(sourceNav, language), [sourceNav, language]);
   const [open, setOpen] = useState<OpenState | null>(null);
   const openTimer = useRef<number | undefined>(undefined);
   const closeTimer = useRef<number | undefined>(undefined);
@@ -73,8 +79,6 @@ export function Sidebar({
   const location = useLocation();
   const navigate = useNavigate();
   const baseId = useId();
-
-  const { hostRef: glideRef, state: glideState, hostProps: glideProps } = useGlide();
 
   const clearTimers = () => {
     window.clearTimeout(openTimer.current);
@@ -163,6 +167,7 @@ export function Sidebar({
     openedBy: open?.id === id ? open.by : null,
     rail,
     compact,
+    kit,
     onOpen: openNow,
     onClose: close,
     onHoverOpen: hoverOpen,
@@ -300,11 +305,13 @@ export function Sidebar({
       className="shell-sb"
       data-variant={rail ? 'rail' : 'solid'}
       data-compact={compact ? 'true' : 'false'}
+      // Tests wait for this mark before checking hover, rail and the gliding background.
+      data-wide={kit ? 'ready' : undefined}
     >
       <div className="shell-sb-top">
         <WorkspaceSwitcher rail={rail} data={workspaces} />
-        {!compact && (
-          <RailToggle rail={rail} onToggle={() => onVariantChange(rail ? 'solid' : 'rail')} />
+        {kit && (
+          <kit.RailToggle rail={rail} onToggle={() => onVariantChange(rail ? 'solid' : 'rail')} />
         )}
       </div>
 
@@ -318,14 +325,8 @@ export function Sidebar({
           />
         )}
 
-        <nav
-          ref={glideRef}
-          aria-label={t.nav.label}
-          className="shell-glide-host"
-          onKeyDown={onNavKeyDown}
-          {...glideProps}
-        >
-          <Glide state={glideState} />
+        <nav aria-label={t.nav.label} className="shell-glide-host" onKeyDown={onNavKeyDown}>
+          {kit && <kit.GlideLayer />}
           {rail && (
             <ul className="shell-list">
               <FlyoutItem
@@ -350,7 +351,7 @@ export function Sidebar({
             </ul>
           )}
           {grouped ? (
-            groupNavigation(nav).map((section) => (
+            groupNavigation(nav, language).map((section) => (
               <Fragment key={section.id}>
                 <h2 id={`${baseId}-${section.id}`} className={rail ? 'shell-vh' : 'shell-sec'}>
                   {section.label}

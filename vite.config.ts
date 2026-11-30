@@ -27,11 +27,20 @@ function e2eInputs(): Record<string, string> {
   ]);
 }
 
+/**
+ * Largest source size of one `antd-initial` chunk, in bytes. At this value the group splits into three
+ * chunks. The largest is about 53 KB gzip, under the 79 KB single-chunk limit (AJA-3662).
+ */
+const ANTD_INITIAL_MAX_SIZE = 500_000;
+
 /** Shell tests that use `vi.mock('@ant-design/x')`. See the `projects` comment below. */
 const ANTD_X_MOCK_TESTS = [
   'src/shell/layout/AppShell.test.tsx',
+  'src/shell/layout/layoutSwitch.test.tsx',
   'src/shell/shellRoutes.test.tsx',
   'src/shell/sidebar/Sidebar.test.tsx',
+  'src/shell/sidebar/SidebarWidePending.test.tsx',
+  'src/shell/sidebar/SidebarWideFailed.test.tsx',
 ];
 
 export default defineConfig(({ mode }) => {
@@ -79,6 +88,25 @@ export default defineConfig(({ mode }) => {
                 includeDependenciesRecursively: false,
               },
               { name: 'icons', test: /node_modules\/@phosphor-icons\// },
+              // Giriş ekranının zaten indirdiği antd modülleri tek parçada durur ('$initial').
+              // Neden: tembel bir parça (örneğin yardım paneli) bu modüllerden birkaçını alınca
+              // paketleyici giriş parçalarını böler. Bölünen parçalar ayrı sıkıştırılır; ilk yük büyür.
+              // Yalnız tembel sayfaların kullandığı antd modülleri bu gruba girmez.
+              // E2e kipinde grup kapalıdır. O kipte deneme sayfaları da giriş noktasıdır ('$initial'
+              // onları da sayar); tablo kodu giriş parçasına girerdi. Üretim paketini
+              // src/app/build-output.node.test.ts denetler.
+              ...(mode === 'e2e'
+                ? []
+                : [
+                    {
+                      name: 'antd-initial',
+                      test: /node_modules\/(antd|@rc-component|rc-[\w-]+|@ant-design\/(cssinjs|cssinjs-utils|colors|fast-color|icons|react-slick))\//,
+                      tags: ['$initial' as const],
+                      // The size gate caps a single JS chunk (scripts/size-budget.json, singleJsGzipBytes).
+                      // maxSize splits the group into several initial chunks. The value is in source bytes.
+                      maxSize: ANTD_INITIAL_MAX_SIZE,
+                    },
+                  ]),
             ],
           },
         },
