@@ -34,8 +34,10 @@ export function findOldNames(text) {
       const start = match.index ?? 0;
       const end = start + match[0].length;
       if (
-        KEPT_AFTER.test(line.slice(end)) || (KEPT_BEFORE.test(line.slice(0, start)) && KEPT_PATH_AFTER.test(line.slice(end)))
-      ) continue;
+        KEPT_AFTER.test(line.slice(end)) ||
+        (KEPT_BEFORE.test(line.slice(0, start)) && KEPT_PATH_AFTER.test(line.slice(end)))
+      )
+        continue;
       hits.push(`${index + 1}: ${line.trim()}`);
       return;
     }
