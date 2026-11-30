@@ -84,37 +84,84 @@ const UNARY_OPERATORS = new Map<ts.SyntaxKind, (a: Constant) => Constant>([
   [ts.SyntaxKind.ExclamationToken, (a) => !a],
 ]);
 
+/** Değeri bir addan, çağrıdan ya da tanınmayan ifadeden gelen sonuç. */
+const UNKNOWN = Symbol('bilinmeyen');
+type Possible = Constant | typeof UNKNOWN;
+
+/** Bir ifadenin olası sonuç sayısı bunu aşarsa hesap bırakılır ve yaprak tarama kuralı sürer. */
+const MAX_COMBINATIONS = 64;
+
+function unique(values: Possible[]): Possible[] | undefined {
+  const set = [...new Set(values)];
+  return set.length > MAX_COMBINATIONS ? undefined : set;
+}
+
 /**
- * Yalnız yazılı sabitlerden oluşan ifadenin sonucunu JavaScript kuralıyla hesaplar.
- * Örnek: `4 + 5` 9, `'5' * 2` 10, `10 + 'px'` '10px', `${10}px` '10px', `-'-10'` 10 olur.
- * Bir ad varsa ya da işleç tanınmıyorsa `undefined` döner. Bu durumda yaprak tarama kuralı sürer.
+ * İfadenin alabileceği bütün sonuçları JavaScript kuralıyla hesaplar.
+ * Koşulda iki dal da, `??`, `||` ve `&&` işleçlerinde iki taraf da olası sonuçtur.
+ * Örnek: `(a ? 3 : 5) * 2` sonucu 6 ve 10 olur. `4 + 5` 9, `'5' * 2` 10, `10 + 'px'` '10px' olur.
+ * Bir ad ya da tanınmayan ifade `UNKNOWN` olur. Olası sonuç sayısı 64'ü aşarsa `undefined` döner.
  */
-function constantValue(node: ts.Expression): Constant | undefined {
+function possibleValues(node: ts.Expression): Possible[] | undefined {
   const value = unwrap(node);
-  if (ts.isNumericLiteral(value)) return Number(value.text);
-  if (ts.isStringLiteral(value) || ts.isNoSubstitutionTemplateLiteral(value)) return value.text;
-  if (value.kind === ts.SyntaxKind.TrueKeyword) return true;
-  if (value.kind === ts.SyntaxKind.FalseKeyword) return false;
+  if (ts.isNumericLiteral(value)) return [Number(value.text)];
+  if (ts.isStringLiteral(value) || ts.isNoSubstitutionTemplateLiteral(value)) return [value.text];
+  if (value.kind === ts.SyntaxKind.TrueKeyword) return [true];
+  if (value.kind === ts.SyntaxKind.FalseKeyword) return [false];
+  if (ts.isConditionalExpression(value)) {
+    const whenTrue = possibleValues(value.whenTrue);
+    const whenFalse = possibleValues(value.whenFalse);
+    return whenTrue && whenFalse ? unique([...whenTrue, ...whenFalse]) : undefined;
+  }
   if (ts.isTemplateExpression(value)) {
-    let text = value.head.text;
+    let texts: Possible[] = [value.head.text];
     for (const span of value.templateSpans) {
-      const part = constantValue(span.expression);
-      if (part === undefined) return undefined;
-      text += String(part) + span.literal.text;
+      const parts = possibleValues(span.expression);
+      if (parts === undefined) return undefined;
+      const next: Possible[] = [];
+      for (const text of texts) {
+        for (const part of parts) {
+          next.push(text === UNKNOWN || part === UNKNOWN ? UNKNOWN : text + String(part) + span.literal.text);
+        }
+      }
+      const merged = unique(next);
+      if (merged === undefined) return undefined;
+      texts = merged;
     }
-    return text;
+    return texts;
   }
   if (ts.isPrefixUnaryExpression(value)) {
     const operator = UNARY_OPERATORS.get(value.operator);
-    const operand = operator && constantValue(value.operand);
-    return operator === undefined || operand === undefined ? undefined : operator(operand);
+    const operands = operator && possibleValues(value.operand);
+    if (operator === undefined || operands === undefined) return [UNKNOWN];
+    return unique(operands.map((operand) => (operand === UNKNOWN ? UNKNOWN : operator(operand))));
   }
-  if (!ts.isBinaryExpression(value)) return undefined;
-  const operator = BINARY_OPERATORS.get(value.operatorToken.kind);
-  const left = constantValue(value.left);
-  const right = constantValue(value.right);
-  if (operator === undefined || left === undefined || right === undefined) return undefined;
-  return operator(left, right);
+  if (!ts.isBinaryExpression(value)) return [UNKNOWN];
+  const kind = value.operatorToken.kind;
+  const left = possibleValues(value.left);
+  const right = possibleValues(value.right);
+  if (left === undefined || right === undefined) return undefined;
+  if (
+    kind === ts.SyntaxKind.QuestionQuestionToken ||
+    kind === ts.SyntaxKind.BarBarToken ||
+    kind === ts.SyntaxKind.AmpersandAmpersandToken
+  ) {
+    return unique([...left, ...right]);
+  }
+  if (kind === ts.SyntaxKind.CommaToken) return right;
+  const operator = BINARY_OPERATORS.get(kind);
+  if (operator === undefined) return [UNKNOWN];
+  const results: Possible[] = [];
+  for (const a of left) {
+    for (const b of right) results.push(a === UNKNOWN || b === UNKNOWN ? UNKNOWN : operator(a, b));
+  }
+  return unique(results);
+}
+
+/** Tek bir sabit sonuç varsa döndürür. Örnek: `4 + 5` 9 olur. Ad, koşul ya da seçenek varsa `undefined` döner. */
+function constantValue(node: ts.Expression): Constant | undefined {
+  const values = possibleValues(node);
+  return values?.length === 1 && values[0] !== UNKNOWN ? values[0] : undefined;
 }
 
 /** Yalnız yazılı sayılardan oluşan hesabı çözer. Örnek: `4 + 5` 9 olur. Bir ad ya da metin varsa `undefined` döner. */
@@ -138,11 +185,18 @@ function isAllowedValue(node: ts.Node): boolean {
   if (ts.isTypeNode(node)) return true;
   const value = ts.isExpression(node) ? unwrap(node) : node;
   if (ts.isExpression(value)) {
-    // Sabitlerden oluşan ifadenin sonucu denetlenir. Örnek: `10 + 'px'` sonucu '10px' olur ve reddedilir.
-    const folded = constantValue(value);
-    if (typeof folded === 'boolean') return true;
-    if (typeof folded === 'number' && Number.isFinite(folded)) return isLadderRadius(folded);
-    if (typeof folded === 'string') return radiusViolations(folded).length === 0;
+    // Olası her sonuç denetlenir. Örnek: `(a ? 3 : 5) * 2` sonuçları 6 ve 10 olur, ikisi de reddedilir.
+    const possible = possibleValues(value);
+    if (possible !== undefined) {
+      const allowed = possible.every((result) => {
+        if (result === UNKNOWN || typeof result === 'boolean') return true;
+        if (typeof result === 'number') return !Number.isFinite(result) || isLadderRadius(result);
+        return radiusViolations(result).length === 0;
+      });
+      if (!allowed) return false;
+      // Bütün sonuçlar sabit ve izinliyse değer geçer. Bir ad varsa yaprak tarama sürer.
+      if (!possible.includes(UNKNOWN)) return true;
+    }
   }
   if (ts.isStringLiteral(value) || ts.isNoSubstitutionTemplateLiteral(value)) {
     return radiusViolations(value.text).length === 0;
