@@ -92,6 +92,7 @@ export function createModuleClient(api: ApiClient): ModuleClient {
             'modified',
             'total_leave_days',
           ],
+          ...(query.status ? { filters: { status: query.status } } : {}),
           start: query.limit_start,
           pageLength: query.limit_page_length,
           orderBy: query.order_by,

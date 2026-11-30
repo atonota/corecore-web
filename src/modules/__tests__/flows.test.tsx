@@ -4,6 +4,7 @@ import { ModuleProvider, type ModuleClient } from '../runtime';
 import AiOperationsPage from '../ai-operations/Page';
 import AccountPage from '../account/Page';
 import LeavePage from '../hr/Page';
+import { MemoryRouter } from 'react-router-dom';
 
 const proposal = {
   proposal_id: 'proposal-1',
@@ -75,22 +76,32 @@ describe('explicit approval', () => {
 
   it('shows a fallback when a leave list entry has no employee name', async () => {
     render(
-      wrap(<LeavePage />, {
-        listLeaveApplications: vi.fn().mockResolvedValue([{ name: 'leave-1', status: 'Open' }]),
-      }),
+      wrap(
+        <MemoryRouter>
+          <LeavePage />
+        </MemoryRouter>,
+        {
+          listLeaveApplications: vi.fn().mockResolvedValue([{ name: 'leave-1', status: 'Open' }]),
+        },
+      ),
     );
-    expect(await screen.findByText('Bilgi verilmedi')).toBeVisible();
+    expect(await screen.findByRole('cell', { name: /Bilgi verilmedi leave-1/ })).toBeVisible();
   });
 
   it('does not offer a write for an invalid leave version', async () => {
     const leave = { name: 'leave-1', status: 'Open', docstatus: 0, modified: 'x'.repeat(41) };
     const approve = vi.fn();
     render(
-      wrap(<LeavePage />, {
-        listLeaveApplications: vi.fn().mockResolvedValue([leave]),
-        getLeaveApplication: vi.fn().mockResolvedValue(leave),
-        approveLeaveApplication: approve,
-      }),
+      wrap(
+        <MemoryRouter>
+          <LeavePage />
+        </MemoryRouter>,
+        {
+          listLeaveApplications: vi.fn().mockResolvedValue([leave]),
+          getLeaveApplication: vi.fn().mockResolvedValue(leave),
+          approveLeaveApplication: approve,
+        },
+      ),
     );
     fireEvent.click(await screen.findByRole('button', { name: 'İncele' }));
     expect(
@@ -260,11 +271,16 @@ describe('explicit approval', () => {
     };
     const approve = vi.fn().mockResolvedValue({ name: 'leave-1' });
     render(
-      wrap(<LeavePage />, {
-        listLeaveApplications: vi.fn().mockResolvedValue([leave]),
-        getLeaveApplication: vi.fn().mockResolvedValue(leave),
-        approveLeaveApplication: approve,
-      }),
+      wrap(
+        <MemoryRouter>
+          <LeavePage />
+        </MemoryRouter>,
+        {
+          listLeaveApplications: vi.fn().mockResolvedValue([leave]),
+          getLeaveApplication: vi.fn().mockResolvedValue(leave),
+          approveLeaveApplication: approve,
+        },
+      ),
     );
     fireEvent.click(await screen.findByRole('button', { name: 'İncele' }));
     fireEvent.click(await screen.findByLabelText('İzin talebini okudum ve onaylıyorum.'));

@@ -1,5 +1,11 @@
-import { Alert, Button, Checkbox } from 'antd';
-import { useCallback, useState } from 'react';
+import { Alert, Button, Checkbox, ConfigProvider, Tabs, theme } from 'antd';
+import { Link } from 'react-router-dom';
+import { Checkbox as ChoiceCheckbox, Select, Tag } from '@/components/controls';
+import { useFormat } from '@/app/locale';
+import { collectionVariables } from '@/views/collection/collection-tokens';
+import '@/views/collection/collection.css';
+import './leave.css';
+import { useCallback, useId, useState } from 'react';
 import { leaveCommand, object, parseLeave, parseLeaveList, text, type Leave } from '../contracts';
 import { useMutation, useRead } from '../data';
 import { useCopy } from '../messages';
@@ -110,65 +116,306 @@ function LeaveDecision({ leave, changed }: { leave: Leave; changed: () => void }
     </div>
   );
 }
+
+const PAGE_SIZE = 20;
+const views = ['pending', 'month', 'all'] as const;
+type View = (typeof views)[number];
+type Status = NonNullable<Leave['status']>;
+type Sort = 'modified desc, name asc' | 'name asc';
+const statuses: Status[] = ['Open', 'Approved', 'Rejected', 'Cancelled'];
+
+function monthBounds(timeZone: string | undefined) {
+  const parts = new Intl.DateTimeFormat('en', {
+    timeZone,
+    year: 'numeric',
+    month: 'numeric',
+  }).formatToParts(new Date());
+  const year = Number(parts.find((part) => part.type === 'year')?.value);
+  const index = Number(parts.find((part) => part.type === 'month')?.value) - 1;
+  const month = (year: number, index: number) => `${year}-${String(index + 1).padStart(2, '0')}-01`;
+  return [month(year, index), month(year + Number(index === 11), (index + 1) % 12)] as const;
+}
+
+function LeaveTable({ records, inspect }: { records: Leave[]; inspect: (name: string) => void }) {
+  const copy = useCopy();
+  const { token } = theme.useToken();
+  const [selected, setSelected] = useState<string[]>([]);
+  const format = useFormat();
+  const columns = [
+    copy.leavePerson,
+    copy.leaveColumnType,
+    copy.leaveStartColumn,
+    copy.leaveEndColumn,
+    copy.leaveDaysColumn,
+    copy.leaveStatusColumn,
+    copy.leaveDescription,
+  ];
+  const selectedRows = selected.filter((name) => records.some((leave) => leave.name === name));
+  const colors = {
+    Open: { background: token.colorWarningBg },
+    Approved: { background: token.colorSuccessBg },
+    Rejected: { background: token.colorErrorBg },
+    Cancelled: { background: token.colorFillTertiary },
+  };
+  return (
+    <div className="collection leave-table" style={collectionVariables(token, 'light')}>
+      <div
+        className="collection-scroll"
+        data-scroll-x
+        tabIndex={0}
+        role="region"
+        aria-label={copy.leaveScroll}
+      >
+        <table className="collection-table">
+          <caption className="collection-sr-only">{copy.hr}</caption>
+          <thead>
+            <tr>
+              <th className="collection-selection" scope="col">
+                <ChoiceCheckbox
+                  className="collection-checkbox collection-hit"
+                  aria-label={copy.leaveSelectAll}
+                  disabled={records.length === 0}
+                  checked={records.length > 0 && selectedRows.length === records.length}
+                  indeterminate={selectedRows.length > 0 && selectedRows.length < records.length}
+                  onChange={(event) =>
+                    setSelected(event.target.checked ? records.map((leave) => leave.name) : [])
+                  }
+                />
+              </th>
+              {columns.map((column) => (
+                <th scope="col" key={column}>
+                  {column}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {records.length === 0 && (
+              <tr>
+                <td colSpan={columns.length + 1}>{copy.empty}</td>
+              </tr>
+            )}
+            {records.map((leave) => (
+              <tr key={leave.name} data-selected={selectedRows.includes(leave.name)}>
+                <td className="collection-selection">
+                  <ChoiceCheckbox
+                    className="collection-checkbox collection-hit"
+                    aria-label={copy.leaveSelectRow.replace('{name}', () => leave.name)}
+                    checked={selectedRows.includes(leave.name)}
+                    onChange={(event) =>
+                      setSelected(
+                        event.target.checked
+                          ? [...selectedRows, leave.name]
+                          : selectedRows.filter((name) => name !== leave.name),
+                      )
+                    }
+                  />
+                </td>
+                <td>
+                  <div className="leave-person">
+                    <strong>{leave.employee_name ?? copy.notProvided}</strong>
+                    <span>{leave.name}</span>
+                    <Button onClick={() => inspect(leave.name)}>{copy.inspect}</Button>
+                  </div>
+                </td>
+                <td>{leave.leave_type ?? copy.notProvided}</td>
+                <td>
+                  <DateValue value={leave.from_date} />
+                </td>
+                <td>
+                  <DateValue value={leave.to_date} />
+                </td>
+                <td className="collection-number">
+                  {leave.total_leave_days == null
+                    ? copy.notProvided
+                    : format.number(leave.total_leave_days)}
+                </td>
+                <td>
+                  {leave.status ? (
+                    <Tag
+                      bordered={false}
+                      style={{
+                        ...colors[leave.status],
+                        fontSize: token.fontSize,
+                        color: token.colorText,
+                      }}
+                    >
+                      {leave.status === 'Open' ? copy.leaveWaiting : copy[leave.status]}
+                    </Tag>
+                  ) : (
+                    copy.notProvided
+                  )}
+                </td>
+                <td>{leave.description || copy.notProvided}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 export default function LeavePage() {
   const env = useModule();
   const copy = useCopy();
+  const tabsId = useId();
+  const { timeZone } = useFormat();
+  const { token } = theme.useToken();
+  const [view, setView] = useState<View>('pending');
   const [start, setStart] = useState(0);
-  const [selected, setSelected] = useState<string>();
+  const [sort, setSort] = useState<Sort>('modified desc, name asc');
+  const [status, setStatus] = useState<Status>();
+  const [inspected, setInspected] = useState<string>();
   const list = env?.client?.listLeaveApplications;
+  const activeStatus = view === 'pending' ? 'Open' : status;
+
+  function resetPage() {
+    setStart(0);
+    setInspected(undefined);
+  }
+
   const load = useCallback(
-    async (signal: AbortSignal) =>
-      parseLeaveList(
-        await list?.(
-          { limit_start: start, limit_page_length: 20, order_by: 'modified desc, name asc' },
-          { signal },
-        ),
-      ),
-    [list, start],
+    async (signal: AbortSignal) => {
+      const fetchPage = async (offset: number, length: number) =>
+        parseLeaveList(
+          await list?.(
+            {
+              limit_start: offset,
+              limit_page_length: length,
+              order_by: sort,
+              ...(activeStatus ? { status: activeStatus } : {}),
+            },
+            { signal },
+          ),
+        );
+      if (view !== 'month') {
+        const records = await fetchPage(start, PAGE_SIZE);
+        return { records, hasNext: records.length === PAGE_SIZE };
+      }
+
+      // The leave list API does not expose date filters. Scan only until this page is filled.
+      const [first, next] = monthBounds(timeZone);
+      const matches: Leave[] = [];
+      const batchSize = 100;
+      for (let offset = 0; matches.length <= start + PAGE_SIZE; offset += batchSize) {
+        signal.throwIfAborted();
+        const batch = await fetchPage(offset, batchSize);
+        matches.push(
+          ...batch.filter(
+            (leave) =>
+              leave.from_date && leave.to_date && leave.from_date < next && leave.to_date >= first,
+          ),
+        );
+        if (batch.length < batchSize) break;
+      }
+      return {
+        records: matches.slice(start, start + PAGE_SIZE),
+        hasNext: matches.length > start + PAGE_SIZE,
+      };
+    },
+    [activeStatus, list, sort, start, timeZone, view],
   );
-  const read = useRead(list ? load : null, String(start));
-  return (
-    <ModuleFrame title={copy.hr}>
-      <div className="module-stack">
+  const query = `${view}:${activeStatus ?? ''}:${sort}:${start}`;
+  const read = useRead(list ? load : null, query);
+  const panel = (
+    <div className="module-stack">
+      <div className="module-actions leave-tools">
+        <div role="group" aria-label={copy.leaveFilters} className="module-actions">
+          {statuses.map((option) => (
+            <Button
+              key={option}
+              aria-pressed={activeStatus === option}
+              type={activeStatus === option ? 'primary' : 'default'}
+              onClick={() => {
+                if (view === 'pending') setView('all');
+                setStatus(activeStatus === option ? undefined : option);
+                resetPage();
+              }}
+            >
+              {option === 'Open' ? copy.leaveWaiting : copy[option]}
+            </Button>
+          ))}
+        </div>
+        <Select<Sort>
+          aria-label={copy.leaveSort}
+          value={sort}
+          options={[
+            { value: 'modified desc, name asc', label: `${copy.leaveSort}: ${copy.leaveNewest}` },
+            { value: 'name asc', label: `${copy.leaveSort}: ${copy.leaveNameSort}` },
+          ]}
+          onChange={(value) => {
+            setSort(value);
+            resetPage();
+          }}
+        />
         <Button onClick={read.refresh}>{copy.refresh}</Button>
-        <ResourceView state={read.state} retry={read.refresh}>
-          {(records) => (
-            <>
-              {records.length === 0 ? (
-                <p>{copy.empty}</p>
-              ) : (
-                <ol className="module-records">
-                  {records.map((leave) => (
-                    <li className="module-record" key={leave.name}>
-                      <div>
-                        <p>{leave.name}</p>
-                        <p>{leave.employee_name ?? copy.notProvided}</p>
-                        <p>{leave.status ? copy[leave.status] : copy.notProvided}</p>
-                      </div>
-                      <Button onClick={() => setSelected(leave.name)}>{copy.inspect}</Button>
-                    </li>
-                  ))}
-                </ol>
-              )}
-              <Pager
-                label={copy.hr}
-                start={start}
-                hasNext={records.length === 20}
-                change={(value) => {
-                  setStart(value);
-                  setSelected(undefined);
-                }}
-              />
-            </>
-          )}
-        </ResourceView>
       </div>
-      {selected && (
+      <ResourceView state={read.state} retry={read.refresh}>
+        {({ records, hasNext }) => (
+          <>
+            <LeaveTable key={query} records={records} inspect={setInspected} />
+            <Pager
+              label={copy.hr}
+              start={start}
+              hasNext={hasNext}
+              change={(value) => {
+                setStart(value);
+                setInspected(undefined);
+              }}
+            />
+          </>
+        )}
+      </ResourceView>
+    </div>
+  );
+  const labels = { pending: copy.leavePending, month: copy.leaveMonth, all: copy.leaveAll };
+  return (
+    <ModuleFrame
+      title={copy.hr}
+      showContext={false}
+      headerAction={
+        <Link className="ant-btn leave-new" data-hit-target to="/hr/new">
+          {copy.leaveNew}
+        </Link>
+      }
+    >
+      <ConfigProvider
+        theme={{
+          components: {
+            Tabs: {
+              itemSelectedColor: token.colorText,
+              itemHoverColor: token.colorText,
+              itemActiveColor: token.colorText,
+            },
+          },
+        }}
+      >
+        <Tabs
+          id={tabsId}
+          className="leave-tabs"
+          animated={false}
+          size="small"
+          activeKey={view}
+          onChange={(key) => {
+            if (!views.includes(key as View)) return;
+            setView(key as View);
+            setStatus(undefined);
+            resetPage();
+          }}
+          items={views.map((key) => ({
+            key,
+            label: labels[key],
+            children: key === view ? panel : null,
+          }))}
+        />
+      </ConfigProvider>
+      {inspected && (
         <LeaveReview
-          key={selected}
-          name={selected}
+          key={inspected}
+          name={inspected}
           changed={read.refresh}
-          close={() => setSelected(undefined)}
+          close={() => setInspected(undefined)}
         />
       )}
     </ModuleFrame>

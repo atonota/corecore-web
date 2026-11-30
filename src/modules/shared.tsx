@@ -9,7 +9,17 @@ import { useModule } from './context';
 import './modules.css';
 
 type Variables = CSSProperties & Record<`--${string}`, string | number>;
-export function ModuleFrame({ title, children }: { title: string; children: ReactNode }) {
+export function ModuleFrame({
+  title,
+  children,
+  headerAction,
+  showContext = true,
+}: {
+  title: string;
+  children: ReactNode;
+  headerAction?: ReactNode;
+  showContext?: boolean;
+}) {
   const { token } = theme.useToken();
   const env = useModule();
   const copy = useCopy();
@@ -26,8 +36,15 @@ export function ModuleFrame({ title, children }: { title: string; children: Reac
   return (
     <section className="module-page module-stack" style={style} aria-label={title}>
       <header>
-        <h1>{title}</h1>
-        {env && (
+        {headerAction ? (
+          <div className="module-heading">
+            <h1>{title}</h1>
+            {headerAction}
+          </div>
+        ) : (
+          <h1>{title}</h1>
+        )}
+        {env && showContext && (
           <dl className="module-context">
             <div>
               <dt>{copy.tenant}</dt>
