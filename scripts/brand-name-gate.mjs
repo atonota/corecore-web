@@ -19,7 +19,8 @@ const OLD_NAME = /atonota/gi;
 const OLD_DOMAIN = /atonota\.net/i;
 // Code names that stay: the package name and the theme folder.
 const KEPT_AFTER = /^-web(?![\w-])/;
-const KEPT_BEFORE = /themes\/$/;
+const KEPT_BEFORE = /(?:^|[\s`"'(])identity\/keycloak\/themes\/$/;
+const KEPT_PATH_AFTER = /^\//;
 
 /** Returns `line: text` entries for every old name in the text. */
 export function findOldNames(text) {
@@ -32,7 +33,9 @@ export function findOldNames(text) {
     for (const match of line.matchAll(OLD_NAME)) {
       const start = match.index ?? 0;
       const end = start + match[0].length;
-      if (KEPT_AFTER.test(line.slice(end)) || KEPT_BEFORE.test(line.slice(0, start))) continue;
+      if (
+        KEPT_AFTER.test(line.slice(end)) || (KEPT_BEFORE.test(line.slice(0, start)) && KEPT_PATH_AFTER.test(line.slice(end)))
+      ) continue;
       hits.push(`${index + 1}: ${line.trim()}`);
       return;
     }
