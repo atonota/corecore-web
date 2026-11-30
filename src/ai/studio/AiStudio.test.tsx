@@ -216,7 +216,7 @@ describe('AI Studio', { timeout: 30_000 }, () => {
           },
         }),
       );
-    render(<AiStudio transport={stubborn} source={MOCK_SOURCE} />);
+    renderTr(<AiStudio transport={stubborn} source={MOCK_SOURCE} />);
     const user = await send('A sorusu');
     await screen.findByText(/A sohbetinin yanıtı/);
     await newConversation(user);

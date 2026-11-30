@@ -45,6 +45,7 @@ function Prose({ text, caret }: { text: string; caret: boolean }) {
  * The box can take focus so a keyboard user can scroll it too.
  */
 function ReplyText({ text, streaming }: { text: string; streaming: boolean }) {
+  const t = useStudioStrings();
   const blocks = splitBlocks(text).filter((block) => block.kind === 'code' || block.text.trim());
   return (
     <>
@@ -54,7 +55,7 @@ function ReplyText({ text, streaming }: { text: string; streaming: boolean }) {
           return <Prose key={index} text={block.text.trim()} caret={caret} />;
         return (
           // The scroll box takes focus so the keyboard can scroll it.
-          <pre key={index} className="ai-code" tabIndex={0} role="region" aria-label="Kod bloğu">
+          <pre key={index} className="ai-code" tabIndex={0} role="region" aria-label={t.codeBlock}>
             <code {...(block.lang ? { 'data-lang': block.lang } : {})}>{block.text}</code>
           </pre>
         );

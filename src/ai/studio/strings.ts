@@ -45,6 +45,8 @@ export interface StudioStrings {
   stepSummary: (at: number, total: number, step: string) => string;
   flowSteps: string;
   answerStopped: string;
+  /** Name of the scrollable code box in a reply. */
+  codeBlock: string;
   answerFailed: string;
   statusRetryNote: string;
   askStatus: string;
@@ -126,6 +128,7 @@ const STRINGS: Record<AppLanguage, StudioStrings> = {
     stepSummary: (at, total, step) => `Adım ${at} / ${total}: ${step}`,
     flowSteps: 'Akış adımları',
     answerStopped: 'Yanıt durduruldu.',
+    codeBlock: 'Kod bloğu',
     answerFailed: 'Yanıt alınamadı.',
     statusRetryNote:
       'Onayınız sunucuya ulaşmış olabilir. Onay yeniden gönderilmez. Önce işlemin durumunu sorun.',
@@ -210,6 +213,7 @@ const STRINGS: Record<AppLanguage, StudioStrings> = {
     stepSummary: (at, total, step) => `Step ${at} of ${total}: ${step}`,
     flowSteps: 'Flow steps',
     answerStopped: 'Reply stopped.',
+    codeBlock: 'Code block',
     answerFailed: 'No reply was received.',
     statusRetryNote:
       'Your approval may have reached the server. It is not sent again. First ask for the status of the operation.',
