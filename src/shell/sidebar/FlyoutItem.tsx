@@ -90,20 +90,6 @@ export function FlyoutItem(p: FlyoutItemProps) {
     suppressFocusOpen.current = false;
   };
 
-  // Wide screen to phone: the right-hand panel closes (AJA-3605 section 5, rule 4).
-  // If focus was inside the panel, it returns to the panel's parent item.
-  // On a phone the panel opens below the item, so a phone rotation keeps it open.
-  const wasCompact = useRef(compact);
-  useLayoutEffect(() => {
-    const before = wasCompact.current;
-    wasCompact.current = compact;
-    if (before || !compact || !open) return;
-    if (panelRef.current?.contains(document.activeElement)) returnFocus();
-    onClose();
-    // `open`, `onClose` and `returnFocus` are read at the moment `compact` changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [compact]);
-
   // F5: when opened with the right arrow, focus moves to the first item.
   useEffect(() => {
     if (!open || !focusFirst.current) return;
