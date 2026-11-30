@@ -1,5 +1,5 @@
 /**
- * TS ve TSX kaynağındaki satır içi köşe değerlerini sözdizimi ağacıyla tarar.
+ * TS ve JS kaynağındaki satır içi köşe değerlerini sözdizimi ağacıyla tarar.
  * Bu dosya yalnız testlerde ve denetimde yüklenir. Uygulama paketine girmez, çünkü TypeScript derleyicisini çeker.
  */
 import ts from 'typescript';
@@ -35,12 +35,13 @@ function isAllowedValue(node: ts.Expression): boolean {
 }
 
 /**
- * Bir TS ya da TSX kaynağındaki izinsiz satır içi köşe değerlerini döndürür.
+ * Bir TS ya da JS kaynağındaki izinsiz satır içi köşe değerlerini döndürür.
+ * Ayrıştırıcı dili dosya adından seçer. `.ts`, `.mts` ve `.cts` dosyasında `<T>` JSX etiketi sayılmaz.
  * Yalnız nesne özelliği taranır. Yorum, metin ve JSX metni özellik sayılmaz.
  * Örnek: `style={{ borderRadius: 10 }}`. Değer bir addan gelirse satır geçer.
  */
-export function inlineRadiusViolations(source: string): string[] {
-  const file = ts.createSourceFile('x.tsx', source, ts.ScriptTarget.Latest, false, ts.ScriptKind.TSX);
+export function inlineRadiusViolations(source: string, fileName = 'x.tsx'): string[] {
+  const file = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, false);
   const found: string[] = [];
   const visit = (node: ts.Node): void => {
     if (ts.isPropertyAssignment(node) && propertyName(node.name) !== undefined && !isAllowedValue(node.initializer)) {
@@ -50,4 +51,9 @@ export function inlineRadiusViolations(source: string): string[] {
   };
   visit(file);
   return found;
+}
+
+/** Köşe taramasına giren kaynak dosyalar. */
+export function isScannedSource(name: string): boolean {
+  return /\.[cm]?[jt]sx?$/.test(name) && !/\.(test|spec)\.[cm]?[jt]sx?$/.test(name) && !/\.d\.[cm]?ts$/.test(name);
 }

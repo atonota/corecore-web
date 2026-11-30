@@ -240,6 +240,18 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
     expect(inlineRadiusViolations('const s = { borderRadius: 0.5e1 };')).toEqual([]);
   });
 
+  it.each(['a.ts', 'a.mts', 'a.cts'])('%s dosyasında `<T>` JSX etiketi sayılmaz', (name) => {
+    const tail = '\nconst style = { borderRadius: 10 };';
+    expect(inlineRadiusViolations(`const identity = <T>(x: T) => x;${tail}`, name)).toEqual(['borderRadius: 10']);
+    // Eski tür dönüşümü yazımı da JSX etiketi değildir.
+    expect(inlineRadiusViolations(`const n = <number>value;${tail}`, name)).toEqual(['borderRadius: 10']);
+  });
+
+  it.each(['a.tsx', 'a.js', 'a.jsx', 'a.mjs', 'a.cjs'])('%s dosyasında JSX metninden sonraki kod denetlenir', (name) => {
+    const jsx = "const a = <p>Form'un</p>;\nconst style = { borderRadius: 10 };";
+    expect(inlineRadiusViolations(jsx, name)).toEqual(['borderRadius: 10']);
+  });
+
   it.each([
     ['control-size-config.json', designSource],
     ['design-system.json', designSystem],

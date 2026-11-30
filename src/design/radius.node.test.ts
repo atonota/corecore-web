@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { cssRadiusViolations } from './radius.ts';
-import { inlineRadiusViolations } from './radius-scan.ts';
+import { inlineRadiusViolations, isScannedSource as isSource } from './radius-scan.ts';
 
 const root = join(process.cwd(), 'src');
 
@@ -16,8 +16,6 @@ function files(dir: string, keep: (name: string) => boolean): string[] {
   });
 }
 
-const isSource = (name: string) =>
-  /\.tsx?$/.test(name) && !/\.(test|spec)\.tsx?$/.test(name) && !name.endsWith('.d.ts');
 
 const rel = (file: string) => file.slice(root.length + 1);
 const noComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -46,11 +44,18 @@ describe('stil dosyalarında köşe (Karar 45, radius.md)', () => {
     expect(hits).toEqual([]);
   });
 
-  it('TS ve TSX dosyalarında satır içi köşe değeri basamaktan gelir', () => {
+  it('bütün TS ve JS uzantıları taranır, test ve tür dosyaları taranmaz', () => {
+    const scanned = ['a.ts', 'a.tsx', 'a.js', 'a.jsx', 'a.mts', 'a.cts', 'a.mjs', 'a.cjs'];
+    expect(scanned.filter(isSource)).toEqual(scanned);
+    const skipped = ['a.test.ts', 'a.spec.tsx', 'a.test.mjs', 'a.d.ts', 'a.d.mts', 'a.d.cts', 'a.css', 'a.json'];
+    expect(skipped.filter(isSource)).toEqual([]);
+  });
+
+  it('TS ve JS dosyalarında satır içi köşe değeri basamaktan gelir', () => {
     const sources = files(root, isSource);
     expect(sources.length).toBeGreaterThan(0);
     const hits = sources.flatMap((file) =>
-      inlineRadiusViolations(readFileSync(file, 'utf8')).map((v) => `${rel(file)}: ${v}`),
+      inlineRadiusViolations(readFileSync(file, 'utf8'), file).map((v) => `${rel(file)}: ${v}`),
     );
     expect(hits).toEqual([]);
   });
