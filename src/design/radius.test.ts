@@ -339,6 +339,12 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
     '(a && 5) * 2',
     '(a ? (b ? 3 : 5) : 4) * 2',
     '(a ? 3 : size) * 2',
+    '(compact ? 0 : 2) && 10',
+    '(a ? 0 : 4) || 5',
+    '(a ? 0 : 4) ?? 5',
+    '(a ? 0 : 2) ?? 5',
+    'radius ?? 10',
+    'on && 10',
   ])('`%s` yazımındaki izinsiz yaprak denetimden kaçmaz', (value) => {
     expect(inlineRadiusViolations(`const s = { borderRadius: ${value} };`, 'a.ts')).toEqual([`borderRadius: ${value}`]);
   });
@@ -374,6 +380,10 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
       '(a ? 3 : 0) * (b ? 1 : 3)',
       'compact ? 0 : height / 2',
       '(a ? size : 3) * 3',
+      '(compact ? 0 : 2) && 5',
+      '(a ? 0 : 3) || 5',
+      '(a ? 0 : 3) ?? 5',
+      '5 ?? 10',
     ]) {
       expect(inlineRadiusViolations(`const s = { borderRadius: ${value} };`, 'a.ts')).toEqual([]);
     }

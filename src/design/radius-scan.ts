@@ -146,7 +146,15 @@ function possibleValues(node: ts.Expression): Possible[] | undefined {
     kind === ts.SyntaxKind.BarBarToken ||
     kind === ts.SyntaxKind.AmpersandAmpersandToken
   ) {
-    return unique([...left, ...right]);
+    // Kısa devre: her olası sol değer için sonuç ayrı hesaplanır. Sol değer bilinmiyorsa iki taraf da olasıdır.
+    const results: Possible[] = [];
+    for (const a of left) {
+      if (a === UNKNOWN) results.push(a, ...right);
+      else if (kind === ts.SyntaxKind.QuestionQuestionToken) results.push(a);
+      else if (kind === ts.SyntaxKind.BarBarToken) results.push(...(a ? [a] : right));
+      else results.push(...(a ? right : [a]));
+    }
+    return unique(results);
   }
   if (kind === ts.SyntaxKind.CommaToken) return right;
   const operator = BINARY_OPERATORS.get(kind);
