@@ -21,7 +21,13 @@ interface SampleTenantUser {
 const PROFILES: Record<string, string[]> = {
   'Satış Çalışanı': ['Website User', 'Sales User'],
   'İzin Onaycısı': ['Website User', 'Leave Approver'],
+  // A desk profile. The server refuses it for a "Tenant Admin", so the panel does not list it.
+  'Sistem Profili': ['System Manager'],
 };
+// The server answers 503 for this address, like a site without identity-sync (AJA-3611).
+const NO_SERVICE_EMAIL = 'hizmet.yok@example.test';
+// The preview passes for this address. Then the send answers 503 (AJA-3681).
+const SEND_DOWN_EMAIL = 'gonderim.yok@example.test';
 const DIGEST = 'e'.repeat(64);
 
 function sampleUsers(): Map<string, SampleTenantUser> {
@@ -129,6 +135,7 @@ export function userAdminHandlers(
       const email = typeof body?.['email'] === 'string' ? body['email'] : '';
       if (!/^[^@\s]+@[^@\s]+$/.test(email)) return frappeError(400, 'InvalidInput');
       if (userAdminState.users.has(email)) return frappeError(409, 'IdentityConflict');
+      if (email === NO_SERVICE_EMAIL) return frappeError(503, 'IdentityServiceUnavailable');
       if (body?.['dry_run'] === true)
         return message({
           dry_run: true,
@@ -138,6 +145,7 @@ export function userAdminHandlers(
         });
       if (body?.['dry_run'] !== false || body['preview_digest'] !== DIGEST)
         return frappeError(400, 'InvalidInput');
+      if (email === SEND_DOWN_EMAIL) return frappeError(503, 'IdentityServiceUnavailable');
       // The Website User is made at the first sign-in, so the list does not change here.
       return message({ dry_run: false, subject: 'ornek-konu', previews: [] });
     }),
@@ -154,6 +162,9 @@ export function userAdminHandlers(
         if (user.name === SAMPLE_USER) return frappeError(403, 'PermissionError');
         if (!Array.isArray(profiles) || !profiles.every((name) => String(name) in PROFILES))
           return frappeError(400, 'InvalidInput');
+        // `user_admin.set_user_role_profiles` refuses a profile with a protected or desk role.
+        if (profiles.some((name) => PROFILES[String(name)]?.includes('System Manager')))
+          return frappeError(403, 'PermissionError');
         user.role_profiles = profiles.map(String);
         return message({
           user: user.name,

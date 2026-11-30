@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@ant-design/x', () => import('../testing/antdXMock'));
 
+import { LanguageProvider } from '@/app/locale';
+
 import type { AccountKind, ShellViewData } from '../view-data';
 import { ViewDataProvider } from '../view-data';
 import { AppShell } from './AppShell';
@@ -42,15 +44,17 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function renderShell(viewData: ShellViewData | null = null) {
+function renderShell(viewData: ShellViewData | null = null, language: 'tr' | 'en' = 'tr') {
   render(
-    <MemoryRouter>
-      <ViewDataProvider value={viewData}>
-        <AppShell>
-          <p>İçerik</p>
-        </AppShell>
-      </ViewDataProvider>
-    </MemoryRouter>,
+    <LanguageProvider initialLanguage={language}>
+      <MemoryRouter>
+        <ViewDataProvider value={viewData}>
+          <AppShell>
+            <p>İçerik</p>
+          </AppShell>
+        </ViewDataProvider>
+      </MemoryRouter>
+    </LanguageProvider>,
   );
 }
 
@@ -111,6 +115,32 @@ describe('AppShell', () => {
       await user.tab({ shift: true });
       expect(link).toHaveFocus();
     }
+  });
+
+  it('writes the menu in the language of the account (AJA-3611)', async () => {
+    mockCompact(false);
+    renderShell(
+      {
+        navigation: {
+          loadSidebars: vi.fn().mockResolvedValue([]),
+          loadReadable: vi.fn().mockResolvedValue(new Set(['Leave Application'])),
+          loadAccountKind: vi.fn().mockResolvedValue('tenant'),
+        },
+      },
+      'en',
+    );
+    const navigation = screen.getAllByRole('navigation')[0]!;
+    expect(
+      await within(navigation).findByRole('heading', { name: 'Human resources' }),
+    ).toBeInTheDocument();
+    expect(
+      within(navigation).getByRole('heading', { name: 'Review and approve' }),
+    ).toBeInTheDocument();
+    expect(within(navigation).getByRole('heading', { name: 'Administration' })).toBeInTheDocument();
+    expect(within(navigation).getByRole('link', { name: 'Home' })).toBeInTheDocument();
+    expect(within(navigation).getByRole('link', { name: 'Leave requests' })).toBeInTheDocument();
+    for (const turkish of ['Ana sayfa', 'Yönetim', 'İnsan kaynakları', 'İzin talepleri'])
+      expect(within(navigation).queryByText(turkish)).not.toBeInTheDocument();
   });
 
   it('omits the people heading when every people page is denied', () => {

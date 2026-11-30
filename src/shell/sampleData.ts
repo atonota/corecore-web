@@ -2,6 +2,8 @@
  * Sample data. Person names use the Turkish "sample person" label. This is not real data.
  */
 import type { Icon } from '@phosphor-icons/react';
+
+import type { AppLanguage } from '@/app/locale';
 import {
   Calculator,
   CheckSquare,
@@ -22,6 +24,8 @@ export interface NavLeaf {
   kind: 'link';
   id: string;
   label: string;
+  /** The label in each language. Without it, `label` is shown in every language (AJA-3611). */
+  labels?: Readonly<Record<AppLanguage, string>>;
   to: string;
   icon: Icon;
   badge?: number;
