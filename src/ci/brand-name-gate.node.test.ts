@@ -40,6 +40,11 @@ describe('brand name gate', () => {
     expect(findOldNames(`identity/keycloak/themes/${OLD} Login`)).toHaveLength(1);
   });
 
+  it('rejects capitalized spellings of the kept path and package names', () => {
+    expect(findOldNames(`identity/keycloak/themes/${OLD}/`)).toHaveLength(1);
+    expect(findOldNames(`${OLD}-web`)).toHaveLength(1);
+  });
+
   it('checks only the description field of package.json', () => {
     const pkg = JSON.stringify({ name: `${OLD.toLowerCase()}-web`, description: `${OLD} arayüzü` });
     const hits = checkFiles({ 'package.json': pkg });
@@ -53,6 +58,12 @@ describe('brand name gate', () => {
       ['AGENTS.md', 'README.md', 'package.json'].map((file) => [file, read(file)]),
     );
     expect(checkFiles(files)).toEqual([]);
+    for (const file of ['AGENTS.md', 'README.md', 'package.json']) {
+      expect(files[file]).toContain('corecore');
+    }
+    for (const name of ['idp pass', 'login.idpass.dev', 'api.idpass.dev']) {
+      expect(files['AGENTS.md']).toContain(name);
+    }
     expect(JSON.parse(files['package.json'] ?? '{}').name).toBe(`${OLD.toLowerCase()}-web`);
   });
 });
