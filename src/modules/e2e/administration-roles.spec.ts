@@ -90,6 +90,22 @@ test('the role matrix saves a change after a before and after review', async ({ 
   await expect(page.getByText('1 değişiklik var')).toHaveCount(0);
 });
 
+test('a type that is not on the server does not break the matrix (AJA-3762)', async ({ page }) => {
+  const matrix = await openMatrix(page);
+  await page.getByLabel('Kayıt türü ekle', { exact: true }).fill('Olmayan Kayıt Türü');
+  await page.getByRole('button', { name: 'Ekle', exact: true }).click();
+  // Sahte sunucu bu türe 404 verir. Matris açık kalır ve kısa bir not çıkar.
+  await expect(page.getByText('Bu kayıt türü bulunamadı: Olmayan Kayıt Türü.')).toBeVisible();
+  await expect(matrix.getByRole('rowheader', { name: 'Leave Application' }).first()).toBeVisible();
+  await expect(matrix.getByRole('rowheader', { name: 'Olmayan Kayıt Türü' })).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  const layout = await page.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    page: document.documentElement.scrollWidth,
+  }));
+  expect(layout.page).toBeLessThanOrEqual(layout.viewport);
+});
+
 test('a standard role is read only', async ({ page }) => {
   await open(page);
   await chooseByKeyboard(page, 'Rol', 'Tenant Admin');
