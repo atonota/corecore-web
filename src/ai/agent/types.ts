@@ -1,13 +1,13 @@
 import type { GenUIAction, GenUIBlock } from '@/genui';
 
 /**
- * Sunucunun bildirdiği araç çalışması. Arayüz adım uydurmaz.
- * Yalnız `tools.ts` listesindeki araçlar gösterilir.
- * Modelin iç düşüncesi bu listeye girmez.
+ * A tool run reported by the server. The UI does not invent steps.
+ * Only tools in the `tools.ts` list are shown.
+ * The model's inner thought does not enter this list.
  */
 export interface AgentStep {
   key: string;
-  /** İzinli araç kimliği. Örnek: `orders.read`. */
+  /** Allowed tool ID. Example: `orders.read`. */
   tool: string;
   title: string;
   status: 'pending' | 'success' | 'error';
@@ -17,11 +17,11 @@ export interface UserMessage {
   role: 'user';
   text: string;
   files?: string[];
-  /** GenUI bloğundan gelen kullanıcı kararı (U4). */
+  /** User decision from a GenUI block (U4). */
   action?: GenUIAction;
   /**
-   * Durum sorgusu mesajında sorulan işlemin kimliği.
-   * Sorgu da koparsa yeniden deneme bu kimlikle yine durum sorar.
+   * ID of the operation asked about in a status query message.
+   * If the query also drops, a retry asks for the status again with this ID.
    */
   statusOf?: string;
   /**
@@ -33,7 +33,7 @@ export interface UserMessage {
 
 export type AssistantPhase = 'waiting' | 'streaming' | 'done' | 'cancelled' | 'error';
 
-/** Asistan yanıtı (U1): `{ text, steps, ui[] }` ve akış durumu. */
+/** Assistant reply (U1): `{ text, steps, ui[] }` and the stream state. */
 export interface AssistantMessage {
   role: 'assistant';
   text: string;
@@ -46,28 +46,28 @@ export interface AssistantMessage {
 export type ChatMessage = UserMessage | AssistantMessage;
 
 /**
- * İsteğin türü.
- * - `message`: yeni mesaj. Onay verisi yalnız bu türde gider.
- * - `regenerate`: son yanıtın metnini yeniden ister. Onay verisi taşımaz.
- * - `status`: bağlantı koptuysa onaylı işlemin durumunu sorar. İşlemi yeniden yapmaz.
+ * Request kind.
+ * - `message`: a new message. Approval data is sent only with this kind.
+ * - `regenerate`: asks for the last reply's text again. Carries no approval data.
+ * - `status`: if the connection dropped, asks for the approved operation's status. Does not redo it.
  */
 export type AgentIntent = 'message' | 'regenerate' | 'status';
 
 /**
- * Sunucuya giden istek. Geçmiş yalnız tamamlanmış mesajları içerir.
+ * Request sent to the server. The history contains only completed messages.
  *
- * Onay sözleşmesi:
- * - Sunucu yalnız `message.action` alanındaki onayı işler.
- * - Sunucu geçmişteki mesajları onay saymaz. Arayüz de geçmişte onay verisi göndermez.
- * - Sunucu her yeni işlem için yeni bir onay kimliği üretir.
- * - Sunucu aynı onay kimliğinin ikinci kullanımını reddeder.
- * - Sunucu `status` isteğinde işlemi yeniden yapmaz. Yalnız durumunu söyler.
+ * Approval contract:
+ * - The server processes approval only from the `message.action` field.
+ * - The server does not treat history messages as approval. The UI sends no approval data in history.
+ * - The server creates a new approval ID for each new operation.
+ * - The server rejects a second use of the same approval ID.
+ * - On a `status` request the server does not redo the operation. It only reports its status.
  */
 export interface AgentRequest {
   intent: AgentIntent;
   message: UserMessage;
   history: ChatMessage[];
-  /** `status` isteğinde sorulan işlemin kimliği. Onay bloğunun kimliğidir. */
+  /** ID of the operation asked about in a `status` request. It is the approval block's ID. */
   actionId?: string;
   /**
    * Idempotency key of an approved operation (AJA-1749). Lower-case UUID 4.
@@ -78,8 +78,8 @@ export interface AgentRequest {
 }
 
 /**
- * Akış olayları. Her olay bir SSE `data:` satırında JSON olarak gelir.
- * Örnek: `data: {"type":"text","delta":"Merhaba "}`
+ * Stream events. Each event arrives as JSON in an SSE `data:` line.
+ * Example: `data: {"type":"text","delta":"Merhaba "}`
  */
 export type AgentEvent =
   | { type: 'tool'; key: string; tool: string; title: string; status: AgentStep['status'] }
@@ -89,18 +89,18 @@ export type AgentEvent =
   | { type: 'error'; message: string };
 
 /**
- * Taşıyıcı: isteği alır, SSE bayt akışı döndürür.
- * Sahte sunucu ve gerçek bağdaştırıcı aynı sözleşmeyi uygular.
+ * Transport: takes the request and returns an SSE byte stream.
+ * The mock server and the real adapter follow the same contract.
  */
 export type AgentTransport = (
   request: AgentRequest,
   signal: AbortSignal,
 ) => Promise<ReadableStream<Uint8Array>>;
 
-/** Ekranda gösterilecek bağlantı bilgisi (AX-7). */
+/** Connection info shown on screen (AX-7). */
 export interface AgentSource {
-  /** Örnek: "Sahte sunucu" ya da "Model geçidi". */
+  /** Example: the mock server or the model gateway label. */
   label: string;
-  /** Sahte sunucu ise `true`. Arayüz bunu açıkça yazar. */
+  /** `true` for the mock server. The UI states this clearly. */
   simulated: boolean;
 }

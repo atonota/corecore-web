@@ -5,32 +5,36 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@ant-design/x', () => import('../testing/antdXMock'));
 
+import { LanguageProvider } from '@/app/locale';
+
 import { FocusDimProvider } from '../focus-dim';
 import { routeNav } from '../nav';
 import type { Agent } from '../sampleData';
 import { sampleAgents, sampleNav, sampleWorkspaces } from '../sampleData';
 import { Sidebar } from './Sidebar';
 
-/** Deneme menüsü: rota bağlantıları ve örnek gruplar. Canlı menü örnek grup göstermez. */
+/** Demo menu: route links and sample groups. The live menu shows no sample groups. */
 const demoNav = [...routeNav, ...sampleNav];
-/** Deneme sayfasının örnek çalışma alanları. Canlı panel bunları göstermez. */
+/** Sample workspaces of the demo page. The live panel does not show them. */
 const demoWorkspaces = { items: sampleWorkspaces, current: 'a' };
 
 function setup(variant: 'solid' | 'rail' = 'solid', agents: Agent[] = sampleAgents) {
   const onVariantChange = vi.fn();
   const user = userEvent.setup();
   render(
-    <MemoryRouter initialEntries={['/']}>
-      <FocusDimProvider>
-        <Sidebar
-          variant={variant}
-          onVariantChange={onVariantChange}
-          nav={demoNav}
-          agents={agents}
-          workspaces={demoWorkspaces}
-        />
-      </FocusDimProvider>
-    </MemoryRouter>,
+    <LanguageProvider initialLanguage="tr">
+      <MemoryRouter initialEntries={['/']}>
+        <FocusDimProvider>
+          <Sidebar
+            variant={variant}
+            onVariantChange={onVariantChange}
+            nav={demoNav}
+            agents={agents}
+            workspaces={demoWorkspaces}
+          />
+        </FocusDimProvider>
+      </MemoryRouter>
+    </LanguageProvider>,
   );
   return { user, onVariantChange };
 }
@@ -59,11 +63,13 @@ describe('Sidebar', () => {
     ['/administration/ai-providers', 'Yapay zekâ sağlayıcıları'],
   ])('S3: %s adresinde yalnız bir bağlantı aria-current taşır', (path, label) => {
     render(
-      <MemoryRouter initialEntries={[path]}>
-        <FocusDimProvider>
-          <Sidebar variant="solid" onVariantChange={vi.fn()} nav={routeNav} agents={[]} />
-        </FocusDimProvider>
-      </MemoryRouter>,
+      <LanguageProvider initialLanguage="tr">
+        <MemoryRouter initialEntries={[path]}>
+          <FocusDimProvider>
+            <Sidebar variant="solid" onVariantChange={vi.fn()} nav={routeNav} agents={[]} />
+          </FocusDimProvider>
+        </MemoryRouter>
+      </LanguageProvider>,
     );
     const current = screen
       .getAllByRole('link')
@@ -121,15 +127,16 @@ describe('Sidebar', () => {
 
   it('RT2: rail anahtarı başlıktadır ve varyantı değiştirir', async () => {
     const { user, onVariantChange } = setup('solid');
-    const toggle = screen.getByRole('button', { name: 'Dar görünüme geç' });
+    // The toggle comes from the wide-screen chunk, so it appears after the chunk loads.
+    const toggle = await screen.findByRole('button', { name: 'Dar görünüme geç' });
     expect(toggle).toHaveAttribute('aria-pressed', 'false');
     await user.click(toggle);
     expect(onVariantChange).toHaveBeenCalledWith('rail');
   });
 
-  it('Rail varyantında etiketler görünmez ama erişilebilir adlar kalır', () => {
+  it('Rail varyantında etiketler görünmez ama erişilebilir adlar kalır', async () => {
     setup('rail');
-    expect(screen.getByRole('button', { name: 'Geniş görünüme geç' })).toHaveAttribute(
+    expect(await screen.findByRole('button', { name: 'Geniş görünüme geç' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
@@ -140,6 +147,16 @@ describe('Sidebar', () => {
     const { user } = setup();
     await user.click(screen.getByRole('button', { name: /Çalışma alanı:\s*Örnek Şirket A/ }));
     expect(await screen.findByRole('menuitem', { name: /Örnek Şirket B/ })).toBeInTheDocument();
+  });
+
+  it('geniş parça gelince sağ panel konumlanır ve görünür olur', async () => {
+    const { user } = setup();
+    await screen.findByRole('button', { name: 'Dar görünüme geç' });
+    await user.click(screen.getByRole('button', { name: 'Satış' }));
+    const fly = await screen.findByRole('group', { name: 'Satış' });
+    expect(fly).toHaveAttribute('data-float', 'true');
+    expect(fly).toHaveAttribute('data-placed', 'true');
+    expect(fly.querySelector('.shell-fly-caret')).not.toBeNull();
   });
 
   it('ajan flyout durumu metinle gösterir', async () => {

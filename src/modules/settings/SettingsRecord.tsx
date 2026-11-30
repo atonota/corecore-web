@@ -11,7 +11,13 @@ import { settingsMessages, type SettingsMessageKey } from './messages';
  * `RecordView` alanları, bölümleri ve doğrulamayı türün şemasından çizer (G-69, G-71).
  * Kaydın adı türün adıdır. Okuma ve yazma yetkisini sunucu her istekte denetler.
  */
-export function SettingsRecord({ doctype, title }: { doctype: string; title: SettingsMessageKey }) {
+export function SettingsRecord({
+  doctype,
+  titleKey,
+}: {
+  doctype: string;
+  titleKey: SettingsMessageKey;
+}) {
   const env = useModule();
   const locale = env?.locale ?? 'tr';
   const copy = settingsMessages[locale];
@@ -25,7 +31,7 @@ export function SettingsRecord({ doctype, title }: { doctype: string; title: Set
     <RecordView
       doctype={doctype}
       name={doctype}
-      title={copy[title]}
+      title={copy[titleKey]}
       saveActionLabel={copy.save}
       locale={locale}
       adapter={adapter}
