@@ -155,6 +155,28 @@ test('the account adds a user permission', async ({ page }) => {
   await expect(section.getByText('Company: Örnek A.Ş.')).toBeVisible();
 });
 
+test('a second copy of a user permission says the permission exists (AJA-3611)', async ({
+  page,
+}) => {
+  await open(page);
+  const section = page.getByRole('region', { name: 'Kullanıcı izinleri ve kurallar' });
+  for (const round of [1, 2]) {
+    await section.getByRole('button', { name: 'İzin ekle' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Kullanıcı', { exact: true }).fill('ornek.kisi@example.invalid');
+    await dialog.getByLabel('Kayıt türü', { exact: true }).fill('Company');
+    await dialog.getByLabel('Değer', { exact: true }).fill('Örnek A.Ş.');
+    await dialog.getByRole('button', { name: 'İzni kaydet' }).click();
+    if (round === 1) await expect(dialog).toBeHidden();
+  }
+  const alert = page.getByRole('dialog').getByRole('alert');
+  await expect(alert).toHaveText('Bu izin zaten var. Listedeki izni kullanın.');
+  const box = await alert.boundingBox();
+  expect(
+    (box?.x ?? -1) >= 0 && (box?.x ?? 0) + (box?.width ?? 0) <= (page.viewportSize()?.width ?? 0),
+  ).toBe(true);
+});
+
 test('the account adds an access rule', async ({ page }) => {
   await open(page);
   const section = page.getByRole('region', { name: 'Kullanıcı izinleri ve kurallar' });

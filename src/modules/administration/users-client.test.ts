@@ -115,3 +115,98 @@ describe('getUser (AJA-913)', () => {
     await expect(client().getUser(USER)).rejects.toThrow('invalid_response');
   });
 });
+
+describe('listRoleProfiles (AJA-3611)', () => {
+  const PROFILE_LIST = `${SITE}/api/v2/document/${encodeURIComponent('Role Profile')}`;
+  const ROLE_LIST = `${SITE}/api/v2/document/Role`;
+  const PROFILE = `${SITE}/api/resource/${encodeURIComponent('Role Profile')}/:name`;
+  const PROFILE_ROLES: Record<string, string[] | null> = {
+    Accounts: ['Accounts User'],
+    'İzin Onaycısı': ['Leave Approver'],
+    'Satış Çalışanı': ['Sales User'],
+    Sistem: ['System Manager'],
+    Gizli: null,
+  };
+  const DESK = new Set(['Accounts User', 'System Manager']);
+
+  function serve(roleQueries: URL[] = []) {
+    mockServer.use(
+      http.get(PROFILE_LIST, () =>
+        HttpResponse.json({
+          data: Object.keys(PROFILE_ROLES).map((name) => ({ name })),
+          has_next_page: false,
+        }),
+      ),
+      http.get(PROFILE, ({ params }) => {
+        const name = String(params['name']);
+        const roles = PROFILE_ROLES[name];
+        // The server hides the role table of this profile.
+        if (roles === null) return HttpResponse.json({ data: { name } });
+        return HttpResponse.json({ data: { name, roles: roles!.map((role) => ({ role })) } });
+      }),
+      http.get(ROLE_LIST, ({ request }) => {
+        const url = new URL(request.url);
+        roleQueries.push(url);
+        const filters = JSON.parse(url.searchParams.get('filters') ?? '[]') as unknown[][];
+        const asked = (filters.find((row) => row[0] === 'name')?.[2] ?? []) as string[];
+        return HttpResponse.json({
+          data: asked.filter((role) => DESK.has(role)).map((name) => ({ name, desk_access: 1 })),
+          has_next_page: false,
+        });
+      }),
+    );
+  }
+
+  it('lists only the profiles the server lets this account give', async () => {
+    serve();
+
+    const names = await client().listRoleProfiles();
+
+    expect(names).toEqual(['İzin Onaycısı', 'Satış Çalışanı']);
+  });
+
+  it('asks the server which roles of the profiles have desk access', async () => {
+    const asked: URL[] = [];
+    serve(asked);
+
+    await client().listRoleProfiles();
+
+    expect(asked).toHaveLength(1);
+    const filters = JSON.parse(asked[0]!.searchParams.get('filters') ?? '[]') as unknown[][];
+    expect(filters).toContainEqual(['desk_access', '=', 1]);
+    expect(filters.find((row) => row[0] === 'name')?.[2]).toEqual(
+      expect.arrayContaining(['Accounts User', 'Leave Approver', 'Sales User', 'System Manager']),
+    );
+  });
+  it('reads the next page while the server says there is one (AJA-3680)', async () => {
+    // The first 100 profiles all hold a protected role. Profile 101 can be given.
+    const all = Array.from(
+      { length: 101 },
+      (_, index) => `Profil ${String(index + 1).padStart(3, '0')}`,
+    );
+    const starts: string[] = [];
+    mockServer.use(
+      http.get(PROFILE_LIST, ({ request }) => {
+        const url = new URL(request.url);
+        const start = Number(url.searchParams.get('start') ?? '0');
+        const limit = Number(url.searchParams.get('limit') ?? '20');
+        starts.push(String(start));
+        return HttpResponse.json({
+          data: all.slice(start, start + limit).map((name) => ({ name })),
+          has_next_page: start + limit < all.length,
+        });
+      }),
+      http.get(PROFILE, ({ params }) => {
+        const name = String(params['name']);
+        const role = name === all[100] ? 'Sales User' : 'System Manager';
+        return HttpResponse.json({ data: { name, roles: [{ role }] } });
+      }),
+      http.get(ROLE_LIST, () => HttpResponse.json({ data: [], has_next_page: false })),
+    );
+
+    const names = await client().listRoleProfiles();
+
+    expect(starts).toEqual(['0', '100']);
+    expect(names).toEqual([all[100]]);
+  });
+});

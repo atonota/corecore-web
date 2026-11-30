@@ -161,6 +161,12 @@ export function adminHandlers({ guard, message, frappeError }: Helpers) {
       if (!body?.['user'] || !body['allow'] || !body['for_value']) {
         return frappeError(417, 'MandatoryError');
       }
+      // Frappe refuses a second copy of the same permission (`DuplicateEntryError`, 409).
+      const same = (item: Record<string, unknown>) =>
+        ['user', 'allow', 'for_value', 'applicable_for'].every(
+          (key) => (item[key] ?? '') === (body[key] ?? ''),
+        );
+      if (state.userPermissions.some(same)) return frappeError(409, 'DuplicateEntryError');
       const record = { ...body, name: nextName('UP') };
       state.userPermissions.unshift(record);
       return HttpResponse.json({ data: record as JsonBodyType });

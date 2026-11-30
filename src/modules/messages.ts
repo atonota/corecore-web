@@ -175,6 +175,7 @@ const en = {
   allDoctypes: 'On all record types',
   onlyDoctype: 'Only {doctype}',
   userPermissionsEmpty: 'No user permission yet. Users see every record their roles allow.',
+  userPermissionExists: 'This permission already exists. Use the permission in the list.',
   remove: 'Delete',
   removeConfirm: 'Delete the {allow}: {value} permission of {user}?',
   removePermission: 'Delete permission',
@@ -386,6 +387,7 @@ const tr: Record<keyof typeof en, string> = {
   applicableFor: 'Yalnız bu kayıt türünde',
   allDoctypes: 'Bütün kayıt türlerinde',
   onlyDoctype: 'Yalnız {doctype}',
+  userPermissionExists: 'Bu izin zaten var. Listedeki izni kullanın.',
   userPermissionsEmpty:
     'Henüz kullanıcı izni yok. Kullanıcılar rollerinin izin verdiği bütün kayıtları görür.',
   remove: 'Sil',
