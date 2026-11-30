@@ -6,11 +6,15 @@
  *
  * If the bundle was built with the `/panel/` path, paths are opened under that path (example: `/` -> `/panel/`).
  * Usage: node scripts/initial-load.mjs [--build] [--check] [--static-only] [--limits file]
- *        [--out dist] [--port 4381] [--width 360] [path ...]
+ *        [--out dist] [--port 4381] [--width 360,1280] [path ...]
+ * - `--width`: one screen width or a comma-separated list. Default: 360 px and 1280 px (AJA-3670).
+ *   A wide screen also loads the wide-screen chunk, so both widths are measured.
  * - `--build`: first creates the production build (`vite build`, mock server off).
  * - `--check`: size budget gate (AJA-1570). Measures the initial load, the largest single chunk and the total
- *   from `dist/` (raw and gzip). Then measures the real transfer in the browser. Compares the results with
+ *   from `dist/` (raw and gzip) and the capability profile engine bundled from `src/adaptive/`. Then measures the real transfer in the browser. Compares the results with
  *   `scripts/size-budget.json` (or `--limits`). Exits with code 1 if a limit is exceeded.
+ * - Every run also checks that each page opens (AJA-3891): no script error and a rendered `#root`.
+ *   Exits with code 1 if a page stays blank.
  * - `--static-only`: with `--check`, skips the browser; only the build output is measured.
  * - Without `--build`, `dist/` must be ready. If the folder contains `mockServiceWorker.js`, it is an e2e
  *   build; the script stops without measuring. So the wrong bundle is not measured after `npm run test:e2e`.
@@ -33,10 +37,13 @@ import { chromium } from '@playwright/test';
 import {
   computeBuildMetrics,
   evaluateBudget,
+  evaluatePageOpen,
   formatBudgetReport,
   kb,
+  measureEngine,
   readBudgetFile,
   readBuildSizes,
+  transferWidths,
 } from './size-budget.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -68,7 +75,7 @@ const staticOnly = flag('static-only');
 const limitsPath = resolve(root, option('limits', 'scripts/size-budget.json'));
 const outDir = option('out', 'dist');
 const port = Number(option('port', '4381'));
-const width = Number(option('width', '360'));
+const widths = transferWidths(option('width', undefined));
 const paths = args.length ? args : ['/'];
 const base = `http://127.0.0.1:${port}`;
 const outPath = resolve(root, outDir);
@@ -137,9 +144,11 @@ if (shouldCheck) {
     console.error(`Derleme listesi yok: ${manifestPath}. Boyut sınırı ölçülemedi.`);
     process.exit(2);
   }
+  // The engine is bundled from the source tree, not read from `dist/` (AJA-3826).
   buildMetrics = computeBuildMetrics(
     JSON.parse(readFileSync(manifestPath, 'utf8')),
     readBuildSizes(outPath),
+    await measureEngine(root),
   );
   const row = (label, size) =>
     console.log(`${label.padEnd(34)} ham ${kb(size.rawBytes)}, gzip ${kb(size.gzipBytes)}`);
@@ -151,8 +160,16 @@ if (shouldCheck) {
   row(`En büyük CSS (${buildMetrics.single.css.file})`, buildMetrics.single.css);
   row('Toplam JS', buildMetrics.total.js);
   row('Toplam tüm dosyalar', buildMetrics.total.all);
+  row('Telefon ilk açılışı', buildMetrics.phone.all);
+  if (buildMetrics.wide) {
+    row('Geniş parça JS', buildMetrics.wide.js);
+    row('Geniş parça CSS', buildMetrics.wide.css);
+  }
+  console.log(
+    `${'Yetenek profili motoru JS'.padEnd(34)} ham ${buildMetrics.engine?.rawBytes} bayt, gzip ${buildMetrics.engine?.gzipBytes} bayt`,
+  );
   if (staticOnly) {
-    const result = evaluateBudget(buildMetrics, null, budget.limits);
+    const result = evaluateBudget(buildMetrics, null, budget.limits, budget.phoneBefore ?? null);
     console.log(formatBudgetReport(result));
     process.exit(result.ok ? 0 : 1);
   }
@@ -238,7 +255,7 @@ function kindOf(name) {
   return 'Diğer';
 }
 
-async function measure(browser, path) {
+async function measure(browser, path, width) {
   const context = await browser.newContext({
     viewport: { width, height: Math.round(width * 2.05) },
   });
@@ -247,6 +264,8 @@ async function measure(browser, path) {
   const cdp = await context.newCDPSession(page);
   await cdp.send('Network.enable');
   const requests = new Map();
+  const pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
   cdp.on('Network.responseReceived', (e) =>
     requests.set(e.requestId, { url: e.response.url, encoded: 0 }),
   );
@@ -256,6 +275,7 @@ async function measure(browser, path) {
   });
   await page.goto(base + appBase.replace(/\/$/, '') + path, { waitUntil: 'networkidle' });
   await page.waitForTimeout(500);
+  const rootChildren = await page.locator('#root > *').count();
   const rows = [...requests.values()]
     .filter((r) => r.url.startsWith(base))
     .map((r) => ({ name: r.url.slice(base.length), encoded: r.encoded }))
@@ -275,7 +295,10 @@ async function measure(browser, path) {
   for (const [k, v] of Object.entries(totals)) console.log(`${k.padEnd(10)} ${kb(v)} (${v} B)`);
   console.log(`TOPLAM     ${kb(total)}, ${rows.length} istek`);
   await context.close();
-  return bundleTotal;
+  return {
+    bundleTotal,
+    open: evaluatePageOpen({ path: `${path} @ ${width} px`, pageErrors, rootChildren }),
+  };
 }
 
 let exitCode = 0;
@@ -285,11 +308,29 @@ try {
   try {
     /** @type {Record<string, number>} */
     const transfer = {};
-    for (const path of paths) transfer[path] = await measure(browser, path);
+    const problems = [];
+    for (const path of paths) {
+      for (const width of widths) {
+        const measured = await measure(browser, path, width);
+        transfer[`${path} @ ${width} px`] = measured.bundleTotal;
+        problems.push(...measured.open.problems);
+      }
+    }
     if (buildMetrics && budget) {
-      const result = evaluateBudget(buildMetrics, transfer, budget.limits);
+      const result = evaluateBudget(
+        buildMetrics,
+        transfer,
+        budget.limits,
+        budget.phoneBefore ?? null,
+      );
       console.log(formatBudgetReport(result));
       if (!result.ok) exitCode = 1;
+    }
+    if (problems.length > 0) {
+      console.error(`\nSayfa açılmadı:\n- ${problems.join('\n- ')}`);
+      exitCode = 1;
+    } else {
+      console.log('\nSayfa açıldı: betik hatası yok.');
     }
   } finally {
     await browser.close();
