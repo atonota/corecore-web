@@ -26,6 +26,8 @@ const PROFILES: Record<string, string[]> = {
 };
 // The server answers 503 for this address, like a site without identity-sync (AJA-3611).
 const NO_SERVICE_EMAIL = 'hizmet.yok@example.test';
+// The preview passes for this address. Then the send answers 503 (AJA-3681).
+const SEND_DOWN_EMAIL = 'gonderim.yok@example.test';
 const DIGEST = 'e'.repeat(64);
 
 function sampleUsers(): Map<string, SampleTenantUser> {
@@ -143,6 +145,7 @@ export function userAdminHandlers(
         });
       if (body?.['dry_run'] !== false || body['preview_digest'] !== DIGEST)
         return frappeError(400, 'InvalidInput');
+      if (email === SEND_DOWN_EMAIL) return frappeError(503, 'IdentityServiceUnavailable');
       // The Website User is made at the first sign-in, so the list does not change here.
       return message({ dry_run: false, subject: 'ornek-konu', previews: [] });
     }),
