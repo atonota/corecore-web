@@ -34,6 +34,12 @@ describe('brand name gate', () => {
     expect(findOldNames(`Yol \`identity/keycloak/themes/${lower}/\` kalır.`)).toEqual([]);
   });
 
+  it('rejects the old name under any other themes/ path', () => {
+    expect(findOldNames(`https://example.org/themes/${OLD_LOGIN}`)).toHaveLength(1);
+    expect(findOldNames(`src/themes/${OLD.toLowerCase()}/`)).toHaveLength(1);
+    expect(findOldNames(`identity/keycloak/themes/${OLD} Login`)).toHaveLength(1);
+  });
+
   it('checks only the description field of package.json', () => {
     const pkg = JSON.stringify({ name: `${OLD.toLowerCase()}-web`, description: `${OLD} arayüzü` });
     const hits = checkFiles({ 'package.json': pkg });
