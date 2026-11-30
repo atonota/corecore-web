@@ -136,7 +136,16 @@ function UserPermissionForm({
         <label htmlFor={`${id}-default`}>{copy.isDefault}</label>
       </div>
       {write.state.status === 'error' && (
-        <Alert role="alert" type="error" message={copy[write.state.error]} />
+        <Alert
+          role="alert"
+          type="error"
+          message={
+            // Frappe refuses a second copy of the same permission with 409 (AJA-3611).
+            write.state.code === 'DuplicateEntryError'
+              ? copy.userPermissionExists
+              : copy[write.state.error]
+          }
+        />
       )}
       <div className="module-actions">
         <Button onClick={close}>{copy.formCancel}</Button>
