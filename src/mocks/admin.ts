@@ -1,6 +1,6 @@
-// G-62 ve G-98 sahte uçları: rol listesi, izin satırları, kullanıcı izinleri, erişim kuralları ve
-// Permission Log. Biçim `contracts/openapi/platform_core-access.openapi.yaml` dosyasındandır.
-// Veri sayfa her yüklendiğinde baştan kurulur. Kişi adları örnek etiketidir.
+// G-62 and G-98 mock endpoints: role list, permission rows, user permissions, access rules and
+// Permission Log. The shape comes from `contracts/openapi/platform_core-access.openapi.yaml`.
+// The data is rebuilt on every page load. Person names are sample labels.
 import { http, HttpResponse, type JsonBodyType } from 'msw';
 
 type Guard = (request: Request, options: { write: boolean }) => Response | undefined;
@@ -13,7 +13,7 @@ interface Helpers {
 const RIGHTS = ['read', 'write', 'create', 'delete', 'submit', 'cancel', 'amend'] as const;
 type Row = { role: string; permlevel: number; if_owner: 0 | 1 } & Record<string, number | string>;
 
-/** Sunucunun 403 verdiği roller (`tenant_admin.CLOSED_ROLES`). */
+/** Roles the server answers with 403 (`tenant_admin.CLOSED_ROLES`). */
 const CLOSED_ROLES = new Set([
   'Administrator',
   'System Manager',
@@ -22,6 +22,12 @@ const CLOSED_ROLES = new Set([
   'Guest',
   'Tenant Admin',
 ]);
+
+/** Types the server answers with 403 (`tenant_admin.grantable_type`). */
+const CLOSED_DOCTYPES = new Set(['Reseller Customer Link', 'User', 'DocType']);
+
+/** A type that is not on the server. The server answers with 404 (AJA-3762). */
+const MISSING_DOCTYPES = new Set(['Olmayan Kayıt Türü']);
 
 function row(role: string, permlevel: number, rights: string[]): Row {
   return {
@@ -88,6 +94,10 @@ export function adminHandlers({ guard, message, frappeError }: Helpers) {
       if (denied) return denied;
       const doctype = new URL(request.url).searchParams.get('doctype') ?? '';
       if (!doctype) return frappeError(417, 'ValidationError');
+      // The server closes some types to the tenant admin (`tenant_admin.grantable_type`).
+      if (CLOSED_DOCTYPES.has(doctype) || doctype.startsWith('PLT '))
+        return frappeError(403, 'PermissionError');
+      if (MISSING_DOCTYPES.has(doctype)) return frappeError(404, 'DoesNotExistError');
       const rows = state.permissions.get(doctype) ?? [];
       return message({ doctype, stored: state.permissions.has(doctype), rows });
     }),
@@ -155,6 +165,12 @@ export function adminHandlers({ guard, message, frappeError }: Helpers) {
       if (!body?.['user'] || !body['allow'] || !body['for_value']) {
         return frappeError(417, 'MandatoryError');
       }
+      // Frappe refuses a second copy of the same permission (`DuplicateEntryError`, 409).
+      const same = (item: Record<string, unknown>) =>
+        ['user', 'allow', 'for_value', 'applicable_for'].every(
+          (key) => (item[key] ?? '') === (body[key] ?? ''),
+        );
+      if (state.userPermissions.some(same)) return frappeError(409, 'DuplicateEntryError');
       const record = { ...body, name: nextName('UP') };
       state.userPermissions.unshift(record);
       return HttpResponse.json({ data: record as JsonBodyType });

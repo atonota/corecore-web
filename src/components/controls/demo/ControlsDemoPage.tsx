@@ -4,6 +4,8 @@
  */
 import { useState } from 'react';
 
+import { LanguageProvider } from '@/app/locale';
+
 import {
   Button,
   Card,
@@ -37,7 +39,7 @@ const items: DropdownItem[] = [
   { key: 'delete', label: 'Sil', danger: true },
 ];
 
-export default function ControlsDemoPage() {
+function ControlsDemo() {
   const [action, setAction] = useState('');
 
   return (
@@ -115,5 +117,14 @@ export default function ControlsDemoPage() {
         />
       </section>
     </div>
+  );
+}
+
+/** Deneme sayfasının metni Türkçedir. Kontrollerin katalog metni de Türkçe görünür. */
+export default function ControlsDemoPage() {
+  return (
+    <LanguageProvider initialLanguage="tr">
+      <ControlsDemo />
+    </LanguageProvider>
   );
 }

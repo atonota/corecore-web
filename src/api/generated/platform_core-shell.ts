@@ -137,6 +137,7 @@ export interface components {
       installed_apps: string[];
       /** @description Enabled Language records of the site, ordered by code. The short response keeps this list. */
       languages: components['schemas']['Language'][];
+      locale?: components['schemas']['Locale'];
       /** @description SHA-256 digest of this bootstrap representation. */
       meta_hash: string;
       /** @description Opaque permission generation. Changes on permission/cache invalidation. */
@@ -152,6 +153,8 @@ export interface components {
       /** @description Visible Workspaces. Hidden pages and other users' private pages are excluded. */
       workspaces: components['schemas']['Workspace'][];
     };
+    /** @description Calendar day in YYYY-MM-DD form, such as 2026-11-27. It carries no time and no time zone. The client never shifts it by a time zone. */
+    CalendarDate: string;
     /** @description Effective schema projection. Raw permission rows, scripts, actions and audit metadata are excluded. */
     DocType: {
       /** @description Readable fields and layout entries in source order. */
@@ -270,12 +273,54 @@ export interface components {
       /** @description IANA time zone configured for the site. */
       time_zone: string;
     };
+    /** @description Moment in time as an ISO 8601 date-time with a time zone offset, such as 2026-11-27T09:30:00+03:00 or 2026-11-27T06:30:00Z. A value without an offset is invalid. */
+    Instant: string;
     /** @description An enabled Frappe Language record. */
     Language: {
       /** @description Language code, the name of the Language record, such as tr or en. */
       code: string;
       /** @description Language name as stored in the Language record. */
       name: string;
+    };
+    /** @description Language, region, time zone, currency, billing country, measurement system and market of the session. Each value is a separate field. Choosing a language does not open a market. The response language of the shell stays in user.language and the site time zone stays in formatting.time_zone. */
+    Locale: {
+      /**
+       * @description ISO 3166-1 alpha-2 country of the tenant billing address, such as TR. Null when the tenant has no billing address.
+       * @default null
+       */
+      billing_country: string | null;
+      /**
+       * @description ISO 639 language subtag of language_tag, such as en. The default is en.
+       * @default en
+       */
+      language: string;
+      /**
+       * @description Full BCP 47 language tag of the interface, such as en-GB or de-DE. Built from language and region. The default is en-GB when the user and the tenant have no setting.
+       * @default en-GB
+       */
+      language_tag: string;
+      /**
+       * @description Measurement system for quantities. The default is metric.
+       * @default metric
+       * @enum {string}
+       */
+      measurement_system: 'metric' | 'imperial';
+      /** @description Market codes that are open on this platform, such as ["TR"]. Until the product owner announces the list, only TR is open. */
+      open_markets: string[];
+      /**
+       * @description ISO 3166-1 alpha-2 region subtag of language_tag, such as GB. Null only when language_tag has no region subtag. The default is GB. The region formats numbers and dates. It does not select a market or a billing country.
+       * @default GB
+       */
+      region: string | null;
+      /** @description Code of the selected market, such as TR. When the user and the tenant have no market, the value is the first item of open_markets. Null when the stored market is not in open_markets. The client then asks the user to choose a market. */
+      selected_market: string | null;
+      /** @description IANA time zone of the user, such as Europe/Istanbul. When the user has no time zone, the value equals formatting.time_zone of the site. */
+      time_zone: string;
+      /**
+       * @description ISO 4217 currency for prices and payments, such as EUR. The tenant setting comes first, then the currency of the selected market. Null when neither is set. With null the client shows no price and offers no priced action.
+       * @default null
+       */
+      transaction_currency: string | null;
     };
     /** @description Effective metadata. Keep permission tokens in memory. A verified mobile response may permit offline storage of its non-sensitive definitions. */
     Meta: {
