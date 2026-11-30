@@ -76,6 +76,16 @@ export const moduleRegistrations: readonly ModuleRegistration[] = [
     load: () => import('./ai-operations/Page'),
   },
   {
+    // G-97 part 3: import, export and the KVKK personal data request.
+    // The server returns the record type list by permission. The KVKK request is open to every tenant user.
+    // A reseller account does not transfer tenant data; the page does not appear in the reseller menu.
+    id: 'data-transfer',
+    path: '/data-transfer',
+    label: { en: 'Data transfer', tr: 'Veri aktarımı' },
+    excludes: TENANT_ONLY,
+    load: () => import('./data-transfer/Page'),
+  },
+  {
     // The reseller's linked customers (G-169, G-170). A tenant account cannot read the link record.
     id: 'customers',
     path: '/customers',
