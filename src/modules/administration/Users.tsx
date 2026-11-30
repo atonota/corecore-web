@@ -7,9 +7,15 @@ import { useModule } from '../context';
 import { DateValue, Pager, ResourceView, Section } from '../shared';
 import { useUserCopy } from './users-messages';
 import './users.css';
+import { foldCode } from '@/app/locale/code';
 
 // The same shape the server checks (`user_admin.invite_user`). The server checks again.
 const EMAIL = /^[^@\s]{1,64}@[^@\s]{1,189}$/;
+
+/** `user_admin` raises this type when identity-sync is not set up or does not answer. */
+const SERVICE_DOWN = 'IdentityServiceUnavailable';
+const isServiceDown = (error: unknown) =>
+  typeof error === 'object' && error !== null && 'code' in error && error.code === SERVICE_DOWN;
 
 type View = { kind: 'list' } | { kind: 'invite' } | { kind: 'record'; name: string };
 
@@ -147,13 +153,14 @@ function InviteForm({ admin, close }: { admin: UserAdminClient; close: () => voi
   const [input, setInput] = useState<InviteInput>({ email: '', firstName: '', lastName: '' });
   const [emailError, setEmailError] = useState<string>();
   const [preview, setPreview] = useState<{ input: InviteInput; value: InvitePreview }>();
-  const [previewError, setPreviewError] = useState<FailureKind>();
+  const [previewError, setPreviewError] = useState<FailureKind | 'serviceDown'>();
   const request = useRequest();
   // One write per preview. A new preview needs a new form (G-98, approval digest).
   const send = useMutation();
 
   async function submit() {
-    const email = input.email.trim().toLowerCase();
+    // An email address is an identifier. Its case does not depend on the user's language.
+    const email = foldCode(input.email);
     if (!EMAIL.test(email)) {
       setEmailError(text.emailInvalid);
       return;
@@ -166,6 +173,8 @@ function InviteForm({ admin, close }: { admin: UserAdminClient; close: () => voi
     else if (result.error !== undefined) {
       const kind = failureKind(result.error);
       if (kind === 'requestRejected') setEmailError(text.emailInvalid);
+      // The server has no invitation service (503, AJA-3611). Reading again does not help.
+      else if (isServiceDown(result.error)) setPreviewError('serviceDown');
       else setPreviewError(kind);
     }
   }
@@ -236,7 +245,13 @@ function InviteForm({ admin, close }: { admin: UserAdminClient; close: () => voi
           <Alert
             type="error"
             role="alert"
-            message={previewError === 'conflict' ? text.userExists : copy[previewError]}
+            message={
+              previewError === 'serviceDown'
+                ? text.inviteUnavailable
+                : previewError === 'conflict'
+                  ? text.userExists
+                  : copy[previewError]
+            }
           />
         )}
         {!preview && (
@@ -266,7 +281,12 @@ function InviteForm({ admin, close }: { admin: UserAdminClient; close: () => voi
               type="error"
               role="alert"
               message={
-                send.state.error === 'conflict' ? text.inviteChanged : copy[send.state.error]
+                // The preview passed, then identity-sync stopped (503, AJA-3680).
+                send.state.code === SERVICE_DOWN
+                  ? text.inviteUnavailable
+                  : send.state.error === 'conflict'
+                    ? text.inviteChanged
+                    : copy[send.state.error]
               }
             />
           )}

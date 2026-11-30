@@ -9,7 +9,7 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { useModule } from '../context';
-import { useRead } from '../data';
+import { failureKind, useRead } from '../data';
 import { useCopy } from '../messages';
 import { moduleRegistrations } from '../registry';
 import type { AdminClient } from '../runtime';
@@ -26,8 +26,11 @@ import { AdminResource } from './shared';
 import './admin.css';
 
 /**
- * Başlangıçta gösterilen kayıt türleri: panel sayfalarının okuduğu iş türleri.
- * Platform türleri (`PLT ` öneki) kiracı yöneticisine kapalıdır. Sunucu da 403 verir.
+ * Başlangıçta sorulan kayıt türleri: panel sayfalarının okuduğu iş türleri.
+ * Platform türleri (`PLT ` öneki) kiracı yöneticisine kapalıdır.
+ * Hangi türün açık olduğuna sunucu karar verir (`tenant_admin.grantable_type`).
+ * Sunucunun 403 verdiği tür matriste gösterilmez. Örneğin `Reseller Customer Link` böyledir.
+ * Sunucuda olmayan tür 404 alır. Bu tür de matriste gösterilmez (AJA-3762).
  */
 const STARTING_DOCTYPES = [
   ...new Set(
@@ -67,8 +70,8 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
   const roles = useRead(loadRoles, 'roles');
   const loadMatrix = useCallback(
     async (signal: AbortSignal) => {
-      if (!role) return [];
-      const tables = await Promise.all(
+      if (!role) return { rows: [], closed: [], missing: [] };
+      const tables = await Promise.allSettled(
         doctypes.map(async (doctype) =>
           rowsFor(
             doctype,
@@ -76,7 +79,27 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
           ),
         ),
       );
-      return tables.flat();
+      // 403 ve 404 yalnız o türü gizler. Başka bir hata bütün matrisi düşürür.
+      // Örneğin 500 hatasında eksik matris gösterilmez.
+      const closed: string[] = [];
+      const missing: string[] = [];
+      const rows: PermissionRow[] = [];
+      let firstForbidden: unknown;
+      tables.forEach((table, index) => {
+        if (table.status === 'fulfilled') rows.push(...table.value);
+        else {
+          const kind = failureKind(table.reason);
+          if (kind === 'forbidden') {
+            closed.push(doctypes[index] ?? '');
+            firstForbidden ??= table.reason;
+          } else if (kind === 'notFound') missing.push(doctypes[index] ?? '');
+          else throw table.reason;
+        }
+      });
+      // Hiç satır yoksa ve en az bir tür kapalıysa bölüm "yetki yok" kutusunu gösterir.
+      // Türlerin hepsi yalnız eksikse matris boş açılır. Yönetici başka bir tür ekleyebilir.
+      if (rows.length === 0 && closed.length > 0) throw firstForbidden;
+      return { rows, closed, missing };
     },
     [admin, doctypes, role],
   );
@@ -86,7 +109,11 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
       ? roles.state.data.find((entry) => entry.name === role)
       : undefined;
   const readOnly = roleInfo?.standard ?? true;
-  const rows = matrix.state.status === 'ready' ? matrix.state.data : [];
+  const rows = matrix.state.status === 'ready' ? matrix.state.data.rows : [];
+  // Yalnız yöneticinin kendi eklediği kapalı ya da eksik tür için not çıkar.
+  const added = (list: string[]) => list.filter((doctype) => !STARTING_DOCTYPES.includes(doctype));
+  const closedAdded = matrix.state.status === 'ready' ? added(matrix.state.data.closed) : [];
+  const missingAdded = matrix.state.status === 'ready' ? added(matrix.state.data.missing) : [];
 
   const scroller = useRef<HTMLDivElement>(null);
   const [scrolls, setScrolls] = useState(false);
@@ -189,6 +216,21 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
             <AdminResource state={matrix.state} retry={matrix.refresh}>
               {() => (
                 <div className="module-stack">
+                  {closedAdded.length > 0 && (
+                    <Alert
+                      role="status"
+                      type="info"
+                      message={fill(copy.doctypeClosed, { doctypes: closedAdded.join(', ') })}
+                    />
+                  )}
+                  {missingAdded.length > 0 && (
+                    <Alert
+                      role="status"
+                      type="info"
+                      message={fill(copy.doctypeMissing, { doctypes: missingAdded.join(', ') })}
+                    />
+                  )}
+                  {rows.length === 0 && <p>{copy.matrixNoDoctypes}</p>}
                   {scrolls && <p>{copy.matrixScrolls}</p>}
                   <div
                     ref={scroller}

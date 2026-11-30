@@ -16,6 +16,17 @@ describe('task navigation groups', () => {
     expect(sections[1]?.children.map((link) => link.to)).toEqual(['/hr']);
   });
 
+  it('names the headings and the links in the language of the account (AJA-3611)', () => {
+    const sections = groupNavigation(buildShellNav([], new Set(['Leave Application'])), 'en');
+    expect(sections.map((section) => section.label)).toEqual([
+      'Review and approve',
+      'Human resources',
+      'Administration',
+    ]);
+    expect(sections[1]?.children.map((link) => link.label)).toEqual(['Leave requests']);
+    expect(sections[0]?.children.map((link) => link.label)).toContain('Home');
+  });
+
   it('keeps each page once, including the dedicated leave page and its generic list', () => {
     const groups = navFromSidebars([
       {

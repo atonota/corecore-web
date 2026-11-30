@@ -1,7 +1,7 @@
 /**
- * Kabuğun görünen metinleri. Metin kod içine gömülmez, buradan alınır.
- * Değer gerektiren metinler işlevdir. Cümle parçalardan birleştirilmez.
- * Sayılar biçimlenmiş metin olarak gelir. Biçimi çağıran `useFormat()` ile yapar (IC-13).
+ * The shell's visible text. Text is not hard-coded; it is taken from here.
+ * Text that needs values is a function. Sentences are not assembled from fragments.
+ * Numbers arrive as formatted text. The caller formats them with `useFormat()` (IC-13).
  */
 
 export const t = {
@@ -88,13 +88,41 @@ export const t = {
       save: 'Kaydet',
     },
   },
+  help: {
+    tab: 'Yardım',
+    title: 'Yardım',
+    close: 'Yardımı kapat',
+    pageHelp: 'Sayfa yardımı',
+    pageEmpty:
+      'Bu sayfa için yazılı yardım henüz yok. Alanların yardımını görmek için destek modunu açın.',
+    pageMarker: 'Bu sayfanın yardımı',
+    fieldMarker: (label: string) => `${label} alanının yardımı`,
+    fieldEmpty: 'Bu alan için yardım metni yok.',
+    componentMarker: (label: string) => `${label} bileşeninin yardımı`,
+    componentEmpty: 'Bu bileşen için yardım metni yok.',
+    loading: 'Yardım yükleniyor.',
+    loadFailed:
+      'Yardım yüklenemedi. Bağlantınızı denetleyin. Sonra “Yardım” düğmesine yeniden basın.',
+    /** Panel açıldı ama konunun yardımı sunucudan okunamadı. */
+    answerFailed:
+      'Yardım yüklenemedi. Bağlantınızı denetleyin. Sonra yardım işaretine yeniden basın.',
+    newTab: 'Yeni sekmede açılır.',
+    links: 'İlgili bağlantılar',
+    tour: 'Tur',
+    doc: 'Belge',
+    support: 'Destek talebi',
+    tasks: 'Sık görevler',
+    tasksEmpty: 'Bu sayfada sık görev yok.',
+    mode: 'Kendi kendine destek modu',
+    modeText: 'Mod açıkken alanların ve sayfanın yanında yardım işaretleri görünür.',
+  },
   demo: {
     title: 'Kabuk denemesi',
     linkBefore: 'Sorunuz varsa',
     link: 'yardım sayfası',
     linkAfter: 'size yol gösterir.',
   },
-  /** Ana sayfa (Bekleyenler). Taslak: AJA-880, "2. ANA SAYFA". */
+  /** Home page (the Pending page). Mock-up: AJA-880, screen 2 "Home page". */
   home: {
     title: 'Bekleyenler',
     newLeave: 'Yeni izin talebi',
@@ -150,7 +178,7 @@ export const t = {
     increase: 'Artır',
     decrease: 'Azalt',
     home: 'Ana sayfa',
-    /** Liste sayfasının genel başlığı. Türün adı bilinmezse kullanılır. */
+    /** Generic list page title. Used when the type's name is unknown. */
     records: 'Kayıtlar',
     notFound: 'Sayfa bulunamadı',
     notFoundText: 'Adres yanlış olabilir. Ana sayfaya dönün.',

@@ -44,6 +44,18 @@ describe('sahte sunucu senaryoları', () => {
     expect(new URL(FOREIGN_LOGOUT_URL).hostname).toBe('baska.example.test');
   });
 
+  it('"yardim-ilk-istek-hatasi" senaryosunda ilk yardım isteği hata alır, sonraki geçer', async () => {
+    expect(applyMockScenario('yardim-ilk-istek-hatasi')).toBe(true);
+    const help = () =>
+      fetch(
+        'https://kiraci.example.test/api/method/platform_core.api.help.get_component_help?component_id=record-form',
+      );
+    expect((await help()).status).toBe(500);
+    expect((await help()).status).toBe(200);
+    resetMockState();
+    expect((await help()).status).toBe(200);
+  });
+
   it('"oturum-kapali" senaryosunda oturum kapalı başlar', async () => {
     expect(applyMockScenario('oturum-kapali')).toBe(true);
     const response = await fetch(
@@ -187,7 +199,8 @@ describe('sahte sunucu: dört panel rolü (AJA-831, AJA-834)', () => {
 
   it('bayi müşteri listesini okur, kiracının iş verisini okuyamaz', async () => {
     applyMockScenario('rol-reseller-admin');
-    // Gerçek sunucu gibi: tanım ucu bağ türüne bayiye de 403 verir (AJA-945).
+    // Like the real server: the definition endpoint returns 403 for the link type, also to
+    // resellers (AJA-945).
     expect(await metaStatus('Reseller Customer Link')).toBe(403);
     expect((await fetch(`${RESELLER}list_customers`)).status).toBe(200);
     expect(await metaStatus('Leave Application')).toBe(403);
