@@ -357,8 +357,8 @@ describe('wide chunk limits in scripts/size-budget.json (AJA-4012)', () => {
   });
   const limits = {
     ...roomyLimits,
-    wideJsGzipBytes: budget.limits.wideJsGzipBytes,
-    wideCssGzipBytes: budget.limits.wideCssGzipBytes,
+    wideJsGzipBytes: budget.limits.wideJsGzipBytes ?? 0,
+    wideCssGzipBytes: budget.limits.wideCssGzipBytes ?? 0,
   };
 
   it('holds the architect values and keeps the engine limit', () => {
@@ -368,7 +368,11 @@ describe('wide chunk limits in scripts/size-budget.json (AJA-4012)', () => {
   });
 
   it('enforces both rows and no longer reports them as pending', () => {
-    const result = evaluateBudget(computeBuildMetrics(shellManifest, wideSizes(1_500, 1_200)), null, limits);
+    const result = evaluateBudget(
+      computeBuildMetrics(shellManifest, wideSizes(1_500, 1_200)),
+      null,
+      limits,
+    );
     const rows = result.checks.filter((c) => c.id.startsWith('wide'));
     expect(rows.map((c) => [c.id, c.limitBytes, c.pending, c.ok])).toEqual([
       ['wideJsGzipBytes', 1_500, false, true],
@@ -377,20 +381,36 @@ describe('wide chunk limits in scripts/size-budget.json (AJA-4012)', () => {
     const report = formatBudgetReport(result);
     expect(report).not.toContain('sınır önerisi bekliyor');
     // Small limits: the report writes exact bytes, rounding to KB would hide a few bytes.
-    expect(report).toContain('geçti   Geniş parça JS: 1500 bayt, sınır 1500 bayt, kalan pay 0 bayt');
-    expect(report).toContain('geçti   Geniş parça CSS: 1200 bayt, sınır 1200 bayt, kalan pay 0 bayt');
+    expect(report).toContain(
+      'geçti   Geniş parça JS: 1500 bayt, sınır 1500 bayt, kalan pay 0 bayt',
+    );
+    expect(report).toContain(
+      'geçti   Geniş parça CSS: 1200 bayt, sınır 1200 bayt, kalan pay 0 bayt',
+    );
   });
 
   it('fails when the wide JS chunk is one byte over the limit', () => {
-    const result = evaluateBudget(computeBuildMetrics(shellManifest, wideSizes(1_501, 1_200)), null, limits);
+    const result = evaluateBudget(
+      computeBuildMetrics(shellManifest, wideSizes(1_501, 1_200)),
+      null,
+      limits,
+    );
     expect(result.ok).toBe(false);
-    expect(result.violations).toEqual(['wideJsGzipBytes: Geniş parça JS 1501 bayt, sınır 1500 bayt']);
+    expect(result.violations).toEqual([
+      'wideJsGzipBytes: Geniş parça JS 1501 bayt, sınır 1500 bayt',
+    ]);
   });
 
   it('fails when the wide CSS chunk is one byte over the limit', () => {
-    const result = evaluateBudget(computeBuildMetrics(shellManifest, wideSizes(1_500, 1_201)), null, limits);
+    const result = evaluateBudget(
+      computeBuildMetrics(shellManifest, wideSizes(1_500, 1_201)),
+      null,
+      limits,
+    );
     expect(result.ok).toBe(false);
-    expect(result.violations).toEqual(['wideCssGzipBytes: Geniş parça CSS 1201 bayt, sınır 1200 bayt']);
+    expect(result.violations).toEqual([
+      'wideCssGzipBytes: Geniş parça CSS 1201 bayt, sınır 1200 bayt',
+    ]);
   });
 });
 

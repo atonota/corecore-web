@@ -8,6 +8,8 @@
  *   shell loads `src/shell/wide/` lazily only on a wide screen. The gate reports phone first open
  *   (entry + shell) with the value measured before the split, and the wide chunk on its own rows.
  *   Wide limits are optional: until the architect writes them, the rows are reported, not enforced.
+ *   The architect wrote them on 30 November 2026 (AJA-3821, AJA-4012): 1500 bytes JS, 1200 bytes CSS.
+ *   Like the engine row, the wide rows are reported in exact bytes.
  * - Capability profile engine (AJA-3826, architect decision AJA-3821): `src/adaptive/` is bundled on
  *   its own and compared with `engineJsGzipBytes` (3072 bytes). The engine has no chunk of its own in
  *   the app build, so the manifest cannot give its size. This row is reported in exact bytes.
@@ -45,6 +47,9 @@ export const WIDE_ENTRY = 'src/shell/wide/index.ts';
 
 /** Optional limits: enforced only when present in the budget file (architect decision pending). */
 export const OPTIONAL_LIMIT_KEYS = ['wideJsGzipBytes', 'wideCssGzipBytes'];
+
+/** Limits reported in exact bytes instead of KB: they are small (AJA-3826, AJA-4012). */
+export const EXACT_LIMIT_KEYS = ['engineJsGzipBytes', 'wideJsGzipBytes', 'wideCssGzipBytes'];
 
 /** Real transfer is measured at a phone width and a desktop width (design section 7.6). */
 export const DEFAULT_TRANSFER_WIDTHS = [360, 1280];
@@ -314,8 +319,8 @@ export function evaluateBudget(metrics, transfer, limits, before = null) {
       actualBytes: /** @type {number} */ (actual),
       limitBytes: known ? /** @type {number} */ (limit) : null,
       pending,
-      // The engine limit is small: rounding to KB would hide a difference of a few bytes.
-      exact: id === 'engineJsGzipBytes',
+      // The engine and wide limits are small: rounding to KB would hide a difference of a few bytes.
+      exact: EXACT_LIMIT_KEYS.includes(/** @type {string} */ (id)),
       ok: pending || (known && /** @type {number} */ (actual) <= /** @type {number} */ (limit)),
     };
   });
