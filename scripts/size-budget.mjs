@@ -360,6 +360,17 @@ export function evaluateBudget(metrics, transfer, limits, before = null) {
 }
 
 /**
+ * Did the page open? The browser part of the gate reports script errors and the rendered root (AJA-3891).
+ * A blank page transfers the same bytes as a working one, so the size limits alone do not catch it.
+ * @param {{ path: string, pageErrors: string[], rootChildren: number }} page
+ */
+export function evaluatePageOpen({ path, pageErrors, rootChildren }) {
+  const problems = pageErrors.map((message) => `${path}: betik hatası: ${message}`);
+  if (rootChildren === 0) problems.push(`${path}: sayfa boş kaldı (#root içinde öğe yok)`);
+  return { ok: problems.length === 0, problems };
+}
+
+/**
  * Report lines: measured value, limit and remaining room for each check (BY-6).
  * @param {ReturnType<typeof evaluateBudget>} result
  */

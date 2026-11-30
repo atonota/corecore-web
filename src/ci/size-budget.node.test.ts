@@ -18,6 +18,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   computeBuildMetrics,
   evaluateBudget,
+  evaluatePageOpen,
   formatBudgetReport,
   measureEngine,
   readBudgetFile,
@@ -411,6 +412,31 @@ describe('wide chunk limits in scripts/size-budget.json (AJA-4012)', () => {
     expect(result.violations).toEqual([
       'wideCssGzipBytes: Geniş parça CSS 1201 bayt, sınır 1200 bayt',
     ]);
+  });
+});
+
+describe('evaluatePageOpen (AJA-3891)', () => {
+  it('passes when the page rendered and no script error was thrown', () => {
+    expect(evaluatePageOpen({ path: '/', pageErrors: [], rootChildren: 1 })).toEqual({
+      ok: true,
+      problems: [],
+    });
+  });
+
+  it('fails when a script error was thrown', () => {
+    const result = evaluatePageOpen({
+      path: '/',
+      pageErrors: ['E is not a function'],
+      rootChildren: 1,
+    });
+    expect(result.ok).toBe(false);
+    expect(result.problems.join('\n')).toContain('E is not a function');
+  });
+
+  it('fails when the page stays blank', () => {
+    const result = evaluatePageOpen({ path: '/', pageErrors: [], rootChildren: 0 });
+    expect(result.ok).toBe(false);
+    expect(result.problems.join('\n')).toContain('boş');
   });
 });
 
