@@ -11,7 +11,7 @@
  *   A wide screen also loads the wide-screen chunk, so both widths are measured.
  * - `--build`: first creates the production build (`vite build`, mock server off).
  * - `--check`: size budget gate (AJA-1570). Measures the initial load, the largest single chunk and the total
- *   from `dist/` (raw and gzip). Then measures the real transfer in the browser. Compares the results with
+ *   from `dist/` (raw and gzip) and the capability profile engine bundled from `src/adaptive/`. Then measures the real transfer in the browser. Compares the results with
  *   `scripts/size-budget.json` (or `--limits`). Exits with code 1 if a limit is exceeded.
  * - `--static-only`: with `--check`, skips the browser; only the build output is measured.
  * - Without `--build`, `dist/` must be ready. If the folder contains `mockServiceWorker.js`, it is an e2e
@@ -37,6 +37,7 @@ import {
   evaluateBudget,
   formatBudgetReport,
   kb,
+  measureEngine,
   readBudgetFile,
   readBuildSizes,
   transferWidths,
@@ -140,9 +141,11 @@ if (shouldCheck) {
     console.error(`Derleme listesi yok: ${manifestPath}. Boyut sınırı ölçülemedi.`);
     process.exit(2);
   }
+  // The engine is bundled from the source tree, not read from `dist/` (AJA-3826).
   buildMetrics = computeBuildMetrics(
     JSON.parse(readFileSync(manifestPath, 'utf8')),
     readBuildSizes(outPath),
+    await measureEngine(root),
   );
   const row = (label, size) =>
     console.log(`${label.padEnd(34)} ham ${kb(size.rawBytes)}, gzip ${kb(size.gzipBytes)}`);
@@ -159,6 +162,9 @@ if (shouldCheck) {
     row('Geniş parça JS', buildMetrics.wide.js);
     row('Geniş parça CSS', buildMetrics.wide.css);
   }
+  console.log(
+    `${'Yetenek profili motoru JS'.padEnd(34)} ham ${buildMetrics.engine?.rawBytes} bayt, gzip ${buildMetrics.engine?.gzipBytes} bayt`,
+  );
   if (staticOnly) {
     const result = evaluateBudget(buildMetrics, null, budget.limits, budget.phoneBefore ?? null);
     console.log(formatBudgetReport(result));

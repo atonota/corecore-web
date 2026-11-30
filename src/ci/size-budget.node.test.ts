@@ -19,6 +19,7 @@ import {
   computeBuildMetrics,
   evaluateBudget,
   formatBudgetReport,
+  measureEngine,
   readBudgetFile,
   readBuildSizes,
   transferWidths,
@@ -243,6 +244,52 @@ describe('wide-screen chunk (AJA-3670)', () => {
   });
 });
 
+// Capability profile engine (AJA-3826, architect decision AJA-3821): 3072 bytes gzip.
+// The engine is bundled on its own from src/adaptive/index.ts, so the value does not depend on
+// which chunk the app build puts it in.
+describe('capability profile engine (AJA-3826)', () => {
+  const engine = { rawBytes: 4_000, gzipBytes: 1_728 };
+  const metrics = computeBuildMetrics(manifest, sizes, engine);
+  const limits = { ...roomyLimits, engineJsGzipBytes: 3_072 };
+
+  it('has no engine row when the engine was not measured', () => {
+    const result = evaluateBudget(computeBuildMetrics(manifest, sizes), null, roomyLimits);
+    expect(result.checks.some((c) => c.id === 'engineJsGzipBytes')).toBe(false);
+  });
+
+  it('passes at the limit and reports exact bytes, not rounded KB', () => {
+    const atLimit = computeBuildMetrics(manifest, sizes, { rawBytes: 9_000, gzipBytes: 3_072 });
+    expect(evaluateBudget(atLimit, null, limits).ok).toBe(true);
+    expect(formatBudgetReport(evaluateBudget(metrics, null, limits))).toContain(
+      'geçti   Yetenek profili motoru JS (gzip): 1728 bayt, sınır 3072 bayt, kalan pay 1344 bayt',
+    );
+  });
+
+  it('fails when the engine is one byte over the limit', () => {
+    const over = computeBuildMetrics(manifest, sizes, { rawBytes: 9_000, gzipBytes: 3_073 });
+    const result = evaluateBudget(over, null, limits);
+    expect(result.ok).toBe(false);
+    expect(result.violations).toEqual([
+      'engineJsGzipBytes: Yetenek profili motoru JS (gzip) 3073 bayt, sınır 3072 bayt',
+    ]);
+  });
+
+  it('fails when the engine limit is missing from the budget file', () => {
+    const result = evaluateBudget(metrics, null, roomyLimits);
+    expect(result.ok).toBe(false);
+    expect(result.violations[0]).toContain('engineJsGzipBytes: sınır dosyada yok');
+  });
+
+  it('measures the real engine and it fits the limit in scripts/size-budget.json', async () => {
+    const measured = await measureEngine(ROOT);
+    const limit = readBudgetFile(BUDGET_FILE).limits.engineJsGzipBytes;
+    expect(limit).toBe(3_072);
+    expect(measured.gzipBytes).toBeGreaterThan(500);
+    expect(measured.gzipBytes).toBeLessThanOrEqual(3_072);
+    expect(measured.rawBytes).toBeGreaterThan(measured.gzipBytes);
+  });
+});
+
 describe('transferWidths', () => {
   it('measures real transfer at 360 px and 1280 px by default', () => {
     expect(transferWidths(undefined)).toEqual([360, 1280]);
@@ -279,6 +326,7 @@ describe('scripts/size-budget.json', () => {
     expect(budget.status).toBe('Onaylandı. Mimar kararı, 29 Kasım 2026 Pazar (AJA-3128).');
     expect(budget.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(Object.keys(budget.limits).sort()).toEqual([
+      'engineJsGzipBytes',
       'initialAllGzipBytes',
       'initialCssGzipBytes',
       'initialJsGzipBytes',
@@ -301,7 +349,7 @@ describe('initial-load.mjs --check (static part)', () => {
     dir = '';
   });
 
-  function fakeBuild(): { out: string; limits: (scale: number) => string } {
+  function fakeBuild(): { out: string; limits: (bytes: number, engine?: number) => string } {
     dir = mkdtempSync(join(tmpdir(), 'size-budget-'));
     const out = join(dir, 'dist');
     mkdirSync(join(out, '.vite'), { recursive: true });
@@ -318,8 +366,8 @@ describe('initial-load.mjs --check (static part)', () => {
         'index.html': { file: 'assets/index.js', isEntry: true, css: ['assets/index.css'] },
       }),
     );
-    const limits = (bytes: number) => {
-      const path = join(dir, `limits-${bytes}.json`);
+    const limits = (bytes: number, engine = bytes) => {
+      const path = join(dir, `limits-${bytes}-${engine}.json`);
       const value = Math.max(1, bytes);
       writeFileSync(
         path,
@@ -335,6 +383,7 @@ describe('initial-load.mjs --check (static part)', () => {
             totalJsGzipBytes: value,
             totalAllGzipBytes: value,
             initialTransferBytes: value,
+            engineJsGzipBytes: Math.max(1, engine),
           },
         }),
       );
@@ -376,5 +425,24 @@ describe('initial-load.mjs --check (static part)', () => {
     const result = run(out, limits(10));
     expect(result.status).toBe(1);
     expect(result.stdout + result.stderr).toContain('Sınır aşıldı');
+  });
+
+  // AJA-3826: the gate bundles the real engine. Only the engine limit differs between the two runs.
+  it('exits with 0 when the engine limit is 3072 bytes', () => {
+    const { out, limits } = fakeBuild();
+    const result = run(out, limits(1_000_000, 3_072));
+    expect(result.status).toBe(0);
+    expect(result.stdout).toMatch(
+      /geçti {3}Yetenek profili motoru JS \(gzip\): \d+ bayt, sınır 3072 bayt/,
+    );
+  });
+
+  it('exits with 1 when the engine limit is lowered to 1000 bytes', () => {
+    const { out, limits } = fakeBuild();
+    const result = run(out, limits(1_000_000, 1_000));
+    expect(result.status).toBe(1);
+    expect(result.stdout).toMatch(
+      /engineJsGzipBytes: Yetenek profili motoru JS \(gzip\) \d+ bayt, sınır 1000 bayt/,
+    );
   });
 });
