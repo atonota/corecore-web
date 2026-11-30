@@ -27,7 +27,17 @@ const CLOSED_ROLES = new Set([
 const CLOSED_DOCTYPES = new Set(['Reseller Customer Link', 'User', 'DocType']);
 
 /** A type that is not on the server. The server answers with 404 (AJA-3762). */
-const MISSING_DOCTYPES = new Set(['Olmayan Kayıt Türü']);
+const MISSING_DOCTYPES = ['Olmayan Kayıt Türü'];
+
+/**
+ * Types the role permission endpoint answers with 404. A scenario can add a type (AJA-3947).
+ * The 404 check runs before the 403 check. `resetMockState` restores the list.
+ */
+export const adminMockState = { missingDoctypes: new Set(MISSING_DOCTYPES) };
+
+export function resetAdminMockState(): void {
+  adminMockState.missingDoctypes = new Set(MISSING_DOCTYPES);
+}
 
 function row(role: string, permlevel: number, rights: string[]): Row {
   return {
@@ -94,10 +104,10 @@ export function adminHandlers({ guard, message, frappeError }: Helpers) {
       if (denied) return denied;
       const doctype = new URL(request.url).searchParams.get('doctype') ?? '';
       if (!doctype) return frappeError(417, 'ValidationError');
+      if (adminMockState.missingDoctypes.has(doctype)) return frappeError(404, 'DoesNotExistError');
       // The server closes some types to the tenant admin (`tenant_admin.grantable_type`).
       if (CLOSED_DOCTYPES.has(doctype) || doctype.startsWith('PLT '))
         return frappeError(403, 'PermissionError');
-      if (MISSING_DOCTYPES.has(doctype)) return frappeError(404, 'DoesNotExistError');
       const rows = state.permissions.get(doctype) ?? [];
       return message({ doctype, stored: state.permissions.has(doctype), rows });
     }),

@@ -84,6 +84,16 @@ describe('sahte sunucu senaryoları', () => {
     expect(response.status).toBe(400);
   });
 
+  it('"rol-matrisi-eksik-tur" senaryosunda başlangıç türü 403 yerine 404 alır', async () => {
+    const url =
+      'https://kiraci.example.test/api/method/platform_core.api.access.list_role_permissions?doctype=Reseller%20Customer%20Link';
+    expect((await fetch(url)).status).toBe(403);
+    expect(applyMockScenario('rol-matrisi-eksik-tur')).toBe(true);
+    expect((await fetch(url)).status).toBe(404);
+    resetMockState();
+    expect((await fetch(url)).status).toBe(403);
+  });
+
   it('bilinmeyen senaryo yok sayılır', () => {
     expect(applyMockScenario('bilinmeyen')).toBe(false);
     expect(mockState.logoutOutcome).toBe('ok');

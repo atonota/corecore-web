@@ -6,7 +6,7 @@ import { http, HttpResponse, matchRequestUrl, type JsonBodyType } from 'msw';
 import { TOOL_RESULT_PREFIX } from '@/api/ai-protocol';
 import { resetUserAdminState, userAdminHandlers } from './user-admin';
 import { GROUP_SUMMARY_PATH } from '@/api/group-summary';
-import { adminHandlers } from './admin';
+import { adminHandlers, resetAdminMockState } from './admin';
 import type { components as CollectionComponents } from '@/api/generated/platform_core-collection';
 
 import {
@@ -260,6 +260,7 @@ export function resetMockState(): void {
   mockState.roles = [...sampleBootstrap.user.roles];
   mockState.readableDocTypes = new Set(MENU_READABLE_DOCTYPES);
   mockState.customerRequests = [];
+  resetAdminMockState();
   resetUserAdminState();
   connectionSecrets.clear();
   gatewayCalls.save = [];
