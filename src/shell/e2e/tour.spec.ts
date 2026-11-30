@@ -22,6 +22,13 @@ async function open(page: Page) {
   await expect(page.getByRole('heading', { level: 1, name: 'Tur denemesi' })).toBeVisible();
 }
 
+/** Süren geçişler bitene kadar bekler. axe geçiş sürerken ölçerse yarı saydam metin rengini yanlış okur. */
+async function settle(page: Page) {
+  await page.evaluate(async () => {
+    await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined)));
+  });
+}
+
 async function overflowX(page: Page) {
   return page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -94,9 +101,41 @@ test.describe('tur motoru', () => {
     for (const name of ['İleri', 'Ertele', 'Turu atla']) {
       await expect(panel(page).getByRole('button', { name })).toBeInViewport();
     }
+    await settle(page);
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
       .analyze();
+    expect(results.violations).toEqual([]);
+  });
+
+  test('axe, kabuk geçişleri sürerken ölçmez (AJA-4585)', async ({ page }) => {
+    // Kararsızlığı kasten üretir: kenar çubuğu yazılarının geçişi yavaşlar ve açılışta başlar.
+    await page.addInitScript(() => {
+      const css = document.createElement('style');
+      css.textContent =
+        '.shell-lb,.shell-lb2,.shell-sec,.shell-ws-t{transition-duration:2s !important;transition-delay:0s !important;}';
+      document.addEventListener('DOMContentLoaded', () => document.head.append(css));
+    });
+    await open(page);
+    await expect(panel(page)).toBeVisible();
+    await page.evaluate(() => {
+      document
+        .querySelectorAll<HTMLElement>('.shell-lb,.shell-lb2,.shell-sec,.shell-ws-t')
+        .forEach((e) => {
+          e.style.opacity = '0.4';
+          void e.offsetWidth;
+          e.style.opacity = '';
+        });
+    });
+    expect(await page.evaluate(() => document.getAnimations().length)).toBeGreaterThan(0);
+    await settle(page);
+    // axe ancak hiçbir geçiş sürmezken ölçülür. Yoksa yarı saydam metin yanlış okunur.
+    expect(
+      await page.evaluate(
+        () => document.getAnimations().filter((a) => a.playState === 'running').length,
+      ),
+    ).toBe(0);
+    const results = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze();
     expect(results.violations).toEqual([]);
   });
 
