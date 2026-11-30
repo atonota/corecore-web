@@ -182,6 +182,25 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
     expect(cssRadiusViolations('.a {\n  border-radius: 5px\n    9px;\n}')).toEqual([]);
   });
 
+  it('metnin içindeki köşe yazısı nesne özelliği sayılmaz', () => {
+    expect(inlineRadiusViolations('const hint = "borderRadius: 10";')).toEqual([]);
+    expect(inlineRadiusViolations("const hint = 'borderRadius: 10';")).toEqual([]);
+    expect(inlineRadiusViolations('const hint = `borderRadius: 10`;')).toEqual([]);
+    expect(inlineRadiusViolations("const hint = \"'--foo-radius': '10px'\";")).toEqual([]);
+    // Metinden sonraki nesne özelliği yine denetlenir.
+    expect(inlineRadiusViolations('const hint = "borderRadius: 10"; const s = { borderRadius: 10 };')).toEqual([
+      'borderRadius: 10',
+    ]);
+    // Tırnaklı özellik adı metin değildir. Bu ad yine denetlenir.
+    expect(inlineRadiusViolations("const s = { 'borderRadius': 10 };")).toEqual(["'borderRadius': 10"]);
+  });
+
+  it('CSS özellik adı büyük ve küçük harfe duyarsız denetlenir', () => {
+    expect(cssRadiusViolations('.box { BORDER-RADIUS: 10px; }')).toEqual(['BORDER-RADIUS: 10px']);
+    expect(cssRadiusViolations('.box { Border-Top-Left-Radius: 6px; }')).toEqual(['Border-Top-Left-Radius: 6px']);
+    expect(cssRadiusViolations('.box { BORDER-RADIUS: 5px !IMPORTANT; }')).toEqual([]);
+  });
+
   it('koddan sonra gelen satır yorumu taranmaz', () => {
     expect(inlineRadiusViolations('const x = { padding: 5 }; // borderRadius: 10')).toEqual([]);
     expect(inlineRadiusViolations("const x = { padding: 5 }; // '--foo-radius': '10px'\n")).toEqual([]);
