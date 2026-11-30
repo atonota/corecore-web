@@ -37,6 +37,11 @@
       "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
     },
     {
+      "dosya": "src/app/LocaleDemoPage.tsx",
+      "sahip": "app-LocaleDemoPage.tsx",
+      "neden": "Kapı dosya düzeyindeki nesneyi taramaya başlayınca bulundu (AJA-4033). Karar Team A PO'da."
+    },
+    {
       "dosya": "src/app/ThemeModeSwitch.tsx",
       "sahip": "app-ThemeModeSwitch.tsx",
       "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
@@ -107,6 +112,11 @@
       "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
     },
     {
+      "dosya": "src/shell/tour/demo/TourDemoPage.tsx",
+      "sahip": "shell-tour",
+      "neden": "Kapı dosya düzeyindeki nesneyi taramaya başlayınca bulundu (AJA-4033). Karar Team A PO'da."
+    },
+    {
       "dosya": "src/views/collection/CollectionState.tsx",
       "sahip": "views-collection",
       "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
@@ -147,11 +157,5 @@
       "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
     }
   ],
-  "kapsamDisi": [
-    {
-      "dosya": "src/ai/studio/content.tsx",
-      "sahip": "ai-studio",
-      "neden": "Metinler dosya düzeyindeki nesnededir, kapı bu nesneyi taramaz. Metinler ayrı işte kataloğa taşınacak (AJA-2951)."
-    }
-  ]
+  "kapsamDisi": []
 }

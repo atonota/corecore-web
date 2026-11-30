@@ -46,6 +46,22 @@ describe('taşınan Türkçe metinler aynen kalır', () => {
     ['genui.choices.label', {}, 'Öneriler'],
     ['genui.table.rowCount', { count: 3 }, '3 satır'],
     ['genui.table.rowCount', { count: 1 }, '1 satır'],
+    ['aiStudio.commands.automation.label', {}, '/otomasyon: Stok kuralı'],
+    ['aiStudio.commands.orders.label', {}, '/siparis: Geciken siparişler'],
+    ['aiStudio.commands.report.label', {}, '/rapor: Satış özeti'],
+    [
+      'aiStudio.notConnected.body',
+      {},
+      'Bu panel henüz model geçidine bağlı değil. Bu yüzden asistan yanıt veremez.',
+    ],
+    ['aiStudio.notConnected.next', {}, 'Bağlantı kurulunca sohbet bu sayfada açılır.'],
+    ['aiStudio.notConnected.title', {}, 'AI Studio bağlantısı kurulmadı'],
+    ['aiStudio.prompts.orders.label', {}, 'Sipariş ve otomasyon'],
+    ['aiStudio.prompts.orders.late', {}, 'Geciken siparişleri bul'],
+    ['aiStudio.prompts.orders.rule', {}, 'Stok uyarısı için otomasyon kur'],
+    ['aiStudio.prompts.report.label', {}, 'Rapor ve özet'],
+    ['aiStudio.prompts.report.month', {}, 'Geçen ayla satışları karşılaştır'],
+    ['aiStudio.prompts.report.week', {}, 'Bu haftanın satış özetini çıkar'],
   ] as const)('%s', (key, values, text) => {
     expect(translate('tr', key, values)).toBe(text);
   });
@@ -54,6 +70,12 @@ describe('taşınan Türkçe metinler aynen kalır', () => {
     expect(translate('en', 'controls.dropdown.searchLabel')).toBe('Search the menu');
     expect(translate('en', 'controls.switch.status.on')).toBe('On');
     expect(translate('en', 'controls.switch.status.off')).toBe('Off');
+  });
+
+  it('AI Studio metinlerinin İngilizce karşılığı vardır', () => {
+    expect(translate('en', 'aiStudio.notConnected.title')).toBe('AI Studio is not connected');
+    expect(translate('en', 'aiStudio.prompts.orders.late')).toBe('Find late orders');
+    expect(translate('en', 'aiStudio.commands.report.label')).toBe('/report: Sales summary');
   });
 
   it('İngilizce satır sayısı tekil ve çoğulu ayırır', () => {

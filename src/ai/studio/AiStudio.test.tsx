@@ -10,6 +10,8 @@ import {
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { LanguageProvider } from '@/app/locale';
+
 import { createMockTransport } from '../agent';
 import type { AgentEvent, AgentRequest, AgentTransport } from '../agent';
 import { encodeAgentEvent } from '../agent';
@@ -102,10 +104,24 @@ async function send(text: string) {
 // one test takes a few seconds. The time budget is explicit. Expectations and event checks stay the same.
 describe('AI Studio', { timeout: 30_000 }, () => {
   it('boş durumda karşılama ve kategorili önerileri gösterir', () => {
-    render(<AiStudio transport={mock({ delayMs: 1 })} source={MOCK_SOURCE} />);
+    render(
+      <LanguageProvider initialLanguage="tr">
+        <AiStudio transport={mock({ delayMs: 1 })} source={MOCK_SOURCE} />
+      </LanguageProvider>,
+    );
     expect(screen.getByRole('heading', { name: /Atonota asistanı/ })).toBeInTheDocument();
     expect(screen.getByText('Bu haftanın satış özetini çıkar')).toBeInTheDocument();
     expect(screen.getByRole('log')).toBeInTheDocument();
+  });
+
+  it('öneriler arayüz diline göre yazılır', () => {
+    render(
+      <LanguageProvider initialLanguage="en">
+        <AiStudio transport={mock({ delayMs: 1 })} source={MOCK_SOURCE} />
+      </LanguageProvider>,
+    );
+    expect(screen.getByText('Summarise the sales of this week')).toBeInTheDocument();
+    expect(screen.queryByText('Bu haftanın satış özetini çıkar')).toBeNull();
   });
 
   it('sahte sunucuyu açıkça etiketler', () => {

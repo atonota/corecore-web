@@ -1,66 +1,68 @@
 import type { PromptProps } from '@ant-design/x';
 import { Lightning, Package, ChartBar, Sparkle } from '@phosphor-icons/react';
 
-/** Categorised suggestions in the empty state (Prompts, nested). */
-export const WELCOME_PROMPTS: PromptProps[] = [
-  {
-    key: 'report',
-    label: 'Rapor ve özet',
-    icon: <ChartBar aria-hidden />,
-    children: [
-      {
-        key: 'report-week',
-        label: 'Bu haftanın satış özetini çıkar',
-        icon: <Sparkle className="ai-spark" aria-hidden />,
-      },
-      {
-        key: 'report-month',
-        label: 'Geçen ayla satışları karşılaştır',
-        icon: <Sparkle className="ai-spark" aria-hidden />,
-      },
-    ],
-  },
-  {
-    key: 'orders',
-    label: 'Sipariş ve otomasyon',
-    icon: <Package aria-hidden />,
-    children: [
-      {
-        key: 'orders-late',
-        label: 'Geciken siparişleri bul',
-        icon: <Sparkle className="ai-spark" aria-hidden />,
-      },
-      {
-        key: 'orders-rule',
-        label: 'Stok uyarısı için otomasyon kur',
-        icon: <Lightning aria-hidden />,
-      },
-    ],
-  },
-];
+import type { MessageKey } from '@/app/locale/messages';
 
-/** "/" commands (Suggestion). */
-export const SLASH_COMMANDS = [
-  {
-    label: '/rapor: Satış özeti',
-    value: 'Bu haftanın satış özetini çıkar',
-    icon: <ChartBar aria-hidden />,
-  },
-  {
-    label: '/siparis: Geciken siparişler',
-    value: 'Geciken siparişleri bul',
-    icon: <Package aria-hidden />,
-  },
-  {
-    label: '/otomasyon: Stok kuralı',
-    value: 'Stok uyarısı için otomasyon kur',
-    icon: <Lightning aria-hidden />,
-  },
-];
+/** Geçerli dilin çeviricisi. Bileşen `useMessage()` sonucunu verir. */
+type Translate = (key: MessageKey) => string;
 
-/** Text AI Studio shows when no model gateway connection is set up. No mock agent runs. */
-export const NOT_CONNECTED = {
-  title: 'AI Studio bağlantısı kurulmadı',
-  body: 'Bu panel henüz model geçidine bağlı değil. Bu yüzden asistan yanıt veremez.',
-  next: 'Bağlantı kurulunca sohbet bu sayfada açılır.',
-};
+/** Categorised suggestions in the empty state (Prompts, nested). Text comes from the catalog. */
+export function welcomePrompts(m: Translate): PromptProps[] {
+  return [
+    {
+      key: 'report',
+      label: m('aiStudio.prompts.report.label'),
+      icon: <ChartBar aria-hidden />,
+      children: [
+        {
+          key: 'report-week',
+          label: m('aiStudio.prompts.report.week'),
+          icon: <Sparkle className="ai-spark" aria-hidden />,
+        },
+        {
+          key: 'report-month',
+          label: m('aiStudio.prompts.report.month'),
+          icon: <Sparkle className="ai-spark" aria-hidden />,
+        },
+      ],
+    },
+    {
+      key: 'orders',
+      label: m('aiStudio.prompts.orders.label'),
+      icon: <Package aria-hidden />,
+      children: [
+        {
+          key: 'orders-late',
+          label: m('aiStudio.prompts.orders.late'),
+          icon: <Sparkle className="ai-spark" aria-hidden />,
+        },
+        {
+          key: 'orders-rule',
+          label: m('aiStudio.prompts.orders.rule'),
+          icon: <Lightning aria-hidden />,
+        },
+      ],
+    },
+  ];
+}
+
+/** "/" commands (Suggestion). The command writes the matching suggestion into the message box. */
+export function slashCommands(m: Translate) {
+  return [
+    {
+      label: m('aiStudio.commands.report.label'),
+      value: m('aiStudio.prompts.report.week'),
+      icon: <ChartBar aria-hidden />,
+    },
+    {
+      label: m('aiStudio.commands.orders.label'),
+      value: m('aiStudio.prompts.orders.late'),
+      icon: <Package aria-hidden />,
+    },
+    {
+      label: m('aiStudio.commands.automation.label'),
+      value: m('aiStudio.prompts.orders.rule'),
+      icon: <Lightning aria-hidden />,
+    },
+  ];
+}

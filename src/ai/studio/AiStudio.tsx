@@ -16,6 +16,7 @@ import { App, Button, Drawer, Tag } from 'antd';
 import type { GetProp } from 'antd';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 
+import { useMessage } from '@/app/locale';
 import type { GenUIAction, GenUIActionResult } from '@/genui';
 import { useGenuiVars } from '@/genui/useGenuiVars';
 
@@ -35,7 +36,7 @@ import { ConversationsPanel, type StudioConversation } from './ConversationsPane
 import { createFlowDemoTransport } from './flowDemo';
 import { FlowSteps } from './FlowSteps';
 import { ModePicker } from './ModePicker';
-import { SLASH_COMMANDS, WELCOME_PROMPTS } from './content';
+import { slashCommands, welcomePrompts } from './content';
 import { useFlow } from './useFlow';
 import { actionToMessage, decisionsOf, useStudioChat } from './useStudioChat';
 import { FILE_NAME_ONLY_NOTE, Workspace } from './Workspace';
@@ -82,6 +83,9 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
   const rightTrigger = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef({ left: false, right: false });
 
+  const m = useMessage();
+  const commands = useMemo(() => slashCommands(m), [m]);
+  const prompts = useMemo(() => welcomePrompts(m), [m]);
   const [value, setValue] = useState('');
   const [attachOpen, setAttachOpen] = useState(false);
   // Files belong to a conversation. They do not move when switching to another conversation.
@@ -269,7 +273,7 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
   });
 
   const sender = (
-    <Suggestion items={SLASH_COMMANDS} onSelect={(command) => setValue(command)}>
+    <Suggestion items={commands} onSelect={(command) => setValue(command)}>
       {({ onTrigger, onKeyDown }) => (
         <Sender
           value={value}
@@ -380,7 +384,7 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
               />
               <Prompts
                 title="Nereden başlayalım?"
-                items={WELCOME_PROMPTS}
+                items={prompts}
                 wrap
                 onItemClick={({ data }) => {
                   if (typeof data.label === 'string' && !data.children) submit(data.label);
