@@ -70,6 +70,25 @@ test('says the invitation service is not there when it is down (AJA-3611)', asyn
   await expectNoPageOverflow(page);
 });
 
+test('says the invitation service is not there when the send answers 503 (AJA-3681)', async ({
+  page,
+}) => {
+  await open(page);
+  await page.getByRole('button', { name: 'Davet et', exact: true }).click();
+  // The mock server passes the preview for this address. Then the send answers 503.
+  await page.getByLabel(/^E-posta/).fill('gonderim.yok@example.test');
+  await page.getByRole('button', { name: 'Daveti gönder' }).click();
+  await expect(page.getByText('Davet şu işlemleri yapacak:')).toBeVisible();
+  await page.getByRole('button', { name: 'Onayla ve gönder' }).click();
+  const alert = page.getByRole('alert');
+  await expect(alert).toHaveText('Davet hizmeti şu an çalışmıyor. Daha sonra yeniden deneyin.');
+  const box = await alert.boundingBox();
+  expect(
+    (box?.x ?? -1) >= 0 && (box?.x ?? 0) + (box?.width ?? 0) <= (page.viewportSize()?.width ?? 0),
+  ).toBe(true);
+  await expectNoPageOverflow(page);
+});
+
 test('the role profile list shows only the profiles the account can give (AJA-3611)', async ({
   page,
 }) => {
