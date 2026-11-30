@@ -1,5 +1,6 @@
 // AJA-3608: tek bir kayıt türüne gelen 403 bütün rol matrisini düşürmez.
 // AJA-3762: sunucuda olmayan türe gelen 404 de bütün matrisi düşürmez.
+// AJA-3947: 404 ile gizlenen başlangıç türü elle eklenince not çıkar.
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api';
@@ -153,6 +154,55 @@ describe('role matrix and closed record types (AJA-3608)', () => {
     const matrix = screen.getByRole('region', { name: `Rol matrisi: ${ROLE}` });
     expect(within(matrix).getByRole('rowheader', { name: 'Leave Application' })).toBeVisible();
     expect(within(matrix).queryByRole('rowheader', { name: 'Olmayan Tür' })).toBeNull();
+  });
+
+  it('tells the admin when they add a hidden starting type that does not exist (AJA-3947)', async () => {
+    // Başlangıç listesindeki tür 404 ile gizlenir. Yönetici aynı adı elle yazınca not çıkar.
+    renderMatrix(fakeAdmin(new Set(), {}, new Set([CLOSED])));
+    await chooseRole();
+    const matrix = await screen.findByRole('region', { name: `Rol matrisi: ${ROLE}` });
+    expect(screen.queryByText(new RegExp(CLOSED))).toBeNull();
+    const input = screen.getByLabelText<HTMLInputElement>('Kayıt türü ekle');
+    fireEvent.change(input, { target: { value: ` ${CLOSED} ` } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ekle' }));
+    expect(await screen.findByText(`Bu kayıt türü bulunamadı: ${CLOSED}.`)).toBeVisible();
+    expect(input.value).toBe('');
+    expect(within(matrix).getByRole('rowheader', { name: 'Leave Application' })).toBeVisible();
+    expect(within(matrix).queryByRole('rowheader', { name: CLOSED })).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    // Aynı ad ikinci kez eklenince not bir kez yazılır.
+    fireEvent.change(input, { target: { value: CLOSED } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ekle' }));
+    expect(screen.getAllByText(`Bu kayıt türü bulunamadı: ${CLOSED}.`)).toHaveLength(1);
+  });
+
+  it('adding a starting type that exists shows no note (AJA-3947)', async () => {
+    renderMatrix(fakeAdmin(new Set(), {}, new Set([CLOSED])));
+    await chooseRole();
+    const matrix = await screen.findByRole('region', { name: `Rol matrisi: ${ROLE}` });
+    fireEvent.change(screen.getByLabelText('Kayıt türü ekle'), {
+      target: { value: 'Leave Application' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Ekle' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText<HTMLInputElement>('Kayıt türü ekle').value).toBe(''),
+    );
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(within(matrix).getAllByRole('rowheader', { name: 'Leave Application' })).toHaveLength(1);
+  });
+
+  it('adding a hidden starting type that is closed still shows no note (AJA-3947)', async () => {
+    // 403 davranışı değişmez: başlangıç listesindeki kapalı tür için not çıkmaz.
+    renderMatrix(fakeAdmin(new Set([CLOSED])));
+    await chooseRole();
+    await screen.findByRole('region', { name: `Rol matrisi: ${ROLE}` });
+    fireEvent.change(screen.getByLabelText('Kayıt türü ekle'), { target: { value: CLOSED } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ekle' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText<HTMLInputElement>('Kayıt türü ekle').value).toBe(''),
+    );
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByText(new RegExp(CLOSED))).toBeNull();
   });
 
   it('still fails the matrix on a 500 next to a 404 (AJA-3762)', async () => {
