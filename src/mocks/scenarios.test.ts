@@ -44,6 +44,18 @@ describe('sahte sunucu senaryoları', () => {
     expect(new URL(FOREIGN_LOGOUT_URL).hostname).toBe('baska.example.test');
   });
 
+  it('"yardim-ilk-istek-hatasi" senaryosunda ilk yardım isteği hata alır, sonraki geçer', async () => {
+    expect(applyMockScenario('yardim-ilk-istek-hatasi')).toBe(true);
+    const help = () =>
+      fetch(
+        'https://kiraci.example.test/api/method/platform_core.api.help.get_component_help?component_id=record-form',
+      );
+    expect((await help()).status).toBe(500);
+    expect((await help()).status).toBe(200);
+    resetMockState();
+    expect((await help()).status).toBe(200);
+  });
+
   it('"oturum-kapali" senaryosunda oturum kapalı başlar', async () => {
     expect(applyMockScenario('oturum-kapali')).toBe(true);
     const response = await fetch(

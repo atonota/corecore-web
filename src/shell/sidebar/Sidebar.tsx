@@ -1,10 +1,12 @@
 import { Sparkle } from '@phosphor-icons/react';
 import { Tooltip } from 'antd';
-import { Fragment, useCallback, useEffect, useId, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 
+import { useLanguage } from '@/app/locale';
+
 import type { QuickAction } from '../nav';
-import { groupNavigation } from '../nav';
+import { groupNavigation, localizeNav } from '../nav';
 import { isPathActive } from '../navMatch';
 import { t } from '../messages';
 import { routes } from '../paths';
@@ -54,7 +56,7 @@ const COMMAND_ID = 'command';
 export function Sidebar({
   variant,
   onVariantChange,
-  nav,
+  nav: sourceNav,
   agents,
   workspaces,
   quickActions = [],
@@ -66,6 +68,9 @@ export function Sidebar({
   onCommandModeChange,
 }: SidebarProps) {
   const rail = variant === 'rail' && !compact;
+  // The menu follows the account's language (AJA-3611). The page text does the same.
+  const language = useLanguage();
+  const nav = useMemo(() => localizeNav(sourceNav, language), [sourceNav, language]);
   const [open, setOpen] = useState<OpenState | null>(null);
   const openTimer = useRef<number | undefined>(undefined);
   const closeTimer = useRef<number | undefined>(undefined);
@@ -350,7 +355,7 @@ export function Sidebar({
             </ul>
           )}
           {grouped ? (
-            groupNavigation(nav).map((section) => (
+            groupNavigation(nav, language).map((section) => (
               <Fragment key={section.id}>
                 <h2 id={`${baseId}-${section.id}`} className={rail ? 'shell-vh' : 'shell-sec'}>
                   {section.label}
