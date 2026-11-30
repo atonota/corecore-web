@@ -346,9 +346,11 @@
 }
 
 .ai-files {
+  min-width: 0;
   margin: 0;
   padding-left: var(--ai-gap-md);
-  overflow-wrap: anywhere;
+  /* A long file name breaks only when it does not fit its line (AJA-3216). */
+  overflow-wrap: break-word;
 }
 
 .ai-facts {
@@ -480,10 +482,10 @@ html[data-focus-mode='keyboard'] .ai-scope .ant-btn.ant-btn:focus-visible {
 
 /*
  * Reply text on a narrow phone (AJA-1782). Prose wraps between words.
- * Only a long link may break anywhere. Code keeps its lines and scrolls in its own box.
+ * A long link breaks only when it does not fit its line (AJA-3216). Code keeps its lines and scrolls in its own box.
  */
 a.ai-link {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .ai-code {
