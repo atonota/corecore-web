@@ -1,6 +1,6 @@
 {
   "repository": "metafrappe/backend",
-  "commit": "b94af6ac99818e0b5ddcf3073402620f082f65ac",
+  "commit": "cca755895c7141902556fe36d188beaf5089700b",
   "dirty": false,
   "commitSource": "git",
   "files": [
@@ -18,7 +18,11 @@
     },
     {
       "path": "openapi/platform_core-ai.openapi.yaml",
-      "sha256": "5aee92e6a9d868ddfe5cf1b93decb37401adceb7774d8181e0d67f7da6a5d9d3"
+      "sha256": "3becfe9de766739cc0e9c71b13e297c455bf7096faf5d18829d8d457b16aa475"
+    },
+    {
+      "path": "openapi/platform_core-app-modules.openapi.yaml",
+      "sha256": "a3d942522b6aff002fb17c72b90a6eeb396afcf3b391e50fcb238633bbe4acc1"
     },
     {
       "path": "openapi/platform_core-collection.openapi.yaml",
@@ -30,7 +34,7 @@
     },
     {
       "path": "openapi/platform_core-identity.openapi.yaml",
-      "sha256": "6aa0cf093a5d9125e58f3fe99de54977d086a482581bb9aeb80fe83a2aea9c80"
+      "sha256": "1adfed31b76478aee660ad1828e5d1eeb6487d6c4445533fe465a99e679c7c47"
     },
     {
       "path": "openapi/platform_core-mobile.openapi.yaml",
@@ -46,15 +50,15 @@
     },
     {
       "path": "openapi/platform_core-shell.openapi.yaml",
-      "sha256": "14a8521b56e80e57d0c060d6628aaa47e43eacacb5cf89e554be992d940ff91f"
+      "sha256": "a5cc51e616fcecb6da5442aca5dfcdb71dc702982e76689e52480ba1cea4cdf1"
     },
     {
       "path": "openapi/press_tr.openapi.yaml",
-      "sha256": "b5530bc4b06dacd8d84034595ce1317e6b1b9cd29291e20e833af2598659df34"
+      "sha256": "23129f48c8038a7457dae4c0b7c2a5dc7641ddae8752c40e0908e8baf3c522b2"
     },
     {
       "path": "docs/contracts.md",
-      "sha256": "460b996034abec5a46d9a702ecb086cde5b8e9cdd7ad000040f5fbb71354d00d"
+      "sha256": "d5aaa03a32a4051ab2e49cfe86dbca1e66ea18aaae29d18b7c8cb663260d4a72"
     }
   ]
 }

@@ -2,6 +2,7 @@
 // değişiklik kaydı ve "Erişimi açıkla" formu. Sahte sunucu `src/mocks/admin.ts` dosyasındadır.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '../../../tests/setup/playwright-fixtures';
+import { MOCK_SCENARIO_KEY } from '../../mocks/scenarios';
 
 const PATH = '/administration';
 const ROLE = 'Örnek Satış Rolü';
@@ -56,6 +57,9 @@ test('the role matrix saves a change after a before and after review', async ({ 
     if (request.url().includes('set_role_permission')) writes.push(request.method());
   });
   const matrix = await openMatrix(page);
+  // AJA-3608: sahte sunucu bu türe 403 verir. Yalnız bu tür gizlenir, uyarı çıkmaz.
+  await expect(matrix.getByRole('rowheader', { name: 'Reseller Customer Link' })).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
   const box = matrix.getByRole('checkbox', { name: 'Leave Application, düzey 0, Silme' });
   await expect(box).not.toBeChecked();
   await box.focus();
@@ -85,6 +89,57 @@ test('the role matrix saves a change after a before and after review', async ({ 
   // Panel matrisi sunucudan yeniden okur. Sunucu da değişikliği tutar.
   await expect(box).toBeChecked();
   await expect(page.getByText('1 değişiklik var')).toHaveCount(0);
+});
+
+test('a type that is not on the server does not break the matrix (AJA-3762)', async ({ page }) => {
+  const matrix = await openMatrix(page);
+  await page.getByLabel('Kayıt türü ekle', { exact: true }).fill('Olmayan Kayıt Türü');
+  await page.getByRole('button', { name: 'Ekle', exact: true }).click();
+  // Sahte sunucu bu türe 404 verir. Matris açık kalır ve kısa bir not çıkar.
+  await expect(page.getByText('Bu kayıt türü bulunamadı: Olmayan Kayıt Türü.')).toBeVisible();
+  await expect(matrix.getByRole('rowheader', { name: 'Leave Application' }).first()).toBeVisible();
+  await expect(matrix.getByRole('rowheader', { name: 'Olmayan Kayıt Türü' })).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  const layout = await page.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    page: document.documentElement.scrollWidth,
+  }));
+  expect(layout.page).toBeLessThanOrEqual(layout.viewport);
+});
+
+test('adding a hidden starting type that is not on the server shows a note (AJA-3947)', async ({
+  page,
+}) => {
+  // Bu senaryoda sahte sunucu başlangıç listesindeki "Reseller Customer Link" türüne 404 verir.
+  await page.addInitScript(([key, value]) => sessionStorage.setItem(key, value), [
+    MOCK_SCENARIO_KEY,
+    'rol-matrisi-eksik-tur',
+  ] as const);
+  const matrix = await openMatrix(page);
+  const note = page.getByText('Bu kayıt türü bulunamadı: Reseller Customer Link.');
+  await expect(note).toHaveCount(0);
+  await page.getByLabel('Kayıt türü ekle', { exact: true }).fill('Reseller Customer Link');
+  await page.getByRole('button', { name: 'Ekle', exact: true }).click();
+  await expect(note).toBeVisible();
+  await expect(page.getByLabel('Kayıt türü ekle', { exact: true })).toHaveValue('');
+  await expect(matrix.getByRole('rowheader', { name: 'Leave Application' }).first()).toBeVisible();
+  await expect(matrix.getByRole('rowheader', { name: 'Reseller Customer Link' })).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  // Not ekranın içinde kalır, yazısı en az 14 px olur ve sayfa yana taşmaz.
+  const layout = await note.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    return {
+      viewport: document.documentElement.clientWidth,
+      page: document.documentElement.scrollWidth,
+      left: box.left,
+      right: box.right,
+      fontSize: Number.parseFloat(getComputedStyle(element).fontSize),
+    };
+  });
+  expect(layout.page).toBeLessThanOrEqual(layout.viewport);
+  expect(layout.left).toBeGreaterThanOrEqual(0);
+  expect(layout.right).toBeLessThanOrEqual(layout.viewport);
+  expect(layout.fontSize).toBeGreaterThanOrEqual(14);
 });
 
 test('a standard role is read only', async ({ page }) => {
@@ -150,6 +205,28 @@ test('the account adds a user permission', async ({ page }) => {
   await dialog.getByRole('button', { name: 'İzni kaydet' }).click();
   await expect(dialog).toBeHidden();
   await expect(section.getByText('Company: Örnek A.Ş.')).toBeVisible();
+});
+
+test('a second copy of a user permission says the permission exists (AJA-3611)', async ({
+  page,
+}) => {
+  await open(page);
+  const section = page.getByRole('region', { name: 'Kullanıcı izinleri ve kurallar' });
+  for (const round of [1, 2]) {
+    await section.getByRole('button', { name: 'İzin ekle' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Kullanıcı', { exact: true }).fill('ornek.kisi@example.invalid');
+    await dialog.getByLabel('Kayıt türü', { exact: true }).fill('Company');
+    await dialog.getByLabel('Değer', { exact: true }).fill('Örnek A.Ş.');
+    await dialog.getByRole('button', { name: 'İzni kaydet' }).click();
+    if (round === 1) await expect(dialog).toBeHidden();
+  }
+  const alert = page.getByRole('dialog').getByRole('alert');
+  await expect(alert).toHaveText('Bu izin zaten var. Listedeki izni kullanın.');
+  const box = await alert.boundingBox();
+  expect(
+    (box?.x ?? -1) >= 0 && (box?.x ?? 0) + (box?.width ?? 0) <= (page.viewportSize()?.width ?? 0),
+  ).toBe(true);
 });
 
 test('the account adds an access rule', async ({ page }) => {
