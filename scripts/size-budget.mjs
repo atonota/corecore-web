@@ -8,13 +8,16 @@
  *   shell loads `src/shell/wide/` lazily only on a wide screen. The gate reports phone first open
  *   (entry + shell) with the value measured before the split, and the wide chunk on its own rows.
  *   Wide limits are optional: until the architect writes them, the rows are reported, not enforced.
+ * - Capability profile engine (AJA-3826, architect decision AJA-3821): `src/adaptive/` is bundled on
+ *   its own and compared with `engineJsGzipBytes` (3072 bytes). The engine has no chunk of its own in
+ *   the app build, so the manifest cannot give its size. This row is reported in exact bytes.
  * Unit: bytes. In reports 1 KB = 1,000 bytes (project standard).
  *
  * The browser part (real transfer) is in scripts/initial-load.mjs. This module has no browser code,
  * so the unit tests run without a browser.
  */
 import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 export const BYTES_PER_KB = 1000;
@@ -30,7 +33,11 @@ export const LIMIT_KEYS = [
   'totalJsGzipBytes',
   'totalAllGzipBytes',
   'initialTransferBytes',
+  'engineJsGzipBytes',
 ];
+
+/** Entry of the capability profile engine (AJA-3666). The gate bundles it on its own. */
+export const ENGINE_ENTRY = 'src/adaptive/index.ts';
 
 /** Manifest keys of the lazily loaded shell and of the wide-screen chunk (AJA-3667). */
 export const SHELL_ENTRY = 'src/shell/index.ts';
@@ -45,6 +52,11 @@ export const DEFAULT_TRANSFER_WIDTHS = [360, 1280];
 /** @param {number} bytes */
 export function kb(bytes) {
   return `${(bytes / BYTES_PER_KB).toFixed(1)} KB`;
+}
+
+/** Exact bytes for a check marked `exact`, KB otherwise. @param {{ exact: boolean }} check @param {number} bytes */
+function amount(check, bytes) {
+  return check.exact ? `${bytes} bayt` : kb(bytes);
 }
 
 /** Signed difference, for example `-5.0 KB` or `+0.3 KB`. @param {number} bytes */
@@ -99,6 +111,46 @@ export function readBuildSizes(outDir) {
     sizes[name] = { rawBytes: data.length, gzipBytes: gzipSync(data, { level: 9 }).length };
   }
   return sizes;
+}
+
+/**
+ * Size of the capability profile engine: `src/adaptive/index.ts` bundled alone and minified, with
+ * React left outside (the app already has it). Gzip level 9, the same as `readBuildSizes`.
+ * Nothing is written to disk. Vite is loaded here, so the pure functions need no build tool.
+ * @param {string} root project folder
+ * @returns {Promise<{ rawBytes: number; gzipBytes: number }>}
+ */
+export async function measureEngine(root) {
+  const { build } = await import('vite');
+  const result = await build({
+    configFile: false,
+    root,
+    logLevel: 'silent',
+    publicDir: false,
+    resolve: { alias: { '@': resolve(root, 'src') } },
+    build: {
+      write: false,
+      // Same minifier as the app build. Library mode keeps white space, so it is not used here.
+      minify: true,
+      rolldownOptions: {
+        input: resolve(root, ENGINE_ENTRY),
+        external: [/^react(\/|$)/],
+        preserveEntrySignatures: 'strict',
+      },
+    },
+  });
+  let rawBytes = 0;
+  let gzipBytes = 0;
+  for (const { output } of Array.isArray(result) ? result : [result]) {
+    for (const file of output) {
+      if (file.type !== 'chunk') continue;
+      const data = Buffer.from(file.code, 'utf8');
+      rawBytes += data.length;
+      gzipBytes += gzipSync(data, { level: 9 }).length;
+    }
+  }
+  if (rawBytes === 0) throw new Error(`Motor ölçülemedi: ${ENGINE_ENTRY} boş çıktı verdi.`);
+  return { rawBytes, gzipBytes };
 }
 
 /**
@@ -168,8 +220,9 @@ const any = () => true;
  * the browser downloads only the subsets it needs, so the real transfer is measured separately.
  * @param {Record<string, { file?: string; isEntry?: boolean; imports?: string[]; css?: string[]; assets?: string[] }>} manifest
  * @param {Record<string, { rawBytes: number; gzipBytes: number }>} sizes
+ * @param {{ rawBytes: number; gzipBytes: number } | null} [engine] result of `measureEngine`
  */
-export function computeBuildMetrics(manifest, sizes) {
+export function computeBuildMetrics(manifest, sizes, engine = null) {
   const entries = entryKeys(manifest);
   const files = [...staticFiles(manifest, entries)];
   if (sizes['index.html']) files.unshift('index.html');
@@ -186,6 +239,7 @@ export function computeBuildMetrics(manifest, sizes) {
     : null;
 
   return {
+    engine,
     phone: {
       files: phoneFiles,
       js: sum(phoneFiles, sizes, isJs),
@@ -245,6 +299,9 @@ export function evaluateBudget(metrics, transfer, limits, before = null) {
       `Gerçek aktarım, ${path}`,
       bytes,
     ]),
+    ...(metrics.engine
+      ? [['engineJsGzipBytes', 'Yetenek profili motoru JS (gzip)', metrics.engine.gzipBytes]]
+      : []),
   ].map(([id, label, actual]) => {
     const limit = limits[/** @type {string} */ (id)];
     const known = Number.isInteger(limit) && /** @type {number} */ (limit) > 0;
@@ -257,6 +314,8 @@ export function evaluateBudget(metrics, transfer, limits, before = null) {
       actualBytes: /** @type {number} */ (actual),
       limitBytes: known ? /** @type {number} */ (limit) : null,
       pending,
+      // The engine limit is small: rounding to KB would hide a difference of a few bytes.
+      exact: id === 'engineJsGzipBytes',
       ok: pending || (known && /** @type {number} */ (actual) <= /** @type {number} */ (limit)),
     };
   });
@@ -284,7 +343,7 @@ export function evaluateBudget(metrics, transfer, limits, before = null) {
     .map((check) =>
       check.limitBytes === null
         ? `${check.id}: sınır dosyada yok (${check.label})`
-        : `${check.id}: ${check.label} ${kb(check.actualBytes)}, sınır ${kb(check.limitBytes)}`,
+        : `${check.id}: ${check.label} ${amount(check, check.actualBytes)}, sınır ${amount(check, check.limitBytes)}`,
     );
   return {
     ok: violations.length === 0,
@@ -306,10 +365,11 @@ export function formatBudgetReport(result) {
       lines.push(`bilgi   ${check.label}: ${kb(check.actualBytes)}, sınır önerisi bekliyor`);
       continue;
     }
-    const limit = check.limitBytes === null ? 'yok' : kb(check.limitBytes);
-    const room = check.limitBytes === null ? '-' : kb(check.limitBytes - check.actualBytes);
+    const limit = check.limitBytes === null ? 'yok' : amount(check, check.limitBytes);
+    const room =
+      check.limitBytes === null ? '-' : amount(check, check.limitBytes - check.actualBytes);
     lines.push(
-      `${check.ok ? 'geçti ' : 'AŞILDI'}  ${check.label}: ${kb(check.actualBytes)}, sınır ${limit}, kalan pay ${room}`,
+      `${check.ok ? 'geçti ' : 'AŞILDI'}  ${check.label}: ${amount(check, check.actualBytes)}, sınır ${limit}, kalan pay ${room}`,
     );
   }
   lines.push(
