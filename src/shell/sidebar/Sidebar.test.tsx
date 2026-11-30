@@ -104,15 +104,16 @@ describe('Sidebar', () => {
 
   it('RT2: rail anahtarı başlıktadır ve varyantı değiştirir', async () => {
     const { user, onVariantChange } = setup('solid');
-    const toggle = screen.getByRole('button', { name: 'Dar görünüme geç' });
+    // The toggle comes from the wide-screen chunk, so it appears after the chunk loads.
+    const toggle = await screen.findByRole('button', { name: 'Dar görünüme geç' });
     expect(toggle).toHaveAttribute('aria-pressed', 'false');
     await user.click(toggle);
     expect(onVariantChange).toHaveBeenCalledWith('rail');
   });
 
-  it('Rail varyantında etiketler görünmez ama erişilebilir adlar kalır', () => {
+  it('Rail varyantında etiketler görünmez ama erişilebilir adlar kalır', async () => {
     setup('rail');
-    expect(screen.getByRole('button', { name: 'Geniş görünüme geç' })).toHaveAttribute(
+    expect(await screen.findByRole('button', { name: 'Geniş görünüme geç' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
@@ -123,6 +124,16 @@ describe('Sidebar', () => {
     const { user } = setup();
     await user.click(screen.getByRole('button', { name: /Çalışma alanı:\s*Örnek Şirket A/ }));
     expect(await screen.findByRole('menuitem', { name: /Örnek Şirket B/ })).toBeInTheDocument();
+  });
+
+  it('geniş parça gelince sağ panel konumlanır ve görünür olur', async () => {
+    const { user } = setup();
+    await screen.findByRole('button', { name: 'Dar görünüme geç' });
+    await user.click(screen.getByRole('button', { name: 'Satış' }));
+    const fly = await screen.findByRole('group', { name: 'Satış' });
+    expect(fly).toHaveAttribute('data-float', 'true');
+    expect(fly).toHaveAttribute('data-placed', 'true');
+    expect(fly.querySelector('.shell-fly-caret')).not.toBeNull();
   });
 
   it('ajan flyout durumu metinle gösterir', async () => {

@@ -6,7 +6,9 @@
  *
  * If the bundle was built with the `/panel/` path, paths are opened under that path (example: `/` -> `/panel/`).
  * Usage: node scripts/initial-load.mjs [--build] [--check] [--static-only] [--limits file]
- *        [--out dist] [--port 4381] [--width 360] [path ...]
+ *        [--out dist] [--port 4381] [--width 360,1280] [path ...]
+ * - `--width`: one screen width or a comma-separated list. Default: 360 px and 1280 px (AJA-3670).
+ *   A wide screen also loads the wide-screen chunk, so both widths are measured.
  * - `--build`: first creates the production build (`vite build`, mock server off).
  * - `--check`: size budget gate (AJA-1570). Measures the initial load, the largest single chunk and the total
  *   from `dist/` (raw and gzip). Then measures the real transfer in the browser. Compares the results with
@@ -40,6 +42,7 @@ import {
   kb,
   readBudgetFile,
   readBuildSizes,
+  transferWidths,
 } from './size-budget.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -71,7 +74,7 @@ const staticOnly = flag('static-only');
 const limitsPath = resolve(root, option('limits', 'scripts/size-budget.json'));
 const outDir = option('out', 'dist');
 const port = Number(option('port', '4381'));
-const width = Number(option('width', '360'));
+const widths = transferWidths(option('width', undefined));
 const paths = args.length ? args : ['/'];
 const base = `http://127.0.0.1:${port}`;
 const outPath = resolve(root, outDir);
@@ -154,8 +157,13 @@ if (shouldCheck) {
   row(`En büyük CSS (${buildMetrics.single.css.file})`, buildMetrics.single.css);
   row('Toplam JS', buildMetrics.total.js);
   row('Toplam tüm dosyalar', buildMetrics.total.all);
+  row('Telefon ilk açılışı', buildMetrics.phone.all);
+  if (buildMetrics.wide) {
+    row('Geniş parça JS', buildMetrics.wide.js);
+    row('Geniş parça CSS', buildMetrics.wide.css);
+  }
   if (staticOnly) {
-    const result = evaluateBudget(buildMetrics, null, budget.limits);
+    const result = evaluateBudget(buildMetrics, null, budget.limits, budget.phoneBefore ?? null);
     console.log(formatBudgetReport(result));
     process.exit(result.ok ? 0 : 1);
   }
@@ -241,7 +249,7 @@ function kindOf(name) {
   return 'Diğer';
 }
 
-async function measure(browser, path) {
+async function measure(browser, path, width) {
   const context = await browser.newContext({
     viewport: { width, height: Math.round(width * 2.05) },
   });
@@ -281,7 +289,10 @@ async function measure(browser, path) {
   for (const [k, v] of Object.entries(totals)) console.log(`${k.padEnd(10)} ${kb(v)} (${v} B)`);
   console.log(`TOPLAM     ${kb(total)}, ${rows.length} istek`);
   await context.close();
-  return { bundleTotal, open: evaluatePageOpen({ path, pageErrors, rootChildren }) };
+  return {
+    bundleTotal,
+    open: evaluatePageOpen({ path: `${path} @ ${width} px`, pageErrors, rootChildren }),
+  };
 }
 
 let exitCode = 0;
@@ -293,12 +304,19 @@ try {
     const transfer = {};
     const problems = [];
     for (const path of paths) {
-      const measured = await measure(browser, path);
-      transfer[path] = measured.bundleTotal;
-      problems.push(...measured.open.problems);
+      for (const width of widths) {
+        const measured = await measure(browser, path, width);
+        transfer[`${path} @ ${width} px`] = measured.bundleTotal;
+        problems.push(...measured.open.problems);
+      }
     }
     if (buildMetrics && budget) {
-      const result = evaluateBudget(buildMetrics, transfer, budget.limits);
+      const result = evaluateBudget(
+        buildMetrics,
+        transfer,
+        budget.limits,
+        budget.phoneBefore ?? null,
+      );
       console.log(formatBudgetReport(result));
       if (!result.ok) exitCode = 1;
     }
