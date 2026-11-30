@@ -255,3 +255,86 @@ test.describe('odak perdesi', () => {
     expect(await dimOn(page)).toBe(false);
   });
 });
+
+test.describe('örnek akış (AJA-4330)', () => {
+  const STEPS = ['Niyet', 'Plan', 'Önizleme', 'Onay', 'Uygulama', 'Geri alma önerisi'];
+
+  test('altı adım sırayla görünür, "Örnek" işareti ve not vardır', async ({ page }) => {
+    const trigger = await ready(page);
+    await trigger.click();
+    await expect(panel(page)).toBeVisible();
+    await expect(panel(page).getByText('Örnek', { exact: true })).toBeVisible();
+    await expect(
+      panel(page).getByText('Örnek akış. Olaylar sunucudan gelmedi.', { exact: true }),
+    ).toBeVisible();
+    const steps = panel(page).getByRole('list', { name: 'Örnek akışın adımları' });
+    await expect(steps.getByRole('heading', { level: 3 })).toHaveText(STEPS);
+    await expect(panel(page).getByRole('progressbar')).toHaveCount(0);
+    await expect(panel(page).getByRole('button', { name: 'Geri almayı öner' })).toBeDisabled();
+  });
+
+  test('kip seçimi ok tuşlarıyla değişir', async ({ page }) => {
+    const trigger = await ready(page);
+    await trigger.click();
+    const group = panel(page).getByRole('radiogroup', { name: 'Kip' });
+    const ask = group.getByRole('radio', { name: 'Sor' });
+    await ask.focus();
+    await page.keyboard.press('Space');
+    await expect(ask).toBeChecked();
+    await page.keyboard.press('ArrowRight');
+    await expect(group.getByRole('radio', { name: 'Ara' })).toBeChecked();
+    await expect(group.getByRole('radio', { name: 'Ara' })).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
+    await expect(ask).toBeChecked();
+  });
+
+  test('panel yatay taşmaz, "Yardım" sekmesi paneli örtmez', async ({ page }) => {
+    const trigger = await ready(page);
+    await trigger.click();
+    await expect(panel(page)).toBeVisible();
+    await settle(page);
+    const m = await panel(page).evaluate((root) => {
+      const tab = document.querySelector('.shell-help-tab');
+      const covered: string[] = [];
+      const targets = root.querySelectorAll<HTMLElement>(
+        'h2, h3, p, li, dt, dd, label, button, th, td, code',
+      );
+      for (const el of targets) {
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) continue;
+        el.scrollIntoView({ block: 'center' });
+        const box = el.getBoundingClientRect();
+        for (const x of [box.left + 2, box.right - 2]) {
+          const hit = document.elementFromPoint(x, box.top + box.height / 2);
+          if (tab && hit && tab.contains(hit)) covered.push(el.textContent?.trim() ?? el.tagName);
+        }
+      }
+      return {
+        covered,
+        pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        panelOverflow: root.scrollWidth - root.clientWidth,
+      };
+    });
+    expect(m.covered).toEqual([]);
+    expect(m.pageOverflow).toBeLessThanOrEqual(0);
+    expect(m.panelOverflow).toBeLessThanOrEqual(0);
+    const vp = page.viewportSize();
+    if (SHOTS && vp && (vp.width === 320 || vp.width === 1366)) {
+      await panel(page).evaluate((el) => el.scrollTo(0, 0));
+      await page.screenshot({ path: `${SHOTS}/AJA-4330-asistan-${vp.width}.png` });
+    }
+  });
+
+  test('geniş ekranda 1366 px görüntü', async ({ page }) => {
+    test.skip(isCompact(page) || !SHOTS, 'yalnız görüntü için');
+    await page.setViewportSize({ width: 1366, height: 932 });
+    const trigger = await ready(page);
+    await trigger.click();
+    await settle(page);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: `${SHOTS}/AJA-4330-asistan-1366.png` });
+  });
+});
