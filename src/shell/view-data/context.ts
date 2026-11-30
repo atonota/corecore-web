@@ -121,6 +121,29 @@ export interface ShellCreditData {
   load: (signal: AbortSignal) => Promise<ShellCredit | null>;
 }
 
+/**
+ * Sunucudan gelen yardım (G-138). Alanlar sözleşmedeki adlarla aynıdır.
+ * Bağlantı yoksa değer `null` olur. Panel güvensiz adresi ayrıca atar.
+ */
+export interface ShellHelpAnswer {
+  title: string | null;
+  content: string | null;
+  tour_url: string | null;
+  doc_url: string | null;
+  support_url: string | null;
+}
+
+/** Yardım panelinin sunucu bağlantısı. Yoksa panel yalnız alan açıklamasını gösterir. */
+export interface ShellHelpData {
+  /** Alan yardımını okur. Alan okunamıyorsa ya da yardım yoksa `null` döner. */
+  loadField: (
+    query: { doctype: string; fieldname: string },
+    signal: AbortSignal,
+  ) => Promise<ShellHelpAnswer | null>;
+  /** Bileşen yardımını okur. Bileşen için yardım yoksa `null` döner. */
+  loadComponent: (componentId: string, signal: AbortSignal) => Promise<ShellHelpAnswer | null>;
+}
+
 export interface ShellViewData {
   /** Workspace switcher. If absent, only the logo is shown. */
   workspaces?: ShellWorkspaceData;
@@ -148,6 +171,8 @@ export interface ShellViewData {
    * If neither exists, the home page states that the connection is not set up.
    */
   home?: ShellHomeData;
+  /** Yardım içeriği (G-138). Yoksa panel bağlantı çizmez. */
+  help?: ShellHelpData;
 }
 
 /** AI Studio transport and the source name shown on screen (AX-7). */

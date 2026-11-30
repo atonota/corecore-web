@@ -221,6 +221,8 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
         isDirty={isDirty}
         error={error}
         hideLabel
+        // Tablo hücresinde işaret çizilmez. Hücredeki alan alt tablonundur, belge türü üst belgenindir.
+        helpBesideControl={!compactCell}
       >
         {(a11y) => (
           <Checkbox
