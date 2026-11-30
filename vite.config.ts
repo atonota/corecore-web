@@ -30,6 +30,7 @@ function e2eInputs(): Record<string, string> {
 /** Shell tests that use `vi.mock('@ant-design/x')`. See the `projects` comment below. */
 const ANTD_X_MOCK_TESTS = [
   'src/shell/layout/AppShell.test.tsx',
+  'src/shell/layout/layoutSwitch.test.tsx',
   'src/shell/shellRoutes.test.tsx',
   'src/shell/sidebar/Sidebar.test.tsx',
   'src/shell/sidebar/SidebarWidePending.test.tsx',
