@@ -2,6 +2,7 @@
 // değişiklik kaydı ve "Erişimi açıkla" formu. Sahte sunucu `src/mocks/admin.ts` dosyasındadır.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '../../../tests/setup/playwright-fixtures';
+import { MOCK_SCENARIO_KEY } from '../../mocks/scenarios';
 
 const PATH = '/administration';
 const ROLE = 'Örnek Satış Rolü';
@@ -104,6 +105,41 @@ test('a type that is not on the server does not break the matrix (AJA-3762)', as
     page: document.documentElement.scrollWidth,
   }));
   expect(layout.page).toBeLessThanOrEqual(layout.viewport);
+});
+
+test('adding a hidden starting type that is not on the server shows a note (AJA-3947)', async ({
+  page,
+}) => {
+  // Bu senaryoda sahte sunucu başlangıç listesindeki "Reseller Customer Link" türüne 404 verir.
+  await page.addInitScript(([key, value]) => sessionStorage.setItem(key, value), [
+    MOCK_SCENARIO_KEY,
+    'rol-matrisi-eksik-tur',
+  ] as const);
+  const matrix = await openMatrix(page);
+  const note = page.getByText('Bu kayıt türü bulunamadı: Reseller Customer Link.');
+  await expect(note).toHaveCount(0);
+  await page.getByLabel('Kayıt türü ekle', { exact: true }).fill('Reseller Customer Link');
+  await page.getByRole('button', { name: 'Ekle', exact: true }).click();
+  await expect(note).toBeVisible();
+  await expect(page.getByLabel('Kayıt türü ekle', { exact: true })).toHaveValue('');
+  await expect(matrix.getByRole('rowheader', { name: 'Leave Application' }).first()).toBeVisible();
+  await expect(matrix.getByRole('rowheader', { name: 'Reseller Customer Link' })).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  // Not ekranın içinde kalır, yazısı en az 14 px olur ve sayfa yana taşmaz.
+  const layout = await note.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    return {
+      viewport: document.documentElement.clientWidth,
+      page: document.documentElement.scrollWidth,
+      left: box.left,
+      right: box.right,
+      fontSize: Number.parseFloat(getComputedStyle(element).fontSize),
+    };
+  });
+  expect(layout.page).toBeLessThanOrEqual(layout.viewport);
+  expect(layout.left).toBeGreaterThanOrEqual(0);
+  expect(layout.right).toBeLessThanOrEqual(layout.viewport);
+  expect(layout.fontSize).toBeGreaterThanOrEqual(14);
 });
 
 test('a standard role is read only', async ({ page }) => {
