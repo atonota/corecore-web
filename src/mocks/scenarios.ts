@@ -39,6 +39,10 @@ const SCENARIOS: Record<string, () => void> = {
       if (leave.status === 'Open') mockState.leaves.delete(leave.name);
     }
   },
+  /** The first help request gets a server error (500). Later requests get a response. */
+  'yardim-ilk-istek-hatasi': () => {
+    mockState.helpFailures = 1;
+  },
   /** The home page summary endpoint returns a server error (500). */
   'ana-sayfa-hata': () => {
     mockState.home.failure = true;
