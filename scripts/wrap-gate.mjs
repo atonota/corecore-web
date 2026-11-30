@@ -46,24 +46,79 @@ function lineAt(text, index) {
   return line;
 }
 
-/** Replaces comments with spaces and keeps the newlines, so line numbers stay correct. */
+/**
+ * Replaces comments with spaces and keeps the newlines, so line numbers stay correct. Quoted strings
+ * are read first: a `/*` inside a string is text, not the start of a comment (AJA-3630).
+ */
 function stripComments(text) {
-  return text.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '));
+  let out = '';
+  let quote = '';
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (quote) {
+      out += ch;
+      if (ch === '\\' && i + 1 < text.length) out += text[++i];
+      else if (ch === quote || ch === '\n') quote = '';
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      out += ch;
+      continue;
+    }
+    if (ch === '/' && text[i + 1] === '*') {
+      const close = text.indexOf('*/', i + 2);
+      const end = close === -1 ? text.length : close + 2;
+      out += text.slice(i, end).replace(/[^\n]/g, ' ');
+      i = end - 1;
+      continue;
+    }
+    out += ch;
+  }
+  return out;
 }
+
+/**
+ * Splits at the characters `isSeparator` accepts, but only outside brackets, parentheses and quotes.
+ * So `:is(td, th) a` stays one selector and keeps `td, th` together (AJA-3630).
+ */
+function splitTopLevel(text, isSeparator) {
+  const parts = [];
+  let depth = 0;
+  let quote = '';
+  let start = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (quote) {
+      if (ch === '\\') i += 1;
+      else if (ch === quote) quote = '';
+    } else if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === '(' || ch === '[') depth += 1;
+    else if ((ch === ')' || ch === ']') && depth > 0) depth -= 1;
+    else if (depth === 0 && isSeparator(ch)) {
+      parts.push(text.slice(start, i));
+      start = i + 1;
+    }
+  }
+  parts.push(text.slice(start));
+  return parts;
+}
+
+const commaParts = (selector) =>
+  splitTopLevel(selector, (ch) => ch === ',')
+    .map((s) => s.trim())
+    .filter(Boolean);
 
 const normalise = (selector) => selector.replace(/\s+/g, ' ').trim();
 
 /** The last compound selector of a complex selector: `.a > td.b` gives `td.b`. */
 function subject(selector) {
-  const parts = selector.trim().split(/\s*[\s>+~]\s*/);
+  const parts = splitTopLevel(selector.trim(), (ch) => /[\s>+~]/.test(ch)).filter(Boolean);
   return parts[parts.length - 1] ?? '';
 }
 
 function classify(selector) {
-  const parts = selector
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
+  const parts = commaParts(selector);
   if (parts.some((p) => HEADING_RE.test(` ${p}`) && !LINK_SUBJECT_RE.test(subject(p))))
     return 'heading';
   if (parts.some((p) => CELL_RE.test(` ${p}`) && !LINK_SUBJECT_RE.test(subject(p))))
@@ -86,10 +141,7 @@ function nestSelector(parent, child) {
 }
 
 function splitSelector(selector) {
-  return normalise(selector)
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
+  return commaParts(normalise(selector));
 }
 
 /**

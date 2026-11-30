@@ -75,6 +75,30 @@ describe('wrap gate: overflow-wrap: anywhere', () => {
     expect(findWrapViolations('th { overflow-wrap: normal; }', 'src/a.css')).toEqual([]);
   });
 
+  it('a "/*" inside a quoted string does not hide the next rules (AJA-3630)', () => {
+    const css = 'td { content: "/*"; }\nh1 { overflow-wrap: anywhere }\n/* x */';
+    const violations = findWrapViolations(css, 'src/a.css');
+    expect(violations).toHaveLength(1);
+    expect(violations[0]).toMatchObject({ line: 2, selector: 'h1' });
+    expect(findWrapViolations("td::after { content: '*/'; overflow-wrap: anywhere }", 'src/a.css')).toHaveLength(1);
+  });
+
+  it('a real comment still hides a rule and keeps line numbers (AJA-3630)', () => {
+    expect(findWrapViolations('/* h1 { overflow-wrap: anywhere } */', 'src/a.css')).toEqual([]);
+    const css = '/* one\n two */\nth { overflow-wrap: anywhere }';
+    expect(findWrapViolations(css, 'src/a.css')[0]?.line).toBe(3);
+  });
+
+  it('a comma inside :is() or :where() does not split the selector (AJA-3630)', () => {
+    expect(findWrapViolations(':is(td, th) a { overflow-wrap: anywhere }', 'src/a.css')).toEqual([]);
+    expect(findWrapViolations('.grid :where(td, th) a { overflow-wrap: anywhere }', 'src/a.css')).toEqual([]);
+    expect(findWrapViolations('.x { :is(td, th) a { overflow-wrap: anywhere } }', 'src/a.css')).toEqual([]);
+    const cell = findWrapViolations(':is(td, th) { overflow-wrap: anywhere }', 'src/a.css');
+    expect(cell).toHaveLength(1);
+    expect(cell[0]?.reason).toContain('table cell');
+    expect(findWrapViolations(':is(td, th) a, h2 { overflow-wrap: anywhere }', 'src/a.css')).toHaveLength(1);
+  });
+
   it('catches inline styles in TypeScript', () => {
     const tsx = "const s = { overflowWrap: 'anywhere' };";
     const violations = findWrapViolations(tsx, 'src/shell/A.tsx');
