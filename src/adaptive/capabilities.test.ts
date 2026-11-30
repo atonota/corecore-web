@@ -176,7 +176,10 @@ describe('input and hover', () => {
     const down = new Event('pointerdown');
     Object.assign(down, { pointerType: 'pen' });
     document.dispatchEvent(down);
-    expect(store.getSnapshot().input).toMatchObject({ lastPointerType: 'pen', modality: 'pointer' });
+    expect(store.getSnapshot().input).toMatchObject({
+      lastPointerType: 'pen',
+      modality: 'pointer',
+    });
 
     // Arrow keys and Escape never turn on keyboard modality. Only Tab does.
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));

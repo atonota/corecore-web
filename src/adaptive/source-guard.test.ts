@@ -38,7 +38,9 @@ describe('adaptive engine source rules', () => {
 
   it('does not bring back the dropped parts of the old branch', () => {
     for (const { file, code } of engineSources()) {
-      expect(code, file).not.toMatch(/AdaptiveWorkspaceState|adaptive-core\.css|PhoneShell|WideShell/);
+      expect(code, file).not.toMatch(
+        /AdaptiveWorkspaceState|adaptive-core\.css|PhoneShell|WideShell/,
+      );
       // The engine must stay small: no antd or design-config import in the first chunk.
       expect(code, file).not.toMatch(/from 'antd'|@design-source/);
     }
