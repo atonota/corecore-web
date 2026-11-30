@@ -3,6 +3,7 @@ import type { KeyboardEvent, ReactNode, Ref } from 'react';
 import { useId } from 'react';
 
 import { t } from '../messages';
+import { AssistSample } from './AssistSample';
 
 export const ASSIST_PANEL_ID = 'shell-assist';
 
@@ -19,7 +20,10 @@ interface AssistPanelProps {
   onClose: () => void;
   panelRef: Ref<HTMLDivElement>;
   closeRef: Ref<HTMLButtonElement>;
-  /** Panel content. The content belongs to the `ai-studio` work; the shell only provides the slot. */
+  /**
+   * Panel content. The content belongs to the `ai-studio` work; the shell only provides the slot.
+   * Without content the panel shows the sample flow of the six steps (AJA-4330).
+   */
   children?: ReactNode;
 }
 
@@ -69,9 +73,7 @@ export function AssistPanel({
           <X aria-hidden="true" />
         </button>
       </div>
-      <div className="shell-assist-body">
-        {children ?? <p className="shell-muted">{t.assist.empty}</p>}
-      </div>
+      <div className="shell-assist-body">{children ?? <AssistSample />}</div>
     </div>
   );
 }

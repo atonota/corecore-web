@@ -1,0 +1,4 @@
+{
+  "_aciklama": "Kırma kapısı izinleri. overflow-wrap: anywhere yalnız uzun bağlantıda serbesttir. Başlık ve tablo hücresi izin alamaz. Her kayıt dosya, seçici, sahip iş ve neden içerir. AJA-3216 ile depoda izin gerektiren kural kalmadı.",
+  "izinler": []
+}
