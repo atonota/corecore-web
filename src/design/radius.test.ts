@@ -275,6 +275,25 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
     expect(inlineRadiusViolations(`const s = { borderRadius: ${value} };`, 'a.ts')).toEqual([`borderRadius: ${value}`]);
   });
 
+  // Koşullu değerde iki dal da denetlenir. Kapalı koşulda da izinsiz köşe çıkmasın.
+  it.each([
+    ['compact ? 5 : 10', 'a.tsx'],
+    ['compact ? 10 : 5', 'a.tsx'],
+    ['compact ? (<number>10) : 5', 'a.ts'],
+    ['a ? (b ? 5 : 10) : 9', 'a.tsx'],
+    ['a ? 9 : (b ? 5 : 10)', 'a.tsx'],
+    ["compact ? '5px' : '10px'", 'a.tsx'],
+    ['(compact ? 5 : 10) as number', 'a.ts'],
+  ])('koşullu `%s` yazımı denetimden kaçmaz (%s)', (value, name) => {
+    expect(inlineRadiusViolations(`const s = { borderRadius: ${value} };`, name)).toEqual([`borderRadius: ${value}`]);
+  });
+
+  it('iki dalı da izinli ya da ad olan koşullu değer geçer', () => {
+    for (const value of ['compact ? 5 : 9', 'a ? (b ? 5 : 9) : 0', 'compact ? size : 9', 'compact ? size : other']) {
+      expect(inlineRadiusViolations(`const s = { borderRadius: ${value} };`, 'a.tsx')).toEqual([]);
+    }
+  });
+
   it('sarmalanmış izinli değer geçer, sarmalanmış ad taranmaz', () => {
     const allowed = ['<number>9', '9 satisfies number', '9!', '(<number>(9 as number))', '+9', '-(<number>0)'];
     for (const value of [...allowed, '<number>size', 'size!', '-size', '+size']) {

@@ -51,6 +51,8 @@ function writtenNumber(node: ts.Expression): number | undefined {
 /** Yalnız yazılı değer denetlenir. Ad, çağrı ya da şablon bileşimi geçer. */
 function isAllowedValue(node: ts.Expression): boolean {
   const value = unwrap(node);
+  // Koşul kapalıyken de bir dal çalışır. Bu yüzden iki dal da denetlenir.
+  if (ts.isConditionalExpression(value)) return isAllowedValue(value.whenTrue) && isAllowedValue(value.whenFalse);
   const px = writtenNumber(value);
   if (px !== undefined) return isLadderRadius(px);
   if (ts.isStringLiteral(value) || ts.isNoSubstitutionTemplateLiteral(value)) {
