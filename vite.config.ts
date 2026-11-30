@@ -27,12 +27,6 @@ function e2eInputs(): Record<string, string> {
   ]);
 }
 
-/**
- * Largest source size of one `antd-initial` chunk, in bytes. At this value the group splits into three
- * chunks. The largest is about 53 KB gzip, under the 79 KB single-chunk limit (AJA-3662).
- */
-const ANTD_INITIAL_MAX_SIZE = 500_000;
-
 /** Shell tests that use `vi.mock('@ant-design/x')`. See the `projects` comment below. */
 const ANTD_X_MOCK_TESTS = [
   'src/shell/layout/AppShell.test.tsx',
@@ -85,7 +79,7 @@ export default defineConfig(({ mode }) => {
                 includeDependenciesRecursively: false,
               },
               { name: 'icons', test: /node_modules\/@phosphor-icons\// },
-              // Giriş ekranının zaten indirdiği antd modülleri tek parçada durur ('$initial').
+              // Giriş ekranının zaten indirdiği antd modülleri kendi grubunda durur ('$initial').
               // Neden: tembel bir parça (örneğin yardım paneli) bu modüllerden birkaçını alınca
               // paketleyici giriş parçalarını böler. Bölünen parçalar ayrı sıkıştırılır; ilk yük büyür.
               // Yalnız tembel sayfaların kullandığı antd modülleri bu gruba girmez.
@@ -95,13 +89,20 @@ export default defineConfig(({ mode }) => {
               ...(mode === 'e2e'
                 ? []
                 : [
+                    // The group is two chunks, split at the package boundary. Why: one chunk is over the
+                    // single-chunk limit (scripts/size-budget.json, singleJsGzipBytes). `antd` imports the
+                    // base packages; the base packages never import `antd`. So the chunks form no cycle.
+                    // Do not split with `maxSize`: it cut between modules that import each other, the
+                    // chunks imported each other in a cycle and the page stayed blank (AJA-3891).
+                    {
+                      name: 'antd-initial-base',
+                      test: /node_modules\/(@rc-component|rc-[\w-]+|@ant-design\/(cssinjs|cssinjs-utils|colors|fast-color|icons|react-slick))\//,
+                      tags: ['$initial' as const],
+                    },
                     {
                       name: 'antd-initial',
-                      test: /node_modules\/(antd|@rc-component|rc-[\w-]+|@ant-design\/(cssinjs|cssinjs-utils|colors|fast-color|icons|react-slick))\//,
+                      test: /node_modules\/antd\//,
                       tags: ['$initial' as const],
-                      // The size gate caps a single JS chunk (scripts/size-budget.json, singleJsGzipBytes).
-                      // maxSize splits the group into several initial chunks. The value is in source bytes.
-                      maxSize: ANTD_INITIAL_MAX_SIZE,
                     },
                   ]),
             ],
