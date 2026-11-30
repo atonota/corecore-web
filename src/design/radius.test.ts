@@ -252,10 +252,40 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
     expect(inlineRadiusViolations(jsx, name)).toEqual(['borderRadius: 10']);
   });
 
+  // Sarmalayıcı yalnız türü değiştirir ya da değeri gruplar. Değer yine yazılı değerdir.
+  const wrappers = [
+    '<number>10',
+    '<const>10',
+    '10 as number',
+    '10 satisfies number',
+    '10!',
+    '(10)',
+    '(<number>(10 as number))',
+    '((10 satisfies number)!)',
+    "<string>'10px'",
+    "'10px'!",
+    '-<number>10',
+    '-(10)',
+    '<number>-10',
+    '+10',
+    '+(<number>10)',
+  ];
+
+  it.each(wrappers)('`.ts` dosyasında `%s` yazımı denetimden kaçmaz', (value) => {
+    expect(inlineRadiusViolations(`const s = { borderRadius: ${value} };`, 'a.ts')).toEqual([`borderRadius: ${value}`]);
+  });
+
+  it('sarmalanmış izinli değer geçer, sarmalanmış ad taranmaz', () => {
+    const allowed = ['<number>9', '9 satisfies number', '9!', '(<number>(9 as number))', '+9', '-(<number>0)'];
+    for (const value of [...allowed, '<number>size', 'size!', '-size', '+size']) {
+      expect(inlineRadiusViolations(`const s = { borderRadius: ${value} };`, 'a.ts')).toEqual([]);
+    }
+  });
+
   it.each([
     ['control-size-config.json', designSource],
     ['design-system.json', designSystem],
-  ])('%s içindeki bütün köşe sayıları basamak listesindedir', (_name, json) => {
+  ])('%s içindeki bütün köşe sayıları basamak listesindedir',(_name, json) => {
     expect(offLadder(radiusNumbers(json))).toEqual([]);
   });
 
