@@ -14,7 +14,10 @@ export function isLadderRadius(px: number): boolean {
   return radiusLadder.includes(px);
 }
 
-/** Üst düzey boşluklardan böler. Parantez içindeki boşluk bölünmez. */
+/**
+ * Üst düzey boşluklardan böler. Parantez içindeki boşluk bölünmez.
+ * Boşluk, sekme ve satır sonu ayraçtır. Örnek: `5px` ve alt satırda `9px`.
+ */
 function splitTopLevel(value: string): string[] {
   const parts: string[] = [];
   let depth = 0;
@@ -22,7 +25,7 @@ function splitTopLevel(value: string): string[] {
   for (const ch of value) {
     if (ch === '(') depth += 1;
     if (ch === ')') depth -= 1;
-    if ((ch === ' ' || ch === '/') && depth === 0) {
+    if ((/\s/.test(ch) || ch === '/') && depth === 0) {
       if (current) parts.push(current);
       current = '';
       continue;
@@ -106,11 +109,12 @@ function stripCssCommentsAndStrings(css: string): string {
 
 /**
  * Bir TS ya da TSX kaynağındaki blok yorumlarını siler.
- * Tırnak içindeki `/*` yorum açmaz. Örnek: `accept: 'image/*'`.
- * Satır yorumundaki `/*` de yorum açmaz. Satır yorumu yerinde kalır.
+ * Satır yorumlarını da siler. Yorum koddan sonra gelse de silinir. Satır sonu yerinde kalır.
+ * Tırnak içindeki `/*` ve `//` yorum açmaz. Örnek: `accept: 'image/*'`, `'https://x'`.
+ * Satır yorumundaki `/*` yorum açmaz.
  * Tek ve çift tırnaklı metin satır sonunda biter. Böylece JSX metnindeki kesme işareti kodu yutmaz.
  */
-function stripBlockComments(source: string): string {
+function stripComments(source: string): string {
   let out = '';
   let quote = '';
   let i = 0;
@@ -131,9 +135,7 @@ function stripBlockComments(source: string): string {
       i = end === -1 ? source.length : end + 2;
     } else if (pair === '//') {
       const end = source.indexOf('\n', i);
-      const stop = end === -1 ? source.length : end;
-      out += source.slice(i, stop);
-      i = stop;
+      i = end === -1 ? source.length : end;
     } else {
       if (ch === "'" || ch === '"' || ch === '`') quote = ch;
       out += ch;
@@ -150,10 +152,12 @@ function stripBlockComments(source: string): string {
  */
 export function inlineRadiusViolations(source: string): string[] {
   const literal = String.raw`(-?\d+(?:\.\d+)?|(['"\`])[^'"\`\n]*\3)`;
-  const property = new RegExp(String.raw`\b(border\w*Radius\w*)\s*:\s*${literal}`, 'g');
+  // Ad tırnaklı da yazılabilir. Örnek: `'borderRadius': 10`.
+  const name = String.raw`border\w*Radius\w*`;
+  const property = new RegExp(String.raw`(\b${name}\b|'${name}'|"${name}")\s*:\s*${literal}`, 'g');
   const variable = new RegExp(String.raw`(['"]--(?:[\w-]*radius[\w-]*|r-[\w-]+)['"])\s*:\s*${literal}`, 'g');
-  // Yorumlar taranmaz: blok yorumu ve satır başındaki `//` yorumu.
-  const code = stripBlockComments(source).replace(/^\s*\/\/.*$/gm, '');
+  // Yorumlar taranmaz: blok yorumu ve satır yorumu.
+  const code = stripComments(source);
   return [property, variable].flatMap((pattern) =>
     [...code.matchAll(pattern)].flatMap((m) => {
       const raw = m[2] ?? '';
