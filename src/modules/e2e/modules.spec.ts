@@ -93,3 +93,29 @@ test('a leave approval requires review and keeps the original record version', a
   // The list refreshes after the write: the mock now reports the record as approved.
   await expect(record).toContainText('Onaylandı');
 });
+
+test('leave list has seven readable columns and keeps horizontal scroll inside the table', async ({
+  page,
+}) => {
+  await page.goto('/hr');
+  const table = page.getByRole('table', { name: 'İzin talepleri' });
+  await expect(table).toBeVisible();
+  await expect(table.getByRole('columnheader').filter({ hasText: /\S/ })).toHaveText([
+    'Kişi',
+    'Tür',
+    'Başlangıç',
+    'Bitiş',
+    'Gün',
+    'Durum',
+    'Açıklama',
+  ]);
+  const scroll = table.locator('..');
+  const width = await page.evaluate(() => document.documentElement.clientWidth);
+  if (width === 320) {
+    expect(await scroll.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
+  }
+  await expect(page.getByRole('link', { name: 'Yeni talep' })).toHaveAttribute('href', '/hr/new');
+  await expect(page.locator('.module-context')).toHaveCount(0);
+  await expect(page.getByRole('tab')).toHaveText(['Bekleyenler', 'Bu ay', 'Tümü']);
+  await expect(table.getByRole('checkbox')).toHaveCount(2);
+});
