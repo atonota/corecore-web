@@ -125,18 +125,36 @@ export function pseudoCatalog<K extends string>(
 
 const BIDI_CONTROLS = /[‎‏‪-‮⁦-⁩]/g;
 
+const LETTER = /\p{L}/u;
+
+/**
+ * True when a letter stands outside every marker pair, or when a marker has no partner.
+ * Markers can nest: a variable value can be another pseudo message.
+ * Example: `⟦À one⟧ Save ⟦Ɓ one⟧` is true, because `Save` is outside the markers.
+ */
+function hasUnmarkedLetter(text: string): boolean {
+  let depth = 0;
+  for (const char of text) {
+    if (char === PSEUDO_MARKERS.open) depth += 1;
+    else if (char === PSEUDO_MARKERS.close) {
+      depth -= 1;
+      if (depth < 0) return true;
+    } else if (depth === 0 && LETTER.test(char)) return true;
+  }
+  return depth !== 0;
+}
+
 /**
  * Finds text that did not come from the catalogue. Input is the visible text of a page in a pseudo locale.
- * A whole pseudo message starts and ends with a marker. Text without letters is not a message.
- * Example: `['⟦Šöûŕçé one⟧', 'Save', '12']` returns `['Save']`.
+ * Every letter must stand inside a marker pair. Text without letters is not a message.
+ * Example: `['⟦Šöûŕçé one⟧', 'Save', '⟦À one⟧ Save ⟦Ɓ one⟧', '12']` returns the second and third text.
  */
 export function findEmbeddedText(texts: readonly string[]): string[] {
   const embedded: string[] = [];
   for (const raw of texts) {
     const text = raw.replace(BIDI_CONTROLS, '').trim();
-    if (!/\p{L}/u.test(text)) continue;
-    const marked = text.startsWith(PSEUDO_MARKERS.open) && text.endsWith(PSEUDO_MARKERS.close);
-    if (!marked) embedded.push(raw.trim());
+    if (!LETTER.test(text)) continue;
+    if (hasUnmarkedLetter(text)) embedded.push(raw.trim());
   }
   return embedded;
 }

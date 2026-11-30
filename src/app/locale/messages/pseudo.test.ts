@@ -98,9 +98,9 @@ describe('test 2: embedded text is caught in the pseudo locale', () => {
   it('text made only of pseudo messages passes', () => {
     const one = pseudoMessage('Source', 'ltr');
     const two = pseudoMessage('Save', 'rtl');
-    expect(findEmbeddedText([`${one} ${two}`, `${one} · 12 ${two}`, `⟦Šàṽé ⟦Ŕéþöŕţ⟧ one⟧`])).toEqual(
-      [],
-    );
+    expect(
+      findEmbeddedText([`${one} ${two}`, `${one} · 12 ${two}`, `⟦Šàṽé ⟦Ŕéþöŕţ⟧ one⟧`]),
+    ).toEqual([]);
   });
 
   it('an unclosed marker fails', () => {
