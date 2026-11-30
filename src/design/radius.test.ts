@@ -294,6 +294,52 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
     }
   });
 
+  // Değerdeki her sayı ve metin yaprağı denetlenir. Yedek değer, virgül ve bilinmeyen ifade de taranır.
+  it.each([
+    'radius ?? 10',
+    'radius || 10',
+    'on && 10',
+    '(a, 10)',
+    "radius ?? '10px'",
+    'a ?? (b || (on && 10))',
+    'compact ? 5 : (radius ?? 10)',
+    '(radius ?? <number>10) as number',
+    '[10][0]',
+    '5 + 5',
+    '2 * 5',
+    '(radius ?? 10) * 1',
+    "size + '10px'",
+    '`${size}px 10px`',
+    '`10px`',
+    '-(radius ?? 10)',
+    '(() => 10)()',
+  ])('`%s` yazımındaki izinsiz yaprak denetimden kaçmaz', (value) => {
+    expect(inlineRadiusViolations(`const s = { borderRadius: ${value} };`, 'a.ts')).toEqual([`borderRadius: ${value}`]);
+  });
+
+  it('bütün yaprakları izinli ya da ad olan değer geçer', () => {
+    for (const value of [
+      'radius ?? 5',
+      'radius || 9',
+      'on && 5',
+      '(a, 9)',
+      "radius ?? '5px'",
+      'a ?? (b || (on && 9))',
+      'radius ?? size',
+      'size > 10 ? 5 : 9',
+      'a === 10 ? 5 : 9',
+      '4 + 5',
+      'choice.tag.height / 2',
+      "source.radius.default + 'px'",
+      '`${size}px`',
+      '`${size}px ${other}px`',
+      'theme.radius(10)',
+      'steps[10]',
+    ]) {
+      expect(inlineRadiusViolations(`const s = { borderRadius: ${value} };`, 'a.ts')).toEqual([]);
+    }
+  });
+
   it('sarmalanmış izinli değer geçer, sarmalanmış ad taranmaz', () => {
     const allowed = ['<number>9', '9 satisfies number', '9!', '(<number>(9 as number))', '+9', '-(<number>0)'];
     for (const value of [...allowed, '<number>size', 'size!', '-size', '+size']) {

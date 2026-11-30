@@ -48,17 +48,107 @@ function writtenNumber(node: ts.Expression): number | undefined {
   return sign === undefined || operand === undefined ? undefined : sign * operand;
 }
 
-/** Yalnız yazılı değer denetlenir. Ad, çağrı ya da şablon bileşimi geçer. */
-function isAllowedValue(node: ts.Expression): boolean {
+const ARITHMETIC = new Set([
+  ts.SyntaxKind.PlusToken,
+  ts.SyntaxKind.MinusToken,
+  ts.SyntaxKind.AsteriskToken,
+  ts.SyntaxKind.SlashToken,
+  ts.SyntaxKind.PercentToken,
+  ts.SyntaxKind.AsteriskAsteriskToken,
+]);
+
+/** Sonucu sayı ya da metin olmayan işleçler. Örnek: `size > 10`. Bu işleçlerin yaprakları köşe değeri değildir. */
+const BOOLEAN_RESULT = new Set([
+  ts.SyntaxKind.LessThanToken,
+  ts.SyntaxKind.LessThanEqualsToken,
+  ts.SyntaxKind.GreaterThanToken,
+  ts.SyntaxKind.GreaterThanEqualsToken,
+  ts.SyntaxKind.EqualsEqualsToken,
+  ts.SyntaxKind.EqualsEqualsEqualsToken,
+  ts.SyntaxKind.ExclamationEqualsToken,
+  ts.SyntaxKind.ExclamationEqualsEqualsToken,
+  ts.SyntaxKind.InstanceOfKeyword,
+  ts.SyntaxKind.InKeyword,
+]);
+
+/** Yalnız yazılı sayılardan oluşan hesabı çözer. Örnek: `4 + 5` 9 olur. Bir ad varsa `undefined` döner. */
+function constantNumber(node: ts.Expression): number | undefined {
   const value = unwrap(node);
-  // Koşul kapalıyken de bir dal çalışır. Bu yüzden iki dal da denetlenir.
-  if (ts.isConditionalExpression(value)) return isAllowedValue(value.whenTrue) && isAllowedValue(value.whenFalse);
-  const px = writtenNumber(value);
-  if (px !== undefined) return isLadderRadius(px);
+  const written = writtenNumber(value);
+  if (written !== undefined) return written;
+  if (!ts.isBinaryExpression(value) || !ARITHMETIC.has(value.operatorToken.kind)) return undefined;
+  const left = constantNumber(value.left);
+  const right = constantNumber(value.right);
+  if (left === undefined || right === undefined) return undefined;
+  switch (value.operatorToken.kind) {
+    case ts.SyntaxKind.PlusToken:
+      return left + right;
+    case ts.SyntaxKind.MinusToken:
+      return left - right;
+    case ts.SyntaxKind.AsteriskToken:
+      return left * right;
+    case ts.SyntaxKind.SlashToken:
+      return left / right;
+    case ts.SyntaxKind.PercentToken:
+      return left % right;
+    default:
+      return left ** right;
+  }
+}
+
+/** Şablon metnindeki `px` sayılarını denetler. Örnek: `${size}px 10px` içinde 10 izinsizdir. */
+function isAllowedTemplateText(text: string): boolean {
+  return [...text.matchAll(/(\d*\.?\d+(?:e[+-]?\d+)?)px/gi)].every((m) => isLadderRadius(Number(m[1])));
+}
+
+/**
+ * Değerin içinde ulaşılabilen her sayı ve metin yaprağını denetler. Bir yaprak izinsizse değer izinsizdir.
+ * Örnek: `radius ?? 10`, `on && 10`, `(a, 10)` ve `compact ? 5 : 10` reddedilir.
+ * Ad, özellik ve çağrı sonucu taranmaz: değeri tema ve değişken testleri denetler.
+ * Tanınmayan ifade türünde bütün alt öğeler taranır. Bilinmeyen tür sessizce geçmez.
+ */
+function isAllowedValue(node: ts.Node): boolean {
+  if (ts.isTypeNode(node)) return true;
+  const value = ts.isExpression(node) ? unwrap(node) : node;
+  if (ts.isExpression(value)) {
+    const px = constantNumber(value);
+    if (px !== undefined) return isLadderRadius(px);
+  }
   if (ts.isStringLiteral(value) || ts.isNoSubstitutionTemplateLiteral(value)) {
     return radiusViolations(value.text).length === 0;
   }
-  return true;
+  if (ts.isTemplateExpression(value)) {
+    return (
+      isAllowedTemplateText(value.head.text) &&
+      value.templateSpans.every((span) => isAllowedTemplateText(span.literal.text) && isAllowedValue(span.expression))
+    );
+  }
+  // Koşul kapalıyken de bir dal çalışır. Bu yüzden iki dal da denetlenir. Koşulun kendisi köşe değeri değildir.
+  if (ts.isConditionalExpression(value)) return isAllowedValue(value.whenTrue) && isAllowedValue(value.whenFalse);
+  if (ts.isBinaryExpression(value) && BOOLEAN_RESULT.has(value.operatorToken.kind)) return true;
+  // Hesapta bir ad varsa sonuç addan gelir. Sabit işlenen köşe değeri değildir, metin işlenendeki `px` sayısı denetlenir.
+  // Örnek: `height / 2` ve `size + 'px'` geçer. `(radius ?? 10) * 1` ve `size + '10px'` geçmez.
+  if (ts.isBinaryExpression(value) && ARITHMETIC.has(value.operatorToken.kind)) {
+    return [value.left, value.right].every((side) => {
+      const operand = unwrap(side);
+      if (constantNumber(operand) !== undefined) return true;
+      if (ts.isStringLiteral(operand) || ts.isNoSubstitutionTemplateLiteral(operand)) {
+        return isAllowedTemplateText(operand.text);
+      }
+      return isAllowedValue(operand);
+    });
+  }
+  if (ts.isIdentifier(value) || ts.isPrivateIdentifier(value) || value.kind === ts.SyntaxKind.ThisKeyword) return true;
+  // Özellik, öğe ve çağrıda yalnız sol taraf taranır. Örnek: `steps[10]` ve `theme.radius(10)` geçer, `[10][0]` geçmez.
+  if (ts.isPropertyAccessExpression(value) || ts.isElementAccessExpression(value)) {
+    return isAllowedValue(value.expression);
+  }
+  if (ts.isCallExpression(value) || ts.isNewExpression(value)) return isAllowedValue(value.expression);
+  let allowed = true;
+  ts.forEachChild(value, (child) => {
+    if (allowed && !isAllowedValue(child)) allowed = false;
+  });
+  return allowed;
 }
 
 /**
