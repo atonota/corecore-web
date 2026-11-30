@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -102,5 +103,19 @@ describe('ortak token dosyası (design/shared/tokens.json)', () => {
     for (const [name, value] of Object.entries(sharedFile.dark)) {
       expect([name, value]).not.toEqual([name, (sharedFile.light as Record<string, string>)[name]]);
     }
+  });
+
+  it('kaynak, üretilen dosya ve eski CSS çıktısı her platformda LF satır sonuyla alınır', () => {
+    // The digest and the byte-for-byte CSS check read raw bytes. core.autocrlf must not change them.
+    const files = [
+      SHARED_SOURCE_FILE,
+      'design/shared/tokens.json',
+      'src/design/__fixtures__/design-css.before.css',
+    ];
+    const out = execFileSync('git', ['check-attr', 'eol', '--', ...files], {
+      cwd: resolve(__dirname, '../..'),
+      encoding: 'utf8',
+    });
+    for (const file of files) expect(out).toContain(`${file}: eol: lf`);
   });
 });
