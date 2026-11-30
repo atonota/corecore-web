@@ -71,15 +71,31 @@ const BOOLEAN_RESULT = new Set([
   ts.SyntaxKind.InKeyword,
 ]);
 
-/** Yalnız yazılı sayılardan oluşan hesabı çözer. Örnek: `4 + 5` 9 olur. Bir ad varsa `undefined` döner. */
-function constantNumber(node: ts.Expression): number | undefined {
+/**
+ * Yalnız yazılı sabitlerden oluşan ifadenin sonucunu hesaplar. Sonuç sayı ya da metin olur.
+ * Örnek: `4 + 5` 9, `10 + 'px'` '10px', `${10}px` '10px' olur. Bir ad varsa `undefined` döner.
+ */
+function constantValue(node: ts.Expression): number | string | undefined {
   const value = unwrap(node);
   const written = writtenNumber(value);
   if (written !== undefined) return written;
+  if (ts.isStringLiteral(value) || ts.isNoSubstitutionTemplateLiteral(value)) return value.text;
+  if (ts.isTemplateExpression(value)) {
+    let text = value.head.text;
+    for (const span of value.templateSpans) {
+      const part = constantValue(span.expression);
+      if (part === undefined) return undefined;
+      text += String(part) + span.literal.text;
+    }
+    return text;
+  }
   if (!ts.isBinaryExpression(value) || !ARITHMETIC.has(value.operatorToken.kind)) return undefined;
-  const left = constantNumber(value.left);
-  const right = constantNumber(value.right);
+  const left = constantValue(value.left);
+  const right = constantValue(value.right);
   if (left === undefined || right === undefined) return undefined;
+  if (typeof left === 'string' || typeof right === 'string') {
+    return value.operatorToken.kind === ts.SyntaxKind.PlusToken ? String(left) + String(right) : undefined;
+  }
   switch (value.operatorToken.kind) {
     case ts.SyntaxKind.PlusToken:
       return left + right;
@@ -94,6 +110,12 @@ function constantNumber(node: ts.Expression): number | undefined {
     default:
       return left ** right;
   }
+}
+
+/** Yalnız yazılı sayılardan oluşan hesabı çözer. Örnek: `4 + 5` 9 olur. Bir ad ya da metin varsa `undefined` döner. */
+function constantNumber(node: ts.Expression): number | undefined {
+  const value = constantValue(node);
+  return typeof value === 'number' ? value : undefined;
 }
 
 /** Şablon metnindeki `px` sayılarını denetler. Örnek: `${size}px 10px` içinde 10 izinsizdir. */
@@ -111,8 +133,10 @@ function isAllowedValue(node: ts.Node): boolean {
   if (ts.isTypeNode(node)) return true;
   const value = ts.isExpression(node) ? unwrap(node) : node;
   if (ts.isExpression(value)) {
-    const px = constantNumber(value);
-    if (px !== undefined) return isLadderRadius(px);
+    // Sabitlerden oluşan ifadenin sonucu denetlenir. Örnek: `10 + 'px'` sonucu '10px' olur ve reddedilir.
+    const folded = constantValue(value);
+    if (typeof folded === 'number') return isLadderRadius(folded);
+    if (typeof folded === 'string') return radiusViolations(folded).length === 0;
   }
   if (ts.isStringLiteral(value) || ts.isNoSubstitutionTemplateLiteral(value)) {
     return radiusViolations(value.text).length === 0;
