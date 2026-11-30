@@ -178,4 +178,35 @@ describe('listRoleProfiles (AJA-3611)', () => {
       expect.arrayContaining(['Accounts User', 'Leave Approver', 'Sales User', 'System Manager']),
     );
   });
+  it('reads the next page while the server says there is one (AJA-3680)', async () => {
+    // The first 100 profiles all hold a protected role. Profile 101 can be given.
+    const all = Array.from(
+      { length: 101 },
+      (_, index) => `Profil ${String(index + 1).padStart(3, '0')}`,
+    );
+    const starts: string[] = [];
+    mockServer.use(
+      http.get(PROFILE_LIST, ({ request }) => {
+        const url = new URL(request.url);
+        const start = Number(url.searchParams.get('start') ?? '0');
+        const limit = Number(url.searchParams.get('limit') ?? '20');
+        starts.push(String(start));
+        return HttpResponse.json({
+          data: all.slice(start, start + limit).map((name) => ({ name })),
+          has_next_page: start + limit < all.length,
+        });
+      }),
+      http.get(PROFILE, ({ params }) => {
+        const name = String(params['name']);
+        const role = name === all[100] ? 'Sales User' : 'System Manager';
+        return HttpResponse.json({ data: { name, roles: [{ role }] } });
+      }),
+      http.get(ROLE_LIST, () => HttpResponse.json({ data: [], has_next_page: false })),
+    );
+
+    const names = await client().listRoleProfiles();
+
+    expect(starts).toEqual(['0', '100']);
+    expect(names).toEqual([all[100]]);
+  });
 });

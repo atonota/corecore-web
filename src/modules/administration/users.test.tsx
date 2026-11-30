@@ -136,6 +136,27 @@ describe('user management (G-98)', () => {
     expect(screen.queryByText('Kaydı okuyamadık. Yeniden deneyin.')).toBeNull();
   });
 
+  it('says the invitation service is not there when the send answers 503 (AJA-3680)', async () => {
+    const admin = fakeClient({
+      sendInvite: vi
+        .fn()
+        .mockRejectedValue(
+          new ApiError({ kind: 'unavailable', status: 503, code: 'IdentityServiceUnavailable' }),
+        ),
+    });
+    renderPage(admin);
+    fireEvent.click(await screen.findByRole('button', { name: 'Davet et' }));
+    fireEvent.change(screen.getByLabelText(/^E-posta/), {
+      target: { value: 'yeni@example.test' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Daveti gönder' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Onayla ve gönder' }));
+    expect(
+      await screen.findByText('Davet hizmeti şu an çalışmıyor. Daha sonra yeniden deneyin.'),
+    ).toBeVisible();
+    expect(screen.queryByText(/^İşlem sonucu bilinmiyor/)).toBeNull();
+  });
+
   it('assigns a role profile and shows the roles before and after', async () => {
     const admin = fakeClient();
     renderPage(admin);
