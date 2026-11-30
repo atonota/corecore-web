@@ -117,7 +117,7 @@ describe('menü verisi (navigation)', () => {
             { label: 'Rapor', link_type: 'Report', link_to: 'Sales Register' },
             { label: 'Gizli', link_type: 'DocType', link_to: 'Customer', hidden: 1 },
             { label: null, link_type: 'DocType', link_to: 'Sales Order' },
-            // Adresten geri çevrilemeyen ad menüye girmez: tıklanınca başka türe giderdi.
+            // A name that cannot be converted back from the URL is left out of the menu: clicking it would open another type.
             { label: 'Fiyat', link_type: 'DocType', link_to: 'Item-Price' },
             { label: 'Ayraç', type: 'Section Break' },
           ],
@@ -145,7 +145,7 @@ describe('menü verisi (navigation)', () => {
     expect(getBootstrap).toHaveBeenCalledWith({ signal });
   });
 
-  // G-132: Modül adı dilden bağımsız küçülür. Türkçe kural "I" harfini "ı" yapardı.
+  // G-132: The module name is lowercased independently of locale. The Turkish rule would turn "I" into a dotless i (U+0131).
   it('"I" ile başlayan modül adını "i" ile başlayan adrese çevirir', () => {
     expect(moduleSlug('Integrations')).toBe('integrations');
     expect(moduleSlug('Item Info')).toBe('item-info');
@@ -292,7 +292,7 @@ describe('loadShellAccount', () => {
   });
 });
 
-/** MVP denetimi: çalışma alanı seçici örnek şirket değil, oturumun sitesini gösterir. */
+/** MVP audit: the workspace switcher shows the session's site, not a sample company. */
 describe('workspaceFromSite', () => {
   it('site adresinin alan adını tek çalışma alanı yapar', async () => {
     const { workspaceFromSite } = await import('./view-data');
@@ -306,5 +306,67 @@ describe('workspaceFromSite', () => {
     const { workspaceFromSite } = await import('./view-data');
     expect(workspaceFromSite('')).toBeUndefined();
     expect(workspaceFromSite('bozuk adres')).toBeUndefined();
+  });
+});
+
+describe('createShellViewData yardım bağlantısı (G-138)', () => {
+  const links = { tour_url: '/tur', doc_url: null, support_url: 'https://d.example.test/' };
+  const fieldAnswer = (source: string) => ({
+    doctype: 'Örnek Kayıt',
+    fieldname: 'title',
+    source,
+    topic: null,
+    title: null,
+    content: source === 'none' || source === 'unavailable' ? null : 'Metin.',
+    message: null,
+    actions: [],
+    ...links,
+  });
+
+  it('alan yardımını istemciye iletir ve metni ile bağlantıları döner', async () => {
+    const getFieldHelp = vi.fn(async () => fieldAnswer('tenant'));
+    const data = createShellViewData({ getFieldHelp } as never);
+    const signal = new AbortController().signal;
+    await expect(
+      data.help?.loadField({ doctype: 'Örnek Kayıt', fieldname: 'title' }, signal),
+    ).resolves.toEqual({ title: null, content: 'Metin.', ...links });
+    expect(getFieldHelp).toHaveBeenCalledWith(
+      { doctype: 'Örnek Kayıt', fieldname: 'title' },
+      { signal },
+    );
+  });
+
+  it.each(['none', 'unavailable'])('alan yardımı %s ise null döner', async (source) => {
+    const data = createShellViewData({
+      getFieldHelp: vi.fn(async () => fieldAnswer(source)),
+    } as never);
+    await expect(
+      data.help?.loadField({ doctype: 'X', fieldname: 'y' }, new AbortController().signal),
+    ).resolves.toBeNull();
+  });
+
+  it('bileşen yardımını component_id ile okur; yoksa null döner', async () => {
+    const getComponentHelp = vi
+      .fn()
+      .mockResolvedValueOnce({
+        component_id: 'record-form',
+        source: 'app',
+        topic: 'HT-1',
+        title: 'Kayıt formu',
+        content: 'Metin.',
+        message: null,
+        actions: [],
+        ...links,
+      })
+      .mockResolvedValueOnce(null);
+    const data = createShellViewData({ getComponentHelp } as never);
+    const signal = new AbortController().signal;
+    await expect(data.help?.loadComponent('record-form', signal)).resolves.toEqual({
+      title: 'Kayıt formu',
+      content: 'Metin.',
+      ...links,
+    });
+    expect(getComponentHelp).toHaveBeenCalledWith('record-form', { signal });
+    await expect(data.help?.loadComponent('yok', signal)).resolves.toBeNull();
   });
 });
