@@ -44,21 +44,25 @@ export default function TourDemoPage() {
   return (
     <div className="shell-page">
       <div className="shell-body">
+        {/* ui-text-gate: allow sahip=AJA-3192 neden=Yalnız e2e derlemesinde açılan deneme sayfası, sahte metin çevrilmez */}
         <h1>Tur denemesi</h1>
         <p>
           <TourRestartButton tour={tour} />
         </p>
         <form
           data-doctype="Leave Application"
+          // ui-text-gate: allow sahip=AJA-3192 neden=Yalnız e2e derlemesinde açılan deneme sayfası, sahte metin çevrilmez
           aria-label="İzin formu"
           onSubmit={(event) => event.preventDefault()}
         >
           <div data-fieldname="reason">
+            {/* ui-text-gate: allow sahip=AJA-3192 neden=Yalnız e2e derlemesinde açılan deneme sayfası, sahte metin çevrilmez */}
             <label htmlFor={reasonId}>Gerekçe</label>
             <Input id={reasonId} name="reason" />
           </div>
           <p>
             <Button type="primary" htmlType="submit" data-tour-id="demo-save">
+              {/* ui-text-gate: allow sahip=AJA-3192 neden=Yalnız e2e derlemesinde açılan deneme sayfası, sahte metin çevrilmez */}
               Kaydet
             </Button>
           </p>
