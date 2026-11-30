@@ -22,6 +22,11 @@ export const routes = {
   record: (module: string, doctype: string, name: string) =>
     `/${encodeURIComponent(module)}/${encodeURIComponent(doctype)}/${encodeURIComponent(name)}`,
   agent: (id: string) => `/ajanlar/${encodeURIComponent(id)}`,
+  /**
+   * Address of "Yeni izin talebi" (new leave request). The home page button and the menu link use it.
+   * The leave form task (AJA-4346) owns the target. Until the form exists, the link opens the leave page.
+   */
+  newLeave: () => '/hr',
 };
 
 /** Address parameters. */

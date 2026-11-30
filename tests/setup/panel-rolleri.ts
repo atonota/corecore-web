@@ -157,7 +157,7 @@ async function openMenu(page: Page) {
 /** Group links in the menu. Only `MENU_GROUPS` names are counted. */
 async function menuGroups(page: Page): Promise<MenuGroup[]> {
   const menu = page.locator('#shell-drawer');
-  await expect(menu.getByRole('link', { name: 'Ana sayfa', exact: true })).toBeVisible();
+  await expect(menu.getByRole('link', { name: /^Bekleyenler/ })).toBeVisible();
   const found: MenuGroup[] = [];
   for (const group of Object.keys(MENU_GROUPS) as MenuGroup[]) {
     if ((await menu.getByRole('link', { name: group, exact: true }).count()) > 0) found.push(group);

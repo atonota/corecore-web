@@ -209,6 +209,9 @@ test.describe('touch targets', () => {
     await page.goto(DEMO);
     await wideReady(page);
     await expect(page.locator('.shell')).toBeVisible();
+    // Mock-up AJA-880: the command field is only in the phone menu (AJA-4347).
+    const phone = await page.getByRole('button', { name: 'Menüyü aç' }).isVisible();
+    test.skip(!phone, 'the wide sidebar has no command field');
     await openMenu(page);
     const modes = page.locator('.shell-cmd-box .ant-segmented-item');
     await expect(modes).toHaveCount(3);
