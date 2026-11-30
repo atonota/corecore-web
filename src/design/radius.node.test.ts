@@ -94,6 +94,8 @@ describe('stil dosyalarında köşe (Karar 45, radius.md)', () => {
     // 16 px iç boşluklu kap, köşesinde düğme var: 5 + 16 = 21.
     ['modules/administration/admin.css', '.admin-bar', 'var(--r-panel)'],
     ['modules/modules.css', '.module-review', 'var(--r-panel)'],
+    // Tur paneli 16 px iç boşluklu kaptır. Alt köşesinde düğmeler vardır: 21.
+    ['shell/tour/tour.css', '.tour-panel', 'var(--r-panel)'],
   ])('%s içinde %s köşesi %s olur', (file, selector, expected) => {
     expect(radiusOf(file, selector)).toBe(expected);
   });
