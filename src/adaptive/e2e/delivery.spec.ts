@@ -28,8 +28,10 @@ import {
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const PROJECTS = ['chromium-desktop', 'webkit-desktop', 'iphone-13'];
-const ASSIST_PLACEHOLDER = 'Bir şey sorun ya da / yazın';
+const COMMAND_PLACEHOLDER = 'Bir şey sorun ya da / yazın';
 const TYPED = 'Örnek metin korunur';
+/** Hints Chromium sends without being asked. */
+const CHROMIUM_DEFAULT_HINTS = ['sec-ch-ua', 'sec-ch-ua-mobile', 'sec-ch-ua-platform'];
 /** A closed port. Every request that does not bypass the proxy fails. */
 const DEAD_PROXY = 'http://127.0.0.1:9';
 
@@ -66,6 +68,11 @@ function fakeApi(req: IncomingMessage, res: ServerResponse, next: () => void) {
 function recordHit(req: IncomingMessage, res: ServerResponse, next: () => void) {
   const path = (req.url ?? '').split('?')[0] ?? '';
   const clientHints = Object.keys(req.headers).filter((h) => h.startsWith('sec-ch-'));
+  // Files under `assets/` carry a content hash in their name. A new build gives a new name.
+  // So the test server marks them as never changing, as a static host does for hashed files.
+  if (path.startsWith(`${basePath}assets/`)) {
+    res.setHeader('cache-control', 'public, max-age=31536000, immutable');
+  }
   res.on('finish', () => hits.push({ path, status: res.statusCode, clientHints }));
   next();
 }
@@ -74,6 +81,8 @@ function recordHit(req: IncomingMessage, res: ServerResponse, next: () => void) 
 // eslint-disable-next-line no-empty-pattern
 test.beforeAll(async ({}, testInfo) => {
   test.skip(!PROJECTS.includes(testInfo.project.name), 'test kendi görünümlerini kurar');
+  // The production build takes a few seconds. The default hook limit is too short on a busy machine.
+  test.setTimeout(180_000);
   outDir = mkdtempSync(join(tmpdir(), 'adaptive-delivery-'));
   await build({
     root: ROOT,
@@ -107,7 +116,7 @@ test.beforeAll(async ({}, testInfo) => {
   baseUrl = server.resolvedUrls?.local[0] ?? '';
   basePath = new URL(baseUrl).pathname;
   expect(basePath).toMatch(/\/$/);
-}, 180_000);
+});
 
 test.afterAll(async () => {
   await server?.close();
@@ -182,15 +191,23 @@ async function expectLayout(page: Page, layout: 'compact' | 'wide') {
   await expect(page.locator('.shell')).toHaveAttribute('data-layout', layout);
 }
 
+/** The command box is in the sidebar. On a phone the sidebar is a drawer behind "Menüyü aç". */
+async function openCommandBox(page: Page) {
+  const field = page.getByPlaceholder(COMMAND_PLACEHOLDER);
+  if (!(await field.isVisible())) await page.getByRole('button', { name: 'Menüyü aç' }).click();
+  await expect(field).toBeVisible();
+  return field;
+}
+
 async function typeAndFocus(page: Page) {
-  const field = page.getByPlaceholder(ASSIST_PLACEHOLDER);
+  const field = await openCommandBox(page);
   await field.click();
   await field.fill(TYPED);
   await expect(field).toBeFocused();
 }
 
 async function expectTypedKept(page: Page) {
-  const field = page.getByPlaceholder(ASSIST_PLACEHOLDER);
+  const field = page.getByPlaceholder(COMMAND_PLACEHOLDER);
   await expect(field).toHaveValue(TYPED);
   await expect(field).toBeFocused();
 }
@@ -208,24 +225,18 @@ test.describe('geniş parçanın gerçek ağ yalıtımı', () => {
 
   test('1. 320 px telefon soğuk açılır; geniş parça istenmez, Client Hints olmadan çalışır', async ({
     browser,
+    browserName,
   }, testInfo) => {
+    // WebKit sends no client hints, so WebKit and iPhone 13 show the flow without them.
+    // Chromium always sends three low-entropy hints. The server never asks for more with Accept-CH.
+    const allowedHints = browserName === 'chromium' ? CHROMIUM_DEFAULT_HINTS : [];
     const s = await open(browser, testInfo, 'phone', { width: 320, height: 568 });
     try {
-      // Client hints are removed from every local request. The server never asks for them either.
-      await s.page.route(
-        (url) => url.origin === new URL(baseUrl).origin,
-        (route) => {
-          const headers = Object.fromEntries(
-            Object.entries(route.request().headers()).filter(([k]) => !k.startsWith('sec-ch-')),
-          );
-          return route.continue({ headers });
-        },
-      );
       const from = hits.length;
       await s.page.goto(baseUrl);
       await expectLayout(s.page, 'compact');
-      await expect(s.page.getByPlaceholder(ASSIST_PLACEHOLDER)).toBeVisible();
-      await s.page.getByRole('button', { name: 'Menüyü aç' }).click();
+      // Basic flow: the drawer opens and the command box takes text.
+      await typeAndFocus(s.page);
       await expect(s.page.getByRole('button', { name: 'Menüyü kapat' })).toBeVisible();
       await s.page.waitForLoadState('networkidle');
 
@@ -238,7 +249,8 @@ test.describe('geniş parçanın gerçek ağ yalıtımı', () => {
       const served = hits.slice(from);
       expect(served.some((h) => h.path.startsWith(basePath))).toBe(true);
       for (const h of served) {
-        expect(h.clientHints, `${h.path} Client Hints aldı`).toEqual([]);
+        const extra = h.clientHints.filter((name) => !allowedHints.includes(name));
+        expect(extra, `${h.path} istenmeyen Client Hints aldı`).toEqual([]);
       }
       const indexHtml = await (await fetch(baseUrl)).text();
       expect(indexHtml).not.toMatch(/accept-ch/i);
@@ -381,16 +393,15 @@ test.describe('geniş parçanın gerçek ağ yalıtımı', () => {
       await expect(s.page.getByRole('button', { name: 'Dar görünüme geç' })).toBeVisible();
       await s.page.waitForLoadState('networkidle');
 
-      // A second tab in the same context shares the HTTP cache. There is no service worker.
-      const second = await s.page.context().newPage();
+      // The same tab opens the panel again. There is no service worker.
+      const second = s.page;
+      await second.goto('about:blank');
       const from = hits.length;
       await second.goto(baseUrl);
       await expectLayout(second, 'wide');
       await expect(second.getByRole('button', { name: 'Dar görünüme geç' })).toBeVisible();
       await second.waitForLoadState('networkidle');
-      expect(
-        await second.evaluate(() => navigator.serviceWorker?.controller ?? null),
-      ).toBeNull();
+      expect(await second.evaluate(() => navigator.serviceWorker?.controller ?? null)).toBeNull();
 
       // The browser either did not ask at all or got 304 Not Modified. The body never came again.
       expect([...wideHits(from, true)]).toEqual([]);

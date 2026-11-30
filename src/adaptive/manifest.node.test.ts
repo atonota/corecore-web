@@ -60,8 +60,9 @@ describe('classifyWideChunk', () => {
   });
 
   it('throws when the build has no wide chunk, so the network test cannot pass by accident', () => {
-    const withoutWide = { ...MANIFEST };
-    delete withoutWide[WIDE_CHUNK_KEY];
+    const withoutWide = Object.fromEntries(
+      Object.entries(MANIFEST).filter(([key]) => key !== WIDE_CHUNK_KEY),
+    );
     expect(() => classifyWideChunk(withoutWide)).toThrow(/src\/shell\/wide\/index\.ts/);
   });
 
