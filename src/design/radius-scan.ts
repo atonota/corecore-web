@@ -36,18 +36,6 @@ function unwrap(node: ts.Expression): ts.Expression {
   return value;
 }
 
-/** Yazılı sayıyı, önündeki `-` ve `+` işaretleriyle okur. Sayı yazılı değilse `undefined` döner. */
-function writtenNumber(node: ts.Expression): number | undefined {
-  const value = unwrap(node);
-  // Sayı değeri ayrıştırıcıdan gelir.
-  if (ts.isNumericLiteral(value)) return Number(value.text);
-  if (!ts.isPrefixUnaryExpression(value)) return undefined;
-  const sign =
-    value.operator === ts.SyntaxKind.MinusToken ? -1 : value.operator === ts.SyntaxKind.PlusToken ? 1 : undefined;
-  const operand = sign === undefined ? undefined : writtenNumber(value.operand);
-  return sign === undefined || operand === undefined ? undefined : sign * operand;
-}
-
 const ARITHMETIC = new Set([
   ts.SyntaxKind.PlusToken,
   ts.SyntaxKind.MinusToken,
@@ -71,15 +59,42 @@ const BOOLEAN_RESULT = new Set([
   ts.SyntaxKind.InKeyword,
 ]);
 
+type Constant = number | string | boolean;
+
+/** Sabit ikili işleçler. Hesabı JavaScript yapar: `'5' * 2` sonucu 10, `'1' + 2` sonucu '12' olur. */
+const BINARY_OPERATORS = new Map<ts.SyntaxKind, (a: Constant, b: Constant) => Constant>([
+  [ts.SyntaxKind.PlusToken, (a, b) => (a as number) + (b as number)],
+  [ts.SyntaxKind.MinusToken, (a, b) => (a as number) - (b as number)],
+  [ts.SyntaxKind.AsteriskToken, (a, b) => (a as number) * (b as number)],
+  [ts.SyntaxKind.SlashToken, (a, b) => (a as number) / (b as number)],
+  [ts.SyntaxKind.PercentToken, (a, b) => (a as number) % (b as number)],
+  [ts.SyntaxKind.AsteriskAsteriskToken, (a, b) => (a as number) ** (b as number)],
+  [ts.SyntaxKind.BarToken, (a, b) => (a as number) | (b as number)],
+  [ts.SyntaxKind.AmpersandToken, (a, b) => (a as number) & (b as number)],
+  [ts.SyntaxKind.CaretToken, (a, b) => (a as number) ^ (b as number)],
+  [ts.SyntaxKind.LessThanLessThanToken, (a, b) => (a as number) << (b as number)],
+  [ts.SyntaxKind.GreaterThanGreaterThanToken, (a, b) => (a as number) >> (b as number)],
+  [ts.SyntaxKind.GreaterThanGreaterThanGreaterThanToken, (a, b) => (a as number) >>> (b as number)],
+]);
+
+const UNARY_OPERATORS = new Map<ts.SyntaxKind, (a: Constant) => Constant>([
+  [ts.SyntaxKind.PlusToken, (a) => +(a as number)],
+  [ts.SyntaxKind.MinusToken, (a) => -(a as number)],
+  [ts.SyntaxKind.TildeToken, (a) => ~(a as number)],
+  [ts.SyntaxKind.ExclamationToken, (a) => !a],
+]);
+
 /**
- * Yalnız yazılı sabitlerden oluşan ifadenin sonucunu hesaplar. Sonuç sayı ya da metin olur.
- * Örnek: `4 + 5` 9, `10 + 'px'` '10px', `${10}px` '10px' olur. Bir ad varsa `undefined` döner.
+ * Yalnız yazılı sabitlerden oluşan ifadenin sonucunu JavaScript kuralıyla hesaplar.
+ * Örnek: `4 + 5` 9, `'5' * 2` 10, `10 + 'px'` '10px', `${10}px` '10px', `-'-10'` 10 olur.
+ * Bir ad varsa ya da işleç tanınmıyorsa `undefined` döner. Bu durumda yaprak tarama kuralı sürer.
  */
-function constantValue(node: ts.Expression): number | string | undefined {
+function constantValue(node: ts.Expression): Constant | undefined {
   const value = unwrap(node);
-  const written = writtenNumber(value);
-  if (written !== undefined) return written;
+  if (ts.isNumericLiteral(value)) return Number(value.text);
   if (ts.isStringLiteral(value) || ts.isNoSubstitutionTemplateLiteral(value)) return value.text;
+  if (value.kind === ts.SyntaxKind.TrueKeyword) return true;
+  if (value.kind === ts.SyntaxKind.FalseKeyword) return false;
   if (ts.isTemplateExpression(value)) {
     let text = value.head.text;
     for (const span of value.templateSpans) {
@@ -89,27 +104,17 @@ function constantValue(node: ts.Expression): number | string | undefined {
     }
     return text;
   }
-  if (!ts.isBinaryExpression(value) || !ARITHMETIC.has(value.operatorToken.kind)) return undefined;
+  if (ts.isPrefixUnaryExpression(value)) {
+    const operator = UNARY_OPERATORS.get(value.operator);
+    const operand = operator && constantValue(value.operand);
+    return operator === undefined || operand === undefined ? undefined : operator(operand);
+  }
+  if (!ts.isBinaryExpression(value)) return undefined;
+  const operator = BINARY_OPERATORS.get(value.operatorToken.kind);
   const left = constantValue(value.left);
   const right = constantValue(value.right);
-  if (left === undefined || right === undefined) return undefined;
-  if (typeof left === 'string' || typeof right === 'string') {
-    return value.operatorToken.kind === ts.SyntaxKind.PlusToken ? String(left) + String(right) : undefined;
-  }
-  switch (value.operatorToken.kind) {
-    case ts.SyntaxKind.PlusToken:
-      return left + right;
-    case ts.SyntaxKind.MinusToken:
-      return left - right;
-    case ts.SyntaxKind.AsteriskToken:
-      return left * right;
-    case ts.SyntaxKind.SlashToken:
-      return left / right;
-    case ts.SyntaxKind.PercentToken:
-      return left % right;
-    default:
-      return left ** right;
-  }
+  if (operator === undefined || left === undefined || right === undefined) return undefined;
+  return operator(left, right);
 }
 
 /** Yalnız yazılı sayılardan oluşan hesabı çözer. Örnek: `4 + 5` 9 olur. Bir ad ya da metin varsa `undefined` döner. */
@@ -135,7 +140,8 @@ function isAllowedValue(node: ts.Node): boolean {
   if (ts.isExpression(value)) {
     // Sabitlerden oluşan ifadenin sonucu denetlenir. Örnek: `10 + 'px'` sonucu '10px' olur ve reddedilir.
     const folded = constantValue(value);
-    if (typeof folded === 'number') return isLadderRadius(folded);
+    if (typeof folded === 'boolean') return true;
+    if (typeof folded === 'number' && Number.isFinite(folded)) return isLadderRadius(folded);
     if (typeof folded === 'string') return radiusViolations(folded).length === 0;
   }
   if (ts.isStringLiteral(value) || ts.isNoSubstitutionTemplateLiteral(value)) {

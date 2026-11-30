@@ -317,12 +317,28 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
     '`${10}px`',
     "'1' + '0px'",
     "(5 + 5) + 'px'",
+    "'5' * 2",
+    '20 / 2',
+    "'20' / '2'",
+    '30 % 20',
+    '10 ** 1',
+    "-'-10'",
+    "+'10'",
+    '5 << 1',
+    '8 | 2',
+    "'10' - 0",
+    '~~10',
+    '(<number>10) * (1 as number)',
   ])('`%s` yazımındaki izinsiz yaprak denetimden kaçmaz', (value) => {
     expect(inlineRadiusViolations(`const s = { borderRadius: ${value} };`, 'a.ts')).toEqual([`borderRadius: ${value}`]);
   });
 
   it('bütün yaprakları izinli ya da ad olan değer geçer', () => {
     for (const value of [
+      '18 / 2',
+      '3 ** 2',
+      '4 | 1',
+      "'3' * 3",
       'radius ?? 5',
       'radius || 9',
       'on && 5',
