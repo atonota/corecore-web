@@ -85,7 +85,8 @@ describe('explicit approval', () => {
         },
       ),
     );
-    expect(await screen.findByRole('cell', { name: /Bilgi verilmedi leave-1/ })).toBeVisible();
+    const recordName = await screen.findByText('leave-1', { exact: true });
+    expect(recordName.closest('td')).toHaveTextContent('Bilgi verilmedi');
   });
 
   it('does not offer a write for an invalid leave version', async () => {
