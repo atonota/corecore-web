@@ -106,7 +106,7 @@ test.describe('pseudo locale harness', () => {
     const cells = page.getByRole('columnheader');
     const first = await cells.nth(0).boundingBox();
     const second = await cells.nth(1).boundingBox();
-    expect(first!.x).toBeGreaterThan(second!.x);
+    expect(first?.x ?? 0).toBeGreaterThan(second?.x ?? Number.POSITIVE_INFINITY);
   });
 
   test('4. the left-to-right pseudo locale keeps the page ltr', async ({ page }) => {
@@ -122,9 +122,27 @@ test.describe('pseudo locale harness', () => {
  * The screens must open, follow the direction and not overflow sideways.
  */
 const SCREENS = [
-  { name: 'sign-in', path: '/panel', scenario: 'oturum-kapali', catalogText: false },
-  { name: 'controls', path: '/_demo/controls', scenario: null, catalogText: true },
-  { name: 'generated surfaces', path: '/_demo/genui', scenario: null, catalogText: true },
+  {
+    name: 'sign-in',
+    path: '/panel',
+    scenario: 'oturum-kapali',
+    ready: { role: 'heading', name: 'Oturum açın' },
+    catalogText: false,
+  },
+  {
+    name: 'controls',
+    path: '/_demo/controls',
+    scenario: null,
+    ready: { role: 'button', name: 'İşlemler' },
+    catalogText: true,
+  },
+  {
+    name: 'generated surfaces',
+    path: '/_demo/genui',
+    scenario: null,
+    ready: { role: 'heading', name: 'Yapay zekâ yüzeyleri' },
+    catalogText: true,
+  },
 ] as const;
 
 test.describe('main screens in the pseudo locale', () => {
@@ -140,7 +158,9 @@ test.describe('main screens in the pseudo locale', () => {
             screen.scenario,
           ] as const);
         await page.goto(withPseudo(screen.path, locale.tag));
-        await expect(page.getByRole('heading').first()).toBeVisible();
+        await expect(
+          page.getByRole(screen.ready.role, { name: screen.ready.name }).first(),
+        ).toBeVisible();
         await expect(page.locator('html')).toHaveAttribute('dir', locale.dir);
         expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
 
