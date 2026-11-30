@@ -3,7 +3,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { cssRadiusViolations, inlineRadiusViolations } from './radius.ts';
+import { cssRadiusViolations } from './radius.ts';
+import { inlineRadiusViolations } from './radius-scan.ts';
 
 const root = join(process.cwd(), 'src');
 

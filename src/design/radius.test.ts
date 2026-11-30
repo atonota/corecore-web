@@ -8,12 +8,12 @@ import { buildAntdTheme } from './antd-theme';
 import { buildDesignCss, darkVariables, rootVariables } from './css-variables';
 import {
   cssRadiusViolations,
-  inlineRadiusViolations,
   popupRadiusSelectors,
   radiusLadder,
   segmentedLargeInnerSelectors,
   radiusViolations,
 } from './radius';
+import { inlineRadiusViolations } from './radius-scan';
 
 /** Karar 45: `radius.md` yönergesindeki basamak listesi. */
 const YONERGE = [0, 3, 5, 7, 9, 13, 17, 21, 25, 29];
@@ -215,6 +215,29 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
     expect(inlineRadiusViolations('const u = `a//b`; const s = { borderRadius: 10 };')).toEqual([
       'borderRadius: 10',
     ]);
+  });
+
+  it('JSX metnindeki kesme işareti sonraki kodu gizlemez (P2)', () => {
+    const jsx = "<p>Form'un köşesi</p><div style={{ borderRadius: 10 }} />";
+    expect(inlineRadiusViolations(jsx)).toEqual(['borderRadius: 10']);
+    expect(inlineRadiusViolations("<p>Don't</p>\n<p>It's</p>\n<i style={{ borderRadius: 10 }} />")).toEqual([
+      'borderRadius: 10',
+    ]);
+    // JSX metnindeki `//` ve `/*` yorum açmaz.
+    expect(inlineRadiusViolations('<a>https://x</a><i style={{ borderRadius: 10 }} />')).toEqual(['borderRadius: 10']);
+    expect(inlineRadiusViolations('<a>image/*</a><i style={{ borderRadius: 10 }} />')).toEqual(['borderRadius: 10']);
+    // JSX metnindeki köşe yazısı özellik sayılmaz.
+    expect(inlineRadiusViolations('<p>borderRadius: 10</p>')).toEqual([]);
+  });
+
+  it('üslü, onaltılı ve ayraçlı sayı değeri tam okunur (P3)', () => {
+    expect(inlineRadiusViolations('const s = { borderRadius: 5e1 };')).toEqual(['borderRadius: 5e1']);
+    expect(inlineRadiusViolations('const s = { borderRadius: 0x0A };')).toEqual(['borderRadius: 0x0A']);
+    expect(inlineRadiusViolations('const s = { borderRadius: 1_0 };')).toEqual(['borderRadius: 1_0']);
+    expect(inlineRadiusViolations('const s = { borderRadius: .6e1 };')).toEqual(['borderRadius: .6e1']);
+    expect(inlineRadiusViolations('const s = { borderRadius: 9e0 };')).toEqual([]);
+    expect(inlineRadiusViolations('const s = { borderRadius: 0x09 };')).toEqual([]);
+    expect(inlineRadiusViolations('const s = { borderRadius: 0.5e1 };')).toEqual([]);
   });
 
   it.each([
