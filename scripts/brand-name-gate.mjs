@@ -33,9 +33,11 @@ export function findOldNames(text) {
     for (const match of line.matchAll(OLD_NAME)) {
       const start = match.index ?? 0;
       const end = start + match[0].length;
+      // The kept code names are lowercase only. Capitalized spellings are product names.
       if (
-        KEPT_AFTER.test(line.slice(end)) ||
-        (KEPT_BEFORE.test(line.slice(0, start)) && KEPT_PATH_AFTER.test(line.slice(end)))
+        match[0] === 'atonota' &&
+        (KEPT_AFTER.test(line.slice(end)) ||
+          (KEPT_BEFORE.test(line.slice(0, start)) && KEPT_PATH_AFTER.test(line.slice(end))))
       )
         continue;
       hits.push(`${index + 1}: ${line.trim()}`);
