@@ -11,6 +11,8 @@ import { expect, test } from '../../../tests/setup/playwright-fixtures';
  */
 const SHOTS = process.env['ASSIST_SHOT_DIR'];
 const READABLE = 600;
+/** Open sidebar (288 px) + panel (416 px) + readable column (600 px). */
+const DOCK_FROM = 1304;
 
 const SCREENS = [
   { name: 'ana sayfa', path: '/' },
@@ -87,11 +89,16 @@ test.describe('tablette asistan paneli içeriği ezmez (AJA-4341)', () => {
         );
         expect(overflow).toBeLessThanOrEqual(0);
 
-        // When the panel covers the page, it is a dialog. The page under it takes no input.
-        const covers = !!box && box.x < open - 1 && size.width < 1304;
-        if (covers) {
+        // Below the dock threshold the panel is a dialog over the page. The page keeps its width
+        // and takes no input. Above it the panel is a column and the page stays usable.
+        // The expected mode comes from the screen width, not from where the panel was drawn.
+        if (size.width < DOCK_FROM) {
           await expect(page.getByRole('dialog', { name: 'Asistan' })).toBeVisible();
           await expect(page.locator('#main')).toHaveAttribute('inert', '');
+          expect(open).toBeGreaterThanOrEqual(closed - 1);
+        } else {
+          await expect(page.getByRole('complementary', { name: 'Asistan' })).toBeVisible();
+          await expect(page.locator('#main')).not.toHaveAttribute('inert', '');
         }
 
         if (size.width === 768) {
@@ -128,6 +135,22 @@ test.describe('tablette asistan paneli içeriği ezmez (AJA-4341)', () => {
     await close.click();
     await expect(page.locator('#shell-assist')).toBeHidden();
     await expect(trigger).toBeFocused();
+  });
+
+  // AJA-4568: the screen narrows while the docked panel is open and focus is on the page.
+  test('ekran daralınca odak panele taşınır, 1366 px → 1024 px', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 800 });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Asistan', exact: true }).click();
+    const close = page.getByRole('button', { name: 'Asistanı kapat' });
+    await expect(close).toBeFocused();
+    const outside = page.locator('#main').locator('a[href], button:enabled').first();
+    await outside.focus();
+    await expect(outside).toBeFocused();
+
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await expect(page.getByRole('dialog', { name: 'Asistan' })).toBeVisible();
+    await expect(close).toBeFocused();
   });
 
   test('görüntü: 320 ve 1366 px', async ({ page }) => {

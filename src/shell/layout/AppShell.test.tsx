@@ -44,6 +44,31 @@ function mockCompact(compact: boolean, width?: number) {
   };
 }
 
+/** A screen whose size can change while the shell is mounted. Returns the resize function. */
+function mockResizable(first: { compact: boolean; width: number }) {
+  let screenSize = first;
+  const listeners = new Set<() => void>();
+  window.matchMedia = (query: string) => {
+    const min = /^\(min-width: (\d+)px\)$/.exec(query);
+    return {
+      get matches() {
+        return min ? screenSize.width >= Number(min[1]) : screenSize.compact;
+      },
+      media: query,
+      onchange: null,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      addEventListener: (_type: string, listener: () => void) => listeners.add(listener),
+      removeEventListener: (_type: string, listener: () => void) => listeners.delete(listener),
+      dispatchEvent: () => false,
+    } as unknown as MediaQueryList;
+  };
+  return (next: { compact: boolean; width: number }) => {
+    screenSize = next;
+    listeners.forEach((listener) => listener());
+  };
+}
+
 afterEach(() => {
   window.matchMedia = original;
   localStorage.clear();
@@ -339,6 +364,40 @@ describe('AppShell', () => {
     expect(screen.getByRole('main')).not.toHaveAttribute('inert');
     expect(document.getElementById('shell-drawer')).not.toHaveAttribute('inert');
     expect(trigger).toHaveFocus();
+  });
+
+  // AJA-4568: the docked panel becomes a dialog on a narrower screen. Focus must not stay on the inert page.
+  it.each([
+    ['tablet', { compact: false, width: 1024 }],
+    ['telefon', { compact: true, width: 390 }],
+  ])(
+    'sabit panel %s genişliğinde iletişim kutusuna dönünce dışarıdaki odak panele taşınır',
+    async (_name, narrow) => {
+      const resize = mockResizable({ compact: false, width: 1440 });
+      renderShell();
+      const user = userEvent.setup();
+      await user.click(screen.getByRole('button', { name: 'Asistan' }));
+      const outside = screen.getByRole('link', { name: 'Ana sayfa' });
+      act(() => outside.focus());
+      expect(outside).toHaveFocus();
+
+      act(() => resize(narrow));
+      const dialog = screen.getByRole('dialog', { name: 'Asistan' });
+      expect(within(dialog).getByRole('button', { name: 'Asistanı kapat' })).toHaveFocus();
+    },
+  );
+
+  it('panel iletişim kutusundan sabit sütuna dönünce odak yerinde kalır', async () => {
+    const resize = mockResizable({ compact: false, width: 1024 });
+    renderShell();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Asistan' }));
+
+    act(() => resize({ compact: false, width: 1440 }));
+    const outside = screen.getByRole('link', { name: 'Ana sayfa' });
+    act(() => outside.focus());
+    expect(screen.getByRole('complementary', { name: 'Asistan' })).toBeInTheDocument();
+    expect(outside).toHaveFocus();
   });
 
   it('yardımcı panel telefonda tam boy iletişim kutusudur; kapanınca odak döner', async () => {

@@ -438,6 +438,13 @@ export function AppShell({ children, assistant }: AppShellProps) {
     if (assistOpen) assistCloseRef.current?.focus();
   }, [assistOpen]);
 
+  // The screen can narrow while the docked panel is open. The panel then becomes a dialog and the
+  // page becomes non-interactive. Focus that is outside the panel moves into it (AJA-4568).
+  useEffect(() => {
+    if (!assistModal || assistPanelRef.current?.contains(document.activeElement)) return;
+    assistCloseRef.current?.focus();
+  }, [assistModal]);
+
   // While the drawer, the phone assist panel or the help drawer is open, the rest of the shell is non-interactive.
   // When the panel closes, focus returns to the element that opened it. The element is made interactive first.
   useLayoutEffect(() => {
