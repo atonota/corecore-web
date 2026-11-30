@@ -1,4 +1,5 @@
 // AJA-3608: tek bir kayıt türüne gelen 403 bütün rol matrisini düşürmez.
+// AJA-3762: sunucuda olmayan türe gelen 404 de bütün matrisi düşürmez.
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api';
@@ -13,11 +14,20 @@ function forbidden() {
   return new ApiError({ kind: 'forbidden', status: 403, code: 'PermissionError' });
 }
 
-function fakeAdmin(closed: Set<string>, overrides: Partial<AdminClient> = {}): AdminClient {
+function missing() {
+  return new ApiError({ kind: 'not_found', status: 404, code: 'DoesNotExistError' });
+}
+
+function fakeAdmin(
+  closed: Set<string>,
+  overrides: Partial<AdminClient> = {},
+  absent = new Set<string>(),
+): AdminClient {
   return {
     listRoles: vi.fn().mockResolvedValue({ data: [{ name: ROLE, desk_access: 0, disabled: 0 }] }),
     listRolePermissions: vi.fn(async (doctype: string) => {
       if (closed.has(doctype)) throw forbidden();
+      if (absent.has(doctype)) throw missing();
       return {
         doctype,
         stored: true,
@@ -117,5 +127,43 @@ describe('role matrix and closed record types (AJA-3608)', () => {
       expect(screen.queryByRole('region', { name: `Rol matrisi: ${ROLE}` })).toBeNull(),
     );
     expect(await screen.findByRole('button', { name: 'Yeniden dene' })).toBeVisible();
+  });
+
+  it('a 404 on one starting type hides only that type (AJA-3762)', async () => {
+    renderMatrix(fakeAdmin(new Set(), {}, new Set([CLOSED])));
+    await chooseRole();
+    const matrix = await screen.findByRole('region', { name: `Rol matrisi: ${ROLE}` });
+    expect(within(matrix).getByRole('rowheader', { name: 'Leave Application' })).toBeVisible();
+    expect(within(matrix).queryByRole('rowheader', { name: CLOSED })).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    // Başlangıç listesindeki eksik tür için not çıkmaz.
+    expect(screen.queryByText(new RegExp(CLOSED))).toBeNull();
+  });
+
+  it('tells the admin when a type they added does not exist (AJA-3762)', async () => {
+    renderMatrix(fakeAdmin(new Set([CLOSED]), {}, new Set(['Olmayan Tür'])));
+    await chooseRole();
+    await screen.findByRole('region', { name: `Rol matrisi: ${ROLE}` });
+    fireEvent.change(screen.getByLabelText('Kayıt türü ekle'), {
+      target: { value: 'Olmayan Tür' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Ekle' }));
+    expect(await screen.findByText('Bu kayıt türü bulunamadı: Olmayan Tür.')).toBeVisible();
+    const matrix = screen.getByRole('region', { name: `Rol matrisi: ${ROLE}` });
+    expect(within(matrix).getByRole('rowheader', { name: 'Leave Application' })).toBeVisible();
+    expect(within(matrix).queryByRole('rowheader', { name: 'Olmayan Tür' })).toBeNull();
+  });
+
+  it('still fails the matrix on a 500 next to a 404 (AJA-3762)', async () => {
+    const admin = fakeAdmin(new Set(), {
+      listRolePermissions: vi.fn(async (doctype: string) => {
+        if (doctype === CLOSED) throw missing();
+        throw new ApiError({ kind: 'unknown', status: 500 });
+      }),
+    });
+    renderMatrix(admin);
+    await chooseRole();
+    expect(await screen.findByRole('button', { name: 'Yeniden dene' })).toBeVisible();
+    expect(screen.queryByRole('region', { name: `Rol matrisi: ${ROLE}` })).toBeNull();
   });
 });
