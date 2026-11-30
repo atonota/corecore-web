@@ -9,7 +9,7 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { useModule } from '../context';
-import { useRead } from '../data';
+import { failureKind, useRead } from '../data';
 import { useCopy } from '../messages';
 import { moduleRegistrations } from '../registry';
 import type { AdminClient } from '../runtime';
@@ -26,8 +26,10 @@ import { AdminResource } from './shared';
 import './admin.css';
 
 /**
- * Başlangıçta gösterilen kayıt türleri: panel sayfalarının okuduğu iş türleri.
- * Platform türleri (`PLT ` öneki) kiracı yöneticisine kapalıdır. Sunucu da 403 verir.
+ * Başlangıçta sorulan kayıt türleri: panel sayfalarının okuduğu iş türleri.
+ * Platform türleri (`PLT ` öneki) kiracı yöneticisine kapalıdır.
+ * Hangi türün açık olduğuna sunucu karar verir (`tenant_admin.grantable_type`).
+ * Sunucunun 403 verdiği tür matriste gösterilmez. Örneğin `Reseller Customer Link` böyledir.
  */
 const STARTING_DOCTYPES = [
   ...new Set(
@@ -67,8 +69,8 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
   const roles = useRead(loadRoles, 'roles');
   const loadMatrix = useCallback(
     async (signal: AbortSignal) => {
-      if (!role) return [];
-      const tables = await Promise.all(
+      if (!role) return { rows: [], closed: [] };
+      const tables = await Promise.allSettled(
         doctypes.map(async (doctype) =>
           rowsFor(
             doctype,
@@ -76,7 +78,18 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
           ),
         ),
       );
-      return tables.flat();
+      // 403 yalnız o türü gizler. Başka bir hata bütün matrisi düşürür. Eksik matris gösterilmez.
+      const closed: string[] = [];
+      const rows: PermissionRow[] = [];
+      tables.forEach((table, index) => {
+        if (table.status === 'fulfilled') rows.push(...table.value);
+        else if (failureKind(table.reason) === 'forbidden') closed.push(doctypes[index] ?? '');
+        else throw table.reason;
+      });
+      // Bütün türler kapalıysa bölüm "yetki yok" kutusunu gösterir.
+      if (rows.length === 0 && closed.length > 0)
+        throw tables.find((t) => t.status === 'rejected')?.reason;
+      return { rows, closed };
     },
     [admin, doctypes, role],
   );
@@ -86,7 +99,12 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
       ? roles.state.data.find((entry) => entry.name === role)
       : undefined;
   const readOnly = roleInfo?.standard ?? true;
-  const rows = matrix.state.status === 'ready' ? matrix.state.data : [];
+  const rows = matrix.state.status === 'ready' ? matrix.state.data.rows : [];
+  // Yalnız yöneticinin kendi eklediği kapalı tür için uyarı çıkar.
+  const closedAdded =
+    matrix.state.status === 'ready'
+      ? matrix.state.data.closed.filter((doctype) => !STARTING_DOCTYPES.includes(doctype))
+      : [];
 
   const scroller = useRef<HTMLDivElement>(null);
   const [scrolls, setScrolls] = useState(false);
@@ -189,6 +207,13 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
             <AdminResource state={matrix.state} retry={matrix.refresh}>
               {() => (
                 <div className="module-stack">
+                  {closedAdded.length > 0 && (
+                    <Alert
+                      role="status"
+                      type="info"
+                      message={fill(copy.doctypeClosed, { doctypes: closedAdded.join(', ') })}
+                    />
+                  )}
                   {scrolls && <p>{copy.matrixScrolls}</p>}
                   <div
                     ref={scroller}

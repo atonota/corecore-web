@@ -23,6 +23,9 @@ const CLOSED_ROLES = new Set([
   'Tenant Admin',
 ]);
 
+/** Types the server answers with 403 (`tenant_admin.grantable_type`). */
+const CLOSED_DOCTYPES = new Set(['Reseller Customer Link', 'User', 'DocType']);
+
 function row(role: string, permlevel: number, rights: string[]): Row {
   return {
     role,
@@ -88,6 +91,9 @@ export function adminHandlers({ guard, message, frappeError }: Helpers) {
       if (denied) return denied;
       const doctype = new URL(request.url).searchParams.get('doctype') ?? '';
       if (!doctype) return frappeError(417, 'ValidationError');
+      // The server closes some types to the tenant admin (`tenant_admin.grantable_type`).
+      if (CLOSED_DOCTYPES.has(doctype) || doctype.startsWith('PLT '))
+        return frappeError(403, 'PermissionError');
       const rows = state.permissions.get(doctype) ?? [];
       return message({ doctype, stored: state.permissions.has(doctype), rows });
     }),

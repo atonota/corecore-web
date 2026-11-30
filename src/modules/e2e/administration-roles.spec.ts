@@ -56,6 +56,9 @@ test('the role matrix saves a change after a before and after review', async ({ 
     if (request.url().includes('set_role_permission')) writes.push(request.method());
   });
   const matrix = await openMatrix(page);
+  // AJA-3608: sahte sunucu bu türe 403 verir. Yalnız bu tür gizlenir, uyarı çıkmaz.
+  await expect(matrix.getByRole('rowheader', { name: 'Reseller Customer Link' })).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
   const box = matrix.getByRole('checkbox', { name: 'Leave Application, düzey 0, Silme' });
   await expect(box).not.toBeChecked();
   await box.focus();
