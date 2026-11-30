@@ -314,6 +314,35 @@ test('Tab enables a single focus indicator and pointer input turns it off', asyn
   expect(await indicator()).toBe('none');
 });
 
+test('Safari Option+Tab alone shows one focus indicator; a click does not (AJA-3822)', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'webkit', 'Option+Tab is the Safari way to reach buttons');
+  const html = page.locator('html');
+  const trigger = page.getByRole('button', { name: 'İşlemler', exact: true });
+  const next = page.getByRole('button', { name: 'shortcut', exact: true });
+  const indicator = () => next.evaluate((element) => getComputedStyle(element, '::before').content);
+
+  // A click never turns the indicator on.
+  await trigger.click();
+  await page.keyboard.press('Escape');
+  await expect(html).not.toHaveAttribute('data-focus-mode', 'keyboard');
+  await trigger.focus();
+  await expect(html).not.toHaveAttribute('data-focus-mode', 'keyboard');
+
+  // No plain Tab first: Option+Tab alone must turn keyboard mode on.
+  await page.keyboard.press('Alt+Tab');
+  await expect(next).toBeFocused();
+  await expect(html).toHaveAttribute('data-focus-mode', 'keyboard');
+  await expect(next).toHaveCSS('outline-style', 'none');
+  expect(await indicator()).toBe('""');
+
+  await next.click();
+  await expect(html).not.toHaveAttribute('data-focus-mode', 'keyboard');
+  expect(await indicator()).toBe('none');
+});
+
 test('dropdown animation uses the shared motion and honors reduced motion', async ({ page }) => {
   const trigger = page.getByRole('button', { name: 'İşlemler' });
   const popup = page.locator('.atonota-dropdown-popup');
