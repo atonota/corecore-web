@@ -11,6 +11,8 @@
  * - `--check`: size budget gate (AJA-1570). Measures the initial load, the largest single chunk and the total
  *   from `dist/` (raw and gzip). Then measures the real transfer in the browser. Compares the results with
  *   `scripts/size-budget.json` (or `--limits`). Exits with code 1 if a limit is exceeded.
+ * - Every run also checks that each page opens (AJA-3891): no script error and a rendered `#root`.
+ *   Exits with code 1 if a page stays blank.
  * - `--static-only`: with `--check`, skips the browser; only the build output is measured.
  * - Without `--build`, `dist/` must be ready. If the folder contains `mockServiceWorker.js`, it is an e2e
  *   build; the script stops without measuring. So the wrong bundle is not measured after `npm run test:e2e`.
@@ -33,6 +35,7 @@ import { chromium } from '@playwright/test';
 import {
   computeBuildMetrics,
   evaluateBudget,
+  evaluatePageOpen,
   formatBudgetReport,
   kb,
   readBudgetFile,
@@ -247,6 +250,8 @@ async function measure(browser, path) {
   const cdp = await context.newCDPSession(page);
   await cdp.send('Network.enable');
   const requests = new Map();
+  const pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
   cdp.on('Network.responseReceived', (e) =>
     requests.set(e.requestId, { url: e.response.url, encoded: 0 }),
   );
@@ -256,6 +261,7 @@ async function measure(browser, path) {
   });
   await page.goto(base + appBase.replace(/\/$/, '') + path, { waitUntil: 'networkidle' });
   await page.waitForTimeout(500);
+  const rootChildren = await page.locator('#root > *').count();
   const rows = [...requests.values()]
     .filter((r) => r.url.startsWith(base))
     .map((r) => ({ name: r.url.slice(base.length), encoded: r.encoded }))
@@ -275,7 +281,7 @@ async function measure(browser, path) {
   for (const [k, v] of Object.entries(totals)) console.log(`${k.padEnd(10)} ${kb(v)} (${v} B)`);
   console.log(`TOPLAM     ${kb(total)}, ${rows.length} istek`);
   await context.close();
-  return bundleTotal;
+  return { bundleTotal, open: evaluatePageOpen({ path, pageErrors, rootChildren }) };
 }
 
 let exitCode = 0;
@@ -285,11 +291,22 @@ try {
   try {
     /** @type {Record<string, number>} */
     const transfer = {};
-    for (const path of paths) transfer[path] = await measure(browser, path);
+    const problems = [];
+    for (const path of paths) {
+      const measured = await measure(browser, path);
+      transfer[path] = measured.bundleTotal;
+      problems.push(...measured.open.problems);
+    }
     if (buildMetrics && budget) {
       const result = evaluateBudget(buildMetrics, transfer, budget.limits);
       console.log(formatBudgetReport(result));
       if (!result.ok) exitCode = 1;
+    }
+    if (problems.length > 0) {
+      console.error(`\nSayfa açılmadı:\n- ${problems.join('\n- ')}`);
+      exitCode = 1;
+    } else {
+      console.log('\nSayfa açıldı: betik hatası yok.');
     }
   } finally {
     await browser.close();
