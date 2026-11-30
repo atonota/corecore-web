@@ -59,6 +59,8 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
   const [role, setRole] = useState<string>();
   const [doctypes, setDoctypes] = useState<string[]>(STARTING_DOCTYPES);
   const [draftDoctype, setDraftDoctype] = useState('');
+  // Yöneticinin "Kayıt türü ekle" formuna yazdığı başlangıç türleri (AJA-3947).
+  const [askedStarting, setAskedStarting] = useState<string[]>([]);
   const [changes, setChanges] = useState<Map<ChangeKey, boolean>>(new Map());
   const [reviewing, setReviewing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -113,7 +115,13 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
   // Yalnız yöneticinin kendi eklediği kapalı ya da eksik tür için not çıkar.
   const added = (list: string[]) => list.filter((doctype) => !STARTING_DOCTYPES.includes(doctype));
   const closedAdded = matrix.state.status === 'ready' ? added(matrix.state.data.closed) : [];
-  const missingAdded = matrix.state.status === 'ready' ? added(matrix.state.data.missing) : [];
+  // Başlangıç listesindeki eksik tür sessizce gizlenir. Yönetici bu adı elle yazarsa not çıkar.
+  const missingAdded =
+    matrix.state.status === 'ready'
+      ? matrix.state.data.missing.filter(
+          (doctype) => !STARTING_DOCTYPES.includes(doctype) || askedStarting.includes(doctype),
+        )
+      : [];
 
   const scroller = useRef<HTMLDivElement>(null);
   const [scrolls, setScrolls] = useState(false);
@@ -292,6 +300,8 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
                         const doctype = draftDoctype.trim();
                         if (doctype && !doctypes.includes(doctype))
                           setDoctypes([...doctypes, doctype]);
+                        if (STARTING_DOCTYPES.includes(doctype) && !askedStarting.includes(doctype))
+                          setAskedStarting([...askedStarting, doctype]);
                         setDraftDoctype('');
                       }}
                     >
