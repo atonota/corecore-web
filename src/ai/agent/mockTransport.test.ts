@@ -6,9 +6,13 @@ import type { AgentRequest } from './types';
 
 /** Block types the mock server sends for a typed question. */
 function blockTypes(text: string): string[] {
-  const request: AgentRequest = { intent: 'send', message: { role: 'user', text }, history: [] };
+  const request: AgentRequest = {
+    intent: 'message',
+    message: { role: 'user', text },
+    history: [],
+  };
   return planEvents(request).flatMap((event) =>
-    event.type === 'ui' ? event.blocks.map((block) => block.type) : [],
+    event.type === 'ui' ? (event.blocks as { type: string }[]).map((block) => block.type) : [],
   );
 }
 
