@@ -304,11 +304,19 @@ export function createMockTransport({
     const queue = admit(request, received) ?? events(request, received, newId);
     const encoder = new TextEncoder();
     let index = 0;
+    // Bekleyen zamanlayıcıyı ve iptal dinleyicisini bırakır. Bekleyen iş yoksa boştur.
+    let release: (() => void) | undefined;
     const stream = new ReadableStream<Uint8Array>({
       pull(controller) {
         return new Promise<void>((resolve) => {
-          const timer = setTimeout(() => {
+          const settle = () => {
+            clearTimeout(timer);
             signal.removeEventListener('abort', stop);
+            release = undefined;
+            resolve();
+          };
+          const timer = setTimeout(() => {
+            settle();
             const next = queue[index];
             if (signal.aborted || next === undefined) {
               controller.close();
@@ -316,15 +324,18 @@ export function createMockTransport({
               index += 1;
               controller.enqueue(encoder.encode(encodeAgentEvent(next)));
             }
-            resolve();
           }, delayMs);
           const stop = () => {
-            clearTimeout(timer);
+            settle();
             controller.close();
-            resolve();
           };
           signal.addEventListener('abort', stop, { once: true });
+          release = settle;
         });
+      },
+      // Okur akışı bırakınca akış kapanır. Bekleyen zamanlayıcı kapanmış akışa dokunursa hata fırlatır.
+      cancel() {
+        release?.();
       },
     });
     return Promise.resolve(stream);
