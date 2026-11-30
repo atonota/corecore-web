@@ -286,7 +286,7 @@ describe('gömülü metin kapısı', () => {
   ])('metin içindeki izin ifadesi gömülü metni geçirmez (%s)', (source) => {
     const hits = findEmbeddedText(source, 'src/x/A.tsx');
     expect(hits).toContainEqual({ file: 'src/x/A.tsx', line: 1, text: 'Yeni metin' });
-    expect(hits.every((hit: { kind?: string }) => hit.kind !== 'comment')).toBe(true);
+    expect(hits.every((hit) => !('kind' in hit && hit.kind === 'comment'))).toBe(true);
   });
 
   it(
