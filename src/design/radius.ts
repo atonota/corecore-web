@@ -55,7 +55,7 @@ const RADIUS_VAR = new RegExp(`^var\\(--(?:[\\w-]*radius[\\w-]*|r-(?:${STEP_NAME
  * Köşe tokenı kabul edilir. Tokenın değerini ayrı test denetler.
  */
 export function radiusViolations(value: string): string[] {
-  const clean = value.replace(/!important/g, '').trim();
+  const clean = value.replace(/!important/gi, '').trim();
   return splitTopLevel(clean).filter((part) => {
     if (part === '0' || isCapsule(part)) return false;
     if (RADIUS_VAR.test(part)) return false;
@@ -68,10 +68,11 @@ export function radiusViolations(value: string): string[] {
  * Bir stil dosyasındaki izinsiz köşe bildirimlerini döndürür.
  * İki yazım taranır: `border-radius` ailesi ve köşe değişkeni tanımı.
  * Köşe değişkeninin adında `radius` geçer ya da ad `--r-` ile başlar. Örnek: `--foo-radius: 10px`.
+ * CSS özellik adı büyük ve küçük harfe duyarsızdır. Örnek: `BORDER-RADIUS: 10px` de taranır.
  */
 export function cssRadiusViolations(css: string): string[] {
   const clean = stripCssCommentsAndStrings(css);
-  const declaration = /(--[\w-]+|\bborder(?:-[a-z]+)*-radius)\s*:\s*([^;{}]+)/g;
+  const declaration = /(--[\w-]+|\bborder(?:-[a-z]+)*-radius)\s*:\s*([^;{}]+)/gi;
   return [...clean.matchAll(declaration)].flatMap((m) => {
     const name = m[1] ?? '';
     const value = (m[2] ?? '').trim();
@@ -113,9 +114,11 @@ function stripCssCommentsAndStrings(css: string): string {
  * Tırnak içindeki `/*` ve `//` yorum açmaz. Örnek: `accept: 'image/*'`, `'https://x'`.
  * Satır yorumundaki `/*` yorum açmaz.
  * Tek ve çift tırnaklı metin satır sonunda biter. Böylece JSX metnindeki kesme işareti kodu yutmaz.
+ * `inString` dizisi metnin içindeki konumları işaretler. Tırnağın kendisi metnin içinde sayılmaz.
  */
-function stripComments(source: string): string {
+function stripComments(source: string): { code: string; inString: boolean[] } {
   let out = '';
+  const inString: boolean[] = [];
   let quote = '';
   let i = 0;
   while (i < source.length) {
@@ -124,11 +127,14 @@ function stripComments(source: string): string {
     if (quote) {
       if (ch === '\\') {
         out += pair;
+        inString.push(...Array.from(pair, () => true));
         i += 2;
         continue;
       }
-      if (ch === quote || (ch === '\n' && quote !== '`')) quote = '';
+      const closes = ch === quote || (ch === '\n' && quote !== '`');
+      if (closes) quote = '';
       out += ch;
+      inString.push(!closes);
       i += 1;
     } else if (pair === '/*') {
       const end = source.indexOf('*/', i + 2);
@@ -139,16 +145,18 @@ function stripComments(source: string): string {
     } else {
       if (ch === "'" || ch === '"' || ch === '`') quote = ch;
       out += ch;
+      inString.push(false);
       i += 1;
     }
   }
-  return out;
+  return { code: out, inString };
 }
 
 /**
  * Bir TS ya da TSX kaynağındaki izinsiz satır içi köşe değerlerini döndürür.
  * Yalnız yazılı değer taranır: sayı ya da metin. Örnek: `style={{ borderRadius: 10 }}`.
  * Değer bir addan gelirse satır geçer. Adın değerini tema ve değişken testleri denetler.
+ * Yalnız nesne özelliği taranır. Metnin içindeki yazı özellik sayılmaz. Örnek: `const hint = "borderRadius: 10"`.
  */
 export function inlineRadiusViolations(source: string): string[] {
   const literal = String.raw`(-?\d+(?:\.\d+)?|(['"\`])[^'"\`\n]*\3)`;
@@ -157,9 +165,10 @@ export function inlineRadiusViolations(source: string): string[] {
   const property = new RegExp(String.raw`(\b${name}\b|'${name}'|"${name}")\s*:\s*${literal}`, 'g');
   const variable = new RegExp(String.raw`(['"]--(?:[\w-]*radius[\w-]*|r-[\w-]+)['"])\s*:\s*${literal}`, 'g');
   // Yorumlar taranmaz: blok yorumu ve satır yorumu.
-  const code = stripComments(source);
+  const { code, inString } = stripComments(source);
   return [property, variable].flatMap((pattern) =>
     [...code.matchAll(pattern)].flatMap((m) => {
+      if (inString[m.index]) return [];
       const raw = m[2] ?? '';
       const quoted = m[3] !== undefined;
       const text = quoted ? raw.slice(1, -1) : raw;
