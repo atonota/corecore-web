@@ -24,10 +24,15 @@ beforeEach(() => {
   );
 });
 
-function mockCompact(compact: boolean) {
-  window.matchMedia = (query: string) =>
-    ({
-      matches: compact,
+/**
+ * `compact` answers the phone query. With `width`, plain `(min-width: N px)` queries are answered
+ * from that screen width. Without `width` they answer like `compact`.
+ */
+function mockCompact(compact: boolean, width?: number) {
+  window.matchMedia = (query: string) => {
+    const min = /^\(min-width: (\d+)px\)$/.exec(query);
+    return {
+      matches: min && width !== undefined ? width >= Number(min[1]) : compact,
       media: query,
       onchange: null,
       addListener: () => undefined,
@@ -35,7 +40,8 @@ function mockCompact(compact: boolean) {
       addEventListener: () => undefined,
       removeEventListener: () => undefined,
       dispatchEvent: () => false,
-    }) as MediaQueryList;
+    } as MediaQueryList;
+  };
 }
 
 afterEach(() => {
@@ -293,7 +299,7 @@ describe('AppShell', () => {
   });
 
   it('yardımcı panel geniş ekranda sağ sütundur; tıklamayla açılır, Escape kapatır', async () => {
-    mockCompact(false);
+    mockCompact(false, 1440);
     renderShell();
     const user = userEvent.setup();
     const trigger = screen.getByRole('button', { name: 'Asistan' });
@@ -309,6 +315,29 @@ describe('AppShell', () => {
 
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('complementary', { name: 'Asistan' })).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
+  // AJA-4341: at 768 px the sidebar and the panel left only 48 px for the page.
+  it('yardımcı panel tablette sayfanın üstüne açılır, sayfa daralmaz; kapanınca odak döner', async () => {
+    mockCompact(false, 768);
+    renderShell();
+    const user = userEvent.setup();
+    const trigger = screen.getByRole('button', { name: 'Asistan' });
+    await user.click(trigger);
+    const panel = screen.getByRole('dialog', { name: 'Asistan' });
+    expect(panel).toHaveAttribute('aria-modal', 'true');
+    expect(panel).toHaveAttribute('data-mode', 'overlay');
+    expect(document.querySelector('.shell')).toHaveAttribute('data-assist-mode', 'overlay');
+    expect(screen.getByRole('main')).toHaveAttribute('inert');
+    expect(document.getElementById('shell-drawer')).toHaveAttribute('inert');
+    expect(within(panel).getByRole('button', { name: 'Asistanı kapat' })).toHaveFocus();
+    expect(document.body).not.toHaveAttribute('data-focus-dim');
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Asistan' })).not.toBeInTheDocument();
+    expect(screen.getByRole('main')).not.toHaveAttribute('inert');
+    expect(document.getElementById('shell-drawer')).not.toHaveAttribute('inert');
     expect(trigger).toHaveFocus();
   });
 

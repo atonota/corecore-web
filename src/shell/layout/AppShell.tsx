@@ -17,7 +17,13 @@ import { isDemoEnabled, isDemoPath } from '@/app/demo-mode';
 import { RESELLER_LINK_DOCTYPE } from '@/modules';
 
 import { type ShellAccess, ShellAccessContext } from '../access';
-import { ASSIST_PANEL_ID, AssistPanel, type AssistPanelApi, AssistPanelContext } from '../assist';
+import {
+  ASSIST_PANEL_ID,
+  AssistPanel,
+  type AssistPanelApi,
+  AssistPanelContext,
+  type AssistPanelMode,
+} from '../assist';
 import { FocusDimProvider } from '../focus-dim';
 import type { HelpApi, HelpTarget } from '../help/context';
 import { HelpContext, readSelfHelp, writeSelfHelp } from '../help/context';
@@ -46,7 +52,7 @@ import {
 import type { SidebarVariant } from '../sidebar/Sidebar';
 import { Sidebar } from '../sidebar/Sidebar';
 import type { CommandMode } from '../sidebar/CommandBox';
-import { helpDockQuery, shellCssVars } from '../tokens';
+import { assistDockQuery, helpDockQuery, shellCssVars } from '../tokens';
 import type { AccountKind, ShellCredit, ShellWorkspaceData } from '../view-data';
 import { useViewData } from '../view-data';
 import { workspaceText } from '../workspaceMessages';
@@ -292,8 +298,12 @@ export function AppShell({ children, assistant }: AppShellProps) {
   const assistPanelRef = useRef<HTMLDivElement>(null);
   const assistCloseRef = useRef<HTMLButtonElement>(null);
   const assistReturnFocus = useRef(false);
-  // On phones the panel is a full-height dialog. The rest of the shell becomes non-interactive.
-  const assistModal = isDrawer && assistOpen;
+  // On wide screens the panel is a column beside the page only if the page stays readable (AJA-4341).
+  // Otherwise the panel opens on top of the page. On phones it is a full-height dialog.
+  // In both dialog modes the rest of the shell becomes non-interactive.
+  const assistFits = useMedia(assistDockQuery(variant === 'rail'));
+  const assistMode: AssistPanelMode = isDrawer ? 'sheet' : assistFits ? 'dock' : 'overlay';
+  const assistModal = assistOpen && assistMode !== 'dock';
   const shellRef = useRef<HTMLDivElement>(null);
   // The phone panel does not cover the sample data note. The note sits outside and above the shell.
   // The note's visible height is the shell's top edge on screen. Without a note the value is 0.
@@ -435,8 +445,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
     for (const el of [mainRef.current, topRef.current, barRef.current]) {
       el?.toggleAttribute('inert', modalOpen || assistModal || helpModal);
     }
-    if (isDrawer) drawer?.toggleAttribute('inert', assistModal || helpModal);
-    else drawer?.toggleAttribute('inert', helpModal);
+    drawer?.toggleAttribute('inert', assistModal || helpModal);
     helpTab.current?.toggleAttribute('inert', modalOpen || assistModal || helpModal);
     if (!assistOpen && assistReturnFocus.current) {
       assistReturnFocus.current = false;
@@ -536,6 +545,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
             data-layout={isDrawer ? 'compact' : 'wide'}
             data-variant={variant}
             data-assist={assistOpen ? 'open' : 'closed'}
+            data-assist-mode={assistMode}
             data-help={helpOpen ? helpMode : 'closed'}
           >
             <header ref={topRef} className="shell-identity" aria-label={workspaceText.identity}>
@@ -635,7 +645,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
             </main>
             <AssistPanel
               open={assistOpen}
-              compact={isDrawer}
+              mode={assistMode}
               onClose={closeAssist}
               panelRef={assistPanelRef}
               closeRef={assistCloseRef}

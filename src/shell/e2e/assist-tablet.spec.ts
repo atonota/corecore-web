@@ -1,0 +1,151 @@
+import AxeBuilder from '@axe-core/playwright';
+import type { Page } from '@playwright/test';
+
+import { expect, test } from '../../../tests/setup/playwright-fixtures';
+
+/**
+ * AJA-4341: on a tablet the assist panel must not squeeze the page.
+ * The panel needs 416 px and the sidebar 288 px. At 768 px only 48 px stayed for the page.
+ * Rule: the page keeps its width when the panel cannot fit beside a readable column.
+ * Then the panel opens on top of the page as a dialog.
+ */
+const SHOTS = process.env['ASSIST_SHOT_DIR'];
+const READABLE = 600;
+
+const SCREENS = [
+  { name: 'ana sayfa', path: '/' },
+  { name: 'liste', path: '/hr' },
+  { name: 'kayıt formu', path: '/ornek/örnek-kayıt/ORNEK-0003' },
+] as const;
+
+const SIZES = [
+  { width: 768, height: 1024 },
+  { width: 1024, height: 768 },
+  { width: 1366, height: 800 },
+] as const;
+
+async function settle(page: Page) {
+  await page.evaluate(async () => {
+    await Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => Number.isFinite(animation.effect?.getComputedTiming().endTime))
+        .map((animation) => animation.finished.catch(() => undefined)),
+    );
+  });
+}
+
+const mainWidth = async (page: Page) => (await page.locator('#main').boundingBox())?.width ?? 0;
+
+/** Lines of the page title. A title broken letter by letter has more lines than words. */
+async function titleFits(page: Page) {
+  const title = page.locator('#main h1').first();
+  await expect(title).toBeVisible();
+  return title.evaluate((el) => {
+    const words = (el.textContent ?? '').trim().split(/\s+/).filter(Boolean).length;
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const lines = new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+    return { words, lines, fits: el.scrollWidth <= el.clientWidth + 1 };
+  });
+}
+
+test.describe('tablette asistan paneli içeriği ezmez (AJA-4341)', () => {
+  for (const screen of SCREENS) {
+    for (const size of SIZES) {
+      test(`${screen.name}, ${size.width} px`, async ({ page }) => {
+        await page.setViewportSize(size);
+        await page.goto(screen.path);
+        await expect(page.locator('.shell')).toHaveAttribute('data-layout', 'wide');
+        const trigger = page.getByRole('button', { name: 'Asistan', exact: true });
+        await expect(trigger).toBeVisible();
+        await settle(page);
+        const closed = await mainWidth(page);
+
+        await trigger.click();
+        const panel = page.locator('#shell-assist');
+        await expect(panel).toBeVisible();
+        await expect(panel.getByRole('button', { name: 'Asistanı kapat' })).toBeFocused();
+        await settle(page);
+
+        // The page column keeps a readable width. It never gets narrower than it was or than 600 px.
+        const open = await mainWidth(page);
+        expect(open).toBeGreaterThanOrEqual(Math.min(closed, READABLE) - 1);
+        const title = await titleFits(page);
+        expect(title.fits).toBe(true);
+        expect(title.lines).toBeLessThanOrEqual(title.words);
+
+        // The panel stays fully on screen. The page does not scroll sideways.
+        const box = await panel.boundingBox();
+        expect(box).not.toBeNull();
+        if (box) {
+          expect(Math.round(box.x + box.width)).toBe(size.width);
+          expect(box.x).toBeGreaterThanOrEqual(0);
+        }
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        );
+        expect(overflow).toBeLessThanOrEqual(0);
+
+        // When the panel covers the page, it is a dialog. The page under it takes no input.
+        const covers = !!box && box.x < open - 1 && size.width < 1304;
+        if (covers) {
+          await expect(page.getByRole('dialog', { name: 'Asistan' })).toBeVisible();
+          await expect(page.locator('#main')).toHaveAttribute('inert', '');
+        }
+
+        if (size.width === 768) {
+          const axe = await new AxeBuilder({ page })
+            .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+            .analyze();
+          expect(axe.violations).toEqual([]);
+        }
+
+        // Escape closes the panel. Focus goes back to the button that opened it.
+        await page.keyboard.press('Escape');
+        await expect(panel).toBeHidden();
+        await expect(trigger).toBeFocused();
+        await expect(page.locator('#main')).not.toHaveAttribute('inert', '');
+        await settle(page);
+        expect(await mainWidth(page)).toBeGreaterThanOrEqual(closed - 1);
+      });
+    }
+  }
+
+  test('kapatma düğmesi ve dokunma odağı korur, 768 px', async ({ page }) => {
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await page.goto('/');
+    const trigger = page.getByRole('button', { name: 'Asistan', exact: true });
+    await trigger.focus();
+    await page.keyboard.press('Enter');
+    const close = page.getByRole('button', { name: 'Asistanı kapat' });
+    await expect(close).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#shell-assist')).toBeHidden();
+    await expect(trigger).toBeFocused();
+    // Pointer: open with a click, close with the close button.
+    await trigger.click();
+    await close.click();
+    await expect(page.locator('#shell-assist')).toBeHidden();
+    await expect(trigger).toBeFocused();
+  });
+
+  test('görüntü: 320 ve 1366 px', async ({ page }) => {
+    test.skip(!SHOTS, 'ASSIST_SHOT_DIR yok');
+    const browser = page.context().browser()?.browserType().name() ?? 'tarayici';
+    for (const size of [
+      { width: 320, height: 568 },
+      { width: 768, height: 1024 },
+      { width: 1366, height: 800 },
+    ]) {
+      await page.setViewportSize(size);
+      await page.goto('/');
+      await page.getByRole('button', { name: 'Asistan', exact: true }).click();
+      await expect(page.locator('#shell-assist')).toBeVisible();
+      await settle(page);
+      await page.screenshot({
+        path: `${SHOTS}/AJA-4341-asistan-anasayfa-${size.width}-${browser}.png`,
+      });
+    }
+  });
+});
