@@ -71,7 +71,8 @@ export function radiusViolations(value: string): string[] {
  * CSS özellik adı büyük ve küçük harfe duyarsızdır. Örnek: `BORDER-RADIUS: 10px` de taranır.
  */
 export function cssRadiusViolations(css: string): string[] {
-  const clean = stripCssCommentsAndStrings(css);
+  // `@supports (border-radius: 5px)` gibi koşullardaki parantez bildirim değildir. Koşul `{` ya da `;` ile biter.
+  const clean = stripCssCommentsAndStrings(css).replace(/@[\w-]+[^{};]*/g, ' ');
   const declaration = /(--[\w-]+|\bborder(?:-[a-z]+)*-radius)\s*:\s*([^;{}]+)/gi;
   return [...clean.matchAll(declaration)].flatMap((m) => {
     const name = m[1] ?? '';

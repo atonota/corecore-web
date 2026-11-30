@@ -504,6 +504,36 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
     }
   });
 
+  it('köşeli parantezle yazılan sabit anahtar da denetlenir', () => {
+    const bad = (src: string) => inlineRadiusViolations(src, 'x.tsx').length;
+    expect(bad("const s = { ['borderRadius']: 10 };")).toBe(1);
+    expect(bad('const s = { [`borderRadius`]: 10 };')).toBe(1);
+    expect(bad("const s = { ['border' + 'Radius']: 10 };")).toBe(1);
+    expect(bad("const s = { ['borderTopLeftRadius']: 10 };")).toBe(1);
+    expect(bad("const s = { ['border-radius']: 10 };")).toBe(1);
+    expect(bad("const s = { 'border-radius': 10 };")).toBe(1);
+    expect(bad("const s = { ['--foo-radius']: '10px' };")).toBe(1);
+    expect(bad('<div style={{ [`border${"Radius"}`]: 10 }} />')).toBe(1);
+    expect(bad("const s = { ['borderRadius']: 5, ['border' + 'Radius']: 9 };")).toBe(0);
+    // Anahtar hesaplanamıyorsa köşe sayılmaz.
+    expect(bad('const s = { [key]: 10 };')).toBe(0);
+    expect(bad("const s = { ['color']: 10 };")).toBe(0);
+  });
+
+  it('CSS koşul parantezindeki köşe bildirimi ihlal sayılmaz, içerideki sayılır', () => {
+    expect(cssRadiusViolations('@supports (border-radius: 5px) { .card { border-radius: 21px; } }')).toEqual([]);
+    expect(cssRadiusViolations('@supports (border-radius: 10px) { .card { border-radius: 10px; } }')).toEqual([
+      'border-radius: 10px',
+    ]);
+    expect(cssRadiusViolations('@media (min-width: 40px) { .a { border-radius: 10px } }')).toEqual([
+      'border-radius: 10px',
+    ]);
+    expect(cssRadiusViolations('@container card (min-width: 20px) { .a { --foo-radius: 5px } }')).toEqual([]);
+    expect(
+      cssRadiusViolations('@supports not (border-radius: 6px) { .a { border-radius: 6px } }'),
+    ).toEqual(['border-radius: 6px']);
+  });
+
   it('TypeScript içinde üretilen tasarım CSS\'i köşe denetiminden geçer', () => {
     const css = buildDesignCss();
     // Denetim boş metinde de geçer. Bu yüzden köşe bildirimlerinin varlığı ayrıca sayılır.

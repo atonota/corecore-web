@@ -7,13 +7,27 @@ import ts from 'typescript';
 import { isLadderRadius, radiusViolations } from './radius.ts';
 
 const BORDER_NAME = /^border\w*Radius\w*$/;
+/** CSS yazımı. Örnek: `border-top-left-radius`. Tırnaklı ya da hesaplanan anahtarda görülür. */
+const BORDER_KEBAB = /^border(?:-[a-z]+)*-radius$/i;
 const VARIABLE_NAME = /^--(?:[\w-]*radius[\w-]*|r-[\w-]+)$/;
 
-/** Özellik adının yazıldığı hâli ile adın kendisini döndürür. Hesaplanan ad taranmaz. */
+function isRadiusKey(text: string): boolean {
+  return BORDER_NAME.test(text) || BORDER_KEBAB.test(text) || VARIABLE_NAME.test(text);
+}
+
+/**
+ * Özellik adının yazıldığı hâli ile adın kendisini döndürür.
+ * Köşeli parantez içindeki sabit anahtar da çözülür. Örnek: `['borderRadius']`, `` [`border${'Radius'}`] ``.
+ * Hesaplanamayan anahtar taranmaz.
+ */
 function propertyName(name: ts.PropertyName): string | undefined {
   if (ts.isIdentifier(name)) return BORDER_NAME.test(name.text) ? name.text : undefined;
   if (ts.isStringLiteral(name) || ts.isNoSubstitutionTemplateLiteral(name)) {
-    return BORDER_NAME.test(name.text) || VARIABLE_NAME.test(name.text) ? name.text : undefined;
+    return isRadiusKey(name.text) ? name.text : undefined;
+  }
+  if (ts.isComputedPropertyName(name)) {
+    const key = constantValue(name.expression);
+    return typeof key === 'string' && isRadiusKey(key) ? key : undefined;
   }
   return undefined;
 }
