@@ -98,6 +98,60 @@ async function readRoleProfiles(
   return { roleProfiles: strings(result['role_profiles']), roles: strings(result['roles']) };
 }
 
+/** The server refuses these roles in a profile (`user_admin.PROTECTED_ROLES`). */
+const PROTECTED_ROLES = ['Administrator', 'System Manager'];
+
+/** The roles of a profile. `undefined` when the server hides the role table or the profile. */
+async function readProfileRoles(
+  api: ApiClient,
+  name: string,
+  signal: AbortSignal | undefined,
+): Promise<{ name: string; roles: string[] | undefined }> {
+  const path = `/api/resource/${encodeURIComponent('Role Profile')}/${encodeURIComponent(name)}`;
+  let body: unknown;
+  try {
+    body = await request(api, 'GET', path, signal);
+  } catch (error) {
+    if (error instanceof ApiError && error.kind === 'forbidden') return { name, roles: undefined };
+    throw error;
+  }
+  const data = envelope(body, 'data');
+  if (!isRecord(data)) return invalid();
+  return { name, roles: childValues(data['roles'], 'role') };
+}
+
+/** The roles of this list that open the desk. The server answers page by page. */
+async function deskRoles(
+  api: ApiClient,
+  roles: string[],
+  signal: AbortSignal | undefined,
+): Promise<string[]> {
+  if (roles.length === 0) return [];
+  const found: string[] = [];
+  for (let start = 0; ; start += 100) {
+    const page = await api.listDocuments(
+      'Role',
+      {
+        fields: ['name', 'desk_access'],
+        filters: [
+          ['name', 'in', roles],
+          ['desk_access', '=', 1],
+        ],
+        orderBy: 'name asc',
+        start,
+        limit: 100,
+      },
+      signal ? { signal } : {},
+    );
+    for (const row of page.data) {
+      if (!isRecord(row)) return invalid();
+      // A server that does not filter still gives the field. A role without desk access stays open.
+      if (row['desk_access'] === 1 || row['desk_access'] === true) found.push(text(row['name']));
+    }
+    if (!page.hasNextPage) return found;
+  }
+}
+
 export function createUserAdminClient(api: ApiClient): UserAdminClient {
   return {
     async listUsers({ start }, { signal } = {}) {
@@ -127,12 +181,21 @@ export function createUserAdminClient(api: ApiClient): UserAdminClient {
     },
 
     async listRoleProfiles({ signal } = {}) {
+      // AJA-3611: the list shows only the profiles the server lets this account give.
+      // `set_user_role_profiles` refuses a profile with a protected role or a desk role.
+      // The screen reads the same facts from the server and follows its decision.
       const page = await api.listDocuments(
         'Role Profile',
         { fields: ['name'], orderBy: 'name asc', start: 0, limit: 100 },
         signal ? { signal } : {},
       );
-      return page.data.map((row) => (isRecord(row) ? text(row['name']) : invalid()));
+      const names = page.data.map((row) => (isRecord(row) ? text(row['name']) : invalid()));
+      const profiles = await Promise.all(names.map((name) => readProfileRoles(api, name, signal)));
+      const asked = [...new Set(profiles.flatMap((profile) => profile.roles ?? []))].sort();
+      const closed = new Set([...PROTECTED_ROLES, ...(await deskRoles(api, asked, signal))]);
+      return profiles
+        .filter(({ roles }) => roles !== undefined && !roles.some((role) => closed.has(role)))
+        .map(({ name }) => name);
     },
 
     async getRoleProfile(name, { signal } = {}) {
