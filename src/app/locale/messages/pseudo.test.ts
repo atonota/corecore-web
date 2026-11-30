@@ -91,6 +91,22 @@ describe('test 2: embedded text is caught in the pseudo locale', () => {
     expect(findEmbeddedText([`Total: ${pseudo}`])).toEqual([`Total: ${pseudo}`]);
   });
 
+  it('text between two pseudo messages fails', () => {
+    expect(findEmbeddedText(['⟦À one⟧ Save ⟦Ɓ one⟧'])).toEqual(['⟦À one⟧ Save ⟦Ɓ one⟧']);
+  });
+
+  it('text made only of pseudo messages passes', () => {
+    const one = pseudoMessage('Source', 'ltr');
+    const two = pseudoMessage('Save', 'rtl');
+    expect(findEmbeddedText([`${one} ${two}`, `${one} · 12 ${two}`, `⟦Šàṽé ⟦Ŕéþöŕţ⟧ one⟧`])).toEqual(
+      [],
+    );
+  });
+
+  it('an unclosed marker fails', () => {
+    expect(findEmbeddedText(['⟦À one', 'À one⟧'])).toEqual(['⟦À one', 'À one⟧']);
+  });
+
   it('text without letters is not a message', () => {
     expect(findEmbeddedText(['', '   ', '12', '·', '1,234.50', '—'])).toEqual([]);
   });
