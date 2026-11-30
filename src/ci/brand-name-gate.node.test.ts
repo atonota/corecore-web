@@ -7,7 +7,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-// @ts-expect-error The gate is a plain ES module without type declarations.
 import { checkFiles, findOldNames } from '../../scripts/brand-name-gate.mjs';
 
 const ROOT = join(import.meta.dirname, '..', '..');
@@ -48,6 +47,6 @@ describe('brand name gate', () => {
       ['AGENTS.md', 'README.md', 'package.json'].map((file) => [file, read(file)]),
     );
     expect(checkFiles(files)).toEqual([]);
-    expect(JSON.parse(files['package.json']).name).toBe(`${OLD.toLowerCase()}-web`);
+    expect(JSON.parse(files['package.json'] ?? '{}').name).toBe(`${OLD.toLowerCase()}-web`);
   });
 });
