@@ -1,10 +1,12 @@
 import { Sparkle } from '@phosphor-icons/react';
 import { Tooltip } from 'antd';
-import { Fragment, useCallback, useEffect, useId, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 
+import { useLanguage } from '@/app/locale';
+
 import type { QuickAction } from '../nav';
-import { groupNavigation } from '../nav';
+import { groupNavigation, localizeNav } from '../nav';
 import { isPathActive } from '../navMatch';
 import { t } from '../messages';
 import { routes } from '../paths';
@@ -28,15 +30,15 @@ export interface SidebarProps {
   onVariantChange: (v: SidebarVariant) => void;
   nav: NavEntry[];
   agents: Agent[];
-  /** Çalışma alanları. Yoksa yalnız logo görünür. */
+  /** Workspaces. If absent, only the logo is shown. */
   workspaces?: ShellWorkspaceData | undefined;
-  /** Komut alanının hızlı eylemleri. Boşsa bölüm çizilmez. */
+  /** Quick actions of the command box. If empty, the section is not rendered. */
   quickActions?: readonly QuickAction[];
-  /** AI kredisi. Yoksa sayaç çizilmez. */
+  /** AI credit. If absent, the meter is not rendered. */
   credit?: ShellCredit | null;
-  /** Telefon kabuğu. Flyout öğenin altında açılır. */
+  /** Phone shell. The flyout opens below the item. */
   compact?: boolean;
-  /** Bir sayfaya gidilince çağrılır. Telefonda çekmeceyi kapatır. */
+  /** Called on navigating to a page. On phones it closes the drawer. */
   onNavigate?: (() => void) | undefined;
   /** Live work is grouped by task. The isolated legacy demo retains its flyouts. */
   grouped?: boolean;
@@ -54,7 +56,7 @@ const COMMAND_ID = 'command';
 export function Sidebar({
   variant,
   onVariantChange,
-  nav,
+  nav: sourceNav,
   agents,
   workspaces,
   quickActions = [],
@@ -66,6 +68,9 @@ export function Sidebar({
   onCommandModeChange,
 }: SidebarProps) {
   const rail = variant === 'rail' && !compact;
+  // The menu follows the account's language (AJA-3611). The page text does the same.
+  const language = useLanguage();
+  const nav = useMemo(() => localizeNav(sourceNav, language), [sourceNav, language]);
   const [open, setOpen] = useState<OpenState | null>(null);
   const openTimer = useRef<number | undefined>(undefined);
   const closeTimer = useRef<number | undefined>(undefined);
@@ -83,7 +88,7 @@ export function Sidebar({
 
   useEffect(() => clearTimers, []);
 
-  // Sayfa değişince açık flyout kapanır.
+  // An open flyout closes when the page changes.
   const [prevPath, setPrevPath] = useState(location.pathname);
   if (prevPath !== location.pathname) {
     setPrevPath(location.pathname);
@@ -128,7 +133,7 @@ export function Sidebar({
     onNavigate?.();
   }, [close, onNavigate]);
 
-  // Dış tıklama açık flyout'u kapatır.
+  // An outside click closes the open flyout.
   useEffect(() => {
     if (!open) return undefined;
     const onDown = (e: PointerEvent) => {
@@ -143,7 +148,7 @@ export function Sidebar({
 
   const isActive = (to: string) => isPathActive(to, location.pathname);
 
-  // Üst düzey öğeler arasında yukarı ve aşağı ok tuşları gezinir.
+  // Up and down arrow keys move between top-level items.
   const onNavKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     const target = e.target as HTMLElement;
@@ -350,7 +355,7 @@ export function Sidebar({
             </ul>
           )}
           {grouped ? (
-            groupNavigation(nav).map((section) => (
+            groupNavigation(nav, language).map((section) => (
               <Fragment key={section.id}>
                 <h2 id={`${baseId}-${section.id}`} className={rail ? 'shell-vh' : 'shell-sec'}>
                   {section.label}
@@ -368,7 +373,7 @@ export function Sidebar({
               </ul>
             </>
           )}
-          {/* Ajan verisi yoksa bölüm gizlidir. Uydurma ajan gösterilmez. */}
+          {/* Without agent data the section is hidden. No made-up agents are shown. */}
           {agents.length > 0 && (
             <>
               {!rail && <h2 className="shell-sec">{t.nav.sectionAgents}</h2>}

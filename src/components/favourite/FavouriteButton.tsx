@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { ApiError, userMessage, type ApiErrorKind } from '@/api';
 import type { FavouriteClient } from '@/api/favourite-client';
-import { useLanguage } from '@/app/locale/LanguageProvider';
+import { useLanguage } from '@/app/locale/language-context';
 
 import { FAVOURITE_MESSAGES } from './messages';
 

@@ -5,32 +5,36 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@ant-design/x', () => import('../testing/antdXMock'));
 
+import { LanguageProvider } from '@/app/locale';
+
 import { FocusDimProvider } from '../focus-dim';
 import { routeNav } from '../nav';
 import type { Agent } from '../sampleData';
 import { sampleAgents, sampleNav, sampleWorkspaces } from '../sampleData';
 import { Sidebar } from './Sidebar';
 
-/** Deneme menüsü: rota bağlantıları ve örnek gruplar. Canlı menü örnek grup göstermez. */
+/** Demo menu: route links and sample groups. The live menu shows no sample groups. */
 const demoNav = [...routeNav, ...sampleNav];
-/** Deneme sayfasının örnek çalışma alanları. Canlı panel bunları göstermez. */
+/** Sample workspaces of the demo page. The live panel does not show them. */
 const demoWorkspaces = { items: sampleWorkspaces, current: 'a' };
 
 function setup(variant: 'solid' | 'rail' = 'solid', agents: Agent[] = sampleAgents) {
   const onVariantChange = vi.fn();
   const user = userEvent.setup();
   render(
-    <MemoryRouter initialEntries={['/']}>
-      <FocusDimProvider>
-        <Sidebar
-          variant={variant}
-          onVariantChange={onVariantChange}
-          nav={demoNav}
-          agents={agents}
-          workspaces={demoWorkspaces}
-        />
-      </FocusDimProvider>
-    </MemoryRouter>,
+    <LanguageProvider initialLanguage="tr">
+      <MemoryRouter initialEntries={['/']}>
+        <FocusDimProvider>
+          <Sidebar
+            variant={variant}
+            onVariantChange={onVariantChange}
+            nav={demoNav}
+            agents={agents}
+            workspaces={demoWorkspaces}
+          />
+        </FocusDimProvider>
+      </MemoryRouter>
+    </LanguageProvider>,
   );
   return { user, onVariantChange };
 }

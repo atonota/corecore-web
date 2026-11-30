@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 
 import { FALLBACK_LANGUAGE, type AppLanguage } from '../language';
-import { useLanguage } from '../LanguageProvider';
+import { useLanguage } from '../language-context';
 import { localeBundle } from '../locale-map';
 
 import { enGB, type MessageKey } from './en-GB';
