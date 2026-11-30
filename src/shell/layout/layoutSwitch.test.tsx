@@ -8,6 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@ant-design/x', () => import('../testing/antdXMock'));
 
+import { LanguageProvider } from '@/app/locale';
+
 import { FocusDimProvider } from '../focus-dim';
 import { routeNav } from '../nav';
 import { sampleNav, sampleWorkspaces } from '../sampleData';
@@ -92,14 +94,17 @@ afterEach(() => {
 
 function renderShell() {
   render(
-    <MemoryRouter>
-      <AppShell>
-        <label>
-          Not
-          <input defaultValue="" />
-        </label>
-      </AppShell>
-    </MemoryRouter>,
+    // The menu follows the account's language (AJA-3611). These tests read the Turkish menu.
+    <LanguageProvider initialLanguage="tr">
+      <MemoryRouter>
+        <AppShell>
+          <label>
+            Not
+            <input defaultValue="" />
+          </label>
+        </AppShell>
+      </MemoryRouter>
+    </LanguageProvider>,
   );
   return {
     shell: () => document.body.querySelector('.shell'),
