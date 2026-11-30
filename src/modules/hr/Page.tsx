@@ -1,9 +1,11 @@
 import { Alert, Button, Checkbox } from 'antd';
 import { useCallback, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { leaveCommand, object, parseLeave, parseLeaveList, text, type Leave } from '../contracts';
 import { useMutation, useRead } from '../data';
 import { useCopy } from '../messages';
 import { useModule } from '../context';
+import { LEAVE_PATHS } from '../registry';
 import { DateValue, ModuleFrame, Pager, ResourceView } from '../shared';
 function LeaveReview({
   name,
@@ -115,6 +117,7 @@ export default function LeavePage() {
   const copy = useCopy();
   const [start, setStart] = useState(0);
   const [selected, setSelected] = useState<string>();
+  const navigate = useNavigate();
   const list = env?.client?.listLeaveApplications;
   const load = useCallback(
     async (signal: AbortSignal) =>
@@ -130,7 +133,12 @@ export default function LeavePage() {
   return (
     <ModuleFrame title={copy.hr}>
       <div className="module-stack">
-        <Button onClick={read.refresh}>{copy.refresh}</Button>
+        <div className="module-actions">
+          <Button type="primary" onClick={() => navigate(LEAVE_PATHS.create)}>
+            {copy.newRequest}
+          </Button>
+          <Button onClick={read.refresh}>{copy.refresh}</Button>
+        </div>
         <ResourceView state={read.state} retry={read.refresh}>
           {(records) => (
             <>

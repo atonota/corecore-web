@@ -277,6 +277,26 @@ export const sampleLeaves: LeaveApplication[] = [
 ];
 
 /**
+ * Defaults of the new leave request form (`get_leave_request_context`). The person is the sample user.
+ * There are two leave types, so the server does not choose a type.
+ */
+export const sampleLeaveRequestContext = {
+  employee: 'ORNEK-CALISAN-01',
+  employee_name: 'Örnek Kişi',
+  leave_type: null,
+  leave_balance: 14,
+  sources: {
+    employee: 'Employee',
+    employee_name: 'Employee',
+    leave_type: null,
+    leave_balance: 'Leave Ledger Entry',
+  },
+} as const;
+
+/** Leave types the form lists. */
+export const sampleLeaveTypes: readonly string[] = ['Örnek Mazeret İzni', 'Örnek Yıllık İzin'];
+
+/**
  * The second open application of the "ana-sayfa-iki-bekleyen" scenario.
  * It is not in the default list, so the row count of other tests does not change.
  */

@@ -13,7 +13,7 @@ describe('task navigation groups', () => {
       'İnsan kaynakları',
       'Yönetim',
     ]);
-    expect(sections[1]?.children.map((link) => link.to)).toEqual(['/hr']);
+    expect(sections[1]?.children.map((link) => link.to)).toEqual(['/hr', '/hr/new']);
   });
 
   it('names the headings and the links in the language of the account (AJA-3611)', () => {
@@ -23,7 +23,10 @@ describe('task navigation groups', () => {
       'Human resources',
       'Administration',
     ]);
-    expect(sections[1]?.children.map((link) => link.label)).toEqual(['Leave requests']);
+    expect(sections[1]?.children.map((link) => link.label)).toEqual([
+      'Leave requests',
+      'New leave request',
+    ]);
     expect(sections[0]?.children.map((link) => link.label)).toContain('Home');
   });
 
@@ -42,7 +45,10 @@ describe('task navigation groups', () => {
     const entries = buildShellNav(groups, new Set(['Leave Application', 'Employee']));
     const result = groupNavigation([...entries, ...entries]).flatMap((group) => group.children);
     expect(result.map((link) => link.to)).toHaveLength(new Set(result.map((link) => link.to)).size);
-    expect(result.filter((link) => link.requires?.includes('Leave Application'))).toHaveLength(1);
+    // The generic list goes; the dedicated list and the new request form stay (AJA-4346).
+    expect(
+      result.filter((link) => link.requires?.includes('Leave Application')).map((link) => link.to),
+    ).toEqual(['/hr', '/hr/new']);
     expect(result.some((link) => link.requires?.includes('Employee'))).toBe(true);
   });
 

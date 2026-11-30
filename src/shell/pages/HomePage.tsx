@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 
 import type { HomeSummary, PendingApproval } from '@/api';
 import { useFormat } from '@/app/locale';
+import { LEAVE_PATHS } from '@/modules/registry';
 
 import type { HeaderState } from '../header/PageHeader';
 import { PageHeader } from '../header/PageHeader';
@@ -17,11 +18,8 @@ import { formatMoment, pendingMeta, pendingWho, problemText, recentText } from '
 const m = t.home;
 const noop = () => undefined;
 
-/**
- * Address of the "New leave request" button: the human resources module (`src/modules/registry.ts`, `hr`).
- * There is no leave request form yet. The button opens the leave page.
- */
-const NEW_LEAVE_PATH = '/hr';
+/** Address of the "New leave request" button: the leave request form (`src/modules/registry.ts`). */
+const NEW_LEAVE_PATH = LEAVE_PATHS.create;
 
 type Load =
   | { kind: 'unconnected' }
