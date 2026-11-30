@@ -1911,6 +1911,12 @@ html:has(.shell[data-layout='compact']) {
   right: var(--shell-assist-w);
 }
 
+/* Tablette panel sayfanın üstüne iletişim kutusu olarak açılır (AJA-4341). Kulakçık zaten
+   etkileşim almaz (`inert`). Panelin üstüne binmesin diye panel açıkken görünmez. */
+.shell[data-layout='wide'][data-assist='open'][data-assist-mode='overlay'] .shell-help-tab {
+  visibility: hidden;
+}
+
 .shell-help {
   display: flex;
   flex-direction: column;
