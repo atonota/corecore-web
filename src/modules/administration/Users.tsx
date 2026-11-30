@@ -281,7 +281,12 @@ function InviteForm({ admin, close }: { admin: UserAdminClient; close: () => voi
               type="error"
               role="alert"
               message={
-                send.state.error === 'conflict' ? text.inviteChanged : copy[send.state.error]
+                // The preview passed, then identity-sync stopped (503, AJA-3680).
+                send.state.code === SERVICE_DOWN
+                  ? text.inviteUnavailable
+                  : send.state.error === 'conflict'
+                    ? text.inviteChanged
+                    : copy[send.state.error]
               }
             />
           )}

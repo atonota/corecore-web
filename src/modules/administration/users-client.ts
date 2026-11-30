@@ -184,12 +184,17 @@ export function createUserAdminClient(api: ApiClient): UserAdminClient {
       // AJA-3611: the list shows only the profiles the server lets this account give.
       // `set_user_role_profiles` refuses a profile with a protected role or a desk role.
       // The screen reads the same facts from the server and follows its decision.
-      const page = await api.listDocuments(
-        'Role Profile',
-        { fields: ['name'], orderBy: 'name asc', start: 0, limit: 100 },
-        signal ? { signal } : {},
-      );
-      const names = page.data.map((row) => (isRecord(row) ? text(row['name']) : invalid()));
+      // The server answers page by page (AJA-3680). Every page is read.
+      const names: string[] = [];
+      for (let start = 0; ; start += 100) {
+        const page = await api.listDocuments(
+          'Role Profile',
+          { fields: ['name'], orderBy: 'name asc', start, limit: 100 },
+          signal ? { signal } : {},
+        );
+        for (const row of page.data) names.push(isRecord(row) ? text(row['name']) : invalid());
+        if (!page.hasNextPage) break;
+      }
       const profiles = await Promise.all(names.map((name) => readProfileRoles(api, name, signal)));
       const asked = [...new Set(profiles.flatMap((profile) => profile.roles ?? []))].sort();
       const closed = new Set([...PROTECTED_ROLES, ...(await deskRoles(api, asked, signal))]);
