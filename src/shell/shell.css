@@ -1882,12 +1882,13 @@ html:has(.shell[data-layout='compact']) {
 
 /* Dokunma katmanı. Kulakçığın görünen genişliği dardır; dokunma alanı `--hit-target` kadardır
    (ince işaretçide 44 px, dokunmatik ekranda 48 px). Katman içeri doğru genişler: kulakçık sağ
-   kenara yapışıktır. */
+   kenara yapışıktır. Katman fiziksel sağ kenara bağlıdır. Sağdan sola yazıda da ekran dışına
+   taşmaz. */
 .shell-help-tab::before {
   content: '';
   position: absolute;
   inset-block-start: 50%;
-  inset-inline-end: 0;
+  right: 0;
   width: max(100%, var(--hit-target));
   min-height: var(--hit-target);
   height: 100%;
