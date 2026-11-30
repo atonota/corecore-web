@@ -124,9 +124,11 @@ type Status = NonNullable<Leave['status']>;
 type Sort = 'modified desc, name asc' | 'name asc';
 const statuses: Status[] = ['Open', 'Approved', 'Rejected', 'Cancelled'];
 
-function monthBounds(timeZone: string | undefined) {
-  const parts = new Intl.DateTimeFormat('en', {
+function monthBounds(intl: string, timeZone: string | undefined) {
+  const parts = new Intl.DateTimeFormat(intl, {
     timeZone,
+    calendar: 'gregory',
+    numberingSystem: 'latn',
     year: 'numeric',
     month: 'numeric',
   }).formatToParts(new Date());
@@ -260,7 +262,7 @@ export default function LeavePage() {
   const env = useModule();
   const copy = useCopy();
   const tabsId = useId();
-  const { timeZone } = useFormat();
+  const { intl, timeZone } = useFormat();
   const { token } = theme.useToken();
   const [view, setView] = useState<View>('pending');
   const [start, setStart] = useState(0);
@@ -295,7 +297,7 @@ export default function LeavePage() {
       }
 
       // The leave list API does not expose date filters. Scan only until this page is filled.
-      const [first, next] = monthBounds(timeZone);
+      const [first, next] = monthBounds(intl, timeZone);
       const matches: Leave[] = [];
       const batchSize = 100;
       for (let offset = 0; matches.length <= start + PAGE_SIZE; offset += batchSize) {
@@ -314,7 +316,7 @@ export default function LeavePage() {
         hasNext: matches.length > start + PAGE_SIZE,
       };
     },
-    [activeStatus, list, sort, start, timeZone, view],
+    [activeStatus, intl, list, sort, start, timeZone, view],
   );
   const query = `${view}:${activeStatus ?? ''}:${sort}:${start}`;
   const read = useRead(list ? load : null, query);
