@@ -103,7 +103,7 @@ async function send(text: string) {
 describe('AI Studio', { timeout: 30_000 }, () => {
   it('boş durumda karşılama ve kategorili önerileri gösterir', () => {
     render(<AiStudio transport={mock({ delayMs: 1 })} source={MOCK_SOURCE} />);
-    expect(screen.getByRole('heading', { name: /Atonota asistanı/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /corecore asistanı/ })).toBeInTheDocument();
     expect(screen.getByText('Bu haftanın satış özetini çıkar')).toBeInTheDocument();
     expect(screen.getByRole('log')).toBeInTheDocument();
   });
@@ -211,7 +211,7 @@ describe('AI Studio', { timeout: 30_000 }, () => {
     const log = screen.getByRole('log');
     expect(log).not.toHaveTextContent('A geç parça');
     expect(log).not.toHaveTextContent('Yanıt durduruldu.');
-    expect(screen.getByRole('heading', { name: /Atonota asistanı/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /corecore asistanı/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Mesajı gönder' })).toBeInTheDocument();
   });
 

@@ -375,7 +375,7 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
             <div className="ai-welcome">
               <Welcome
                 variant="borderless"
-                title="Merhaba, ben Atonota asistanı"
+                title="Merhaba, ben corecore asistanı"
                 description="Raporları özetlerim, siparişleri tararım ve otomasyon kurmanıza yardım ederim. Onayınız olmadan hiçbir işlem yapmam."
               />
               <Prompts

@@ -24,7 +24,7 @@ describe('LoginScreen', () => {
   it('başlık, açıklama ve tam genişlik düğme sırayla gelir', () => {
     render(<LoginScreen onSignIn={vi.fn()} />);
     const heading = screen.getByRole('heading', { level: 1, name: 'Oturum açın' });
-    const button = screen.getByRole('button', { name: 'AtonotA Login ile oturum aç' });
+    const button = screen.getByRole('button', { name: 'idp pass ile oturum aç' });
     expect(heading.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(button).toHaveStyle({ width: '100%' });
   });
@@ -40,7 +40,7 @@ describe('LoginScreen', () => {
       'Panelden çıktınız. Kimlik oturumunuz açık kalmış olabilir.',
     );
   });
-  it('platform listesi boşsa yalnız AtonotA Login düğmesi görünür', () => {
+  it('platform listesi boşsa yalnız idp pass düğmesi görünür', () => {
     render(
       <LoginScreen
         onSignIn={vi.fn()}
@@ -50,7 +50,7 @@ describe('LoginScreen', () => {
       />,
     );
     expect(screen.getAllByRole('button')).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'AtonotA Login ile oturum aç' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'idp pass ile oturum aç' })).toBeVisible();
     expect(screen.queryByRole('list')).not.toBeInTheDocument();
   });
 
@@ -82,12 +82,10 @@ describe('LoginScreen', () => {
     expect(onSignIn).toHaveBeenCalledWith('ornek-platform');
   });
 
-  it('AtonotA Login düğmesi platform adı vermez', async () => {
+  it('idp pass düğmesi platform adı vermez', async () => {
     const onSignIn = vi.fn();
     render(<LoginScreen onSignIn={onSignIn} />);
-    await userEvent
-      .setup()
-      .click(screen.getByRole('button', { name: 'AtonotA Login ile oturum aç' }));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'idp pass ile oturum aç' }));
     expect(onSignIn).toHaveBeenCalledWith(undefined);
   });
 
@@ -108,7 +106,7 @@ describe('LoginScreen', () => {
     );
     const user = userEvent.setup();
     await user.tab();
-    expect(screen.getByRole('button', { name: 'AtonotA Login ile oturum aç' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'idp pass ile oturum aç' })).toHaveFocus();
     await user.tab();
     expect(screen.getByRole('button', { name: 'Google ile oturum aç' })).toHaveFocus();
     await user.keyboard('{Enter}');

@@ -75,7 +75,7 @@ async function waitConfirm(page: Page) {
 test.describe('AI Studio', () => {
   test('boş durumda yatay taşmaz', async ({ page }) => {
     await open(page);
-    await expect(page.getByText('Merhaba, ben Atonota asistanı')).toBeVisible();
+    await expect(page.getByText('Merhaba, ben corecore asistanı')).toBeVisible();
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
     expect(await smallestFont(page)).toBeGreaterThanOrEqual(12);
   });
