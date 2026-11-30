@@ -6,7 +6,14 @@ describe('routeRegistry', () => {
   it('her kayıt yol, menü etiketi, ikon ve yükleyici taşır', () => {
     expect(routeRegistry.length).toBeGreaterThan(0);
     for (const r of routeRegistry) {
-      expect(Object.keys(r).sort()).toEqual(['icon', 'label', 'load', 'path']);
+      // `labels` is optional: the menu label in each language (AJA-3611).
+      const keys = Object.keys(r).filter((key) => key !== 'labels');
+      expect(keys.sort()).toEqual(['icon', 'label', 'load', 'path']);
+      if (r.labels) {
+        expect(Object.keys(r.labels).sort()).toEqual(['en', 'tr']);
+        expect(r.labels.tr).toBe(r.label);
+        expect(r.labels.en.trim()).not.toBe('');
+      }
       expect(r.path.startsWith('/')).toBe(true);
       expect(r.label.trim()).not.toBe('');
       expect(r.icon).toBeTruthy();

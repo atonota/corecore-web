@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@ant-design/x', () => import('../testing/antdXMock'));
 
+import { LanguageProvider } from '@/app/locale';
+
 import { FocusDimProvider } from '../focus-dim';
 import { routeNav } from '../nav';
 import type { Agent } from '../sampleData';
@@ -20,17 +22,19 @@ function setup(variant: 'solid' | 'rail' = 'solid', agents: Agent[] = sampleAgen
   const onVariantChange = vi.fn();
   const user = userEvent.setup();
   render(
-    <MemoryRouter initialEntries={['/']}>
-      <FocusDimProvider>
-        <Sidebar
-          variant={variant}
-          onVariantChange={onVariantChange}
-          nav={demoNav}
-          agents={agents}
-          workspaces={demoWorkspaces}
-        />
-      </FocusDimProvider>
-    </MemoryRouter>,
+    <LanguageProvider initialLanguage="tr">
+      <MemoryRouter initialEntries={['/']}>
+        <FocusDimProvider>
+          <Sidebar
+            variant={variant}
+            onVariantChange={onVariantChange}
+            nav={demoNav}
+            agents={agents}
+            workspaces={demoWorkspaces}
+          />
+        </FocusDimProvider>
+      </MemoryRouter>
+    </LanguageProvider>,
   );
   return { user, onVariantChange };
 }
