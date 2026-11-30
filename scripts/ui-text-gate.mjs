@@ -20,6 +20,7 @@
  * - Geri çağrının döndürdüğü metin. Örnek: `render={() => 'Metin'}`.
  * Böyle metni olduğu bilinen dosya izin dosyasının `kapsamDisi` listesine yazılır. Her kayıt
  * dosya yolu, sahip ve en az 10 karakterlik neden ister. Dosya silinince kayıt da silinir.
+ * Bu kayıt, kapının dosyada bulduğu metne izin vermez.
  *
  * Test, örnek veri ve e2e dosyaları taranmaz. `preview` ve `harness` klasörü yalnız deneme
  * sayfasıysa taranmaz. Deneme sayfası klasöründe `index.html` dosyası bulunur.
@@ -158,24 +159,45 @@ function insideJsxAttribute(node) {
   return false;
 }
 
-/** Dosyadaki satır içi izin yorumları. Dönüş: `{ line, target, problem }` listesi. Satır 1'den başlar. */
-function allowComments(source) {
-  return source.split('\n').flatMap((text, index) => {
-    if (!ALLOW_MARK.test(text)) return [];
-    const full = text.match(ALLOW_FULL);
-    const ok = full && full[2].trim().length >= ALLOW_MIN_REASON;
-    // Yorum satırda tek başınaysa sonraki satırı kapsar. Kodun yanındaysa yalnız kendi satırını kapsar.
-    const alone = /^\s*(?:\{\s*)?(?:\/\*+|\/\/)?\s*$/.test(text.slice(0, text.search(ALLOW_MARK)));
-    return [
-      {
-        line: index + 1,
-        target: index + (alone ? 2 : 1),
+/** TypeScript'in ayırdığı kod parçalarının arasındaki yorumları okur. */
+function allowComments(sf) {
+  const source = sf.text;
+  const comments = [];
+  let previousEnd = 0;
+
+  function visit(node) {
+    const children = node.getChildren(sf).filter((child) => !ts.isJSDoc(child));
+    if (children.length) {
+      children.forEach(visit);
+      return;
+    }
+
+    const start = ts.isJsxText(node) ? node.getFullStart() : node.getStart(sf);
+    const trivia = source.slice(previousEnd, start);
+    for (const range of ts.getLeadingCommentRanges(trivia, 0) ?? []) {
+      const comment = trivia.slice(range.pos, range.end);
+      const marker = comment.search(ALLOW_MARK);
+      if (marker < 0) continue;
+      const full = comment.slice(marker).match(ALLOW_FULL);
+      const ok = full && full[2].trim().length >= ALLOW_MIN_REASON;
+      const position = previousEnd + range.pos;
+      const { line } = sf.getLineAndCharacterOfPosition(position);
+      const endLine = sf.getLineAndCharacterOfPosition(previousEnd + range.end).line;
+      const prefix = source.slice(sf.getPositionOfLineAndCharacter(line, 0), position);
+      const alone = /^\s*\{?\s*$/.test(prefix);
+      comments.push({
+        line: line + 1,
+        target: alone ? endLine + 2 : line + 1,
         problem: ok
           ? null
           : `izin yorumu sahip=<iş> ve neden=<en az ${ALLOW_MIN_REASON} karakter> ister`,
-      },
-    ];
-  });
+      });
+    }
+    previousEnd = node.end;
+  }
+
+  visit(sf);
+  return comments;
 }
 
 /**
@@ -218,7 +240,7 @@ export function findEmbeddedText(source, file) {
       text,
     }));
 
-  const comments = allowComments(source);
+  const comments = allowComments(sf);
   const covers = (comment, hit) => hit.line === comment.target;
   const valid = comments.filter((comment) => !comment.problem);
   const problems = comments
@@ -296,12 +318,11 @@ function outOfScopeProblems(root, entries) {
 export function checkEmbeddedText(root) {
   const allowed = new Set(readAllowList(root).map((entry) => entry.dosya));
   const outOfScope = readOutOfScope(root);
-  const known = new Set([...allowed, ...outOfScope.map((entry) => entry.dosya)]);
   const hits = scanEmbeddedText(root);
   const withText = new Set(hits.filter((hit) => hit.kind !== 'comment').map((hit) => hit.file));
   return {
     violations: [
-      ...hits.filter((hit) => hit.kind === 'comment' || !known.has(hit.file)),
+      ...hits.filter((hit) => hit.kind === 'comment' || !allowed.has(hit.file)),
       ...outOfScopeProblems(root, outOfScope),
     ],
     stale: [...allowed].filter((file) => !withText.has(file)),
