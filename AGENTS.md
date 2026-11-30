@@ -1,6 +1,6 @@
 # atonota-web: ajan talimatları
 
-Bu depo Atonota platformunun ayrı arayüzüdür. İngilizcesi "headless frontend" olarak geçer. Arayüz Frappe arka ucunu yalnız API ile kullanır. Arka uç ayrı bir depodadır: `frappesetup` deposunun `backend/` klasörü.
+Bu depo corecore uygulamasının ayrı arayüzüdür. İngilizcesi "headless frontend" olarak geçer. Arayüz Frappe arka ucunu yalnız API ile kullanır. Arka uç ayrı bir depodadır: `frappesetup` deposunun `backend/` klasörü.
 
 Bu dosya bütün ajanlar ve insanlar için geçerlidir. Kurallar kalıcıdır.
 
@@ -42,7 +42,7 @@ Bu kararlar orkestratörün kararlarıdır. Kayıt tarihi 23 Kasım 2026 Pazarte
 | Birim testi | Vitest ve Testing Library |
 | Tarayıcı testi | Playwright: Chromium, WebKit ve iPhone 13 profili. Firefox koşulmaz. |
 | Erişilebilirlik testi | axe |
-| Kimlik | Keycloak, OIDC ve PKCE. Sunucu `api.login.atonota.net` (AtonotA Login). |
+| Kimlik | Keycloak, OIDC ve PKCE. Kimlik ürünü idp pass ürünüdür. Giriş ekranı `login.idpass.dev`, program geçidi `api.idpass.dev` adresidir. |
 | API istemcisi | Arka uç OpenAPI sözleşmelerinden üretilir. |
 | Sahte sunucu | MSW. Geliştirme ve testler gerçek arka uca bağlı değildir. |
 

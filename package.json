@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Atonota platformunun ayrı arayüzü",
+  "description": "corecore uygulamasının ayrı arayüzü",
   "engines": {
     "node": ">=22.12.0"
   },
