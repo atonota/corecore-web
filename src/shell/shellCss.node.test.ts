@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const css = readFileSync(`${process.cwd()}/src/shell/shell.css`, 'utf8');
+// Wide-screen chunk styles (AJA-3667). The same value rules apply to this file.
+const wideCss = readFileSync(`${process.cwd()}/src/shell/wide/wide.css`, 'utf8');
 
 /**
  * Important 2 and 3: no hard-coded values are written in the stylesheet.
@@ -18,7 +20,7 @@ function body(): string {
   const b = css.indexOf(END);
   expect(a).toBeGreaterThanOrEqual(0);
   expect(b).toBeGreaterThan(a);
-  const rest = css.slice(0, a) + css.slice(b + END.length);
+  const rest = css.slice(0, a) + css.slice(b + END.length) + wideCss;
   // Comments are not checked. Query conditions are not checked: CSS variables
   // do not work in `@media` and `@container` conditions.
   return rest.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@(media|container)[^{]*\{/g, '{');
@@ -82,7 +84,9 @@ describe('kayan zemin hareketi', () => {
   });
 
   it('zemin geçişi rail eğrisini kullanmaz', () => {
-    const rules = [...css.matchAll(/\.shell-glide(?:\[[^\]]+\])?\s*\{([^}]*)\}/g)].map((m) => m[1]);
+    const rules = [...wideCss.matchAll(/\.shell-glide(?:\[[^\]]+\])?\s*\{([^}]*)\}/g)].map(
+      (m) => m[1],
+    );
     const transitions = rules.filter((r) => r?.includes('transition'));
     expect(transitions.length).toBeGreaterThan(0);
     for (const r of transitions) {
@@ -92,7 +96,7 @@ describe('kayan zemin hareketi', () => {
   });
 
   it('flyout listesinin de kayan zemini vardır', () => {
-    expect(css).toMatch(/\.shell-fly-list\s*>\s*li\s*>\s*\.shell-item/);
+    expect(wideCss).toMatch(/\.shell-fly-list\s*>\s*li\s*>\s*\.shell-item/);
   });
 });
 

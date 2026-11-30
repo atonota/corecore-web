@@ -1,6 +1,16 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../../../tests/setup/playwright-fixtures';
 
+/**
+ * Waits for the wide-screen chunk on wide screens (AJA-3667). Hover, rail and the gliding
+ * background start after the chunk arrives. On phones the chunk never loads, so nothing waits.
+ */
+async function wideReady(page: Page) {
+  const v = page.viewportSize();
+  if (v && (v.width <= 767 || v.height <= 499)) return;
+  await expect(page.locator('.shell-sb')).toHaveAttribute('data-wide', 'ready');
+}
+
 const DEMO = '/_demo/shell';
 
 async function settle(page: Page) {
@@ -70,6 +80,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
   test(`badge contrast in every state: ${colorScheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
     await page.goto(DEMO);
+    await wideReady(page);
     await expect(page.locator('.shell')).toBeVisible();
     await openMenu(page);
     const item = page.locator('button.shell-item').filter({ hasText: 'Satış' });
@@ -155,6 +166,7 @@ test.describe('touch targets', () => {
     page,
   }) => {
     await page.goto(DEMO);
+    await wideReady(page);
     await expect(page.locator('.shell')).toBeVisible();
     const menu = page.getByRole('button', { name: 'Menüyü aç' });
     if (await menu.isVisible()) {
@@ -195,6 +207,7 @@ test.describe('touch targets', () => {
     page,
   }) => {
     await page.goto(DEMO);
+    await wideReady(page);
     await expect(page.locator('.shell')).toBeVisible();
     await openMenu(page);
     const modes = page.locator('.shell-cmd-box .ant-segmented-item');

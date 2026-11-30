@@ -40,6 +40,20 @@ Sidebar her iki kabukta aynı DOM yerindedir. Kabuk değişince sidebar yeniden 
 - Rail tercihi tarayıcıda saklanır. Saklama kapalıysa tercih yalnız o oturumda kalır.
 - Alt menü sağdaki panelde açılır. Kurallar F1–F6 maddeleridir.
 
+### Geniş ekran parçası
+
+Geniş ekrana özel kod ayrı bir parçadadır. Parçanın klasörü `src/shell/wide/` klasörüdür.
+
+- Parçanın tek girişi `src/shell/wide/index.ts` dosyasıdır.
+- Parçada rail anahtarı, sağ alt menü paneli ve kayan zemin vardır.
+- Parçanın stilleri `src/shell/wide/wide.css` dosyasındadır.
+- Kabuk parçayı yalnız `import()` ile yükler. Yükleyici `layout/wideKit.ts` dosyasıdır.
+- Kabuk parçayı yalnız geniş ekranda yükler. Telefon parçayı indirmez.
+- Parça gelmeden önce sidebar dolu çizilir. Alt menü tıklama ve klavyeyle menünün içinde açılır.
+- Parça yüklenemezse kabuk aynı biçimde çalışır. Uyarı gösterilmez.
+- Kabuktaki hiçbir dosya bu klasörü durağan `import` ile almaz. `wide/static-import.node.test.ts` bunu denetler.
+- `wide/manifest.node.test.ts` derleme listesini denetler. Geniş parça ilk açılış dosyalarında olmaz.
+
 Alt menü şu yollarla açılır:
 
 1. Fare öğenin üzerine gelir. Panel 60 ms sonra açılır.

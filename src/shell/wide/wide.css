@@ -1,0 +1,217 @@
+/*
+ * Wide-screen chunk styles (AJA-3667, design document AJA-3605 section 3).
+ * Only `wide/index.ts` imports this file, so Vite puts it in the wide chunk. Phones never download it.
+ * Rules: rail, rail toggle, right-hand flyout panel and gliding hover background.
+ * The shared shell layout stays in `shell.css`, so the wide screen works before this file arrives.
+ * Values come only from `--shell-*` variables defined in `shell.css`. `shellCss.node.test.ts` checks this.
+ */
+
+/* ---------- Rail ---------- */
+.shell[data-layout='wide'][data-variant='rail'] .shell-aside {
+  width: var(--shell-sb-w-rail);
+}
+
+.shell-sb[data-variant='rail'] {
+  padding-inline: var(--shell-space-ml);
+}
+
+.shell-sb[data-variant='rail'] .shell-sb-top {
+  flex-direction: column;
+  gap: var(--shell-space-md);
+}
+
+.shell-sb[data-variant='rail'] .shell-sb-scroll {
+  margin-inline: calc(-1 * var(--shell-space-ml));
+  padding-inline: var(--shell-space-ml);
+}
+
+.shell-sb[data-variant='rail'] .shell-list > li > .shell-item[aria-current='page']::before,
+.shell-sb[data-variant='rail'] .shell-list > li > .shell-item[data-active='true']::before {
+  left: calc(-1 * var(--shell-space-ml));
+}
+
+/* Rail: icons only. Names remain as accessible names. */
+.shell-sb[data-variant='rail'] .shell-list > li > .shell-item {
+  justify-content: center;
+  padding: 0;
+}
+
+.shell-sb[data-variant='rail']
+  .shell-list
+  > li
+  > .shell-item
+  :is(.shell-lb, .shell-lb2, .shell-badge, .shell-chev) {
+  display: none;
+}
+
+/* RT4: labels glide in when returning to the wide view. */
+.shell-sb[data-variant='solid'][data-compact='false']
+  :is(.shell-lb, .shell-lb2, .shell-ws-t, .shell-sec) {
+  animation: shell-label-in var(--shell-rail-dur) var(--shell-ease) both;
+}
+
+@keyframes shell-label-in {
+  from {
+    opacity: 0;
+    transform: translateX(calc(-1 * var(--shell-fly-shift)));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.shell-sb[data-variant='rail'] .shell-ws {
+  flex: none;
+  justify-content: center;
+  width: 100%;
+  padding: 0;
+}
+
+.shell-foot[data-rail='true'] {
+  align-items: center;
+  padding: var(--shell-space-md) var(--shell-space-xs);
+}
+
+/* ---------- Rail toggle (RT1–RT4) ---------- */
+.shell-tg {
+  all: unset;
+  position: relative;
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--shell-item-h);
+  height: var(--shell-item-h);
+  border-radius: var(--shell-radius);
+  color: var(--shell-tx2);
+  cursor: pointer;
+}
+
+.shell-tg::after {
+  left: var(--shell-space-md);
+  right: var(--shell-space-md);
+}
+
+.shell-tg:hover {
+  background: var(--shell-ghost);
+  color: var(--shell-pri);
+}
+
+.shell-tg[data-rail='true'] {
+  order: -1;
+  width: 100%;
+  background: color-mix(in srgb, var(--shell-pri) calc(var(--shell-tint) * 100%), transparent);
+  color: var(--shell-pri);
+}
+
+.shell-tg svg {
+  overflow: visible;
+}
+
+.shell-tg-div,
+.shell-tg-chev {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform var(--shell-rail-dur) var(--shell-ease);
+}
+
+.shell-tg[data-rail='true'] .shell-tg-div {
+  transform: translateX(calc(-1 * var(--shell-focus-offset)));
+}
+
+.shell-tg[data-rail='true'] .shell-tg-chev {
+  transform: rotate(180deg);
+}
+
+/* ---------- Right-hand flyout panel (F1–F3) ---------- */
+.shell-fly[data-float='true'] {
+  position: fixed;
+  z-index: var(--shell-z-fly);
+  width: var(--shell-fly-w);
+  max-height: calc(100dvh - var(--shell-space-xl));
+  margin: 0;
+  overflow: auto;
+  background: var(--shell-bg-el);
+  box-shadow: var(--shell-shadow);
+}
+
+.shell-fly[data-float='true'][data-wide='true'] {
+  width: var(--shell-fly-w-agent);
+}
+
+.shell-fly[data-float='true'][data-placed='false'] {
+  visibility: hidden;
+}
+
+.shell-fly-caret {
+  position: absolute;
+  left: calc(-1 * var(--shell-caret) / 2);
+  width: var(--shell-caret);
+  height: var(--shell-caret);
+  margin-top: calc(-1 * var(--shell-caret) / 2);
+  background: inherit;
+  transform: rotate(45deg);
+}
+
+.shell-fly[data-float='true'] .shell-fly-h {
+  display: flex;
+  align-items: center;
+  gap: var(--shell-space-ml);
+  padding: var(--shell-space-xs) var(--shell-space-sm) var(--shell-space-md);
+  font-weight: 500;
+  box-shadow: inset 0 calc(-1 * var(--shell-hairline)) 0 var(--shell-bd);
+}
+
+.shell-fly[data-float='true'] .shell-fly-h .shell-ic {
+  color: var(--shell-pri);
+}
+
+/* ---------- Kayan hover zemini (G1–G3) ---------- */
+.shell-glide-host {
+  position: relative;
+}
+
+.shell-glide {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--shell-glide-h);
+  border-radius: var(--shell-radius);
+  background: var(--shell-ghost);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(var(--shell-glide-y));
+  transition:
+    transform var(--shell-glide-dur) var(--shell-glide-ease),
+    height var(--shell-glide-dur) var(--shell-glide-ease),
+    opacity var(--shell-glide-fade-dur) var(--shell-glide-fade-ease);
+}
+
+.shell-glide[data-on='true'] {
+  opacity: 1;
+}
+
+/* G2: on entry from outside, the position changes without motion. Only visibility fades. */
+.shell-glide[data-jump='true'] {
+  transition: opacity var(--shell-glide-fade-dur) var(--shell-glide-fade-ease);
+}
+
+/* Items sit above the background. The hover background is now the gliding layer.
+   The flyout panel carries its own background too (source: .sb-fly .glide).
+   The rules apply only where the layer is drawn. After a switch to the phone layout this file
+   stays loaded, but the phone menu has no layer and keeps its own hover background. */
+.shell-glide-host:has(> .shell-glide)
+  :where(.shell-list > li > .shell-item, .shell-fly-list > li > .shell-item) {
+  z-index: 1;
+}
+
+.shell-glide-host:has(> .shell-glide)
+  .shell-list
+  > li
+  > .shell-item:hover:not([data-raised='true']),
+.shell-glide-host:has(> .shell-glide) .shell-fly-list > li > .shell-item:hover {
+  background: transparent;
+}
