@@ -84,18 +84,21 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
       const closed: string[] = [];
       const missing: string[] = [];
       const rows: PermissionRow[] = [];
+      let firstForbidden: unknown;
       tables.forEach((table, index) => {
         if (table.status === 'fulfilled') rows.push(...table.value);
         else {
           const kind = failureKind(table.reason);
-          if (kind === 'forbidden') closed.push(doctypes[index] ?? '');
-          else if (kind === 'notFound') missing.push(doctypes[index] ?? '');
+          if (kind === 'forbidden') {
+            closed.push(doctypes[index] ?? '');
+            firstForbidden ??= table.reason;
+          } else if (kind === 'notFound') missing.push(doctypes[index] ?? '');
           else throw table.reason;
         }
       });
-      // Bütün türler gizliyse bölüm sunucunun hata kutusunu gösterir.
-      if (rows.length === 0 && closed.length + missing.length > 0)
-        throw tables.find((t) => t.status === 'rejected')?.reason;
+      // Hiç satır yoksa ve en az bir tür kapalıysa bölüm "yetki yok" kutusunu gösterir.
+      // Türlerin hepsi yalnız eksikse matris boş açılır. Yönetici başka bir tür ekleyebilir.
+      if (rows.length === 0 && closed.length > 0) throw firstForbidden;
       return { rows, closed, missing };
     },
     [admin, doctypes, role],
@@ -227,6 +230,7 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
                       message={fill(copy.doctypeMissing, { doctypes: missingAdded.join(', ') })}
                     />
                   )}
+                  {rows.length === 0 && <p>{copy.matrixNoDoctypes}</p>}
                   {scrolls && <p>{copy.matrixScrolls}</p>}
                   <div
                     ref={scroller}

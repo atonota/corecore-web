@@ -9,6 +9,7 @@ import { RoleMatrix } from './RoleMatrix';
 
 const ROLE = 'Örnek Satış Rolü';
 const CLOSED = 'Reseller Customer Link';
+const NO_ACCESS = 'Bu bölümü görme yetkiniz yok.';
 
 function forbidden() {
   return new ApiError({ kind: 'forbidden', status: 403, code: 'PermissionError' });
@@ -164,6 +165,55 @@ describe('role matrix and closed record types (AJA-3608)', () => {
     renderMatrix(admin);
     await chooseRole();
     expect(await screen.findByRole('button', { name: 'Yeniden dene' })).toBeVisible();
+    expect(screen.queryByRole('region', { name: `Rol matrisi: ${ROLE}` })).toBeNull();
+  });
+
+  it('opens an empty matrix when every starting type is missing (AJA-3762)', async () => {
+    // ProPR bulgusu: bütün türler 404 dönünce "Kayıt türü ekle" formu kaybolmamalı.
+    const admin = fakeAdmin(new Set(), {
+      listRolePermissions: vi.fn(async (doctype: string) => {
+        if (doctype !== 'Var Olan Tür') throw missing();
+        return { doctype, stored: true, rows: [{ role: ROLE, permlevel: 0, read: 1 }] };
+      }),
+    });
+    renderMatrix(admin);
+    await chooseRole();
+    const matrix = await screen.findByRole('region', { name: `Rol matrisi: ${ROLE}` });
+    expect(within(matrix).queryAllByRole('rowheader')).toHaveLength(0);
+    expect(screen.getByText('Gösterilecek kayıt türü yok.')).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Yeniden dene' })).toBeNull();
+    fireEvent.change(screen.getByLabelText('Kayıt türü ekle'), {
+      target: { value: 'Var Olan Tür' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Ekle' }));
+    expect(await screen.findByRole('rowheader', { name: 'Var Olan Tür' })).toBeVisible();
+    expect(screen.queryByText('Gösterilecek kayıt türü yok.')).toBeNull();
+  });
+
+  it('still fails the matrix when every starting type is closed', async () => {
+    const admin = fakeAdmin(new Set(), {
+      listRolePermissions: vi.fn(async () => {
+        throw forbidden();
+      }),
+    });
+    renderMatrix(admin);
+    await chooseRole();
+    expect(await screen.findByText(NO_ACCESS)).toBeVisible();
+    expect(screen.queryByRole('region', { name: `Rol matrisi: ${ROLE}` })).toBeNull();
+  });
+
+  it('still fails the matrix when the types are only closed or missing (AJA-3762)', async () => {
+    // Var olan bütün türler kapalıysa 403 davranışı geçerlidir.
+    const admin = fakeAdmin(new Set(), {
+      listRolePermissions: vi.fn(async (doctype: string) => {
+        if (doctype === CLOSED) throw missing();
+        throw forbidden();
+      }),
+    });
+    renderMatrix(admin);
+    await chooseRole();
+    expect(await screen.findByText(NO_ACCESS)).toBeVisible();
     expect(screen.queryByRole('region', { name: `Rol matrisi: ${ROLE}` })).toBeNull();
   });
 });
