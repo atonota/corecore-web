@@ -38,6 +38,8 @@ const ANTD_X_MOCK_TESTS = [
   'src/shell/layout/AppShell.test.tsx',
   'src/shell/shellRoutes.test.tsx',
   'src/shell/sidebar/Sidebar.test.tsx',
+  'src/shell/sidebar/SidebarWidePending.test.tsx',
+  'src/shell/sidebar/SidebarWideFailed.test.tsx',
 ];
 
 export default defineConfig(({ mode }) => {

@@ -84,7 +84,7 @@ describe('AppShell', () => {
     const user = userEvent.setup();
     await user.click(screen.getByText('Ara', { selector: '.ant-segmented-item-label' }));
     expect(screen.getByRole('banner', { name: 'Kimlik şeridi' })).toHaveTextContent('KipAra');
-    await user.click(screen.getByRole('button', { name: 'Dar görünüme geç' }));
+    await user.click(await screen.findByRole('button', { name: 'Dar görünüme geç' }));
     expect(screen.getByRole('banner', { name: 'Kimlik şeridi' })).toHaveTextContent('KipAra');
   });
 

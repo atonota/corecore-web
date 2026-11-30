@@ -1,6 +1,16 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../../tests/setup/playwright-fixtures';
 
+/**
+ * Waits for the wide-screen chunk on wide screens (AJA-3667). Hover, rail and the gliding
+ * background start after the chunk arrives. On phones the chunk never loads, so nothing waits.
+ */
+async function wideReady(page: Page) {
+  const v = page.viewportSize();
+  if (v && (v.width <= 767 || v.height <= 499)) return;
+  await expect(page.locator('.shell-sb')).toHaveAttribute('data-wide', 'ready');
+}
+
 const isCompact = (page: Page) => {
   const v = page.viewportSize();
   return !!v && (v.width <= 767 || v.height <= 499);
@@ -47,6 +57,7 @@ test.describe('yatay taşma', () => {
   test('telefonda açık çekmece taşma yapmaz', async ({ page }) => {
     test.skip(!isCompact(page), 'yalnız telefon kabuğu');
     await page.goto(DEMO);
+    await wideReady(page);
     await page.getByRole('button', { name: 'Menüyü aç' }).click();
     await expect(page.getByRole('dialog', { name: 'Menü' })).toBeVisible();
     await page.getByRole('button', { name: 'Satış', exact: true }).click();
@@ -59,6 +70,7 @@ test.describe('klavye ile flyout', () => {
   test('odak açar, sağ ok içeri girer, Escape kapatır', async ({ page }) => {
     test.skip(isCompact(page), 'telefonda panel çekmece içinde açılır');
     await page.goto(DEMO);
+    await wideReady(page);
     const parent = page.getByRole('button', { name: 'Satış', exact: true });
     await parent.focus();
     const fly = page.getByRole('group', { name: 'Satış' });
@@ -94,6 +106,7 @@ test.describe('klavye ile flyout', () => {
   test('klavyeyle gezinince odak göstergesi halka değildir', async ({ page }) => {
     test.skip(isCompact(page), 'geniş ekran');
     await page.goto(DEMO);
+    await wideReady(page);
     // Wait until the lazy page arrives. Then focus is checked.
     await expect(page.getByRole('heading', { level: 1, name: 'Kabuk denemesi' })).toBeVisible();
     // Arrow keys do not turn on visual focus mode. Only Tab and Shift+Tab turn it on.
@@ -117,6 +130,7 @@ test.describe('klavye ile flyout', () => {
   test('fare ile üzerine gelince açılır, ayrılınca kapanır', async ({ page }) => {
     test.skip(isCompact(page), 'telefonda hover yok');
     await page.goto(DEMO);
+    await wideReady(page);
     await page.getByRole('button', { name: 'Stok', exact: true }).hover();
     await expect(page.getByRole('group', { name: 'Stok' })).toBeVisible();
     await page.mouse.move(900, 600);
@@ -128,6 +142,7 @@ test.describe('telefon kabuğu', () => {
   test('çekmece açılır, flyout dokunmayla açılır, sayfaya gider', async ({ page }) => {
     test.skip(!isCompact(page), 'yalnız telefon kabuğu');
     await page.goto(DEMO);
+    await wideReady(page);
     await page.getByRole('button', { name: 'Menüyü aç' }).click();
     const drawer = page.getByRole('dialog', { name: 'Menü' });
     await expect(drawer).toBeVisible();
@@ -144,6 +159,7 @@ test.describe('telefon kabuğu', () => {
   test('Escape çekmeceyi kapatır ve odak menü düğmesine döner', async ({ page }) => {
     test.skip(!isCompact(page), 'yalnız telefon kabuğu');
     await page.goto(DEMO);
+    await wideReady(page);
     const menu = page.getByRole('button', { name: 'Menüyü aç' });
     await menu.click();
     await expect(page.getByRole('dialog', { name: 'Menü' })).toBeVisible();
@@ -160,6 +176,7 @@ test.describe('yön değişimi', () => {
     test.skip(!v, '');
     if (!v) return;
     await page.goto(DEMO);
+    await wideReady(page);
     await page.getByRole('button', { name: 'Menüyü aç' }).click();
     await page.getByRole('button', { name: 'Satış', exact: true }).click();
     const link = page.getByRole('link', { name: 'Siparişler' });
@@ -176,6 +193,7 @@ test.describe('yön değişimi', () => {
   test('geniş ekranda açık flyout ve odak korunur', async ({ page }) => {
     test.skip(isCompact(page), 'geniş ekran');
     await page.goto(DEMO);
+    await wideReady(page);
     await page.getByRole('button', { name: 'Satış', exact: true }).focus();
     await page.keyboard.press('ArrowRight');
     const link = page.getByRole('link', { name: /^Teklifler/ });
@@ -312,6 +330,7 @@ test.describe('komut kutusu önerileri', () => {
   }) => {
     // Sample quick actions are only on the test page. Live actions come from the server menu.
     await page.goto(DEMO);
+    await wideReady(page);
     if (isCompact(page)) await page.getByRole('button', { name: 'Menüyü aç' }).click();
     await expect(page.locator('.shell-chips .ant-prompts-label').first()).toBeVisible();
     const result = await page.evaluate(() => {
@@ -356,6 +375,7 @@ test.describe('kayan hover zemini (G1–G3)', () => {
   test('G1: zemin üzerine gelinen öğeye kayar', async ({ page }) => {
     test.skip(isCompact(page), 'telefonda hover yok');
     await page.goto(DEMO);
+    await wideReady(page);
     await fontsReady(page);
     await page.getByRole('button', { name: 'Stok', exact: true }).hover();
     await expect(glide(page)).toHaveAttribute('data-on', 'true');
@@ -370,6 +390,7 @@ test.describe('kayan hover zemini (G1–G3)', () => {
   test('G3: listeden çıkınca zemin solar', async ({ page }) => {
     test.skip(isCompact(page), 'telefonda hover yok');
     await page.goto(DEMO);
+    await wideReady(page);
     await page.getByRole('button', { name: 'Stok', exact: true }).hover();
     await expect(glide(page)).toHaveAttribute('data-on', 'true');
     await page.mouse.move(900, 700);
@@ -379,6 +400,7 @@ test.describe('kayan hover zemini (G1–G3)', () => {
   test('G1: flyout panelinde zemin öğeler arasında kayar', async ({ page }) => {
     test.skip(isCompact(page), 'telefonda hover yok');
     await page.goto(DEMO);
+    await wideReady(page);
     await fontsReady(page);
     await page.getByRole('button', { name: 'Satış', exact: true }).hover();
     const fly = page.getByRole('group', { name: 'Satış' });
@@ -400,6 +422,7 @@ test.describe('kayan hover zemini (G1–G3)', () => {
   test('G3: klavye odağı zemini taşır', async ({ page }) => {
     test.skip(isCompact(page), 'geniş ekran');
     await page.goto(DEMO);
+    await wideReady(page);
     await fontsReady(page);
     await page.getByRole('button', { name: 'Stok', exact: true }).focus();
     await page.keyboard.press('Escape');
