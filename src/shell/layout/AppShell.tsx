@@ -38,7 +38,9 @@ import type { AccountKind, ShellCredit, ShellWorkspaceData } from '../view-data'
 import { useViewData } from '../view-data';
 import { workspaceText } from '../workspaceMessages';
 import { BottomBar } from './BottomBar';
+import { type FocusSnapshot, restoreFocus, snapshotFocus } from './focusContinuity';
 import { useCompactLayout } from './useMedia';
+import { useVirtualKeyboard } from './useVirtualKeyboard';
 
 const STORAGE_KEY = 'atonota.shell.sidebar';
 
@@ -226,6 +228,20 @@ function useShellCredit(demo: boolean): ShellCredit | null {
   return source && loaded.from === source ? loaded.value : null;
 }
 
+/**
+ * Shell type. The media query decides it (`COMPACT_QUERY`).
+ * While the virtual keyboard is open, the shell type does not change (AJA-3605 section 5, rule 5).
+ * A keyboard shrinks only the visual viewport, but some browsers also resize the window.
+ * Typing must not move the field to another layout. The new type applies once the keyboard closes.
+ */
+function useShellLayout(): boolean {
+  const media = useCompactLayout();
+  const keyboard = useVirtualKeyboard();
+  const [compact, setCompact] = useState(media);
+  if (!keyboard && compact !== media) setCompact(media);
+  return compact;
+}
+
 interface AppShellProps {
   children: ReactNode;
   /** Assist panel content. The content belongs to the `ai-studio` work. Without it, a short note appears. */
@@ -237,7 +253,7 @@ interface AppShellProps {
  * On phones the sidebar becomes a drawer. This keeps state and focus across orientation changes.
  */
 export function AppShell({ children, assistant }: AppShellProps) {
-  const compact = useCompactLayout();
+  const compact = useShellLayout();
   const [variant, setVariant] = useState<SidebarVariant>(readVariant);
   const [drawerOpen, setDrawerOpen] = useState(false);
   // The button that opened the menu. Focus returns to this button on close.
@@ -256,6 +272,13 @@ export function AppShell({ children, assistant }: AppShellProps) {
   const workspaces = demo ? DEMO_WORKSPACES : liveWorkspaces;
   const credit = useShellCredit(demo);
   const isDrawer = compact;
+  // Phone to wide screen: the open drawer closes (rule 3). Focus does not go to the opener.
+  // The shell type is never part of a React `key`, so the tree and form data stay in place (rule 2).
+  const [layoutWas, setLayoutWas] = useState(isDrawer);
+  if (layoutWas !== isDrawer) {
+    setLayoutWas(isDrawer);
+    if (!isDrawer && drawerOpen) setDrawerOpen(false);
+  }
   const modalOpen = isDrawer && drawerOpen;
   const [assistOpen, setAssistOpen] = useState(false);
   const assistBtn = useRef<HTMLButtonElement>(null);
@@ -393,6 +416,52 @@ export function AppShell({ children, assistant }: AppShellProps) {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [modalOpen, closeDrawer]);
+
+  // The last focused element in the shell. After a layout switch it tells where focus was.
+  const lastFocus = useRef<FocusSnapshot | null>(null);
+  useEffect(() => {
+    const shell = shellRef.current;
+    if (!shell) return undefined;
+    const track = (e: Event) => {
+      if (shell.contains(document.activeElement))
+        lastFocus.current = snapshotFocus(document.activeElement);
+      else if (e.type === 'focusin') lastFocus.current = null;
+    };
+    shell.addEventListener('focusin', track);
+    // The selection range changes without a focus event. The last range is kept for rule 6.
+    document.addEventListener('selectionchange', track);
+    return () => {
+      shell.removeEventListener('focusin', track);
+      document.removeEventListener('selectionchange', track);
+    };
+  }, []);
+
+  // After a layout switch, focus stays on its element (rule 3). Two cases move it:
+  // wide to phone: the menu is now inside the closed drawer, so focus goes to the menu button;
+  // phone to wide: the focused element is gone (for example the close button), so focus goes to the menu.
+  // If an element really was rebuilt, the fallback restores focus and selection on it (rule 6).
+  // This effect runs after the `inert` effects above, so its targets are already interactive.
+  const layoutBefore = useRef(isDrawer);
+  useLayoutEffect(() => {
+    if (layoutBefore.current === isDrawer) return;
+    layoutBefore.current = isDrawer;
+    const shell = shellRef.current;
+    const drawer = drawerRef.current;
+    const last = lastFocus.current;
+    if (!shell || !drawer || !last) return;
+    if (last.element.isConnected) {
+      if (isDrawer && drawer.contains(last.element) && !drawerOpen) menuBtn.current?.focus();
+      return;
+    }
+    if (restoreFocus(shell, last)) return;
+    const target = isDrawer
+      ? menuBtn.current
+      : (drawer.querySelector<HTMLElement>('[aria-current="page"]') ??
+        drawer.querySelector<HTMLElement>('[data-sb-top], a[href], button'));
+    target?.focus();
+    // `drawerOpen` is read at the moment of the switch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isDrawer]);
 
   // The top bar shows the open workspace's name. Without data the name is hidden.
   const ws = workspaces?.items.find((w) => w.id === workspaces.current) ?? workspaces?.items[0];
