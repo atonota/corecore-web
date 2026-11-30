@@ -167,6 +167,37 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
     ]);
   });
 
+  it('tırnaklı özellik adı da denetlenir', () => {
+    expect(inlineRadiusViolations("<div style={{ 'borderRadius': 10 }} />")).toEqual(["'borderRadius': 10"]);
+    expect(inlineRadiusViolations('const s = { "borderTopLeftRadius": \'6px\' };')).toEqual([
+      '"borderTopLeftRadius": \'6px\'',
+    ]);
+    expect(inlineRadiusViolations("const s = { 'borderRadius': 9 };")).toEqual([]);
+  });
+
+  it('satıra bölünen geçerli CSS değeri kabul edilir', () => {
+    expect(radiusViolations('5px\n9px')).toEqual([]);
+    expect(radiusViolations('5px\t9px')).toEqual([]);
+    expect(radiusViolations('5px\n10px')).toEqual(['10px']);
+    expect(cssRadiusViolations('.a {\n  border-radius: 5px\n    9px;\n}')).toEqual([]);
+  });
+
+  it('koddan sonra gelen satır yorumu taranmaz', () => {
+    expect(inlineRadiusViolations('const x = { padding: 5 }; // borderRadius: 10')).toEqual([]);
+    expect(inlineRadiusViolations("const x = { padding: 5 }; // '--foo-radius': '10px'\n")).toEqual([]);
+    // Yorumdan sonraki satır yine denetlenir.
+    expect(inlineRadiusViolations('const x = 1; // not\nconst s = { borderRadius: 10 };')).toEqual([
+      'borderRadius: 10',
+    ]);
+    // Tırnak içindeki `//` yorum açmaz.
+    expect(inlineRadiusViolations("const u = 'https://x'; const s = { borderRadius: 10 };")).toEqual([
+      'borderRadius: 10',
+    ]);
+    expect(inlineRadiusViolations('const u = `a//b`; const s = { borderRadius: 10 };')).toEqual([
+      'borderRadius: 10',
+    ]);
+  });
+
   it.each([
     ['control-size-config.json', designSource],
     ['design-system.json', designSystem],
