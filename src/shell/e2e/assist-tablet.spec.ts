@@ -153,6 +153,23 @@ test.describe('tablette asistan paneli içeriği ezmez (AJA-4341)', () => {
     await expect(close).toBeFocused();
   });
 
+  // N-1 and N around the dock threshold. The test browser hides scrollbars, so the shell is as wide as the screen.
+  for (const width of [DOCK_FROM - 1, DOCK_FROM]) {
+    test(`eşik: ${width} px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/');
+      await page.getByRole('button', { name: 'Asistan', exact: true }).click();
+      await expect(page.locator('#shell-assist')).toBeVisible();
+      await settle(page);
+      if (width < DOCK_FROM) {
+        await expect(page.getByRole('dialog', { name: 'Asistan' })).toBeVisible();
+      } else {
+        await expect(page.getByRole('complementary', { name: 'Asistan' })).toBeVisible();
+        expect(await mainWidth(page)).toBeGreaterThanOrEqual(READABLE - 1);
+      }
+    });
+  }
+
   test('görüntü: 320 ve 1366 px', async ({ page }) => {
     test.skip(!SHOTS, 'ASSIST_SHOT_DIR yok');
     const browser = page.context().browser()?.browserType().name() ?? 'tarayici';
