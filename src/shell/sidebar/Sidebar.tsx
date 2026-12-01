@@ -1,7 +1,7 @@
 import { Sparkle } from '@phosphor-icons/react';
 import { Tooltip } from 'antd';
 import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 
 import { useLanguage } from '@/app/locale';
 
@@ -220,24 +220,46 @@ export function Sidebar({
   };
 
   const renderLeaf = (l: NavLeaf) => {
-    const link = (
-      <NavLink
-        to={l.to}
-        end={l.to === '/'}
-        className="shell-item"
-        data-nav-link=""
-        data-sb-top=""
-        // Explicit native tab stop also enables link traversal in macOS WebKit.
-        tabIndex={0}
-        onClick={handleNavigate}
-        onFocus={close}
-        {...(rail ? { 'aria-label': l.label } : {})}
-      >
+    // The badge text joins the link name. Example: "Bekleyenler: 2 bekleyen iş".
+    const badgeText = l.badge !== undefined && l.badgeLabel ? l.badgeLabel : undefined;
+    const props = {
+      to: l.to,
+      className: 'shell-item',
+      'data-nav-link': '',
+      'data-sb-top': '',
+      // Explicit native tab stop also enables link traversal in macOS WebKit.
+      tabIndex: 0,
+      onClick: handleNavigate,
+      onFocus: close,
+      ...(rail ? { 'aria-label': badgeText ? `${l.label}: ${badgeText}` : l.label } : {}),
+    };
+    const body = (
+      <>
         <span className="shell-ic" aria-hidden="true">
           <l.icon />
         </span>
         <span className="shell-lb">{l.label}</span>
-        {l.badge !== undefined && <span className="shell-badge">{l.badge}</span>}
+        {l.badge !== undefined &&
+          (badgeText ? (
+            <>
+              <span className="shell-badge" aria-hidden="true">
+                {l.badge}
+              </span>
+              <span className="shell-vh">: {badgeText}</span>
+            </>
+          ) : (
+            <span className="shell-badge">{l.badge}</span>
+          ))}
+      </>
+    );
+    // A task link (for example a new request) is never the current page. It has no aria-current.
+    const link = l.action ? (
+      <Link {...props} data-nav-task="">
+        {body}
+      </Link>
+    ) : (
+      <NavLink {...props} end={l.to === '/'}>
+        {body}
       </NavLink>
     );
     return (
@@ -316,7 +338,8 @@ export function Sidebar({
       </div>
 
       <div className="shell-sb-scroll">
-        {!rail && (
+        {/* Mock-up AJA-880: the wide sidebar has no command field. The phone menu keeps it for "Ara". */}
+        {compact && (
           <CommandBox
             actions={quickActions}
             mode={commandMode}

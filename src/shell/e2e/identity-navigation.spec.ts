@@ -44,8 +44,11 @@ test('grouped navigation supports forward and reverse keyboard travel', async ({
     await expect(nav.getByRole('heading', { name })).toBeVisible();
   }
   const links = nav.getByRole('link');
+  // A task link (data-nav-task) may share the page address until its own form exists (AJA-4347).
   const hrefs = await links.evaluateAll((elements) =>
-    elements.map((element) => element.getAttribute('href')),
+    elements
+      .filter((element) => !element.hasAttribute('data-nav-task'))
+      .map((element) => element.getAttribute('href')),
   );
   expect(new Set(hrefs).size).toBe(hrefs.length);
   await links.first().focus();

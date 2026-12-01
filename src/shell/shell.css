@@ -512,8 +512,9 @@ html[data-focus-mode='keyboard'] .shell-assist-mode:has(input:focus-visible) {
     visibility var(--shell-instant);
 }
 
-/* On phones the button stays on the first row. Identity fields move to the second row. */
-.shell[data-layout='compact'] .shell-assist-btn {
+/* On phones the buttons stay on the first row. Identity fields move to the second row. */
+.shell[data-layout='compact'] .shell-assist-btn,
+.shell[data-layout='compact'] .shell-theme-btn {
   order: 1;
 }
 
@@ -1827,9 +1828,10 @@ html:has(.shell[data-layout='compact']) {
 }
 
 /* ---------- Home page: Pending (draft AJA-880, screen 2 "Home page") ---------- */
-/* Sections get no card frame. Separation comes from spacing and surface tone. */
+/* Mock-up AJA-880: each section is a card on the page's grey surface (AJA-4347).
+   The card has no border. Separation comes from the surface tone and spacing. */
 .shell-home .shell-body {
-  gap: var(--shell-space-2xl);
+  gap: var(--shell-space-xl);
 }
 
 .shell-home-sec {
@@ -1837,6 +1839,9 @@ html:has(.shell[data-layout='compact']) {
   flex-direction: column;
   gap: var(--shell-space-md);
   min-width: 0;
+  padding: var(--shell-space-xl);
+  border-radius: var(--shell-radius);
+  background: var(--shell-bg-c);
 }
 
 .shell-home-h {
@@ -1970,7 +1975,7 @@ html:has(.shell[data-layout='compact']) {
 .shell-home-pair {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--shell-space-2xl);
+  gap: var(--shell-space-xl);
 }
 
 .shell-home-kpis {
