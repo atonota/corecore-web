@@ -149,6 +149,33 @@ describe('odak sürekliliği yedeği', () => {
     expect(rebuilt.input.selectionDirection).toBe('backward');
   });
 
+  // AJA-5204 /review: a help link with tabindex="0" before the input must not take focus either.
+  it('kapsayıcıda girişten önce tabindex="0" taşıyan bağlantı olsa da odak ve seçim girişe döner', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const build = () => {
+      const { wrap, input } = field(root, 'merhaba dünya');
+      const help = document.createElement('a');
+      help.href = '/yardim/';
+      help.tabIndex = 0;
+      help.textContent = 'Yardım';
+      wrap.prepend(help);
+      return { wrap, input };
+    };
+    const old = build();
+    old.input.focus();
+    old.input.setSelectionRange(2, 7, 'backward');
+    const snap = snapshotFocus(document.activeElement);
+
+    old.wrap.remove();
+    const rebuilt = build();
+    expect(rebuilt.wrap.querySelector('a')?.getAttribute('tabindex')).toBe('0');
+    expect(restoreFocus(root, snap)).toBe(true);
+    expect(document.activeElement).toBe(rebuilt.input);
+    expect([rebuilt.input.selectionStart, rebuilt.input.selectionEnd]).toEqual([2, 7]);
+    expect(rebuilt.input.selectionDirection).toBe('backward');
+  });
+
   // AJA-5204: a selection snapshot on a target without a range only moves focus.
   it('seçim kaydı olan alan düğme olarak kurulursa yalnız odak döner', () => {
     const root = document.createElement('div');
