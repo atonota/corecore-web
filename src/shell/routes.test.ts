@@ -6,7 +6,14 @@ describe('routeRegistry', () => {
   it('her kayıt yol, menü etiketi, ikon ve yükleyici taşır', () => {
     expect(routeRegistry.length).toBeGreaterThan(0);
     for (const r of routeRegistry) {
-      expect(Object.keys(r).sort()).toEqual(['icon', 'label', 'load', 'path']);
+      // `labels` is optional: the menu label in each language (AJA-3611).
+      const keys = Object.keys(r).filter((key) => key !== 'labels');
+      expect(keys.sort()).toEqual(['icon', 'label', 'load', 'path']);
+      if (r.labels) {
+        expect(Object.keys(r.labels).sort()).toEqual(['en', 'tr']);
+        expect(r.labels.tr).toBe(r.label);
+        expect(r.labels.en.trim()).not.toBe('');
+      }
       expect(r.path.startsWith('/')).toBe(true);
       expect(r.label.trim()).not.toBe('');
       expect(r.icon).toBeTruthy();
@@ -24,14 +31,14 @@ describe('routeRegistry', () => {
       const mod = await r.load();
       expect(typeof mod.default).toBe('function');
     }
-    // Sayfa modülleri antd yükler. jsdom içinde ilk yükleme yavaştır.
+    // Page modules load antd. The first load in jsdom is slow.
   }, 30_000);
 
   it('router kayıtları tembel yüklenir', () => {
     const objs = toRouteObjects(routeRegistry);
     expect(objs).toHaveLength(routeRegistry.length);
     for (const o of objs) {
-      // React.lazy bileşeni. Kabuk beklemez, yalnız sayfa bekler.
+      // A React.lazy component. The shell does not wait; only the page waits.
       expect((o.Component as unknown as { $$typeof: symbol }).$$typeof).toBe(
         Symbol.for('react.lazy'),
       );
@@ -43,7 +50,7 @@ describe('routeRegistry', () => {
     const menu = menuEntries(routeRegistry);
     expect(menu.length).toBeGreaterThan(0);
     for (const m of menu) expect(m.path).not.toContain(':');
-    expect(menu.map((m) => m.label)).toContain('Ana sayfa');
+    expect(menu.map((m) => m.label)).toContain('Bekleyenler');
   });
 
   it('menü deneme sayfalarını göstermez', () => {

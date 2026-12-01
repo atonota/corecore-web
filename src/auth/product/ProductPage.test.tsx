@@ -1,4 +1,4 @@
-// AtonotA Login tanıtım sayfası (G-165, G-166, G-167, G-157).
+// idp pass product page (G-165, G-166, G-167, G-157).
 import { render, screen, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -20,14 +20,14 @@ afterAll(() => mockServer.close());
 describe('ProductPage', () => {
   it('marka adını tam yazar', () => {
     render(<ProductPage />);
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('AtonotA Login');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('idp pass');
   });
 
   it('var olan yetenekler ile yakında gelenler ayrı bölümdedir', () => {
     render(<ProductPage />);
     const ready = screen.getByRole('region', { name: 'Bugün neler var?' });
     const soon = screen.getByRole('region', { name: 'Yakında' });
-    expect(within(ready).getByText('AtonotA Login ile giriş')).toBeVisible();
+    expect(within(ready).getByText('idp pass ile giriş')).toBeVisible();
     expect(within(soon).getByText('Geçiş anahtarıyla güçlü giriş')).toBeVisible();
     expect(within(ready).queryByText('Geçiş anahtarıyla güçlü giriş')).not.toBeInTheDocument();
   });
@@ -53,12 +53,12 @@ describe('ProductPage', () => {
   });
 
   it('giriş metni kurulmamış yeteneği bugün varmış gibi anlatmaz (inceleme 2, bulgu 1)', () => {
-    // Giriş metni ürünün tanımıdır. Yetenek iddiası yalnız "Bugün neler var?" bölümünde durur.
+    // The intro text describes the product. Capability claims appear only in the "What's available today?" section (`ready_title`).
     const intro = [messages.tr.lead, messages.tr.lead_more].join(' ');
     for (const claim of ['girer', 'eklenir', 'desteklenir', 'bağlar', 'durur', 'yapılır']) {
       expect(intro).not.toMatch(new RegExp(`\\b${claim}\\b`));
     }
-    // "Yakında" önerilerinin şimdiki zamanlı hali giriş metninde geçmez.
+    // Present-tense forms of the "Coming soon" (`soon_title`) items do not appear in the intro text.
     expect(intro).not.toContain('tek hesapla birçok uygulamaya girer');
   });
 
@@ -128,7 +128,7 @@ describe('oturumsuz adres', () => {
       csrfToken: SAMPLE_CSRF_TOKEN,
     });
     render(<Root session={session} engines={false} pathname="/atonota-login" />);
-    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('AtonotA Login');
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('idp pass');
     expect(get).not.toHaveBeenCalled();
     mockServer.events.removeAllListeners();
   });

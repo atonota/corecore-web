@@ -1,0 +1,280 @@
+:root {
+  --font-ui: 'Outfit Variable', Outfit, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-code: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-min: 14px;
+  --font-default: 16px;
+  --font-body: 16px;
+  --font-h1: 26px;
+  --font-h2: 20px;
+  --font-h3: 18px;
+  --control-h-sm: 36px;
+  --control-h-md: 42px;
+  --control-h-lg: 48px;
+  --btn-h-sm: 36px;
+  --btn-fs-sm: 14px;
+  --btn-lh-sm: 22px;
+  --input-h-sm: 36px;
+  --input-fs-sm: 14px;
+  --input-lh-sm: 22px;
+  --btn-h-md: 42px;
+  --btn-fs-md: 16px;
+  --btn-lh-md: 24px;
+  --input-h-md: 42px;
+  --input-fs-md: 16px;
+  --input-lh-md: 24px;
+  --btn-h-lg: 48px;
+  --btn-fs-lg: 18px;
+  --btn-lh-lg: 26px;
+  --input-h-lg: 48px;
+  --input-fs-lg: 18px;
+  --input-lh-lg: 26px;
+  --font-weight-sm: 400;
+  --font-weight-md: 500;
+  --font-weight-lg: 600;
+  --color-primary: #00aacc;
+  --color-primary-hover: #00b2dd;
+  --color-primary-active: #00baee;
+  --primary-text: rgba(0,0,0,0.85);
+  --primary-text-hover: rgba(0,0,0,1);
+  --danger-text: #ffffff;
+  --danger-bg: #d44042;
+  --danger-bg-hover: #c13a3c;
+  --danger-bg-active: #b13537;
+  --radius: 5px;
+  --card-radius: 10px;
+  --hit-expand: 0.12;
+  --hit-min-target: 24px;
+  --hit-target: 44px;
+  --focus-indicator-size: 2px;
+  --focus-dim-color: rgba(100,116,139,0.33);
+  --focus-dim-transparent: rgba(100,116,139,0);
+  --focus-dim-blur: 2px;
+  --motion-easing-standard: cubic-bezier(.65, 0, .35, 1);
+  --motion-easing-dropdown: cubic-bezier(.65, 0, .35, 1);
+  --motion-easing-owl-pop: cubic-bezier(.34,1.56,.64,1);
+  --motion-easing-glide: cubic-bezier(.2, 0, 0, 1);
+  --motion-easing-linear: linear;
+  --motion-duration-fast: 100ms;
+  --motion-duration-mid: 200ms;
+  --motion-duration-slow: 300ms;
+  --motion-duration-dropdown: 140ms;
+  --motion-duration-focus-dim: 320ms;
+  --motion-duration-flyout: 180ms;
+  --motion-duration-rail: 520ms;
+  --motion-duration-owl-pop: 420ms;
+  --motion-duration-glide: 200ms;
+  --motion-duration-glide-fade: 150ms;
+  --motion-duration-skeleton: 1200ms;
+  --motion-duration-spin: 900ms;
+  --motion-duration-instant: 0ms;
+  --space-xxs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --space-xxl: 48px;
+  --z-popup-base: 1000;
+  --z-dim-overlay: 999;
+  --z-dim-source: 1000;
+  --content-max-width: 992px;
+  --form-max-width: 420px;
+  --topbar-height: 50px;
+  --sidebar-width: 288px;
+  --sidebar-rail-width: 68px;
+  --card-padding: 24px;
+  --menu-width: 240px;
+  --assist-width: 416px;
+  --bar-height: 64px;
+  --rail-width: 88px;
+  --icon-size: 20px;
+  --table-col-min-action: 84px;
+  --table-col-min-number: 96px;
+  --table-col-min-date: 126px;
+  --table-col-min-text: 168px;
+  --table-col-min-title: 210px;
+  --color-bg-layout: #f4f5f7;
+  --color-bg-panel: #ffffff;
+  --color-bg-panel-alt: #eef0f3;
+  --color-bg-elevated: #ffffff;
+  --color-bg-input: #ffffff;
+  --color-bg-button: #eef0f3;
+  --color-bg-button-hover: #e2e5ea;
+  --color-text: #1b1f24;
+  --color-text-quiet: #4b5563;
+  --color-text-secondary: rgba(0,0,0,0.55);
+  --color-line: #cfd4dc;
+  --color-ink: #006f86;
+  --color-tint: rgba(0,170,204,0.12);
+  --color-ok: #166534;
+  --color-warn: #92400e;
+  --color-draft-bg: #fff4d6;
+  --color-draft-text: #5c3d00;
+  --color-link: #006f86;
+  --color-link-hover: #006e89;
+  --color-link-active: #006e8e;
+  --focus-indicator-color: #006f86;
+  --shadow-card: 0.13px 0.13px 0.19px 0 rgba(11,18,32,0.01), 0.27px 0.27px 0.38px 0 rgba(11,18,32,0.01), 0.53px 0.53px 0.75px 0 rgba(11,18,32,0.01), 1.06px 1.06px 1.5px 0 rgba(11,18,32,0.01), 2.12px 2.12px 3px 0 rgba(11,18,32,0.01), 4.24px 4.24px 6px 0 rgba(11,18,32,0.01), 8.49px 8.49px 12px 0 rgba(11,18,32,0.01);
+  --shadow-button: 0px 2px 0 0 rgba(11,18,32,0.36);
+  --shadow-input: inset 0px 1px 2px 0 rgba(11,18,32,0.36);
+  --shadow-dropdown: 0px 0.06px 0.14px 0 rgba(11,18,32,0.02), 0px 0.13px 0.28px 0 rgba(11,18,32,0.02), 0px 0.25px 0.56px 0 rgba(11,18,32,0.02), 0px 0.5px 1.13px 0 rgba(11,18,32,0.02), 0px 1px 2.25px 0 rgba(11,18,32,0.02), 0px 2px 4.5px 0 rgba(11,18,32,0.02), 0px 4px 9px 0 rgba(11,18,32,0.02), 0px 8px 18px 0 rgba(11,18,32,0.02), 0px 16px 36px 0 rgba(11,18,32,0.02);
+}
+
+[data-theme="dark"] {
+  --primary-text: rgba(0,170,204,0.89);
+  --primary-text-hover: rgba(0,170,204,1);
+  --danger-text: #ffffff;
+  --danger-bg: #cf4042;
+  --danger-bg-hover: #c33c3e;
+  --danger-bg-active: #b23739;
+  --primary-bg: #142c33;
+  --primary-bg-hover: #123741;
+  --primary-bg-active: #123943;
+  --bg-layout: #17171A;
+  --bg-panel: #1F1F23;
+  --bg-elevated: #2A2A30;
+  --bg-input: #141418;
+  --bg-button: #34343B;
+  --focus-dim-color: rgba(50,58,70,0.66);
+  --focus-dim-transparent: rgba(50,58,70,0);
+  --color-bg-layout: #17171A;
+  --color-bg-panel: #1F1F23;
+  --color-bg-panel-alt: #2A2A30;
+  --color-bg-elevated: #2A2A30;
+  --color-bg-input: #141418;
+  --color-bg-button: #34343B;
+  --color-bg-button-hover: #3F3F47;
+  --color-text: #ececf0;
+  --color-text-quiet: #a8a8b3;
+  --color-text-secondary: rgba(255,255,255,0.49);
+  --color-line: #3a3a42;
+  --color-ink: #16b1d0;
+  --color-tint: rgba(0,170,204,0.14);
+  --color-ok: #4ade80;
+  --color-warn: #fbbf24;
+  --color-draft-bg: #3a2f12;
+  --color-draft-text: #ffe6a6;
+  --color-link: #16b1d0;
+  --color-link-hover: #00b2dd;
+  --color-link-active: #00baee;
+  --focus-indicator-color: #16b1d0;
+  --shadow-card: 0.13px 0.13px 0.19px 0 rgba(0,0,0,0.03), 0.27px 0.27px 0.38px 0 rgba(0,0,0,0.03), 0.53px 0.53px 0.75px 0 rgba(0,0,0,0.03), 1.06px 1.06px 1.5px 0 rgba(0,0,0,0.03), 2.12px 2.12px 3px 0 rgba(0,0,0,0.03), 4.24px 4.24px 6px 0 rgba(0,0,0,0.03), 8.49px 8.49px 12px 0 rgba(0,0,0,0.03);
+  --shadow-button: 0px 2px 0 0 rgba(0,0,0,1);
+  --shadow-input: inset 0px 1px 2px 0 rgba(0,0,0,1);
+  --shadow-dropdown: 0px 0.06px 0.14px 0 rgba(0,0,0,0.05), 0px 0.13px 0.28px 0 rgba(0,0,0,0.05), 0px 0.25px 0.56px 0 rgba(0,0,0,0.05), 0px 0.5px 1.13px 0 rgba(0,0,0,0.05), 0px 1px 2.25px 0 rgba(0,0,0,0.05), 0px 2px 4.5px 0 rgba(0,0,0,0.05), 0px 4px 9px 0 rgba(0,0,0,0.05), 0px 8px 18px 0 rgba(0,0,0,0.05), 0px 16px 36px 0 rgba(0,0,0,0.05);
+}
+
+html { font-family: var(--font-ui); font-size: 100%; -webkit-text-size-adjust: 100%; }
+body { margin: 0; font-family: var(--font-ui); font-size: var(--font-body); line-height: calc(var(--font-body) + 8px); min-width: 320px; }
+/* Tablolar kendi kapsayıcısında kayar; başlık ve ilk sütun sözcük ortasından bölünmez. */
+[data-scroll-x] { overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+.ant-table-thead > tr > th, .ant-table-tbody > tr > td:first-child { word-break: normal; overflow-wrap: normal; white-space: nowrap; }
+code, kbd, pre, samp { font-family: var(--font-code); }
+*, *::before, *::after { box-sizing: border-box; }
+img, svg, video { max-width: 100%; height: auto; }
+/* Metin bağlantıları altı çizilidir: renk tek ayırt edici olmaz (WCAG 1.4.1). */
+/* Özgüllük (0,3,1) antd'nin `a { text-decoration: none }` kuralını geçer; `:where()` ile sıfırlanırsa antd kazanır. */
+a:not(.ant-btn):not(.ant-menu-item):not(.ant-tabs-tab):not([data-nav-link]) { text-decoration: underline; text-underline-offset: 0.15em; }
+
+/* Input satır kutusu = fontSize + 8; yükseklik sistem boyutuna sabit */
+.ant-input, .ant-input-affix-wrapper, .ant-input-affix-wrapper > input.ant-input { line-height: 24px; }
+.ant-input-sm, .ant-input-affix-wrapper.ant-input-affix-wrapper-sm, .ant-input-affix-wrapper-sm > input.ant-input { line-height: 22px; }
+.ant-input-lg, .ant-input-affix-wrapper.ant-input-affix-wrapper-lg, .ant-input-affix-wrapper-lg > input.ant-input { line-height: 26px; }
+.ant-input-affix-wrapper { height: 42px; }
+.ant-input-affix-wrapper.ant-input-affix-wrapper-sm { height: 36px; }
+.ant-input-affix-wrapper.ant-input-affix-wrapper-lg { height: 48px; }
+.ant-select-sm .ant-select-selection-item, .ant-select-sm .ant-select-selection-placeholder { font-size: 14px; }
+.ant-btn { font-size: 16px; line-height: 24px; }
+.ant-btn.ant-btn-sm { font-size: 14px; line-height: 22px; }
+.ant-btn.ant-btn-lg { font-size: 18px; line-height: 26px; }
+.ant-btn:not(:disabled):active, .ant-btn.ant-dropdown-open { box-shadow: none; }
+/* Aramasız Select açıkken seçili metin solmaz: yazma yoktur, değer okunur kalır (AA). */
+.ant-select-single:not(.ant-select-show-search).ant-select-open .ant-select-selection-item { color: inherit; }
+/* Soluk yazı (Typography type="secondary") tema sarmalayıcısı dışında da 4.5:1 verir (AJA-1007). */
+:root .ant-typography.ant-typography-secondary { color: var(--color-text-secondary); }
+/* Seçili kenarlıklı radyo düğmesi yazısını colorPrimary tokenından alır. Yazı vurgu rengidir (AJA-1007). */
+/* Dolu (solid) grupta zemin birincil renktir; yazısı antd kuralında kalır. */
+:not(.ant-radio-group-solid) > .ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled) { color: var(--color-ink); }
+/* Fare üstü ve basılı radyo düğmesi yazısı colorPrimary ve colorPrimaryHover alır (2.5:1). Yazı bağlantı rengidir (AJA-1023). */
+:not(.ant-radio-group-solid) > .ant-radio-button-wrapper:not(.ant-radio-button-wrapper-disabled):hover { color: var(--color-link-hover); }
+:not(.ant-radio-group-solid) > .ant-radio-button-wrapper:not(.ant-radio-button-wrapper-disabled):active { color: var(--color-link-active); }
+.ant-btn, .ant-input, .ant-select-selection-item { font-weight: var(--font-weight-md); }
+.ant-btn-sm, .ant-input-sm, .ant-input-affix-wrapper-sm .ant-input, .ant-select-sm .ant-select-selection-item { font-weight: var(--font-weight-sm); }
+.ant-btn-lg, .ant-input-lg, .ant-input-affix-wrapper-lg .ant-input, .ant-select-lg .ant-select-selection-item { font-weight: var(--font-weight-lg); }
+
+.ant-btn-primary:not(.ant-btn-dangerous):not(:disabled):not(.ant-btn-disabled) { color: var(--primary-text); }
+.ant-btn-primary:not(.ant-btn-dangerous):not(:disabled):not(.ant-btn-disabled):hover { color: var(--primary-text-hover); }
+[data-theme="dark"] .ant-btn-primary:not(.ant-btn-dangerous):not(:disabled):not(.ant-btn-disabled) { background: var(--primary-bg); color: var(--primary-text); }
+[data-theme="dark"] .ant-btn-primary:not(.ant-btn-dangerous):not(:disabled):not(.ant-btn-disabled):hover { background: var(--primary-bg-hover); color: var(--primary-text-hover); }
+/* Basılı: klavyeyle (Space) basılınca üzerine gelme yoktur; metin yine %100 olur (AA). */
+[data-theme="dark"] .ant-btn-primary:not(.ant-btn-dangerous):not(:disabled):not(.ant-btn-disabled):active { background: var(--primary-bg-active); color: var(--primary-text-hover); }
+/* Düz tehlike düğmesi: zemin kendi basamaklarından gelir; antd düz düğmenin üzerine gelme metnini primaryColor yapar, burada beyaz kalır. */
+.ant-btn-dangerous.ant-btn-variant-solid:not(:disabled):not(.ant-btn-disabled) { background: var(--danger-bg); color: var(--danger-text); }
+.ant-btn-dangerous.ant-btn-variant-solid:not(:disabled):not(.ant-btn-disabled):hover { background: var(--danger-bg-hover); color: var(--danger-text); }
+.ant-btn-dangerous.ant-btn-variant-solid:not(:disabled):not(.ant-btn-disabled):active { background: var(--danger-bg-active); color: var(--danger-text); }
+
+/* Çevreleyen odak halkası yasak: tarayıcı ve antd outline kapalı. Gösterge aşağıda. */
+:focus { outline: none; }
+:focus-visible { outline: none; }
+/* antd düğme kuralı 0 px solid bırakır; stil de kapatılır (hesaplanmış outline-style: none). */
+.ant-btn.ant-btn:not(:disabled):focus-visible, .ant-btn.ant-btn:focus-visible { outline: none; }
+/* Radyo düğmesi: giriş görünmezdir; antd odağı görünen etikete outline olarak çizer. Kapatılır. */
+.ant-radio-button-wrapper.ant-radio-button-wrapper:has(:focus-visible) { outline: none; }
+html[data-focus-mode="keyboard"] :focus-visible { box-shadow: inset 0 calc(var(--focus-indicator-size) * -1) 0 0 var(--focus-indicator-color); }
+/* Odaklı metin bağlantısı: seçici metin bağlantısı kuralından daha özgüldür; kalınlık ve renk ezilmez. Menü bağlantısı (data-nav-link) kendi tek göstergesini taşır. */
+html[data-focus-mode="keyboard"] a:not(.ant-btn):not(.ant-menu-item):not(.ant-tabs-tab):not([data-nav-link]):focus-visible { box-shadow: none; text-decoration: underline; text-decoration-thickness: var(--focus-indicator-size); text-underline-offset: 0.2em; text-decoration-color: var(--focus-indicator-color); }
+html[data-focus-mode="keyboard"] [data-nav-link]:focus-visible { box-shadow: none; }
+html[data-focus-mode="keyboard"] .ant-btn:focus-visible { box-shadow: var(--shadow-button), inset 0 calc(var(--focus-indicator-size) * -1) 0 0 var(--focus-indicator-color); }
+html[data-focus-mode="keyboard"] .ant-input:focus-visible, html[data-focus-mode="keyboard"] .ant-input-affix-wrapper:focus-within { box-shadow: var(--shadow-input), inset 0 calc(var(--focus-indicator-size) * -1) 0 0 var(--focus-indicator-color); }
+html[data-focus-mode="keyboard"] .ant-input-affix-wrapper > .ant-input:focus-visible { box-shadow: none; }
+html[data-focus-mode="keyboard"] .ant-select.ant-select.ant-select-focused:not(.ant-select-disabled):not(.ant-select-customize-input) .ant-select-selector, html[data-focus-mode="keyboard"] .ant-select.ant-select.ant-select:focus-within:not(.ant-select-disabled):not(.ant-select-customize-input) .ant-select-selector { box-shadow: var(--shadow-input), inset 0 calc(var(--focus-indicator-size) * -1) 0 0 var(--focus-indicator-color); }
+html[data-focus-mode="keyboard"] .ant-select .ant-select-selection-search-input:focus-visible { box-shadow: none; }
+html[data-focus-mode="keyboard"] .ant-checkbox-input:focus-visible, html[data-focus-mode="keyboard"] .ant-radio-input:focus-visible, html[data-focus-mode="keyboard"] .ant-radio-button-input:focus-visible { box-shadow: none; }
+html[data-focus-mode="keyboard"] .ant-checkbox-wrapper:focus-within, html[data-focus-mode="keyboard"] .ant-radio-wrapper:focus-within, html[data-focus-mode="keyboard"] .ant-radio-button-wrapper.ant-radio-button-wrapper:has(:focus-visible), html[data-focus-mode="keyboard"] .ant-switch:focus-visible, html[data-focus-mode="keyboard"] .ant-segmented-item:focus-within { box-shadow: inset 0 calc(var(--focus-indicator-size) * -1) 0 0 var(--focus-indicator-color); }
+/* Yüksek kontrast: gölge çizilmez; yalnız 2 px CanvasText outline. antd kurallarından daha özgül seçiciler. */
+@media (forced-colors: active) {
+  html[data-focus-mode="keyboard"] :focus-visible, html[data-focus-mode="keyboard"] .ant-btn:not(:disabled):focus-visible, html[data-focus-mode="keyboard"] .ant-btn.ant-btn:focus-visible { outline: 2px solid CanvasText; outline-offset: 0; box-shadow: none; }
+  html[data-focus-mode="keyboard"] .ant-input-affix-wrapper.ant-input-affix-wrapper:focus-within, html[data-focus-mode="keyboard"] .ant-select.ant-select.ant-select-focused:not(.ant-select-disabled):not(.ant-select-customize-input) .ant-select-selector, html[data-focus-mode="keyboard"] .ant-select.ant-select.ant-select:focus-within:not(.ant-select-disabled):not(.ant-select-customize-input) .ant-select-selector, html[data-focus-mode="keyboard"] .ant-checkbox-wrapper:focus-within, html[data-focus-mode="keyboard"] .ant-radio-wrapper:focus-within, html[data-focus-mode="keyboard"] .ant-radio-button-wrapper.ant-radio-button-wrapper:has(:focus-visible), html[data-focus-mode="keyboard"] .ant-segmented-item:focus-within { outline: 2px solid CanvasText; outline-offset: 0; }
+  html[data-focus-mode="keyboard"] .ant-input-affix-wrapper.ant-input-affix-wrapper > .ant-input.ant-input:focus-visible, html[data-focus-mode="keyboard"] .ant-input-affix-wrapper.ant-input-affix-wrapper > .ant-input.ant-input:focus, html[data-focus-mode="keyboard"] .ant-select .ant-select-selection-search-input:focus-visible, html[data-focus-mode="keyboard"] .ant-select .ant-select-selection-search-input:focus, html[data-focus-mode="keyboard"] .ant-checkbox-input:focus-visible, html[data-focus-mode="keyboard"] .ant-radio-input:focus-visible, html[data-focus-mode="keyboard"] .ant-radio-button-input:focus-visible, html[data-focus-mode="keyboard"] .ant-segmented-item-input:focus-visible { outline: none; }
+}
+
+/* Tıklanabilir alan = görünen alan × 1.12 (HIT_RULES R1–R10)
+   --hit-t/r/b/l değerlerini HitArea motoru yazar: ideal olarak her kenar boyutun %6’i,
+   komşu kontrole göre boşluk/2 ile sınırlı. Görünen kutu ve yerleşim değişmez. */
+.hit { position: relative; }
+.hit::after {
+  content: "";
+  position: absolute;
+  top: calc(var(--hit-t, 0px) * -1);
+  right: calc(var(--hit-r, 0px) * -1);
+  bottom: calc(var(--hit-b, 0px) * -1);
+  left: calc(var(--hit-l, 0px) * -1);
+}
+
+/* JS yoksa yedek: yalnızca R1 + R2 (komşu kuralı yok).
+   top/bottom yüzdesi yüksekliğe, left/right yüzdesi genişliğe göre hesaplanır. */
+.hit-fallback { position: relative; }
+.hit-fallback::after { content: ""; position: absolute; inset: -6%; }
+
+/* R9: Input için görünmez suffix (affix sarmalayıcıyı zorlar) */
+.ant-input-suffix:has(> .hit-sfx) { display: none; }
+
+@media (any-pointer: coarse) { :root { --hit-target: 48px; } }
+
+@keyframes atonota-dropdown-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Azaltılmış hareket: geçiş ve animasyon tamamen durur. Süre 0 s olur; 0.01 ms gibi kısa bir
+   geçiş bile açılır panel konum ölçümünü (getBoundingClientRect) ara değerde yakalar. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}

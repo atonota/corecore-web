@@ -55,6 +55,56 @@ test('invites a user after the preview', async ({ page }) => {
   await expectNoPageOverflow(page);
 });
 
+test('says the invitation service is not there when it is down (AJA-3611)', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: 'Davet et', exact: true }).click();
+  // The mock server answers 503 for this address, like a site without identity-sync.
+  await page.getByLabel(/^E-posta/).fill('hizmet.yok@example.test');
+  await page.getByRole('button', { name: 'Daveti gönder' }).click();
+  const alert = page.getByRole('alert');
+  await expect(alert).toHaveText('Davet hizmeti şu an çalışmıyor. Daha sonra yeniden deneyin.');
+  const box = await alert.boundingBox();
+  expect(
+    (box?.x ?? -1) >= 0 && (box?.x ?? 0) + (box?.width ?? 0) <= (page.viewportSize()?.width ?? 0),
+  ).toBe(true);
+  await expectNoPageOverflow(page);
+});
+
+test('says the invitation service is not there when the send answers 503 (AJA-3681)', async ({
+  page,
+}) => {
+  await open(page);
+  await page.getByRole('button', { name: 'Davet et', exact: true }).click();
+  // The mock server passes the preview for this address. Then the send answers 503.
+  await page.getByLabel(/^E-posta/).fill('gonderim.yok@example.test');
+  await page.getByRole('button', { name: 'Daveti gönder' }).click();
+  await expect(page.getByText('Davet şu işlemleri yapacak:')).toBeVisible();
+  await page.getByRole('button', { name: 'Onayla ve gönder' }).click();
+  const alert = page.getByRole('alert');
+  await expect(alert).toHaveText('Davet hizmeti şu an çalışmıyor. Daha sonra yeniden deneyin.');
+  const box = await alert.boundingBox();
+  expect(
+    (box?.x ?? -1) >= 0 && (box?.x ?? 0) + (box?.width ?? 0) <= (page.viewportSize()?.width ?? 0),
+  ).toBe(true);
+  await expectNoPageOverflow(page);
+});
+
+test('the role profile list shows only the profiles the account can give (AJA-3611)', async ({
+  page,
+}) => {
+  const list = await open(page);
+  await list.getByRole('button', { name: /Örnek Çalışan/ }).click();
+  await page.getByRole('button', { name: 'Rol profilini değiştir' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog).not.toHaveClass(/ant-zoom-/);
+  await dialog.getByRole('combobox', { name: 'Rol profili' }).focus();
+  await page.keyboard.press('ArrowDown');
+  const options = page.locator('.ant-select-item-option');
+  await expect(options.first()).toBeVisible();
+  await expect(options).toHaveText(['İzin Onaycısı', 'Satış Çalışanı']);
+});
+
 test('assigns a role profile on the user record', async ({ page }) => {
   const list = await open(page);
   await list.getByRole('button', { name: /Örnek Çalışan/ }).click();
@@ -62,6 +112,11 @@ test('assigns a role profile on the user record', async ({ page }) => {
   await expectInViewport(page, 'Rol profilini değiştir');
   await page.getByRole('button', { name: 'Rol profilini değiştir' }).click();
   const dialog = page.getByRole('dialog');
+  // The dialog opens with a zoom motion. A click during the motion can miss the button:
+  // the button is small and moves between the press and the release (AJA-2778).
+  // antd removes the motion classes when the motion ends.
+  await expect(dialog).toBeVisible();
+  await expect(dialog).not.toHaveClass(/ant-zoom-/);
   // antd Select is chosen with the keyboard: focus, down arrow and Enter.
   await dialog.getByRole('combobox', { name: 'Rol profili' }).focus();
   await page.keyboard.press('ArrowDown');

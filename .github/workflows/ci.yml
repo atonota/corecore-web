@@ -1,5 +1,5 @@
-# Sürekli bütünleştirme kapıları. Action'lar tam commit SHA'sına sabitlenir.
-# Firefox koşulmaz (proje kararı). Tarayıcılar: Chromium ve WebKit.
+# Continuous integration gates. Actions are pinned to full commit SHAs.
+# Firefox is not run (project decision). Browsers: Chromium and WebKit.
 name: CI
 
 on:
@@ -32,9 +32,12 @@ jobs:
           cache: npm
       - name: Bağımlılıkları kur
         run: npm ci
-      # Kopya metafrappe/backend main dalındaki dosyayla bayt bayt aynı olmalı. Kaynak alınamazsa adım başarısız olur.
+      # The copy must be byte-for-byte identical to the file on metafrappe/backend main. If the source cannot be fetched, the step fails.
       - name: Kural kopyası metafrappe/backend ile aynı mı
         run: node scripts/standards-gate.mjs
+      # Tarayıcı kurulum betiğinin testi (AJA-1715). Test backend deposundan taşındı.
+      - name: Tarayıcı kurulum betiği testi
+        run: python3 -I -m unittest discover -s tests/ci
       - name: Lint
         run: npm run lint
       - name: Typecheck
@@ -43,10 +46,19 @@ jobs:
         run: npm test
       - name: Derleme
         run: npm run build
+      # Size budget gate (AJA-1570, BY-1 and BY-2). Limits: scripts/size-budget.json.
+      # Measures the build output (raw and gzip) and the real transfer in Chromium.
+      # Fails when a limit is exceeded. Only the project owner raises a limit.
+      - name: Tarayıcıyı kur (boyut sınırı)
+        uses: ./.github/actions/playwright-browsers
+        with:
+          browsers: chromium
+      - name: Boyut sınırı
+        run: npm run perf:budget
 
-  # Tarayıcı testleri parçalara bölünür (AJA-961). Tek Chromium işi 26 ile 27 dakika
-  # sürüyordu ve 30 dakikalık sınıra takılıyordu. Her parça testlerin bir dilimini koşar.
-  # Parça sayısı değişirse toplam test sayısını `npx playwright test --list` ile denetleyin.
+  # Browser tests are split into shards (AJA-961). A single Chromium job took 26 to 27 minutes
+  # and hit the 30-minute limit. Each shard runs a slice of the tests.
+  # If the shard count changes, check the total test count with `npx playwright test --list`.
   e2e:
     name: Playwright (${{ matrix.browser }} ${{ matrix.shard }}/${{ matrix.total }})
     runs-on: ubuntu-latest
@@ -73,7 +85,7 @@ jobs:
           cache: npm
       - name: Bağımlılıkları kur
         run: npm ci
-      # Önbellek, deneme başına süre sınırı, yeniden deneme ve ayna sırası:
+      # Cache, per-attempt time limit, retries and mirror order:
       # .github/actions/playwright-browsers/install.sh
       - name: Tarayıcıyı kur
         uses: ./.github/actions/playwright-browsers
@@ -95,8 +107,8 @@ jobs:
           path: blob-report/
           retention-days: 1
 
-  # Toplayıcı iş. Parçalardan biri düşerse, kesilirse ya da atlanırsa bu iş de düşer.
-  # Böylece atlanan bir parça yeşil sayılmaz. Parça raporları tek HTML raporunda birleşir.
+  # Aggregator job. If any shard fails, is cancelled or is skipped, this job fails too.
+  # So a skipped shard is not counted as green. Shard reports are merged into one HTML report.
   e2e-result:
     name: Playwright
     runs-on: ubuntu-latest
