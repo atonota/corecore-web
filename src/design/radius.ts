@@ -1,5 +1,5 @@
 /**
- * Köşe basamakları (Karar 45, `metafrappe/backend` deposunda `docs/standards/radius.md`).
+ * Köşe basamakları (Karar 45, `atonota/corecore` deposunda `docs/standards/radius.md`).
  *
  * Köşe değeri yalnız basamak listesinden gelir. Kapsül öğeler listenin dışındadır.
  * Kapsül öğe kısa kenarının yarısını alır. Örnek: yuvarlak düğme, avatar ve pill.
