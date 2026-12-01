@@ -9,6 +9,9 @@ const SRC = join(import.meta.dirname, '..', '..');
 /** The locale map file. Ant Design and Day.js locale objects are imported only here. */
 const LOCALE_MAP = 'app/locale/locale-map.ts';
 
+/** Pseudo locale tags for the test build are defined only here (IC-15). They are not format locales. */
+const PSEUDO_LOCALES = 'app/locale/messages/pseudo.ts';
+
 /** Hard-coded locale object import. Example: `antd/locale/tr_TR`, `antd/es/locale/en_US`, `dayjs/locale/tr`. */
 const HARDCODED_LOCALE =
   /from\s+['"](?:antd\/(?:es\/|lib\/)?locale\/\w+|dayjs\/locale\/[\w-]+)['"]|import\s+['"]dayjs\/locale\//;
@@ -90,7 +93,7 @@ describe('sabit dil yalnız eşleme dosyasındadır', () => {
   it('tarih, sayı ve harf dönüşümünde dil sabit yazılmaz (IC-13)', () => {
     const offenders = sourceFiles(SRC)
       .map((path) => relative(SRC, path))
-      .filter((path) => path !== LOCALE_MAP)
+      .filter((path) => path !== LOCALE_MAP && path !== PSEUDO_LOCALES)
       .filter((path) => !SAMPLE_DATA.some((dir) => path.startsWith(dir)))
       .filter((path) => HARDCODED_FORMAT_LOCALE.test(readFileSync(join(SRC, path), 'utf8')));
     expect(offenders).toEqual([]);
