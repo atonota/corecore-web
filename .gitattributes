@@ -1,0 +1,5 @@
+# Shared design tokens (AJA-4518). The digest and the byte-for-byte CSS check read raw bytes.
+# These files keep LF line endings on every platform, whatever core.autocrlf says.
+design/source/control-size-config.json text eol=lf
+design/shared/tokens.json text eol=lf
+src/design/__fixtures__/design-css.before.css text eol=lf

@@ -50,7 +50,7 @@ describe('routeRegistry', () => {
     const menu = menuEntries(routeRegistry);
     expect(menu.length).toBeGreaterThan(0);
     for (const m of menu) expect(m.path).not.toContain(':');
-    expect(menu.map((m) => m.label)).toContain('Ana sayfa');
+    expect(menu.map((m) => m.label)).toContain('Bekleyenler');
   });
 
   it('menü deneme sayfalarını göstermez', () => {

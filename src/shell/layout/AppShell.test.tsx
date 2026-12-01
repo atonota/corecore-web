@@ -1,13 +1,18 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@ant-design/x', () => import('../testing/antdXMock'));
 
+import type { HomeSummary } from '@/api';
 import { LanguageProvider } from '@/app/locale';
+import { ThemeModeProvider } from '@/app/ThemeModeProvider';
 
-import type { AccountKind, ShellViewData } from '../view-data';
+import HomePage from '../pages/HomePage';
+import { routes } from '../paths';
+
+import type { AccountKind, ShellHomeData, ShellViewData } from '../view-data';
 import { ViewDataProvider } from '../view-data';
 import { AppShell } from './AppShell';
 
@@ -116,12 +121,12 @@ describe('AppShell', () => {
   });
 
   it('updates the identity mode from the actual command selection', async () => {
-    mockCompact(false);
+    // The command field lives in the phone menu (mock-up AJA-880, AJA-4347).
+    mockCompact(true);
     renderShell();
     const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Menüyü aç' }));
     await user.click(screen.getByText('Ara', { selector: '.ant-segmented-item-label' }));
-    expect(screen.getByRole('banner', { name: 'Kimlik şeridi' })).toHaveTextContent('KipAra');
-    await user.click(await screen.findByRole('button', { name: 'Dar görünüme geç' }));
     expect(screen.getByRole('banner', { name: 'Kimlik şeridi' })).toHaveTextContent('KipAra');
   });
 
@@ -174,9 +179,9 @@ describe('AppShell', () => {
       within(navigation).getByRole('heading', { name: 'Review and approve' }),
     ).toBeInTheDocument();
     expect(within(navigation).getByRole('heading', { name: 'Administration' })).toBeInTheDocument();
-    expect(within(navigation).getByRole('link', { name: 'Home' })).toBeInTheDocument();
+    expect(within(navigation).getByRole('link', { name: 'Pending' })).toBeInTheDocument();
     expect(within(navigation).getByRole('link', { name: 'Leave requests' })).toBeInTheDocument();
-    for (const turkish of ['Ana sayfa', 'Yönetim', 'İnsan kaynakları', 'İzin talepleri'])
+    for (const turkish of ['Bekleyenler', 'Yönetim', 'İnsan kaynakları', 'İzin talepleri'])
       expect(within(navigation).queryByText(turkish)).not.toBeInTheDocument();
   });
 
@@ -188,7 +193,7 @@ describe('AppShell', () => {
   it('menüde örnek grup, uydurma sayı ve örnek ajan yoktur (Ö2)', () => {
     mockCompact(false);
     renderShell();
-    expect(screen.getByRole('link', { name: 'Ana sayfa' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Bekleyenler' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Satış' })).not.toBeInTheDocument();
     expect(screen.queryByText('12')).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'AI ajanları' })).not.toBeInTheDocument();
@@ -322,7 +327,8 @@ describe('AppShell', () => {
     renderShell();
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Menüyü aç' }));
-    await user.click(screen.getByRole('link', { name: 'Ana sayfa' }));
+    const drawer = screen.getByRole('dialog', { name: 'Menü' });
+    await user.click(within(drawer).getByRole('link', { name: 'Bekleyenler' }));
     expect(screen.getByRole('dialog', { hidden: true, name: 'Menü' })).toHaveAttribute(
       'data-open',
       'false',
@@ -513,9 +519,10 @@ describe('AppShell örnek veri yok', () => {
   });
 
   it('hızlı eylemler sunucunun izin süzgecinden geçmiş sayfalarından gelir', async () => {
-    mockCompact(false);
+    // Quick actions sit below the command field of the phone menu (AJA-4347).
+    mockCompact(true);
     renderShell({ navigation: { loadSidebars: vi.fn().mockResolvedValue(sidebars) } });
-    const group = await screen.findByRole('group', { name: 'Hızlı eylemler' });
+    const group = await screen.findByRole('group', { name: 'Hızlı eylemler', hidden: true });
     const chips = Array.from(group.querySelectorAll('button')).map((b) => b.textContent);
     expect(chips).toEqual(['Teklifler', 'Siparişler']);
   });
@@ -541,5 +548,114 @@ describe('AppShell örnek veri yok', () => {
     renderShell({ credit: { load: vi.fn().mockResolvedValue({ used: 250, total: 1000 }) } });
     expect(await screen.findByText('AI kredisi')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Kredinin yüzde 25 kısmı kullanıldı' })).toBeVisible();
+  });
+});
+
+// Home page draft gaps (AJA-4347, mock-up AJA-880 screen 2).
+function summary(pending: number): HomeSummary {
+  return {
+    pending_approvals: Array.from({ length: pending }, (_, i) => ({
+      name: `ORNEK-IZIN-000${i + 1}`,
+      version: `v${i + 1}`,
+      employee_name: `Örnek Kişi ${i + 1}`,
+      leave_type: 'Örnek Yıllık İzin',
+      from_date: '2026-12-08',
+      to_date: '2026-12-12',
+      total_leave_days: 5,
+      leave_balance: 11,
+    })),
+    problems: [],
+    recent_changes: [],
+    counts: { pending_approvals: pending, on_leave_today: 0, opened_this_month: 0, problems: 0 },
+  };
+}
+
+function fakeHome(pending: number): ShellHomeData {
+  return {
+    load: vi.fn(() => Promise.resolve(summary(pending))),
+    approve: vi.fn(() => Promise.resolve()),
+    reject: vi.fn(() => Promise.resolve()),
+  };
+}
+
+const leaveNavigation = {
+  loadSidebars: vi.fn().mockResolvedValue([]),
+  loadReadable: vi.fn().mockResolvedValue(new Set(['Leave Application'])),
+};
+
+function renderDraft(viewData: ShellViewData | null, path = '/asistan', page = <p>İçerik</p>) {
+  render(
+    <ThemeModeProvider initialChoice="light">
+      <LanguageProvider initialLanguage="tr">
+        <MemoryRouter initialEntries={[path]}>
+          <ViewDataProvider value={viewData}>
+            <AppShell>{page}</AppShell>
+          </ViewDataProvider>
+        </MemoryRouter>
+      </LanguageProvider>
+    </ThemeModeProvider>,
+  );
+}
+
+const menu = () => screen.getByRole('navigation', { name: 'Ana gezinme' });
+
+describe('AppShell: home page draft (AJA-4347)', () => {
+  beforeEach(() => mockCompact(false));
+  afterEach(() => document.documentElement.removeAttribute('data-theme'));
+
+  it('names the home link "Bekleyenler" and shows the pending count beside it', async () => {
+    renderDraft({ home: fakeHome(2) });
+    const link = await within(menu()).findByRole('link', { name: 'Bekleyenler: 2 bekleyen iş' });
+    expect(link).toHaveAttribute('href', '/');
+    expect(within(link).getByText('2')).toHaveClass('shell-badge');
+  });
+
+  it('hides the badge when nothing is pending', async () => {
+    const home = fakeHome(0);
+    renderDraft({ home });
+    await waitFor(() => expect(home.load).toHaveBeenCalled());
+    const link = within(menu()).getByRole('link', { name: 'Bekleyenler' });
+    expect(link.querySelector('.shell-badge')).toBeNull();
+  });
+
+  it('follows the decisions made on the home page', async () => {
+    const home = fakeHome(1);
+    renderDraft({ home }, '/', <HomePage />);
+    await within(menu()).findByRole('link', { name: 'Bekleyenler: 1 bekleyen iş' });
+    // The home page loads the summary itself. The shell does not load it a second time.
+    expect(home.load).toHaveBeenCalledTimes(1);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Onayla' }));
+    await waitFor(() =>
+      expect(within(menu()).getByRole('link', { name: 'Bekleyenler' })).toBeInTheDocument(),
+    );
+    expect(menu().querySelector('.shell-badge')).toBeNull();
+  });
+
+  it('lists "Yeni izin talebi" under human resources', async () => {
+    renderDraft({ navigation: leaveNavigation });
+    const link = await within(menu()).findByRole('link', { name: 'Yeni izin talebi' });
+    expect(link).toHaveAttribute('href', routes.newLeave());
+    // The link starts a task. It is not the current page, even on the leave list.
+    expect(link).not.toHaveAttribute('aria-current');
+  });
+
+  it('has no command field at the top of the wide sidebar', () => {
+    renderDraft(null);
+    const aside = screen.getByRole('complementary');
+    expect(within(aside).queryByRole('textbox')).not.toBeInTheDocument();
+  });
+
+  it('switches between light and dark from the top bar', async () => {
+    renderDraft(null);
+    const user = userEvent.setup();
+    const bar = screen.getByRole('banner', { name: 'Kimlik şeridi' });
+    const button = within(bar).getByRole('button', { name: 'Koyu tema' });
+    expect(button).toHaveAttribute('aria-pressed', 'false');
+    await user.click(button);
+    expect(button).toHaveAttribute('aria-pressed', 'true');
+    expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
+    await user.click(button);
+    expect(button).toHaveAttribute('aria-pressed', 'false');
+    expect(document.documentElement).toHaveAttribute('data-theme', 'light');
   });
 });

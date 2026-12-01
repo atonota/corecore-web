@@ -1,4 +1,4 @@
-// AtonotA Login: sign-in platforms, linked accounts and product page (G-159, G-160, G-165).
+// idp pass: sign-in platforms, linked accounts and product page (G-159, G-160, G-165).
 // The tests run in every project, from a 320 px phone up to desktop. Firefox is not run.
 import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
@@ -67,7 +67,7 @@ test.describe('giriş ekranı platformları (G-159)', () => {
     await useScenario(page, 'oturum-kapali');
     await page.goto('/');
     const main = page.getByRole('main', { name: 'Oturum açın' });
-    await expect(main.getByRole('button', { name: 'AtonotA Login ile oturum aç' })).toBeVisible();
+    await expect(main.getByRole('button', { name: 'idp pass ile oturum aç' })).toBeVisible();
     const list = main.getByRole('list', { name: 'Başka bir hesapla oturum açın' });
     await expect(list.getByRole('button')).toHaveText([
       'Google ile oturum aç',
@@ -89,7 +89,7 @@ test.describe('giriş ekranı platformları (G-159)', () => {
       route.fulfill({
         status: 200,
         contentType: 'text/html',
-        body: '<title>AtonotA Login</title>',
+        body: '<title>idp pass</title>',
       }),
     );
     await useScenario(page, 'oturum-kapali');
@@ -110,11 +110,11 @@ test.describe('giriş ekranı platformları (G-159)', () => {
     expect(url.searchParams.get('redirect_to')).toBe('/');
   });
 
-  test('platform yoksa yalnız AtonotA Login düğmesi görünür', async ({ page }) => {
+  test('platform yoksa yalnız idp pass düğmesi görünür', async ({ page }) => {
     await useScenario(page, 'platform-yok');
     await page.goto('/');
     const main = page.getByRole('main', { name: 'Oturum açın' });
-    await expect(main.getByRole('button', { name: 'AtonotA Login ile oturum aç' })).toBeVisible();
+    await expect(main.getByRole('button', { name: 'idp pass ile oturum aç' })).toBeVisible();
     await expect(main.getByRole('button')).toHaveCount(1);
     await expect(main.getByRole('list')).toHaveCount(0);
   });
@@ -187,8 +187,8 @@ test.describe('tanıtım sayfası (G-165)', () => {
     // The page opens when signed out too.
     await useScenario(page, 'oturum-kapali');
     await page.goto('/atonota-login');
-    const main = page.getByRole('main', { name: 'AtonotA Login' });
-    await expect(main.getByRole('heading', { level: 1 })).toHaveText('AtonotA Login');
+    const main = page.getByRole('main', { name: 'idp pass' });
+    await expect(main.getByRole('heading', { level: 1 })).toHaveText('idp pass');
     await expect(main.getByRole('region', { name: 'Bugün neler var?' })).toBeVisible();
     await expect(main.getByRole('region', { name: 'Yakında' })).toBeVisible();
     await expect(main.getByText('Fiyat henüz açıklanmadı.')).toBeVisible();
@@ -209,7 +209,7 @@ test.describe('tanıtım sayfası (G-165)', () => {
       await page.emulateMedia({ colorScheme: scheme });
       await page.goto('/atonota-login');
       await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText('AtonotA Login');
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('idp pass');
       const results = await new AxeBuilder({ page }).include('main').withTags(AXE_TAGS).analyze();
       expect(results.violations).toEqual([]);
     });
@@ -221,7 +221,7 @@ test.describe('tanıtım sayfası (G-165)', () => {
     await page.goto('/atonota-login');
     // Emulates a 20 px font size in browser settings: 1rem = 20 px.
     await page.addStyleTag({ content: 'html { font-size: 125% !important; }' });
-    const main = page.getByRole('main', { name: 'AtonotA Login' });
+    const main = page.getByRole('main', { name: 'idp pass' });
     await expect(main.getByRole('heading', { level: 1 })).toBeVisible();
     const rem = await page.evaluate(() =>
       Number.parseFloat(getComputedStyle(document.documentElement).fontSize),
@@ -234,10 +234,10 @@ test.describe('tanıtım sayfası (G-165)', () => {
   test('giriş ekranından tanıtım sayfasına klavyeyle gidilir', async ({ page }) => {
     await useScenario(page, 'oturum-kapali');
     await page.goto('/');
-    const link = page.getByRole('link', { name: 'AtonotA Login nedir?' });
+    const link = page.getByRole('link', { name: 'idp pass nedir?' });
     await tabTo(page, link);
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/atonota-login$/);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('AtonotA Login');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('idp pass');
   });
 });
