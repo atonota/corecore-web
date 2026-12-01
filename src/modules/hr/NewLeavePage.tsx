@@ -26,6 +26,7 @@ import {
 } from '@/views/record/prefill';
 import type { NewRecordContext } from '@/views/record/types';
 
+import { fill } from '../administration/format';
 import { object, text } from '../contracts';
 import { useModule } from '../context';
 import { failureKind, type FailureKind, useRead } from '../data';
@@ -36,6 +37,22 @@ import './new-leave.css';
 
 /** Description length limit. The hint under the field says the same number. */
 const DESCRIPTION_MAX = 500;
+
+/**
+ * Writes a leave type name inside a sentence: "Mazeret İzni" becomes "mazeret izni".
+ * A word written fully in capitals is an abbreviation and stays as it is.
+ */
+function typeInSentence(name: string, locale: string): string {
+  return name
+    .trim()
+    .split(/\s+/)
+    .map((word) =>
+      word.length > 1 && word === word.toLocaleUpperCase(locale)
+        ? word
+        : word.toLocaleLowerCase(locale),
+    )
+    .join(' ');
+}
 
 type Field = 'leave_type' | 'from_date' | 'to_date';
 type Errors = Partial<Record<Field | 'employee', string>>;
@@ -262,6 +279,10 @@ export default function NewLeavePage() {
   };
 
   const balance = formatLeaveBalance(balanceContext?.leave_balance, locale);
+  // The balance belongs to the chosen leave type, so its label names that type.
+  const balanceLabel = chosenType?.trim()
+    ? fill(copy.leaveBalanceOf, { type: typeInSentence(chosenType, locale) })
+    : copy.leaveBalance;
   const sending = send.status === 'pending';
   const done = send.status === 'done';
   // Sent values must match the screen. The fields stay locked during and after sending.
@@ -311,7 +332,7 @@ export default function NewLeavePage() {
               />
             </FormField>
             <FormField
-              label={copy.leaveBalance}
+              label={balanceLabel}
               htmlFor={ids.balance}
               labelId={`${ids.balance}-label`}
               errorId={err(ids.balance)}

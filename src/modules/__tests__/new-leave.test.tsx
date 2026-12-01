@@ -218,14 +218,14 @@ describe('Yeni izin talebi formu', () => {
     const user = userEvent.setup();
     mount(
       <NewLeavePage />,
-      client({ listLeaveTypes: vi.fn().mockResolvedValue(['ÖRN Telafi İzni']) }),
+      client({ listLeaveTypes: vi.fn().mockResolvedValue(['ORN Sample Leave']) }),
       vi.fn(),
       'en',
     );
     expect(await screen.findByLabelText('Remaining leave')).toBeVisible();
     await user.click(screen.getByRole('combobox', { name: 'Leave type' }));
-    await user.click(await screen.findByTitle('ÖRN Telafi İzni'));
-    expect(await screen.findByLabelText('Remaining ÖRN telafi izni')).toBeVisible();
+    await user.click(await screen.findByTitle('ORN Sample Leave'));
+    expect(await screen.findByLabelText('Remaining ORN sample leave')).toBeVisible();
   });
 
   it('gönderim sürerken alanlar kilitlenir, hata gelince yeniden açılır', async () => {
