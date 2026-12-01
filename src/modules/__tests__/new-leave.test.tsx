@@ -233,6 +233,15 @@ describe('Yeni izin talebi formu', () => {
     ['B2B-Partner Leave', 'Remaining B2B-partner leave'],
     ['Örnek Mazeret İzni', 'Remaining örnek mazeret izni'],
     ['ÖRN/İdari İzin', 'Remaining ÖRN/idari izin'],
+    // Noktalama içeren kısaltma tek parça sayılır.
+    ['R&D Leave', 'Remaining R&D leave'],
+    ['R&D/Medical Leave', 'Remaining R&D/medical leave'],
+    ['S.S.K. Leave', 'Remaining S.S.K. leave'],
+    ['COVID-19 Leave', 'Remaining COVID-19 leave'],
+    ['Half-Day Leave', 'Remaining half-day leave'],
+    // Sunucu adı NFD biçiminde gönderebilir. "İ" o zaman "I" ve ayrı nokta işareti olur.
+    ['I\u0307dari I\u0307zin', 'Remaining idari izin'],
+    ['O\u0308rnek Mazeret I\u0307zni', 'Remaining örnek mazeret izni'],
   ])('İngilizce ekranda "%s" türü için etiket "%s" olur', async (type, label) => {
     const getLeaveRequestContext = vi.fn().mockResolvedValue({
       message: {
@@ -257,6 +266,19 @@ describe('Yeni izin talebi formu', () => {
     });
     mount(<NewLeavePage />, client({ getLeaveRequestContext }));
     expect(await screen.findByLabelText('Kalan ÖRN/idari izin')).toHaveValue('14 gün');
+  });
+
+  it('Türkçe ekranda NFD biçimindeki ad ve noktalı kısaltma doğru yazılır', async () => {
+    const getLeaveRequestContext = vi.fn().mockResolvedValue({
+      message: {
+        ...context.message,
+        leave_type: 'AR&GE I\u0307dari I\u0307zin',
+        sources: { ...context.message.sources, leave_type: 'Leave Type' },
+      },
+    });
+    mount(<NewLeavePage />, client({ getLeaveRequestContext }));
+    const balance = await screen.findByDisplayValue('14 gün');
+    expect(balance).toHaveAccessibleName('Kalan AR&GE idari izin');
   });
 
   it('gönderim sürerken alanlar kilitlenir, hata gelince yeniden açılır', async () => {
