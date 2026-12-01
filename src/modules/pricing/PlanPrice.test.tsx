@@ -235,3 +235,76 @@ describe('PlanPrice: price and text come from the same status (ProPR P2)', () =>
     }
   }
 });
+
+/** Two lines with unknown statuses. Each line keeps its own reason code. */
+function unknownQuote(
+  ...parts: (readonly [TaxStatus, NonNullable<Parameters<typeof sampleQuote>[1]>])[]
+) {
+  const quotes = parts.map(([status, reason]) => sampleQuote(status, reason));
+  return {
+    ...quotes[0]!,
+    lines: quotes.map((quote, index) => ({ ...quote.lines[0]!, line_id: `L${index + 1}` })),
+  };
+}
+
+function steps(result: ReturnType<typeof unknownQuote>, lang: string) {
+  const { unmount } = render(
+    <LanguageProvider initialLanguage={lang}>
+      <PlanPrice planName="Plan A" unit="per month" result={result} />
+    </LanguageProvider>,
+  );
+  const card = screen.getByRole('region', { name: 'Plan A' });
+  const status = card.getAttribute('data-tax-status');
+  const texts = within(card)
+    .queryAllByTestId('plan-price-next-step')
+    .map((step) => step.textContent ?? '');
+  unmount();
+  return { status, texts };
+}
+
+describe('PlanPrice: a service outage does not hide a step the user can do (ProPR P2)', () => {
+  const outage = ['service_unavailable', 'TAX_SERVICE_UNAVAILABLE'] as const;
+  const missingId = ['not_calculated', 'TAX_MISSING_TAX_ID'] as const;
+  const copy = {
+    en: ['Add your tax number.', /^Check the price again in a few minutes\./],
+    tr: ['Vergi numaranızı ekleyin.', /^Birkaç dakika sonra fiyata yeniden bakın\./],
+  } as const;
+
+  for (const lang of ['en', 'tr'] as const) {
+    it(`shows both steps in both orders, the user's step first (${lang})`, () => {
+      for (const result of [unknownQuote(outage, missingId), unknownQuote(missingId, outage)]) {
+        const { status, texts } = steps(result, lang);
+        expect(status).toBe('service_unavailable');
+        expect(texts).toHaveLength(2);
+        expect(texts[0]).toBe(copy[lang][0]);
+        expect(texts[1]).toMatch(copy[lang][1]);
+      }
+    });
+
+    it(`writes the same step only once (${lang})`, () => {
+      const timeout = ['service_unavailable', 'TAX_SERVICE_TIMEOUT'] as const;
+      expect(steps(unknownQuote(outage, timeout), lang).texts).toHaveLength(1);
+      expect(steps(unknownQuote(missingId, missingId), lang).texts).toHaveLength(1);
+      expect(steps(unknownQuote(timeout, missingId, outage), lang).texts).toHaveLength(2);
+    });
+
+    it(`two different missing data steps keep one order (${lang})`, () => {
+      const country = ['not_calculated', 'TAX_MISSING_BILLING_COUNTRY'] as const;
+      const a = steps(unknownQuote(country, missingId), lang);
+      const b = steps(unknownQuote(missingId, country), lang);
+      expect(a.status).toBe('not_calculated');
+      expect(a.texts).toHaveLength(2);
+      expect(b.texts).toEqual(a.texts);
+    });
+  }
+
+  it('a screen reader reads every step', () => {
+    render(
+      <PlanPrice planName="Plan A" unit="per month" result={unknownQuote(outage, missingId)} />,
+    );
+    const card = screen.getByRole('region', { name: 'Plan A' });
+    for (const step of within(card).getAllByTestId('plan-price-next-step')) {
+      expect(isInaccessible(step)).toBe(false);
+    }
+  });
+});
