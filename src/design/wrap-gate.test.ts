@@ -99,6 +99,15 @@ describe('wrap gate: overflow-wrap: anywhere', () => {
     expect(findWrapViolations(':is(td, th) a, h2 { overflow-wrap: anywhere }', 'src/a.css')).toHaveLength(1);
   });
 
+  it.each([String.raw`a.foo\( + td`, String.raw`a.foo\[ > th`])(
+    'flags a table cell after an escaped opening delimiter in %s',
+    (selector) => {
+      const violations = findWrapViolations(`${selector} { overflow-wrap: anywhere }`, 'src/a.css');
+      expect(violations).toHaveLength(1);
+      expect(violations[0]?.reason).toContain('table cell');
+    },
+  );
+
   it('catches inline styles in TypeScript', () => {
     const tsx = "const s = { overflowWrap: 'anywhere' };";
     const violations = findWrapViolations(tsx, 'src/shell/A.tsx');

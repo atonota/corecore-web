@@ -89,9 +89,12 @@ function splitTopLevel(text, isSeparator) {
   let start = 0;
   for (let i = 0; i < text.length; i += 1) {
     const ch = text[i];
+    if (ch === '\\') {
+      i += 1;
+      continue;
+    }
     if (quote) {
-      if (ch === '\\') i += 1;
-      else if (ch === quote) quote = '';
+      if (ch === quote) quote = '';
     } else if (ch === '"' || ch === "'") quote = ch;
     else if (ch === '(' || ch === '[') depth += 1;
     else if ((ch === ')' || ch === ']') && depth > 0) depth -= 1;
