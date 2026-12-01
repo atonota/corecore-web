@@ -174,3 +174,47 @@ describe('PlanPrice: lines with different known statuses (ProPR P2)', () => {
     expect(screen.queryByTestId('plan-price-next-step')).toBeNull();
   });
 });
+
+/** A known-status quote whose totals miss the gross or the tax amount. */
+function brokenQuote(status: TaxStatus, missing: { gross?: boolean; tax?: boolean }) {
+  const quote = sampleQuote(status);
+  return {
+    ...quote,
+    totals: {
+      ...quote.totals,
+      gross: missing.gross ? null : quote.totals.gross,
+      tax: missing.tax ? null : quote.totals.tax,
+    },
+  };
+}
+
+describe('PlanPrice: price and text come from the same status (ProPR P2)', () => {
+  const cases = [
+    ['calculated', { gross: true, tax: true }],
+    ['calculated', { gross: true }],
+    ['calculated', { tax: true }],
+    ['exempt', { gross: true }],
+  ] as const;
+
+  for (const [status, missing] of cases) {
+    for (const lang of ['en', 'tr']) {
+      it(`${status} without ${Object.keys(missing).join(' and ')} says tax was not calculated (${lang})`, () => {
+        render(
+          <LanguageProvider initialLanguage={lang}>
+            <PlanPrice planName="Plan A" unit="per month" result={brokenQuote(status, missing)} />
+          </LanguageProvider>,
+        );
+        const card = screen.getByTestId('plan-price-not_calculated');
+        expect(card).toHaveAttribute('data-tax-status', 'not_calculated');
+        expect(within(card).getByTestId('plan-price-amount').textContent?.replace(/\D/g, '')).toBe(
+          '10000',
+        );
+        const tax = within(card).getByTestId('plan-price-tax').textContent ?? '';
+        expect(tax).not.toMatch(/ {2}/);
+        expect(tax).not.toMatch(/Includes tax|vergi dahil\./);
+        expect(tax).toMatch(lang === 'en' ? /not calculated/ : /hesaplanmadı/);
+        expect(within(card).getByTestId('plan-price-next-step').textContent?.trim()).not.toBe('');
+      });
+    }
+  }
+});
