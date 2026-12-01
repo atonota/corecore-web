@@ -33,6 +33,7 @@ export interface Leave {
   name: string;
   employee_name?: string | null;
   leave_type?: string | null;
+  description?: string | null;
   from_date?: string | null;
   to_date?: string | null;
   status?: 'Open' | 'Approved' | 'Rejected' | 'Cancelled' | null;
@@ -43,11 +44,12 @@ export interface Leave {
 export function parseLeave(value: unknown): Leave {
   const source = object(value);
   const result: Leave = { name: text(source['name']) };
-  const keys: ('employee_name' | 'leave_type' | 'from_date' | 'to_date')[] = [
+  const keys: ('employee_name' | 'leave_type' | 'from_date' | 'to_date' | 'description')[] = [
     'employee_name',
     'leave_type',
     'from_date',
     'to_date',
+    'description',
   ];
   for (const key of keys)
     if (key in source) result[key] = source[key] === null ? null : text(source[key]);
