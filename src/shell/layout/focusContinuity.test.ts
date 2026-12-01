@@ -191,4 +191,23 @@ describe('odak sürekliliği yedeği', () => {
     expect(restoreFocus(root, snap)).toBe(true);
     expect(document.activeElement).toBe(button);
   });
+  // AJA-5204: the id fallback never picks a link. Only a link with the key itself gets focus back.
+  it('yalnız kimliği aynı olan bağlantıya odak dönmez', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const old = document.createElement('a');
+    old.id = 'yardim';
+    old.href = '/yardim/';
+    root.append(old);
+    old.focus();
+    const snap = snapshotFocus(document.activeElement);
+    expect(snap?.key).toBe('yardim');
+    old.remove();
+    const rebuilt = document.createElement('a');
+    rebuilt.id = 'yardim';
+    rebuilt.href = '/yardim/';
+    root.append(rebuilt);
+    expect(restoreFocus(root, snap)).toBe(false);
+    expect(document.activeElement).not.toBe(rebuilt);
+  });
 });
