@@ -27,6 +27,9 @@ export interface ModuleRegistration {
  * Tenant pages are then hidden from the reseller.
  */
 export const RESELLER_LINK_DOCTYPE = 'Reseller Customer Link';
+/** Leave page addresses. The home page and the leave list open the form at `create`. */
+export const LEAVE_PATHS = { list: '/hr', create: '/hr/new' } as const;
+
 /** Tenant pages are hidden for a reseller account. */
 const TENANT_ONLY = [RESELLER_LINK_DOCTYPE] as const;
 
@@ -56,11 +59,20 @@ export const moduleRegistrations: readonly ModuleRegistration[] = [
   },
   {
     id: 'hr',
-    path: '/hr',
+    path: LEAVE_PATHS.list,
     label: { en: 'Leave requests', tr: 'İzin talepleri' },
     requires: ['Leave Application'],
     excludes: TENANT_ONLY,
     load: () => import('./hr/Page'),
+  },
+  {
+    // New leave request form. The code downloads only when the form opens.
+    id: 'hr-new',
+    path: LEAVE_PATHS.create,
+    label: { en: 'New leave request', tr: 'Yeni izin talebi' },
+    requires: ['Leave Application'],
+    excludes: TENANT_ONLY,
+    load: () => import('./hr/NewLeavePage'),
   },
   {
     id: 'site-plan',

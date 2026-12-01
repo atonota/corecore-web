@@ -20,7 +20,7 @@
   min-height: var(--btn-h-sm);
   padding: var(--module-padding);
   border: 0;
-  border-radius: var(--card-radius);
+  border-radius: var(--radius);
   background: var(--module-surface);
   color: inherit;
   font: inherit;

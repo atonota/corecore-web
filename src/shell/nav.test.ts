@@ -19,7 +19,7 @@ const labels = (entries: NavEntry[]) => entries.map((e) => e.label);
 describe('kabuk menüsü (Ö2)', () => {
   it('rota kaydındaki parametresiz sayfaları ve modül kayıtlarını gösterir', () => {
     const names = labels(routeNav);
-    expect(names).toContain('Ana sayfa');
+    expect(names).toContain('Bekleyenler');
     expect(names).toContain('Asistan');
     for (const m of moduleRegistrations) expect(names).toContain(m.label.tr);
   });
@@ -125,7 +125,7 @@ describe('menü yalnız yetkili sayfaları gösterir (G-94)', () => {
     expect(names).not.toContain('İzin talepleri');
     expect(names).not.toContain('Yapay zekâ sağlayıcıları');
     expect(names).toContain('Hesap');
-    expect(names).toContain('Ana sayfa');
+    expect(names).toContain('Bekleyenler');
   });
 
   it('yetkisi olan hesap iki bağlantıyı görmeye devam eder', () => {
@@ -204,6 +204,7 @@ describe('bayi menüsü ve "Müşteriler" sayfası (G-169, G-170)', () => {
       'Yönetim',
       'Yapay zekâ sağlayıcıları',
       'İzin talepleri',
+      'Yeni izin talebi',
       'Site ve plan',
       'Yapay zekâ işlemleri',
       'Veri aktarımı',
