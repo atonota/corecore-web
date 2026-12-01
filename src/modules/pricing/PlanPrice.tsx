@@ -49,8 +49,15 @@ export function PlanPrice({ planName, unit, result }: PlanPriceProps) {
   const id = useId();
   const format = useFormat();
   const copy = taxMessages[useLanguage()];
-  const { status, line } = leadingStatus(result);
-  const unknown = UNKNOWN.has(status) || !result.totals.gross;
+  const leading = leadingStatus(result);
+  const { line } = leading;
+  // The price and the text come from one status. A known status without the gross total,
+  // or "calculated" without the tax total, is shown as "not calculated" with the net price.
+  const incomplete =
+    !UNKNOWN.has(leading.status) &&
+    (!result.totals.gross || (leading.status === 'calculated' && !result.totals.tax));
+  const status: CardStatus = incomplete ? 'not_calculated' : leading.status;
+  const unknown = UNKNOWN.has(status);
 
   // The amount is decimal text. Intl.NumberFormat formats decimal strings exactly (ECMA-402),
   // so no float conversion happens. The TypeScript lib in use types only numbers.
@@ -59,12 +66,15 @@ export function PlanPrice({ planName, unit, result }: PlanPriceProps) {
       amount.value as unknown as number,
     );
 
-  const price = unknown || !result.totals.gross ? result.totals.net : result.totals.gross;
+  const price = !unknown && result.totals.gross ? result.totals.gross : result.totals.net;
   const taxText = copy.status[status].replace(
     '{tax}',
     result.totals.tax ? money(result.totals.tax) : '',
   );
-  const nextStep = unknown && line ? copy.step[line.reason_code] : undefined;
+  // A reason code of a known status has no step. Then the general "check again" step is shown.
+  const nextStep = unknown
+    ? ((line && copy.step[line.reason_code]) ?? copy.step.TAX_SERVICE_UNAVAILABLE)
+    : undefined;
 
   return (
     <section
