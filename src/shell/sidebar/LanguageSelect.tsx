@@ -1,11 +1,10 @@
 import { useId } from 'react';
 
-import { useLanguageChoice, type LocaleTag, type SaveLanguage } from '@/app/locale';
+import { type LanguageChoice, type LocaleTag } from '@/app/locale';
 import { Select } from '@/components/controls';
 
 interface LanguageSelectProps {
-  /** Seçimi kullanıcı profiline yazar. */
-  save: SaveLanguage;
+  choice: LanguageChoice;
 }
 
 /**
@@ -15,9 +14,9 @@ interface LanguageSelectProps {
  * Bu yüzden adres, formlar, süzgeçler ve taslaklar kalır.
  * Kayıt reddedilirse eski dil kalır. Neden listenin altında görünür.
  */
-export function LanguageSelect({ save }: LanguageSelectProps) {
+export function LanguageSelect({ choice }: LanguageSelectProps) {
   const id = useId();
-  const { locale, pending, error, options, text, choose } = useLanguageChoice(save);
+  const { locale, pending, error, options, text, choose } = choice;
   return (
     <div className="shell-lang">
       <label htmlFor={id} className="shell-lang-label">

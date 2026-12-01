@@ -1,12 +1,31 @@
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createPlatformSession } from '@/auth';
-import { SAMPLE_CSRF_TOKEN } from '@/mocks/fixtures';
+import { SAMPLE_CSRF_TOKEN, sampleBootstrap } from '@/mocks/fixtures';
 import { mockState, resetMockState } from '@/mocks/handlers';
 import { mockServer } from '@/mocks/node';
 
 import { Root } from './Root';
+
+vi.mock('./App', async () => {
+  const { useFormat } = await import('./locale');
+  const { SidebarFooter } = await import('@/shell/sidebar/SidebarFooter');
+  const { ViewDataProvider } = await import('@/shell/view-data');
+  return {
+    AppContent: ({ viewData }: { viewData: Parameters<typeof ViewDataProvider>[0]['value'] }) => {
+      const { timeZone, currencyCode } = useFormat();
+      return (
+        <ViewDataProvider value={viewData}>
+          <SidebarFooter rail={false} />
+          <output aria-label="Saat dilimi ve para birimi">
+            {timeZone} {currencyCode}
+          </output>
+        </ViewDataProvider>
+      );
+    },
+  };
+});
 
 const SITE = 'https://kiraci.example.test';
 
@@ -91,4 +110,33 @@ describe('Root: giriş ekranı tema içinde çizilir', () => {
     const section = await screen.findByRole('main', { name: 'Oturum açın' });
     expect(section.style.maxWidth).toBe('var(--form-max-width)');
   });
+});
+
+it('geç gelen açılış yanıtı biçimi uygular ve profile kaydedilen dili korur', async () => {
+  const platform = session();
+  let respond!: (value: typeof sampleBootstrap) => void;
+  const bootstrap = new Promise<typeof sampleBootstrap>((resolve) => {
+    respond = resolve;
+  });
+  const load = vi.spyOn(platform.api, 'getBootstrap').mockReturnValue(bootstrap);
+  render(<Root session={platform} engines={false} />);
+
+  fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Language' }));
+  fireEvent.click(
+    await screen.findByText('Deutsch', { selector: '.ant-select-item-option-content span' }),
+  );
+  await waitFor(() => expect(document.documentElement.lang).toBe('de-DE'));
+  expect(mockState.userLanguage).toBe('de-DE');
+  expect(load).toHaveBeenCalled();
+
+  await act(async () =>
+    respond({
+      ...sampleBootstrap,
+      user: { ...sampleBootstrap.user, language: 'tr-TR' },
+      formatting: { time_zone: 'Europe/Paris', currency: 'EUR' },
+    }),
+  );
+  expect(screen.getByLabelText('Saat dilimi ve para birimi')).toHaveTextContent('Europe/Paris EUR');
+  expect(document.documentElement.lang).toBe('de-DE');
+  expect(mockState.userLanguage).toBe('de-DE');
 });

@@ -1,4 +1,13 @@
-import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 
 import { AuthGate, type PlatformSession } from '@/auth';
 import { isPublicPath } from '@/auth/product/path';
@@ -7,7 +16,7 @@ import type { ModuleEnvironment } from '@/modules';
 import { AppContent } from './App';
 import { appPathname } from './base-path';
 import { AppProviders } from './AppProviders';
-import { useLanguage, useSetFormatting, useSetLanguage, type LocaleTag } from './locale';
+import { useLanguage, useSetFormatting, useSetLanguage, type SaveLanguage } from './locale';
 import { usableModuleEnvironment, type ModuleEnvironmentKey } from './module-environment';
 import type { ThemeModeChoice } from './theme-mode';
 import {
@@ -55,19 +64,30 @@ const ProductPage = lazy(() => import('@/auth/product/ProductPage'));
 function UserLanguage({
   session,
   user,
+  dataMode,
   children,
 }: {
   session: PlatformSession;
   user: string;
-  children: ReactNode;
+  dataMode: ModuleEnvironment['mode'];
+  children?: ReactNode;
 }) {
   const setLanguage = useSetLanguage();
   const setFormatting = useSetFormatting();
+  const savedLanguage = useRef<{ session: PlatformSession; user: string }>();
+  const saveLanguage = useCallback<SaveLanguage>(
+    async (locale, signal) => {
+      await saveUserLanguage(session.api, user, locale, signal);
+      if (!signal.aborted) savedLanguage.current = { session, user };
+    },
+    [session, user],
+  );
   useEffect(() => {
     const ctrl = new AbortController();
     void loadUserLocale(session.api, user, ctrl.signal).then((locale) => {
       if (ctrl.signal.aborted || locale === undefined) return;
-      setLanguage(locale.language);
+      const saved = savedLanguage.current;
+      if (saved?.session !== session || saved.user !== user) setLanguage(locale.language);
       setFormatting({
         time_zone: locale.time_zone,
         currency: locale.currency,
@@ -77,7 +97,11 @@ function UserLanguage({
     });
     return () => ctrl.abort();
   }, [session, user, setLanguage, setFormatting]);
-  return children;
+  return (
+    children ?? (
+      <SignedIn session={session} user={user} dataMode={dataMode} saveLanguage={saveLanguage} />
+    )
+  );
 }
 
 /** While the session is open, sets up the shell's data wiring: collection source and module environment. */
@@ -85,10 +109,12 @@ function SignedIn({
   session,
   user,
   dataMode,
+  saveLanguage,
 }: {
   session: PlatformSession;
   user: string;
   dataMode: ModuleEnvironment['mode'];
+  saveLanguage: SaveLanguage;
 }) {
   const locale = useLanguage();
   const [fullName, setFullName] = useState<string | undefined>(undefined);
@@ -135,10 +161,9 @@ function SignedIn({
       ...(modules ? { modules } : {}),
       account: { user, ...(fullName ? { fullName } : {}) },
       signOut: () => session.auth.signOut(),
-      saveLanguage: (locale: LocaleTag, signal: AbortSignal) =>
-        saveUserLanguage(session.api, user, locale, signal),
+      saveLanguage,
     }),
-    [base, modules, user, fullName, session],
+    [base, modules, user, fullName, session, saveLanguage],
   );
   return <AppContent viewData={viewData} />;
 }
@@ -172,8 +197,8 @@ export function Root({
     <AppProviders {...(initialThemeChoice ? { initialThemeChoice } : {})} engines={engines}>
       <AuthGate session={session}>
         {(user) => (
-          <UserLanguage session={session} user={user}>
-            {children ?? <SignedIn session={session} user={user} dataMode={dataMode} />}
+          <UserLanguage key={user} session={session} user={user} dataMode={dataMode}>
+            {children}
           </UserLanguage>
         )}
       </AuthGate>

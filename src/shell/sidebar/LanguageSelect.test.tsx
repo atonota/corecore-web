@@ -2,12 +2,16 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '@/api';
-import { LanguageProvider, useLocale } from '@/app/locale';
+import { LanguageProvider, useLanguageChoice, useLocale, type SaveLanguage } from '@/app/locale';
 
 import { LanguageSelect } from './LanguageSelect';
 
 function LocaleProbe() {
   return <output aria-label="Yerel ayar">{useLocale()}</output>;
+}
+
+function TestLanguageSelect({ save }: { save: SaveLanguage }) {
+  return <LanguageSelect choice={useLanguageChoice(save)} />;
 }
 
 /** A page with a half-filled form, an open filter and a draft. The language switch sits next to it. */
@@ -19,7 +23,7 @@ function renderPage(save: (tag: string, signal: AbortSignal) => Promise<void>) {
         <textarea aria-label="Taslak" defaultValue="" />
       </form>
       <input aria-label="Süzgeç" defaultValue="" />
-      <LanguageSelect save={save} />
+      <TestLanguageSelect save={save} />
       <LocaleProbe />
     </LanguageProvider>,
   );

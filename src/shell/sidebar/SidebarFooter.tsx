@@ -2,7 +2,7 @@ import { SignOut, XCircle } from '@phosphor-icons/react';
 import { Button, message } from 'antd';
 import { useRef, useState } from 'react';
 
-import { useFormat, type Formatter } from '@/app/locale';
+import { useFormat, useLanguageChoice, type Formatter, type SaveLanguage } from '@/app/locale';
 
 import { t } from '../messages';
 import { sampleUser } from '../sampleData';
@@ -90,6 +90,11 @@ function CreditRing({ rail, credit }: { rail: boolean; credit: ShellCredit }) {
   );
 }
 
+function SidebarLanguage({ rail, save }: { rail: boolean; save: SaveLanguage }) {
+  const choice = useLanguageChoice(save);
+  return rail ? null : <LanguageSelect choice={choice} />;
+}
+
 /**
  * B1: AI credit and user. The darkest surface of the sidebar.
  * Without credit data the meter is not rendered. No made-up numbers are shown.
@@ -115,7 +120,7 @@ export function SidebarFooter({ rail, credit = null }: SidebarFooterProps) {
         )}
       </div>
       {/* Dar şeritte listeye yer yoktur. Geniş kenar çubuğu ve telefon çekmecesi listeyi gösterir. */}
-      {viewData?.saveLanguage && !rail ? <LanguageSelect save={viewData.saveLanguage} /> : null}
+      {viewData?.saveLanguage ? <SidebarLanguage rail={rail} save={viewData.saveLanguage} /> : null}
       {viewData?.signOut ? <SignOutButton rail={rail} signOut={viewData.signOut} /> : null}
     </div>
   );
