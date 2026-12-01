@@ -15,7 +15,7 @@ const NO_BLUR_CSS =
 test.describe('odak perdesi hareketi', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto(DEMO);
-    await expect(page.getByRole('heading', { level: 1, name: 'Atonota' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'corecore' })).toBeVisible();
   });
 
   test('açılış ve kapanış merkezi süre ve eğriyle olur', async ({ page }) => {

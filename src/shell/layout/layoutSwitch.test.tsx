@@ -152,7 +152,8 @@ describe('kabuk türü değişimi', () => {
   it('geniş ekrandan telefona geçince gizlenen menüdeki odak menü düğmesine döner', async () => {
     compact = false;
     renderShell();
-    const link = screen.getByRole('link', { name: 'Ana sayfa' });
+    // The home link of the menu is named "Bekleyenler" (mock-up AJA-880).
+    const link = screen.getByRole('link', { name: 'Bekleyenler' });
     act(() => link.focus());
     expect(link).toHaveFocus();
 

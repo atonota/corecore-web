@@ -1,10 +1,11 @@
-import { List, Question, Sparkle, WarningCircle, X } from '@phosphor-icons/react';
+import { List, Moon, Question, Sparkle, WarningCircle, X } from '@phosphor-icons/react';
 import { theme } from 'antd';
 import type { CSSProperties, ReactNode } from 'react';
 import {
   lazy,
   Suspense,
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -14,6 +15,8 @@ import {
 import { useLocation } from 'react-router-dom';
 
 import { isDemoEnabled, isDemoPath } from '@/app/demo-mode';
+import { useFormat, useLanguage } from '@/app/locale';
+import { ThemeModeContext } from '@/app/theme-mode';
 import { RESELLER_LINK_DOCTYPE } from '@/modules';
 
 import { type ShellAccess, ShellAccessContext } from '../access';
@@ -35,6 +38,8 @@ import {
   requiredDocTypes,
   routeNav,
 } from '../nav';
+import { PendingCountContext } from '../pendingCount';
+import { routes } from '../paths';
 import type { NavEntry, NavGroup } from '../sampleData';
 import {
   sampleAgents,
@@ -49,7 +54,8 @@ import type { CommandMode } from '../sidebar/CommandBox';
 import { helpDockQuery, shellCssVars } from '../tokens';
 import type { AccountKind, ShellCredit, ShellWorkspaceData } from '../view-data';
 import { useViewData } from '../view-data';
-import { workspaceText } from '../workspaceMessages';
+import { homeDataForModules } from '../view-data/home-data';
+import { workspaceMessages, workspaceText } from '../workspaceMessages';
 import { BottomBar } from './BottomBar';
 import { type FocusSnapshot, restoreFocus, snapshotFocus } from './focusContinuity';
 import { useCompactLayout, useMedia } from './useMedia';
@@ -271,6 +277,52 @@ function useShellLayout(): boolean {
   return compact;
 }
 
+/**
+ * Pending count for the "Bekleyenler" badge (mock-up AJA-880).
+ * The home page loads the same summary and reports the count, so on the home page the shell does not load it.
+ * On other pages the shell loads the summary once per connection. If the request fails, no badge is shown.
+ */
+function usePendingCount(onHome: boolean): {
+  count: number | null;
+  report: (count: number) => void;
+} {
+  const view = useViewData();
+  const home = view?.home ?? homeDataForModules(view?.modules);
+  const [state, setState] = useState<{ from: unknown; value: number } | null>(null);
+  const known = state !== null && state.from === home;
+  useEffect(() => {
+    if (!home || onHome || known) return undefined;
+    const ctrl = new AbortController();
+    home.load(ctrl.signal).then(
+      (data) => {
+        if (!ctrl.signal.aborted) setState({ from: home, value: data.counts.pending_approvals });
+      },
+      () => undefined,
+    );
+    return () => ctrl.abort();
+  }, [home, onHome, known]);
+  const report = useCallback((value: number) => setState({ from: home, value }), [home]);
+  return { count: home && known ? state.value : null, report };
+}
+
+/** Theme button of the top bar (mock-up AJA-880). It switches between light and dark. */
+function ThemeButton({ label }: { label: string }) {
+  const mode = useContext(ThemeModeContext);
+  if (!mode) return null;
+  const dark = mode.resolved === 'dark';
+  return (
+    <button
+      type="button"
+      className="shell-iconbtn shell-theme-btn"
+      aria-label={label}
+      aria-pressed={dark}
+      onClick={() => mode.setChoice(dark ? 'light' : 'dark')}
+    >
+      <Moon aria-hidden="true" />
+    </button>
+  );
+}
+
 interface AppShellProps {
   children: ReactNode;
   /** Assist panel content. The content belongs to the `ai-studio` work. Without it, a short note appears. */
@@ -295,7 +347,23 @@ export function AppShell({ children, assistant }: AppShellProps) {
   const mainRef = useRef<HTMLElement>(null);
   const topRef = useRef<HTMLElement>(null);
   const vars = useThemeVars();
-  const { access, accountKindFailed, nav, agents, quickActions, demo } = useShellNav();
+  const { access, accountKindFailed, nav: menu, agents, quickActions, demo } = useShellNav();
+  const language = useLanguage();
+  const format = useFormat();
+  const text = workspaceMessages[language];
+  const { pathname: currentPath } = useLocation();
+  const pending = usePendingCount(currentPath === routes.home());
+  // The home link carries the pending count. With no pending work the badge is hidden.
+  const nav = useMemo(() => {
+    const count = pending.count;
+    if (count === null || count <= 0) return menu;
+    const shown = format.number(count);
+    return menu.map((e) =>
+      e.kind === 'link' && e.to === routes.home()
+        ? { ...e, badge: count, badgeLabel: text.pendingBadge(shown) }
+        : e,
+    );
+  }, [menu, pending.count, format, text]);
   const liveWorkspaces = useViewData()?.workspaces;
   const moduleEnvironment = useViewData()?.modules?.mode;
   const workspaces = demo ? DEMO_WORKSPACES : liveWorkspaces;
@@ -638,6 +706,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
               >
                 <Sparkle aria-hidden="true" />
               </button>
+              <ThemeButton label={text.darkTheme} />
             </header>
             {isDrawer && (
               <div
@@ -700,7 +769,11 @@ export function AppShell({ children, assistant }: AppShellProps) {
                   <HelpMarker target={{ kind: 'page' }} />
                 </div>
               )}
-              <ShellAccessContext.Provider value={access}>{children}</ShellAccessContext.Provider>
+              <ShellAccessContext.Provider value={access}>
+                <PendingCountContext.Provider value={pending.report}>
+                  {children}
+                </PendingCountContext.Provider>
+              </ShellAccessContext.Provider>
             </main>
             <AssistPanel
               open={assistOpen}

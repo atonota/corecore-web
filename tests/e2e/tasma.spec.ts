@@ -41,7 +41,7 @@ export async function overflow(page: Page): Promise<{ worst: number; offenders: 
 test.describe('yatay taşma', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto(DEMO);
-    await expect(page.getByRole('heading', { level: 1, name: 'Atonota' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'corecore' })).toBeVisible();
   });
 
   test('sayfa açık ve koyu temada yatay taşmaz', async ({ page }) => {

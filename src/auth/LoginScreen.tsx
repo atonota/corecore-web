@@ -10,17 +10,17 @@ import { PRODUCT_PATH } from './product/path';
 export interface LoginScreenProps {
   /**
    * Called when a sign-in button is pressed. A platform button passes the platform name.
-   * The AtonotA Login button passes no name. Example: `(provider) => session.auth.signIn(undefined, provider)`.
+   * The idp pass button passes no name. Example: `(provider) => session.auth.signIn(undefined, provider)`.
    */
   onSignIn: (provider?: string) => void;
-  /** Brand name on the button. Defaults to “AtonotA Login”. */
+  /** Brand name on the button. Defaults to “idp pass”. */
   brandName?: string;
   /** If given, a short note appears below the description. Example: `idp_session_may_remain`. */
   notice?: SignedOutNotice;
   /**
-   * Platform buttons (G-159). Rendered below the AtonotA Login button.
+   * Platform buttons (G-159). Rendered below the idp pass button.
    * AuthGate puts the lazy-loaded `ProviderSignIn` component here. If not given, only the
-   * AtonotA Login button is shown.
+   * idp pass button is shown.
    */
   platforms?: ReactNode;
 }
