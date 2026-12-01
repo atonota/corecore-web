@@ -336,7 +336,16 @@ test.describe('komut kutusu önerileri', () => {
     // Sample quick actions are only on the test page. Live actions come from the server menu.
     await page.goto(DEMO);
     await wideReady(page);
-    if (isCompact(page)) await page.getByRole('button', { name: 'Menüyü aç' }).click();
+    if (isCompact(page)) {
+      await page.getByRole('button', { name: 'Menüyü aç' }).click();
+    } else {
+      // Mock-up AJA-880: the wide sidebar has no command field. The suggestions live in the
+      // rail's command flyout there, so the label is measured in that flyout.
+      await expect(page.locator('.shell-chips')).toHaveCount(0);
+      await page.getByRole('button', { name: 'Dar görünüme geç' }).click();
+      await expect(page.locator('.shell-sb')).toHaveAttribute('data-variant', 'rail');
+      await page.getByRole('button', { name: 'Komut alanı', exact: true }).click();
+    }
     await expect(page.locator('.shell-chips .ant-prompts-label').first()).toBeVisible();
     const result = await page.evaluate(() => {
       // The Ant Design X style is added to the page late. Until then the `h6` element's default size

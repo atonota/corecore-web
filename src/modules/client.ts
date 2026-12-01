@@ -3,6 +3,8 @@ import type { AdminClient, ModuleClient } from './runtime';
 
 export const USER_PERMISSION_DOCTYPE = 'User Permission';
 export const ACCESS_RULE_DOCTYPE = 'PLT Access Rule';
+export const LEAVE_APPLICATION_DOCTYPE = 'Leave Application';
+export const LEAVE_TYPE_DOCTYPE = 'Leave Type';
 const resource = (doctype: string, name?: string) =>
   `/api/resource/${encodeURIComponent(doctype)}${name === undefined ? '' : `/${encodeURIComponent(name)}`}`;
 
@@ -100,6 +102,28 @@ export function createModuleClient(api: ApiClient): ModuleClient {
         options,
       ),
     getLeaveApplication: (name, options) => api.getLeaveApplication(name, options),
+    getLeaveRequestContext: (query, options) =>
+      documentData(api, {
+        method: 'GET',
+        path: '/api/method/hrms_tr.api.get_leave_request_context',
+        ...(query.leave_type ? { query: { leave_type: query.leave_type } } : {}),
+        signal: options.signal,
+      }),
+    listLeaveTypes: async (options) => {
+      const page = await api.listDocuments(
+        LEAVE_TYPE_DOCTYPE,
+        { fields: ['name'], orderBy: 'name asc', limit: 100 },
+        options,
+      );
+      return page.data.flatMap((row) => (typeof row['name'] === 'string' ? [row['name']] : []));
+    },
+    createLeaveApplication: (body, options) =>
+      documentData(api, {
+        method: 'POST',
+        path: resource(LEAVE_APPLICATION_DOCTYPE),
+        body,
+        signal: options.signal,
+      }),
     approveLeaveApplication: (body, options) => api.approveLeave(body.name, body.version, options),
     cancelLeaveApplication: (body, options) => api.cancelLeave(body.name, body.version, options),
     explainPermission: (query, options) => api.explainPermission(query, options),
@@ -117,5 +141,8 @@ export function createModuleClient(api: ApiClient): ModuleClient {
     // Kullanıcı yönetimi istemcisi ayrı parçadadır. Yalnız "Yönetim" sayfası açılınca yüklenir.
     userAdmin: () =>
       import('./administration/users-client').then((m) => m.createUserAdminClient(api)),
+    // Veri aktarımı istemcisi ayrı parçadadır. Yalnız "Veri aktarımı" sayfası açılınca yüklenir.
+    dataTransfer: () =>
+      import('./data-transfer/client').then((m) => m.createDataTransferClient(api)),
   };
 }

@@ -10,6 +10,7 @@ import { leaveCommand, object, parseLeave, parseLeaveList, text, type Leave } fr
 import { useMutation, useRead } from '../data';
 import { useCopy } from '../messages';
 import { useModule } from '../context';
+import { LEAVE_PATHS } from '../registry';
 import { DateValue, ModuleFrame, Pager, ResourceView } from '../shared';
 function LeaveReview({
   name,
@@ -377,7 +378,7 @@ export default function LeavePage() {
       title={copy.hr}
       showContext={false}
       headerAction={
-        <Link className="ant-btn leave-new" data-hit-target to="/hr/new">
+        <Link className="ant-btn leave-new" data-hit-target to={LEAVE_PATHS.create}>
           {copy.leaveNew}
         </Link>
       }

@@ -1,10 +1,10 @@
 import { fireEvent, render, screen, waitFor, cleanup } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ModuleProvider, type ModuleClient } from '../runtime';
 import AiOperationsPage from '../ai-operations/Page';
 import AccountPage from '../account/Page';
 import LeavePage from '../hr/Page';
-import { MemoryRouter } from 'react-router-dom';
 
 const proposal = {
   proposal_id: 'proposal-1',
@@ -24,11 +24,13 @@ const proposal = {
 };
 function wrap(node: React.ReactNode, client: ModuleClient) {
   return (
-    <ModuleProvider
-      value={{ tenant: 'example-site', user: 'example-user', mode: 'example', client }}
-    >
-      {node}
-    </ModuleProvider>
+    <MemoryRouter>
+      <ModuleProvider
+        value={{ tenant: 'example-site', user: 'example-user', mode: 'example', client }}
+      >
+        {node}
+      </ModuleProvider>
+    </MemoryRouter>
   );
 }
 afterEach(cleanup);
@@ -76,14 +78,9 @@ describe('explicit approval', () => {
 
   it('shows a fallback when a leave list entry has no employee name', async () => {
     render(
-      wrap(
-        <MemoryRouter>
-          <LeavePage />
-        </MemoryRouter>,
-        {
-          listLeaveApplications: vi.fn().mockResolvedValue([{ name: 'leave-1', status: 'Open' }]),
-        },
-      ),
+      wrap(<LeavePage />, {
+        listLeaveApplications: vi.fn().mockResolvedValue([{ name: 'leave-1', status: 'Open' }]),
+      }),
     );
     const recordName = await screen.findByText('leave-1', { exact: true });
     expect(recordName.closest('td')).toHaveTextContent('Bilgi verilmedi');
@@ -93,16 +90,11 @@ describe('explicit approval', () => {
     const leave = { name: 'leave-1', status: 'Open', docstatus: 0, modified: 'x'.repeat(41) };
     const approve = vi.fn();
     render(
-      wrap(
-        <MemoryRouter>
-          <LeavePage />
-        </MemoryRouter>,
-        {
-          listLeaveApplications: vi.fn().mockResolvedValue([leave]),
-          getLeaveApplication: vi.fn().mockResolvedValue(leave),
-          approveLeaveApplication: approve,
-        },
-      ),
+      wrap(<LeavePage />, {
+        listLeaveApplications: vi.fn().mockResolvedValue([leave]),
+        getLeaveApplication: vi.fn().mockResolvedValue(leave),
+        approveLeaveApplication: approve,
+      }),
     );
     fireEvent.click(await screen.findByRole('button', { name: 'İncele' }));
     expect(
@@ -272,16 +264,11 @@ describe('explicit approval', () => {
     };
     const approve = vi.fn().mockResolvedValue({ name: 'leave-1' });
     render(
-      wrap(
-        <MemoryRouter>
-          <LeavePage />
-        </MemoryRouter>,
-        {
-          listLeaveApplications: vi.fn().mockResolvedValue([leave]),
-          getLeaveApplication: vi.fn().mockResolvedValue(leave),
-          approveLeaveApplication: approve,
-        },
-      ),
+      wrap(<LeavePage />, {
+        listLeaveApplications: vi.fn().mockResolvedValue([leave]),
+        getLeaveApplication: vi.fn().mockResolvedValue(leave),
+        approveLeaveApplication: approve,
+      }),
     );
     fireEvent.click(await screen.findByRole('button', { name: 'İncele' }));
     fireEvent.click(await screen.findByLabelText('İzin talebini okudum ve onaylıyorum.'));
