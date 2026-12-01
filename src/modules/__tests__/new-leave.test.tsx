@@ -39,11 +39,17 @@ function Where() {
   return <p data-testid="where">{useLocation().pathname}</p>;
 }
 
-function mount(node: ReactNode, api: ModuleClient, toggle = vi.fn()) {
+function mount(node: ReactNode, api: ModuleClient, toggle = vi.fn(), locale?: 'tr' | 'en') {
   render(
     <AssistPanelContext.Provider value={{ open: false, toggle, close: vi.fn() }}>
       <ModuleProvider
-        value={{ tenant: 'example-site', user: 'example-user', mode: 'example', client: api }}
+        value={{
+          tenant: 'example-site',
+          user: 'example-user',
+          mode: 'example',
+          client: api,
+          ...(locale ? { locale } : {}),
+        }}
       >
         <MemoryRouter initialEntries={['/', LEAVE_PATHS.create]} initialIndex={1}>
           <Routes>
@@ -75,7 +81,9 @@ describe('Yeni izin talebi formu', () => {
     expect(await within(person).findByDisplayValue('Örnek Kişi 1')).toBeVisible();
     expect(within(person).getByText('Personel kaydından geldi.')).toBeVisible();
     expect(within(person).getByText('İzin kayıtlarından hesaplandı.')).toBeVisible();
-    expect(within(person).getByLabelText('Kalan yıllık izin')).toHaveValue('14 gün');
+    // Tür seçilmedi. Etiket bir tür adı taşımaz.
+    expect(within(person).getByLabelText('Kalan izin')).toHaveValue('14 gün');
+    expect(screen.queryByLabelText('Kalan yıllık izin')).toBeNull();
     // Kullanıcının yazdığı alanların kaynağı da yazar.
     expect(screen.getAllByText('Bu bilgiyi siz yazarsınız.').length).toBeGreaterThanOrEqual(3);
     expect(document.querySelector('select')).toBeNull();
@@ -166,7 +174,7 @@ describe('Yeni izin talebi formu', () => {
         : Promise.resolve(context),
     );
     mount(<NewLeavePage />, client({ getLeaveRequestContext }));
-    const balance = screen.getByLabelText('Kalan yıllık izin');
+    const balance = screen.getByLabelText('Kalan izin');
     await waitFor(() => expect(balance).toHaveValue('14 gün'));
     await user.click(screen.getByRole('combobox', { name: 'İzin türü' }));
     await user.click(await screen.findByTitle('Örnek Mazeret İzni'));
@@ -176,6 +184,8 @@ describe('Yeni izin talebi formu', () => {
         expect.objectContaining({ signal: expect.any(AbortSignal) }),
       ),
     );
+    // Etiket seçilen türün adını taşır.
+    expect(balance).toHaveAccessibleName('Kalan örnek mazeret izni');
     // Yanıt gelene kadar önceki türün değeri görünmez. Kişi adı yerinde kalır.
     expect(balance).toHaveValue('—');
     expect(balance).toHaveAccessibleDescription('Kayıtlar yükleniyor.');
@@ -190,6 +200,32 @@ describe('Yeni izin talebi formu', () => {
     });
     await waitFor(() => expect(balance).toHaveValue('3 gün'));
     expect(balance).toHaveAccessibleDescription('İzin kayıtlarından hesaplandı.');
+  });
+
+  it('sunucu izin türünü önceden verirse etiket o türün adını taşır', async () => {
+    const getLeaveRequestContext = vi.fn().mockResolvedValue({
+      message: {
+        ...context.message,
+        leave_type: 'Örnek Yıllık İzin',
+        sources: { ...context.message.sources, leave_type: 'Leave Type' },
+      },
+    });
+    mount(<NewLeavePage />, client({ getLeaveRequestContext }));
+    expect(await screen.findByLabelText('Kalan örnek yıllık izin')).toHaveValue('14 gün');
+  });
+
+  it('etiket kısaltmayı büyük harfle bırakır ve İngilizce ekranda da türü yazar', async () => {
+    const user = userEvent.setup();
+    mount(
+      <NewLeavePage />,
+      client({ listLeaveTypes: vi.fn().mockResolvedValue(['ÖRN Telafi İzni']) }),
+      vi.fn(),
+      'en',
+    );
+    expect(await screen.findByLabelText('Remaining leave')).toBeVisible();
+    await user.click(screen.getByRole('combobox', { name: 'Leave type' }));
+    await user.click(await screen.findByTitle('ÖRN Telafi İzni'));
+    expect(await screen.findByLabelText('Remaining ÖRN telafi izni')).toBeVisible();
   });
 
   it('gönderim sürerken alanlar kilitlenir, hata gelince yeniden açılır', async () => {

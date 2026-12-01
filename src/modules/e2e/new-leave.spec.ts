@@ -96,6 +96,8 @@ test('zorunlu alan boşsa hata alanın yanında yazar ve odak ilk hatalı alana 
 test('form klavyeyle doldurulur ve gönderilir', async ({ page }) => {
   await page.goto(FORM_PATH);
   await expect(page.getByText('Personel kaydından geldi.')).toBeVisible();
+  // No type is chosen yet. The balance label names no leave type.
+  await expect(page.getByLabel('Kalan izin', { exact: true })).toHaveValue('14 gün');
   const type = page.getByRole('combobox', { name: 'İzin türü' });
   await type.focus();
   await page.keyboard.press('ArrowDown');
@@ -107,8 +109,9 @@ test('form klavyeyle doldurulur ve gönderilir', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(type).toHaveAttribute('aria-expanded', 'false');
   await expect(typeBox(page).locator('.ant-select-selector')).toHaveText('Örnek Mazeret İzni');
-  // The balance follows the chosen leave type.
-  await expect(page.getByLabel('Kalan yıllık izin')).toHaveValue('3 gün');
+  // The balance and its label follow the chosen leave type.
+  await expect(page.getByLabel('Kalan örnek mazeret izni', { exact: true })).toHaveValue('3 gün');
+  await expect(page.getByLabel('Kalan yıllık izin')).toHaveCount(0);
   await page.getByLabel('Başlangıç tarihi').fill('2026-12-10');
   await page.getByLabel('Bitiş tarihi').fill('2026-12-11');
   await page.getByLabel('Açıklama').fill('Aile işi.');
@@ -127,7 +130,14 @@ test('form fare ya da dokunmayla doldurulur ve gönderilir', async ({ page }) =>
     popup(page).locator('.ant-select-item-option', { hasText: 'Örnek Yıllık İzin' }),
   );
   await expect(typeBox(page).locator('.ant-select-selector')).toHaveText('Örnek Yıllık İzin');
-  await expect(page.getByLabel('Kalan yıllık izin')).toHaveValue('14 gün');
+  await expect(page.getByLabel('Kalan örnek yıllık izin', { exact: true })).toHaveValue('14 gün');
+  // The long label does not push the page wider than the screen.
+  const widths = await page.evaluate(() => [
+    document.documentElement.scrollWidth,
+    document.documentElement.clientWidth,
+  ]);
+  expect(widths[0]).toBeLessThanOrEqual(widths[1] ?? 0);
+  expect((await new AxeBuilder({ page }).include('.module-page').analyze()).violations).toEqual([]);
   await page.getByLabel('Başlangıç tarihi').fill('2026-12-14');
   await page.getByLabel('Bitiş tarihi').fill('2026-12-15');
   await press(page, page.getByRole('button', { name: 'Talebi gönder', exact: true }));
