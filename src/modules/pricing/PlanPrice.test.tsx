@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { LanguageProvider } from '@/app/locale';
@@ -114,5 +114,63 @@ describe('PlanPrice: the language does not change the amount', () => {
   it('the default language is British English', () => {
     render(<PlanPrice planName="Plan A" unit="per month" result={sampleQuote('calculated')} />);
     expect(screen.getByTestId('plan-price-amount')).toHaveTextContent('€112.34');
+  });
+});
+
+/** Two lines with different known statuses. The order of the lines is given. */
+function mixedQuote(first: TaxStatus, second: TaxStatus) {
+  const a = sampleQuote(first);
+  const b = sampleQuote(second);
+  return {
+    ...a,
+    lines: [{ ...a.lines[0]! }, { ...b.lines[0]!, line_id: 'L2' }],
+  };
+}
+
+describe('PlanPrice: lines with different known statuses (ProPR P2)', () => {
+  const pairs = [
+    ['exempt', 'reverse_charge'],
+    ['zero_rated', 'exempt'],
+    ['zero_rated', 'reverse_charge'],
+  ] as const;
+
+  for (const [first, second] of pairs) {
+    for (const lang of ['en', 'tr']) {
+      it(`${first} + ${second} gives the same text in both orders (${lang})`, () => {
+        const texts = [mixedQuote(first, second), mixedQuote(second, first)].map((result) => {
+          const { unmount } = render(
+            <LanguageProvider initialLanguage={lang}>
+              <PlanPrice planName="Plan A" unit="per month" result={result} />
+            </LanguageProvider>,
+          );
+          const card = screen.getByTestId('plan-price-mixed');
+          const text = within(card).getByTestId('plan-price-tax').textContent ?? '';
+          unmount();
+          return text;
+        });
+        expect(texts[1]).toBe(texts[0]);
+      });
+    }
+  }
+
+  it('does not call the whole price exempt or reverse charge', () => {
+    show('exempt');
+    const exempt = screen.getByTestId('plan-price-tax').textContent;
+    cleanup();
+    show('reverse_charge');
+    const reverse = screen.getByTestId('plan-price-tax').textContent;
+    cleanup();
+    render(
+      <PlanPrice
+        planName="Plan A"
+        unit="per month"
+        result={mixedQuote('exempt', 'reverse_charge')}
+      />,
+    );
+    const text = screen.getByTestId('plan-price-tax').textContent;
+    expect(text).not.toBe(exempt);
+    expect(text).not.toBe(reverse);
+    expect(text?.trim()).not.toBe('');
+    expect(screen.queryByTestId('plan-price-next-step')).toBeNull();
   });
 });
