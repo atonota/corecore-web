@@ -48,9 +48,12 @@ function lineAt(text, index) {
 
 /**
  * Replaces comments with spaces and keeps the newlines, so line numbers stay correct. Quoted strings
- * are read first: a `/*` inside a string is text, not the start of a comment (AJA-3630).
+ * and unquoted URLs keep their contents, including any comment openers (AJA-3630).
  */
 function stripComments(text) {
+  // Match at the current offset so comments and quoted strings still take precedence.
+  const unquotedUrl =
+    /(?<![\w\u0080-\uFFFF-])url\([\t\n\f\r ]*(?:\\[^\n\r\f]|[^\\()"'\s])*[\t\n\f\r ]*\)/iy;
   let out = '';
   let quote = '';
   for (let i = 0; i < text.length; i += 1) {
@@ -65,6 +68,15 @@ function stripComments(text) {
       quote = ch;
       out += ch;
       continue;
+    }
+    if (ch === 'u' || ch === 'U') {
+      unquotedUrl.lastIndex = i;
+      const url = unquotedUrl.exec(text);
+      if (url) {
+        out += url[0];
+        i = unquotedUrl.lastIndex - 1;
+        continue;
+      }
     }
     if (ch === '/' && text[i + 1] === '*') {
       const close = text.indexOf('*/', i + 2);

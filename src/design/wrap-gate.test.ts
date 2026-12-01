@@ -108,6 +108,13 @@ describe('wrap gate: overflow-wrap: anywhere', () => {
     },
   );
 
+  it('reports the heading after an unquoted URL containing a comment opener', () => {
+    const css = '.icon { background: url(/icons/*/mark.svg) }\nh1 { overflow-wrap: anywhere }';
+    const violations = findWrapViolations(css, 'src/a.css');
+    expect(violations).toHaveLength(1);
+    expect(violations[0]?.line).toBe(2);
+  });
+
   it('catches inline styles in TypeScript', () => {
     const tsx = "const s = { overflowWrap: 'anywhere' };";
     const violations = findWrapViolations(tsx, 'src/shell/A.tsx');
