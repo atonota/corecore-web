@@ -324,8 +324,10 @@ describe('scripts/size-budget.json', () => {
   it('holds every limit with a date, the architect rule and the approval', () => {
     const budget = readBudgetFile(BUDGET_FILE);
     expect(budget.rule).toBe('Sınırı yalnız sistem mimarı yükseltir.');
-    expect(budget.status).toBe('Onaylandı. Mimar kararı, 29 Kasım 2026 Pazar (AJA-3128).');
-    expect(budget.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(budget.status).toBe('Onaylandı. Mimar kararı, 1 Aralık 2026 Salı (AJA-5142).');
+    expect(budget.date).toBe('2026-12-01');
+    expect(budget.limits.totalJsGzipBytes).toBe(750_000);
+    expect(budget.limits.totalAllGzipBytes).toBe(923_000);
     expect(Object.keys(budget.limits).sort()).toEqual([
       'engineJsGzipBytes',
       'initialAllGzipBytes',
