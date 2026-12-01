@@ -1,6 +1,6 @@
 /**
  * Language, market and measurement fields of the boot data (AJA-1732).
- * The contract is the `Locale` schema in `platform_core-shell.openapi.yaml` (metafrappe/backend, AJA-1766).
+ * The contract is the `Locale` schema in `platform_core-shell.openapi.yaml` (atonota/corecore, AJA-1766).
  * Money, time zone and measurement system come from these fields, never from the UI language.
  * Old servers do not send the `locale` field. Then the old `user.language` and `formatting` fields apply.
  */

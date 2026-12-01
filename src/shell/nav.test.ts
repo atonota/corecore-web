@@ -204,6 +204,7 @@ describe('bayi menüsü ve "Müşteriler" sayfası (G-169, G-170)', () => {
       'Yönetim',
       'Yapay zekâ sağlayıcıları',
       'İzin talepleri',
+      'Yeni izin talebi',
       'Site ve plan',
       'Yapay zekâ işlemleri',
       'Veri aktarımı',

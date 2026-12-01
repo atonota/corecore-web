@@ -14,7 +14,7 @@
   max-height: calc(100dvh - var(--topbar-height) - var(--shell-bar-block, 0px) - var(--space-lg));
   overflow-y: auto;
   padding: var(--space-md);
-  border-radius: var(--card-radius);
+  border-radius: var(--r-panel);
   background: var(--color-bg-elevated);
   box-shadow: var(--shadow-dropdown);
   color: var(--color-text);
