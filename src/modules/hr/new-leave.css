@@ -13,7 +13,7 @@
   min-width: 0;
   padding: var(--module-padding);
   background: var(--module-surface);
-  border-radius: var(--card-radius);
+  border-radius: var(--r-panel);
 }
 .leave-grid {
   display: grid;
@@ -35,7 +35,7 @@
   min-height: var(--hit-target);
   padding-inline: var(--module-padding);
   background: var(--color-bg-input);
-  border-radius: var(--card-radius);
+  border-radius: var(--radius);
   overflow-wrap: break-word;
 }
 .leave-control {
