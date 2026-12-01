@@ -77,8 +77,13 @@ const isCustomerPage = (value: unknown): value is CustomerPage =>
   (!value.has_more || value.items.length > 0) &&
   value.items.every(isCustomer);
 
+/** The first page starts at row 0 and may not fill the list while the server still has rows. */
 const isFirstListResponse = (value: unknown): value is ResellerCustomer[] | CustomerPage =>
-  isCustomerList(value) || (isCustomerPage(value) && isCustomerList(value.items));
+  isCustomerList(value) ||
+  (isCustomerPage(value) &&
+    value.offset === 0 &&
+    isCustomerList(value.items) &&
+    (!value.has_more || value.items.length < MAX_CUSTOMERS));
 
 export const isCustomerStatus: Guard<CustomerStatus> = (value): value is CustomerStatus =>
   isRecord(value) && isText(value.customer_tenant) && isText(value.status);
@@ -118,14 +123,10 @@ export function createResellerClient(api: Pick<ApiClient, 'frappeDocument'>) {
       const request = { method: 'GET', name: 'list_customers' } as const;
       const first = await call(request, isFirstListResponse, options);
       if (Array.isArray(first)) return first;
-      if (first.offset !== 0) throw new ApiError({ kind: 'invalid_response', status: 200 });
 
       const customers = [...first.items];
       let page = first;
       while (page.has_more) {
-        // The list is full and the server still has rows: the limit is exceeded.
-        if (customers.length >= MAX_CUSTOMERS)
-          throw new ApiError({ kind: 'invalid_response', status: 200 });
         const offset = customers.length;
         page = await call(
           { ...request, query: { offset: String(offset), page_size: String(page.page_size) } },
@@ -133,7 +134,9 @@ export function createResellerClient(api: Pick<ApiClient, 'frappeDocument'>) {
           (value): value is CustomerPage =>
             isCustomerPage(value) &&
             value.offset === offset &&
-            isCustomerList([...customers, ...value.items]),
+            isCustomerList([...customers, ...value.items]) &&
+            // A full list with more rows on the server exceeds the limit.
+            (!value.has_more || customers.length + value.items.length < MAX_CUSTOMERS),
           options,
         );
         customers.push(...page.items);

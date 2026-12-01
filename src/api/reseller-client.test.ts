@@ -185,6 +185,27 @@ describe('bayi müşteri listesi: sayfalı cevap', () => {
     await expect(client().listCustomers()).rejects.toMatchObject(invalid);
   });
 
+  it('doğrulama hatalarında gerçek HTTP durumunu korur', async () => {
+    const reply = (message: unknown) =>
+      mockServer.use(http.get(LIST_URL, () => HttpResponse.json({ message }, { status: 206 })));
+    reply(page(customers(0, 1), { offset: 50 }));
+    await expect(client().listCustomers()).rejects.toMatchObject({ ...invalid, status: 206 });
+
+    // The 500th customer arrives and the server still has more rows.
+    mockServer.use(
+      http.get(LIST_URL, ({ request }) => {
+        const offset = Number(new URL(request.url).searchParams.get('offset') ?? 0);
+        return HttpResponse.json(
+          {
+            message: page(customers(offset, 100), { has_more: true, offset, page_size: 100 }),
+          },
+          { status: 206 },
+        );
+      }),
+    );
+    await expect(client().listCustomers()).rejects.toMatchObject({ ...invalid, status: 206 });
+  });
+
   it('sonraki sayfadaki sunucu hatasını iletir', async () => {
     let requests = 0;
     mockServer.use(
