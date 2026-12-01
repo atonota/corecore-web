@@ -389,6 +389,46 @@ describe('AppShell', () => {
     expect(trigger).toHaveFocus();
   });
 
+  // AJA-5235: on a tablet the panel also slides out when it closes. Semantics change at once.
+  it('tablette panel kapanırken kayarak çıkar; hemen etkileşim dışı kalır ve odak döner', async () => {
+    mockCompact(false, 768);
+    renderShell();
+    const user = userEvent.setup();
+    const trigger = screen.getByRole('button', { name: 'Asistan' });
+    await user.click(trigger);
+    const panel = screen.getByRole('dialog', { name: 'Asistan' });
+
+    await user.keyboard('{Escape}');
+    // The closing panel is still drawn, but it is already out of the accessibility tree and takes no input.
+    expect(panel).toBeInTheDocument();
+    expect(panel).not.toHaveAttribute('hidden');
+    expect(panel).toHaveAttribute('data-open', 'false');
+    expect(panel).toHaveAttribute('inert');
+    expect(panel).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.queryByRole('dialog', { name: 'Asistan' })).not.toBeInTheDocument();
+    expect(screen.getByRole('main')).not.toHaveAttribute('inert');
+    expect(trigger).toHaveFocus();
+    // The panel is hidden when the closing motion ends.
+    await waitFor(() => expect(panel).toHaveAttribute('hidden'), { timeout: 2000 });
+    expect(panel).not.toHaveAttribute('inert');
+  });
+
+  it('hareketi azalt açıkken tablet paneli hemen gizlenir', async () => {
+    mockCompact(false, 768);
+    const answer = window.matchMedia;
+    window.matchMedia = (query: string) => {
+      const list = answer(query);
+      return query.includes('prefers-reduced-motion') ? { ...list, matches: true } : list;
+    };
+    renderShell();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Asistan' }));
+    const panel = screen.getByRole('dialog', { name: 'Asistan' });
+    await user.keyboard('{Escape}');
+    expect(panel).toHaveAttribute('hidden');
+    expect(panel).not.toHaveAttribute('inert');
+  });
+
   it.each([
     [1304, 'overlay'],
     [1318, 'overlay'],

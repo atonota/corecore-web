@@ -137,6 +137,59 @@ test.describe('tablette asistan paneli içeriği ezmez (AJA-4341)', () => {
     await expect(trigger).toBeFocused();
   });
 
+  // AJA-5235: the overlay panel slid in but vanished at once on close. Both directions move now.
+  test('panel kapanırken de kayar; odak hemen döner, 768 px', async ({ page }) => {
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await page.goto('/');
+    const trigger = page.getByRole('button', { name: 'Asistan', exact: true });
+    await trigger.click();
+    const panel = page.locator('#shell-assist');
+    await expect(panel.getByRole('button', { name: 'Asistanı kapat' })).toBeFocused();
+    await settle(page);
+
+    await page.keyboard.press('Escape');
+    // Right after the key press the panel is still drawn and sliding out.
+    const closing = await panel.evaluate((el) => {
+      const style = getComputedStyle(el);
+      const moving = el
+        .getAnimations()
+        .filter((a) => a instanceof CSSTransition && a.transitionProperty === 'translate');
+      return {
+        hidden: el.hidden,
+        inert: el.hasAttribute('inert'),
+        ariaHidden: el.getAttribute('aria-hidden'),
+        moving: moving.length,
+        duration: Number(moving[0]?.effect?.getComputedTiming().duration ?? 0),
+        easing: style.transitionTimingFunction,
+      };
+    });
+    expect(closing.hidden).toBe(false);
+    expect(closing.inert).toBe(true);
+    expect(closing.ariaHidden).toBe('true');
+    expect(closing.moving).toBe(1);
+    expect(closing.duration).toBeGreaterThan(0);
+    expect(closing.easing).toContain('cubic-bezier(0.65, 0, 0.35, 1)');
+    await expect(trigger).toBeFocused();
+    await expect(page.locator('#main')).not.toHaveAttribute('inert', '');
+    await expect(page.getByRole('dialog', { name: 'Asistan' })).toHaveCount(0);
+    // When the motion ends the panel is hidden.
+    await expect(panel).toBeHidden();
+  });
+
+  test('hareketi azalt açıkken açılış ve kapanış hareketsizdir, 768 px', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await page.goto('/');
+    const trigger = page.getByRole('button', { name: 'Asistan', exact: true });
+    await trigger.click();
+    const panel = page.locator('#shell-assist');
+    await expect(panel).toBeVisible();
+    expect(await panel.evaluate((el) => el.getAnimations().length)).toBe(0);
+    await page.keyboard.press('Escape');
+    expect(await panel.evaluate((el) => el.hidden)).toBe(true);
+    await expect(trigger).toBeFocused();
+  });
+
   // AJA-4568: the screen narrows while the docked panel is open and focus is on the page.
   test('ekran daralınca odak panele taşınır, 1366 px → 1024 px', async ({ page }) => {
     await page.setViewportSize({ width: 1366, height: 800 });
