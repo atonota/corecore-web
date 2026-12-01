@@ -242,7 +242,7 @@ html[data-focus-mode='keyboard']
 
 /* ---------- Assist panel ---------- */
 /* On wide screens the panel is the right-hand grid column. Page content narrows and is not covered.
-   This happens only when the page keeps a readable column beside the panel (`assistDockQuery`). */
+   This happens only when the page keeps a readable column beside the panel (`assistDockMinWidth`). */
 .shell[data-layout='wide'][data-assist='open'][data-assist-mode='dock'] {
   grid-template-columns: auto minmax(0, 1fr) var(--shell-assist-w);
 }

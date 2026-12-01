@@ -12,14 +12,16 @@ import { ViewDataProvider } from '../view-data';
 import { AppShell } from './AppShell';
 
 const original = window.matchMedia;
+const measurements = new Set<() => void>();
 beforeEach(() => {
   // jsdom has no layout observer. Real strip measurements are covered in Playwright.
   vi.stubGlobal(
     'ResizeObserver',
     class {
-      observe = vi.fn();
+      constructor(private measure: () => void) {}
+      observe = () => measurements.add(this.measure);
       unobserve = vi.fn();
-      disconnect = vi.fn();
+      disconnect = () => measurements.delete(this.measure);
     },
   );
 });
@@ -28,7 +30,8 @@ beforeEach(() => {
  * `compact` answers the phone query. With `width`, plain `(min-width: N px)` queries are answered
  * from that screen width. Without `width` they answer like `compact`.
  */
-function mockCompact(compact: boolean, width?: number) {
+function mockCompact(compact: boolean, width?: number, shellWidth = width ?? 0) {
+  vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(shellWidth);
   window.matchMedia = (query: string) => {
     const min = /^\(min-width: (\d+)px\)$/.exec(query);
     return {
@@ -47,6 +50,7 @@ function mockCompact(compact: boolean, width?: number) {
 /** A screen whose size can change while the shell is mounted. Returns the resize function. */
 function mockResizable(first: { compact: boolean; width: number }) {
   let screenSize = first;
+  vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(() => screenSize.width);
   const listeners = new Set<() => void>();
   window.matchMedia = (query: string) => {
     const min = /^\(min-width: (\d+)px\)$/.exec(query);
@@ -65,12 +69,14 @@ function mockResizable(first: { compact: boolean; width: number }) {
   };
   return (next: { compact: boolean; width: number }) => {
     screenSize = next;
+    measurements.forEach((measure) => measure());
     listeners.forEach((listener) => listener());
   };
 }
 
 afterEach(() => {
   window.matchMedia = original;
+  measurements.clear();
   localStorage.clear();
   vi.unstubAllGlobals();
 });
@@ -364,6 +370,16 @@ describe('AppShell', () => {
     expect(screen.getByRole('main')).not.toHaveAttribute('inert');
     expect(document.getElementById('shell-drawer')).not.toHaveAttribute('inert');
     expect(trigger).toHaveFocus();
+  });
+
+  it.each([
+    [1304, 'overlay'],
+    [1318, 'overlay'],
+    [1319, 'dock'],
+  ] as const)('%i px ekranda 15 px kaydırma çubuğuyla panel %s olur', (width, mode) => {
+    mockCompact(false, width, width - 15);
+    renderShell();
+    expect(document.querySelector('.shell')).toHaveAttribute('data-assist-mode', mode);
   });
 
   // AJA-4568: the docked panel becomes a dialog on a narrower screen. Focus must not stay on the inert page.

@@ -52,7 +52,7 @@ import {
 import type { SidebarVariant } from '../sidebar/Sidebar';
 import { Sidebar } from '../sidebar/Sidebar';
 import type { CommandMode } from '../sidebar/CommandBox';
-import { assistDockQuery, helpDockQuery, shellCssVars } from '../tokens';
+import { assistDockMinWidth, helpDockQuery, shellCssVars } from '../tokens';
 import type { AccountKind, ShellCredit, ShellWorkspaceData } from '../view-data';
 import { useViewData } from '../view-data';
 import { workspaceText } from '../workspaceMessages';
@@ -301,10 +301,24 @@ export function AppShell({ children, assistant }: AppShellProps) {
   // On wide screens the panel is a column beside the page only if the page stays readable (AJA-4341).
   // Otherwise the panel opens on top of the page. On phones it is a full-height dialog.
   // In both dialog modes the rest of the shell becomes non-interactive.
-  const assistFits = useMedia(assistDockQuery(variant === 'rail'));
+  const shellRef = useRef<HTMLDivElement>(null);
+  const [assistFits, setAssistFits] = useState(false);
+  const dockMinWidth = assistDockMinWidth(variant === 'rail');
+  useLayoutEffect(() => {
+    const shell = shellRef.current;
+    if (!shell) return undefined;
+    const measure = () => setAssistFits(shell.clientWidth >= dockMinWidth);
+    measure();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', measure);
+      return () => window.removeEventListener('resize', measure);
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(shell);
+    return () => observer.disconnect();
+  }, [dockMinWidth]);
   const assistMode: AssistPanelMode = isDrawer ? 'sheet' : assistFits ? 'dock' : 'overlay';
   const assistModal = assistOpen && assistMode !== 'dock';
-  const shellRef = useRef<HTMLDivElement>(null);
   // The phone panel does not cover the sample data note. The note sits outside and above the shell.
   // The note's visible height is the shell's top edge on screen. Without a note the value is 0.
   useLayoutEffect(() => {

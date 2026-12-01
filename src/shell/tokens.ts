@@ -222,7 +222,7 @@ export function helpDockQuery(rail: boolean): string {
  * and the same readable page column as the help panel. If it does not fit, the panel opens on
  * top of the page as a dialog. The page keeps its width.
  */
-export function assistDockQuery(rail: boolean): string {
+export function assistDockMinWidth(rail: boolean): number {
   const sb = rail ? shellTokens.sidebar.widthCollapsed : shellTokens.sidebar.widthExpanded;
-  return `(min-width: ${sb + shellTokens.assist.width + shellTokens.help.contentMin}px)`;
+  return sb + shellTokens.assist.width + shellTokens.help.contentMin;
 }
