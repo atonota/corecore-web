@@ -18,7 +18,7 @@ function isRadiusKey(text: string): boolean {
 /**
  * Özellik adının yazıldığı hâli ile adın kendisini döndürür.
  * Köşeli parantez içindeki sabit anahtar da çözülür. Örnek: `['borderRadius']`, `` [`border${'Radius'}`] ``.
- * Hesaplanamayan anahtar taranmaz.
+ * Anahtar koşula bağlıysa bütün olası adlara bakılır. Hesaplanamayan anahtar taranmaz.
  */
 function propertyName(name: ts.PropertyName): string | undefined {
   if (ts.isIdentifier(name)) return BORDER_NAME.test(name.text) ? name.text : undefined;
@@ -26,8 +26,10 @@ function propertyName(name: ts.PropertyName): string | undefined {
     return isRadiusKey(name.text) ? name.text : undefined;
   }
   if (ts.isComputedPropertyName(name)) {
-    const key = constantValue(name.expression);
-    return typeof key === 'string' && isRadiusKey(key) ? key : undefined;
+    // Anahtarın olası sonuçlarından biri köşe adıysa değer denetlenir. Örnek: `[compact ? 'borderRadius' : 'padding']`.
+    const keys = possibleValues(name.expression) ?? [];
+    const radiusKey = keys.find((key) => typeof key === 'string' && isRadiusKey(key));
+    return typeof radiusKey === 'string' ? radiusKey : undefined;
   }
   return undefined;
 }

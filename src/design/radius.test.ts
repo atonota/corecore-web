@@ -520,6 +520,24 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
     expect(bad("const s = { ['color']: 10 };")).toBe(0);
   });
 
+  it('koşula bağlı anahtar adının olası sonuçlarından biri köşe adıysa değer denetlenir', () => {
+    const bad = (src: string) => inlineRadiusViolations(src, 'x.tsx').length;
+    expect(bad("const s = { [compact ? 'borderRadius' : 'padding']: 10 };")).toBe(1);
+    expect(bad("const s = { [compact ? 'borderRadius' : 'padding']: 5 };")).toBe(0);
+    expect(bad("const s = { [a ?? 'borderRadius']: 10 };")).toBe(1);
+    expect(bad("const s = { [a || 'borderRadius']: 10 };")).toBe(1);
+    expect(bad("const s = { [a && 'borderRadius']: 10 };")).toBe(1);
+    expect(bad("const s = { [(a ? 'x' : 'y') + 'Radius']: 10 };")).toBe(0);
+    expect(bad("const s = { [(a ? 'border' : 'x') + 'Radius']: 10 };")).toBe(1);
+    expect(bad("const s = { [compact ? 'padding' : 'margin']: 10 };")).toBe(0);
+  });
+
+  it('CSS yorumu iki köşe değerini birleştirmez', () => {
+    expect(cssRadiusViolations('.a { border-radius: 5px/**/9px }')).toEqual([]);
+    expect(cssRadiusViolations('.a { border-radius: 5px/**/10px }')).toEqual(['border-radius: 5px 10px']);
+    expect(cssRadiusViolations('.a { /* ; { } */ border-radius: 10px }')).toEqual(['border-radius: 10px']);
+  });
+
   it('CSS koşul parantezindeki köşe bildirimi ihlal sayılmaz, içerideki sayılır', () => {
     expect(cssRadiusViolations('@supports (border-radius: 5px) { .card { border-radius: 21px; } }')).toEqual([]);
     expect(cssRadiusViolations('@supports (border-radius: 10px) { .card { border-radius: 10px; } }')).toEqual([

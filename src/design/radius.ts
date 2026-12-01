@@ -83,7 +83,7 @@ export function cssRadiusViolations(css: string): string[] {
 }
 
 /**
- * Bir CSS kaynağındaki yorumları siler ve metinlerin içini boşaltır.
+ * Bir CSS kaynağındaki yorumları boşlukla değiştirir ve metinlerin içini boşaltır.
  * Tırnak içindeki `/*` yorum açmaz. Örnek: `content: "/*"`.
  * Metnin içi bildirim sayılmaz. Örnek: `content: "border-radius: 10px"`.
  * Tırnaklar yerinde kalır. Böylece bildirimin sınırları bozulmaz.
@@ -96,6 +96,8 @@ function stripCssCommentsAndStrings(css: string): string {
     if (css.startsWith('/*', i)) {
       const end = css.indexOf('*/', i + 2);
       i = end === -1 ? css.length : end + 2;
+      // Yorumun yerine boşluk konur. Böylece `5px/**/9px` iki ayrı değer olur.
+      out += ' ';
     } else if (ch === '"' || ch === "'") {
       let j = i + 1;
       while (j < css.length && css[j] !== ch && css[j] !== '\n') j += css[j] === '\\' ? 2 : 1;
