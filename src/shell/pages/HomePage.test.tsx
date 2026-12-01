@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { HomeSummary } from '@/api';
@@ -100,6 +100,24 @@ describe('HomePage: Bekleyenler', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Bekleyenler' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Yeni izin talebi' })).toBeVisible();
     await screen.findByText('Örnek Kişi 3: Örnek Yıllık İzin');
+  });
+
+  it('"Yeni izin talebi" düğmesi izin talebi formuna gider', async () => {
+    const user = userEvent.setup();
+    render(
+      <LanguageProvider initialLanguage="tr">
+        <MemoryRouter initialEntries={['/']}>
+          <ViewDataProvider value={{ home: fakeHome() }}>
+            <Routes>
+              <Route path="/" element={<HomePage />} />
+              <Route path="/hr/new" element={<p>Form açıldı</p>} />
+            </Routes>
+          </ViewDataProvider>
+        </MemoryRouter>
+      </LanguageProvider>,
+    );
+    await user.click(screen.getByRole('button', { name: 'Yeni izin talebi' }));
+    expect(await screen.findByText('Form açıldı')).toBeVisible();
   });
 
   it('bölümler sırayla gelir: bekleyen onaylar, sorunlu kayıtlar, son değişiklikler, özet sayılar', async () => {

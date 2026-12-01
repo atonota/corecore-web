@@ -204,12 +204,13 @@ export function createTranslator<K extends string>(options: {
 }): (locale: string, key: K, values?: MessageValues) => string {
   const { source, catalogs } = options;
   return (locale, key, values = {}) => {
-    const candidates: [string, string | undefined][] = [
+    const candidates: [string, unknown][] = [
       [locale, catalogs[locale]?.[key]],
       [source, catalogs[source]?.[key]],
     ];
     for (const [language, message] of candidates) {
-      if (message === undefined) continue;
+      // A newer catalogue may carry a value shape this client does not know. Only text is a message.
+      if (typeof message !== 'string') continue;
       try {
         return formatMessage(language, message, values);
       } catch (error) {
