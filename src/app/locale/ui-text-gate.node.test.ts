@@ -22,9 +22,10 @@ const GATE = join(ROOT, 'scripts', 'ui-text-gate.mjs');
  * Beş genui dosyası kataloğa taşındı ve sınır 29 oldu.
  * AI Studio dosyaları kendi metin tablosuna taşındı ve liste kısaldı.
  * Kapı sonra üç yeni yeri taramaya başladı ve üç deneme sayfasında metin buldu (AJA-4033).
- * Liste bu yüzden 27 dosya oldu. Sınır bundan sonra yalnız aşağı iner.
+ * Liste bu yüzden 27 dosya oldu. İki deneme sayfası kataloğa taşındı ve sınır 25 oldu (AJA-4105).
+ * Sınır bundan sonra yalnız aşağı iner.
  */
-const ALLOW_LIST_MAX = 27;
+const ALLOW_LIST_MAX = 25;
 
 /** Kapı alt süreçte TypeScript ayrıştırıcısını yükler. Yüklü makinede 5 saniyeyi aşabilir. */
 const SPAWN_TIMEOUT = 30_000;
@@ -271,7 +272,8 @@ describe('gömülü metin kapısı', () => {
     const dir = project(
       {
         [file]:
-          "export const ITEMS = [{ label: 'Rapor' }];\nexport const panel = <p>Yeni metin</p>;",
+          // `body` adlı alan taranmaz. Kapı dosya düzeyindeki `label` alanını tarar (AJA-4033).
+          "export const ITEMS = [{ body: 'Rapor' }];\nexport const panel = <p>Yeni metin</p>;",
       },
       [],
       [{ dosya: file, sahip: 'test', neden: 'Metinler ayrı işte taşınacak.' }],
@@ -714,6 +716,19 @@ describe('depodaki durum', () => {
     );
     expect(listed).not.toContain('src/components/controls/Dropdown.tsx');
     expect(listed).not.toContain('src/components/controls/ChoiceControls.tsx');
+  });
+
+  it('metni kataloğa taşınan iki deneme sayfası hiçbir listede değildir', () => {
+    const listed = [...readAllowList(ROOT), ...readOutOfScope(ROOT)].map(
+      (entry: { dosya: string }) => entry.dosya,
+    );
+    for (const file of ['src/app/LocaleDemoPage.tsx', 'src/shell/tour/demo/TourDemoPage.tsx']) {
+      expect(listed).not.toContain(file);
+      expect(findEmbeddedText(readFileSync(join(ROOT, file), 'utf8'), file)).toEqual([]);
+    }
+    // Tur sayfasında satır içi izin de kalmaz. Dil adları (Türkçe, English) dil sayfasında kalır.
+    const tour = readFileSync(join(ROOT, 'src/shell/tour/demo/TourDemoPage.tsx'), 'utf8');
+    expect(tour).not.toMatch(/ui-text-gate:\s*allow/);
   });
 
   it('derleme komutları kapıyı önce çalıştırır', () => {
