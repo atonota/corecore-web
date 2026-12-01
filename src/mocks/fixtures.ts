@@ -417,6 +417,10 @@ export const MENU_READABLE_DOCTYPES: readonly string[] = [
   'Custom Field',
   'Workspace',
   'Leave Application',
+  // Ayar sayfaları (G-97). Yalnız kiracı yöneticisi okur.
+  'Tenant Settings',
+  'Tenant Branding',
+  'HR Settings',
 ];
 
 /**

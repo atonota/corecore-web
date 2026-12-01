@@ -1,4 +1,11 @@
 import type { ComponentType } from 'react';
+
+import {
+  HR_SETTINGS_DOCTYPE,
+  TENANT_BRANDING_DOCTYPE,
+  TENANT_SETTINGS_DOCTYPE,
+} from './settings/doctypes';
+
 export interface ModuleRegistration {
   id: string;
   path: string;
@@ -97,6 +104,34 @@ export const moduleRegistrations: readonly ModuleRegistration[] = [
     label: { en: 'AI operations', tr: 'Yapay zekâ işlemleri' },
     excludes: TENANT_ONLY,
     load: () => import('./ai-operations/Page'),
+  },
+  {
+    // Tenant settings (G-97). Language, time zone, formats, session duration and e-mail info.
+    // The form is drawn from the type's schema. The server puts only safe fields in this type.
+    id: 'settings',
+    path: '/settings',
+    label: { en: 'General settings', tr: 'Genel ayarlar' },
+    requires: [TENANT_SETTINGS_DOCTYPE],
+    excludes: TENANT_ONLY,
+    load: () => import('./settings/SettingsRecord').then((m) => ({ default: m.GeneralPage })),
+  },
+  {
+    // Tenant branding (G-97): logo and colour tokens.
+    id: 'settings-branding',
+    path: '/settings/branding',
+    label: { en: 'Branding', tr: 'Marka' },
+    requires: [TENANT_BRANDING_DOCTYPE],
+    excludes: TENANT_ONLY,
+    load: () => import('./settings/SettingsRecord').then((m) => ({ default: m.BrandingPage })),
+  },
+  {
+    // App settings type (G-97). Example: the settings of the HR app.
+    id: 'settings-hr',
+    path: '/settings/hr',
+    label: { en: 'HR settings', tr: 'İK ayarları' },
+    requires: [HR_SETTINGS_DOCTYPE],
+    excludes: TENANT_ONLY,
+    load: () => import('./settings/SettingsRecord').then((m) => ({ default: m.HrSettingsPage })),
   },
   {
     // G-97 part 3: import, export and the KVKK personal data request.
