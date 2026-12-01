@@ -20,6 +20,7 @@
 .plan-price-name,
 .plan-price-line,
 .plan-price-amount,
+.plan-price-unit,
 .plan-price-tax,
 .plan-price-step {
   overflow-wrap: break-word;
@@ -44,6 +45,12 @@
   min-inline-size: 0;
   font-size: var(--font-h2);
   font-weight: var(--font-weight-lg);
+}
+
+.plan-price-unit {
+  /* Also a flex item. The unit comes from plan data, so a long unit with no break point
+     must not leave the card either (ProPR P2). */
+  min-inline-size: 0;
 }
 
 .plan-price-unit,
