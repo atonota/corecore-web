@@ -4,7 +4,7 @@
 // İstekler ortak istemciden geçer: `frappeDocument` site kökünü, CSRF başlığını,
 // zaman aşımını ve oturum süresi işini üstlenir.
 //
-// Uçlar `platform_core.api.tour` modülündedir. Sözleşme metafrappe/backend deposundaki
+// Uçlar `platform_core.api.tour` modülündedir. Sözleşme atonota/corecore deposundaki
 // `contracts/platform_core-tour.openapi.yaml` dosyasıdır.
 // Kullanıcıyı sunucu oturumdan bilir. İstek gövdesi kullanıcı adı taşımaz.
 import { isTourProgress, type TourProgress } from '@/shell/tour/model';

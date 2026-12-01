@@ -94,6 +94,16 @@
   right: var(--shell-space-md);
 }
 
+/* The toggle stays 36 px. Its touch layer is the central token (44 px, 48 px on touch). */
+.shell-tg::before {
+  content: '';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: max(100%, var(--hit-target));
+  height: max(100%, var(--hit-target));
+  transform: translate(-50%, -50%);
+}
+
 .shell-tg:hover {
   background: var(--shell-ghost);
   color: var(--shell-pri);

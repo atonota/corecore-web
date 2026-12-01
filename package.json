@@ -16,7 +16,7 @@
     "preview": "vite preview --port 4173 --strictPort",
     "perf:initial-load": "node scripts/initial-load.mjs",
     "perf:budget": "node scripts/initial-load.mjs --check",
-    "lint": "eslint . && prettier --check . && npm run check:motion && npm run check:wrap && npm run check:brand",
+    "lint": "eslint . && prettier --check . && npm run check:motion && npm run check:wrap && npm run check:brand && npm run tokens:shared -- --check",
     "check:motion": "node scripts/motion-gate.mjs",
     "check:wrap": "node scripts/wrap-gate.mjs",
     "check:brand": "node scripts/brand-name-gate.mjs",
@@ -26,6 +26,7 @@
     "api:types": "node contracts/generate-types.mjs",
     "api:types:check": "node contracts/generate-types.mjs --check",
     "contracts:sync": "node contracts/sync.mjs",
+    "tokens:shared": "node scripts/shared-tokens.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test"

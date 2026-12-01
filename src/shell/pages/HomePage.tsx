@@ -9,6 +9,8 @@ import { useFormat } from '@/app/locale';
 import type { HeaderState } from '../header/PageHeader';
 import { PageHeader } from '../header/PageHeader';
 import { t } from '../messages';
+import { routes } from '../paths';
+import { useReportPendingCount } from '../pendingCount';
 import type { ShellHomeData } from '../view-data/home-data';
 import { HomeDataError, homeDataForModules } from '../view-data/home-data';
 import { useViewData } from '../view-data/useViewData';
@@ -16,12 +18,6 @@ import { formatMoment, pendingMeta, pendingWho, problemText, recentText } from '
 
 const m = t.home;
 const noop = () => undefined;
-
-/**
- * Address of the "New leave request" button: the human resources module (`src/modules/registry.ts`, `hr`).
- * There is no leave request form yet. The button opens the leave page.
- */
-const NEW_LEAVE_PATH = '/hr';
 
 type Load =
   | { kind: 'unconnected' }
@@ -117,7 +113,7 @@ export default function HomePage() {
         onViewChange={noop}
         state={state}
         tools={false}
-        primaryAction={{ label: m.newLeave, onClick: () => navigate(NEW_LEAVE_PATH) }}
+        primaryAction={{ label: m.newLeave, onClick: () => navigate(routes.newLeave()) }}
       />
       <div className="shell-body">
         {load.kind === 'unconnected' && <p className="shell-muted">{m.notConnected}</p>}
@@ -142,6 +138,9 @@ function HomeSections({ data, home }: { data: HomeSummary; home: ShellHomeData }
   const resolved = items.filter((i) => decisions[i.name]?.kind === 'done').length;
   const left = items.length - resolved;
   const pendingCount = Math.max(0, data.counts.pending_approvals - resolved);
+  // The menu badge shows the same number as the summary (mock-up AJA-880).
+  const reportPending = useReportPendingCount();
+  useEffect(() => reportPending(pendingCount), [reportPending, pendingCount]);
 
   const decide = useCallback(
     (item: PendingApproval, action: 'approve' | 'reject') => {

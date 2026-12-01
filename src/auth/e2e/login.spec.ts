@@ -11,7 +11,7 @@ import { SAMPLE_KEYCLOAK_URL, sampleLoginUrl } from '../../mocks/fixtures';
 import { MOCK_START_LOGIN_KEY } from '../../mocks/handlers';
 import { MOCK_SCENARIO_KEY } from '../../mocks/scenarios';
 
-const BUTTON = 'AtonotA Login ile oturum aç';
+const BUTTON = 'idp pass ile oturum aç';
 const START_LOGIN = '/api/method/platform_core.api.auth.start_login';
 
 /**
@@ -21,7 +21,7 @@ const START_LOGIN = '/api/method/platform_core.api.auth.start_login';
  */
 async function openLogin(page: Page): Promise<void> {
   await page.route(`${SAMPLE_KEYCLOAK_URL}/**`, (route) =>
-    route.fulfill({ status: 200, contentType: 'text/html', body: '<title>AtonotA Login</title>' }),
+    route.fulfill({ status: 200, contentType: 'text/html', body: '<title>idp pass</title>' }),
   );
   await page.addInitScript(([key, value]) => sessionStorage.setItem(key, value), [
     MOCK_SCENARIO_KEY,
@@ -43,7 +43,7 @@ async function readStartLogin(page: Page): Promise<URL> {
   return new URL(url ?? '');
 }
 
-test.describe('AtonotA Login düğmesi', () => {
+test.describe('idp pass düğmesi', () => {
   test('düğme görünür ve marka adını tam yazar', async ({ page }) => {
     await openLogin(page);
     const button = page.getByRole('button', { name: BUTTON });

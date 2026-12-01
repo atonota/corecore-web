@@ -27,6 +27,7 @@ import {
   Flask,
   House,
   PlugsConnected,
+  Plus,
   Robot,
   Rows,
   ShieldCheck,
@@ -95,6 +96,7 @@ const moduleIcons: Record<string, Icon> = {
   administration: ShieldCheck,
   'ai-providers': PlugsConnected,
   hr: CalendarCheck,
+  'hr-new': Plus,
   'site-plan': Buildings,
   'ai-operations': Robot,
   customers: UsersThree,
@@ -116,8 +118,8 @@ export const moduleRoutes: RouteEntry[] = moduleRegistrations.map((m) => ({
 export const lazyRoutes: RouteEntry[] = [
   {
     path: '/',
-    label: 'Ana sayfa',
-    labels: { en: 'Home', tr: 'Ana sayfa' },
+    label: 'Bekleyenler',
+    labels: { en: 'Pending', tr: 'Bekleyenler' },
     icon: House,
     load: () => import('./pages/HomePage'),
   },
