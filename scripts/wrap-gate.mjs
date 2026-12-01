@@ -27,7 +27,7 @@ const ANYWHERE_JS = /(?<![-\w])(?:overflowWrap|wordWrap)['"]?\s*:\s*['"`]anywher
 const HEADING_RE = /(?:^|[\s>+~(,])h[1-6](?![-\w])|\[role=["']?heading|ant-typography-title/;
 const CELL_RE =
   /(?:^|[\s>+~(,])(?:td|th)(?![-\w])|\[role=["']?(?:cell|gridcell|columnheader|rowheader)|ant-table-cell|ant-descriptions-item-(?:label|content)/;
-const LINK_SUBJECT_RE = /^(?:a(?![-\w])|\[role=(?:"link"|'link'|link)(?=[\t\n\f\r \]]))/;
+const LINK_ROLE_RE = /^\[role=(?:"link"|'link'|link)(?=[\t\n\f\r \]])/;
 
 /** Test and script files are not product styles. */
 export function isWrapExempt(file) {
@@ -78,6 +78,47 @@ function readCssName(text, start) {
   return { end, value };
 }
 
+// CSS Syntax §4.3.5, after CSS newline preprocessing.
+function readCssStringEnd(text, start) {
+  const quote = text[start];
+  let end = start + 1;
+  while (end < text.length) {
+    const ch = text[end];
+    if (ch === quote) return end + 1;
+    if (ch === '\n') break;
+    if (ch === '\\' && text[end + 1] === '\n') {
+      end += 2;
+      continue;
+    }
+    end = readCssEscape(text, end)?.end ?? end + 1;
+  }
+  return end;
+}
+
+function skipCssWhitespace(text, start) {
+  let end = start;
+  while (end < text.length && CSS_WHITESPACE.test(text[end])) end += 1;
+  return end;
+}
+
+function readWrapDeclaration(text) {
+  const start = skipCssWhitespace(text, 0);
+  const property = readCssName(text, start);
+  if (!['overflow-wrap', 'word-wrap'].includes(property.value.toLowerCase())) return null;
+  const colon = skipCssWhitespace(text, property.end);
+  if (text[colon] !== ':') return null;
+  const value = readCssName(text, skipCssWhitespace(text, colon + 1));
+  if (value.value.toLowerCase() !== 'anywhere') return null;
+
+  let end = skipCssWhitespace(text, value.end);
+  if (text[end] === '!') {
+    const priority = readCssName(text, skipCssWhitespace(text, end + 1));
+    if (priority.value.toLowerCase() !== 'important') return null;
+    end = skipCssWhitespace(text, priority.end);
+  }
+  return end === text.length ? { start, end: value.end } : null;
+}
+
 function unquotedUrlEnd(text, start) {
   let i = start;
   while (i < text.length && CSS_WHITESPACE.test(text[i])) i += 1;
@@ -103,19 +144,13 @@ const blankCss = (text) => text.replace(/[^\n]/g, ' ');
 /** Masks comments and unquoted URLs while retaining their offsets and line breaks. */
 function maskCommentsAndUrls(text) {
   let out = '';
-  let quote = '';
   for (let i = 0; i < text.length; i += 1) {
     const ch = text[i];
-    if (quote) {
-      if (ch === '\\') {
-        const end = readCssEscape(text, i)?.end ?? Math.min(i + 2, text.length);
-        out += text.slice(i, end);
-        i = end - 1;
-        continue;
-      }
-      if (ch === quote || ch === '\n') quote = '';
-    } else if (ch === '"' || ch === "'") {
-      quote = ch;
+    if (ch === '"' || ch === "'") {
+      const end = readCssStringEnd(text, i);
+      out += text.slice(i, end);
+      i = end - 1;
+      continue;
     } else if (ch === '/' && text[i + 1] === '*') {
       const close = text.indexOf('*/', i + 2);
       const end = close === -1 ? text.length : close + 2;
@@ -152,18 +187,18 @@ function maskCommentsAndUrls(text) {
 function splitTopLevel(text, isSeparator) {
   const parts = [];
   let depth = 0;
-  let quote = '';
   let start = 0;
   for (let i = 0; i < text.length; i += 1) {
     const ch = text[i];
+    if (ch === '"' || ch === "'") {
+      i = readCssStringEnd(text, i) - 1;
+      continue;
+    }
     if (ch === '\\') {
       i = (readCssEscape(text, i)?.end ?? i + 1) - 1;
       continue;
     }
-    if (quote) {
-      if (ch === quote) quote = '';
-    } else if (ch === '"' || ch === "'") quote = ch;
-    else if (ch === '(' || ch === '[') depth += 1;
+    if (ch === '(' || ch === '[') depth += 1;
     else if ((ch === ')' || ch === ']') && depth > 0) depth -= 1;
     else if (depth === 0 && isSeparator(ch)) {
       parts.push(text.slice(start, i));
@@ -211,26 +246,35 @@ function normalise(selector) {
       spacing = true;
       return ' ';
     },
-  ).trimStart();
+  ).replace(/^[\t\n\f\r ]+/, '');
   return spacing ? normalized.slice(0, -1) : normalized;
 }
 
 /** The last compound selector of a complex selector: `.a > td.b` gives `td.b`. */
 function subject(selector) {
-  const parts = splitTopLevel(selector.trim(), (ch) => /[\s>+~]/.test(ch)).filter(Boolean);
+  const parts = splitTopLevel(
+    selector,
+    (ch) => CSS_WHITESPACE.test(ch) || ch === '>' || ch === '+' || ch === '~',
+  ).filter(Boolean);
   return parts[parts.length - 1] ?? '';
 }
 
+function isLinkSelector(selector) {
+  const compound = subject(selector);
+  if (readCssName(compound, 0).value.toLowerCase() === 'a') return true;
+  return LINK_ROLE_RE.test(decodeSelectorEscapes(compound));
+}
+
+// Escaped punctuation belongs to a CSS name and must not become selector syntax.
+function decodeSelectorEscapes(selector) {
+  return mapSelectorEscapes(selector, (value) => (/^[-\w]$/.test(value) ? value : '_'));
+}
+
 function classify(selector) {
-  // Escaped punctuation is part of a CSS name, so it must never become selector syntax.
-  const decoded = mapSelectorEscapes(selector, (value) => (/^[-\w]$/.test(value) ? value : '_'));
-  const parts = commaParts(decoded);
-  if (parts.some((p) => HEADING_RE.test(` ${p}`) && !LINK_SUBJECT_RE.test(subject(p))))
-    return 'heading';
-  if (parts.some((p) => CELL_RE.test(` ${p}`) && !LINK_SUBJECT_RE.test(subject(p))))
-    return 'table cell';
-  if (parts.every((p) => LINK_SUBJECT_RE.test(subject(p)))) return 'link';
-  return 'other';
+  const parts = commaParts(selector).filter((part) => !isLinkSelector(part));
+  if (parts.some((part) => HEADING_RE.test(` ${decodeSelectorEscapes(part)}`))) return 'heading';
+  if (parts.some((part) => CELL_RE.test(` ${decodeSelectorEscapes(part)}`))) return 'table cell';
+  return parts.length === 0 ? 'link' : 'other';
 }
 
 /**
@@ -268,19 +312,14 @@ function cssDeclarations(css) {
   const out = [];
   const stack = [''];
   let segmentStart = 0;
-  let quote = '';
   for (let i = 0; i < css.length; i += 1) {
     const ch = css[i];
-    if (ch === '\\') {
-      i = (readCssEscape(css, i)?.end ?? i + (quote ? 2 : 1)) - 1;
-      continue;
-    }
-    if (quote) {
-      if (ch === quote) quote = '';
-      continue;
-    }
     if (ch === '"' || ch === "'") {
-      quote = ch;
+      i = readCssStringEnd(css, i) - 1;
+      continue;
+    }
+    if (ch === '\\') {
+      i = (readCssEscape(css, i)?.end ?? i + 1) - 1;
       continue;
     }
     if (ch !== '{' && ch !== '}' && ch !== ';') continue;
@@ -326,24 +365,24 @@ export function findWrapViolations(text, file, allow = []) {
   }
   if (!CSS_EXT.has(ext)) return [];
 
-  const css = maskCommentsAndUrls(clean);
+  const css = maskCommentsAndUrls(clean.replace(/[\r\f]/g, '\n').replace(/\0/g, '\uFFFD'));
   for (const { selector, start, text: declaration } of cssDeclarations(css)) {
-    for (const m of declaration.matchAll(ANYWHERE_DECL)) {
-      const kind = classify(selector);
-      if (kind === 'link') continue;
-      if (kind === 'other' && allow.some((a) => a.dosya === f && normalise(a.secici) === selector))
-        continue;
-      out.push({
-        file: f,
-        line: lineAt(css, start + m.index),
-        selector,
-        reason:
-          kind === 'other'
-            ? 'overflow-wrap: anywhere is only allowed on a long link (or an allow list entry)'
-            : `overflow-wrap: anywhere is forbidden on a ${kind}: it splits a word that fits its line`,
-        text: m[0],
-      });
-    }
+    const match = readWrapDeclaration(declaration);
+    if (!match) continue;
+    const kind = classify(selector);
+    if (kind === 'link') continue;
+    if (kind === 'other' && allow.some((a) => a.dosya === f && normalise(a.secici) === selector))
+      continue;
+    out.push({
+      file: f,
+      line: lineAt(css, start + match.start),
+      selector,
+      reason:
+        kind === 'other'
+          ? 'overflow-wrap: anywhere is only allowed on a long link (or an allow list entry)'
+          : `overflow-wrap: anywhere is forbidden on a ${kind}: it splits a word that fits its line`,
+      text: declaration.slice(match.start, match.end),
+    });
   }
   return out.sort((a, b) => a.line - b.line);
 }

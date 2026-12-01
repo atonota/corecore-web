@@ -171,6 +171,36 @@ describe('wrap gate: overflow-wrap: anywhere', () => {
     }
   });
 
+  it.each([
+    '.note::before { content: "/* overflow-wrap: anywhere */"; }',
+    ".note::before { content: '/* word-wrap: anywhere */'; }",
+    String.raw`.note::before { content: "a\"; overflow-wrap: anywhere; }"; }`,
+    String.raw`.note::before { content: 'a\27 ; word-wrap: anywhere; }'; }`,
+    '.note::before { content: "one\\\r\n; overflow-wrap: anywhere"; }',
+    '.note::before { content: "one\\\f; overflow-wrap: anywhere"; }',
+    '.note { --copy: overflow-wrap: anywhere; overflow-wrap: "anywhere"; }',
+    '.note { éoverflow-wrap: anywhere; overflow-wrap: anywhereé; }',
+  ])('ignores text that is not an anywhere declaration (%j)', (css) => {
+    expect(findWrapViolations(css, 'src/a.css')).toEqual([]);
+  });
+
+  it.each([String.raw`\61 é-widget`, 'aé-widget', 'a\u00a0x', 'a\u00a0', 'a𐐀-widget'])(
+    'uses the complete CSS element name (%j)',
+    (selector) => {
+      expect(findWrapViolations(`${selector} { overflow-wrap: anywhere; }`, 'src/a.css')).toHaveLength(1);
+    },
+  );
+
+  it.each(['\n', '\r', '\f', '\r\n'])('recovers at an unescaped CSS newline (%j)', (newline) => {
+    const css = `.note { content: "bad${newline}; overflow-wrap: anywhere; }`;
+    expect(findWrapViolations(css, 'src/a.css')).toMatchObject([{ line: 2, selector: '.note' }]);
+  });
+
+  it('reads escaped declaration names and values and keeps their source line', () => {
+    const css = '.note {\n  \\6f verflow-wrap/**/: \\61 nywhere !important; }';
+    expect(findWrapViolations(css, 'src/a.css')).toMatchObject([{ line: 2, selector: '.note' }]);
+  });
+
   it('catches inline styles in TypeScript', () => {
     const tsx = "const s = { overflowWrap: 'anywhere' };";
     const violations = findWrapViolations(tsx, 'src/shell/A.tsx');
