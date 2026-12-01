@@ -84,4 +84,43 @@ describe('odak sürekliliği yedeği', () => {
     expect(restoreFocus(root, snap)).toBe(false);
     expect(document.activeElement).not.toBe(b);
   });
+
+  // AJA-5204: a backward selection keeps its direction after the fallback restore.
+  it('geriye doğru seçimin yönü geri yüklemede korunur', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const old = field(root, 'merhaba dünya');
+    old.input.focus();
+    old.input.setSelectionRange(2, 7, 'backward');
+    const snap = snapshotFocus(document.activeElement);
+
+    old.wrap.remove();
+    const rebuilt = field(root, 'merhaba dünya');
+    expect(restoreFocus(root, snap)).toBe(true);
+    expect([rebuilt.input.selectionStart, rebuilt.input.selectionEnd]).toEqual([2, 7]);
+    expect(rebuilt.input.selectionDirection).toBe('backward');
+  });
+
+  // AJA-5204: a link that only carries the focus key gets focus back.
+  it('yalnız odak anahtarı taşıyan bağlantıya odak döner', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const link = (): HTMLAnchorElement => {
+      const a = document.createElement('a');
+      a.href = '/yardim/';
+      a.textContent = 'Yardım';
+      a.setAttribute(FOCUS_KEY_ATTR, 'yardim');
+      root.append(a);
+      return a;
+    };
+    const old = link();
+    old.focus();
+    const snap = snapshotFocus(document.activeElement);
+    expect(snap?.key).toBe('yardim');
+
+    old.remove();
+    const rebuilt = link();
+    expect(restoreFocus(root, snap)).toBe(true);
+    expect(document.activeElement).toBe(rebuilt);
+  });
 });
