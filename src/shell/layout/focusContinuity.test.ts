@@ -123,4 +123,20 @@ describe('odak sürekliliği yedeği', () => {
     expect(restoreFocus(root, snap)).toBe(true);
     expect(document.activeElement).toBe(rebuilt);
   });
+
+  // AJA-5204: a selection snapshot on a target without a range only moves focus.
+  it('seçim kaydı olan alan düğme olarak kurulursa yalnız odak döner', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const old = field(root, 'merhaba');
+    old.input.focus();
+    old.input.setSelectionRange(1, 3);
+    const snap = snapshotFocus(document.activeElement);
+    old.wrap.remove();
+    const button = document.createElement('button');
+    button.setAttribute(FOCUS_KEY_ATTR, 'not');
+    root.append(button);
+    expect(restoreFocus(root, snap)).toBe(true);
+    expect(document.activeElement).toBe(button);
+  });
 });
