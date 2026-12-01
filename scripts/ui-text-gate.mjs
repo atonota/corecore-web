@@ -185,7 +185,8 @@ function allowComments(sf) {
       const end = previousEnd + range.end;
       const endLine = sf.getLineAndCharacterOfPosition(end).line;
       const prefix = source.slice(sf.getPositionOfLineAndCharacter(line, 0), position);
-      const suffix = source.slice(end).split(/[\r\n\u2028\u2029]/, 1)[0];
+      const lineSuffix = source.slice(end).split(/[\r\n\u2028\u2029]/, 1)[0];
+      const suffix = lineSuffix.slice(start - end);
       const codeBefore = !/^\s*\{?\s*$/.test(prefix);
       const codeAfter = (prefix.trim() === '{' ? suffix.replace(/^\s*\}/, '') : suffix).trim();
       const targetLine = codeAfter ? endLine : codeBefore ? line : endLine + 1;
