@@ -46,6 +46,8 @@ jobs:
         run: npm test
       - name: Derleme
         run: npm run build
+      - name: Panel paketindeki adları denetle
+        run: node scripts/check-dist-names.mjs
       # Size budget gate (AJA-1570, BY-1 and BY-2). Limits: scripts/size-budget.json.
       # Measures the build output (raw and gzip) and the real transfer in Chromium.
       # Fails when a limit is exceeded. Only the project owner raises a limit.

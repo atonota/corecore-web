@@ -19,8 +19,8 @@ const config: ApiConfig = {
   credentials: 'same-origin',
   timeoutMs: 1_000,
   modelTimeoutMs: 2_000,
-  keycloakUrl: 'https://kimlik.example.test',
-  keycloakRealm: 'platform',
+  idpUrl: 'https://kimlik.example.test',
+  idpRealm: 'platform',
   aiRoute: 'ornek-rota',
   csrfMetaName: 'csrf-token',
 };

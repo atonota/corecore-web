@@ -515,7 +515,7 @@ export const isRevoked: Guard<Revoked> = (value): value is Revoked =>
   Number.isInteger(value.revoked) &&
   value.revoked >= 0;
 
-// Frappe API v2 record list (src/api/frappe-v2.ts).
+// Frappe API v2 record list (src/api/document-api.ts).
 export interface RawDocumentPage {
   data: Record<string, unknown>[];
   has_next_page: boolean;

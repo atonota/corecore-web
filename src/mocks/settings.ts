@@ -14,7 +14,7 @@ type Meta = ShellComponents['schemas']['Meta'];
 type DocField = Meta['schema']['fields'][number];
 type Guard = (request: Request, options: { write: boolean }) => Response | undefined;
 type Message = (body: JsonBodyType) => Response;
-type FrappeError = (status: number, excType: string) => Response;
+type ApiError = (status: number, excType: string) => Response;
 type Json = (body: JsonBodyType) => Response;
 
 function field(
@@ -164,7 +164,7 @@ function writable(doctype: string): Set<string> {
 export function settingsHandlers(
   guard: Guard,
   message: Message,
-  frappeError: FrappeError,
+  apiError: ApiError,
   json: Json,
   readable: () => ReadonlySet<string>,
 ) {
@@ -175,7 +175,7 @@ export function settingsHandlers(
       if (!found) return undefined;
       const denied = guard(request, { write: false });
       if (denied) return denied;
-      if (!readable().has(doctype)) return frappeError(403, 'PermissionError');
+      if (!readable().has(doctype)) return apiError(403, 'PermissionError');
       return message(found as unknown as JsonBodyType);
     }),
     http.get('*/api/resource/:doctype/:name', ({ request, params }) => {
@@ -183,8 +183,8 @@ export function settingsHandlers(
       if (!METAS.has(doctype)) return undefined;
       const denied = guard(request, { write: false });
       if (denied) return denied;
-      if (!readable().has(doctype)) return frappeError(403, 'PermissionError');
-      if (String(params.name) !== doctype) return frappeError(404, 'DoesNotExistError');
+      if (!readable().has(doctype)) return apiError(403, 'PermissionError');
+      if (String(params.name) !== doctype) return apiError(404, 'DoesNotExistError');
       return json({ data: settingsState.get(doctype) as JsonBodyType });
     }),
     http.put('*/api/resource/:doctype/:name', async ({ request, params }) => {
@@ -192,12 +192,11 @@ export function settingsHandlers(
       if (!METAS.has(doctype)) return undefined;
       const denied = guard(request, { write: true });
       if (denied) return denied;
-      if (!readable().has(doctype)) return frappeError(403, 'PermissionError');
+      if (!readable().has(doctype)) return apiError(403, 'PermissionError');
       const row = settingsState.get(doctype);
-      if (!row || String(params.name) !== doctype) return frappeError(404, 'DoesNotExistError');
+      if (!row || String(params.name) !== doctype) return apiError(404, 'DoesNotExistError');
       const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
-      if (!body || body.modified !== row.modified)
-        return frappeError(417, 'TimestampMismatchError');
+      if (!body || body.modified !== row.modified) return apiError(417, 'TimestampMismatchError');
       const allowed = writable(doctype);
       const changes = Object.fromEntries(Object.entries(body).filter(([key]) => allowed.has(key)));
       version += 1;

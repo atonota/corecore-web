@@ -122,7 +122,7 @@ export function DateValue({ value }: { value: string | null | undefined }) {
   if (!value) return <>{copy.notProvided}</>;
   // A calendar date is written without a time zone. A datetime uses the site's time zone (IC-13).
   const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
-  const label = dateOnly ? format.date(value) : format.frappeDateTime(value);
+  const label = dateOnly ? format.date(value) : format.documentDateTime(value);
   if (label === value) return <>{copy.notProvided}</>;
   return <time dateTime={value}>{label}</time>;
 }

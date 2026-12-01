@@ -24,8 +24,8 @@ vi.mock('@/views/record', async (importOriginal) => ({
 
 const SITE = 'https://kiraci.example.test';
 
-function records(): Pick<ApiClient, 'frappeDocument'> {
-  return { frappeDocument: vi.fn<ApiClient['frappeDocument']>() };
+function records(): Pick<ApiClient, 'requestDocument'> {
+  return { requestDocument: vi.fn<ApiClient['requestDocument']>() };
 }
 
 async function openPage(path: string, client: ModuleClient, locale: 'tr' | 'en' = 'tr') {

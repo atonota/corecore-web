@@ -1,7 +1,7 @@
 // Tur ilerlemesi istemcisi (G-139).
 //
 // Bu dosya ilk yüke girmez. Turu olan sayfa onu `import()` ile yükler.
-// İstekler ortak istemciden geçer: `frappeDocument` site kökünü, CSRF başlığını,
+// İstekler ortak istemciden geçer: `requestDocument` site kökünü, CSRF başlığını,
 // zaman aşımını ve oturum süresi işini üstlenir.
 //
 // Uçlar `platform_core.api.tour` modülündedir. Sözleşme atonota/corecore deposundaki
@@ -18,7 +18,7 @@ const METHOD = '/api/method/platform_core.api.tour.';
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-export function createTourClient(api: Pick<ApiClient, 'frappeDocument'>): TourStore {
+export function createTourClient(api: Pick<ApiClient, 'requestDocument'>): TourStore {
   async function call(
     request: {
       method: 'GET' | 'POST';
@@ -28,7 +28,7 @@ export function createTourClient(api: Pick<ApiClient, 'frappeDocument'>): TourSt
     },
     allowNull: boolean,
   ): Promise<TourProgress | null> {
-    const response = await api.frappeDocument({
+    const response = await api.requestDocument({
       method: request.method,
       path: `${METHOD}${request.name}`,
       ...(request.query ? { query: request.query } : {}),

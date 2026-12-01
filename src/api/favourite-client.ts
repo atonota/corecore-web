@@ -32,11 +32,11 @@ function readFavourite(body: unknown, status: number): boolean {
   return value;
 }
 
-export function createFavouriteClient(api: Pick<ApiClient, 'frappeDocument'>) {
+export function createFavouriteClient(api: Pick<ApiClient, 'requestDocument'>) {
   return {
     /** Reads the real favourite state from the server. */
     async read(record: FavouriteRecord, options: RequestOptions = {}): Promise<boolean> {
-      const response = await api.frappeDocument({
+      const response = await api.requestDocument({
         method: 'GET',
         path: FAVOURITE_READ_PATH,
         query: { doctype: record.doctype, name: record.name },
@@ -55,7 +55,7 @@ export function createFavouriteClient(api: Pick<ApiClient, 'frappeDocument'>) {
       favourite: boolean,
       options: RequestOptions = {},
     ): Promise<boolean> {
-      const response = await api.frappeDocument({
+      const response = await api.requestDocument({
         method: 'POST',
         path: FAVOURITE_SET_PATH,
         body: { doctype: record.doctype, name: record.name, favourite },

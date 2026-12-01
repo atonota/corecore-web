@@ -7,6 +7,6 @@ describe('QA test 6: daylight saving night keeps the repeated hour apart on scre
   const second = '2026-10-25T01:30:00+00:00';
 
   it('the two instants of 01:30 get different screen text', () => {
-    expect(format.frappeDateTime(first)).not.toEqual(format.frappeDateTime(second));
+    expect(format.documentDateTime(first)).not.toEqual(format.documentDateTime(second));
   });
 });
