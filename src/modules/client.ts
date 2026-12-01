@@ -3,10 +3,12 @@ import type { AdminClient, ModuleClient } from './runtime';
 
 export const USER_PERMISSION_DOCTYPE = 'User Permission';
 export const ACCESS_RULE_DOCTYPE = 'PLT Access Rule';
+export const LEAVE_APPLICATION_DOCTYPE = 'Leave Application';
+export const LEAVE_TYPE_DOCTYPE = 'Leave Type';
 const resource = (doctype: string, name?: string) =>
   `/api/resource/${encodeURIComponent(doctype)}${name === undefined ? '' : `/${encodeURIComponent(name)}`}`;
 
-/** Kayıt ucunun yanıtını açar. Hata ortak istemcinin hata türüyle fırlatılır. */
+/** Unwraps the document endpoint response. Errors use the shared client's error type. */
 async function documentData(
   api: ApiClient,
   request: Parameters<ApiClient['frappeDocument']>[0],
@@ -99,6 +101,28 @@ export function createModuleClient(api: ApiClient): ModuleClient {
         options,
       ),
     getLeaveApplication: (name, options) => api.getLeaveApplication(name, options),
+    getLeaveRequestContext: (query, options) =>
+      documentData(api, {
+        method: 'GET',
+        path: '/api/method/hrms_tr.api.get_leave_request_context',
+        ...(query.leave_type ? { query: { leave_type: query.leave_type } } : {}),
+        signal: options.signal,
+      }),
+    listLeaveTypes: async (options) => {
+      const page = await api.listDocuments(
+        LEAVE_TYPE_DOCTYPE,
+        { fields: ['name'], orderBy: 'name asc', limit: 100 },
+        options,
+      );
+      return page.data.flatMap((row) => (typeof row['name'] === 'string' ? [row['name']] : []));
+    },
+    createLeaveApplication: (body, options) =>
+      documentData(api, {
+        method: 'POST',
+        path: resource(LEAVE_APPLICATION_DOCTYPE),
+        body,
+        signal: options.signal,
+      }),
     approveLeaveApplication: (body, options) => api.approveLeave(body.name, body.version, options),
     cancelLeaveApplication: (body, options) => api.cancelLeave(body.name, body.version, options),
     explainPermission: (query, options) => api.explainPermission(query, options),
@@ -107,17 +131,20 @@ export function createModuleClient(api: ApiClient): ModuleClient {
     getProposal: (id, options) => api.getProposal(id, options),
     approveProposal: (id, digest, options) => api.approveProposal(id, digest, options),
     rejectProposal: (id, options) => api.rejectProposal(id, options),
-    // Bağlı hesap istemcisi ayrı parçadadır. Yalnız hesap sayfası açılınca yüklenir.
+    // The linked account client is a separate chunk. It loads only when the account page opens.
     linkedAccounts: () => import('../api/login-client').then((m) => m.createLoginClient(api)),
-    // Sağlayıcı istemcisi ayrı parçadadır. Yalnız sayfa açılınca yüklenir (ilk yük bütçesi).
+    // The provider client is a separate chunk. It loads only when the page opens (load budget).
     aiProviders: () => import('../api/provider-client').then((m) => m.createProviderClient(api)),
-    // Bayi istemcisi ayrı parçadadır. Yalnız "Müşteriler" sayfası açılınca yüklenir.
+    // The reseller client is a separate chunk. It loads only when the "Customers" page opens.
     resellers: () => import('../api/reseller-client').then((m) => m.createResellerClient(api)),
-    // Kullanıcı yönetimi istemcisi ayrı parçadadır. Yalnız "Yönetim" sayfası açılınca yüklenir.
+    // The user admin client is a separate chunk. It loads only when the "Administration" page opens.
     userAdmin: () =>
       import('./administration/users-client').then((m) => m.createUserAdminClient(api)),
     // Özelleştirme istemcisi ayrı parçadadır. Yalnız "Özelleştirme" sayfası açılınca yüklenir.
     customization: () =>
       import('./customization/client').then((m) => m.createCustomizationClient(api)),
+    // Veri aktarımı istemcisi ayrı parçadadır. Yalnız "Veri aktarımı" sayfası açılınca yüklenir.
+    dataTransfer: () =>
+      import('./data-transfer/client').then((m) => m.createDataTransferClient(api)),
   };
 }

@@ -1,19 +1,20 @@
 /**
- * Kayıt ekranı deneme sayfası. Yalnız geliştirme ve tarayıcı testleri içindir.
+ * Record screen harness page. Only for development and browser tests.
  *
- * GEÇİCİ: `foundation` işinin `src/design` ve `src/app` sağlayıcısı `main` dalına
- * birleşince ortak tema sağlayıcısını kullanacaktır.
+ * TEMPORARY: once the `src/design` and `src/app` provider of the `foundation` work merge into
+ * `main`, this page will use the shared theme provider.
  */
 import '@fontsource-variable/outfit';
 import '@fontsource/jetbrains-mono/400.css';
 
 import { StrictMode, useState } from 'react';
 
-import { resolveLanguage } from '@/app/locale';
+import { resolveLanguage, textMatches } from '@/app/locale';
 import { sampleBootstrap } from '@/mocks/fixtures';
 
 import { createRoot } from 'react-dom/client';
 import { EMPTY_LEAVE_CONTEXT, LEAVE_CONTEXT, LEAVE_META } from './leaveFixture';
+import { CHECKBOX_META } from './checkboxFixture';
 import { createFrappeRecordAdapter } from '../adapter';
 
 import {
@@ -295,7 +296,8 @@ export function HarnessApp() {
   const [assistCalls, setAssistCalls] = useState(0);
 
   const adapter: RecordDataAdapter = {
-    getDocTypeMeta: async () => (isLeave ? LEAVE_META : HARNESS_META),
+    getDocTypeMeta: async () =>
+      scenario === 'checkbox' ? CHECKBOX_META : isLeave ? LEAVE_META : HARNESS_META,
     getNewRecordContext:
       scenario === 'leave-prefill' ? contextAdapter.getNewRecordContext : undefined,
     getRecord: async () => {
@@ -331,13 +333,22 @@ export function HarnessApp() {
         { value: 'DEP-ENG', label: 'Mühendislik', description: 'Yazılım geliştirme' },
         { value: 'DEP-OPS', label: 'Operasyon', description: 'Saha operasyonları' },
       ];
-      return txt ? all.filter((item) => item.label.toLowerCase().includes(txt.toLowerCase())) : all;
+      return all.filter((item) => textMatches(item.label, txt ?? ''));
     },
   };
 
   return (
     <main data-assist-calls={assistCalls}>
-      {isLeave ? (
+      {scenario === 'checkbox' ? (
+        <RecordView
+          doctype={CHECKBOX_META.schema.name}
+          createMode
+          adapter={adapter}
+          themeMode={themeMode}
+          locale={HARNESS_LANGUAGE}
+          breadcrumbs={[]}
+        />
+      ) : isLeave ? (
         <RecordView
           doctype="Leave Application"
           title="Yeni izin talebi"

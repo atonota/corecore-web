@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, cleanup } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ModuleProvider, type ModuleClient } from '../runtime';
 import AiOperationsPage from '../ai-operations/Page';
@@ -23,11 +24,13 @@ const proposal = {
 };
 function wrap(node: React.ReactNode, client: ModuleClient) {
   return (
-    <ModuleProvider
-      value={{ tenant: 'example-site', user: 'example-user', mode: 'example', client }}
-    >
-      {node}
-    </ModuleProvider>
+    <MemoryRouter>
+      <ModuleProvider
+        value={{ tenant: 'example-site', user: 'example-user', mode: 'example', client }}
+      >
+        {node}
+      </ModuleProvider>
+    </MemoryRouter>
   );
 }
 afterEach(cleanup);
@@ -278,7 +281,7 @@ describe('explicit approval', () => {
   });
 });
 
-/** MVP denetimi: süresi geçmiş öneri listede "Süresi doldu" yazar ve onaylanamaz. */
+/** MVP check: an expired proposal shows "Expired" in the list and cannot be approved. */
 describe('süresi geçmiş öneri', () => {
   const stale = { ...proposal, expires_at: '2000-01-01T00:00:00+03:00' };
 

@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
 import designSource from '../../../../design/source/control-size-config.json' with { type: 'json' };
 
-// Ortak deneme yolu (AGENTS.md, src/shell/routes.ts). Yalnız e2e derlemesinde açılır.
+// Shared demo route (AGENTS.md, src/shell/routes.ts). It opens only in the e2e build.
 const demo = '/_demo/controls';
 
 async function box(locator: Locator) {
@@ -204,7 +204,12 @@ test('controls match the locked height and font size', async ({ page, hasTouch }
     await expect(page.getByTestId(`link-${size}`)).toHaveCSS('font-size', `${fontSize}px`);
   }
 
-  await expect(page.getByTestId('card')).toHaveCSS('border-radius', '10px');
+  // Karar 45: 24 px iç boşluklu kart 21 px köşe alır (radius.md).
+  await expect(page.getByTestId('card')).toHaveCSS(
+    'border-radius',
+    `${designSource.cards.radius}px`,
+  );
+  expect(designSource.cards.radius).toBe(21);
 });
 
 test('choice controls match the locked height and font size', async ({ page, hasTouch }) => {

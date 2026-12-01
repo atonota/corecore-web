@@ -39,7 +39,7 @@ afterAll(() => mockServer.close());
 
 describe('AuthGate', () => {
   it('çıkış adresi denetimden geçmezse giriş ekranı kimlik oturumu notunu gösterir', async () => {
-    // Sahte sunucu başka kökenli bir çıkış adresi verir. Adres Keycloak kökünden gelmez.
+    // The mock server returns a logout URL from another origin. The URL does not come from the Keycloak root.
     mockState.logoutOutcome = 'foreign_url';
     const { session, navigate } = setup();
     expect(await screen.findByText('Panel içeriği')).toBeInTheDocument();
@@ -73,7 +73,7 @@ describe('AuthGate', () => {
     const { navigate } = setup();
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole('button', { name: 'AtonotA Login ile oturum aç' }));
+    await user.click(await screen.findByRole('button', { name: 'idp pass ile oturum aç' }));
 
     expect(navigate).toHaveBeenCalledWith(
       `${SITE}/api/method/platform_core.api.auth.start_login?redirect_to=%2Fpanel`,
@@ -85,7 +85,7 @@ describe('AuthGate', () => {
     mockState.signedIn = false;
     const { navigate } = setup();
     const user = userEvent.setup();
-    await screen.findByRole('button', { name: 'AtonotA Login ile oturum aç' });
+    await screen.findByRole('button', { name: 'idp pass ile oturum aç' });
 
     await user.tab();
     await user.keyboard('{Enter}');
@@ -115,7 +115,7 @@ describe('AuthGate', () => {
     );
   });
 
-  it('platform listesi okunamazsa yalnız AtonotA Login düğmesi kalır', async () => {
+  it('platform listesi okunamazsa yalnız idp pass düğmesi kalır', async () => {
     mockState.signedIn = false;
     mockServer.use(
       http.get('*/api/method/platform_core.api.auth.list_login_providers', () =>
@@ -123,7 +123,7 @@ describe('AuthGate', () => {
       ),
     );
     setup();
-    await screen.findByRole('button', { name: 'AtonotA Login ile oturum aç' });
+    await screen.findByRole('button', { name: 'idp pass ile oturum aç' });
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(screen.getAllByRole('button')).toHaveLength(1);
   });
