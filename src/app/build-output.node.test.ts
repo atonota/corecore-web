@@ -2,6 +2,7 @@
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
 
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -41,6 +42,8 @@ const LAZY_CHUNKS = [
   { name: 'yönlendirici', test: /^router-/ },
   { name: 'ikonlar', test: /^icons-/ },
   { name: 'Ant Design X', test: /^antd-x-/ },
+  // G-137 yardım paneli kulakçık ilk kez açılınca iner.
+  { name: 'yardım paneli', test: /^HelpPanel-/ },
 ];
 
 let outDir = '';
@@ -183,5 +186,61 @@ describe('üretim derlemesi (vite build)', () => {
     const total = js.reduce((sum, name) => sum + statSync(join(outDir, 'assets', name)).size, 0);
     const initialBytes = initial.reduce((sum, p) => sum + statSync(join(outDir, p)).size, 0);
     expect(initialBytes).toBeLessThan(total);
+  });
+
+  it('giriş ekranı tablo kodunu indirmez (antd-initial parçası yalnız giriş modüllerini taşır)', () => {
+    // rc-table iç kancasının adı küçültmeden sonra da kalır. Tablo yalnız tembel sayfalarda gerekir.
+    for (const name of initialAssets(outDir).filter((file) => file.endsWith('.js'))) {
+      const text = readFileSync(join(outDir, name), 'utf8');
+      expect(text.includes('rc-table-internal-hook'), `${name}: ilk yükte tablo kodu`).toBe(false);
+    }
+    // Giriş ekranının antd modülleri kendi grubundadır (iki parça). Bkz. vite.config.ts `antd-initial`.
+    expect(initialAssets(outDir).some((p) => /^assets\/antd-initial-/.test(p))).toBe(true);
+  });
+
+  it('initial JS chunks do not import each other in a cycle (AJA-3891)', () => {
+    // A cycle between chunks runs one chunk before the other is ready. The page then stays blank
+    // with "E is not a function". The browser gate (npm run perf:budget) opens the page as well.
+    // Scope: the chunks index.html loads. Lazy chunks are not checked here.
+    const names = initialAssets(outDir)
+      .filter((file) => file.endsWith('.js'))
+      .map((file) => file.replace(/^assets\//, ''));
+    const imports = new Map<string, string[]>();
+    for (const name of names) {
+      const text = readFileSync(join(outDir, 'assets', name), 'utf8');
+      const refs = [...text.matchAll(/(?:from|import)\s*["'`]\.\/([^"'`]+\.js)["'`]/g)].map(
+        (m) => m[1]!,
+      );
+      imports.set(
+        name,
+        [...new Set(refs)].filter((ref) => names.includes(ref)),
+      );
+    }
+    const cycles: string[] = [];
+    const done = new Set<string>();
+    const walk = (name: string, trail: string[]): void => {
+      if (trail.includes(name)) {
+        cycles.push([...trail.slice(trail.indexOf(name)), name].join(' -> '));
+        return;
+      }
+      if (done.has(name)) return;
+      for (const next of imports.get(name) ?? []) walk(next, [...trail, name]);
+      done.add(name);
+    };
+    for (const name of names) walk(name, []);
+    expect(cycles).toEqual([]);
+  });
+
+  it('every JS chunk stays within the single-chunk size limit (scripts/size-budget.json)', () => {
+    // The size gate (npm run perf:budget) measures gzip level 9. The antd-initial group must split
+    // into pieces under the limit. Only the system architect raises the limit.
+    const budget = JSON.parse(
+      readFileSync(join(process.cwd(), 'scripts', 'size-budget.json'), 'utf8'),
+    ) as { limits: { singleJsGzipBytes: number } };
+    const limit = budget.limits.singleJsGzipBytes;
+    for (const name of readdirSync(join(outDir, 'assets')).filter((f) => f.endsWith('.js'))) {
+      const gzip = gzipSync(readFileSync(join(outDir, 'assets', name)), { level: 9 }).length;
+      expect(gzip, `${name}: ${gzip} B gzip, limit ${limit} B`).toBeLessThanOrEqual(limit);
+    }
   });
 });

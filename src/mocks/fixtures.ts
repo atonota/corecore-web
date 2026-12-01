@@ -3,6 +3,7 @@
 import type { components as HrmsComponents } from '@/api/generated/hrms_tr';
 import type { components as AccessComponents } from '@/api/generated/platform_core-access';
 import type { components as AiComponents } from '@/api/generated/platform_core-ai';
+import type { components as HelpComponents } from '@/api/generated/platform_core-help';
 import type { components as IdentityComponents } from '@/api/generated/platform_core-identity';
 import type { components as GatewayComponents } from '@/api/generated/platform_core-model-gateway';
 import type { components as ShellComponents } from '@/api/generated/platform_core-shell';
@@ -19,7 +20,7 @@ type ConnectionStatus = GatewayComponents['schemas']['ConnectionCheck']['status'
 export const SAMPLE_USER = 'ornek.kisi@example.test';
 export const SAMPLE_CSRF_TOKEN = 'ornek-csrf-belirteci';
 /**
- * The mock server's Keycloak origin. This origin is the AtonotA Login sign-in address.
+ * The mock server's Keycloak origin. This origin is the idp pass sign-in address.
  * Browser tests fake this address's response.
  */
 export const SAMPLE_KEYCLOAK_URL = 'https://api.login.atonota.net';
@@ -31,8 +32,8 @@ export const sampleLoginUrl: LoginUrl = {
     '?client_id=site-tenant1&response_type=code&scope=openid&state=ornek&nonce=ornek' +
     '&code_challenge=ornek&code_challenge_method=S256' +
     '&redirect_uri=https%3A%2F%2Fkiraci.example.test%2Fapi%2Fmethod%2Fplatform_core.api.auth.keycloak_callback',
-  brand_name: 'AtonotA Login',
-  label: 'AtonotA Login ile oturum aç',
+  brand_name: 'idp pass',
+  label: 'idp pass ile oturum aç',
 };
 
 /**
@@ -636,3 +637,32 @@ export const SAMPLE_SECRET_RESULTS: Record<string, ConnectionStatus> = {
 };
 /** This address is not on the approved address list. */
 export const SAMPLE_UNAPPROVED_URL = 'https://onaysiz.example.test';
+
+// Yardım içeriği (platform_core-help sözleşmesi 0.2.0, G-138). Adresler örnektir.
+// Kayıt formu üç bağlantı verir. "Örnek başlık" alanı destek bağlantısı vermez.
+export const sampleComponentHelp: HelpComponents['schemas']['ComponentHelp'] = {
+  component_id: 'record-form',
+  source: 'tenant',
+  topic: 'HT-ORNEK-2',
+  title: 'Kayıt formu',
+  content: 'Kaydı bu formda düzenlersiniz. Değişikliği "Kaydet" düğmesiyle saklarsınız.',
+  message: null,
+  actions: [],
+  tour_url: '/tours/record-form',
+  doc_url: 'https://docs.example.test/kayit-formu',
+  support_url: '/helpdesk/new',
+};
+
+export const sampleFieldHelp: HelpComponents['schemas']['FieldHelp'] = {
+  doctype: 'Örnek Kayıt',
+  fieldname: 'title',
+  source: 'app',
+  topic: 'HT-ORNEK-1',
+  title: 'Örnek başlık',
+  content: 'Kaydın kısa adını yazın. Ad listede görünür.',
+  message: null,
+  actions: [],
+  tour_url: '/tours/ornek-baslik',
+  doc_url: 'https://docs.example.test/ornek-baslik',
+  support_url: null,
+};

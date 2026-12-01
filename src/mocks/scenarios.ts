@@ -3,6 +3,7 @@
 // So the test writes a scenario name to `sessionStorage` before the page opens. Example:
 //   await page.addInitScript(() => sessionStorage.setItem('atonota.mock-senaryo', 'cikis-hatasi'));
 // The mock server reads this name on start. This file is bundled only with the mock server.
+import { adminMockState } from './admin';
 import { PANEL_ROLE_PROFILES, sampleSecondOpenLeave } from './fixtures';
 import { type LogoutOutcome, mockState } from './handlers';
 
@@ -39,6 +40,10 @@ const SCENARIOS: Record<string, () => void> = {
       if (leave.status === 'Open') mockState.leaves.delete(leave.name);
     }
   },
+  /** The first help request gets a server error (500). Later requests get a response. */
+  'yardim-ilk-istek-hatasi': () => {
+    mockState.helpFailures = 1;
+  },
   /** The home page summary endpoint returns a server error (500). */
   'ana-sayfa-hata': () => {
     mockState.home.failure = true;
@@ -49,6 +54,13 @@ const SCENARIOS: Record<string, () => void> = {
    */
   'ana-sayfa-eski-surum': () => {
     mockState.home.staleVersions = true;
+  },
+  /**
+   * The role matrix asks for "Reseller Customer Link" at the start. In this scenario the type is
+   * not on the server and the role permission endpoint answers with 404 (AJA-3947).
+   */
+  'rol-matrisi-eksik-tur': () => {
+    adminMockState.missingDoctypes.add('Reseller Customer Link');
   },
 };
 

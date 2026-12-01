@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@ant-design/x', () => import('../testing/antdXMock'));
 
+import { LanguageProvider } from '@/app/locale';
+
 import { FocusDimProvider } from '../focus-dim';
 import { routeNav } from '../nav';
 import type { Agent } from '../sampleData';
@@ -20,17 +22,19 @@ function setup(variant: 'solid' | 'rail' = 'solid', agents: Agent[] = sampleAgen
   const onVariantChange = vi.fn();
   const user = userEvent.setup();
   render(
-    <MemoryRouter initialEntries={['/']}>
-      <FocusDimProvider>
-        <Sidebar
-          variant={variant}
-          onVariantChange={onVariantChange}
-          nav={demoNav}
-          agents={agents}
-          workspaces={demoWorkspaces}
-        />
-      </FocusDimProvider>
-    </MemoryRouter>,
+    <LanguageProvider initialLanguage="tr">
+      <MemoryRouter initialEntries={['/']}>
+        <FocusDimProvider>
+          <Sidebar
+            variant={variant}
+            onVariantChange={onVariantChange}
+            nav={demoNav}
+            agents={agents}
+            workspaces={demoWorkspaces}
+          />
+        </FocusDimProvider>
+      </MemoryRouter>
+    </LanguageProvider>,
   );
   return { user, onVariantChange };
 }
@@ -39,7 +43,7 @@ describe('Sidebar', () => {
   it('S1: gezinme öğeleri etiketli düğme ve bağlantıdır', () => {
     setup();
     expect(screen.getByRole('navigation', { name: 'Ana gezinme' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Ana sayfa' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Bekleyenler' })).toBeInTheDocument();
     const group = screen.getByRole('button', { name: 'Satış' });
     expect(group).toHaveAttribute('aria-expanded', 'false');
     expect(group).toHaveAttribute('aria-controls');
@@ -47,7 +51,10 @@ describe('Sidebar', () => {
 
   it('S2: etkin sayfa aria-current taşır', () => {
     setup();
-    expect(screen.getByRole('link', { name: 'Ana sayfa' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Bekleyenler' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
   });
 
   it('F5: odak flyout açar, sağ ok içeri girer, Escape kapatır', async () => {
@@ -100,25 +107,36 @@ describe('Sidebar', () => {
 
   it('RT2: rail anahtarı başlıktadır ve varyantı değiştirir', async () => {
     const { user, onVariantChange } = setup('solid');
-    const toggle = screen.getByRole('button', { name: 'Dar görünüme geç' });
+    // The toggle comes from the wide-screen chunk, so it appears after the chunk loads.
+    const toggle = await screen.findByRole('button', { name: 'Dar görünüme geç' });
     expect(toggle).toHaveAttribute('aria-pressed', 'false');
     await user.click(toggle);
     expect(onVariantChange).toHaveBeenCalledWith('rail');
   });
 
-  it('Rail varyantında etiketler görünmez ama erişilebilir adlar kalır', () => {
+  it('Rail varyantında etiketler görünmez ama erişilebilir adlar kalır', async () => {
     setup('rail');
-    expect(screen.getByRole('button', { name: 'Geniş görünüme geç' })).toHaveAttribute(
+    expect(await screen.findByRole('button', { name: 'Geniş görünüme geç' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
-    expect(screen.getByRole('link', { name: 'Ana sayfa' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Bekleyenler' })).toBeInTheDocument();
   });
 
   it('W1: çalışma alanı seçici tıklanınca liste açar', async () => {
     const { user } = setup();
     await user.click(screen.getByRole('button', { name: /Çalışma alanı:\s*Örnek Şirket A/ }));
     expect(await screen.findByRole('menuitem', { name: /Örnek Şirket B/ })).toBeInTheDocument();
+  });
+
+  it('geniş parça gelince sağ panel konumlanır ve görünür olur', async () => {
+    const { user } = setup();
+    await screen.findByRole('button', { name: 'Dar görünüme geç' });
+    await user.click(screen.getByRole('button', { name: 'Satış' }));
+    const fly = await screen.findByRole('group', { name: 'Satış' });
+    expect(fly).toHaveAttribute('data-float', 'true');
+    expect(fly).toHaveAttribute('data-placed', 'true');
+    expect(fly.querySelector('.shell-fly-caret')).not.toBeNull();
   });
 
   it('ajan flyout durumu metinle gösterir', async () => {

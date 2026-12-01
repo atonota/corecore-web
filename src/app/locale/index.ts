@@ -23,6 +23,14 @@ export {
 export { capitalizeCode, codeMatches, foldCode } from './code';
 export { compareText, foldText, textMatches } from './text';
 export {
+  formatMessage,
+  MessageFormatError,
+  translate,
+  useMessage,
+  type MessageKey,
+  type MessageValues,
+} from './messages';
+export {
   distanceUnit,
   readBootLocale,
   type BootLocale,

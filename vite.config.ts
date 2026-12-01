@@ -32,6 +32,8 @@ const ANTD_X_MOCK_TESTS = [
   'src/shell/layout/AppShell.test.tsx',
   'src/shell/shellRoutes.test.tsx',
   'src/shell/sidebar/Sidebar.test.tsx',
+  'src/shell/sidebar/SidebarWidePending.test.tsx',
+  'src/shell/sidebar/SidebarWideFailed.test.tsx',
 ];
 
 export default defineConfig(({ mode }) => {
@@ -79,6 +81,32 @@ export default defineConfig(({ mode }) => {
                 includeDependenciesRecursively: false,
               },
               { name: 'icons', test: /node_modules\/@phosphor-icons\// },
+              // Giriş ekranının zaten indirdiği antd modülleri kendi grubunda durur ('$initial').
+              // Neden: tembel bir parça (örneğin yardım paneli) bu modüllerden birkaçını alınca
+              // paketleyici giriş parçalarını böler. Bölünen parçalar ayrı sıkıştırılır; ilk yük büyür.
+              // Yalnız tembel sayfaların kullandığı antd modülleri bu gruba girmez.
+              // E2e kipinde grup kapalıdır. O kipte deneme sayfaları da giriş noktasıdır ('$initial'
+              // onları da sayar); tablo kodu giriş parçasına girerdi. Üretim paketini
+              // src/app/build-output.node.test.ts denetler.
+              ...(mode === 'e2e'
+                ? []
+                : [
+                    // The group is two chunks, split at the package boundary. Why: one chunk is over the
+                    // single-chunk limit (scripts/size-budget.json, singleJsGzipBytes). `antd` imports the
+                    // base packages; the base packages never import `antd`. So the chunks form no cycle.
+                    // Do not split with `maxSize`: it cut between modules that import each other, the
+                    // chunks imported each other in a cycle and the page stayed blank (AJA-3891).
+                    {
+                      name: 'antd-initial-base',
+                      test: /node_modules\/(@rc-component|rc-[\w-]+|@ant-design\/(cssinjs|cssinjs-utils|colors|fast-color|icons|react-slick))\//,
+                      tags: ['$initial' as const],
+                    },
+                    {
+                      name: 'antd-initial',
+                      test: /node_modules\/antd\//,
+                      tags: ['$initial' as const],
+                    },
+                  ]),
             ],
           },
         },

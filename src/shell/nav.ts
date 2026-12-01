@@ -7,7 +7,9 @@
  *
  * Sample groups (`sampleNav`) appear only on the test page. The live menu has no made-up counts.
  */
-import { FileText, Rows } from '@phosphor-icons/react';
+import { FileText, Plus, Rows } from '@phosphor-icons/react';
+
+import type { AppLanguage } from '@/app/locale';
 
 import { moduleRegistrations, RESELLER_LINK_DOCTYPE } from '@/modules';
 
@@ -15,7 +17,7 @@ import { routes } from './paths';
 import { isReservedSegment, menuEntries, routeRegistry } from './routes';
 import type { NavEntry, NavGroup, NavLeaf } from './sampleData';
 import type { ShellSidebar } from './view-data';
-import { workspaceText } from './workspaceMessages';
+import { workspaceMessages } from './workspaceMessages';
 
 /** Menu links from the route registry. `menuEntries` removes the test pages. */
 /** Module path and the DocType names that need read permission. Source: `src/modules/registry.ts`. */
@@ -41,6 +43,7 @@ export const routeNav: NavEntry[] = menuEntries(routeRegistry).map((r): NavEntry
     kind: 'link',
     id: `route-${r.path}`,
     label: r.label,
+    ...(r.labels ? { labels: r.labels } : {}),
     to: r.path,
     icon: r.icon,
     ...(requires.length > 0 ? { requires } : {}),
@@ -133,13 +136,34 @@ export interface NavigationSection {
   children: NavLeaf[];
 }
 
+/** The label of a link in this language. A link without its own labels keeps its label. */
+export function localizeLeaf(leaf: NavLeaf, language: AppLanguage): NavLeaf {
+  const label = leaf.labels?.[language];
+  return label && label !== leaf.label ? { ...leaf, label } : leaf;
+}
+
+/** The menu in this language (AJA-3611). Server groups arrive already in the user's language. */
+export function localizeNav(entries: readonly NavEntry[], language: AppLanguage): NavEntry[] {
+  return entries.map((entry) =>
+    entry.kind === 'link'
+      ? localizeLeaf(entry, language)
+      : { ...entry, children: entry.children.map((leaf) => localizeLeaf(leaf, language)) },
+  );
+}
+
 /** Presentation only: callers supply the result of the existing permission filter. */
-export function groupNavigation(entries: readonly NavEntry[]): NavigationSection[] {
-  const leaves = entries.flatMap((entry) => (entry.kind === 'link' ? [entry] : entry.children));
+export function groupNavigation(
+  entries: readonly NavEntry[],
+  language: AppLanguage = 'tr',
+): NavigationSection[] {
+  const text = workspaceMessages[language];
+  const leaves = localizeNav(entries, language).flatMap((entry) =>
+    entry.kind === 'link' ? [entry] : entry.children,
+  );
   const sections: NavigationSection[] = [
-    { id: 'review', label: workspaceText.review, children: [] },
-    { id: 'people', label: workspaceText.people, children: [] },
-    { id: 'management', label: workspaceText.management, children: [] },
+    { id: 'review', label: text.review, children: [] },
+    { id: 'people', label: text.people, children: [] },
+    { id: 'management', label: text.management, children: [] },
   ];
   const seen = new Set<string>();
   const hasLeavePage = leaves.some((leaf) => leaf.to === '/hr');
@@ -162,6 +186,17 @@ export function groupNavigation(entries: readonly NavEntry[]): NavigationSection
         ? 'people'
         : 'management';
     sections.find((section) => section.id === sectionId)?.children.push(leaf);
+  }
+  // Mock-up AJA-880: "Yeni izin talebi" follows the leave page. It needs the same permission.
+  if (hasLeavePage) {
+    sections[1]?.children.push({
+      kind: 'link',
+      id: 'new-leave',
+      label: text.newLeave,
+      to: routes.newLeave(),
+      icon: Plus,
+      action: true,
+    });
   }
   return sections.filter((section) => section.children.length > 0);
 }

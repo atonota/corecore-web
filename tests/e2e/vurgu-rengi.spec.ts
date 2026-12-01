@@ -14,7 +14,7 @@ const PAGES: Record<string, (page: Page) => ReturnType<Page['locator']>> = {
   '/_demo/foundation': (page) => page.getByTestId('btn-md'),
   '/_demo/controls': (page) => page.getByRole('button', { name: 'İşlemler' }),
   '/_demo/shell': (page) => page.getByRole('link', { name: 'yardım sayfası' }),
-  '/atonota-login': (page) => page.getByRole('heading', { level: 1, name: 'AtonotA Login' }),
+  '/atonota-login': (page) => page.getByRole('heading', { level: 1, name: 'idp pass' }),
 };
 
 async function openLight(page: Page, path: string) {

@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const css = readFileSync(`${process.cwd()}/src/shell/shell.css`, 'utf8');
+// Wide-screen chunk styles (AJA-3667). The same value rules apply to this file.
+const wideCss = readFileSync(`${process.cwd()}/src/shell/wide/wide.css`, 'utf8');
 
 /**
  * Important 2 and 3: no hard-coded values are written in the stylesheet.
@@ -18,7 +20,7 @@ function body(): string {
   const b = css.indexOf(END);
   expect(a).toBeGreaterThanOrEqual(0);
   expect(b).toBeGreaterThan(a);
-  const rest = css.slice(0, a) + css.slice(b + END.length);
+  const rest = css.slice(0, a) + css.slice(b + END.length) + wideCss;
   // Comments are not checked. Query conditions are not checked: CSS variables
   // do not work in `@media` and `@container` conditions.
   return rest.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@(media|container)[^{]*\{/g, '{');
@@ -82,7 +84,9 @@ describe('kayan zemin hareketi', () => {
   });
 
   it('zemin geçişi rail eğrisini kullanmaz', () => {
-    const rules = [...css.matchAll(/\.shell-glide(?:\[[^\]]+\])?\s*\{([^}]*)\}/g)].map((m) => m[1]);
+    const rules = [...wideCss.matchAll(/\.shell-glide(?:\[[^\]]+\])?\s*\{([^}]*)\}/g)].map(
+      (m) => m[1],
+    );
     const transitions = rules.filter((r) => r?.includes('transition'));
     expect(transitions.length).toBeGreaterThan(0);
     for (const r of transitions) {
@@ -92,7 +96,7 @@ describe('kayan zemin hareketi', () => {
   });
 
   it('flyout listesinin de kayan zemini vardır', () => {
-    expect(css).toMatch(/\.shell-fly-list\s*>\s*li\s*>\s*\.shell-item/);
+    expect(wideCss).toMatch(/\.shell-fly-list\s*>\s*li\s*>\s*\.shell-item/);
   });
 });
 
@@ -109,5 +113,48 @@ describe('ana sayfa simgeleri', () => {
 
   it('uyarı simgesinin rengi uyarı tokenıdır', () => {
     expect(rule(".shell-home-ic[data-tone='warn']")).toMatch(/color:\s*var\(--shell-warn\);/);
+  });
+});
+
+/** G-137: yardım panelinin stilleri panel parçasıyla gelir. Aynı token kuralı orada da geçerlidir. */
+describe('help-panel.css', () => {
+  const panelCss = readFileSync(`${process.cwd()}/src/shell/help/help-panel.css`, 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/@(media|container)[^{]*\{/g, '{');
+
+  it('sabit px, süre ya da renk yoktur', () => {
+    expect(panelCss.match(/(?<![\w-])-?\d*\.?\d+px\b/g) ?? []).toEqual([]);
+    expect(panelCss.match(/(?<![\w-])\d*\.?\d+m?s\b/g) ?? []).toEqual([]);
+    expect(panelCss.match(/#[0-9a-f]{3,8}\b|rgba?\(/gi) ?? []).toEqual([]);
+  });
+});
+
+/**
+ * PR #40 incelemesi (AJA-2668), küçük not 8 ve 9.
+ * Kulakçığın görünen genişliği dardır. Dokunma katmanı `--hit-target` kadar genişler.
+ * Bu token ince işaretçide 44 px, dokunmatik ekranda 48 px olur.
+ */
+describe('yardım kulakçığı ve işaretleri', () => {
+  const rule = (source: string, selector: string) => {
+    const esc = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`(?:^|\\n)${esc}\\s*\\{([^}]*)\\}`).exec(source)?.[1] ?? '';
+  };
+  const panelCss = readFileSync(`${process.cwd()}/src/shell/help/help-panel.css`, 'utf8');
+
+  it('kulakçığın dokunma katmanı dokunma alanı tokenı kadar genişler', () => {
+    const layer = rule(css, '.shell-help-tab::before');
+    expect(layer).toMatch(/width:\s*max\(100%, var\(--hit-target\)\);/);
+    expect(layer).toMatch(/min-height:\s*var\(--hit-target\);/);
+  });
+
+  it('sayfa yardım işareti dokunma alanı tokenı kadar yüksektir', () => {
+    expect(rule(css, '.shell-help-page')).toMatch(
+      /min-height:\s*max\(var\(--shell-hd-btn-h\), var\(--hit-target\)\);/,
+    );
+  });
+
+  it('yazı kalınlığı sabit sayı değildir', () => {
+    expect(rule(css, '.shell-help-tab')).not.toMatch(/font-weight:\s*\d/);
+    expect(panelCss).not.toMatch(/font-weight:\s*\d/);
   });
 });

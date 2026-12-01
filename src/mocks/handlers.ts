@@ -6,7 +6,8 @@ import { http, HttpResponse, matchRequestUrl, type JsonBodyType } from 'msw';
 import { TOOL_RESULT_PREFIX } from '@/api/ai-protocol';
 import { resetUserAdminState, userAdminHandlers } from './user-admin';
 import { GROUP_SUMMARY_PATH } from '@/api/group-summary';
-import { adminHandlers } from './admin';
+import { adminHandlers, resetAdminMockState } from './admin';
+import { dataTransferHandlers, resetDataTransferState } from './data-transfer';
 import type { components as CollectionComponents } from '@/api/generated/platform_core-collection';
 
 import {
@@ -39,8 +40,10 @@ import {
   SAMPLE_USER,
   sampleBootstrap,
   sampleCompletion,
+  sampleComponentHelp,
   sampleDocTypeMeta,
   sampleDocuments,
+  sampleFieldHelp,
   sampleLoginUrl,
   sampleLoginProviders,
   sampleLinkedProviders,
@@ -112,6 +115,8 @@ export const mockState: {
   installations: { installation_id: string; scope: 'mobile' | 'pwa'; revoked: boolean }[];
   /** If set, the model gateway returns this error. Tests use it to check the error screen. */
   gatewayFailure: GatewayFailure | undefined;
+  /** Number of help requests that will fail. Each failure lowers the count by one (G-137). */
+  helpFailures: number;
   /** Response of the sign-out endpoint. Tests use it to check the error path. */
   logoutOutcome: LogoutOutcome;
   /** Sign-in platform records. Only enabled ones are in the response (G-159). */
@@ -141,6 +146,7 @@ export const mockState: {
   localSignInMethods: SAMPLE_LOCAL_SIGN_IN_METHODS,
   gatewayFailure: undefined,
   logoutOutcome: 'ok',
+  helpFailures: 0,
   aiProviders: new Map(sampleAiProviders.map((item) => [item.name, { ...item }])),
   aiAccounts: new Map(sampleAiAccounts.map((item) => [item.name, { ...item }])),
   aiConnections: new Map(sampleAiConnections.map((item) => [item.name, { ...item }])),
@@ -238,6 +244,7 @@ export function resetMockState(): void {
   mockState.signedIn = true;
   mockState.gatewayFailure = undefined;
   mockState.logoutOutcome = 'ok';
+  mockState.helpFailures = 0;
   mockState.loginProviders = sampleLoginProviders.map((item) => ({ ...item }));
   mockState.linkedAccounts = new Set(sampleLinkedProviders);
   mockState.localSignInMethods = SAMPLE_LOCAL_SIGN_IN_METHODS;
@@ -254,7 +261,9 @@ export function resetMockState(): void {
   mockState.roles = [...sampleBootstrap.user.roles];
   mockState.readableDocTypes = new Set(MENU_READABLE_DOCTYPES);
   mockState.customerRequests = [];
+  resetAdminMockState();
   resetUserAdminState();
+  resetDataTransferState();
   connectionSecrets.clear();
   gatewayCalls.save = [];
   gatewayCalls.check = [];
@@ -633,6 +642,13 @@ function guard(request: Request, { write }: { write: boolean }): Response | unde
   return undefined;
 }
 
+/** Sıradaki yardım isteği hata alacaksa sunucu hatasını döner ve sayacı azaltır. */
+function helpFailure(): Response | undefined {
+  if (mockState.helpFailures <= 0) return undefined;
+  mockState.helpFailures -= 1;
+  return frappeError(500, 'Exception');
+}
+
 function message(body: JsonBodyType, init?: ResponseInit) {
   return HttpResponse.json({ message: body }, init);
 }
@@ -724,6 +740,8 @@ function sampleModel(body: CompletionBody) {
 }
 
 export const handlers = [
+  // G-97 part 3 data transfer (`./data-transfer.ts`). Comes before the generic record endpoints.
+  ...dataTransferHandlers(guard, message, frappeError),
   // G-98 user management. Comes before the generic record endpoints.
   ...userAdminHandlers(guard, message, frappeError, listRows),
   // Communication list (AJA-812, G-63). Comes before the generic schema endpoint, which rejects
@@ -1268,6 +1286,43 @@ export const handlers = [
     return doctype === sampleAccessSummary.doctype
       ? message(sampleAccessSummary)
       : frappeError(403, 'PermissionError');
+  }),
+
+  // Help content (platform_core-help contract, G-138).
+  // An unknown component gets `null`. An unknown field gets the generic "no help" response.
+  http.get('*/api/method/platform_core.api.help.get_component_help', ({ request }) => {
+    const denied = guard(request, { write: false });
+    if (denied) return denied;
+    const failed = helpFailure();
+    if (failed) return failed;
+    const id = new URL(request.url).searchParams.get('component_id');
+    return message(id === sampleComponentHelp.component_id ? sampleComponentHelp : null);
+  }),
+
+  http.get('*/api/method/platform_core.api.help.get_field_help', ({ request }) => {
+    const denied = guard(request, { write: false });
+    if (denied) return denied;
+    const failed = helpFailure();
+    if (failed) return failed;
+    const params = new URL(request.url).searchParams;
+    const doctype = params.get('doctype') ?? '';
+    const fieldname = params.get('fieldname') ?? '';
+    if (doctype === sampleFieldHelp.doctype && fieldname === sampleFieldHelp.fieldname) {
+      return message(sampleFieldHelp);
+    }
+    return message({
+      doctype,
+      fieldname,
+      source: 'none',
+      topic: null,
+      title: null,
+      content: null,
+      message: 'No help is available for this field.',
+      actions: ['request_help'],
+      tour_url: null,
+      doc_url: null,
+      support_url: null,
+    });
   }),
 
   // Phone and PWA installations (platform_core-mobile contract, PWA session).
