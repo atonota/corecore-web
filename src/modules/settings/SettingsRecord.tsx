@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { createFrappeRecordAdapter, RecordView } from '@/views/record';
 
 import { useModule } from '../context';
+import { HR_SETTINGS_DOCTYPE, TENANT_BRANDING_DOCTYPE, TENANT_SETTINGS_DOCTYPE } from './doctypes';
 import { settingsMessages, type SettingsMessageKey } from './messages';
 
 /**
@@ -37,4 +38,17 @@ export function SettingsRecord({
       adapter={adapter}
     />
   );
+}
+
+// Üç ayar sayfası tek parçada durur. Ayrı parçalar toplam JS sınırını gereksiz büyütür.
+export function GeneralPage() {
+  return <SettingsRecord doctype={TENANT_SETTINGS_DOCTYPE} titleKey="general" />;
+}
+
+export function BrandingPage() {
+  return <SettingsRecord doctype={TENANT_BRANDING_DOCTYPE} titleKey="branding" />;
+}
+
+export function HrSettingsPage() {
+  return <SettingsRecord doctype={HR_SETTINGS_DOCTYPE} titleKey="hr" />;
 }

@@ -99,7 +99,7 @@ export const moduleRegistrations: readonly ModuleRegistration[] = [
     label: { en: 'General settings', tr: 'Genel ayarlar' },
     requires: [TENANT_SETTINGS_DOCTYPE],
     excludes: TENANT_ONLY,
-    load: () => import('./settings/GeneralPage'),
+    load: () => import('./settings/SettingsRecord').then((m) => ({ default: m.GeneralPage })),
   },
   {
     // Kiracı markası (G-97): logo ve renk tokenları.
@@ -108,7 +108,7 @@ export const moduleRegistrations: readonly ModuleRegistration[] = [
     label: { en: 'Branding', tr: 'Marka' },
     requires: [TENANT_BRANDING_DOCTYPE],
     excludes: TENANT_ONLY,
-    load: () => import('./settings/BrandingPage'),
+    load: () => import('./settings/SettingsRecord').then((m) => ({ default: m.BrandingPage })),
   },
   {
     // Uygulama ayar türü (G-97). Örnek: İK uygulamasının ayarları.
@@ -117,7 +117,7 @@ export const moduleRegistrations: readonly ModuleRegistration[] = [
     label: { en: 'HR settings', tr: 'İK ayarları' },
     requires: [HR_SETTINGS_DOCTYPE],
     excludes: TENANT_ONLY,
-    load: () => import('./settings/HrSettingsPage'),
+    load: () => import('./settings/SettingsRecord').then((m) => ({ default: m.HrSettingsPage })),
   },
   {
     // G-97 parça 3: içe aktarım, dışa aktarım ve KVKK kişisel veri talebi.

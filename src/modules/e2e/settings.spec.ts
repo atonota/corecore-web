@@ -43,15 +43,23 @@ test('kiracı yöneticisi oturum süresini değiştirir ve kaydeder', async ({ p
   await open(page, '/settings', 'Genel ayarlar');
   const field = page.getByLabel('Oturum süresi (saat:dakika)');
   await field.fill('04:00');
-  const write = page.waitForRequest(
-    (request) =>
-      request.method() === 'PUT' && request.url().includes('/api/resource/Tenant%20Settings/'),
+  // Test yalnız isteği değil, sunucunun başarılı yanıtını bekler. Kayıt reddedilirse test düşer.
+  const saved = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PUT' &&
+      response.url().includes('/api/resource/Tenant%20Settings/'),
   );
   await page.getByRole('button', { name: 'Ayarları kaydet' }).click();
-  const body = (await write).postDataJSON() as Record<string, unknown>;
+  const response = await saved;
+  expect(response.ok()).toBe(true);
+  const body = response.request().postDataJSON() as Record<string, unknown>;
   expect(body['session_expiry']).toBe('04:00');
   // Salt okunur e-posta alanları kayıt isteğine girmez.
   expect(body).not.toHaveProperty('email_domain');
+  // Sunucunun sakladığı kayıt yeni değeri taşır. Sahte sunucu sayfa yenilenince sıfırlanır.
+  // Bu yüzden kalıcılık sayfa yenilenerek değil, sunucu yanıtıyla denetlenir.
+  const stored = (await response.json()) as { data: Record<string, unknown> };
+  expect(stored.data['session_expiry']).toBe('04:00');
   await expect(field).toHaveValue('04:00');
 });
 

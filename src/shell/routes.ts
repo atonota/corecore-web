@@ -25,9 +25,7 @@ import {
   CalendarCheck,
   FileText,
   Flask,
-  GearSix,
   House,
-  PaintBrush,
   PlugsConnected,
   Plus,
   Robot,
@@ -37,6 +35,7 @@ import {
   SquaresFour,
   UserCircle,
   UsersThree,
+  Wrench,
 } from '@phosphor-icons/react';
 import type { ComponentType } from 'react';
 import { createElement, lazy } from 'react';
@@ -102,9 +101,10 @@ const moduleIcons: Record<string, Icon> = {
   'site-plan': Buildings,
   'ai-operations': Robot,
   customers: UsersThree,
-  settings: GearSix,
-  'settings-branding': PaintBrush,
-  'settings-hr': GearSix,
+  // Ayar sayfaları pakette zaten bulunan simgeyi kullanır. Yeni simge toplam JS sınırını aşar.
+  settings: Wrench,
+  'settings-branding': Wrench,
+  'settings-hr': Wrench,
 };
 
 /** The `modules` task's entries (`src/modules/registry.ts`). The shell only converts the format. */
