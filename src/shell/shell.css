@@ -284,6 +284,208 @@ html[data-focus-mode='keyboard']
   overflow-wrap: break-word;
 }
 
+/* ---------- Assist panel: sample flow of the six steps (AJA-4330) ---------- */
+/* Source: approved draft AJA-880. No progress, no timer, no live state. Values are tokens. */
+.shell-assist-sample-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--shell-space-md);
+  margin: 0 0 var(--shell-space-xl);
+  color: var(--shell-tx2);
+  font-size: var(--shell-fs);
+}
+
+.shell-assist-sample-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--shell-space-2xs) var(--shell-space-md);
+  border-radius: var(--shell-radius);
+  background: var(--color-draft-bg);
+  color: var(--color-draft-text);
+  font-weight: var(--shell-hd-title-fw);
+}
+
+.shell-assist-steps {
+  display: grid;
+  gap: var(--shell-space-2xl);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: assist-step;
+}
+
+.shell-assist-step {
+  position: relative;
+  display: grid;
+  gap: var(--shell-space-md);
+  padding-inline-start: calc(var(--shell-avatar) + var(--shell-space-lg));
+  counter-increment: assist-step;
+}
+
+.shell-assist-step::before {
+  content: counter(assist-step);
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--shell-avatar);
+  height: var(--shell-avatar);
+  border-radius: 50%;
+  background: var(--color-tint);
+  color: var(--color-ink);
+  font-weight: var(--shell-hd-title-fw);
+}
+
+.shell-assist-step > * {
+  min-width: 0;
+  margin: 0;
+}
+
+.shell-assist-step h3 {
+  font-size: var(--shell-fs-md);
+  font-weight: var(--shell-hd-title-fw);
+  line-height: var(--shell-avatar);
+}
+
+.shell-assist-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--shell-space-md);
+}
+
+.shell-assist-modes-label {
+  flex: 1 0 100%;
+  color: var(--shell-tx2);
+}
+
+.shell-assist-mode {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--shell-hit);
+  padding: 0 var(--shell-space-lg);
+  border-radius: var(--shell-radius);
+  background: var(--shell-bg-e);
+  color: var(--shell-tx);
+  cursor: pointer;
+}
+
+.shell-assist-mode:hover {
+  background: var(--shell-ghost);
+}
+
+.shell-assist-mode:has(input:checked) {
+  background: var(--color-tint);
+  color: var(--color-ink);
+  font-weight: var(--shell-hd-title-fw);
+}
+
+/* Keyboard focus: one inset line on the bottom edge. The corners it touches lose their radius. */
+html[data-focus-mode='keyboard'] .shell-assist-mode:has(input:focus-visible) {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+  box-shadow: inset 0 calc(var(--focus-indicator-size) * -1) 0 0 var(--focus-indicator-color);
+}
+
+@media (forced-colors: active) {
+  html[data-focus-mode='keyboard'] .shell-assist-mode:has(input:focus-visible) {
+    outline: var(--shell-focus-line) solid CanvasText;
+    box-shadow: none;
+  }
+}
+
+.shell-assist-msg {
+  padding: var(--shell-space-lg);
+  border-radius: var(--shell-radius);
+  background: var(--shell-bg-c);
+}
+
+.shell-assist-events {
+  display: grid;
+  gap: var(--shell-space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shell-assist-events li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--shell-space-md);
+}
+
+.shell-assist-events svg {
+  flex: none;
+  color: var(--shell-ok);
+  font-size: var(--shell-item-icon);
+}
+
+.shell-assist-events code,
+.shell-assist-review code {
+  font-family: var(--shell-mono);
+}
+
+.shell-assist-review {
+  display: grid;
+  gap: var(--shell-space-lg);
+  padding: var(--shell-space-lg);
+  border-radius: var(--shell-radius);
+  background: var(--shell-bg-c);
+}
+
+.shell-assist-review p,
+.shell-assist-review dl,
+.shell-assist-review dd {
+  margin: 0;
+}
+
+.shell-assist-review dl {
+  display: grid;
+  gap: var(--shell-space-md);
+}
+
+.shell-assist-review dt {
+  color: var(--shell-tx2);
+}
+
+.shell-assist-diff {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.shell-assist-diff :is(th, td) {
+  padding: var(--shell-space-sm) var(--shell-space-md);
+  border-bottom: var(--shell-hairline) solid var(--shell-bd);
+  text-align: start;
+  white-space: nowrap;
+}
+
+.shell-assist-diff thead th {
+  color: var(--shell-tx2);
+  font-weight: var(--shell-item-fw);
+}
+
+.shell-assist-source {
+  display: flex;
+  align-items: baseline;
+  gap: var(--shell-space-md);
+  color: var(--shell-tx2);
+}
+
+.shell-assist-source svg {
+  flex: none;
+  font-size: var(--shell-item-icon);
+}
+
+.shell-assist-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--shell-space-md);
+}
+
 /* On phones the panel opens from the bottom. It spans from below the sample data note to the bottom of the screen.
    `--shell-note-h` is the note's visible height. The shell measures it.
    The panel is hidden once the closing animation ends. */
