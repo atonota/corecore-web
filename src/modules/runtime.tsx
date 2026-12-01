@@ -12,6 +12,7 @@ import type {
   SavedConnection,
 } from '../api';
 import type { DocTypeMeta } from '../api';
+import type { BillingClient } from './billing/model';
 import { ModuleContext } from './context';
 import type { ImportFailure, ImportPreview, ImportStatus } from './data-transfer/model';
 
@@ -95,6 +96,11 @@ export interface ModuleClient {
    * İstemci kodu ilk yüke girmez; yalnız "Veri aktarımı" sayfası çağırınca iner.
    */
   dataTransfer?: () => Promise<DataTransferClient>;
+  /**
+   * Fatura ve koşul kabul istemcisini yükler (AJA-1785). İstemci kodu ilk yüke girmez;
+   * yalnız "Fatura bilgileri" sayfası çağırınca iner.
+   */
+  billing?: () => Promise<BillingClient>;
 }
 /**
  * Veri aktarımı uçları (G-97 parça 3). Yetkiyi her istekte sunucu denetler.
