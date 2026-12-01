@@ -3,7 +3,7 @@
  * The route row is in `src/shell/routes.ts`. `?lang=tr` switches the language.
  * The page shows every status twice: in the page column and in a 260 px side panel.
  */
-import { LanguageProvider, useLanguage } from '@/app/locale';
+import { type AppLanguage, LanguageProvider, useLanguage } from '@/app/locale';
 
 import { sampleQuote } from '../fixtures';
 import { taxMessages } from '../messages';
@@ -11,7 +11,7 @@ import { PlanPrice } from '../PlanPrice';
 import { TAX_STATUSES } from '../tax-result';
 import './demo.css';
 
-const UNIT = { en: 'per month', tr: 'aylık' } as const;
+const UNIT: Record<AppLanguage, string> = { en: 'per month', tr: 'aylık' };
 
 function Cards({ unit }: { unit: string }) {
   return (
@@ -23,8 +23,11 @@ function Cards({ unit }: { unit: string }) {
   );
 }
 
-function Regions({ unit }: { unit: string }) {
-  const text = taxMessages[useLanguage()].demo;
+function Regions() {
+  // The provider resolves `tr-TR` to `tr`. The unit uses the same resolved language.
+  const language = useLanguage();
+  const text = taxMessages[language].demo;
+  const unit = UNIT[language];
   return (
     <div className="tax-demo">
       <section className="tax-demo-area" data-testid="tax-demo-page" aria-label={text.page}>
@@ -43,10 +46,9 @@ function Regions({ unit }: { unit: string }) {
 
 export default function TaxStatusDemoPage() {
   const lang = new URLSearchParams(window.location.search).get('lang') ?? undefined;
-  const unit = lang === 'tr' ? UNIT.tr : UNIT.en;
   return (
     <LanguageProvider initialLanguage={lang}>
-      <Regions unit={unit} />
+      <Regions />
     </LanguageProvider>
   );
 }

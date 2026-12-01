@@ -6,7 +6,8 @@ import type { AppLanguage } from '@/app/locale';
 
 import type { TaxReasonCode, TaxStatus } from './tax-result';
 
-type StatusTexts = Record<TaxStatus, string>;
+/** `mixed`: the lines have different known statuses (see `PlanPrice.tsx`). */
+type StatusTexts = Record<TaxStatus | 'mixed', string>;
 type StepTexts = Partial<Record<TaxReasonCode, string>>;
 /** Region names of the e2e demo page (`demo/TaxStatusDemoPage.tsx`). */
 interface DemoTexts {
@@ -22,6 +23,7 @@ const en: { status: StatusTexts; step: StepTexts; demo: DemoTexts } = {
     reverse_charge: 'You declare the tax. Price excludes tax.',
     not_calculated: 'Price excludes tax. Tax was not calculated.',
     service_unavailable: 'Price excludes tax. Tax is not known yet.',
+    mixed: 'Tax differs between items. The invoice shows the tax of each item.',
   },
   step: {
     TAX_SERVICE_UNAVAILABLE:
@@ -43,6 +45,7 @@ const tr: typeof en = {
     reverse_charge: 'Vergiyi siz beyan edersiniz. Fiyata vergi dahil değil.',
     not_calculated: 'Fiyata vergi dahil değil. Vergi hesaplanmadı.',
     service_unavailable: 'Fiyata vergi dahil değil. Vergi henüz belli değil.',
+    mixed: 'Vergi kalemlere göre değişir. Fatura her kalemin vergisini gösterir.',
   },
   step: {
     TAX_SERVICE_UNAVAILABLE:

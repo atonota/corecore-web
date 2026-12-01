@@ -14,19 +14,28 @@ import './plan-price.css';
 
 const UNKNOWN = new Set(['service_unavailable', 'not_calculated']);
 
+/** The status the card shows. `mixed` means the lines have different known statuses. */
+type CardStatus = TaxLine['tax_status'] | 'mixed';
+
 /**
  * The line whose status describes the whole price.
  * A service outage wins over a missing calculation. Both win over known statuses.
+ * Known statuses: when any line is calculated, the total tax describes the price.
+ * Other different known statuses give `mixed`. The order of the lines never changes the result.
  */
-function leadingLine(result: TaxResult): TaxLine | undefined {
+function leadingStatus(result: TaxResult): { status: CardStatus; line?: TaxLine } {
   const { lines } = result;
-  return (
-    lines.find((line) => line.tax_status === 'service_unavailable') ??
-    lines.find((line) => line.tax_status === 'not_calculated') ??
-    (lines.every((line) => line.tax_status === lines[0]?.tax_status)
-      ? lines[0]
-      : (lines.find((line) => line.tax_status === 'calculated') ?? lines[0]))
-  );
+  const line =
+    lines.find((l) => l.tax_status === 'service_unavailable') ??
+    lines.find((l) => l.tax_status === 'not_calculated') ??
+    lines.find((l) => l.tax_status === 'calculated');
+  if (line) return { status: line.tax_status, line };
+  const first = lines[0];
+  if (!first) return { status: 'not_calculated' };
+  if (lines.every((l) => l.tax_status === first.tax_status)) {
+    return { status: first.tax_status, line: first };
+  }
+  return { status: 'mixed' };
 }
 
 export interface PlanPriceProps {
@@ -40,8 +49,7 @@ export function PlanPrice({ planName, unit, result }: PlanPriceProps) {
   const id = useId();
   const format = useFormat();
   const copy = taxMessages[useLanguage()];
-  const line = leadingLine(result);
-  const status = line?.tax_status ?? 'not_calculated';
+  const { status, line } = leadingStatus(result);
   const unknown = UNKNOWN.has(status) || !result.totals.gross;
 
   // The amount is decimal text. Intl.NumberFormat formats decimal strings exactly (ECMA-402),
