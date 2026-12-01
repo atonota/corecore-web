@@ -31,7 +31,12 @@ export interface NewLeaveApplication {
 export interface ModuleClient {
   getProfile?: (options: RequestOptions) => Promise<unknown>;
   listLeaveApplications?: (
-    query: { limit_start: number; limit_page_length: number; order_by: 'modified desc, name asc' },
+    query: {
+      limit_start: number;
+      limit_page_length: number;
+      order_by: 'modified desc, name asc' | 'name asc';
+      status?: 'Open' | 'Approved' | 'Rejected' | 'Cancelled';
+    },
     options: RequestOptions,
   ) => Promise<unknown>;
   getLeaveApplication?: (name: string, options: RequestOptions) => Promise<unknown>;
