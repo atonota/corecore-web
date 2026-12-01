@@ -22,6 +22,23 @@ async function open(page: Page) {
   await expect(page.getByRole('heading', { level: 1, name: 'Tur denemesi' })).toBeVisible();
 }
 
+/**
+ * Waits until every finite animation on the page has finished.
+ * The shell's side menu labels fade in with `shell-label-in` (`src/shell/wide/wide.css`).
+ * If axe measures mid-fade, it reads a blended grey and reports colour contrast (AJA-4567).
+ * An infinitely looping animation never finishes, so only finite animations are awaited.
+ */
+async function animationsSettled(page: Page) {
+  await page.evaluate(async () => {
+    await Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => Number.isFinite(animation.effect?.getComputedTiming().endTime))
+        .map((animation) => animation.finished.catch(() => undefined)),
+    );
+  });
+}
+
 async function overflowX(page: Page) {
   return page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -94,6 +111,7 @@ test.describe('tur motoru', () => {
     for (const name of ['İleri', 'Ertele', 'Turu atla']) {
       await expect(panel(page).getByRole('button', { name })).toBeInViewport();
     }
+    await animationsSettled(page);
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
       .analyze();

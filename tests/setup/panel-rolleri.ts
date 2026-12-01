@@ -20,7 +20,7 @@
  * are in the `backend/apps/platform_core/platform_core/access/tests/test_role_*.py` files.
  *
  * Real stack mode (AJA-945). The same tests also run against the real panel on the local stack.
- * In this mode there is no mock server. The test signs in to AtonotA Login with the role's review account.
+ * In this mode there is no mock server. The test signs in to idp pass with the role's review account.
  * The mode is enabled by two environment variables:
  *
  * - `PANEL_GERCEK_URL`: root of the panel under test. Example: `http://localhost:5181/`.
@@ -105,13 +105,13 @@ function reviewPassword(): string {
 }
 
 /** The panel's sign-in button. The panel shows it when there is no session. */
-const SIGN_IN = 'AtonotA Login ile oturum aç';
+const SIGN_IN = 'idp pass ile oturum aç';
 
 /** Session cookies within one worker. Each account signs in once per worker. */
 const sessions = new Map<string, Cookie[]>();
 
 /**
- * Signs the account in with AtonotA Login. Sign-in starts with the panel's own button.
+ * Signs the account in with idp pass. Sign-in starts with the panel's own button.
  * The Keycloak redirect returns to the stack's panel URL. Example: `http://localhost:5180/`.
  * The session cookie is on the `localhost` domain. Cookies ignore the port. So the panel under test also sees the cookie.
  */

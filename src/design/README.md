@@ -47,6 +47,30 @@ Açıklama metni rengi antd `colorTextDescription` tokenıyla verilir. antd vars
 
 Dropdown açılış hareketi için `@keyframes atonota-dropdown-in` tanımlıdır. Hareket solma ve kısa kaymadır. Eğilme yoktur. Süre `--motion-duration-dropdown` (140 ms), eğri `--motion-easing-dropdown` olur. Bu eğri genel eğridir: `cubic-bezier(.65, 0, .35, 1)`.
 
+## Ortak token dosyası
+
+Panel ve giriş teması aynı tasarım değerlerini kullanır. Ortak değerler `design/shared/tokens.json` dosyasındadır. Bu karar AJA-4517 karar notundadır. İş AJA-4518 kaydıdır.
+
+1. Dosyayı elle değiştirmeyin. Dosyayı `npm run tokens:shared` komutu yazar.
+2. Komut değerleri `src/design/shared-tokens.ts` dosyasından alır. Bu dosya panelin hesaplanmış CSS değişkenlerini kullanır.
+3. Kaynak dosya değişince komutu yeniden çalıştırın. `npm run lint` eski dosyayı yakalar.
+4. Arka uç deposu dosyanın birebir kopyasını taşır. Giriş teması CSS değişkenlerini o kopyadan üretir.
+5. Panel bu dosyayı okumaz. Panelin çalışma verisi değişmez.
+
+Dosyanın kuralları şunlardır:
+
+- Anahtar, CSS değişkeninin adıdır. Ad iki tire olmadan yazılır.
+- Değer, CSS'e aynen yazılacak metindir. Birim değerin içindedir.
+- `light` bölümü bütün ortak değerleri taşır.
+- `dark`, `coarse` ve `reducedMotion` bölümleri yalnız değişen değerleri taşır.
+- Anahtarlar alfabe sırasıyla yazılır.
+
+Satır yüksekliği ve durum zeminleri yalnız ortak dosyaya girer. Bu değerler kaynak dosyada `shared` anahtarındadır.
+
+Karar notu gölgeleri panelde bırakıyordu. Giriş ve hesap temaları `shadow-card` ve `shadow-dropdown` değerlerini kullanır. Bu yüzden bu iki gölge ortak dosyaya girer.
+
+Panelin görünümü değişmez. `design-css-unchanged.node.test.ts` testi `buildDesignCss()` çıktısını eski çıktıyla birebir karşılaştırır. Eski çıktı `__fixtures__/design-css.before.css` dosyasındadır.
+
 ## TypeScript tokenları
 
 `@/design` şunları dışa aktarır: `designSource`, `buildAntdTheme(mode)`, `buildDesignCss()`, `ensureDesignStyles()`, `tokens` (`sizes`, `primary`, `danger`, `link`, `palette`, `hitTarget`, `radius`, `shadows`, `darkPalette`, `space`, `layer`, `layout`, `table`, `hitArea`, `focusDim`, `focusIndicator`), `motion` (`duration`, `easing`, `dropdownAnimation`) ve renk yardımcıları (`hexToRgba`, `contrastRatio`, `darkenToContrast`, `lightenToContrast`, `blendOver`, `minAlphaForContrast`).

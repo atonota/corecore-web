@@ -9,7 +9,7 @@ test.describe('temel kapılar', () => {
     // rebuilds the theme and remounts the elements.
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(DEMO);
-    await expect(page.getByRole('heading', { level: 1, name: 'Atonota' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'corecore' })).toBeVisible();
   });
 
   test('tema düğmesi açık, koyu ve sistem seçeneklerini uygular', async ({ page }) => {
@@ -201,6 +201,6 @@ test.describe('kök sayfa', () => {
   // `src/app/build-output.node.test.ts` checks that the test page is absent from the production build.
   test('deneme sayfası e2e derlemesinde /_demo/foundation yolunda açılır', async ({ page }) => {
     await page.goto(DEMO);
-    await expect(page.getByRole('heading', { level: 1, name: 'Atonota' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'corecore' })).toBeVisible();
   });
 });

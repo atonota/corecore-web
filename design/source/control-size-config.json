@@ -1415,5 +1415,24 @@
     "railWidth": 88,
     "iconSize": 20,
     "decision": "Kabuk ölçüleri onaylı taslaktan (15rem, 26rem, 64 px, 5.5rem, simge 20 px). AJA-997, 26 Kasım 2026 Perşembe: model belgesinin 6. bölümü."
+  },
+  "shared": {
+    "decision": "Bu değerler yalnız ortak token dosyasına girer (design/shared/tokens.json, AJA-4518). Panelin CSS'ine girmez. Kaynak: onaylı taslak, AJA-880, 3. sürüm. Giriş teması bu değerleri bugün de kullanır.",
+    "lineHeight": {
+      "body": 1.5,
+      "tight": 1.25
+    },
+    "statusTint": {
+      "light": {
+        "ok": "rgba(21, 128, 61, 0.12)",
+        "warn": "rgba(180, 83, 9, 0.12)",
+        "error": "rgba(185, 28, 28, 0.1)"
+      },
+      "dark": {
+        "ok": "rgba(74, 222, 128, 0.12)",
+        "warn": "rgba(251, 191, 36, 0.12)",
+        "error": "rgba(248, 113, 113, 0.12)"
+      }
+    }
   }
 }
