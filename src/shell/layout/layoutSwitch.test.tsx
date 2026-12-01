@@ -3,6 +3,7 @@
 // while the shell stays mounted, the same way a phone rotates or a window widens.
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { type ReactNode, useSyncExternalStore } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -92,7 +93,30 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function renderShell() {
+/**
+ * A button that is rebuilt on a layout switch (AJA-5166).
+ * On the wide layout the new button is disabled, so it cannot take focus.
+ */
+function RebuiltButton() {
+  const isCompact = useSyncExternalStore(
+    (cb) => {
+      mediaListeners.add(cb);
+      return () => mediaListeners.delete(cb);
+    },
+    () => compact,
+  );
+  return isCompact ? (
+    <button id="kaydet">Kaydet</button>
+  ) : (
+    <span>
+      <button id="kaydet" disabled>
+        Kaydet
+      </button>
+    </span>
+  );
+}
+
+function renderShell(extra?: ReactNode) {
   render(
     // The menu follows the account's language (AJA-3611). These tests read the Turkish menu.
     <LanguageProvider initialLanguage="tr">
@@ -102,6 +126,7 @@ function renderShell() {
             Not
             <input defaultValue="" />
           </label>
+          {extra}
         </AppShell>
       </MemoryRouter>
     </LanguageProvider>,
@@ -171,6 +196,45 @@ describe('kabuk türü değişimi', () => {
     setCompact(false);
     const nav = screen.getByRole('complementary');
     expect(nav).toContainElement(document.activeElement as HTMLElement);
+  });
+
+  // AJA-5166: a window outside the shell (for example a dialog in `document.body`) holds focus.
+  it('odak kabuk dışındaki pencereye geçtiyse ekran daralınca odak pencerede kalır', async () => {
+    compact = false;
+    renderShell();
+    const link = screen.getByRole('link', { name: 'Bekleyenler' });
+    act(() => link.focus());
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    const inDialog = document.createElement('button');
+    inDialog.textContent = 'Pencere düğmesi';
+    dialog.append(inDialog);
+    document.body.append(dialog);
+    try {
+      act(() => inDialog.focus());
+      expect(inDialog).toHaveFocus();
+
+      setCompact(true);
+      expect(inDialog).toHaveFocus();
+      expect(screen.getByRole('button', { name: 'Menüyü aç' })).not.toHaveFocus();
+    } finally {
+      dialog.remove();
+    }
+  });
+
+  // AJA-5166: the rebuilt element is disabled, so the fallback menu target takes focus.
+  it('yeniden kurulan öğe devre dışıysa odak yedek menü hedefine geçer', async () => {
+    renderShell(<RebuiltButton />);
+    const save = screen.getByRole('button', { name: 'Kaydet' });
+    act(() => save.focus());
+    expect(save).toHaveFocus();
+
+    setCompact(false);
+    expect(save).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Kaydet' })).toBeDisabled();
+    expect(screen.getByRole('complementary')).toContainElement(
+      document.activeElement as HTMLElement,
+    );
   });
 
   it('sanal klavye açıkken kabuk türü değişmez; klavye kapanınca değişir', async () => {

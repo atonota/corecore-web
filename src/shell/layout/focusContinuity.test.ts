@@ -66,4 +66,22 @@ describe('odak sürekliliği yedeği', () => {
     expect(restoreFocus(root, snap)).toBe(true);
     expect(document.activeElement).toBe(b);
   });
+
+  // AJA-5166: a disabled element does not take focus. The caller must learn that and try its own target.
+  it('yeni öğe devre dışıysa odak geçmez ve sonuç olumsuz döner', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const a = document.createElement('button');
+    a.id = 'kaydet';
+    root.append(a);
+    a.focus();
+    const snap = snapshotFocus(a);
+    a.remove();
+    const b = document.createElement('button');
+    b.id = 'kaydet';
+    b.disabled = true;
+    root.append(b);
+    expect(restoreFocus(root, snap)).toBe(false);
+    expect(document.activeElement).not.toBe(b);
+  });
 });
