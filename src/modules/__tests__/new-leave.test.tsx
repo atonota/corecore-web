@@ -228,6 +228,37 @@ describe('Yeni izin talebi formu', () => {
     expect(await screen.findByLabelText('Remaining ORN sample leave')).toBeVisible();
   });
 
+  it.each([
+    ['FMLA/Medical Leave', 'Remaining FMLA/medical leave'],
+    ['B2B-Partner Leave', 'Remaining B2B-partner leave'],
+    ['Örnek Mazeret İzni', 'Remaining örnek mazeret izni'],
+    ['ÖRN/İdari İzin', 'Remaining ÖRN/idari izin'],
+  ])('İngilizce ekranda "%s" türü için etiket "%s" olur', async (type, label) => {
+    const getLeaveRequestContext = vi.fn().mockResolvedValue({
+      message: {
+        ...context.message,
+        leave_type: type,
+        sources: { ...context.message.sources, leave_type: 'Leave Type' },
+      },
+    });
+    mount(<NewLeavePage />, client({ getLeaveRequestContext }), vi.fn(), 'en');
+    const balance = await screen.findByDisplayValue('14 days');
+    // Tam eşitlik aranır. Harfin üstünde fazladan nokta işareti kalırsa test düşer.
+    expect(balance).toHaveAccessibleName(label);
+  });
+
+  it('Türkçe ekranda eğik çizgiyle ayrılan kısaltma büyük harfle kalır', async () => {
+    const getLeaveRequestContext = vi.fn().mockResolvedValue({
+      message: {
+        ...context.message,
+        leave_type: 'ÖRN/İdari İzin',
+        sources: { ...context.message.sources, leave_type: 'Leave Type' },
+      },
+    });
+    mount(<NewLeavePage />, client({ getLeaveRequestContext }));
+    expect(await screen.findByLabelText('Kalan ÖRN/idari izin')).toHaveValue('14 gün');
+  });
+
   it('gönderim sürerken alanlar kilitlenir, hata gelince yeniden açılır', async () => {
     const user = userEvent.setup();
     let fail = (_reason: unknown): void => undefined;
