@@ -7,7 +7,7 @@
  *
  * Sample groups (`sampleNav`) appear only on the test page. The live menu has no made-up counts.
  */
-import { FileText, Rows } from '@phosphor-icons/react';
+import { FileText, Plus, Rows } from '@phosphor-icons/react';
 
 import type { AppLanguage } from '@/app/locale';
 
@@ -178,6 +178,8 @@ export function groupNavigation(
     )
       continue;
     const path = leaf.to.replace(/\/+$/, '') || '/';
+    // The form's route row gives way to the task link below. The menu shows "Yeni izin talebi" once (AJA-4346).
+    if (hasLeavePage && path === routes.newLeave()) continue;
     if (seen.has(path)) continue;
     seen.add(path);
     const sectionId = reviewPaths.has(path)
@@ -186,6 +188,17 @@ export function groupNavigation(
         ? 'people'
         : 'management';
     sections.find((section) => section.id === sectionId)?.children.push(leaf);
+  }
+  // Mock-up AJA-880: "Yeni izin talebi" follows the leave page. It needs the same permission.
+  if (hasLeavePage) {
+    sections[1]?.children.push({
+      kind: 'link',
+      id: 'new-leave',
+      label: text.newLeave,
+      to: routes.newLeave(),
+      icon: Plus,
+      action: true,
+    });
   }
   return sections.filter((section) => section.children.length > 0);
 }

@@ -1,4 +1,4 @@
-// AtonotA Login product page (G-165, G-166, G-167, G-157).
+// idp pass product page (G-165, G-166, G-167, G-157).
 import { render, screen, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -20,14 +20,14 @@ afterAll(() => mockServer.close());
 describe('ProductPage', () => {
   it('marka adını tam yazar', () => {
     render(<ProductPage />);
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('AtonotA Login');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('idp pass');
   });
 
   it('var olan yetenekler ile yakında gelenler ayrı bölümdedir', () => {
     render(<ProductPage />);
     const ready = screen.getByRole('region', { name: 'Bugün neler var?' });
     const soon = screen.getByRole('region', { name: 'Yakında' });
-    expect(within(ready).getByText('AtonotA Login ile giriş')).toBeVisible();
+    expect(within(ready).getByText('idp pass ile giriş')).toBeVisible();
     expect(within(soon).getByText('Geçiş anahtarıyla güçlü giriş')).toBeVisible();
     expect(within(ready).queryByText('Geçiş anahtarıyla güçlü giriş')).not.toBeInTheDocument();
   });
@@ -128,7 +128,7 @@ describe('oturumsuz adres', () => {
       csrfToken: SAMPLE_CSRF_TOKEN,
     });
     render(<Root session={session} engines={false} pathname="/atonota-login" />);
-    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('AtonotA Login');
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('idp pass');
     expect(get).not.toHaveBeenCalled();
     mockServer.events.removeAllListeners();
   });
