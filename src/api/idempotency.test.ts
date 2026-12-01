@@ -6,10 +6,15 @@ import {
   KEY_MAX_AGE_MS,
   MIN_IN_PROGRESS_WAIT_MS,
   createIdempotentRunner,
-  createKeyStore,
+  createKeyStore as createBrowserKeyStore,
+  type KeyStoreDeps,
   idempotencyKeyName,
   isNotOlder,
 } from './idempotency';
+
+function createKeyStore(deps: KeyStoreDeps) {
+  return createBrowserKeyStore({ withLock: async (_name, work) => work(), ...deps });
+}
 
 /** Bellekte duran sahte `localStorage`. İki sekme aynı nesneyi paylaşır. */
 function memoryStorage(): Storage {
@@ -53,17 +58,80 @@ describe('idempotency key store', () => {
     expect(IDEMPOTENCY_HEADER).toBe('Idempotency-Key');
   });
 
-  it('gives a second tab the same key from shared storage', () => {
+  it('waits for the named lock before reading, creating or clearing a key', async () => {
+    const gate = deferred<undefined>();
+    const requested = vi.fn();
+    async function withLock<T>(lockName: string, work: () => T) {
+      requested(lockName);
+      expect(lockName).toBe(name);
+      await gate.promise;
+      return work();
+    }
+    const storage = memoryStorage();
+    const read = vi.spyOn(storage, 'getItem');
+    const uuid = vi.fn(sequentialUuid());
+    const deps = { storage, uuid, withLock };
+    const first = createKeyStore(deps).obtain(name);
+    const second = createKeyStore(deps).obtain(name);
+    expect(read).not.toHaveBeenCalled();
+    gate.resolve(undefined);
+    const [a, b] = await Promise.all([first, second]);
+    expect(a.key).toBe(b.key);
+    expect(uuid).toHaveBeenCalledTimes(1);
+    const clear = createKeyStore(deps).clear(name, a.key);
+    expect(storage.getItem(name)).not.toBeNull();
+    await clear;
+    expect(storage.getItem(name)).toBeNull();
+    expect(requested).toHaveBeenCalledTimes(3);
+  });
+
+  it('gives a second tab the same key from shared storage', async () => {
     const storage = memoryStorage();
     const uuid = sequentialUuid();
-    const first = createKeyStore({ storage, uuid }).obtain(name);
-    const second = createKeyStore({ storage, uuid }).obtain(name);
+    const first = await createKeyStore({ storage, uuid }).obtain(name);
+    const second = await createKeyStore({ storage, uuid }).obtain(name);
     expect(second.key).toBe(first.key);
     expect(first.key).toMatch(/^[0-9a-f-]{36}$/);
   });
 });
 
 describe('idempotent runner', () => {
+  it('keeps the next key when a second tab finishes the previous request late', async () => {
+    const deps = { storage: memoryStorage(), uuid: sequentialUuid() };
+    const first = createIdempotentRunner({ store: createKeyStore(deps), maxAttempts: 1 });
+    const second = createIdempotentRunner({ store: createKeyStore(deps) });
+
+    function pendingRequest() {
+      const started = deferred<string>();
+      const reply = deferred<undefined>();
+      const send = (key: string) => {
+        started.resolve(key);
+        return reply.promise;
+      };
+      return { started: started.promise, reply, send };
+    }
+
+    const a = pendingRequest();
+    const late = pendingRequest();
+    const firstResult = first.run(name, a.send);
+    const lateResult = second.run(name, late.send);
+    expect(await late.started).toBe(await a.started);
+    a.reply.resolve(undefined);
+    expect((await firstResult).status).toBe('done');
+
+    const b = pendingRequest();
+    const nextResult = first.run(name, b.send);
+    expect(await b.started).not.toBe(await a.started);
+    late.reply.resolve(undefined);
+    expect((await lateResult).status).toBe('done');
+    b.reply.reject(new ApiError({ kind: 'network', status: 0 }));
+    expect((await nextResult).status).toBe('uncertain');
+    expect(await first.run(name, async (key) => key)).toEqual({
+      status: 'done',
+      value: await b.started,
+    });
+  });
+
   it('sends one request with one key when the user presses twice', async () => {
     const store = createKeyStore({ storage: memoryStorage(), uuid: sequentialUuid() });
     const runner = createIdempotentRunner({ store, sleep: noSleep });
@@ -343,7 +411,7 @@ describe('idempotent runner', () => {
     const storage = memoryStorage();
     let clock = 0;
     const store = createKeyStore({ storage, uuid: sequentialUuid(), now: () => clock });
-    store.obtain(name);
+    await store.obtain(name);
     clock = KEY_MAX_AGE_MS + 1;
     const runner = createIdempotentRunner({ store, sleep: noSleep });
     const send = vi.fn(() => Promise.resolve('ok'));

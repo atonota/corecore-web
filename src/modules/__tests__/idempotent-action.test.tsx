@@ -24,7 +24,10 @@ function deferred<T>() {
 
 function runner() {
   return createIdempotentRunner({
-    store: createKeyStore({ storage: window.localStorage }),
+    store: createKeyStore({
+      storage: window.localStorage,
+      withLock: async (_name, work) => work(),
+    }),
     sleep: () => Promise.resolve(),
   });
 }

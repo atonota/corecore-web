@@ -28,13 +28,14 @@ export interface StoredKey {
 
 export interface KeyStore {
   /** Var olan anahtarı ya da yeni anahtarı verir. */
-  obtain(name: string): StoredKey;
-  clear(name: string): void;
+  obtain(name: string): Promise<StoredKey>;
+  clear(name: string, key: string): Promise<void>;
   isStale(entry: StoredKey): boolean;
 }
 
 export interface KeyStoreDeps {
   storage?: Storage;
+  withLock?: <T>(name: string, work: () => T) => Promise<T>;
   now?: () => number;
   uuid?: () => string;
 }
@@ -63,19 +64,24 @@ function readEntry(raw: string | null): StoredKey | undefined {
 
 export function createKeyStore({
   storage = globalThis.localStorage,
+  withLock = (name, work) => navigator.locks.request(name, work),
   now = Date.now,
   uuid = () => globalThis.crypto.randomUUID(),
 }: KeyStoreDeps = {}): KeyStore {
   return {
     obtain(name) {
-      const existing = readEntry(storage.getItem(name));
-      if (existing) return existing;
-      const entry = { key: foldCode(uuid()), createdAt: now() };
-      storage.setItem(name, JSON.stringify(entry));
-      return entry;
+      return withLock(name, () => {
+        const existing = readEntry(storage.getItem(name));
+        if (existing) return existing;
+        const entry = { key: foldCode(uuid()), createdAt: now() };
+        storage.setItem(name, JSON.stringify(entry));
+        return entry;
+      });
     },
-    clear(name) {
-      storage.removeItem(name);
+    clear(name, key) {
+      return withLock(name, () => {
+        if (readEntry(storage.getItem(name))?.key === key) storage.removeItem(name);
+      });
     },
     isStale(entry) {
       return now() - entry.createdAt > KEY_MAX_AGE_MS;
@@ -167,22 +173,22 @@ export function createIdempotentRunner({
     send: (key: string) => Promise<T>,
   ): Promise<ActionOutcome<T>> {
     // Depo dolu ya da kapalı olabilir. Silme hatası sonucu değiştirmez.
-    const clear = () => {
+    const clear = async () => {
       try {
-        store.clear(name);
+        await store.clear(name, entry.key);
       } catch {
         // Anahtar depoda kalır. Sunucu aynı anahtarda ilk sonucu yeniden verir.
       }
     };
     let entry: StoredKey;
     try {
-      entry = store.obtain(name);
+      entry = await store.obtain(name);
     } catch (error) {
       // Anahtar saklanamadı. Saklanmayan anahtarla istek gitmez, çünkü yeniden deneme aynı anahtarı bulamaz.
       return { status: 'unstored', error };
     }
     if (store.isStale(entry)) {
-      clear();
+      await clear();
       return { status: 'stale' };
     }
     let attempts = 0;
@@ -190,7 +196,7 @@ export function createIdempotentRunner({
     for (;;) {
       try {
         const value = await send(entry.key);
-        clear();
+        await clear();
         return { status: 'done', value };
       } catch (error) {
         if (!(error instanceof ApiError)) return { status: 'uncertain', error };
@@ -211,11 +217,11 @@ export function createIdempotentRunner({
           continue;
         }
         if (error.code === KEY_REUSED) {
-          clear();
+          await clear();
           return { status: 'reused', error };
         }
         if (isConflict(error)) {
-          clear();
+          await clear();
           return { status: 'conflict', error };
         }
         // Sunucu hatası ve bozuk yanıt kesin değildir. Anahtar saklı kalır.
@@ -226,7 +232,7 @@ export function createIdempotentRunner({
         ) {
           return { status: 'uncertain', error };
         }
-        if (!keepsKey(error)) clear();
+        if (!keepsKey(error)) await clear();
         return { status: 'failed', error };
       }
     }
