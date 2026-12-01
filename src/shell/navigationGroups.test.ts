@@ -18,6 +18,8 @@ describe('task navigation groups', () => {
       'İzin talepleri',
       'Yeni izin talebi',
     ]);
+    // The task link opens the form. The form's route row is not listed a second time (AJA-4346).
+    expect(sections[1]?.children.map((link) => link.to)).toEqual(['/hr', '/hr/new']);
   });
 
   it('names the headings and the links in the language of the account (AJA-3611)', () => {
@@ -52,7 +54,10 @@ describe('task navigation groups', () => {
       .flatMap((group) => group.children)
       .filter((link) => !link.action);
     expect(result.map((link) => link.to)).toHaveLength(new Set(result.map((link) => link.to)).size);
-    expect(result.filter((link) => link.requires?.includes('Leave Application'))).toHaveLength(1);
+    // The generic list and the form's route row go. The dedicated list stays (AJA-4346).
+    expect(
+      result.filter((link) => link.requires?.includes('Leave Application')).map((link) => link.to),
+    ).toEqual(['/hr']);
     expect(result.some((link) => link.requires?.includes('Employee'))).toBe(true);
   });
 
