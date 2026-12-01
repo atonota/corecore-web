@@ -98,7 +98,7 @@ const STRINGS: Record<AppLanguage, StudioStrings> = {
     fileNameOnly: 'Yalnız dosya adı gönderilir. Dosya içeriği okunmaz.',
     dropTitle: 'Dosyayı buraya bırakın',
     dropDescription: 'Dosyanın adı yalnız bu sohbete eklenir.',
-    welcomeTitle: 'Merhaba, ben Atonota asistanı',
+    welcomeTitle: 'Merhaba, ben corecore asistanı',
     welcomeDescription:
       'Raporları özetlerim, siparişleri tararım ve otomasyon kurmanıza yardım ederim. Onayınız olmadan hiçbir işlem yapmam.',
     promptsTitle: 'Nereden başlayalım?',
@@ -183,7 +183,7 @@ const STRINGS: Record<AppLanguage, StudioStrings> = {
     fileNameOnly: 'Only the file name is sent. The file content is not read.',
     dropTitle: 'Drop the file here',
     dropDescription: 'The file name is added to this conversation only.',
-    welcomeTitle: 'Hello, I am the Atonota assistant',
+    welcomeTitle: 'Hello, I am the corecore assistant',
     welcomeDescription:
       'I summarise reports, scan orders and help you set up automations. I take no action without your approval.',
     promptsTitle: 'Where shall we start?',

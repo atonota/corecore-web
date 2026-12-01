@@ -133,7 +133,7 @@ export default function FoundationPage() {
       <Flex vertical gap="large">
         <Flex justify="space-between" align="center" wrap gap="small">
           <Typography.Title level={1} style={{ margin: 0 }}>
-            Atonota
+            corecore
           </Typography.Title>
           <ThemeModeSwitch />
         </Flex>
