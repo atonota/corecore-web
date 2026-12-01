@@ -1,3 +1,5 @@
+import { foldCode } from '@/app/locale/code';
+
 import { ApiError } from './errors';
 
 /**
@@ -68,7 +70,7 @@ export function createKeyStore({
     obtain(name) {
       const existing = readEntry(storage.getItem(name));
       if (existing) return existing;
-      const entry = { key: uuid().toLowerCase(), createdAt: now() };
+      const entry = { key: foldCode(uuid()), createdAt: now() };
       storage.setItem(name, JSON.stringify(entry));
       return entry;
     },

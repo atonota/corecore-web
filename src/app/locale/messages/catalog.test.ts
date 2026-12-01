@@ -46,6 +46,13 @@ describe('taşınan Türkçe metinler aynen kalır', () => {
     ['genui.choices.label', {}, 'Öneriler'],
     ['genui.table.rowCount', { count: 3 }, '3 satır'],
     ['genui.table.rowCount', { count: 1 }, '1 satır'],
+    ['demo.idempotency.title', {}, 'Destek kaydı'],
+    ['demo.idempotency.create.title', {}, 'Destek kaydı açın'],
+    ['demo.idempotency.create.action', {}, 'Kayıt aç'],
+    ['demo.idempotency.update.title', {}, 'Destek kaydını düzenleyin'],
+    ['demo.idempotency.update.action', {}, 'Kaydet'],
+    ['demo.idempotency.changeElsewhere.action', {}, 'Başka sekmede değiştir'],
+    ['demo.idempotency.requestCount', { count: 2 }, 'Gönderilen istek: 2'],
   ] as const)('%s', (key, values, text) => {
     expect(translate('tr', key, values)).toBe(text);
   });
@@ -54,6 +61,11 @@ describe('taşınan Türkçe metinler aynen kalır', () => {
     expect(translate('en', 'controls.dropdown.searchLabel')).toBe('Search the menu');
     expect(translate('en', 'controls.switch.status.on')).toBe('On');
     expect(translate('en', 'controls.switch.status.off')).toBe('Off');
+  });
+
+  it('iş anahtarı deneme sayfasının İngilizce karşılığı vardır', () => {
+    expect(translate('en', 'demo.idempotency.create.action')).toBe('Open ticket');
+    expect(translate('en', 'demo.idempotency.requestCount', { count: 2 })).toBe('Requests sent: 2');
   });
 
   it('İngilizce satır sayısı tekil ve çoğulu ayırır', () => {

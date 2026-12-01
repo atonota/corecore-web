@@ -6,6 +6,7 @@ import { Button } from 'antd';
 import { useMemo, useRef, useState } from 'react';
 
 import { ApiError, createIdempotentRunner, createKeyStore, idempotencyKeyName } from '@/api';
+import { LanguageProvider, useMessage } from '@/app/locale';
 
 import { IdempotentAction } from '../idempotent-action';
 import { useLatestRecord } from '../latest-record';
@@ -43,6 +44,7 @@ const respond = () => {
 const team = 'example-site';
 
 function Demo() {
+  const m = useMessage();
   const runner = useMemo(() => createIdempotentRunner({ store: createKeyStore() }), []);
   // Gönderilen istek sayısı. Sayaç düz bir değişkendir; React güncelleme işlevini yeniden çalıştırabilir.
   const sent = useRef(0);
@@ -74,37 +76,39 @@ function Demo() {
   };
 
   return (
-    <ModuleFrame title="Destek kaydı">
-      <Section title="Destek kaydı açın">
+    <ModuleFrame title={m('demo.idempotency.title')}>
+      <Section title={m('demo.idempotency.create.title')}>
         <IdempotentAction
           name={idempotencyKeyName(team, 'support-create', 'new')}
-          label="Kayıt aç"
+          label={m('demo.idempotency.create.action')}
           runner={runner}
           send={create}
         />
       </Section>
-      <Section title="Destek kaydını düzenleyin">
+      <Section title={m('demo.idempotency.update.title')}>
         <p data-testid="ticket-subject">{ticket.subject}</p>
         <IdempotentAction
           name={idempotencyKeyName(team, 'support-update', ticket.name)}
-          label="Kaydet"
+          label={m('demo.idempotency.update.action')}
           runner={runner}
           send={save}
           onDone={accept}
         />
         <Button onClick={() => setServerVersion('2026-11-27 10:00:00.000009')}>
-          Başka sekmede değiştir
+          {m('demo.idempotency.changeElsewhere.action')}
         </Button>
       </Section>
-      <p data-testid="request-count">Gönderilen istek: {requests}</p>
+      <p data-testid="request-count">{m('demo.idempotency.requestCount', { count: requests })}</p>
     </ModuleFrame>
   );
 }
 
 export default function IdempotencyDemoPage() {
   return (
-    <ModuleProvider value={{ tenant: team, user: 'example-user', mode: 'example' }}>
-      <Demo />
-    </ModuleProvider>
+    <LanguageProvider initialLanguage="tr">
+      <ModuleProvider value={{ tenant: team, user: 'example-user', mode: 'example' }}>
+        <Demo />
+      </ModuleProvider>
+    </LanguageProvider>
   );
 }
