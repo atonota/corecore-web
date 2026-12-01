@@ -1,8 +1,11 @@
 import { X } from '@phosphor-icons/react';
-import type { KeyboardEvent, ReactNode, Ref } from 'react';
-import { useId } from 'react';
+import type { KeyboardEvent, ReactNode, Ref, RefObject } from 'react';
+import { useId, useLayoutEffect } from 'react';
 
+import { useReducedMotion } from '../layout/useMedia';
+import { usePresence } from '../layout/usePresence';
 import { t } from '../messages';
+import { shellTokens } from '../tokens';
 import { AssistSample } from './AssistSample';
 
 export const ASSIST_PANEL_ID = 'shell-assist';
@@ -18,7 +21,7 @@ interface AssistPanelProps {
   open: boolean;
   mode: AssistPanelMode;
   onClose: () => void;
-  panelRef: Ref<HTMLDivElement>;
+  panelRef: RefObject<HTMLDivElement>;
   closeRef: Ref<HTMLButtonElement>;
   /**
    * Panel content. The content belongs to the `ai-studio` work; the shell only provides the slot.
@@ -41,6 +44,18 @@ export function AssistPanel({
   children,
 }: AssistPanelProps) {
   const titleId = useId();
+  // On a tablet the panel slides out when it closes (AJA-5235). During the motion it stays drawn,
+  // but it is out of the accessibility tree and takes no input. Other modes hide it at once.
+  const reduced = useReducedMotion();
+  const presence = usePresence(
+    open,
+    mode === 'overlay' && !reduced ? shellTokens.assist.duration : 0,
+  );
+  const closing = !open && presence === 'closing' && mode === 'overlay';
+  // React 18 has no `inert` property. The attribute is set before the browser paints.
+  useLayoutEffect(() => {
+    panelRef.current?.toggleAttribute('inert', closing);
+  }, [closing, panelRef]);
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key !== 'Escape' || e.defaultPrevented) return;
     e.preventDefault();
@@ -55,7 +70,8 @@ export function AssistPanel({
       data-open={open ? 'true' : 'false'}
       data-mode={mode}
       // On wide screens a closed panel takes no space in the grid and is not drawn.
-      hidden={mode !== 'sheet' && !open}
+      hidden={mode !== 'sheet' && !open && !closing}
+      aria-hidden={closing ? true : undefined}
       onKeyDown={onKeyDown}
       {...(mode === 'dock' ? { role: 'complementary' } : { role: 'dialog', 'aria-modal': true })}
     >

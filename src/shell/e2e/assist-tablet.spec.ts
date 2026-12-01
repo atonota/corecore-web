@@ -155,7 +155,7 @@ test.describe('tablette asistan paneli içeriği ezmez (AJA-4341)', () => {
         .getAnimations()
         .filter((a) => a instanceof CSSTransition && a.transitionProperty === 'translate');
       return {
-        hidden: el.hidden,
+        hidden: el.hasAttribute('hidden'),
         inert: el.hasAttribute('inert'),
         ariaHidden: el.getAttribute('aria-hidden'),
         moving: moving.length,
@@ -186,7 +186,7 @@ test.describe('tablette asistan paneli içeriği ezmez (AJA-4341)', () => {
     await expect(panel).toBeVisible();
     expect(await panel.evaluate((el) => el.getAnimations().length)).toBe(0);
     await page.keyboard.press('Escape');
-    expect(await panel.evaluate((el) => el.hidden)).toBe(true);
+    expect(await panel.evaluate((el) => el.hasAttribute('hidden'))).toBe(true);
     await expect(trigger).toBeFocused();
   });
 

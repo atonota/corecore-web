@@ -143,8 +143,15 @@ export const shellTokens = {
      */
     contentMin: 600,
   },
-  /** Assist panel width on wide screens. It is 26rem in the approved draft (AJA-880). */
-  assist: { width: 416 },
+  /**
+   * Assist panel width on wide screens. It is 26rem in the approved draft (AJA-880).
+   * On a tablet the panel slides over the page. Opening and closing use the rail motion (AJA-5235).
+   */
+  assist: {
+    width: 416,
+    duration: num(railMotion, /(\d+)\s*ms/, 'sidebar.railToggle.motion'),
+    easing: str(railMotion, /(cubic-bezier\([^)]*\))/, 'sidebar.railToggle.motion'),
+  },
   /** Approved workspace model, section 6: minimum 14 px, body 16 px. */
   typography: { ...config.typography, min: 14, default: 16 },
   primary: config.primary.color,
@@ -197,6 +204,8 @@ export function shellCssVars(): Record<`--${string}`, string> {
     '--shell-ring-dur': `${t.motion.ring}ms`,
     '--shell-help-w': `${t.help.width}px`,
     '--shell-assist-w': `${t.assist.width}px`,
+    '--shell-assist-dur': `${t.assist.duration}ms`,
+    '--shell-assist-ease': t.assist.easing,
   };
 }
 
