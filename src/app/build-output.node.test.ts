@@ -7,6 +7,7 @@ import { gzipSync } from 'node:zlib';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { computeBuildMetrics, readBuildSizes } from '../../scripts/size-budget.mjs';
 import { E2E_ENV } from '../../vite/e2e-env.ts';
 import { DEFAULT_KEYCLOAK_URL } from '../api/config';
 
@@ -229,6 +230,20 @@ describe('üretim derlemesi (vite build)', () => {
     };
     for (const name of names) walk(name, []);
     expect(cycles).toEqual([]);
+  });
+
+  it('the complete production build stays within both gzip totals', () => {
+    const { limits } = JSON.parse(
+      readFileSync(join(process.cwd(), 'scripts', 'size-budget.json'), 'utf8'),
+    );
+    const manifest = JSON.parse(readFileSync(join(outDir, '.vite', 'manifest.json'), 'utf8'));
+    const { total } = computeBuildMetrics(manifest, readBuildSizes(outDir));
+    expect
+      .soft(total.js.gzipBytes, 'Total JS gzip bytes')
+      .toBeLessThanOrEqual(limits.totalJsGzipBytes);
+    expect
+      .soft(total.all.gzipBytes, 'Total gzip bytes')
+      .toBeLessThanOrEqual(limits.totalAllGzipBytes);
   });
 
   it('every JS chunk stays within the single-chunk size limit (scripts/size-budget.json)', () => {

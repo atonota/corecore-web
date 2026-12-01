@@ -7,7 +7,7 @@
  *
  * Tek kaynak: `design/source/control-size-config.json`.
  */
-import controlSizeConfig from '@design-source/control-size-config.json';
+import { designSource as controlSizeConfig } from '@/design/source';
 import { theme as antdTheme, type ThemeConfig } from 'antd';
 import type { CSSProperties } from 'react';
 import { radiusGlobalTokens, withRadius } from '@/design/radius';
