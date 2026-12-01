@@ -13,6 +13,8 @@ export interface FocusSnapshot {
   selection: [number, number, Direction] | null;
 }
 
+const FOCUSABLE = 'input, textarea, button, [tabindex]';
+
 type TextControl = HTMLInputElement | HTMLTextAreaElement;
 type Direction = 'forward' | 'backward' | 'none';
 
@@ -47,10 +49,10 @@ export function restoreFocus(root: HTMLElement, snap: FocusSnapshot | null): boo
   if (!snap?.key || snap.element.isConnected) return false;
   const key = CSS.escape(snap.key);
   const named = root.querySelector<HTMLElement>(`[${FOCUS_KEY_ATTR}="${key}"]`);
-  const target = named?.matches('input, textarea, button, a[href], [tabindex]')
+  // A link counts only when it carries the key itself. Inside a wrapper the input wins (AJA-5204).
+  const target = named?.matches(`${FOCUSABLE}, a[href]`)
     ? named
-    : (named?.querySelector<HTMLElement>('input, textarea, button, a[href], [tabindex]') ??
-      root.querySelector<HTMLElement>(`#${key}`));
+    : (named?.querySelector<HTMLElement>(FOCUSABLE) ?? root.querySelector<HTMLElement>(`#${key}`));
   if (!target) return false;
   target.focus({ preventScroll: true });
   if (snap.selection) {
