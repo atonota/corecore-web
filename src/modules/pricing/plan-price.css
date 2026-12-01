@@ -19,6 +19,7 @@
 /* Text wraps only between words. Only strings longer than a line break inside (no `anywhere`). */
 .plan-price-name,
 .plan-price-line,
+.plan-price-amount,
 .plan-price-tax,
 .plan-price-step {
   overflow-wrap: break-word;
@@ -38,9 +39,11 @@
 }
 
 .plan-price-amount {
+  /* A flex item. Without this it cannot be narrower than its longest string, so a long amount
+     would leave the card. A short amount still stays on one line (ProPR P2). */
+  min-inline-size: 0;
   font-size: var(--font-h2);
   font-weight: var(--font-weight-lg);
-  white-space: nowrap;
 }
 
 .plan-price-unit,
