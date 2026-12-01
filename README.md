@@ -1,3 +1,3 @@
 # atonota-web
 
-Atonota platformunun ayrı arayüzü. Ayrıntılar [AGENTS.md](AGENTS.md) dosyasındadır.
+corecore uygulamasının ayrı arayüzü. Ayrıntılar [AGENTS.md](AGENTS.md) dosyasındadır.
