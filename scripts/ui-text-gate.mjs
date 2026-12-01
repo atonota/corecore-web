@@ -182,12 +182,16 @@ function allowComments(sf) {
       const ok = full && full[2].trim().length >= ALLOW_MIN_REASON;
       const position = previousEnd + range.pos;
       const { line } = sf.getLineAndCharacterOfPosition(position);
-      const endLine = sf.getLineAndCharacterOfPosition(previousEnd + range.end).line;
+      const end = previousEnd + range.end;
+      const endLine = sf.getLineAndCharacterOfPosition(end).line;
       const prefix = source.slice(sf.getPositionOfLineAndCharacter(line, 0), position);
-      const alone = /^\s*\{?\s*$/.test(prefix);
+      const suffix = source.slice(end).split(/[\r\n\u2028\u2029]/, 1)[0];
+      const codeBefore = !/^\s*\{?\s*$/.test(prefix);
+      const codeAfter = (prefix.trim() === '{' ? suffix.replace(/^\s*\}/, '') : suffix).trim();
+      const targetLine = codeAfter ? endLine : codeBefore ? line : endLine + 1;
       comments.push({
         line: line + 1,
-        target: alone ? endLine + 2 : line + 1,
+        target: targetLine + 1,
         problem: ok
           ? null
           : `izin yorumu sahip=<iş> ve neden=<en az ${ALLOW_MIN_REASON} karakter> ister`,

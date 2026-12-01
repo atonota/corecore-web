@@ -478,6 +478,19 @@ describe('gömülü metin kapısı', () => {
     ]);
   });
 
+  it.each([' ', '\n   '])('izin yorumu bittiği satırdaki kodu geçirir (%j)', (gap) => {
+    const hits = findEmbeddedText(
+      [
+        `/* ui-text-gate: allow sahip=test neden=Bu örnek test verisidir${gap}*/ const a = <p>Örnek</p>;`,
+        'const b = <p>Kaydet</p>;',
+      ].join('\n'),
+      'src/x/A.tsx',
+    );
+    expect(hits).toEqual([
+      { file: 'src/x/A.tsx', line: gap.includes('\n') ? 3 : 2, text: 'Kaydet' },
+    ]);
+  });
+
   it('sahibi ya da nedeni eksik izin yorumu metni geçirmez ve hata sayılır', () => {
     const hits = findEmbeddedText(
       [
