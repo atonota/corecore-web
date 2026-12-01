@@ -3,9 +3,9 @@ import { textMatches } from '@/app/locale/text';
 import type { DropdownItem } from './Dropdown';
 
 /**
- * Arama metnine uyan öğeleri gruplar. Harf karşılaştırması kullanıcının diliyle yapılır (IC-13, GILT 10).
- * Dil verilmezse yedek dil `en-GB` kullanılır.
- * Örnek: Türkçede "IRMAK" araması "ırmak" ile eşleşir.
+ * Groups the items that match the search text. Letters are compared in the user's language (IC-13, GILT 10).
+ * If no language is given, the fallback language `en-GB` is used.
+ * Example: in Turkish, the search "IRMAK" matches "irmak" spelt with a dotless i (U+0131).
  */
 export function groupDropdownItems(
   items: readonly DropdownItem[],

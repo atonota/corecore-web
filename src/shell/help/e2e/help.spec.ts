@@ -541,6 +541,7 @@ test.describe('AJA-2947: ProPR bulguları', () => {
   });
 
   // Bulgu 5. Beklenen: geniş ekranda kulakçık yapay zekâ panelinin üstüne binmez.
+  // Panel yan sütunsa kulakçık panelin solundadır. Panel iletişim kutusuysa kulakçık gizlidir.
   test('kulakçık açık yapay zekâ panelinin üstüne binmez', async ({ page }) => {
     await openRecord(page);
     const wide = (await page.locator('.shell').getAttribute('data-layout')) === 'wide';
@@ -549,6 +550,15 @@ test.describe('AJA-2947: ProPR bulguları', () => {
     const assist = page.locator('.shell-assist');
     await expect(assist).toBeVisible();
     await motionDone(page);
+    // Tablette panel sayfanın üstüne iletişim kutusu olarak açılır (AJA-4341).
+    // Sayfanın geri kalanı etkileşim almaz. Kulakçık da gizlenir ve panelin üstüne binmez.
+    if ((await assist.getAttribute('data-mode')) === 'overlay') {
+      await expect(tab(page)).toBeHidden();
+      await page.getByRole('button', { name: 'Asistanı kapat' }).click();
+      await expect(assist).toBeHidden();
+      await expect(tab(page)).toBeVisible();
+      return;
+    }
     const a = await assist.boundingBox();
     const b = await tab(page).boundingBox();
     if (!a || !b) throw new Error('panel ya da kulakçık görünmüyor');
