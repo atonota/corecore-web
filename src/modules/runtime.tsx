@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from 'react';
 import type {
   AiConnectionListing,
+  ApiClient,
   ConnectionCheck,
   ConnectionInput,
   CustomerRequest,
@@ -86,6 +87,11 @@ export interface ModuleClient {
    * it downloads only when the "AI providers" page calls it.
    */
   aiProviders?: () => Promise<AiProviderClient>;
+  /**
+   * Request path of the record form (G-97). Settings pages draw the form from the type's schema with `RecordView`.
+   * The request goes through the session's shared API client. The server checks permission on every request.
+   */
+  records?: Pick<ApiClient, 'frappeDocument'>;
   /**
    * Loads the reseller client (G-169, G-170). The client code is not in the initial load;
    * it downloads only when the "Customers" page calls it.

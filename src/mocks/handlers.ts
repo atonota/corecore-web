@@ -4,6 +4,7 @@
 import { http, HttpResponse, matchRequestUrl, type JsonBodyType } from 'msw';
 
 import { TOOL_RESULT_PREFIX } from '@/api/ai-protocol';
+import { resetSettingsState, settingsHandlers } from './settings';
 import { resetUserAdminState, userAdminHandlers } from './user-admin';
 import { GROUP_SUMMARY_PATH } from '@/api/group-summary';
 import { adminHandlers, resetAdminMockState } from './admin';
@@ -266,6 +267,7 @@ export function resetMockState(): void {
   mockState.customerRequests = [];
   resetAdminMockState();
   resetUserAdminState();
+  resetSettingsState();
   resetDataTransferState();
   connectionSecrets.clear();
   gatewayCalls.save = [];
@@ -747,6 +749,14 @@ export const handlers = [
   ...dataTransferHandlers(guard, message, frappeError),
   // G-98 user management. Comes before the generic record endpoints.
   ...userAdminHandlers(guard, message, frappeError, listRows),
+  // G-97 ayar sayfaları (`./settings.ts`). Genel şema ve kayıt uçlarından önce gelir.
+  ...settingsHandlers(
+    guard,
+    message,
+    frappeError,
+    (body) => HttpResponse.json(body),
+    () => mockState.readableDocTypes,
+  ),
   // Communication list (AJA-812, G-63). Comes before the generic schema endpoint, which rejects
   // other types.
   http.get('*/api/method/platform_core.api.meta.get_doctype', ({ request }) => {
