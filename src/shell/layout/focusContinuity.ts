@@ -35,7 +35,8 @@ export function snapshotFocus(el: Element | null): FocusSnapshot | null {
 
 /**
  * Restores focus from a snapshot whose element was removed.
- * Returns `true` if an element with the same key was found and focused.
+ * Returns `true` only if an element with the same key really took focus.
+ * A disabled element does not take focus. The caller then tries its own target.
  */
 export function restoreFocus(root: HTMLElement, snap: FocusSnapshot | null): boolean {
   if (!snap?.key || snap.element.isConnected) return false;
@@ -54,5 +55,6 @@ export function restoreFocus(root: HTMLElement, snap: FocusSnapshot | null): boo
       // The new element has no selection range. Focus alone is restored.
     }
   }
-  return true;
+  // A disabled element does not take focus. The result tells the caller the truth (AJA-5166).
+  return document.activeElement === target;
 }

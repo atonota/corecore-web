@@ -623,11 +623,13 @@ export function AppShell({ children, assistant }: AppShellProps) {
         lastFocus.current = snapshotFocus(document.activeElement);
       else if (e.type === 'focusin') lastFocus.current = null;
     };
-    shell.addEventListener('focusin', track);
+    // Focus is tracked on the document. A window outside the shell then clears the old record,
+    // so a layout switch does not pull focus out of that window (AJA-5166).
+    document.addEventListener('focusin', track);
     // The selection range changes without a focus event. The last range is kept for rule 6.
     document.addEventListener('selectionchange', track);
     return () => {
-      shell.removeEventListener('focusin', track);
+      document.removeEventListener('focusin', track);
       document.removeEventListener('selectionchange', track);
     };
   }, []);
