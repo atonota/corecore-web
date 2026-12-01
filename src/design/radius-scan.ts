@@ -257,14 +257,19 @@ function isAllowedPxText(text: string): boolean {
 /** Birimli sayı. Bir adın içindeki sayı sayılmaz. Örnek: `--r-2xl` içindeki `2xl` birimli sayı değildir. */
 const UNIT_NUMBER = /(?<![A-Za-z_][\w-]*)(\d*\.?\d+(?:e[+-]?\d+)?)([a-z%]+)/gi;
 const HOLE_BESIDE_DIGIT = new RegExp(`[\\d.]${HOLE}|${HOLE}[\\d.]`);
+/** Yer tutucuya bitişik birim. Bir adın içindeki yer tutucu sayı değildir. Örnek: `var(--HOLE-radius)`. */
+const HOLE_UNIT = new RegExp(`(?<![A-Za-z_][\\w-]*|--[\\w-]*)${HOLE}([a-z%]+)`, 'gi');
 
 /**
  * Yer tutucuya değen değeri denetler. Değerin büyüklüğü bilinmez, sabit kısmı denetlenir.
  * Birimli her sabit sayı `px` olmalı ve basamaktan gelmelidir. Örnek: `calc(HOLEpx + 1em)` izinsizdir.
  * Yer tutucuya bitişik rakam izinsizdir, çünkü sayının büyüklüğü bilinmez. Örnek: `HOLE0px`.
+ * Yer tutucuya bitişik birim yalnız `px` olabilir. Başka birimde bilinmeyen sayı basamakla denetlenemez.
+ * Örnek: `HOLEpx` geçer. `HOLErem`, `HOLEem` ve `HOLE%` izinsizdir.
  */
 function isAllowedHolePart(part: string): boolean {
   if (HOLE_BESIDE_DIGIT.test(part)) return false;
+  if ([...part.matchAll(HOLE_UNIT)].some((m) => !/^px$/i.test(m[1] ?? ''))) return false;
   return [...part.matchAll(UNIT_NUMBER)].every((m) => /^px$/i.test(m[2] ?? '') && isLadderRadius(Number(m[1])));
 }
 

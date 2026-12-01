@@ -361,6 +361,28 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
     '`calc(${size}px + 1em)`',
     '`${size}0px`',
     "(a + b) + 'px 2vw'",
+    // Yer tutucuya bitişik birim yalnız `px` olabilir. Bilinmeyen sayının başka birimi basamakla denetlenemez.
+    "size + 'rem'",
+    '`${size}rem`',
+    "size + 'em'",
+    '`${size}%`',
+    "size + '%'",
+    "size + 'vw'",
+    '`${size}vh`',
+    '`${size}ch`',
+    '`${size}pt`',
+    '`${size}rem 5px`',
+    '`5px ${size}rem`',
+    "size + 'REM'",
+    "size + 'Rem'",
+    '`${a}${b}rem`',
+    "(a ? size : other) + 'rem'",
+    '`calc(${size}rem + 5px)`',
+    '`calc(5px + ${size}em)`',
+    '`-${size}rem`',
+    "size + 'pxx'",
+    "size + ('r' + 'em')",
+    '`${size}${a ? "px" : "rem"}`',
   ])('`%s` yazımındaki izinsiz yaprak denetimden kaçmaz', (value) => {
     expect(inlineRadiusViolations(`const s = { borderRadius: ${value} };`, 'a.ts')).toEqual([`borderRadius: ${value}`]);
   });
@@ -412,6 +434,11 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
       '`${size}px ${a ? 5 : 9}px`',
       '`calc(${height}px / 2)`',
       '`${size}px var(--r-menu)`',
+      "size + 'Px'",
+      '`${size}PX`',
+      'height / 2',
+      '`var(--${name}-radius)`',
+      '`${size}${a ? "px" : "PX"}`',
     ]) {
       expect(inlineRadiusViolations(`const s = { borderRadius: ${value} };`, 'a.ts')).toEqual([]);
     }
@@ -426,6 +453,9 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
     expect(scan(`'10% ' + (${many})`)).toBe(1);
     expect(scan(`\`\${${many}}px 5px\``)).toBe(0);
     expect(scan(`(${many}) + 'px'`)).toBe(0);
+    expect(scan(`(${many}) + 'rem'`)).toBe(1);
+    expect(scan(`\`\${${many}}rem 5px\``)).toBe(1);
+    expect(scan(`\`\${${many}}%\``)).toBe(1);
   });
 
   it('kapanmayan parantez ve yer tutucu işareti sabit değeri gizlemez', () => {
