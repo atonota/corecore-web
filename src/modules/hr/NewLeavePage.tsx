@@ -123,7 +123,7 @@ export default function NewLeavePage() {
 
   const getContext = env?.client?.getLeaveRequestContext;
   const loadContext = useCallback(
-    async (signal: AbortSignal) => validateNewRecordContext(await getContext?.({ signal })),
+    async (signal: AbortSignal) => validateNewRecordContext(await getContext?.({}, { signal })),
     [getContext],
   );
   const contextRead = useRead<NewRecordContext>(getContext ? loadContext : null, 'context');
@@ -148,6 +148,27 @@ export default function NewLeavePage() {
   const [send, setSend] = useState<Send>({ status: 'idle' });
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
+
+  // The balance belongs to one leave type. The user's choice asks the server for that type again.
+  // The read key carries the type, so the previous type's balance is not shown while loading.
+  const pickedType = typeTouched ? leaveType : undefined;
+  const loadBalance = useCallback(
+    async (signal: AbortSignal) =>
+      validateNewRecordContext(
+        await getContext?.(pickedType ? { leave_type: pickedType } : {}, { signal }),
+      ),
+    [getContext, pickedType],
+  );
+  const balanceRead = useRead<NewRecordContext>(
+    getContext && pickedType ? loadBalance : null,
+    `balance:${pickedType ?? ''}`,
+  );
+  const balanceStatus = pickedType ? balanceRead.state.status : contextRead.state.status;
+  const balanceContext = !pickedType
+    ? context
+    : balanceRead.state.status === 'ready'
+      ? balanceRead.state.data
+      : undefined;
 
   // The server may pick the only allocated type. The user's own choice wins.
   const chosenType = typeTouched ? leaveType : (leaveType ?? context?.leave_type ?? undefined);
@@ -175,7 +196,7 @@ export default function NewLeavePage() {
     return found;
   }
 
-  async function submit(event: FormEvent) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (send.status === 'pending' || send.status === 'done') return;
     const found = validate();
@@ -195,6 +216,10 @@ export default function NewLeavePage() {
     if (!create || !employee || !chosenType) return;
     const controller = new AbortController();
     request.current = controller;
+    // The fields lock while the request runs. Focus moves to the submit button, so it is not lost.
+    if (document.activeElement?.matches('input, textarea')) {
+      event.currentTarget.querySelector<HTMLElement>('button[type="submit"]')?.focus();
+    }
     setSend({ status: 'pending' });
     try {
       const data = object(
@@ -228,15 +253,19 @@ export default function NewLeavePage() {
   const note = (
     field: 'employee_name' | 'leave_balance' | 'leave_type',
     value: unknown,
+    from: NewRecordContext | undefined = context,
+    status: string = contextRead.state.status,
   ): string => {
-    const source = context?.sources[field];
+    const source = from?.sources[field];
     if (value != null && source) return prefillSourceNote(source, locale) ?? copy.sourceMissing;
-    return contextRead.state.status === 'loading' ? copy.loading : copy.sourceMissing;
+    return status === 'loading' ? copy.loading : copy.sourceMissing;
   };
 
-  const balance = formatLeaveBalance(context?.leave_balance, locale);
+  const balance = formatLeaveBalance(balanceContext?.leave_balance, locale);
   const sending = send.status === 'pending';
   const done = send.status === 'done';
+  // Sent values must match the screen. The fields stay locked during and after sending.
+  const locked = sending || done;
   const err = (id: string) => `${id}-error`;
   const src = (id: string) => `${id}-source`;
   const errorCount = Object.values(errors).filter(Boolean).length;
@@ -257,6 +286,9 @@ export default function NewLeavePage() {
         )}
         {typesRead.state.status === 'error' && (
           <Alert type="error" message={copy[typesRead.state.error]} />
+        )}
+        {pickedType && balanceRead.state.status === 'error' && (
+          <Alert type="error" message={copy[balanceRead.state.error]} />
         )}
 
         <section className="leave-section" aria-labelledby={ids.person}>
@@ -283,7 +315,12 @@ export default function NewLeavePage() {
               htmlFor={ids.balance}
               labelId={`${ids.balance}-label`}
               errorId={err(ids.balance)}
-              note={note('leave_balance', context?.leave_balance)}
+              note={note(
+                'leave_balance',
+                balanceContext?.leave_balance,
+                balanceContext,
+                balanceStatus,
+              )}
               noteId={src(ids.balance)}
             >
               <Input
@@ -315,7 +352,7 @@ export default function NewLeavePage() {
                 placeholder={copy.chooseType}
                 options={typeOptions}
                 value={chosenType ?? null}
-                disabled={done}
+                disabled={locked}
                 loading={typesRead.state.status === 'loading'}
                 aria-invalid={errors.leave_type ? 'true' : undefined}
                 aria-describedby={describedBy(errors.leave_type && err(ids.type), src(ids.type))}
@@ -340,7 +377,7 @@ export default function NewLeavePage() {
                 type="date"
                 className="leave-control"
                 value={fromDate}
-                disabled={done}
+                disabled={locked}
                 aria-required="true"
                 aria-invalid={errors.from_date ? 'true' : undefined}
                 aria-describedby={describedBy(errors.from_date && err(ids.from), src(ids.from))}
@@ -365,7 +402,7 @@ export default function NewLeavePage() {
                 className="leave-control"
                 value={toDate}
                 min={fromDate || undefined}
-                disabled={done}
+                disabled={locked}
                 aria-required="true"
                 aria-invalid={errors.to_date ? 'true' : undefined}
                 aria-describedby={describedBy(errors.to_date && err(ids.to), src(ids.to))}
@@ -390,7 +427,7 @@ export default function NewLeavePage() {
                 value={description}
                 maxLength={DESCRIPTION_MAX}
                 autoSize={{ minRows: 3 }}
-                disabled={done}
+                disabled={locked}
                 aria-describedby={describedBy(`${ids.desc}-hint`, src(ids.desc))}
                 onChange={(e) => setDescription(e.target.value)}
               />

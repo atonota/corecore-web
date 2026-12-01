@@ -35,7 +35,11 @@ export interface ModuleClient {
   ) => Promise<unknown>;
   getLeaveApplication?: (name: string, options: RequestOptions) => Promise<unknown>;
   /** Defaults for a new leave request: the signed-in employee, name and balance with their sources. */
-  getLeaveRequestContext?: (options: RequestOptions) => Promise<unknown>;
+  getLeaveRequestContext?: (
+    /** `leave_type` asks for the balance of that leave type. Without it the server picks the type. */
+    query: { leave_type?: string },
+    options: RequestOptions,
+  ) => Promise<unknown>;
   /** Leave type names the user can choose. */
   listLeaveTypes?: (options: RequestOptions) => Promise<string[]>;
   /** Creates a leave request. The server checks permission and dates. */

@@ -107,6 +107,8 @@ test('form klavyeyle doldurulur ve gönderilir', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(type).toHaveAttribute('aria-expanded', 'false');
   await expect(typeBox(page).locator('.ant-select-selector')).toHaveText('Örnek Mazeret İzni');
+  // The balance follows the chosen leave type.
+  await expect(page.getByLabel('Kalan yıllık izin')).toHaveValue('3 gün');
   await page.getByLabel('Başlangıç tarihi').fill('2026-12-10');
   await page.getByLabel('Bitiş tarihi').fill('2026-12-11');
   await page.getByLabel('Açıklama').fill('Aile işi.');
@@ -125,6 +127,7 @@ test('form fare ya da dokunmayla doldurulur ve gönderilir', async ({ page }) =>
     popup(page).locator('.ant-select-item-option', { hasText: 'Örnek Yıllık İzin' }),
   );
   await expect(typeBox(page).locator('.ant-select-selector')).toHaveText('Örnek Yıllık İzin');
+  await expect(page.getByLabel('Kalan yıllık izin')).toHaveValue('14 gün');
   await page.getByLabel('Başlangıç tarihi').fill('2026-12-14');
   await page.getByLabel('Bitiş tarihi').fill('2026-12-15');
   await press(page, page.getByRole('button', { name: 'Talebi gönder', exact: true }));

@@ -293,6 +293,12 @@ export const sampleLeaveRequestContext = {
   },
 } as const;
 
+/** Balance of each leave type. The form asks again when the user picks a type. */
+export const sampleLeaveBalances: Readonly<Record<string, number>> = {
+  'Örnek Mazeret İzni': 3,
+  'Örnek Yıllık İzin': 14,
+};
+
 /** Leave types the form lists. */
 export const sampleLeaveTypes: readonly string[] = ['Örnek Mazeret İzni', 'Örnek Yıllık İzin'];
 

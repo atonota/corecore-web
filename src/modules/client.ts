@@ -101,10 +101,11 @@ export function createModuleClient(api: ApiClient): ModuleClient {
         options,
       ),
     getLeaveApplication: (name, options) => api.getLeaveApplication(name, options),
-    getLeaveRequestContext: (options) =>
+    getLeaveRequestContext: (query, options) =>
       documentData(api, {
         method: 'GET',
         path: '/api/method/hrms_tr.api.get_leave_request_context',
+        ...(query.leave_type ? { query: { leave_type: query.leave_type } } : {}),
         signal: options.signal,
       }),
     listLeaveTypes: async (options) => {

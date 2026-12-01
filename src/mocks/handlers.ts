@@ -37,6 +37,7 @@ import {
   sampleRecentChanges,
   SAMPLE_CSRF_TOKEN,
   SAMPLE_DOCTYPE_ETAG,
+  sampleLeaveBalances,
   sampleLeaveRequestContext,
   sampleLeaveTypes,
   SAMPLE_USER,
@@ -1025,7 +1026,22 @@ export const handlers = [
 
   // New leave request form (AJA-4346): defaults, leave types and creation.
   http.get('*/api/method/hrms_tr.api.get_leave_request_context', ({ request }) => {
-    return guard(request, { write: false }) ?? message(sampleLeaveRequestContext);
+    const denied = guard(request, { write: false });
+    if (denied) return denied;
+    // An explicit type is resolved by name. An unknown type has no balance.
+    const type = new URL(request.url).searchParams.get('leave_type');
+    if (!type) return message(sampleLeaveRequestContext);
+    const balance = sampleLeaveBalances[type] ?? null;
+    return message({
+      ...sampleLeaveRequestContext,
+      leave_type: balance === null ? null : type,
+      leave_balance: balance,
+      sources: {
+        ...sampleLeaveRequestContext.sources,
+        leave_type: balance === null ? null : 'Leave Type',
+        leave_balance: balance === null ? null : 'Leave Ledger Entry',
+      },
+    });
   }),
   http.get('*/api/v2/document/Leave%20Type', ({ request }) => {
     const denied = guard(request, { write: false });

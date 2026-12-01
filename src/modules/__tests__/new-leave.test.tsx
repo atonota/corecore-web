@@ -155,6 +155,76 @@ describe('Yeni izin talebi formu', () => {
     expect(await screen.findByText(/Talebiniz gönderildi\. Kayıt: ORNEK-IZIN-0100/)).toBeVisible();
   });
 
+  it('izin türü değişince kalan izin seçilen türe göre yeniden alınır', async () => {
+    const user = userEvent.setup();
+    let answer = (_value: unknown): void => undefined;
+    const getLeaveRequestContext = vi.fn((query: { leave_type?: string }) =>
+      query.leave_type
+        ? new Promise<unknown>((resolve) => {
+            answer = resolve;
+          })
+        : Promise.resolve(context),
+    );
+    mount(<NewLeavePage />, client({ getLeaveRequestContext }));
+    const balance = screen.getByLabelText('Kalan yıllık izin');
+    await waitFor(() => expect(balance).toHaveValue('14 gün'));
+    await user.click(screen.getByRole('combobox', { name: 'İzin türü' }));
+    await user.click(await screen.findByTitle('Örnek Mazeret İzni'));
+    await waitFor(() =>
+      expect(getLeaveRequestContext).toHaveBeenLastCalledWith(
+        { leave_type: 'Örnek Mazeret İzni' },
+        expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      ),
+    );
+    // Yanıt gelene kadar önceki türün değeri görünmez. Kişi adı yerinde kalır.
+    expect(balance).toHaveValue('—');
+    expect(balance).toHaveAccessibleDescription('Kayıtlar yükleniyor.');
+    expect(screen.getByDisplayValue('Örnek Kişi 1')).toBeVisible();
+    answer({
+      message: {
+        ...context.message,
+        leave_type: 'Örnek Mazeret İzni',
+        leave_balance: 3,
+        sources: { ...context.message.sources, leave_type: 'Leave Type' },
+      },
+    });
+    await waitFor(() => expect(balance).toHaveValue('3 gün'));
+    expect(balance).toHaveAccessibleDescription('İzin kayıtlarından hesaplandı.');
+  });
+
+  it('gönderim sürerken alanlar kilitlenir, hata gelince yeniden açılır', async () => {
+    const user = userEvent.setup();
+    let fail = (_reason: unknown): void => undefined;
+    const createLeaveApplication = vi.fn(
+      () =>
+        new Promise<unknown>((_, reject) => {
+          fail = reject;
+        }),
+    );
+    mount(<NewLeavePage />, client({ createLeaveApplication }));
+    await screen.findByDisplayValue('Örnek Kişi 1');
+    const type = screen.getByRole('combobox', { name: 'İzin türü' });
+    await user.click(type);
+    await user.click(await screen.findByTitle('Örnek Mazeret İzni'));
+    const start = screen.getByLabelText('Başlangıç tarihi');
+    const end = screen.getByLabelText('Bitiş tarihi');
+    const description = screen.getByLabelText('Açıklama');
+    const send = screen.getByRole('button', { name: 'Talebi gönder' });
+    fireEvent.change(start, { target: { value: '2026-12-10' } });
+    fireEvent.change(end, { target: { value: '2026-12-11' } });
+    // Enter tuşu tarih alanındayken formu gönderir. Alan kilitlenince odak düğmeye geçer.
+    end.focus();
+    fireEvent.submit(end);
+    await waitFor(() => expect(createLeaveApplication).toHaveBeenCalledTimes(1));
+    for (const field of [type, start, end, description]) expect(field).toBeDisabled();
+    expect(send).toHaveFocus();
+    fail(new Error('network'));
+    await waitFor(() => expect(start).toBeEnabled());
+    for (const field of [type, end, description]) expect(field).toBeEnabled();
+    expect(screen.getByRole('alert')).toBeVisible();
+    expect(start).toHaveValue('2026-12-10');
+  });
+
   it('kişi kaydı yoksa form gönderilmez ve nedeni yazar', async () => {
     const api = client({
       getLeaveRequestContext: vi.fn().mockResolvedValue({
