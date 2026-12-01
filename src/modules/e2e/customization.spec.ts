@@ -1,6 +1,6 @@
-// G-97 parça 2 (AJA-2492): "Özelleştirme" sayfası. Test koddan önce yazıldı.
+// G-97 parça 2 (AJA-2492, AJA-2534): "Özelleştirme" sayfası. Test koddan önce yazıldı.
 // Kiracı yöneticisi alan ekler, alanı yeniden adlandırır ya da gizler ve kenar menüsünü düzenler.
-// Formları kayıt katmanı (`src/views/record`) türün tanımından çizer.
+// Ad, gizlilik ve menü değişikliği sunucu uçlarından geçer (AJA-2516 kararı).
 // Sahte sunucu `src/mocks/customization.ts` dosyasındadır.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '../../../tests/setup/playwright-fixtures';
@@ -104,16 +104,88 @@ test('yönetici alanı klavyeyle gizler ve yeniden gösterir (kabul ölçütü 2
   await expect(fieldRow(page, 'Açıklama').getByText('Gizli', { exact: true })).toHaveCount(0);
 });
 
-test('yönetici kenar menüsünü düzenler (kabul ölçütü 4)', async ({ page }) => {
+test('menü formunda yalnız gizlilik ve sıra görünür (AJA-2534 kabul ölçütü 3)', async ({
+  page,
+}) => {
   await page.goto(PATH);
   const menu = page.getByRole('list', { name: 'Çalışma alanları' });
   const row = menu.getByRole('listitem').filter({ hasText: 'İnsan kaynakları' });
   await row.getByRole('button', { name: 'Düzenle' }).click();
-  await page.getByLabel(/^Başlık/).fill('Personel');
-  await page.getByRole('button', { name: 'Menüyü kaydet' }).click();
+  const form = page.getByRole('region', { name: 'İnsan kaynakları' });
+  await expect(form.getByRole('textbox')).toHaveCount(1);
+  await expect(form.getByLabel('Sıra', { exact: true })).toBeVisible();
+  await expect(form.getByRole('checkbox')).toHaveCount(1);
+  await expect(form.getByLabel(/^Başlık/)).toHaveCount(0);
+  await form.getByRole('checkbox', { name: 'Menüde gizle' }).check();
+  await form.getByLabel('Sıra', { exact: true }).fill('5');
+  await form.getByRole('button', { name: 'Menüyü kaydet' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Menü kaydedildi.' })).toBeVisible();
-  await expect(menu.getByRole('listitem').filter({ hasText: 'Personel' })).toBeVisible();
+  const saved = menu.getByRole('listitem').filter({ hasText: 'İnsan kaynakları' });
+  await expect(saved.getByText('Gizli', { exact: true })).toBeVisible();
   await expectNoPageOverflow(page);
+});
+
+test('operatörün sayfası düzenlenmez', async ({ page }) => {
+  await page.goto(PATH);
+  const row = page
+    .getByRole('list', { name: 'Çalışma alanları' })
+    .getByRole('listitem')
+    .filter({ hasText: 'Depo raporları' });
+  await expect(row.getByText('Bu sayfayı yalnız operatör değiştirir.')).toBeVisible();
+  await expect(row.getByRole('button')).toHaveCount(0);
+});
+
+test('sunucunun 403 yanıtı anlaşılır hata olur (AJA-2534 kabul ölçütü 2)', async ({ page }) => {
+  await page.addInitScript(([key, value]) => sessionStorage.setItem(key, value), [
+    MOCK_SCENARIO_KEY,
+    'ozellestirme-gelistirici-kipi',
+  ] as const);
+  await page.goto(PATH);
+  const row = page
+    .getByRole('list', { name: 'Çalışma alanları' })
+    .getByRole('listitem')
+    .filter({ hasText: 'İnsan kaynakları' });
+  await row.getByRole('button', { name: 'Düzenle' }).click();
+  await page.getByRole('checkbox', { name: 'Menüde gizle' }).check();
+  await page.getByRole('button', { name: 'Menüyü kaydet' }).click();
+  await expect(page.getByRole('alert')).toContainText(
+    'Sunucu bu değişikliği kabul etmedi. Bu ayarı değiştirme izniniz yok.',
+  );
+});
+
+test('gizleme notu ekranda okunur (AJA-2534 kabul ölçütü 4)', async ({ page }) => {
+  await page.goto(PATH);
+  const note = page.getByText(
+    'Gizlemek bir güvenlik ayarı değildir. Gizli alan sunucuda yine okunur.',
+  );
+  await expect(note).toBeVisible();
+  const box = await note.boundingBox();
+  const width = await page.evaluate(() => document.documentElement.clientWidth);
+  expect(box && box.x >= 0 && box.x + box.width <= width).toBe(true);
+  expect(
+    parseFloat(await note.evaluate((el) => getComputedStyle(el).fontSize)),
+  ).toBeGreaterThanOrEqual(14);
+  await expectNoPageOverflow(page);
+});
+
+test('ekran Property Setter ve Workspace kayıt yoluna yazmaz (AJA-2534 kabul ölçütü 1)', async ({
+  page,
+}) => {
+  const writes: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() !== 'GET') writes.push(new URL(request.url()).pathname);
+  });
+  await openDoctype(page);
+  await fieldRow(page, 'Açıklama').getByRole('button', { name: 'Gizle' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Alan gizlendi.' })).toBeVisible();
+  await fieldRow(page, 'Açıklama').getByRole('button', { name: 'Yeniden adlandır' }).click();
+  await page.getByLabel(/^Yeni ad/).fill('Not');
+  await page.getByRole('button', { name: 'Adı kaydet' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Alanın adı değişti.' })).toBeVisible();
+  expect(writes.length).toBeGreaterThan(0);
+  for (const path of writes) {
+    expect(path).not.toMatch(/\/api\/resource\/(Property%20Setter|Workspace)/);
+  }
 });
 
 test('yetkisi olmayan kullanıcı sayfayı açamaz (kabul ölçütü 5)', async ({ page }) => {

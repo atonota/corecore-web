@@ -1,4 +1,4 @@
-// G-97 parça 2 (AJA-2492): özelleştirme ekranının kuralları. Test koddan önce yazıldı.
+// G-97 parça 2 (AJA-2492, AJA-2534): özelleştirme ekranının kuralları. Test koddan önce yazıldı.
 import { describe, expect, it, vi } from 'vitest';
 
 import { moduleAllowed } from '@/shell/nav';
@@ -8,10 +8,10 @@ import { RecordApiError } from '@/views/record';
 import {
   CUSTOMIZATION_DOCTYPES,
   CUSTOMIZATION_PATH,
+  fieldRows,
   isSystemField,
-  propertySetterName,
   scopedCustomizationAdapter,
-  setFieldHidden,
+  type FieldPropertyState,
 } from './model';
 
 function meta(name: string, fields: { fieldname: string; fieldtype?: string }[]): DocTypeMeta {
@@ -75,9 +75,9 @@ function fakeAdapter(existing: Record<string, { name: string; modified: string }
   return { adapter, saved };
 }
 
-const SCOPE = { doctype: 'Örnek Kayıt', protectedFields: new Set(['title']) };
+const SCOPE = { doctype: 'Örnek Kayıt' };
 
-describe('sistem alanları (kabul ölçütü 3)', () => {
+describe('sistem alanları', () => {
   it('Frappe sistem sütunları sistem alanıdır', () => {
     for (const fieldname of [
       'name',
@@ -94,32 +94,13 @@ describe('sistem alanları (kabul ölçütü 3)', () => {
 
   it('zorunlu standart alan sistem alanıdır, zorunlu özel alan değildir', () => {
     expect(isSystemField({ fieldname: 'title', reqd: true }, new Set())).toBe(true);
-    expect(isSystemField({ fieldname: 'ek_alan', reqd: true }, new Set(['ek_alan']))).toBe(false);
+    expect(isSystemField({ fieldname: 'custom_ek', reqd: true }, new Set(['custom_ek']))).toBe(
+      false,
+    );
   });
 
   it('zorunlu olmayan standart alan değiştirilebilir', () => {
     expect(isSystemField({ fieldname: 'aciklama' }, new Set())).toBe(false);
-  });
-
-  it('sistem alanı için gizleme isteği sunucuya gitmez', async () => {
-    const { adapter, saved } = fakeAdapter();
-    const scoped = scopedCustomizationAdapter(adapter, SCOPE);
-    await expect(setFieldHidden(scoped, SCOPE.doctype, 'title', true)).rejects.toBeInstanceOf(
-      RecordApiError,
-    );
-    expect(saved).toEqual([]);
-  });
-
-  it('sistem alanı için yeniden adlandırma isteği sunucuya gitmez', async () => {
-    const { adapter, saved } = fakeAdapter();
-    const scoped = scopedCustomizationAdapter(adapter, { ...SCOPE, field: 'title' });
-    await expect(
-      scoped.saveRecord({
-        doctype: 'Property Setter',
-        data: { field_name: 'title', property: 'label', value: 'Yeni ad' },
-      }),
-    ).rejects.toBeInstanceOf(RecordApiError);
-    expect(saved).toEqual([]);
   });
 
   it('özel alan sistem sütunu adını alamaz', async () => {
@@ -133,21 +114,32 @@ describe('sistem alanları (kabul ölçütü 3)', () => {
     ).rejects.toBeInstanceOf(RecordApiError);
     expect(saved).toEqual([]);
   });
+});
 
-  it('yalnız etiket ve gizlilik değiştirilebilir', async () => {
+describe('Property Setter genel REST ile yazılmaz (kabul ölçütü 1)', () => {
+  it('bağdaştırıcı Property Setter kaydını sunucuya göndermez', async () => {
     const { adapter, saved } = fakeAdapter();
-    const scoped = scopedCustomizationAdapter(adapter, { ...SCOPE, field: 'aciklama' });
+    const scoped = scopedCustomizationAdapter(adapter, SCOPE);
     await expect(
       scoped.saveRecord({
         doctype: 'Property Setter',
-        data: { field_name: 'aciklama', property: 'reqd', value: '0' },
+        data: { doc_type: SCOPE.doctype, field_name: 'aciklama', property: 'label', value: 'Not' },
       }),
+    ).rejects.toBeInstanceOf(RecordApiError);
+    expect(saved).toEqual([]);
+  });
+
+  it('bağdaştırıcı Workspace kaydını da sunucuya göndermez', async () => {
+    const { adapter, saved } = fakeAdapter();
+    const scoped = scopedCustomizationAdapter(adapter, SCOPE);
+    await expect(
+      scoped.saveRecord({ doctype: 'Workspace', name: 'HR', data: { is_hidden: 1 } }),
     ).rejects.toBeInstanceOf(RecordApiError);
     expect(saved).toEqual([]);
   });
 });
 
-describe('alan ekleme (kabul ölçütü 1)', () => {
+describe('alan ekleme', () => {
   it('Custom Field formunda belge türü seçili türe kilitlenir', async () => {
     const { adapter } = fakeAdapter();
     const scoped = scopedCustomizationAdapter(adapter, SCOPE);
@@ -166,65 +158,82 @@ describe('alan ekleme (kabul ölçütü 1)', () => {
     });
     expect(saved[0]?.data['dt']).toBe(SCOPE.doctype);
   });
-});
 
-describe('yeniden adlandırma ve gizleme (kabul ölçütü 2)', () => {
-  it('Property Setter formunda yalnız yeni değer düzenlenir', async () => {
-    const { adapter } = fakeAdapter();
-    const scoped = scopedCustomizationAdapter(adapter, { ...SCOPE, field: 'aciklama' });
-    const result = await scoped.getDocTypeMeta({ doctype: 'Property Setter' });
-    const editable = result.schema.fields.filter((field) => !field.hidden && !field.read_only);
-    expect(editable.map((field) => field.fieldname)).toEqual(['value']);
-    const byName = Object.fromEntries(result.schema.fields.map((f) => [f.fieldname, f.default]));
-    expect(byName).toMatchObject({
-      doctype_or_field: 'DocField',
-      doc_type: SCOPE.doctype,
-      field_name: 'aciklama',
-      property: 'label',
-      property_type: 'Data',
-    });
-  });
-
-  it('Property Setter adı Frappe biçimindedir', () => {
-    expect(propertySetterName('Örnek Kayıt', 'aciklama', 'hidden')).toBe(
-      'Örnek Kayıt-aciklama-hidden',
-    );
-  });
-
-  it('gizleme yeni Property Setter kaydı açar', async () => {
+  it('verilen alan adı custom_ önekini alır', async () => {
     const { adapter, saved } = fakeAdapter();
     const scoped = scopedCustomizationAdapter(adapter, SCOPE);
-    await setFieldHidden(scoped, SCOPE.doctype, 'aciklama', true);
-    expect(saved).toHaveLength(1);
-    expect(saved[0]?.name).toBeUndefined();
-    expect(saved[0]?.data).toMatchObject({
-      doctype_or_field: 'DocField',
-      doc_type: SCOPE.doctype,
-      field_name: 'aciklama',
-      property: 'hidden',
-      property_type: 'Check',
-      value: '1',
+    await scoped.saveRecord({
+      doctype: 'Custom Field',
+      data: { label: 'Numara', fieldname: 'numara', fieldtype: 'Data' },
     });
+    await scoped.saveRecord({
+      doctype: 'Custom Field',
+      data: { label: 'Kod', fieldname: 'custom_kod', fieldtype: 'Data' },
+    });
+    expect(saved.map((item) => item.data['fieldname'])).toEqual(['custom_numara', 'custom_kod']);
   });
 
-  it('kayıt zaten varsa sürümüyle günceller', async () => {
-    const name = propertySetterName(SCOPE.doctype, 'aciklama', 'hidden');
-    const { adapter, saved } = fakeAdapter({
-      [name]: { name, modified: '2026-11-27 09:00:00' },
-    });
+  it('boş alan adı boş gider, adı sunucu kurar', async () => {
+    const { adapter, saved } = fakeAdapter();
     const scoped = scopedCustomizationAdapter(adapter, SCOPE);
-    await setFieldHidden(scoped, SCOPE.doctype, 'aciklama', false);
-    expect(saved[0]?.name).toBe(name);
-    expect(saved[0]?.modified).toBe('2026-11-27 09:00:00');
-    expect(saved[0]?.data['value']).toBe('0');
+    await scoped.saveRecord({
+      doctype: 'Custom Field',
+      data: { label: 'Numara', fieldtype: 'Data' },
+    });
+    expect(saved[0]?.data['fieldname']).toBeUndefined();
   });
 });
 
-describe('sayfa kapısı (kabul ölçütü 5)', () => {
-  it('sayfa üç türün okuma yetkisini ister', () => {
-    expect([...CUSTOMIZATION_DOCTYPES].sort()).toEqual(
-      ['Custom Field', 'Property Setter', 'Workspace'].sort(),
-    );
+describe('alan satırları sunucunun kararını izler', () => {
+  const target = meta('Örnek Kayıt', [
+    { fieldname: 'title' },
+    { fieldname: 'aciklama' },
+    { fieldname: 'durum' },
+    { fieldname: 'custom_numara' },
+    { fieldname: 'yeni_alan' },
+    { fieldname: 'bolum', fieldtype: 'Section Break' },
+  ]);
+  const state: FieldPropertyState = {
+    fields: new Map([
+      ['title', { system: true, hiddenLocked: true }],
+      ['aciklama', { system: false, hiddenLocked: false }],
+      ['durum', { system: false, hiddenLocked: true }],
+      ['custom_numara', { system: false, hiddenLocked: false }],
+    ]),
+    properties: [{ fieldname: 'custom_numara', property: 'label', value: 'No', locked: true }],
+  };
+  const rows = fieldRows(target, new Set(['custom_numara']), state);
+  const row = (fieldname: string) => rows.find((item) => item.fieldname === fieldname);
+
+  it('sunucunun sistem dediği alan sistem alanıdır', () => {
+    expect(row('title')).toMatchObject({ system: true, hiddenLocked: true, labelLocked: true });
+  });
+
+  it('sunucu gizliliği kilitlediyse yalnız ad değişir', () => {
+    expect(row('durum')).toMatchObject({ system: false, hiddenLocked: true, labelLocked: false });
+  });
+
+  it('uygulamanın kurduğu kayıt değişmez', () => {
+    expect(row('custom_numara')).toMatchObject({ labelLocked: true, hiddenLocked: false });
+  });
+
+  it('sunucunun listesinde olmayan alan değiştirilemez', () => {
+    expect(row('yeni_alan')).toMatchObject({ system: true });
+  });
+
+  it('serbest alan değiştirilebilir, yerleşim satırı listede yoktur', () => {
+    expect(row('aciklama')).toMatchObject({
+      system: false,
+      hiddenLocked: false,
+      labelLocked: false,
+    });
+    expect(row('bolum')).toBeUndefined();
+  });
+});
+
+describe('sayfa kapısı sunucunun verdiği izne bakar', () => {
+  it('kapı Property Setter okuma iznine bakmaz', () => {
+    expect([...CUSTOMIZATION_DOCTYPES].sort()).toEqual(['Custom Field', 'Workspace']);
   });
 
   it('yetkisi olmayan kullanıcı sayfayı açamaz', () => {
@@ -234,7 +243,7 @@ describe('sayfa kapısı (kabul ölçütü 5)', () => {
     );
   });
 
-  it('üç türü okuyabilen yönetici sayfayı açar', () => {
-    expect(moduleAllowed(CUSTOMIZATION_PATH, new Set(CUSTOMIZATION_DOCTYPES))).toBe(true);
+  it('Custom Field ve Workspace okuyabilen yönetici sayfayı açar', () => {
+    expect(moduleAllowed(CUSTOMIZATION_PATH, new Set(['Custom Field', 'Workspace']))).toBe(true);
   });
 });
