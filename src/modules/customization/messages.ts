@@ -31,6 +31,17 @@ const en = {
   edit: 'Edit',
   saveMenu: 'Save the menu',
   menuSaved: 'Menu saved.',
+  hidingNote:
+    'Hiding is not a security setting. The server still reads a hidden field. Permissions decide who sees what.',
+  refused: 'The server did not accept this change. You are not allowed to change this setting.',
+  lockedField: 'This setting comes from the application. It cannot be changed.',
+  nameRequired: 'Write a new name.',
+  hideInMenu: 'Hide in the menu',
+  order: 'Order',
+  orderInvalid: 'The order must be a number of 0 or more.',
+  resetMenu: 'Use the application setting',
+  menuReset: 'The application setting is back.',
+  operatorOnly: 'Only the operator changes this page.',
 };
 
 const tr: typeof en = {
@@ -63,6 +74,17 @@ const tr: typeof en = {
   edit: 'Düzenle',
   saveMenu: 'Menüyü kaydet',
   menuSaved: 'Menü kaydedildi.',
+  hidingNote:
+    'Gizlemek bir güvenlik ayarı değildir. Gizli alan sunucuda yine okunur. Kimin neyi göreceğini izinler belirler.',
+  refused: 'Sunucu bu değişikliği kabul etmedi. Bu ayarı değiştirme izniniz yok.',
+  lockedField: 'Bu ayar uygulamadan gelir. Bu ayar değiştirilemez.',
+  nameRequired: 'Yeni bir ad yazın.',
+  hideInMenu: 'Menüde gizle',
+  order: 'Sıra',
+  orderInvalid: 'Sıra 0 ya da daha büyük bir sayı olmalıdır.',
+  resetMenu: 'Uygulamanın ayarına dön',
+  menuReset: 'Uygulamanın ayarı geri geldi.',
+  operatorOnly: 'Bu sayfayı yalnız operatör değiştirir.',
 };
 
 export const customizationMessages = { en, tr };

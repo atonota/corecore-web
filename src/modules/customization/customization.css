@@ -16,3 +16,10 @@
 .customization-status:empty {
   display: none;
 }
+.customization-note {
+  font-weight: 600;
+  overflow-wrap: break-word;
+}
+.customization-error {
+  color: var(--danger-text);
+}

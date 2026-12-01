@@ -1,11 +1,12 @@
 /**
- * "Özelleştirme" sayfası (G-97 parça 2, AJA-2492).
+ * "Özelleştirme" sayfası (G-97 parça 2, AJA-2492, AJA-2534).
  * Kiracı yöneticisi bir belge türüne alan ekler. Alanı yeniden adlandırır ya da gizler.
- * Kenar menüsündeki çalışma alanlarını düzenler.
- * Formları kayıt katmanı (`RecordView`) türün tanımından çizer. Bu sayfada elle form yoktur.
- * Sistem alanları değiştirilemez. Kural `model.ts` dosyasındadır.
+ * Kenar menüsündeki çalışma alanlarını gizler ya da sıralar.
+ * Alan ekleme formunu kayıt katmanı (`RecordView`) türün tanımından çizer.
+ * Ad, gizlilik ve menü değişikliği sunucu uçlarından geçer (AJA-2516 kararı).
+ * Sunucunun kilitlediği alan ve sayfa değiştirilemez. Kural `model.ts` dosyasındadır.
  */
-import { Alert, Button, Select, Tag } from 'antd';
+import { Alert, Button, Checkbox, Input, Select, Tag } from 'antd';
 import { useCallback, useId, useMemo, useRef, useState } from 'react';
 
 import { RecordView, type RecordDataAdapter } from '@/views/record';
@@ -14,24 +15,28 @@ import { useModule } from '../context';
 import { failureKind, useRead, type FailureKind } from '../data';
 import { useCopy } from '../messages';
 import { ModuleFrame, ResourceView, Section } from '../shared';
-import type { CustomizationClient } from './client';
+import type { CustomizationClient, WorkspaceRow } from './client';
 import { useCustomizationCopy, type CustomizationCopy } from './messages';
 import {
   CUSTOM_FIELD_DOCTYPE,
-  PROPERTY_SETTER_DOCTYPE,
-  WORKSPACE_DOCTYPE,
   fieldRows,
   scopedCustomizationAdapter,
-  setFieldHidden,
   type FieldRow,
 } from './model';
 import './customization.css';
 
-type Panel =
-  { kind: 'add' } | { kind: 'rename'; field: FieldRow } | { kind: 'workspace'; name: string };
+type Panel = { kind: 'add' } | { kind: 'rename'; field: FieldRow };
 
 type Notice =
-  { kind: 'done'; text: keyof CustomizationCopy } | { kind: 'error'; error: FailureKind };
+  | { kind: 'done'; text: keyof CustomizationCopy }
+  | { kind: 'error'; error: FailureKind }
+  | { kind: 'refused' };
+
+/** Sunucunun yazma reddi (403) ayrı ve anlaşılır bir iletiyle gösterilir. */
+function writeFailure(error: unknown): Notice {
+  const kind = failureKind(error, true);
+  return kind === 'forbidden' ? { kind: 'refused' } : { kind: 'error', error: kind };
+}
 
 /** İstemci ayrı parçadadır. Yalnız bu sayfa açılınca iner. */
 function useCustomizationClient() {
@@ -102,24 +107,86 @@ function FieldList({
             </p>
             {row.hidden && <Tag>{c.hiddenTag}</Tag>}
             {row.system && <p className="customization-meta">{c.system}</p>}
+            {!row.system && row.labelLocked && row.hiddenLocked && (
+              <p className="customization-meta">{c.lockedField}</p>
+            )}
           </div>
-          {!row.system && (
+          {!(row.labelLocked && row.hiddenLocked) && (
             <div className="module-actions">
-              <Button onClick={() => onRename(row)} disabled={busy !== undefined}>
-                {c.rename}
-              </Button>
-              <Button
-                onClick={() => onToggle(row)}
-                loading={busy === row.fieldname}
-                disabled={busy !== undefined && busy !== row.fieldname}
-              >
-                {row.hidden ? c.show : c.hide}
-              </Button>
+              {!row.labelLocked && (
+                <Button onClick={() => onRename(row)} disabled={busy !== undefined}>
+                  {c.rename}
+                </Button>
+              )}
+              {!row.hiddenLocked && (
+                <Button
+                  onClick={() => onToggle(row)}
+                  loading={busy === row.fieldname}
+                  disabled={busy !== undefined && busy !== row.fieldname}
+                >
+                  {row.hidden ? c.show : c.hide}
+                </Button>
+              )}
             </div>
           )}
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Ad formu. Yalnız yeni adı alır. Kayıt sunucu ucundan geçer. */
+function RenameForm({ field, save }: { field: FieldRow; save: (label: string) => Promise<void> }) {
+  const c = useCustomizationCopy();
+  const id = useId();
+  const [value, setValue] = useState(field.label);
+  const [saving, setSaving] = useState(false);
+  const [empty, setEmpty] = useState(false);
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    const label = value.trim();
+    if (!label) {
+      setEmpty(true);
+      return;
+    }
+    setSaving(true);
+    try {
+      await save(label);
+    } finally {
+      setSaving(false);
+    }
+  }
+  return (
+    <form className="module-stack" onSubmit={(event) => void submit(event)} noValidate>
+      <h3>{c.renameTitle}</h3>
+      <p className="customization-meta">
+        <code>{field.fieldname}</code>
+      </p>
+      <label htmlFor={`${id}-label`}>{c.newName}</label>
+      <Input
+        id={`${id}-label`}
+        value={value}
+        maxLength={140}
+        required
+        aria-invalid={empty || undefined}
+        aria-describedby={empty ? `${id}-error` : undefined}
+        status={empty ? 'error' : ''}
+        onChange={(event) => {
+          setEmpty(false);
+          setValue(event.target.value);
+        }}
+      />
+      {empty && (
+        <p id={`${id}-error`} className="customization-error" role="alert">
+          {c.nameRequired}
+        </p>
+      )}
+      <div className="module-actions">
+        <Button type="primary" htmlType="submit" loading={saving}>
+          {c.saveName}
+        </Button>
+      </div>
+    </form>
   );
 }
 
@@ -145,11 +212,12 @@ function DoctypeFields({
   }, [client, revision]);
   const load = useCallback(
     async (signal: AbortSignal) => {
-      const [meta, custom] = await Promise.all([
+      const [meta, custom, state] = await Promise.all([
         base.getDocTypeMeta({ doctype, language: locale, signal }),
         client.listCustomFieldnames(doctype, { signal }),
+        client.listFieldProperties(doctype, { signal }),
       ]);
-      return { rows: fieldRows(meta, custom), custom };
+      return fieldRows(meta, custom, state);
     },
     [base, client, doctype, locale],
   );
@@ -157,21 +225,9 @@ function DoctypeFields({
   const [panel, setPanel] = useState<Panel>();
   const [busy, setBusy] = useState<string>();
   const focus = useReturnFocus();
-  const ready = read.state.status === 'ready' ? read.state.data : undefined;
-  const protectedFields = useMemo(
-    () => new Set(ready?.rows.filter((row) => row.system).map((row) => row.fieldname) ?? []),
-    [ready],
-  );
-  const renameField = panel?.kind === 'rename' ? panel.field.fieldname : undefined;
   const adapter: RecordDataAdapter = useMemo(
-    () =>
-      scopedCustomizationAdapter(base, {
-        doctype,
-        field: renameField,
-        protectedFields,
-        valueLabel: c.newName,
-      }),
-    [base, doctype, renameField, protectedFields, c.newName],
+    () => scopedCustomizationAdapter(base, { doctype }),
+    [base, doctype],
   );
 
   const close = () => {
@@ -186,11 +242,14 @@ function DoctypeFields({
   async function toggle(row: FieldRow) {
     setBusy(row.fieldname);
     try {
-      await setFieldHidden(adapter, doctype, row.fieldname, !row.hidden);
+      await client.setFieldProperty(
+        { doctype, fieldname: row.fieldname, property: 'hidden', value: !row.hidden },
+        {},
+      );
       setNotice({ kind: 'done', text: row.hidden ? 'shownDone' : 'hiddenDone' });
       changed();
     } catch (error) {
-      setNotice({ kind: 'error', error: failureKind(error, true) });
+      setNotice(writeFailure(error));
     } finally {
       setBusy(undefined);
     }
@@ -226,22 +285,27 @@ function DoctypeFields({
       )}
       {panel?.kind === 'rename' && (
         <FormPanel title={c.renameTitle} onClose={close}>
-          <RecordView
+          <RenameForm
             key={panel.field.fieldname}
-            doctype={PROPERTY_SETTER_DOCTYPE}
-            createMode
-            title={c.renameTitle}
-            saveActionLabel={c.saveName}
-            adapter={adapter}
-            locale={locale}
-            onSaved={() => saved('renamed')}
+            field={panel.field}
+            save={async (label) => {
+              try {
+                await client.setFieldProperty(
+                  { doctype, fieldname: panel.field.fieldname, property: 'label', value: label },
+                  {},
+                );
+                saved('renamed');
+              } catch (error) {
+                setNotice(writeFailure(error));
+              }
+            }}
           />
         </FormPanel>
       )}
       <ResourceView state={read.state} retry={read.refresh}>
-        {(data) => (
+        {(rows) => (
           <FieldList
-            rows={data.rows}
+            rows={rows}
             busy={busy}
             onRename={(field) => {
               focus.remember();
@@ -255,6 +319,83 @@ function DoctypeFields({
   );
 }
 
+/** Menü formu. Yalnız gizlilik ve sıra değişir. Kayıt sunucu ucundan geçer. */
+function WorkspaceForm({
+  row,
+  save,
+  reset,
+}: {
+  row: WorkspaceRow;
+  save: (hidden: boolean, sequence: number) => Promise<void>;
+  reset: () => Promise<void>;
+}) {
+  const c = useCustomizationCopy();
+  const id = useId();
+  const [hidden, setHidden] = useState(row.hidden);
+  const [order, setOrder] = useState(String(row.sequence));
+  const [invalid, setInvalid] = useState(false);
+  const [busy, setBusy] = useState<'save' | 'reset'>();
+  async function run(kind: 'save' | 'reset', action: () => Promise<void>) {
+    setBusy(kind);
+    try {
+      await action();
+    } finally {
+      setBusy(undefined);
+    }
+  }
+  function submit(event: React.FormEvent) {
+    event.preventDefault();
+    const sequence = Number(order.trim().replace(',', '.'));
+    if (!order.trim() || !Number.isFinite(sequence) || sequence < 0) {
+      setInvalid(true);
+      return;
+    }
+    void run('save', () => save(hidden, sequence));
+  }
+  return (
+    <form className="module-stack" onSubmit={submit} noValidate>
+      <Checkbox checked={hidden} onChange={(event) => setHidden(event.target.checked)}>
+        {c.hideInMenu}
+      </Checkbox>
+      <label htmlFor={`${id}-order`}>{c.order}</label>
+      <Input
+        id={`${id}-order`}
+        inputMode="decimal"
+        value={order}
+        aria-invalid={invalid || undefined}
+        aria-describedby={invalid ? `${id}-error` : undefined}
+        status={invalid ? 'error' : ''}
+        onChange={(event) => {
+          setInvalid(false);
+          setOrder(event.target.value);
+        }}
+      />
+      {invalid && (
+        <p id={`${id}-error`} className="customization-error" role="alert">
+          {c.orderInvalid}
+        </p>
+      )}
+      <div className="module-actions">
+        <Button
+          type="primary"
+          htmlType="submit"
+          loading={busy === 'save'}
+          disabled={busy === 'reset'}
+        >
+          {c.saveMenu}
+        </Button>
+        <Button
+          loading={busy === 'reset'}
+          disabled={busy === 'save'}
+          onClick={() => void run('reset', reset)}
+        >
+          {c.resetMenu}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 function SideMenu({
   client,
   setNotice,
@@ -263,7 +404,6 @@ function SideMenu({
   setNotice: (notice: Notice) => void;
 }) {
   const c = useCustomizationCopy();
-  const locale = useModule()?.locale ?? 'tr';
   const [revision, setRevision] = useState(0);
   const load = useCallback(
     async (signal: AbortSignal) => {
@@ -273,32 +413,35 @@ function SideMenu({
     [client, revision],
   );
   const read = useRead(load, `workspaces:${revision}`);
-  const [editing, setEditing] = useState<string>();
-  const adapter = useMemo(() => {
-    void revision;
-    return client.createAdapter();
-  }, [client, revision]);
+  const [editing, setEditing] = useState<WorkspaceRow>();
   const focus = useReturnFocus();
   const close = () => {
     setEditing(undefined);
     focus.restore();
   };
+  async function write(text: keyof CustomizationCopy, action: () => Promise<void>) {
+    try {
+      await action();
+      setNotice({ kind: 'done', text });
+      close();
+      setRevision((value) => value + 1);
+    } catch (error) {
+      setNotice(writeFailure(error));
+    }
+  }
   return (
     <Section title={c.menu}>
       {editing && (
-        <FormPanel title={editing} onClose={close}>
-          <RecordView
-            key={editing}
-            doctype={WORKSPACE_DOCTYPE}
-            name={editing}
-            saveActionLabel={c.saveMenu}
-            adapter={adapter}
-            locale={locale}
-            onSaved={() => {
-              setNotice({ kind: 'done', text: 'menuSaved' });
-              close();
-              setRevision((value) => value + 1);
-            }}
+        <FormPanel title={editing.title} onClose={close}>
+          <WorkspaceForm
+            key={editing.name}
+            row={editing}
+            save={(hidden, sequence) =>
+              write('menuSaved', () =>
+                client.setWorkspaceLayout(editing.name, { hidden, sequence }, {}),
+              )
+            }
+            reset={() => write('menuReset', () => client.resetWorkspaceLayout(editing.name, {}))}
           />
         </FormPanel>
       )}
@@ -313,16 +456,19 @@ function SideMenu({
                   <div>
                     <p className="customization-label">{row.title}</p>
                     {row.hidden && <Tag>{c.hiddenTag}</Tag>}
+                    {row.locked && <p className="customization-meta">{c.operatorOnly}</p>}
                   </div>
-                  <Button
-                    disabled={editing !== undefined}
-                    onClick={() => {
-                      focus.remember();
-                      setEditing(row.name);
-                    }}
-                  >
-                    {c.edit}
-                  </Button>
+                  {!row.locked && (
+                    <Button
+                      disabled={editing !== undefined}
+                      onClick={() => {
+                        focus.remember();
+                        setEditing(row);
+                      }}
+                    >
+                      {c.edit}
+                    </Button>
+                  )}
                 </li>
               ))}
             </ul>
@@ -342,6 +488,7 @@ function NoticeLine({ notice }: { notice: Notice | undefined }) {
         {notice?.kind === 'done' ? c[notice.text] : ''}
       </p>
       {notice?.kind === 'error' && <Alert role="alert" type="error" message={copy[notice.error]} />}
+      {notice?.kind === 'refused' && <Alert role="alert" type="error" message={c.refused} />}
     </>
   );
 }
@@ -363,6 +510,7 @@ export default function CustomizationPage() {
   return (
     <ModuleFrame title={c.title}>
       <p>{c.intro}</p>
+      <p className="customization-note">{c.hidingNote}</p>
       <NoticeLine notice={notice} />
       <ResourceView state={clientRead.state} retry={clientRead.refresh}>
         {(ready) => (

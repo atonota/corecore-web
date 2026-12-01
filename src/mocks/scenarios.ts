@@ -4,6 +4,7 @@
 //   await page.addInitScript(() => sessionStorage.setItem('atonota.mock-senaryo', 'cikis-hatasi'));
 // The mock server reads this name on start. This file is bundled only with the mock server.
 import { adminMockState } from './admin';
+import { customizationMockState } from './customization';
 import { PANEL_ROLE_PROFILES, sampleSecondOpenLeave } from './fixtures';
 import { type LogoutOutcome, mockState } from './handlers';
 
@@ -61,6 +62,12 @@ const SCENARIOS: Record<string, () => void> = {
    */
   'rol-matrisi-eksik-tur': () => {
     adminMockState.missingDoctypes.add('Reseller Customer Link');
+  },
+  /**
+   * Sitede geliştirici kipi açıktır. Sunucu kenar menüsü yazmalarını 403 ile reddeder (AJA-2534).
+   */
+  'ozellestirme-gelistirici-kipi': () => {
+    customizationMockState.setDeveloperMode(true);
   },
 };
 
