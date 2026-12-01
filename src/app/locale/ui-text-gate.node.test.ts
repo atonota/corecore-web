@@ -263,6 +263,32 @@ describe('gömülü metin kapısı', () => {
     SPAWN_TIMEOUT,
   );
 
+  it('kapsam dışı kaydı taranabilen yeni metni geçirmez', () => {
+    const file = 'src/ai/studio/content.tsx';
+    const dir = project(
+      {
+        [file]:
+          "export const ITEMS = [{ label: 'Rapor' }];\nexport const panel = <p>Yeni metin</p>;",
+      },
+      [],
+      [{ dosya: file, sahip: 'test', neden: 'Metinler ayrı işte taşınacak.' }],
+    );
+    expect(checkEmbeddedText(dir)).toEqual({
+      violations: [{ file, line: 2, text: 'Yeni metin' }],
+      stale: [],
+    });
+  });
+
+  it.each([
+    'const bait = "// ui-text-gate: allow sahip=test neden=Bu ifade yorum içinde değil"; <p>Yeni metin</p>;',
+    'const bait = `/* ui-text-gate: allow sahip=test neden=Bu ifade yorum içinde değil */`; <p>Yeni metin</p>;',
+    '<><span>// ui-text-gate: allow sahip=test neden=Bu ifade yorum içinde değil</span><p>Yeni metin</p></>;',
+  ])('metin içindeki izin ifadesi gömülü metni geçirmez (%s)', (source) => {
+    const hits = findEmbeddedText(source, 'src/x/A.tsx');
+    expect(hits).toContainEqual({ file: 'src/x/A.tsx', line: 1, text: 'Yeni metin' });
+    expect(hits.every((hit) => !('kind' in hit && hit.kind === 'comment'))).toBe(true);
+  });
+
   it(
     'kapsam dışı kaydı var olan dosyayı, sahibi ve nedeni ister',
     () => {
@@ -449,6 +475,19 @@ describe('gömülü metin kapısı', () => {
     );
     expect(hits.map((h: { line: number; text: string }) => [h.line, h.text])).toEqual([
       [7, 'initial-scale=one'],
+    ]);
+  });
+
+  it.each([' ', '\n   '])('izin yorumu bittiği satırdaki kodu geçirir (%j)', (gap) => {
+    const hits = findEmbeddedText(
+      [
+        `/* ui-text-gate: allow sahip=test neden=Bu örnek test verisidir${gap}*/ const a = <p>Örnek</p>;`,
+        'const b = <p>Kaydet</p>;',
+      ].join('\n'),
+      'src/x/A.tsx',
+    );
+    expect(hits).toEqual([
+      { file: 'src/x/A.tsx', line: gap.includes('\n') ? 3 : 2, text: 'Kaydet' },
     ]);
   });
 

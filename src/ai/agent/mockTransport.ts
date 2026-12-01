@@ -57,8 +57,9 @@ function planFor(
     };
   }
 
+  // The ready prompts come in the UI language. Turkish and English keywords are both recognised.
   const text = request.message.text.toLocaleLowerCase('tr');
-  if (/sat[ıi]ş|özet|rapor/.test(text)) {
+  if (/sat[ıi]ş|özet|rapor|\bsales\b|\bsummar|\breport/.test(text)) {
     return {
       steps: [
         ['orders.read', 'Sipariş ve ödeme verileri okundu (7 gün)'],
@@ -95,7 +96,7 @@ function planFor(
       ],
     };
   }
-  if (/sipari[şs]|gecik|kargo/.test(text)) {
+  if (/sipari[şs]|gecik|kargo|\borders?\b|\blate\b/.test(text)) {
     return {
       steps: [
         ['shipments.read', 'Kargo durumları okundu (148 sipariş)'],
@@ -162,7 +163,7 @@ function planFor(
       ],
     };
   }
-  if (/otomasyon|kural|stok/.test(text)) {
+  if (/otomasyon|kural|stok|\bautomation|\brules?\b|\bstock\b/.test(text)) {
     return {
       steps: [
         ['stock.read', 'Stok seviyeleri incelendi'],

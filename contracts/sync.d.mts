@@ -1,4 +1,4 @@
-export const REPOSITORY: 'metafrappe/backend';
+export const REPOSITORY: 'atonota/corecore';
 
 export interface CommitInfo {
   commit: string;

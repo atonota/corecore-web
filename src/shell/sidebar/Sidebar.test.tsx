@@ -43,7 +43,7 @@ describe('Sidebar', () => {
   it('S1: gezinme öğeleri etiketli düğme ve bağlantıdır', () => {
     setup();
     expect(screen.getByRole('navigation', { name: 'Ana gezinme' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Ana sayfa' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Bekleyenler' })).toBeInTheDocument();
     const group = screen.getByRole('button', { name: 'Satış' });
     expect(group).toHaveAttribute('aria-expanded', 'false');
     expect(group).toHaveAttribute('aria-controls');
@@ -51,7 +51,10 @@ describe('Sidebar', () => {
 
   it('S2: etkin sayfa aria-current taşır', () => {
     setup();
-    expect(screen.getByRole('link', { name: 'Ana sayfa' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Bekleyenler' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
   });
 
   // AJA-3377: alt sayfada üst yolun bağlantısı da etkin sayılıyordu. Ekran okuyucu iki "geçerli sayfa" duyuruyordu.
@@ -140,7 +143,7 @@ describe('Sidebar', () => {
       'aria-pressed',
       'true',
     );
-    expect(screen.getByRole('link', { name: 'Ana sayfa' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Bekleyenler' })).toBeInTheDocument();
   });
 
   it('W1: çalışma alanı seçici tıklanınca liste açar', async () => {

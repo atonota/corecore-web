@@ -96,6 +96,24 @@
   box-sizing: border-box;
 }
 
+/*
+ * B1: a long sign-out label wraps inside the button. antd keeps button text on one line.
+ * Why here: in antd 5.29.3 the Button `classNames` prop only reaches the icon, not the label.
+ * Remove these two rules when antd gives Button a `classNames` slot for the label text
+ * (or `styles` for it); then pass the same values through that slot in the component.
+ */
+.shell-signout .ant-btn {
+  height: auto;
+  min-height: var(--shell-hd-btn-h);
+  white-space: normal;
+  text-align: start;
+}
+
+.shell-signout .ant-btn > span:not(.ant-btn-icon) {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
 .shell-vh {
   position: absolute;
   width: var(--shell-hairline);
@@ -512,8 +530,9 @@ html[data-focus-mode='keyboard'] .shell-assist-mode:has(input:focus-visible) {
     visibility var(--shell-instant);
 }
 
-/* On phones the button stays on the first row. Identity fields move to the second row. */
-.shell[data-layout='compact'] .shell-assist-btn {
+/* On phones the buttons stay on the first row. Identity fields move to the second row. */
+.shell[data-layout='compact'] .shell-assist-btn,
+.shell[data-layout='compact'] .shell-theme-btn {
   order: 1;
 }
 
@@ -759,7 +778,8 @@ html:has(.shell[data-layout='compact']) {
 
 .shell-bar-item > span {
   max-width: 100%;
-  white-space: nowrap;
+  /* A long label wraps inside its own column. It does not run into the next item. */
+  overflow-wrap: break-word;
 }
 
 .shell-bar-item:hover {
@@ -888,7 +908,8 @@ html:has(.shell[data-layout='compact']) {
   align-items: center;
   gap: var(--shell-item-gap);
   width: 100%;
-  min-height: var(--shell-item-h);
+  /* Rows sit next to each other, so the row itself is the touch area (44 px, 48 px on touch). */
+  min-height: max(var(--shell-item-h), var(--hit-target));
   padding: 0 var(--shell-item-px);
   border-radius: var(--shell-radius);
   color: var(--shell-tx2);
@@ -941,9 +962,8 @@ html:has(.shell[data-layout='compact']) {
 .shell-lb {
   flex: 1 1 auto;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  /* A long label wraps. It is never cut with an ellipsis. */
+  overflow-wrap: break-word;
 }
 
 .shell-lb2 {
@@ -955,10 +975,8 @@ html:has(.shell[data-layout='compact']) {
 }
 
 .shell-lb2 > span {
-  overflow: hidden;
   color: var(--shell-tx);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: break-word;
 }
 
 .shell-lb2 > small {
@@ -1071,7 +1089,7 @@ html:has(.shell[data-layout='compact']) {
   align-items: center;
   gap: var(--shell-space-ml);
   min-width: 0;
-  height: var(--shell-hd-btn-h);
+  min-height: max(var(--shell-hd-btn-h), var(--hit-target));
   padding: 0 var(--shell-space-sm);
   border-radius: var(--shell-radius);
   color: var(--shell-tx);
@@ -1109,18 +1127,14 @@ html:has(.shell[data-layout='compact']) {
 }
 
 .shell-ws-t b {
-  overflow: hidden;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: break-word;
 }
 
 .shell-ws-t small {
-  overflow: hidden;
   color: var(--shell-tx2);
   font-size: var(--shell-fs-min);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: break-word;
 }
 
 .shell-ws-i {
@@ -1595,6 +1609,25 @@ html:has(.shell[data-layout='compact']) {
   min-width: 0;
 }
 
+/*
+ * A long filter label wraps inside the button. The button never grows past its row.
+ * Why here: in antd 5.29.3 the Button `classNames` prop only reaches the icon, not the label.
+ * Remove these two rules when antd gives Button a `classNames` slot for the label text
+ * (or `styles` for it); then pass the same values through that slot in the component.
+ */
+.shell-hd-filter.ant-btn {
+  max-width: 100%;
+  height: auto;
+  min-height: var(--shell-hd-btn-h);
+  white-space: normal;
+}
+
+/* The count badge keeps its own min-width (AJA-1918). */
+.shell-hd-filter.ant-btn > span:not(.ant-btn-icon, .shell-hd-badge) {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
 .shell-hd-find {
   display: flex;
   flex: 1 1 var(--shell-find-basis);
@@ -1827,9 +1860,10 @@ html:has(.shell[data-layout='compact']) {
 }
 
 /* ---------- Home page: Pending (draft AJA-880, screen 2 "Home page") ---------- */
-/* Sections get no card frame. Separation comes from spacing and surface tone. */
+/* Mock-up AJA-880: each section is a card on the page's grey surface (AJA-4347).
+   The card has no border. Separation comes from the surface tone and spacing. */
 .shell-home .shell-body {
-  gap: var(--shell-space-2xl);
+  gap: var(--shell-space-xl);
 }
 
 .shell-home-sec {
@@ -1837,6 +1871,9 @@ html:has(.shell[data-layout='compact']) {
   flex-direction: column;
   gap: var(--shell-space-md);
   min-width: 0;
+  padding: var(--shell-space-xl);
+  border-radius: var(--shell-radius);
+  background: var(--shell-bg-c);
 }
 
 .shell-home-h {
@@ -1970,7 +2007,7 @@ html:has(.shell[data-layout='compact']) {
 .shell-home-pair {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--shell-space-2xl);
+  gap: var(--shell-space-xl);
 }
 
 .shell-home-kpis {
@@ -2052,12 +2089,13 @@ html:has(.shell[data-layout='compact']) {
 
 /* Dokunma katmanı. Kulakçığın görünen genişliği dardır; dokunma alanı `--hit-target` kadardır
    (ince işaretçide 44 px, dokunmatik ekranda 48 px). Katman içeri doğru genişler: kulakçık sağ
-   kenara yapışıktır. */
+   kenara yapışıktır. Katman fiziksel sağ kenara bağlıdır. Sağdan sola yazıda da ekran dışına
+   taşmaz. */
 .shell-help-tab::before {
   content: '';
   position: absolute;
   inset-block-start: 50%;
-  inset-inline-end: 0;
+  right: 0;
   width: max(100%, var(--hit-target));
   min-height: var(--hit-target);
   height: 100%;

@@ -19,6 +19,14 @@ import type { ImportFailure, ImportPreview, ImportStatus } from './data-transfer
 export interface RequestOptions {
   signal?: AbortSignal;
 }
+/** Fields the new leave request form sends. */
+export interface NewLeaveApplication {
+  employee: string;
+  leave_type: string;
+  from_date: string;
+  to_date: string;
+  description: string;
+}
 /** Normalized, schema-checked results from the shared API client. No fetch or session logic lives here. */
 export interface ModuleClient {
   getProfile?: (options: RequestOptions) => Promise<unknown>;
@@ -27,6 +35,16 @@ export interface ModuleClient {
     options: RequestOptions,
   ) => Promise<unknown>;
   getLeaveApplication?: (name: string, options: RequestOptions) => Promise<unknown>;
+  /** Defaults for a new leave request: the signed-in employee, name and balance with their sources. */
+  getLeaveRequestContext?: (
+    /** `leave_type` asks for the balance of that leave type. Without it the server picks the type. */
+    query: { leave_type?: string },
+    options: RequestOptions,
+  ) => Promise<unknown>;
+  /** Leave type names the user can choose. */
+  listLeaveTypes?: (options: RequestOptions) => Promise<string[]>;
+  /** Creates a leave request. The server checks permission and dates. */
+  createLeaveApplication?: (body: NewLeaveApplication, options: RequestOptions) => Promise<unknown>;
   approveLeaveApplication?: (
     body: { name: string; version: string },
     options: RequestOptions,

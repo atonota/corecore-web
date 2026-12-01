@@ -38,6 +38,9 @@ import {
   sampleRecentChanges,
   SAMPLE_CSRF_TOKEN,
   SAMPLE_DOCTYPE_ETAG,
+  sampleLeaveBalances,
+  sampleLeaveRequestContext,
+  sampleLeaveTypes,
   SAMPLE_USER,
   sampleBootstrap,
   sampleCompletion,
@@ -1029,6 +1032,65 @@ export const handlers = [
         ),
       );
     return HttpResponse.json({ data: page as JsonBodyType });
+  }),
+
+  // New leave request form (AJA-4346): defaults, leave types and creation.
+  http.get('*/api/method/hrms_tr.api.get_leave_request_context', ({ request }) => {
+    const denied = guard(request, { write: false });
+    if (denied) return denied;
+    // An explicit type is resolved by name. An unknown type has no balance.
+    const type = new URL(request.url).searchParams.get('leave_type');
+    if (!type) return message(sampleLeaveRequestContext);
+    const balance = sampleLeaveBalances[type] ?? null;
+    return message({
+      ...sampleLeaveRequestContext,
+      leave_type: balance === null ? null : type,
+      leave_balance: balance,
+      sources: {
+        ...sampleLeaveRequestContext.sources,
+        leave_type: balance === null ? null : 'Leave Type',
+        leave_balance: balance === null ? null : 'Leave Ledger Entry',
+      },
+    });
+  }),
+  http.get('*/api/v2/document/Leave%20Type', ({ request }) => {
+    const denied = guard(request, { write: false });
+    if (denied) return denied;
+    return HttpResponse.json({
+      data: sampleLeaveTypes.map((name) => ({ name })),
+      has_next_page: false,
+    });
+  }),
+  http.post('*/api/resource/Leave%20Application', async ({ request }) => {
+    const denied = guard(request, { write: true });
+    if (denied) return denied;
+    const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+    const value = (key: string) => (typeof body?.[key] === 'string' ? String(body[key]) : '');
+    const employee = value('employee');
+    const leaveType = value('leave_type');
+    const from = value('from_date');
+    const to = value('to_date');
+    if (!employee || !leaveType || !from || !to) return frappeError(417, 'MandatoryError');
+    if (employee !== sampleLeaveRequestContext.employee) return frappeError(403, 'PermissionError');
+    if (!sampleLeaveTypes.includes(leaveType) || to < from) {
+      return frappeError(417, 'ValidationError');
+    }
+    const name = `ORNEK-IZIN-${String(100 + mockState.leaves.size).padStart(4, '0')}`;
+    const days = Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
+    const leave = {
+      name,
+      employee,
+      employee_name: sampleLeaveRequestContext.employee_name,
+      leave_type: leaveType,
+      from_date: from,
+      to_date: to,
+      status: 'Open' as const,
+      docstatus: 0 as const,
+      modified: nextVersion(),
+      total_leave_days: days,
+    };
+    mockState.leaves.set(name, leave);
+    return HttpResponse.json({ data: leave as JsonBodyType });
   }),
 
   http.get('*/api/resource/Leave%20Application/:name', ({ request, params }) => {

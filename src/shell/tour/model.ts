@@ -5,7 +5,7 @@
  * - İlerleme kullanıcı + tur + sürüm anahtarıyla saklanır. Kullanıcıyı sunucu oturumdan bilir.
  * - Tur sürümü değişince yalnız görülmemiş adımlar gösterilir.
  * - Adım hedefi `data-tour-id` ya da belge türü + alan adıyla bulunur. Hedef yoksa adım atlanır.
- * Sözleşme: metafrappe/backend `contracts/platform_core-tour.openapi.yaml`.
+ * Sözleşme: atonota/corecore `contracts/platform_core-tour.openapi.yaml`.
  */
 
 export type TourStatus = 'active' | 'snoozed' | 'skipped' | 'completed';

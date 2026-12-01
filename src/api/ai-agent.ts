@@ -74,7 +74,7 @@ const MAX_TOOL_RESULT_CHARS = 16_000;
 const TOOL_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_-]{0,63}$/;
 
 const SYSTEM_PROMPT = [
-  'You are the Atonota assistant. Answer in the language of the user.',
+  'You are the corecore assistant. Answer in the language of the user.',
   'Reply only with JSON that matches the given schema: { text, steps, ui }.',
   'Use tools to read data. Never invent records. Write tools only open a proposal; a human approves it.',
   'Do not put confirm blocks into ui. The client adds them.',

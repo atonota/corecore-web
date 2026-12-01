@@ -1,7 +1,7 @@
 {
   "en": {
-    "title": "AtonotA Login",
-    "lead": "AtonotA Login is a sign-in product for applications.",
+    "title": "idp pass",
+    "lead": "idp pass is a sign-in product for applications.",
     "lead_more": "The goal of the product: a person will use one account to enter many applications.",
     "ready_title": "What is available today?",
     "soon_title": "Coming soon",
@@ -10,13 +10,13 @@
     "pricing_body": "The price has not been announced yet.",
     "pricing_more": "This section will be updated after the plan and price decision.",
     "license_title": "License",
-    "license_product": "The code of AtonotA Login uses the MIT license.",
+    "license_product": "The code of idp pass uses the MIT license.",
     "license_keycloak": "Keycloak has its own Apache-2.0 license. The two licenses are separate.",
     "cta": "Sign in to the panel",
     "values": {
       "single_door": {
-        "title": "Sign in with AtonotA Login",
-        "body": "The panel has a “Sign in with AtonotA Login” button. Sign-in runs through Keycloak, an open source sign-in server."
+        "title": "Sign in with idp pass",
+        "body": "The panel has a “Sign in with idp pass” button. Sign-in runs through Keycloak, an open source sign-in server."
       },
       "one_account": {
         "title": "One sign-in gate",
@@ -32,7 +32,7 @@
       },
       "open_source": {
         "title": "Open source base",
-        "body": "The code of AtonotA Login is open source. The product is built on Keycloak, an open source sign-in server."
+        "body": "The code of idp pass is open source. The product is built on Keycloak, an open source sign-in server."
       },
       "data_location": {
         "title": "Platform data at Hetzner",
@@ -57,8 +57,8 @@
     }
   },
   "tr": {
-    "title": "AtonotA Login",
-    "lead": "AtonotA Login, uygulamalar için bir giriş ürünüdür.",
+    "title": "idp pass",
+    "lead": "idp pass, uygulamalar için bir giriş ürünüdür.",
     "lead_more": "Ürünün amacı şudur: kullanıcı tek hesapla birçok uygulamaya girecek.",
     "ready_title": "Bugün neler var?",
     "soon_title": "Yakında",
@@ -67,13 +67,13 @@
     "pricing_body": "Fiyat henüz açıklanmadı.",
     "pricing_more": "Plan ve fiyat kararı verilince bu bölüm güncellenecek.",
     "license_title": "Lisans",
-    "license_product": "AtonotA Login'in kodu MIT lisanslıdır.",
+    "license_product": "idp pass ürününün kodu MIT lisanslıdır.",
     "license_keycloak": "Keycloak'ın kendi lisansı Apache-2.0'dır. İki lisans birbirinden ayrıdır.",
     "cta": "Panelde oturum açın",
     "values": {
       "single_door": {
-        "title": "AtonotA Login ile giriş",
-        "body": "Panelde “AtonotA Login ile oturum aç” düğmesi var. Giriş, açık kaynak giriş sunucusu Keycloak üzerinden yapılır."
+        "title": "idp pass ile giriş",
+        "body": "Panelde “idp pass ile oturum aç” düğmesi var. Giriş, açık kaynak giriş sunucusu Keycloak üzerinden yapılır."
       },
       "one_account": {
         "title": "Tek giriş kapısı",
@@ -89,7 +89,7 @@
       },
       "open_source": {
         "title": "Açık kaynak temel",
-        "body": "AtonotA Login'in kodu açık kaynaktır. Ürün, açık kaynak giriş sunucusu Keycloak üzerine kurulur."
+        "body": "idp pass ürününün kodu açık kaynaktır. Ürün, açık kaynak giriş sunucusu Keycloak üzerine kurulur."
       },
       "data_location": {
         "title": "Platform verisi Hetzner'de",
