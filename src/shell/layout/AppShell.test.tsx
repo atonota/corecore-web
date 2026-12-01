@@ -32,11 +32,22 @@ beforeEach(() => {
 });
 
 /**
+ * Measured width of the shell element. jsdom has no layout and reports 0.
+ * Only the shell gets a width. Other elements keep 0, as in plain jsdom.
+ * A width on every element changes other measurements, for example the sidebar's.
+ */
+function mockShellWidth(width: () => number) {
+  vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(function (this: Element) {
+    return this.classList.contains('shell') ? width() : 0;
+  });
+}
+
+/**
  * `compact` answers the phone query. With `width`, plain `(min-width: N px)` queries are answered
  * from that screen width. Without `width` they answer like `compact`.
  */
 function mockCompact(compact: boolean, width?: number, shellWidth = width ?? 0) {
-  vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(shellWidth);
+  mockShellWidth(() => shellWidth);
   window.matchMedia = (query: string) => {
     const min = /^\(min-width: (\d+)px\)$/.exec(query);
     return {
@@ -55,7 +66,7 @@ function mockCompact(compact: boolean, width?: number, shellWidth = width ?? 0) 
 /** A screen whose size can change while the shell is mounted. Returns the resize function. */
 function mockResizable(first: { compact: boolean; width: number }) {
   let screenSize = first;
-  vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(() => screenSize.width);
+  mockShellWidth(() => screenSize.width);
   const listeners = new Set<() => void>();
   window.matchMedia = (query: string) => {
     const min = /^\(min-width: (\d+)px\)$/.exec(query);
@@ -399,7 +410,7 @@ describe('AppShell', () => {
       renderShell();
       const user = userEvent.setup();
       await user.click(screen.getByRole('button', { name: 'Asistan' }));
-      const outside = screen.getByRole('link', { name: 'Ana sayfa' });
+      const outside = screen.getByRole('link', { name: 'Bekleyenler' });
       act(() => outside.focus());
       expect(outside).toHaveFocus();
 
@@ -416,7 +427,7 @@ describe('AppShell', () => {
     await user.click(screen.getByRole('button', { name: 'Asistan' }));
 
     act(() => resize({ compact: false, width: 1440 }));
-    const outside = screen.getByRole('link', { name: 'Ana sayfa' });
+    const outside = screen.getByRole('link', { name: 'Bekleyenler' });
     act(() => outside.focus());
     expect(screen.getByRole('complementary', { name: 'Asistan' })).toBeInTheDocument();
     expect(outside).toHaveFocus();
