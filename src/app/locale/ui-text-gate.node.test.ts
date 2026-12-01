@@ -491,6 +491,20 @@ describe('gömülü metin kapısı', () => {
     ]);
   });
 
+  it.each(['// Açıklama', '/* Açıklama */'])(
+    'izin yorumundan sonraki açıklamayı kod saymaz (%s)',
+    (comment) => {
+      const hits = findEmbeddedText(
+        [
+          `/* ui-text-gate: allow sahip=test neden=Bu bir test verisidir */ ${comment}`,
+          'const panel = <p>Kaydet</p>;',
+        ].join('\n'),
+        'src/x/A.tsx',
+      );
+      expect(hits).toEqual([]);
+    },
+  );
+
   it('sahibi ya da nedeni eksik izin yorumu metni geçirmez ve hata sayılır', () => {
     const hits = findEmbeddedText(
       [
