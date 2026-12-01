@@ -21,13 +21,9 @@ function isTextControl(el: Element): el is TextControl {
 
 function readSelection(el: Element): [number, number] | null {
   if (!isTextControl(el)) return null;
-  try {
-    const { selectionStart, selectionEnd } = el;
-    return selectionStart === null || selectionEnd === null ? null : [selectionStart, selectionEnd];
-  } catch {
-    // Some input types (for example `number`) have no selection range.
-    return null;
-  }
+  // Some input types (for example `number`) have no selection range. Their value is `null`.
+  const { selectionStart, selectionEnd } = el;
+  return selectionStart === null || selectionEnd === null ? null : [selectionStart, selectionEnd];
 }
 
 /** Reads the focused element, its fallback key and its selection range. */
@@ -43,18 +39,17 @@ export function snapshotFocus(el: Element | null): FocusSnapshot | null {
  */
 export function restoreFocus(root: HTMLElement, snap: FocusSnapshot | null): boolean {
   if (!snap?.key || snap.element.isConnected) return false;
-  const named = Array.from(root.querySelectorAll<HTMLElement>(`[${FOCUS_KEY_ATTR}]`)).find(
-    (n) => n.getAttribute(FOCUS_KEY_ATTR) === snap.key,
-  );
+  const key = CSS.escape(snap.key);
+  const named = root.querySelector<HTMLElement>(`[${FOCUS_KEY_ATTR}="${key}"]`);
   const target = named?.matches('input, textarea, button, [tabindex]')
     ? named
     : (named?.querySelector<HTMLElement>('input, textarea, button, [tabindex]') ??
-      root.querySelector<HTMLElement>(`#${CSS.escape(snap.key)}`));
+      root.querySelector<HTMLElement>(`#${key}`));
   if (!target) return false;
   target.focus({ preventScroll: true });
   if (snap.selection && isTextControl(target)) {
     try {
-      target.setSelectionRange(snap.selection[0], snap.selection[1]);
+      target.setSelectionRange(...snap.selection);
     } catch {
       // The new element has no selection range. Focus alone is restored.
     }
