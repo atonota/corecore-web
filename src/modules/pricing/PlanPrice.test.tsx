@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, isInaccessible, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { LanguageProvider } from '@/app/locale';
@@ -63,10 +63,27 @@ describe('PlanPrice: each tax status has its own text (AJA-1761, test 2)', () =>
     });
   }
 
-  it('the tax area has an accessible name that includes the status text', () => {
+  it('a screen reader reads the status text and the next step inside the card', () => {
+    // Visible text alone is not enough. `aria-hidden` on the text or a parent must fail (ProPR P3).
+    for (const [status, text] of [
+      ['reverse_charge', /You declare the tax/],
+      ['service_unavailable', /Check the price again in a few minutes\./],
+    ] as const) {
+      const { unmount } = show(status);
+      const card = screen.getByRole('region', { name: 'Plan A' });
+      expect(isInaccessible(card)).toBe(false);
+      const spoken = within(card).getByText(text);
+      expect(isInaccessible(spoken)).toBe(false);
+      unmount();
+    }
+  });
+
+  it('the accessibility check fails when the tax text is hidden', () => {
+    // Guards the check above. A hidden copy of the same text is not read.
     show('reverse_charge');
     const tax = screen.getByTestId('plan-price-tax');
-    expect(tax).toHaveTextContent('You declare the tax');
+    tax.setAttribute('aria-hidden', 'true');
+    expect(isInaccessible(tax)).toBe(true);
   });
 
   it('known statuses show the gross price, unknown ones the net price', () => {

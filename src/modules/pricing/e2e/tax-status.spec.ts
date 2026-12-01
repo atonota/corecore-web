@@ -31,13 +31,19 @@ async function fourPartsTogether(card: Locator, viewport: { width: number; heigh
   expect(cardBox.x + cardBox.width).toBeLessThanOrEqual(viewport.width + 0.5);
   // The whole card fits on one screen, so the four parts can be seen together.
   expect(cardBox.height).toBeLessThanOrEqual(viewport.height);
+  // Parts stay inside the content box. Text in the card padding counts as overflow (ProPR P2).
+  const pad = await card.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { left: parseFloat(s.paddingLeft), right: parseFloat(s.paddingRight) };
+  });
+  const inner = { left: cardBox.x + pad.left, right: cardBox.x + cardBox.width - pad.right };
   const boxes: Awaited<ReturnType<typeof box>>[] = [];
   for (const part of PARTS) {
     const item = card.getByTestId(`plan-price-${part}`);
     await expect(item).toBeVisible();
     const b = await box(item);
-    expect(b.x).toBeGreaterThanOrEqual(cardBox.x - 0.5);
-    expect(b.x + b.width).toBeLessThanOrEqual(cardBox.x + cardBox.width + 0.5);
+    expect(b.x, `${part} starts inside the card`).toBeGreaterThanOrEqual(inner.left - 0.5);
+    expect(b.x + b.width, `${part} ends inside the card`).toBeLessThanOrEqual(inner.right + 0.5);
     const style = await item.evaluate((el) => {
       const s = getComputedStyle(el);
       return {
@@ -66,9 +72,19 @@ async function allCardsTogether(page: Page, viewport: { width: number; height: n
     const region = page.getByTestId(`tax-demo-${area}`);
     if (area === 'panel') expect((await box(region)).width).toBeLessThanOrEqual(260.5);
     for (const status of STATUSES) {
-      const card = region.getByTestId(`plan-price-${status}`);
+      // Direct children only. The long amount card below has its own wrapper.
+      const card = region.locator(`:scope > [data-testid="plan-price-${status}"]`);
       await card.scrollIntoViewIfNeeded();
       await fourPartsTogether(card, viewport);
+    }
+    // A very long amount stays inside the card. The text keeps its size (ProPR P2).
+    const long = region.getByTestId('tax-demo-long').getByTestId('plan-price-calculated');
+    await long.scrollIntoViewIfNeeded();
+    await fourPartsTogether(long, viewport);
+    if (area === 'panel') {
+      const regionBox = await box(region);
+      const longBox = await box(long);
+      expect(longBox.x + longBox.width).toBeLessThanOrEqual(regionBox.x + regionBox.width + 0.5);
     }
   }
   // The page itself never scrolls sideways.

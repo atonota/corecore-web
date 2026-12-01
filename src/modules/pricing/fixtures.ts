@@ -51,3 +51,19 @@ export function sampleQuote(
     invoice: null,
   };
 }
+
+/**
+ * A calculated quote with a very long amount. It tests the narrow card (ProPR P2).
+ * The formatted gross is wider than the 260 px side panel. Example: "€1,234,567,890,123,456.78".
+ */
+export function longQuote(): TaxResult {
+  const quote = sampleQuote('calculated');
+  const net = eur('1234567890123444.44');
+  const tax = eur('12.34');
+  const gross = eur('1234567890123456.78');
+  return {
+    ...quote,
+    lines: quote.lines.map((line) => ({ ...line, net, tax, gross })),
+    totals: { net, tax, gross },
+  };
+}

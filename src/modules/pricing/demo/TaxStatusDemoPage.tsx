@@ -5,7 +5,7 @@
  */
 import { type AppLanguage, LanguageProvider, useLanguage } from '@/app/locale';
 
-import { sampleQuote } from '../fixtures';
+import { longQuote, sampleQuote } from '../fixtures';
 import { taxMessages } from '../messages';
 import { PlanPrice } from '../PlanPrice';
 import { TAX_STATUSES } from '../tax-result';
@@ -19,6 +19,10 @@ function Cards({ unit }: { unit: string }) {
       {TAX_STATUSES.map((status) => (
         <PlanPrice key={status} planName="Plan A" unit={unit} result={sampleQuote(status)} />
       ))}
+      {/* A very long amount. The card must not grow wider than its column (ProPR P2). */}
+      <div data-testid="tax-demo-long">
+        <PlanPrice planName="Plan A" unit={unit} result={longQuote()} />
+      </div>
     </>
   );
 }
