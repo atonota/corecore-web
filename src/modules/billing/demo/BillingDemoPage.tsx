@@ -75,9 +75,11 @@ export default function BillingDemoPage() {
     <div lang={locale}>
       <div className="module-actions" style={{ padding: 'var(--space-md)' }}>
         <Button aria-pressed={locale === 'tr'} onClick={() => setLocale('tr')} lang="tr">
+          {/* ui-text-gate: allow sahip=AJA-5185 neden=Dil adı her arayüz dilinde kendi dilinde yazılır */}
           Türkçe
         </Button>
         <Button aria-pressed={locale === 'en'} onClick={() => setLocale('en')} lang="en">
+          {/* ui-text-gate: allow sahip=AJA-5185 neden=Dil adı her arayüz dilinde kendi dilinde yazılır */}
           English
         </Button>
       </div>

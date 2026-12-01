@@ -6,7 +6,7 @@ import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 
 import { useThemeMode } from '@/app';
-import { useFormat } from '@/app/locale';
+import { useFormat, useMessage } from '@/app/locale';
 import { danger as dangerTokens } from '@/design';
 
 import { groupDropdownItems } from './dropdown-items';
@@ -51,7 +51,7 @@ function ActionDropdown({
   items,
   style = 'classic',
   selectedKey,
-  searchLabel = 'Menüde ara',
+  searchLabel,
   onSelect,
   menuLabel,
   onAction,
@@ -63,6 +63,7 @@ function ActionDropdown({
   const restoreFocus = useRef(false);
   const { resolved } = useThemeMode();
   const format = useFormat();
+  const m = useMessage();
   const menuItemSelector =
     ':is([role="menuitem"], [role="menuitemradio"]):not([aria-disabled="true"])';
 
@@ -225,13 +226,13 @@ function ActionDropdown({
           <div id={`${popupId}-surface`} onKeyDown={handlePopupKey}>
             {style === 'searchable' && (
               <Input
-                aria-label={searchLabel}
+                aria-label={searchLabel ?? m('controls.dropdown.searchLabel')}
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
               />
             )}
             {menu}
-            {menuItems.length === 0 && <p role="status">Sonuç yok.</p>}
+            {menuItems.length === 0 && <p role="status">{m('controls.dropdown.noResults')}</p>}
           </div>
         )}
       >

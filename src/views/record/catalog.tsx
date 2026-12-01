@@ -2,6 +2,8 @@ import { CalendarBlank, Clock, Sparkle, WarningCircle } from '@phosphor-icons/re
 import { Button, Checkbox, Input, InputNumber, Select } from 'antd';
 import type { ReactNode } from 'react';
 
+import { localeBundle, textMatches } from '@/app/locale';
+
 import { CATALOG_VERSION, resolveCatalogEntry } from './catalogRegistry';
 import { evaluateFieldState, isFrappeTruthy } from './conditions';
 import { ChildTableField, TableMultiSelectField } from './fields/ChildTableField';
@@ -219,11 +221,14 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
         isDirty={isDirty}
         error={error}
         hideLabel
+        // Tablo hücresinde işaret çizilmez. Hücredeki alan alt tablonundur, belge türü üst belgenindir.
+        helpBesideControl={!compactCell}
       >
         {(a11y) => (
           <Checkbox
             id={a11y.controlId}
             aria-describedby={a11y.ariaDescribedBy}
+            aria-invalid={a11y.ariaInvalid || undefined}
             checked={checked}
             disabled={state.readOnly}
             onChange={(e) => onChange(field.fieldname, e.target.checked ? 1 : 0)}
@@ -409,6 +414,10 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             size={compactCell ? 'small' : 'middle'}
             style={{ width: '100%' }}
             showSearch={entry.canonicalType === 'Autocomplete' || choices.length > 6}
+            // The built-in antd filter ignores the user's language (GILT 10).
+            filterOption={(input, option) =>
+              textMatches(String(option?.label ?? ''), input, localeBundle(locale).intl)
+            }
             allowClear={!state.required && !state.readOnly}
             disabled={state.readOnly}
             placeholder={formatRecordMessage(locale, 'selectPlaceholder')}

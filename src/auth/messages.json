@@ -6,10 +6,10 @@
     "login_body": "Sign in to open the panel.",
     "login_button": "Sign in with {brand}",
     "retry": "Try again",
-    "brand": "AtonotA Login",
+    "brand": "idp pass",
     "idp_session_may_remain": "You signed out of the panel. Your identity session may still be open.",
     "providers_label": "Sign in with another account",
-    "product_link": "What is AtonotA Login?"
+    "product_link": "What is idp pass?"
   },
   "tr": {
     "checking": "Oturum denetleniyor.",
@@ -18,9 +18,9 @@
     "login_body": "Paneli açmak için oturum açın.",
     "login_button": "{brand} ile oturum aç",
     "retry": "Yeniden dene",
-    "brand": "AtonotA Login",
+    "brand": "idp pass",
     "idp_session_may_remain": "Panelden çıktınız. Kimlik oturumunuz açık kalmış olabilir.",
     "providers_label": "Başka bir hesapla oturum açın",
-    "product_link": "AtonotA Login nedir?"
+    "product_link": "idp pass nedir?"
   }
 }
