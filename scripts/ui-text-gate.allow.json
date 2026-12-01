@@ -12,11 +12,6 @@
       "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
     },
     {
-      "dosya": "src/app/LocaleDemoPage.tsx",
-      "sahip": "app-LocaleDemoPage.tsx",
-      "neden": "Kapı dosya düzeyindeki nesneyi taramaya başlayınca bulundu (AJA-4033). Karar Team A PO'da."
-    },
-    {
       "dosya": "src/app/ThemeModeSwitch.tsx",
       "sahip": "app-ThemeModeSwitch.tsx",
       "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
@@ -90,11 +85,6 @@
       "dosya": "src/shell/sidebar/WorkspaceSwitcher.tsx",
       "sahip": "shell-sidebar",
       "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
-    },
-    {
-      "dosya": "src/shell/tour/demo/TourDemoPage.tsx",
-      "sahip": "shell-tour",
-      "neden": "Kapı dosya düzeyindeki nesneyi taramaya başlayınca bulundu (AJA-4033). Karar Team A PO'da."
     },
     {
       "dosya": "src/views/collection/CollectionState.tsx",
