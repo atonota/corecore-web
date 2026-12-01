@@ -23,6 +23,8 @@ const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, 
 
 type DemoWindow = Window & {
   __idempotencyDemoHold?: boolean;
+  /** Kayıt açma isteğiyle giden iş anahtarları. İki sekmeli test bu listeyi okur. */
+  __idempotencyDemoKeys?: string[];
   __idempotencyDemoRelease?: () => void;
 };
 
@@ -61,6 +63,7 @@ function Demo() {
 
   const create = async (key: string) => {
     count();
+    ((window as DemoWindow).__idempotencyDemoKeys ??= []).push(key);
     await respond();
     return { name: 'TICKET-2', key };
   };

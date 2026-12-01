@@ -40,6 +40,60 @@ test('a double press sends one request and the button says it is processing', as
   await expect(page.getByTestId('request-count')).toHaveText('Gönderilen istek: 1');
 });
 
+type DemoWindow = Window & {
+  __idempotencyDemoKeys?: string[];
+  __idempotencyDemoRelease?: () => void;
+};
+
+const sentKeys = (page: Page) =>
+  page.evaluate(() => (window as DemoWindow).__idempotencyDemoKeys ?? []);
+
+async function release(page: Page) {
+  await page.evaluate(() => {
+    const hook = (window as DemoWindow).__idempotencyDemoRelease;
+    if (!hook) throw new Error('The demo page has no release hook.');
+    hook();
+  });
+}
+
+test('two tabs share one key and a late reply keeps the next key', async ({ context, page }) => {
+  // Both tabs use the real Web Locks API and the same localStorage.
+  const other = await context.newPage();
+  await open(page, { hold: true });
+  await open(other, { hold: true });
+  const storedKey = () =>
+    page.evaluate(() => {
+      const raw = localStorage.getItem('idempotency-key:example-site:support-create:new');
+      return raw ? (JSON.parse(raw) as { key: string }).key : null;
+    });
+
+  // The two presses start together. Neither tab may create a second key.
+  await Promise.all([
+    page.getByRole('button', { name: 'Kayıt aç' }).click(),
+    other.getByRole('button', { name: 'Kayıt aç' }).click(),
+  ]);
+  await expect.poll(() => sentKeys(page)).toHaveLength(1);
+  await expect.poll(() => sentKeys(other)).toHaveLength(1);
+  const [first] = await sentKeys(page);
+  expect(await sentKeys(other)).toEqual([first]);
+
+  // The first tab finishes and starts the next action. The next key is stored.
+  await release(page);
+  await expect(page.getByText('İşlem tamam.')).toBeVisible();
+  await page.getByRole('button', { name: 'Kayıt aç' }).click();
+  await expect.poll(() => sentKeys(page)).toHaveLength(2);
+  const next = (await sentKeys(page))[1];
+  expect(next).not.toBe(first);
+  expect(await storedKey()).toBe(next);
+
+  // The late reply of the first key arrives in the second tab. The next key stays.
+  await release(other);
+  await expect(other.getByText('İşlem tamam.')).toBeVisible();
+  expect(await storedKey()).toBe(next);
+  await release(page);
+  await expect.poll(storedKey).toBeNull();
+});
+
 test('a change in another tab shows the conflict message', async ({ page }) => {
   await open(page);
   await page.getByRole('button', { name: 'Başka sekmede değiştir' }).click();

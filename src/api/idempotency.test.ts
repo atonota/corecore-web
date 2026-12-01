@@ -85,6 +85,29 @@ describe('idempotency key store', () => {
     expect(requested).toHaveBeenCalledTimes(3);
   });
 
+  it('uses the browser lock of the same name when no lock is given', async () => {
+    const request = vi.fn((_lockName: string, work: () => unknown) => Promise.resolve(work()));
+    vi.stubGlobal('navigator', { locks: { request } });
+    try {
+      const store = createBrowserKeyStore({ storage: memoryStorage(), uuid: sequentialUuid() });
+      const entry = await store.obtain(name);
+      await store.clear(name, entry.key);
+      expect(request.mock.calls.map(([lockName]) => lockName)).toEqual([name, name]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('keeps a stored key that differs from the cleared key', async () => {
+    const storage = memoryStorage();
+    const store = createKeyStore({ storage, uuid: sequentialUuid() });
+    const entry = await store.obtain(name);
+    await store.clear(name, '00000000-0000-4000-8000-00000000ffff');
+    expect((await store.obtain(name)).key).toBe(entry.key);
+    await store.clear(name, entry.key);
+    expect(storage.getItem(name)).toBeNull();
+  });
+
   it('gives a second tab the same key from shared storage', async () => {
     const storage = memoryStorage();
     const uuid = sequentialUuid();
