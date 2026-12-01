@@ -14,7 +14,9 @@ import {
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import { ThemeModeContext } from '@/app/theme-mode';
-import { Button, Input, Select } from '@/components/controls';
+// The two files are imported one by one. The shared index would also download the unused controls.
+import { Input, Select } from '@/components/controls/FormControls';
+import { Button } from '@/components/controls/SurfaceControls';
 import { danger } from '@/design/tokens';
 import { useAssistPanel } from '@/shell/assist/context';
 import {
