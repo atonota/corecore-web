@@ -81,6 +81,10 @@ async function allCardsTogether(page: Page, viewport: { width: number; height: n
     const long = region.getByTestId('tax-demo-long').getByTestId('plan-price-calculated');
     await long.scrollIntoViewIfNeeded();
     await fourPartsTogether(long, viewport);
+    // The long amount keeps every digit, cents included (ProPR P3).
+    // A Number conversion would show .75 instead of .78, and the card would still fit.
+    const longDigits = (await long.getByTestId('plan-price-amount').innerText()).replace(/\D/g, '');
+    expect(longDigits, 'long amount keeps every digit').toBe('123456789012345678');
     // A long unit with no spaces stays inside the card too (ProPR P2).
     const longUnit = region.getByTestId('tax-demo-long-unit').getByTestId('plan-price-calculated');
     await longUnit.scrollIntoViewIfNeeded();
