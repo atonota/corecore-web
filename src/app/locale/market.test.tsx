@@ -1,7 +1,7 @@
 /**
  * AJA-1770: language, market and measurement fields of the boot data (AJA-1732).
  * Money, time zone and measurement system come from the boot data's own `locale` fields, never from the language.
- * The `locale` contract is in `metafrappe/backend` (`contracts/platform_core-shell.openapi.yaml`, schema `Locale`).
+ * The `locale` contract is in `atonota/corecore` (`contracts/platform_core-shell.openapi.yaml`, schema `Locale`).
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { http } from 'msw';
