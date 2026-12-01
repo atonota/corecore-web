@@ -133,7 +133,7 @@ it('geç gelen açılış yanıtı biçimi uygular ve profile kaydedilen dili ko
     respond({
       ...sampleBootstrap,
       user: { ...sampleBootstrap.user, language: 'tr-TR' },
-      formatting: { time_zone: 'Europe/Paris', currency: 'EUR' },
+      formatting: { ...sampleBootstrap.formatting, time_zone: 'Europe/Paris', currency: 'EUR' },
     }),
   );
   expect(screen.getByLabelText('Saat dilimi ve para birimi')).toHaveTextContent('Europe/Paris EUR');
