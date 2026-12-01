@@ -51,3 +51,10 @@ export function slashCommands(t: StudioStrings) {
     { label: t.slash.automation, value: t.prompts.ordersRule, icon: <Lightning aria-hidden /> },
   ];
 }
+
+/** Text AI Studio shows when no model gateway connection is set up. No mock agent runs. */
+export const NOT_CONNECTED = {
+  title: 'AI Studio bağlantısı kurulmadı',
+  body: 'Bu panel henüz model geçidine bağlı değil. Bu yüzden asistan yanıt veremez.',
+  next: 'Bağlantı kurulunca sohbet bu sayfada açılır.',
+};
