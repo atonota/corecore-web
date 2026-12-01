@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { buildDesignCss } from './css-variables';
+import { radiusCssVariables } from './radius';
 import readme from './README.md?raw';
 
 describe('tasarım README belgesi', () => {
@@ -15,5 +16,12 @@ describe('tasarım README belgesi', () => {
     expect(readme).toMatch(/Solma eğrisi/);
     expect(readme).toContain('`--motion-duration-glide-fade`');
     expect(readme).toContain('`--motion-easing-standard`');
+  });
+
+  it('her köşe basamağı değişkenini adı ve değeriyle listeler', () => {
+    const missing = Object.entries(radiusCssVariables)
+      .map(([name, value]) => `\`${name}\` (${parseInt(value, 10)})`)
+      .filter((entry) => !readme.includes(entry));
+    expect(missing).toEqual([]);
   });
 });

@@ -15,7 +15,7 @@
   min-width: 0;
   padding: var(--ai-gap);
   border: 1px solid var(--ai-border);
-  border-radius: var(--card-radius);
+  border-radius: var(--r-surface-lg);
   background: var(--ai-bg-c);
   box-shadow: var(--ai-shadow-card);
   color: var(--ai-text);
@@ -65,7 +65,7 @@
   min-width: 0;
   padding: var(--ai-gap);
   border: 1px solid var(--ai-border);
-  border-radius: var(--card-radius);
+  border-radius: var(--radius);
   background: var(--ai-bg-c);
 }
 
@@ -307,7 +307,7 @@
   justify-content: center;
   width: var(--btn-h-sm);
   height: var(--btn-h-sm);
-  border-radius: var(--card-radius);
+  border-radius: var(--radius);
   color: var(--ai-warning);
   font-size: var(--ai-font-lg);
 }
@@ -389,7 +389,7 @@
   gap: var(--ai-gap-sm) var(--ai-gap-md);
   margin: 0;
   padding: var(--ai-gap-sm) var(--ai-gap);
-  border-radius: var(--card-radius);
+  border-radius: var(--radius);
   background: var(--ai-fill);
   color: var(--ai-text);
   font-size: var(--font-min);
@@ -464,7 +464,7 @@
   align-items: flex-start;
   min-width: 0;
   padding: var(--ai-gap-sm) var(--ai-gap);
-  border-radius: var(--card-radius);
+  border-radius: var(--radius);
   background: var(--ai-fill);
   color: var(--ai-text);
   font-size: var(--font-min);
