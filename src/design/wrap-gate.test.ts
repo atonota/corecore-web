@@ -115,6 +115,16 @@ describe('wrap gate: overflow-wrap: anywhere', () => {
     expect(violations[0]?.line).toBe(2);
   });
 
+  it.each([String.raw`\61 `, '\\000061\t', '\\61\r\n'])(
+    'reports the heading after a hex escape with whitespace in an unquoted URL (%j)',
+    (escape) => {
+      const css = `.icon { background: url(/${escape}b/*icon.svg); }\nh2 { overflow-wrap: anywhere; }`;
+      const violations = findWrapViolations(css, 'src/a.css');
+      expect(violations).toHaveLength(1);
+      expect(violations[0]?.line).toBe(css.split('\n').length);
+    },
+  );
+
   it('catches inline styles in TypeScript', () => {
     const tsx = "const s = { overflowWrap: 'anywhere' };";
     const violations = findWrapViolations(tsx, 'src/shell/A.tsx');

@@ -52,8 +52,9 @@ function lineAt(text, index) {
  */
 function stripComments(text) {
   // Match at the current offset so comments and quoted strings still take precedence.
+  // Hex escapes consume up to six digits and one optional CSS whitespace (CRLF counts as one).
   const unquotedUrl =
-    /(?<![\w\u0080-\uFFFF-])url\([\t\n\f\r ]*(?:\\[^\n\r\f]|[^\\()"'\s])*[\t\n\f\r ]*\)/iy;
+    /(?<![\w\u0080-\uFFFF-])url\([\t\n\f\r ]*(?:\\(?:(?:[a-f0-9]{6}|[a-f0-9]{1,5}(?![a-f0-9]))(?:\r\n|[\t\n\f\r ])?|[^a-f0-9\n\r\f])|[^\\()"'\s])*[\t\n\f\r ]*\)/iy;
   let out = '';
   let quote = '';
   for (let i = 0; i < text.length; i += 1) {
