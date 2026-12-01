@@ -51,10 +51,11 @@ export function restoreFocus(root: HTMLElement, snap: FocusSnapshot | null): boo
   if (!snap?.key || snap.element.isConnected) return false;
   const key = CSS.escape(snap.key);
   const named = root.querySelector<HTMLElement>(`[${FOCUS_KEY_ATTR}="${key}"]`);
-  // A link counts only when it carries the key itself. Inside a wrapper the input wins (AJA-5204).
+  // A link counts only when it carries the key itself. A wrapper or an id never picks a link (AJA-5204).
   const target = named?.matches(`${FOCUSABLE}, a[href]`)
     ? named
-    : (named?.querySelector<HTMLElement>(INNER) ?? root.querySelector<HTMLElement>(`#${key}`));
+    : (named?.querySelector<HTMLElement>(INNER) ??
+      root.querySelector<HTMLElement>(`#${key}:not(a)`));
   if (!target) return false;
   target.focus({ preventScroll: true });
   if (snap.selection) {
