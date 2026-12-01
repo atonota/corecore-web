@@ -179,8 +179,10 @@ export function radiusComponentTokens(cardRadius: number) {
     ColorPicker: anchorAllSizes,
     // Space.Compact eki tek kontrol gibi davranır (Kural 10).
     Space: anchorAllSizes,
-    // Kap 7 px olur: 5 px iç öğe + 2 px iç boşluk. Büyük iç öğe için `segmentedLargeInnerSelectors` kuralına bakın.
-    Segmented: { borderRadius: ring, borderRadiusSM: control, borderRadiusLG: ring },
+    // Kap 7 px olur: 5 px iç öğe + 2 px iç boşluk. Bu ölçü üç boyutta da aynıdır.
+    // Küçük iç öğe `borderRadiusXS` okur. Bu yüzden o token burada 5 px'tir.
+    // Büyük iç öğe için `segmentedLargeInnerSelectors`, küçük kap için `segmentedSmallBoxSelector` kuralına bakın.
+    Segmented: { borderRadius: ring, borderRadiusXS: control, borderRadiusSM: control, borderRadiusLG: ring },
     Popover: { borderRadiusLG: surfaceLg },
     Card: { borderRadiusLG: cardRadius },
     Modal: { borderRadiusLG: panel },
@@ -213,6 +215,14 @@ export const popupRadiusSelectors = {
 export const segmentedLargeInnerSelectors = ['item', 'thumb'].map(
   (part) => `.ant-segmented.ant-segmented-lg:not(.ant-segmented-shape-round) .ant-segmented-${part}`,
 );
+
+/**
+ * Küçük Segmented kontrolünün kabı.
+ * antd 5.29.3 küçük kabı `borderRadiusSM` ile çizer. Orta boyutun iç öğesi de aynı tokenı okur: 5 px.
+ * Tek token iki değeri taşıyamaz. Bu yüzden küçük kap köşesini ayrı kuraldan alır: 7 px.
+ * antd kuralı iki sınıf taşır. Bu seçici üç sınıfla onu geçer. Yuvarlak biçim (`shape="round"`) kapsül kalır.
+ */
+export const segmentedSmallBoxSelector = '.ant-segmented.ant-segmented-sm:not(.ant-segmented-shape-round)';
 
 type Components = NonNullable<ThemeConfig['components']>;
 

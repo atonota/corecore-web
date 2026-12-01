@@ -5,7 +5,12 @@
  */
 import { readCspNonce } from './csp-nonce';
 import { dropdownAnimation, duration, easing, instantMs } from './motion';
-import { popupRadiusSelectors, radiusCssVariables, segmentedLargeInnerSelectors } from './radius';
+import {
+  popupRadiusSelectors,
+  radiusCssVariables,
+  segmentedLargeInnerSelectors,
+  segmentedSmallBoxSelector,
+} from './radius';
 import type { ThemeMode } from './source';
 import {
   danger,
@@ -309,9 +314,15 @@ function popupRadiusCss(): string {
   return `${Object.values(popupRadiusSelectors).join(', ')} { border-radius: var(--r-menu); }`;
 }
 
-/** Büyük Segmented kontrolünde iç öğe ve gösterge 5 px köşe alır. Kap 7 px kalır. */
+/**
+ * Segmented kontrolü her boyutta kapta 7 px, iç öğede 5 px köşe alır.
+ * Büyük boyutta iç öğe ve gösterge, küçük boyutta kap ayrı kuralla düzeltilir.
+ */
 function segmentedRadiusCss(): string {
-  return `${segmentedLargeInnerSelectors.join(', ')} { border-radius: var(--r-control); }`;
+  return [
+    `${segmentedLargeInnerSelectors.join(', ')} { border-radius: var(--r-control); }`,
+    `${segmentedSmallBoxSelector} { border-radius: var(--r-ring); }`,
+  ].join('\n');
 }
 
 /**

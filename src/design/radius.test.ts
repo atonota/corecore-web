@@ -1,6 +1,9 @@
 import designSource from '@design-source/control-size-config.json';
 import designSystem from '@design-source/design-system.json';
 import { theme as antdThemeApi, type ThemeConfig } from 'antd';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+
 import { describe, expect, it } from 'vitest';
 
 import { buildRecordAntdTheme, buildRecordCssVariables } from '../views/record/tokens';
@@ -11,6 +14,7 @@ import {
   popupRadiusSelectors,
   radiusLadder,
   segmentedLargeInnerSelectors,
+  segmentedSmallBoxSelector,
   radiusViolations,
 } from './radius';
 import { inlineRadiusViolations } from './radius-scan';
@@ -573,6 +577,68 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
         /^\.ant-segmented\.ant-segmented-lg:not\(\.ant-segmented-shape-round\) \.ant-segmented-(item|thumb)$/,
       );
     }
+  });
+
+  describe('Segmented bütün boyutlarda kap 7 px, iç öğe 5 px olur', () => {
+    type Token = 'borderRadiusXS' | 'borderRadiusSM' | 'borderRadius' | 'borderRadiusLG';
+    /** antd 5.29.3 `segmented/style/index.js`: her boyutta kabın ve iç öğenin okuduğu token. */
+    const ANTD: Record<'middle' | 'large' | 'small', { box: Token; inner: Token }> = {
+      middle: { box: 'borderRadius', inner: 'borderRadiusSM' },
+      large: { box: 'borderRadiusLG', inner: 'borderRadius' },
+      small: { box: 'borderRadiusSM', inner: 'borderRadiusXS' },
+    };
+    const SUFFIX = { middle: '', large: '-lg', small: '-sm' } as const;
+
+    /** Tasarım CSS'i bu seçici için köşe veriyorsa px değerini döndürür. */
+    function cssOverride(selector: string): number | undefined {
+      const vars = rootVariables();
+      for (const line of buildDesignCss().split('\n')) {
+        const [head, body] = line.split('{');
+        if (!head || !body || !head.includes('.ant-segmented')) continue;
+        if (!head.split(',').some((part) => part.trim() === selector)) continue;
+        const name = /border-radius:\s*var\((--r-[\w-]+)\)/.exec(body)?.[1];
+        if (name) return Number.parseInt(vars[name] ?? '', 10);
+      }
+      return undefined;
+    }
+
+    it('testteki token tablosu antd kaynağıyla aynıdır', () => {
+      const require = createRequire(import.meta.url);
+      const pkg = require('antd/package.json') as { version: string };
+      // antd sürümü değişirse tablo kaynaktan yeniden okunur.
+      expect(pkg.version).toBe('5.29.3');
+      const src = readFileSync(require.resolve('antd/es/segmented/style/index.js'), 'utf8').replace(/\s+/g, ' ');
+      const cls = '\\$\\{componentCls\\}';
+      const inner = `\\[\`${cls}-item, ${cls}-thumb\`\\]: \\{ borderRadius: token\\.(\\w+) \\}`;
+      const sized = (size: string) =>
+        new RegExp(`\\[\`&${cls}-${size}\`\\]: \\{ borderRadius: token\\.(\\w+),.*?${inner}`).exec(src);
+      expect(/background: token\.trackBg, borderRadius: token\.(\w+),/.exec(src)?.[1]).toBe(ANTD.middle.box);
+      expect(new RegExp(`\\[\`${cls}-item\`\\]: \\{.*?borderRadius: token\\.(\\w+),`).exec(src)?.[1]).toBe(
+        ANTD.middle.inner,
+      );
+      expect(sized('lg')?.slice(1, 3)).toEqual([ANTD.large.box, ANTD.large.inner]);
+      expect(sized('sm')?.slice(1, 3)).toEqual([ANTD.small.box, ANTD.small.inner]);
+    });
+
+    for (const size of ['middle', 'large', 'small'] as const) {
+      it(`${size} boyut`, () => {
+        const tokens = antdThemeApi.getDesignToken(buildAntdTheme('light')) as unknown as Record<Token, number>;
+        const own = (buildAntdTheme('light').components?.Segmented ?? {}) as Partial<Record<Token, number>>;
+        const token = (name: Token) => own[name] ?? tokens[name];
+        const root = `.ant-segmented.ant-segmented${SUFFIX[size]}:not(.ant-segmented-shape-round)`;
+        const box = size === 'middle' ? undefined : cssOverride(root);
+        expect(box ?? token(ANTD[size].box), 'kap').toBe(7);
+        for (const part of ['item', 'thumb']) {
+          const override = size === 'middle' ? undefined : cssOverride(`${root} .ant-segmented-${part}`);
+          expect(override ?? token(ANTD[size].inner), part).toBe(5);
+        }
+      });
+    }
+
+    it('küçük kabın kuralı antd kuralını geçer, yuvarlak biçim kapsül kalır', () => {
+      // antd kuralı iki sınıf taşır. Bu kural üç sınıf taşır.
+      expect(segmentedSmallBoxSelector).toBe('.ant-segmented.ant-segmented-sm:not(.ant-segmented-shape-round)');
+    });
   });
 
   it('köşeli parantezle yazılan sabit anahtar da denetlenir', () => {

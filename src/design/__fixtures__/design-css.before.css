@@ -274,6 +274,7 @@ html[data-focus-mode="keyboard"] .ant-checkbox-wrapper:focus-within, html[data-f
 .ant-select-dropdown:not(.atonota-control-popup), .ant-cascader-dropdown:not(.atonota-control-popup), .ant-mentions-dropdown.ant-mentions-dropdown, .ant-picker-dropdown.ant-picker-dropdown .ant-picker-panel-container { border-radius: var(--r-menu); }
 
 .ant-segmented.ant-segmented-lg:not(.ant-segmented-shape-round) .ant-segmented-item, .ant-segmented.ant-segmented-lg:not(.ant-segmented-shape-round) .ant-segmented-thumb { border-radius: var(--r-control); }
+.ant-segmented.ant-segmented-sm:not(.ant-segmented-shape-round) { border-radius: var(--r-ring); }
 
 @keyframes atonota-dropdown-in {
   from { opacity: 0; transform: translateY(-4px); }
