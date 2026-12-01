@@ -9,6 +9,7 @@
 import { Alert, Button, Checkbox, Input, Select, Tag } from 'antd';
 import { useCallback, useId, useMemo, useRef, useState } from 'react';
 
+import { localeBundle, textMatches } from '@/app/locale';
 import { RecordView, type RecordDataAdapter } from '@/views/record';
 
 import { useModule } from '../context';
@@ -496,6 +497,7 @@ function NoticeLine({ notice }: { notice: Notice | undefined }) {
 export default function CustomizationPage() {
   const c = useCustomizationCopy();
   const id = useId();
+  const intl = localeBundle(useModule()?.locale ?? 'tr').intl;
   const clientRead = useCustomizationClient();
   const client = clientRead.state.status === 'ready' ? clientRead.state.data : undefined;
   const doctypesLoad = useCallback(
@@ -525,6 +527,10 @@ export default function CustomizationPage() {
                       value={doctype ?? null}
                       placeholder={c.chooseDoctype}
                       showSearch
+                      // antd'nin kendi süzgeci kullanıcının dilini dikkate almaz (GILT 10).
+                      filterOption={(input, option) =>
+                        textMatches(String(option?.label ?? ''), input, intl)
+                      }
                       options={names.map((name) => ({ value: name, label: name }))}
                       onChange={(value) => {
                         // Belge türü değişince eski bildirim kalkar.
