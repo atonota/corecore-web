@@ -118,8 +118,8 @@ export const moduleRoutes: RouteEntry[] = moduleRegistrations.map((m) => ({
 export const lazyRoutes: RouteEntry[] = [
   {
     path: '/',
-    label: 'Ana sayfa',
-    labels: { en: 'Home', tr: 'Ana sayfa' },
+    label: 'Bekleyenler',
+    labels: { en: 'Pending', tr: 'Bekleyenler' },
     icon: House,
     load: () => import('./pages/HomePage'),
   },

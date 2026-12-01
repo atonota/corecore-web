@@ -13,7 +13,7 @@ describe('AppProviders + FoundationPage', () => {
         <FoundationPage />
       </AppProviders>,
     );
-    expect(screen.getByRole('heading', { level: 1, name: 'Atonota' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'corecore' })).toBeInTheDocument();
     expect(document.getElementById(DESIGN_STYLE_ID)).not.toBeNull();
     expect(document.documentElement.getAttribute('data-theme')).toBe('light');
   });

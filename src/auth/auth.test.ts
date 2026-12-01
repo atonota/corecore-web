@@ -60,7 +60,7 @@ describe('isSafeRedirect', () => {
   );
 });
 
-describe('AtonotA Login giriş adresi', () => {
+describe('idp pass giriş adresi', () => {
   const path = '/realms/platform/protocol/openid-connect/logout';
 
   it('varsayılan Keycloak kökü api.login.atonota.net olur', () => {
@@ -86,7 +86,7 @@ describe('AtonotA Login giriş adresi', () => {
   it('sahte sunucunun giriş yönlendirmesi api.login.atonota.net köküne gider', () => {
     expect(SAMPLE_KEYCLOAK_URL).toBe('https://api.login.atonota.net');
     expect(new URL(sampleLoginUrl.login_url).origin).toBe('https://api.login.atonota.net');
-    expect(sampleLoginUrl.brand_name).toBe('AtonotA Login');
+    expect(sampleLoginUrl.brand_name).toBe('idp pass');
   });
 });
 

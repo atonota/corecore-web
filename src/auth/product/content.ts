@@ -29,7 +29,7 @@ export const valueProps: readonly ValueProp[] = [
     requirement: 'G-158',
     status: 'ready',
     evidence:
-      'src/auth/LoginScreen.tsx: "AtonotA Login ile oturum aç" düğmesi start_login akışını açar.',
+      'src/auth/LoginScreen.tsx: "idp pass ile oturum aç" düğmesi start_login akışını açar.',
   },
   {
     key: 'open_source',

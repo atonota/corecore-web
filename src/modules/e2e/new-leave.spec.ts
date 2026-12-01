@@ -134,15 +134,16 @@ test('form fare ya da dokunmayla doldurulur ve gönderilir', async ({ page }) =>
   await expect(page.locator('.module-record', { hasText: 'Örnek Kişi' }).first()).toBeVisible();
 });
 
-test('menüde yalnız "Yeni izin talebi" etkin görünür', async ({ page }) => {
+test('formda menü bağlantıları etkin sayfa olarak işaretlenmez', async ({ page }) => {
   await page.goto(FORM_PATH);
   await expect(heading(page)).toBeVisible();
   const nav = page.getByRole('navigation', { name: 'Ana gezinme' });
   test.skip(!(await nav.isVisible()), 'menü bu genişlikte kapalı');
-  await expect(nav.getByRole('link', { name: 'Yeni izin talebi' })).toHaveAttribute(
-    'aria-current',
-    'page',
-  );
+  // "Yeni izin talebi" is a task link. It opens the form and is never the current page (AJA-4347).
+  const task = nav.getByRole('link', { name: 'Yeni izin talebi' });
+  await expect(task).toHaveCount(1);
+  await expect(task).toHaveAttribute('href', /\/hr\/new$/);
+  await expect(task).not.toHaveAttribute('aria-current', 'page');
   await expect(nav.getByRole('link', { name: 'İzin talepleri' })).not.toHaveAttribute(
     'aria-current',
     'page',

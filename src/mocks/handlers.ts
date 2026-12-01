@@ -7,6 +7,7 @@ import { TOOL_RESULT_PREFIX } from '@/api/ai-protocol';
 import { resetUserAdminState, userAdminHandlers } from './user-admin';
 import { GROUP_SUMMARY_PATH } from '@/api/group-summary';
 import { adminHandlers, resetAdminMockState } from './admin';
+import { dataTransferHandlers, resetDataTransferState } from './data-transfer';
 import type { components as CollectionComponents } from '@/api/generated/platform_core-collection';
 
 import {
@@ -264,6 +265,7 @@ export function resetMockState(): void {
   mockState.customerRequests = [];
   resetAdminMockState();
   resetUserAdminState();
+  resetDataTransferState();
   connectionSecrets.clear();
   gatewayCalls.save = [];
   gatewayCalls.check = [];
@@ -740,6 +742,8 @@ function sampleModel(body: CompletionBody) {
 }
 
 export const handlers = [
+  // G-97 part 3 data transfer (`./data-transfer.ts`). Comes before the generic record endpoints.
+  ...dataTransferHandlers(guard, message, frappeError),
   // G-98 user management. Comes before the generic record endpoints.
   ...userAdminHandlers(guard, message, frappeError, listRows),
   // Communication list (AJA-812, G-63). Comes before the generic schema endpoint, which rejects

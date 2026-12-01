@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildShellNav, groupNavigation, navFromSidebars } from './nav';
+import { routes } from './paths';
 import type { NavEntry } from './sampleData';
 
 const links = (entries: NavEntry[]) =>
@@ -13,6 +14,11 @@ describe('task navigation groups', () => {
       'İnsan kaynakları',
       'Yönetim',
     ]);
+    expect(sections[1]?.children.map((link) => link.label)).toEqual([
+      'İzin talepleri',
+      'Yeni izin talebi',
+    ]);
+    // The task link opens the form. The form's route row is not listed a second time (AJA-4346).
     expect(sections[1]?.children.map((link) => link.to)).toEqual(['/hr', '/hr/new']);
   });
 
@@ -27,7 +33,7 @@ describe('task navigation groups', () => {
       'Leave requests',
       'New leave request',
     ]);
-    expect(sections[0]?.children.map((link) => link.label)).toContain('Home');
+    expect(sections[0]?.children.map((link) => link.label)).toContain('Pending');
   });
 
   it('keeps each page once, including the dedicated leave page and its generic list', () => {
@@ -43,12 +49,15 @@ describe('task navigation groups', () => {
       },
     ]);
     const entries = buildShellNav(groups, new Set(['Leave Application', 'Employee']));
-    const result = groupNavigation([...entries, ...entries]).flatMap((group) => group.children);
+    // The "Yeni izin talebi" task link is added once on purpose. It is not a second copy of a page.
+    const result = groupNavigation([...entries, ...entries])
+      .flatMap((group) => group.children)
+      .filter((link) => !link.action);
     expect(result.map((link) => link.to)).toHaveLength(new Set(result.map((link) => link.to)).size);
-    // The generic list goes; the dedicated list and the new request form stay (AJA-4346).
+    // The generic list and the form's route row go. The dedicated list stays (AJA-4346).
     expect(
       result.filter((link) => link.requires?.includes('Leave Application')).map((link) => link.to),
-    ).toEqual(['/hr', '/hr/new']);
+    ).toEqual(['/hr']);
     expect(result.some((link) => link.requires?.includes('Employee'))).toBe(true);
   });
 
@@ -91,9 +100,21 @@ describe('task navigation groups', () => {
     expect(leave).toBeDefined();
     if (!leave) return;
     const sections = groupNavigation([leave, { ...leave, id: 'leave-history', to: '/hr/history' }]);
-    expect(sections.flatMap((group) => group.children).map((link) => link.to)).toEqual([
-      '/hr',
-      '/hr/history',
-    ]);
+    expect(
+      sections
+        .flatMap((group) => group.children)
+        .filter((link) => !link.action)
+        .map((link) => link.to),
+    ).toEqual(['/hr', '/hr/history']);
+  });
+
+  it('adds "Yeni izin talebi" after the leave page, only when the leave page is permitted (AJA-4347)', () => {
+    const people = groupNavigation(buildShellNav([], new Set(['Leave Application']))).find(
+      (section) => section.id === 'people',
+    );
+    const task = people?.children.at(-1);
+    expect(task).toMatchObject({ label: 'Yeni izin talebi', to: routes.newLeave(), action: true });
+    const denied = groupNavigation(buildShellNav([], new Set())).flatMap((s) => s.children);
+    expect(denied.some((link) => link.id === 'new-leave')).toBe(false);
   });
 });

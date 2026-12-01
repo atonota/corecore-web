@@ -20,7 +20,7 @@ type ConnectionStatus = GatewayComponents['schemas']['ConnectionCheck']['status'
 export const SAMPLE_USER = 'ornek.kisi@example.test';
 export const SAMPLE_CSRF_TOKEN = 'ornek-csrf-belirteci';
 /**
- * The mock server's Keycloak origin. This origin is the AtonotA Login sign-in address.
+ * The mock server's Keycloak origin. This origin is the idp pass sign-in address.
  * Browser tests fake this address's response.
  */
 export const SAMPLE_KEYCLOAK_URL = 'https://api.login.atonota.net';
@@ -32,8 +32,8 @@ export const sampleLoginUrl: LoginUrl = {
     '?client_id=site-tenant1&response_type=code&scope=openid&state=ornek&nonce=ornek' +
     '&code_challenge=ornek&code_challenge_method=S256' +
     '&redirect_uri=https%3A%2F%2Fkiraci.example.test%2Fapi%2Fmethod%2Fplatform_core.api.auth.keycloak_callback',
-  brand_name: 'AtonotA Login',
-  label: 'AtonotA Login ile oturum aç',
+  brand_name: 'idp pass',
+  label: 'idp pass ile oturum aç',
 };
 
 /**
