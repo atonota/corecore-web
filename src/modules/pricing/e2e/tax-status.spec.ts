@@ -81,10 +81,16 @@ async function allCardsTogether(page: Page, viewport: { width: number; height: n
     const long = region.getByTestId('tax-demo-long').getByTestId('plan-price-calculated');
     await long.scrollIntoViewIfNeeded();
     await fourPartsTogether(long, viewport);
+    // A long unit with no spaces stays inside the card too (ProPR P2).
+    const longUnit = region.getByTestId('tax-demo-long-unit').getByTestId('plan-price-calculated');
+    await longUnit.scrollIntoViewIfNeeded();
+    await fourPartsTogether(longUnit, viewport);
     if (area === 'panel') {
       const regionBox = await box(region);
-      const longBox = await box(long);
-      expect(longBox.x + longBox.width).toBeLessThanOrEqual(regionBox.x + regionBox.width + 0.5);
+      for (const card of [long, longUnit]) {
+        const cardBox = await box(card);
+        expect(cardBox.x + cardBox.width).toBeLessThanOrEqual(regionBox.x + regionBox.width + 0.5);
+      }
     }
   }
   // The page itself never scrolls sideways.

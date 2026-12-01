@@ -13,7 +13,16 @@ import './demo.css';
 
 const UNIT: Record<AppLanguage, string> = { en: 'per month', tr: 'aylık' };
 
-function Cards({ unit }: { unit: string }) {
+/**
+ * A unit with no break opportunity (no space, no hyphen) that is wider than the 260 px side panel (ProPR P2).
+ * The unit comes from plan data, so the card cannot assume it is short.
+ */
+const LONG_UNIT: Record<AppLanguage, string> = {
+  en: 'per_seat_per_month_billed_annually_in_advance',
+  tr: 'kullanıcı_başına_aylık_yıllık_peşin_faturalanır',
+};
+
+function Cards({ unit, longUnit }: { unit: string; longUnit: string }) {
   return (
     <>
       {TAX_STATUSES.map((status) => (
@@ -22,6 +31,10 @@ function Cards({ unit }: { unit: string }) {
       {/* A very long amount. The card must not grow wider than its column (ProPR P2). */}
       <div data-testid="tax-demo-long">
         <PlanPrice planName="Plan A" unit={unit} result={longQuote()} />
+      </div>
+      {/* A long unit with no spaces. It must wrap inside the card too (ProPR P2). */}
+      <div data-testid="tax-demo-long-unit">
+        <PlanPrice planName="Plan A" unit={longUnit} result={sampleQuote('calculated')} />
       </div>
     </>
   );
@@ -32,17 +45,18 @@ function Regions() {
   const language = useLanguage();
   const text = taxMessages[language].demo;
   const unit = UNIT[language];
+  const longUnit = LONG_UNIT[language];
   return (
     <div className="tax-demo">
       <section className="tax-demo-area" data-testid="tax-demo-page" aria-label={text.page}>
-        <Cards unit={unit} />
+        <Cards unit={unit} longUnit={longUnit} />
       </section>
       <aside
         className="tax-demo-area tax-demo-panel"
         data-testid="tax-demo-panel"
         aria-label={text.panel}
       >
-        <Cards unit={unit} />
+        <Cards unit={unit} longUnit={longUnit} />
       </aside>
     </div>
   );
