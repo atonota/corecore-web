@@ -9,33 +9,40 @@ import { useId } from 'react';
 import { useFormat, useLanguage } from '@/app/locale';
 
 import { taxMessages } from './messages';
-import type { Money, TaxLine, TaxResult } from './tax-result';
+import type { Money, TaxLine, TaxReasonCode, TaxResult } from './tax-result';
 import './plan-price.css';
 
 const UNKNOWN = new Set(['service_unavailable', 'not_calculated']);
+
+/**
+ * Reasons the user can fix, in the order the card writes their steps.
+ * The order is fixed, so the order of the lines never changes the steps.
+ */
+const USER_STEPS: readonly TaxReasonCode[] = [
+  'TAX_MISSING_BILLING_COUNTRY',
+  'TAX_MISSING_TAX_ID',
+  'TAX_UNSUPPORTED_COUNTRY',
+];
 
 /** The status the card shows. `mixed` means the lines have different known statuses. */
 type CardStatus = TaxLine['tax_status'] | 'mixed';
 
 /**
- * The line whose status describes the whole price.
+ * The status that describes the whole price.
  * A service outage wins over a missing calculation. Both win over known statuses.
  * Known statuses: when any line is calculated, the total tax describes the price.
  * Other different known statuses give `mixed`. The order of the lines never changes the result.
  */
-function leadingStatus(result: TaxResult): { status: CardStatus; line?: TaxLine } {
+function leadingStatus(result: TaxResult): CardStatus {
   const { lines } = result;
   const line =
     lines.find((l) => l.tax_status === 'service_unavailable') ??
     lines.find((l) => l.tax_status === 'not_calculated') ??
     lines.find((l) => l.tax_status === 'calculated');
-  if (line) return { status: line.tax_status, line };
+  if (line) return line.tax_status;
   const first = lines[0];
-  if (!first) return { status: 'not_calculated' };
-  if (lines.every((l) => l.tax_status === first.tax_status)) {
-    return { status: first.tax_status, line: first };
-  }
-  return { status: 'mixed' };
+  if (!first) return 'not_calculated';
+  return lines.every((l) => l.tax_status === first.tax_status) ? first.tax_status : 'mixed';
 }
 
 export interface PlanPriceProps {
@@ -50,13 +57,12 @@ export function PlanPrice({ planName, unit, result }: PlanPriceProps) {
   const format = useFormat();
   const copy = taxMessages[useLanguage()];
   const leading = leadingStatus(result);
-  const { line } = leading;
   // The price and the text come from one status. A known status without the gross total,
   // or "calculated" without the tax total, is shown as "not calculated" with the net price.
   const incomplete =
-    !UNKNOWN.has(leading.status) &&
-    (!result.totals.gross || (leading.status === 'calculated' && !result.totals.tax));
-  const status: CardStatus = incomplete ? 'not_calculated' : leading.status;
+    !UNKNOWN.has(leading) &&
+    (!result.totals.gross || (leading === 'calculated' && !result.totals.tax));
+  const status: CardStatus = incomplete ? 'not_calculated' : leading;
   const unknown = UNKNOWN.has(status);
 
   // The amount is decimal text. Intl.NumberFormat formats decimal strings exactly (ECMA-402),
@@ -71,10 +77,25 @@ export function PlanPrice({ planName, unit, result }: PlanPriceProps) {
     '{tax}',
     result.totals.tax ? money(result.totals.tax) : '',
   );
-  // A reason code of a known status has no step. Then the general "check again" step is shown.
-  const nextStep = unknown
-    ? ((line && copy.step[line.reason_code]) ?? copy.step.TAX_SERVICE_UNAVAILABLE)
-    : undefined;
+  // Every line with an unknown tax gives its step. A service outage on one line must not hide
+  // a step the user can do for another line: the tax stays unknown until that step is done.
+  // The user's steps come first, the "check again" step comes last. The same text is written once.
+  // A reason code without a step gives the general "check again" step.
+  const nextSteps: string[] = [];
+  if (unknown) {
+    const reasons = result.lines.filter((l) => UNKNOWN.has(l.tax_status)).map((l) => l.reason_code);
+    const general = copy.step.TAX_SERVICE_UNAVAILABLE;
+    const texts = [
+      ...USER_STEPS.filter((reason) => reasons.includes(reason)).map((reason) => copy.step[reason]),
+      ...reasons
+        .filter((reason) => !USER_STEPS.includes(reason))
+        .map((r) => copy.step[r] ?? general),
+      ...(reasons.length === 0 ? [general] : []),
+    ];
+    for (const text of texts) {
+      if (text && !nextSteps.includes(text)) nextSteps.push(text);
+    }
+  }
 
   return (
     <section
@@ -97,11 +118,11 @@ export function PlanPrice({ planName, unit, result }: PlanPriceProps) {
       <p className="plan-price-tax" data-testid="plan-price-tax">
         {taxText}
       </p>
-      {nextStep && (
-        <p className="plan-price-step" data-testid="plan-price-next-step">
-          {nextStep}
+      {nextSteps.map((step) => (
+        <p key={step} className="plan-price-step" data-testid="plan-price-next-step">
+          {step}
         </p>
-      )}
+      ))}
     </section>
   );
 }
