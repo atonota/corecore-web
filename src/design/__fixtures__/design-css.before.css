@@ -41,7 +41,17 @@
   --danger-bg-hover: #c13a3c;
   --danger-bg-active: #b13537;
   --radius: 5px;
-  --card-radius: 10px;
+  --card-radius: 21px;
+  --r-none: 0px;
+  --r-micro: 3px;
+  --r-control: 5px;
+  --r-ring: 7px;
+  --r-menu: 9px;
+  --r-surface: 13px;
+  --r-surface-lg: 17px;
+  --r-panel: 21px;
+  --r-shell-sm: 25px;
+  --r-shell: 29px;
   --hit-expand: 0.12;
   --hit-min-target: 24px;
   --hit-target: 44px;
@@ -260,6 +270,10 @@ html[data-focus-mode="keyboard"] .ant-checkbox-wrapper:focus-within, html[data-f
 .ant-input-suffix:has(> .hit-sfx) { display: none; }
 
 @media (any-pointer: coarse) { :root { --hit-target: 48px; } }
+
+.ant-select-dropdown:not(.atonota-control-popup), .ant-cascader-dropdown:not(.atonota-control-popup), .ant-mentions-dropdown.ant-mentions-dropdown, .ant-picker-dropdown.ant-picker-dropdown .ant-picker-panel-container { border-radius: var(--r-menu); }
+
+.ant-segmented.ant-segmented-lg:not(.ant-segmented-shape-round) .ant-segmented-item, .ant-segmented.ant-segmented-lg:not(.ant-segmented-shape-round) .ant-segmented-thumb { border-radius: var(--r-control); }
 
 @keyframes atonota-dropdown-in {
   from { opacity: 0; transform: translateY(-4px); }
