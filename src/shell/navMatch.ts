@@ -10,3 +10,12 @@ export function isPathActive(to: string, pathname: string): boolean {
   if (current.length < target.length) return false;
   return target.every((seg, i) => decodeURIComponent(current[i] ?? '') === decodeURIComponent(seg));
 }
+
+/**
+ * Tells whether the menu has another link below this link's path.
+ * Example: "/hr" has the deeper link "/hr/new". Then "/hr" is active only on its own path,
+ * so the two items are not marked active together.
+ */
+export function hasDeeperLink(to: string, links: readonly string[]): boolean {
+  return links.some((other) => other !== to && isPathActive(to, other));
+}

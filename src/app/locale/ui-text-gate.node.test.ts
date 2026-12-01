@@ -20,10 +20,11 @@ const GATE = join(ROOT, 'scripts', 'ui-text-gate.mjs');
 /**
  * İzin listesinin üst sınırı. Kapı kurulurken 34 dosyada gömülü metin vardı.
  * Beş genui dosyası kataloğa taşındı ve sınır 29 oldu.
- * Kapı sonra üç yeni yeri taramaya başladı ve iki deneme sayfasında metin buldu (AJA-4033).
- * Bu yüzden sınır 31 oldu. Sınır bundan sonra yalnız aşağı iner.
+ * AI Studio dosyaları kendi metin tablosuna taşındı ve liste kısaldı.
+ * Kapı sonra üç yeni yeri taramaya başladı ve üç deneme sayfasında metin buldu (AJA-4033).
+ * Liste bu yüzden 27 dosya oldu. Sınır bundan sonra yalnız aşağı iner.
  */
-const ALLOW_LIST_MAX = 31;
+const ALLOW_LIST_MAX = 27;
 
 /** Kapı alt süreçte TypeScript ayrıştırıcısını yükler. Yüklü makinede 5 saniyeyi aşabilir. */
 const SPAWN_TIMEOUT = 30_000;

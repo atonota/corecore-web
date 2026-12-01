@@ -7,31 +7,6 @@
       "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
     },
     {
-      "dosya": "src/ai/studio/AssistantBody.tsx",
-      "sahip": "ai-studio",
-      "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
-    },
-    {
-      "dosya": "src/ai/studio/ConversationsPanel.tsx",
-      "sahip": "ai-studio",
-      "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
-    },
-    {
-      "dosya": "src/ai/studio/FlowSteps.tsx",
-      "sahip": "ai-studio",
-      "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
-    },
-    {
-      "dosya": "src/ai/studio/ModePicker.tsx",
-      "sahip": "ai-studio",
-      "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
-    },
-    {
-      "dosya": "src/ai/studio/Workspace.tsx",
-      "sahip": "ai-studio",
-      "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
-    },
-    {
       "dosya": "src/app/FoundationPage.tsx",
       "sahip": "app-FoundationPage.tsx",
       "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
@@ -100,6 +75,11 @@
       "dosya": "src/shell/header/WorkspaceIdentity.tsx",
       "sahip": "shell-header",
       "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
+    },
+    {
+      "dosya": "src/shell/pages/DemoPage.tsx",
+      "sahip": "shell-pages",
+      "neden": "Kapı dosya düzeyindeki nesneyi taramaya başlayınca bulundu (AJA-4033). Karar Team A PO'da."
     },
     {
       "dosya": "src/shell/pages/RecordPage.tsx",

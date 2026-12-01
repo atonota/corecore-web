@@ -1,44 +1,41 @@
 import type { PromptProps } from '@ant-design/x';
 import { Lightning, Package, ChartBar, Sparkle } from '@phosphor-icons/react';
 
-import type { MessageKey } from '@/app/locale/messages';
+import type { StudioStrings } from './strings';
 
-/** Geçerli dilin çeviricisi. Bileşen `useMessage()` sonucunu verir. */
-type Translate = (key: MessageKey) => string;
-
-/** Categorised suggestions in the empty state (Prompts, nested). Text comes from the catalog. */
-export function welcomePrompts(m: Translate): PromptProps[] {
+/** Categorised suggestions in the empty state (Prompts, nested). Texts follow the UI language. */
+export function welcomePrompts(t: StudioStrings): PromptProps[] {
   return [
     {
       key: 'report',
-      label: m('aiStudio.prompts.report.label'),
+      label: t.prompts.report,
       icon: <ChartBar aria-hidden />,
       children: [
         {
           key: 'report-week',
-          label: m('aiStudio.prompts.report.week'),
+          label: t.prompts.reportWeek,
           icon: <Sparkle className="ai-spark" aria-hidden />,
         },
         {
           key: 'report-month',
-          label: m('aiStudio.prompts.report.month'),
+          label: t.prompts.reportMonth,
           icon: <Sparkle className="ai-spark" aria-hidden />,
         },
       ],
     },
     {
       key: 'orders',
-      label: m('aiStudio.prompts.orders.label'),
+      label: t.prompts.orders,
       icon: <Package aria-hidden />,
       children: [
         {
           key: 'orders-late',
-          label: m('aiStudio.prompts.orders.late'),
+          label: t.prompts.ordersLate,
           icon: <Sparkle className="ai-spark" aria-hidden />,
         },
         {
           key: 'orders-rule',
-          label: m('aiStudio.prompts.orders.rule'),
+          label: t.prompts.ordersRule,
           icon: <Lightning aria-hidden />,
         },
       ],
@@ -46,23 +43,11 @@ export function welcomePrompts(m: Translate): PromptProps[] {
   ];
 }
 
-/** "/" commands (Suggestion). The command writes the matching suggestion into the message box. */
-export function slashCommands(m: Translate) {
+/** "/" commands (Suggestion). Texts follow the UI language. */
+export function slashCommands(t: StudioStrings) {
   return [
-    {
-      label: m('aiStudio.commands.report.label'),
-      value: m('aiStudio.prompts.report.week'),
-      icon: <ChartBar aria-hidden />,
-    },
-    {
-      label: m('aiStudio.commands.orders.label'),
-      value: m('aiStudio.prompts.orders.late'),
-      icon: <Package aria-hidden />,
-    },
-    {
-      label: m('aiStudio.commands.automation.label'),
-      value: m('aiStudio.prompts.orders.rule'),
-      icon: <Lightning aria-hidden />,
-    },
+    { label: t.slash.report, value: t.prompts.reportWeek, icon: <ChartBar aria-hidden /> },
+    { label: t.slash.orders, value: t.prompts.ordersLate, icon: <Package aria-hidden /> },
+    { label: t.slash.automation, value: t.prompts.ordersRule, icon: <Lightning aria-hidden /> },
   ];
 }

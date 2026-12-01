@@ -18,6 +18,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   computeBuildMetrics,
   evaluateBudget,
+  evaluatePageOpen,
   formatBudgetReport,
   measureEngine,
   readBudgetFile,
@@ -339,6 +340,31 @@ describe('scripts/size-budget.json', () => {
     for (const value of Object.values(budget.limits)) {
       expect(Number.isInteger(value) && value > 0).toBe(true);
     }
+  });
+});
+
+describe('evaluatePageOpen (AJA-3891)', () => {
+  it('passes when the page rendered and no script error was thrown', () => {
+    expect(evaluatePageOpen({ path: '/', pageErrors: [], rootChildren: 1 })).toEqual({
+      ok: true,
+      problems: [],
+    });
+  });
+
+  it('fails when a script error was thrown', () => {
+    const result = evaluatePageOpen({
+      path: '/',
+      pageErrors: ['E is not a function'],
+      rootChildren: 1,
+    });
+    expect(result.ok).toBe(false);
+    expect(result.problems.join('\n')).toContain('E is not a function');
+  });
+
+  it('fails when the page stays blank', () => {
+    const result = evaluatePageOpen({ path: '/', pageErrors: [], rootChildren: 0 });
+    expect(result.ok).toBe(false);
+    expect(result.problems.join('\n')).toContain('boş');
   });
 });
 
