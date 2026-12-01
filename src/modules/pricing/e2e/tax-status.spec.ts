@@ -1,5 +1,5 @@
 import { expect, test } from '../../../../tests/setup/playwright-fixtures';
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 // Demo path (AGENTS.md, src/shell/routes.ts). Opens only in the e2e build.
 const demo = '/_demo/tax-status';
@@ -60,28 +60,44 @@ async function fourPartsTogether(card: Locator, viewport: { width: number; heigh
   });
 }
 
+/** Checks every status card in the page column and the 260 px side panel. */
+async function allCardsTogether(page: Page, viewport: { width: number; height: number }) {
+  for (const area of ['page', 'panel'] as const) {
+    const region = page.getByTestId(`tax-demo-${area}`);
+    if (area === 'panel') expect((await box(region)).width).toBeLessThanOrEqual(260.5);
+    for (const status of STATUSES) {
+      const card = region.getByTestId(`plan-price-${status}`);
+      await card.scrollIntoViewIfNeeded();
+      await fourPartsTogether(card, viewport);
+    }
+  }
+  // The page itself never scrolls sideways.
+  const sideways = await page.evaluate(
+    () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+  );
+  expect(sideways).toBe(false);
+}
+
 test.describe('tax status text at narrow widths (AJA-1761, test 3)', () => {
   for (const lang of ['en', 'tr']) {
+    // Uses the viewport of each Playwright project: phones, landscape phone, tablet and desktop.
+    test(`project viewport and 260 px side panel show four parts together (${lang})`, async ({
+      page,
+    }) => {
+      const viewport = page.viewportSize();
+      if (!viewport) throw new Error('Expected a project viewport');
+      await page.goto(`${demo}?lang=${lang}`);
+      await allCardsTogether(page, viewport);
+    });
+
+    // Dedicated 320 px case. It stays even if a project matrix drops the 320 px width.
     test(`320 px page and 260 px side panel show four parts together (${lang})`, async ({
       page,
     }) => {
-      await page.setViewportSize({ width: 320, height: 568 });
-      await page.goto(`${demo}?lang=${lang}`);
       const viewport = { width: 320, height: 568 };
-      for (const area of ['page', 'panel'] as const) {
-        const region = page.getByTestId(`tax-demo-${area}`);
-        if (area === 'panel') expect((await box(region)).width).toBeLessThanOrEqual(260.5);
-        for (const status of STATUSES) {
-          const card = region.getByTestId(`plan-price-${status}`);
-          await card.scrollIntoViewIfNeeded();
-          await fourPartsTogether(card, viewport);
-        }
-      }
-      // The page itself never scrolls sideways.
-      const sideways = await page.evaluate(
-        () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
-      );
-      expect(sideways).toBe(false);
+      await page.setViewportSize(viewport);
+      await page.goto(`${demo}?lang=${lang}`);
+      await allCardsTogether(page, viewport);
     });
   }
 

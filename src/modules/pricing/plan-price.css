@@ -5,7 +5,8 @@
   gap: var(--space-xs);
   min-inline-size: 0;
   padding: var(--space-md);
-  border-radius: var(--card-radius);
+  /* Panel step token (21 px). `--card-radius` is reserved for the shared card components. */
+  border-radius: var(--r-panel);
   background: var(--color-bg-panel-alt);
   color: var(--color-text);
   font-size: var(--font-body);

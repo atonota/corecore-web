@@ -8,8 +8,13 @@ import type { TaxReasonCode, TaxStatus } from './tax-result';
 
 type StatusTexts = Record<TaxStatus, string>;
 type StepTexts = Partial<Record<TaxReasonCode, string>>;
+/** Region names of the e2e demo page (`demo/TaxStatusDemoPage.tsx`). */
+interface DemoTexts {
+  page: string;
+  panel: string;
+}
 
-const en: { status: StatusTexts; step: StepTexts } = {
+const en: { status: StatusTexts; step: StepTexts; demo: DemoTexts } = {
   status: {
     calculated: 'Includes tax of {tax}.',
     zero_rated: 'Tax rate is 0%.',
@@ -27,6 +32,7 @@ const en: { status: StatusTexts; step: StepTexts } = {
     TAX_UNSUPPORTED_COUNTRY: 'We cannot bill this country yet. Contact support.',
     TAX_MISSING_TAX_ID: 'Add your tax number.',
   },
+  demo: { page: 'Page column', panel: 'Side panel' },
 };
 
 const tr: typeof en = {
@@ -47,6 +53,7 @@ const tr: typeof en = {
     TAX_UNSUPPORTED_COUNTRY: 'Bu ülkeye henüz fatura kesemiyoruz. Destek ekibine yazın.',
     TAX_MISSING_TAX_ID: 'Vergi numaranızı ekleyin.',
   },
+  demo: { page: 'Sayfa sütunu', panel: 'Yan panel' },
 };
 
 export const taxMessages: Record<AppLanguage, typeof en> = { en, tr };
