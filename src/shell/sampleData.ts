@@ -29,6 +29,10 @@ export interface NavLeaf {
   to: string;
   icon: Icon;
   badge?: number;
+  /** Screen reader text of the badge. Example: "2 bekleyen iş". Without it, the number is read alone. */
+  badgeLabel?: string;
+  /** The link starts a task, for example a new request. It is never marked as the current page. */
+  action?: boolean;
   /** DocType names read by the page the link opens. See `permittedNav`. */
   requires?: readonly string[];
   /** If one of these types is readable, the link is hidden. See `permittedNav`. */
