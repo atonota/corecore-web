@@ -1,7 +1,7 @@
 /**
- * Dil eşleme dosyası. Ant Design ve Day.js dil nesneleri yalnız burada içe aktarılır.
- * Bileşenler dili `useLanguage` ve `useLocaleBundle` kancalarından alır (IC-12).
- * Yeni dil eklenince yalnız bu dosya ve `language.ts` değişir.
+ * The locale map file. Ant Design and Day.js locale objects are imported only here.
+ * Components get the language from the `useLanguage` and `useLocaleBundle` hooks (IC-12).
+ * When a new language is added, only this file and `language.ts` change.
  */
 import deDE from 'antd/locale/de_DE';
 import enGB from 'antd/locale/en_GB';
@@ -14,19 +14,19 @@ import 'dayjs/locale/tr';
 import { UI_LOCALES, defaultLocaleOf, type AppLanguage, type LocaleTag } from './language';
 
 /**
- * Ant Design X dil nesnesi. X 1.6.1 sürümü kendi dil alanını taşımaz; bileşenleri antd dilini kullanır.
- * Bu yüzden X nesnesi aynı dildeki antd nesnesidir. X sürümü dil alanı getirirse alanlar buraya eklenir.
+ * Ant Design X locale object. X 1.6.1 has no locale fields of its own; its components use the antd locale.
+ * So the X object is the antd object for the same language. If an X release adds locale fields, add them here.
  */
 export type XLocale = AntdLocale;
 
 export interface LocaleBundle {
-  /** Ant Design `ConfigProvider` dil nesnesi. */
+  /** Ant Design `ConfigProvider` locale object. */
   antd: AntdLocale;
-  /** Ant Design X `XProvider` dil nesnesi. antd alanlarıyla birleşiktir. */
+  /** Ant Design X `XProvider` locale object. Merged with the antd fields. */
   x: XLocale;
-  /** Day.js dil adı. Dil dosyası bu modülde yüklenir. */
+  /** Day.js locale name. The locale file is loaded in this module. */
   dayjs: string;
-  /** `Intl` biçimlerinin dil etiketi. Tarih, sayı, para ve liste bu etiketle biçimlenir (IC-13). */
+  /** Language tag for `Intl` formats. Dates, numbers, currency and lists are formatted with this tag (IC-13). */
   intl: string;
 }
 

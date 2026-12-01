@@ -19,12 +19,12 @@ interface AgentInput {
   idempotencyKey?: string;
 }
 
-/** Yeniden üretme isteğinde görünen kullanıcı mesajı. Onay verisi taşımaz. */
+/** User message shown for a regenerate request. Carries no approval data. */
 export const REGENERATE_TEXT = 'Son yanıtı yeniden yaz.';
-/** Durum sorgusunda görünen kullanıcı mesajı. Onay verisi taşımaz. */
+/** User message shown for a status query. Carries no approval data. */
 export const STATUS_TEXT = 'İşlemin durumunu sor.';
 
-/** Kullanıcı kararını sohbette görünen yeni bir mesaja çevirir (U4). */
+/** Turns a user decision into a new message shown in the conversation (U4). */
 export function actionToMessage(action: GenUIAction): UserMessage {
   switch (action.kind) {
     case 'ask':
@@ -43,9 +43,9 @@ export function actionToMessage(action: GenUIAction): UserMessage {
 }
 
 /**
- * Mesajın bağlı olduğu işlem kimliği.
- * Onay ya da form kararında blok kimliğidir. Durum sorgusunda sorulan kimliktir.
- * Soru eyleminde kimlik yoktur.
+ * ID of the operation the message is tied to.
+ * For an approval or form decision it is the block ID. For a status query it is the queried ID.
+ * A question action has no ID.
  */
 export function actionIdOf(message: ChatMessage | undefined): string | undefined {
   if (message?.role !== 'user') return undefined;
@@ -54,7 +54,7 @@ export function actionIdOf(message: ChatMessage | undefined): string | undefined
   return message.action.blockId;
 }
 
-/** Sohbet geçmişindeki onay ve form kararlarını blok kimliğine göre toplar. */
+/** Collects approval and form decisions from the conversation history by block ID. */
 export function decisionsOf(messages: readonly ChatMessage[]): GenUIDecisions {
   const decisions: Record<string, 'approved' | 'rejected'> = {};
   for (const message of messages) {
@@ -64,7 +64,7 @@ export function decisionsOf(messages: readonly ChatMessage[]): GenUIDecisions {
   return decisions;
 }
 
-/** Geçmişe giden mesajdan onay verisini çıkarır. Onay yalnız kendi isteğinde gider. */
+/** Strips approval data from messages sent as history. Approval goes only in its own request. */
 function withoutAction(message: ChatMessage): ChatMessage {
   if (message.role !== 'user' || !message.action) return message;
   const { action: _action, ...rest } = message;
@@ -108,19 +108,19 @@ function finalize<T extends StoredMessage>(list: readonly T[]): T[] {
 }
 
 /**
- * Sohbet durumu. useXAgent isteği çalıştırır, useXChat mesajları tutar.
+ * Conversation state. useXAgent runs the request, useXChat holds the messages.
  *
- * Akış kuralları (AJA-1780):
- * - Her parça konuşma, mesaj ve üretim kimliğini taşır.
- * - Yalnız ekrandaki konuşmanın etkin üretimine ait parçalar yazılır.
- * - Durdurma ve konuşma değişimi üretimi hemen bitirir. Geç gelen parçalar atılır.
- * - Aynı anda tek istek çalışır. Gönder düğmesine ikinci basış mesaj oluşturmaz.
+ * Streaming rules (AJA-1780):
+ * - Every chunk carries the conversation, message and generation IDs.
+ * - Only chunks of the active generation of the conversation on screen are written.
+ * - Stop and conversation change end the generation at once. Late chunks are dropped.
+ * - Only one request runs at a time. A second press of Send does not create a message.
  *
- * Onay kuralları (AX-6):
- * - Onay verisi tek kullanımlıktır. Aynı işlem kimliği ikinci kez gönderilmez.
- * - Onaylanan işlem kendi iş anahtarını taşır (AJA-1749).
- * - "Yeniden üret" yalnız yanıt metnini ister. Onay verisini göndermez.
- * - Onaylı istek koparsa yeniden deneme işlemin durumunu sorar.
+ * Approval rules (AX-6):
+ * - Approval data is single-use. The same operation ID is not sent twice.
+ * - An approved operation carries its own idempotency key (AJA-1749).
+ * - Regenerate asks only for the reply text. It does not send approval data.
+ * - If an approved request drops, a retry asks for the operation's status.
  */
 export function useStudioChat(transport: AgentTransport, conversationId = 'default') {
   const active = useRef<{ generation: Generation; controller: AbortController } | null>(null);
@@ -177,7 +177,7 @@ export function useStudioChat(transport: AgentTransport, conversationId = 'defau
   const last = messages[messages.length - 1];
   const busy = last?.status === 'loading' || last?.status === 'updating';
 
-  /** Yeni bir üretim açar. Önceki üretim bitmiş olmalıdır. */
+  /** Opens a new generation. The previous generation must have ended. */
   const begin = useCallback((messageId?: string) => {
     counter.current += 1;
     const generation: Generation = {
@@ -190,7 +190,7 @@ export function useStudioChat(transport: AgentTransport, conversationId = 'defau
     return { generation, controller };
   }, []);
 
-  /** Etkin üretimi bitirir. Sonra gelen parçaları atılır. */
+  /** Ends the active generation. Chunks that arrive later are dropped. */
   const end = useCallback((): boolean => {
     const running = active.current;
     if (!running) return false;
@@ -199,7 +199,7 @@ export function useStudioChat(transport: AgentTransport, conversationId = 'defau
     return true;
   }, []);
 
-  /** Mesajı gönderir. Sonuç bloğa iletilir. */
+  /** Sends the message. The result is passed to the block. */
   const send = useCallback(
     (message: UserMessage): GenUIActionResult => {
       // Etkin üretim kilittir. Çizimi beklemeden hemen değişir.
@@ -229,8 +229,8 @@ export function useStudioChat(transport: AgentTransport, conversationId = 'defau
   }, [end, setMessages]);
 
   /**
-   * Konuşma değişmeden önce yanıtı durdurur.
-   * Kapanan mesaj listesini döndürür. Çağıran bu listeyi bu konuşma için saklar.
+   * Stops the reply before the conversation changes.
+   * Returns the closed message list. The caller stores this list for this conversation.
    */
   const detach = useCallback(() => {
     end();
@@ -243,10 +243,10 @@ export function useStudioChat(transport: AgentTransport, conversationId = 'defau
   }, [end, messages, setMessages]);
 
   /**
-   * Yanıtı yeniden ister. Her yeniden üretme yeni bir üretim açar.
-   * - Önceki mesaj onay değilse: yanıtı ve soruyu kaldırır, soruyu yeniden sorar.
-   * - Önceki mesaj onaysa: onay mesajı yerinde kalır. Onay yeniden gitmez.
-   *   Yanıt hata ile bittiyse işlemin durumu sorulur. Aksi halde yalnız metin istenir.
+   * Asks for the reply again. Each regenerate opens a new generation.
+   * - If the previous message is not an approval: removes the reply and question, asks again.
+   * - If the previous message is an approval: the approval message stays. Approval is not resent.
+   *   If the reply ended in an error, the operation's status is queried. Otherwise only text is requested.
    */
   const regenerate = useCallback(
     (assistantId: string | number) => {
@@ -287,7 +287,7 @@ export function useStudioChat(transport: AgentTransport, conversationId = 'defau
     [begin, messages, onRequest, setMessages],
   );
 
-  /** Yanıtın yeniden deneme düğmesi ne yapar: durum sorgusu ya da yeniden deneme. */
+  /** What the reply's retry button does: a status query or a retry. */
   const retryKind = useCallback(
     (assistantId: string | number): 'status' | 'retry' => {
       const index = messages.findIndex((m) => m.id === assistantId);

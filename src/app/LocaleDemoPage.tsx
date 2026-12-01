@@ -10,6 +10,8 @@ import {
   type SiteFormatting,
 } from './locale';
 
+import './LocaleDemoPage.css';
+
 /**
  * Locale demo page (AJA-1770). Opens at `/_demo/locale` only in the e2e build.
  * The query string stands in for the boot data's `locale` fields:
@@ -90,6 +92,7 @@ function LanguageButtons() {
           onClick={() => setLanguage('tr')}
           lang="tr"
         >
+          {/* ui-text-gate: allow sahip=AJA-3192 neden=Dil adı her arayüz dilinde kendi dilinde yazılır */}
           Türkçe
         </Button>
         <Button
@@ -98,6 +101,7 @@ function LanguageButtons() {
           onClick={() => setLanguage('en')}
           lang="en"
         >
+          {/* ui-text-gate: allow sahip=AJA-3192 neden=Dil adı her arayüz dilinde kendi dilinde yazılır */}
           English
         </Button>
       </Flex>
@@ -153,12 +157,6 @@ export default function LocaleDemoPage() {
         marginInline: 'auto',
       }}
     >
-      <style>{`
-        .locale-demo-list { display: grid; gap: var(--space-sm); margin: 0; }
-        .locale-demo-row { display: flex; flex-wrap: wrap; column-gap: var(--space-sm); }
-        .locale-demo-row dt { font-weight: 600; }
-        .locale-demo-row dd { margin: 0; }
-      `}</style>
       <LanguageProvider initialFormatting={formatting}>
         <Summary />
       </LanguageProvider>

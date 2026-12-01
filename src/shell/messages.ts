@@ -1,7 +1,7 @@
 /**
- * Kabuğun görünen metinleri. Metin kod içine gömülmez, buradan alınır.
- * Değer gerektiren metinler işlevdir. Cümle parçalardan birleştirilmez.
- * Sayılar biçimlenmiş metin olarak gelir. Biçimi çağıran `useFormat()` ile yapar (IC-13).
+ * The shell's visible text. Text is not hard-coded; it is taken from here.
+ * Text that needs values is a function. Sentences are not assembled from fragments.
+ * Numbers arrive as formatted text. The caller formats them with `useFormat()` (IC-13).
  */
 
 export const t = {
@@ -9,7 +9,58 @@ export const t = {
     title: 'Asistan',
     open: 'Asistan',
     close: 'Asistanı kapat',
-    empty: 'Asistan bu sürümde yanıt vermez. Panelin içeriği sonraki işte gelecek.',
+    /** Sample flow of the six steps (AJA-4330). Nothing comes from the server; buttons are off. */
+    sample: {
+      badge: 'Örnek',
+      note: 'Örnek akış. Olaylar sunucudan gelmedi.',
+      stepsLabel: 'Örnek akışın adımları',
+      steps: {
+        intent: 'Niyet',
+        plan: 'Plan',
+        preview: 'Önizleme',
+        approval: 'Onay',
+        apply: 'Uygulama',
+        undo: 'Geri alma önerisi',
+      },
+      modeLabel: 'Kip',
+      modes: {
+        ask: 'Sor',
+        search: 'Ara',
+        draft: 'Taslak hazırla',
+        act: 'İşlem yap',
+      },
+      intentText: 'Örnek Kişi 3 için açılan izin talebinin bitiş tarihini 11 Aralık 2026 yap.',
+      planNote: 'Araç olayları sırayla eklenir. Aşağıdakiler örnek olaydır.',
+      events: [
+        { tool: 'izin_talebi.oku', text: 'İZN-0041 okundu. Örnek olay.' },
+        { tool: 'izin_bakiyesi.hesapla', text: 'Kalan izin 11 gün. Örnek olay.' },
+        { tool: 'oneri.ac', text: 'Değişiklik önerisi açıldı. Örnek olay.' },
+      ],
+      previewLabel: 'Değişiklik önerisi',
+      previewTitle: 'İZN-0041 talebinin bitiş tarihi bir gün öne alınır.',
+      facts: [
+        { term: 'Risk düzeyi', value: 'R1 Düşük' },
+        { term: 'Hedef kayıt', value: 'İzin talebi İZN-0041, Örnek Kişi 3' },
+        {
+          term: 'Geri alınabilir mi?',
+          value: 'Kendiliğinden geri alınmaz. "Geri almayı öner" düğmesi yeni bir öneri açar.',
+        },
+      ],
+      diffCaption: 'Önce ve sonra',
+      diffScroll: 'Önce ve sonra tablosu',
+      diffHead: { field: 'Alan', before: 'Önce', after: 'Sonra' },
+      diffRows: [
+        { field: 'Bitiş tarihi', before: '12 Aralık 2026', after: '11 Aralık 2026' },
+        { field: 'Gün sayısı', before: '5', after: '4' },
+      ],
+      source: 'Kaynak: İzin talebi İZN-0041 ve Örnek Kişi 3 izin bakiyesi. Kayıtlar örnektir.',
+      approvalText: 'Onayı yalnız siz verirsiniz. Bu örnekte onay düğmeleri kapalıdır.',
+      approve: 'Onayla',
+      reject: 'Reddet',
+      applyText: 'Onaydan sonra sunucu işi bir kez yapar. Bu örnekte iş yapılmaz.',
+      undoText: 'Sunucuda geri alma yok. Bu yüzden "Geri al" düğmesi yok.',
+      undoButton: 'Geri almayı öner',
+    },
   },
   nav: {
     label: 'Ana gezinme',
@@ -97,13 +148,41 @@ export const t = {
     draft: 'Taslak',
     filter: 'Süzgeç',
   },
+  help: {
+    tab: 'Yardım',
+    title: 'Yardım',
+    close: 'Yardımı kapat',
+    pageHelp: 'Sayfa yardımı',
+    pageEmpty:
+      'Bu sayfa için yazılı yardım henüz yok. Alanların yardımını görmek için destek modunu açın.',
+    pageMarker: 'Bu sayfanın yardımı',
+    fieldMarker: (label: string) => `${label} alanının yardımı`,
+    fieldEmpty: 'Bu alan için yardım metni yok.',
+    componentMarker: (label: string) => `${label} bileşeninin yardımı`,
+    componentEmpty: 'Bu bileşen için yardım metni yok.',
+    loading: 'Yardım yükleniyor.',
+    loadFailed:
+      'Yardım yüklenemedi. Bağlantınızı denetleyin. Sonra “Yardım” düğmesine yeniden basın.',
+    /** Panel açıldı ama konunun yardımı sunucudan okunamadı. */
+    answerFailed:
+      'Yardım yüklenemedi. Bağlantınızı denetleyin. Sonra yardım işaretine yeniden basın.',
+    newTab: 'Yeni sekmede açılır.',
+    links: 'İlgili bağlantılar',
+    tour: 'Tur',
+    doc: 'Belge',
+    support: 'Destek talebi',
+    tasks: 'Sık görevler',
+    tasksEmpty: 'Bu sayfada sık görev yok.',
+    mode: 'Kendi kendine destek modu',
+    modeText: 'Mod açıkken alanların ve sayfanın yanında yardım işaretleri görünür.',
+  },
   demo: {
     title: 'Kabuk denemesi',
     linkBefore: 'Sorunuz varsa',
     link: 'yardım sayfası',
     linkAfter: 'size yol gösterir.',
   },
-  /** Ana sayfa (Bekleyenler). Taslak: AJA-880, "2. ANA SAYFA". */
+  /** Home page (the Pending page). Mock-up: AJA-880, screen 2 "Home page". */
   home: {
     title: 'Bekleyenler',
     newLeave: 'Yeni izin talebi',
@@ -159,7 +238,7 @@ export const t = {
     increase: 'Artır',
     decrease: 'Azalt',
     home: 'Ana sayfa',
-    /** Liste sayfasının genel başlığı. Türün adı bilinmezse kullanılır. */
+    /** Generic list page title. Used when the type's name is unknown. */
     records: 'Kayıtlar',
     notFound: 'Sayfa bulunamadı',
     notFoundText: 'Adres yanlış olabilir. Ana sayfaya dönün.',

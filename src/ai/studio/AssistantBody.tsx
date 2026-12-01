@@ -7,13 +7,15 @@ import type { GenUIActionHandler, GenUIDecisions } from '@/genui';
 import type { AssistantMessage } from '../agent';
 import { groupBySteps, SIMULATED_TOOLS_NOTE, type StepGroup } from './chain';
 import { splitBlocks, splitLinks } from './richText';
+import { useStudioStrings } from './strings';
 
 function StepSection({ group, children }: { group: StepGroup; children: ReactNode }) {
   const id = useId();
+  const t = useStudioStrings();
   return (
     <section className="ai-step" aria-labelledby={id} data-step={group.step}>
       <h2 id={id} className="ai-step-h">
-        {group.label}
+        {t.steps[group.step]}
       </h2>
       {children}
     </section>
@@ -43,6 +45,7 @@ function Prose({ text, caret }: { text: string; caret: boolean }) {
  * The box can take focus so a keyboard user can scroll it too.
  */
 function ReplyText({ text, streaming }: { text: string; streaming: boolean }) {
+  const t = useStudioStrings();
   const blocks = splitBlocks(text).filter((block) => block.kind === 'code' || block.text.trim());
   return (
     <>
@@ -52,7 +55,7 @@ function ReplyText({ text, streaming }: { text: string; streaming: boolean }) {
           return <Prose key={index} text={block.text.trim()} caret={caret} />;
         return (
           // The scroll box takes focus so the keyboard can scroll it.
-          <pre key={index} className="ai-code" tabIndex={0} role="region" aria-label="Kod bloğu">
+          <pre key={index} className="ai-code" tabIndex={0} role="region" aria-label={t.codeBlock}>
             <code {...(block.lang ? { 'data-lang': block.lang } : {})}>{block.text}</code>
           </pre>
         );
@@ -62,9 +65,9 @@ function ReplyText({ text, streaming }: { text: string; streaming: boolean }) {
 }
 
 /**
- * Asistan yanıtı: akış adımları, akan metin ve GenUI blokları.
- * Her adım onaylı yüzeyle çizilir. Örnek: plan adımında kapsam şeridi ve araç olayları.
- * Araç olayı yalnız sunucu bildirince görünür. Modelin iç düşüncesi gösterilmez (AX-3).
+ * Assistant reply: flow steps, streaming text and GenUI blocks.
+ * Each step renders with an approved surface. Example: the scope strip and tool events at the plan step.
+ * A tool event shows only when the server reports it. The model's inner thought is not shown (AX-3).
  */
 export function AssistantBody({
   message,
@@ -78,15 +81,16 @@ export function AssistantBody({
   message: AssistantMessage;
   onAction: GenUIActionHandler;
   onRetry: () => void;
-  /** `status`: önceki mesaj onaydır. Yeniden deneme işlemin durumunu sorar. */
+  /** `status`: the previous message is an approval. Retry asks for the operation's status. */
   retryKind: 'status' | 'retry';
   busy: boolean;
   decisions: GenUIDecisions;
   simulated: boolean;
 }) {
+  const t = useStudioStrings();
   const streaming = message.phase === 'streaming';
   const done = message.phase === 'done';
-  // Akış bitmeden gelen bloklar gösterilmez (U5). Araç olayları sunucu gönderdikçe görünür.
+  // Blocks that arrive before the stream ends are not shown (U5). Tool events show as the server sends them.
   const { groups, rest } = groupBySteps(done ? message.ui : [], message.steps);
   return (
     <div className="ai-answer">
@@ -101,20 +105,18 @@ export function AssistantBody({
       {message.text && <ReplyText text={message.text} streaming={streaming} />}
       {streaming && <GenUISkeleton />}
       {done && <GenUI blocks={rest} onAction={onAction} busy={busy} decisions={decisions} />}
-      {message.phase === 'cancelled' && <p className="ai-note">Yanıt durduruldu.</p>}
+      {message.phase === 'cancelled' && <p className="ai-note">{t.answerStopped}</p>}
       {message.phase === 'error' && (
         <Alert
           type="error"
           showIcon
-          message={message.error ?? 'Yanıt alınamadı.'}
-          description={
-            retryKind === 'status'
-              ? 'Onayınız sunucuya ulaşmış olabilir. Onay yeniden gönderilmez. Önce işlemin durumunu sorun.'
-              : undefined
-          }
+          message={message.error ?? t.answerFailed}
+          // The studio announcer reads the error once. The alert role would read it a second time.
+          role="none"
+          description={retryKind === 'status' ? t.statusRetryNote : undefined}
           action={
             <Button size="small" disabled={busy} onClick={onRetry}>
-              {retryKind === 'status' ? 'İşlemin durumunu sor' : 'Yeniden dene'}
+              {retryKind === 'status' ? t.askStatus : t.retry}
             </Button>
           }
         />

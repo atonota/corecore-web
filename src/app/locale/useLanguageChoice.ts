@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, userMessage } from '@/api';
 
 import { UI_LOCALES, type LocaleTag } from './language';
-import { useApplyLocale, useLanguage, useLocale } from './LanguageProvider';
+import { useApplyLocale, useLanguage, useLocale } from './language-context';
 
 /** Seçilen dili kullanıcı profiline kaydeder. Sunucu reddederse hata verir. */
 export type SaveLanguage = (locale: LocaleTag, signal: AbortSignal) => Promise<void>;

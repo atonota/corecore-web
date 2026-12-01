@@ -4,6 +4,28 @@ import reactRefresh from 'eslint-plugin-react-refresh';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
+const HTML_SINK_MESSAGE = 'HTML yalnız SafeHtml bileşeniyle basılır (GV-2).';
+const HTML_SINK_PROPERTY = '/^(innerHTML|outerHTML|srcdoc)$/';
+const HTML_SINK_CALL =
+  '/^(insertAdjacentHTML|createContextualFragment|parseFromString|setHTMLUnsafe|parseHTMLUnsafe)$/';
+const DOCUMENT_NAME = '/^(document|contentDocument)$/';
+const DOCUMENT_OBJECT = `:matches([callee.object.name=${DOCUMENT_NAME}], [callee.object.property.name=${DOCUMENT_NAME}])`;
+// Öznitelik adı HTML belgesinde büyük ve küçük harf ayırmaz.
+const SRCDOC_FIRST_ARGUMENT =
+  ':matches([arguments.0.value=/^srcdoc$/i], [arguments.0.expressions.length=0][arguments.0.quasis.0.value.cooked=/^srcdoc$/i])';
+
+/**
+ * Üye adını üç yazımda yakalar: `a.ad`, `a["ad"]` ve a[`ad`].
+ * `path` boşsa düğümün kendisi üyedir. Örneğin `callee` verilirse çağrılan üyeye bakar.
+ */
+function memberNamed(path, pattern) {
+  const p = path ? `${path}.` : '';
+  return (
+    `:matches([${p}property.name=${pattern}], [${p}computed=true][${p}property.value=${pattern}], ` +
+    `[${p}computed=true][${p}property.expressions.length=0][${p}property.quasis.0.value.cooked=${pattern}])`
+  );
+}
+
 export default tseslint.config(
   {
     ignores: [
@@ -37,6 +59,39 @@ export default tseslint.config(
       '@typescript-eslint/no-unused-vars': [
         'error',
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
+      ],
+    },
+  },
+  {
+    // GV-2 (AJA-2283, AJA-2914): HTML yalnız `src/components/safe-html/` klasöründen basılır.
+    // Kapının testi `src/components/safe-html/html-sink-gate.test.ts` dosyasındadır.
+    // Kural söz dizimine bakar. `Object.assign(el, { innerHTML })` gibi dolaylı yazımı göremez.
+    // Bu yazımı tarayıcıda Trusted Types raporlar.
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/components/safe-html/**', '**/*.test.{ts,tsx}', '**/e2e/**'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'JSXAttribute[name.name=/^(dangerouslySetInnerHTML|srcDoc)$/]',
+          message: HTML_SINK_MESSAGE,
+        },
+        {
+          selector: `AssignmentExpression > MemberExpression.left${memberNamed('', HTML_SINK_PROPERTY)}`,
+          message: HTML_SINK_MESSAGE,
+        },
+        {
+          selector: `CallExpression${memberNamed('callee', HTML_SINK_CALL)}`,
+          message: HTML_SINK_MESSAGE,
+        },
+        {
+          selector: `CallExpression${memberNamed('callee', '/^setAttribute$/')}${SRCDOC_FIRST_ARGUMENT}`,
+          message: HTML_SINK_MESSAGE,
+        },
+        {
+          selector: `CallExpression${memberNamed('callee', '/^(write|writeln)$/')}${DOCUMENT_OBJECT}`,
+          message: HTML_SINK_MESSAGE,
+        },
       ],
     },
   },

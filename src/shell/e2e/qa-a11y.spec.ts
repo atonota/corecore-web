@@ -1,6 +1,6 @@
 /**
- * Erişilebilirlik denetimi bulguları (Ö1, Ö2, Ö3, Ö5, Ö6, K1, K3, K5, liste başlığı).
- * Bulgu kimlikleri `qa-a11y-raporu.md` raporundaki kimliklerdir.
+ * Accessibility audit findings (Ö1, Ö2, Ö3, Ö5, Ö6, K1, K3, K5, list header).
+ * The finding IDs are the IDs in the `qa-a11y-raporu.md` report.
  */
 import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
@@ -8,7 +8,7 @@ import { tokenColor } from '../../../tests/setup/odak-gostergesi';
 import { expect, test } from '../../../tests/setup/playwright-fixtures';
 
 const LIST = `/ornek/${encodeURIComponent('örnek-kayıt')}`;
-/** Kabuğun deneme sayfası: metin bağlantısı ve ekmek kırıntısı bağlantısı buradadır. */
+/** The shell's test page: the text link and the breadcrumb link are here. */
 const DEMO = '/_demo/shell';
 
 const isCompact = (page: Page) => {
@@ -23,7 +23,7 @@ async function settle(page: Page) {
   });
 }
 
-/** Görünür odak modunu Tab ile açar. Sonra odak öğeye programatik verilir. */
+/** Turns on visible focus mode with Tab. Then focus is given to the element programmatically. */
 async function keyboardFocus(page: Page, target: Locator) {
   await page.keyboard.press('Tab');
   await expect(page.locator('html')).toHaveAttribute('data-focus-mode', 'keyboard');
@@ -43,7 +43,7 @@ test.describe('Ö1: metin bağlantısında klavye odağı görünür', () => {
     const link = page.getByRole('link', { name: 'yardım sayfası' });
     await expect(link).toBeVisible();
     await settle(page);
-    // Renk tokendan okunur: `--focus-indicator-color` (açık temada koyu mavi, AJA-997).
+    // The colour is read from the token: `--focus-indicator-color` (dark blue in the light theme, AJA-997).
     const focusRgb = await tokenColor(page, '--focus-indicator-color');
     const rest = await link.evaluate((el) => {
       const s = getComputedStyle(el);
@@ -53,9 +53,9 @@ test.describe('Ö1: metin bağlantısında klavye odağı görünür', () => {
     await expect(link).toHaveCSS('text-decoration-line', 'underline');
     await expect(link).toHaveCSS('text-decoration-thickness', '2px');
     await expect(link).toHaveCSS('text-decoration-color', focusRgb);
-    // Gösterge görünüşü gerçekten değiştirir: dinlenme hâliyle aynı değildir.
+    // The indicator really changes the appearance: it differs from the resting state.
     expect(rest.thickness === '2px' && rest.color === focusRgb).toBe(false);
-    // Çevreleyen halka yoktur.
+    // There is no surrounding ring.
     await expect(link).toHaveCSS('outline-style', 'none');
     await expect(link).toHaveCSS('box-shadow', 'none');
   });
@@ -78,12 +78,13 @@ test.describe('Ö2: menü yalnız açılabilen sayfaları gösterir', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Bekleyenler' })).toBeVisible();
     await openMenu(page);
     const nav = page.getByRole('navigation', { name: 'Ana gezinme' });
-    await expect(nav.getByRole('link', { name: 'Ana sayfa' })).toBeVisible();
+    await expect(nav.getByRole('link', { name: /^Bekleyenler/ })).toBeVisible();
     for (const name of ['Satış', 'Stok', 'Muhasebe']) {
       await expect(nav.getByRole('button', { name, exact: true })).toHaveCount(0);
     }
     await expect(nav.getByRole('link', { name: 'Görevler' })).toHaveCount(0);
-    await expect(nav.locator('.shell-badge')).toHaveCount(0);
+    // Only the pending badge counts real work from the server (AJA-4347). No other link has a count.
+    await expect(nav.locator('a:not([href="/"]) .shell-badge')).toHaveCount(0);
     await expect(nav.getByRole('heading', { name: 'AI ajanları' })).toHaveCount(0);
   });
 
@@ -92,7 +93,7 @@ test.describe('Ö2: menü yalnız açılabilen sayfaları gösterir', () => {
     await page.goto('/');
     await openMenu(page);
     const nav = page.getByRole('navigation', { name: 'Ana gezinme' });
-    await expect(nav.getByRole('link', { name: 'Ana sayfa' })).toBeVisible();
+    await expect(nav.getByRole('link', { name: /^Bekleyenler/ })).toBeVisible();
     const hrefs = await nav
       .locator('a[href]')
       .evaluateAll((els) => els.map((el) => el.getAttribute('href') ?? ''));
@@ -147,6 +148,14 @@ test.describe('Ö6: yapışkan üst çubuk odaklanan öğeyi örtmez', () => {
   test('liste sayfasında aşağıdan odaklanan kutu üst çubuğun altında kalmaz', async ({ page }) => {
     test.skip(!isCompact(page), 'üst çubuk yalnız telefon kabuğunda');
     await page.goto(LIST);
+    // Selection boxes appear only in selection mode. The select-all box is in the table header.
+    // A narrow list opens as cards, so the "Tablo" button is pressed first.
+    const tools = page.getByRole('group', { name: 'Liste araçları' });
+    const table = tools.getByRole('button', { name: 'Tablo', exact: true });
+    await expect(page.getByRole('button', { name: 'Seç', exact: true })).toBeVisible();
+    if ((await table.count()) > 0 && (await table.getAttribute('aria-pressed')) !== 'true')
+      await table.click();
+    await page.getByRole('button', { name: 'Seç', exact: true }).click();
     const box = page.getByRole('checkbox', { name: 'Bu sayfadaki tüm kayıtları seç' });
     await expect(box).toBeAttached();
     await settle(page);
@@ -191,7 +200,7 @@ test.describe('K1: menü bağlantılarının altı çizili değildir', () => {
     await page.goto(DEMO);
     await openMenu(page);
     const nav = page.getByRole('navigation', { name: 'Ana gezinme' });
-    await expect(nav.getByRole('link', { name: 'Ana sayfa' })).toHaveCSS(
+    await expect(nav.getByRole('link', { name: /^Bekleyenler/ })).toHaveCSS(
       'text-decoration-line',
       'none',
     );
@@ -207,7 +216,7 @@ test.describe('K1: menü bağlantılarının altı çizili değildir', () => {
     await page.goto('/');
     const link = page
       .getByRole('navigation', { name: 'Ana gezinme' })
-      .getByRole('link', { name: 'Ana sayfa' });
+      .getByRole('link', { name: /^Bekleyenler/ });
     await expect(page.getByRole('heading', { level: 1, name: 'Bekleyenler' })).toBeVisible();
     await settle(page);
     await keyboardFocus(page, link);
@@ -258,7 +267,7 @@ test.describe('K5: ekmek kırıntısı bağlantısının dokunma alanı', () => 
       };
     });
     expect(r.min).toBeGreaterThanOrEqual(24);
-    // Görünen kutu metin satırı kadar kalır; büyüyen yalnız dokunma alanıdır.
+    // The visible box stays as tall as the text line; only the touch area grows.
     expect(r.visibleHeight).toBeLessThan(r.min);
     expect(r.up).toBe(true);
     expect(r.down).toBe(true);

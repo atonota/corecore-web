@@ -1,0 +1,83 @@
+/*
+ * New leave request form (AJA-4346). Phone first: one column at 320 CSS px.
+ * Wider containers place fields side by side. Values come from design tokens.
+ */
+.leave-form {
+  container-type: inline-size;
+  max-width: var(--content-max-width);
+}
+.leave-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--module-gap);
+  min-width: 0;
+  padding: var(--module-padding);
+  background: var(--module-surface);
+  border-radius: var(--card-radius);
+}
+.leave-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--module-gap);
+}
+.leave-field {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--module-gap) / 2);
+  min-width: 0;
+}
+.leave-label {
+  font-weight: var(--font-weight-sm);
+}
+.leave-readonly {
+  display: flex;
+  align-items: center;
+  min-height: var(--hit-target);
+  padding-inline: var(--module-padding);
+  background: var(--color-bg-input);
+  border-radius: var(--card-radius);
+  overflow-wrap: break-word;
+}
+.leave-control {
+  width: 100%;
+}
+.leave-note,
+.leave-hint {
+  color: var(--module-muted);
+}
+.leave-error {
+  color: var(--leave-error);
+}
+.leave-desc-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--module-gap);
+}
+.leave-desc-row .leave-hint {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+.leave-live:empty {
+  display: none;
+}
+.leave-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--module-gap);
+}
+@container (min-width: 40rem) {
+  .leave-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .leave-field[data-wide] {
+    grid-column: 1 / -1;
+  }
+}
+@container (min-width: 56rem) {
+  .leave-grid[data-columns='3'] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

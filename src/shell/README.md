@@ -40,6 +40,20 @@ Sidebar her iki kabukta aynı DOM yerindedir. Kabuk değişince sidebar yeniden 
 - Rail tercihi tarayıcıda saklanır. Saklama kapalıysa tercih yalnız o oturumda kalır.
 - Alt menü sağdaki panelde açılır. Kurallar F1–F6 maddeleridir.
 
+### Geniş ekran parçası
+
+Geniş ekrana özel kod ayrı bir parçadadır. Parçanın klasörü `src/shell/wide/` klasörüdür.
+
+- Parçanın tek girişi `src/shell/wide/index.ts` dosyasıdır.
+- Parçada rail anahtarı, sağ alt menü paneli ve kayan zemin vardır.
+- Parçanın stilleri `src/shell/wide/wide.css` dosyasındadır.
+- Kabuk parçayı yalnız `import()` ile yükler. Yükleyici `layout/wideKit.ts` dosyasıdır.
+- Kabuk parçayı yalnız geniş ekranda yükler. Telefon parçayı indirmez.
+- Parça gelmeden önce sidebar dolu çizilir. Alt menü tıklama ve klavyeyle menünün içinde açılır.
+- Parça yüklenemezse kabuk aynı biçimde çalışır. Uyarı gösterilmez.
+- Kabuktaki hiçbir dosya bu klasörü durağan `import` ile almaz. `wide/static-import.node.test.ts` bunu denetler.
+- `wide/manifest.node.test.ts` derleme listesini denetler. Geniş parça ilk açılış dosyalarında olmaz.
+
 Alt menü şu yollarla açılır:
 
 1. Fare öğenin üzerine gelir. Panel 60 ms sonra açılır.
@@ -356,3 +370,51 @@ Kimlik denemesi `identity/harness/` klasöründedir.
 Bu deneme gerçek sunucuya bağlanmaz.
 Üretim derlemesi bu deneme girişini içermez.
 Görsel referans dosyaları bu işte değiştirilmez.
+
+## Yardım kulakçığı (G-137)
+
+Sayfanın sağ kenarında "Yardım" kulakçığı durur. Kulakçık bir düğmedir ve `aria-expanded` taşır.
+
+- Panel sayfa yardımını, sık görevleri ve "Kendi kendine destek modu" anahtarını gösterir.
+- Anahtar `role=switch` taşır. Tercih tarayıcıda `atonota.shell.selfHelp` anahtarıyla saklanır.
+- Mod açıkken alan ve sayfa yardım işaretleri görünür. Mod kapalıyken işaret çizilmez.
+- Alan işareti ekran okuyucuya alan adıyla duyurulur. Örnek: "Başlık alanının yardımı".
+- Panel AI panelinin sağ yuvasını kullanır. Genişlik kaynaktaki `aiStudio.layout.right` değeridir.
+- Panel yan yana sığmazsa tam ekran çekmece olur. Eşik sidebar, panel ve 600 px okunur içerik toplamıdır.
+- Escape paneli kapatır. Odak paneli açan öğeye döner: kulakçık ya da alan işareti.
+- Çekmece modunda Escape her yerden kapatır. Sabit modda Escape yalnız odak panelde, paneli açan öğede ya da hiçbir öğede değilken kapatır. Örneğin formdaki açılır listeyi Escape ile kapatmak paneli kapatmaz.
+- Panel kodu ilk yüke girmez. Kulakçık ilk kez açılınca panel parçası iner.
+- Fare ya da odak kulakçığa gelince indirme önceden başlar.
+- Panel inene kadar boş ve gizli bir yer tutucu durur. Böylece `aria-controls` her zaman var olan bir öğeyi gösterir.
+- Panel bir kez inince kapalıyken de DOM'da kalır. Böylece yön değişince açık panel, anahtar ve odak korunur.
+- Panel `Switch` bileşenini `@/components/controls/Switch` dosyasından alır. Toplu dosya `InputNumber` ve `Radio` parçalarını da pakete sokar.
+- Giriş ekranının indirdiği antd modülleri `antd-initial` parçasında toplanır (`vite.config.ts`). Böylece tembel panel giriş parçalarını bölmez.
+
+Bileşen yardımı ve bağlantılar da yapıldı (G-137, G-138).
+
+- Mod açıkken bileşen yardım işareti görünür. Örnek: kayıt formunun başlığındaki işaret.
+- Bileşen işareti ekran okuyucuya bileşen adıyla duyurulur. Örnek: "Kayıt formu bileşeninin yardımı".
+- Bileşen kimliği yardım kaydındaki `component_id` değeridir. Kayıt formu için değer `record-form` olur.
+- Panel bileşen yardımını `getComponentHelp` ucundan okur.
+- Alan işareti belge türünü `HelpDoctype` bağlamından alır. Kayıt görünümü bu bağlamı verir.
+- Belge türü varsa panel alan yardımını `getFieldHelp` ucundan okur.
+- Sunucu yardımı yoksa alan yardımı Frappe alan açıklamasından gelir.
+- Panel "Tur", "Belge" ve "Destek talebi" bağlantılarını gösterir.
+- Adresler sunucudaki yardım kaydından gelir. Kodda adres yoktur.
+- Sunucu bir bağlantıyı vermezse o bağlantı çizilmez. İstek başarısız olursa da bağlantı çizilmez.
+- Panel adresi ayrıca denetler (`links.ts`). Yalnız `https` adresi ya da site içi yol kabul edilir.
+- Örneğin `javascript:` ile başlayan adres çizilmez.
+- Sunucu sözleşmesi `contracts/openapi/platform_core-help.openapi.yaml` dosyasıdır. Sürüm `0.2.0` olur.
+- Uygulama girişi bağlantıyı `src/app/view-data.ts` içinde kurar. Kabuk API istemcisi kurmaz.
+
+PR #40 incelemesinden sonra şu kurallar eklendi (AJA-2668).
+
+- Panel parçası inmezse kabuk ve form yerinde kalır. Panel kapanır ve içerikte "Yardım yüklenemedi" iletisi görünür. Hata sınırı `help/HelpBoundary.tsx` dosyasıdır.
+- Kullanıcı kulakçığa yeniden basınca parça yeniden istenir.
+- "Tur", "Belge" ve "Destek talebi" bağlantıları yeni sekmede açılır. Bağlantılar `rel="noopener noreferrer"` taşır. Böylece kullanıcı kaydedilmemiş formunu kaybetmez.
+- Site içi yardım yolları bu arayüzün sayfası değildir. Örneğin `/tours/record` yolu sitenin kendi sayfasıdır. Bu yüzden yönlendiriciden geçmez.
+- Sayfa değişince panel alan yardımını bırakır ve sayfa yardımına döner. Odak yerinde kalır.
+- Panel sabit moddan çekmeceye geçince odak panele taşınır. Örneğin kullanıcı telefonu çevirince bu olur.
+- Başarısız yardım isteği saklanmaz. Kullanıcı işareti yeniden açınca istek yeniden gider. Başarılı yanıt saklanır.
+- Onay kutusu alanının yardım işareti kutunun yanında durur. Tablo hücresinde işaret çizilmez.
+- Kulakçığın görünen genişliği 32 px kalır. Dokunma katmanı `--hit-target` kadar genişler. Sayfa yardım işareti de `--hit-target` kadar yüksektir.

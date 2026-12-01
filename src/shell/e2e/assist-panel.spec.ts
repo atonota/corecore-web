@@ -32,7 +32,7 @@ async function ready(page: Page) {
 
 const panel = (page: Page) => page.locator('#shell-assist');
 
-/** Odak perdesi açık mı? Kabuk perdesi ve motor perdesi birlikte denetlenir. */
+/** Is the focus overlay open? The shell overlay and the engine overlay are checked together. */
 async function dimOn(page: Page) {
   return page.evaluate(
     () =>
@@ -103,7 +103,7 @@ test.describe('yardımcı panel', () => {
     await settle(page);
     const box = await dialog.boundingBox();
     const vp = page.viewportSize();
-    // Örnek veri notu kabuğun dışındadır. Panel notun altından başlar ve not görünür kalır.
+    // The sample data notice is outside the shell. The panel starts below the notice and the notice stays visible.
     const note = page.getByRole('status').filter({ hasText: 'Örnek veri' });
     await expect(note).toBeVisible();
     const noteBox = await note.boundingBox();
@@ -114,7 +114,7 @@ test.describe('yardımcı panel', () => {
     expect(Math.round(box.y)).toBe(Math.round(noteBox.y + noteBox.height));
     expect(Math.round(box.width)).toBe(vp.width);
     expect(Math.round(box.y + box.height)).toBe(vp.height);
-    // Notun üstünde başka öğe yoktur. Panel notu örtmez.
+    // No other element sits on top of the notice. The panel does not cover the notice.
     const topAtNote = await page.evaluate(
       ([x, y]) => document.elementFromPoint(x, y)?.closest('#shell-assist') === null,
       [noteBox.x + noteBox.width / 2, noteBox.y + noteBox.height / 2] as const,
@@ -136,8 +136,8 @@ test.describe('yardımcı panel', () => {
     await page.keyboard.press('Enter');
     const close = panel(page).getByRole('button', { name: 'Asistanı kapat' });
     await expect(close).toBeFocused();
-    // Görünür odak modunu Tab açar. WebKit Tab ile düğmeye uğramaz.
-    // Bu yüzden odak sonra kapatma düğmesine doğrudan verilir.
+    // Tab turns on visible focus mode. WebKit does not stop on the button with Tab.
+    // So focus is then given directly to the close button.
     await page.keyboard.press('Tab');
     await close.focus();
     await expect(close).toBeFocused();
@@ -156,7 +156,7 @@ test.describe('yardımcı panel', () => {
     });
     expect(m.small).toBe(0);
     expect(m.outline).toBe('none');
-    // Tek gösterge: alt kenarda iç gölge çizgisi. Halka ve ikinci alt çizgi yoktur.
+    // Single indicator: an inset shadow line on the bottom edge. There is no ring and no second underline.
     const parts = splitShadows(m.shadow ?? '');
     expect(parts).toHaveLength(1);
     expect(parts.some(isRingShadow)).toBe(false);
@@ -167,7 +167,7 @@ test.describe('yardımcı panel', () => {
 
   test('kimlik şeridindeki düğmede çevreleyen halka yoktur', async ({ page }) => {
     const trigger = await ready(page);
-    // Görünür odak modunu Tab açar. Sonra odak düğmeye doğrudan verilir.
+    // Tab turns on visible focus mode. Then focus is given directly to the button.
     await page.keyboard.press('Tab');
     await trigger.focus();
     await expect(trigger).toBeFocused();
@@ -185,7 +185,7 @@ test.describe('yardımcı panel', () => {
     expect(m.mode).toBe('keyboard');
     expect(m.visible).toBe(true);
     expect(m.outline).toBe('none');
-    // Tek gösterge: alt kenarda iç gölge çizgisi. Halka ve ikinci alt çizgi yoktur.
+    // Single indicator: an inset shadow line on the bottom edge. There is no ring and no second underline.
     const parts = splitShadows(m.shadow);
     expect(parts).toHaveLength(1);
     expect(parts.some(isRingShadow)).toBe(false);
@@ -240,7 +240,7 @@ test.describe('odak perdesi', () => {
       expect(await dimOn(page)).toBe(false);
       return;
     }
-    // Geniş ekranda alt menü paneli ve çalışma alanı menüsü perde açmaz.
+    // On wide screens the submenu panel and the workspace menu do not open an overlay.
     await page.goto('/_demo/shell');
     const parent = page.getByRole('button', { name: 'Satış', exact: true });
     await parent.focus();
@@ -253,5 +253,88 @@ test.describe('odak perdesi', () => {
     await expect(page.getByRole('menu').first()).toBeVisible();
     await page.waitForTimeout(300);
     expect(await dimOn(page)).toBe(false);
+  });
+});
+
+test.describe('örnek akış (AJA-4330)', () => {
+  const STEPS = ['Niyet', 'Plan', 'Önizleme', 'Onay', 'Uygulama', 'Geri alma önerisi'];
+
+  test('altı adım sırayla görünür, "Örnek" işareti ve not vardır', async ({ page }) => {
+    const trigger = await ready(page);
+    await trigger.click();
+    await expect(panel(page)).toBeVisible();
+    await expect(panel(page).getByText('Örnek', { exact: true })).toBeVisible();
+    await expect(
+      panel(page).getByText('Örnek akış. Olaylar sunucudan gelmedi.', { exact: true }),
+    ).toBeVisible();
+    const steps = panel(page).getByRole('list', { name: 'Örnek akışın adımları' });
+    await expect(steps.getByRole('heading', { level: 3 })).toHaveText(STEPS);
+    await expect(panel(page).getByRole('progressbar')).toHaveCount(0);
+    await expect(panel(page).getByRole('button', { name: 'Geri almayı öner' })).toBeDisabled();
+  });
+
+  test('kip seçimi ok tuşlarıyla değişir', async ({ page }) => {
+    const trigger = await ready(page);
+    await trigger.click();
+    const group = panel(page).getByRole('radiogroup', { name: 'Kip' });
+    const ask = group.getByRole('radio', { name: 'Sor' });
+    await ask.focus();
+    await page.keyboard.press('Space');
+    await expect(ask).toBeChecked();
+    await page.keyboard.press('ArrowRight');
+    await expect(group.getByRole('radio', { name: 'Ara' })).toBeChecked();
+    await expect(group.getByRole('radio', { name: 'Ara' })).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
+    await expect(ask).toBeChecked();
+  });
+
+  test('panel yatay taşmaz, "Yardım" sekmesi paneli örtmez', async ({ page }) => {
+    const trigger = await ready(page);
+    await trigger.click();
+    await expect(panel(page)).toBeVisible();
+    await settle(page);
+    const m = await panel(page).evaluate((root) => {
+      const tab = document.querySelector('.shell-help-tab');
+      const covered: string[] = [];
+      const targets = root.querySelectorAll<HTMLElement>(
+        'h2, h3, p, li, dt, dd, label, button, th, td, code',
+      );
+      for (const el of targets) {
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) continue;
+        el.scrollIntoView({ block: 'center' });
+        const box = el.getBoundingClientRect();
+        for (const x of [box.left + 2, box.right - 2]) {
+          const hit = document.elementFromPoint(x, box.top + box.height / 2);
+          if (tab && hit && tab.contains(hit)) covered.push(el.textContent?.trim() ?? el.tagName);
+        }
+      }
+      return {
+        covered,
+        pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        panelOverflow: root.scrollWidth - root.clientWidth,
+      };
+    });
+    expect(m.covered).toEqual([]);
+    expect(m.pageOverflow).toBeLessThanOrEqual(0);
+    expect(m.panelOverflow).toBeLessThanOrEqual(0);
+    const vp = page.viewportSize();
+    if (SHOTS && vp && (vp.width === 320 || vp.width === 1366)) {
+      await panel(page).evaluate((el) => el.scrollTo(0, 0));
+      await page.screenshot({ path: `${SHOTS}/AJA-4330-asistan-${vp.width}.png` });
+    }
+  });
+
+  test('geniş ekranda 1366 px görüntü', async ({ page }) => {
+    test.skip(isCompact(page) || !SHOTS, 'yalnız görüntü için');
+    await page.setViewportSize({ width: 1366, height: 932 });
+    const trigger = await ready(page);
+    await trigger.click();
+    await settle(page);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: `${SHOTS}/AJA-4330-asistan-1366.png` });
   });
 });
