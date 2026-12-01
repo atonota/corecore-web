@@ -132,6 +132,45 @@ describe('wrap gate: overflow-wrap: anywhere', () => {
     },
   );
 
+  it.each([String.raw`u\72l`, String.raw`\url`, '\\000055\t\\52\r\nL'])(
+    'reports the heading after an escaped URL function name (%j)',
+    (name) => {
+      const css = `.icon { background: ${name}(foo/*bar); }\nh1 { overflow-wrap: anywhere; }`;
+      expect(findWrapViolations(css, 'src/a.css')).toMatchObject([
+        { line: css.split('\n').length, selector: 'h1' },
+      ]);
+    },
+  );
+
+  it.each([String.raw`.x\61 a`, '.x\\000061\r\na', String.raw`a\ a`, String.raw`a\ `])(
+    'reports one violation because %j is not a link selector',
+    (selector) => {
+      const violations = findWrapViolations(`${selector} { overflow-wrap: anywhere; }`, 'src/a.css');
+      expect(violations).toHaveLength(1);
+      expect(violations[0]?.reason).toContain('only allowed on a long link');
+    },
+  );
+
+  it('distinguishes escaped link names, punctuation and real combinator whitespace', () => {
+    expect(findWrapViolations(String.raw`\61 .url { overflow-wrap: anywhere; }`, 'src/a.css')).toEqual([]);
+    expect(findWrapViolations(String.raw`.x\61  a { overflow-wrap: anywhere; }`, 'src/a.css')).toEqual([]);
+    expect(findWrapViolations(String.raw`a\,other { overflow-wrap: anywhere; }`, 'src/a.css')).toHaveLength(1);
+    expect(findWrapViolations(String.raw`a\;other { overflow-wrap: anywhere; }`, 'src/a.css')).toHaveLength(1);
+  });
+
+  it('requires the complete escaped role value to be link', () => {
+    expect(findWrapViolations(String.raw`[role="l\69 nk"] { word-wrap: anywhere; }`, 'src/a.css')).toEqual([]);
+    expect(findWrapViolations(String.raw`[role="l\69 nked"] { word-wrap: anywhere; }`, 'src/a.css')).toHaveLength(1);
+  });
+
+  it('classifies escaped heading and table cell names', () => {
+    for (const [selector, kind] of [[String.raw`\68 1`, 'heading'], [String.raw`t\64`, 'table cell']]) {
+      const violations = findWrapViolations(`${selector} { overflow-wrap: anywhere; }`, 'src/a.css');
+      expect(violations).toHaveLength(1);
+      expect(violations[0]?.reason).toContain(kind);
+    }
+  });
+
   it('catches inline styles in TypeScript', () => {
     const tsx = "const s = { overflowWrap: 'anywhere' };";
     const violations = findWrapViolations(tsx, 'src/shell/A.tsx');

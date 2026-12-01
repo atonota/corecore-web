@@ -27,7 +27,7 @@ const ANYWHERE_JS = /(?<![-\w])(?:overflowWrap|wordWrap)['"]?\s*:\s*['"`]anywher
 const HEADING_RE = /(?:^|[\s>+~(,])h[1-6](?![-\w])|\[role=["']?heading|ant-typography-title/;
 const CELL_RE =
   /(?:^|[\s>+~(,])(?:td|th)(?![-\w])|\[role=["']?(?:cell|gridcell|columnheader|rowheader)|ant-table-cell|ant-descriptions-item-(?:label|content)/;
-const LINK_SUBJECT_RE = /^(?:a(?![-\w])|\[role=["']?link)/;
+const LINK_SUBJECT_RE = /^(?:a(?![-\w])|\[role=(?:"link"|'link'|link)(?=[\t\n\f\r \]]))/;
 
 /** Test and script files are not product styles. */
 export function isWrapExempt(file) {
@@ -46,45 +46,99 @@ function lineAt(text, index) {
   return line;
 }
 
-/**
- * Replaces comments with spaces and keeps the newlines, so line numbers stay correct. Quoted strings
- * and unquoted URLs keep their contents, including any comment openers (AJA-3630).
- */
-function stripComments(text) {
-  // Match at the current offset so comments and quoted strings still take precedence.
-  // Hex escapes consume up to six digits and one optional CSS whitespace (CRLF counts as one).
-  const unquotedUrl =
-    /(?<![\w\u0080-\uFFFF-])url\([\t\n\f\r ]*(?:\\(?:(?:[a-f0-9]{6}|[a-f0-9]{1,5}(?![a-f0-9]))(?:\r\n|[\t\n\f\r ])?|[^a-f0-9\n\r\f])|[^\\()"'\t\n\f\r ])*[\t\n\f\r ]*\)/iy;
+const CSS_NAME_CHARACTER = /[-\w\u0080-\uFFFF]/;
+const CSS_WHITESPACE = /[\t\n\f\r ]/;
+const CSS_ESCAPE = /\\(?:([a-f0-9]{1,6})(?:\r\n|[\t\n\f\r ])?|([^\n\r\f]))/iuy;
+
+function readCssEscape(text, start) {
+  CSS_ESCAPE.lastIndex = start;
+  const match = CSS_ESCAPE.exec(text);
+  if (!match) return null;
+  const code = match[1] ? Number.parseInt(match[1], 16) : match[2].codePointAt(0);
+  const value =
+    code === 0 || (code >= 0xd800 && code <= 0xdfff) || code > 0x10ffff
+      ? '\uFFFD'
+      : String.fromCodePoint(code);
+  return { end: CSS_ESCAPE.lastIndex, value };
+}
+
+function readCssName(text, start) {
+  let value = '';
+  let end = start;
+  while (end < text.length) {
+    if (CSS_NAME_CHARACTER.test(text[end])) {
+      value += text[end++];
+      continue;
+    }
+    const escape = readCssEscape(text, end);
+    if (!escape) break;
+    value += escape.value;
+    end = escape.end;
+  }
+  return { end, value };
+}
+
+function unquotedUrlEnd(text, start) {
+  let i = start;
+  while (i < text.length && CSS_WHITESPACE.test(text[i])) i += 1;
+  for (; i < text.length; i += 1) {
+    const ch = text[i];
+    if (ch === ')') return i + 1;
+    if (ch === '"' || ch === "'" || ch === '(') return start;
+    if (CSS_WHITESPACE.test(ch)) {
+      while (i < text.length && CSS_WHITESPACE.test(text[i])) i += 1;
+      return text[i] === ')' ? i + 1 : start;
+    }
+    if (ch === '\\') {
+      const escape = readCssEscape(text, i);
+      if (!escape) return start;
+      i = escape.end - 1;
+    }
+  }
+  return start;
+}
+
+const blankCss = (text) => text.replace(/[^\n]/g, ' ');
+
+/** Masks comments and unquoted URLs while retaining their offsets and line breaks. */
+function maskCommentsAndUrls(text) {
   let out = '';
   let quote = '';
   for (let i = 0; i < text.length; i += 1) {
     const ch = text[i];
     if (quote) {
-      out += ch;
-      if (ch === '\\' && i + 1 < text.length) out += text[++i];
-      else if (ch === quote || ch === '\n') quote = '';
-      continue;
-    }
-    if (ch === '"' || ch === "'") {
-      quote = ch;
-      out += ch;
-      continue;
-    }
-    if (ch === 'u' || ch === 'U') {
-      unquotedUrl.lastIndex = i;
-      const url = unquotedUrl.exec(text);
-      if (url) {
-        out += url[0];
-        i = unquotedUrl.lastIndex - 1;
+      if (ch === '\\') {
+        const end = readCssEscape(text, i)?.end ?? Math.min(i + 2, text.length);
+        out += text.slice(i, end);
+        i = end - 1;
         continue;
       }
-    }
-    if (ch === '/' && text[i + 1] === '*') {
+      if (ch === quote || ch === '\n') quote = '';
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+    } else if (ch === '/' && text[i + 1] === '*') {
       const close = text.indexOf('*/', i + 2);
       const end = close === -1 ? text.length : close + 2;
-      out += text.slice(i, end).replace(/[^\n]/g, ' ');
+      out += blankCss(text.slice(i, end));
       i = end - 1;
       continue;
+    } else if (CSS_NAME_CHARACTER.test(ch) || ch === '\\') {
+      const name = readCssName(text, i);
+      if (name.end > i) {
+        let end = name.end;
+        if (text[end] === '(' && name.value.toLowerCase() === 'url') {
+          end = unquotedUrlEnd(text, end + 1);
+          if (end > name.end + 1) {
+            out += '_' + blankCss(text.slice(i + 1, end));
+            i = end - 1;
+            continue;
+          }
+          end = name.end;
+        }
+        out += text.slice(i, end);
+        i = end - 1;
+        continue;
+      }
     }
     out += ch;
   }
@@ -103,7 +157,7 @@ function splitTopLevel(text, isSeparator) {
   for (let i = 0; i < text.length; i += 1) {
     const ch = text[i];
     if (ch === '\\') {
-      i += 1;
+      i = (readCssEscape(text, i)?.end ?? i + 1) - 1;
       continue;
     }
     if (quote) {
@@ -122,10 +176,44 @@ function splitTopLevel(text, isSeparator) {
 
 const commaParts = (selector) =>
   splitTopLevel(selector, (ch) => ch === ',')
-    .map((s) => s.trim())
+    .map(normalise)
     .filter(Boolean);
 
-const normalise = (selector) => selector.replace(/\s+/g, ' ').trim();
+function mapSelectorEscapes(selector, mapEscape, mapCharacter = (ch) => ch) {
+  let result = '';
+  for (let i = 0; i < selector.length; i += 1) {
+    const escape = readCssEscape(selector, i);
+    if (escape) {
+      result += mapEscape(escape.value, selector.slice(i, escape.end));
+      i = escape.end - 1;
+    } else {
+      result += mapCharacter(selector[i]);
+    }
+  }
+  return result;
+}
+
+function normalise(selector) {
+  // An escape may end in whitespace. Keep that character separate from any combinator after it.
+  let spacing = false;
+  const normalized = mapSelectorEscapes(
+    selector,
+    (_value, raw) => {
+      spacing = false;
+      return raw;
+    },
+    (ch) => {
+      if (!CSS_WHITESPACE.test(ch)) {
+        spacing = false;
+        return ch;
+      }
+      if (spacing) return '';
+      spacing = true;
+      return ' ';
+    },
+  ).trimStart();
+  return spacing ? normalized.slice(0, -1) : normalized;
+}
 
 /** The last compound selector of a complex selector: `.a > td.b` gives `td.b`. */
 function subject(selector) {
@@ -134,7 +222,9 @@ function subject(selector) {
 }
 
 function classify(selector) {
-  const parts = commaParts(selector);
+  // Escaped punctuation is part of a CSS name, so it must never become selector syntax.
+  const decoded = mapSelectorEscapes(selector, (value) => (/^[-\w]$/.test(value) ? value : '_'));
+  const parts = commaParts(decoded);
   if (parts.some((p) => HEADING_RE.test(` ${p}`) && !LINK_SUBJECT_RE.test(subject(p))))
     return 'heading';
   if (parts.some((p) => CELL_RE.test(` ${p}`) && !LINK_SUBJECT_RE.test(subject(p))))
@@ -148,16 +238,24 @@ function classify(selector) {
  * nested selector is a descendant of the parent. Every comma part of both sides is combined.
  */
 function nestSelector(parent, child) {
-  const childParts = splitSelector(child);
+  const childParts = commaParts(child);
   if (!parent) return childParts.join(', ');
-  const parentParts = splitSelector(parent);
-  return parentParts
-    .flatMap((p) => childParts.map((c) => (c.includes('&') ? c.replaceAll('&', p) : `${p} ${c}`)))
-    .join(', ');
+  const parentParts = commaParts(parent);
+  return parentParts.flatMap((p) => childParts.map((c) => applyParentSelector(p, c))).join(', ');
 }
 
-function splitSelector(selector) {
-  return commaParts(normalise(selector));
+function applyParentSelector(parent, child) {
+  let hasNesting = false;
+  const combined = mapSelectorEscapes(
+    child,
+    (_value, raw) => raw,
+    (ch) => {
+      if (ch !== '&') return ch;
+      hasNesting = true;
+      return parent;
+    },
+  );
+  return hasNesting ? combined : `${parent} ${child}`;
 }
 
 /**
@@ -173,9 +271,12 @@ function cssDeclarations(css) {
   let quote = '';
   for (let i = 0; i < css.length; i += 1) {
     const ch = css[i];
+    if (ch === '\\') {
+      i = (readCssEscape(css, i)?.end ?? i + (quote ? 2 : 1)) - 1;
+      continue;
+    }
     if (quote) {
-      if (ch === '\\') i += 1;
-      else if (ch === quote) quote = '';
+      if (ch === quote) quote = '';
       continue;
     }
     if (ch === '"' || ch === "'") {
@@ -225,7 +326,7 @@ export function findWrapViolations(text, file, allow = []) {
   }
   if (!CSS_EXT.has(ext)) return [];
 
-  const css = stripComments(clean);
+  const css = maskCommentsAndUrls(clean);
   for (const { selector, start, text: declaration } of cssDeclarations(css)) {
     for (const m of declaration.matchAll(ANYWHERE_DECL)) {
       const kind = classify(selector);
