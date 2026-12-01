@@ -347,6 +347,20 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
     'on && 10',
     '(count ?? 10) || 5',
     '(count || 10) || 5',
+    // Şablon metninin ve birleşimin tam sabit değerleri düz metin kuralıyla denetlenir. Bütün birimler girer.
+    '`${size}px 10%`',
+    "size + 'px 10%'",
+    '`${size}px 1em`',
+    '`${size}px 1rem`',
+    '`${size}px / 10px`',
+    '`10% ${size}px`',
+    "'10% ' + size + 'px'",
+    "size + 'px' + ' 10%'",
+    '`${size}px ${a ? 5 : 10}%`',
+    '`${size}px inherit`',
+    '`calc(${size}px + 1em)`',
+    '`${size}0px`',
+    "(a + b) + 'px 2vw'",
   ])('`%s` yazımındaki izinsiz yaprak denetimden kaçmaz', (value) => {
     expect(inlineRadiusViolations(`const s = { borderRadius: ${value} };`, 'a.ts')).toEqual([`borderRadius: ${value}`]);
   });
@@ -390,9 +404,36 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
       '(count || 10) && theme.radius',
       '(a ? 10 : b) && 5',
       '((count ?? 10) && size) * 3',
+      '`${size}px 5px`',
+      '`${size}px / 9px`',
+      '`${size}px 50%`',
+      "size + 'px'",
+      "size + 'px 5px'",
+      '`${size}px ${a ? 5 : 9}px`',
+      '`calc(${height}px / 2)`',
+      '`${size}px var(--r-menu)`',
     ]) {
       expect(inlineRadiusViolations(`const s = { borderRadius: ${value} };`, 'a.ts')).toEqual([]);
     }
+  });
+
+  it('olası sonuç sayısı sınırı aşınca da metnin sabit değerleri denetlenir', () => {
+    // Yedi koşul 128 olası sonuç verir. Sınır 64 olduğu için yaprak tarama kuralı çalışır.
+    const many = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((name) => `(${name} ? x${name} : '')`).join(' + ');
+    const scan = (value: string) => inlineRadiusViolations(`const s = { borderRadius: ${value} };`, 'a.ts').length;
+    expect(scan(`\`\${${many}}px 10%\``)).toBe(1);
+    expect(scan(`(${many}) + 'px 10%'`)).toBe(1);
+    expect(scan(`'10% ' + (${many})`)).toBe(1);
+    expect(scan(`\`\${${many}}px 5px\``)).toBe(0);
+    expect(scan(`(${many}) + 'px'`)).toBe(0);
+  });
+
+  it('kapanmayan parantez ve yer tutucu işareti sabit değeri gizlemez', () => {
+    const scan = (value: string) => inlineRadiusViolations(`const s = { borderRadius: ${value} };`, 'a.ts').length;
+    expect(scan('`${open}) 10%`')).toBe(1);
+    expect(scan("`${size}px 10%\uE000`")).toBe(1);
+    expect(scan('`${size}px ${radius ?? 10}px`')).toBe(1);
+    expect(scan('`${size}px ${radius ?? 9}px`')).toBe(0);
   });
 
   it('sarmalanmış izinli değer geçer, sarmalanmış ad taranmaz', () => {

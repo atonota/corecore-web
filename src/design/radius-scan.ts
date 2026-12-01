@@ -105,10 +105,45 @@ const UNARY_OPERATORS = new Map<ts.SyntaxKind, (a: Constant) => Constant>([
  * Bilinmeyen düğüm bir ad, çağrı ya da tanınmayan ifadedir. Örnek: `count`, `theme.radius`, `height / 2`.
  * Bilinmeyen düğüm yalnız kendi içinde yaprak yaprak taranır. Koşulu belirleyen sabit sonuç sayılmaz.
  */
-type Possible = Constant | ts.Node;
+type Possible = Constant | ts.Node | PartialText;
+
+/**
+ * Bir kısmı bilinmeyen metin. Bilinmeyen her parçanın yerinde `HOLE` işareti durur.
+ * Örnek: `${size}px 10%` metni `HOLE` + `px 10%` olur. `holes` bilinmeyen parçaların düğümleridir.
+ */
+interface PartialText {
+  text: string;
+  holes: ts.Node[];
+}
+
+/** Bilinmeyen parçanın yer tutucusu. Kaynaktaki sabit metinde bu işaret geçerse `?` ile değişir. */
+const HOLE = '\uE000';
 
 function isConstant(value: Possible): value is Constant {
   return typeof value !== 'object';
+}
+
+function isPartialText(value: Possible): value is PartialText {
+  return typeof value === 'object' && 'holes' in value;
+}
+
+function fixedText(text: string): string {
+  return text.replaceAll(HOLE, '?');
+}
+
+function asPartialText(value: Possible): PartialText {
+  if (isConstant(value)) return { text: fixedText(String(value)), holes: [] };
+  return isPartialText(value) ? value : { text: HOLE, holes: [value] };
+}
+
+function joinText(...parts: Possible[]): PartialText {
+  const texts = parts.map(asPartialText);
+  return { text: texts.map((part) => part.text).join(''), holes: texts.flatMap((part) => part.holes) };
+}
+
+/** Metin birleşimi kesin mi? `+` işlecinde bir taraf metinse sonuç metindir. Örnek: `size + 'px'`. */
+function isText(value: Possible): boolean {
+  return typeof value === 'string' || isPartialText(value);
 }
 
 /** Bir ifadenin olası sonuç sayısı bunu aşarsa hesap bırakılır ve yaprak tarama kuralı sürer. */
@@ -144,7 +179,12 @@ function possibleValues(node: ts.Expression): Possible[] | undefined {
       const next: Possible[] = [];
       for (const text of texts) {
         for (const part of parts) {
-          next.push(isConstant(text) && isConstant(part) ? text + String(part) + span.literal.text : value);
+          // Bilinmeyen parça yer tutucuyla birleşir. Böylece metnin sabit değerleri de denetlenir.
+          next.push(
+            isConstant(text) && isConstant(part)
+              ? text + String(part) + span.literal.text
+              : joinText(text, part, span.literal.text),
+          );
         }
       }
       const merged = unique(next);
@@ -186,7 +226,12 @@ function possibleValues(node: ts.Expression): Possible[] | undefined {
   if (operator === undefined) return [value];
   const results: Possible[] = [];
   for (const a of left) {
-    for (const b of right) results.push(isConstant(a) && isConstant(b) ? operator(a, b) : value);
+    for (const b of right) {
+      if (isConstant(a) && isConstant(b)) results.push(operator(a, b));
+      // Bir taraf metinse `+` metin birleştirir. Örnek: `size + 'px 10%'` sonucu `HOLE` + `px 10%` olur.
+      else if (kind === ts.SyntaxKind.PlusToken && (isText(a) || isText(b))) results.push(joinText(a, b));
+      else results.push(value);
+    }
   }
   return unique(results);
 }
@@ -204,9 +249,32 @@ function constantNumber(node: ts.Expression): number | undefined {
   return typeof value === 'number' ? value : undefined;
 }
 
-/** Şablon metnindeki `px` sayılarını denetler. Örnek: `${size}px 10px` içinde 10 izinsizdir. */
-function isAllowedTemplateText(text: string): boolean {
+/** Metindeki `px` sayılarını denetler. Örnek: `'10px' * size` içinde 10 izinsizdir. */
+function isAllowedPxText(text: string): boolean {
   return [...text.matchAll(/(\d*\.?\d+(?:e[+-]?\d+)?)px/gi)].every((m) => isLadderRadius(Number(m[1])));
+}
+
+/** Birimli sayı. Bir adın içindeki sayı sayılmaz. Örnek: `--r-2xl` içindeki `2xl` birimli sayı değildir. */
+const UNIT_NUMBER = /(?<![A-Za-z_][\w-]*)(\d*\.?\d+(?:e[+-]?\d+)?)([a-z%]+)/gi;
+const HOLE_BESIDE_DIGIT = new RegExp(`[\\d.]${HOLE}|${HOLE}[\\d.]`);
+
+/**
+ * Yer tutucuya değen değeri denetler. Değerin büyüklüğü bilinmez, sabit kısmı denetlenir.
+ * Birimli her sabit sayı `px` olmalı ve basamaktan gelmelidir. Örnek: `calc(HOLEpx + 1em)` izinsizdir.
+ * Yer tutucuya bitişik rakam izinsizdir, çünkü sayının büyüklüğü bilinmez. Örnek: `HOLE0px`.
+ */
+function isAllowedHolePart(part: string): boolean {
+  if (HOLE_BESIDE_DIGIT.test(part)) return false;
+  return [...part.matchAll(UNIT_NUMBER)].every((m) => /^px$/i.test(m[2] ?? '') && isLadderRadius(Number(m[1])));
+}
+
+/**
+ * Bir kısmı bilinmeyen metni düz metin kuralıyla denetler.
+ * Metin boşlukla ve `/` işaretiyle değerlere bölünür. Yer tutucuya değmeyen değer tam sabittir.
+ * Tam sabit değer düz metin kuralına uyar. Örnek: `HOLEpx 10%` içinde `10%` izinsizdir, `HOLEpx 5px` geçer.
+ */
+function isAllowedPartialText(text: string): boolean {
+  return radiusViolations(text).every((part) => part.includes(HOLE) && isAllowedHolePart(part));
 }
 
 /**
@@ -224,6 +292,7 @@ function isAllowedValue(node: ts.Node): boolean {
   const possible = possibleValues(value);
   if (possible === undefined) return isAllowedLeaves(value);
   return possible.every((result) => {
+    if (isPartialText(result)) return isAllowedPartialText(result.text) && result.holes.every(isAllowedLeaves);
     if (!isConstant(result)) return isAllowedLeaves(result);
     if (typeof result === 'boolean') return true;
     if (typeof result === 'number') return !Number.isFinite(result) || isLadderRadius(result);
@@ -240,10 +309,12 @@ function isAllowedLeaves(value: ts.Node): boolean {
     return radiusViolations(value.text).length === 0;
   }
   if (ts.isTemplateExpression(value)) {
-    return (
-      isAllowedTemplateText(value.head.text) &&
-      value.templateSpans.every((span) => isAllowedTemplateText(span.literal.text) && isAllowedValue(span.expression))
+    // Olası sonuç sayısı sınırı aşınca buraya gelinir. Her yer bilinmeyen sayılır, sabit değerler yine denetlenir.
+    const text = value.templateSpans.reduce(
+      (all, span) => all + HOLE + fixedText(span.literal.text),
+      fixedText(value.head.text),
     );
+    return isAllowedPartialText(text) && value.templateSpans.every((span) => isAllowedValue(span.expression));
   }
   // Koşul kapalıyken de bir dal çalışır. Bu yüzden iki dal da denetlenir. Koşulun kendisi köşe değeri değildir.
   if (ts.isConditionalExpression(value)) return isAllowedValue(value.whenTrue) && isAllowedValue(value.whenFalse);
@@ -251,11 +322,15 @@ function isAllowedLeaves(value: ts.Node): boolean {
   // Hesapta bir ad varsa sonuç addan gelir. Sabit işlenen köşe değeri değildir, metin işlenendeki `px` sayısı denetlenir.
   // Örnek: `height / 2` ve `size + 'px'` geçer. `(radius ?? 10) * 1` ve `size + '10px'` geçmez.
   if (ts.isBinaryExpression(value) && ARITHMETIC.has(value.operatorToken.kind)) {
-    return [value.left, value.right].every((side) => {
+    const plus = value.operatorToken.kind === ts.SyntaxKind.PlusToken;
+    return [value.left, value.right].every((side, index) => {
       const operand = unwrap(side);
       if (constantNumber(operand) !== undefined) return true;
       if (ts.isStringLiteral(operand) || ts.isNoSubstitutionTemplateLiteral(operand)) {
-        return isAllowedTemplateText(operand.text);
+        if (!plus) return isAllowedPxText(operand.text);
+        // `+` metin birleştirir. Öteki taraf bilinmeyen sayılır, metnin sabit değerleri denetlenir.
+        const text = fixedText(operand.text);
+        return isAllowedPartialText(index === 0 ? text + HOLE : HOLE + text);
       }
       return isAllowedValue(operand);
     });
