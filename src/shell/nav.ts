@@ -178,6 +178,8 @@ export function groupNavigation(
     )
       continue;
     const path = leaf.to.replace(/\/+$/, '') || '/';
+    // The form's route row gives way to the task link below. The menu shows "Yeni izin talebi" once (AJA-4346).
+    if (hasLeavePage && path === routes.newLeave()) continue;
     if (seen.has(path)) continue;
     seen.add(path);
     const sectionId = reviewPaths.has(path)

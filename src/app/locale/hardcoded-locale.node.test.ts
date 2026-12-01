@@ -164,6 +164,10 @@ const CASE_ALLOWED = new Set([
   'views/record/adapter.ts',
   // The sample record name prefix is built from the DocType name. This is sample data.
   'shell/sampleData.ts',
+  // Test tooling: tag names in failure messages are ASCII. The code runs inside the page.
+  'testing/gilt/playwright.ts',
+  // Test tooling: the pseudo-locale alphabet is ASCII a-z. It is not user text.
+  'testing/gilt/pseudo.ts',
 ]);
 
 function countMatches(source: string, pattern: RegExp): number {
