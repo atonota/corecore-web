@@ -38,20 +38,24 @@ import './new-leave.css';
 /** Description length limit. The hint under the field says the same number. */
 const DESCRIPTION_MAX = 500;
 
+/** A run of letters and digits. Signs such as "/" and "-" separate the runs. */
+const WORD_PART = /[\p{L}\p{M}\p{N}]+/gu;
+
 /**
  * Writes a leave type name inside a sentence: "Mazeret İzni" becomes "mazeret izni".
- * A word written fully in capitals is an abbreviation and stays as it is.
+ * A part written fully in capitals is an abbreviation and stays as it is.
+ * Each part is checked alone: "FMLA/Medical Leave" becomes "FMLA/medical leave".
  */
 function typeInSentence(name: string, locale: string): string {
   return name
     .trim()
-    .split(/\s+/)
-    .map((word) =>
-      word.length > 1 && word === word.toLocaleUpperCase(locale)
-        ? word
-        : word.toLocaleLowerCase(locale),
-    )
-    .join(' ');
+    .replace(/\s+/g, ' ')
+    .replace(WORD_PART, (part) =>
+      part.length > 1 && part === part.toLocaleUpperCase(locale)
+        ? part
+        : // Outside Turkish, "İ" lowers to "i" plus a separate dot sign. The plain "i" is written.
+          part.replace(/İ/g, 'i').toLocaleLowerCase(locale),
+    );
 }
 
 type Field = 'leave_type' | 'from_date' | 'to_date';
