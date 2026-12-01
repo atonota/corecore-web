@@ -38,23 +38,48 @@ import './new-leave.css';
 /** Description length limit. The hint under the field says the same number. */
 const DESCRIPTION_MAX = 500;
 
-/** A run of letters and digits. Signs such as "/" and "-" separate the runs. */
+/** A chunk between spaces and slashes: "R&D", "S.S.K.", "COVID-19", "Half-Day". */
+const CHUNK = /[^\s/]+/gu;
+
+/** A run of letters and digits. Signs such as "&" and "-" separate the runs. */
 const WORD_PART = /[\p{L}\p{M}\p{N}]+/gu;
+
+const LETTER = /\p{L}/gu;
+
+/** True when the text has at least two letters and none of them is lowercase. */
+function isAbbreviation(text: string, locale: string): boolean {
+  return (text.match(LETTER)?.length ?? 0) > 1 && text === text.toLocaleUpperCase(locale);
+}
+
+/**
+ * Lowers one run. Outside Turkish, "İ" lowers to "i" plus a separate dot sign (U+0307).
+ * The plain "i" is written, and a dot sign left after an "i" is removed.
+ */
+function lower(part: string, locale: string): string {
+  return part
+    .replace(/İ/g, 'i')
+    .toLocaleLowerCase(locale)
+    .replace(/i\u0307/g, 'i');
+}
 
 /**
  * Writes a leave type name inside a sentence: "Mazeret İzni" becomes "mazeret izni".
- * A part written fully in capitals is an abbreviation and stays as it is.
- * Each part is checked alone: "FMLA/Medical Leave" becomes "FMLA/medical leave".
+ * An abbreviation stays as it is. A whole chunk can be one: "R&D Leave" becomes "R&D leave".
+ * A run inside a chunk can be one too: "B2B-Partner Leave" becomes "B2B-partner leave".
+ * A slash separates chunks: "FMLA/Medical Leave" becomes "FMLA/medical leave".
+ * The name is first brought to NFC, so "I" plus a dot sign counts as "İ".
  */
 function typeInSentence(name: string, locale: string): string {
   return name
+    .normalize('NFC')
     .trim()
     .replace(/\s+/g, ' ')
-    .replace(WORD_PART, (part) =>
-      part.length > 1 && part === part.toLocaleUpperCase(locale)
-        ? part
-        : // Outside Turkish, "İ" lowers to "i" plus a separate dot sign. The plain "i" is written.
-          part.replace(/İ/g, 'i').toLocaleLowerCase(locale),
+    .replace(CHUNK, (chunk) =>
+      isAbbreviation(chunk, locale)
+        ? chunk
+        : chunk.replace(WORD_PART, (part) =>
+            isAbbreviation(part, locale) ? part : lower(part, locale),
+          ),
     );
 }
 
