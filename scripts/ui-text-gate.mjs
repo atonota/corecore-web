@@ -1,0 +1,341 @@
+#!/usr/bin/env node
+/**
+ * Gömülü metin kapısı (G-73, IC-1). Bileşene gömülü ekran metni bulursa başarısız olur.
+ * Ekran metni çeviri kataloğundan gelir: `src/app/locale/messages/`.
+ *
+ * Kapı `src/` altındaki `.tsx` dosyalarını TypeScript ayrıştırıcısıyla okur. Şunları metin sayar:
+ * - JSX metni: `<p>Kayıt yok</p>`.
+ * - Metin taşıyan öznitelikteki sabit metin: `aria-label="Göstergeler"`.
+ * - JSX ifadesindeki sabit metin: `<b>{'Kaynak'}</b>`.
+ * - Koşullu metin: `{x ? 'Aç' : 'Kapat'}`, `{x && 'Aç'}`. Öznitelikte de: `aria-label={x ? 'Aç' : 'Kapat'}`.
+ * - Değişkenli metnin sabit parçası: `` {`Toplam ${n}`} `` → "Toplam".
+ * - Öznitelik içindeki JSX metni: `extra={<span>Ek bilgi</span>}`.
+ * - `+` ile birleştirilen metin: `{'Toplam: ' + n}`. Dizi içindeki metin: `{['Liste']}`.
+ * - Öznitelik içindeki nesnenin metin alanı: `options={[{ label: 'Seçenek' }]}`.
+ * Harf içermeyen metin sayılmaz. Örnek: `·`, `/`, `—`. HTML varlığı da harf sayılmaz: `&nbsp;`.
+ *
+ * Kapı üç yeri taramaz:
+ * - Parametrenin varsayılan değeri. Örnek: `function A({ label = 'Ara' })`.
+ * - Öznitelik dışında tanımlanan nesne. Örnek: `const options = [{ label: 'Ad' }]`.
+ * - Geri çağrının döndürdüğü metin. Örnek: `render={() => 'Metin'}`.
+ * Böyle metni olduğu bilinen dosya izin dosyasının `kapsamDisi` listesine yazılır. Her kayıt
+ * dosya yolu, sahip ve en az 10 karakterlik neden ister. Dosya silinince kayıt da silinir.
+ *
+ * Test, örnek veri ve e2e dosyaları taranmaz. `preview` ve `harness` klasörü yalnız deneme
+ * sayfasıysa taranmaz. Deneme sayfası klasöründe `index.html` dosyası bulunur.
+ *
+ * Satır içi izin: metin ekran metni değilse yorum yazın. Kodun yanındaki yorum kendi satırını kapsar.
+ * Satırda tek başına duran yorum sonraki satırı kapsar.
+ * Yazım: `ui-text-gate: allow sahip=<iş> neden=<en az 10 karakter>`.
+ * Sahibi ya da nedeni eksik yorum hata sayılır. Hiçbir metni geçirmeyen yorum da hata sayılır.
+ *
+ * Var olan dosyalar `scripts/ui-text-gate.allow.json` izin listesindedir. Dosya kataloğa taşınınca
+ * listeden çıkarılır. Metni kalmayan dosya listede kalırsa kapı yine başarısız olur; liste böylece
+ * yalnız kısalır. Kapı `npm run build` ve `npm run build:e2e` komutlarından önce çalışır.
+ *
+ * Kullanım: node scripts/ui-text-gate.mjs [kök]
+ */
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import ts from 'typescript';
+
+const SKIP_DIRS = new Set([
+  'node_modules',
+  'dist',
+  'e2e',
+  'mocks',
+  '__tests__',
+  'test-support',
+  'generated',
+]);
+
+/**
+ * Deneme sayfası klasörleri. Klasör yalnız `index.html` içeriyorsa atlanır (bkz. vite.config.ts).
+ * Aynı adı taşıyan ürün klasörü taranır. Örnek: `src/modules/invoice/preview/`.
+ */
+const HARNESS_DIRS = new Set(['preview', 'harness']);
+
+/** Ekranda okunan ya da ekran okuyucunun söylediği öznitelikler. */
+const TEXT_ATTRIBUTES = new Set([
+  'aria-label',
+  'aria-description',
+  'aria-roledescription',
+  'aria-valuetext',
+  'title',
+  'placeholder',
+  'alt',
+  'label',
+  'tooltip',
+  'okText',
+  'cancelText',
+  'description',
+  'message',
+  'content',
+  'emptyText',
+  'extra',
+  'help',
+  'addonBefore',
+  'addonAfter',
+  'caption',
+  'summary',
+  'heading',
+  'subtitle',
+  'text',
+  'hint',
+  'children',
+]);
+
+/** Öznitelik içindeki nesnede metin taşıyan alanlar. Örnek: `options={[{ label: 'Seçenek' }]}`. */
+const TEXT_PROPERTIES = new Set([
+  'label',
+  'title',
+  'message',
+  'description',
+  'children',
+  'placeholder',
+]);
+
+const LETTER = /\p{L}/u;
+/** HTML varlığı: `&nbsp;`, `&#160;`, `&#xA0;`. Varlığın adı çevrilecek metin değildir. */
+const ENTITY = /&(?:[A-Za-z][A-Za-z0-9]*|#\d+|#[xX][0-9A-Fa-f]+);/g;
+const ALLOW_MARK = /ui-text-gate:\s*allow\b/;
+const ALLOW_FULL = /ui-text-gate:\s*allow\s+sahip=(\S+)\s+neden=(.+?)\s*(?:\*\/|$)/;
+const ALLOW_MIN_REASON = 10;
+const ALLOW_FILE = join('scripts', 'ui-text-gate.allow.json');
+
+function hasLetter(text) {
+  return LETTER.test(text.replace(ENTITY, ''));
+}
+
+function isLiteral(node) {
+  return node && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node));
+}
+
+/**
+ * İfadenin ekranda görünen sabit metin parçaları. Dönüş: `{ node, text }` listesi.
+ * Koşulun dalları (`x ? 'Aç' : 'Kapat'`), mantık işlecinin sonucu (`x && 'Aç'`, `x ?? 'Yok'`) ve
+ * şablonun sabit parçaları (`` `Toplam ${n}` `` → "Toplam") metin sayılır. `+` işlecinin iki yanı,
+ * dizinin öğeleri ve şablondaki ifadeler de gezilir. Koşulun kendisi, karşılaştırma ve işlev
+ * çağrısı (`m('anahtar')`) metin sayılmaz.
+ */
+function textParts(expr) {
+  if (!expr) return [];
+  if (isLiteral(expr)) return [{ node: expr, text: expr.text.trim() }];
+  if (ts.isTemplateExpression(expr)) {
+    const parts = [expr.head.text, ...expr.templateSpans.map((span) => span.literal.text)];
+    return [
+      { node: expr, text: parts.join(' ').replace(/\s+/g, ' ').trim() },
+      ...expr.templateSpans.flatMap((span) => textParts(span.expression)),
+    ];
+  }
+  if (ts.isArrayLiteralExpression(expr)) return expr.elements.flatMap(textParts);
+  if (
+    ts.isParenthesizedExpression(expr) ||
+    ts.isAsExpression(expr) ||
+    ts.isSatisfiesExpression(expr) ||
+    ts.isNonNullExpression(expr)
+  )
+    return textParts(expr.expression);
+  if (ts.isConditionalExpression(expr))
+    return [...textParts(expr.whenTrue), ...textParts(expr.whenFalse)];
+  if (ts.isBinaryExpression(expr)) {
+    const op = expr.operatorToken.kind;
+    if (op === ts.SyntaxKind.AmpersandAmpersandToken) return textParts(expr.right);
+    if (
+      op === ts.SyntaxKind.BarBarToken ||
+      op === ts.SyntaxKind.QuestionQuestionToken ||
+      op === ts.SyntaxKind.PlusToken
+    )
+      return [...textParts(expr.left), ...textParts(expr.right)];
+  }
+  return [];
+}
+
+function insideJsxAttribute(node) {
+  for (let at = node.parent; at; at = at.parent) if (ts.isJsxAttribute(at)) return true;
+  return false;
+}
+
+/** Dosyadaki satır içi izin yorumları. Dönüş: `{ line, target, problem }` listesi. Satır 1'den başlar. */
+function allowComments(source) {
+  return source.split('\n').flatMap((text, index) => {
+    if (!ALLOW_MARK.test(text)) return [];
+    const full = text.match(ALLOW_FULL);
+    const ok = full && full[2].trim().length >= ALLOW_MIN_REASON;
+    // Yorum satırda tek başınaysa sonraki satırı kapsar. Kodun yanındaysa yalnız kendi satırını kapsar.
+    const alone = /^\s*(?:\{\s*)?(?:\/\*+|\/\/)?\s*$/.test(text.slice(0, text.search(ALLOW_MARK)));
+    return [
+      {
+        line: index + 1,
+        target: index + (alone ? 2 : 1),
+        problem: ok
+          ? null
+          : `izin yorumu sahip=<iş> ve neden=<en az ${ALLOW_MIN_REASON} karakter> ister`,
+      },
+    ];
+  });
+}
+
+/**
+ * Bir dosyanın gömülü metinleri. Dönüş: `{ file, line, text }` listesi.
+ * Hatalı ya da gereksiz izin yorumu `{ file, line, text, kind: 'comment' }` olarak döner.
+ */
+export function findEmbeddedText(source, file) {
+  const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const hits = [];
+  const add = (node, text) => hits.push({ node, text });
+  const addParts = (expr) => {
+    for (const part of textParts(expr)) if (hasLetter(part.text)) add(part.node, part.text);
+  };
+  const visit = (node) => {
+    if (ts.isJsxText(node)) {
+      const text = node.text.trim();
+      if (hasLetter(text)) add(node, text.replace(/\s+/g, ' '));
+    } else if (ts.isJsxAttribute(node)) {
+      const init = node.initializer;
+      if (TEXT_ATTRIBUTES.has(node.name.getText(sf)))
+        addParts(init && ts.isJsxExpression(init) ? init.expression : init);
+    } else if (ts.isJsxExpression(node) && !ts.isJsxAttribute(node.parent)) {
+      addParts(node.expression);
+    } else if (
+      ts.isPropertyAssignment(node) &&
+      (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name)) &&
+      TEXT_PROPERTIES.has(node.name.text) &&
+      insideJsxAttribute(node)
+    ) {
+      addParts(node.initializer);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  const found = hits
+    .sort((a, b) => a.node.getStart(sf) - b.node.getStart(sf))
+    .map(({ node, text }) => ({
+      file,
+      line: sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1,
+      text,
+    }));
+
+  const comments = allowComments(source);
+  const covers = (comment, hit) => hit.line === comment.target;
+  const valid = comments.filter((comment) => !comment.problem);
+  const problems = comments
+    .map((comment) => ({
+      file,
+      line: comment.line,
+      text:
+        comment.problem ??
+        (found.some((hit) => covers(comment, hit))
+          ? null
+          : 'izin yorumu gereksiz: kapsadığı satırda gömülü metin yok'),
+      kind: 'comment',
+    }))
+    .filter((problem) => problem.text);
+  return [
+    ...found.filter((hit) => !valid.some((comment) => covers(comment, hit))),
+    ...problems,
+  ].sort((a, b) => a.line - b.line);
+}
+
+function isSkippedDir(path, name) {
+  if (SKIP_DIRS.has(name)) return true;
+  return HARNESS_DIRS.has(name) && existsSync(join(path, 'index.html'));
+}
+
+function sourceFiles(dir) {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) return isSkippedDir(path, name) ? [] : sourceFiles(path);
+    return name.endsWith('.tsx') && !/\.(test|spec)\.tsx$/.test(name) ? [path] : [];
+  });
+}
+
+/** Kökteki `src/` altında bütün gömülü metinler. Yollar köke görelidir ve `/` ile yazılır. */
+export function scanEmbeddedText(root) {
+  const src = join(root, 'src');
+  if (!existsSync(src)) return [];
+  return sourceFiles(src).flatMap((path) =>
+    findEmbeddedText(readFileSync(path, 'utf8'), relative(root, path).split(sep).join('/')),
+  );
+}
+
+/** İzin listesi. Her kayıt `{ dosya, sahip, neden }` biçimindedir. */
+export function readAllowList(root) {
+  const path = join(root, ALLOW_FILE);
+  if (!existsSync(path)) return [];
+  return JSON.parse(readFileSync(path, 'utf8')).izinler ?? [];
+}
+
+/**
+ * Kapsam dışı listesi. Kapının taramadığı yerde metni olduğu bilinen dosyalar buraya yazılır.
+ * Her kayıt `{ dosya, sahip, neden }` biçimindedir. Kapı bu dosyalar için "metin kalmadı" demez.
+ */
+export function readOutOfScope(root) {
+  const path = join(root, ALLOW_FILE);
+  if (!existsSync(path)) return [];
+  return JSON.parse(readFileSync(path, 'utf8')).kapsamDisi ?? [];
+}
+
+/** Kapsam dışı kaydının eksikleri. Dönüş: `{ kind: 'list', file, text }` listesi. */
+function outOfScopeProblems(root, entries) {
+  return entries.flatMap((entry) => {
+    const file = String(entry.dosya ?? '');
+    const problems = [];
+    if (!file || !existsSync(join(root, file)))
+      problems.push('kapsam dışı kaydının dosyası yok. Kaydı silin');
+    if (!String(entry.sahip ?? '').trim()) problems.push('kapsam dışı kaydı sahip ister');
+    if (String(entry.neden ?? '').trim().length < ALLOW_MIN_REASON)
+      problems.push(`kapsam dışı kaydı en az ${ALLOW_MIN_REASON} karakterlik neden ister`);
+    return problems.map((text) => ({ kind: 'list', file: file || ALLOW_FILE, text }));
+  });
+}
+
+/** Kapının sonucu: izinsiz metinler, bozuk kayıtlar ve gereksiz kalan izin kayıtları. */
+export function checkEmbeddedText(root) {
+  const allowed = new Set(readAllowList(root).map((entry) => entry.dosya));
+  const outOfScope = readOutOfScope(root);
+  const known = new Set([...allowed, ...outOfScope.map((entry) => entry.dosya)]);
+  const hits = scanEmbeddedText(root);
+  const withText = new Set(hits.filter((hit) => hit.kind !== 'comment').map((hit) => hit.file));
+  return {
+    violations: [
+      ...hits.filter((hit) => hit.kind === 'comment' || !known.has(hit.file)),
+      ...outOfScopeProblems(root, outOfScope),
+    ],
+    stale: [...allowed].filter((file) => !withText.has(file)),
+  };
+}
+
+/** Dosya doğrudan mı çalıştı? Sembolik bağlı yol gerçek yola çevrilir, yoksa kapı sessizce geçer. */
+function isMain() {
+  if (!process.argv[1]) return false;
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1]);
+  } catch {
+    return false;
+  }
+}
+
+if (isMain()) {
+  const root = process.argv[2] ?? process.cwd();
+  const { violations, stale } = checkEmbeddedText(root);
+  for (const hit of violations)
+    console.error(
+      hit.kind === 'list'
+        ? `${hit.file}: ${hit.text}.`
+        : hit.kind === 'comment'
+          ? `${hit.file}:${hit.line}: ${hit.text}.`
+          : `${hit.file}:${hit.line}: gömülü metin "${hit.text}". Metni kataloğa taşıyın.`,
+    );
+  for (const file of stale)
+    console.error(`${file}: gömülü metin kalmadı. Dosyayı ${ALLOW_FILE} listesinden çıkarın.`);
+  if (violations.length || stale.length) {
+    console.error(
+      `Gömülü metin kapısı başarısız: ${violations.length} bulgu, ${stale.length} gereksiz izin.`,
+    );
+    process.exit(1);
+  }
+  console.log('Gömülü metin kapısı geçti.');
+}

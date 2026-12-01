@@ -1,15 +1,13 @@
 import type { Icon } from '@phosphor-icons/react';
 import { CaretRight, Sparkle } from '@phosphor-icons/react';
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { useReducedMotion } from '../layout/useMedia';
 import { usePresence } from '../layout/usePresence';
+import type { WideKit } from '../layout/wideKit';
 import type { AgentStatus } from '../sampleData';
 import { shellTokens } from '../tokens';
-import { flyoutPosition } from './flyoutPosition';
-import { Glide } from './Glide';
-import { FLY_GLIDE_ITEM, useGlide } from './useGlide';
 
 export type OpenedBy = 'hover' | 'focus' | 'press' | 'key';
 
@@ -20,7 +18,7 @@ export interface FlyoutItemRenderProps {
 export interface FlyoutContent {
   title: string;
   badge?: number;
-  /** Ajan ve komut panelleri geniştir. */
+  /** Agent and command panels are wide. */
   wide?: boolean;
   body?: ReactNode;
   items: { key: string; render: (p: FlyoutItemRenderProps) => ReactNode }[];
@@ -34,6 +32,8 @@ export interface FlyoutItemProps {
   openedBy: OpenedBy | null;
   rail: boolean;
   compact: boolean;
+  /** Wide-screen chunk. While it is null the panel opens inside the menu (AJA-3667). */
+  kit: WideKit | null;
   onOpen: (id: string, by: OpenedBy) => void;
   onClose: () => void;
   onHoverOpen: (id: string) => void;
@@ -51,8 +51,10 @@ export interface FlyoutItemProps {
 const ITEM_SELECTOR = '[data-fly-item]';
 
 /**
- * Alt menüsü olan sidebar öğesi (S5, F1–F6).
- * Geniş ekranda panel sağda açılır. Telefonda öğenin altında açılır.
+ * Sidebar item with a submenu (S5, F1–F6).
+ * On wide screens the panel opens to the right. On phones it opens below the item.
+ * The right-hand panel comes from the wide-screen chunk. Until it arrives, the panel
+ * opens below the item on wide screens too. Click and keyboard work the same way.
  */
 export function FlyoutItem(p: FlyoutItemProps) {
   const {
@@ -62,6 +64,7 @@ export function FlyoutItem(p: FlyoutItemProps) {
     openedBy,
     rail,
     compact,
+    kit,
     onOpen,
     onClose,
     onHoverOpen,
@@ -78,7 +81,8 @@ export function FlyoutItem(p: FlyoutItemProps) {
   const presence = usePresence(open, reduced ? 0 : shellTokens.flyout.duration);
   const [pos, setPos] = useState<{ left: number; top: number; caret: number } | null>(null);
   const descId = `${flyId}-d`;
-  const { hostRef: glideRef, state: glideState, hostProps: glideProps } = useGlide(FLY_GLIDE_ITEM);
+  // The panel floats to the right only on wide screens with the wide chunk loaded.
+  const float = kit !== null && !compact;
 
   const returnFocus = () => {
     suppressFocusOpen.current = true;
@@ -86,41 +90,12 @@ export function FlyoutItem(p: FlyoutItemProps) {
     suppressFocusOpen.current = false;
   };
 
-  // F5: sağ ok ile açılınca odak ilk öğeye geçer.
+  // F5: when opened with the right arrow, focus moves to the first item.
   useEffect(() => {
     if (!open || !focusFirst.current) return;
     focusFirst.current = false;
     panelRef.current?.querySelector<HTMLElement>(ITEM_SELECTOR)?.focus();
   }, [open]);
-
-  // F1–F3: panel konumu. Telefonda panel akış içindedir.
-  useLayoutEffect(() => {
-    if (compact || presence === 'closed') return undefined;
-    const update = () => {
-      const btn = btnRef.current;
-      const panel = panelRef.current;
-      const sb = btn?.closest('.shell-sb');
-      if (!btn || !panel || !sb) return;
-      const a = btn.getBoundingClientRect();
-      setPos(
-        flyoutPosition({
-          anchor: { top: a.top, height: a.height },
-          sidebarRight: sb.getBoundingClientRect().right,
-          flyoutHeight: panel.offsetHeight,
-          viewportHeight: window.innerHeight,
-          gap: shellTokens.flyout.gap,
-          clampPadding: shellTokens.flyout.clampPadding,
-        }),
-      );
-    };
-    update();
-    window.addEventListener('resize', update);
-    window.addEventListener('scroll', update, true);
-    return () => {
-      window.removeEventListener('resize', update);
-      window.removeEventListener('scroll', update, true);
-    };
-  }, [compact, presence, rail]);
 
   const onBtnKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
     if (e.key === 'ArrowRight') {
@@ -187,13 +162,13 @@ export function FlyoutItem(p: FlyoutItemProps) {
   };
 
   const isMouse = (e: React.PointerEvent) => e.pointerType === 'mouse';
-  const hoverEnabled = !compact;
+  const hoverEnabled = float;
   const ItemIcon = p.icon;
   const closing = presence === 'closing';
   const wide = content.wide === true;
 
   const panelStyle: CSSProperties | undefined =
-    compact || !pos ? undefined : { left: pos.left, top: pos.top };
+    float && pos ? { left: pos.left, top: pos.top } : undefined;
 
   return (
     <li
@@ -211,7 +186,7 @@ export function FlyoutItem(p: FlyoutItemProps) {
         data-sb-top=""
         data-active={p.active ? 'true' : undefined}
         data-open={open ? 'true' : undefined}
-        data-raised={open && !compact ? 'true' : undefined}
+        data-raised={open && float ? 'true' : undefined}
         {...(rail ? { 'aria-label': p.label } : {})}
         aria-expanded={open}
         aria-controls={flyId}
@@ -270,9 +245,10 @@ export function FlyoutItem(p: FlyoutItemProps) {
           aria-label={content.title}
           className="shell-fly"
           data-wide={wide ? 'true' : undefined}
-          data-compact={compact ? 'true' : undefined}
+          data-compact={float ? undefined : 'true'}
+          data-float={float ? 'true' : undefined}
           data-state={closing ? 'closing' : 'open'}
-          data-placed={compact || pos ? 'true' : 'false'}
+          data-placed={!float || pos ? 'true' : 'false'}
           {...(closing ? { 'aria-hidden': true, inert: '' } : {})}
           style={panelStyle}
           onKeyDown={onPanelKeyDown}
@@ -281,8 +257,8 @@ export function FlyoutItem(p: FlyoutItemProps) {
             if (hoverEnabled && isMouse(e)) onHoverClose();
           }}
         >
-          {!compact && pos && (
-            <span className="shell-fly-caret" aria-hidden="true" style={{ top: pos.caret }} />
+          {float && (
+            <kit.FlyoutPlacement anchorRef={btnRef} rail={rail} pos={pos} onPlace={setPos} />
           )}
           <div className="shell-fly-h">
             <span className="shell-ic" aria-hidden="true">
@@ -293,13 +269,9 @@ export function FlyoutItem(p: FlyoutItemProps) {
           </div>
           {content.body}
           {content.items.length > 0 && (
-            // G1: flyout panelinin de kayan zemini vardır (kaynak: .sb-fly .glide).
-            <div
-              ref={glideRef as React.RefObject<HTMLDivElement>}
-              className="shell-glide-host"
-              {...glideProps}
-            >
-              <Glide state={glideState} />
+            // G1: the flyout panel has its own gliding background too (source: .sb-fly .glide).
+            <div className="shell-glide-host">
+              {float && <kit.GlideLayer itemSelector={kit.FLY_GLIDE_ITEM} />}
               <ul className="shell-fly-list">
                 {content.items.map((it) => (
                   <li key={it.key}>{it.render({ 'data-fly-item': '' })}</li>

@@ -9,15 +9,23 @@ const TITLE = 'Yapay zekâ sağlayıcıları';
 /** antd Select'i yalnız klavyeyle seçer: odak, aşağı ok ve Enter. */
 async function chooseByKeyboard(page: Page, label: string, option: string) {
   const input = page.getByLabel(label, { exact: true });
+  // Fare imleci son tıklanan yerde kalır. Açılan liste imlecin altına gelirse antd o seçeneği etkin yapar.
+  // WebKit bu olayı fare oynamadan da üretir. İmleç bu yüzden listenin dışına, sol üst köşeye gider.
+  await page.mouse.move(0, 0);
   await input.focus();
   await page.keyboard.press('ArrowDown');
   const item = page.locator('.ant-select-item-option', { hasText: option }).last();
   await expect(item).toBeVisible();
-  // Etkin seçeneği istenen seçeneğe taşır.
+  // Etkin seçeneği istenen seçeneğe taşır. Her basıştan sonra etkin seçeneğin değişmesini bekler.
+  // Beklemeden okunan sınıf eski kalabilir. O zaman döngü istenen seçeneği geçer.
+  const activeClass = /ant-select-item-option-active/;
   for (let step = 0; step < 10; step += 1) {
-    if ((await item.getAttribute('class'))?.includes('ant-select-item-option-active')) break;
+    const active = await input.getAttribute('aria-activedescendant');
+    if (activeClass.test((await item.getAttribute('class')) ?? '')) break;
     await page.keyboard.press('ArrowDown');
+    await expect(input).not.toHaveAttribute('aria-activedescendant', active ?? '');
   }
+  await expect(item).toHaveClass(activeClass);
   await page.keyboard.press('Enter');
 }
 

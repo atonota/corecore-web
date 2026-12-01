@@ -1,15 +1,31 @@
-import { List, Sparkle, WarningCircle, X } from '@phosphor-icons/react';
+import { List, Moon, Question, Sparkle, WarningCircle, X } from '@phosphor-icons/react';
 import { theme } from 'antd';
 import type { CSSProperties, ReactNode } from 'react';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useLocation } from 'react-router-dom';
 
 import { isDemoEnabled, isDemoPath } from '@/app/demo-mode';
+import { useFormat, useLanguage } from '@/app/locale';
+import { ThemeModeContext } from '@/app/theme-mode';
 import { RESELLER_LINK_DOCTYPE } from '@/modules';
 
 import { type ShellAccess, ShellAccessContext } from '../access';
 import { ASSIST_PANEL_ID, AssistPanel, type AssistPanelApi, AssistPanelContext } from '../assist';
 import { FocusDimProvider } from '../focus-dim';
+import type { HelpApi, HelpTarget } from '../help/context';
+import { HelpContext, readSelfHelp, writeSelfHelp } from '../help/context';
+import { HelpBoundary } from '../help/HelpBoundary';
+import { HelpMarker } from '../help/HelpMarker';
 import { isDarkColor } from '../focus-dim/isDarkColor';
 import { WorkspaceIdentity } from '../header/WorkspaceIdentity';
 import { t } from '../messages';
@@ -22,6 +38,8 @@ import {
   requiredDocTypes,
   routeNav,
 } from '../nav';
+import { PendingCountContext } from '../pendingCount';
+import { routes } from '../paths';
 import type { NavEntry, NavGroup } from '../sampleData';
 import {
   sampleAgents,
@@ -33,14 +51,31 @@ import {
 import type { SidebarVariant } from '../sidebar/Sidebar';
 import { Sidebar } from '../sidebar/Sidebar';
 import type { CommandMode } from '../sidebar/CommandBox';
-import { shellCssVars } from '../tokens';
+import { helpDockQuery, shellCssVars } from '../tokens';
 import type { AccountKind, ShellCredit, ShellWorkspaceData } from '../view-data';
 import { useViewData } from '../view-data';
-import { workspaceText } from '../workspaceMessages';
+import { homeDataForModules } from '../view-data/home-data';
+import { workspaceMessages, workspaceText } from '../workspaceMessages';
 import { BottomBar } from './BottomBar';
-import { useCompactLayout } from './useMedia';
+import { useCompactLayout, useMedia } from './useMedia';
 
 const STORAGE_KEY = 'atonota.shell.sidebar';
+
+// G-137: yardım paneli ilk yüke girmez. Kod kulakçık ilk kez açılınca iner.
+// Kulakçığa fare gelince ya da odak gelince indirme önceden başlar.
+const loadHelpPanel = () => import('../help/HelpPanel');
+// `React.lazy` başarısız indirmeyi saklar. Bu yüzden her yeni denemede yeni bir bileşen kurulur.
+const lazyHelpPanel = () => lazy(() => loadHelpPanel().then((m) => ({ default: m.HelpPanel })));
+const preloadHelpPanel = () => {
+  // Ön yükleme başarısız olabilir. Hata burada yutulur; kullanıcı kulakçığa basınca yeniden denenir.
+  loadHelpPanel().catch(() => undefined);
+};
+
+/**
+ * Panel kodu inmeden önce boş ve gizli yer tutucu durur.
+ * Böylece kulakçığın `aria-controls` başvurusu her zaman var olan bir öğeyi gösterir.
+ */
+const helpPlaceholder = <aside id="shell-help" className="shell-help" hidden />;
 
 function readVariant(): SidebarVariant {
   try {
@@ -54,11 +89,11 @@ function writeVariant(v: SidebarVariant) {
   try {
     window.localStorage.setItem(STORAGE_KEY, v);
   } catch {
-    // Tarayıcı saklamaya izin vermiyor. Tercih yalnız bu oturumda kalır.
+    // The browser does not allow storage. The preference lasts only for this session.
   }
 }
 
-/** Kabuk CSS değişkenleri antd tokenlarından ve kaynak dosyadan gelir. */
+/** Shell CSS variables come from antd tokens and the source file. */
 function useThemeVars(): CSSProperties {
   const { token } = theme.useToken();
   const dark = isDarkColor(token.colorBgLayout);
@@ -89,13 +124,13 @@ function useThemeVars(): CSSProperties {
   } as CSSProperties;
 }
 
-/** Deneme sayfaları yalnız e2e derlemesinde vardır. Koşul derleme zamanında sabittir. */
+/** Demo pages exist only in the e2e build. The condition is fixed at build time. */
 const DEMO_ENABLED = isDemoEnabled(import.meta.env.MODE);
 
 /**
- * Menü verisi. Canlı menü rota kaydından ve sunucunun sidebar verisinden gelir.
- * Örnek gruplar ve örnek ajanlar yalnız deneme sayfasında (`/_demo/...`) görünür.
- * Ajan listesi için sunucuda veri yoktur; canlı menüde ajan bölümü gizlidir.
+ * Menu data. The live menu comes from the route registry and the server's sidebar data.
+ * Sample groups and sample agents appear only on the demo page (`/_demo/...`).
+ * The server has no data for the agent list; the agent section is hidden in the live menu.
  */
 function useShellNav(): {
   access: ShellAccess;
@@ -109,14 +144,14 @@ function useShellNav(): {
   const { pathname } = useLocation();
   const demo = DEMO_ENABLED && isDemoPath(pathname);
   const [groups, setGroups] = useState<NavGroup[]>([]);
-  // Sunucunun okumaya izin verdiği DocType adları (G-94). Yanıt gelene kadar küme boştur.
-  // Boş kümede yetki isteyen sayfa menüde görünmez.
+  // DocType names the server allows reading (G-94). The set is empty until the response arrives.
+  // With an empty set, pages that need permission do not appear in the menu.
   const [probed, setProbed] = useState<ReadonlySet<string>>(() => new Set());
-  // Sayfa kapısı yanıtı bekler. Yanıtın hangi bağlantıdan geldiği saklanır.
-  // Bağlantı ya da yetki ucu yoksa kapı beklemez ve boş kümeyle karar verir.
+  // The page gate waits for the response. The connection the response came from is stored.
+  // If there is no connection or permission endpoint, the gate does not wait and decides with an empty set.
   const [probedFrom, setProbedFrom] = useState<unknown>(null);
-  // Bayi hesabı mı (AJA-945)? Karar müşteri listesi ucundan gelir. Yanıtın kaynağı da saklanır.
-  // Uç başka hata verirse hesap bayi sayılmaz. Kabuk bunun yerine hata notu gösterir.
+  // Is this a reseller account (AJA-945)? The decision comes from the customer list endpoint. The response source is stored too.
+  // If the endpoint returns another error, the account is not treated as a reseller. The shell shows an error note instead.
   const [accountKind, setAccountKind] = useState<{
     from: unknown;
     kind: AccountKind | 'failed';
@@ -133,7 +168,7 @@ function useShellNav(): {
         setProbed(readable);
         setProbedFrom(navigation);
       },
-      // Yetki bilgisi gelmezse küme boş kalır. Menü yetki isteyen sayfayı göstermez.
+      // If permission data does not arrive, the set stays empty. The menu hides pages that need permission.
       () => {
         if (!ctrl.signal.aborted) setProbedFrom(navigation);
       },
@@ -149,9 +184,9 @@ function useShellNav(): {
     return () => ctrl.abort();
   }, [navigation]);
   const kind = navigation && accountKind?.from === navigation ? accountKind.kind : null;
-  // Sunucunun sidebar grupları Frappe'nin izin süzgecinden geçmiştir (`resolve_sidebar`).
-  // Gruptaki DocType'lar bu yüzden okunabilir sayılır. Modül sayfaları tanım ucuyla denenir.
-  // Bayi hesabında bağ türü okunabilir sayılır. Menü ve sayfa kapısı bu adı tek kuralla kullanır.
+  // The server's sidebar groups have passed Frappe's permission filter (`resolve_sidebar`).
+  // DocTypes in a group are therefore treated as readable. Module pages are probed via the definition endpoint.
+  // For a reseller account the link type is treated as readable. The menu and page gate use this name with one rule.
   const readable = useMemo(
     () =>
       new Set([
@@ -169,7 +204,7 @@ function useShellNav(): {
     () => (demo ? [...routeNav, ...sampleNav] : buildShellNav(permittedGroups, readable)),
     [demo, permittedGroups, readable],
   );
-  // Hızlı eylemler menüyle aynı süzgeçten geçer. Örnek istekler yalnız denemede.
+  // Quick actions pass the same filter as the menu. Sample requests appear only in the demo.
   const quickActions = useMemo(
     () => (demo ? samplePrompts : quickActionsFrom(permittedGroups)),
     [demo, permittedGroups],
@@ -193,19 +228,19 @@ function useShellNav(): {
   };
 }
 
-/** Deneme sayfasının örnek çalışma alanları. Canlı panelde kullanılmaz. */
+/** Sample workspaces for the demo page. Not used in the live panel. */
 const DEMO_WORKSPACES: ShellWorkspaceData = {
   items: sampleWorkspaces,
   current: sampleWorkspaces[0]?.id ?? '',
 };
 
 /**
- * AI kredisi. Canlıda sayı yalnız sunucu ucundan gelir. Uç yoksa ya da yanıt boşsa sayaç gizlidir.
- * Örnek kredi yalnız deneme sayfasında görünür.
+ * AI credit. In live use the number comes only from the server endpoint. With no endpoint or an empty response the counter is hidden.
+ * Sample credit appears only on the demo page.
  */
 function useShellCredit(demo: boolean): ShellCredit | null {
   const source = useViewData()?.credit;
-  // Yanıt hangi kaynaktan geldiyse onunla saklanır. Kaynak değişince eski sayı görünmez.
+  // The response is stored with the source it came from. When the source changes, the old number is not shown.
   const [loaded, setLoaded] = useState<{ from: unknown; value: ShellCredit | null }>({
     from: null,
     value: null,
@@ -217,7 +252,7 @@ function useShellCredit(demo: boolean): ShellCredit | null {
       (value) => {
         if (!ctrl.signal.aborted) setLoaded({ from: source, value });
       },
-      // İstek başarısızsa sayaç gizli kalır. Uydurma sayı gösterilmez.
+      // If the request fails, the counter stays hidden. No made-up number is shown.
       () => undefined,
     );
     return () => ctrl.abort();
@@ -226,21 +261,67 @@ function useShellCredit(demo: boolean): ShellCredit | null {
   return source && loaded.from === source ? loaded.value : null;
 }
 
+/**
+ * Pending count for the "Bekleyenler" badge (mock-up AJA-880).
+ * The home page loads the same summary and reports the count, so on the home page the shell does not load it.
+ * On other pages the shell loads the summary once per connection. If the request fails, no badge is shown.
+ */
+function usePendingCount(onHome: boolean): {
+  count: number | null;
+  report: (count: number) => void;
+} {
+  const view = useViewData();
+  const home = view?.home ?? homeDataForModules(view?.modules);
+  const [state, setState] = useState<{ from: unknown; value: number } | null>(null);
+  const known = state !== null && state.from === home;
+  useEffect(() => {
+    if (!home || onHome || known) return undefined;
+    const ctrl = new AbortController();
+    home.load(ctrl.signal).then(
+      (data) => {
+        if (!ctrl.signal.aborted) setState({ from: home, value: data.counts.pending_approvals });
+      },
+      () => undefined,
+    );
+    return () => ctrl.abort();
+  }, [home, onHome, known]);
+  const report = useCallback((value: number) => setState({ from: home, value }), [home]);
+  return { count: home && known ? state.value : null, report };
+}
+
+/** Theme button of the top bar (mock-up AJA-880). It switches between light and dark. */
+function ThemeButton({ label }: { label: string }) {
+  const mode = useContext(ThemeModeContext);
+  if (!mode) return null;
+  const dark = mode.resolved === 'dark';
+  return (
+    <button
+      type="button"
+      className="shell-iconbtn shell-theme-btn"
+      aria-label={label}
+      aria-pressed={dark}
+      onClick={() => mode.setChoice(dark ? 'light' : 'dark')}
+    >
+      <Moon aria-hidden="true" />
+    </button>
+  );
+}
+
 interface AppShellProps {
   children: ReactNode;
-  /** Yardımcı panelin içeriği. İçerik `ai-studio` işinindir. Yoksa kısa bir not görünür. */
+  /** Assist panel content. The content belongs to the `ai-studio` work. Without it, a short note appears. */
   assistant?: ReactNode;
 }
 
 /**
- * Uygulama kabuğu. Sidebar her ekranda aynı DOM yerindedir.
- * Telefonda sidebar çekmece olur. Böylece yön değişiminde durum ve odak korunur.
+ * Application shell. The sidebar sits at the same DOM position on every screen.
+ * On phones the sidebar becomes a drawer. This keeps state and focus across orientation changes.
  */
 export function AppShell({ children, assistant }: AppShellProps) {
   const compact = useCompactLayout();
   const [variant, setVariant] = useState<SidebarVariant>(readVariant);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  // Menüyü açan düğme. Odak kapanınca bu düğmeye döner.
+  // The button that opened the menu. Focus returns to this button on close.
   const [opener, setOpener] = useState<'header' | 'menu' | 'search'>('header');
   const openerEl = useRef<HTMLElement | null>(null);
   const barRef = useRef<HTMLElement>(null);
@@ -250,7 +331,23 @@ export function AppShell({ children, assistant }: AppShellProps) {
   const mainRef = useRef<HTMLElement>(null);
   const topRef = useRef<HTMLElement>(null);
   const vars = useThemeVars();
-  const { access, accountKindFailed, nav, agents, quickActions, demo } = useShellNav();
+  const { access, accountKindFailed, nav: menu, agents, quickActions, demo } = useShellNav();
+  const language = useLanguage();
+  const format = useFormat();
+  const text = workspaceMessages[language];
+  const { pathname: currentPath } = useLocation();
+  const pending = usePendingCount(currentPath === routes.home());
+  // The home link carries the pending count. With no pending work the badge is hidden.
+  const nav = useMemo(() => {
+    const count = pending.count;
+    if (count === null || count <= 0) return menu;
+    const shown = format.number(count);
+    return menu.map((e) =>
+      e.kind === 'link' && e.to === routes.home()
+        ? { ...e, badge: count, badgeLabel: text.pendingBadge(shown) }
+        : e,
+    );
+  }, [menu, pending.count, format, text]);
   const liveWorkspaces = useViewData()?.workspaces;
   const moduleEnvironment = useViewData()?.modules?.mode;
   const workspaces = demo ? DEMO_WORKSPACES : liveWorkspaces;
@@ -263,11 +360,11 @@ export function AppShell({ children, assistant }: AppShellProps) {
   const assistPanelRef = useRef<HTMLDivElement>(null);
   const assistCloseRef = useRef<HTMLButtonElement>(null);
   const assistReturnFocus = useRef(false);
-  // Telefonda panel tam boy iletişim kutusudur. Geri kalan kabuk etkileşime kapanır.
+  // On phones the panel is a full-height dialog. The rest of the shell becomes non-interactive.
   const assistModal = isDrawer && assistOpen;
   const shellRef = useRef<HTMLDivElement>(null);
-  // Telefon paneli "Örnek veri" notunu örtmez. Not kabuğun dışında ve üstündedir.
-  // Notun görünen yüksekliği kabuğun ekrandaki üst kenarıdır. Not yoksa değer 0 olur.
+  // The phone panel does not cover the sample data note. The note sits outside and above the shell.
+  // The note's visible height is the shell's top edge on screen. Without a note the value is 0.
   useLayoutEffect(() => {
     const shell = shellRef.current;
     if (!assistModal || !shell) return undefined;
@@ -302,6 +399,69 @@ export function AppShell({ children, assistant }: AppShellProps) {
     };
   }, [isDrawer]);
 
+  // G-137 yardım paneli. AI paneliyle aynı sağ yuvayı kullanır.
+  const dockFits = useMedia(helpDockQuery(variant === 'rail'));
+  const helpMode = !compact && dockFits ? 'dock' : 'drawer';
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [helpTarget, setHelpTarget] = useState<HelpTarget>({ kind: 'page' });
+  const [selfHelp, setSelfHelp] = useState(readSelfHelp);
+  const helpTab = useRef<HTMLButtonElement>(null);
+  // Panel tembel yüklenir. Öğe DOM'a girince odak etkisi yeniden çalışsın diye durumda tutulur.
+  const [helpPanel, setHelpPanel] = useState<HTMLElement | null>(null);
+  const [helpLoaded, setHelpLoaded] = useState(false);
+  const [HelpPanel, setHelpPanelView] = useState(lazyHelpPanel);
+  // Panel parçası inmezse kabuk yerinde kalır ve bu ileti görünür.
+  const [helpFailed, setHelpFailed] = useState(false);
+  // Kullanıcının açma isteklerinin sayısı. Açık panel bu sayıyla başarısız yardım isteğini yeniler.
+  const [helpAttempt, setHelpAttempt] = useState(0);
+  const helpTrigger = useRef<HTMLElement | null>(null);
+  const helpReturn = useRef(false);
+  // Kullanıcı paneli açınca odak panele taşınır. Sayfa değişimi odağı taşımaz.
+  const helpFocus = useRef(false);
+  // Çekmece, panel ekrana çizilince modal olur. Panel parçası gecikirse ekranda panel yoktur.
+  // O sırada kabuk etkileşime açık kalır ve kullanıcı kulakçığa dokunarak çıkar.
+  const helpModal = helpOpen && helpMode === 'drawer' && helpPanel !== null;
+
+  // Sayfa değişince panel eski alanın yardımını bırakır ve sayfa yardımına döner.
+  const { pathname } = useLocation();
+  const [helpPath, setHelpPath] = useState(pathname);
+  if (helpPath !== pathname) {
+    setHelpPath(pathname);
+    setHelpTarget({ kind: 'page' });
+  }
+
+  const openHelp = useCallback((target: HelpTarget, trigger: HTMLElement | null) => {
+    helpTrigger.current = trigger;
+    helpFocus.current = true;
+    setHelpFailed(false);
+    setHelpLoaded(true);
+    setHelpTarget(target);
+    setHelpAttempt((n) => n + 1);
+    setAssistOpen(false);
+    setHelpOpen(true);
+  }, []);
+
+  const closeHelp = useCallback(() => {
+    helpReturn.current = true;
+    helpFocus.current = false;
+    setHelpOpen(false);
+  }, []);
+
+  // Panel parçası inmedi. Panel kapanır, odak açan öğeye döner ve sonraki basış yeniden dener.
+  const failHelp = useCallback(() => {
+    setHelpLoaded(false);
+    setHelpPanelView(lazyHelpPanel);
+    setHelpFailed(true);
+    closeHelp();
+  }, [closeHelp]);
+
+  const changeSelfHelp = useCallback((on: boolean) => {
+    setSelfHelp(on);
+    writeSelfHelp(on);
+  }, []);
+
+  const helpApi = useMemo<HelpApi>(() => ({ selfHelp, open: openHelp }), [selfHelp, openHelp]);
+
   const changeVariant = (v: SidebarVariant) => {
     setVariant(v);
     writeVariant(v);
@@ -321,6 +481,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
         return false;
       }
       assistOpener.current = opener ?? assistBtn.current;
+      setHelpOpen(false);
       return true;
     });
   }, []);
@@ -330,26 +491,27 @@ export function AppShell({ children, assistant }: AppShellProps) {
     [assistOpen, toggleAssist, closeAssist],
   );
 
-  // Panel açılınca odak kapatma düğmesine geçer.
+  // When the panel opens, focus moves to the close button.
   useEffect(() => {
     if (assistOpen) assistCloseRef.current?.focus();
   }, [assistOpen]);
 
-  // Çekmece ya da telefon paneli açıkken geri kalan kabuk etkileşime kapanır.
-  // Panel kapanınca odak paneli açan düğmeye döner. Düğme önce etkileşime açılır.
+  // While the drawer, the phone assist panel or the help drawer is open, the rest of the shell is non-interactive.
+  // When the panel closes, focus returns to the element that opened it. The element is made interactive first.
   useLayoutEffect(() => {
     const drawer = drawerRef.current;
     for (const el of [mainRef.current, topRef.current, barRef.current]) {
-      el?.toggleAttribute('inert', modalOpen || assistModal);
+      el?.toggleAttribute('inert', modalOpen || assistModal || helpModal);
     }
-    if (isDrawer) drawer?.toggleAttribute('inert', assistModal);
-    else drawer?.removeAttribute('inert');
+    if (isDrawer) drawer?.toggleAttribute('inert', assistModal || helpModal);
+    else drawer?.toggleAttribute('inert', helpModal);
+    helpTab.current?.toggleAttribute('inert', modalOpen || assistModal || helpModal);
     if (!assistOpen && assistReturnFocus.current) {
       assistReturnFocus.current = false;
       const target = assistOpener.current?.isConnected ? assistOpener.current : assistBtn.current;
       target?.focus();
     }
-  }, [assistOpen, assistModal, modalOpen, isDrawer]);
+  }, [assistOpen, assistModal, modalOpen, helpModal, isDrawer]);
 
   const closeDrawer = useCallback(() => {
     returnFocus.current = true;
@@ -363,23 +525,57 @@ export function AppShell({ children, assistant }: AppShellProps) {
     setDrawerOpen(true);
   };
 
-  // Çekmece açıkken çekmece dışı etkileşime kapanır.
-  // Kapanınca odak menü düğmesine döner. Düğme önce etkileşime açılmalıdır.
-  // `inert` yukarıdaki etkide kurulur. Bu etki ondan sonra çalışır.
+  // When the drawer or the help panel closes, focus returns to the element that opened it.
+  // `inert` is set in the effect above. This effect runs after it.
   useLayoutEffect(() => {
     if (!modalOpen && returnFocus.current) {
       returnFocus.current = false;
       const target = openerEl.current?.isConnected ? openerEl.current : menuBtn.current;
       target?.focus();
     }
-  }, [modalOpen]);
+    // Panel kapanınca odak paneli açan öğeye döner: kulakçık ya da yardım işareti.
+    if (!helpOpen && helpReturn.current) {
+      helpReturn.current = false;
+      const back = helpTrigger.current;
+      (back?.isConnected ? back : helpTab.current)?.focus();
+    }
+  }, [modalOpen, helpModal, helpOpen]);
 
-  // Açılınca odak çekmeceye geçer. Odak zaten içerideyse yerinde kalır.
+  // Kullanıcı paneli açınca odak panele taşınır. Odak zaten paneldeyse yerinde kalır.
+  // Çekmece modaldır ve geri kalan kabuğu kapatır. Panel sabit moddan çekmeceye geçince
+  // dışarıda kalan odak da panele taşınır. Sabit modda sayfa değişimi odağı taşımaz.
+  useEffect(() => {
+    if (!helpOpen) return;
+    const p = helpPanel;
+    if (!p || !(helpFocus.current || helpModal)) return;
+    helpFocus.current = false;
+    if (p.contains(document.activeElement)) return;
+    p.querySelector<HTMLElement>('[data-help-close]')?.focus();
+  }, [helpOpen, helpTarget, helpPanel, helpModal]);
+
+  // Çekmece modaldır: Escape her yerden kapatır. Sabit panel modal değildir: Escape yalnız
+  // odak panelde, paneli açan öğede ya da hiçbir öğede değilken kapatır. Böylece formdaki bir
+  // açılır listeyi Escape ile kapatan kullanıcı yardım panelini de kapatmış olmaz.
+  useEffect(() => {
+    if (!helpOpen) return undefined;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      const at = e.target instanceof Node ? e.target : null;
+      const own =
+        at === document.body ||
+        [helpPanel, helpTab.current, helpTrigger.current].some((el) => !!at && el?.contains(at));
+      if (helpModal || own) closeHelp();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [helpOpen, helpModal, helpPanel, closeHelp]);
+
+  // On open, focus moves into the drawer. If focus is already inside, it stays put.
   useEffect(() => {
     if (!modalOpen) return;
     const d = drawerRef.current;
     if (!d || d.contains(document.activeElement)) return;
-    // "Ara" düğmesi komut alanını açar. Öteki düğmeler kapatma düğmesini açar.
+    // The "Ara" (search) button opens the command field. Other buttons open (focus) the close button.
     const field =
       opener === 'search' ? d.querySelector<HTMLElement>('.shell-sender textarea') : null;
     (field ?? d.querySelector<HTMLElement>('[data-drawer-close]'))?.focus();
@@ -394,123 +590,179 @@ export function AppShell({ children, assistant }: AppShellProps) {
     return () => document.removeEventListener('keydown', onKey);
   }, [modalOpen, closeDrawer]);
 
-  // Üst çubuk açık çalışma alanının adını yazar. Veri yoksa ad gizlidir.
+  // The top bar shows the open workspace's name. Without data the name is hidden.
   const ws = workspaces?.items.find((w) => w.id === workspaces.current) ?? workspaces?.items[0];
 
   return (
     <FocusDimProvider>
       <AssistPanelContext.Provider value={assistApi}>
-        <div
-          ref={shellRef}
-          className="shell"
-          style={vars}
-          data-layout={isDrawer ? 'compact' : 'wide'}
-          data-variant={variant}
-          data-assist={assistOpen ? 'open' : 'closed'}
-        >
-          <header ref={topRef} className="shell-identity" aria-label={workspaceText.identity}>
-            {isDrawer && (
-              <button
-                ref={menuBtn}
-                type="button"
-                className="shell-iconbtn"
-                aria-label={t.nav.openMenu}
-                aria-expanded={drawerOpen && opener === 'header'}
-                aria-controls="shell-drawer"
-                onClick={(e) => openDrawer('header', e.currentTarget)}
-              >
-                <List aria-hidden="true" />
-              </button>
-            )}
-            <WorkspaceIdentity
-              tenant={ws?.name}
-              environment={demo ? 'example' : moduleEnvironment}
-              mode={commandMode}
-            />
-            {/* Panel yalnız tıklama, dokunma, Enter ve Space ile açılır. Fare üstüne gelmek açmaz. */}
-            <button
-              ref={assistBtn}
-              type="button"
-              className="shell-iconbtn shell-assist-btn"
-              aria-label={t.assist.open}
-              aria-expanded={assistOpen}
-              aria-controls={ASSIST_PANEL_ID}
-              onClick={(e) => toggleAssist(e.currentTarget)}
-            >
-              <Sparkle aria-hidden="true" />
-            </button>
-          </header>
-          {isDrawer && (
-            <div
-              className="shell-backdrop"
-              data-open={drawerOpen ? 'true' : 'false'}
-              aria-hidden="true"
-              onClick={closeDrawer}
-            />
-          )}
+        <HelpContext.Provider value={helpApi}>
           <div
-            ref={drawerRef}
-            id="shell-drawer"
-            className="shell-aside"
-            data-open={isDrawer ? (drawerOpen ? 'true' : 'false') : undefined}
-            {...(isDrawer
-              ? { role: 'dialog', 'aria-modal': drawerOpen, 'aria-label': t.nav.drawer }
-              : { role: 'complementary' })}
+            ref={shellRef}
+            className="shell"
+            style={vars}
+            data-layout={isDrawer ? 'compact' : 'wide'}
+            data-variant={variant}
+            data-assist={assistOpen ? 'open' : 'closed'}
+            data-help={helpOpen ? helpMode : 'closed'}
           >
-            {isDrawer && (
+            <header ref={topRef} className="shell-identity" aria-label={workspaceText.identity}>
+              {isDrawer && (
+                <button
+                  ref={menuBtn}
+                  type="button"
+                  className="shell-iconbtn"
+                  aria-label={t.nav.openMenu}
+                  aria-expanded={drawerOpen && opener === 'header'}
+                  aria-controls="shell-drawer"
+                  onClick={(e) => openDrawer('header', e.currentTarget)}
+                >
+                  <List aria-hidden="true" />
+                </button>
+              )}
+              <WorkspaceIdentity
+                tenant={ws?.name}
+                environment={demo ? 'example' : moduleEnvironment}
+                mode={commandMode}
+              />
+              {/* The panel opens only on click, touch, Enter and Space. Mouse hover does not open it. */}
               <button
+                ref={assistBtn}
                 type="button"
-                className="shell-iconbtn shell-drawer-close"
-                data-drawer-close=""
-                aria-label={t.nav.closeMenu}
-                onClick={closeDrawer}
+                className="shell-iconbtn shell-assist-btn"
+                aria-label={t.assist.open}
+                aria-expanded={assistOpen}
+                aria-controls={ASSIST_PANEL_ID}
+                onClick={(e) => toggleAssist(e.currentTarget)}
               >
-                <X aria-hidden="true" />
+                <Sparkle aria-hidden="true" />
               </button>
+              <ThemeButton label={text.darkTheme} />
+            </header>
+            {isDrawer && (
+              <div
+                className="shell-backdrop"
+                data-open={drawerOpen ? 'true' : 'false'}
+                aria-hidden="true"
+                onClick={closeDrawer}
+              />
             )}
-            <Sidebar
-              variant={variant}
-              onVariantChange={changeVariant}
-              nav={nav}
-              agents={agents}
-              workspaces={workspaces}
-              quickActions={quickActions}
-              credit={credit}
+            <div
+              ref={drawerRef}
+              id="shell-drawer"
+              className="shell-aside"
+              data-open={isDrawer ? (drawerOpen ? 'true' : 'false') : undefined}
+              {...(isDrawer
+                ? { role: 'dialog', 'aria-modal': drawerOpen, 'aria-label': t.nav.drawer }
+                : { role: 'complementary' })}
+            >
+              {isDrawer && (
+                <button
+                  type="button"
+                  className="shell-iconbtn shell-drawer-close"
+                  data-drawer-close=""
+                  aria-label={t.nav.closeMenu}
+                  onClick={closeDrawer}
+                >
+                  <X aria-hidden="true" />
+                </button>
+              )}
+              <Sidebar
+                variant={variant}
+                onVariantChange={changeVariant}
+                nav={nav}
+                agents={agents}
+                workspaces={workspaces}
+                quickActions={quickActions}
+                credit={credit}
+                compact={isDrawer}
+                onNavigate={isDrawer ? closeDrawer : undefined}
+                grouped={!demo}
+                commandMode={commandMode}
+                onCommandModeChange={setCommandMode}
+              />
+            </div>
+            <main ref={mainRef} className="shell-main" id="main">
+              {accountKindFailed && (
+                <div className="shell-hd-err" role="alert">
+                  <WarningCircle aria-hidden="true" />
+                  <span>{t.pages.accountKindError}</span>
+                </div>
+              )}
+              {helpFailed && (
+                <div className="shell-hd-err" role="alert">
+                  <WarningCircle aria-hidden="true" />
+                  <span>{t.help.loadFailed}</span>
+                </div>
+              )}
+              {selfHelp && (
+                <div className="shell-help-bar">
+                  <HelpMarker target={{ kind: 'page' }} />
+                </div>
+              )}
+              <ShellAccessContext.Provider value={access}>
+                <PendingCountContext.Provider value={pending.report}>
+                  {children}
+                </PendingCountContext.Provider>
+              </ShellAccessContext.Provider>
+            </main>
+            <AssistPanel
+              open={assistOpen}
               compact={isDrawer}
-              onNavigate={isDrawer ? closeDrawer : undefined}
-              grouped={!demo}
-              commandMode={commandMode}
-              onCommandModeChange={setCommandMode}
-            />
-          </div>
-          <main ref={mainRef} className="shell-main" id="main">
-            {accountKindFailed && (
-              <div className="shell-hd-err" role="alert">
-                <WarningCircle aria-hidden="true" />
-                <span>{t.pages.accountKindError}</span>
-              </div>
+              onClose={closeAssist}
+              panelRef={assistPanelRef}
+              closeRef={assistCloseRef}
+            >
+              {assistant}
+            </AssistPanel>
+            {helpLoaded ? (
+              <HelpBoundary fallback={helpPlaceholder} onError={failHelp}>
+                <Suspense fallback={helpPlaceholder}>
+                  <HelpPanel
+                    ref={setHelpPanel}
+                    open={helpOpen}
+                    mode={helpMode}
+                    target={helpTarget}
+                    attempt={helpAttempt}
+                    selfHelp={selfHelp}
+                    onSelfHelpChange={changeSelfHelp}
+                    onClose={closeHelp}
+                    tasks={quickActions}
+                  />
+                </Suspense>
+              </HelpBoundary>
+            ) : (
+              helpPlaceholder
             )}
-            <ShellAccessContext.Provider value={access}>{children}</ShellAccessContext.Provider>
-          </main>
-          <AssistPanel
-            open={assistOpen}
-            compact={isDrawer}
-            onClose={closeAssist}
-            panelRef={assistPanelRef}
-            closeRef={assistCloseRef}
-          >
-            {assistant}
-          </AssistPanel>
-          {isDrawer && (
-            <BottomBar
-              ref={barRef}
-              open={drawerOpen}
-              opener={opener === 'header' ? null : opener}
-              onMenu={(e) => openDrawer('menu', e.currentTarget)}
-              onSearch={(e) => openDrawer('search', e.currentTarget)}
-            />
-          )}
-        </div>
+            <button
+              ref={helpTab}
+              type="button"
+              className="shell-help-tab"
+              aria-expanded={helpOpen}
+              aria-controls="shell-help"
+              onPointerEnter={preloadHelpPanel}
+              onFocus={preloadHelpPanel}
+              onClick={() => {
+                if (!helpOpen) return openHelp({ kind: 'page' }, helpTab.current);
+                // Kullanıcı kulakçığa bastı. Odak kulakçıkta kalır, paneli açan işarete gitmez.
+                helpTrigger.current = helpTab.current;
+                return closeHelp();
+              }}
+            >
+              <Question aria-hidden="true" />
+              <span className="shell-help-tab-t">{t.help.tab}</span>
+            </button>
+            {isDrawer && (
+              <BottomBar
+                ref={barRef}
+                open={drawerOpen}
+                opener={opener === 'header' ? null : opener}
+                onMenu={(e) => openDrawer('menu', e.currentTarget)}
+                onSearch={(e) => openDrawer('search', e.currentTarget)}
+              />
+            )}
+          </div>
+        </HelpContext.Provider>
       </AssistPanelContext.Provider>
     </FocusDimProvider>
   );

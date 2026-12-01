@@ -4,7 +4,7 @@
 // the "Kullanıcılar" section opens. Every request goes through the shared client (SZ-5):
 // `listDocuments` and `frappeDocument` own the site root, the CSRF header, the timeout and the
 // session handling. The server checks the "Tenant Admin" role on every request.
-import type { ApiClient } from '../../api';
+import { ApiError, type ApiClient } from '../../api';
 import type { InviteInput, UserAdminClient, UserRecord, TenantUser } from '../runtime';
 
 const METHOD = '/api/method/platform_core.api.identity';
@@ -49,11 +49,13 @@ async function request(
   path: string,
   signal: AbortSignal | undefined,
   body?: Record<string, unknown>,
+  query?: Record<string, string>,
 ): Promise<unknown> {
   const response = await api.frappeDocument({
     method,
     path,
     ...(body === undefined ? {} : { body }),
+    ...(query === undefined ? {} : { query }),
     ...(signal ? { signal } : {}),
   });
   if (!response.ok) throw response.error;
@@ -74,6 +76,82 @@ function inviteBody(input: InviteInput, dryRun: boolean): Record<string, unknown
   };
 }
 
+const strings = (value: unknown): string[] => (Array.isArray(value) ? value.map(text) : invalid());
+
+/** The role profiles and roles of a tenant user. `undefined` when the server refuses (403). */
+async function readRoleProfiles(
+  api: ApiClient,
+  user: string,
+  signal: AbortSignal | undefined,
+): Promise<{ roleProfiles: string[]; roles: string[] } | undefined> {
+  let body: unknown;
+  try {
+    body = await request(api, 'GET', `${METHOD}.get_user_role_profiles`, signal, undefined, {
+      user,
+    });
+  } catch (error) {
+    if (error instanceof ApiError && error.kind === 'forbidden') return undefined;
+    throw error;
+  }
+  const result = envelope(body, 'message');
+  if (!isRecord(result) || result['user'] !== user) return invalid();
+  return { roleProfiles: strings(result['role_profiles']), roles: strings(result['roles']) };
+}
+
+/** The server refuses these roles in a profile (`user_admin.PROTECTED_ROLES`). */
+const PROTECTED_ROLES = ['Administrator', 'System Manager'];
+
+/** The roles of a profile. `undefined` when the server hides the role table or the profile. */
+async function readProfileRoles(
+  api: ApiClient,
+  name: string,
+  signal: AbortSignal | undefined,
+): Promise<{ name: string; roles: string[] | undefined }> {
+  const path = `/api/resource/${encodeURIComponent('Role Profile')}/${encodeURIComponent(name)}`;
+  let body: unknown;
+  try {
+    body = await request(api, 'GET', path, signal);
+  } catch (error) {
+    if (error instanceof ApiError && error.kind === 'forbidden') return { name, roles: undefined };
+    throw error;
+  }
+  const data = envelope(body, 'data');
+  if (!isRecord(data)) return invalid();
+  return { name, roles: childValues(data['roles'], 'role') };
+}
+
+/** The roles of this list that open the desk. The server answers page by page. */
+async function deskRoles(
+  api: ApiClient,
+  roles: string[],
+  signal: AbortSignal | undefined,
+): Promise<string[]> {
+  if (roles.length === 0) return [];
+  const found: string[] = [];
+  for (let start = 0; ; start += 100) {
+    const page = await api.listDocuments(
+      'Role',
+      {
+        fields: ['name', 'desk_access'],
+        filters: [
+          ['name', 'in', roles],
+          ['desk_access', '=', 1],
+        ],
+        orderBy: 'name asc',
+        start,
+        limit: 100,
+      },
+      signal ? { signal } : {},
+    );
+    for (const row of page.data) {
+      if (!isRecord(row)) return invalid();
+      // A server that does not filter still gives the field. A role without desk access stays open.
+      if (row['desk_access'] === 1 || row['desk_access'] === true) found.push(text(row['name']));
+    }
+    if (!page.hasNextPage) return found;
+  }
+}
+
 export function createUserAdminClient(api: ApiClient): UserAdminClient {
   return {
     async listUsers({ start }, { signal } = {}) {
@@ -91,30 +169,38 @@ export function createUserAdminClient(api: ApiClient): UserAdminClient {
     },
 
     async getUser(name, { signal } = {}): Promise<UserRecord> {
-      const body = await request(
-        api,
-        'GET',
-        `/api/resource/User/${encodeURIComponent(name)}`,
-        signal,
-      );
+      // AJA-913: the record has no role tables for the "Tenant Admin" role (level 1 stays closed).
+      // The narrow read gives only the role profiles and the roles of a user of this tenant.
+      const [body, assigned] = await Promise.all([
+        request(api, 'GET', `/api/resource/User/${encodeURIComponent(name)}`, signal),
+        readRoleProfiles(api, name, signal),
+      ]);
       const data = envelope(body, 'data');
       if (!isRecord(data)) return invalid();
-      const roleProfiles = childValues(data['role_profiles'], 'role_profile');
-      const roles = childValues(data['roles'], 'role');
-      return {
-        ...parseUser(data),
-        ...(roleProfiles ? { roleProfiles } : {}),
-        ...(roles ? { roles } : {}),
-      };
+      return { ...parseUser(data), ...(assigned ?? {}) };
     },
 
     async listRoleProfiles({ signal } = {}) {
-      const page = await api.listDocuments(
-        'Role Profile',
-        { fields: ['name'], orderBy: 'name asc', start: 0, limit: 100 },
-        signal ? { signal } : {},
-      );
-      return page.data.map((row) => (isRecord(row) ? text(row['name']) : invalid()));
+      // AJA-3611: the list shows only the profiles the server lets this account give.
+      // `set_user_role_profiles` refuses a profile with a protected role or a desk role.
+      // The screen reads the same facts from the server and follows its decision.
+      // The server answers page by page (AJA-3680). Every page is read.
+      const names: string[] = [];
+      for (let start = 0; ; start += 100) {
+        const page = await api.listDocuments(
+          'Role Profile',
+          { fields: ['name'], orderBy: 'name asc', start, limit: 100 },
+          signal ? { signal } : {},
+        );
+        for (const row of page.data) names.push(isRecord(row) ? text(row['name']) : invalid());
+        if (!page.hasNextPage) break;
+      }
+      const profiles = await Promise.all(names.map((name) => readProfileRoles(api, name, signal)));
+      const asked = [...new Set(profiles.flatMap((profile) => profile.roles ?? []))].sort();
+      const closed = new Set([...PROTECTED_ROLES, ...(await deskRoles(api, asked, signal))]);
+      return profiles
+        .filter(({ roles }) => roles !== undefined && !roles.some((role) => closed.has(role)))
+        .map(({ name }) => name);
     },
 
     async getRoleProfile(name, { signal } = {}) {
@@ -167,7 +253,6 @@ export function createUserAdminClient(api: ApiClient): UserAdminClient {
       });
       const result = envelope(body, 'message');
       if (!isRecord(result)) return invalid();
-      const strings = (value: unknown) => (Array.isArray(value) ? value.map(text) : invalid());
       return { roleProfiles: strings(result['role_profiles']), roles: strings(result['roles']) };
     },
   };
