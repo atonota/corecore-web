@@ -67,21 +67,29 @@ export function PlanPrice({ planName, unit, result }: PlanPriceProps) {
 
   // The amount is decimal text. Intl.NumberFormat formats decimal strings exactly (ECMA-402),
   // so no float conversion happens. The TypeScript lib in use types only numbers.
+  // The card keeps every decimal digit the server sent. Intl would round "0.004" EUR to "€0.00",
+  // and the screen would then show a zero the server never sent. The currency's own digit count
+  // is the lower limit, so "100" EUR is still written as "€100.00".
   // The server can send a currency code that is not valid, for example an empty one.
   // Intl then throws a RangeError. The card must still open, so the amount is written
   // without a currency sign. The digits stay the server's digits.
   const money = (amount: Money) => {
     const value = amount.value as unknown as number;
+    const sent = Math.min(amount.value.split('.')[1]?.length ?? 0, 20);
     try {
+      const options = { style: 'currency', currency: amount.currency } as const;
+      const usual =
+        new Intl.NumberFormat(format.intl, options).resolvedOptions().minimumFractionDigits ?? 0;
+      const digits = Math.max(usual, sent);
       return new Intl.NumberFormat(format.intl, {
-        style: 'currency',
-        currency: amount.currency,
-      }).format(value);
-    } catch {
-      const digits = Math.min(amount.value.split('.')[1]?.length ?? 0, 20);
-      return new Intl.NumberFormat(format.intl, {
+        ...options,
         minimumFractionDigits: digits,
         maximumFractionDigits: digits,
+      }).format(value);
+    } catch {
+      return new Intl.NumberFormat(format.intl, {
+        minimumFractionDigits: sent,
+        maximumFractionDigits: sent,
       }).format(value);
     }
   };
