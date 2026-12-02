@@ -18,7 +18,7 @@ export function formatDay(value: string, format: Formatter): string {
  */
 export function formatMoment(value: string, format: Formatter): string {
   const day = formatDay(value, format);
-  const time = format.frappeTime(value);
+  const time = format.documentTime(value);
   return time ? m.moment(day, time) : m.single(day);
 }
 

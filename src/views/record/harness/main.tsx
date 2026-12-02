@@ -1,8 +1,8 @@
 /**
- * Kayıt ekranı deneme sayfası. Yalnız geliştirme ve tarayıcı testleri içindir.
+ * Record screen harness page. Only for development and browser tests.
  *
- * GEÇİCİ: `foundation` işinin `src/design` ve `src/app` sağlayıcısı `main` dalına
- * birleşince ortak tema sağlayıcısını kullanacaktır.
+ * TEMPORARY: once the `src/design` and `src/app` provider of the `foundation` work merge into
+ * `main`, this page will use the shared theme provider.
  */
 import '@fontsource-variable/outfit';
 import '@fontsource/jetbrains-mono/400.css';
@@ -15,7 +15,7 @@ import { sampleBootstrap } from '@/mocks/fixtures';
 import { createRoot } from 'react-dom/client';
 import { EMPTY_LEAVE_CONTEXT, LEAVE_CONTEXT, LEAVE_META } from './leaveFixture';
 import { CHECKBOX_META } from './checkboxFixture';
-import { createFrappeRecordAdapter } from '../adapter';
+import { createDocumentRecordAdapter } from '../adapter';
 
 import {
   type DocTypeMeta,
@@ -251,9 +251,9 @@ export function HarnessApp() {
   const scenario = params.get('scenario') ?? 'ready';
   const isLeave = scenario === 'leave' || scenario === 'leave-prefill';
   // Exercise the production mapper with a fake shared client. No network request is made.
-  const contextAdapter = createFrappeRecordAdapter({
+  const contextAdapter = createDocumentRecordAdapter({
     api: {
-      frappeDocument: async (request) => {
+      requestDocument: async (request) => {
         if (
           request.method !== 'GET' ||
           request.path !== '/api/method/hrms_tr.api.get_leave_request_context'

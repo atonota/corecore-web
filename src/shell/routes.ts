@@ -27,6 +27,7 @@ import {
   Flask,
   House,
   PlugsConnected,
+  Plus,
   Robot,
   Rows,
   ShieldCheck,
@@ -34,6 +35,7 @@ import {
   SquaresFour,
   UserCircle,
   UsersThree,
+  Wrench,
 } from '@phosphor-icons/react';
 import type { ComponentType } from 'react';
 import { createElement, lazy } from 'react';
@@ -95,9 +97,14 @@ const moduleIcons: Record<string, Icon> = {
   administration: ShieldCheck,
   'ai-providers': PlugsConnected,
   hr: CalendarCheck,
+  'hr-new': Plus,
   'site-plan': Buildings,
   'ai-operations': Robot,
   customers: UsersThree,
+  // Ayar sayfaları pakette zaten bulunan simgeyi kullanır. Yeni simge toplam JS sınırını aşar.
+  settings: Wrench,
+  'settings-branding': Wrench,
+  'settings-hr': Wrench,
 };
 
 /** The `modules` task's entries (`src/modules/registry.ts`). The shell only converts the format. */
@@ -165,6 +172,12 @@ export const lazyRoutes: RouteEntry[] = [
           label: 'Tur denemesi',
           icon: Flask,
           load: () => import('./tour/demo/TourDemoPage'),
+        },
+        {
+          path: '/_demo/billing',
+          label: 'Fatura denemesi',
+          icon: Flask,
+          load: () => import('@/modules/billing/demo/BillingDemoPage'),
         },
       ]
     : []),

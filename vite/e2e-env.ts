@@ -8,7 +8,7 @@ import type { Plugin } from 'vite';
  * Vite provides these values only in `e2e` mode: `npm run build:e2e` and `npm run dev:e2e`.
  * No `.env` file is kept in the repository. The release gate treats every `.env` file as a secret file.
  * The Keycloak origin is the AtonotA Login sign-in address. Tests mock its responses.
- * This origin matches the mock server's origin: `SAMPLE_KEYCLOAK_URL` in `src/mocks/fixtures.ts`.
+ * This origin matches the mock server's origin: `SAMPLE_IDP_URL` in `src/mocks/fixtures.ts`.
  * Browser tests intercept requests to the `atonota.net` domain: `tests/setup/playwright-fixtures.ts`.
  * Tests: `src/auth/e2e-env.test.ts` and `src/mocks/build-output.node.test.ts`.
  * This origin matches the production default. `src/app/build-output.node.test.ts` checks this.
@@ -16,7 +16,7 @@ import type { Plugin } from 'vite';
  */
 export const E2E_ENV = {
   VITE_API_MOCKS: 'on',
-  VITE_KEYCLOAK_URL: 'https://api.login.atonota.net',
+  VITE_IDP_URL: 'https://api.login.atonota.net',
 } as const;
 
 export type E2eEnvKey = keyof typeof E2E_ENV;

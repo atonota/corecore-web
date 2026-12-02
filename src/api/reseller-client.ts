@@ -1,7 +1,7 @@
 // Reseller client: linked customers, site status and new customer requests (G-169, G-170).
 //
 // This file is not part of the initial load. The Customers page loads it with `import()`.
-// Requests go through the shared client: `frappeDocument` handles the site origin, CSRF header,
+// Requests go through the shared client: `requestDocument` handles the site origin, CSRF header,
 // timeout and session expiry.
 //
 // The endpoints are in the `platform_core.api.reseller` module. The response shape is the contract of the AJA-831 tests:
@@ -93,7 +93,7 @@ export const isCustomerRequest: Guard<CustomerRequest> = (value): value is Custo
 
 const METHOD = '/api/method/platform_core.api.reseller.';
 
-export function createResellerClient(api: Pick<ApiClient, 'frappeDocument'>) {
+export function createResellerClient(api: Pick<ApiClient, 'requestDocument'>) {
   async function call<T>(
     request: {
       method: 'GET' | 'POST';
@@ -104,7 +104,7 @@ export function createResellerClient(api: Pick<ApiClient, 'frappeDocument'>) {
     guard: Guard<T>,
     options: RequestOptions,
   ): Promise<T> {
-    const response = await api.frappeDocument({
+    const response = await api.requestDocument({
       method: request.method,
       path: `${METHOD}${request.name}`,
       ...(request.query ? { query: request.query } : {}),

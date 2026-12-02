@@ -56,8 +56,6 @@
   --shell-form-max: 560px;
   /* Minimum width of the left bar on a landscape phone. Source: approved draft, `--rail-w`. */
   --shell-bar-rail-w: 5.5rem;
-  /* Assist panel width on wide screens. It is 26rem in the approved draft. */
-  --shell-assist-w: 416px;
   /* Visible height of the sample data note. The shell measures it and writes it inline. 0 without a note. */
   --shell-note-h: 0px;
   --shell-zero: 0px;
@@ -261,8 +259,9 @@ html[data-focus-mode='keyboard']
 }
 
 /* ---------- Assist panel ---------- */
-/* On wide screens the panel is the right-hand grid column. Page content narrows and is not covered. */
-.shell[data-layout='wide'][data-assist='open'] {
+/* On wide screens the panel is the right-hand grid column. Page content narrows and is not covered.
+   This happens only when the page keeps a readable column beside the panel (`assistDockMinWidth`). */
+.shell[data-layout='wide'][data-assist='open'][data-assist-mode='dock'] {
   grid-template-columns: auto minmax(0, 1fr) var(--shell-assist-w);
 }
 
@@ -281,6 +280,28 @@ html[data-focus-mode='keyboard']
 .shell[data-layout='wide'] .shell-assist {
   height: 100%;
   overflow: auto;
+}
+
+/* Tablet (AJA-4341): the panel does not fit beside a readable page. It opens on top of the page
+   from the right, below the sample data note. The page keeps its width and takes no input. */
+.shell[data-layout='wide'] .shell-assist[data-mode='overlay'] {
+  position: fixed;
+  inset: var(--shell-note-h) 0 0 auto;
+  z-index: var(--shell-z-raised);
+  width: min(var(--shell-assist-w), 100%);
+  height: auto;
+  overscroll-behavior: contain;
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-inline-end: env(safe-area-inset-right);
+  box-shadow: var(--shell-shadow);
+  translate: 0 0;
+  transition: translate var(--shell-rail-dur) var(--shell-ease);
+}
+
+@starting-style {
+  .shell[data-layout='wide'] .shell-assist[data-mode='overlay']:not([hidden]) {
+    translate: 100% 0;
+  }
 }
 
 .shell-assist-head {
@@ -2126,8 +2147,14 @@ html:has(.shell[data-layout='compact']) {
 }
 
 /* Geniş ekranda yapay zekâ paneli sağ sütundur. Kulakçık panelin üstüne binmez, soluna geçer. */
-.shell[data-layout='wide'][data-assist='open'] .shell-help-tab {
+.shell[data-layout='wide'][data-assist='open'][data-assist-mode='dock'] .shell-help-tab {
   right: var(--shell-assist-w);
+}
+
+/* Tablette panel sayfanın üstüne iletişim kutusu olarak açılır (AJA-4341). Kulakçık zaten
+   etkileşim almaz (`inert`). Panelin üstüne binmesin diye panel açıkken görünmez. */
+.shell[data-layout='wide'][data-assist='open'][data-assist-mode='overlay'] .shell-help-tab {
+  visibility: hidden;
 }
 
 .shell-help {

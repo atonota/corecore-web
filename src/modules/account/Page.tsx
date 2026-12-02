@@ -1,6 +1,6 @@
 import { Alert } from 'antd';
 import { useCallback } from 'react';
-import { pressAccountDeletionUrl, readPressConfig } from '../../api';
+import { pressAccountDeletionUrl, readSiteManagerConfig } from '../../api';
 import { deletionState, parseProfile, safeIdentityUrl } from '../contracts';
 import { useCopy } from '../messages';
 import { useModule } from '../context';
@@ -13,9 +13,9 @@ function DeletionHandoff() {
   const copy = useCopy();
   let url: string | undefined;
   let status: 'pending' | 'submitted' | 'reauthenticate' | undefined;
-  if (env?.pressOrigin) {
+  if (env?.siteManagerOrigin) {
     try {
-      const press = readPressConfig({ VITE_PRESS_URL: env.pressOrigin });
+      const press = readSiteManagerConfig({ VITE_SITE_MANAGER_URL: env.siteManagerOrigin });
       if (press) url = pressAccountDeletionUrl(press);
     } catch {
       /* Invalid configuration keeps deletion unavailable. */
