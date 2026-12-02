@@ -1,0 +1,147 @@
+"""Check the Linux visual regression gate (G-74, AJA-6429).
+
+The gate compares screenshots with reference images. The references are made only on
+GitHub's `ubuntu-24.04` runner. Font rendering changes with the operating system, so a
+reference made on macOS is not valid. Firefox is not run (project decision).
+
+The test reads the workflow as text. The standard library has no YAML parser.
+
+Run from the repository root:
+    python3 -I -m unittest discover -s tests/ci
+"""
+
+from pathlib import Path
+import re
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
+CONFIG = ROOT / "playwright.visual.config.ts"
+SPEC_DIR = ROOT / "tests" / "visual"
+SNAP_DIR = SPEC_DIR / "__screenshots__"
+AGENTS = ROOT / "AGENTS.md"
+
+PINNED_RUNNER = "ubuntu-24.04"
+BROWSERS = {"chromium", "webkit"}
+
+
+def code_lines(text):
+    """Return the text without comment-only lines."""
+    return "\n".join(
+        line
+        for line in text.splitlines()
+        if not line.lstrip().startswith("#") and not line.lstrip().startswith("//")
+    )
+
+
+def job_block(workflow, name):
+    """Return the lines of one top-level job (two-space indent) in the workflow."""
+    lines = workflow.splitlines()
+    start = None
+    for i, line in enumerate(lines):
+        if line == f"  {name}:":
+            start = i
+            break
+    if start is None:
+        return ""
+    end = len(lines)
+    for j in range(start + 1, len(lines)):
+        if re.match(r"^  [A-Za-z0-9_-]+:\s*$", lines[j]):
+            end = j
+            break
+    return "\n".join(lines[start:end])
+
+
+def project_names(config):
+    return re.findall(r"name:\s*'([^']+)'", config)
+
+
+def screenshot_names():
+    names = set()
+    for spec in SPEC_DIR.glob("*.spec.ts"):
+        names.update(re.findall(r"toHaveScreenshot\(\s*'([^']+\.png)'", spec.read_text("utf-8")))
+    return names
+
+
+class VisualGateWorkflow(unittest.TestCase):
+    def setUp(self):
+        self.workflow = code_lines(WORKFLOW.read_text(encoding="utf-8"))
+        self.job = job_block(self.workflow, "visual")
+        self.assertTrue(self.job, "ci.yml must have a `visual` job")
+
+    def test_runs_on_the_pinned_linux_runner(self):
+        self.assertRegex(self.job, re.compile(rf"^\s*runs-on:\s*{re.escape(PINNED_RUNNER)}\s*$", re.MULTILINE))
+        self.assertNotIn("ubuntu-latest", self.job, "the reference runner must not move with ubuntu-latest")
+
+    def test_runs_chromium_and_webkit_only(self):
+        browsers = set(re.findall(r"browser:\s*([a-z]+)", self.job))
+        self.assertEqual(browsers, BROWSERS)
+        self.assertNotIn("firefox", self.workflow.lower())
+
+    def test_uses_the_visual_config(self):
+        self.assertIn("playwright test -c playwright.visual.config.ts", self.job)
+
+    def test_compare_mode_never_writes_references(self):
+        self.assertIn("--update-snapshots=none", self.job)
+
+    def test_baseline_mode_is_manual_and_uploads_an_artifact(self):
+        self.assertRegex(self.workflow, r"workflow_dispatch:\s*\n\s+inputs:\s*\n\s+visual_baseline:")
+        self.assertIn("--update-snapshots=all", self.job)
+        self.assertIn("inputs.visual_baseline", self.job)
+        self.assertRegex(self.job, r"name:\s*gorsel-referans-\$\{\{ matrix.browser \}\}")
+
+    def test_aggregator_waits_for_the_visual_job(self):
+        result = job_block(self.workflow, "e2e-result")
+        self.assertRegex(result, r"needs:\s*\[[^\]]*\bvisual\b[^\]]*\]")
+        self.assertIn("needs.visual.result", result)
+
+
+class VisualGateConfig(unittest.TestCase):
+    def setUp(self):
+        self.assertTrue(CONFIG.is_file(), "playwright.visual.config.ts is missing")
+        self.config = code_lines(CONFIG.read_text(encoding="utf-8"))
+
+    def test_projects_are_chromium_and_webkit(self):
+        names = project_names(self.config)
+        self.assertTrue(names, "the visual config must define projects")
+        for name in names:
+            self.assertRegex(name, r"^visual-(chromium|webkit)-")
+        self.assertEqual({n.split("-")[1] for n in names}, BROWSERS)
+
+    def test_references_live_under_tests_visual(self):
+        self.assertIn("tests/visual/__screenshots__/{projectName}/{arg}{ext}", self.config)
+
+    def test_every_screenshot_has_a_reference_for_every_project(self):
+        names = screenshot_names()
+        self.assertTrue(names, "tests/visual must hold at least one toHaveScreenshot call")
+        missing = [
+            f"{project}/{name}"
+            for project in project_names(self.config)
+            for name in sorted(names)
+            if not (SNAP_DIR / project / name).is_file()
+        ]
+        self.assertEqual(missing, [], "references are made on the Linux runner, see AGENTS.md")
+
+    def test_no_orphan_references(self):
+        if not SNAP_DIR.is_dir():
+            return
+        names = screenshot_names()
+        projects = set(project_names(self.config))
+        orphans = [
+            str(p.relative_to(SNAP_DIR))
+            for p in SNAP_DIR.rglob("*.png")
+            if p.parent.name not in projects or p.name not in names
+        ]
+        self.assertEqual(orphans, [])
+
+
+class VisualGateInstructions(unittest.TestCase):
+    def test_agents_md_describes_the_reference_refresh(self):
+        text = AGENTS.read_text(encoding="utf-8")
+        self.assertIn("gh workflow run ci.yml --ref <dal> -f visual_baseline=true", text)
+        self.assertIn(PINNED_RUNNER, text)
+        self.assertIn("gorsel-referans-", text)
+
+
+if __name__ == "__main__":
+    unittest.main()
