@@ -178,7 +178,7 @@ export function groupNavigation(
     )
       continue;
     const path = leaf.to.replace(/\/+$/, '') || '/';
-    // The form's route row gives way to the task link below. The menu shows "Yeni izin talebi" once (AJA-4346).
+    // The form's route row gives way to the task link below. The menu shows the new leave request link once (AJA-4346).
     if (hasLeavePage && path === routes.newLeave()) continue;
     if (seen.has(path)) continue;
     seen.add(path);
@@ -189,7 +189,7 @@ export function groupNavigation(
         : 'management';
     sections.find((section) => section.id === sectionId)?.children.push(leaf);
   }
-  // Mock-up AJA-880: "Yeni izin talebi" follows the leave page. It needs the same permission.
+  // Mock-up AJA-880: the new leave request link follows the leave page. It needs the same permission.
   if (hasLeavePage) {
     sections[1]?.children.push({
       kind: 'link',

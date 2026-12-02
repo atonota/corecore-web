@@ -57,7 +57,7 @@ describe('Sidebar', () => {
     );
   });
 
-  // AJA-3377: alt sayfada üst yolun bağlantısı da etkin sayılıyordu. Ekran okuyucu iki "geçerli sayfa" duyuruyordu.
+  // AJA-3377: on a child page the parent path's link also counted as active. Screen readers announced two "current page" items.
   it.each([
     ['/settings', 'Genel ayarlar'],
     ['/settings/branding', 'Marka'],

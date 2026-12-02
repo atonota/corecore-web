@@ -49,7 +49,7 @@ describe('task navigation groups', () => {
       },
     ]);
     const entries = buildShellNav(groups, new Set(['Leave Application', 'Employee']));
-    // The "Yeni izin talebi" task link is added once on purpose. It is not a second copy of a page.
+    // The new leave request task link is added once on purpose. It is not a second copy of a page.
     const result = groupNavigation([...entries, ...entries])
       .flatMap((group) => group.children)
       .filter((link) => !link.action);

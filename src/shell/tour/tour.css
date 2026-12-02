@@ -1,8 +1,8 @@
-/* G-139 tur paneli. Değerler tasarım tokenlarından gelir. Panelin hareketi yoktur.
-   Panel kipsizdir: arka perde yoktur, sayfa tıklanır ve yazılır.
-   Telefonda panel alt çubuğun üstünde durur. Geniş ekranda sağ altta durur.
-   Yatay telefonda çubuk sol kenardadır. Panel sağ altta durur ve çubuğa binmez.
-   Ekran kısaysa yalnız metin kayar. Başlık ve düğmeler her zaman görünür kalır. */
+/* G-139 tour panel. Values come from design tokens. The panel has no motion.
+   The panel is non-modal: there is no backdrop, the page can be clicked and typed in.
+   On a phone the panel sits above the bottom bar. On a wide screen it sits bottom right.
+   On a landscape phone the bar is at the left edge. The panel sits bottom right and does not overlap the bar.
+   If the screen is short, only the text scrolls. The title and buttons always stay visible. */
 .tour-panel {
   position: fixed;
   display: flex;
@@ -29,8 +29,8 @@
   }
 }
 
-/* Yatay telefon. Kaynak: kabuğun `LANDSCAPE_PHONE_QUERY` sorgusu ve `.shell-bar` kuralı.
-   Bu ekranda `--shell-bar-block` sol çubuğun boyudur, alt pay değildir. */
+/* Landscape phone. Source: the shell's `LANDSCAPE_PHONE_QUERY` query and the `.shell-bar` rule.
+   On this screen `--shell-bar-block` is the size of the left bar, not a bottom inset. */
 @media (orientation: landscape) and (max-height: 499px) {
   .tour-panel {
     inset-inline: auto var(--space-sm);
@@ -82,8 +82,8 @@
   min-height: var(--hit-target);
 }
 
-/* Etkin adımın hedefi: zemin tonu ve alt çizgi. Çevreleyen halka yoktur.
-   Çizginin değdiği alt köşeler radiussuz olur (kavisli vurgu kenarı yasağı). */
+/* Target of the active step: background tint and underline. There is no surrounding ring.
+   The bottom corners touched by the line have no radius (curved accent edge ban). */
 [data-tour-active='true'] {
   background: var(--color-tint);
   border-end-start-radius: 0;
@@ -102,7 +102,7 @@
   }
 }
 
-/* Ekran okuyucu duyurusu. Görünmez ama erişilebilir ağaçta durur. */
+/* Screen reader announcement. Invisible but present in the accessibility tree. */
 .tour-announce {
   position: absolute;
   width: 1px;
