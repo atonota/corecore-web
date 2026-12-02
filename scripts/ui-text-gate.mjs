@@ -121,7 +121,8 @@ const NON_TEXT_CALLBACK =
 
 /**
  * Form verisi döndüren geri çağrı adı. Dönen değer formda saklanır, ekranda gösterilmez.
- * Kapı bu işlevin gövdesini hiç taramaz. Örnek: `getValueProps={() => ({ value: { label: 'x' } })}`.
+ * Kapı yalnız işlevin döndürdüğü değeri metin saymaz. Örnek: `getValueProps={() => ({ value: { label: 'x' } })}`.
+ * Gövdedeki öteki ekran metni yine yakalanır. Örnek: `notify({ title: 'Kaydedildi' })`.
  */
 const DATA_CALLBACK = /^(?:getValueFromEvent|getValueProps|normalize)$/;
 
@@ -181,8 +182,24 @@ function textParts(expr) {
   return [];
 }
 
+/** Dış sarmalayıcıları açar: parantez, `as`, `satisfies` ve `!`. Örnek: `(() => 'Metin')`. */
+function unwrap(node) {
+  let inner = node;
+  while (
+    inner &&
+    (ts.isParenthesizedExpression(inner) ||
+      ts.isAsExpression(inner) ||
+      ts.isSatisfiesExpression(inner) ||
+      ts.isNonNullExpression(inner))
+  )
+    inner = inner.expression;
+  return inner;
+}
+
+/** Düğüm bir geri çağrı mı? Dış parantez açılır: `(() => 'Metin')` de işlevdir. */
 function isFunction(node) {
-  return node && (ts.isArrowFunction(node) || ts.isFunctionExpression(node));
+  const inner = unwrap(node);
+  return Boolean(inner && (ts.isArrowFunction(inner) || ts.isFunctionExpression(inner)));
 }
 
 /**
@@ -190,20 +207,30 @@ function isFunction(node) {
  * İç içe yazılan başka işlevin döndürdüğü değer sayılmaz.
  */
 function returnedParts(fn) {
-  if (!ts.isBlock(fn.body)) return textParts(fn.body);
-  const parts = [];
+  return returnedValues(fn).flatMap(textParts);
+}
+
+/**
+ * Geri çağrının döndürdüğü ifadeler. Kısa gövdede gövdenin kendisi, blok gövdede her `return`
+ * ifadesi döner. İç içe yazılan başka işlevin `return` ifadesi sayılmaz.
+ */
+function returnedValues(fn) {
+  const body = unwrap(fn).body;
+  if (!body) return [];
+  if (!ts.isBlock(body)) return [body];
+  const values = [];
   const visit = (node) => {
     if (ts.isFunctionLike(node)) return;
-    if (ts.isReturnStatement(node)) parts.push(...textParts(node.expression));
+    if (ts.isReturnStatement(node) && node.expression) values.push(node.expression);
     ts.forEachChild(node, visit);
   };
-  visit(fn.body);
-  return parts;
+  visit(body);
+  return values;
 }
 
 /** Değerin metin parçaları. Değer geri çağrıysa döndürdüğü metin sayılır. */
 function valueParts(expr) {
-  return isFunction(expr) ? returnedParts(expr) : textParts(expr);
+  return isFunction(expr) ? returnedParts(unwrap(expr)) : textParts(expr);
 }
 
 function isTextName(name) {
@@ -265,21 +292,23 @@ function allowComments(sf) {
   return comments;
 }
 
-/** Düğüm form verisi döndüren bir geri çağrı mı? JSX özniteliği, nesne alanı ve nesne yöntemi sayılır. */
-function isDataCallback(node, sf) {
+/**
+ * Düğüm form verisi döndüren bir geri çağrıysa işlevi döner, değilse `null` döner.
+ * JSX özniteliği, nesne alanı ve nesne yöntemi sayılır. Dış parantez açılır.
+ */
+function dataCallback(node, sf) {
   if (ts.isJsxAttribute(node)) {
     const init = node.initializer;
     const value = init && ts.isJsxExpression(init) ? init.expression : init;
-    return DATA_CALLBACK.test(node.name.getText(sf)) && isFunction(value);
+    return DATA_CALLBACK.test(node.name.getText(sf)) && isFunction(value) ? unwrap(value) : null;
   }
   const named =
     (ts.isPropertyAssignment(node) || ts.isMethodDeclaration(node)) &&
     (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name)) &&
     DATA_CALLBACK.test(node.name.text);
-  if (!named) return false;
-  return ts.isMethodDeclaration(node)
-    ? ts.isObjectLiteralExpression(node.parent)
-    : isFunction(node.initializer);
+  if (!named) return null;
+  if (ts.isMethodDeclaration(node)) return ts.isObjectLiteralExpression(node.parent) ? node : null;
+  return isFunction(node.initializer) ? unwrap(node.initializer) : null;
 }
 
 /**
@@ -295,8 +324,22 @@ export function findEmbeddedText(source, file) {
   };
   const addParts = (expr) => addAll(textParts(expr));
   const addValue = (expr) => addAll(valueParts(expr));
-  const visit = (node) => {
-    if (isDataCallback(node, sf)) return;
+  /**
+   * Form verisi geri çağrısının döndürdüğü değerler. Bu değerlerdeki nesne alanları metin sayılmaz.
+   * Gövdenin geri kalanı yine taranır. Örnek: `normalize={v => { notify({ title: 'Ad' }); return v; }}`
+   * içinde "Ad" yakalanır.
+   */
+  const dataValues = new Set();
+  const visit = (node, inData = false) => {
+    const callback = dataCallback(node, sf);
+    if (callback) for (const value of returnedValues(callback)) dataValues.add(value);
+    if (dataValues.has(node)) inData = true;
+    else if (ts.isFunctionLike(node)) inData = false;
+    const next = (child) => visit(child, inData);
+    if (inData && (ts.isPropertyAssignment(node) || ts.isMethodDeclaration(node))) {
+      ts.forEachChild(node, next);
+      return;
+    }
     if (ts.isJsxText(node)) {
       const text = node.text.trim();
       if (hasLetter(text)) add(node, text.replace(/\s+/g, ' '));
@@ -327,7 +370,7 @@ export function findEmbeddedText(source, file) {
       const name = defaultedName(node);
       if (name && isTextName(name)) addParts(node.initializer);
     }
-    ts.forEachChild(node, visit);
+    ts.forEachChild(node, next);
   };
   visit(sf);
   const found = hits
