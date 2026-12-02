@@ -6,7 +6,7 @@ import {
   ArrowClockwise,
   ChatCircle,
   Copy,
-  Paperclip,
+  LinkSimple,
   SidebarSimple,
   ThumbsDown,
   ThumbsUp,
@@ -15,6 +15,9 @@ import {
 import { App, Button, Drawer, Tag } from 'antd';
 import type { GetProp } from 'antd';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import type { KeyboardEvent } from 'react';
+
+import { useLanguage } from '@/app/locale';
 
 import type { GenUIAction, GenUIActionResult } from '@/genui';
 import { useGenuiVars } from '@/genui/useGenuiVars';
@@ -35,25 +38,36 @@ import { ConversationsPanel, type StudioConversation } from './ConversationsPane
 import { createFlowDemoTransport } from './flowDemo';
 import { FlowSteps } from './FlowSteps';
 import { ModePicker } from './ModePicker';
-import { SLASH_COMMANDS, WELCOME_PROMPTS } from './content';
+import { slashCommands, welcomePrompts } from './content';
 import { useFlow } from './useFlow';
 import { actionToMessage, decisionsOf, useStudioChat } from './useStudioChat';
-import { FILE_NAME_ONLY_NOTE, Workspace } from './Workspace';
+import { useStudioStrings } from './strings';
+import { Workspace } from './Workspace';
 
 /**
- * Taşıyıcı verilmezse sahte sunucu kullanılır.
- * Taşıyıcı verilirse kaynak bilgisi de verilmelidir (AX-7).
+ * If no transport is given, the mock server is used.
+ * If a transport is given, source info must be given too (AX-7).
  */
 export type AiStudioProps =
   | { transport?: undefined; source?: undefined }
   | { transport: AgentTransport; source: AgentSource };
 
-/** Üç sütun ancak iki yan bölüm ve okunur bir orta alan sığınca açılır. */
+/** Three columns open only when both side panels and a readable middle area fit. */
 const WIDE_QUERY = `(min-width: ${aiStudioLayout.left + aiStudioLayout.right + 600}px)`;
 
-const FIRST_CONVERSATIONS: StudioConversation[] = [
-  { key: 'c1', label: 'Yeni sohbet', group: 'Bugün' },
-];
+/** An empty label means "new conversation". The visible name comes from the language table. */
+const FIRST_CONVERSATIONS: StudioConversation[] = [{ key: 'c1', label: '', group: '' }];
+
+/**
+ * True while the IME (candidate selection) is active.
+ * `isComposing` is the standard signal. Safari sends Enter with key code 229 right after
+ * `compositionend`, so that code is checked too (AJA-1784).
+ */
+function isComposing(event: KeyboardEvent): boolean {
+  return event.nativeEvent.isComposing || event.keyCode === 229;
+}
+
+type Announcement = keyof ReturnType<typeof useStudioStrings>['announce'];
 
 type Feedback = 'like' | 'dislike';
 
@@ -65,26 +79,28 @@ type FileItems = NonNullable<AttachmentsProps['items']>;
 
 function StudioInner({ transport, source }: { transport: AgentTransport; source: AgentSource }) {
   const { message: toast } = App.useApp();
+  const t = useStudioStrings();
+  const language = useLanguage();
   const vars = useGenuiVars();
   const titleId = useId();
   const wide = useMediaQuery(WIDE_QUERY);
   const [conversations, setConversations] = useState(FIRST_CONVERSATIONS);
   const [activeKey, setActiveKey] = useState('c1');
-  // Seçilen kip bir sonraki yeni işe uygulanır. Başlamış akışın kipi değişmez.
+  // The chosen mode applies to the next new task. A started flow keeps its mode.
   const [mode, setMode] = useState<AgentMode>('ask');
   const { flow, flowTransport, start, approve, forget } = useFlow(transport, activeKey);
-  const { messages, setMessages, send, cancel, regenerate, retryKind, busy } =
-    useStudioChat(flowTransport);
+  const { messages, setMessages, send, cancel, detach, regenerate, retryKind, busy } =
+    useStudioChat(flowTransport, activeKey);
   const store = useRef<Record<string, StoredMessages>>({});
   const nextId = useRef(2);
-  // Çekmece kapanınca odak, çekmeceyi açan düğmeye döner.
+  // When the drawer closes, focus returns to the button that opened it.
   const leftTrigger = useRef<HTMLButtonElement>(null);
   const rightTrigger = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef({ left: false, right: false });
 
   const [value, setValue] = useState('');
   const [attachOpen, setAttachOpen] = useState(false);
-  // Dosyalar sohbete bağlıdır. Başka sohbete geçince taşınmaz.
+  // Files belong to a conversation. They do not move when switching to another conversation.
   const [filesByConversation, setFilesByConversation] = useState<Record<string, FileItems>>({});
   const files = filesByConversation[activeKey] ?? [];
   const setFiles = (list: FileItems) =>
@@ -93,16 +109,40 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
   const [leftOpen, setLeftOpen] = useState(false);
   const [rightOpen, setRightOpen] = useState(false);
 
-  // Çekmece kapanır kapanmaz odağı açan düğmeye ver. Yoksa odak sayfa gövdesine düşer.
+  // As soon as the drawer closes, give focus to the opening button. Otherwise focus falls to the page body.
   useEffect(() => {
     if (wasOpen.current.left && !leftOpen) leftTrigger.current?.focus();
     if (wasOpen.current.right && !rightOpen) rightTrigger.current?.focus();
     wasOpen.current = { left: leftOpen, right: rightOpen };
   }, [leftOpen, rightOpen]);
 
+  // Screen reader announcement (AJA-1784). Stream chunks are not read out.
+  // Each reply is announced when it starts and once more when it ends: ready, stopped or failed.
+  // The reply's ID changes when the stream ends, so the last reply's state is followed instead.
+  const [announcement, setAnnouncement] = useState<Announcement | null>(null);
+  const inFlight = useRef(false);
+  useEffect(() => {
+    const last = messages[messages.length - 1]?.message;
+    if (last?.role !== 'assistant') return;
+    if (last.phase === 'waiting' || last.phase === 'streaming') {
+      if (inFlight.current) return;
+      inFlight.current = true;
+      setAnnouncement('preparing');
+    } else if (inFlight.current) {
+      inFlight.current = false;
+      setAnnouncement(last.phase);
+    }
+  }, [messages]);
+
+  // While the IME is active, Enter picks a candidate. It must not send the message or pick a
+  // "/" command. The capture handler stops the event before Sender and Suggestion see it.
+  const blockImeEnter = (event: KeyboardEvent) => {
+    if (event.key === 'Enter' && isComposing(event)) event.stopPropagation();
+  };
+
   const fileNames = files.map((f) => f.name);
 
-  // Kararlar sohbet geçmişinden çıkar. Sohbet değişip geri gelince bloklar kilitli kalır.
+  // Decisions come from the conversation history. Blocks stay locked after switching away and back.
   const decisions = useMemo(() => decisionsOf(messages.map((m) => m.message)), [messages]);
 
   const latestSteps = useMemo(() => {
@@ -127,9 +167,7 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
       setValue('');
       setConversations((all) =>
         all.map((c) =>
-          c.key === activeKey && c.label === 'Yeni sohbet'
-            ? { ...c, label: trimmed.slice(0, 40) }
-            : c,
+          c.key === activeKey && c.label === '' ? { ...c, label: trimmed.slice(0, 40) } : c,
         ),
       );
       return 'accepted';
@@ -140,7 +178,7 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
   const onAction = useCallback(
     (action: GenUIAction): GenUIActionResult => {
       if (action.kind === 'ask') return submit(action.text);
-      // Onay adımında kullanıcının onayı akışa yazılır. Uygulama adımı ancak bundan sonra açılır.
+      // At the approval step the user's approval is written to the flow. Only then does the apply step open.
       const result = send(actionToMessage(action));
       if (result === 'accepted' && action.decision === 'approved') approve();
       return result;
@@ -150,8 +188,9 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
 
   const switchTo = (key: string) => {
     if (key === activeKey) return;
-    cancel();
-    store.current[activeKey] = messages;
+    // The running reply stops here. Its late chunks do not reach the next conversation.
+    store.current[activeKey] = detach();
+    inFlight.current = false;
     setMessages(store.current[key] ?? []);
     setActiveKey(key);
     setLeftOpen(false);
@@ -159,7 +198,7 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
 
   const createConversation = () => {
     const key = `c${nextId.current++}`;
-    setConversations((all) => [{ key, label: 'Yeni sohbet', group: 'Bugün' }, ...all]);
+    setConversations((all) => [{ key, label: '', group: '' }, ...all]);
     switchTo(key);
   };
 
@@ -173,7 +212,8 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
     setConversations(rest);
     forget(key);
     if (key === activeKey && rest[0]) {
-      cancel();
+      detach();
+      inFlight.current = false;
       setMessages(store.current[rest[0].key] ?? []);
       setActiveKey(rest[0].key);
     }
@@ -182,24 +222,24 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
   const copy = async (text: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      void toast.success('Yanıt kopyalandı.');
+      void toast.success(t.copied);
     } catch {
-      void toast.error('Kopyalanamadı. Tarayıcı izin vermedi.');
+      void toast.error(t.copyFailed);
     }
   };
 
   const actionItems = (id: string) => [
-    { key: 'copy', label: 'Kopyala', icon: <Copy aria-hidden /> },
-    { key: 'retry', label: 'Yeniden üret', icon: <ArrowClockwise aria-hidden /> },
+    { key: 'copy', label: t.copy, icon: <Copy aria-hidden /> },
+    { key: 'retry', label: t.regenerate, icon: <ArrowClockwise aria-hidden /> },
     {
       key: 'like',
-      label: 'Beğen',
+      label: t.like,
       pressed: feedback[id] === 'like',
       icon: <ThumbsUp weight={feedback[id] === 'like' ? 'fill' : 'regular'} aria-hidden />,
     },
     {
       key: 'dislike',
-      label: 'Beğenme',
+      label: t.dislike,
       pressed: feedback[id] === 'dislike',
       icon: <ThumbsDown weight={feedback[id] === 'dislike' ? 'fill' : 'regular'} aria-hidden />,
     },
@@ -226,7 +266,7 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
             {m.role === 'user' && m.files && m.files.length > 0 && (
               <span className="ai-user-files">
                 {m.files.map((name) => (
-                  <Tag key={name} bordered={false} icon={<Paperclip aria-hidden />}>
+                  <Tag key={name} bordered={false} icon={<LinkSimple aria-hidden />}>
                     {name}
                   </Tag>
                 ))}
@@ -269,7 +309,7 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
   });
 
   const sender = (
-    <Suggestion items={SLASH_COMMANDS} onSelect={(command) => setValue(command)}>
+    <Suggestion items={slashCommands(t)} onSelect={(command) => setValue(command)}>
       {({ onTrigger, onKeyDown }) => (
         <Sender
           value={value}
@@ -282,13 +322,13 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
           onCancel={cancel}
           loading={busy}
           allowSpeech
-          placeholder="Sorunuzu yazın. Komut için / yazın."
-          aria-label="Asistana mesaj yazın"
+          placeholder={t.placeholder}
+          aria-label={t.messageBox}
           prefix={
             <Button
               type="text"
-              icon={<Paperclip aria-hidden />}
-              aria-label="Bağlam dosyası ekle"
+              icon={<LinkSimple aria-hidden />}
+              aria-label={t.attachFile}
               aria-expanded={attachOpen}
               onClick={() => setAttachOpen((open) => !open)}
             />
@@ -296,25 +336,25 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
           actions={(_, { components }) => {
             const { SendButton, LoadingButton, SpeechButton } = components;
             return busy ? (
-              <LoadingButton aria-label="Yanıtı durdur" />
+              <LoadingButton aria-label={t.stop} />
             ) : (
               <span className="ai-sender-actions">
-                <SpeechButton aria-label="Sesle yaz" />
-                <SendButton aria-label="Mesajı gönder" />
+                <SpeechButton aria-label={t.speech} />
+                <SendButton aria-label={t.send} />
               </span>
             );
           }}
           header={
-            <Sender.Header title="Dosya adları" open={attachOpen} onOpenChange={setAttachOpen}>
-              <p className="ai-note">{FILE_NAME_ONLY_NOTE}</p>
+            <Sender.Header title={t.fileNames} open={attachOpen} onOpenChange={setAttachOpen}>
+              <p className="ai-note">{t.fileNameOnly}</p>
               <Attachments
                 items={files}
                 beforeUpload={() => false}
                 onChange={({ fileList }) => setFiles(fileList)}
                 placeholder={{
                   icon: <UploadSimple aria-hidden />,
-                  title: 'Dosyayı buraya bırakın',
-                  description: 'Dosyanın adı yalnız bu sohbete eklenir.',
+                  title: t.dropTitle,
+                  description: t.dropDescription,
                 }}
               />
             </Sender.Header>
@@ -326,7 +366,11 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
 
   const left = (
     <ConversationsPanel
-      items={conversations}
+      items={conversations.map((c) => ({
+        ...c,
+        label: c.label || t.newConversation,
+        group: t.today,
+      }))}
       activeKey={activeKey}
       onSelect={switchTo}
       onCreate={createConversation}
@@ -336,7 +380,11 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
   const right = <Workspace steps={latestSteps} files={fileNames} source={source} />;
 
   return (
-    <div className={`ai-studio ai-scope ${wide ? 'is-wide' : 'is-narrow'}`} style={vars}>
+    <div
+      className={`ai-studio ai-scope ${wide ? 'is-wide' : 'is-narrow'}`}
+      style={vars}
+      lang={language}
+    >
       {wide && <div className="ai-col ai-col-left">{left}</div>}
 
       <section className="ai-main" aria-labelledby={titleId}>
@@ -346,7 +394,7 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
               type="text"
               icon={<ChatCircle aria-hidden />}
               ref={leftTrigger}
-              aria-label="Sohbetleri aç"
+              aria-label={t.openConversations}
               onClick={() => setLeftOpen(true)}
             />
           )}
@@ -362,7 +410,7 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
               className="ai-head-end"
               icon={<SidebarSimple aria-hidden />}
               ref={rightTrigger}
-              aria-label="Çalışma alanını aç"
+              aria-label={t.openWorkspace}
               onClick={() => setRightOpen(true)}
             />
           )}
@@ -370,17 +418,19 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
 
         <FlowSteps flow={flow} />
 
-        <div className="ai-log" role="log" aria-live="polite" aria-relevant="additions text">
+        {/* The log is not a live region. Each stream chunk would be read out (AJA-1784). */}
+        {/* The state of the reply is announced once by the announcer below. */}
+        <div className="ai-log" role="log" aria-live="off">
           {messages.length === 0 ? (
             <div className="ai-welcome">
               <Welcome
                 variant="borderless"
-                title="Merhaba, ben Atonota asistanı"
-                description="Raporları özetlerim, siparişleri tararım ve otomasyon kurmanıza yardım ederim. Onayınız olmadan hiçbir işlem yapmam."
+                title={t.welcomeTitle}
+                description={t.welcomeDescription}
               />
               <Prompts
-                title="Nereden başlayalım?"
-                items={WELCOME_PROMPTS}
+                title={t.promptsTitle}
+                items={welcomePrompts(t)}
                 wrap
                 onItemClick={({ data }) => {
                   if (typeof data.label === 'string' && !data.children) submit(data.label);
@@ -391,14 +441,14 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
             <Bubble.List items={items} autoScroll />
           )}
         </div>
-        <p className="ai-visually-hidden" role="status">
-          {busy ? 'Asistan yanıt hazırlıyor.' : ''}
+        <p className="ai-visually-hidden" role="status" data-ai-announcer>
+          {announcement ? t.announce[announcement] : ''}
         </p>
 
-        <div className="ai-sender">
+        <div className="ai-sender" onKeyDownCapture={blockImeEnter}>
           <ModePicker value={mode} onChange={setMode} disabled={busy} />
           {sender}
-          <p className="ai-hint">Asistan hata yapabilir. Önemli bilgileri kontrol edin.</p>
+          <p className="ai-hint">{t.hint}</p>
         </div>
       </section>
 
@@ -407,7 +457,7 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
       {!wide && (
         <>
           <Drawer
-            title="Sohbetler"
+            title={t.conversations}
             placement="left"
             open={leftOpen}
             onClose={() => setLeftOpen(false)}
@@ -418,7 +468,7 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
             {left}
           </Drawer>
           <Drawer
-            title="Çalışma alanı"
+            title={t.workspace}
             placement="right"
             open={rightOpen}
             onClose={() => setRightOpen(false)}
@@ -435,9 +485,9 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
 }
 
 /**
- * Tema, Türkçe dil ve odak modu foundation işinin `AppProviders` katmanından gelir.
- * AI Studio sayfası. Solda sohbetler, ortada mesajlar, sağda çalışma alanı.
- * Dar ekranda tek sütun olur. Sol ve sağ bölüm çekmeceye taşınır.
+ * Theme, Turkish locale and focus mode come from the foundation task's `AppProviders` layer.
+ * AI Studio page. Conversations on the left, messages in the middle, workspace on the right.
+ * On a narrow screen it becomes one column. The left and right panels move into drawers.
  */
 export function AiStudio({ transport, source }: AiStudioProps) {
   const resolvedTransport = useMemo(() => transport ?? createFlowDemoTransport(), [transport]);

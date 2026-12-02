@@ -1,4 +1,4 @@
-// Sağlayıcı istemcisi (tembel parça). İstekler ortak istemcinin `frappeDocument` yolundan gider.
+// Provider client (lazy chunk). Requests go through the shared client's `requestDocument` path.
 import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -18,8 +18,8 @@ const config: ApiConfig = {
   credentials: 'same-origin',
   timeoutMs: 1_000,
   modelTimeoutMs: 2_000,
-  keycloakUrl: 'https://kimlik.example.test',
-  keycloakRealm: 'platform',
+  idpUrl: 'https://kimlik.example.test',
+  idpRealm: 'platform',
   aiRoute: 'ornek-rota',
   csrfMetaName: 'csrf-token',
 };

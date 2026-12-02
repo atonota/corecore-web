@@ -1,6 +1,6 @@
 export {
-  createFrappeRecordAdapter,
-  type FrappeRecordAdapterConfig,
+  createDocumentRecordAdapter,
+  type DocumentRecordAdapterConfig,
   RecordApiError,
   stripHtmlTagsSafe,
 } from './adapter';
@@ -18,7 +18,7 @@ export {
   evaluateCondition,
   type EvaluatedFieldState,
   evaluateFieldState,
-  isFrappeTruthy,
+  isDocumentTruthy,
 } from './conditions';
 export {
   buildFormLayout,

@@ -1,9 +1,9 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { createFormatter, parseFrappeDatetime } from './format';
+import { createFormatter, parseDocumentDatetime } from './format';
 
-/** 27 Kasım 2026 bir Cuma günüdür. */
+/** 27 November 2026 is a Friday. */
 const FRIDAY = '2026-11-27';
 
 describe('createFormatter: biçim dili kullanıcının dilidir (IC-13)', () => {
@@ -68,32 +68,124 @@ describe('saat dilimi açılış verisinden gelir (IC-13)', () => {
   });
 
   it('Frappe tarih-saat değeri sitenin saat dilimiyle okunur', () => {
-    expect(parseFrappeDatetime('2026-11-27 09:05:00', 'Europe/Istanbul')?.toISOString()).toBe(
+    expect(parseDocumentDatetime('2026-11-27 09:05:00', 'Europe/Istanbul')?.toISOString()).toBe(
       '2026-11-27T06:05:00.000Z',
     );
-    expect(parseFrappeDatetime('2026-11-27 09:05:00', 'America/New_York')?.toISOString()).toBe(
+    expect(parseDocumentDatetime('2026-11-27 09:05:00', 'America/New_York')?.toISOString()).toBe(
       '2026-11-27T14:05:00.000Z',
     );
-    // Yaz saati: New York UTC-4 olur.
+    // Daylight saving time: New York is UTC-4.
     expect(
-      parseFrappeDatetime('2026-07-01 09:05:00.123456', 'America/New_York')?.toISOString(),
+      parseDocumentDatetime('2026-07-01 09:05:00.123456', 'America/New_York')?.toISOString(),
     ).toBe('2026-07-01T13:05:00.123Z');
   });
 
   it('saat farkı yazılı değer kesin an olarak okunur', () => {
-    expect(parseFrappeDatetime('2026-11-27T06:05:00Z', 'America/New_York')?.toISOString()).toBe(
+    expect(parseDocumentDatetime('2026-11-27T06:05:00Z', 'America/New_York')?.toISOString()).toBe(
       '2026-11-27T06:05:00.000Z',
     );
   });
 
   it('okunamayan tarih-saat değeri sonuç vermez', () => {
-    expect(parseFrappeDatetime('tarih yok', 'Europe/Istanbul')).toBeUndefined();
-    expect(parseFrappeDatetime('2026-13-40 25:99:00', 'Europe/Istanbul')).toBeUndefined();
+    expect(parseDocumentDatetime('tarih yok', 'Europe/Istanbul')).toBeUndefined();
+    expect(parseDocumentDatetime('2026-13-40 25:99:00', 'Europe/Istanbul')).toBeUndefined();
   });
 
   it('Frappe tarih-saat değeri sitenin saatiyle ve kullanıcının diliyle yazılır', () => {
     const en = createFormatter({ language: 'en', timeZone: 'America/New_York', currency: null });
-    expect(en.frappeDateTime('2026-11-27 09:05:00')).toBe('Friday, 27 November 2026 at 09:05');
+    expect(en.documentDateTime('2026-11-27 09:05:00')).toBe('Friday, 27 November 2026 at 09:05');
+  });
+});
+
+describe('yaz saati gecesinde tekrarlanan saat ayrı görünür (AJA-1931)', () => {
+  // Londra'da 25 Ekim 2026 günü 01:30 iki kez yaşanır.
+  const first = '2026-10-25T01:30:00+01:00';
+  const second = '2026-10-25T01:30:00+00:00';
+
+  it('iki an saat dilimi kısaltmasıyla ayrılır', () => {
+    const en = createFormatter({ language: 'en', timeZone: 'Europe/London', currency: null });
+    expect(en.documentDateTime(first)).toBe('Sunday, 25 October 2026 at 01:30 BST');
+    expect(en.documentDateTime(second)).toBe('Sunday, 25 October 2026 at 01:30 GMT');
+    expect(en.dateTime(new Date(first))).toBe('Sunday, 25 October 2026 at 01:30 BST');
+  });
+
+  it('Türkçede de iki an ayrı görünür', () => {
+    const tr = createFormatter({ language: 'tr', timeZone: 'Europe/London', currency: null });
+    expect(tr.documentDateTime(first)).not.toBe(tr.documentDateTime(second));
+  });
+
+  it('tekrarlanmayan saatte metin değişmez', () => {
+    const en = createFormatter({ language: 'en', timeZone: 'Europe/London', currency: null });
+    expect(en.documentDateTime('2026-10-25T03:30:00+00:00')).toBe(
+      'Sunday, 25 October 2026 at 03:30',
+    );
+    // Mart'ta atlanan saat tekrarlanmaz. Bu yüzden kısaltma eklenmez.
+    expect(en.documentDateTime('2026-03-29T02:30:00+01:00')).toBe('Sunday, 29 March 2026 at 02:30');
+  });
+});
+
+describe('saat dilimi yazmayan değer kısaltma almaz (AJA-2912)', () => {
+  const en = createFormatter({ language: 'en', timeZone: 'Europe/London', currency: null });
+  const first = '2026-10-25T01:30:00+01:00';
+  const second = '2026-10-25T01:30:00Z';
+
+  it('saat dilimi yazmayan değer tekrarlanan saatte kısaltmasız yazılır', () => {
+    // Bu değer Londra'da iki ayrı anı gösterebilir. Ekran hangi an olduğunu bilemez.
+    expect(en.documentDateTime('2026-10-25 01:30:00')).toBe('Sunday, 25 October 2026 at 01:30');
+    expect(en.documentTime('2026-10-25 01:30:00')).toBe('01:30');
+  });
+
+  it('saat farkı yazan değer kısaltma alır', () => {
+    expect(en.documentDateTime(first)).toBe('Sunday, 25 October 2026 at 01:30 BST');
+    expect(en.documentDateTime(second)).toBe('Sunday, 25 October 2026 at 01:30 GMT');
+    expect(en.documentTime(first)).toBe('01:30 BST');
+    expect(en.documentTime(second)).toBe('01:30 GMT');
+  });
+
+  it('time() tekrarlanan saatte iki anı ayırır', () => {
+    expect(en.time(new Date(first))).toBe('01:30 BST');
+    expect(en.time(new Date(second))).toBe('01:30 GMT');
+  });
+
+  it('time() tekrarlanmayan saatte eski metni yazar', () => {
+    expect(en.time(new Date('2026-10-25T03:30:00Z'))).toBe('03:30');
+    // 02:00 GMT tekrarlanan saatin dışındadır.
+    expect(en.time(new Date('2026-10-25T02:00:00Z'))).toBe('02:00');
+    expect(en.dateTime(new Date('2026-10-25T02:00:00Z'))).toBe('Sunday, 25 October 2026 at 02:00');
+    // Mart'ta atlanan saat tekrarlanmaz.
+    expect(en.time(new Date('2026-03-29T02:30:00+01:00'))).toBe('02:30');
+    expect(en.documentTime('2026-03-29T02:30:00+01:00')).toBe('02:30');
+    expect(en.documentDateTime('2026-03-29 02:30:00')).toBe('Sunday, 29 March 2026 at 02:30');
+  });
+
+  it('okunamayan değer için saat yazılmaz', () => {
+    expect(en.documentTime('yarın')).toBeUndefined();
+  });
+
+  it('saat farkı biçimleyicisi aynı saat dilimi için yalnız bir kez kurulur', () => {
+    // Bu saat dilimini başka test kullanmaz. Sayım bu yüzden sıfırdan başlar.
+    const zone = 'Pacific/Auckland';
+    const original = Intl.DateTimeFormat;
+    let built = 0;
+    const spy = vi.spyOn(Intl, 'DateTimeFormat').mockImplementation(function (
+      locales?: Intl.LocalesArgument,
+      options?: Intl.DateTimeFormatOptions,
+    ) {
+      if (options?.hourCycle === 'h23' && options.timeZone === zone) built += 1;
+      return new original(locales, options);
+    } as typeof Intl.DateTimeFormat);
+    try {
+      const nz = createFormatter({ language: 'en', timeZone: zone, currency: null });
+      nz.dateTime(new Date('2026-11-27T06:05:00Z'));
+      nz.time(new Date('2026-11-27T07:05:00Z'));
+      nz.documentDateTime('2026-11-27 09:05:00');
+      createFormatter({ language: 'tr', timeZone: zone, currency: null }).documentDateTime(
+        '2026-11-28 09:05:00',
+      );
+    } finally {
+      spy.mockRestore();
+    }
+    expect(built).toBe(1);
   });
 });
 
@@ -105,13 +197,13 @@ describe('bozuk açılış verisi biçimleri düşürmez (IC-13)', () => {
     const browser = createFormatter({ language: 'en', timeZone: null, currency: null });
     expect(broken.timeZone).toBeUndefined();
     expect(broken.time(instant)).toBe(browser.time(instant));
-    expect(broken.frappeDateTime('2026-11-27 09:05:00')).toBe(
-      browser.frappeDateTime('2026-11-27 09:05:00'),
+    expect(broken.documentDateTime('2026-11-27 09:05:00')).toBe(
+      browser.documentDateTime('2026-11-27 09:05:00'),
     );
   });
 
   it('geçersiz saat dilimiyle Frappe değeri tarayıcının saatiyle okunur', () => {
-    expect(parseFrappeDatetime('2026-11-27 09:05:00', 'Mars/Base')).toEqual(
+    expect(parseDocumentDatetime('2026-11-27 09:05:00', 'Mars/Base')).toEqual(
       new Date(2026, 10, 27, 9, 5, 0),
     );
   });

@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import {
   SAMPLE_CSRF_TOKEN,
-  SAMPLE_KEYCLOAK_URL,
+  SAMPLE_IDP_URL,
   SAMPLE_PRESS_URL,
   sampleInstallations,
   sampleLeaves,
@@ -14,7 +14,7 @@ import { mockServer } from '@/mocks/node';
 import { createApiClient } from './client';
 import type { ApiConfig } from './config';
 import { createCsrfStore } from './csrf';
-import { pressAccountDeletionUrl, readPressConfig } from './press';
+import { pressAccountDeletionUrl, readSiteManagerConfig } from './press';
 
 const SITE = 'https://kiraci.example.test';
 
@@ -23,8 +23,8 @@ const config: ApiConfig = {
   credentials: 'same-origin',
   timeoutMs: 1_000,
   modelTimeoutMs: 2_000,
-  keycloakUrl: SAMPLE_KEYCLOAK_URL,
-  keycloakRealm: 'platform',
+  idpUrl: SAMPLE_IDP_URL,
+  idpRealm: 'platform',
   aiRoute: 'ornek-rota',
   csrfMetaName: 'csrf-token',
 };
@@ -45,7 +45,7 @@ beforeAll(() => {
   });
 });
 afterEach(() => {
-  // Panel Press ucunu hiçbir testte çağırmaz. Press'e yalnız tam sayfa yönlendirme yapılır.
+  // The panel calls no Press endpoint in any test. Press is reached only through a full-page redirect.
   expect(requests.filter((item) => item.url.origin === SAMPLE_PRESS_URL)).toEqual([]);
   mockServer.resetHandlers();
   resetMockState();
@@ -95,7 +95,7 @@ describe('HRMS izin başvuruları', () => {
 
   it('sahte sunucu yalnız izin başvurusu kayıtlarını karşılar', async () => {
     const response = await fetch(`${SITE}/api/resource/Customer`).catch(() => undefined);
-    // Başka kayıt türü için sahte uç yoktur. İstek işlenmez ve 403 almaz.
+    // There is no mock endpoint for another DocType. The request is not handled and does not get 403.
     expect(response?.status).not.toBe(403);
   });
 
@@ -379,12 +379,12 @@ describe('cihaz kurulumları (oturumlar)', () => {
 
 describe('Press hesap silme sayfası', () => {
   it('Press ayarı yoksa adres yoktur', () => {
-    expect(readPressConfig({})).toBeUndefined();
+    expect(readSiteManagerConfig({})).toBeUndefined();
   });
 
   it('adres Press kökü ve /account-deletion yoludur', () => {
-    const pressConfig = readPressConfig({ VITE_PRESS_URL: `${SAMPLE_PRESS_URL}/` });
-    expect(pressConfig).toEqual({ pressUrl: SAMPLE_PRESS_URL });
+    const pressConfig = readSiteManagerConfig({ VITE_SITE_MANAGER_URL: `${SAMPLE_PRESS_URL}/` });
+    expect(pressConfig).toEqual({ siteManagerUrl: SAMPLE_PRESS_URL });
     if (!pressConfig) return;
     expect(pressAccountDeletionUrl(pressConfig)).toBe(`${SAMPLE_PRESS_URL}/account-deletion`);
   });
@@ -397,21 +397,25 @@ describe('Press hesap silme sayfası', () => {
     ['adres olmayan değer', 'press'],
     ['başka protokol', 'javascript:alert(1)'],
   ])('%s kabul edilmez', (_label, value) => {
-    expect(() => readPressConfig({ VITE_PRESS_URL: value })).toThrow(/VITE_PRESS_URL/);
+    expect(() => readSiteManagerConfig({ VITE_SITE_MANAGER_URL: value })).toThrow(
+      /VITE_SITE_MANAGER_URL/,
+    );
   });
 
   it('yerel geliştirmede HTTP localhost kabul edilir', () => {
-    expect(readPressConfig({ VITE_PRESS_URL: 'http://localhost:8001', DEV: true })).toEqual({
-      pressUrl: 'http://localhost:8001',
+    expect(
+      readSiteManagerConfig({ VITE_SITE_MANAGER_URL: 'http://localhost:8001', DEV: true }),
+    ).toEqual({
+      siteManagerUrl: 'http://localhost:8001',
     });
   });
 
   it('üretimde HTTP localhost kabul edilmez', () => {
-    expect(() => readPressConfig({ VITE_PRESS_URL: 'http://localhost:8001', DEV: false })).toThrow(
-      /VITE_PRESS_URL/,
-    );
-    expect(() => readPressConfig({ VITE_PRESS_URL: 'http://localhost:8001' })).toThrow(
-      /VITE_PRESS_URL/,
+    expect(() =>
+      readSiteManagerConfig({ VITE_SITE_MANAGER_URL: 'http://localhost:8001', DEV: false }),
+    ).toThrow(/VITE_SITE_MANAGER_URL/);
+    expect(() => readSiteManagerConfig({ VITE_SITE_MANAGER_URL: 'http://localhost:8001' })).toThrow(
+      /VITE_SITE_MANAGER_URL/,
     );
   });
 

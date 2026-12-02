@@ -2,28 +2,30 @@
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
 
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { computeBuildMetrics, readBuildSizes } from '../../scripts/size-budget.mjs';
 import { E2E_ENV } from '../../vite/e2e-env.ts';
-import { DEFAULT_KEYCLOAK_URL } from '../api/config';
+import { DEFAULT_IDP_URL } from '../api/config';
 
-/** Deneme sayfasının yalnız orada geçen metni. Üretim paketinde bulunmamalıdır. */
+/** Text that appears only on the demo page. It must not be in the production bundle. */
 const DEMO_PAGE_MARKER = 'Arayüz temeli hazır';
 
-/** MSW kitaplığının paketteki izleri: kayıt çağrısı, günlük öneki ve işçi dosya adı. */
+/** Traces of the MSW library in a bundle: registration call, log prefix and worker file name. */
 const MSW_MARKERS = ['setupWorker', '[MSW]', 'mockServiceWorker'];
 
-/** Deneme rotası: `/_demo/<iş>`. Önekin kendisi (`/_demo/`) yönlendiricide kalabilir. */
+/** Demo route: `/_demo/<work-item>`. The prefix itself (`/_demo/`) may remain in the router. */
 const DEMO_ROUTE = /\/_demo\/[\w-]+/;
 
-/** Deneme sayfalarının parça adları. Üretim çıktısında bu adlarla dosya bulunmamalıdır. */
+/** Chunk names of the demo pages. The production output must contain no files with these names. */
 const DEMO_CHUNK = /^(DemoPage|ControlsDemoPage)-/;
 
 /**
- * Örnek alan adları (`*.example.test`). Sahte sunucu ve e2e değerleri bunları kullanır.
- * Üretim paketine girmezler.
+ * Example domain names (`*.example.test`). The mock server and e2e values use them.
+ * They do not enter the production bundle.
  */
 const SAMPLE_HOST = /[\w.-]+\.example\.test/;
 
@@ -33,14 +35,16 @@ const DEV_ENV = {
 };
 
 /**
- * Tembel parçalar: kabuk (`App.tsx` içinde `import()`; parça adı `shell-` ya da `ShellApp-` olur),
- * yönlendirici ve ikon kitaplığı. Hiçbiri index.html'nin hemen yüklediği listede olamaz.
+ * Lazy chunks: the shell (`import()` in `App.tsx`; chunk name is `shell-` or `ShellApp-`),
+ * the router and the icon library. None of them may be in the list index.html loads immediately.
  */
 const LAZY_CHUNKS = [
   { name: 'kabuk', test: /^(shell|ShellApp)-/ },
   { name: 'yönlendirici', test: /^router-/ },
   { name: 'ikonlar', test: /^icons-/ },
   { name: 'Ant Design X', test: /^antd-x-/ },
+  // G-137 yardım paneli kulakçık ilk kez açılınca iner.
+  { name: 'yardım paneli', test: /^HelpPanel-/ },
 ];
 
 let outDir = '';
@@ -52,7 +56,7 @@ async function buildProduction(): Promise<string> {
   const savedSiteName = process.env.VITE_DEV_SITE_NAME;
   delete process.env.VITE_API_MOCKS;
   Object.assign(process.env, DEV_ENV);
-  // Vitest NODE_ENV değerini `test` yapar. Gerçek üretim derlemesi `production` kullanır.
+  // Vitest sets NODE_ENV to `test`. A real production build uses `production`.
   process.env.NODE_ENV = 'production';
   try {
     await build({
@@ -76,7 +80,7 @@ function assetFiles(dir: string, ext: string): string[] {
   return readdirSync(join(dir, 'assets')).filter((name) => name.endsWith(ext));
 }
 
-/** index.html'nin hemen yüklediği dosyalar: script ve modulepreload bağlantıları. */
+/** Files index.html loads immediately: script and modulepreload links. */
 function initialAssets(dir: string): string[] {
   const html = readFileSync(join(dir, 'index.html'), 'utf8');
   const refs = [...html.matchAll(/(?:src|href)="(?:\/panel)?\/?(assets\/[^"]+)"/g)].map(
@@ -119,8 +123,8 @@ describe('üretim derlemesi (vite build)', () => {
   });
 
   it('e2e kipinin Keycloak kökü üretim varsayılanıyla aynıdır', () => {
-    // e2e kipi AtonotA Login adresini kullanır. Tarayıcı testleri bu alana giden isteği keser.
-    expect(E2E_ENV.VITE_KEYCLOAK_URL).toBe(DEFAULT_KEYCLOAK_URL);
+    // e2e mode uses the AtonotA Login URL. Browser tests intercept requests to this domain.
+    expect(E2E_ENV.VITE_IDP_URL).toBe(DEFAULT_IDP_URL);
   });
 
   it('örnek alan adlarını içermez', () => {
@@ -138,7 +142,7 @@ describe('üretim derlemesi (vite build)', () => {
       const text = readFileSync(join(outDir, 'assets', name), 'utf8');
       expect(text.includes(DEMO_PAGE_MARKER), `${name}: deneme sayfası metni`).toBe(false);
       expect(text.match(DEMO_ROUTE)?.[0], `${name}: deneme rotası`).toBeUndefined();
-      // MSW kitaplığı da pakete girmez: işçi kaydı, kitaplık günlük öneki ve işçi dosya adı yoktur.
+      // The MSW library does not enter the bundle either: no worker registration, library log prefix or worker file name.
       for (const marker of MSW_MARKERS) {
         expect(text.includes(marker), `${name}: sahte sunucu izi "${marker}"`).toBe(false);
       }
@@ -151,7 +155,7 @@ describe('üretim derlemesi (vite build)', () => {
   });
 
   it('koleksiyon ve kayıt kaynağı zinciri ilk yükte değildir (orkestratör eki: ilk yük paketi)', () => {
-    // Bu metinler yalnız koleksiyon modelinde ve kayıt bağdaştırıcısında geçer.
+    // These strings appear only in the collection model and the record adapter.
     const markers = ['Kayıt tanımı desteklenmiyor.', 'Alan adı yineleniyor.', 'RecordApiError'];
     for (const name of initialAssets(outDir).filter((file) => file.endsWith('.js'))) {
       const text = readFileSync(join(outDir, name), 'utf8');
@@ -166,7 +170,7 @@ describe('üretim derlemesi (vite build)', () => {
     const initial = initialAssets(outDir).filter((p) => p.endsWith('.js'));
     expect(initial.length).toBeGreaterThan(0);
     const lazy = js.filter((name) => !initial.includes(`assets/${name}`));
-    // En az üç tembel parça: kabuk, yönlendirici ve ikonlar (kabuk oturum kurulunca iner).
+    // At least three lazy chunks: shell, router and icons (the shell is fetched once the session is set up).
     expect(lazy.length, lazy.join(', ')).toBeGreaterThanOrEqual(3);
     for (const chunk of LAZY_CHUNKS) {
       expect(
@@ -178,10 +182,80 @@ describe('üretim derlemesi (vite build)', () => {
         `${chunk.name} parçası ilk yükte değildir`,
       ).toBe(false);
     }
-    // antd bileşenleri kullanım yerine göre bölünür. React ayrı kalır.
+    // antd components are split by where they are used. React stays separate.
     expect(js.some((name) => name.startsWith('react-'))).toBe(true);
     const total = js.reduce((sum, name) => sum + statSync(join(outDir, 'assets', name)).size, 0);
     const initialBytes = initial.reduce((sum, p) => sum + statSync(join(outDir, p)).size, 0);
     expect(initialBytes).toBeLessThan(total);
+  });
+
+  it('giriş ekranı tablo kodunu indirmez (antd-initial parçası yalnız giriş modüllerini taşır)', () => {
+    // rc-table iç kancasının adı küçültmeden sonra da kalır. Tablo yalnız tembel sayfalarda gerekir.
+    for (const name of initialAssets(outDir).filter((file) => file.endsWith('.js'))) {
+      const text = readFileSync(join(outDir, name), 'utf8');
+      expect(text.includes('rc-table-internal-hook'), `${name}: ilk yükte tablo kodu`).toBe(false);
+    }
+    // Giriş ekranının antd modülleri kendi grubundadır (iki parça). Bkz. vite.config.ts `antd-initial`.
+    expect(initialAssets(outDir).some((p) => /^assets\/antd-initial-/.test(p))).toBe(true);
+  });
+
+  it('initial JS chunks do not import each other in a cycle (AJA-3891)', () => {
+    // A cycle between chunks runs one chunk before the other is ready. The page then stays blank
+    // with "E is not a function". The browser gate (npm run perf:budget) opens the page as well.
+    // Scope: the chunks index.html loads. Lazy chunks are not checked here.
+    const names = initialAssets(outDir)
+      .filter((file) => file.endsWith('.js'))
+      .map((file) => file.replace(/^assets\//, ''));
+    const imports = new Map<string, string[]>();
+    for (const name of names) {
+      const text = readFileSync(join(outDir, 'assets', name), 'utf8');
+      const refs = [...text.matchAll(/(?:from|import)\s*["'`]\.\/([^"'`]+\.js)["'`]/g)].map(
+        (m) => m[1]!,
+      );
+      imports.set(
+        name,
+        [...new Set(refs)].filter((ref) => names.includes(ref)),
+      );
+    }
+    const cycles: string[] = [];
+    const done = new Set<string>();
+    const walk = (name: string, trail: string[]): void => {
+      if (trail.includes(name)) {
+        cycles.push([...trail.slice(trail.indexOf(name)), name].join(' -> '));
+        return;
+      }
+      if (done.has(name)) return;
+      for (const next of imports.get(name) ?? []) walk(next, [...trail, name]);
+      done.add(name);
+    };
+    for (const name of names) walk(name, []);
+    expect(cycles).toEqual([]);
+  });
+
+  it('the complete production build stays within both gzip totals', () => {
+    const { limits } = JSON.parse(
+      readFileSync(join(process.cwd(), 'scripts', 'size-budget.json'), 'utf8'),
+    );
+    const manifest = JSON.parse(readFileSync(join(outDir, '.vite', 'manifest.json'), 'utf8'));
+    const { total } = computeBuildMetrics(manifest, readBuildSizes(outDir));
+    expect
+      .soft(total.js.gzipBytes, 'Total JS gzip bytes')
+      .toBeLessThanOrEqual(limits.totalJsGzipBytes);
+    expect
+      .soft(total.all.gzipBytes, 'Total gzip bytes')
+      .toBeLessThanOrEqual(limits.totalAllGzipBytes);
+  });
+
+  it('every JS chunk stays within the single-chunk size limit (scripts/size-budget.json)', () => {
+    // The size gate (npm run perf:budget) measures gzip level 9. The antd-initial group must split
+    // into pieces under the limit. Only the system architect raises the limit.
+    const budget = JSON.parse(
+      readFileSync(join(process.cwd(), 'scripts', 'size-budget.json'), 'utf8'),
+    ) as { limits: { singleJsGzipBytes: number } };
+    const limit = budget.limits.singleJsGzipBytes;
+    for (const name of readdirSync(join(outDir, 'assets')).filter((f) => f.endsWith('.js'))) {
+      const gzip = gzipSync(readFileSync(join(outDir, 'assets', name)), { level: 9 }).length;
+      expect(gzip, `${name}: ${gzip} B gzip, limit ${limit} B`).toBeLessThanOrEqual(limit);
+    }
   });
 });

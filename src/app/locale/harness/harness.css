@@ -1,0 +1,36 @@
+/* Pseudo locale harness. Values come from design tokens. Directions use logical properties (IC-14). */
+.pseudo-harness {
+  display: grid;
+  gap: var(--space-sm);
+  padding-block: var(--space-sm);
+  padding-inline: var(--space-sm);
+}
+
+.pseudo-harness h1,
+.pseudo-harness p {
+  margin: 0;
+}
+
+.pseudo-harness__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.pseudo-harness input {
+  inline-size: 100%;
+  box-sizing: border-box;
+}
+
+.pseudo-harness table {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+
+.pseudo-harness th,
+.pseudo-harness td {
+  text-align: start;
+  vertical-align: top;
+  padding-block: var(--space-sm);
+  padding-inline-end: var(--space-sm);
+}

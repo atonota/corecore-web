@@ -16,7 +16,7 @@ import { Root } from '../Root';
 import { createFormatter } from './format';
 import { useFormat } from './index';
 
-/** Saat 06.05 UTC. İstanbul'da 09.05, New York'ta 01.05 olur. */
+/** 06:05 UTC. That is 09:05 in Istanbul and 01:05 in New York. */
 const INSTANT = new Date('2026-11-27T06:05:00Z');
 
 function FormatProbe() {
@@ -59,7 +59,7 @@ describe('useFormat: biçim dil bağlamından gelir', () => {
 
   it.each([
     ['boşsa', ''],
-    ['desteklenmiyorsa', 'de'],
+    ['desteklenmiyorsa', 'fr'],
   ])('dil %s biçim yedek dil en-GB ile yapılır', (_case, raw) => {
     render(
       <AppProviders
@@ -96,6 +96,14 @@ describe('useFormat: biçim dil bağlamından gelir', () => {
 
 describe('ekran biçimleri kullanıcının dilini kullanır', () => {
   const en = createFormatter({ language: 'en', timeZone: 'Europe/Istanbul', currency: 'TRY' });
+
+  it('ana sayfa saat dilimi yazmayan değere kısaltma eklemez (AJA-2912)', () => {
+    const london = createFormatter({ language: 'en', timeZone: 'Europe/London', currency: null });
+    expect(formatMoment('2026-10-25 01:30:00', london)).toContain('01:30');
+    expect(formatMoment('2026-10-25 01:30:00', london)).not.toMatch(/GMT|BST/);
+    expect(formatMoment('2026-10-25T01:30:00+01:00', london)).toContain('01:30 BST');
+    expect(formatMoment('2026-10-25T01:30:00Z', london)).toContain('01:30 GMT');
+  });
 
   it('ana sayfanın tarihi ve saati İngilizce biçimde yazılır', () => {
     expect(formatMoment('2026-11-27 09:05:00', en)).toContain('Friday, 27 November 2026');

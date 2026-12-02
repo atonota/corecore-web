@@ -1,21 +1,21 @@
 /*
- * Uygulama kabuğu stilleri.
- * Bütün değerler `--shell-*` değişkenlerinden gelir. Kaynaklı değişkenler
- * `tokens.ts` ve antd tema tokenlarından üretilir. Kaynakta karşılığı olmayan
- * değerler aşağıdaki adlı değer bölümündedir. Bölüm dışında sabit renk,
- * ölçü ya da süre yazılmaz. `shellCss.node.test.ts` bunu denetler.
+ * Application shell styles.
+ * All values come from `--shell-*` variables. Source-backed variables are
+ * generated from `tokens.ts` and antd theme tokens. Values with no source
+ * counterpart live in the named-values section below. Outside that section no
+ * hard-coded colour, size or duration is written. `shellCss.node.test.ts` checks this.
  */
 
 /* @adli-degerler:basla */
 /*
- * Adlı değerler. Kaynak dosyada karşılığı olmayan ölçü ve süreler buradadır.
- * Kaynakta karşılığı olan değerler `tokens.ts` ile gelir. Örnek: satır kutusu.
- * GEÇİCİ: `foundation` boşluk ve hareket tokenlarını `src/design/` içine
- * koyunca bu değerler oraya taşınır ve bu bölüm silinir.
+ * Named values. Sizes and durations with no counterpart in the source file live here.
+ * Values with a source counterpart come via `tokens.ts`. Example: line box.
+ * TEMPORARY: once `foundation` puts spacing and motion tokens under `src/design/`,
+ * these values move there and this section is deleted.
  */
 .shell,
 .shell-dd {
-  /* Boşluk ölçeği. Değerler kaynak örnek sayfadaki (engine) boşluklardır. */
+  /* Spacing scale. Values are the spacings on the source sample page (engine). */
   --shell-space-2xs: 2px;
   --shell-space-xs: 4px;
   --shell-space-sm: 6px;
@@ -28,7 +28,7 @@
   --shell-gutter: var(--shell-space-xl);
   --shell-pad: var(--shell-space-lg);
 
-  /* Çizgi ve işaret ölçüleri. */
+  /* Line and marker sizes. */
   --shell-hairline: 1px;
   --shell-focus-line: 2px;
   --shell-focus-offset: 3px;
@@ -43,7 +43,7 @@
   --shell-hit: 48px;
   --shell-z-topbar: 10;
 
-  /* Yerleşim eşikleri. İçerik okunur kalsın diye seçildi. */
+  /* Layout thresholds. Chosen so content stays readable. */
   --shell-drawer-gap: 32px;
   --shell-hd-main-basis: 240px;
   --shell-err-basis: 160px;
@@ -54,19 +54,19 @@
   --shell-kb-col: 240px;
   --shell-stat-min: 200px;
   --shell-form-max: 560px;
-  /* Yatay telefonda sol çubuğun en küçük genişliği. Kaynak: onaylı taslak, `--rail-w`. */
+  /* Minimum width of the left bar on a landscape phone. Source: approved draft, `--rail-w`. */
   --shell-bar-rail-w: 5.5rem;
-  /* Yardımcı panelin geniş ekran genişliği. Onaylı taslakta 26rem'dir. */
-  --shell-assist-w: 416px;
-  /* "Örnek veri" notunun görünen yüksekliği. Kabuk ölçer ve satır içi yazar. Not yoksa 0'dır. */
+  /* Visible height of the sample data note. The shell measures it and writes it inline. 0 without a note. */
   --shell-note-h: 0px;
   --shell-zero: 0px;
-  /* Ana sayfa: özet sayı kutusunun en dar hâli (taslak: 10rem). */
+  /* Home page: narrowest width of the summary number box (draft: 10rem). */
   --shell-home-kpi-min: 160px;
+  /* G-137 yardım kulakçığının genişliği. Dikey yazı ve ikon bu genişliğe sığar. */
+  --shell-help-tab-w: 32px;
 
-  /* Hareket. Süre ve eğriler merkezi tokenlardır (src/design/motion.ts). Değerler kaynak örnek
-     sayfanın `.glide`, iskelet ve dönme kurallarından gelir. Solma eğrisi genel S eğrisidir;
-     kaynaktaki anahtar sözcük eğrisi merkezi eğriyle değiştirildi. */
+  /* Motion. Durations and easings are central tokens (src/design/motion.ts). Values come from the
+     source sample page's `.glide`, skeleton and spin rules. The fade easing is the general S curve;
+     the source's keyword easing was replaced with the central easing. */
   --shell-glide-dur: var(--motion-duration-glide);
   --shell-glide-ease: var(--motion-easing-standard);
   --shell-glide-fade-dur: var(--motion-duration-glide-fade);
@@ -134,8 +134,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------- Odak göstergesi: çevrelemeyen alt çizgi ---------- */
-/* Çizgi kutu kenarına değmez. Bu yüzden kavisli kenar oluşmaz. */
+/* ---------- Focus indicator: non-enclosing underline ---------- */
+/* The line does not touch the box edge, so no curved edge appears. */
 .shell
   :is(
     .shell-item,
@@ -144,7 +144,9 @@
     .shell-iconbtn,
     .shell-fly-ai,
     .shell-kb-card,
-    .shell-bar-item
+    .shell-bar-item,
+    .shell-help-tab,
+    .shell-help-page
   ) {
   outline: none;
 }
@@ -155,7 +157,9 @@
 .shell-iconbtn::after,
 .shell-fly-ai::after,
 .shell-kb-card::after,
-.shell-bar-item::after {
+.shell-bar-item::after,
+.shell-help-tab::after,
+.shell-help-page::after {
   content: '';
   position: absolute;
   left: var(--shell-item-px);
@@ -173,17 +177,19 @@ html[data-focus-mode='keyboard'] .shell-tg:focus-visible::after,
 html[data-focus-mode='keyboard'] .shell-iconbtn:focus-visible::after,
 html[data-focus-mode='keyboard'] .shell-fly-ai:focus-visible::after,
 html[data-focus-mode='keyboard'] .shell-kb-card:focus-visible::after,
-html[data-focus-mode='keyboard'] .shell-bar-item:focus-visible::after {
+html[data-focus-mode='keyboard'] .shell-bar-item:focus-visible::after,
+html[data-focus-mode='keyboard'] .shell-help-tab:focus-visible::after,
+html[data-focus-mode='keyboard'] .shell-help-page:focus-visible::after {
   opacity: 1;
 }
 
-/* Alt çubuğun tek göstergesi alt çizgidir. Genel odak gölgesi ikinci gösterge olmaz. */
+/* The bottom bar's only indicator is the underline. The general focus shadow does not become a second indicator. */
 html[data-focus-mode='keyboard'] .shell-bar-item:focus-visible {
   box-shadow: none;
 }
 
-/* Panel düğmelerinin tek göstergesi ortak alt kenar çizgisidir (iç gölge).
-   Kabuğun ikinci alt çizgisi bu düğmelerde açılmaz. */
+/* The panel buttons' only indicator is the shared bottom edge line (inset shadow).
+   The shell's second underline is not enabled on these buttons. */
 html[data-focus-mode='keyboard']
   :is(.shell-assist-btn, .shell-assist .shell-iconbtn):focus-visible::after {
   opacity: 0;
@@ -196,7 +202,9 @@ html[data-focus-mode='keyboard']
   html[data-focus-mode='keyboard'] .shell-iconbtn:focus-visible,
   html[data-focus-mode='keyboard'] .shell-fly-ai:focus-visible,
   html[data-focus-mode='keyboard'] .shell-kb-card:focus-visible,
-  html[data-focus-mode='keyboard'] .shell-bar-item:focus-visible {
+  html[data-focus-mode='keyboard'] .shell-bar-item:focus-visible,
+  html[data-focus-mode='keyboard'] .shell-help-tab:focus-visible,
+  html[data-focus-mode='keyboard'] .shell-help-page:focus-visible {
     outline: var(--shell-focus-line) solid CanvasText;
   }
   .shell-item::after,
@@ -205,12 +213,14 @@ html[data-focus-mode='keyboard']
   .shell-iconbtn::after,
   .shell-fly-ai::after,
   .shell-kb-card::after,
-  .shell-bar-item::after {
+  .shell-bar-item::after,
+  .shell-help-tab::after,
+  .shell-help-page::after {
     display: none;
   }
 }
 
-/* ---------- Yerleşim: geniş ekran ---------- */
+/* ---------- Layout: wide screen ---------- */
 .shell[data-layout='wide'] {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -224,10 +234,6 @@ html[data-focus-mode='keyboard']
   min-height: 0;
   width: var(--shell-sb-w);
   transition: width var(--shell-rail-dur) var(--shell-ease);
-}
-
-.shell[data-layout='wide'][data-variant='rail'] .shell-aside {
-  width: var(--shell-sb-w-rail);
 }
 
 .shell[data-layout='wide'] .shell-main {
@@ -262,9 +268,10 @@ html[data-focus-mode='keyboard']
   overflow: auto;
 }
 
-/* ---------- Yardımcı panel ---------- */
-/* Geniş ekranda panel sağdaki ızgara sütunudur. Sayfa içeriği daralır, örtülmez. */
-.shell[data-layout='wide'][data-assist='open'] {
+/* ---------- Assist panel ---------- */
+/* On wide screens the panel is the right-hand grid column. Page content narrows and is not covered.
+   This happens only when the page keeps a readable column beside the panel (`assistDockMinWidth`). */
+.shell[data-layout='wide'][data-assist='open'][data-assist-mode='dock'] {
   grid-template-columns: auto minmax(0, 1fr) var(--shell-assist-w);
 }
 
@@ -283,6 +290,28 @@ html[data-focus-mode='keyboard']
 .shell[data-layout='wide'] .shell-assist {
   height: 100%;
   overflow: auto;
+}
+
+/* Tablet (AJA-4341): the panel does not fit beside a readable page. It opens on top of the page
+   from the right, below the sample data note. The page keeps its width and takes no input. */
+.shell[data-layout='wide'] .shell-assist[data-mode='overlay'] {
+  position: fixed;
+  inset: var(--shell-note-h) 0 0 auto;
+  z-index: var(--shell-z-raised);
+  width: min(var(--shell-assist-w), 100%);
+  height: auto;
+  overscroll-behavior: contain;
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-inline-end: env(safe-area-inset-right);
+  box-shadow: var(--shell-shadow);
+  translate: 0 0;
+  transition: translate var(--shell-rail-dur) var(--shell-ease);
+}
+
+@starting-style {
+  .shell[data-layout='wide'] .shell-assist[data-mode='overlay']:not([hidden]) {
+    translate: 100% 0;
+  }
 }
 
 .shell-assist-head {
@@ -304,9 +333,211 @@ html[data-focus-mode='keyboard']
   overflow-wrap: break-word;
 }
 
-/* Telefonda panel alttan açılır. Panel "Örnek veri" notunun altından ekranın altına uzanır.
-   `--shell-note-h` notun görünen yüksekliğidir. Kabuk ölçer.
-   Kapanış hareketi bitince panel gizlenir. */
+/* ---------- Assist panel: sample flow of the six steps (AJA-4330) ---------- */
+/* Source: approved draft AJA-880. No progress, no timer, no live state. Values are tokens. */
+.shell-assist-sample-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--shell-space-md);
+  margin: 0 0 var(--shell-space-xl);
+  color: var(--shell-tx2);
+  font-size: var(--shell-fs);
+}
+
+.shell-assist-sample-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--shell-space-2xs) var(--shell-space-md);
+  border-radius: var(--shell-radius);
+  background: var(--color-draft-bg);
+  color: var(--color-draft-text);
+  font-weight: var(--shell-hd-title-fw);
+}
+
+.shell-assist-steps {
+  display: grid;
+  gap: var(--shell-space-2xl);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: assist-step;
+}
+
+.shell-assist-step {
+  position: relative;
+  display: grid;
+  gap: var(--shell-space-md);
+  padding-inline-start: calc(var(--shell-avatar) + var(--shell-space-lg));
+  counter-increment: assist-step;
+}
+
+.shell-assist-step::before {
+  content: counter(assist-step);
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--shell-avatar);
+  height: var(--shell-avatar);
+  border-radius: 50%;
+  background: var(--color-tint);
+  color: var(--color-ink);
+  font-weight: var(--shell-hd-title-fw);
+}
+
+.shell-assist-step > * {
+  min-width: 0;
+  margin: 0;
+}
+
+.shell-assist-step h3 {
+  font-size: var(--shell-fs-md);
+  font-weight: var(--shell-hd-title-fw);
+  line-height: var(--shell-avatar);
+}
+
+.shell-assist-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--shell-space-md);
+}
+
+.shell-assist-modes-label {
+  flex: 1 0 100%;
+  color: var(--shell-tx2);
+}
+
+.shell-assist-mode {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--shell-hit);
+  padding: 0 var(--shell-space-lg);
+  border-radius: var(--shell-radius);
+  background: var(--shell-bg-e);
+  color: var(--shell-tx);
+  cursor: pointer;
+}
+
+.shell-assist-mode:hover {
+  background: var(--shell-ghost);
+}
+
+.shell-assist-mode:has(input:checked) {
+  background: var(--color-tint);
+  color: var(--color-ink);
+  font-weight: var(--shell-hd-title-fw);
+}
+
+/* Keyboard focus: one inset line on the bottom edge. The corners it touches lose their radius. */
+html[data-focus-mode='keyboard'] .shell-assist-mode:has(input:focus-visible) {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+  box-shadow: inset 0 calc(var(--focus-indicator-size) * -1) 0 0 var(--focus-indicator-color);
+}
+
+@media (forced-colors: active) {
+  html[data-focus-mode='keyboard'] .shell-assist-mode:has(input:focus-visible) {
+    outline: var(--shell-focus-line) solid CanvasText;
+    box-shadow: none;
+  }
+}
+
+.shell-assist-msg {
+  padding: var(--shell-space-lg);
+  border-radius: var(--shell-radius);
+  background: var(--shell-bg-c);
+}
+
+.shell-assist-events {
+  display: grid;
+  gap: var(--shell-space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shell-assist-events li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--shell-space-md);
+}
+
+.shell-assist-events svg {
+  flex: none;
+  color: var(--shell-ok);
+  font-size: var(--shell-item-icon);
+}
+
+.shell-assist-events code,
+.shell-assist-review code {
+  font-family: var(--shell-mono);
+}
+
+.shell-assist-review {
+  display: grid;
+  gap: var(--shell-space-lg);
+  padding: var(--shell-space-lg);
+  border-radius: var(--shell-radius);
+  background: var(--shell-bg-c);
+}
+
+.shell-assist-review p,
+.shell-assist-review dl,
+.shell-assist-review dd {
+  margin: 0;
+}
+
+.shell-assist-review dl {
+  display: grid;
+  gap: var(--shell-space-md);
+}
+
+.shell-assist-review dt {
+  color: var(--shell-tx2);
+}
+
+.shell-assist-diff {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.shell-assist-diff :is(th, td) {
+  padding: var(--shell-space-sm) var(--shell-space-md);
+  border-bottom: var(--shell-hairline) solid var(--shell-bd);
+  text-align: start;
+  white-space: nowrap;
+}
+
+.shell-assist-diff thead th {
+  color: var(--shell-tx2);
+  font-weight: var(--shell-item-fw);
+}
+
+.shell-assist-source {
+  display: flex;
+  align-items: baseline;
+  gap: var(--shell-space-md);
+  color: var(--shell-tx2);
+}
+
+.shell-assist-source svg {
+  flex: none;
+  font-size: var(--shell-item-icon);
+}
+
+.shell-assist-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--shell-space-md);
+}
+
+/* On phones the panel opens from the bottom. It spans from below the sample data note to the bottom of the screen.
+   `--shell-note-h` is the note's visible height. The shell measures it.
+   The panel is hidden once the closing animation ends. */
 .shell[data-layout='compact'] .shell-assist {
   position: fixed;
   inset: var(--shell-note-h) 0 0 0;
@@ -330,8 +561,9 @@ html[data-focus-mode='keyboard']
     visibility var(--shell-instant);
 }
 
-/* Telefonda düğme ilk satırda kalır. Kimlik alanları ikinci satıra iner. */
-.shell[data-layout='compact'] .shell-assist-btn {
+/* On phones the buttons stay on the first row. Identity fields move to the second row. */
+.shell[data-layout='compact'] .shell-assist-btn,
+.shell[data-layout='compact'] .shell-theme-btn {
   order: 1;
 }
 
@@ -339,7 +571,7 @@ html[data-focus-mode='keyboard']
   order: 2;
 }
 
-/* ---------- Yerleşim: telefon kabuğu ---------- */
+/* ---------- Layout: phone shell ---------- */
 .shell-identity {
   grid-column: 1 / -1;
   display: flex;
@@ -435,7 +667,7 @@ html:has(.shell[data-layout='compact']) {
   display: flex;
   align-items: center;
   gap: var(--shell-space-md);
-  /* Yükseklik kaydırma payıyla aynı tokendır: orta buton ve iki küçük boşluk. */
+  /* Height uses the same token as the scroll offset: middle button plus two small gaps. */
   min-height: var(--topbar-height);
   padding: var(--shell-space-xs) var(--shell-gutter);
   padding-left: max(var(--shell-gutter), env(safe-area-inset-left));
@@ -526,10 +758,10 @@ html:has(.shell[data-layout='compact']) {
   z-index: 1;
 }
 
-/* ---------- Telefon alt çubuğu ---------- */
-/* Dikey telefonda çubuk ekranın altındadır. Yatay telefonda sol kenara geçer.
-   Çubuğun gerçek boyu `--shell-bar-block` ve `--shell-bar-inline` ile ölçülür.
-   Böylece büyütülmüş yazıda da içerik çubuğun altında kalmaz. */
+/* ---------- Phone bottom bar ---------- */
+/* On a portrait phone the bar is at the bottom of the screen. On a landscape phone it moves to the left edge.
+   The bar's real size is measured into `--shell-bar-block` and `--shell-bar-inline`.
+   So even with enlarged text, content does not end up under the bar. */
 .shell-bar {
   position: fixed;
   inset-inline: 0;
@@ -543,9 +775,9 @@ html:has(.shell[data-layout='compact']) {
   box-shadow: 0 calc(-1 * var(--shell-hairline)) 0 var(--shell-bd);
 }
 
-/* Sanal klavye açılınca çubuk yalnız dikey telefonda gizlenir. Kaynak: onaylı taslak,
-   `body.kbd-open .bottombar` kuralı dikey telefon bölümündedir. Yatay telefonda sol çubuk
-   yerinde kalır. Böylece kabuğun sol payı sıfırlanmaz ve sayfa sola kaymaz. */
+/* When the virtual keyboard opens, the bar hides only on a portrait phone. Source: approved draft,
+   the `body.kbd-open .bottombar` rule is in the portrait phone section. On a landscape phone the left bar
+   stays in place, so the shell's left offset is not reset and the page does not shift left. */
 @media not ((orientation: landscape) and (max-height: 499px)) {
   .shell-bar[data-keyboard='open'] {
     display: none;
@@ -657,20 +889,11 @@ html:has(.shell[data-layout='compact']) {
   padding-right: calc(var(--shell-hd-btn-h) + var(--shell-space-xs));
 }
 
-.shell-sb[data-variant='rail'] {
-  padding-inline: var(--shell-space-ml);
-}
-
 .shell-sb-top {
   display: flex;
   align-items: center;
   gap: var(--shell-space-xs);
   min-width: 0;
-}
-
-.shell-sb[data-variant='rail'] .shell-sb-top {
-  flex-direction: column;
-  gap: var(--shell-space-md);
 }
 
 .shell-sb-scroll {
@@ -683,11 +906,6 @@ html:has(.shell[data-layout='compact']) {
   padding-inline: var(--shell-pad);
   overflow: auto;
   overscroll-behavior: contain;
-}
-
-.shell-sb[data-variant='rail'] .shell-sb-scroll {
-  margin-inline: calc(-1 * var(--shell-space-ml));
-  padding-inline: var(--shell-space-ml);
 }
 
 .shell-sec {
@@ -741,7 +959,7 @@ html:has(.shell[data-layout='compact']) {
   color: var(--shell-tx);
 }
 
-/* S2: etkin öğe. Zemin primary %12 (koyu %16), primary ikon, 3 px gösterge. */
+/* S2: active item. Background primary 12% (dark 16%), primary icon, 3 px indicator. */
 .shell-item[aria-current='page'],
 .shell-item[data-active='true'] {
   background: color-mix(in srgb, var(--shell-pri) calc(var(--shell-tint) * 100%), transparent);
@@ -753,7 +971,7 @@ html:has(.shell[data-layout='compact']) {
   color: var(--shell-pri);
 }
 
-/* Gösterge sidebar'ın düz sol kenarına değer. Gösterge radiussuzdur. */
+/* The indicator touches the sidebar's straight left edge. The indicator has no radius. */
 .shell-sb > .shell-sb-scroll .shell-list > li > .shell-item[aria-current='page']::before,
 .shell-sb > .shell-sb-scroll .shell-list > li > .shell-item[data-active='true']::before {
   content: '';
@@ -763,11 +981,6 @@ html:has(.shell[data-layout='compact']) {
   left: calc(-1 * var(--shell-pad));
   width: var(--shell-indicator);
   background: var(--shell-pri);
-}
-
-.shell-sb[data-variant='rail'] .shell-list > li > .shell-item[aria-current='page']::before,
-.shell-sb[data-variant='rail'] .shell-list > li > .shell-item[data-active='true']::before {
-  left: calc(-1 * var(--shell-space-ml));
 }
 
 .shell-ic {
@@ -841,7 +1054,7 @@ html:has(.shell[data-layout='compact']) {
   transform: none;
 }
 
-/* Hover yoksa ok her zaman görünür. Hover bir eylemin tek yolu değildir. */
+/* Without hover the arrow is always visible. Hover is never the only way to an action. */
 @media (hover: none) {
   .shell-chev {
     opacity: 1;
@@ -849,41 +1062,11 @@ html:has(.shell[data-layout='compact']) {
   }
 }
 
-.shell[data-layout='compact'] .shell-item[data-open='true'] .shell-chev {
+.shell-item[data-open='true']:not([data-raised='true']) .shell-chev {
   transform: rotate(90deg);
 }
 
-/* Rail: yalnız ikonlar. Adlar erişilebilir ad olarak kalır. */
-.shell-sb[data-variant='rail'] .shell-list > li > .shell-item {
-  justify-content: center;
-  padding: 0;
-}
-
-.shell-sb[data-variant='rail']
-  .shell-list
-  > li
-  > .shell-item
-  :is(.shell-lb, .shell-lb2, .shell-badge, .shell-chev) {
-  display: none;
-}
-
-/* RT4: geniş görünüme dönünce etiketler süzülür. */
-.shell-sb[data-variant='solid'] :is(.shell-lb, .shell-lb2, .shell-ws-t, .shell-sec) {
-  animation: shell-label-in var(--shell-rail-dur) var(--shell-ease) both;
-}
-
-@keyframes shell-label-in {
-  from {
-    opacity: 0;
-    transform: translateX(calc(-1 * var(--shell-fly-shift)));
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-/* Ajan durum noktası */
+/* Agent status dot */
 .shell-st {
   position: absolute;
   right: calc(-1 * var(--shell-focus-offset));
@@ -927,7 +1110,7 @@ html:has(.shell[data-layout='compact']) {
   border: 0;
 }
 
-/* ---------- Çalışma alanı seçici ---------- */
+/* ---------- Workspace picker ---------- */
 .shell-ws {
   all: unset;
   position: relative;
@@ -949,16 +1132,9 @@ html:has(.shell[data-layout='compact']) {
   background: var(--shell-ghost);
 }
 
-/* Tek çalışma alanında seçici düğme değildir. Üzerine gelince zemin değişmez. */
+/* With a single workspace the picker is not a button. The background does not change on hover. */
 .shell-ws[data-static] {
   cursor: default;
-}
-
-.shell-sb[data-variant='rail'] .shell-ws {
-  flex: none;
-  justify-content: center;
-  width: 100%;
-  padding: 0;
 }
 
 .shell-logo {
@@ -998,7 +1174,7 @@ html:has(.shell[data-layout='compact']) {
   color: var(--shell-tx3);
 }
 
-/* Açıklamalı dropdown: satır 48 px, ikon kutusu 32 px. */
+/* Described dropdown: row 48 px, icon box 32 px. */
 .shell-dd-desc {
   display: flex;
   align-items: center;
@@ -1029,69 +1205,7 @@ html:has(.shell[data-layout='compact']) {
   font-size: var(--shell-fs-min);
 }
 
-/* ---------- Rail anahtarı (RT1–RT4) ---------- */
-.shell-tg {
-  all: unset;
-  position: relative;
-  box-sizing: border-box;
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: var(--shell-item-h);
-  height: var(--shell-item-h);
-  border-radius: var(--shell-radius);
-  color: var(--shell-tx2);
-  cursor: pointer;
-}
-
-.shell-tg::after {
-  left: var(--shell-space-md);
-  right: var(--shell-space-md);
-}
-
-/* The toggle stays 36 px. Its touch layer is the central token (44 px, 48 px on touch). */
-.shell-tg::before {
-  content: '';
-  position: absolute;
-  inset: 50% auto auto 50%;
-  width: max(100%, var(--hit-target));
-  height: max(100%, var(--hit-target));
-  transform: translate(-50%, -50%);
-}
-
-.shell-tg:hover {
-  background: var(--shell-ghost);
-  color: var(--shell-pri);
-}
-
-.shell-tg[data-rail='true'] {
-  order: -1;
-  width: 100%;
-  background: color-mix(in srgb, var(--shell-pri) calc(var(--shell-tint) * 100%), transparent);
-  color: var(--shell-pri);
-}
-
-.shell-tg svg {
-  overflow: visible;
-}
-
-.shell-tg-div,
-.shell-tg-chev {
-  transform-box: fill-box;
-  transform-origin: center;
-  transition: transform var(--shell-rail-dur) var(--shell-ease);
-}
-
-.shell-tg[data-rail='true'] .shell-tg-div {
-  transform: translateX(calc(-1 * var(--shell-focus-offset)));
-}
-
-.shell-tg[data-rail='true'] .shell-tg-chev {
-  transform: rotate(180deg);
-}
-
-/* ---------- Komut alanı ---------- */
+/* ---------- Command field ---------- */
 .shell-cmd {
   display: flex;
   flex-direction: column;
@@ -1119,9 +1233,9 @@ html:has(.shell[data-layout='compact']) {
   gap: var(--shell-space-sm);
 }
 
-/* Ant Design X etiketi `h6` öğesiyle çizer. Bileşenin kendi stili sayfaya geç eklenir.
-   O ana kadar tarayıcının `h6` boyutu (0.67em, 9.38 px) geçerli kalırdı. Bu kural kabuk
-   stiliyle birlikte baştan yüklenir. Değerler bileşen stiliyle aynıdır ve tokendan gelir. */
+/* Ant Design X renders the label with an `h6` element. The component's own style is added to the page late.
+   Until then the browser's `h6` size (0.67em, 9.38 px) would apply. This rule loads up front with the
+   shell styles. The values match the component style and come from tokens. */
 .shell-chips :is(.ant-prompts-label) {
   margin: 0;
   padding: 0;
@@ -1145,11 +1259,6 @@ html:has(.shell[data-layout='compact']) {
   border-radius: var(--shell-radius);
   background: var(--shell-foot);
   color: var(--shell-foot-tx);
-}
-
-.shell-foot[data-rail='true'] {
-  align-items: center;
-  padding: var(--shell-space-md) var(--shell-space-xs);
 }
 
 .shell-foot .shell-ws-t b {
@@ -1203,28 +1312,18 @@ html:has(.shell[data-layout='compact']) {
   position: relative;
 }
 
+/* The panel opens below the item, in the flow. This is the phone panel. On wide screens the
+   right-hand panel comes from the wide-screen chunk (`wide/wide.css`, AJA-3667). Until the chunk
+   arrives, the wide screen uses this panel too. */
 .shell-fly {
-  position: fixed;
-  z-index: var(--shell-z-fly);
   display: flex;
   flex-direction: column;
   gap: var(--shell-space-md);
-  width: var(--shell-fly-w);
-  max-height: calc(100dvh - var(--shell-space-xl));
+  margin: var(--shell-space-2xs) 0 var(--shell-space-xs);
   padding: var(--shell-space-md);
-  overflow: auto;
   border-radius: var(--shell-radius);
-  background: var(--shell-bg-el);
-  box-shadow: var(--shell-shadow);
+  background: var(--shell-bg-c);
   animation: shell-fly-in var(--shell-fly-dur) var(--shell-ease) both;
-}
-
-.shell-fly[data-wide='true'] {
-  width: var(--shell-fly-w-agent);
-}
-
-.shell-fly[data-placed='false'] {
-  visibility: hidden;
 }
 
 .shell-fly[data-state='closing'] {
@@ -1254,41 +1353,8 @@ html:has(.shell[data-layout='compact']) {
   }
 }
 
-/* Telefonda panel öğenin altında, akış içinde açılır. */
-.shell-fly[data-compact='true'] {
-  position: static;
-  width: auto;
-  max-height: none;
-  margin: var(--shell-space-2xs) 0 var(--shell-space-xs);
-  overflow: visible;
-  background: var(--shell-bg-c);
-  box-shadow: none;
-}
-
-.shell-fly-caret {
-  position: absolute;
-  left: calc(-1 * var(--shell-caret) / 2);
-  width: var(--shell-caret);
-  height: var(--shell-caret);
-  margin-top: calc(-1 * var(--shell-caret) / 2);
-  background: inherit;
-  transform: rotate(45deg);
-}
-
+/* The panel heading is shown only in the right-hand panel. */
 .shell-fly-h {
-  display: flex;
-  align-items: center;
-  gap: var(--shell-space-ml);
-  padding: var(--shell-space-xs) var(--shell-space-sm) var(--shell-space-md);
-  font-weight: 500;
-  box-shadow: inset 0 calc(-1 * var(--shell-hairline)) 0 var(--shell-bd);
-}
-
-.shell-fly-h .shell-ic {
-  color: var(--shell-pri);
-}
-
-.shell-fly[data-compact='true'] .shell-fly-h {
   display: none;
 }
 
@@ -1358,7 +1424,7 @@ html:has(.shell[data-layout='compact']) {
   );
 }
 
-/* ---------- Sayfa başlığı (HD1–HD6, VT1–VT3) ---------- */
+/* ---------- Page header (HD1–HD6, VT1–VT3) ---------- */
 .shell-page {
   container-type: inline-size;
   min-width: 0;
@@ -1405,7 +1471,7 @@ html:has(.shell[data-layout='compact']) {
   color: var(--shell-tx2);
 }
 
-/* K5: görünen kutu metin satırı kadar kalır. Dokunma alanı en az dokunma tokenı kadardır. */
+/* K5: the visible box stays one text line tall. The touch area is at least the touch-target token. */
 .shell-hd-crumbs a::before {
   content: '';
   position: absolute;
@@ -1504,7 +1570,7 @@ html:has(.shell[data-layout='compact']) {
   line-height: calc(var(--shell-fs-min) + var(--shell-lh-add));
 }
 
-/* Renk yalnız işarette. Metin okunur renkte kalır. */
+/* Colour only on the marker. Text keeps a readable colour. */
 .shell-hd-sync[data-kind='live'] > :first-child {
   color: var(--shell-ok);
 }
@@ -1592,7 +1658,8 @@ html:has(.shell[data-layout='compact']) {
   white-space: normal;
 }
 
-.shell-hd-filter.ant-btn > span:not(.ant-btn-icon) {
+/* The count badge keeps its own min-width (AJA-1918). */
+.shell-hd-filter.ant-btn > span:not(.ant-btn-icon, .shell-hd-badge) {
   min-width: 0;
   overflow-wrap: break-word;
 }
@@ -1643,7 +1710,7 @@ html:has(.shell[data-layout='compact']) {
   font-size: var(--shell-item-icon);
 }
 
-/* Dokunma katmanı büyür. Kontrollerin görünen boyutu aynı kalır. */
+/* The touch layer grows. The controls' visible size stays the same. */
 @media (any-pointer: coarse) {
   .shell-iconbtn::before,
   .shell-hd-search::after,
@@ -1658,10 +1725,10 @@ html:has(.shell[data-layout='compact']) {
     transform: translate(-50%, -50%);
   }
 
-  /* Kayan kutu, dokunma katmanının üstünü ve altını kırpmaz. */
+  /* The scrolling box does not clip the top and bottom of the touch layer. */
   .shell-hd-vsw {
     padding: var(--shell-space-md) var(--shell-space-xs);
-    /* WebKit kaydırma çubuğu, son sekmenin dokunma alanını örtmesin. */
+    /* The WebKit scrollbar must not cover the last tab's touch area. */
     padding-bottom: var(--shell-space-2xl);
     scroll-padding-inline: var(--shell-space-xs);
   }
@@ -1671,7 +1738,7 @@ html:has(.shell[data-layout='compact']) {
     overflow: visible;
   }
 
-  /* Yan yana duran hedefler birbirinin dokunma alanını örtmez. */
+  /* Adjacent targets do not cover each other's touch areas. */
   .shell-hd-vsw .ant-segmented-group {
     column-gap: var(--shell-space-xs);
   }
@@ -1781,7 +1848,7 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
   overflow-wrap: break-word;
 }
 
-/* Dar kapsayıcı: kenar boşluğu telefona iner. */
+/* Narrow container: edge padding drops to the phone value. */
 @container (max-width: 599px) {
   .shell-hd {
     padding: var(--shell-space-lg) var(--shell-gutter);
@@ -1796,7 +1863,7 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
   }
 }
 
-/* ---------- Sayfa gövdesi ---------- */
+/* ---------- Page body ---------- */
 .shell-body {
   display: flex;
   flex-direction: column;
@@ -1911,10 +1978,11 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
   background: var(--shell-bg-e);
 }
 
-/* ---------- Ana sayfa: Bekleyenler (taslak AJA-880, "2. ANA SAYFA") ---------- */
-/* Bölümler kart çerçevesi almaz. Ayrım boşluk ve yüzey tonuyla kurulur. */
+/* ---------- Home page: Pending (draft AJA-880, screen 2 "Home page") ---------- */
+/* Mock-up AJA-880: each section is a card on the page's grey surface (AJA-4347).
+   The card has no border. Separation comes from the surface tone and spacing. */
 .shell-home .shell-body {
-  gap: var(--shell-space-2xl);
+  gap: var(--shell-space-xl);
 }
 
 .shell-home-sec {
@@ -1922,6 +1990,9 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
   flex-direction: column;
   gap: var(--shell-space-md);
   min-width: 0;
+  padding: var(--shell-space-xl);
+  border-radius: var(--shell-radius);
+  background: var(--shell-bg-c);
 }
 
 .shell-home-h {
@@ -1939,7 +2010,7 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
   list-style: none;
 }
 
-/* Satırları düz çizgi ayırır. Satırın köşesi yuvarlak değildir. */
+/* A straight line separates rows. Row corners are not rounded. */
 .shell-home-item {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -1992,7 +2063,7 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
   font-size: var(--shell-fs);
 }
 
-/* Durum etiketi: çerçevesiz, tonlu zemin. Metin ana metin renginde kalır (kontrast). */
+/* Status label: no border, tinted background. Text keeps the main text colour (contrast). */
 .shell-home-tag {
   display: inline-flex;
   align-items: center;
@@ -2035,7 +2106,7 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
   min-width: 0;
 }
 
-/* Süs simgesi (taslak AJA-880): ölçü menü simgesi tokenından gelir. Ekran okuyucu okumaz. */
+/* Decorative icon (draft AJA-880): size comes from the menu icon token. Screen readers skip it. */
 .shell-home-ic {
   flex: none;
   font-size: var(--shell-item-icon);
@@ -2055,7 +2126,7 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
 .shell-home-pair {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--shell-space-2xl);
+  gap: var(--shell-space-xl);
 }
 
 .shell-home-kpis {
@@ -2078,7 +2149,7 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
   line-height: calc(var(--shell-fs-lg) + var(--shell-lh-add));
 }
 
-/* Dar kapsayıcıda düğmeler metnin altına iner. */
+/* In a narrow container the buttons move below the text. */
 @container (max-width: 599px) {
   .shell-home-item {
     grid-template-columns: minmax(0, 1fr);
@@ -2091,12 +2162,192 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
   }
 }
 
-/* Dokunmalı işaretçi: düğmenin dokunma alanı merkezi tokendır (`--hit-target`, 48 px). */
+/* Coarse pointer: the button's touch area is a central token (`--hit-target`, 48 px). */
 @media (any-pointer: coarse) {
   .shell-home .ant-btn {
     min-width: var(--hit-target);
     min-height: var(--hit-target);
   }
+}
+
+/* ---------- G-137 yardım kulakçığı ve paneli ---------- */
+/* Kulakçık içeriği örtmesin diye içerik sütunu sağda kulakçık kadar yer bırakır. */
+.shell-main {
+  padding-inline-end: var(--shell-help-tab-w);
+}
+
+/* Panel AI panelinin sağ yuvasını kullanır. Yan yana sığınca üçüncü sütun olur. */
+.shell[data-layout='wide'][data-help='dock'] {
+  grid-template-columns: auto minmax(0, 1fr) var(--shell-help-w);
+}
+
+.shell-help-tab {
+  all: unset;
+  position: fixed;
+  top: 50%;
+  right: 0;
+  z-index: var(--shell-z-dim);
+  box-sizing: border-box;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--shell-space-xs);
+  width: var(--shell-help-tab-w);
+  padding: var(--shell-space-md) 0;
+  /* Kulakçık sağ kenara yapışır. Yalnız iç kenarın köşeleri yuvarlaktır; vurgu çizgisi yoktur. */
+  border-start-start-radius: var(--shell-radius);
+  border-end-start-radius: var(--shell-radius);
+  background: var(--shell-bg-el);
+  box-shadow: var(--shell-shadow);
+  color: var(--shell-tx);
+  font-size: var(--shell-fs);
+  font-weight: var(--shell-hd-title-fw);
+  cursor: pointer;
+  translate: 0 -50%;
+}
+
+/* Dokunma katmanı. Kulakçığın görünen genişliği dardır; dokunma alanı `--hit-target` kadardır
+   (ince işaretçide 44 px, dokunmatik ekranda 48 px). Katman içeri doğru genişler: kulakçık sağ
+   kenara yapışıktır. Katman fiziksel sağ kenara bağlıdır. Sağdan sola yazıda da ekran dışına
+   taşmaz. */
+.shell-help-tab::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 50%;
+  right: 0;
+  width: max(100%, var(--hit-target));
+  min-height: var(--hit-target);
+  height: 100%;
+  translate: 0 -50%;
+}
+
+.shell-help-tab:hover {
+  background: var(--shell-bg-c);
+}
+
+.shell-help-tab::after {
+  left: var(--shell-space-sm);
+  right: var(--shell-space-sm);
+}
+
+.shell-help-tab svg {
+  flex: none;
+  font-size: var(--shell-item-icon);
+}
+
+.shell-help-tab-t {
+  writing-mode: vertical-rl;
+  line-height: calc(var(--shell-fs) + var(--shell-lh-add));
+}
+
+.shell[data-help='dock'] .shell-help-tab {
+  right: var(--shell-help-w);
+}
+
+/* Geniş ekranda yapay zekâ paneli sağ sütundur. Kulakçık panelin üstüne binmez, soluna geçer. */
+.shell[data-layout='wide'][data-assist='open'][data-assist-mode='dock'] .shell-help-tab {
+  right: var(--shell-assist-w);
+}
+
+/* Tablette panel sayfanın üstüne iletişim kutusu olarak açılır (AJA-4341). Kulakçık zaten
+   etkileşim almaz (`inert`). Panelin üstüne binmesin diye panel açıkken görünmez. */
+.shell[data-layout='wide'][data-assist='open'][data-assist-mode='overlay'] .shell-help-tab {
+  visibility: hidden;
+}
+
+.shell-help {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--shell-bg-c);
+  color: var(--shell-tx);
+  opacity: 1;
+  transition:
+    opacity var(--shell-rail-dur) var(--shell-ease),
+    display var(--shell-rail-dur) allow-discrete;
+}
+
+.shell-help[hidden] {
+  display: none;
+  opacity: 0;
+}
+
+/* Sabit panel kapanınca ızgara hemen iki sütuna döner. Panel solarken hâlâ çizilir.
+   Panel bu sürede akıştan çıkar ve içerik hücresinin sağ kenarında, eski yerinde kalır.
+   Böylece panel alt satıra düşmez; kenar çubuğu ve içerik sıçramaz. */
+.shell[data-layout='wide'] {
+  position: relative;
+}
+
+.shell[data-layout='wide'] > .shell-help[hidden] {
+  position: absolute;
+  grid-area: 2 / 2;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: var(--shell-help-w);
+}
+
+@starting-style {
+  .shell-help:not([hidden]) {
+    opacity: 0;
+  }
+}
+
+/* Destek modu açıkken görünen işaretler. */
+.shell-help-bar {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--shell-space-xs) var(--shell-gutter) 0;
+}
+
+.shell-help-page {
+  all: unset;
+  position: relative;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--shell-space-sm);
+  /* Dokunma alanı tokendır: ince işaretçide 44 px, dokunmatik ekranda 48 px. */
+  min-width: var(--hit-target);
+  min-height: max(var(--shell-hd-btn-h), var(--hit-target));
+  padding: 0 var(--shell-space-ml);
+  border-radius: var(--shell-radius);
+  color: var(--shell-tx);
+  font-size: var(--shell-fs);
+  cursor: pointer;
+}
+
+.shell-help-page:hover {
+  background: var(--shell-ghost);
+}
+
+.shell-help-page::after {
+  left: var(--shell-space-ml);
+  right: var(--shell-space-ml);
+}
+
+/* Görünen işaret küçük kalır; dokunma alanı `--hit-target` kadardır (ince işaretçide 44 px,
+   dokunmatik ekranda 48 px). Dikey boşluk dokunma katmanına yer açar. Böylece katman alttaki
+   giriş alanının altında kalmaz. */
+.shell-help-mark {
+  width: var(--shell-avatar);
+  height: var(--shell-avatar);
+  margin-block: calc((var(--hit-target) - var(--shell-avatar)) / 2);
+  color: var(--shell-tx2);
+}
+
+.shell-help-mark::before {
+  content: '';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: var(--hit-target);
+  height: var(--hit-target);
+  transform: translate(-50%, -50%);
+}
+
+.shell-help-mark::after {
+  left: var(--shell-space-sm);
+  right: var(--shell-space-sm);
 }
 
 /* ---------- Hareket azaltma ---------- */
@@ -2106,54 +2357,12 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
   .shell *::after,
   .shell-dim,
   .shell-fly {
-    animation: none !important; /* Kullanıcı tercihi bütün hareketi durdurur. */
-    transition: none !important; /* Kullanıcı tercihi bütün hareketi durdurur. */
+    animation: none !important; /* The user preference stops all motion. */
+    transition: none !important; /* The user preference stops all motion. */
   }
 }
 
-/* ---------- Kayan hover zemini (G1–G3) ---------- */
-.shell-glide-host {
-  position: relative;
-}
-
-.shell-glide {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: var(--shell-glide-h);
-  border-radius: var(--shell-radius);
-  background: var(--shell-ghost);
-  opacity: 0;
-  pointer-events: none;
-  transform: translateY(var(--shell-glide-y));
-  transition:
-    transform var(--shell-glide-dur) var(--shell-glide-ease),
-    height var(--shell-glide-dur) var(--shell-glide-ease),
-    opacity var(--shell-glide-fade-dur) var(--shell-glide-fade-ease);
-}
-
-.shell-glide[data-on='true'] {
-  opacity: 1;
-}
-
-/* G2: dışarıdan girişte konum hareketsiz değişir. Yalnız görünürlük solar. */
-.shell-glide[data-jump='true'] {
-  transition: opacity var(--shell-glide-fade-dur) var(--shell-glide-fade-ease);
-}
-
-/* Öğeler zeminin üstündedir. Hover zemini artık kayan katmandır.
-   Flyout paneli de kendi zeminini taşır (kaynak: .sb-fly .glide). */
-.shell-glide-host :where(.shell-list > li > .shell-item, .shell-fly-list > li > .shell-item) {
-  z-index: 1;
-}
-
-.shell-glide-host .shell-list > li > .shell-item:hover:not([data-raised='true']),
-.shell-glide-host .shell-fly-list > li > .shell-item:hover {
-  background: transparent;
-}
-
-/* Kaydırma bölgeleri: odakta alt kenarda düz çizgi. Bölgelerin köşesi yoktur. */
+/* Scroll regions: a straight line on the bottom edge when focused. The regions have no corners. */
 .shell-table,
 .shell-kanban {
   outline: none;
@@ -2169,4 +2378,41 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
   .shell-kanban:focus-visible {
     outline: var(--shell-focus-line) solid CanvasText;
   }
+}
+
+/* Kenar çubuğu altındaki dil düğmesi (AJA-1772). Liste alt alanın genişliğini doldurur. */
+.shell-lang {
+  display: flex;
+  flex-direction: column;
+  gap: var(--shell-space-sm);
+  min-width: 0;
+}
+
+.shell-lang-label {
+  font-size: var(--shell-fs);
+}
+
+.shell-lang .atonota-select {
+  width: 100%;
+}
+
+.shell-lang-error {
+  margin: 0;
+  font-size: var(--shell-fs);
+}
+
+/* Dil seçimi deneme sayfası (AJA-1772). Yalnız e2e derlemesinde vardır. */
+.shell-demo-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--shell-space-md);
+  max-width: var(--form-max-width);
+}
+
+.shell-demo-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--shell-space-sm);
+  max-width: var(--form-max-width);
+  margin-block-end: var(--shell-space-md);
 }
