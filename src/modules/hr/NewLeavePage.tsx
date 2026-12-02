@@ -38,20 +38,21 @@ import './new-leave.css';
 /** Description length limit. The hint under the field says the same number. */
 const DESCRIPTION_MAX = 500;
 
-/** A chunk between spaces and slashes: "R&D", "S.S.K.", "COVID-19", "Half-Day". */
-const CHUNK = /[^\s/]+/gu;
+/** A chunk between spaces: "R&D-Partner", "S.S.K.", "FMLA/Medical", "COVID-19". */
+const CHUNK = /\S+/gu;
 
-/** A piece between hyphens inside a chunk: "R&D" and "Partner" in "R&D-Partner". */
-const HYPHEN_PIECE = /[^-]+/gu;
-
-/** A run of letters and digits. Signs such as "&" and "-" separate the runs. */
+/** A run of letters and digits. Every other sign, such as "&", "-" and "’", separates runs. */
 const WORD_PART = /[\p{L}\p{M}\p{N}]+/gu;
 
 const LETTER = /\p{L}/gu;
 
-/** True when the text has at least two letters and none of them is lowercase. */
-function isAbbreviation(text: string, locale: string): boolean {
-  return (text.match(LETTER)?.length ?? 0) > 1 && text === text.toLocaleUpperCase(locale);
+function letterCount(text: string): number {
+  return text.match(LETTER)?.length ?? 0;
+}
+
+/** True when the run has no lowercase letter: "R", "B2B", "19". */
+function isCapital(part: string, locale: string): boolean {
+  return part === part.toLocaleUpperCase(locale);
 }
 
 /**
@@ -66,11 +67,40 @@ function lower(part: string, locale: string): string {
 }
 
 /**
+ * Writes one chunk. Capital runs that follow each other form a group, whatever sign joins them.
+ * A group with at least two letters is an abbreviation and stays: "R" and "D" in "R&D-Partner".
+ * Every other run is lowered: "Partner" there, and both runs of "Half-Day".
+ * A lone capital letter is not an abbreviation: "X-Ray" becomes "x-ray".
+ */
+function chunkInSentence(chunk: string, locale: string): string {
+  const runs = [...chunk.matchAll(WORD_PART)].map((match) => ({
+    start: match.index,
+    text: match[0],
+    capital: isCapital(match[0], locale),
+    keep: false,
+  }));
+  for (let first = 0; first < runs.length;) {
+    let end = first;
+    while (end < runs.length && runs[end]?.capital) end += 1;
+    const group = runs.slice(first, end);
+    const letters = group.reduce((sum, run) => sum + letterCount(run.text), 0);
+    for (const run of group) run.keep = letters > 1;
+    first = Math.max(end, first + 1);
+  }
+  let out = '';
+  let at = 0;
+  for (const run of runs) {
+    out += chunk.slice(at, run.start) + (run.keep ? run.text : lower(run.text, locale));
+    at = run.start + run.text.length;
+  }
+  return out + chunk.slice(at);
+}
+
+/**
  * Writes a leave type name inside a sentence: "Mazeret İzni" becomes "mazeret izni".
- * An abbreviation stays as it is. A whole chunk can be one: "R&D Leave" becomes "R&D leave".
- * A piece between hyphens can be one too: "R&D-Partner Leave" becomes "R&D-partner leave".
- * A run inside a piece can be one too: "B2B-Partner Leave" becomes "B2B-partner leave".
- * A slash separates chunks: "FMLA/Medical Leave" becomes "FMLA/medical leave".
+ * An abbreviation stays as it is, next to any sign: "R&D Leave" becomes "R&D leave",
+ * "R&D-Partner Leave" becomes "R&D-partner leave", "R&D’nin İzni" becomes "R&D’nin izni",
+ * "B2B-Partner Leave" becomes "B2B-partner leave", "FMLA/Medical Leave" becomes "FMLA/medical leave".
  * The name is first brought to NFC, so "I" plus a dot sign counts as "İ".
  */
 function typeInSentence(name: string, locale: string): string {
@@ -78,17 +108,7 @@ function typeInSentence(name: string, locale: string): string {
     .normalize('NFC')
     .trim()
     .replace(/\s+/g, ' ')
-    .replace(CHUNK, (chunk) =>
-      isAbbreviation(chunk, locale)
-        ? chunk
-        : chunk.replace(HYPHEN_PIECE, (piece) =>
-            isAbbreviation(piece, locale)
-              ? piece
-              : piece.replace(WORD_PART, (part) =>
-                  isAbbreviation(part, locale) ? part : lower(part, locale),
-                ),
-          ),
-    );
+    .replace(CHUNK, (chunk) => chunkInSentence(chunk, locale));
 }
 
 type Field = 'leave_type' | 'from_date' | 'to_date';
