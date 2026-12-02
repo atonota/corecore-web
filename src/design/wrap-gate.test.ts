@@ -392,6 +392,37 @@ describe('wrap gate: overflow-wrap: anywhere', () => {
     expect(findWrapViolations(`${selector} { overflow-wrap: anywhere; }`, 'src/a.css', allow)).toHaveLength(1);
   });
 
+  it.each([
+    'overflow-wrap: anywhere var(--ek,)',
+    'overflow-wrap: var(--ek,) anywhere',
+    'overflow-wrap: var(--ek, anywhere)',
+    'overflow-wrap: var(--ek, var(--iki, anywhere))',
+    'word-wrap: ANYWHERE var(--a,) var(--b,) !important',
+    'overflow-wrap: anywhere/**/var(--ek,)',
+    'overflow-wrap:var(--ek,)anywhere',
+    String.raw`overflow-wrap: var(--ek, \61 nywhere)`,
+    'overflow-wrap:\n    var(--ek,)\n    anywhere',
+  ])('reads anywhere next to or inside var() in a table cell rule (%j)', (declaration) => {
+    const violations = findWrapViolations(`td {\n  color: red;\n  ${declaration};\n}`, 'src/a.css');
+    expect(violations).toHaveLength(1);
+    expect(violations[0]).toMatchObject({ line: 3, selector: 'td' });
+    expect(violations[0]?.reason).toContain('table cell');
+    expect(findWrapViolations(`a { ${declaration}; }`, 'src/a.css')).toEqual([]);
+  });
+
+  it.each([
+    'overflow-wrap: var(--anywhere)',
+    'overflow-wrap: break-word var(--ek,)',
+    'overflow-wrap: "anywhere" var(--ek,)',
+    'overflow-wrap: var(--ek, anywhere-else)',
+    'overflow-wrap: var(--ek, "anywhere")',
+    'overflow-wrap: var(--ek, xanywhere)',
+    'content: anywhere var(--ek,)',
+    '--note: anywhere var(--ek,)',
+  ])('does not read %j as an anywhere declaration', (declaration) => {
+    expect(findWrapViolations(`td { ${declaration}; }`, 'src/a.css')).toEqual([]);
+  });
+
   it('catches inline styles in TypeScript', () => {
     const tsx = "const s = { overflowWrap: 'anywhere' };";
     const violations = findWrapViolations(tsx, 'src/shell/A.tsx');

@@ -120,22 +120,29 @@ function skipDeclarationTrivia(text, start) {
   return end;
 }
 
+/**
+ * Reads `overflow-wrap` or `word-wrap` whose value holds the keyword `anywhere`. The keyword may stand
+ * next to other tokens or inside a function: `anywhere var(--x,)` and `var(--x, anywhere)` both
+ * compute to `anywhere`. A string or a longer name such as `--anywhere` is not the keyword.
+ */
 function readWrapDeclaration(text) {
   const start = skipDeclarationTrivia(text, 0);
   const property = readCssName(text, start);
   if (!['overflow-wrap', 'word-wrap'].includes(property.value.toLowerCase())) return null;
   const colon = skipDeclarationTrivia(text, property.end);
   if (text[colon] !== ':') return null;
-  const value = readCssName(text, skipDeclarationTrivia(text, colon + 1));
-  if (value.value.toLowerCase() !== 'anywhere') return null;
 
-  let end = skipDeclarationTrivia(text, value.end);
-  if (text[end] === '!') {
-    const priority = readCssName(text, skipDeclarationTrivia(text, end + 1));
-    if (priority.value.toLowerCase() !== 'important') return null;
-    end = skipDeclarationTrivia(text, priority.end);
+  for (let i = colon + 1; i < text.length; i += 1) {
+    if (text[i] === '"' || text[i] === "'") {
+      i = readCssStringEnd(text, i) - 1;
+      continue;
+    }
+    const name = readCssName(text, i);
+    if (name.end === i) continue;
+    if (name.value.toLowerCase() === 'anywhere') return { start, end: name.end };
+    i = name.end - 1;
   }
-  return end === text.length ? { start, end: value.end } : null;
+  return null;
 }
 
 function unquotedUrlEnd(text, start) {
