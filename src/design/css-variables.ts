@@ -259,7 +259,7 @@ function primaryButtonCss(): string {
     `${primary}:hover { color: var(--primary-text-hover); }`,
     `[data-theme="dark"] ${primary} { background: var(--primary-bg); color: var(--primary-text); }`,
     `[data-theme="dark"] ${primary}:hover { background: var(--primary-bg-hover); color: var(--primary-text-hover); }`,
-    '/* Pressed: a keyboard press (Space) has no hover. The text still stays at 100% (AA). */',
+    '/* Pressed: the Space key gives no hover. The text still stays at 100% (AA). */',
     `[data-theme="dark"] ${primary}:active { background: var(--primary-bg-active); color: var(--primary-text-hover); }`,
     '/* Solid danger button: the background comes from its own steps. antd sets the solid button hover text to primaryColor. Here it stays white. */',
     `${dangerSolid} { background: var(--danger-bg); color: var(--danger-text); }`,
