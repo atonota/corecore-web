@@ -239,6 +239,13 @@ describe('Yeni izin talebi formu', () => {
     ['R&D-Partner Leave', 'Remaining R&D-partner leave'],
     ['Partner-R&D Leave', 'Remaining partner-R&D leave'],
     ['S.S.K.-Partner Leave', 'Remaining S.S.K.-partner leave'],
+    // Kısaltmadan sonra hangi işaret gelirse gelsin kısaltma büyük harfle kalır.
+    ['R&D’s Leave', 'Remaining R&D’s leave'],
+    ["R&D's Leave", "Remaining R&D's leave"],
+    ['R&D(Partner) Leave', 'Remaining R&D(partner) leave'],
+    ['R&D+Partner Leave', 'Remaining R&D+partner leave'],
+    ['(R&D) Leave', 'Remaining (R&D) leave'],
+    ['Partner_R&D Leave', 'Remaining partner_R&D leave'],
     ['S.S.K. Leave', 'Remaining S.S.K. leave'],
     ['COVID-19 Leave', 'Remaining COVID-19 leave'],
     ['Half-Day Leave', 'Remaining half-day leave'],
@@ -269,6 +276,18 @@ describe('Yeni izin talebi formu', () => {
     });
     mount(<NewLeavePage />, client({ getLeaveRequestContext }));
     expect(await screen.findByLabelText('Kalan ÖRN/idari izin')).toHaveValue('14 gün');
+  });
+
+  it('Türkçe ekranda kesme işaretiyle ek alan kısaltma büyük harfle kalır', async () => {
+    const getLeaveRequestContext = vi.fn().mockResolvedValue({
+      message: {
+        ...context.message,
+        leave_type: 'R&D’nin İzni',
+        sources: { ...context.message.sources, leave_type: 'Leave Type' },
+      },
+    });
+    mount(<NewLeavePage />, client({ getLeaveRequestContext }));
+    expect(await screen.findByLabelText('Kalan R&D’nin izni')).toHaveValue('14 gün');
   });
 
   it('Türkçe ekranda NFD biçimindeki ad ve noktalı kısaltma doğru yazılır', async () => {
