@@ -6,6 +6,13 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Reference refresh for the visual gate (G-74). See AGENTS.md, "Görsel regresyon kapısı".
+  workflow_dispatch:
+    inputs:
+      visual_baseline:
+        description: Görsel referansları üret ve artifact olarak yükle (commit etmez)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -112,13 +119,65 @@ jobs:
           path: blob-report/
           retention-days: 1
 
+  # Visual regression gate (G-74, AJA-6429). The runner is pinned: references are made only on
+  # ubuntu-24.04. When the runner image or the Playwright version changes, refresh the references
+  # with the procedure in AGENTS.md. A missing reference or a difference makes the job red.
+  visual:
+    name: Görsel regresyon (${{ matrix.browser }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - name: Depoyu al
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Node kur
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Bağımlılıkları kur
+        run: npm ci
+      - name: Tarayıcıyı kur
+        uses: ./.github/actions/playwright-browsers
+        with:
+          browsers: ${{ matrix.browser }}
+      - name: Görsel karşılaştırma
+        if: ${{ !inputs.visual_baseline }}
+        run: >-
+          npx playwright test -c playwright.visual.config.ts
+          --project="visual-${{ matrix.browser }}-*"
+          --update-snapshots=none
+      - name: Görsel referansları üret
+        if: ${{ inputs.visual_baseline }}
+        run: >-
+          npx playwright test -c playwright.visual.config.ts
+          --project="visual-${{ matrix.browser }}-*"
+          --update-snapshots=all
+      - name: Görsel referansları sakla
+        if: ${{ inputs.visual_baseline }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gorsel-referans-${{ matrix.browser }}
+          path: tests/visual/__screenshots__/
+          retention-days: 7
+      - name: Görsel farkları sakla
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gorsel-fark-${{ matrix.browser }}
+          path: test-results/
+          retention-days: 7
+
   # Aggregator job. If any shard fails, is cancelled or is skipped, this job fails too.
   # So a skipped shard is not counted as green. Shard reports are merged into one HTML report.
   e2e-result:
     name: Playwright
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: [checks, e2e]
+    needs: [checks, e2e, visual]
     if: ${{ always() }}
     steps:
       - name: Depoyu al
@@ -150,7 +209,9 @@ jobs:
         env:
           CHECKS: ${{ needs.checks.result }}
           E2E: ${{ needs.e2e.result }}
+          VISUAL: ${{ needs.visual.result }}
         run: |
-          echo "checks=$CHECKS e2e=$E2E"
+          echo "checks=$CHECKS e2e=$E2E visual=$VISUAL"
           test "$CHECKS" = success
           test "$E2E" = success
+          test "$VISUAL" = success

@@ -74,8 +74,9 @@ class VisualGateWorkflow(unittest.TestCase):
         self.assertNotIn("ubuntu-latest", self.job, "the reference runner must not move with ubuntu-latest")
 
     def test_runs_chromium_and_webkit_only(self):
-        browsers = set(re.findall(r"browser:\s*([a-z]+)", self.job))
-        self.assertEqual(browsers, BROWSERS)
+        matrix = re.search(r"^\s*browser:\s*\[([^\]]*)\]", self.job, re.MULTILINE)
+        self.assertIsNotNone(matrix, "the visual job needs a `browser: [...]` matrix")
+        self.assertEqual({b.strip() for b in matrix.group(1).split(",")}, BROWSERS)
         self.assertNotIn("firefox", self.workflow.lower())
 
     def test_uses_the_visual_config(self):

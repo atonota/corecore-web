@@ -20,8 +20,10 @@
     "vite",
     "playwright.config.ts",
     "playwright.gercek.config.ts",
+    "playwright.visual.config.ts",
     "eslint.config.js",
     "tests/e2e",
+    "tests/visual",
     "scripts",
     "src/**/*.node.test.ts"
   ]
