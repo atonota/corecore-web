@@ -60,7 +60,11 @@ def project_names(config):
 def screenshot_names():
     names = set()
     for spec in SPEC_DIR.glob("*.spec.ts"):
-        names.update(re.findall(r"toHaveScreenshot\(\s*'([^']+\.png)'", spec.read_text("utf-8")))
+        text = spec.read_text("utf-8")
+        names.update(re.findall(r"toHaveScreenshot\(\s*'([^']+\.png)'", text))
+        # A page list: `{ name: 'shell', path: ... }` with `toHaveScreenshot(`${name}.png`)`.
+        if re.search(r"toHaveScreenshot\(\s*`\$\{name\}\.png`", text):
+            names.update(f"{n}.png" for n in re.findall(r"\{\s*name:\s*'([^']+)',\s*path:", text))
     return names
 
 
