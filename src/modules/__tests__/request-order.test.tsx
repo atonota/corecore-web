@@ -1,6 +1,6 @@
 // Next page on a list screen (AJA-1773). Each record shows once, even when the next page is
 // triggered twice and the server shifts the page by one record.
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import PermissionLog from '../administration/PermissionLog';
 import { ModuleProvider, type AdminClient } from '../runtime';
@@ -22,11 +22,11 @@ function entry(index: number) {
 }
 
 it('shows each record once when the next page is triggered twice', async () => {
-  // A new entry arrives between the two reads. The second page starts one record earlier.
+  // A new entry arrives between the reads. Each later page starts one record earlier.
   const listPermissionLogs = vi.fn(async ({ start }: { start: number }) => {
     const from = start === 0 ? 1 : start;
     const logs = Array.from({ length: 20 }, (_, index) => entry(from + index));
-    return { logs, start, page_length: 20, has_more: start === 0 };
+    return { logs, start, page_length: 20, has_more: start < 40 };
   });
   const admin = { listPermissionLogs } as unknown as AdminClient;
   render(
@@ -37,13 +37,19 @@ it('shows each record once when the next page is triggered twice', async () => {
     </ModuleProvider>,
   );
   const more = await screen.findByRole('button', { name: 'Daha eski kayıtlar' });
-  fireEvent.click(more);
-  fireEvent.click(more);
-  await screen.findByText(/Belge 39/);
+  listPermissionLogs.mockClear();
+  // Both clicks reach the button in the same React update. The button is still on screen.
+  act(() => {
+    fireEvent.click(more);
+    fireEvent.click(more);
+  });
+  await screen.findByText(/Belge 59/);
+  // Two clicks ask for two more pages. Each page is read once.
+  expect(listPermissionLogs.mock.calls.map(([query]) => query.start)).toEqual([0, 20, 40]);
   const list = screen.getByRole('list');
   const names = within(list)
     .getAllByText(/^DocType: Belge \d+/)
     .map((node) => node.textContent);
   expect(names).toHaveLength(new Set(names).size);
-  expect(names).toHaveLength(39);
+  expect(names).toHaveLength(59);
 });
