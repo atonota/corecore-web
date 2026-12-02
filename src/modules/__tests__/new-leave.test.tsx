@@ -246,6 +246,13 @@ describe('Yeni izin talebi formu', () => {
     ['R&D+Partner Leave', 'Remaining R&D+partner leave'],
     ['(R&D) Leave', 'Remaining (R&D) leave'],
     ['Partner_R&D Leave', 'Remaining partner_R&D leave'],
+    // Tek harf ve rakam da kısaltmadır. Tek başına duran harf kısaltma değildir.
+    ['Q4 Leave', 'Remaining Q4 leave'],
+    ['I-9 Leave', 'Remaining I-9 leave'],
+    ['4Q-Partner Leave', 'Remaining 4Q-partner leave'],
+    ['X-Ray Leave', 'Remaining x-ray leave'],
+    ['Type A Leave', 'Remaining type a leave'],
+    ['Leave 2026', 'Remaining leave 2026'],
     ['S.S.K. Leave', 'Remaining S.S.K. leave'],
     ['COVID-19 Leave', 'Remaining COVID-19 leave'],
     ['Half-Day Leave', 'Remaining half-day leave'],
