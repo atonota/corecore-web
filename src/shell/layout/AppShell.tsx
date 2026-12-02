@@ -1,10 +1,11 @@
-import { List, Question, Sparkle, WarningCircle, X } from '@phosphor-icons/react';
+import { List, Moon, Question, Sparkle, WarningCircle, X } from '@phosphor-icons/react';
 import { theme } from 'antd';
 import type { CSSProperties, ReactNode } from 'react';
 import {
   lazy,
   Suspense,
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -14,10 +15,18 @@ import {
 import { useLocation } from 'react-router-dom';
 
 import { isDemoEnabled, isDemoPath } from '@/app/demo-mode';
+import { useFormat, useLanguage } from '@/app/locale';
+import { ThemeModeContext } from '@/app/theme-mode';
 import { RESELLER_LINK_DOCTYPE } from '@/modules';
 
 import { type ShellAccess, ShellAccessContext } from '../access';
-import { ASSIST_PANEL_ID, AssistPanel, type AssistPanelApi, AssistPanelContext } from '../assist';
+import {
+  ASSIST_PANEL_ID,
+  AssistPanel,
+  type AssistPanelApi,
+  AssistPanelContext,
+  type AssistPanelMode,
+} from '../assist';
 import { FocusDimProvider } from '../focus-dim';
 import type { HelpApi, HelpTarget } from '../help/context';
 import { HelpContext, readSelfHelp, writeSelfHelp } from '../help/context';
@@ -35,6 +44,8 @@ import {
   requiredDocTypes,
   routeNav,
 } from '../nav';
+import { PendingCountContext } from '../pendingCount';
+import { routes } from '../paths';
 import type { NavEntry, NavGroup } from '../sampleData';
 import {
   sampleAgents,
@@ -46,12 +57,15 @@ import {
 import type { SidebarVariant } from '../sidebar/Sidebar';
 import { Sidebar } from '../sidebar/Sidebar';
 import type { CommandMode } from '../sidebar/CommandBox';
-import { helpDockQuery, shellCssVars } from '../tokens';
+import { assistDockMinWidth, helpDockQuery, shellCssVars } from '../tokens';
 import type { AccountKind, ShellCredit, ShellWorkspaceData } from '../view-data';
 import { useViewData } from '../view-data';
-import { workspaceText } from '../workspaceMessages';
+import { homeDataForModules } from '../view-data/home-data';
+import { workspaceMessages, workspaceText } from '../workspaceMessages';
 import { BottomBar } from './BottomBar';
+import { type FocusSnapshot, restoreFocus, snapshotFocus } from './focusContinuity';
 import { useCompactLayout, useMedia } from './useMedia';
+import { useVirtualKeyboard } from './useVirtualKeyboard';
 
 const STORAGE_KEY = 'atonota.shell.sidebar';
 
@@ -255,6 +269,66 @@ function useShellCredit(demo: boolean): ShellCredit | null {
   return source && loaded.from === source ? loaded.value : null;
 }
 
+/**
+ * Shell type. The media query decides it (`COMPACT_QUERY`).
+ * While the virtual keyboard is open, the shell type does not change (AJA-3605 section 5, rule 5).
+ * A keyboard shrinks only the visual viewport, but some browsers also resize the window.
+ * Typing must not move the field to another layout. The new type applies once the keyboard closes.
+ */
+function useShellLayout(): boolean {
+  const media = useCompactLayout();
+  const keyboard = useVirtualKeyboard();
+  const [compact, setCompact] = useState(media);
+  if (!keyboard && compact !== media) setCompact(media);
+  return compact;
+}
+
+/**
+ * Pending count for the "Bekleyenler" badge (mock-up AJA-880).
+ * The home page loads the same summary and reports the count, so on the home page the shell does not load it.
+ * On other pages the shell loads the summary once per connection. If the request fails, no badge is shown.
+ */
+function usePendingCount(onHome: boolean): {
+  count: number | null;
+  report: (count: number) => void;
+} {
+  const view = useViewData();
+  const home = view?.home ?? homeDataForModules(view?.modules);
+  const [state, setState] = useState<{ from: unknown; value: number } | null>(null);
+  const known = state !== null && state.from === home;
+  useEffect(() => {
+    if (!home || onHome || known) return undefined;
+    const ctrl = new AbortController();
+    home.load(ctrl.signal).then(
+      (data) => {
+        if (!ctrl.signal.aborted) setState({ from: home, value: data.counts.pending_approvals });
+      },
+      () => undefined,
+    );
+    return () => ctrl.abort();
+  }, [home, onHome, known]);
+  const report = useCallback((value: number) => setState({ from: home, value }), [home]);
+  return { count: home && known ? state.value : null, report };
+}
+
+/** Theme button of the top bar (mock-up AJA-880). It switches between light and dark. */
+function ThemeButton({ label }: { label: string }) {
+  const mode = useContext(ThemeModeContext);
+  if (!mode) return null;
+  const dark = mode.resolved === 'dark';
+  return (
+    <button
+      type="button"
+      className="shell-iconbtn shell-theme-btn"
+      aria-label={label}
+      aria-pressed={dark}
+      onClick={() => mode.setChoice(dark ? 'light' : 'dark')}
+    >
+      <Moon aria-hidden="true" />
+    </button>
+  );
+}
+
 interface AppShellProps {
   children: ReactNode;
   /** Assist panel content. The content belongs to the `ai-studio` work. Without it, a short note appears. */
@@ -266,7 +340,7 @@ interface AppShellProps {
  * On phones the sidebar becomes a drawer. This keeps state and focus across orientation changes.
  */
 export function AppShell({ children, assistant }: AppShellProps) {
-  const compact = useCompactLayout();
+  const compact = useShellLayout();
   const [variant, setVariant] = useState<SidebarVariant>(readVariant);
   const [drawerOpen, setDrawerOpen] = useState(false);
   // The button that opened the menu. Focus returns to this button on close.
@@ -279,12 +353,35 @@ export function AppShell({ children, assistant }: AppShellProps) {
   const mainRef = useRef<HTMLElement>(null);
   const topRef = useRef<HTMLElement>(null);
   const vars = useThemeVars();
-  const { access, accountKindFailed, nav, agents, quickActions, demo } = useShellNav();
+  const { access, accountKindFailed, nav: menu, agents, quickActions, demo } = useShellNav();
+  const language = useLanguage();
+  const format = useFormat();
+  const text = workspaceMessages[language];
+  const { pathname: currentPath } = useLocation();
+  const pending = usePendingCount(currentPath === routes.home());
+  // The home link carries the pending count. With no pending work the badge is hidden.
+  const nav = useMemo(() => {
+    const count = pending.count;
+    if (count === null || count <= 0) return menu;
+    const shown = format.number(count);
+    return menu.map((e) =>
+      e.kind === 'link' && e.to === routes.home()
+        ? { ...e, badge: count, badgeLabel: text.pendingBadge(shown) }
+        : e,
+    );
+  }, [menu, pending.count, format, text]);
   const liveWorkspaces = useViewData()?.workspaces;
   const moduleEnvironment = useViewData()?.modules?.mode;
   const workspaces = demo ? DEMO_WORKSPACES : liveWorkspaces;
   const credit = useShellCredit(demo);
   const isDrawer = compact;
+  // Phone to wide screen: the open drawer closes (rule 3). Focus does not go to the opener.
+  // The shell type is never part of a React `key`, so the tree and form data stay in place (rule 2).
+  const [layoutWas, setLayoutWas] = useState(isDrawer);
+  if (layoutWas !== isDrawer) {
+    setLayoutWas(isDrawer);
+    if (!isDrawer && drawerOpen) setDrawerOpen(false);
+  }
   const modalOpen = isDrawer && drawerOpen;
   const [assistOpen, setAssistOpen] = useState(false);
   const assistBtn = useRef<HTMLButtonElement>(null);
@@ -292,9 +389,27 @@ export function AppShell({ children, assistant }: AppShellProps) {
   const assistPanelRef = useRef<HTMLDivElement>(null);
   const assistCloseRef = useRef<HTMLButtonElement>(null);
   const assistReturnFocus = useRef(false);
-  // On phones the panel is a full-height dialog. The rest of the shell becomes non-interactive.
-  const assistModal = isDrawer && assistOpen;
+  // On wide screens the panel is a column beside the page only if the page stays readable (AJA-4341).
+  // Otherwise the panel opens on top of the page. On phones it is a full-height dialog.
+  // In both dialog modes the rest of the shell becomes non-interactive.
   const shellRef = useRef<HTMLDivElement>(null);
+  const [assistFits, setAssistFits] = useState(false);
+  const dockMinWidth = assistDockMinWidth(variant === 'rail');
+  useLayoutEffect(() => {
+    const shell = shellRef.current;
+    if (!shell) return undefined;
+    const measure = () => setAssistFits(shell.clientWidth >= dockMinWidth);
+    measure();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', measure);
+      return () => window.removeEventListener('resize', measure);
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(shell);
+    return () => observer.disconnect();
+  }, [dockMinWidth]);
+  const assistMode: AssistPanelMode = isDrawer ? 'sheet' : assistFits ? 'dock' : 'overlay';
+  const assistModal = assistOpen && assistMode !== 'dock';
   // The phone panel does not cover the sample data note. The note sits outside and above the shell.
   // The note's visible height is the shell's top edge on screen. Without a note the value is 0.
   useLayoutEffect(() => {
@@ -428,6 +543,13 @@ export function AppShell({ children, assistant }: AppShellProps) {
     if (assistOpen) assistCloseRef.current?.focus();
   }, [assistOpen]);
 
+  // The screen can narrow while the docked panel is open. The panel then becomes a dialog and the
+  // page becomes non-interactive. Focus that is outside the panel moves into it (AJA-4568).
+  useEffect(() => {
+    if (!assistModal || assistPanelRef.current?.contains(document.activeElement)) return;
+    assistCloseRef.current?.focus();
+  }, [assistModal]);
+
   // While the drawer, the phone assist panel or the help drawer is open, the rest of the shell is non-interactive.
   // When the panel closes, focus returns to the element that opened it. The element is made interactive first.
   useLayoutEffect(() => {
@@ -435,8 +557,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
     for (const el of [mainRef.current, topRef.current, barRef.current]) {
       el?.toggleAttribute('inert', modalOpen || assistModal || helpModal);
     }
-    if (isDrawer) drawer?.toggleAttribute('inert', assistModal || helpModal);
-    else drawer?.toggleAttribute('inert', helpModal);
+    drawer?.toggleAttribute('inert', assistModal || helpModal);
     helpTab.current?.toggleAttribute('inert', modalOpen || assistModal || helpModal);
     if (!assistOpen && assistReturnFocus.current) {
       assistReturnFocus.current = false;
@@ -522,6 +643,54 @@ export function AppShell({ children, assistant }: AppShellProps) {
     return () => document.removeEventListener('keydown', onKey);
   }, [modalOpen, closeDrawer]);
 
+  // The last focused element in the shell. After a layout switch it tells where focus was.
+  const lastFocus = useRef<FocusSnapshot | null>(null);
+  useEffect(() => {
+    const shell = shellRef.current;
+    if (!shell) return undefined;
+    const track = (e: Event) => {
+      if (shell.contains(document.activeElement))
+        lastFocus.current = snapshotFocus(document.activeElement);
+      else if (e.type === 'focusin') lastFocus.current = null;
+    };
+    // Focus is tracked on the document. A window outside the shell then clears the old record,
+    // so a layout switch does not pull focus out of that window (AJA-5166).
+    document.addEventListener('focusin', track);
+    // The selection range changes without a focus event. The last range is kept for rule 6.
+    document.addEventListener('selectionchange', track);
+    return () => {
+      document.removeEventListener('focusin', track);
+      document.removeEventListener('selectionchange', track);
+    };
+  }, []);
+
+  // After a layout switch, focus stays on its element (rule 3). Two cases move it:
+  // wide to phone: the menu is now inside the closed drawer, so focus goes to the menu button;
+  // phone to wide: the focused element is gone (for example the close button), so focus goes to the menu.
+  // If an element really was rebuilt, the fallback restores focus and selection on it (rule 6).
+  // This effect runs after the `inert` effects above, so its targets are already interactive.
+  const layoutBefore = useRef(isDrawer);
+  useLayoutEffect(() => {
+    if (layoutBefore.current === isDrawer) return;
+    layoutBefore.current = isDrawer;
+    const shell = shellRef.current;
+    const drawer = drawerRef.current;
+    const last = lastFocus.current;
+    if (!shell || !drawer || !last) return;
+    if (last.element.isConnected) {
+      if (isDrawer && drawer.contains(last.element) && !drawerOpen) menuBtn.current?.focus();
+      return;
+    }
+    if (restoreFocus(shell, last)) return;
+    const target = isDrawer
+      ? menuBtn.current
+      : (drawer.querySelector<HTMLElement>('[aria-current="page"]') ??
+        drawer.querySelector<HTMLElement>('[data-sb-top], a[href], button'));
+    target?.focus();
+    // `drawerOpen` is read at the moment of the switch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isDrawer]);
+
   // The top bar shows the open workspace's name. Without data the name is hidden.
   const ws = workspaces?.items.find((w) => w.id === workspaces.current) ?? workspaces?.items[0];
 
@@ -536,6 +705,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
             data-layout={isDrawer ? 'compact' : 'wide'}
             data-variant={variant}
             data-assist={assistOpen ? 'open' : 'closed'}
+            data-assist-mode={assistMode}
             data-help={helpOpen ? helpMode : 'closed'}
           >
             <header ref={topRef} className="shell-identity" aria-label={workspaceText.identity}>
@@ -569,6 +739,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
               >
                 <Sparkle aria-hidden="true" />
               </button>
+              <ThemeButton label={text.darkTheme} />
             </header>
             {isDrawer && (
               <div
@@ -631,11 +802,15 @@ export function AppShell({ children, assistant }: AppShellProps) {
                   <HelpMarker target={{ kind: 'page' }} />
                 </div>
               )}
-              <ShellAccessContext.Provider value={access}>{children}</ShellAccessContext.Provider>
+              <ShellAccessContext.Provider value={access}>
+                <PendingCountContext.Provider value={pending.report}>
+                  {children}
+                </PendingCountContext.Provider>
+              </ShellAccessContext.Provider>
             </main>
             <AssistPanel
               open={assistOpen}
-              compact={isDrawer}
+              mode={assistMode}
               onClose={closeAssist}
               panelRef={assistPanelRef}
               closeRef={assistCloseRef}

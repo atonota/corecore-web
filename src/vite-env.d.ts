@@ -5,9 +5,9 @@ interface ImportMetaEnv {
   /** Origin of the tenant site. Defaults to the page origin. */
   readonly VITE_SITE_URL?: string;
   /** Keycloak origin. Default https://api.login.atonota.net */
-  readonly VITE_KEYCLOAK_URL?: string;
+  readonly VITE_IDP_URL?: string;
   /** Keycloak realm name. Default platform */
-  readonly VITE_KEYCLOAK_REALM?: string;
+  readonly VITE_IDP_REALM?: string;
   readonly VITE_AI_ROUTE?: string;
   /** Name of the meta element carrying the CSRF token. Default csrf-token */
   readonly VITE_CSRF_META_NAME?: string;

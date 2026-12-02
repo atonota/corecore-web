@@ -46,7 +46,7 @@ async function openKeyboardMode(page: Page) {
  * finished, focus was lost while the page settled.
  */
 async function appReady(page: Page) {
-  await expect(page.getByRole('heading', { level: 1, name: 'Atonota' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'corecore' })).toBeVisible();
   await expect(page.getByTestId('btn-md')).toHaveAttribute('data-hit', /./);
   await page.evaluate(async () => {
     await document.fonts.ready;

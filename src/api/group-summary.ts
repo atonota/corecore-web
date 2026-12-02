@@ -1,4 +1,4 @@
-import type { FilterOperator, FilterScalar } from './frappe-v2';
+import type { FilterOperator, FilterScalar } from './document-api';
 import type { components, operations } from './generated/platform_core-collection';
 import { isRecord } from './guards';
 

@@ -2,6 +2,8 @@
  * Address contract (RE-9). All addresses are generated here.
  * The route registry is in `routes.ts`.
  */
+import { LEAVE_PATHS } from '@/modules/registry';
+
 import type { ViewType } from './tokens';
 
 export const routePaths = {
@@ -22,6 +24,11 @@ export const routes = {
   record: (module: string, doctype: string, name: string) =>
     `/${encodeURIComponent(module)}/${encodeURIComponent(doctype)}/${encodeURIComponent(name)}`,
   agent: (id: string) => `/ajanlar/${encodeURIComponent(id)}`,
+  /**
+   * Address of "Yeni izin talebi" (new leave request). The home page button and the menu link use it.
+   * The target is the leave request form (AJA-4346). Source: `LEAVE_PATHS` in `src/modules/registry.ts`.
+   */
+  newLeave: (): string => LEAVE_PATHS.create,
 };
 
 /** Address parameters. */

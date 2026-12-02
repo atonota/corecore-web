@@ -78,12 +78,13 @@ test.describe('Ö2: menü yalnız açılabilen sayfaları gösterir', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Bekleyenler' })).toBeVisible();
     await openMenu(page);
     const nav = page.getByRole('navigation', { name: 'Ana gezinme' });
-    await expect(nav.getByRole('link', { name: 'Ana sayfa' })).toBeVisible();
+    await expect(nav.getByRole('link', { name: /^Bekleyenler/ })).toBeVisible();
     for (const name of ['Satış', 'Stok', 'Muhasebe']) {
       await expect(nav.getByRole('button', { name, exact: true })).toHaveCount(0);
     }
     await expect(nav.getByRole('link', { name: 'Görevler' })).toHaveCount(0);
-    await expect(nav.locator('.shell-badge')).toHaveCount(0);
+    // Only the pending badge counts real work from the server (AJA-4347). No other link has a count.
+    await expect(nav.locator('a:not([href="/"]) .shell-badge')).toHaveCount(0);
     await expect(nav.getByRole('heading', { name: 'AI ajanları' })).toHaveCount(0);
   });
 
@@ -92,7 +93,7 @@ test.describe('Ö2: menü yalnız açılabilen sayfaları gösterir', () => {
     await page.goto('/');
     await openMenu(page);
     const nav = page.getByRole('navigation', { name: 'Ana gezinme' });
-    await expect(nav.getByRole('link', { name: 'Ana sayfa' })).toBeVisible();
+    await expect(nav.getByRole('link', { name: /^Bekleyenler/ })).toBeVisible();
     const hrefs = await nav
       .locator('a[href]')
       .evaluateAll((els) => els.map((el) => el.getAttribute('href') ?? ''));
@@ -147,6 +148,14 @@ test.describe('Ö6: yapışkan üst çubuk odaklanan öğeyi örtmez', () => {
   test('liste sayfasında aşağıdan odaklanan kutu üst çubuğun altında kalmaz', async ({ page }) => {
     test.skip(!isCompact(page), 'üst çubuk yalnız telefon kabuğunda');
     await page.goto(LIST);
+    // Selection boxes appear only in selection mode. The select-all box is in the table header.
+    // A narrow list opens as cards, so the "Tablo" button is pressed first.
+    const tools = page.getByRole('group', { name: 'Liste araçları' });
+    const table = tools.getByRole('button', { name: 'Tablo', exact: true });
+    await expect(page.getByRole('button', { name: 'Seç', exact: true })).toBeVisible();
+    if ((await table.count()) > 0 && (await table.getAttribute('aria-pressed')) !== 'true')
+      await table.click();
+    await page.getByRole('button', { name: 'Seç', exact: true }).click();
     const box = page.getByRole('checkbox', { name: 'Bu sayfadaki tüm kayıtları seç' });
     await expect(box).toBeAttached();
     await settle(page);
@@ -191,7 +200,7 @@ test.describe('K1: menü bağlantılarının altı çizili değildir', () => {
     await page.goto(DEMO);
     await openMenu(page);
     const nav = page.getByRole('navigation', { name: 'Ana gezinme' });
-    await expect(nav.getByRole('link', { name: 'Ana sayfa' })).toHaveCSS(
+    await expect(nav.getByRole('link', { name: /^Bekleyenler/ })).toHaveCSS(
       'text-decoration-line',
       'none',
     );
@@ -207,7 +216,7 @@ test.describe('K1: menü bağlantılarının altı çizili değildir', () => {
     await page.goto('/');
     const link = page
       .getByRole('navigation', { name: 'Ana gezinme' })
-      .getByRole('link', { name: 'Ana sayfa' });
+      .getByRole('link', { name: /^Bekleyenler/ });
     await expect(page.getByRole('heading', { level: 1, name: 'Bekleyenler' })).toBeVisible();
     await settle(page);
     await keyboardFocus(page, link);

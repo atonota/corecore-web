@@ -43,7 +43,7 @@ describe('Sidebar', () => {
   it('S1: gezinme öğeleri etiketli düğme ve bağlantıdır', () => {
     setup();
     expect(screen.getByRole('navigation', { name: 'Ana gezinme' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Ana sayfa' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Bekleyenler' })).toBeInTheDocument();
     const group = screen.getByRole('button', { name: 'Satış' });
     expect(group).toHaveAttribute('aria-expanded', 'false');
     expect(group).toHaveAttribute('aria-controls');
@@ -51,7 +51,33 @@ describe('Sidebar', () => {
 
   it('S2: etkin sayfa aria-current taşır', () => {
     setup();
-    expect(screen.getByRole('link', { name: 'Ana sayfa' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Bekleyenler' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
+
+  // AJA-3377: alt sayfada üst yolun bağlantısı da etkin sayılıyordu. Ekran okuyucu iki "geçerli sayfa" duyuruyordu.
+  it.each([
+    ['/settings', 'Genel ayarlar'],
+    ['/settings/branding', 'Marka'],
+    ['/settings/hr', 'İK ayarları'],
+    ['/administration', 'Yönetim'],
+    ['/administration/ai-providers', 'Yapay zekâ sağlayıcıları'],
+  ])('S3: %s adresinde yalnız bir bağlantı aria-current taşır', (path, label) => {
+    render(
+      <LanguageProvider initialLanguage="tr">
+        <MemoryRouter initialEntries={[path]}>
+          <FocusDimProvider>
+            <Sidebar variant="solid" onVariantChange={vi.fn()} nav={routeNav} agents={[]} />
+          </FocusDimProvider>
+        </MemoryRouter>
+      </LanguageProvider>,
+    );
+    const current = screen
+      .getAllByRole('link')
+      .filter((link) => link.getAttribute('aria-current') === 'page');
+    expect(current.map((link) => link.textContent)).toEqual([label]);
   });
 
   it('F5: odak flyout açar, sağ ok içeri girer, Escape kapatır', async () => {
@@ -117,7 +143,7 @@ describe('Sidebar', () => {
       'aria-pressed',
       'true',
     );
-    expect(screen.getByRole('link', { name: 'Ana sayfa' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Bekleyenler' })).toBeInTheDocument();
   });
 
   it('W1: çalışma alanı seçici tıklanınca liste açar', async () => {

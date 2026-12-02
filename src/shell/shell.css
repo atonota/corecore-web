@@ -56,8 +56,6 @@
   --shell-form-max: 560px;
   /* Minimum width of the left bar on a landscape phone. Source: approved draft, `--rail-w`. */
   --shell-bar-rail-w: 5.5rem;
-  /* Assist panel width on wide screens. It is 26rem in the approved draft. */
-  --shell-assist-w: 416px;
   /* Visible height of the sample data note. The shell measures it and writes it inline. 0 without a note. */
   --shell-note-h: 0px;
   --shell-zero: 0px;
@@ -94,6 +92,24 @@
 .shell *::before,
 .shell *::after {
   box-sizing: border-box;
+}
+
+/*
+ * B1: a long sign-out label wraps inside the button. antd keeps button text on one line.
+ * Why here: in antd 5.29.3 the Button `classNames` prop only reaches the icon, not the label.
+ * Remove these two rules when antd gives Button a `classNames` slot for the label text
+ * (or `styles` for it); then pass the same values through that slot in the component.
+ */
+.shell-signout .ant-btn {
+  height: auto;
+  min-height: var(--shell-hd-btn-h);
+  white-space: normal;
+  text-align: start;
+}
+
+.shell-signout .ant-btn > span:not(.ant-btn-icon) {
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 
 .shell-vh {
@@ -234,17 +250,28 @@ html[data-focus-mode='keyboard']
   flex-direction: column;
   flex: 1 1 auto;
   min-height: 0;
+  /* The page never grows past the main area, even as a fixed-size side panel. */
+  max-height: 100%;
+}
+
+/* A header taller than the page (long filters, large text, narrow panel) scrolls inside
+   its own box. Nothing in it is cut off (AJA-1746). The body takes the remaining height. */
+.shell[data-layout='wide'] .shell-hd {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .shell[data-layout='wide'] .shell-body {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-height: 0;
   overflow: auto;
 }
 
 /* ---------- Assist panel ---------- */
-/* On wide screens the panel is the right-hand grid column. Page content narrows and is not covered. */
-.shell[data-layout='wide'][data-assist='open'] {
+/* On wide screens the panel is the right-hand grid column. Page content narrows and is not covered.
+   This happens only when the page keeps a readable column beside the panel (`assistDockMinWidth`). */
+.shell[data-layout='wide'][data-assist='open'][data-assist-mode='dock'] {
   grid-template-columns: auto minmax(0, 1fr) var(--shell-assist-w);
 }
 
@@ -265,6 +292,28 @@ html[data-focus-mode='keyboard']
   overflow: auto;
 }
 
+/* Tablet (AJA-4341): the panel does not fit beside a readable page. It opens on top of the page
+   from the right, below the sample data note. The page keeps its width and takes no input. */
+.shell[data-layout='wide'] .shell-assist[data-mode='overlay'] {
+  position: fixed;
+  inset: var(--shell-note-h) 0 0 auto;
+  z-index: var(--shell-z-raised);
+  width: min(var(--shell-assist-w), 100%);
+  height: auto;
+  overscroll-behavior: contain;
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-inline-end: env(safe-area-inset-right);
+  box-shadow: var(--shell-shadow);
+  translate: 0 0;
+  transition: translate var(--shell-rail-dur) var(--shell-ease);
+}
+
+@starting-style {
+  .shell[data-layout='wide'] .shell-assist[data-mode='overlay']:not([hidden]) {
+    translate: 100% 0;
+  }
+}
+
 .shell-assist-head {
   display: flex;
   align-items: center;
@@ -282,6 +331,208 @@ html[data-focus-mode='keyboard']
 .shell-assist-body {
   padding: 0 var(--shell-gutter) var(--shell-gutter);
   overflow-wrap: break-word;
+}
+
+/* ---------- Assist panel: sample flow of the six steps (AJA-4330) ---------- */
+/* Source: approved draft AJA-880. No progress, no timer, no live state. Values are tokens. */
+.shell-assist-sample-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--shell-space-md);
+  margin: 0 0 var(--shell-space-xl);
+  color: var(--shell-tx2);
+  font-size: var(--shell-fs);
+}
+
+.shell-assist-sample-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--shell-space-2xs) var(--shell-space-md);
+  border-radius: var(--shell-radius);
+  background: var(--color-draft-bg);
+  color: var(--color-draft-text);
+  font-weight: var(--shell-hd-title-fw);
+}
+
+.shell-assist-steps {
+  display: grid;
+  gap: var(--shell-space-2xl);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: assist-step;
+}
+
+.shell-assist-step {
+  position: relative;
+  display: grid;
+  gap: var(--shell-space-md);
+  padding-inline-start: calc(var(--shell-avatar) + var(--shell-space-lg));
+  counter-increment: assist-step;
+}
+
+.shell-assist-step::before {
+  content: counter(assist-step);
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--shell-avatar);
+  height: var(--shell-avatar);
+  border-radius: 50%;
+  background: var(--color-tint);
+  color: var(--color-ink);
+  font-weight: var(--shell-hd-title-fw);
+}
+
+.shell-assist-step > * {
+  min-width: 0;
+  margin: 0;
+}
+
+.shell-assist-step h3 {
+  font-size: var(--shell-fs-md);
+  font-weight: var(--shell-hd-title-fw);
+  line-height: var(--shell-avatar);
+}
+
+.shell-assist-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--shell-space-md);
+}
+
+.shell-assist-modes-label {
+  flex: 1 0 100%;
+  color: var(--shell-tx2);
+}
+
+.shell-assist-mode {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--shell-hit);
+  padding: 0 var(--shell-space-lg);
+  border-radius: var(--shell-radius);
+  background: var(--shell-bg-e);
+  color: var(--shell-tx);
+  cursor: pointer;
+}
+
+.shell-assist-mode:hover {
+  background: var(--shell-ghost);
+}
+
+.shell-assist-mode:has(input:checked) {
+  background: var(--color-tint);
+  color: var(--color-ink);
+  font-weight: var(--shell-hd-title-fw);
+}
+
+/* Keyboard focus: one inset line on the bottom edge. The corners it touches lose their radius. */
+html[data-focus-mode='keyboard'] .shell-assist-mode:has(input:focus-visible) {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+  box-shadow: inset 0 calc(var(--focus-indicator-size) * -1) 0 0 var(--focus-indicator-color);
+}
+
+@media (forced-colors: active) {
+  html[data-focus-mode='keyboard'] .shell-assist-mode:has(input:focus-visible) {
+    outline: var(--shell-focus-line) solid CanvasText;
+    box-shadow: none;
+  }
+}
+
+.shell-assist-msg {
+  padding: var(--shell-space-lg);
+  border-radius: var(--shell-radius);
+  background: var(--shell-bg-c);
+}
+
+.shell-assist-events {
+  display: grid;
+  gap: var(--shell-space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shell-assist-events li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--shell-space-md);
+}
+
+.shell-assist-events svg {
+  flex: none;
+  color: var(--shell-ok);
+  font-size: var(--shell-item-icon);
+}
+
+.shell-assist-events code,
+.shell-assist-review code {
+  font-family: var(--shell-mono);
+}
+
+.shell-assist-review {
+  display: grid;
+  gap: var(--shell-space-lg);
+  padding: var(--shell-space-lg);
+  border-radius: var(--shell-radius);
+  background: var(--shell-bg-c);
+}
+
+.shell-assist-review p,
+.shell-assist-review dl,
+.shell-assist-review dd {
+  margin: 0;
+}
+
+.shell-assist-review dl {
+  display: grid;
+  gap: var(--shell-space-md);
+}
+
+.shell-assist-review dt {
+  color: var(--shell-tx2);
+}
+
+.shell-assist-diff {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.shell-assist-diff :is(th, td) {
+  padding: var(--shell-space-sm) var(--shell-space-md);
+  border-bottom: var(--shell-hairline) solid var(--shell-bd);
+  text-align: start;
+  white-space: nowrap;
+}
+
+.shell-assist-diff thead th {
+  color: var(--shell-tx2);
+  font-weight: var(--shell-item-fw);
+}
+
+.shell-assist-source {
+  display: flex;
+  align-items: baseline;
+  gap: var(--shell-space-md);
+  color: var(--shell-tx2);
+}
+
+.shell-assist-source svg {
+  flex: none;
+  font-size: var(--shell-item-icon);
+}
+
+.shell-assist-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--shell-space-md);
 }
 
 /* On phones the panel opens from the bottom. It spans from below the sample data note to the bottom of the screen.
@@ -310,8 +561,9 @@ html[data-focus-mode='keyboard']
     visibility var(--shell-instant);
 }
 
-/* On phones the button stays on the first row. Identity fields move to the second row. */
-.shell[data-layout='compact'] .shell-assist-btn {
+/* On phones the buttons stay on the first row. Identity fields move to the second row. */
+.shell[data-layout='compact'] .shell-assist-btn,
+.shell[data-layout='compact'] .shell-theme-btn {
   order: 1;
 }
 
@@ -557,7 +809,8 @@ html:has(.shell[data-layout='compact']) {
 
 .shell-bar-item > span {
   max-width: 100%;
-  white-space: nowrap;
+  /* A long label wraps inside its own column. It does not run into the next item. */
+  overflow-wrap: break-word;
 }
 
 .shell-bar-item:hover {
@@ -686,7 +939,8 @@ html:has(.shell[data-layout='compact']) {
   align-items: center;
   gap: var(--shell-item-gap);
   width: 100%;
-  min-height: var(--shell-item-h);
+  /* Rows sit next to each other, so the row itself is the touch area (44 px, 48 px on touch). */
+  min-height: max(var(--shell-item-h), var(--hit-target));
   padding: 0 var(--shell-item-px);
   border-radius: var(--shell-radius);
   color: var(--shell-tx2);
@@ -739,9 +993,8 @@ html:has(.shell[data-layout='compact']) {
 .shell-lb {
   flex: 1 1 auto;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  /* A long label wraps. It is never cut with an ellipsis. */
+  overflow-wrap: break-word;
 }
 
 .shell-lb2 {
@@ -753,10 +1006,8 @@ html:has(.shell[data-layout='compact']) {
 }
 
 .shell-lb2 > span {
-  overflow: hidden;
   color: var(--shell-tx);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: break-word;
 }
 
 .shell-lb2 > small {
@@ -869,7 +1120,7 @@ html:has(.shell[data-layout='compact']) {
   align-items: center;
   gap: var(--shell-space-ml);
   min-width: 0;
-  height: var(--shell-hd-btn-h);
+  min-height: max(var(--shell-hd-btn-h), var(--hit-target));
   padding: 0 var(--shell-space-sm);
   border-radius: var(--shell-radius);
   color: var(--shell-tx);
@@ -907,18 +1158,14 @@ html:has(.shell[data-layout='compact']) {
 }
 
 .shell-ws-t b {
-  overflow: hidden;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: break-word;
 }
 
 .shell-ws-t small {
-  overflow: hidden;
   color: var(--shell-tx2);
   font-size: var(--shell-fs-min);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: break-word;
 }
 
 .shell-ws-i {
@@ -1271,7 +1518,12 @@ html:has(.shell[data-layout='compact']) {
   font-size: var(--shell-hd-title);
   font-weight: var(--shell-hd-title-fw);
   line-height: var(--shell-hd-title-lh);
-  overflow-wrap: normal;
+  /* Words wrap whole. Only a word longer than the whole line breaks,
+     so a long compound title stays on screen (AJA-1746).
+     As a flex item the title may shrink below its longest word. */
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: break-word;
   word-break: normal;
   text-wrap: balance;
 }
@@ -1393,6 +1645,25 @@ html:has(.shell[data-layout='compact']) {
   min-width: 0;
 }
 
+/*
+ * A long filter label wraps inside the button. The button never grows past its row.
+ * Why here: in antd 5.29.3 the Button `classNames` prop only reaches the icon, not the label.
+ * Remove these two rules when antd gives Button a `classNames` slot for the label text
+ * (or `styles` for it); then pass the same values through that slot in the component.
+ */
+.shell-hd-filter.ant-btn {
+  max-width: 100%;
+  height: auto;
+  min-height: var(--shell-hd-btn-h);
+  white-space: normal;
+}
+
+/* The count badge keeps its own min-width (AJA-1918). */
+.shell-hd-filter.ant-btn > span:not(.ant-btn-icon, .shell-hd-badge) {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
 .shell-hd-find {
   display: flex;
   flex: 1 1 var(--shell-find-basis);
@@ -1482,16 +1753,99 @@ html:has(.shell[data-layout='compact']) {
   font-variant-numeric: tabular-nums;
 }
 
+/* Active filters (AJA-1746). A filter that does not fit wraps onto a new line.
+   No filter is hidden. "Clear" wraps with the chips and never leaves the row. */
 .shell-hd-chips {
   display: flex;
   flex-basis: 100%;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--shell-space-sm);
+  min-width: 0;
+}
+
+.shell-hd-chiplist {
+  display: contents;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .shell-hd-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-width: 0;
   margin: 0;
+  padding-inline-start: var(--shell-space-md);
+  border-radius: var(--shell-radius);
+  background: var(--shell-ghost);
+  color: var(--shell-tx);
+  font-size: var(--shell-fs);
+}
+
+/* The label wraps between words. Only a word longer than the whole line breaks. */
+.shell-hd-chip-label {
+  min-width: 0;
+  padding-block: var(--shell-space-xs);
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+.shell-hd-chip-x {
+  all: unset;
+  position: relative;
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--hit-target);
+  height: var(--hit-target);
+  border-radius: var(--shell-radius);
+  color: var(--shell-tx2);
+  font-size: var(--shell-item-icon);
+  cursor: pointer;
+}
+
+.shell-hd-chip-x:hover {
+  color: var(--shell-tx);
+}
+
+.shell-hd-chip-x::after {
+  content: '';
+  position: absolute;
+  inset-inline: var(--shell-space-ml);
+  bottom: var(--shell-focus-offset);
+  height: var(--shell-focus-line);
+  background: var(--shell-pri);
+  opacity: 0;
+  pointer-events: none;
+}
+
+html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
+  opacity: 1;
+}
+
+@media (forced-colors: active) {
+  html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible {
+    outline: var(--shell-focus-line) solid CanvasText;
+  }
+}
+
+/* "Clear" keeps the touch area and wraps its own label instead of leaving the row. */
+.shell-hd-clear.ant-btn {
+  max-width: 100%;
+  height: auto;
+  min-width: var(--hit-target);
+  min-height: var(--hit-target);
+  padding-inline: var(--shell-space-md);
+  white-space: normal;
+}
+
+.shell-hd-clear.ant-btn > span {
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 
 /* Narrow container: edge padding drops to the phone value. */
@@ -1625,9 +1979,10 @@ html:has(.shell[data-layout='compact']) {
 }
 
 /* ---------- Home page: Pending (draft AJA-880, screen 2 "Home page") ---------- */
-/* Sections get no card frame. Separation comes from spacing and surface tone. */
+/* Mock-up AJA-880: each section is a card on the page's grey surface (AJA-4347).
+   The card has no border. Separation comes from the surface tone and spacing. */
 .shell-home .shell-body {
-  gap: var(--shell-space-2xl);
+  gap: var(--shell-space-xl);
 }
 
 .shell-home-sec {
@@ -1635,6 +1990,9 @@ html:has(.shell[data-layout='compact']) {
   flex-direction: column;
   gap: var(--shell-space-md);
   min-width: 0;
+  padding: var(--shell-space-xl);
+  border-radius: var(--shell-radius);
+  background: var(--shell-bg-c);
 }
 
 .shell-home-h {
@@ -1768,7 +2126,7 @@ html:has(.shell[data-layout='compact']) {
 .shell-home-pair {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--shell-space-2xl);
+  gap: var(--shell-space-xl);
 }
 
 .shell-home-kpis {
@@ -1850,12 +2208,13 @@ html:has(.shell[data-layout='compact']) {
 
 /* Dokunma katmanı. Kulakçığın görünen genişliği dardır; dokunma alanı `--hit-target` kadardır
    (ince işaretçide 44 px, dokunmatik ekranda 48 px). Katman içeri doğru genişler: kulakçık sağ
-   kenara yapışıktır. */
+   kenara yapışıktır. Katman fiziksel sağ kenara bağlıdır. Sağdan sola yazıda da ekran dışına
+   taşmaz. */
 .shell-help-tab::before {
   content: '';
   position: absolute;
   inset-block-start: 50%;
-  inset-inline-end: 0;
+  right: 0;
   width: max(100%, var(--hit-target));
   min-height: var(--hit-target);
   height: 100%;
@@ -1886,8 +2245,14 @@ html:has(.shell[data-layout='compact']) {
 }
 
 /* Geniş ekranda yapay zekâ paneli sağ sütundur. Kulakçık panelin üstüne binmez, soluna geçer. */
-.shell[data-layout='wide'][data-assist='open'] .shell-help-tab {
+.shell[data-layout='wide'][data-assist='open'][data-assist-mode='dock'] .shell-help-tab {
   right: var(--shell-assist-w);
+}
+
+/* Tablette panel sayfanın üstüne iletişim kutusu olarak açılır (AJA-4341). Kulakçık zaten
+   etkileşim almaz (`inert`). Panelin üstüne binmesin diye panel açıkken görünmez. */
+.shell[data-layout='wide'][data-assist='open'][data-assist-mode='overlay'] .shell-help-tab {
+  visibility: hidden;
 }
 
 .shell-help {
@@ -2013,4 +2378,41 @@ html:has(.shell[data-layout='compact']) {
   .shell-kanban:focus-visible {
     outline: var(--shell-focus-line) solid CanvasText;
   }
+}
+
+/* Kenar çubuğu altındaki dil düğmesi (AJA-1772). Liste alt alanın genişliğini doldurur. */
+.shell-lang {
+  display: flex;
+  flex-direction: column;
+  gap: var(--shell-space-sm);
+  min-width: 0;
+}
+
+.shell-lang-label {
+  font-size: var(--shell-fs);
+}
+
+.shell-lang .atonota-select {
+  width: 100%;
+}
+
+.shell-lang-error {
+  margin: 0;
+  font-size: var(--shell-fs);
+}
+
+/* Dil seçimi deneme sayfası (AJA-1772). Yalnız e2e derlemesinde vardır. */
+.shell-demo-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--shell-space-md);
+  max-width: var(--form-max-width);
+}
+
+.shell-demo-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--shell-space-sm);
+  max-width: var(--form-max-width);
+  margin-block-end: var(--shell-space-md);
 }

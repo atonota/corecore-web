@@ -19,7 +19,7 @@ const labels = (entries: NavEntry[]) => entries.map((e) => e.label);
 describe('kabuk menüsü (Ö2)', () => {
   it('rota kaydındaki parametresiz sayfaları ve modül kayıtlarını gösterir', () => {
     const names = labels(routeNav);
-    expect(names).toContain('Ana sayfa');
+    expect(names).toContain('Bekleyenler');
     expect(names).toContain('Asistan');
     for (const m of moduleRegistrations) expect(names).toContain(m.label.tr);
   });
@@ -125,7 +125,7 @@ describe('menü yalnız yetkili sayfaları gösterir (G-94)', () => {
     expect(names).not.toContain('İzin talepleri');
     expect(names).not.toContain('Yapay zekâ sağlayıcıları');
     expect(names).toContain('Hesap');
-    expect(names).toContain('Ana sayfa');
+    expect(names).toContain('Bekleyenler');
   });
 
   it('yetkisi olan hesap iki bağlantıyı görmeye devam eder', () => {
@@ -204,8 +204,10 @@ describe('bayi menüsü ve "Müşteriler" sayfası (G-169, G-170)', () => {
       'Yönetim',
       'Yapay zekâ sağlayıcıları',
       'İzin talepleri',
+      'Yeni izin talebi',
       'Site ve plan',
       'Yapay zekâ işlemleri',
+      'Veri aktarımı',
     ]);
   });
 
@@ -226,5 +228,25 @@ describe('bayi menüsü ve "Müşteriler" sayfası (G-169, G-170)', () => {
     expect(moduleAllowed('/administration', TENANT)).toBe(true);
     // A non-module path does not go through this gate. Example: the home page.
     expect(moduleAllowed('/', new Set())).toBe(true);
+  });
+
+  it('ayar sayfaları yalnız kendi ayar türü okunabilirse açılır (G-97)', () => {
+    const pages: [string, string][] = [
+      ['/settings', 'Tenant Settings'],
+      ['/settings/branding', 'Tenant Branding'],
+      ['/settings/hr', 'HR Settings'],
+    ];
+    for (const [path, doctype] of pages) {
+      // Yetkisiz kullanıcı: sunucu bu türü okunabilir saymaz. Sayfa açılmaz, menüde görünmez.
+      expect(moduleAllowed(path, new Set())).toBe(false);
+      expect(permittedNav(routeNav, new Set()).map((e) => e.label)).not.toContain(
+        moduleRegistrations.find((m) => m.path === path)?.label.tr,
+      );
+      // Kiracı yöneticisi türü okuyabilir. Sayfa açılır.
+      expect(moduleAllowed(path, new Set([doctype]))).toBe(true);
+      // Bayi hesabı kiracı ayarlarını açamaz.
+      expect(moduleAllowed(path, new Set([doctype, LINK]))).toBe(false);
+      expect(requiredDocTypes).toContain(doctype);
+    }
   });
 });

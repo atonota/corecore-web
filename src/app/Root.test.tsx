@@ -1,12 +1,31 @@
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createPlatformSession } from '@/auth';
-import { SAMPLE_CSRF_TOKEN } from '@/mocks/fixtures';
+import { SAMPLE_CSRF_TOKEN, sampleBootstrap } from '@/mocks/fixtures';
 import { mockState, resetMockState } from '@/mocks/handlers';
 import { mockServer } from '@/mocks/node';
 
 import { Root } from './Root';
+
+vi.mock('./App', async () => {
+  const { useFormat } = await import('./locale');
+  const { SidebarFooter } = await import('@/shell/sidebar/SidebarFooter');
+  const { ViewDataProvider } = await import('@/shell/view-data');
+  return {
+    AppContent: ({ viewData }: { viewData: Parameters<typeof ViewDataProvider>[0]['value'] }) => {
+      const { timeZone, currencyCode } = useFormat();
+      return (
+        <ViewDataProvider value={viewData}>
+          <SidebarFooter rail={false} />
+          <output aria-label="Saat dilimi ve para birimi">
+            {timeZone} {currencyCode}
+          </output>
+        </ViewDataProvider>
+      );
+    },
+  };
+});
 
 const SITE = 'https://kiraci.example.test';
 
@@ -91,4 +110,140 @@ describe('Root: giriş ekranı tema içinde çizilir', () => {
     const section = await screen.findByRole('main', { name: 'Oturum açın' });
     expect(section.style.maxWidth).toBe('var(--form-max-width)');
   });
+});
+
+it('geç gelen açılış yanıtı gelene kadar profil seçimini bekletir', async () => {
+  const platform = session();
+  let respond!: (value: typeof sampleBootstrap) => void;
+  const bootstrap = new Promise<typeof sampleBootstrap>((resolve) => {
+    respond = resolve;
+  });
+  vi.spyOn(platform.api, 'getBootstrap').mockReturnValue(bootstrap);
+  const save = vi.spyOn(platform.api, 'requestDocument');
+  render(<Root session={platform} engines={false} />);
+
+  const select = await screen.findByRole('combobox', { name: 'Language' });
+  expect(select).toBeDisabled();
+  fireEvent.mouseDown(select);
+  expect(save).not.toHaveBeenCalled();
+
+  await act(async () =>
+    respond({
+      ...sampleBootstrap,
+      formatting: { ...sampleBootstrap.formatting, time_zone: 'Europe/Paris', currency: 'EUR' },
+    }),
+  );
+  expect(screen.getByLabelText('Saat dilimi ve para birimi')).toHaveTextContent('Europe/Paris EUR');
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Dil' }));
+  fireEvent.click(
+    await screen.findByText('English (UK)', { selector: '.ant-select-item-option-content span' }),
+  );
+  await waitFor(() => expect(document.documentElement.lang).toBe('en'));
+  expect(mockState.userLanguage).toBe('en');
+});
+
+it('Türkçe seçimi profil kaydına sitenin tr kodunu gönderir', async () => {
+  mockState.userLanguage = 'en';
+  render(<Root session={session()} engines={false} />);
+  const select = await screen.findByRole('combobox', { name: 'Language' });
+  await waitFor(() => expect(select).toBeEnabled());
+  fireEvent.mouseDown(select);
+  fireEvent.click(
+    await screen.findByText('Türkçe', { selector: '.ant-select-item-option-content span' }),
+  );
+  await waitFor(() => expect(document.documentElement.lang).toBe('tr'));
+  expect(mockState.userLanguage).toBe('tr');
+});
+
+it('dil listesi sitenin açmadığı Almancayı göstermez', async () => {
+  render(<Root session={session()} engines={false} />);
+  fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Dil' }));
+  const selector = '.ant-select-item-option-content span';
+  expect(await screen.findByText('English (UK)', { selector })).toBeVisible();
+  expect(screen.getByText('Türkçe', { selector })).toBeVisible();
+  expect(screen.queryByText('Deutsch', { selector })).toBeNull();
+});
+
+it('örnek sunucu sitede açık olmayan dilin kaydını reddeder', async () => {
+  const response = await session().api.requestDocument({
+    method: 'PUT',
+    path: `/api/v2/document/User/${encodeURIComponent(sampleBootstrap.user.name)}`,
+    body: { language: 'de-DE' },
+  });
+  expect(response).toMatchObject({ ok: false, error: { status: 417 } });
+  expect(mockState.userLanguage).toBe(sampleBootstrap.user.language);
+});
+
+it.each([
+  ['en-US', 1],
+  ['en-GB', 0],
+] as const)('profil %s iken İngilizce seçimi %i kayıt isteği gönderir', async (language, count) => {
+  const platform = session();
+  vi.spyOn(platform.api, 'getBootstrap').mockResolvedValue({
+    ...sampleBootstrap,
+    user: { ...sampleBootstrap.user, language },
+    languages: [
+      { code: 'en-US', name: 'English (US)' },
+      { code: 'en-GB', name: 'English (UK)' },
+    ],
+  });
+  const save = vi.spyOn(platform.api, 'requestDocument').mockResolvedValue({
+    ok: true,
+    status: 200,
+    etag: undefined,
+    body: { data: { language: 'en-GB' } },
+  });
+  render(<Root session={platform} engines={false} />);
+
+  const select = await screen.findByRole('combobox', { name: 'Language' });
+  const chooseEnglish = async () => {
+    fireEvent.mouseDown(select);
+    fireEvent.click(
+      await screen.findByText('English (UK)', { selector: '.ant-select-item-option-content span' }),
+    );
+  };
+  await waitFor(() => expect(select).toBeEnabled());
+  await chooseEnglish();
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(count));
+  if (count) {
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ body: { language: 'en-GB' } }));
+  }
+  await waitFor(() => expect(select).toBeEnabled());
+  await chooseEnglish();
+  expect(save).toHaveBeenCalledTimes(count);
+});
+
+it('profilde kayıtlı Türkçeyi seçince ekran yeni kayıt isteği olmadan Türkçe olur', async () => {
+  const platform = session();
+  const bootstrap = {
+    ...sampleBootstrap,
+    user: { ...sampleBootstrap.user, language: 'tr' },
+    locale: {
+      language: 'en',
+      language_tag: 'en-GB',
+      time_zone: sampleBootstrap.formatting.time_zone,
+      transaction_currency: sampleBootstrap.formatting.currency,
+      region: null,
+      billing_country: null,
+      measurement_system: 'metric' as const,
+      selected_market: null,
+      open_markets: [],
+    },
+  };
+  vi.spyOn(platform.api, 'getBootstrap').mockResolvedValue(bootstrap);
+  const save = vi.spyOn(platform.api, 'requestDocument');
+  render(<Root session={platform} engines={false} />);
+
+  const select = await screen.findByRole('combobox', { name: 'Language' });
+  await waitFor(() => expect(select).toBeEnabled());
+  expect(document.documentElement.lang).toBe('en');
+  fireEvent.mouseDown(select);
+  fireEvent.click(
+    await screen.findByText('Türkçe', { selector: '.ant-select-item-option-content span' }),
+  );
+
+  expect(save).not.toHaveBeenCalled();
+  expect(await screen.findByRole('combobox', { name: 'Dil' })).toBeEnabled();
+  expect(document.documentElement.lang).toBe('tr');
+  expect(save).not.toHaveBeenCalled();
 });

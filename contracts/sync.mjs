@@ -5,7 +5,7 @@
 // The source folder is configurable. Precedence:
 //   1. --source <folder> argument
 //   2. ATONOTA_BACKEND_DIR environment variable
-// The source is a local copy of the metafrappe/backend repository.
+// The source is a local copy of the atonota/corecore repository.
 // The source folder must contain `contracts/` and `docs/contracts.md`.
 // If the source is a git repository, the commit ID is read with git.
 // Otherwise the `SOURCE_COMMIT` file in the source folder is read.
@@ -32,7 +32,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
-export const REPOSITORY = 'metafrappe/backend';
+export const REPOSITORY = 'atonota/corecore';
 
 export const CONTRACT_PATTERN = /\.openapi\.(ya?ml|json)$/;
 

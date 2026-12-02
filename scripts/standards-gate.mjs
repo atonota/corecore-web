@@ -4,7 +4,7 @@
  * Rule copy gate.
  *
  * `docs/standards/headless-frontend-standartlari.md` in this repository is a copy.
- * The source is the file on the `main` branch of the frappesetup repository.
+ * The source is the file on the `main` branch of the metafrappe/backend repository.
  * The gate compares the two files byte for byte. If the files differ it exits with 1.
  *
  * If the source cannot be fetched, the gate also exits with 1. A network error does not count as "identical".
@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 export const SOURCE_URL =
-  'https://raw.githubusercontent.com/karacaismail/frappesetup/main/docs/standartlar/headless-frontend-standartlari.md';
+  'https://raw.githubusercontent.com/metafrappe/backend/main/docs/standards/headless-frontend-standartlari.md';
 export const COPY_PATH = resolve(root, 'docs/standards/headless-frontend-standartlari.md');
 
 const TIMEOUT_MS = 30_000;

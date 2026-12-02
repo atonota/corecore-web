@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, cleanup } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ModuleProvider, type ModuleClient } from '../runtime';
 import AiOperationsPage from '../ai-operations/Page';
@@ -23,11 +24,13 @@ const proposal = {
 };
 function wrap(node: React.ReactNode, client: ModuleClient) {
   return (
-    <ModuleProvider
-      value={{ tenant: 'example-site', user: 'example-user', mode: 'example', client }}
-    >
-      {node}
-    </ModuleProvider>
+    <MemoryRouter>
+      <ModuleProvider
+        value={{ tenant: 'example-site', user: 'example-user', mode: 'example', client }}
+      >
+        {node}
+      </ModuleProvider>
+    </MemoryRouter>
   );
 }
 afterEach(cleanup);
@@ -79,7 +82,8 @@ describe('explicit approval', () => {
         listLeaveApplications: vi.fn().mockResolvedValue([{ name: 'leave-1', status: 'Open' }]),
       }),
     );
-    expect(await screen.findByText('Bilgi verilmedi')).toBeVisible();
+    const recordName = await screen.findByText('leave-1', { exact: true });
+    expect(recordName.closest('td')).toHaveTextContent('Bilgi verilmedi');
   });
 
   it('does not offer a write for an invalid leave version', async () => {
@@ -181,7 +185,7 @@ describe('explicit approval', () => {
           tenant: 'site',
           user: 'user',
           mode: 'example',
-          pressOrigin: 'https://press.example.test',
+          siteManagerOrigin: 'https://press.example.test',
           accountDeletionStatus: { pending: true },
         }}
       >
@@ -239,7 +243,7 @@ describe('explicit approval', () => {
           tenant: 'example-site',
           user: 'example-user',
           mode: 'example',
-          pressOrigin: 'https://press.example.test',
+          siteManagerOrigin: 'https://press.example.test',
         }}
       >
         <AccountPage />
@@ -278,7 +282,7 @@ describe('explicit approval', () => {
   });
 });
 
-/** MVP denetimi: süresi geçmiş öneri listede "Süresi doldu" yazar ve onaylanamaz. */
+/** MVP check: an expired proposal shows "Expired" in the list and cannot be approved. */
 describe('süresi geçmiş öneri', () => {
   const stale = { ...proposal, expires_at: '2000-01-01T00:00:00+03:00' };
 

@@ -1,9 +1,9 @@
 {
   "rule": "Sınırı yalnız sistem mimarı yükseltir.",
-  "date": "2026-11-27",
-  "dateText": "27 Kasım 2026 Cuma",
-  "status": "Onaylandı. Mimar kararı, 29 Kasım 2026 Pazar (AJA-3128).",
-  "measuredOn": "27 Kasım 2026 Cuma günü main bde06c6 üretim derlemesi. Sınır, ölçülen değerin yaklaşık yüzde 5 üstüdür.",
+  "date": "2026-12-01",
+  "dateText": "1 Aralık 2026 Salı",
+  "status": "Onaylandı. Mimar kararı, 1 Aralık 2026 Salı (AJA-5142).",
+  "measuredOn": "1 Aralık 2026 Salı günü main 6176282 üretim derlemesi.",
   "unit": "bayt. Raporda 1 KB 1.000 bayttır.",
   "limits": {
     "initialJsGzipBytes": 229000,
@@ -11,10 +11,15 @@
     "initialAllGzipBytes": 386000,
     "singleJsGzipBytes": 79000,
     "singleCssGzipBytes": 9000,
-    "totalJsGzipBytes": 715000,
-    "totalAllGzipBytes": 888000,
+    "totalJsGzipBytes": 750000,
+    "totalAllGzipBytes": 923000,
     "initialTransferBytes": 284000,
-    "engineJsGzipBytes": 3072
+    "engineJsGzipBytes": 3072,
+    "wideJsGzipBytes": 1500,
+    "wideCssGzipBytes": 1200
+  },
+  "wide": {
+    "decision": "Mimar kararı, 30 Kasım 2026 Pazartesi (AJA-3821). Geniş parça JS sınırı 1500 bayt, CSS sınırı 1200 bayt gzip değeridir (AJA-4012)."
   },
   "engine": {
     "decision": "Mimar kararı, 30 Kasım 2026 Pazartesi (AJA-3821). Sınır 3072 bayt gzip değeridir.",

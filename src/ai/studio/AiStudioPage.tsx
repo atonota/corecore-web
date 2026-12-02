@@ -1,3 +1,4 @@
+import { useMessage } from '@/app/locale';
 import { LocalizedXProvider } from '@/app/locale/LocalizedXProvider';
 import { Typography } from 'antd';
 import { useMemo } from 'react';
@@ -6,7 +7,6 @@ import { useViewData } from '@/shell/view-data';
 
 import { MOCK_SOURCE } from '../agent';
 import { AiStudio } from './AiStudio';
-import { NOT_CONNECTED } from './content';
 import { createFlowDemoTransport } from './flowDemo';
 
 /** E2E build only: the mock transport is enabled. The production build has no such branch. */
@@ -21,13 +21,14 @@ function e2eDelayMs(): number {
 
 /** If there is no model gateway connection, the screen says so plainly. No fake progress is shown. */
 function NotConnected() {
+  const m = useMessage();
   return (
     <section className="ai-not-connected" aria-labelledby="ai-not-connected-title">
       <Typography.Title level={1} id="ai-not-connected-title">
-        {NOT_CONNECTED.title}
+        {m('aiStudio.notConnected.title')}
       </Typography.Title>
-      <Typography.Paragraph>{NOT_CONNECTED.body}</Typography.Paragraph>
-      <Typography.Paragraph>{NOT_CONNECTED.next}</Typography.Paragraph>
+      <Typography.Paragraph>{m('aiStudio.notConnected.body')}</Typography.Paragraph>
+      <Typography.Paragraph>{m('aiStudio.notConnected.next')}</Typography.Paragraph>
     </section>
   );
 }

@@ -4,11 +4,8 @@
  * All values come from `design/source/control-size-config.json`.
  * Some decisions are written in the source only as text, e.g. the Turkish phrase for "60 ms opening".
  * Those values are parsed from the text below. If the source changes, the value changes too.
- *
- * TEMPORARY: once the `foundation` work adds a token export under `src/design/`,
- * this file will read from there. See `src/shell/README.md`.
  */
-import config from '@design-source/control-size-config.json';
+import { designSource as config } from '@/design/source';
 
 function num(text: string, pattern: RegExp, name: string): number {
   const m = pattern.exec(text);
@@ -143,6 +140,8 @@ export const shellTokens = {
      */
     contentMin: 600,
   },
+  /** Assist panel width on wide screens. It is 26rem in the approved draft (AJA-880). */
+  assist: { width: 416 },
   /** Approved workspace model, section 6: minimum 14 px, body 16 px. */
   typography: { ...config.typography, min: 14, default: 16 },
   primary: config.primary.color,
@@ -194,6 +193,7 @@ export function shellCssVars(): Record<`--${string}`, string> {
     '--shell-pulse-dur': `${t.motion.pulse}ms`,
     '--shell-ring-dur': `${t.motion.ring}ms`,
     '--shell-help-w': `${t.help.width}px`,
+    '--shell-assist-w': `${t.assist.width}px`,
   };
 }
 
@@ -212,4 +212,14 @@ export function hexToRgba(hex: string, alpha: number): string {
 export function helpDockQuery(rail: boolean): string {
   const sb = rail ? shellTokens.sidebar.widthCollapsed : shellTokens.sidebar.widthExpanded;
   return `(min-width: ${sb + shellTokens.help.width + shellTokens.help.contentMin}px)`;
+}
+
+/**
+ * Does the assist panel fit beside the page (AJA-4341)? The threshold is the sidebar, the panel
+ * and the same readable page column as the help panel. If it does not fit, the panel opens on
+ * top of the page as a dialog. The page keeps its width.
+ */
+export function assistDockMinWidth(rail: boolean): number {
+  const sb = rail ? shellTokens.sidebar.widthCollapsed : shellTokens.sidebar.widthExpanded;
+  return sb + shellTokens.assist.width + shellTokens.help.contentMin;
 }

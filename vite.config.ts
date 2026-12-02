@@ -27,15 +27,10 @@ function e2eInputs(): Record<string, string> {
   ]);
 }
 
-/**
- * Largest source size of one `antd-initial` chunk, in bytes. At this value the group splits into three
- * chunks. The largest is about 53 KB gzip, under the 79 KB single-chunk limit (AJA-3662).
- */
-const ANTD_INITIAL_MAX_SIZE = 500_000;
-
 /** Shell tests that use `vi.mock('@ant-design/x')`. See the `projects` comment below. */
 const ANTD_X_MOCK_TESTS = [
   'src/shell/layout/AppShell.test.tsx',
+  'src/shell/layout/layoutSwitch.test.tsx',
   'src/shell/shellRoutes.test.tsx',
   'src/shell/sidebar/Sidebar.test.tsx',
   'src/shell/sidebar/SidebarWidePending.test.tsx',
@@ -46,6 +41,9 @@ export default defineConfig(({ mode }) => {
   // Local backend: if `VITE_DEV_BACKEND` is set, Frappe paths are proxied to it (vite/dev-backend.ts).
   const env = loadEnv(mode, process.cwd(), 'VITE_');
   const backend = readDevBackend(env);
+  // Accept existing deployment settings at build time. Only the neutral keys reach the panel.
+  const legacyIdpUrl = env['VITE_KEYCLOAK_URL'];
+  const legacyIdpRealm = env['VITE_KEYCLOAK_REALM'];
   return {
     // Panel base path: `/panel/` in production, `/` in development and e2e mode (vite/base-path.ts).
     base: resolveBase({ mode, env: process.env }),
@@ -59,6 +57,12 @@ export default defineConfig(({ mode }) => {
       devBackendPlugin(backend, env['VITE_CSRF_META_NAME'] || undefined),
     ],
     define: {
+      ...(mode !== 'e2e' && env['VITE_IDP_URL'] === undefined && legacyIdpUrl !== undefined
+        ? { 'import.meta.env.VITE_IDP_URL': JSON.stringify(legacyIdpUrl) }
+        : {}),
+      ...(mode !== 'e2e' && env['VITE_IDP_REALM'] === undefined && legacyIdpRealm !== undefined
+        ? { 'import.meta.env.VITE_IDP_REALM': JSON.stringify(legacyIdpRealm) }
+        : {}),
       __RUNTIME_DESIGN_SOURCE__: JSON.stringify(runtimeDesignSource),
     },
     resolve: {
@@ -87,7 +91,7 @@ export default defineConfig(({ mode }) => {
                 includeDependenciesRecursively: false,
               },
               { name: 'icons', test: /node_modules\/@phosphor-icons\// },
-              // Giriş ekranının zaten indirdiği antd modülleri tek parçada durur ('$initial').
+              // Giriş ekranının zaten indirdiği antd modülleri kendi grubunda durur ('$initial').
               // Neden: tembel bir parça (örneğin yardım paneli) bu modüllerden birkaçını alınca
               // paketleyici giriş parçalarını böler. Bölünen parçalar ayrı sıkıştırılır; ilk yük büyür.
               // Yalnız tembel sayfaların kullandığı antd modülleri bu gruba girmez.
@@ -97,13 +101,20 @@ export default defineConfig(({ mode }) => {
               ...(mode === 'e2e'
                 ? []
                 : [
+                    // The group is two chunks, split at the package boundary. Why: one chunk is over the
+                    // single-chunk limit (scripts/size-budget.json, singleJsGzipBytes). `antd` imports the
+                    // base packages; the base packages never import `antd`. So the chunks form no cycle.
+                    // Do not split with `maxSize`: it cut between modules that import each other, the
+                    // chunks imported each other in a cycle and the page stayed blank (AJA-3891).
+                    {
+                      name: 'antd-initial-base',
+                      test: /node_modules\/(@rc-component|rc-[\w-]+|@ant-design\/(cssinjs|cssinjs-utils|colors|fast-color|icons|react-slick))\//,
+                      tags: ['$initial' as const],
+                    },
                     {
                       name: 'antd-initial',
-                      test: /node_modules\/(antd|@rc-component|rc-[\w-]+|@ant-design\/(cssinjs|cssinjs-utils|colors|fast-color|icons|react-slick))\//,
+                      test: /node_modules\/antd\//,
                       tags: ['$initial' as const],
-                      // The size gate caps a single JS chunk (scripts/size-budget.json, singleJsGzipBytes).
-                      // maxSize splits the group into several initial chunks. The value is in source bytes.
-                      maxSize: ANTD_INITIAL_MAX_SIZE,
                     },
                   ]),
             ],

@@ -15,7 +15,7 @@
   min-width: 0;
   padding: var(--ai-gap);
   border: 1px solid var(--ai-border);
-  border-radius: var(--card-radius);
+  border-radius: var(--r-surface-lg);
   background: var(--ai-bg-c);
   box-shadow: var(--ai-shadow-card);
   color: var(--ai-text);
@@ -65,7 +65,7 @@
   min-width: 0;
   padding: var(--ai-gap);
   border: 1px solid var(--ai-border);
-  border-radius: var(--card-radius);
+  border-radius: var(--radius);
   background: var(--ai-bg-c);
 }
 
@@ -307,7 +307,7 @@
   justify-content: center;
   width: var(--btn-h-sm);
   height: var(--btn-h-sm);
-  border-radius: var(--card-radius);
+  border-radius: var(--radius);
   color: var(--ai-warning);
   font-size: var(--ai-font-lg);
 }
@@ -316,6 +316,27 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--ai-gap-sm);
+}
+
+/*
+ * Button text follows the UI language (AJA-1859). German text is long.
+ * At 320 CSS px a long text wraps between words inside the card. The font does not shrink.
+ * A word longer than the line breaks only as a last resort.
+ */
+.genui-actions .ant-btn,
+.genui-done .genui-undo {
+  max-width: 100%;
+  height: auto;
+  padding-block: var(--ai-gap-xs);
+  white-space: normal;
+  text-align: center;
+}
+
+.genui-actions .ant-btn > span,
+.genui-done .genui-undo > span {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 
 .genui-fields {
@@ -389,7 +410,7 @@
   gap: var(--ai-gap-sm) var(--ai-gap-md);
   margin: 0;
   padding: var(--ai-gap-sm) var(--ai-gap);
-  border-radius: var(--card-radius);
+  border-radius: var(--radius);
   background: var(--ai-fill);
   color: var(--ai-text);
   font-size: var(--font-min);
@@ -464,7 +485,7 @@
   align-items: flex-start;
   min-width: 0;
   padding: var(--ai-gap-sm) var(--ai-gap);
-  border-radius: var(--card-radius);
+  border-radius: var(--radius);
   background: var(--ai-fill);
   color: var(--ai-text);
   font-size: var(--font-min);

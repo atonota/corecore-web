@@ -5,6 +5,7 @@
 import { theme as antdTheme, type ThemeConfig } from 'antd';
 
 import { duration, easing, seconds } from './motion';
+import { radiusGlobalTokens, withRadius } from './radius';
 import { designSource, type ThemeMode } from './source';
 import {
   border,
@@ -71,9 +72,8 @@ export function buildAntdTheme(mode: ThemeMode, options: BuildThemeOptions = {})
     controlHeight: button.md.height,
     controlHeightSM: button.sm.height,
     controlHeightLG: button.lg.height,
-    borderRadius: radius.control,
-    borderRadiusSM: Math.max(radius.control - 1, 2),
-    borderRadiusLG: radius.control + 2,
+    // Köşeler radius.md basamaklarından gelir (Karar 45).
+    ...radiusGlobalTokens,
     boxShadowSecondary: shadow.dropdown,
     lineWidth: border.width,
     // Focus: a surrounding ring or frame is forbidden. CSS draws the indicator as an underline.
@@ -185,7 +185,6 @@ export function buildAntdTheme(mode: ThemeMode, options: BuildThemeOptions = {})
     Dropdown: { fontSize: typography.default },
     /** Table text is the smallest text: 14 px (model section 4). Body stays 16 px. */
     Table: { fontSize: typography.min },
-    Card: { borderRadiusLG: radius.card },
   };
 
   return {
@@ -193,6 +192,6 @@ export function buildAntdTheme(mode: ThemeMode, options: BuildThemeOptions = {})
     hashed: false,
     algorithm: dark ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
     token,
-    components,
+    components: withRadius(components, radius.card),
   };
 }

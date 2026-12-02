@@ -7,8 +7,9 @@ import { gzipSync } from 'node:zlib';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { computeBuildMetrics, readBuildSizes } from '../../scripts/size-budget.mjs';
 import { E2E_ENV } from '../../vite/e2e-env.ts';
-import { DEFAULT_KEYCLOAK_URL } from '../api/config';
+import { DEFAULT_IDP_URL } from '../api/config';
 
 /** Text that appears only on the demo page. It must not be in the production bundle. */
 const DEMO_PAGE_MARKER = 'Arayüz temeli hazır';
@@ -123,7 +124,7 @@ describe('üretim derlemesi (vite build)', () => {
 
   it('e2e kipinin Keycloak kökü üretim varsayılanıyla aynıdır', () => {
     // e2e mode uses the AtonotA Login URL. Browser tests intercept requests to this domain.
-    expect(E2E_ENV.VITE_KEYCLOAK_URL).toBe(DEFAULT_KEYCLOAK_URL);
+    expect(E2E_ENV.VITE_IDP_URL).toBe(DEFAULT_IDP_URL);
   });
 
   it('örnek alan adlarını içermez', () => {
@@ -194,8 +195,55 @@ describe('üretim derlemesi (vite build)', () => {
       const text = readFileSync(join(outDir, name), 'utf8');
       expect(text.includes('rc-table-internal-hook'), `${name}: ilk yükte tablo kodu`).toBe(false);
     }
-    // Giriş ekranının antd modülleri tek parçadadır. Bkz. vite.config.ts `antd-initial`.
+    // Giriş ekranının antd modülleri kendi grubundadır (iki parça). Bkz. vite.config.ts `antd-initial`.
     expect(initialAssets(outDir).some((p) => /^assets\/antd-initial-/.test(p))).toBe(true);
+  });
+
+  it('initial JS chunks do not import each other in a cycle (AJA-3891)', () => {
+    // A cycle between chunks runs one chunk before the other is ready. The page then stays blank
+    // with "E is not a function". The browser gate (npm run perf:budget) opens the page as well.
+    // Scope: the chunks index.html loads. Lazy chunks are not checked here.
+    const names = initialAssets(outDir)
+      .filter((file) => file.endsWith('.js'))
+      .map((file) => file.replace(/^assets\//, ''));
+    const imports = new Map<string, string[]>();
+    for (const name of names) {
+      const text = readFileSync(join(outDir, 'assets', name), 'utf8');
+      const refs = [...text.matchAll(/(?:from|import)\s*["'`]\.\/([^"'`]+\.js)["'`]/g)].map(
+        (m) => m[1]!,
+      );
+      imports.set(
+        name,
+        [...new Set(refs)].filter((ref) => names.includes(ref)),
+      );
+    }
+    const cycles: string[] = [];
+    const done = new Set<string>();
+    const walk = (name: string, trail: string[]): void => {
+      if (trail.includes(name)) {
+        cycles.push([...trail.slice(trail.indexOf(name)), name].join(' -> '));
+        return;
+      }
+      if (done.has(name)) return;
+      for (const next of imports.get(name) ?? []) walk(next, [...trail, name]);
+      done.add(name);
+    };
+    for (const name of names) walk(name, []);
+    expect(cycles).toEqual([]);
+  });
+
+  it('the complete production build stays within both gzip totals', () => {
+    const { limits } = JSON.parse(
+      readFileSync(join(process.cwd(), 'scripts', 'size-budget.json'), 'utf8'),
+    );
+    const manifest = JSON.parse(readFileSync(join(outDir, '.vite', 'manifest.json'), 'utf8'));
+    const { total } = computeBuildMetrics(manifest, readBuildSizes(outDir));
+    expect
+      .soft(total.js.gzipBytes, 'Total JS gzip bytes')
+      .toBeLessThanOrEqual(limits.totalJsGzipBytes);
+    expect
+      .soft(total.all.gzipBytes, 'Total gzip bytes')
+      .toBeLessThanOrEqual(limits.totalAllGzipBytes);
   });
 
   it('every JS chunk stays within the single-chunk size limit (scripts/size-budget.json)', () => {

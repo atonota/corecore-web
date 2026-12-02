@@ -9,6 +9,13 @@ const SRC = join(import.meta.dirname, '..', '..');
 /** The locale map file. Ant Design and Day.js locale objects are imported only here. */
 const LOCALE_MAP = 'app/locale/locale-map.ts';
 
+/** Sunulan dillerin listesi (AJA-1772). Tam dil etiketleri yalnız burada ve eşleme dosyasında yazılır. */
+const LOCALE_LIST = 'app/locale/language.ts';
+
+/** Sabit dil nesnesi aktarımı. Örnek: `antd/locale/tr_TR`, `antd/es/locale/en_US`, `dayjs/locale/tr`. */
+/** Pseudo locale tags for the test build are defined only here (IC-15). They are not format locales. */
+const PSEUDO_LOCALES = 'app/locale/messages/pseudo.ts';
+
 /** Hard-coded locale object import. Example: `antd/locale/tr_TR`, `antd/es/locale/en_US`, `dayjs/locale/tr`. */
 const HARDCODED_LOCALE =
   /from\s+['"](?:antd\/(?:es\/|lib\/)?locale\/\w+|dayjs\/locale\/[\w-]+)['"]|import\s+['"]dayjs\/locale\//;
@@ -36,7 +43,8 @@ function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
     if (statSync(path).isDirectory()) return sourceFiles(path);
-    return /\.(ts|tsx)$/.test(name) && !/\.test\.(ts|tsx)$/.test(name) ? [path] : [];
+    // Unit tests and browser tests are not runtime code; they may name a locale to check it.
+    return /\.(ts|tsx)$/.test(name) && !/\.(test|spec)\.(ts|tsx)$/.test(name) ? [path] : [];
   });
 }
 
@@ -73,7 +81,7 @@ describe('sabit dil yalnız eşleme dosyasındadır', () => {
 
   it('sabit dil denetimi örnek yazımları yakalar (olumsuz örnek)', () => {
     for (const sample of [
-      "createFrappeRecordAdapter({ api, locale: 'tr' })",
+      "createDocumentRecordAdapter({ api, locale: 'tr' })",
       '<RecordView locale="tr" />',
       "<RecordView locale={'en'} />",
       "getDocTypeMeta({ doctype, language: 'tr', signal })",
@@ -90,7 +98,7 @@ describe('sabit dil yalnız eşleme dosyasındadır', () => {
   it('tarih, sayı ve harf dönüşümünde dil sabit yazılmaz (IC-13)', () => {
     const offenders = sourceFiles(SRC)
       .map((path) => relative(SRC, path))
-      .filter((path) => path !== LOCALE_MAP)
+      .filter((path) => ![LOCALE_MAP, LOCALE_LIST, PSEUDO_LOCALES].includes(path))
       .filter((path) => !SAMPLE_DATA.some((dir) => path.startsWith(dir)))
       .filter((path) => HARDCODED_FORMAT_LOCALE.test(readFileSync(join(SRC, path), 'utf8')));
     expect(offenders).toEqual([]);
@@ -161,6 +169,10 @@ const CASE_ALLOWED = new Set([
   'views/record/adapter.ts',
   // The sample record name prefix is built from the DocType name. This is sample data.
   'shell/sampleData.ts',
+  // Test tooling: tag names in failure messages are ASCII. The code runs inside the page.
+  'testing/gilt/playwright.ts',
+  // Test tooling: the pseudo-locale alphabet is ASCII a-z. It is not user text.
+  'testing/gilt/pseudo.ts',
 ]);
 
 function countMatches(source: string, pattern: RegExp): number {

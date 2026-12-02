@@ -131,6 +131,7 @@ const SelectField = forwardRef(function Select<Value, Option extends SelectOptio
     dropdownClassName,
     popupRender,
     dropdownRender,
+    dropdownStyle,
     ...props
   }: SelectProps<Value, Option>,
   ref: ForwardedRef<SelectRef>,
@@ -157,6 +158,17 @@ const SelectField = forwardRef(function Select<Value, Option extends SelectOptio
         </SelectPopup>
       )}
       className={['atonota-select', className].filter(Boolean).join(' ')}
+      // antd ignores `dropdownStyle` when `styles.popup.root` is set, and warns that the prop is deprecated.
+      // The wrapper merges both into the popup style. `styles.popup.root` wins on the same key.
+      {...(dropdownStyle && {
+        styles: {
+          ...props.styles,
+          popup: {
+            ...props.styles?.popup,
+            root: { ...dropdownStyle, ...props.styles?.popup?.root },
+          },
+        },
+      })}
       classNames={{
         ...classNames,
         popup: {

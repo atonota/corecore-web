@@ -27,6 +27,7 @@ import {
   Flask,
   House,
   PlugsConnected,
+  Plus,
   Robot,
   Rows,
   ShieldCheck,
@@ -34,6 +35,7 @@ import {
   SquaresFour,
   UserCircle,
   UsersThree,
+  Wrench,
 } from '@phosphor-icons/react';
 import type { ComponentType } from 'react';
 import { createElement, lazy } from 'react';
@@ -95,9 +97,14 @@ const moduleIcons: Record<string, Icon> = {
   administration: ShieldCheck,
   'ai-providers': PlugsConnected,
   hr: CalendarCheck,
+  'hr-new': Plus,
   'site-plan': Buildings,
   'ai-operations': Robot,
   customers: UsersThree,
+  // Ayar sayfaları pakette zaten bulunan simgeyi kullanır. Yeni simge toplam JS sınırını aşar.
+  settings: Wrench,
+  'settings-branding': Wrench,
+  'settings-hr': Wrench,
 };
 
 /** The `modules` task's entries (`src/modules/registry.ts`). The shell only converts the format. */
@@ -116,8 +123,8 @@ export const moduleRoutes: RouteEntry[] = moduleRegistrations.map((m) => ({
 export const lazyRoutes: RouteEntry[] = [
   {
     path: '/',
-    label: 'Ana sayfa',
-    labels: { en: 'Home', tr: 'Ana sayfa' },
+    label: 'Bekleyenler',
+    labels: { en: 'Pending', tr: 'Bekleyenler' },
     icon: House,
     load: () => import('./pages/HomePage'),
   },
@@ -149,6 +156,18 @@ export const lazyRoutes: RouteEntry[] = [
           load: () => import('@/components/controls/demo/ControlsDemoPage'),
         },
         {
+          path: '/_demo/dil',
+          label: 'Dil denemesi',
+          icon: Flask,
+          load: () => import('./pages/LanguageDemoPage'),
+        },
+        {
+          path: '/_demo/bidi',
+          label: 'Yazı yönü denemesi',
+          icon: Flask,
+          load: () => import('@/components/bidi/demo/BidiDemoPage'),
+        },
+        {
           path: '/_demo/genui',
           label: 'Yüzey denemesi',
           icon: Flask,
@@ -159,6 +178,18 @@ export const lazyRoutes: RouteEntry[] = [
           label: 'Tur denemesi',
           icon: Flask,
           load: () => import('./tour/demo/TourDemoPage'),
+        },
+        {
+          path: '/_demo/billing',
+          label: 'Fatura denemesi',
+          icon: Flask,
+          load: () => import('@/modules/billing/demo/BillingDemoPage'),
+        },
+        {
+          path: '/_demo/plan-detail',
+          label: 'Plan ayrıntısı denemesi',
+          icon: Flask,
+          load: () => import('@/modules/site-plan/demo/PlanDetailDemoPage'),
         },
       ]
     : []),

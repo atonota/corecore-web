@@ -50,7 +50,7 @@ function metaBody(doctype: string, module: string) {
 }
 
 function fakeApi(modules: Record<string, string> = MODULES) {
-  const frappeDocument = vi.fn<ApiClient['frappeDocument']>(async (request) => {
+  const requestDocument = vi.fn<ApiClient['requestDocument']>(async (request) => {
     if (request.path === META_PATH) {
       const doctype = request.query?.['doctype'] ?? '';
       const module = modules[doctype];
@@ -70,7 +70,7 @@ function fakeApi(modules: Record<string, string> = MODULES) {
       body: { data: { name: 'ORNEK-0001', modified: '2026-11-23 10:00:00' } },
     };
   });
-  return { api: { frappeDocument } as Pick<ApiClient, 'frappeDocument'>, frappeDocument };
+  return { api: { requestDocument } as Pick<ApiClient, 'requestDocument'>, requestDocument };
 }
 
 describe('RecordRoute', () => {
@@ -94,11 +94,11 @@ describe('RecordRoute', () => {
   });
 
   it('kayıt isteklerini ortak API istemcisiyle gönderir (inceleme 2, Ö3)', async () => {
-    const { api, frappeDocument } = fakeApi();
+    const { api, requestDocument } = fakeApi();
     render(<RecordRoute api={api} module="ornek" doctype="örnek-kayıt" name="ORNEK-0001" />);
     const record = await seen.adapter?.getRecord({ doctype: 'Örnek Kayıt', name: 'ORNEK-0001' });
     expect(record?.name).toBe('ORNEK-0001');
-    expect(frappeDocument).toHaveBeenCalledWith(
+    expect(requestDocument).toHaveBeenCalledWith(
       expect.objectContaining({
         method: 'GET',
         path: `/api/resource/${encodeURIComponent('Örnek Kayıt')}/ORNEK-0001`,
@@ -122,7 +122,7 @@ describe('RecordRoute: bağlantı alanı', () => {
     modules?: Record<string, string>,
   ) {
     const { MemoryRouter } = await import('react-router-dom');
-    const { api, frappeDocument } = fakeApi(modules);
+    const { api, requestDocument } = fakeApi(modules);
     render(<RecordRoute api={api} {...page} />);
     expect(seen.renderLink).toBeDefined();
     render(
@@ -130,7 +130,7 @@ describe('RecordRoute: bağlantı alanı', () => {
         <div data-testid="hedef">{seen.renderLink?.(target, target.name)}</div>
       </MemoryRouter>,
     );
-    return { frappeDocument };
+    return { requestDocument };
   }
 
   it('aynı modüldeki hedef kayda bağlantı çizer; yönlendirici panel yolunu ekler', async () => {
@@ -144,14 +144,14 @@ describe('RecordRoute: bağlantı alanı', () => {
   });
 
   it('başka modüldeki hedef kayda kendi modül yolunda bağlantı çizer (Şirket: Setup)', async () => {
-    const { frappeDocument } = await renderLinkFrom(
+    const { requestDocument } = await renderLinkFrom(
       { module: 'hr', doctype: 'leave-application', name: 'HR-LAP-2026-00001' },
       { doctype: 'Company', name: 'Örnek İnceleme Şirketi' },
     );
     expect(
       (await screen.findByRole('link', { name: 'Örnek İnceleme Şirketi' })).getAttribute('href'),
     ).toBe(`/panel/setup/company/${encodeURIComponent('Örnek İnceleme Şirketi')}`);
-    expect(frappeDocument).toHaveBeenCalledWith(
+    expect(requestDocument).toHaveBeenCalledWith(
       expect.objectContaining({
         path: META_PATH,
         query: expect.objectContaining({ doctype: 'Company' }),
@@ -160,13 +160,13 @@ describe('RecordRoute: bağlantı alanı', () => {
   });
 
   it('hedef türün modülü okunamazsa yanlış modüle bağlantı çizmez; ad düz metin kalır', async () => {
-    const { frappeDocument } = await renderLinkFrom(
+    const { requestDocument } = await renderLinkFrom(
       { module: 'hr', doctype: 'leave-application', name: 'HR-LAP-2026-00001' },
       { doctype: 'Company', name: 'Örnek İnceleme Şirketi' },
       { 'Leave Application': 'HR' },
     );
     await waitFor(() =>
-      expect(frappeDocument).toHaveBeenCalledWith(
+      expect(requestDocument).toHaveBeenCalledWith(
         expect.objectContaining({
           path: META_PATH,
           query: expect.objectContaining({ doctype: 'Company' }),

@@ -20,20 +20,20 @@ type ConnectionStatus = GatewayComponents['schemas']['ConnectionCheck']['status'
 export const SAMPLE_USER = 'ornek.kisi@example.test';
 export const SAMPLE_CSRF_TOKEN = 'ornek-csrf-belirteci';
 /**
- * The mock server's Keycloak origin. This origin is the AtonotA Login sign-in address.
+ * The mock server's Keycloak origin. This origin is the idp pass sign-in address.
  * Browser tests fake this address's response.
  */
-export const SAMPLE_KEYCLOAK_URL = 'https://api.login.atonota.net';
+export const SAMPLE_IDP_URL = 'https://api.login.atonota.net';
 export const SAMPLE_DIGEST = 'a'.repeat(64);
 
 export const sampleLoginUrl: LoginUrl = {
   login_url:
-    `${SAMPLE_KEYCLOAK_URL}/realms/platform/protocol/openid-connect/auth` +
+    `${SAMPLE_IDP_URL}/realms/platform/protocol/openid-connect/auth` +
     '?client_id=site-tenant1&response_type=code&scope=openid&state=ornek&nonce=ornek' +
     '&code_challenge=ornek&code_challenge_method=S256' +
     '&redirect_uri=https%3A%2F%2Fkiraci.example.test%2Fapi%2Fmethod%2Fplatform_core.api.auth.keycloak_callback',
-  brand_name: 'AtonotA Login',
-  label: 'AtonotA Login ile oturum aç',
+  brand_name: 'idp pass',
+  label: 'idp pass ile oturum aç',
 };
 
 /**
@@ -60,7 +60,7 @@ export const sampleLinkedProviders: readonly string[] = ['google', 'linkedin'];
 export const SAMPLE_LOCAL_SIGN_IN_METHODS = 0;
 
 export const sampleLogoutUrl: LogoutUrl = {
-  logout_url: `${SAMPLE_KEYCLOAK_URL}/realms/platform/protocol/openid-connect/logout?client_id=site-tenant1`,
+  logout_url: `${SAMPLE_IDP_URL}/realms/platform/protocol/openid-connect/logout?client_id=site-tenant1`,
 };
 
 /**
@@ -81,6 +81,7 @@ export const sampleBootstrap: Bootstrap = {
     first_day_of_the_week: 'Monday',
   },
   installed_apps: ['frappe', 'platform_core'],
+  // Profil kaydı yalnız bu sitede açık olan kodları kabul eder.
   languages: [
     { code: 'en', name: 'English' },
     { code: 'tr', name: 'Türkçe' },
@@ -277,6 +278,32 @@ export const sampleLeaves: LeaveApplication[] = [
 ];
 
 /**
+ * Defaults of the new leave request form (`get_leave_request_context`). The person is the sample user.
+ * There are two leave types, so the server does not choose a type.
+ */
+export const sampleLeaveRequestContext = {
+  employee: 'ORNEK-CALISAN-01',
+  employee_name: 'Örnek Kişi',
+  leave_type: null,
+  leave_balance: 14,
+  sources: {
+    employee: 'Employee',
+    employee_name: 'Employee',
+    leave_type: null,
+    leave_balance: 'Leave Ledger Entry',
+  },
+} as const;
+
+/** Balance of each leave type. The form asks again when the user picks a type. */
+export const sampleLeaveBalances: Readonly<Record<string, number>> = {
+  'Örnek Mazeret İzni': 3,
+  'Örnek Yıllık İzin': 14,
+};
+
+/** Leave types the form lists. */
+export const sampleLeaveTypes: readonly string[] = ['Örnek Mazeret İzni', 'Örnek Yıllık İzin'];
+
+/**
  * The second open application of the "ana-sayfa-iki-bekleyen" scenario.
  * It is not in the default list, so the row count of other tests does not change.
  */
@@ -389,6 +416,10 @@ export const MENU_READABLE_DOCTYPES: readonly string[] = [
   'PLT AI Account',
   'PLT AI Provider',
   'Leave Application',
+  // Ayar sayfaları (G-97). Yalnız kiracı yöneticisi okur.
+  'Tenant Settings',
+  'Tenant Branding',
+  'HR Settings',
 ];
 
 /**

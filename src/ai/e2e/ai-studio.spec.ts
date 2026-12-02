@@ -75,7 +75,7 @@ async function waitConfirm(page: Page) {
 test.describe('AI Studio', () => {
   test('boş durumda yatay taşmaz', async ({ page }) => {
     await open(page);
-    await expect(page.getByText('Merhaba, ben Atonota asistanı')).toBeVisible();
+    await expect(page.getByText('Merhaba, ben corecore asistanı')).toBeVisible();
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
     expect(await smallestFont(page)).toBeGreaterThanOrEqual(12);
   });
@@ -120,7 +120,7 @@ test.describe('AI Studio', () => {
     await ask(page, 'Geciken siparişleri bul');
     const confirm = await waitConfirm(page);
     await expect(page.getByText(/^Onaylıyorum/)).toHaveCount(0);
-    await confirm.getByRole('button', { name: 'Gönder' }).click();
+    await confirm.getByRole('button', { name: 'Onayla' }).click();
     await expect(page.getByText(/^Onaylıyorum/)).toHaveCount(1);
     const log = page.getByRole('log');
     await expect(log).toContainText('gerçek bir işlem yapılmadı', { timeout: 15_000 });
@@ -136,7 +136,7 @@ test.describe('AI Studio', () => {
     const confirm = await waitConfirm(page);
     await expect(page.getByRole('button', { name: 'Mesajı gönder' })).toBeVisible();
     await ask(page, 'Bu haftanın satış özetini çıkar');
-    await expect(confirm.getByRole('button', { name: 'Gönder' })).toBeDisabled();
+    await expect(confirm.getByRole('button', { name: 'Onayla' })).toBeDisabled();
     await expect(confirm).toContainText('Yanıt bitince onay verebilirsiniz.');
   });
 
@@ -147,7 +147,7 @@ test.describe('AI Studio', () => {
     await expect(page.getByRole('textbox', { name: 'Asistana mesaj yazın' })).toBeVisible();
     await ask(page, 'Bu haftanın satış özetini çıkar');
     await page.getByRole('button', { name: 'Yanıtı durdur' }).click();
-    await expect(page.getByText('Yanıt durduruldu.')).toBeVisible();
+    await expect(page.getByRole('log').getByText('Yanıt durduruldu.')).toBeVisible();
     await page.waitForTimeout(800);
     await expect(page.locator('[data-genui]')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Mesajı gönder' })).toBeVisible();
