@@ -23,7 +23,8 @@ runs:
     - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.cache/ms-playwright
-        key: pw-browsers-${{ runner.os }}-${{ runner.arch }}-${{ steps.meta.outputs.pw }}-${{ steps.meta.outputs.set }}
+        # WebKit is built per Ubuntu release, so the key names the runner OS image family (AJA-6429).
+        key: pw-browsers-${{ runner.os }}-${{ steps.meta.outputs.os }}-${{ runner.arch }}-${{ steps.meta.outputs.pw }}-${{ steps.meta.outputs.set }}
     - id: debs
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:

@@ -20,6 +20,7 @@ CONFIG = ROOT / "playwright.visual.config.ts"
 SPEC_DIR = ROOT / "tests" / "visual"
 SNAP_DIR = SPEC_DIR / "__screenshots__"
 AGENTS = ROOT / "AGENTS.md"
+BROWSER_ACTION = ROOT / ".github" / "actions" / "playwright-browsers" / "action.yml"
 
 PINNED_RUNNER = "ubuntu-24.04"
 BROWSERS = {"chromium", "webkit"}
@@ -142,6 +143,20 @@ class VisualGateInstructions(unittest.TestCase):
         self.assertIn("gh workflow run ci.yml --ref <dal> -f visual_baseline=true", text)
         self.assertIn(PINNED_RUNNER, text)
         self.assertIn("gorsel-referans-", text)
+
+
+class BrowserCachePerImage(unittest.TestCase):
+    """The browser cache must not cross runner images.
+
+    WebKit is built per Ubuntu release. A cache made on ubuntu-latest (Ubuntu 26) and restored on
+    ubuntu-24.04 fails with a missing `libicudata.so.78` (CI run 46946075836, AJA-6429).
+    """
+
+    def test_browser_cache_key_names_the_runner_os(self):
+        text = code_lines(BROWSER_ACTION.read_text(encoding="utf-8"))
+        keys = re.findall(r"^\s*key:\s*(pw-browsers-.+)$", text, re.MULTILINE)
+        self.assertEqual(len(keys), 1)
+        self.assertIn("steps.meta.outputs.os", keys[0])
 
 
 if __name__ == "__main__":
