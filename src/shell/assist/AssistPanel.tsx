@@ -47,9 +47,12 @@ export function AssistPanel({
   // On a tablet the panel slides out when it closes (AJA-5235). During the motion it stays drawn,
   // but it is out of the accessibility tree and takes no input. Other modes hide it at once.
   const reduced = useReducedMotion();
+  // The panel is hidden when its slide really ends. Closed while it still opens, it slides back
+  // a shorter way and is hidden earlier.
   const presence = usePresence(
     open,
     mode === 'overlay' && !reduced ? shellTokens.assist.duration : 0,
+    { ref: panelRef, property: 'translate' },
   );
   const closing = !open && presence === 'closing' && mode === 'overlay';
   // React 18 has no `inert` property. The attribute is set before the browser paints.
