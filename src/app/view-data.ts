@@ -13,6 +13,7 @@ import type { CollectionSource } from '@/views/collection/source';
 import { capitalizeCode, foldCode } from './locale/code';
 
 import { readBootLocale, type MeasurementSystem } from './locale/market';
+import { openLanguageCodes } from './locale/language';
 
 // This file is in the initial-load chunk. The collection source and definition builder must not be in the initial load.
 // The chain is fetched via `import()` only when the list route makes its first request (orchestrator addendum: initial load).
@@ -249,11 +250,7 @@ export async function loadUserLocale(
       return {
         language: locale.language_tag ?? bootstrap.user.language,
         profileLanguageCode: bootstrap.user.language,
-        languageCodes: Array.isArray(bootstrap.languages)
-          ? bootstrap.languages.flatMap((entry) =>
-              typeof entry?.code === 'string' ? [entry.code] : [],
-            )
-          : [],
+        languageCodes: openLanguageCodes(bootstrap),
         time_zone: locale.time_zone ?? bootstrap.formatting.time_zone,
         currency: locale.transaction_currency ?? bootstrap.formatting.currency,
         ...(locale.region ? { region: locale.region } : {}),
