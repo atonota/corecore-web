@@ -1,10 +1,21 @@
-import { render } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { moduleMessages } from '@/modules/messages';
 import { userMessages } from '@/modules/administration/users-messages';
 
 import { ActionDialog, ConfirmPopover, isVagueActionLabel } from '.';
+
+/** Waits two frames, so a focus step planned for the next frame has run. */
+async function nextFrames() {
+  await act(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+}
 
 describe('confirm labels say the result', () => {
   it.each(['Tamam', 'OK', 'Ok', 'Evet', 'Yes', 'İptal', 'Cancel', 'Onayla', 'Confirm', ' tamam '])(
@@ -68,5 +79,61 @@ describe('confirm labels say the result', () => {
     // the record view catalogue and are reused word for word.
     expect(moduleMessages.en.keepEditing).toBe('Keep editing');
     expect(moduleMessages.tr.keepEditing).toBe('Düzenlemeye devam et');
+  });
+});
+
+describe('focus after closing', () => {
+  it('a click outside the popconfirm keeps focus on the field the user clicked', async () => {
+    render(
+      <>
+        <ConfirmPopover
+          title="Bağlantı kaldırılsın mı?"
+          confirmLabel="Bağlantıyı kaldır"
+          cancelLabel="Vazgeç"
+          onConfirm={() => undefined}
+        >
+          <button type="button">Bağlantıyı kaldır</button>
+        </ConfirmPopover>
+        <input aria-label="Not" />
+      </>,
+    );
+    const trigger = screen.getByRole('button', { name: 'Bağlantıyı kaldır' });
+    trigger.focus();
+    fireEvent.click(trigger);
+    expect(await screen.findByRole('button', { name: 'Vazgeç' })).toBeInTheDocument();
+    const field = screen.getByRole('textbox', { name: 'Not' });
+    fireEvent.mouseDown(field);
+    field.focus();
+    fireEvent.click(field);
+    await nextFrames();
+    expect(field).toHaveFocus();
+  });
+
+  it('a dialog removed from the page while open returns focus to its opener', async () => {
+    function Screen() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            Profili değiştir
+          </button>
+          {open && (
+            <ActionDialog open title="Profil" onCancel={() => setOpen(false)}>
+              <button type="button" onClick={() => setOpen(false)}>
+                İçeriden kapat
+              </button>
+            </ActionDialog>
+          )}
+        </>
+      );
+    }
+    render(<Screen />);
+    const opener = screen.getByRole('button', { name: 'Profili değiştir' });
+    opener.focus();
+    fireEvent.click(opener);
+    const inside = await screen.findByRole('button', { name: 'İçeriden kapat' });
+    inside.focus();
+    fireEvent.click(inside);
+    await waitFor(() => expect(opener).toHaveFocus());
   });
 });

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '../../../../tests/setup/playwright-fixtures';
+import { expect, test, type Locator, type Page } from '../../../../tests/setup/playwright-fixtures';
 import {
   applyPseudoLocale,
   expectNoProblems,
@@ -19,12 +19,43 @@ const VAGUE = ['tamam', 'ok', 'okay', 'evet', 'yes', 'iptal', 'cancel', 'onayla'
 
 const MODES: PseudoMode[] = ['long', 'rtl', 'german'];
 
+/**
+ * CSS selectors for the size tests only. Behaviour tests find elements by role and name.
+ * Most parts carry the own class names the shared components put on antd slots.
+ * `.ant-popconfirm-buttons` is an antd internal: Popconfirm has no slot for its button row.
+ * The reason and the removal condition are in the header of `dialog.css`.
+ */
+const PART = {
+  modal: '.atonota-modal',
+  modalFooter: '.atonota-dialog-footer',
+  modalWrap: '.atonota-dialog-wrap',
+  modalBody: '.atonota-dialog-body',
+  popconfirm: '.atonota-popconfirm',
+  popconfirmBox: '.atonota-popconfirm-box',
+  popconfirmButtons: '.atonota-popconfirm .ant-popconfirm-buttons',
+  panel: '.atonota-side-panel',
+  panelBox: '.atonota-side-panel .atonota-dialog-box',
+} as const;
+
 async function openDemo(page: Page) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(DEMO);
   // The e2e build starts the mock server first. Under a full parallel run this can take a while.
   await expect(page.getByTestId('drafts')).toBeVisible({ timeout: 20_000 });
   await settle(page);
+}
+
+/**
+ * Waits two animation frames in the page. A focus step planned for the next frame has run
+ * then, so a focus check after it cannot pass too early.
+ */
+async function afterFrames(page: Page) {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
 }
 
 /** Boxes of the visible buttons in order. */
@@ -54,26 +85,26 @@ test.describe('Dialogs in a narrow area', () => {
     }, testInfo) => {
       await openDemo(page);
       await page.getByTestId('remove-Mart taslağı').click();
-      await expect(page.locator('.ant-modal-footer')).toBeVisible();
+      await expect(page.getByRole('dialog')).toBeVisible();
       await scaleRootText(page);
       await applyPseudoLocale(page, mode);
-      await openInNarrowContainer(page, '.ant-modal');
+      await openInNarrowContainer(page, PART.modal);
       await settle(page);
-      expectStacked(await buttonBoxes(page, '.ant-modal-footer'), 'modal');
+      expectStacked(await buttonBoxes(page, PART.modalFooter), 'modal');
       await expectNoProblems(
         page,
         testInfo,
         'clipping',
-        await findClippedButtons(page, { scope: '.ant-modal' }),
+        await findClippedButtons(page, { scope: PART.modal }),
       );
       await expectNoProblems(
         page,
         testInfo,
         'touch',
-        await findSmallTargets(page, { scope: '.ant-modal-footer' }),
+        await findSmallTargets(page, { scope: PART.modalFooter }),
       );
       await testInfo.attach(`modal-${mode}`, {
-        body: await page.locator('.ant-modal').screenshot(),
+        body: await page.locator(PART.modal).screenshot(),
         contentType: 'image/png',
       });
     });
@@ -84,22 +115,22 @@ test.describe('Dialogs in a narrow area', () => {
   }, testInfo) => {
     await openDemo(page);
     await page.getByTestId('open-popconfirm').click();
-    await expect(page.locator('.ant-popconfirm-buttons')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Vazgeç' })).toBeVisible();
     await applyPseudoLocale(page, 'long');
-    await openInNarrowContainer(page, '.ant-popover-inner');
+    await openInNarrowContainer(page, PART.popconfirmBox);
     await settle(page);
-    expectStacked(await buttonBoxes(page, '.ant-popconfirm-buttons'), 'popconfirm');
+    expectStacked(await buttonBoxes(page, PART.popconfirmButtons), 'popconfirm');
     await expectNoProblems(
       page,
       testInfo,
       'clipping',
-      await findClippedButtons(page, { scope: '.ant-popover' }),
+      await findClippedButtons(page, { scope: PART.popconfirm }),
     );
     await expectNoProblems(
       page,
       testInfo,
       'touch',
-      await findSmallTargets(page, { scope: '.ant-popconfirm-buttons' }),
+      await findSmallTargets(page, { scope: PART.popconfirmButtons }),
     );
   });
 
@@ -108,22 +139,21 @@ test.describe('Dialogs in a narrow area', () => {
   }, testInfo) => {
     await openDemo(page);
     await page.getByTestId('open-panel').click();
-    await expect(page.locator('.ant-drawer-content')).toBeVisible();
+    await expect(page.getByRole('dialog')).toBeVisible();
     await scaleRootText(page);
     await applyPseudoLocale(page, 'long');
-    await openInNarrowContainer(page, '.ant-drawer-content-wrapper');
+    await openInNarrowContainer(page, PART.panelBox);
     await expectNoProblems(
       page,
       testInfo,
       'clipping',
-      await findClippedButtons(page, { scope: '.ant-drawer' }),
+      await findClippedButtons(page, { scope: PART.panel }),
     );
   });
 });
 
 test.describe('Confirm buttons say the result', () => {
-  async function expectResultLabel(page: Page, selector: string) {
-    const button = page.locator(selector);
+  async function expectResultLabel(button: Locator) {
     await expect(button).toBeVisible();
     const visible = (await button.innerText()).trim();
     const name = (await button.getAttribute('aria-label')) ?? visible;
@@ -137,14 +167,18 @@ test.describe('Confirm buttons say the result', () => {
   test('modal and popconfirm confirm buttons name their result', async ({ page }) => {
     await openDemo(page);
     await page.getByTestId('remove-Mart taslağı').click();
-    await expectResultLabel(page, '.ant-modal-footer .ant-btn-primary');
+    const dialog = page.getByRole('dialog');
+    await expectResultLabel(dialog.getByRole('button', { name: 'Taslağı sil' }));
     await page.keyboard.press('Escape');
-    await expect(page.locator('.ant-modal-footer')).toBeHidden();
+    await expect(dialog).toBeHidden();
     await page.getByTestId('open-long').click();
-    await expectResultLabel(page, '.ant-modal-footer .ant-btn-primary');
+    await expectResultLabel(dialog.getByRole('button', { name: 'Değişiklikleri kaydet' }));
     await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
     await page.getByTestId('open-popconfirm').click();
-    await expectResultLabel(page, '.ant-popconfirm-buttons .ant-btn-primary');
+    await expectResultLabel(
+      page.getByRole('button', { name: 'Bağlantıyı kaldır', exact: true }).last(),
+    );
   });
 });
 
@@ -154,9 +188,9 @@ test.describe('Focus returns to a meaningful place', () => {
     const opener = page.getByTestId('open-long');
     await opener.focus();
     await page.keyboard.press('Enter');
-    await expect(page.locator('.ant-modal-footer')).toBeVisible();
+    await expect(page.getByRole('dialog')).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(page.locator('.ant-modal-footer')).toBeHidden();
+    await expect(page.getByRole('dialog')).toBeHidden();
     await expect(opener).toBeFocused();
   });
 
@@ -165,29 +199,60 @@ test.describe('Focus returns to a meaningful place', () => {
     const panel = page.getByTestId('open-panel');
     await panel.focus();
     await page.keyboard.press('Enter');
-    await expect(page.locator('.ant-drawer-content')).toBeVisible();
+    await expect(page.getByRole('dialog')).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(page.locator('.ant-drawer-content')).toBeHidden();
+    await expect(page.getByRole('dialog')).toBeHidden();
     await expect(panel).toBeFocused();
 
     const pop = page.getByTestId('open-popconfirm');
     await pop.focus();
     await page.keyboard.press('Enter');
-    await expect(page.locator('.ant-popconfirm-buttons')).toBeVisible();
+    const cancel = page.getByRole('button', { name: 'Vazgeç' });
+    await expect(cancel).toBeVisible();
     await page.keyboard.press('Escape');
+    await expect(cancel).toBeHidden();
     await expect(pop).toBeFocused();
+  });
+
+  test('a click outside the popconfirm keeps focus on the clicked field', async ({ page }) => {
+    await openDemo(page);
+    await page.getByTestId('open-popconfirm').click();
+    const cancel = page.getByRole('button', { name: 'Vazgeç' });
+    await expect(cancel).toBeVisible();
+    const note = page.getByRole('textbox', { name: 'Not' });
+    await note.click();
+    await expect(cancel).toBeHidden();
+    await afterFrames(page);
+    await expect(note).toBeFocused();
+  });
+
+  test('focus moved out of the side panel on purpose stays there after closing', async ({
+    page,
+  }) => {
+    await openDemo(page);
+    // The close motion runs here. Drawer calls afterOpenChange(false) when it ends, after the
+    // focus already moved to the note.
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.getByTestId('open-panel').click();
+    const panel = page.getByRole('dialog');
+    await expect(panel).toBeVisible();
+    await panel.getByRole('button', { name: 'Nota geç' }).click();
+    await expect(panel).toBeHidden();
+    await afterFrames(page);
+    await expect(page.getByRole('textbox', { name: 'Not' })).toBeFocused();
   });
 
   test('when the opener is deleted, focus moves to the neighbouring record', async ({ page }) => {
     await openDemo(page);
+    const dialog = page.getByRole('dialog');
     await page.getByTestId('remove-Nisan taslağı').click();
-    await page.locator('.ant-modal-footer .ant-btn-primary').click();
+    await dialog.getByRole('button', { name: 'Taslağı sil' }).click();
     await expect(page.getByTestId('remove-Nisan taslağı')).toHaveCount(0);
     await expect(page.getByTestId('remove-Mayıs taslağı')).toBeFocused();
 
     // The last record has no next neighbour, so focus moves to the previous one.
     await page.getByTestId('remove-Mayıs taslağı').click();
-    await page.locator('.ant-modal-footer .ant-btn-primary').click();
+    await dialog.getByRole('button', { name: 'Taslağı sil' }).click();
     await expect(page.getByTestId('remove-Mayıs taslağı')).toHaveCount(0);
     await expect(page.getByTestId('remove-Mart taslağı')).toBeFocused();
   });
@@ -201,8 +266,8 @@ test.describe('Short height with the phone keyboard open', () => {
   }, testInfo) => {
     await openDemo(page);
     await page.getByTestId('open-long').click();
-    const footer = page.locator('.ant-modal-footer');
-    await expect(footer).toBeVisible();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    const footer = page.locator(PART.modalFooter);
     await applyPseudoLocale(page, 'long');
     await settle(page);
     const last = footer.locator('button').last();
@@ -211,10 +276,10 @@ test.describe('Short height with the phone keyboard open', () => {
     expect(box.y + box.height, 'last button bottom is on screen').toBeLessThanOrEqual(300);
     // The page and the modal wrapper do not scroll. Only the body scrolls.
     const wrapScroll = await page
-      .locator('.ant-modal-wrap')
+      .locator(PART.modalWrap)
       .evaluate((el) => el.scrollHeight - el.clientHeight);
     expect(wrapScroll, 'modal wrapper does not scroll').toBeLessThanOrEqual(1);
-    const bodyScrolls = await page.locator('.ant-modal-body').evaluate((body) =>
+    const bodyScrolls = await page.locator(PART.modalBody).evaluate((body) =>
       [body, ...Array.from(body.querySelectorAll<HTMLElement>('*'))].some((el) => {
         const style = getComputedStyle(el);
         return /(auto|scroll)/.test(style.overflowY) && el.scrollHeight > el.clientHeight + 1;

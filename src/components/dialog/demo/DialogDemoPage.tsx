@@ -5,7 +5,7 @@
 import { Button } from 'antd';
 
 import { ActionDialog, ConfirmPopover, SidePanel } from '..';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 const DRAFTS = ['Mart taslağı', 'Nisan taslağı', 'Mayıs taslağı'];
 
@@ -20,6 +20,7 @@ export default function DialogDemoPage() {
   const [longOpen, setLongOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
   const [result, setResult] = useState('');
+  const note = useRef<HTMLInputElement>(null);
 
   return (
     <div className="dialog-demo">
@@ -47,7 +48,9 @@ export default function DialogDemoPage() {
       <ConfirmPopover
         // ui-text-gate: allow sahip=AJA-1745 neden=Yalnız e2e derlemesinde açılan deneme sayfası, örnek metin çevrilmez
         title="Bağlantı kaldırılsın mı?"
+        // ui-text-gate: allow sahip=AJA-1745 neden=Yalnız e2e derlemesinde açılan deneme sayfası, örnek metin çevrilmez
         confirmLabel="Bağlantıyı kaldır"
+        // ui-text-gate: allow sahip=AJA-1745 neden=Yalnız e2e derlemesinde açılan deneme sayfası, örnek metin çevrilmez
         cancelLabel="Vazgeç"
         onConfirm={() => setResult('Bağlantı kaldırıldı.')}
       >
@@ -55,12 +58,20 @@ export default function DialogDemoPage() {
         <Button data-testid="open-popconfirm">Bağlantıyı kaldır</Button>
       </ConfirmPopover>
       <output data-testid="result">{result}</output>
+      <input
+        ref={note}
+        data-testid="note"
+        // ui-text-gate: allow sahip=AJA-1745 neden=Yalnız e2e derlemesinde açılan deneme sayfası, örnek metin çevrilmez
+        aria-label="Not"
+      />
 
       <ActionDialog
         open={removing !== undefined}
         // ui-text-gate: allow sahip=AJA-1745 neden=Yalnız e2e derlemesinde açılan deneme sayfası, örnek metin çevrilmez
         title="Taslak silinsin mi?"
+        // ui-text-gate: allow sahip=AJA-1745 neden=Yalnız e2e derlemesinde açılan deneme sayfası, örnek metin çevrilmez
         confirmLabel="Taslağı sil"
+        // ui-text-gate: allow sahip=AJA-1745 neden=Yalnız e2e derlemesinde açılan deneme sayfası, örnek metin çevrilmez
         cancelLabel="Vazgeç"
         danger
         onConfirm={() => {
@@ -76,7 +87,9 @@ export default function DialogDemoPage() {
         open={longOpen}
         // ui-text-gate: allow sahip=AJA-1745 neden=Yalnız e2e derlemesinde açılan deneme sayfası, örnek metin çevrilmez
         title="Değişiklikleri gözden geçirin"
+        // ui-text-gate: allow sahip=AJA-1745 neden=Yalnız e2e derlemesinde açılan deneme sayfası, örnek metin çevrilmez
         confirmLabel="Değişiklikleri kaydet"
+        // ui-text-gate: allow sahip=AJA-1745 neden=Yalnız e2e derlemesinde açılan deneme sayfası, örnek metin çevrilmez
         cancelLabel="Düzenlemeye devam et"
         onConfirm={() => setLongOpen(false)}
         onCancel={() => setLongOpen(false)}
@@ -91,6 +104,17 @@ export default function DialogDemoPage() {
       <SidePanel title="Çalışma alanı" open={panelOpen} onClose={() => setPanelOpen(false)}>
         {/* ui-text-gate: allow sahip=AJA-1745 neden=Yalnız e2e derlemesinde açılan deneme sayfası, örnek metin çevrilmez */}
         <p>Panelin içeriği.</p>
+        <Button
+          data-testid="panel-to-note"
+          onClick={() => {
+            // The user asks to go to the note. The panel closes, then focus moves there on purpose.
+            setPanelOpen(false);
+            requestAnimationFrame(() => note.current?.focus());
+          }}
+        >
+          {/* ui-text-gate: allow sahip=AJA-1745 neden=Yalnız e2e derlemesinde açılan deneme sayfası, örnek metin çevrilmez */}
+          Nota geç
+        </Button>
       </SidePanel>
     </div>
   );
