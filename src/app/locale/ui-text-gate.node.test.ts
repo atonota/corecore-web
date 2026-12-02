@@ -703,6 +703,39 @@ describe('gömülü metin kapısı', () => {
     ]);
   });
 
+  it('form verisi geri çağrısının döndürdüğü iç içe nesneyi metin saymaz', () => {
+    const hits = findEmbeddedText(
+      [
+        'export const F = () => (',
+        '  <Form.Item',
+        "    getValueProps={() => ({ value: { label: 'internal' } })}",
+        "    getValueFromEvent={(e) => ({ title: 'ham', description: e.target.value })}",
+        "    normalize={function (v: string) { return { label: v, message: 'veri' }; }}",
+        "    render={() => 'Görünen'}",
+        '  />',
+        ');',
+        'const rule = {',
+        "  getValueProps: () => ({ value: { label: 'nesne' } }),",
+        "  normalize(v: string) { return { label: v || 'yontem' }; },",
+        "  render: () => 'Hücre',",
+        '};',
+      ].join('\n'),
+      'src/x/A.tsx',
+    );
+    expect(hits.map((h: { line: number; text: string }) => [h.line, h.text])).toEqual([
+      [6, 'Görünen'],
+      [12, 'Hücre'],
+    ]);
+  });
+
+  it('olay geri çağrısının içindeki ekran metnini yine yakalar', () => {
+    const hits = findEmbeddedText(
+      "export const B = () => <Button onClick={() => notify({ title: 'Kaydedildi' })} />;",
+      'src/x/A.tsx',
+    );
+    expect(hits.map((h: { text: string }) => h.text)).toEqual(['Kaydedildi']);
+  });
+
   it(
     'yeni dosyada üç yeni yerdeki metin kapıyı düşürür',
     () => {
