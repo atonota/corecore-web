@@ -1,7 +1,9 @@
 /**
- * Adres sözleşmesi (RE-9). Bütün adresler buradan üretilir.
- * Rota kaydı `routes.ts` dosyasındadır.
+ * Address contract (RE-9). All addresses are generated here.
+ * The route registry is in `routes.ts`.
  */
+import { LEAVE_PATHS } from '@/modules/registry';
+
 import type { ViewType } from './tokens';
 
 export const routePaths = {
@@ -22,12 +24,17 @@ export const routes = {
   record: (module: string, doctype: string, name: string) =>
     `/${encodeURIComponent(module)}/${encodeURIComponent(doctype)}/${encodeURIComponent(name)}`,
   agent: (id: string) => `/ajanlar/${encodeURIComponent(id)}`,
+  /**
+   * Address of "Yeni izin talebi" (new leave request). The home page button and the menu link use it.
+   * The target is the leave request form (AJA-4346). Source: `LEAVE_PATHS` in `src/modules/registry.ts`.
+   */
+  newLeave: (): string => LEAVE_PATHS.create,
 };
 
-/** Adres parametreleri. */
+/** Address parameters. */
 export const queryKeys = {
   view: 'gorunum',
-  /** Örnek veri durumunu zorlamak için. Yalnız örnek sayfalarda okunur. */
+  /** Forces a sample data state. Read only on sample pages. */
   demoState: 'durum',
   search: 'ara',
 } as const;

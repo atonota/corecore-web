@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isPathActive } from './navMatch';
+import { hasDeeperLink, isPathActive } from './navMatch';
 
 describe('isPathActive', () => {
   it('ana sayfa yalnız kendi yolunda etkindir', () => {
@@ -19,5 +19,13 @@ describe('isPathActive', () => {
 
   it('sorgu parçası yok sayılır', () => {
     expect(isPathActive('/satis/teklif?gorunum=kanban', '/satis/teklif')).toBe(true);
+  });
+
+  it('menüde daha derin bağlantı varsa üst bağlantı yalnız kendi yolunda etkindir (AJA-4346)', () => {
+    const links = ['/', '/hr', '/hr/new', '/satis/teklif'];
+    expect(hasDeeperLink('/hr', links)).toBe(true);
+    expect(hasDeeperLink('/hr/new', links)).toBe(false);
+    expect(hasDeeperLink('/satis/teklif', links)).toBe(false);
+    expect(hasDeeperLink('/', links)).toBe(false);
   });
 });

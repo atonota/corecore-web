@@ -38,6 +38,12 @@ export function failureKind(error: unknown, writing = false): FailureKind {
         : 'failure';
   return writing && (failure === 'failure' || failure === 'invalid') ? 'uncertain' : failure;
 }
+/** The server's error type of a shared API error. Other errors have none. */
+function errorCode(error: unknown): { code?: string } {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined;
+  return typeof code === 'string' && code ? { code } : {};
+}
 export type Resource<T> =
   | { status: 'loading' }
   | { status: 'unavailable' }
@@ -82,7 +88,9 @@ export function useRead<T>(load: ((signal: AbortSignal) => Promise<T>) | null, k
 export function useMutation() {
   const request = useRef<AbortController | null>(null);
   const [state, setState] = useState<
-    { status: 'idle' | 'pending' | 'success' } | { status: 'error'; error: FailureKind }
+    | { status: 'idle' | 'pending' | 'success' }
+    // `code` is the server's error type, for example `DuplicateEntryError`. A page may name it.
+    | { status: 'error'; error: FailureKind; code?: string }
   >({ status: 'idle' });
   useEffect(() => () => request.current?.abort(), []);
   async function run<T>(action: (signal: AbortSignal) => Promise<T>): Promise<T | undefined> {
@@ -97,7 +105,7 @@ export function useMutation() {
       return result;
     } catch (error) {
       if (!controller.signal.aborted)
-        setState({ status: 'error', error: failureKind(error, true) });
+        setState({ status: 'error', error: failureKind(error, true), ...errorCode(error) });
       return undefined;
     }
     // One write per review. A fresh read/remount is required after any outcome.

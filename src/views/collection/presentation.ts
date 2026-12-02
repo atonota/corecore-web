@@ -1,4 +1,5 @@
 import type { Formatter } from '@/app/locale';
+import { htmlToPlainText } from '@/components/safe-html/plain-text';
 
 import type { CollectionField, CollectionRow, SummaryState } from './types';
 import { cellText } from './model';
@@ -26,26 +27,16 @@ export function dateValue(value: unknown): number | undefined {
     : undefined;
 }
 /**
- * Zengin metin alanının değeri HTML'dir. Liste hücresi yalnız düz metni gösterir.
- * Ayrıştırıcı betik çalıştırmaz. Etiketler atılır, `&amp;` gibi kodlar harfe döner.
+ * A rich text field's value is HTML. The list cell shows only plain text.
+ * The shared function in the `safe-html` folder extracts the text (GV-2).
  */
 const richTextTypes = new Set(['Text Editor', 'HTML Editor']);
-const skippedElements = 'script, style, template, noscript';
-function plainText(html: string): string {
-  if (typeof DOMParser === 'undefined')
-    return html
-      .replace(/<[^>]*>/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-  const body = new DOMParser().parseFromString(html, 'text/html').body;
-  body.querySelectorAll(skippedElements).forEach((node) => node.remove());
-  return (body.textContent ?? '').replace(/\s+/g, ' ').trim();
-}
-/** Hücrenin görünen metni. Tarih ve sayı kullanıcının diliyle yazılır (IC-13). */
+/** The cell's visible text. Dates and numbers are written in the user's language (IC-13). */
 export function displayCell(row: CollectionRow, field: CollectionField, format: Formatter): string {
   const value = row[field.fieldname];
   if (value === null || value === undefined) return 'Bilgi yok';
-  if (typeof value === 'string' && richTextTypes.has(field.fieldtype)) return plainText(value);
+  if (typeof value === 'string' && richTextTypes.has(field.fieldtype))
+    return htmlToPlainText(value);
   if (!field.component || !renderers.has(field.component)) return String(value);
   if (field.fieldtype === 'Date') {
     if (dateValue(value) === undefined) return 'Geçersiz tarih';
@@ -72,7 +63,7 @@ export interface GroupCount {
   label: string;
   count: number;
 }
-/** Gruplar ve kapsam. Sunucu özeti hazırsa bütün kayıtları, değilse yalnız sayfayı sayar. */
+/** Groups and scope. Counts all records if the server summary is ready, else only the page. */
 export function groupCounts(
   rows: CollectionRow[],
   field: CollectionField,
@@ -105,7 +96,7 @@ export function groupCounts(
     truncated: false,
   };
 }
-/** Özet durumunu anlatan cümle. Sayfa özeti kullanılırken boş döner. */
+/** A sentence describing the summary state. Empty while the page summary is in use. */
 export function summaryNotice(summary: SummaryState = { status: 'off' }): string | undefined {
   if (summary.status === 'loading') return 'Sunucu özeti yükleniyor. Şimdilik bu sayfa özetlenir.';
   if (summary.status === 'error') return 'Sunucu özeti alınamadı. Yalnız bu sayfa özetlenir.';

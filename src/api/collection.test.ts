@@ -5,7 +5,7 @@ import {
   RESTRICTED_SAMPLE_DOCTYPE,
   SAMPLE_COLLECTION_DOCTYPE,
   SAMPLE_CSRF_TOKEN,
-  SAMPLE_KEYCLOAK_URL,
+  SAMPLE_IDP_URL,
   sampleCollection,
 } from '@/mocks/fixtures';
 import { handlers, mockState, resetMockState } from '@/mocks/handlers';
@@ -22,8 +22,8 @@ const config: ApiConfig = {
   credentials: 'same-origin',
   timeoutMs: 1_000,
   modelTimeoutMs: 2_000,
-  keycloakUrl: SAMPLE_KEYCLOAK_URL,
-  keycloakRealm: 'platform',
+  idpUrl: SAMPLE_IDP_URL,
+  idpRealm: 'platform',
   aiRoute: 'ornek-rota',
   csrfMetaName: 'csrf-token',
 };

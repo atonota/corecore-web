@@ -1,12 +1,13 @@
-// G-98 (AJA-794): "Yönetim" sayfasının rol matrisi, kullanıcı izinleri, erişim kuralları,
-// değişiklik kaydı ve "Erişimi açıkla" formu. Sahte sunucu `src/mocks/admin.ts` dosyasındadır.
+// G-98 (AJA-794): the role matrix, user permissions, access rules, change log and
+// "Explain access" form of the "Administration" page. The mock server is in `src/mocks/admin.ts`.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '../../../tests/setup/playwright-fixtures';
+import { MOCK_SCENARIO_KEY } from '../../mocks/scenarios';
 
 const PATH = '/administration';
 const ROLE = 'Örnek Satış Rolü';
 
-/** antd Select'i yalnız klavyeyle seçer: odak, aşağı ok ve Enter. */
+/** Picks an antd Select option with the keyboard only: focus, down arrow and Enter. */
 async function chooseByKeyboard(page: Page, label: string, option: string) {
   const input = page.getByLabel(label, { exact: true });
   await input.focus();
@@ -18,13 +19,13 @@ async function chooseByKeyboard(page: Page, label: string, option: string) {
     await page.keyboard.press('ArrowDown');
   }
   await page.keyboard.press('Enter');
-  // Açılır panelin kapanma hareketi bitene kadar beklenir. Panel taşma ölçümünü bozmasın.
+  // Wait until the dropdown closing motion ends, so the panel does not skew the overflow check.
   await expect(page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)')).toHaveCount(
     0,
   );
 }
 
-/** antd pencereyi açınca odağı pencereye taşır. Klavye testi bu anı bekler. */
+/** antd moves focus into the dialog when it opens. The keyboard test waits for that moment. */
 async function waitForDialogFocus(page: Page) {
   await expect
     .poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('.ant-modal'))))
@@ -56,6 +57,9 @@ test('the role matrix saves a change after a before and after review', async ({ 
     if (request.url().includes('set_role_permission')) writes.push(request.method());
   });
   const matrix = await openMatrix(page);
+  // AJA-3608: sahte sunucu bu türe 403 verir. Yalnız bu tür gizlenir, uyarı çıkmaz.
+  await expect(matrix.getByRole('rowheader', { name: 'Reseller Customer Link' })).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
   const box = matrix.getByRole('checkbox', { name: 'Leave Application, düzey 0, Silme' });
   await expect(box).not.toBeChecked();
   await box.focus();
@@ -64,14 +68,14 @@ test('the role matrix saves a change after a before and after review', async ({ 
   await expect(page.getByText('1 değişiklik var')).toBeVisible();
   expect(writes).toEqual([]);
 
-  // Düğmeler klavyeyle açılır. WebKit tıklanan düğmeye odak vermez; Safari de vermez.
+  // Buttons are opened with the keyboard. WebKit does not focus a clicked button; nor does Safari.
   const save = page.getByRole('button', { name: 'Kaydet', exact: true });
   await save.focus();
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('Leave Application, Silme: önce kapalı, sonra açık');
   await waitForDialogFocus(page);
-  // Escape pencereyi kapatır ve odak açan düğmeye döner. Hiçbir şey gönderilmez.
+  // Escape closes the dialog and focus returns to the opening button. Nothing is sent.
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(save).toBeFocused();
@@ -79,12 +83,65 @@ test('the role matrix saves a change after a before and after review', async ({ 
 
   await save.focus();
   await page.keyboard.press('Enter');
+  await expect(dialog).toBeVisible();
+  await expect(dialog).not.toHaveClass(/ant-zoom-/);
   await page.getByRole('button', { name: 'Değişiklikleri kaydet' }).click();
   await expect(page.getByText('Değişiklikler kaydedildi.')).toBeVisible();
   expect(writes).toEqual(['POST']);
-  // Panel matrisi sunucudan yeniden okur. Sunucu da değişikliği tutar.
+  // The panel re-reads the matrix from the server. The server also keeps the change.
   await expect(box).toBeChecked();
   await expect(page.getByText('1 değişiklik var')).toHaveCount(0);
+});
+
+test('a type that is not on the server does not break the matrix (AJA-3762)', async ({ page }) => {
+  const matrix = await openMatrix(page);
+  await page.getByLabel('Kayıt türü ekle', { exact: true }).fill('Olmayan Kayıt Türü');
+  await page.getByRole('button', { name: 'Ekle', exact: true }).click();
+  // Sahte sunucu bu türe 404 verir. Matris açık kalır ve kısa bir not çıkar.
+  await expect(page.getByText('Bu kayıt türü bulunamadı: Olmayan Kayıt Türü.')).toBeVisible();
+  await expect(matrix.getByRole('rowheader', { name: 'Leave Application' }).first()).toBeVisible();
+  await expect(matrix.getByRole('rowheader', { name: 'Olmayan Kayıt Türü' })).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  const layout = await page.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    page: document.documentElement.scrollWidth,
+  }));
+  expect(layout.page).toBeLessThanOrEqual(layout.viewport);
+});
+
+test('adding a hidden starting type that is not on the server shows a note (AJA-3947)', async ({
+  page,
+}) => {
+  // Bu senaryoda sahte sunucu başlangıç listesindeki "Reseller Customer Link" türüne 404 verir.
+  await page.addInitScript(([key, value]) => sessionStorage.setItem(key, value), [
+    MOCK_SCENARIO_KEY,
+    'rol-matrisi-eksik-tur',
+  ] as const);
+  const matrix = await openMatrix(page);
+  const note = page.getByText('Bu kayıt türü bulunamadı: Reseller Customer Link.');
+  await expect(note).toHaveCount(0);
+  await page.getByLabel('Kayıt türü ekle', { exact: true }).fill('Reseller Customer Link');
+  await page.getByRole('button', { name: 'Ekle', exact: true }).click();
+  await expect(note).toBeVisible();
+  await expect(page.getByLabel('Kayıt türü ekle', { exact: true })).toHaveValue('');
+  await expect(matrix.getByRole('rowheader', { name: 'Leave Application' }).first()).toBeVisible();
+  await expect(matrix.getByRole('rowheader', { name: 'Reseller Customer Link' })).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  // Not ekranın içinde kalır, yazısı en az 14 px olur ve sayfa yana taşmaz.
+  const layout = await note.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    return {
+      viewport: document.documentElement.clientWidth,
+      page: document.documentElement.scrollWidth,
+      left: box.left,
+      right: box.right,
+      fontSize: Number.parseFloat(getComputedStyle(element).fontSize),
+    };
+  });
+  expect(layout.page).toBeLessThanOrEqual(layout.viewport);
+  expect(layout.left).toBeGreaterThanOrEqual(0);
+  expect(layout.right).toBeLessThanOrEqual(layout.viewport);
+  expect(layout.fontSize).toBeGreaterThanOrEqual(14);
 });
 
 test('a standard role is read only', async ({ page }) => {
@@ -111,17 +168,17 @@ test('the role matrix scrolls in its own box and the page does not', async ({ pa
     }));
     expect(box.scroll).toBeGreaterThan(box.client);
     await expect(page.getByText('Tablo sağa kayar.')).toBeVisible();
-    // Kutu klavyeyle odaklanır ve ok tuşuyla kayar.
+    // The box takes keyboard focus and scrolls with the arrow key.
     await matrix.focus();
     await page.keyboard.press('ArrowRight');
     await expect.poll(() => matrix.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
-    // "Kayıt türü" sütunu kaydırmada görünür kalır.
+    // The "Record type" column stays visible while scrolling.
     const header = matrix.getByRole('columnheader', { name: 'Kayıt türü' });
     const left = await header.evaluate((cell) => cell.getBoundingClientRect().left);
     const boxLeft = await matrix.evaluate((element) => element.getBoundingClientRect().left);
     expect(Math.abs(left - boxLeft)).toBeLessThanOrEqual(1);
   }
-  // Kayıt türü adı kelime ortasından bölünmez.
+  // A record type name is not broken mid-word.
   const cell = matrix.getByRole('rowheader', { name: 'Leave Application' }).first();
   const lines = await cell.evaluate((element) => {
     const range = document.createRange();
@@ -144,6 +201,10 @@ test('the account adds a user permission', async ({ page }) => {
   const section = page.getByRole('region', { name: 'Kullanıcı izinleri ve kurallar' });
   await section.getByRole('button', { name: 'İzin ekle' }).click();
   const dialog = page.getByRole('dialog');
+  // The dialog opens with a zoom motion. A click during the motion can miss the button
+  // (AJA-2778, AJA-4782). antd removes the motion classes when the motion ends.
+  await expect(dialog).toBeVisible();
+  await expect(dialog).not.toHaveClass(/ant-zoom-/);
   await dialog.getByLabel('Kullanıcı', { exact: true }).fill('ornek.kisi@example.invalid');
   await dialog.getByLabel('Kayıt türü', { exact: true }).fill('Company');
   await dialog.getByLabel('Değer', { exact: true }).fill('Örnek A.Ş.');
@@ -152,10 +213,35 @@ test('the account adds a user permission', async ({ page }) => {
   await expect(section.getByText('Company: Örnek A.Ş.')).toBeVisible();
 });
 
+test('a second copy of a user permission says the permission exists (AJA-3611)', async ({
+  page,
+}) => {
+  await open(page);
+  const section = page.getByRole('region', { name: 'Kullanıcı izinleri ve kurallar' });
+  for (const round of [1, 2]) {
+    await section.getByRole('button', { name: 'İzin ekle' }).click();
+    const dialog = page.getByRole('dialog');
+    // Wait for the opening motion to end before the click (AJA-4782).
+    await expect(dialog).toBeVisible();
+    await expect(dialog).not.toHaveClass(/ant-zoom-/);
+    await dialog.getByLabel('Kullanıcı', { exact: true }).fill('ornek.kisi@example.invalid');
+    await dialog.getByLabel('Kayıt türü', { exact: true }).fill('Company');
+    await dialog.getByLabel('Değer', { exact: true }).fill('Örnek A.Ş.');
+    await dialog.getByRole('button', { name: 'İzni kaydet' }).click();
+    if (round === 1) await expect(dialog).toBeHidden();
+  }
+  const alert = page.getByRole('dialog').getByRole('alert');
+  await expect(alert).toHaveText('Bu izin zaten var. Listedeki izni kullanın.');
+  const box = await alert.boundingBox();
+  expect(
+    (box?.x ?? -1) >= 0 && (box?.x ?? 0) + (box?.width ?? 0) <= (page.viewportSize()?.width ?? 0),
+  ).toBe(true);
+});
+
 test('the account adds an access rule', async ({ page }) => {
   await open(page);
   const section = page.getByRole('region', { name: 'Kullanıcı izinleri ve kurallar' });
-  // Sekme klavyeyle seçilir: odak seçili sekmede, sağ ok ve Enter.
+  // The tab is chosen with the keyboard: focus on the selected tab, right arrow and Enter.
   await section.getByRole('tab', { name: 'Kullanıcı izinleri' }).focus();
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Enter');
@@ -165,6 +251,8 @@ test('the account adds an access rule', async ({ page }) => {
   );
   await section.getByRole('button', { name: 'Kural ekle' }).click();
   const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog).not.toHaveClass(/ant-zoom-/);
   await dialog.getByLabel('Başlık', { exact: true }).fill('Satış ekibi izinleri');
   await dialog.getByLabel('Kayıt türü', { exact: true }).fill('Leave Application');
   await chooseByKeyboard(page, 'Kuralın rolü', ROLE);

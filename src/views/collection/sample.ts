@@ -1,12 +1,13 @@
 import type { DocTypeMeta } from '@/api';
 import { sampleDocTypeMeta } from '@/mocks/fixtures';
 import { createDefinition } from './model';
+import type { SavedView } from './types';
 
 /**
- * Önizleme ve test için örnek kayıt tanımı. Veri burada yoktur.
- * Kayıtlar `@/mocks` sahte sunucusunun `/api/v2/document` işleyicisinden gelir.
- * Tanım `sampleDocTypeMeta` nesnesini temel alır. Alan listesi sahte kayıtların alanlarıyla eşleşir.
- * Üretim koleksiyon girişi bu dosyayı içe aktarmaz.
+ * Sample record definition for the preview and tests. No data lives here.
+ * Records come from the `/api/v2/document` handler of the `@/mocks` mock server.
+ * The definition is based on `sampleDocTypeMeta`. The field list matches the mock records' fields.
+ * The production collection entry does not import this file.
  */
 const sampleFields: DocTypeMeta['schema']['fields'] = [
   {
@@ -52,3 +53,10 @@ export const sampleDefinition = createDefinition(sampleMeta, {
   label: 'Örnek kayıtlar',
   groupField: 'status',
 });
+
+/** Örnek kayıtlı görünümler. Sahte kayıtlarda tarih alanı yoktur. Bu yüzden "Bu ay" yerine tutar sırası vardır. */
+export const sampleSavedViews: readonly SavedView[] = [
+  { id: 'bekleyen', label: 'Bekleyenler', query: { filter: 'status', value: 'Açık' } },
+  { id: 'tutar', label: 'Tutara göre', query: { sort: 'amount', direction: 'desc' } },
+  { id: 'tumu', label: 'Tümü', query: {} },
+];
