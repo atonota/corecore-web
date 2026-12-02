@@ -89,6 +89,45 @@ describe('wrap gate: overflow-wrap: anywhere', () => {
     expect(findWrapViolations(css, 'src/a.css')[0]?.line).toBe(3);
   });
 
+  it.each(['scss', 'less'])('reads the declaration after a line comment in %s', (ext) => {
+    const css = 'td {\n  // } overflow-wrap: anywhere;\n  overflow-wrap: anywhere;\n}';
+    const violations = findWrapViolations(css, `src/a.${ext}`);
+    expect(violations).toHaveLength(1);
+    expect(violations[0]).toMatchObject({ line: 3, selector: 'td' });
+  });
+
+  it.each(['a/**/:hover', 'a/**/.x', 'a/*\n*/:hover'])(
+    'keeps the commented selector %s on the link itself',
+    (selector) => {
+      expect(findWrapViolations(`${selector} { overflow-wrap: anywhere; }`, 'src/a.css')).toEqual([]);
+    },
+  );
+
+  it('keeps real selector whitespace around a comment', () => {
+    const css = 'a /**/ :hover { overflow-wrap: anywhere; }';
+    expect(findWrapViolations(css, 'src/a.css')).toMatchObject([{ selector: 'a :hover' }]);
+  });
+
+  it('reads comments between declaration tokens and keeps their source lines', () => {
+    const css = 'td { /*\n*/ overflow-wrap/**/:/**/anywhere/**/!/**/important; }';
+    expect(findWrapViolations(css, 'src/a.css')).toMatchObject([{ line: 2, selector: 'td' }]);
+  });
+
+  it('keeps separate CSS name tokens on either side of a comment', () => {
+    const css = 'td { overflow-/**/wrap: anywhere; overflow-wrap: any/**/where; }';
+    expect(findWrapViolations(css, 'src/a.css')).toEqual([]);
+  });
+
+  it.each(['scss', 'less'])('keeps // in strings and URLs in %s', (ext) => {
+    const css = [
+      'td {',
+      '  content: "// }"; overflow-wrap: anywhere;',
+      '  background: url(http://example.test/a/*b.svg); word-wrap: anywhere;',
+      '}',
+    ].join('\n');
+    expect(findWrapViolations(css, `src/a.${ext}`).map(({ line }) => line)).toEqual([2, 3]);
+  });
+
   it('a comma inside :is() or :where() does not split the selector (AJA-3630)', () => {
     expect(findWrapViolations(':is(td, th) a { overflow-wrap: anywhere }', 'src/a.css')).toEqual([]);
     expect(findWrapViolations('.grid :where(td, th) a { overflow-wrap: anywhere }', 'src/a.css')).toEqual([]);

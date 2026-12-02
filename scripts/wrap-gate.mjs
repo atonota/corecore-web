@@ -95,26 +95,30 @@ function readCssStringEnd(text, start) {
   return end;
 }
 
-function skipCssWhitespace(text, start) {
+// Source NULs are replaced before scanning, so this marker only represents block comments.
+const CSS_COMMENT = '\0';
+
+function skipDeclarationTrivia(text, start) {
   let end = start;
-  while (end < text.length && CSS_WHITESPACE.test(text[end])) end += 1;
+  while (end < text.length && (CSS_WHITESPACE.test(text[end]) || text[end] === CSS_COMMENT))
+    end += 1;
   return end;
 }
 
 function readWrapDeclaration(text) {
-  const start = skipCssWhitespace(text, 0);
+  const start = skipDeclarationTrivia(text, 0);
   const property = readCssName(text, start);
   if (!['overflow-wrap', 'word-wrap'].includes(property.value.toLowerCase())) return null;
-  const colon = skipCssWhitespace(text, property.end);
+  const colon = skipDeclarationTrivia(text, property.end);
   if (text[colon] !== ':') return null;
-  const value = readCssName(text, skipCssWhitespace(text, colon + 1));
+  const value = readCssName(text, skipDeclarationTrivia(text, colon + 1));
   if (value.value.toLowerCase() !== 'anywhere') return null;
 
-  let end = skipCssWhitespace(text, value.end);
+  let end = skipDeclarationTrivia(text, value.end);
   if (text[end] === '!') {
-    const priority = readCssName(text, skipCssWhitespace(text, end + 1));
+    const priority = readCssName(text, skipDeclarationTrivia(text, end + 1));
     if (priority.value.toLowerCase() !== 'important') return null;
-    end = skipCssWhitespace(text, priority.end);
+    end = skipDeclarationTrivia(text, priority.end);
   }
   return end === text.length ? { start, end: value.end } : null;
 }
@@ -141,8 +145,8 @@ function unquotedUrlEnd(text, start) {
 
 const blankCss = (text) => text.replace(/[^\n]/g, ' ');
 
-/** Masks comments and unquoted URLs while retaining their offsets and line breaks. */
-function maskCommentsAndUrls(text) {
+/** Masks comments and unquoted URLs without changing source offsets. */
+function maskCommentsAndUrls(text, lineComments) {
   let out = '';
   for (let i = 0; i < text.length; i += 1) {
     const ch = text[i];
@@ -154,6 +158,12 @@ function maskCommentsAndUrls(text) {
     } else if (ch === '/' && text[i + 1] === '*') {
       const close = text.indexOf('*/', i + 2);
       const end = close === -1 ? text.length : close + 2;
+      out += CSS_COMMENT.repeat(end - i);
+      i = end - 1;
+      continue;
+    } else if (lineComments && ch === '/' && text[i + 1] === '/') {
+      const newline = text.indexOf('\n', i + 2);
+      const end = newline === -1 ? text.length : newline;
       out += blankCss(text.slice(i, end));
       i = end - 1;
       continue;
@@ -238,6 +248,7 @@ function normalise(selector) {
       return raw;
     },
     (ch) => {
+      if (ch === CSS_COMMENT) return '';
       if (!CSS_WHITESPACE.test(ch)) {
         spacing = false;
         return ch;
@@ -365,7 +376,8 @@ export function findWrapViolations(text, file, allow = []) {
   }
   if (!CSS_EXT.has(ext)) return [];
 
-  const css = maskCommentsAndUrls(clean.replace(/[\r\f]/g, '\n').replace(/\0/g, '\uFFFD'));
+  const source = clean.replace(/[\r\f]/g, '\n').replace(/\0/g, '\uFFFD');
+  const css = maskCommentsAndUrls(source, ext === '.scss' || ext === '.less');
   for (const { selector, start, text: declaration } of cssDeclarations(css)) {
     const match = readWrapDeclaration(declaration);
     if (!match) continue;
@@ -375,13 +387,13 @@ export function findWrapViolations(text, file, allow = []) {
       continue;
     out.push({
       file: f,
-      line: lineAt(css, start + match.start),
+      line: lineAt(source, start + match.start),
       selector,
       reason:
         kind === 'other'
           ? 'overflow-wrap: anywhere is only allowed on a long link (or an allow list entry)'
           : `overflow-wrap: anywhere is forbidden on a ${kind}: it splits a word that fits its line`,
-      text: declaration.slice(match.start, match.end),
+      text: source.slice(start + match.start, start + match.end),
     });
   }
   return out.sort((a, b) => a.line - b.line);
