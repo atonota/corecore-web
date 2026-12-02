@@ -431,5 +431,30 @@ describe('PlanPrice: a small amount keeps the digits the server sent (AJA-5333, 
         unmount();
       }
     });
+
+    // Intl.NumberFormat keeps a limited count of fraction digits. Older engines keep 20.
+    // The card must not round or cut the digits past that limit.
+    it(`digits past the 20th decimal place are kept (${lang})`, () => {
+      const sep = lang === 'tr' ? ',' : '.';
+      for (const [tax, gross] of [
+        ['0.000000000000000000001', '100.000000000000000000001'],
+        ['0.' + '9'.repeat(120), '100.' + '9'.repeat(120)],
+        ['0.' + '0'.repeat(119) + '7', '1234.' + '0'.repeat(119) + '7'],
+      ] as const) {
+        for (const currency of ['EUR', ''] as const) {
+          const { unmount } = showQuote(smallQuote(tax, gross, currency), lang);
+          const card = screen.getByRole('region', { name: 'Plan A' });
+          const taxText = within(card).getByTestId('plan-price-tax').textContent ?? '';
+          const sign = currency ? '€' : '';
+          expect(taxText).toContain(sign + tax.replace('.', sep));
+          expect(taxText).not.toMatch(ROUNDED_ZERO);
+          const amount = within(card).getByTestId('plan-price-amount').textContent ?? '';
+          // Group separators are removed. The digits must be the server's digits.
+          const group = lang === 'tr' ? /\./g : /,/g;
+          expect(amount.replace(group, '')).toBe(sign + gross.replace('.', sep));
+          unmount();
+        }
+      }
+    });
   }
 });
