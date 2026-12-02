@@ -41,13 +41,8 @@ afterAll(() => {
   mockServer.close();
 });
 
-/**
- * Holds back the first request that `isLate` picks. The held request ignores its abort signal.
- * After `release()`, the request reads the mock server and its answer reaches the view.
- * `release()` resolves after the view's code has handled that answer or error.
- * `signal` is the abort signal the view gave to the held request.
- */
-function holdFirst(isLate: (request: ListRequest) => boolean) {
+// Send the selected request immediately, but let its MSW handler hold the response.
+function holdFirst(isLate: (request: ListRequest) => boolean = () => true) {
   const base = sampleSource();
   const gate = deferred();
   const started = deferred();
@@ -57,14 +52,17 @@ function holdFirst(isLate: (request: ListRequest) => boolean) {
     list(request, signal) {
       if (late || !isLate(request)) return base.list(request, signal);
       heldSignal = signal;
-      started.release();
-      late = gate.promise.then(() => base.list(request, new AbortController().signal));
+      late = base.list(request, new AbortController().signal);
       return late;
     },
   };
   return {
     source,
     started: started.promise,
+    waitForRelease() {
+      started.release();
+      return gate.promise;
+    },
     get signal() {
       return heldSignal;
     },
@@ -91,18 +89,21 @@ function Screen({ workspace, source }: { workspace: string; source: CollectionSo
 
 describe('request order', () => {
   it('keeps the last search when the earlier "vida" response arrives late', async () => {
-    mockServer.use(
-      http.get(LIST, ({ request }) => {
-        const filters = new URL(request.url).searchParams.get('filters') ?? '';
-        if (filters.includes('paslanmaz vida')) return rows('paslanmaz vida sonucu');
-        if (filters.includes('vida')) return rows('eski vida sonucu');
-        return rows('ilk liste');
-      }),
-    );
     const held = holdFirst((request) => {
       const text = JSON.stringify(request);
       return text.includes('vida') && !text.includes('paslanmaz');
     });
+    mockServer.use(
+      http.get(LIST, async ({ request }) => {
+        const filters = new URL(request.url).searchParams.get('filters') ?? '';
+        if (filters.includes('paslanmaz vida')) return rows('paslanmaz vida sonucu');
+        if (filters.includes('vida')) {
+          await held.waitForRelease();
+          return rows('eski vida sonucu');
+        }
+        return rows('ilk liste');
+      }),
+    );
     render(<Screen workspace="kurum-a" source={held.source} />);
     await screen.findByText('ilk liste');
     const input = screen.getByRole('textbox', { name: 'Kayıt ara' });
@@ -125,20 +126,16 @@ describe('request order', () => {
   });
 
   it('does not write organisation A late data on the organisation B screen', async () => {
+    const held = holdFirst();
     let calls = 0;
     mockServer.use(
-      http.get(LIST, () => {
+      http.get(LIST, async () => {
         calls += 1;
-        // Organisation B reads first. The held organisation A request reads last.
-        return rows(calls === 1 ? 'Kurum B kaydı' : 'Kurum A kaydı');
+        if (calls > 1) return rows('Kurum B kaydı');
+        await held.waitForRelease();
+        return rows('Kurum A kaydı');
       }),
     );
-    let first = true;
-    const held = holdFirst(() => {
-      const late = first;
-      first = false;
-      return late;
-    });
     const { rerender } = render(<Screen workspace="kurum-a" source={held.source} />);
     await act(async () => {
       await held.started;
@@ -157,21 +154,16 @@ describe('request order', () => {
   });
 
   it('does not show the late error of organisation A on the organisation B screen', async () => {
+    const held = holdFirst();
     let calls = 0;
     mockServer.use(
-      http.get(LIST, () => {
+      http.get(LIST, async () => {
         calls += 1;
-        // Organisation B reads first. The held organisation A request fails last.
-        if (calls === 1) return rows('Kurum B kaydı');
+        if (calls > 1) return rows('Kurum B kaydı');
+        await held.waitForRelease();
         return HttpResponse.json({ errors: [{ type: 'ServerError' }] }, { status: 500 });
       }),
     );
-    let first = true;
-    const held = holdFirst(() => {
-      const late = first;
-      first = false;
-      return late;
-    });
     const { rerender } = render(<Screen workspace="kurum-a" source={held.source} />);
     await act(async () => {
       await held.started;
