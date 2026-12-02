@@ -2,7 +2,7 @@ import { Popconfirm } from 'antd';
 import type { PopconfirmProps } from 'antd';
 import { useState, type ReactElement, type ReactNode } from 'react';
 
-import { useFocusReturn } from './focus-return';
+import { DIALOG_ROOT, useFocusReturn } from './focus-return';
 import { assertResultLabel } from './labels';
 import './dialog.css';
 
@@ -18,7 +18,12 @@ export interface ConfirmPopoverProps {
   children: ReactElement;
 }
 
-/** Shared short confirm. Buttons stack in a narrow area. Closing returns focus to the trigger. */
+const BUTTON = { className: 'atonota-button atonota-dialog-action' };
+
+/**
+ * Shared short confirm. Buttons stack in a narrow area. Closing returns focus to the trigger.
+ * A click outside that moves focus to another field keeps focus there.
+ */
 export function ConfirmPopover({
   title,
   description,
@@ -31,21 +36,22 @@ export function ConfirmPopover({
 }: ConfirmPopoverProps) {
   assertResultLabel(confirmLabel);
   const [open, setOpen] = useState(false);
-  const restore = useFocusReturn(open);
+  const { restore, restoreIfLost } = useFocusReturn(open);
 
   return (
     <Popconfirm
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
-        if (!next) requestAnimationFrame(restore);
+        // Escape and a click outside arrive here. The click may have focused another field.
+        if (!next) requestAnimationFrame(restoreIfLost);
       }}
       title={title}
       description={description}
       okText={confirmLabel}
       cancelText={cancelLabel}
-      okButtonProps={{ danger: danger ?? false, className: 'atonota-button' }}
-      cancelButtonProps={{ className: 'atonota-button' }}
+      okButtonProps={{ ...BUTTON, danger: danger ?? false }}
+      cancelButtonProps={BUTTON}
       onConfirm={() => {
         setOpen(false);
         onConfirm();
@@ -56,9 +62,10 @@ export function ConfirmPopover({
         requestAnimationFrame(restore);
       }}
       {...(placement ? { placement } : {})}
-      rootClassName="atonota-dialog atonota-popconfirm"
+      classNames={{ body: 'atonota-dialog-box atonota-popconfirm-box' }}
+      rootClassName={`${DIALOG_ROOT} atonota-popconfirm`}
     >
-      {children as ReactNode}
+      {children}
     </Popconfirm>
   );
 }

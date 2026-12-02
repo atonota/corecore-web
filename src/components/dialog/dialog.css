@@ -1,12 +1,29 @@
 /*
  * Shared dialog, side panel and short confirm (AJA-1745).
  * The container width decides the layout, not the screen width.
+ *
+ * The components put own class names on the antd slots (`classNames`, `className`,
+ * `rootClassName`, button `className`). This file styles those names.
+ *
+ * antd internal class names (AD-2). This file is the only place that uses them.
+ * The `dialog-gate.node.test.ts` test fails when another dialog file uses one.
+ *
+ * 1. `.ant-popconfirm-buttons`: the button row of the short confirm.
+ *    Reason: Popconfirm `classNames` has only `root` and `body`, no slot for the button row.
+ *    Remove when: antd gives Popconfirm a `classNames` slot for the buttons, or the
+ *    component draws its own buttons.
+ * 2. `.ant-drawer-close`: the close button of the side panel.
+ *    Reason: Drawer `closable` and `classNames` give no class name for the close button.
+ *    Remove when: antd gives the close button a `classNames` slot, or the panel draws its
+ *    own close button.
+ * 3. `.ant-drawer-title`: the title next to the close button.
+ *    Reason: Drawer `classNames` reaches the header, not the title inside it. The title needs
+ *    `min-inline-size: 0` as a flex item, so a long title wraps instead of pushing the button.
+ *    Remove when: antd gives the title a `classNames` slot.
  */
 
 /* Each dialog box is a size container, so a narrow side panel also stacks the buttons. */
-.atonota-dialog .ant-modal,
-.atonota-dialog .ant-popover-inner,
-.atonota-dialog .ant-drawer-content-wrapper {
+.atonota-dialog .atonota-dialog-box {
   container-type: inline-size;
 }
 
@@ -14,12 +31,12 @@
  * A container has no width of its own, so the short confirm gets a definite width.
  * It never passes the screen.
  */
-.atonota-popconfirm .ant-popover-inner {
+.atonota-popconfirm .atonota-popconfirm-box {
   inline-size: min(22rem, calc(100vw - 2 * var(--space-md)));
 }
 
 /* Buttons keep their whole text. Long labels wrap between words, never off the box. */
-.atonota-dialog :is(.ant-modal-footer, .ant-popconfirm-buttons) .ant-btn {
+.atonota-dialog .atonota-dialog-action {
   block-size: auto;
   min-block-size: var(--hit-target);
   min-inline-size: var(--hit-target);
@@ -29,12 +46,12 @@
   text-align: center;
 }
 
-.atonota-dialog :is(.ant-modal-footer, .ant-popconfirm-buttons) .ant-btn > span {
+.atonota-dialog .atonota-dialog-action > span {
   min-inline-size: 0;
   max-inline-size: 100%;
 }
 
-.atonota-dialog .ant-modal-footer,
+.atonota-dialog .atonota-dialog-footer,
 .atonota-dialog .ant-popconfirm-buttons {
   display: flex;
   flex-wrap: wrap;
@@ -42,8 +59,8 @@
   gap: var(--space-xs);
 }
 
-.atonota-dialog .ant-modal-footer > .ant-btn + .ant-btn,
-.atonota-dialog .ant-popconfirm-buttons > .ant-btn {
+.atonota-dialog .atonota-dialog-footer > .atonota-dialog-action + .atonota-dialog-action,
+.atonota-dialog .ant-popconfirm-buttons > .atonota-dialog-action {
   margin-inline-start: 0;
 }
 
@@ -52,7 +69,7 @@
  * The limit is in rem, so 200 % text stacks the buttons sooner.
  */
 @container (max-width: 30rem) {
-  .atonota-dialog .ant-modal-footer,
+  .atonota-dialog .atonota-dialog-footer,
   .atonota-dialog .ant-popconfirm-buttons {
     flex-direction: column;
     align-items: stretch;
@@ -68,37 +85,39 @@
 
 .atonota-dialog .ant-drawer-title {
   min-inline-size: 0;
+}
+
+/* Titles wrap between words. The rule is inherited by the title inside the header. */
+.atonota-dialog .atonota-dialog-header {
   overflow-wrap: break-word;
 }
 
 /*
  * Short area, for example with the phone keyboard open. The dialog fits the visible height.
  * Only the body scrolls, so the last button stays on screen.
+ * The dialog starts near the top of the screen. This moves every dialog up from the antd
+ * default of 100 px. The before and after pictures are on AJA-6171.
  */
-.atonota-dialog .ant-modal {
+.atonota-dialog .atonota-modal {
   inset-block-start: var(--space-xs);
   margin-block: 0;
   padding-block-end: 0;
   max-inline-size: calc(100vw - 2 * var(--space-md));
 }
 
-.atonota-dialog .ant-modal-content {
+.atonota-dialog .atonota-dialog-content {
   display: flex;
   flex-direction: column;
   max-block-size: calc(100dvh - 2 * var(--space-xs));
 }
 
-.atonota-dialog .ant-modal-header,
-.atonota-dialog .ant-modal-footer {
+.atonota-dialog .atonota-dialog-header,
+.atonota-dialog .atonota-dialog-footer {
   flex: none;
 }
 
-.atonota-dialog .ant-modal-body {
+.atonota-dialog .atonota-dialog-body {
   flex: 1 1 auto;
   min-block-size: 0;
   overflow-y: auto;
-}
-
-.atonota-dialog .ant-modal-title {
-  overflow-wrap: break-word;
 }

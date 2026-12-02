@@ -3,7 +3,7 @@ import type { ButtonProps, ModalProps } from 'antd';
 import type { ReactNode } from 'react';
 
 import { Button } from '../controls';
-import { useEscapeWhileOpening, useFocusReturn } from './focus-return';
+import { DIALOG_ROOT, useEscapeWhileOpening, useFocusReturn } from './focus-return';
 import { assertResultLabel } from './labels';
 import './dialog.css';
 
@@ -39,23 +39,40 @@ interface WithoutActions extends BaseProps {
 
 export type ActionDialogProps = WithActions | WithoutActions;
 
+/** Own class names on the antd slots. `dialog.css` styles these, not antd internals. */
+const MODAL_CLASS_NAMES = {
+  wrapper: 'atonota-dialog-wrap',
+  content: 'atonota-dialog-content',
+  header: 'atonota-dialog-header',
+  body: 'atonota-dialog-body',
+  footer: 'atonota-dialog-footer',
+};
+
 /**
  * Shared dialog. In a narrow area the buttons stack and wrap their text. In a short area
  * the body scrolls on its own and the last button stays on screen. Closing returns focus
- * to the opener, or to the neighbouring list item when the opener was removed.
+ * to the opener, or to the neighbouring list item when the opener was removed. This also
+ * works when the screen removes the whole dialog instead of setting `open` to false.
  */
 export function ActionDialog(props: ActionDialogProps) {
   const { open, title, children, onCancel, width, destroyOnHidden, className } = props;
   if (props.confirmLabel !== undefined) assertResultLabel(props.confirmLabel);
-  const restore = useFocusReturn(open);
+  const { restoreIfLost } = useFocusReturn(open);
   useEscapeWhileOpening(open, onCancel);
 
   const footer =
     props.confirmLabel === undefined ? null : (
       <>
-        <Button onClick={onCancel}>{props.cancelLabel}</Button>
+        <Button className="atonota-dialog-action" onClick={onCancel}>
+          {props.cancelLabel}
+        </Button>
         <Button
           {...props.confirmButtonProps}
+          className={
+            props.confirmButtonProps?.className
+              ? `atonota-dialog-action ${props.confirmButtonProps.className}`
+              : 'atonota-dialog-action'
+          }
           type="primary"
           danger={props.danger ?? false}
           loading={props.loading ?? false}
@@ -75,8 +92,10 @@ export function ActionDialog(props: ActionDialogProps) {
       {...(width === undefined ? {} : { width })}
       destroyOnHidden={destroyOnHidden ?? true}
       focusTriggerAfterClose={false}
-      afterClose={restore}
-      rootClassName={className ? `atonota-dialog ${className}` : 'atonota-dialog'}
+      afterClose={restoreIfLost}
+      className="atonota-dialog-box atonota-modal"
+      classNames={MODAL_CLASS_NAMES}
+      rootClassName={className ? `${DIALOG_ROOT} ${className}` : DIALOG_ROOT}
       {...(props['data-testid'] ? { 'data-testid': props['data-testid'] } : {})}
     >
       {children}

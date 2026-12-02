@@ -6,6 +6,7 @@
  * Kapı `src/` altındaki `.tsx` dosyalarını TypeScript ayrıştırıcısıyla okur. Şunları metin sayar:
  * - JSX metni: `<p>Kayıt yok</p>`.
  * - Metin taşıyan öznitelikteki sabit metin: `aria-label="Göstergeler"`.
+ *   Adı `Label`, `Title`, `Text` gibi bir ekle biten öznitelik de metin taşır: `confirmLabel="Sil"`.
  * - JSX ifadesindeki sabit metin: `<b>{'Kaynak'}</b>`.
  * - Koşullu metin: `{x ? 'Aç' : 'Kapat'}`, `{x && 'Aç'}`. Öznitelikte de: `aria-label={x ? 'Aç' : 'Kapat'}`.
  * - Değişkenli metnin sabit parçası: `` {`Toplam ${n}`} `` → "Toplam".
@@ -273,7 +274,7 @@ export function findEmbeddedText(source, file) {
       const init = node.initializer;
       const name = node.name.getText(sf);
       const value = init && ts.isJsxExpression(init) ? init.expression : init;
-      if (TEXT_ATTRIBUTES.has(name)) addValue(value);
+      if (isTextName(name)) addValue(value);
       else if (isFunction(value) && !NON_TEXT_CALLBACK.test(name)) addValue(value);
     } else if (ts.isJsxExpression(node) && !ts.isJsxAttribute(node.parent)) {
       addParts(node.expression);
