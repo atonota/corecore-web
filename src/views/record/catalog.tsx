@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { localeBundle, textMatches } from '@/app/locale';
 
 import { CATALOG_VERSION, resolveCatalogEntry } from './catalogRegistry';
-import { evaluateFieldState, isFrappeTruthy } from './conditions';
+import { evaluateFieldState, isDocumentTruthy } from './conditions';
 import { ChildTableField, TableMultiSelectField } from './fields/ChildTableField';
 import { type FieldControlA11yProps, FieldShell } from './fields/FieldShell';
 import { LinkField } from './fields/LinkField';
@@ -404,7 +404,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
       case 'Select':
       case 'Autocomplete': {
         const choices = deriveSelectChoices(field);
-        const selectVal: string | undefined = isFrappeTruthy(strVal) ? strVal : undefined;
+        const selectVal: string | undefined = isDocumentTruthy(strVal) ? strVal : undefined;
         return (
           <Select<string | undefined>
             id={a11y.controlId}

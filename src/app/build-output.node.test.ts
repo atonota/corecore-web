@@ -8,7 +8,7 @@ import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { E2E_ENV } from '../../vite/e2e-env.ts';
-import { DEFAULT_KEYCLOAK_URL } from '../api/config';
+import { DEFAULT_IDP_URL } from '../api/config';
 
 /** Text that appears only on the demo page. It must not be in the production bundle. */
 const DEMO_PAGE_MARKER = 'Arayüz temeli hazır';
@@ -123,7 +123,7 @@ describe('üretim derlemesi (vite build)', () => {
 
   it('e2e kipinin Keycloak kökü üretim varsayılanıyla aynıdır', () => {
     // e2e mode uses the AtonotA Login URL. Browser tests intercept requests to this domain.
-    expect(E2E_ENV.VITE_KEYCLOAK_URL).toBe(DEFAULT_KEYCLOAK_URL);
+    expect(E2E_ENV.VITE_IDP_URL).toBe(DEFAULT_IDP_URL);
   });
 
   it('örnek alan adlarını içermez', () => {

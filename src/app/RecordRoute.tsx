@@ -5,7 +5,7 @@ import type { ApiClient } from '@/api';
 import { routes } from '@/shell/paths';
 import type { RecordAddress } from '@/shell/view-data';
 import {
-  createFrappeRecordAdapter,
+  createDocumentRecordAdapter,
   type RecordDataAdapter,
   type RecordLinkTarget,
   RecordView,
@@ -70,7 +70,7 @@ function ModuleRecordLink({
 
 export interface RecordRouteProps extends RecordAddress {
   /** The session's shared API client. Site root, CSRF store and session expiry handling come from here. */
-  api: Pick<ApiClient, 'frappeDocument'>;
+  api: Pick<ApiClient, 'requestDocument'>;
 }
 
 /**
@@ -83,7 +83,7 @@ export interface RecordRouteProps extends RecordAddress {
  */
 export default function RecordRoute({ api, module, doctype, name }: RecordRouteProps) {
   const locale = useLanguage();
-  const adapter = useMemo(() => createFrappeRecordAdapter({ api, locale }), [api, locale]);
+  const adapter = useMemo(() => createDocumentRecordAdapter({ api, locale }), [api, locale]);
   const pageDoctype = doctypeFromSlug(doctype);
   const renderRecordLink = useCallback(
     (target: RecordLinkTarget, children: ReactNode) => {

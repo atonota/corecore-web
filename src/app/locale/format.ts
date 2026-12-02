@@ -50,11 +50,11 @@ export interface Formatter {
    * The abbreviation is added only to a value that states its offset. Example: `2026-10-25T01:30:00+01:00` -> "01:30 BST".
    * A value without a time zone gets no abbreviation. The screen cannot know which instant that value is.
    */
-  frappeDateTime: (value: string) => string;
-  /** The time of a Frappe datetime value. The abbreviation rule is the same as `frappeDateTime`. An unparseable value yields no result. */
-  frappeTime: (value: string) => string | undefined;
+  documentDateTime: (value: string) => string;
+  /** The time of a Frappe datetime value. The abbreviation rule is the same as `documentDateTime`. An unparseable value yields no result. */
+  documentTime: (value: string) => string | undefined;
   /** Parses a Frappe datetime value in the site's time zone. */
-  parseFrappeDatetime: (value: string) => Date | undefined;
+  parseDocumentDatetime: (value: string) => Date | undefined;
   /** Amount. If no currency is given, the site's currency is used. */
   currency: (value: number, code?: string | null) => string;
   /** List. Example: "a, b and c". */
@@ -181,7 +181,7 @@ function hasZoneOffset(value: string): boolean {
  * The Frappe value carries no time zone. Example: `2026-11-27 09:05:00` in Istanbul is 06:05 UTC.
  * If no time zone is given or it is not recognised, the value is read in the browser's time zone.
  */
-export function parseFrappeDatetime(
+export function parseDocumentDatetime(
   value: string,
   timeZone: string | null | undefined,
 ): Date | undefined {
@@ -253,7 +253,7 @@ export function createFormatter(settings: FormatSettings): Formatter {
   const formatDateTime = (value: Date) =>
     isRepeated(value) ? zonedDateTimeFormat.format(value) : dateTimeFormat.format(value);
   const listFormat = new Intl.ListFormat(intl, { type: 'conjunction' });
-  const parse = (value: string) => parseFrappeDatetime(value, timeZone);
+  const parse = (value: string) => parseDocumentDatetime(value, timeZone);
   const unit = distanceUnit({
     region: settings.region,
     measurementSystem: settings.measurementSystem,
@@ -276,17 +276,17 @@ export function createFormatter(settings: FormatSettings): Formatter {
     },
     time: formatTime,
     dateTime: formatDateTime,
-    frappeDateTime: (value) => {
+    documentDateTime: (value) => {
       const instant = parse(value);
       if (!instant) return value;
       return hasZoneOffset(value) ? formatDateTime(instant) : dateTimeFormat.format(instant);
     },
-    frappeTime: (value) => {
+    documentTime: (value) => {
       const instant = parse(value);
       if (!instant) return undefined;
       return hasZoneOffset(value) ? formatTime(instant) : timeFormat.format(instant);
     },
-    parseFrappeDatetime: parse,
+    parseDocumentDatetime: parse,
     currency: (value, code) => {
       const currency = code ? validCurrency(code) : currencyCode;
       return currency

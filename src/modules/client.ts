@@ -11,9 +11,9 @@ const resource = (doctype: string, name?: string) =>
 /** Unwraps the document endpoint response. Errors use the shared client's error type. */
 async function documentData(
   api: ApiClient,
-  request: Parameters<ApiClient['frappeDocument']>[0],
+  request: Parameters<ApiClient['requestDocument']>[0],
 ): Promise<unknown> {
-  const response = await api.frappeDocument(request);
+  const response = await api.requestDocument(request);
   if (!response.ok) throw response.error;
   const body = response.body;
   return typeof body === 'object' && body !== null && 'data' in body ? body.data : body;

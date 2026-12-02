@@ -102,7 +102,7 @@ function Summary() {
       <dl className="locale-demo-list">
         <Row label={m('localeDemo.amount')} value={format.currency(AMOUNT)} />
         <Row label={m('localeDemo.distance')} value={format.distance(ROAD_KM)} />
-        <Row label={m('localeDemo.closes')} value={format.frappeDateTime(CLOSES_AT)} />
+        <Row label={m('localeDemo.closes')} value={format.documentDateTime(CLOSES_AT)} />
         <Row label={m('localeDemo.due')} value={format.date(DUE_DAY)} />
         <Row label={m('localeDemo.intl')} value={format.intl} />
       </dl>
