@@ -6,9 +6,9 @@
  */
 import type { ThemeConfig } from 'antd';
 
-import source from '../../design/source/control-size-config.json';
+import { designSource } from './source';
 
-export const radiusLadder: readonly number[] = source.radius.ladder;
+export const radiusLadder: readonly number[] = designSource.radius.ladder;
 
 export function isLadderRadius(px: number): boolean {
   return radiusLadder.includes(px);

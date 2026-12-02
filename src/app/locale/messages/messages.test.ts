@@ -147,3 +147,30 @@ describe('çoğulda sayı olmayan değer', () => {
     expect(formatMessage('en-GB', message, { count: '2' })).toBe('2 files');
   });
 });
+
+describe('biçimleyici yalnız nesnenin kendi alanını okur', () => {
+  const inherited = ['constructor', 'toString', '__proto__'] as const;
+
+  it.each(inherited)('değeri verilmeyen {%s} değişkeni yer tutucu olarak kalır', (name) => {
+    expect(formatMessage('en-GB', `Hello {${name}}`)).toBe(`Hello {${name}}`);
+    expect(formatMessage('en-GB', `Hello {${name}}`, { other: 'x' })).toBe(`Hello {${name}}`);
+  });
+
+  it.each(inherited)('nesnenin kendi {%s} alanı yerine konur', (name) => {
+    const values = JSON.parse(`{"${name}":"Ada"}`) as Record<string, string>;
+    expect(formatMessage('en-GB', `Hello {${name}}`, values)).toBe('Hello Ada');
+  });
+
+  it('ata nesneden gelen değer okunmaz', () => {
+    const values = Object.create({ name: 'Ada', count: 2 }) as Record<string, string | number>;
+    expect(formatMessage('en-GB', 'Hello {name}', values)).toBe('Hello {name}');
+    expect(formatMessage('en-GB', '{count, plural, one {# file} other {# files}}', values)).toBe(
+      '{count}',
+    );
+  });
+
+  it.each(inherited)('çoğulda değeri verilmeyen {%s} yer tutucu olarak kalır', (name) => {
+    const message = `{${name}, plural, one {# file} other {# files}}`;
+    expect(formatMessage('en-GB', message)).toBe(`{${name}}`);
+  });
+});
