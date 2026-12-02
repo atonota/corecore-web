@@ -162,6 +162,12 @@ export const lazyRoutes: RouteEntry[] = [
           load: () => import('@/components/dialog/demo/DialogDemoPage'),
         },
         {
+          path: '/_demo/dil',
+          label: 'Dil denemesi',
+          icon: Flask,
+          load: () => import('./pages/LanguageDemoPage'),
+        },
+        {
           path: '/_demo/bidi',
           label: 'Yazı yönü denemesi',
           icon: Flask,

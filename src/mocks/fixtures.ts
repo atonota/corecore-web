@@ -81,6 +81,7 @@ export const sampleBootstrap: Bootstrap = {
     first_day_of_the_week: 'Monday',
   },
   installed_apps: ['frappe', 'platform_core'],
+  // Profil kaydı yalnız bu sitede açık olan kodları kabul eder.
   languages: [
     { code: 'en', name: 'English' },
     { code: 'tr', name: 'Türkçe' },

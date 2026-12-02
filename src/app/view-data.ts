@@ -195,10 +195,34 @@ export async function loadShellAccount(
   return { user };
 }
 
-/** User language, time zone, currency, region and measurement system from the bootstrap data. */
+/**
+ * Seçilen dili oturumdaki kullanıcının profiline yazar (AJA-1772).
+ * Kayıtta sitenin bildirdiği `languages[].code` değeri kullanılır (AJA-5773).
+ * İstek hedef durumdur: aynı dili iki kez göndermek aynı profili verir.
+ * Frappe'nin standart kayıt ucu kullanılır. Yetkiyi sunucu denetler.
+ * Sunucu reddederse ortak hata fırlatılır. Ekran eski dilde kalır.
+ */
+export async function saveUserLanguage(
+  api: Pick<ApiClient, 'requestDocument'>,
+  user: string,
+  code: string,
+  signal: AbortSignal,
+): Promise<void> {
+  const response = await api.requestDocument({
+    method: 'PUT',
+    path: `/api/v2/document/User/${encodeURIComponent(user)}`,
+    body: { language: code },
+    signal,
+  });
+  if (!response.ok) throw response.error;
+}
+
+/** Açılış verisindeki kullanıcı dili, saat dilimi, para birimi, bölge ve ölçü sistemi. */
 export interface UserLocale {
   /** Raw language. The language context resolves it. */
   language: string;
+  profileLanguageCode: string;
+  languageCodes: readonly string[];
   time_zone: string;
   currency: string | null;
   /** Region from the `locale` field. Absent on old servers. */
@@ -224,6 +248,12 @@ export async function loadUserLocale(
       const locale = readBootLocale((bootstrap as { locale?: unknown }).locale);
       return {
         language: locale.language_tag ?? bootstrap.user.language,
+        profileLanguageCode: bootstrap.user.language,
+        languageCodes: Array.isArray(bootstrap.languages)
+          ? bootstrap.languages.flatMap((entry) =>
+              typeof entry?.code === 'string' ? [entry.code] : [],
+            )
+          : [],
         time_zone: locale.time_zone ?? bootstrap.formatting.time_zone,
         currency: locale.transaction_currency ?? bootstrap.formatting.currency,
         ...(locale.region ? { region: locale.region } : {}),
