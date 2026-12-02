@@ -236,6 +236,9 @@ describe('Yeni izin talebi formu', () => {
     // Noktalama içeren kısaltma tek parça sayılır.
     ['R&D Leave', 'Remaining R&D leave'],
     ['R&D/Medical Leave', 'Remaining R&D/medical leave'],
+    ['R&D-Partner Leave', 'Remaining R&D-partner leave'],
+    ['Partner-R&D Leave', 'Remaining partner-R&D leave'],
+    ['S.S.K.-Partner Leave', 'Remaining S.S.K.-partner leave'],
     ['S.S.K. Leave', 'Remaining S.S.K. leave'],
     ['COVID-19 Leave', 'Remaining COVID-19 leave'],
     ['Half-Day Leave', 'Remaining half-day leave'],
