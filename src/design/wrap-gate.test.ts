@@ -303,6 +303,47 @@ describe('wrap gate: overflow-wrap: anywhere', () => {
     expect(findWrapViolations('td { &||a { overflow-wrap: anywhere; } }', 'src/a.css')).toEqual([]);
   });
 
+  it('keeps a comment as the end of a hex escape, so the space after it stays a combinator', () => {
+    const descendant = violationsOf('a :hover');
+    expect(descendant).toHaveLength(1);
+    expect(violationsOf(String.raw`\61/**/ :hover`)).toEqual(descendant);
+    expect(violationsOf(String.raw`\000061/**/ :hover`)).toEqual(descendant);
+    expect(violationsOf(String.raw`\61/* one *//* two */ :hover`)).toEqual(descendant);
+    expect(violationsOf(String.raw`\61/**/ td`)[0]?.reason).toContain('table cell');
+    expect(violationsOf(String.raw`.x\61/**/ h2`)[0]?.reason).toContain('heading');
+    expect(violationsOf(String.raw`h\31/**/ a`)).toEqual([]);
+    expect(violationsOf(String.raw`t\64/**/ > a`)).toEqual([]);
+    // The comment ends the escape: `\61` then `b` is the name `ab`, not the code point U+61B.
+    expect(violationsOf(String.raw`\61/**/b`)).toHaveLength(1);
+    expect(violationsOf(String.raw`t\64/**/a td`)[0]?.reason).toContain('table cell');
+  });
+
+  it('still reads a comment next to an escape as nothing when no space follows', () => {
+    expect(violationsOf(String.raw`\61/**/:hover`)).toEqual([]);
+    expect(violationsOf(String.raw`\61 /**/:hover`)).toEqual([]);
+    expect(violationsOf(String.raw`\61/**/.x`)).toEqual([]);
+    expect(violationsOf(String.raw`td \61/**/`)).toEqual([]);
+    expect(violationsOf(String.raw`t\64/**/:hover`)[0]?.reason).toContain('table cell');
+    const nested = findWrapViolations(String.raw`\61/**/ { td { overflow-wrap: anywhere; } }`, 'src/a.css');
+    expect(nested[0]?.reason).toContain('table cell');
+  });
+
+  it('keeps a parent that ends in a hex escape apart from its nested selector', () => {
+    const nestedViolations = (css: string) =>
+      findWrapViolations(css, 'src/a.css').map(({ reason }) => ({ reason }));
+    const descendant = violationsOf('a :hover');
+    expect(nestedViolations(String.raw`\61{ & :hover { overflow-wrap: anywhere; } }`)).toEqual(descendant);
+    expect(nestedViolations(String.raw`\61{ :hover { overflow-wrap: anywhere; } }`)).toEqual(descendant);
+    expect(nestedViolations(String.raw`\61/**/{ :hover { overflow-wrap: anywhere; } }`)).toEqual(descendant);
+    expect(nestedViolations(String.raw`\61{ td { overflow-wrap: anywhere; } }`)[0]?.reason).toContain('table cell');
+    expect(nestedViolations(String.raw`.x\61{ & h2 { overflow-wrap: anywhere; } }`)[0]?.reason).toContain('heading');
+    expect(nestedViolations(String.raw`h\31{ a { overflow-wrap: anywhere; } }`)).toEqual([]);
+    expect(nestedViolations(String.raw`h\31,t\64{ & a { overflow-wrap: anywhere; } }`)).toEqual([]);
+    expect(nestedViolations(String.raw`\61{ &:hover { overflow-wrap: anywhere; } }`)).toEqual([]);
+    expect(nestedViolations(String.raw`\61{ &.x { overflow-wrap: anywhere; } }`)).toEqual([]);
+    expect(nestedViolations(String.raw`\61{ overflow-wrap: anywhere; }`)).toEqual([]);
+  });
+
   it('catches inline styles in TypeScript', () => {
     const tsx = "const s = { overflowWrap: 'anywhere' };";
     const violations = findWrapViolations(tsx, 'src/shell/A.tsx');

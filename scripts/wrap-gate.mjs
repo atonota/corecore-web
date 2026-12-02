@@ -243,17 +243,28 @@ function mapSelectorEscapes(selector, mapEscape, mapCharacter = (ch) => ch) {
   return result;
 }
 
+const OPEN_HEX_ESCAPE = /^\\[a-f0-9]+$/i;
+
 function normalise(selector) {
   // An escape may end in whitespace. Keep that character separate from any combinator after it.
   let spacing = false;
+  // A hex escape takes one whitespace character after it. A comment ends the escape first, so the
+  // removed comment leaves that whitespace character in its place: `\61/**/ b` stays `a b`.
+  let openEscape = false;
   const normalized = mapSelectorEscapes(
     selector,
     (_value, raw) => {
       spacing = false;
+      openEscape = OPEN_HEX_ESCAPE.test(raw);
       return raw;
     },
     (ch) => {
-      if (ch === CSS_COMMENT) return '';
+      if (ch === CSS_COMMENT) {
+        if (!openEscape) return '';
+        openEscape = false;
+        return ' ';
+      }
+      openEscape = false;
       if (!CSS_WHITESPACE.test(ch)) {
         spacing = false;
         return ch;
@@ -263,6 +274,8 @@ function normalise(selector) {
       return ' ';
     },
   ).replace(/^[\t\n\f\r ]+/, '');
+  // A hex escape at the end gets its closing space, so text joined after it cannot become part of it.
+  if (openEscape) return `${normalized} `;
   return spacing ? normalized.slice(0, -1) : normalized;
 }
 
