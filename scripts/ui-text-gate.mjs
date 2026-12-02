@@ -321,22 +321,77 @@ function allowComments(sf) {
 }
 
 /**
- * Düğüm form verisi döndüren bir geri çağrıysa işlevi döner, değilse `null` döner.
+ * Düğüm form verisi döndüren bir geri çağrıysa `{ fn, name }` döner, değilse `null` döner.
  * JSX özniteliği, nesne alanı ve nesne yöntemi sayılır. Dış parantez açılır.
  */
 function dataCallback(node, sf) {
   if (ts.isJsxAttribute(node)) {
     const init = node.initializer;
     const value = init && ts.isJsxExpression(init) ? init.expression : init;
-    return DATA_CALLBACK.test(node.name.getText(sf)) && isFunction(value) ? unwrap(value) : null;
+    const name = node.name.getText(sf);
+    return DATA_CALLBACK.test(name) && isFunction(value) ? { fn: unwrap(value), name } : null;
   }
   const named =
     (ts.isPropertyAssignment(node) || ts.isMethodDeclaration(node)) &&
     (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name)) &&
     DATA_CALLBACK.test(node.name.text);
   if (!named) return null;
-  if (ts.isMethodDeclaration(node)) return ts.isObjectLiteralExpression(node.parent) ? node : null;
-  return isFunction(node.initializer) ? unwrap(node.initializer) : null;
+  const name = node.name.text;
+  if (ts.isMethodDeclaration(node))
+    return ts.isObjectLiteralExpression(node.parent) ? { fn: node, name } : null;
+  return isFunction(node.initializer) ? { fn: unwrap(node.initializer), name } : null;
+}
+
+/**
+ * Geri çağrının gövdesinde adı verilen yerel değişkenin ilk değeri. İç içe işleve girilmez.
+ * Örnek: `v => { const result = { value: v }; return result; }` içinde `result` için nesne döner.
+ */
+function localInitializer(fn, name) {
+  const body = fn.body;
+  if (!body || !ts.isBlock(body)) return null;
+  let found = null;
+  const visit = (node) => {
+    if (found || ts.isFunctionLike(node)) return;
+    if (
+      ts.isVariableDeclaration(node) &&
+      ts.isIdentifier(node.name) &&
+      node.name.text === name &&
+      node.initializer
+    ) {
+      found = node.initializer;
+      return;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(body);
+  return found;
+}
+
+/**
+ * Forma dönen ifadenin veri sayılan düğümleri. `getValueProps` alt bileşene özellik döndürür.
+ * Bu özelliklerden yalnız `value` veridir. `placeholder` ve `title` gibi öteki alanlar ekranda
+ * görünür ve taranır. Dönen ad yerel bir değişkense değişkenin ilk değeri de veri sayılır.
+ */
+function dataNodes(expr, fn, valueOnly, seen = new Set()) {
+  const inner = unwrap(expr);
+  if (!inner || seen.has(inner)) return [];
+  seen.add(inner);
+  if (ts.isIdentifier(inner)) {
+    const init = localInitializer(fn, inner.text);
+    return init ? formValues(init).flatMap((v) => dataNodes(v, fn, valueOnly, seen)) : [inner];
+  }
+  if (valueOnly && ts.isObjectLiteralExpression(inner))
+    return inner.properties
+      .filter(
+        (prop) =>
+          ts.isPropertyAssignment(prop) &&
+          (ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name)) &&
+          prop.name.text === 'value',
+      )
+      .flatMap((prop) =>
+        formValues(prop.initializer).flatMap((v) => dataNodes(v, fn, false, seen)),
+      );
+  return [inner];
 }
 
 /**
@@ -361,8 +416,11 @@ export function findEmbeddedText(source, file) {
   const dataValues = new Set();
   const visit = (node, inData = false) => {
     const callback = dataCallback(node, sf);
-    if (callback)
-      for (const value of returnedValues(callback).flatMap(formValues)) dataValues.add(value);
+    if (callback) {
+      const valueOnly = callback.name === 'getValueProps';
+      for (const value of returnedValues(callback.fn).flatMap(formValues))
+        for (const data of dataNodes(value, callback.fn, valueOnly)) dataValues.add(data);
+    }
     if (ts.isFunctionLike(node) || isCall(node)) inData = false;
     else if (dataValues.has(node)) inData = true;
     const next = (child) => visit(child, inData);
