@@ -41,6 +41,9 @@ const DESCRIPTION_MAX = 500;
 /** A chunk between spaces and slashes: "R&D", "S.S.K.", "COVID-19", "Half-Day". */
 const CHUNK = /[^\s/]+/gu;
 
+/** A piece between hyphens inside a chunk: "R&D" and "Partner" in "R&D-Partner". */
+const HYPHEN_PIECE = /[^-]+/gu;
+
 /** A run of letters and digits. Signs such as "&" and "-" separate the runs. */
 const WORD_PART = /[\p{L}\p{M}\p{N}]+/gu;
 
@@ -65,7 +68,8 @@ function lower(part: string, locale: string): string {
 /**
  * Writes a leave type name inside a sentence: "Mazeret İzni" becomes "mazeret izni".
  * An abbreviation stays as it is. A whole chunk can be one: "R&D Leave" becomes "R&D leave".
- * A run inside a chunk can be one too: "B2B-Partner Leave" becomes "B2B-partner leave".
+ * A piece between hyphens can be one too: "R&D-Partner Leave" becomes "R&D-partner leave".
+ * A run inside a piece can be one too: "B2B-Partner Leave" becomes "B2B-partner leave".
  * A slash separates chunks: "FMLA/Medical Leave" becomes "FMLA/medical leave".
  * The name is first brought to NFC, so "I" plus a dot sign counts as "İ".
  */
@@ -77,8 +81,12 @@ function typeInSentence(name: string, locale: string): string {
     .replace(CHUNK, (chunk) =>
       isAbbreviation(chunk, locale)
         ? chunk
-        : chunk.replace(WORD_PART, (part) =>
-            isAbbreviation(part, locale) ? part : lower(part, locale),
+        : chunk.replace(HYPHEN_PIECE, (piece) =>
+            isAbbreviation(piece, locale)
+              ? piece
+              : piece.replace(WORD_PART, (part) =>
+                  isAbbreviation(part, locale) ? part : lower(part, locale),
+                ),
           ),
     );
 }
