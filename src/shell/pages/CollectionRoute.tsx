@@ -3,6 +3,7 @@ import { Button, theme } from 'antd';
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 
+import { scopedKey } from '@/api/request-order';
 import type { CollectionDefinition } from '@/views/collection';
 import { CollectionView } from '@/views/collection';
 
@@ -27,7 +28,8 @@ export default function CollectionRoute() {
   const { token } = theme.useToken();
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const key = `${module}/${doctype}/${attempt}`;
+  // The open organisation is part of the key. A late definition of the old organisation never matches.
+  const key = scopedKey(workspace ?? '', `${module}/${doctype}/${attempt}`);
 
   useEffect(() => {
     if (!data) return undefined;

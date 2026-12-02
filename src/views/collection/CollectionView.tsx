@@ -209,7 +209,7 @@ export function CollectionView({
         : undefined,
     [definition, query],
   );
-  const summary = useGroupSummary(summarySource, summaryRequest);
+  const summary = useGroupSummary(summarySource, summaryRequest, workspace);
   const [selection, setSelection] = useState<{
     key: string;
     names: string[];
