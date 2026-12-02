@@ -1,5 +1,5 @@
-/* Yalnız önizleme için geçici dokunma alanı kopyası.
- * Kaldırma koşulu: foundation main dalına girince bu kopya silinir. */
+/* Temporary copy of the touch target, for the preview only.
+ * Removal condition: delete this copy when foundation reaches the main branch. */
 [data-collection-preview] .collection-hit {
   position: relative;
 }
@@ -10,4 +10,14 @@
   right: calc(-1 * var(--hit-r, 0px));
   bottom: calc(-1 * var(--hit-b, 0px));
   left: calc(-1 * var(--hit-l, 0px));
+}
+
+/* Geçici dokunma alanı tokenı. Kaldırma koşulu: foundation main dalına girince silinir. */
+[data-collection-preview] {
+  --hit-target: var(--hit-target-fine);
+}
+@media (any-pointer: coarse) {
+  [data-collection-preview] {
+    --hit-target: var(--hit-target-coarse);
+  }
 }

@@ -1,7 +1,7 @@
 import type { ScopeBlock } from '../types';
 import { useGenuiStrings } from '../useGenuiStrings';
 
-/** Kapsam şeridi: kiracı, ortam, kip ve kapsam her zaman görünür. */
+/** Scope strip: tenant, environment, mode and scope are always visible. */
 export function ScopeView({ block }: { block: ScopeBlock }) {
   const text = useGenuiStrings();
   return (

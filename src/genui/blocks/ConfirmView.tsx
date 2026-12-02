@@ -7,12 +7,13 @@ import { useGenuiStrings } from '../useGenuiStrings';
 import { ChangeTable } from './ChangeTable';
 import { useDecision } from './useDecision';
 
-/** Tarayıcının bekleme süresi bu sayıyı aşamaz (yaklaşık 24,8 gün). */
+/** A browser timeout cannot exceed this number (about 24.8 days). */
 const MAX_TIMEOUT_MS = 2_147_483_647;
 
 /**
- * Son zaman geçtiyse `true` döner. Blok açıkken süre dolarsa değer kendiliğinden değişir.
- * Durum, süresi dolan zamanı saklar. Böylece yeni süre gelince eski karar geçerli kalmaz.
+ * Returns `true` if the deadline has passed. If time runs out while the block is open,
+ * the value updates by itself. State stores the expired time, so the old result does not
+ * stay valid when a new deadline arrives.
  */
 function useExpired(expiresAt: string | undefined): boolean {
   const at = expiresAt === undefined ? Number.NaN : Date.parse(expiresAt);
@@ -30,12 +31,12 @@ function useExpired(expiresAt: string | undefined): boolean {
 }
 
 /**
- * Sabit onay ekranı (U4, AX-4, AX-6). Kendi başına işlem yapmaz.
- * İşlem özetini ve değişecek alanları önce ve sonra biçiminde gösterir.
- * Sohbet meşgulken düğmeler kapalıdır. Blok yalnız karar sohbete kabul
- * edilince kilitlenir. Böylece aynı karar iki kez gitmez ve kaybolmaz.
- * Bütün metinler arayüz dilinden gelir (AJA-1859). Sunucunun düğme adı gösterilmez.
- * Sohbete giden karar yalnız blok kimliğini ve karar kodunu taşır. Metin bunu değiştirmez.
+ * Fixed confirm screen (U4, AX-4, AX-6). It performs no operation itself.
+ * It shows the operation summary and the changing fields as before and after.
+ * Buttons are disabled while the chat is busy. The block locks only once the chat
+ * accepts the decision. So the same decision is neither sent twice nor lost.
+ * Every text comes from the UI language (AJA-1859). The server's button label is not shown.
+ * The decision sent to the chat carries only the block ID and the decision code. Text does not change it.
  */
 export function ConfirmView({
   block,
@@ -50,14 +51,14 @@ export function ConfirmView({
 }) {
   const text = useGenuiStrings();
   const { decision, notice, locked, apply } = useDecision(decided);
-  // Süresi geçen öneri onaylanamaz; sunucu da reddeder.
+  // An expired proposal cannot be approved. The server rejects it too.
   const expired = useExpired(block.expiresAt);
   const risk = block.risk ?? 'R1';
   const [checked, setChecked] = useState(false);
   const [typed, setTyped] = useState('');
   const inputId = useId();
   const noteId = useId();
-  // R2 kutusu ya da R3 adı tamamlanmadan onay açılmaz. Ret her düzeyde açıktır.
+  // Approve stays disabled until the R2 box or R3 name is done. Reject is open at every level.
   const nameOk = block.target !== undefined && typed.trim() === block.target.name.trim();
   const ready = risk === 'R1' || (risk === 'R2' ? checked : nameOk);
 
@@ -79,7 +80,7 @@ export function ConfirmView({
           <XCircle weight="fill" aria-hidden />
         )}
         <span role="status">{decision === 'approved' ? text.approvedNote : text.rejectedNote}</span>
-        {/* Sunucuda geri alma yok. Uç bildirilirse yalnız yeni öneri istenir. */}
+        {/* The server has no undo. If the endpoint is advertised, only a new proposal is asked. */}
         {decision === 'approved' && block.undoProposal === true && (
           <Button
             className="genui-undo"

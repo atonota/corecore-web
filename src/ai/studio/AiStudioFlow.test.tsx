@@ -1,13 +1,15 @@
+import type { ReactElement } from 'react';
+
+import { LanguageProvider } from '@/app/locale';
 import {
   cleanup,
   configure,
   getConfig,
-  render as renderUi,
+  render,
   screen,
   waitFor,
   within,
 } from '@testing-library/react';
-import type { ReactElement, ReactNode } from 'react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
@@ -16,18 +18,16 @@ import type { AgentEvent, AgentRequest, AgentTransport } from '../agent';
 import { AiStudio } from './AiStudio';
 import { createFlowDemoTransport } from './flowDemo';
 
-import { LanguageProvider } from '@/app/locale';
-
-/** These tests check the Turkish texts, so the UI language is Turkish (AJA-1859). */
-function TurkishUi({ children }: { children: ReactNode }) {
-  return <LanguageProvider initialLanguage="tr">{children}</LanguageProvider>;
+/** The studio speaks the UI language. These tests check the Turkish texts. */
+function renderTr(ui: ReactElement) {
+  return render(ui, {
+    wrapper: ({ children }) => <LanguageProvider initialLanguage="tr">{children}</LanguageProvider>,
+  });
 }
 
-const render = (ui: ReactElement) => renderUi(ui, { wrapper: TurkishUi });
-
 /*
- * Akışı ekrana bağlama testleri (AJA-1159).
- * Kip seçici, adım yüzeyleri, sunucu araç olayı, R3 onayı ve kaldırılan öğeler.
+ * Tests that bind the flow to the screen (AJA-1159).
+ * Mode picker, step surfaces, server tool event, R3 approval and removed items.
  */
 
 const defaultAsyncTimeout = getConfig().asyncUtilTimeout;
@@ -58,14 +58,14 @@ async function send(user: ReturnType<typeof setupUser>, text: string) {
   await user.click(screen.getByRole('button', { name: 'Mesajı gönder' }));
 }
 
-/** Kip etiketine tıklar. antd radyo girişi görünmezdir; kullanıcı etikete basar. */
+/** Clicks the mode label. The antd radio input is invisible, so the user clicks the label. */
 async function pickMode(user: ReturnType<typeof setupUser>, name: string) {
   const label = screen.getByRole('radio', { name }).closest('label');
   if (!label) throw new Error(`${name} etiketi yok`);
   await user.click(label);
 }
 
-/** Sahte akış: test bitince durur. */
+/** Mock stream that stops when the test ends. */
 function demo(): AgentTransport {
   const base = createFlowDemoTransport({ delayMs: 1 });
   return (request, signal) => {
@@ -75,7 +75,7 @@ function demo(): AgentTransport {
   };
 }
 
-/** Olayları elle gönderen taşıyıcı. Test her satırı ne zaman göndereceğine kendisi karar verir. */
+/** Transport that sends events by hand. The test decides when to send each line. */
 function manual() {
   const requests: AgentRequest[] = [];
   let push: (event: unknown) => void = () => undefined;
@@ -103,7 +103,7 @@ function manual() {
 
 describe('Yardımcı akışı ekranda', { timeout: 30_000 }, () => {
   it('kip seçicide dört kip vardır, ilk kip "Sor" olur', () => {
-    render(<AiStudio transport={demo()} source={MOCK_SOURCE} />);
+    renderTr(<AiStudio transport={demo()} source={MOCK_SOURCE} />);
     const group = screen.getByRole('radiogroup', { name: 'Kip' });
     const names = within(group)
       .getAllByRole('radio')
@@ -115,7 +115,7 @@ describe('Yardımcı akışı ekranda', { timeout: 30_000 }, () => {
   it('seçilen kip istekle sunucuya gider', async () => {
     const user = setupUser();
     const m = manual();
-    render(<AiStudio transport={m.transport} source={MOCK_SOURCE} />);
+    renderTr(<AiStudio transport={m.transport} source={MOCK_SOURCE} />);
     await pickMode(user, 'İşlem yap');
     await send(user, 'Sipariş SO-0041 iptal et');
     await waitFor(() => expect(m.requests).toHaveLength(1));
@@ -125,7 +125,7 @@ describe('Yardımcı akışı ekranda', { timeout: 30_000 }, () => {
   it('sunucu olayı gelmeden araç olayı görünmez, gelince listeye girer', async () => {
     const user = setupUser();
     const m = manual();
-    render(<AiStudio transport={m.transport} source={MOCK_SOURCE} />);
+    renderTr(<AiStudio transport={m.transport} source={MOCK_SOURCE} />);
     await send(user, 'Siparişleri tara');
     await waitFor(() => expect(m.requests).toHaveLength(1));
     expect(document.querySelector('[data-genui="events"]')).toBeNull();
@@ -149,13 +149,13 @@ describe('Yardımcı akışı ekranda', { timeout: 30_000 }, () => {
   it('sunucu adım olayı akış adımını ilerletir, istemci adım uydurmaz', async () => {
     const user = setupUser();
     const m = manual();
-    render(<AiStudio transport={m.transport} source={MOCK_SOURCE} />);
+    renderTr(<AiStudio transport={m.transport} source={MOCK_SOURCE} />);
     const flow = screen.getByRole('list', { name: 'Akış adımları' });
     expect(within(flow).getByText('Niyet').closest('li')).toHaveAttribute('aria-current', 'step');
 
     await send(user, 'Siparişleri tara');
     await waitFor(() => expect(m.requests).toHaveLength(1));
-    // Sunucu adım göndermeden ekran niyet adımında kalır.
+    // Until the server sends a step, the screen stays at the intent step.
     expect(within(flow).getByText('Niyet').closest('li')).toHaveAttribute('aria-current', 'step');
 
     m.push({ type: 'step', step: 'plan' });
@@ -167,7 +167,7 @@ describe('Yardımcı akışı ekranda', { timeout: 30_000 }, () => {
   });
 
   it('"Sor" kipinde onay, uygulama ve geri alma adımları "Bu kipte yok" yazar', () => {
-    render(<AiStudio transport={demo()} source={MOCK_SOURCE} />);
+    renderTr(<AiStudio transport={demo()} source={MOCK_SOURCE} />);
     const flow = screen.getByRole('list', { name: 'Akış adımları' });
     for (const label of ['Onay', 'Uygulama', 'Geri alma önerisi']) {
       expect(within(flow).getByText(label).closest('li')).toHaveTextContent('Bu kipte yok');
@@ -176,7 +176,7 @@ describe('Yardımcı akışı ekranda', { timeout: 30_000 }, () => {
 
   it('plan adımında kapsam şeridi, onay adımında onay kartı görünür', async () => {
     const user = setupUser();
-    render(<AiStudio transport={demo()} source={MOCK_SOURCE} />);
+    renderTr(<AiStudio transport={demo()} source={MOCK_SOURCE} />);
     await pickMode(user, 'İşlem yap');
     await send(user, 'SO-0041 siparişinin teslim tarihini bir gün ileri al');
     const log = screen.getByRole('log');
@@ -196,7 +196,7 @@ describe('Yardımcı akışı ekranda', { timeout: 30_000 }, () => {
 
   it('onaydan sonra uygulama adımında sonuç yüzeyi görünür', async () => {
     const user = setupUser();
-    render(<AiStudio transport={demo()} source={MOCK_SOURCE} />);
+    renderTr(<AiStudio transport={demo()} source={MOCK_SOURCE} />);
     await pickMode(user, 'İşlem yap');
     await send(user, 'SO-0041 siparişinin teslim tarihini bir gün ileri al');
     const log = screen.getByRole('log');
@@ -207,7 +207,7 @@ describe('Yardımcı akışı ekranda', { timeout: 30_000 }, () => {
     await waitFor(() => expect(log.querySelector('[data-genui="result"]')).not.toBeNull());
     const apply = within(log).getByRole('region', { name: 'Uygulama' });
     expect(apply.querySelector('[data-genui="result"]')).not.toBeNull();
-    // Onaydan sonraki araç olayı plan başlığına değil, uygulama adımına aittir.
+    // A tool event after approval belongs to the apply step, not to the plan heading.
     expect(apply.querySelector('[data-genui="events"]')).not.toBeNull();
     expect(within(log).getAllByRole('region', { name: 'Plan' })).toHaveLength(1);
     const flow = screen.getByRole('list', { name: 'Akış adımları' });
@@ -221,7 +221,7 @@ describe('Yardımcı akışı ekranda', { timeout: 30_000 }, () => {
 
   it('R3 önerisinde ad yanlış yazılınca "Onayla" kapalı kalır', async () => {
     const user = setupUser();
-    render(<AiStudio transport={demo()} source={MOCK_SOURCE} />);
+    renderTr(<AiStudio transport={demo()} source={MOCK_SOURCE} />);
     await pickMode(user, 'İşlem yap');
     await send(user, 'SO-0041 siparişini iptal et');
     const log = screen.getByRole('log');
@@ -239,7 +239,7 @@ describe('Yardımcı akışı ekranda', { timeout: 30_000 }, () => {
 
   it('ekranda baykuş, "Geri al" düğmesi ve yüzde biçiminde güven değeri yoktur', async () => {
     const user = setupUser();
-    const { container } = render(<AiStudio transport={demo()} source={MOCK_SOURCE} />);
+    const { container } = renderTr(<AiStudio transport={demo()} source={MOCK_SOURCE} />);
     expect(container.querySelector('svg.owl, .owl')).toBeNull();
     await pickMode(user, 'İşlem yap');
     await send(user, 'SO-0041 siparişinin teslim tarihini bir gün ileri al');
@@ -253,7 +253,7 @@ describe('Yardımcı akışı ekranda', { timeout: 30_000 }, () => {
 
   it('form alanlarında alan başına yapay zekâ düğmesi yoktur', async () => {
     const user = setupUser();
-    render(<AiStudio transport={demo()} source={MOCK_SOURCE} />);
+    renderTr(<AiStudio transport={demo()} source={MOCK_SOURCE} />);
     await send(user, 'Stok uyarısı için otomasyon kur');
     const log = screen.getByRole('log');
     await waitFor(() => expect(log.querySelector('[data-genui="form"]')).not.toBeNull());

@@ -7,6 +7,8 @@ import type { AssistMode, ResultOutcome, RiskLevel, ToolEventStatus } from './ty
 /**
  * GenUI card texts in every UI language (AJA-1859).
  * Visible labels, screen reader names and notes come from this one table.
+ * Five texts live in the message catalogue instead (`src/app/locale/messages/`, AJA-1365).
+ * Example: the row count of the table card and the note of an unknown block.
  * So a card speaks the same language as `antd` and `XProvider`.
  * The server sends only codes and its own content. Example: the risk code `R2` and the card title.
  * Button texts belong to the card. The server's `confirmLabel` and `cancelLabel` are not shown.
@@ -50,10 +52,6 @@ export interface GenuiStrings {
   newTab: string;
   review: string;
   scope: { name: string; tenant: string; environment: string; mode: string; scope: string };
-  suggestions: string;
-  kpis: string;
-  unknownBlock: string;
-  rows: (count: number) => string;
   form: {
     save: string;
     approveAndSend: string;
@@ -128,10 +126,6 @@ const EN: GenuiStrings = {
     mode: 'Mode',
     scope: 'Scope',
   },
-  suggestions: 'Suggestions',
-  kpis: 'Indicators',
-  unknownBlock: 'This block was not recognised. The raw data is shown.',
-  rows: (count) => (count === 1 ? '1 row' : `${count} rows`),
   form: {
     save: 'Save',
     approveAndSend: 'Approve and send',
@@ -201,10 +195,6 @@ const TR: GenuiTranslation = {
     mode: 'Kip',
     scope: 'Kapsam',
   },
-  suggestions: 'Öneriler',
-  kpis: 'Göstergeler',
-  unknownBlock: 'Bu blok tanınmadı. Ham veri gösteriliyor.',
-  rows: (count) => `${count} satır`,
   form: {
     save: 'Kaydet',
     approveAndSend: 'Onayla ve gönder',

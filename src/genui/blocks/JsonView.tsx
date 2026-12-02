@@ -1,11 +1,11 @@
-import { useGenuiStrings } from '../useGenuiStrings';
+import { useMessage } from '@/app/locale';
 
 /**
- * Güvenli JSON görünümü (U2). Bilinmeyen blok asla HTML olarak çizilmez.
- * İçerik yalnız metin düğümü olarak basılır.
+ * Safe JSON view (U2). An unknown block is never drawn as HTML.
+ * Content is rendered only as a text node.
  */
 export function JsonView({ raw }: { raw: unknown }) {
-  const strings = useGenuiStrings();
+  const m = useMessage();
   let text: string;
   try {
     text = JSON.stringify(raw, null, 2) ?? String(raw);
@@ -14,7 +14,7 @@ export function JsonView({ raw }: { raw: unknown }) {
   }
   return (
     <section data-genui="json" className="genui-card genui-json">
-      <span className="genui-muted-text">{strings.unknownBlock}</span>
+      <span className="genui-muted-text">{m('genui.json.unknownBlock')}</span>
       <pre>{text}</pre>
     </section>
   );

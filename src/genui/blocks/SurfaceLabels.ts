@@ -1,8 +1,8 @@
 import type { RiskLevel } from '../types';
 
 /**
- * Risk düzeyinin rozet tonu. Renk tek başına anlam taşımaz: düzey her zaman yazıyla da yazar.
- * Metinler `../strings.ts` dosyasındadır. Sunucu yalnız kodu gönderir.
+ * Badge tone of the risk level. Colour never carries meaning alone: the level is always written as text too.
+ * The texts live in `../strings.ts`. The server sends only the code.
  */
 export const RISK_TONE: Record<RiskLevel, 'info' | 'warn' | 'danger'> = {
   R0: 'info',

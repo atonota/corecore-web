@@ -1,8 +1,8 @@
 import { Prompts } from '@ant-design/x';
+import { useMessage } from '@/app/locale';
 import { LocalizedXProvider } from '@/app/locale/LocalizedXProvider';
 import { Sparkle } from '@phosphor-icons/react';
 
-import { useGenuiStrings } from '../useGenuiStrings';
 import type { ChoicesBlock, GenUIActionHandler } from '../types';
 
 export function ChoicesView({
@@ -12,10 +12,10 @@ export function ChoicesView({
   block: ChoicesBlock;
   onAction: GenUIActionHandler;
 }) {
-  const text = useGenuiStrings();
+  const m = useMessage();
   return (
     <LocalizedXProvider>
-      <section data-genui="choices" className="genui-choices" aria-label={text.suggestions}>
+      <section data-genui="choices" className="genui-choices" aria-label={m('genui.choices.label')}>
         <Prompts
           wrap
           items={block.items.map((label, index) => ({

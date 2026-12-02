@@ -4,7 +4,7 @@ import type { QueueBlock } from '../types';
 import { useGenuiStrings } from '../useGenuiStrings';
 import { RISK_TONE } from './SurfaceLabels';
 
-/** Karar kuyruğu: kullanıcının kararını bekleyen işler. Salt okunurdur. */
+/** Decision queue: items waiting for the user's decision. Read-only. */
 export function QueueView({ block }: { block: QueueBlock }) {
   const text = useGenuiStrings();
   const id = useId();

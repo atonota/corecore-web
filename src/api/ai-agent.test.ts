@@ -2,7 +2,7 @@ import type { useXAgent } from '@ant-design/x';
 import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { SAMPLE_CSRF_TOKEN, SAMPLE_KEYCLOAK_URL, sampleCompletion } from '@/mocks/fixtures';
+import { SAMPLE_CSRF_TOKEN, SAMPLE_IDP_URL, sampleCompletion } from '@/mocks/fixtures';
 import { mockState, resetMockState } from '@/mocks/handlers';
 import { mockServer } from '@/mocks/node';
 
@@ -21,8 +21,8 @@ const config: ApiConfig = {
   credentials: 'same-origin',
   timeoutMs: 1_000,
   modelTimeoutMs: 2_000,
-  keycloakUrl: SAMPLE_KEYCLOAK_URL,
-  keycloakRealm: 'platform',
+  idpUrl: SAMPLE_IDP_URL,
+  idpRealm: 'platform',
   aiRoute: 'ornek-rota',
   csrfMetaName: 'csrf-token',
 };
@@ -30,7 +30,7 @@ const config: ApiConfig = {
 function setup() {
   const api = createApiClient({ config, csrf: createCsrfStore(SAMPLE_CSRF_TOKEN) });
   const request = createAgentRequest({ api, route: config.aiRoute });
-  // Tür denetimi: bağdaştırıcı `useXAgent` ayarına doğrudan verilebilir.
+  // Type check: the adapter can be passed straight to the `useXAgent` config.
   const agentConfig: Parameters<typeof useXAgent<ChatMessage, AgentInput, AssistantReply>>[0] = {
     request,
   };

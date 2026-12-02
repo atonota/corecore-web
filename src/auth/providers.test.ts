@@ -1,4 +1,4 @@
-// AtonotA Login: platform listesi, giriş adresi ve hesap bağlama (G-159, G-160).
+// AtonotA Login: platform list, sign-in URL and account linking (G-159, G-160).
 import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -11,7 +11,7 @@ import {
   isLoginProviderList,
   startLinkUrl,
 } from '@/api/login-client';
-import { SAMPLE_CSRF_TOKEN, SAMPLE_KEYCLOAK_URL, sampleLoginProviders } from '@/mocks/fixtures';
+import { SAMPLE_CSRF_TOKEN, SAMPLE_IDP_URL, sampleLoginProviders } from '@/mocks/fixtures';
 import { mockState, resetMockState } from '@/mocks/handlers';
 import { mockServer } from '@/mocks/node';
 
@@ -23,8 +23,8 @@ const config: ApiConfig = {
   credentials: 'same-origin',
   timeoutMs: 1_000,
   modelTimeoutMs: 2_000,
-  keycloakUrl: SAMPLE_KEYCLOAK_URL,
-  keycloakRealm: 'platform',
+  idpUrl: SAMPLE_IDP_URL,
+  idpRealm: 'platform',
   aiRoute: '',
   csrfMetaName: 'csrf-token',
 };
@@ -135,7 +135,7 @@ describe('sahte sunucu ve istemci', () => {
   it('yalnız açık platformlar gelir, kapalı platform gelmez', async () => {
     const list = await client().listLoginProviders();
     expect(list.map((p) => p.display_name)).toEqual(['Google', 'Facebook', 'LinkedIn', 'X']);
-    // Örnek veride kapalı bir kayıt vardır. Bu kayıt yanıta girmez.
+    // The sample data has a disabled entry. That entry is not in the response.
     expect(sampleLoginProviders.some((p) => !p.enabled)).toBe(true);
   });
 

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { components } from '@/api/generated/hrms_tr';
 import type { DocumentRequest } from '@/api';
-import { createFrappeRecordAdapter, RecordApiError } from '../adapter';
+import { createDocumentRecordAdapter, RecordApiError } from '../adapter';
 import { RecordView } from '../RecordView';
 import { LEAVE_META } from '../harness/leaveFixture';
 import type { DocTypeMeta, RecordDataAdapter, RecordErrorCode } from '../types';
@@ -45,13 +45,13 @@ const meta: DocTypeMeta = {
   },
 };
 function setup(body: unknown = { message: context }) {
-  const frappeDocument = vi.fn(async (_request: DocumentRequest) => ({
+  const requestDocument = vi.fn(async (_request: DocumentRequest) => ({
     ok: true as const,
     status: 200,
     body,
     etag: undefined,
   }));
-  const real = createFrappeRecordAdapter({ api: { frappeDocument } });
+  const real = createDocumentRecordAdapter({ api: { requestDocument } });
   const adapter: RecordDataAdapter = {
     ...real,
     getDocTypeMeta: vi.fn(async () => meta),
@@ -63,7 +63,7 @@ function setup(body: unknown = { message: context }) {
     saveRecord: vi.fn(async (params) => ({ name: 'SAMPLE-LEAVE-1', ...params.data })),
     searchLink: vi.fn(async () => []),
   };
-  return { adapter, frappeDocument };
+  return { adapter, requestDocument };
 }
 function mount(adapter: RecordDataAdapter) {
   return render(<RecordView doctype="Leave Application" createMode adapter={adapter} />);
@@ -143,7 +143,7 @@ describe('new record prefill', () => {
   });
 
   it('loads session defaults through the shared client and links both source notes', async () => {
-    const { adapter, frappeDocument } = setup();
+    const { adapter, requestDocument } = setup();
     mount(adapter);
     expect(await screen.findByLabelText('Ad')).toHaveValue('Örnek Kişi 1');
     expect(screen.getByLabelText('Ad')).toHaveAccessibleDescription('Personel kaydından geldi.');
@@ -155,14 +155,14 @@ describe('new record prefill', () => {
     expect(screen.getByRole('combobox', { name: /İzin türü/ })).toHaveAccessibleDescription(
       'İzin türü kaydından geldi.',
     );
-    expect(frappeDocument).toHaveBeenCalledWith(
+    expect(requestDocument).toHaveBeenCalledWith(
       expect.objectContaining({
         method: 'GET',
         path: '/api/method/hrms_tr.api.get_leave_request_context',
         signal: expect.any(AbortSignal),
       }),
     );
-    expect(frappeDocument.mock.calls[0]?.[0]).not.toHaveProperty('query');
+    expect(requestDocument.mock.calls[0]?.[0]).not.toHaveProperty('query');
     expect(adapter.getRecord).not.toHaveBeenCalled();
   });
 
@@ -297,10 +297,10 @@ describe('new record prefill', () => {
   );
 
   it('does not prefill an existing record', async () => {
-    const { adapter, frappeDocument } = setup();
+    const { adapter, requestDocument } = setup();
     render(<RecordView doctype="Leave Application" name="SAMPLE-LEAVE-1" adapter={adapter} />);
     expect(await screen.findByLabelText('Ad')).toHaveValue('Örnek Kişi 2');
-    expect(frappeDocument).not.toHaveBeenCalled();
+    expect(requestDocument).not.toHaveBeenCalled();
     expect(screen.queryByText('Personel kaydından geldi.')).not.toBeInTheDocument();
   });
 
