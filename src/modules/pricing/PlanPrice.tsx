@@ -67,10 +67,24 @@ export function PlanPrice({ planName, unit, result }: PlanPriceProps) {
 
   // The amount is decimal text. Intl.NumberFormat formats decimal strings exactly (ECMA-402),
   // so no float conversion happens. The TypeScript lib in use types only numbers.
-  const money = (amount: Money) =>
-    new Intl.NumberFormat(format.intl, { style: 'currency', currency: amount.currency }).format(
-      amount.value as unknown as number,
-    );
+  // The server can send a currency code that is not valid, for example an empty one.
+  // Intl then throws a RangeError. The card must still open, so the amount is written
+  // without a currency sign. The digits stay the server's digits.
+  const money = (amount: Money) => {
+    const value = amount.value as unknown as number;
+    try {
+      return new Intl.NumberFormat(format.intl, {
+        style: 'currency',
+        currency: amount.currency,
+      }).format(value);
+    } catch {
+      const digits = Math.min(amount.value.split('.')[1]?.length ?? 0, 20);
+      return new Intl.NumberFormat(format.intl, {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits,
+      }).format(value);
+    }
+  };
 
   const price = !unknown && result.totals.gross ? result.totals.gross : result.totals.net;
   const taxText = copy.status[status].replace(
