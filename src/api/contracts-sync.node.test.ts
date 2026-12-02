@@ -8,7 +8,7 @@ import { readCommit, run } from '../../contracts/sync.mjs';
 
 function makeSource({ git = false, commitFile }: { git?: boolean; commitFile?: string } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'sozlesme-kaynak-'));
-  // metafrappe/backend düzeni: sözleşmeler depo kökündedir.
+  // Sözleşmeler depo kökündedir.
   mkdirSync(join(root, 'contracts'), { recursive: true });
   mkdirSync(join(root, 'docs'), { recursive: true });
   writeFileSync(join(root, 'contracts', 'a.openapi.yaml'), 'openapi: 3.1.0\n');
@@ -18,14 +18,14 @@ function makeSource({ git = false, commitFile }: { git?: boolean; commitFile?: s
   if (git) {
     const env = {
       ...process.env,
-      GIT_AUTHOR_NAME: 't',
-      GIT_AUTHOR_EMAIL: 't@example.invalid',
-      GIT_COMMITTER_NAME: 't',
-      GIT_COMMITTER_EMAIL: 't@example.invalid',
+      GIT_AUTHOR_NAME: 'karacaismail',
+      GIT_AUTHOR_EMAIL: '35493655+karacaismail@users.noreply.github.com',
+      GIT_COMMITTER_NAME: 'karacaismail',
+      GIT_COMMITTER_EMAIL: '35493655+karacaismail@users.noreply.github.com',
     };
     execFileSync('git', ['init', '-q'], { cwd: root });
-    execFileSync('git', ['-c', 'core.hooksPath=/dev/null', 'add', '.'], { cwd: root });
-    execFileSync('git', ['-c', 'core.hooksPath=/dev/null', 'commit', '-q', '-m', 'ilk'], {
+    execFileSync('git', ['add', '.'], { cwd: root });
+    execFileSync('git', ['commit', '-q', '-m', 'ilk'], {
       cwd: root,
       env,
     });
@@ -46,7 +46,7 @@ describe('sözleşme kopyalama betiği', () => {
     );
     expect(readFileSync(join(target, 'docs', 'contracts.md'), 'utf8')).toBe('# Sözleşmeler\n');
     const manifest = JSON.parse(readFileSync(join(target, 'SOURCE.json'), 'utf8'));
-    expect(manifest.repository).toBe('metafrappe/backend');
+    expect(manifest.repository).toBe('atonota/corecore');
     expect(manifest.commit).toBe('abc1234');
     expect(manifest.files.map((f: { path: string }) => f.path)).toEqual([
       'openapi/a.openapi.yaml',
@@ -93,20 +93,23 @@ describe('sözleşme kopyalama betiği', () => {
     expect(() => run(['--source', root, '--target', target])).toThrow(/contracts/);
   });
 
-  it('eski frappesetup kaydı yeni kaynakla eşleşmez', () => {
-    const source = makeSource({ commitFile: 'abc1234' });
-    const target = mkdtempSync(join(tmpdir(), 'sozlesme-hedef-'));
-    run(['--source', source, '--target', target]);
-    // Dosyalar ve commit aynı kalır. Yalnız depo adı eski kaynağı yazar.
-    const path = join(target, 'SOURCE.json');
-    const stored = JSON.parse(readFileSync(path, 'utf8'));
-    writeFileSync(path, `${JSON.stringify({ ...stored, repository: 'frappesetup' }, null, 2)}\n`);
+  it.each(['frappesetup', 'metafrappe/backend'])(
+    '%s kaydı yeni kaynakla eşleşmez',
+    (repository) => {
+      const source = makeSource({ commitFile: 'abc1234' });
+      const target = mkdtempSync(join(tmpdir(), 'sozlesme-hedef-'));
+      run(['--source', source, '--target', target]);
+      // Dosyalar ve commit aynı kalır. Yalnız depo adı eski kaynağı yazar.
+      const path = join(target, 'SOURCE.json');
+      const stored = JSON.parse(readFileSync(path, 'utf8'));
+      writeFileSync(path, `${JSON.stringify({ ...stored, repository }, null, 2)}\n`);
 
-    const result = run(['--source', source, '--target', target, '--check']);
+      const result = run(['--source', source, '--target', target, '--check']);
 
-    expect(result.ok).toBe(false);
-    expect(result.problems).toContain('farklı depo: frappesetup ve metafrappe/backend');
-  });
+      expect(result.ok).toBe(false);
+      expect(result.problems).toContain(`farklı depo: ${repository} ve atonota/corecore`);
+    },
+  );
 
   it('yeni kaynaktan yazılan kopya --check ile geçer', () => {
     const source = makeSource({ commitFile: 'abc1234' });

@@ -6,7 +6,7 @@ import {
   ArrowClockwise,
   ChatCircle,
   Copy,
-  Paperclip,
+  LinkSimple,
   SidebarSimple,
   ThumbsDown,
   ThumbsUp,
@@ -266,7 +266,7 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
             {m.role === 'user' && m.files && m.files.length > 0 && (
               <span className="ai-user-files">
                 {m.files.map((name) => (
-                  <Tag key={name} bordered={false} icon={<Paperclip aria-hidden />}>
+                  <Tag key={name} bordered={false} icon={<LinkSimple aria-hidden />}>
                     {name}
                   </Tag>
                 ))}
@@ -327,7 +327,7 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
           prefix={
             <Button
               type="text"
-              icon={<Paperclip aria-hidden />}
+              icon={<LinkSimple aria-hidden />}
               aria-label={t.attachFile}
               aria-expanded={attachOpen}
               onClick={() => setAttachOpen((open) => !open)}

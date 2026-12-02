@@ -324,8 +324,10 @@ describe('scripts/size-budget.json', () => {
   it('holds every limit with a date, the architect rule and the approval', () => {
     const budget = readBudgetFile(BUDGET_FILE);
     expect(budget.rule).toBe('Sınırı yalnız sistem mimarı yükseltir.');
-    expect(budget.status).toBe('Onaylandı. Mimar kararı, 29 Kasım 2026 Pazar (AJA-3128).');
-    expect(budget.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(budget.status).toBe('Onaylandı. Mimar kararı, 1 Aralık 2026 Salı (AJA-5142).');
+    expect(budget.date).toBe('2026-12-01');
+    expect(budget.limits.totalJsGzipBytes).toBe(750_000);
+    expect(budget.limits.totalAllGzipBytes).toBe(923_000);
     expect(Object.keys(budget.limits).sort()).toEqual([
       'engineJsGzipBytes',
       'initialAllGzipBytes',
@@ -336,10 +338,82 @@ describe('scripts/size-budget.json', () => {
       'singleJsGzipBytes',
       'totalAllGzipBytes',
       'totalJsGzipBytes',
+      'wideCssGzipBytes',
+      'wideJsGzipBytes',
     ]);
     for (const value of Object.values(budget.limits)) {
       expect(Number.isInteger(value) && value > 0).toBe(true);
     }
+  });
+});
+
+// AJA-4012, architect decision AJA-3821: the wide chunk limits are 1500 bytes JS and 1200 bytes CSS.
+// The engine limit stays 3072 bytes.
+describe('wide chunk limits in scripts/size-budget.json (AJA-4012)', () => {
+  const budget = readBudgetFile(BUDGET_FILE);
+  // Wide chunk = wide.js + motion.js (JS) and wide.css (CSS), see shellManifest.
+  const wideSizes = (js: number, css: number) => ({
+    ...shellSizes,
+    'assets/motion.js': { rawBytes: 1_000, gzipBytes: 500 },
+    'assets/wide.js': { rawBytes: 4_000, gzipBytes: js - 500 },
+    'assets/wide.css': { rawBytes: 3_000, gzipBytes: css },
+  });
+  const limits = {
+    ...roomyLimits,
+    wideJsGzipBytes: budget.limits.wideJsGzipBytes ?? 0,
+    wideCssGzipBytes: budget.limits.wideCssGzipBytes ?? 0,
+  };
+
+  it('holds the architect values and keeps the engine limit', () => {
+    expect(budget.limits.wideJsGzipBytes).toBe(1_500);
+    expect(budget.limits.wideCssGzipBytes).toBe(1_200);
+    expect(budget.limits.engineJsGzipBytes).toBe(3_072);
+  });
+
+  it('enforces both rows and no longer reports them as pending', () => {
+    const result = evaluateBudget(
+      computeBuildMetrics(shellManifest, wideSizes(1_500, 1_200)),
+      null,
+      limits,
+    );
+    const rows = result.checks.filter((c) => c.id.startsWith('wide'));
+    expect(rows.map((c) => [c.id, c.limitBytes, c.pending, c.ok])).toEqual([
+      ['wideJsGzipBytes', 1_500, false, true],
+      ['wideCssGzipBytes', 1_200, false, true],
+    ]);
+    const report = formatBudgetReport(result);
+    expect(report).not.toContain('sınır önerisi bekliyor');
+    // Small limits: the report writes exact bytes, rounding to KB would hide a few bytes.
+    expect(report).toContain(
+      'geçti   Geniş parça JS: 1500 bayt, sınır 1500 bayt, kalan pay 0 bayt',
+    );
+    expect(report).toContain(
+      'geçti   Geniş parça CSS: 1200 bayt, sınır 1200 bayt, kalan pay 0 bayt',
+    );
+  });
+
+  it('fails when the wide JS chunk is one byte over the limit', () => {
+    const result = evaluateBudget(
+      computeBuildMetrics(shellManifest, wideSizes(1_501, 1_200)),
+      null,
+      limits,
+    );
+    expect(result.ok).toBe(false);
+    expect(result.violations).toEqual([
+      'wideJsGzipBytes: Geniş parça JS 1501 bayt, sınır 1500 bayt',
+    ]);
+  });
+
+  it('fails when the wide CSS chunk is one byte over the limit', () => {
+    const result = evaluateBudget(
+      computeBuildMetrics(shellManifest, wideSizes(1_500, 1_201)),
+      null,
+      limits,
+    );
+    expect(result.ok).toBe(false);
+    expect(result.violations).toEqual([
+      'wideCssGzipBytes: Geniş parça CSS 1201 bayt, sınır 1200 bayt',
+    ]);
   });
 });
 
@@ -451,6 +525,61 @@ describe('initial-load.mjs --check (static part)', () => {
     const result = run(out, limits(10));
     expect(result.status).toBe(1);
     expect(result.stdout + result.stderr).toContain('Sınır aşıldı');
+  });
+
+  // AJA-4012: a build with a wide chunk between 1000 and 1500 bytes gzip. The real budget file
+  // passes it; the same file with the wide JS limit lowered to 1000 bytes fails it.
+  function wideBuild(): { out: string; budget: (wideJs?: number) => string } {
+    const { out } = fakeBuild();
+    // Text that compresses poorly, cut to a gzip size between 1100 and 1400 bytes.
+    let wide = '';
+    for (let i = 0; gzipSync(wide, { level: 9 }).length < 1_250; i += 1) {
+      wide += `w${((i * 2_654_435_761) >>> 0).toString(36)};`;
+    }
+    writeFileSync(join(out, 'assets', 'wide.js'), wide);
+    writeFileSync(join(out, 'assets', 'wide.css'), '.w{margin:0}');
+    writeFileSync(
+      join(out, '.vite', 'manifest.json'),
+      JSON.stringify({
+        'index.html': {
+          file: 'assets/index.js',
+          isEntry: true,
+          css: ['assets/index.css'],
+          dynamicImports: ['src/shell/wide/index.ts'],
+        },
+        'src/shell/wide/index.ts': {
+          file: 'assets/wide.js',
+          isDynamicEntry: true,
+          css: ['assets/wide.css'],
+        },
+      }),
+    );
+    const real = readBudgetFile(BUDGET_FILE);
+    const budget = (wideJs = real.limits.wideJsGzipBytes) => {
+      const path = join(dir, `budget-wide-${wideJs}.json`);
+      writeFileSync(
+        path,
+        JSON.stringify({ ...real, limits: { ...real.limits, wideJsGzipBytes: wideJs } }),
+      );
+      return path;
+    };
+    return { out, budget };
+  }
+
+  it('exits with 0 with the wide limits of scripts/size-budget.json', () => {
+    const { out, budget } = wideBuild();
+    const result = run(out, budget());
+    expect(result.status).toBe(0);
+    expect(result.stdout).not.toContain('sınır önerisi bekliyor');
+    expect(result.stdout).toMatch(/geçti {3}Geniş parça JS: \d+ bayt, sınır 1500 bayt/);
+    expect(result.stdout).toMatch(/geçti {3}Geniş parça CSS: \d+ bayt, sınır 1200 bayt/);
+  });
+
+  it('exits with 1 when the wide JS limit is lowered to 1000 bytes', () => {
+    const { out, budget } = wideBuild();
+    const result = run(out, budget(1_000));
+    expect(result.status).toBe(1);
+    expect(result.stdout).toMatch(/wideJsGzipBytes: Geniş parça JS \d+ bayt, sınır 1000 bayt/);
   });
 
   // AJA-3826: the gate bundles the real engine. Only the engine limit differs between the two runs.

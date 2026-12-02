@@ -1,4 +1,4 @@
-// G-139 tur ilerlemesi istemcisi. Sözleşme: metafrappe/backend `contracts/platform_core-tour.openapi.yaml`.
+// G-139 tur ilerlemesi istemcisi. Sözleşme: atonota/corecore `contracts/platform_core-tour.openapi.yaml`.
 import { describe, expect, it, vi } from 'vitest';
 
 import type { DocumentRequest, DocumentResponse } from './client';
@@ -18,11 +18,11 @@ function fakeApi(body: unknown, ok = true) {
   const response: DocumentResponse = ok
     ? { ok: true, status: 200, etag: undefined, body }
     : { ok: false, error: new ApiError({ kind: 'forbidden', status: 403 }), body };
-  const frappeDocument = vi.fn((request: DocumentRequest): Promise<DocumentResponse> => {
+  const requestDocument = vi.fn((request: DocumentRequest): Promise<DocumentResponse> => {
     void request;
     return Promise.resolve(response);
   });
-  return { frappeDocument };
+  return { requestDocument };
 }
 
 describe('createTourClient', () => {
@@ -31,7 +31,7 @@ describe('createTourClient', () => {
     const client = createTourClient(api);
 
     await expect(client.load('leave-application')).resolves.toEqual(stored);
-    expect(api.frappeDocument).toHaveBeenCalledWith(
+    expect(api.requestDocument).toHaveBeenCalledWith(
       expect.objectContaining({
         method: 'GET',
         path: '/api/method/platform_core.api.tour.get_tour_progress',
@@ -47,7 +47,7 @@ describe('createTourClient', () => {
   it('ilerlemeyi POST ile yazar ve kullanıcı adı göndermez', async () => {
     const api = fakeApi({ message: stored });
     await createTourClient(api).save(stored);
-    const request = api.frappeDocument.mock.calls[0]?.[0];
+    const request = api.requestDocument.mock.calls[0]?.[0];
     expect(request?.method).toBe('POST');
     expect(request?.path).toBe('/api/method/platform_core.api.tour.save_tour_progress');
     expect(request?.body).toEqual({ ...stored, restart: false });
@@ -57,7 +57,7 @@ describe('createTourClient', () => {
   it('yeniden başlatma bayrağını iletir', async () => {
     const api = fakeApi({ message: { ...stored, seen_steps: [] } });
     await createTourClient(api).save({ ...stored, seen_steps: [] }, { restart: true });
-    expect(api.frappeDocument.mock.calls[0]?.[0].body).toMatchObject({ restart: true });
+    expect(api.requestDocument.mock.calls[0]?.[0].body).toMatchObject({ restart: true });
   });
 
   it('sözleşmeye uymayan yanıtı reddeder', async () => {

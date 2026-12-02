@@ -33,6 +33,7 @@ export interface Leave {
   name: string;
   employee_name?: string | null;
   leave_type?: string | null;
+  description?: string | null;
   from_date?: string | null;
   to_date?: string | null;
   status?: 'Open' | 'Approved' | 'Rejected' | 'Cancelled' | null;
@@ -43,11 +44,12 @@ export interface Leave {
 export function parseLeave(value: unknown): Leave {
   const source = object(value);
   const result: Leave = { name: text(source['name']) };
-  const keys: ('employee_name' | 'leave_type' | 'from_date' | 'to_date')[] = [
+  const keys: ('employee_name' | 'leave_type' | 'from_date' | 'to_date' | 'description')[] = [
     'employee_name',
     'leave_type',
     'from_date',
     'to_date',
+    'description',
   ];
   for (const key of keys)
     if (key in source) result[key] = source[key] === null ? null : text(source[key]);
@@ -171,8 +173,9 @@ export function parseApproval(value: unknown) {
   };
 }
 /**
- * Önerinin süresi doldu mu? Sunucu durumu henüz `pending` olsa da son zaman geçtiyse doldu sayılır.
- * Liste bu öneriyi "Süresi doldu" diye yazar; onay düğmesi görünmez.
+ * Has the proposal expired? Past its deadline it counts as expired,
+ * even if the server status is still `pending`.
+ * The list shows this proposal as "Expired"; the approve button is hidden.
  */
 export function proposalExpired(proposal: Proposal, now = Date.now()): boolean {
   if (proposal.result !== '') return false;

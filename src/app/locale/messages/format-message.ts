@@ -152,6 +152,14 @@ export function messageArguments(message: string): string[] {
   return [...names];
 }
 
+/**
+ * Değeri yalnız nesnenin kendi alanından okur. Ata nesnenin alanı okunmaz.
+ * Örneğin `{constructor}` değişkeni verilmediyse ekrana işlev metni yazılmaz.
+ */
+function ownValue(values: MessageValues, name: string): string | number | undefined {
+  return Object.hasOwn(values, name) ? values[name] : undefined;
+}
+
 function render(locale: string, parts: Part[], values: MessageValues, count?: number): string {
   let out = '';
   for (const part of parts) {
@@ -159,11 +167,11 @@ function render(locale: string, parts: Part[], values: MessageValues, count?: nu
     else if (part.kind === 'pound')
       out += count === undefined ? '#' : new Intl.NumberFormat(locale).format(count);
     else if (part.kind === 'arg') {
-      const value = values[part.name];
+      const value = ownValue(values, part.name);
       out += value === undefined ? `{${part.name}}` : String(value);
     } else {
       // Boş metin sayı değildir. `Number('')` sıfır verir ve `=0` biçimini seçerdi.
-      const raw = values[part.name];
+      const raw = ownValue(values, part.name);
       const value = typeof raw === 'string' && raw.trim() === '' ? Number.NaN : Number(raw);
       if (!Number.isFinite(value)) {
         out += `{${part.name}}`;
@@ -204,12 +212,13 @@ export function createTranslator<K extends string>(options: {
 }): (locale: string, key: K, values?: MessageValues) => string {
   const { source, catalogs } = options;
   return (locale, key, values = {}) => {
-    const candidates: [string, string | undefined][] = [
+    const candidates: [string, unknown][] = [
       [locale, catalogs[locale]?.[key]],
       [source, catalogs[source]?.[key]],
     ];
     for (const [language, message] of candidates) {
-      if (message === undefined) continue;
+      // A newer catalogue may carry a value shape this client does not know. Only text is a message.
+      if (typeof message !== 'string') continue;
       try {
         return formatMessage(language, message, values);
       } catch (error) {

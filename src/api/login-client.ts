@@ -1,7 +1,7 @@
 // AtonotA Login client: sign-in platforms and linked accounts (G-159, G-160).
 //
 // This file is not part of the initial load. The sign-in screen and the account page load it with `import()`.
-// Requests still go through the shared client (SZ-5): `frappeDocument` handles the site origin, CSRF header,
+// Requests still go through the shared client (SZ-5): `requestDocument` handles the site origin, CSRF header,
 // timeout and session expiry. The contract is in `src/auth/README.md`.
 //
 // Values are imported only from `./index`. This keeps the shared code in the initial-load chunk.
@@ -89,7 +89,7 @@ export function startLinkUrl(
   return url.toString();
 }
 
-export function createLoginClient(api: Pick<ApiClient, 'frappeDocument'>) {
+export function createLoginClient(api: Pick<ApiClient, 'requestDocument'>) {
   async function call<T>(
     method: 'GET' | 'POST',
     name: string,
@@ -97,7 +97,7 @@ export function createLoginClient(api: Pick<ApiClient, 'frappeDocument'>) {
     guard: Guard<T>,
     options: RequestOptions,
   ): Promise<T> {
-    const response = await api.frappeDocument({
+    const response = await api.requestDocument({
       method,
       path: `${METHOD}${name}`,
       ...(body ? { body } : {}),

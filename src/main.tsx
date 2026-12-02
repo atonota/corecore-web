@@ -40,8 +40,8 @@ const mocks = await startApiMocks();
 const session = createPlatformSession({
   env: {
     VITE_SITE_URL: import.meta.env.VITE_SITE_URL ?? '',
-    VITE_KEYCLOAK_URL: import.meta.env.VITE_KEYCLOAK_URL ?? '',
-    VITE_KEYCLOAK_REALM: import.meta.env.VITE_KEYCLOAK_REALM ?? '',
+    VITE_IDP_URL: import.meta.env.VITE_IDP_URL ?? '',
+    VITE_IDP_REALM: import.meta.env.VITE_IDP_REALM ?? '',
     VITE_AI_ROUTE: import.meta.env.VITE_AI_ROUTE ?? '',
     VITE_CSRF_META_NAME: import.meta.env.VITE_CSRF_META_NAME ?? '',
   },

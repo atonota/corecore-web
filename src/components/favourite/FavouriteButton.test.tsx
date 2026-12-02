@@ -8,7 +8,7 @@ import type { ApiConfig } from '@/api/config';
 import { createCsrfStore } from '@/api/csrf';
 import { createFavouriteClient } from '@/api/favourite-client';
 import { LanguageProvider } from '@/app/locale/LanguageProvider';
-import { SAMPLE_CSRF_TOKEN, SAMPLE_KEYCLOAK_URL } from '@/mocks/fixtures';
+import { SAMPLE_CSRF_TOKEN, SAMPLE_IDP_URL } from '@/mocks/fixtures';
 import {
   createFakeFavouriteServer,
   favouriteHandlers,
@@ -24,8 +24,8 @@ const config: ApiConfig = {
   credentials: 'same-origin',
   timeoutMs: 1_000,
   modelTimeoutMs: 2_000,
-  keycloakUrl: SAMPLE_KEYCLOAK_URL,
-  keycloakRealm: 'platform',
+  idpUrl: SAMPLE_IDP_URL,
+  idpRealm: 'platform',
   aiRoute: 'ornek-rota',
   csrfMetaName: 'csrf-token',
 };

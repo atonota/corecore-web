@@ -7,8 +7,9 @@ import { gzipSync } from 'node:zlib';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { computeBuildMetrics, readBuildSizes } from '../../scripts/size-budget.mjs';
 import { E2E_ENV } from '../../vite/e2e-env.ts';
-import { DEFAULT_KEYCLOAK_URL } from '../api/config';
+import { DEFAULT_IDP_URL } from '../api/config';
 
 /** Text that appears only on the demo page. It must not be in the production bundle. */
 const DEMO_PAGE_MARKER = 'Arayüz temeli hazır';
@@ -123,7 +124,7 @@ describe('üretim derlemesi (vite build)', () => {
 
   it('e2e kipinin Keycloak kökü üretim varsayılanıyla aynıdır', () => {
     // e2e mode uses the AtonotA Login URL. Browser tests intercept requests to this domain.
-    expect(E2E_ENV.VITE_KEYCLOAK_URL).toBe(DEFAULT_KEYCLOAK_URL);
+    expect(E2E_ENV.VITE_IDP_URL).toBe(DEFAULT_IDP_URL);
   });
 
   it('örnek alan adlarını içermez', () => {
@@ -229,6 +230,20 @@ describe('üretim derlemesi (vite build)', () => {
     };
     for (const name of names) walk(name, []);
     expect(cycles).toEqual([]);
+  });
+
+  it('the complete production build stays within both gzip totals', () => {
+    const { limits } = JSON.parse(
+      readFileSync(join(process.cwd(), 'scripts', 'size-budget.json'), 'utf8'),
+    );
+    const manifest = JSON.parse(readFileSync(join(outDir, '.vite', 'manifest.json'), 'utf8'));
+    const { total } = computeBuildMetrics(manifest, readBuildSizes(outDir));
+    expect
+      .soft(total.js.gzipBytes, 'Total JS gzip bytes')
+      .toBeLessThanOrEqual(limits.totalJsGzipBytes);
+    expect
+      .soft(total.all.gzipBytes, 'Total gzip bytes')
+      .toBeLessThanOrEqual(limits.totalAllGzipBytes);
   });
 
   it('every JS chunk stays within the single-chunk size limit (scripts/size-budget.json)', () => {

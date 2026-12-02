@@ -1,0 +1,4 @@
+{
+  "areas": ["auth", "error", "payment"],
+  "keys": ["genui.json.unknownBlock"]
+}

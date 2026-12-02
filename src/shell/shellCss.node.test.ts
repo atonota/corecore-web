@@ -147,6 +147,14 @@ describe('yardım kulakçığı ve işaretleri', () => {
     expect(layer).toMatch(/min-height:\s*var\(--hit-target\);/);
   });
 
+  it('kulakçığın dokunma katmanı sağdan sola yazıda da sağ kenara bağlıdır', () => {
+    // The tab is fixed to the physical right edge. A logical inline-end anchor moves the layer
+    // off screen in right-to-left text (GILT right-to-left touch check).
+    const layer = rule(css, '.shell-help-tab::before');
+    expect(layer).toMatch(/(?:^|\n)\s*right:\s*0;/);
+    expect(layer).not.toMatch(/inset-inline-(?:start|end)\s*:/);
+  });
+
   it('sayfa yardım işareti dokunma alanı tokenı kadar yüksektir', () => {
     expect(rule(css, '.shell-help-page')).toMatch(
       /min-height:\s*max\(var\(--shell-hd-btn-h\), var\(--hit-target\)\);/,

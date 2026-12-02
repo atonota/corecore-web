@@ -1,13 +1,21 @@
 import { createContext, useContext, useMemo } from 'react';
 
 import { createFormatter, type Formatter, type SiteFormatting } from './format';
-import { FALLBACK_LANGUAGE, type AppLanguage } from './language';
+import { FALLBACK_LOCALE, catalogLanguage, type AppLanguage, type LocaleTag } from './language';
 import { localeBundle, type LocaleBundle } from './locale-map';
 
 export interface LanguageState {
+  /** Full locale tag. Example: `de-DE`. Formats and Ant Design use it. */
+  locale: LocaleTag;
+  /** Text catalogue language of the locale. */
   language: AppLanguage;
-  /** Açılış verisindeki ham dili alır. Boş dil yedek dile düşer. */
-  setLanguage: (raw: string | null | undefined) => void;
+  /**
+   * Açılış verisindeki ham profil dilini ve biliniyorsa kiracı ayarını alır.
+   * Sıra şöyledir: profil, kiracı, yedek `en-GB`. Tarayıcı dili kullanılmaz.
+   */
+  setLanguage: (raw: string | null | undefined, tenant?: string | null | undefined) => void;
+  /** Kullanıcının seçtiği dili uygular. Çağıran seçimi önce profile kaydeder. */
+  applyLocale: (locale: LocaleTag) => void;
   /** Açılış verisindeki saat dilimi, para birimi, bölge ve ölçü sistemi (IC-13, AJA-1732). */
   formatting: SiteFormatting;
   /** Açılış verisi gelince saat dilimini ve para birimini kaydeder. */
@@ -19,14 +27,26 @@ export interface LanguageState {
  * Bu durumda dil değiştirilemez.
  */
 export const LanguageContext = createContext<LanguageState>({
-  language: FALLBACK_LANGUAGE,
+  locale: FALLBACK_LOCALE,
+  language: catalogLanguage(FALLBACK_LOCALE),
   setLanguage: () => undefined,
+  applyLocale: () => undefined,
   formatting: {},
   setFormatting: () => undefined,
 });
 
 function useLanguageState(): LanguageState {
   return useContext(LanguageContext);
+}
+
+/** Geçerli tam dil etiketi. Örnek: `de-DE`. */
+export function useLocale(): LocaleTag {
+  return useLanguageState().locale;
+}
+
+/** Kullanıcının seçtiği dili uygulayan işlev. */
+export function useApplyLocale(): LanguageState['applyLocale'] {
+  return useLanguageState().applyLocale;
 }
 
 /** Arayüzün geçerli dili. */
@@ -49,7 +69,7 @@ export function useSetFormatting(): LanguageState['setFormatting'] {
  * Örnek: `useFormat().date('2026-11-27')`.
  */
 export function useFormat(): Formatter {
-  const { language, formatting } = useLanguageState();
+  const { locale, language, formatting } = useLanguageState();
   const {
     time_zone: timeZone,
     currency,
@@ -57,12 +77,12 @@ export function useFormat(): Formatter {
     measurement_system: measurementSystem,
   } = formatting;
   return useMemo(
-    () => createFormatter({ language, timeZone, currency, region, measurementSystem }),
-    [language, timeZone, currency, region, measurementSystem],
+    () => createFormatter({ language, locale, timeZone, currency, region, measurementSystem }),
+    [language, locale, timeZone, currency, region, measurementSystem],
   );
 }
 
 /** Geçerli dilin antd, Ant Design X ve Day.js nesneleri. */
 export function useLocaleBundle(): LocaleBundle {
-  return localeBundle(useLanguage());
+  return localeBundle(useLocale());
 }

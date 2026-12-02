@@ -1,7 +1,7 @@
 // Veri aktarımı istemcisi (G-97 parça 3, AJA-2493).
 //
 // Bu dosya ilk yüke girmez. Modül istemcisi onu yalnız "Veri aktarımı" sayfası açılınca yükler.
-// İstekler ortak istemcinin `frappeDocument` yönteminden geçer: site kökü, CSRF, zaman aşımı
+// İstekler ortak istemcinin `requestDocument` yönteminden geçer: site kökü, CSRF, zaman aşımı
 // ve oturum süresi işi oradadır (SZ-5). Yetkiyi her istekte sunucu denetler.
 //
 // Frappe uçları (Frappe 15 ve 16):
@@ -31,9 +31,9 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 async function call(
   api: ApiClient,
-  request: Parameters<ApiClient['frappeDocument']>[0],
+  request: Parameters<ApiClient['requestDocument']>[0],
 ): Promise<unknown> {
-  const response = await api.frappeDocument(request);
+  const response = await api.requestDocument(request);
   if (!response.ok) throw response.error;
   const body = response.body;
   if (isRecord(body) && 'data' in body) return body.data;

@@ -1,12 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import {
-  SAMPLE_CSRF_TOKEN,
-  SAMPLE_KEYCLOAK_URL,
-  SAMPLE_USER,
-  sampleBootstrap,
-} from '@/mocks/fixtures';
+import { SAMPLE_CSRF_TOKEN, SAMPLE_IDP_URL, SAMPLE_USER, sampleBootstrap } from '@/mocks/fixtures';
 import { mockState, resetMockState } from '@/mocks/handlers';
 import { mockServer } from '@/mocks/node';
 
@@ -31,8 +26,8 @@ const config: ApiConfig = {
   credentials: 'same-origin',
   timeoutMs: 1_000,
   modelTimeoutMs: 2_000,
-  keycloakUrl: SAMPLE_KEYCLOAK_URL,
-  keycloakRealm: 'platform',
+  idpUrl: SAMPLE_IDP_URL,
+  idpRealm: 'platform',
   aiRoute: 'ornek-rota',
   csrfMetaName: 'csrf-token',
 };
@@ -404,7 +399,7 @@ describe('API istemcisi', () => {
   });
 });
 
-describe('kayıt uçları (frappeDocument)', () => {
+describe('kayıt uçları (requestDocument)', () => {
   const RECORD_PATH = `/api/resource/${encodeURIComponent('Örnek Kayıt')}/ORNEK-0001`;
 
   it('site kökünü, çerez ayarını ve CSRF deposundaki güncel belirteci kullanır', async () => {
@@ -423,7 +418,7 @@ describe('kayıt uçları (frappeDocument)', () => {
     // The token is refreshed later. The request carries the current value in the store, not the old one.
     csrf.set('yenilenmis-belirtec');
 
-    const result = await api.frappeDocument({
+    const result = await api.requestDocument({
       method: 'PUT',
       path: RECORD_PATH,
       body: { title: 'Yeni başlık' },
@@ -455,7 +450,7 @@ describe('kayıt uçları (frappeDocument)', () => {
     );
     const { api } = setup();
 
-    const result = await api.frappeDocument({
+    const result = await api.requestDocument({
       method: 'GET',
       path: '/api/method/platform_core.api.meta.get_doctype',
       query: { doctype: 'Örnek Kayıt' },
@@ -470,8 +465,8 @@ describe('kayıt uçları (frappeDocument)', () => {
     mockState.signedIn = false;
     const { api, onSessionExpired } = setup();
 
-    const first = await api.frappeDocument({ method: 'GET', path: RECORD_PATH });
-    const second = await api.frappeDocument({ method: 'GET', path: RECORD_PATH });
+    const first = await api.requestDocument({ method: 'GET', path: RECORD_PATH });
+    const second = await api.requestDocument({ method: 'GET', path: RECORD_PATH });
 
     expect(first.ok).toBe(false);
     if (first.ok) throw new Error('beklenmeyen başarı');
@@ -484,17 +479,17 @@ describe('kayıt uçları (frappeDocument)', () => {
 
   it('sahte sunucu tanımadığı kayıt türüne yetki reddi verir; okuma ve kaydetme sahte veriyle çalışır', async () => {
     const { api } = setup();
-    const denied = await api.frappeDocument({
+    const denied = await api.requestDocument({
       method: 'GET',
       path: '/api/resource/Teklif/TEK-0003',
     });
     expect(denied.ok ? 'ok' : denied.error.kind).toBe('forbidden');
 
-    const read = await api.frappeDocument({ method: 'GET', path: RECORD_PATH });
+    const read = await api.requestDocument({ method: 'GET', path: RECORD_PATH });
     if (!read.ok) throw new Error('okuma başarısız');
     const record = (read.body as { data: { title: string; modified: string } }).data;
     expect(record.title).toBe('Örnek veri 1');
-    const saved = await api.frappeDocument({
+    const saved = await api.requestDocument({
       method: 'PUT',
       path: RECORD_PATH,
       body: { title: 'Yeni', modified: record.modified },
@@ -505,7 +500,7 @@ describe('kayıt uçları (frappeDocument)', () => {
   it('başarılı yanıt JSON değilse geçersiz yanıt hatası verir', async () => {
     mockServer.use(http.get(`${SITE}${RECORD_PATH}`, () => HttpResponse.text('<html></html>')));
     const { api } = setup();
-    await expect(api.frappeDocument({ method: 'GET', path: RECORD_PATH })).rejects.toMatchObject({
+    await expect(api.requestDocument({ method: 'GET', path: RECORD_PATH })).rejects.toMatchObject({
       kind: 'invalid_response',
     });
   });
@@ -526,7 +521,7 @@ describe('kayıt uçları (frappeDocument)', () => {
     const seen: string[] = [];
     mockServer.events.on('request:start', ({ request }) => seen.push(request.url));
     const { api } = setup();
-    await expect(api.frappeDocument({ method: 'GET', path })).rejects.toMatchObject({
+    await expect(api.requestDocument({ method: 'GET', path })).rejects.toMatchObject({
       kind: 'invalid_request',
       code: 'path',
     });
@@ -538,6 +533,6 @@ describe('kayıt uçları (frappeDocument)', () => {
     const path = `/api/resource/User/${encodeURIComponent('örnek.kişi%')}`;
     mockServer.use(http.get(`${SITE}${path}`, () => HttpResponse.json({ data: { name: 'x' } })));
     const { api } = setup();
-    await expect(api.frappeDocument({ method: 'GET', path })).resolves.toMatchObject({ ok: true });
+    await expect(api.requestDocument({ method: 'GET', path })).resolves.toMatchObject({ ok: true });
   });
 });

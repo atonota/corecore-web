@@ -7,7 +7,7 @@ import { useLanguage } from '@/app/locale';
 
 import type { QuickAction } from '../nav';
 import { groupNavigation, localizeNav } from '../nav';
-import { isPathActive } from '../navMatch';
+import { hasDeeperLink, isPathActive } from '../navMatch';
 import { t } from '../messages';
 import { routes } from '../paths';
 import type { Agent, NavEntry, NavGroup, NavLeaf } from '../sampleData';
@@ -146,6 +146,8 @@ export function Sidebar({
   }, [open, close]);
 
   const isActive = (to: string) => isPathActive(to, location.pathname);
+  // A link with a deeper menu link below it is active only on its own path (AJA-4346).
+  const leafPaths = nav.flatMap((e) => (e.kind === 'group' ? [] : [e.to]));
 
   // Up and down arrow keys move between top-level items.
   const onNavKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
@@ -258,7 +260,7 @@ export function Sidebar({
         {body}
       </Link>
     ) : (
-      <NavLink {...props} end={l.to === '/'}>
+      <NavLink {...props} end={l.to === '/' || hasDeeperLink(l.to, leafPaths)}>
         {body}
       </NavLink>
     );

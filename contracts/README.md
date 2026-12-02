@@ -8,12 +8,12 @@ Bu klasör arka uç sözleşmelerinin bir kopyasını tutar. Kopyadaki dosyalar�
 
 ## Kopyayı yenileme
 
-Kaynak `metafrappe/backend` deposudur. Deponun yerel kopyasını siz verirsiniz. Kopyanın kökünde `contracts/` klasörü ve `docs/contracts.md` dosyası bulunmalıdır.
+Kaynak `atonota/corecore` deposudur. Deponun yerel kopyasını siz verirsiniz. Kopyanın kökünde `contracts/` klasörü ve `docs/contracts.md` dosyası bulunmalıdır.
 
-Örneğin backend deposunu bu deponun yanına klonlayın:
+Kaynak depoyu ön yüz deposunun yanına kopyalayın.
 
 ```bash
-git clone https://github.com/metafrappe/backend.git ../backend
+git clone https://github.com/atonota/corecore.git ../backend
 ```
 
 Sonra kopyayı yenileyin:
@@ -28,7 +28,7 @@ Kaynağı ortam değişkeniyle de verebilirsiniz:
 ATONOTA_BACKEND_DIR=../backend node contracts/sync.mjs
 ```
 
-Kopyanın güncel olup olmadığını şu komut denetler. Komut bir şey yazmaz. Kopya eskiyse 1 ile çıkar.
+Şu komut, kopyanın güncel olup olmadığını denetler. Komut bir şey yazmaz. Kopya eskiyse 1 ile çıkar.
 
 ```bash
 node contracts/sync.mjs --source ../backend --check
