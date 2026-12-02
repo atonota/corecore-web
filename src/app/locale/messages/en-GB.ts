@@ -36,7 +36,7 @@ export const enGB = {
   'tourDemo.step.reason.body':
     'Write the reason for your leave in this field. You can type while the tour is open.',
   'tourDemo.step.reason.title': 'Reason',
-  'tourDemo.step.save.body': 'When you finish, press the save button.',
+  'tourDemo.step.save.body': 'When you finish, select the save button.',
   'tourDemo.step.save.title': 'Save',
   'tourDemo.title': 'Tour demo',
 } as const;
