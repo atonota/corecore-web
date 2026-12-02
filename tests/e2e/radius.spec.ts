@@ -60,18 +60,29 @@ test('kontrol her boyutta 5 px kalır, bitişik Select kutusu da 5 px alır', as
     .click();
   const popup = await selectPopup(page, combobox);
   await expect(popup).toBeVisible();
+  // Kutunun açıldığı yönü geometriden ölçer. Sınıf adına güvenmez.
+  const control = middle.locator('.ant-select-selector', {
+    has: page.getByRole('combobox', { name: 'Durum' }),
+  });
+  const controlBox = await control.boundingBox();
+  const popupBox = await popup.boundingBox();
+  expect(controlBox).toBeTruthy();
+  expect(popupBox).toBeTruthy();
+  const opensDown = popupBox!.y >= controlBox!.y + controlBox!.height / 2;
   const corners = await popup.evaluate((el) => {
     const style = getComputedStyle(el);
-    return [
-      style.borderTopLeftRadius,
-      style.borderTopRightRadius,
-      style.borderBottomLeftRadius,
-      style.borderBottomRightRadius,
-    ].sort();
+    return {
+      top: [style.borderTopLeftRadius, style.borderTopRightRadius],
+      bottom: [style.borderBottomLeftRadius, style.borderBottomRightRadius],
+    };
   });
-  // Kutu kontrole bitişiktir. Bitişik iki köşe düzdür, öteki iki köşe kontrol köşesidir.
+  // Kutu kontrole bitişiktir. Kontrole bakan iki köşe düzdür, öteki iki köşe kontrol köşesidir.
   // 9 px yalnız ayrık antd kutusunun köşesidir (`popupRadiusSelectors`, foundation.spec.ts).
-  expect(corners).toEqual(['0px', '0px', '5px', '5px']);
+  expect(corners).toEqual(
+    opensDown
+      ? { top: ['0px', '0px'], bottom: ['5px', '5px'] }
+      : { top: ['5px', '5px'], bottom: ['0px', '0px'] },
+  );
   await page.keyboard.press('Escape');
   await expect(popup).toBeHidden();
 });
