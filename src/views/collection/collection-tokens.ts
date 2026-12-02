@@ -1,6 +1,7 @@
 import type { theme } from 'antd';
 import type { CSSProperties } from 'react';
-import source from '../../../design/source/control-size-config.json';
+
+import { designSource as source } from '@/design/source';
 
 export function collectionVariables(
   token: ReturnType<typeof theme.useToken>['token'],

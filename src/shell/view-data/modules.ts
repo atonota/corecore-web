@@ -5,7 +5,7 @@ import type { ModuleEnvironment } from '@/modules';
 import { createModuleClient } from '@/modules/client';
 
 import { createShellHomeData } from './home-client';
-import { registerHomeData } from './home-data';
+import { homeDataForModules, registerHomeData } from './home-data';
 
 export interface ShellModuleEnvironmentInput extends Omit<ModuleEnvironment, 'client' | 'mode'> {
   /** The session's shared API client (`createPlatformSession().api`). */
@@ -27,4 +27,16 @@ export function createShellModuleEnvironment({
   // The home page ("Bekleyenler", pending items) uses the same client. See `home-data.ts`.
   registerHomeData(env, createShellHomeData(api));
   return env;
+}
+
+/** Dil değişirken modül ve ana sayfa bağlantılarını korur. */
+export function withModuleLocale(
+  env: ModuleEnvironment,
+  locale: NonNullable<ModuleEnvironment['locale']>,
+): ModuleEnvironment {
+  if (env.locale === locale) return env;
+  const localized = { ...env, locale };
+  const home = homeDataForModules(env);
+  if (home) registerHomeData(localized, home);
+  return localized;
 }

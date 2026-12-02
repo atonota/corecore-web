@@ -17,7 +17,12 @@ import type { Browser, BrowserContextOptions, Page, TestInfo } from '@playwright
 import { build, type PreviewServer, preview } from 'vite';
 
 import { devices, expect, test } from '../../../tests/setup/playwright-fixtures';
-import { sampleBootstrap } from '../../mocks/fixtures';
+import {
+  MENU_READABLE_DOCTYPES,
+  sampleBootstrap,
+  sampleDocTypeMeta,
+  sampleLeaveRequestContext,
+} from '../../mocks/fixtures';
 import {
   classifyWideChunk,
   evaluateDelivery,
@@ -30,6 +35,9 @@ const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const PROJECTS = ['chromium-desktop', 'webkit-desktop', 'iphone-13'];
 const COMMAND_PLACEHOLDER = 'Bir şey sorun ya da / yazın';
 const TYPED = 'Örnek metin korunur';
+/** The new leave request form. The address is `LEAVE_PATHS.create` in `src/modules/registry.ts`. */
+const LEAVE_FORM_PATH = 'hr/new';
+const LEAVE_NOTE_LABEL = 'Açıklama';
 /** Hints Chromium sends without being asked. */
 const CHROMIUM_DEFAULT_HINTS = ['sec-ch-ua', 'sec-ch-ua-mobile', 'sec-ch-ua-platform'];
 /** A closed port. Every request that does not bypass the proxy fails. */
@@ -48,19 +56,38 @@ let basePath = '/';
 let chunk: WideChunkClassification;
 const hits: ServerHit[] = [];
 
-/** The API answers the shell needs to open. Other API calls get an empty answer. */
+/**
+ * The API answers the shell and the leave form need to open. Other API calls get an empty answer.
+ * The account is a tenant account, as in the mock server (`src/mocks/handlers.ts`):
+ * the customer list answers 403, and only the menu types are readable.
+ */
 function fakeApi(req: IncomingMessage, res: ServerResponse, next: () => void) {
-  const path = (req.url ?? '').split('?')[0] ?? '';
+  const url = new URL(req.url ?? '', 'http://127.0.0.1');
+  const path = url.pathname;
   if (!path.startsWith('/api/')) {
     next();
+    return;
+  }
+  res.setHeader('content-type', 'application/json');
+  const doctype = url.searchParams.get('doctype') ?? '';
+  const schemaCall = path.endsWith('platform_core.api.meta.get_doctype');
+  if (
+    path.endsWith('platform_core.api.reseller.list_customers') ||
+    (schemaCall && !MENU_READABLE_DOCTYPES.includes(doctype))
+  ) {
+    res.statusCode = 403;
+    res.end(JSON.stringify({ exc_type: 'PermissionError' }));
     return;
   }
   const message = path.endsWith('frappe.auth.get_logged_user')
     ? sampleBootstrap.user.name
     : path.endsWith('platform_core.api.shell.get_bootstrap')
       ? sampleBootstrap
-      : {};
-  res.setHeader('content-type', 'application/json');
+      : schemaCall
+        ? { ...sampleDocTypeMeta, schema: { ...sampleDocTypeMeta.schema, name: doctype } }
+        : path.endsWith('hrms_tr.api.get_leave_request_context')
+          ? sampleLeaveRequestContext
+          : {};
   res.end(JSON.stringify({ message }));
 }
 
@@ -212,6 +239,26 @@ async function expectTypedKept(page: Page) {
   await expect(field).toBeFocused();
 }
 
+/**
+ * A field of the page content. Both shells show it, so it must survive a shell change.
+ * The command box does not fit here: the wide sidebar has no command field (mock-up AJA-880).
+ */
+async function typeInLeaveNote(page: Page) {
+  const field = page.getByRole('textbox', { name: LEAVE_NOTE_LABEL });
+  await field.click();
+  await field.fill(TYPED);
+  await expect(field).toBeFocused();
+  // A marker on the element shows that the element itself was not rebuilt.
+  await field.evaluate((el) => el.setAttribute('data-kept', 'yes'));
+}
+
+async function expectLeaveNoteKept(page: Page) {
+  const field = page.getByRole('textbox', { name: LEAVE_NOTE_LABEL });
+  await expect(field).toHaveValue(TYPED);
+  await expect(field).toBeFocused();
+  await expect(field).toHaveAttribute('data-kept', 'yes');
+}
+
 const desktopOnly = (testInfo: TestInfo) =>
   test.skip(testInfo.project.name === 'iphone-13', 'masaüstü durumu; WebKit masaüstünde koşar');
 
@@ -340,9 +387,10 @@ test.describe('geniş parçanın gerçek ağ yalıtımı', () => {
     const s = await open(browser, testInfo, 'desktop', { width: 390, height: 844 });
     try {
       const from = hits.length;
-      await s.page.goto(baseUrl);
+      // The form is page content. It stays on screen in both shells.
+      await s.page.goto(new URL(LEAVE_FORM_PATH, baseUrl).href);
       await expectLayout(s.page, 'compact');
-      await typeAndFocus(s.page);
+      await typeInLeaveNote(s.page);
       await s.page.waitForLoadState('networkidle');
       expect(s.requested.filter((a) => chunk.wideFiles.includes(a))).toEqual([]);
       expect([...wideHits(from)]).toEqual([]);
@@ -350,7 +398,7 @@ test.describe('geniş parçanın gerçek ağ yalıtımı', () => {
       await s.page.setViewportSize({ width: 1280, height: 800 });
       await expectLayout(s.page, 'wide');
       await expect(s.page.getByRole('button', { name: 'Dar görünüme geç' })).toBeVisible();
-      await expectTypedKept(s.page);
+      await expectLeaveNoteKept(s.page);
 
       const audit = evaluateDelivery(chunk, 'wide', { requested: s.requested, preloaded: [] });
       expect(audit.violations).toEqual([]);
