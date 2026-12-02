@@ -1,11 +1,13 @@
 import { Sparkle } from '@phosphor-icons/react';
 import { Tooltip } from 'antd';
-import { Fragment, useCallback, useEffect, useId, useRef, useState } from 'react';
-import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+
+import { useLanguage } from '@/app/locale';
 
 import type { QuickAction } from '../nav';
-import { groupNavigation } from '../nav';
-import { isPathActive } from '../navMatch';
+import { groupNavigation, localizeNav } from '../nav';
+import { hasDeeperLink, isPathActive } from '../navMatch';
 import { t } from '../messages';
 import { routes } from '../paths';
 import type { Agent, NavEntry, NavGroup, NavLeaf } from '../sampleData';
@@ -15,10 +17,8 @@ import { CommandBox } from './CommandBox';
 import type { CommandMode } from './CommandBox';
 import type { FlyoutContent, OpenedBy } from './FlyoutItem';
 import { FlyoutItem } from './FlyoutItem';
-import { RailToggle } from './RailToggle';
+import { useWideKit } from '../layout/wideKit';
 import { SidebarFooter } from './SidebarFooter';
-import { Glide } from './Glide';
-import { useGlide } from './useGlide';
 import { WorkspaceSwitcher } from './WorkspaceSwitcher';
 
 export type SidebarVariant = 'solid' | 'rail';
@@ -28,15 +28,15 @@ export interface SidebarProps {
   onVariantChange: (v: SidebarVariant) => void;
   nav: NavEntry[];
   agents: Agent[];
-  /** Çalışma alanları. Yoksa yalnız logo görünür. */
+  /** Workspaces. If absent, only the logo is shown. */
   workspaces?: ShellWorkspaceData | undefined;
-  /** Komut alanının hızlı eylemleri. Boşsa bölüm çizilmez. */
+  /** Quick actions of the command box. If empty, the section is not rendered. */
   quickActions?: readonly QuickAction[];
-  /** AI kredisi. Yoksa sayaç çizilmez. */
+  /** AI credit. If absent, the meter is not rendered. */
   credit?: ShellCredit | null;
-  /** Telefon kabuğu. Flyout öğenin altında açılır. */
+  /** Phone shell. The flyout opens below the item. */
   compact?: boolean;
-  /** Bir sayfaya gidilince çağrılır. Telefonda çekmeceyi kapatır. */
+  /** Called on navigating to a page. On phones it closes the drawer. */
   onNavigate?: (() => void) | undefined;
   /** Live work is grouped by task. The isolated legacy demo retains its flyouts. */
   grouped?: boolean;
@@ -54,7 +54,7 @@ const COMMAND_ID = 'command';
 export function Sidebar({
   variant,
   onVariantChange,
-  nav,
+  nav: sourceNav,
   agents,
   workspaces,
   quickActions = [],
@@ -65,7 +65,13 @@ export function Sidebar({
   commandMode,
   onCommandModeChange,
 }: SidebarProps) {
-  const rail = variant === 'rail' && !compact;
+  // Rail, the right-hand panel and the gliding background come from the wide-screen chunk.
+  // Until it arrives the sidebar is drawn solid (AJA-3667).
+  const kit = useWideKit(!compact);
+  const rail = variant === 'rail' && kit !== null;
+  // The menu follows the account's language (AJA-3611). The page text does the same.
+  const language = useLanguage();
+  const nav = useMemo(() => localizeNav(sourceNav, language), [sourceNav, language]);
   const [open, setOpen] = useState<OpenState | null>(null);
   const openTimer = useRef<number | undefined>(undefined);
   const closeTimer = useRef<number | undefined>(undefined);
@@ -74,8 +80,6 @@ export function Sidebar({
   const navigate = useNavigate();
   const baseId = useId();
 
-  const { hostRef: glideRef, state: glideState, hostProps: glideProps } = useGlide();
-
   const clearTimers = () => {
     window.clearTimeout(openTimer.current);
     window.clearTimeout(closeTimer.current);
@@ -83,7 +87,7 @@ export function Sidebar({
 
   useEffect(() => clearTimers, []);
 
-  // Sayfa değişince açık flyout kapanır.
+  // An open flyout closes when the page changes.
   const [prevPath, setPrevPath] = useState(location.pathname);
   if (prevPath !== location.pathname) {
     setPrevPath(location.pathname);
@@ -128,7 +132,7 @@ export function Sidebar({
     onNavigate?.();
   }, [close, onNavigate]);
 
-  // Dış tıklama açık flyout'u kapatır.
+  // An outside click closes the open flyout.
   useEffect(() => {
     if (!open) return undefined;
     const onDown = (e: PointerEvent) => {
@@ -142,8 +146,10 @@ export function Sidebar({
   }, [open, close]);
 
   const isActive = (to: string) => isPathActive(to, location.pathname);
+  // A link with a deeper menu link below it is active only on its own path (AJA-4346).
+  const leafPaths = nav.flatMap((e) => (e.kind === 'group' ? [] : [e.to]));
 
-  // Üst düzey öğeler arasında yukarı ve aşağı ok tuşları gezinir.
+  // Up and down arrow keys move between top-level items.
   const onNavKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     const target = e.target as HTMLElement;
@@ -163,6 +169,7 @@ export function Sidebar({
     openedBy: open?.id === id ? open.by : null,
     rail,
     compact,
+    kit,
     onOpen: openNow,
     onClose: close,
     onHoverOpen: hoverOpen,
@@ -215,24 +222,46 @@ export function Sidebar({
   };
 
   const renderLeaf = (l: NavLeaf) => {
-    const link = (
-      <NavLink
-        to={l.to}
-        end={l.to === '/'}
-        className="shell-item"
-        data-nav-link=""
-        data-sb-top=""
-        // Explicit native tab stop also enables link traversal in macOS WebKit.
-        tabIndex={0}
-        onClick={handleNavigate}
-        onFocus={close}
-        {...(rail ? { 'aria-label': l.label } : {})}
-      >
+    // The badge text joins the link name. Example: "Bekleyenler: 2 bekleyen iş".
+    const badgeText = l.badge !== undefined && l.badgeLabel ? l.badgeLabel : undefined;
+    const props = {
+      to: l.to,
+      className: 'shell-item',
+      'data-nav-link': '',
+      'data-sb-top': '',
+      // Explicit native tab stop also enables link traversal in macOS WebKit.
+      tabIndex: 0,
+      onClick: handleNavigate,
+      onFocus: close,
+      ...(rail ? { 'aria-label': badgeText ? `${l.label}: ${badgeText}` : l.label } : {}),
+    };
+    const body = (
+      <>
         <span className="shell-ic" aria-hidden="true">
           <l.icon />
         </span>
         <span className="shell-lb">{l.label}</span>
-        {l.badge !== undefined && <span className="shell-badge">{l.badge}</span>}
+        {l.badge !== undefined &&
+          (badgeText ? (
+            <>
+              <span className="shell-badge" aria-hidden="true">
+                {l.badge}
+              </span>
+              <span className="shell-vh">: {badgeText}</span>
+            </>
+          ) : (
+            <span className="shell-badge">{l.badge}</span>
+          ))}
+      </>
+    );
+    // A task link (for example a new request) is never the current page. It has no aria-current.
+    const link = l.action ? (
+      <Link {...props} data-nav-task="">
+        {body}
+      </Link>
+    ) : (
+      <NavLink {...props} end={l.to === '/' || hasDeeperLink(l.to, leafPaths)}>
+        {body}
       </NavLink>
     );
     return (
@@ -300,16 +329,19 @@ export function Sidebar({
       className="shell-sb"
       data-variant={rail ? 'rail' : 'solid'}
       data-compact={compact ? 'true' : 'false'}
+      // Tests wait for this mark before checking hover, rail and the gliding background.
+      data-wide={kit ? 'ready' : undefined}
     >
       <div className="shell-sb-top">
         <WorkspaceSwitcher rail={rail} data={workspaces} />
-        {!compact && (
-          <RailToggle rail={rail} onToggle={() => onVariantChange(rail ? 'solid' : 'rail')} />
+        {kit && (
+          <kit.RailToggle rail={rail} onToggle={() => onVariantChange(rail ? 'solid' : 'rail')} />
         )}
       </div>
 
       <div className="shell-sb-scroll">
-        {!rail && (
+        {/* Mock-up AJA-880: the wide sidebar has no command field. The phone menu keeps it for "Ara". */}
+        {compact && (
           <CommandBox
             actions={quickActions}
             mode={commandMode}
@@ -318,14 +350,8 @@ export function Sidebar({
           />
         )}
 
-        <nav
-          ref={glideRef}
-          aria-label={t.nav.label}
-          className="shell-glide-host"
-          onKeyDown={onNavKeyDown}
-          {...glideProps}
-        >
-          <Glide state={glideState} />
+        <nav aria-label={t.nav.label} className="shell-glide-host" onKeyDown={onNavKeyDown}>
+          {kit && <kit.GlideLayer />}
           {rail && (
             <ul className="shell-list">
               <FlyoutItem
@@ -350,7 +376,7 @@ export function Sidebar({
             </ul>
           )}
           {grouped ? (
-            groupNavigation(nav).map((section) => (
+            groupNavigation(nav, language).map((section) => (
               <Fragment key={section.id}>
                 <h2 id={`${baseId}-${section.id}`} className={rail ? 'shell-vh' : 'shell-sec'}>
                   {section.label}
@@ -368,7 +394,7 @@ export function Sidebar({
               </ul>
             </>
           )}
-          {/* Ajan verisi yoksa bölüm gizlidir. Uydurma ajan gösterilmez. */}
+          {/* Without agent data the section is hidden. No made-up agents are shown. */}
           {agents.length > 0 && (
             <>
               {!rail && <h2 className="shell-sec">{t.nav.sectionAgents}</h2>}

@@ -6,9 +6,14 @@ import { createRoot } from 'react-dom/client';
 
 import { Root } from '@/app/Root';
 import { createPlatformSession } from '@/auth';
+import {
+  installDefaultTrustedTypesPolicy,
+  type TrustedTypesTarget,
+} from '@/components/safe-html/default-policy';
 import { installCspNonce } from '@/design/csp-nonce';
 import { SampleDataNotice } from '@/mocks/SampleDataNotice';
 import { startApiMocks } from '@/mocks/start';
+import { mockWorkerOptions } from '@/mocks/worker-url';
 
 const container = document.getElementById('root');
 if (!container) {
@@ -16,18 +21,27 @@ if (!container) {
 }
 const root = container;
 
-// Sunucu CSP nonce verdiyse çalışma anında eklenen stil ve betik öğeleri onu taşır.
+// The Trusted Types default policy is installed before the first render (GV-2, AJA-2283).
+// If the mock server is enabled, only its worker URL is allowed. The condition matches `startApiMocks`.
+const mocksOn =
+  import.meta.env.VITE_API_MOCKS !== 'off' &&
+  (import.meta.env.DEV || import.meta.env.VITE_API_MOCKS === 'on');
+installDefaultTrustedTypesPolicy(globalThis as TrustedTypesTarget, {
+  scriptUrls: mocksOn ? [mockWorkerOptions(import.meta.env.BASE_URL).url] : [],
+});
+
+// If the server supplied a CSP nonce, style and script elements added at runtime carry it.
 installCspNonce();
 
-// Sahte sunucu açıksa API isteklerinden önce başlar.
+// If the mock server is enabled, it starts before any API requests.
 const mocks = await startApiMocks();
 
-// Oturum bir kez kurulur. Tarayıcı erişim belirteci tutmaz (bkz. src/auth/README.md).
+// The session is created once. The browser holds no access token (see src/auth/README.md).
 const session = createPlatformSession({
   env: {
     VITE_SITE_URL: import.meta.env.VITE_SITE_URL ?? '',
-    VITE_KEYCLOAK_URL: import.meta.env.VITE_KEYCLOAK_URL ?? '',
-    VITE_KEYCLOAK_REALM: import.meta.env.VITE_KEYCLOAK_REALM ?? '',
+    VITE_IDP_URL: import.meta.env.VITE_IDP_URL ?? '',
+    VITE_IDP_REALM: import.meta.env.VITE_IDP_REALM ?? '',
     VITE_AI_ROUTE: import.meta.env.VITE_AI_ROUTE ?? '',
     VITE_CSRF_META_NAME: import.meta.env.VITE_CSRF_META_NAME ?? '',
   },
@@ -35,14 +49,14 @@ const session = createPlatformSession({
   document,
   navigate: (url) => window.location.assign(url),
   currentPath: () => window.location.pathname + window.location.search,
-  // Sahte sunucu açıkken örnek CSRF değeri buradan gelir.
+  // When the mock server is enabled, the sample CSRF value comes from here.
   ...(mocks.active ? { csrfToken: mocks.csrfToken } : {}),
 });
 
 createRoot(root).render(
   <StrictMode>
     {mocks.active ? <SampleDataNotice /> : null}
-    {/* Sahte sunucu açıkken modüller "Örnek veri" kipindedir. Örnek veri canlı gibi gösterilmez. */}
+    {/* When the mock server is enabled, modules run in sample-data mode. Sample data is never shown as live. */}
     <Root session={session} dataMode={mocks.active ? 'example' : 'live'} />
   </StrictMode>,
 );

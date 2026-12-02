@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { LanguageProvider, type SaveLanguage } from '@/app/locale';
+
 import { sampleUser } from '../sampleData';
 import { ViewDataProvider } from '../view-data';
 import { SidebarFooter } from './SidebarFooter';
@@ -94,9 +96,9 @@ describe('SidebarFooter oturumu kapatma (B1)', () => {
     });
     const text = 'Oturum kapatılamadı. Oturumunuz açık. Biraz sonra yeniden deneyin.';
     const visible = await screen.findAllByText(text);
-    // Metin en az bir yerde görünür durur. Yalnız ekran okuyucuya ayrılmış alanda kalmaz.
+    // The text is visible in at least one place, not only in a screen-reader-only region.
     expect(visible.some((node) => !node.closest('.shell-vh'))).toBe(true);
-    // Ekran okuyucu hatayı bir kez duyar.
+    // The screen reader announces the error once.
     expect(screen.getAllByRole('alert')).toHaveLength(1);
   });
 
@@ -104,4 +106,34 @@ describe('SidebarFooter oturumu kapatma (B1)', () => {
     render(<SidebarFooter rail={false} />);
     expect(screen.queryByRole('button', { name: 'Oturumu kapat' })).toBeNull();
   });
+});
+
+it('kayıt sürerken kenar çubuğu daralırsa dil kaydı tamamlanır', async () => {
+  let finish!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const saveLanguage = vi.fn<SaveLanguage>(() => pending);
+  const viewData = { saveLanguage, languageCodes: ['en', 'tr', 'de-DE'] };
+  const footer = (rail: boolean) => (
+    <LanguageProvider initialLanguage="tr-TR">
+      <ViewDataProvider value={viewData}>
+        <SidebarFooter rail={rail} />
+      </ViewDataProvider>
+    </LanguageProvider>
+  );
+  const { rerender } = render(footer(false));
+
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Dil' }));
+  fireEvent.click(
+    await screen.findByText('Deutsch', { selector: '.ant-select-item-option-content span' }),
+  );
+  expect(saveLanguage).toHaveBeenCalledOnce();
+  const [, signal] = saveLanguage.mock.calls[0]!;
+  rerender(footer(true));
+  expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+
+  await act(async () => finish());
+  expect(signal.aborted).toBe(false);
+  expect(document.documentElement.lang).toBe('en');
 });

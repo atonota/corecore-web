@@ -1,22 +1,48 @@
 export {
   FALLBACK_LANGUAGE,
+  FALLBACK_LOCALE,
   SUPPORTED_LANGUAGES,
+  UI_LOCALES,
+  catalogLanguage,
+  matchLocale,
   resolveLanguage,
+  resolveLocale,
   type AppLanguage,
+  type LocaleTag,
 } from './language';
 export { localeBundle, type LocaleBundle, type XLocale } from './locale-map';
 export {
   createFormatter,
-  parseFrappeDatetime,
+  parseDocumentDatetime,
   type FormatSettings,
   type Formatter,
   type SiteFormatting,
 } from './format';
+export { LanguageProvider } from './LanguageProvider';
 export {
-  LanguageProvider,
+  useApplyLocale,
   useFormat,
   useLanguage,
+  useLocale,
   useLocaleBundle,
   useSetFormatting,
   useSetLanguage,
-} from './LanguageProvider';
+} from './language-context';
+export { capitalizeCode, codeMatches, foldCode } from './code';
+export { compareText, foldText, textMatches } from './text';
+export {
+  formatMessage,
+  MessageFormatError,
+  translate,
+  useMessage,
+  type MessageKey,
+  type MessageValues,
+} from './messages';
+export { useLanguageChoice, type LanguageChoice, type SaveLanguage } from './useLanguageChoice';
+export {
+  distanceUnit,
+  readBootLocale,
+  type BootLocale,
+  type DistanceUnit,
+  type MeasurementSystem,
+} from './market';

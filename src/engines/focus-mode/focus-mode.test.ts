@@ -34,6 +34,21 @@ describe('odak modu motoru', () => {
     expect(isKeyboardFocusMode()).toBe(true);
   });
 
+  it('Safari Option+Tab ve Option+Shift+Tab modu açar', () => {
+    key('keydown', { key: 'Tab', altKey: true });
+    expect(isKeyboardFocusMode()).toBe(true);
+    document.documentElement.removeAttribute(FOCUS_MODE_ATTR);
+    key('keydown', { key: 'Tab', altKey: true, shiftKey: true });
+    expect(isKeyboardFocusMode()).toBe(true);
+  });
+
+  it('Ctrl+Tab ve Cmd+Tab modu açmaz', () => {
+    key('keydown', { key: 'Tab', ctrlKey: true });
+    key('keydown', { key: 'Tab', metaKey: true });
+    key('keydown', { key: 'Tab', altKey: true, metaKey: true });
+    expect(isKeyboardFocusMode()).toBe(false);
+  });
+
   it('ok tuşları, Escape ve yazma modu açmaz', () => {
     for (const k of [
       'ArrowDown',

@@ -1,0 +1,19 @@
+.locale-demo-list {
+  display: grid;
+  gap: var(--space-sm);
+  margin: 0;
+}
+
+.locale-demo-row {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-sm);
+}
+
+.locale-demo-row dt {
+  font-weight: 600;
+}
+
+.locale-demo-row dd {
+  margin: 0;
+}

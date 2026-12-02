@@ -12,10 +12,10 @@ export function WorkspaceIdentity({ tenant, environment, mode }: WorkspaceIdenti
   return (
     <>
       <span className="shell-brand">
-        <span className="shell-logo" aria-hidden="true">
-          A
+        <span className="shell-logo" aria-hidden="true" translate="no">
+          c
         </span>
-        <span>AtonotA</span>
+        <span>corecore</span>
       </span>
       <dl className="shell-identity-fields">
         <div>

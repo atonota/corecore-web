@@ -1,0 +1,253 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { AssistPanelContext } from '@/shell/assist/context';
+
+import LeavePage from '../hr/Page';
+import NewLeavePage from '../hr/NewLeavePage';
+import { LEAVE_PATHS, moduleRegistrations } from '../registry';
+import { ModuleProvider, type ModuleClient } from '../runtime';
+
+const context = {
+  message: {
+    employee: 'ORNEK-CALISAN-01',
+    employee_name: 'Örnek Kişi 1',
+    leave_type: null,
+    leave_balance: 14,
+    sources: {
+      employee: 'Employee',
+      employee_name: 'Employee',
+      leave_type: null,
+      leave_balance: 'Leave Ledger Entry',
+    },
+  },
+};
+
+function client(over: Partial<ModuleClient> = {}): ModuleClient {
+  return {
+    getLeaveRequestContext: vi.fn().mockResolvedValue(context),
+    listLeaveTypes: vi.fn().mockResolvedValue(['Örnek Yıllık İzin', 'Örnek Mazeret İzni']),
+    createLeaveApplication: vi.fn().mockResolvedValue({ name: 'ORNEK-IZIN-0100' }),
+    ...over,
+  };
+}
+
+function Where() {
+  return <p data-testid="where">{useLocation().pathname}</p>;
+}
+
+function mount(node: ReactNode, api: ModuleClient, toggle = vi.fn()) {
+  render(
+    <AssistPanelContext.Provider value={{ open: false, toggle, close: vi.fn() }}>
+      <ModuleProvider
+        value={{ tenant: 'example-site', user: 'example-user', mode: 'example', client: api }}
+      >
+        <MemoryRouter initialEntries={['/', LEAVE_PATHS.create]} initialIndex={1}>
+          <Routes>
+            <Route path="*" element={node} />
+          </Routes>
+          <Where />
+        </MemoryRouter>
+      </ModuleProvider>
+    </AssistPanelContext.Provider>,
+  );
+  return { toggle };
+}
+
+afterEach(cleanup);
+
+describe('Yeni izin talebi formu', () => {
+  it('formun kendi adresi vardır ve menüde "Yeni izin talebi" adıyla durur', () => {
+    const row = moduleRegistrations.find((m) => m.path === LEAVE_PATHS.create);
+    expect(LEAVE_PATHS.create).toBe('/hr/new');
+    expect(row?.label.tr).toBe('Yeni izin talebi');
+    expect(row?.requires).toEqual(['Leave Application']);
+  });
+
+  it('"Kişi bilgisi" ve "İzin bilgisi" bölümleri ve alan kaynakları görünür', async () => {
+    mount(<NewLeavePage />, client());
+    expect(screen.getByRole('heading', { level: 1, name: 'Yeni izin talebi' })).toBeVisible();
+    const person = screen.getByRole('region', { name: 'Kişi bilgisi' });
+    expect(screen.getByRole('region', { name: 'İzin bilgisi' })).toBeVisible();
+    expect(await within(person).findByDisplayValue('Örnek Kişi 1')).toBeVisible();
+    expect(within(person).getByText('Personel kaydından geldi.')).toBeVisible();
+    expect(within(person).getByText('İzin kayıtlarından hesaplandı.')).toBeVisible();
+    expect(within(person).getByLabelText('Kalan yıllık izin')).toHaveValue('14 gün');
+    // Kullanıcının yazdığı alanların kaynağı da yazar.
+    expect(screen.getAllByText('Bu bilgiyi siz yazarsınız.').length).toBeGreaterThanOrEqual(3);
+    expect(document.querySelector('select')).toBeNull();
+  });
+
+  it('üç düğme vardır: "Yardımcıyla yaz", "Vazgeç" ve "Talebi gönder"', () => {
+    mount(<NewLeavePage />, client());
+    for (const name of ['Yardımcıyla yaz', 'Vazgeç', 'Talebi gönder']) {
+      expect(screen.getByRole('button', { name })).toBeVisible();
+    }
+  });
+
+  it('"Yardımcıyla yaz" var olan yardımcı paneli açar', () => {
+    const { toggle } = mount(<NewLeavePage />, client());
+    const button = screen.getByRole('button', { name: 'Yardımcıyla yaz' });
+    fireEvent.click(button);
+    expect(toggle).toHaveBeenCalledWith(button);
+  });
+
+  it('"Vazgeç" önceki sayfaya döner', async () => {
+    mount(<NewLeavePage />, client());
+    fireEvent.click(screen.getByRole('button', { name: 'Vazgeç' }));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(/^\/$/));
+  });
+
+  it('zorunlu alan boşsa hata alanın yanında yazar ve istek gitmez', async () => {
+    const api = client();
+    mount(<NewLeavePage />, api);
+    fireEvent.click(screen.getByRole('button', { name: 'Talebi gönder' }));
+    const start = screen.getByLabelText('Başlangıç tarihi');
+    const end = screen.getByLabelText('Bitiş tarihi');
+    expect(await screen.findByText('İzin türünü seçin.')).toBeVisible();
+    expect(screen.getByText('Başlangıç tarihini yazın.')).toBeVisible();
+    expect(screen.getByText('Bitiş tarihini yazın.')).toBeVisible();
+    expect(start).toHaveAttribute('aria-invalid', 'true');
+    expect(start).toHaveAccessibleDescription(/Başlangıç tarihini yazın\./);
+    expect(end).toHaveAccessibleDescription(/Bitiş tarihini yazın\./);
+    expect(api.createLeaveApplication).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'İzin türü' })).toHaveFocus());
+  });
+
+  it('bitiş tarihi başlangıçtan önceyse hata verir', async () => {
+    mount(<NewLeavePage />, client());
+    fireEvent.change(screen.getByLabelText('Başlangıç tarihi'), {
+      target: { value: '2026-12-10' },
+    });
+    fireEvent.change(screen.getByLabelText('Bitiş tarihi'), { target: { value: '2026-12-09' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Talebi gönder' }));
+    expect(await screen.findByText('Bitiş tarihi başlangıç tarihinden önce olamaz.')).toBeVisible();
+  });
+
+  it('dolu form klavyeyle gönderilir ve sunucuya doğru alanlar gider', async () => {
+    const user = userEvent.setup();
+    const api = client();
+    mount(<NewLeavePage />, api);
+    await screen.findByDisplayValue('Örnek Kişi 1');
+    const type = screen.getByRole('combobox', { name: 'İzin türü' });
+    await user.click(type);
+    await user.click(await screen.findByTitle('Örnek Mazeret İzni'));
+    await user.type(screen.getByLabelText('Başlangıç tarihi'), '2026-12-10');
+    await user.type(screen.getByLabelText('Bitiş tarihi'), '2026-12-11');
+    await user.type(screen.getByLabelText('Açıklama'), 'Aile işi.');
+    screen.getByRole('button', { name: 'Talebi gönder' }).focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() =>
+      expect(api.createLeaveApplication).toHaveBeenCalledWith(
+        {
+          employee: 'ORNEK-CALISAN-01',
+          leave_type: 'Örnek Mazeret İzni',
+          from_date: '2026-12-10',
+          to_date: '2026-12-11',
+          description: 'Aile işi.',
+        },
+        expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      ),
+    );
+    expect(await screen.findByText(/Talebiniz gönderildi\. Kayıt: ORNEK-IZIN-0100/)).toBeVisible();
+  });
+
+  it('izin türü değişince kalan izin seçilen türe göre yeniden alınır', async () => {
+    const user = userEvent.setup();
+    let answer = (_value: unknown): void => undefined;
+    const getLeaveRequestContext = vi.fn((query: { leave_type?: string }) =>
+      query.leave_type
+        ? new Promise<unknown>((resolve) => {
+            answer = resolve;
+          })
+        : Promise.resolve(context),
+    );
+    mount(<NewLeavePage />, client({ getLeaveRequestContext }));
+    const balance = screen.getByLabelText('Kalan yıllık izin');
+    await waitFor(() => expect(balance).toHaveValue('14 gün'));
+    await user.click(screen.getByRole('combobox', { name: 'İzin türü' }));
+    await user.click(await screen.findByTitle('Örnek Mazeret İzni'));
+    await waitFor(() =>
+      expect(getLeaveRequestContext).toHaveBeenLastCalledWith(
+        { leave_type: 'Örnek Mazeret İzni' },
+        expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      ),
+    );
+    // Yanıt gelene kadar önceki türün değeri görünmez. Kişi adı yerinde kalır.
+    expect(balance).toHaveValue('—');
+    expect(balance).toHaveAccessibleDescription('Kayıtlar yükleniyor.');
+    expect(screen.getByDisplayValue('Örnek Kişi 1')).toBeVisible();
+    answer({
+      message: {
+        ...context.message,
+        leave_type: 'Örnek Mazeret İzni',
+        leave_balance: 3,
+        sources: { ...context.message.sources, leave_type: 'Leave Type' },
+      },
+    });
+    await waitFor(() => expect(balance).toHaveValue('3 gün'));
+    expect(balance).toHaveAccessibleDescription('İzin kayıtlarından hesaplandı.');
+  });
+
+  it('gönderim sürerken alanlar kilitlenir, hata gelince yeniden açılır', async () => {
+    const user = userEvent.setup();
+    let fail = (_reason: unknown): void => undefined;
+    const createLeaveApplication = vi.fn(
+      () =>
+        new Promise<unknown>((_, reject) => {
+          fail = reject;
+        }),
+    );
+    mount(<NewLeavePage />, client({ createLeaveApplication }));
+    await screen.findByDisplayValue('Örnek Kişi 1');
+    const type = screen.getByRole('combobox', { name: 'İzin türü' });
+    await user.click(type);
+    await user.click(await screen.findByTitle('Örnek Mazeret İzni'));
+    const start = screen.getByLabelText('Başlangıç tarihi');
+    const end = screen.getByLabelText('Bitiş tarihi');
+    const description = screen.getByLabelText('Açıklama');
+    const send = screen.getByRole('button', { name: 'Talebi gönder' });
+    fireEvent.change(start, { target: { value: '2026-12-10' } });
+    fireEvent.change(end, { target: { value: '2026-12-11' } });
+    // Enter tuşu tarih alanındayken formu gönderir. Alan kilitlenince odak düğmeye geçer.
+    end.focus();
+    fireEvent.submit(end);
+    await waitFor(() => expect(createLeaveApplication).toHaveBeenCalledTimes(1));
+    for (const field of [type, start, end, description]) expect(field).toBeDisabled();
+    expect(send).toHaveFocus();
+    fail(new Error('network'));
+    await waitFor(() => expect(start).toBeEnabled());
+    for (const field of [type, end, description]) expect(field).toBeEnabled();
+    expect(screen.getByRole('alert')).toBeVisible();
+    expect(start).toHaveValue('2026-12-10');
+  });
+
+  it('kişi kaydı yoksa form gönderilmez ve nedeni yazar', async () => {
+    const api = client({
+      getLeaveRequestContext: vi.fn().mockResolvedValue({
+        message: {
+          employee: null,
+          employee_name: null,
+          leave_type: null,
+          leave_balance: null,
+          sources: { employee: null, employee_name: null, leave_type: null, leave_balance: null },
+        },
+      }),
+    });
+    mount(<NewLeavePage />, api);
+    expect(await screen.findByText('Hesabınıza bağlı personel kaydı bulunamadı.')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Talebi gönder' }));
+    expect(api.createLeaveApplication).not.toHaveBeenCalled();
+  });
+});
+
+describe('İzin listesi', () => {
+  it('"Yeni talep" bağlantısı forma gider', async () => {
+    mount(<LeavePage />, client({ listLeaveApplications: vi.fn().mockResolvedValue([]) }));
+    fireEvent.click(screen.getByRole('link', { name: 'Yeni talep' }));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/hr/new'));
+  });
+});
