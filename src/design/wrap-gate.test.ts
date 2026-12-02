@@ -255,6 +255,54 @@ describe('wrap gate: overflow-wrap: anywhere', () => {
     expect(findWrapViolations(css, 'src/a.css')).toMatchObject([{ line: 2, selector: '.note' }]);
   });
 
+  const violationsOf = (selector: string) =>
+    findWrapViolations(`${selector} { overflow-wrap: anywhere; }`, 'src/a.css').map(({ reason }) => ({ reason }));
+
+  it.each(['||', '>', '+', '~'])('reads the combinator %j the same with and without spaces', (combinator) => {
+    const spaced = violationsOf(`a ${combinator} td`);
+    expect(spaced).toHaveLength(1);
+    expect(spaced[0]?.reason).toContain('table cell');
+    for (const selector of [`a${combinator}td`, `a${combinator} td`, `a ${combinator}td`, `a\n${combinator}\ntd`]) {
+      expect(violationsOf(selector)).toEqual(spaced);
+    }
+    for (const selector of [`td${combinator}a`, `td ${combinator} a`, `h1${combinator}*|a`]) {
+      expect(violationsOf(selector)).toEqual([]);
+    }
+  });
+
+  it('reads a heading after a column combinator', () => {
+    expect(violationsOf('a||h2')[0]?.reason).toContain('heading');
+    expect(violationsOf('a||svg|h2')[0]?.reason).toContain('heading');
+    expect(violationsOf(String.raw`\61||t\64`)[0]?.reason).toContain('table cell');
+  });
+
+  it('does not read a pipe inside brackets, quotes or an escape as a combinator', () => {
+    expect(violationsOf('a[lang|=tr]')).toEqual([]);
+    expect(violationsOf('a[title="x||y"]')).toEqual([]);
+    expect(violationsOf("a[title='x || td']")).toEqual([]);
+    expect(violationsOf('a[*|href]')).toEqual([]);
+    expect(violationsOf('a:not([lang|=tr], [data-x="||"])')).toEqual([]);
+    expect(violationsOf('td[lang|=tr]')[0]?.reason).toContain('table cell');
+    expect(violationsOf('td[data-x="a||b"]')[0]?.reason).toContain('table cell');
+    expect(violationsOf('[data-x="||"] td')[0]?.reason).toContain('table cell');
+    expect(violationsOf(String.raw`a\|\|td`)[0]?.reason).toContain('only allowed on a long link');
+  });
+
+  it('keeps the namespace separator apart from the column combinator', () => {
+    expect(violationsOf('td||svg|a')).toEqual([]);
+    expect(violationsOf('td||*|a')).toEqual([]);
+    expect(violationsOf('td |a')).toEqual([]);
+    expect(violationsOf('a||a|td')[0]?.reason).toContain('table cell');
+    expect(violationsOf('a||*|td')[0]?.reason).toContain('table cell');
+  });
+
+  it('reads a column combinator in a nested rule', () => {
+    const nested = findWrapViolations('a { &||td { overflow-wrap: anywhere; } }', 'src/a.css');
+    expect(nested).toHaveLength(1);
+    expect(nested[0]?.reason).toContain('table cell');
+    expect(findWrapViolations('td { &||a { overflow-wrap: anywhere; } }', 'src/a.css')).toEqual([]);
+  });
+
   it('catches inline styles in TypeScript', () => {
     const tsx = "const s = { overflowWrap: 'anywhere' };";
     const violations = findWrapViolations(tsx, 'src/shell/A.tsx');

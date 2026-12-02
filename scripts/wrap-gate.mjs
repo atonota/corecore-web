@@ -192,10 +192,11 @@ function maskCommentsAndUrls(text, lineComments) {
 }
 
 /**
- * Splits at the characters `isSeparator` accepts, but only outside brackets, parentheses and quotes.
+ * Splits at the separators `separatorLength` finds, but only outside brackets, parentheses and quotes.
+ * `separatorLength(text, index)` returns the length of the separator at the index, or 0.
  * So `:is(td, th) a` stays one selector and keeps `td, th` together (AJA-3630).
  */
-function splitTopLevel(text, isSeparator) {
+function splitTopLevel(text, separatorLength) {
   const parts = [];
   let depth = 0;
   let start = 0;
@@ -211,9 +212,12 @@ function splitTopLevel(text, isSeparator) {
     }
     if (ch === '(' || ch === '[') depth += 1;
     else if ((ch === ')' || ch === ']') && depth > 0) depth -= 1;
-    else if (depth === 0 && isSeparator(ch)) {
+    else if (depth === 0) {
+      const length = separatorLength(text, i);
+      if (length === 0) continue;
       parts.push(text.slice(start, i));
-      start = i + 1;
+      start = i + length;
+      i = start - 1;
     }
   }
   parts.push(text.slice(start));
@@ -221,7 +225,7 @@ function splitTopLevel(text, isSeparator) {
 }
 
 const commaParts = (selector) =>
-  splitTopLevel(selector, (ch) => ch === ',')
+  splitTopLevel(selector, (text, i) => (text[i] === ',' ? 1 : 0))
     .map(normalise)
     .filter(Boolean);
 
@@ -262,12 +266,20 @@ function normalise(selector) {
   return spacing ? normalized.slice(0, -1) : normalized;
 }
 
-/** The last compound selector of a complex selector: `.a > td.b` gives `td.b`. */
+/**
+ * The length of the combinator at the index, or 0. Spaces around a combinator are optional, so each
+ * combinator character separates on its own. `||` is the column combinator; a single `|` is the
+ * namespace separator and stays inside the compound selector.
+ */
+function combinatorLength(text, i) {
+  const ch = text[i];
+  if (CSS_WHITESPACE.test(ch) || ch === '>' || ch === '+' || ch === '~') return 1;
+  return ch === '|' && text[i + 1] === '|' ? 2 : 0;
+}
+
+/** The last compound selector of a complex selector: `.a > td.b` and `.a||td.b` give `td.b`. */
 function subject(selector) {
-  const parts = splitTopLevel(
-    selector,
-    (ch) => CSS_WHITESPACE.test(ch) || ch === '>' || ch === '+' || ch === '~',
-  ).filter(Boolean);
+  const parts = splitTopLevel(selector, combinatorLength).filter(Boolean);
   return parts[parts.length - 1] ?? '';
 }
 
