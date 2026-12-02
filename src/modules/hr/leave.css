@@ -1,0 +1,109 @@
+.leave-new {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--hit-target, var(--btn-h-md));
+  padding-inline: var(--module-padding);
+  font-size: var(--module-font);
+  border-radius: var(--radius);
+  text-decoration: none;
+  background: var(--primary-bg, var(--color-primary));
+  color: var(--primary-text);
+}
+
+.leave-new:hover,
+.leave-new:active {
+  background: var(--primary-bg-hover, var(--color-primary-hover));
+  color: var(--primary-text-hover);
+}
+
+.leave-tabs {
+  min-inline-size: 0;
+}
+
+.leave-tabs .ant-tabs-tab {
+  min-block-size: var(--hit-target, var(--btn-h-md));
+  min-inline-size: var(--hit-target, var(--btn-h-md));
+  justify-content: center;
+}
+
+.leave-tabs .ant-tabs-tab-btn,
+.leave-tabs .ant-tabs-nav-more {
+  font-size: var(--module-font);
+}
+
+/* The enlarged pointer target remains on the parent. The tab wins hits inside it. */
+.leave-tabs .ant-tabs-tab-btn {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+}
+
+.leave-tabs .ant-tabs-tab-active .ant-tabs-tab-btn {
+  font-weight: var(--font-weight-lg);
+}
+
+.leave-tabs .ant-tabs-tab-btn:focus-visible {
+  outline: none;
+}
+
+html[data-focus-mode='keyboard'] .leave-tabs .ant-tabs-tab-btn:focus-visible,
+html[data-focus-mode='keyboard'] .leave-new:focus-visible {
+  box-shadow: inset 0 calc(-1 * var(--focus-indicator-size)) 0 var(--focus-indicator-color);
+}
+
+@media (forced-colors: active) {
+  html[data-focus-mode='keyboard'] .leave-tabs .ant-tabs-tab-btn:focus-visible,
+  html[data-focus-mode='keyboard'] .leave-new:focus-visible {
+    outline: 2px solid CanvasText;
+  }
+}
+
+.leave-tools {
+  align-items: start;
+}
+
+.leave-table.collection {
+  --collection-row: var(--collection-row-lg);
+
+  min-inline-size: 0;
+  padding: 0;
+  font-size: var(--module-font);
+}
+
+.leave-table .collection-table :is(th, td) {
+  min-inline-size: max-content;
+  padding-block: var(--collection-gap);
+}
+
+.leave-table .collection-table :is(th, td):nth-child(2) {
+  min-inline-size: var(--collection-column);
+}
+
+.leave-table .collection-table :is(th, td):nth-child(3) {
+  min-inline-size: var(--collection-number);
+}
+
+.leave-table .collection-table :is(th, td):last-child {
+  min-inline-size: var(--collection-column);
+}
+
+.leave-table .collection-table :is(th, time, .atonota-tag) {
+  white-space: nowrap;
+}
+
+.leave-person {
+  display: grid;
+  justify-items: start;
+  gap: var(--collection-gap);
+}
+
+.leave-person > span {
+  color: var(--module-muted);
+}
+
+.leave-table .collection-scroll {
+  --collection-focus: var(--focus-indicator-color);
+}

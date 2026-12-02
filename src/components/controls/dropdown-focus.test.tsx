@@ -8,6 +8,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ThemeModeProvider } from '@/app';
+import { LanguageProvider } from '@/app/locale';
 
 import { Dropdown } from '.';
 import type { DropdownItem } from '.';
@@ -45,9 +46,11 @@ function flushFrames() {
 
 function open(style: 'classic' | 'searchable') {
   render(
-    <ThemeModeProvider initialChoice="light">
-      <Dropdown label="Menü" style={style} items={items} onSelect={() => undefined} />
-    </ThemeModeProvider>,
+    <LanguageProvider initialLanguage="tr">
+      <ThemeModeProvider initialChoice="light">
+        <Dropdown label="Menü" style={style} items={items} onSelect={() => undefined} />
+      </ThemeModeProvider>
+    </LanguageProvider>,
   );
   fireEvent.click(screen.getByRole('button', { name: 'Menü' }));
 }

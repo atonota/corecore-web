@@ -1,12 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import {
-  SAMPLE_CSRF_TOKEN,
-  SAMPLE_KEYCLOAK_URL,
-  SAMPLE_USER,
-  sampleBootstrap,
-} from '@/mocks/fixtures';
+import { SAMPLE_CSRF_TOKEN, SAMPLE_IDP_URL, SAMPLE_USER, sampleBootstrap } from '@/mocks/fixtures';
 import { mockState, resetMockState } from '@/mocks/handlers';
 import { mockServer } from '@/mocks/node';
 
@@ -17,7 +12,7 @@ import { ApiError } from './errors';
 
 const SITE = 'https://kiraci.example.test';
 
-/** Başlığı ve ilk parçayı gönderir, gövdeyi hiç bitirmez. */
+/** Sends the headers and the first chunk, and never finishes the body. */
 function partialBody(): ReadableStream<Uint8Array> {
   return new ReadableStream({
     start(controller) {
@@ -31,8 +26,8 @@ const config: ApiConfig = {
   credentials: 'same-origin',
   timeoutMs: 1_000,
   modelTimeoutMs: 2_000,
-  keycloakUrl: SAMPLE_KEYCLOAK_URL,
-  keycloakRealm: 'platform',
+  idpUrl: SAMPLE_IDP_URL,
+  idpRealm: 'platform',
   aiRoute: 'ornek-rota',
   csrfMetaName: 'csrf-token',
 };
@@ -351,7 +346,7 @@ describe('API istemcisi', () => {
   });
 
   it('zaman aşımını timeout türüne çevirir', async () => {
-    // MSW soketi iptalde Node içinde ayrı bir hata atar. Bu yüzden ağı fetch taklidiyle kurarız.
+    // On abort, the MSW socket throws a separate error inside Node, so we set up the network with a fetch mock.
     const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(
       (input) =>
         new Promise<Response>((_resolve, reject) => {
@@ -379,7 +374,7 @@ describe('API istemcisi', () => {
   });
 });
 
-describe('kayıt uçları (frappeDocument)', () => {
+describe('kayıt uçları (requestDocument)', () => {
   const RECORD_PATH = `/api/resource/${encodeURIComponent('Örnek Kayıt')}/ORNEK-0001`;
 
   it('site kökünü, çerez ayarını ve CSRF deposundaki güncel belirteci kullanır', async () => {
@@ -395,10 +390,10 @@ describe('kayıt uçları (frappeDocument)', () => {
       }),
     );
     const { api, csrf } = setup();
-    // Belirteç sonradan yenilenir. İstek eski değeri değil depodaki güncel değeri taşır.
+    // The token is refreshed later. The request carries the current value in the store, not the old one.
     csrf.set('yenilenmis-belirtec');
 
-    const result = await api.frappeDocument({
+    const result = await api.requestDocument({
       method: 'PUT',
       path: RECORD_PATH,
       body: { title: 'Yeni başlık' },
@@ -430,7 +425,7 @@ describe('kayıt uçları (frappeDocument)', () => {
     );
     const { api } = setup();
 
-    const result = await api.frappeDocument({
+    const result = await api.requestDocument({
       method: 'GET',
       path: '/api/method/platform_core.api.meta.get_doctype',
       query: { doctype: 'Örnek Kayıt' },
@@ -445,8 +440,8 @@ describe('kayıt uçları (frappeDocument)', () => {
     mockState.signedIn = false;
     const { api, onSessionExpired } = setup();
 
-    const first = await api.frappeDocument({ method: 'GET', path: RECORD_PATH });
-    const second = await api.frappeDocument({ method: 'GET', path: RECORD_PATH });
+    const first = await api.requestDocument({ method: 'GET', path: RECORD_PATH });
+    const second = await api.requestDocument({ method: 'GET', path: RECORD_PATH });
 
     expect(first.ok).toBe(false);
     if (first.ok) throw new Error('beklenmeyen başarı');
@@ -459,17 +454,17 @@ describe('kayıt uçları (frappeDocument)', () => {
 
   it('sahte sunucu tanımadığı kayıt türüne yetki reddi verir; okuma ve kaydetme sahte veriyle çalışır', async () => {
     const { api } = setup();
-    const denied = await api.frappeDocument({
+    const denied = await api.requestDocument({
       method: 'GET',
       path: '/api/resource/Teklif/TEK-0003',
     });
     expect(denied.ok ? 'ok' : denied.error.kind).toBe('forbidden');
 
-    const read = await api.frappeDocument({ method: 'GET', path: RECORD_PATH });
+    const read = await api.requestDocument({ method: 'GET', path: RECORD_PATH });
     if (!read.ok) throw new Error('okuma başarısız');
     const record = (read.body as { data: { title: string; modified: string } }).data;
     expect(record.title).toBe('Örnek veri 1');
-    const saved = await api.frappeDocument({
+    const saved = await api.requestDocument({
       method: 'PUT',
       path: RECORD_PATH,
       body: { title: 'Yeni', modified: record.modified },
@@ -480,7 +475,7 @@ describe('kayıt uçları (frappeDocument)', () => {
   it('başarılı yanıt JSON değilse geçersiz yanıt hatası verir', async () => {
     mockServer.use(http.get(`${SITE}${RECORD_PATH}`, () => HttpResponse.text('<html></html>')));
     const { api } = setup();
-    await expect(api.frappeDocument({ method: 'GET', path: RECORD_PATH })).rejects.toMatchObject({
+    await expect(api.requestDocument({ method: 'GET', path: RECORD_PATH })).rejects.toMatchObject({
       kind: 'invalid_response',
     });
   });
@@ -491,7 +486,7 @@ describe('kayıt uçları (frappeDocument)', () => {
     '/files/rapor.pdf',
     '/api/resource/../method/x',
     '/api/resource/User/x?baska=1',
-    // Tarayıcının adres ayrıştırıcısı kodlanmış noktaları `..` gibi çözer (inceleme 3, K1).
+    // The browser's URL parser decodes encoded dots as `..` (review 3, K1).
     '/api/resource/%2e%2e/%2e%2e/files/x',
     '/api/resource/%2E%2E/%2E%2E/files/x',
     '/api/resource/.%2e/.%2e/files/x',
@@ -501,7 +496,7 @@ describe('kayıt uçları (frappeDocument)', () => {
     const seen: string[] = [];
     mockServer.events.on('request:start', ({ request }) => seen.push(request.url));
     const { api } = setup();
-    await expect(api.frappeDocument({ method: 'GET', path })).rejects.toMatchObject({
+    await expect(api.requestDocument({ method: 'GET', path })).rejects.toMatchObject({
       kind: 'invalid_request',
       code: 'path',
     });
@@ -513,6 +508,6 @@ describe('kayıt uçları (frappeDocument)', () => {
     const path = `/api/resource/User/${encodeURIComponent('örnek.kişi%')}`;
     mockServer.use(http.get(`${SITE}${path}`, () => HttpResponse.json({ data: { name: 'x' } })));
     const { api } = setup();
-    await expect(api.frappeDocument({ method: 'GET', path })).resolves.toMatchObject({ ok: true });
+    await expect(api.requestDocument({ method: 'GET', path })).resolves.toMatchObject({ ok: true });
   });
 });

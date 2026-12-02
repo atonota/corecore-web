@@ -1,19 +1,19 @@
-// G-62 ve G-98 sahte uçları: rol listesi, izin satırları, kullanıcı izinleri, erişim kuralları ve
-// Permission Log. Biçim `contracts/openapi/platform_core-access.openapi.yaml` dosyasındandır.
-// Veri sayfa her yüklendiğinde baştan kurulur. Kişi adları örnek etiketidir.
+// G-62 and G-98 mock endpoints: role list, permission rows, user permissions, access rules and
+// Permission Log. The shape comes from `contracts/openapi/platform_core-access.openapi.yaml`.
+// The data is rebuilt on every page load. Person names are sample labels.
 import { http, HttpResponse, type JsonBodyType } from 'msw';
 
 type Guard = (request: Request, options: { write: boolean }) => Response | undefined;
 interface Helpers {
   guard: Guard;
   message: (body: JsonBodyType) => Response;
-  frappeError: (status: number, excType: string) => Response;
+  apiError: (status: number, excType: string) => Response;
 }
 
 const RIGHTS = ['read', 'write', 'create', 'delete', 'submit', 'cancel', 'amend'] as const;
 type Row = { role: string; permlevel: number; if_owner: 0 | 1 } & Record<string, number | string>;
 
-/** Sunucunun 403 verdiği roller (`tenant_admin.CLOSED_ROLES`). */
+/** Roles the server answers with 403 (`tenant_admin.CLOSED_ROLES`). */
 const CLOSED_ROLES = new Set([
   'Administrator',
   'System Manager',
@@ -22,6 +22,22 @@ const CLOSED_ROLES = new Set([
   'Guest',
   'Tenant Admin',
 ]);
+
+/** Types the server answers with 403 (`tenant_admin.grantable_type`). */
+const CLOSED_DOCTYPES = new Set(['Reseller Customer Link', 'User', 'DocType']);
+
+/** A type that is not on the server. The server answers with 404 (AJA-3762). */
+const MISSING_DOCTYPES = ['Olmayan Kayıt Türü'];
+
+/**
+ * Types the role permission endpoint answers with 404. A scenario can add a type (AJA-3947).
+ * The 404 check runs before the 403 check. `resetMockState` restores the list.
+ */
+export const adminMockState = { missingDoctypes: new Set(MISSING_DOCTYPES) };
+
+export function resetAdminMockState(): void {
+  adminMockState.missingDoctypes = new Set(MISSING_DOCTYPES);
+}
 
 function row(role: string, permlevel: number, rights: string[]): Row {
   return {
@@ -64,7 +80,7 @@ function initialState() {
   };
 }
 
-export function adminHandlers({ guard, message, frappeError }: Helpers) {
+export function adminHandlers({ guard, message, apiError }: Helpers) {
   const state = initialState();
   const nextName = (prefix: string) => `${prefix}-${String(++state.counter).padStart(5, '0')}`;
   const page = (rows: Record<string, unknown>[]) =>
@@ -87,7 +103,11 @@ export function adminHandlers({ guard, message, frappeError }: Helpers) {
       const denied = guard(request, { write: false });
       if (denied) return denied;
       const doctype = new URL(request.url).searchParams.get('doctype') ?? '';
-      if (!doctype) return frappeError(417, 'ValidationError');
+      if (!doctype) return apiError(417, 'ValidationError');
+      if (adminMockState.missingDoctypes.has(doctype)) return apiError(404, 'DoesNotExistError');
+      // The server closes some types to the tenant admin (`tenant_admin.grantable_type`).
+      if (CLOSED_DOCTYPES.has(doctype) || doctype.startsWith('PLT '))
+        return apiError(403, 'PermissionError');
       const rows = state.permissions.get(doctype) ?? [];
       return message({ doctype, stored: state.permissions.has(doctype), rows });
     }),
@@ -102,9 +122,9 @@ export function adminHandlers({ guard, message, frappeError }: Helpers) {
         permissions?: Record<string, boolean>;
       } | null;
       if (!body?.doctype || !body.role || !body.permissions)
-        return frappeError(417, 'ValidationError');
+        return apiError(417, 'ValidationError');
       if (CLOSED_ROLES.has(body.role)) {
-        return frappeError(403, 'PermissionError');
+        return apiError(403, 'PermissionError');
       }
       const level = body.permlevel ?? 0;
       const rows = state.permissions.get(body.doctype) ?? [];
@@ -153,8 +173,14 @@ export function adminHandlers({ guard, message, frappeError }: Helpers) {
       if (denied) return denied;
       const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
       if (!body?.['user'] || !body['allow'] || !body['for_value']) {
-        return frappeError(417, 'MandatoryError');
+        return apiError(417, 'MandatoryError');
       }
+      // Frappe refuses a second copy of the same permission (`DuplicateEntryError`, 409).
+      const same = (item: Record<string, unknown>) =>
+        ['user', 'allow', 'for_value', 'applicable_for'].every(
+          (key) => (item[key] ?? '') === (body[key] ?? ''),
+        );
+      if (state.userPermissions.some(same)) return apiError(409, 'DuplicateEntryError');
       const record = { ...body, name: nextName('UP') };
       state.userPermissions.unshift(record);
       return HttpResponse.json({ data: record as JsonBodyType });
@@ -163,7 +189,7 @@ export function adminHandlers({ guard, message, frappeError }: Helpers) {
       const denied = guard(request, { write: true });
       if (denied) return denied;
       const index = state.userPermissions.findIndex((item) => item['name'] === params['name']);
-      if (index < 0) return frappeError(404, 'DoesNotExistError');
+      if (index < 0) return apiError(404, 'DoesNotExistError');
       state.userPermissions.splice(index, 1);
       return HttpResponse.json({ data: 'ok' });
     }),
@@ -177,7 +203,7 @@ export function adminHandlers({ guard, message, frappeError }: Helpers) {
       if (denied) return denied;
       const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
       if (!body?.['title'] || !body['document_type'] || !body['role'] || !body['scope']) {
-        return frappeError(417, 'MandatoryError');
+        return apiError(417, 'MandatoryError');
       }
       const record = { ...body, name: nextName('AR') };
       state.accessRules.unshift(record);
