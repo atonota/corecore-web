@@ -218,7 +218,17 @@ it('profilde kayıtlı Türkçeyi seçince ekran yeni kayıt isteği olmadan Tü
   const bootstrap = {
     ...sampleBootstrap,
     user: { ...sampleBootstrap.user, language: 'tr' },
-    locale: { language_tag: 'en-GB' },
+    locale: {
+      language: 'en',
+      language_tag: 'en-GB',
+      time_zone: sampleBootstrap.formatting.time_zone,
+      transaction_currency: sampleBootstrap.formatting.currency,
+      region: null,
+      billing_country: null,
+      measurement_system: 'metric' as const,
+      selected_market: null,
+      open_markets: [],
+    },
   };
   vi.spyOn(platform.api, 'getBootstrap').mockResolvedValue(bootstrap);
   const save = vi.spyOn(platform.api, 'requestDocument');
