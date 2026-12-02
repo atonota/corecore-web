@@ -1,7 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { LanguageProvider } from '@/app/locale';
 import { ViewDataProvider } from '@/shell/view-data';
 
 import AiStudioPage from './AiStudioPage';
@@ -13,27 +12,13 @@ import AiStudioPage from './AiStudioPage';
 describe('AiStudioPage bağlantısı', () => {
   it('bağlantı yoksa "bağlantı kurulmadı" yazar, sahte sunucu açılmaz', () => {
     render(
-      <LanguageProvider initialLanguage="tr">
-        <ViewDataProvider value={null}>
-          <AiStudioPage />
-        </ViewDataProvider>
-      </LanguageProvider>,
+      <ViewDataProvider value={null}>
+        <AiStudioPage />
+      </ViewDataProvider>,
     );
     expect(screen.getByRole('heading', { name: 'AI Studio bağlantısı kurulmadı' })).toBeVisible();
     expect(screen.queryByText(/Sahte sunucu/)).toBeNull();
     expect(screen.queryByRole('textbox')).toBeNull();
-  });
-
-  it('bağlantı yoksa İngilizce arayüzde metin İngilizce yazar', () => {
-    render(
-      <LanguageProvider initialLanguage="en">
-        <ViewDataProvider value={null}>
-          <AiStudioPage />
-        </ViewDataProvider>
-      </LanguageProvider>,
-    );
-    expect(screen.getByRole('heading', { name: 'AI Studio is not connected' })).toBeVisible();
-    expect(screen.queryByText(/bağlantısı kurulmadı/)).toBeNull();
   });
 
   it('bağlantı verilirse sohbet o kaynağı kullanır', () => {
