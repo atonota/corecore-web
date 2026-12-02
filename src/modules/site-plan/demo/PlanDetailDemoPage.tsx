@@ -4,22 +4,25 @@
  */
 import { useState } from 'react';
 
+import { useCopy } from '../../messages';
 import { PlanComparison, PlanDetail } from '../PlanDetail';
 import { LONG_ERROR, TEST_PLANS } from '../plan-fixture';
 
 export default function PlanDetailDemoPage() {
+  const copy = useCopy();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [errorPlan] = TEST_PLANS;
   return (
     // The shell's page contract: `.shell-body` scrolls in the wide layout.
     <div className="shell-page">
       <div className="shell-body module-stack plan-demo">
-        <h1>Plan ayrıntısı denemesi</h1>
+        <h1>{copy.planDemoTitle}</h1>
         <div id="plan-slot">
           <PlanComparison plans={TEST_PLANS} selectedId={selectedId} onSelect={setSelectedId} />
         </div>
         <p>
-          Seçilen kimlik: <output data-testid="selected-plan-id">{selectedId ?? ''}</output>
+          {copy.planDemoSelectedId}{' '}
+          <output data-testid="selected-plan-id">{selectedId ?? ''}</output>
         </p>
         {errorPlan && (
           <div id="plan-error-slot">
