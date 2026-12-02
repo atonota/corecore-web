@@ -73,24 +73,33 @@ export function PlanPrice({ planName, unit, result }: PlanPriceProps) {
   // The server can send a currency code that is not valid, for example an empty one.
   // Intl then throws a RangeError. The card must still open, so the amount is written
   // without a currency sign. The digits stay the server's digits.
+  // Intl keeps a limited count of fraction digits (20 in older engines). Digits past that limit
+  // would be rounded or cut. So Intl formats only the whole part, the sign and the currency.
+  // The fraction digits are written as the server sent them, at any length.
   const money = (amount: Money) => {
-    const value = amount.value as unknown as number;
-    const sent = Math.min(amount.value.split('.')[1]?.length ?? 0, 20);
+    const plain = /^(-?\d+)(?:\.(\d+))?$/.exec(amount.value);
+    const whole = (plain?.[1] ?? amount.value) as unknown as number;
+    const sent = plain?.[2] ?? '';
+    // Text that is not plain decimal text is left to Intl as before.
+    const write = (options: Intl.NumberFormatOptions, usual: number) => {
+      if (!plain) return new Intl.NumberFormat(format.intl, options).format(whole);
+      const digits = Math.max(usual, sent.length);
+      const parts = new Intl.NumberFormat(format.intl, {
+        ...options,
+        minimumFractionDigits: digits > 0 ? 1 : 0,
+        maximumFractionDigits: digits > 0 ? 1 : 0,
+      }).formatToParts(whole);
+      return parts
+        .map((part) => (part.type === 'fraction' ? sent.padEnd(digits, '0') : part.value))
+        .join('');
+    };
     try {
       const options = { style: 'currency', currency: amount.currency } as const;
       const usual =
         new Intl.NumberFormat(format.intl, options).resolvedOptions().minimumFractionDigits ?? 0;
-      const digits = Math.max(usual, sent);
-      return new Intl.NumberFormat(format.intl, {
-        ...options,
-        minimumFractionDigits: digits,
-        maximumFractionDigits: digits,
-      }).format(value);
+      return write(options, usual);
     } catch {
-      return new Intl.NumberFormat(format.intl, {
-        minimumFractionDigits: sent,
-        maximumFractionDigits: sent,
-      }).format(value);
+      return write({}, 0);
     }
   };
 
