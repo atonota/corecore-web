@@ -936,7 +936,7 @@ export const handlers = [
     const denied = guard(request, { write: true });
     if (denied) return denied;
     if (params['name'] !== sampleBootstrap.user.name || mockState.languageSaveRejected) {
-      return frappeError(403, 'PermissionError');
+      return HttpResponse.json({ errors: [{ type: 'PermissionError' }] }, { status: 403 });
     }
     const body = (await request.json().catch(() => null)) as { language?: unknown } | null;
     if (
@@ -945,7 +945,7 @@ export const handlers = [
       Object.keys(body).length !== 1 ||
       !sampleBootstrap.languages.some(({ code }) => code === body.language)
     ) {
-      return frappeError(417, 'ValidationError');
+      return HttpResponse.json({ errors: [{ type: 'ValidationError' }] }, { status: 417 });
     }
     mockState.userLanguage = body.language;
     try {

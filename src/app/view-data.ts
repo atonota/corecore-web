@@ -202,12 +202,12 @@ export async function loadShellAccount(
  * Sunucu reddederse ortak hata fırlatılır. Ekran eski dilde kalır.
  */
 export async function saveUserLanguage(
-  api: Pick<ApiClient, 'frappeDocument'>,
+  api: Pick<ApiClient, 'requestDocument'>,
   user: string,
   code: string,
   signal: AbortSignal,
 ): Promise<void> {
-  const response = await api.frappeDocument({
+  const response = await api.requestDocument({
     method: 'PUT',
     path: `/api/v2/document/User/${encodeURIComponent(user)}`,
     body: { language: code },
@@ -246,7 +246,11 @@ export async function loadUserLocale(
       const locale = readBootLocale((bootstrap as { locale?: unknown }).locale);
       return {
         language: locale.language_tag ?? bootstrap.user.language,
-        languageCodes: bootstrap.languages?.map(({ code }) => code) ?? [],
+        languageCodes: Array.isArray(bootstrap.languages)
+          ? bootstrap.languages.flatMap((entry) =>
+              typeof entry?.code === 'string' ? [entry.code] : [],
+            )
+          : [],
         time_zone: locale.time_zone ?? bootstrap.formatting.time_zone,
         currency: locale.transaction_currency ?? bootstrap.formatting.currency,
         ...(locale.region ? { region: locale.region } : {}),

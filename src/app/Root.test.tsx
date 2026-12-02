@@ -119,7 +119,7 @@ it('geç gelen açılış yanıtı gelene kadar profil seçimini bekletir', asyn
     respond = resolve;
   });
   vi.spyOn(platform.api, 'getBootstrap').mockReturnValue(bootstrap);
-  const save = vi.spyOn(platform.api, 'frappeDocument');
+  const save = vi.spyOn(platform.api, 'requestDocument');
   render(<Root session={platform} engines={false} />);
 
   const select = await screen.findByRole('combobox', { name: 'Language' });
@@ -165,7 +165,7 @@ it('dil listesi sitenin açmadığı Almancayı göstermez', async () => {
 });
 
 it('örnek sunucu sitede açık olmayan dilin kaydını reddeder', async () => {
-  const response = await session().api.frappeDocument({
+  const response = await session().api.requestDocument({
     method: 'PUT',
     path: `/api/v2/document/User/${encodeURIComponent(sampleBootstrap.user.name)}`,
     body: { language: 'de-DE' },

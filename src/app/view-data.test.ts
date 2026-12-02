@@ -272,13 +272,13 @@ describe('bayi hesabını tanıma (AJA-945, G-169, G-170)', () => {
 
 describe('saveUserLanguage: dil seçimi profile yazılır (AJA-1772)', () => {
   it('seçilen dil kullanıcı kaydına hedef durum olarak yazılır', async () => {
-    const frappeDocument = vi
+    const requestDocument = vi
       .fn()
       .mockResolvedValue({ ok: true, status: 200, etag: undefined, body: { data: {} } });
     const signal = new AbortController().signal;
-    await saveUserLanguage({ frappeDocument }, 'kisi@example.test', 'de-DE', signal);
-    expect(frappeDocument).toHaveBeenCalledTimes(1);
-    expect(frappeDocument).toHaveBeenCalledWith({
+    await saveUserLanguage({ requestDocument }, 'kisi@example.test', 'de-DE', signal);
+    expect(requestDocument).toHaveBeenCalledTimes(1);
+    expect(requestDocument).toHaveBeenCalledWith({
       method: 'PUT',
       path: '/api/v2/document/User/kisi%40example.test',
       body: { language: 'de-DE' },
@@ -288,10 +288,10 @@ describe('saveUserLanguage: dil seçimi profile yazılır (AJA-1772)', () => {
 
   it('sunucu reddederse hata iletilir', async () => {
     const error = new ApiError({ kind: 'forbidden', status: 403 });
-    const frappeDocument = vi.fn().mockResolvedValue({ ok: false, error, body: undefined });
+    const requestDocument = vi.fn().mockResolvedValue({ ok: false, error, body: undefined });
     await expect(
       saveUserLanguage(
-        { frappeDocument },
+        { requestDocument },
         'kisi@example.test',
         'de-DE',
         new AbortController().signal,
