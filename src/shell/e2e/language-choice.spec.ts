@@ -31,7 +31,7 @@ async function languageSelect(page: Page) {
 
 /** Opens the list by its visible box. The selected text sits over the search input. */
 async function openList(page: Page) {
-  await languageSelect(page);
+  await expect(await languageSelect(page)).toBeEnabled();
   await page.locator('.shell-lang .ant-select-selector').click();
 }
 
@@ -80,9 +80,9 @@ test.describe('dil seçimi (AJA-1772)', () => {
     const address = page.url();
     await markPage(page);
 
-    await choose(page, 'Deutsch');
+    await choose(page, 'English (UK)');
 
-    await expect(page.locator('html')).toHaveAttribute('lang', 'de-DE');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en-GB');
     expect(page.url()).toBe(address);
     expect(await pageMark(page)).toBe(1);
     await closeMenu(page);
@@ -90,9 +90,9 @@ test.describe('dil seçimi (AJA-1772)', () => {
 
     // The choice is in the profile. A reopened page comes up in the same language.
     await page.reload();
-    await expect(page.locator('html')).toHaveAttribute('lang', 'de-DE');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en-GB');
     await expect(await languageSelect(page)).toBeVisible();
-    await expect(page.locator('.shell-foot .ant-select-selection-item')).toHaveText('Deutsch');
+    await expect(page.locator('.shell-foot .ant-select-selection-item')).toHaveText('English (UK)');
   });
 
   test('profil kaydı reddedilirse eski dil ve neden görünür, form korunur', async ({ page }) => {
@@ -105,7 +105,7 @@ test.describe('dil seçimi (AJA-1772)', () => {
     await fillPage(page);
     await markPage(page);
 
-    await choose(page, 'Deutsch');
+    await choose(page, 'English (UK)');
 
     await expect(page.getByRole('alert').filter({ hasText: 'Dil değişmedi.' })).toContainText(
       'Bu işlem için izniniz yok.',
@@ -138,9 +138,10 @@ test.describe('dil listesi telefonda', () => {
   test('liste markalıdır, yerel select yoktur ve sayfa yatay taşmaz', async ({ page }) => {
     await page.goto(DEMO);
     await openList(page);
-    for (const name of ['English (UK)', 'Türkçe', 'Deutsch']) {
+    for (const name of ['English (UK)', 'Türkçe']) {
       await expect(page.locator('.ant-select-item-option', { hasText: name })).toBeVisible();
     }
+    await expect(page.locator('.ant-select-item-option', { hasText: 'Deutsch' })).toHaveCount(0);
     expect(await page.locator('select').count()).toBe(0);
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

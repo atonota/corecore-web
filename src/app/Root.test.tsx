@@ -112,31 +112,64 @@ describe('Root: giriş ekranı tema içinde çizilir', () => {
   });
 });
 
-it('geç gelen açılış yanıtı biçimi uygular ve profile kaydedilen dili korur', async () => {
+it('geç gelen açılış yanıtı gelene kadar profil seçimini bekletir', async () => {
   const platform = session();
   let respond!: (value: typeof sampleBootstrap) => void;
   const bootstrap = new Promise<typeof sampleBootstrap>((resolve) => {
     respond = resolve;
   });
-  const load = vi.spyOn(platform.api, 'getBootstrap').mockReturnValue(bootstrap);
+  vi.spyOn(platform.api, 'getBootstrap').mockReturnValue(bootstrap);
+  const save = vi.spyOn(platform.api, 'frappeDocument');
   render(<Root session={platform} engines={false} />);
 
-  fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Language' }));
-  fireEvent.click(
-    await screen.findByText('Deutsch', { selector: '.ant-select-item-option-content span' }),
-  );
-  await waitFor(() => expect(document.documentElement.lang).toBe('de-DE'));
-  expect(mockState.userLanguage).toBe('de-DE');
-  expect(load).toHaveBeenCalled();
+  const select = await screen.findByRole('combobox', { name: 'Language' });
+  expect(select).toBeDisabled();
+  fireEvent.mouseDown(select);
+  expect(save).not.toHaveBeenCalled();
 
   await act(async () =>
     respond({
       ...sampleBootstrap,
-      user: { ...sampleBootstrap.user, language: 'tr-TR' },
       formatting: { ...sampleBootstrap.formatting, time_zone: 'Europe/Paris', currency: 'EUR' },
     }),
   );
   expect(screen.getByLabelText('Saat dilimi ve para birimi')).toHaveTextContent('Europe/Paris EUR');
-  expect(document.documentElement.lang).toBe('de-DE');
-  expect(mockState.userLanguage).toBe('de-DE');
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Dil' }));
+  fireEvent.click(
+    await screen.findByText('English (UK)', { selector: '.ant-select-item-option-content span' }),
+  );
+  await waitFor(() => expect(document.documentElement.lang).toBe('en-GB'));
+  expect(mockState.userLanguage).toBe('en');
+});
+
+it('Türkçe seçimi profil kaydına sitenin tr kodunu gönderir', async () => {
+  mockState.userLanguage = 'en';
+  render(<Root session={session()} engines={false} />);
+  const select = await screen.findByRole('combobox', { name: 'Language' });
+  await waitFor(() => expect(select).toBeEnabled());
+  fireEvent.mouseDown(select);
+  fireEvent.click(
+    await screen.findByText('Türkçe', { selector: '.ant-select-item-option-content span' }),
+  );
+  await waitFor(() => expect(document.documentElement.lang).toBe('tr-TR'));
+  expect(mockState.userLanguage).toBe('tr');
+});
+
+it('dil listesi sitenin açmadığı Almancayı göstermez', async () => {
+  render(<Root session={session()} engines={false} />);
+  fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Dil' }));
+  const selector = '.ant-select-item-option-content span';
+  expect(await screen.findByText('English (UK)', { selector })).toBeVisible();
+  expect(screen.getByText('Türkçe', { selector })).toBeVisible();
+  expect(screen.queryByText('Deutsch', { selector })).toBeNull();
+});
+
+it('örnek sunucu sitede açık olmayan dilin kaydını reddeder', async () => {
+  const response = await session().api.frappeDocument({
+    method: 'PUT',
+    path: `/api/v2/document/User/${encodeURIComponent(sampleBootstrap.user.name)}`,
+    body: { language: 'de-DE' },
+  });
+  expect(response).toMatchObject({ ok: false, error: { status: 417 } });
+  expect(mockState.userLanguage).toBe(sampleBootstrap.user.language);
 });

@@ -167,6 +167,8 @@ export interface ShellViewData {
   signOut?: () => Promise<void>;
   /** Seçilen dili kullanıcı profiline yazar. Sunucu reddederse hata verir. */
   saveLanguage?: SaveLanguage;
+  /** Codes of enabled Language records on the signed-in site. */
+  languageCodes?: readonly string[];
   /** Environment for module pages. The shell provides it via `ModuleProvider`. */
   modules?: ModuleEnvironment;
   /**

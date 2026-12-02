@@ -1,13 +1,4 @@
-import {
-  lazy,
-  Suspense,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { AuthGate, type PlatformSession } from '@/auth';
 import { isPublicPath } from '@/auth/product/path';
@@ -74,20 +65,25 @@ function UserLanguage({
 }) {
   const setLanguage = useSetLanguage();
   const setFormatting = useSetFormatting();
-  const savedLanguage = useRef<{ session: PlatformSession; user: string }>();
+  const [siteLanguages, setSiteLanguages] = useState<{
+    session: PlatformSession;
+    user: string;
+    codes: readonly string[];
+  }>();
+  const languageCodes =
+    siteLanguages?.session === session && siteLanguages.user === user
+      ? siteLanguages.codes
+      : undefined;
   const saveLanguage = useCallback<SaveLanguage>(
-    async (locale, signal) => {
-      await saveUserLanguage(session.api, user, locale, signal);
-      if (!signal.aborted) savedLanguage.current = { session, user };
-    },
+    (code, signal) => saveUserLanguage(session.api, user, code, signal),
     [session, user],
   );
   useEffect(() => {
     const ctrl = new AbortController();
     void loadUserLocale(session.api, user, ctrl.signal).then((locale) => {
       if (ctrl.signal.aborted || locale === undefined) return;
-      const saved = savedLanguage.current;
-      if (saved?.session !== session || saved.user !== user) setLanguage(locale.language);
+      setLanguage(locale.language);
+      setSiteLanguages({ session, user, codes: locale.languageCodes });
       setFormatting({
         time_zone: locale.time_zone,
         currency: locale.currency,
@@ -99,7 +95,13 @@ function UserLanguage({
   }, [session, user, setLanguage, setFormatting]);
   return (
     children ?? (
-      <SignedIn session={session} user={user} dataMode={dataMode} saveLanguage={saveLanguage} />
+      <SignedIn
+        session={session}
+        user={user}
+        dataMode={dataMode}
+        saveLanguage={saveLanguage}
+        languageCodes={languageCodes}
+      />
     )
   );
 }
@@ -110,11 +112,13 @@ function SignedIn({
   user,
   dataMode,
   saveLanguage,
+  languageCodes,
 }: {
   session: PlatformSession;
   user: string;
   dataMode: ModuleEnvironment['mode'];
   saveLanguage: SaveLanguage;
+  languageCodes: readonly string[] | undefined;
 }) {
   const locale = useLanguage();
   const [fullName, setFullName] = useState<string | undefined>(undefined);
@@ -162,8 +166,9 @@ function SignedIn({
       account: { user, ...(fullName ? { fullName } : {}) },
       signOut: () => session.auth.signOut(),
       saveLanguage,
+      ...(languageCodes ? { languageCodes } : {}),
     }),
-    [base, modules, user, fullName, session, saveLanguage],
+    [base, modules, user, fullName, session, saveLanguage, languageCodes],
   );
   return <AppContent viewData={viewData} />;
 }

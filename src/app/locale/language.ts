@@ -28,7 +28,7 @@ export function resolveLanguage(raw: string | null | undefined): AppLanguage {
 
 /**
  * Dil düğmesinde sunulan diller (AJA-1772). Her dilin adı kendi dilinde yazılır.
- * `tag` tam dil etiketidir. Kullanıcı profiline ve `<html lang>` değerine yazılır (IC-14).
+ * `tag` tam dil etiketidir. `<html lang>` değerine yazılır (IC-14).
  * `language` arayüzün kullandığı metin kataloğudur. Almanca kataloğu henüz yoktur.
  * Çeviri işi katalog ekleyene kadar Almanca seçimde tarih, sayı ve Ant Design metinleri Almanca olur.
  * Uygulamanın kendi metinleri İngilizce katalogdan gelir (IC-16).

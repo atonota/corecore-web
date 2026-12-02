@@ -1529,7 +1529,7 @@
         "properties": {
           "code": {
             "type": "string",
-            "description": "Language code, the name of the Language record, such as tr or en."
+            "description": "Language code, the name of the Language record, such as tr or en. Send this exact code when updating User.language in the profile."
           },
           "name": {
             "type": "string",

@@ -11,7 +11,7 @@ function LocaleProbe() {
 }
 
 function TestLanguageSelect({ save }: { save: SaveLanguage }) {
-  return <LanguageSelect choice={useLanguageChoice(save)} />;
+  return <LanguageSelect choice={useLanguageChoice(save, ['en', 'tr', 'de-DE'])} />;
 }
 
 /** A page with a half-filled form, an open filter and a draft. The language switch sits next to it. */

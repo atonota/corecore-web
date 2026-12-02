@@ -929,7 +929,12 @@ export const handlers = [
       return frappeError(403, 'PermissionError');
     }
     const body = (await request.json().catch(() => null)) as { language?: unknown } | null;
-    if (!body || typeof body.language !== 'string' || Object.keys(body).length !== 1) {
+    if (
+      !body ||
+      typeof body.language !== 'string' ||
+      Object.keys(body).length !== 1 ||
+      !sampleBootstrap.languages.some(({ code }) => code === body.language)
+    ) {
       return frappeError(417, 'ValidationError');
     }
     mockState.userLanguage = body.language;

@@ -2,11 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ApiError, userMessage } from '@/api';
 
-import { UI_LOCALES, type LocaleTag } from './language';
+import { matchLocale, UI_LOCALES, type LocaleTag } from './language';
 import { useApplyLocale, useLanguage, useLocale } from './language-context';
 
 /** Seçilen dili kullanıcı profiline kaydeder. Sunucu reddederse hata verir. */
-export type SaveLanguage = (locale: LocaleTag, signal: AbortSignal) => Promise<void>;
+export type SaveLanguage = (code: string, signal: AbortSignal) => Promise<void>;
 
 /** Dil düğmesinin görünen metinleri. */
 const MESSAGES = {
@@ -32,7 +32,7 @@ export interface LanguageChoice {
   /** Son reddedilen kaydın neden metni. Başarılı kayıttan sonra `undefined` olur. */
   error: string | undefined;
   /** Sunulan diller. Her dilin adı kendi dilindedir. */
-  options: typeof UI_LOCALES;
+  options: ReadonlyArray<(typeof UI_LOCALES)[number]>;
   /** Geçerli dildeki görünen metinler. */
   text: (typeof MESSAGES)[keyof typeof MESSAGES];
   /**
@@ -43,12 +43,11 @@ export interface LanguageChoice {
   choose: (locale: LocaleTag) => void;
 }
 
-function isOffered(value: string): value is LocaleTag {
-  return UI_LOCALES.some((entry) => entry.tag === value);
-}
-
 /** Dil düğmesinin durumu ve işlemleri. `save` seçimi profile yazar. */
-export function useLanguageChoice(save: SaveLanguage): LanguageChoice {
+export function useLanguageChoice(
+  save: SaveLanguage,
+  languageCodes: readonly string[] | undefined,
+): LanguageChoice {
   const locale = useLocale();
   const language = useLanguage();
   const applyLocale = useApplyLocale();
@@ -57,6 +56,9 @@ export function useLanguageChoice(save: SaveLanguage): LanguageChoice {
   const busy = useRef(false);
   const controller = useRef<AbortController | null>(null);
   const text = MESSAGES[language];
+  const options = UI_LOCALES.filter(({ tag }) =>
+    languageCodes?.some((code) => matchLocale(code) === tag),
+  );
 
   useEffect(
     () => () => {
@@ -67,13 +69,15 @@ export function useLanguageChoice(save: SaveLanguage): LanguageChoice {
 
   const choose = useCallback(
     (next: LocaleTag) => {
-      if (!isOffered(next) || busy.current || next === locale) return;
+      if (busy.current || next === locale) return;
+      const code = languageCodes?.find((code) => matchLocale(code) === next);
+      if (code === undefined) return;
       busy.current = true;
       const ctrl = new AbortController();
       controller.current = ctrl;
       setPending(next);
       setFailure(undefined);
-      save(next, ctrl.signal).then(
+      save(code, ctrl.signal).then(
         () => {
           busy.current = false;
           if (ctrl.signal.aborted) return;
@@ -88,7 +92,7 @@ export function useLanguageChoice(save: SaveLanguage): LanguageChoice {
         },
       );
     },
-    [applyLocale, locale, save],
+    [applyLocale, languageCodes, locale, save],
   );
 
   const error =
@@ -96,5 +100,5 @@ export function useLanguageChoice(save: SaveLanguage): LanguageChoice {
       ? undefined
       : text.failed(failure instanceof ApiError ? userMessage(failure, language) : text.unknown);
 
-  return { locale, pending, error, options: UI_LOCALES, text, choose };
+  return { locale, pending, error, options, text, choose };
 }

@@ -1,7 +1,6 @@
 import { createElement, lazy } from 'react';
 
 import type { ApiClient } from '@/api';
-import type { LocaleTag } from './locale';
 import type {
   RecordAddress,
   ShellAccount,
@@ -205,13 +204,13 @@ export async function loadShellAccount(
 export async function saveUserLanguage(
   api: Pick<ApiClient, 'frappeDocument'>,
   user: string,
-  locale: LocaleTag,
+  code: string,
   signal: AbortSignal,
 ): Promise<void> {
   const response = await api.frappeDocument({
     method: 'PUT',
     path: `/api/v2/document/User/${encodeURIComponent(user)}`,
-    body: { language: locale },
+    body: { language: code },
     signal,
   });
   if (!response.ok) throw response.error;
@@ -221,6 +220,7 @@ export async function saveUserLanguage(
 export interface UserLocale {
   /** Raw language. The language context resolves it. */
   language: string;
+  languageCodes: readonly string[];
   time_zone: string;
   currency: string | null;
   /** Region from the `locale` field. Absent on old servers. */
@@ -246,6 +246,7 @@ export async function loadUserLocale(
       const locale = readBootLocale((bootstrap as { locale?: unknown }).locale);
       return {
         language: locale.language_tag ?? bootstrap.user.language,
+        languageCodes: bootstrap.languages?.map(({ code }) => code) ?? [],
         time_zone: locale.time_zone ?? bootstrap.formatting.time_zone,
         currency: locale.transaction_currency ?? bootstrap.formatting.currency,
         ...(locale.region ? { region: locale.region } : {}),

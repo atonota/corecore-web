@@ -1,6 +1,6 @@
 import { useId } from 'react';
 
-import { type LanguageChoice, type LocaleTag } from '@/app/locale';
+import { UI_LOCALES, type LanguageChoice, type LocaleTag } from '@/app/locale';
 import { Select } from '@/components/controls';
 
 interface LanguageSelectProps {
@@ -26,7 +26,12 @@ export function LanguageSelect({ choice }: LanguageSelectProps) {
         id={id}
         value={pending ?? locale}
         onChange={choose}
-        disabled={pending !== undefined}
+        disabled={pending !== undefined || options.length === 0}
+        labelRender={({ label, value }) =>
+          label ?? (
+            <span lang={String(value)}>{UI_LOCALES.find(({ tag }) => tag === value)?.name}</span>
+          )
+        }
         loading={pending !== undefined}
         options={options.map(({ tag, name }) => ({
           value: tag,

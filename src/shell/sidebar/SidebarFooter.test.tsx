@@ -114,7 +114,7 @@ it('kayıt sürerken kenar çubuğu daralırsa dil kaydı tamamlanır', async ()
     finish = resolve;
   });
   const saveLanguage = vi.fn<SaveLanguage>(() => pending);
-  const viewData = { saveLanguage };
+  const viewData = { saveLanguage, languageCodes: ['en', 'tr', 'de-DE'] };
   const footer = (rail: boolean) => (
     <LanguageProvider initialLanguage="tr-TR">
       <ViewDataProvider value={viewData}>
