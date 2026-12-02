@@ -141,7 +141,9 @@ if (isMain) {
   if (hits.length === 0) {
     console.log('Turkish comment gate: no new Turkish comment.');
   } else {
-    console.error(`Turkish comment gate: ${hits.length} new Turkish comment(s). Write them in English.`);
+    console.error(
+      `Turkish comment gate: ${hits.length} new Turkish comment(s). Write them in English.`,
+    );
     console.error('A comment may keep Turkish text only with a note: lang-ok: <reason>.');
     for (const hit of hits) console.error(`${hit.file}:${hit.line}  ${hit.text.split('\n')[0]}`);
     process.exit(1);
