@@ -187,7 +187,6 @@ test.describe('tablette asistan paneli içeriği ezmez (AJA-4341)', () => {
     await settle(page);
     const result = await trigger.evaluate(async (button) => {
       const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
-      const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
       const sliding = (el: Element) =>
         el
           .getAnimations()
@@ -197,14 +196,29 @@ test.describe('tablette asistan paneli içeriği ezmez (AJA-4341)', () => {
               a.transitionProperty === 'translate' &&
               a.playState === 'running',
           );
-      (button as HTMLButtonElement).click();
-      await frame();
-      await frame();
       const panel = document.getElementById('shell-assist');
       if (!panel) return null;
+      // Wait for the opening slide itself, not for a fixed number of frames. A slow CI browser
+      // may start the slide late, so fixed frames can miss it (AJA-5235, WebKit in CI).
+      const started = new Promise<void>((resolve) => {
+        const onRun = (e: TransitionEvent) => {
+          if (e.target !== panel || e.propertyName !== 'translate') return;
+          panel.removeEventListener('transitionrun', onRun);
+          resolve();
+        };
+        panel.addEventListener('transitionrun', onRun);
+      });
+      (button as HTMLButtonElement).click();
+      await started;
+      // Close as soon as the slide has really moved, while it still runs.
+      let opening = sliding(panel)[0];
+      for (let i = 0; i < 120 && opening && !(Number(opening.currentTime ?? 0) > 0); i += 1) {
+        await frame();
+        opening = sliding(panel)[0];
+      }
       const openingRunning = sliding(panel).length;
-      await wait(60);
-      (document.activeElement ?? panel).dispatchEvent(
+      const openingTime = Number(opening?.currentTime ?? 0);
+      panel.dispatchEvent(
         new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
       );
       await frame();
@@ -213,11 +227,12 @@ test.describe('tablette asistan paneli içeriği ezmez (AJA-4341)', () => {
       await Promise.all(closing.map((a) => a.finished.catch(() => undefined)));
       await frame();
       await frame();
-      return { openingRunning, closeDuration, hidden: panel.hasAttribute('hidden') };
+      return { openingRunning, openingTime, closeDuration, hidden: panel.hasAttribute('hidden') };
     });
     expect(result).not.toBeNull();
     // The panel was still sliding in when it was closed.
     expect(result?.openingRunning).toBe(1);
+    expect(result?.openingTime).toBeGreaterThan(0);
     // The browser shortened the way back. The panel is hidden as soon as it ends.
     expect(result?.closeDuration).toBeLessThan(500);
     expect(result?.hidden).toBe(true);
