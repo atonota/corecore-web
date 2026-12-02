@@ -6,7 +6,7 @@ import { SAMPLE_COLLECTION_DOCTYPE, sampleDocTypeMeta } from './fixtures';
 
 type Guard = (request: Request, options: { write: boolean }) => Response | undefined;
 type Message = (body: JsonBodyType) => Response;
-type FrappeError = (status: number, excType: string) => Response;
+type ApiError = (status: number, excType: string) => Response;
 
 const METHOD = '*/api/method/frappe.core.doctype.data_import.data_import';
 const IMPORT = 'Data Import';
@@ -48,7 +48,7 @@ async function body(request: Request): Promise<Record<string, unknown>> {
   return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
 }
 
-export function dataTransferHandlers(guard: Guard, message: Message, frappeError: FrappeError) {
+export function dataTransferHandlers(guard: Guard, message: Message, apiError: ApiError) {
   return [
     // Kayıt türü listesi. Örnek kullanıcı yalnız örnek kayıt türünü aktarabilir.
     http.get('*/api/v2/document/DocType', ({ request }) => {
@@ -65,7 +65,7 @@ export function dataTransferHandlers(guard: Guard, message: Message, frappeError
       if (denied) return denied;
       const values = await body(request);
       if (values.reference_doctype !== SAMPLE_COLLECTION_DOCTYPE) {
-        return frappeError(403, 'PermissionError');
+        return apiError(403, 'PermissionError');
       }
       counter += 1;
       const name = `IMP-${String(counter).padStart(4, '0')}`;
@@ -78,7 +78,7 @@ export function dataTransferHandlers(guard: Guard, message: Message, frappeError
       if (denied) return denied;
       const values = await body(request);
       if (values.attached_to_doctype !== IMPORT || typeof values.content !== 'string') {
-        return frappeError(417, 'ValidationError');
+        return apiError(417, 'ValidationError');
       }
       const url = `/private/files/${counter}-${String(values.file_name)}`;
       const bytes = Uint8Array.from(atob(values.content), (char) => char.charCodeAt(0));
@@ -90,7 +90,7 @@ export function dataTransferHandlers(guard: Guard, message: Message, frappeError
       const denied = guard(request, { write: true });
       if (denied) return denied;
       const record = imports.get(String(params.name));
-      if (!record) return frappeError(404, 'DoesNotExistError');
+      if (!record) return apiError(404, 'DoesNotExistError');
       const values = await body(request);
       if (typeof values.import_file === 'string') record.file = values.import_file;
       return data({ name: record.name });
@@ -100,7 +100,7 @@ export function dataTransferHandlers(guard: Guard, message: Message, frappeError
       const denied = guard(request, { write: false });
       if (denied) return denied;
       const record = imports.get(String(params.name));
-      if (!record) return frappeError(404, 'DoesNotExistError');
+      if (!record) return apiError(404, 'DoesNotExistError');
       const failed = csvRows(record.file).rows.some((row) => !row[0]);
       const status = !record.started ? 'Pending' : failed ? 'Partial Success' : 'Success';
       return data({ name: record.name, status });
@@ -110,7 +110,7 @@ export function dataTransferHandlers(guard: Guard, message: Message, frappeError
       const denied = guard(request, { write: true });
       if (denied) return denied;
       const record = imports.get(String((await body(request)).data_import));
-      if (!record) return frappeError(404, 'DoesNotExistError');
+      if (!record) return apiError(404, 'DoesNotExistError');
       const { header, rows } = csvRows(record.file);
       return message({
         columns: header.map((title) => {
@@ -128,7 +128,7 @@ export function dataTransferHandlers(guard: Guard, message: Message, frappeError
       const denied = guard(request, { write: true });
       if (denied) return denied;
       const record = imports.get(String((await body(request)).data_import));
-      if (!record) return frappeError(404, 'DoesNotExistError');
+      if (!record) return apiError(404, 'DoesNotExistError');
       record.started = true;
       return message(true);
     }),
@@ -137,7 +137,7 @@ export function dataTransferHandlers(guard: Guard, message: Message, frappeError
       const denied = guard(request, { write: true });
       if (denied) return denied;
       const record = imports.get(String((await body(request)).data_import));
-      if (!record) return frappeError(404, 'DoesNotExistError');
+      if (!record) return apiError(404, 'DoesNotExistError');
       // Dosyada başlık 1. satırdır. İlk kayıt 2. satırdadır.
       return message(
         csvRows(record.file).rows.map((row, index) =>
@@ -164,7 +164,7 @@ export function dataTransferHandlers(guard: Guard, message: Message, frappeError
         if (denied) return denied;
         const values = await body(request);
         if (typeof values.user !== 'string' || !values.user)
-          return frappeError(417, 'ValidationError');
+          return apiError(417, 'ValidationError');
         return data({ name: 'PDR-0001', user: values.user });
       },
     ),

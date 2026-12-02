@@ -9,7 +9,7 @@ export type {
   JsonRpcRequest,
   RequestOptions,
 } from './client';
-export { readApiConfig, DEFAULT_KEYCLOAK_REALM, DEFAULT_KEYCLOAK_URL } from './config';
+export { readApiConfig, DEFAULT_IDP_REALM, DEFAULT_IDP_URL } from './config';
 export type { ApiConfig, ApiEnv } from './config';
 export { createCsrfStore, readCsrfFromDocument } from './csrf';
 export type { CsrfStore } from './csrf';
@@ -58,8 +58,8 @@ export type {
   PermissionType,
   RecentChange,
 } from './guards';
-export { pressAccountDeletionUrl, readPressConfig } from './press';
-export type { PressConfig, PressEnv } from './press';
+export { pressAccountDeletionUrl, readSiteManagerConfig } from './press';
+export type { SiteManagerConfig, SiteManagerEnv } from './press';
 export type { Installation, InstallationPage, Revoked } from './guards';
 export { PROVIDER_ALIAS_PATTERN, isProviderAlias } from './guards';
 export type { LinkedAccounts, LinkedProvider, LoginClient, LoginProvider } from './login-client';
@@ -69,7 +69,7 @@ export type {
   DocumentPage,
   FilterOperator,
   FilterScalar,
-} from './frappe-v2';
+} from './document-api';
 export type { GroupSummary, GroupSummaryFilters, GroupSummaryQuery } from './group-summary';
 export type {
   ConnectionCheck,

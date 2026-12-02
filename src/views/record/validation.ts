@@ -1,4 +1,4 @@
-import { evaluateFieldState, isFrappeTruthy } from './conditions';
+import { evaluateFieldState, isDocumentTruthy } from './conditions';
 import { isLayoutBreakFieldType } from './layout';
 import { formatRecordMessage } from './messages';
 import type { DocField, DocTypeMeta, RecordLocale } from './types';
@@ -123,7 +123,7 @@ export function validateRecordDraft(
     const label = field.label ?? field.fieldname;
     const rawValue = draftValues[field.fieldname];
 
-    if (state.required && !isFrappeTruthy(rawValue)) {
+    if (state.required && !isDocumentTruthy(rawValue)) {
       errors[field.fieldname] = formatRecordMessage(locale, 'validationRequired', { label });
       continue;
     }
@@ -203,7 +203,7 @@ export function validateRecordDraft(
               parent: draftValues,
             });
             if (childState.visible && !childState.readOnly && childState.required) {
-              if (!isFrappeTruthy(rowRecord[childField.fieldname])) {
+              if (!isDocumentTruthy(rowRecord[childField.fieldname])) {
                 errors[field.fieldname] = formatRecordMessage(
                   locale,
                   'validationChildRowRequired',

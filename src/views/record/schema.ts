@@ -369,7 +369,7 @@ export function validateDocTypeSchema(input: unknown, path = '$.schema'): DocTyp
 
 export function validateDocTypeMeta(input: unknown): DocTypeMeta {
   if (!isPlainObject(input)) {
-    throw new SchemaValidationError('Expected Meta object or Frappe message envelope', '$');
+    throw new SchemaValidationError('Expected Meta object or API message envelope', '$');
   }
 
   let metaSource: Record<string, unknown> = input;

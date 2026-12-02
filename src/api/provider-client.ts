@@ -2,7 +2,7 @@
 //
 // This file is not part of the initial load. The module client loads it with `import()` only when
 // the AI providers page opens. Requests still go through the shared
-// client (SZ-5): `frappeDocument` handles the site origin, CSRF header, timeout and session expiry.
+// client (SZ-5): `requestDocument` handles the site origin, CSRF header, timeout and session expiry.
 //
 // Values are imported only from `./index`. This keeps the shared client, error and guard code in
 // the single initial-load chunk; the bundler does not split them into a separate chunk for this file.
@@ -197,7 +197,7 @@ export function createProviderClient(api: ApiClient) {
     guard: Guard<T>,
     options: RequestOptions,
   ): Promise<T> {
-    const response = await api.frappeDocument({
+    const response = await api.requestDocument({
       method: 'POST',
       path: `${METHOD}${method}`,
       body,

@@ -90,7 +90,7 @@ export function createShellViewData(
     ApiClient,
     | 'getDocType'
     | 'listDocuments'
-    | 'frappeDocument'
+    | 'requestDocument'
     | 'getBootstrap'
     | 'getFieldHelp'
     | 'getComponentHelp'
@@ -148,7 +148,7 @@ export function createShellViewData(
       // The customer list endpoint identifies a reseller account (AJA-945). The definition endpoint also returns 403 to resellers for the link type.
       // 200 means reseller, an empty list included. 403 means tenant. Any other error is propagated.
       async loadAccountKind(signal) {
-        const response = await api.frappeDocument({
+        const response = await api.requestDocument({
           method: 'GET',
           path: RESELLER_PROBE_PATH,
           signal,

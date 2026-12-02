@@ -81,7 +81,7 @@ describe('sabit dil yalnız eşleme dosyasındadır', () => {
 
   it('sabit dil denetimi örnek yazımları yakalar (olumsuz örnek)', () => {
     for (const sample of [
-      "createFrappeRecordAdapter({ api, locale: 'tr' })",
+      "createDocumentRecordAdapter({ api, locale: 'tr' })",
       '<RecordView locale="tr" />',
       "<RecordView locale={'en'} />",
       "getDocTypeMeta({ doctype, language: 'tr', signal })",

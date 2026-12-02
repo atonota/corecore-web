@@ -48,7 +48,7 @@ function Probe() {
       <output aria-label="Dil">{language}</output>
       <output aria-label="Tutar">{format.currency(AMOUNT)}</output>
       <output aria-label="Uzaklık">{format.distance(ROAD_KM)}</output>
-      <output aria-label="Kapanış">{format.frappeDateTime(CLOSES_AT)}</output>
+      <output aria-label="Kapanış">{format.documentDateTime(CLOSES_AT)}</output>
       <output aria-label="Son gün">{format.date(DUE_DAY)}</output>
       <label>
         Taslak

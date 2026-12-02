@@ -1,7 +1,7 @@
 import type { Icon } from '@phosphor-icons/react';
 import { CaretRight, Sparkle } from '@phosphor-icons/react';
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { useReducedMotion } from '../layout/useMedia';
 import { usePresence } from '../layout/usePresence';
@@ -9,7 +9,7 @@ import type { WideKit } from '../layout/wideKit';
 import type { AgentStatus } from '../sampleData';
 import { shellTokens } from '../tokens';
 
-export type OpenedBy = 'hover' | 'focus' | 'press' | 'key';
+export type OpenedBy = 'hover' | 'focus' | 'pointer' | 'key';
 
 export interface FlyoutItemRenderProps {
   'data-fly-item': '';
@@ -89,6 +89,20 @@ export function FlyoutItem(p: FlyoutItemProps) {
     btnRef.current?.focus();
     suppressFocusOpen.current = false;
   };
+
+  // Wide screen to phone: the right-hand panel closes (AJA-3605 section 5, rule 4).
+  // If focus was inside the panel, it returns to the panel's parent item.
+  // On a phone the panel opens below the item, so a phone rotation keeps it open.
+  const wasCompact = useRef(compact);
+  useLayoutEffect(() => {
+    const before = wasCompact.current;
+    wasCompact.current = compact;
+    if (before || !compact || !open) return;
+    if (panelRef.current?.contains(document.activeElement)) returnFocus();
+    onClose();
+    // `open`, `onClose` and `returnFocus` are read at the moment `compact` changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [compact]);
 
   // F5: when opened with the right arrow, focus moves to the first item.
   useEffect(() => {
@@ -196,7 +210,7 @@ export function FlyoutItem(p: FlyoutItemProps) {
           onOpen(id, 'focus');
         }}
         onPointerDown={() => {
-          pressWasOpen.current = open && openedBy === 'press';
+          pressWasOpen.current = open && openedBy === 'pointer';
         }}
         onClick={(e) => {
           if (e.detail === 0) {
@@ -205,7 +219,7 @@ export function FlyoutItem(p: FlyoutItemProps) {
             return;
           }
           if (pressWasOpen.current) onClose();
-          else onOpen(id, 'press');
+          else onOpen(id, 'pointer');
           pressWasOpen.current = false;
         }}
         onPointerEnter={(e) => {

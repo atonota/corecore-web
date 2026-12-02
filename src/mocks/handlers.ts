@@ -4,6 +4,7 @@
 import { http, HttpResponse, matchRequestUrl, type JsonBodyType } from 'msw';
 
 import { TOOL_RESULT_PREFIX } from '@/api/ai-protocol';
+import { resetSettingsState, settingsHandlers } from './settings';
 import { resetUserAdminState, userAdminHandlers } from './user-admin';
 import { GROUP_SUMMARY_PATH } from '@/api/group-summary';
 import { adminHandlers, resetAdminMockState } from './admin';
@@ -288,6 +289,7 @@ export function resetMockState(): void {
   mockState.languageSaveRejected = false;
   resetAdminMockState();
   resetUserAdminState();
+  resetSettingsState();
   resetDataTransferState();
   connectionSecrets.clear();
   gatewayCalls.save = [];
@@ -645,7 +647,7 @@ function sampleRecordResponse(row: CollectionRow) {
 /** `ilgili_kayit` values. `resetMockState` clears them. */
 const recordLinks = new Map<string, string>();
 
-function frappeError(status: number, excType: string, extra: Record<string, unknown> = {}) {
+function apiError(status: number, excType: string, extra: Record<string, unknown> = {}) {
   return HttpResponse.json({ exc_type: excType, ...extra }, { status });
 }
 
@@ -654,15 +656,15 @@ function resellerGuard(): Response | undefined {
   const reseller = mockState.roles.some(
     (r) => r === 'Reseller Admin' || r === 'Reseller Assistant',
   );
-  return reseller ? undefined : frappeError(403, 'PermissionError');
+  return reseller ? undefined : apiError(403, 'PermissionError');
 }
 
 /** Checks the session and CSRF header as in the contract. Returns `undefined` if all is well. */
 function guard(request: Request, { write }: { write: boolean }): Response | undefined {
-  if (request.headers.has('Authorization')) return frappeError(403, 'PermissionError');
-  if (!mockState.signedIn) return frappeError(401, 'SessionExpired', { session_expired: 1 });
+  if (request.headers.has('Authorization')) return apiError(403, 'PermissionError');
+  if (!mockState.signedIn) return apiError(401, 'SessionExpired', { session_expired: 1 });
   if (write && request.headers.get('X-Frappe-CSRF-Token') !== SAMPLE_CSRF_TOKEN) {
-    return frappeError(400, 'CSRFTokenError');
+    return apiError(400, 'CSRFTokenError');
   }
   return undefined;
 }
@@ -671,7 +673,7 @@ function guard(request: Request, { write }: { write: boolean }): Response | unde
 function helpFailure(): Response | undefined {
   if (mockState.helpFailures <= 0) return undefined;
   mockState.helpFailures -= 1;
-  return frappeError(500, 'Exception');
+  return apiError(500, 'Exception');
 }
 
 function message(body: JsonBodyType, init?: ResponseInit) {
@@ -766,9 +768,17 @@ function sampleModel(body: CompletionBody) {
 
 export const handlers = [
   // G-97 part 3 data transfer (`./data-transfer.ts`). Comes before the generic record endpoints.
-  ...dataTransferHandlers(guard, message, frappeError),
+  ...dataTransferHandlers(guard, message, apiError),
   // G-98 user management. Comes before the generic record endpoints.
-  ...userAdminHandlers(guard, message, frappeError, listRows),
+  ...userAdminHandlers(guard, message, apiError, listRows),
+  // G-97 ayar sayfaları (`./settings.ts`). Genel şema ve kayıt uçlarından önce gelir.
+  ...settingsHandlers(
+    guard,
+    message,
+    apiError,
+    (body) => HttpResponse.json(body),
+    () => mockState.readableDocTypes,
+  ),
   // Communication list (AJA-812, G-63). Comes before the generic schema endpoint, which rejects
   // other types.
   http.get('*/api/method/platform_core.api.meta.get_doctype', ({ request }) => {
@@ -787,11 +797,11 @@ export const handlers = [
     );
   }),
   // G-62 and G-98 admin endpoints (`./admin.ts`). They come before the generic record handlers.
-  ...adminHandlers({ guard, message, frappeError }),
+  ...adminHandlers({ guard, message, apiError }),
   http.get('*/api/method/frappe.auth.get_logged_user', () =>
     mockState.signedIn
       ? message(SAMPLE_USER)
-      : frappeError(401, 'SessionExpired', { session_expired: 1 }),
+      : apiError(401, 'SessionExpired', { session_expired: 1 }),
   ),
 
   // The sign-in button is a page navigation. The backend redirects the browser to Keycloak sign-in.
@@ -799,7 +809,7 @@ export const handlers = [
   http.get('*/api/method/platform_core.api.auth.start_login', ({ request }) => {
     const redirectTo = new URL(request.url).searchParams.get('redirect_to');
     if (redirectTo !== null && !REDIRECT_PATTERN.test(redirectTo)) {
-      return frappeError(400, 'InvalidRedirect');
+      return apiError(400, 'InvalidRedirect');
     }
     try {
       globalThis.sessionStorage?.setItem(MOCK_START_LOGIN_KEY, request.url);
@@ -816,7 +826,7 @@ export const handlers = [
     const url = new URL(request.url);
     const redirectTo = url.searchParams.get('redirect_to');
     if (redirectTo === null || !REDIRECT_PATTERN.test(redirectTo)) {
-      return frappeError(400, 'InvalidRedirect');
+      return apiError(400, 'InvalidRedirect');
     }
     try {
       globalThis.sessionStorage?.setItem(MOCK_START_LINK_KEY, request.url);
@@ -831,7 +841,7 @@ export const handlers = [
     const body = (text ? JSON.parse(text) : {}) as { redirect_to?: unknown };
     if (body.redirect_to !== undefined) {
       if (typeof body.redirect_to !== 'string' || !REDIRECT_PATTERN.test(body.redirect_to)) {
-        return frappeError(400, 'InvalidRedirect');
+        return apiError(400, 'InvalidRedirect');
       }
     }
     return message(sampleLoginUrl);
@@ -840,7 +850,7 @@ export const handlers = [
   http.post('*/api/method/platform_core.api.auth.logout', ({ request }) => {
     const denied = guard(request, { write: true });
     if (denied) return denied;
-    if (mockState.logoutOutcome === 'failure') return frappeError(500, 'Exception');
+    if (mockState.logoutOutcome === 'failure') return apiError(500, 'Exception');
     mockState.signedIn = false;
     if (mockState.logoutOutcome === 'foreign_url') {
       return message({ logout_url: FOREIGN_LOGOUT_URL });
@@ -862,11 +872,11 @@ export const handlers = [
     if (denied) return denied;
     const body = (await request.json().catch(() => ({}))) as { provider?: unknown };
     const provider = typeof body.provider === 'string' ? body.provider : '';
-    if (!mockState.linkedAccounts.has(provider)) return frappeError(404, 'DoesNotExistError');
+    if (!mockState.linkedAccounts.has(provider)) return apiError(404, 'DoesNotExistError');
     // The last sign-in method cannot be removed. The server decides; the panel only shows the
     // result.
     if (mockState.linkedAccounts.size + mockState.localSignInMethods <= 1) {
-      return frappeError(409, 'LastSignInMethod');
+      return apiError(409, 'LastSignInMethod');
     }
     mockState.linkedAccounts.delete(provider);
     return message(linkedAccounts());
@@ -886,21 +896,21 @@ export const handlers = [
     const tenant = new URL(request.url).searchParams.get('customer_tenant');
     const customer = sampleResellerCustomers.find((c) => c.customer_tenant === tenant);
     // Another reseller's customer and a missing customer get the same response.
-    if (!customer) return frappeError(403, 'PermissionError');
+    if (!customer) return apiError(403, 'PermissionError');
     return message({ customer_tenant: customer.customer_tenant, status: customer.status });
   }),
 
   http.post('*/api/method/platform_core.api.reseller.request_customer', async ({ request }) => {
     const denied = guard(request, { write: true }) ?? resellerGuard();
     if (denied) return denied;
-    if (!mockState.roles.includes('Reseller Admin')) return frappeError(403, 'PermissionError');
+    if (!mockState.roles.includes('Reseller Admin')) return apiError(403, 'PermissionError');
     const body = (await request.json().catch(() => null)) as {
       customer_name?: unknown;
       contact_email?: unknown;
     } | null;
     const name = typeof body?.customer_name === 'string' ? body.customer_name.trim() : '';
     const email = typeof body?.contact_email === 'string' ? body.contact_email.trim() : '';
-    if (!name || !/^[^@\s]+@[^@\s]+$/.test(email)) return frappeError(417, 'ValidationError');
+    if (!name || !/^[^@\s]+@[^@\s]+$/.test(email)) return apiError(417, 'ValidationError');
     const request_name = `RCR-${String(mockState.customerRequests.length + 1).padStart(4, '0')}`;
     mockState.customerRequests.push({
       name: request_name,
@@ -957,7 +967,7 @@ export const handlers = [
         schema: { ...sampleDocTypeMeta.schema, name: doctype },
       });
     }
-    if (doctype !== sampleDocTypeMeta.schema.name) return frappeError(403, 'PermissionError');
+    if (doctype !== sampleDocTypeMeta.schema.name) return apiError(403, 'PermissionError');
     if (request.headers.get('If-None-Match') === SAMPLE_DOCTYPE_ETAG) {
       return new HttpResponse(null, { status: 304, headers: { ETag: SAMPLE_DOCTYPE_ETAG } });
     }
@@ -1006,7 +1016,7 @@ export const handlers = [
     if (denied) return denied;
     const id = new URL(request.url).searchParams.get('proposal_id') ?? '';
     const proposal = mockState.proposals.get(id);
-    return proposal ? message(proposal) : frappeError(404, 'DoesNotExistError');
+    return proposal ? message(proposal) : apiError(404, 'DoesNotExistError');
   }),
 
   http.post('*/api/method/platform_core.api.ai.approve_proposal', async ({ request }) => {
@@ -1014,7 +1024,7 @@ export const handlers = [
     if (denied) return denied;
     const body = (await request.json()) as { proposal_id?: string; digest?: string };
     const proposal = mockState.proposals.get(body.proposal_id ?? '');
-    if (!proposal) return frappeError(404, 'DoesNotExistError');
+    if (!proposal) return apiError(404, 'DoesNotExistError');
     if (proposal.status !== 'pending') {
       return message({ executed: false, deny_reason: 'not_pending', proposal });
     }
@@ -1036,8 +1046,8 @@ export const handlers = [
     if (denied) return denied;
     const body = (await request.json()) as { proposal_id?: string };
     const proposal = mockState.proposals.get(body.proposal_id ?? '');
-    if (!proposal) return frappeError(404, 'DoesNotExistError');
-    if (proposal.status !== 'pending') return frappeError(417, 'ValidationError');
+    if (!proposal) return apiError(404, 'DoesNotExistError');
+    if (proposal.status !== 'pending') return apiError(417, 'ValidationError');
     const rejected = { ...proposal, status: 'rejected' as const };
     mockState.proposals.set(rejected.proposal_id, rejected);
     return message(rejected);
@@ -1052,9 +1062,9 @@ export const handlers = [
     const fields = parseJsonParam(url, 'fields') ?? ['name'];
     const filters = parseJsonParam(url, 'filters');
     if (!Array.isArray(fields) || !fields.every((field) => LEAVE_FIELDS.has(String(field)))) {
-      return frappeError(417, 'ValidationError');
+      return apiError(417, 'ValidationError');
     }
-    if (typeof filters === 'symbol') return frappeError(417, 'ValidationError');
+    if (typeof filters === 'symbol') return apiError(417, 'ValidationError');
     const start = Number(url.searchParams.get('limit_start') ?? 0);
     const length = Number(url.searchParams.get('limit_page_length') ?? 20);
     let rows = [...mockState.leaves.values()].filter((leave) => leaveMatches(leave, filters));
@@ -1111,10 +1121,10 @@ export const handlers = [
     const leaveType = value('leave_type');
     const from = value('from_date');
     const to = value('to_date');
-    if (!employee || !leaveType || !from || !to) return frappeError(417, 'MandatoryError');
-    if (employee !== sampleLeaveRequestContext.employee) return frappeError(403, 'PermissionError');
+    if (!employee || !leaveType || !from || !to) return apiError(417, 'MandatoryError');
+    if (employee !== sampleLeaveRequestContext.employee) return apiError(403, 'PermissionError');
     if (!sampleLeaveTypes.includes(leaveType) || to < from) {
-      return frappeError(417, 'ValidationError');
+      return apiError(417, 'ValidationError');
     }
     const name = `ORNEK-IZIN-${String(100 + mockState.leaves.size).padStart(4, '0')}`;
     const days = Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
@@ -1140,7 +1150,7 @@ export const handlers = [
     const leave = mockState.leaves.get(String(params.name));
     return leave
       ? HttpResponse.json({ data: leave as JsonBodyType })
-      : frappeError(404, 'DoesNotExistError');
+      : apiError(404, 'DoesNotExistError');
   }),
 
   http.post('*/api/method/hrms_tr.api.approve_leave', async ({ request }) => {
@@ -1148,10 +1158,9 @@ export const handlers = [
     if (denied) return denied;
     const body = (await request.json()) as { name?: string; version?: string };
     const leave = mockState.leaves.get(body.name ?? '');
-    if (!leave) return frappeError(404, 'DoesNotExistError');
-    if (body.version !== leave.modified) return frappeError(417, 'TimestampMismatchError');
-    if (leave.docstatus !== 0 || leave.status !== 'Open')
-      return frappeError(417, 'ValidationError');
+    if (!leave) return apiError(404, 'DoesNotExistError');
+    if (body.version !== leave.modified) return apiError(417, 'TimestampMismatchError');
+    if (leave.docstatus !== 0 || leave.status !== 'Open') return apiError(417, 'ValidationError');
     const modified = nextVersion();
     mockState.leaves.set(leave.name, { ...leave, status: 'Approved', docstatus: 1, modified });
     recordLeaveChange(leave, 'approved', modified);
@@ -1165,10 +1174,9 @@ export const handlers = [
     if (denied) return denied;
     const body = (await request.json()) as { name?: string; version?: string };
     const leave = mockState.leaves.get(body.name ?? '');
-    if (!leave) return frappeError(404, 'DoesNotExistError');
-    if (body.version !== leave.modified) return frappeError(417, 'TimestampMismatchError');
-    if (leave.docstatus !== 0 || leave.status !== 'Open')
-      return frappeError(417, 'ValidationError');
+    if (!leave) return apiError(404, 'DoesNotExistError');
+    if (body.version !== leave.modified) return apiError(417, 'TimestampMismatchError');
+    if (leave.docstatus !== 0 || leave.status !== 'Open') return apiError(417, 'ValidationError');
     const modified = nextVersion();
     mockState.leaves.set(leave.name, { ...leave, status: 'Rejected', docstatus: 1, modified });
     recordLeaveChange(leave, 'rejected', modified);
@@ -1178,7 +1186,7 @@ export const handlers = [
   http.get('*/api/method/hrms_tr.api.get_home_summary', ({ request }) => {
     const denied = guard(request, { write: false });
     if (denied) return denied;
-    if (mockState.home.failure) return frappeError(500, 'Exception');
+    if (mockState.home.failure) return apiError(500, 'Exception');
     return message(homeSummary() as JsonBodyType);
   }),
 
@@ -1187,9 +1195,9 @@ export const handlers = [
     if (denied) return denied;
     const body = (await request.json()) as { name?: string; version?: string };
     const leave = mockState.leaves.get(body.name ?? '');
-    if (!leave) return frappeError(404, 'DoesNotExistError');
-    if (body.version !== leave.modified) return frappeError(417, 'TimestampMismatchError');
-    if (leave.docstatus !== 1) return frappeError(417, 'ValidationError');
+    if (!leave) return apiError(404, 'DoesNotExistError');
+    if (body.version !== leave.modified) return apiError(417, 'TimestampMismatchError');
+    if (leave.docstatus !== 1) return apiError(417, 'ValidationError');
     const modified = nextVersion();
     mockState.leaves.set(leave.name, { ...leave, status: 'Cancelled', docstatus: 2, modified });
     recordLeaveChange(leave, 'cancelled', modified);
@@ -1242,7 +1250,7 @@ export const handlers = [
     if (denied) return denied;
     const url = new URL(request.url);
     if (url.searchParams.get('doctype') !== SAMPLE_COLLECTION_DOCTYPE) {
-      return frappeError(403, 'PermissionError');
+      return apiError(403, 'PermissionError');
     }
     const txt = (url.searchParams.get('txt') ?? '').trim().toLocaleLowerCase('tr');
     const pageLength = Math.min(Math.max(Number(url.searchParams.get('page_length')) || 10, 1), 50);
@@ -1266,29 +1274,29 @@ export const handlers = [
     const denied = guard(request, { write: false });
     if (denied) return denied;
     if (String(params.doctype) !== SAMPLE_COLLECTION_DOCTYPE) {
-      return frappeError(403, 'PermissionError');
+      return apiError(403, 'PermissionError');
     }
     const row = mockState.records.get(String(params.name));
-    return row ? sampleRecordResponse(row) : frappeError(404, 'DoesNotExistError');
+    return row ? sampleRecordResponse(row) : apiError(404, 'DoesNotExistError');
   }),
 
   http.put('*/api/resource/:doctype/:name', async ({ request, params }) => {
     const denied = guard(request, { write: true });
     if (denied) return denied;
     if (String(params.doctype) !== SAMPLE_COLLECTION_DOCTYPE) {
-      return frappeError(403, 'PermissionError');
+      return apiError(403, 'PermissionError');
     }
     const row = mockState.records.get(String(params.name));
-    if (!row) return frappeError(404, 'DoesNotExistError');
+    if (!row) return apiError(404, 'DoesNotExistError');
     const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
-    if (!body || body.modified !== row.modified) return frappeError(417, 'TimestampMismatchError');
+    if (!body || body.modified !== row.modified) return apiError(417, 'TimestampMismatchError');
     if (body.title !== undefined && (typeof body.title !== 'string' || !body.title.trim())) {
-      return frappeError(417, 'MandatoryError');
+      return apiError(417, 'MandatoryError');
     }
     if ('ilgili_kayit' in body) {
       const link = body.ilgili_kayit;
       if (link !== null && (typeof link !== 'string' || !mockState.records.has(link))) {
-        return frappeError(417, 'LinkValidationError');
+        return apiError(417, 'LinkValidationError');
       }
       if (link === null) recordLinks.delete(row.name);
       else recordLinks.set(row.name, link);
@@ -1316,7 +1324,7 @@ export const handlers = [
       const doctype = url.searchParams.get('doctype');
       const denied = guard(request, { write: false });
       if (denied) return denied;
-      if (doctype === RESTRICTED_SAMPLE_DOCTYPE) return frappeError(403, 'PermissionError');
+      if (doctype === RESTRICTED_SAMPLE_DOCTYPE) return apiError(403, 'PermissionError');
 
       const groupBy = url.searchParams.get('group_by');
       const aggregate = url.searchParams.get('aggregate');
@@ -1334,7 +1342,7 @@ export const handlers = [
         (url.searchParams.get('filters')?.length ?? 0) > 8192 ||
         !filters
       ) {
-        return frappeError(400, 'InvalidSummaryQuery');
+        return apiError(400, 'InvalidSummaryQuery');
       }
 
       const rows = [...mockState.records.values()].filter((row) =>
@@ -1373,10 +1381,10 @@ export const handlers = [
     const ptype = url.searchParams.get('ptype') ?? 'read';
     const user = url.searchParams.get('user') ?? SAMPLE_ACCOUNT;
     if (!['read', 'write', 'create', 'delete', 'submit', 'cancel'].includes(ptype)) {
-      return frappeError(417, 'ValidationError');
+      return apiError(417, 'ValidationError');
     }
     if (doctype !== sampleAccessSummary.doctype || user !== SAMPLE_ACCOUNT) {
-      return frappeError(403, 'PermissionError');
+      return apiError(403, 'PermissionError');
     }
     const allowed = name === 'ORNEK-0001';
     return message({
@@ -1398,7 +1406,7 @@ export const handlers = [
     const doctype = new URL(request.url).searchParams.get('doctype');
     return doctype === sampleAccessSummary.doctype
       ? message(sampleAccessSummary)
-      : frappeError(403, 'PermissionError');
+      : apiError(403, 'PermissionError');
   }),
 
   // Help content (platform_core-help contract, G-138).

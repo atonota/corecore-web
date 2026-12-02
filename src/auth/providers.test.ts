@@ -11,7 +11,7 @@ import {
   isLoginProviderList,
   startLinkUrl,
 } from '@/api/login-client';
-import { SAMPLE_CSRF_TOKEN, SAMPLE_KEYCLOAK_URL, sampleLoginProviders } from '@/mocks/fixtures';
+import { SAMPLE_CSRF_TOKEN, SAMPLE_IDP_URL, sampleLoginProviders } from '@/mocks/fixtures';
 import { mockState, resetMockState } from '@/mocks/handlers';
 import { mockServer } from '@/mocks/node';
 
@@ -23,8 +23,8 @@ const config: ApiConfig = {
   credentials: 'same-origin',
   timeoutMs: 1_000,
   modelTimeoutMs: 2_000,
-  keycloakUrl: SAMPLE_KEYCLOAK_URL,
-  keycloakRealm: 'platform',
+  idpUrl: SAMPLE_IDP_URL,
+  idpRealm: 'platform',
   aiRoute: '',
   csrfMetaName: 'csrf-token',
 };

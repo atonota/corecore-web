@@ -140,6 +140,8 @@ export const shellTokens = {
      */
     contentMin: 600,
   },
+  /** Assist panel width on wide screens. It is 26rem in the approved draft (AJA-880). */
+  assist: { width: 416 },
   /** Approved workspace model, section 6: minimum 14 px, body 16 px. */
   typography: { ...config.typography, min: 14, default: 16 },
   primary: config.primary.color,
@@ -191,6 +193,7 @@ export function shellCssVars(): Record<`--${string}`, string> {
     '--shell-pulse-dur': `${t.motion.pulse}ms`,
     '--shell-ring-dur': `${t.motion.ring}ms`,
     '--shell-help-w': `${t.help.width}px`,
+    '--shell-assist-w': `${t.assist.width}px`,
   };
 }
 
@@ -209,4 +212,14 @@ export function hexToRgba(hex: string, alpha: number): string {
 export function helpDockQuery(rail: boolean): string {
   const sb = rail ? shellTokens.sidebar.widthCollapsed : shellTokens.sidebar.widthExpanded;
   return `(min-width: ${sb + shellTokens.help.width + shellTokens.help.contentMin}px)`;
+}
+
+/**
+ * Does the assist panel fit beside the page (AJA-4341)? The threshold is the sidebar, the panel
+ * and the same readable page column as the help panel. If it does not fit, the panel opens on
+ * top of the page as a dialog. The page keeps its width.
+ */
+export function assistDockMinWidth(rail: boolean): number {
+  const sb = rail ? shellTokens.sidebar.widthCollapsed : shellTokens.sidebar.widthExpanded;
+  return sb + shellTokens.assist.width + shellTokens.help.contentMin;
 }
