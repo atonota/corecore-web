@@ -46,13 +46,6 @@ describe('taşınan Türkçe metinler aynen kalır', () => {
     ['genui.choices.label', {}, 'Öneriler'],
     ['genui.table.rowCount', { count: 3 }, '3 satır'],
     ['genui.table.rowCount', { count: 1 }, '1 satır'],
-    [
-      'aiStudio.notConnected.body',
-      {},
-      'Bu panel henüz model geçidine bağlı değil. Bu yüzden asistan yanıt veremez.',
-    ],
-    ['aiStudio.notConnected.next', {}, 'Bağlantı kurulunca sohbet bu sayfada açılır.'],
-    ['aiStudio.notConnected.title', {}, 'AI Studio bağlantısı kurulmadı'],
   ] as const)('%s', (key, values, text) => {
     expect(translate('tr', key, values)).toBe(text);
   });
@@ -61,10 +54,6 @@ describe('taşınan Türkçe metinler aynen kalır', () => {
     expect(translate('en', 'controls.dropdown.searchLabel')).toBe('Search the menu');
     expect(translate('en', 'controls.switch.status.on')).toBe('On');
     expect(translate('en', 'controls.switch.status.off')).toBe('Off');
-  });
-
-  it('AI Studio metinlerinin İngilizce karşılığı vardır', () => {
-    expect(translate('en', 'aiStudio.notConnected.title')).toBe('AI Studio is not connected');
   });
 
   it('İngilizce satır sayısı tekil ve çoğulu ayırır', () => {

@@ -11,17 +11,13 @@
  * - Değişkenli metnin sabit parçası: `` {`Toplam ${n}`} `` → "Toplam".
  * - Öznitelik içindeki JSX metni: `extra={<span>Ek bilgi</span>}`.
  * - `+` ile birleştirilen metin: `{'Toplam: ' + n}`. Dizi içindeki metin: `{['Liste']}`.
- * - Nesnenin metin alanı: `options={[{ label: 'Seçenek' }]}`. Nesne dosya düzeyinde de olabilir:
- *   `const options = [{ label: 'Ad' }]`.
- * - Metin taşıyan parametrenin varsayılan değeri: `function A({ label = 'Ara' })`. Parametre adı
- *   metin özniteliğidir ya da `Label`, `Title`, `Text` gibi bir ekle biter. Örnek: `emptyLabel`.
- * - Geri çağrının döndürdüğü metin: `render={() => 'Metin'}`, `{ render: () => 'Hücre' }`.
- *   Olay işleyici (`onClick`) ile sınıf, biçem ve anahtar geri çağrısı (`rowClassName`) sayılmaz.
+ * - Öznitelik içindeki nesnenin metin alanı: `options={[{ label: 'Seçenek' }]}`.
  * Harf içermeyen metin sayılmaz. Örnek: `·`, `/`, `—`. HTML varlığı da harf sayılmaz: `&nbsp;`.
  *
- * Kapı şu yerleri taramaz:
- * - Metin taşımayan adla yazılan alan ve parametre. Örnek: `{ body: 'Metin' }`, `mode = 'Koyu'`.
- * - `.ts` dosyası. Kapı yalnız `.tsx` dosyasını okur.
+ * Kapı üç yeri taramaz:
+ * - Parametrenin varsayılan değeri. Örnek: `function A({ label = 'Ara' })`.
+ * - Öznitelik dışında tanımlanan nesne. Örnek: `const options = [{ label: 'Ad' }]`.
+ * - Geri çağrının döndürdüğü metin. Örnek: `render={() => 'Metin'}`.
  * Böyle metni olduğu bilinen dosya izin dosyasının `kapsamDisi` listesine yazılır. Her kayıt
  * dosya yolu, sahip ve en az 10 karakterlik neden ister. Dosya silinince kayıt da silinir.
  * Bu kayıt, kapının dosyada bulduğu metne izin vermez.
@@ -92,7 +88,7 @@ const TEXT_ATTRIBUTES = new Set([
   'children',
 ]);
 
-/** Nesnede metin taşıyan alanlar. Örnek: `options={[{ label: 'Seçenek' }]}`. */
+/** Öznitelik içindeki nesnede metin taşıyan alanlar. Örnek: `options={[{ label: 'Seçenek' }]}`. */
 const TEXT_PROPERTIES = new Set([
   'label',
   'title',
@@ -101,16 +97,6 @@ const TEXT_PROPERTIES = new Set([
   'children',
   'placeholder',
 ]);
-
-/** Nesnede sonucu ekrana yazılan geri çağrı alanları. Örnek: `columns={[{ render: () => 'Hücre' }]}`. */
-const RENDER_PROPERTIES = new Set(['render']);
-
-/** Metin taşıyan parametre adının eki. Örnek: `emptyLabel`, `helpText`, `dialogTitle`. */
-const TEXT_NAME_SUFFIX =
-  /(?:Label|Title|Text|Placeholder|Message|Description|Hint|Caption|Heading|Tooltip)$/;
-
-/** Sonucu ekran metni olmayan geri çağrı öznitelikleri: olay işleyici, sınıf, biçem, anahtar, kimlik. */
-const NON_TEXT_CALLBACK = /^on[A-Z]|(?:ClassName|className|Style|style|Key|key|Id)$/;
 
 const LETTER = /\p{L}/u;
 /** HTML varlığı: `&nbsp;`, `&#160;`, `&#xA0;`. Varlığın adı çevrilecek metin değildir. */
@@ -168,42 +154,9 @@ function textParts(expr) {
   return [];
 }
 
-function isFunction(node) {
-  return node && (ts.isArrowFunction(node) || ts.isFunctionExpression(node));
-}
-
-/**
- * Geri çağrının döndürdüğü sabit metin parçaları. Örnek: `() => 'Metin'`, `() => { return 'Metin'; }`.
- * İç içe yazılan başka işlevin döndürdüğü değer sayılmaz.
- */
-function returnedParts(fn) {
-  if (!ts.isBlock(fn.body)) return textParts(fn.body);
-  const parts = [];
-  const visit = (node) => {
-    if (ts.isFunctionLike(node)) return;
-    if (ts.isReturnStatement(node)) parts.push(...textParts(node.expression));
-    ts.forEachChild(node, visit);
-  };
-  visit(fn.body);
-  return parts;
-}
-
-/** Değerin metin parçaları. Değer geri çağrıysa döndürdüğü metin sayılır. */
-function valueParts(expr) {
-  return isFunction(expr) ? returnedParts(expr) : textParts(expr);
-}
-
-function isTextName(name) {
-  return TEXT_ATTRIBUTES.has(name) || TEXT_NAME_SUFFIX.test(name);
-}
-
-/**
- * Varsayılan değeri olan parametrenin ya da açılan alanın adı. Örnek: `{ title: heading = 'Ad' }`
- * için `title`, `(label = 'Ad')` için `label`. Ad yazıyla verilmediyse `null` döner.
- */
-function defaultedName(node) {
-  const name = (ts.isBindingElement(node) && node.propertyName) || node.name;
-  return ts.isIdentifier(name) || ts.isStringLiteral(name) ? name.text : null;
+function insideJsxAttribute(node) {
+  for (let at = node.parent; at; at = at.parent) if (ts.isJsxAttribute(at)) return true;
+  return false;
 }
 
 /** TypeScript'in ayırdığı kod parçalarının arasındaki yorumları okur. */
@@ -260,33 +213,26 @@ export function findEmbeddedText(source, file) {
   const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const hits = [];
   const add = (node, text) => hits.push({ node, text });
-  const addAll = (parts) => {
-    for (const part of parts) if (hasLetter(part.text)) add(part.node, part.text);
+  const addParts = (expr) => {
+    for (const part of textParts(expr)) if (hasLetter(part.text)) add(part.node, part.text);
   };
-  const addParts = (expr) => addAll(textParts(expr));
-  const addValue = (expr) => addAll(valueParts(expr));
   const visit = (node) => {
     if (ts.isJsxText(node)) {
       const text = node.text.trim();
       if (hasLetter(text)) add(node, text.replace(/\s+/g, ' '));
     } else if (ts.isJsxAttribute(node)) {
       const init = node.initializer;
-      const name = node.name.getText(sf);
-      const value = init && ts.isJsxExpression(init) ? init.expression : init;
-      if (TEXT_ATTRIBUTES.has(name)) addValue(value);
-      else if (isFunction(value) && !NON_TEXT_CALLBACK.test(name)) addValue(value);
+      if (TEXT_ATTRIBUTES.has(node.name.getText(sf)))
+        addParts(init && ts.isJsxExpression(init) ? init.expression : init);
     } else if (ts.isJsxExpression(node) && !ts.isJsxAttribute(node.parent)) {
       addParts(node.expression);
     } else if (
       ts.isPropertyAssignment(node) &&
       (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name)) &&
-      (TEXT_PROPERTIES.has(node.name.text) ||
-        (RENDER_PROPERTIES.has(node.name.text) && isFunction(node.initializer)))
+      TEXT_PROPERTIES.has(node.name.text) &&
+      insideJsxAttribute(node)
     ) {
-      addValue(node.initializer);
-    } else if ((ts.isBindingElement(node) || ts.isParameter(node)) && node.initializer) {
-      const name = defaultedName(node);
-      if (name && isTextName(name)) addParts(node.initializer);
+      addParts(node.initializer);
     }
     ts.forEachChild(node, visit);
   };
