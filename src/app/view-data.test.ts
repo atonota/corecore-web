@@ -372,13 +372,37 @@ describe('createShellViewData yardım bağlantısı (G-138)', () => {
     );
   });
 
-  it.each(['none', 'unavailable'])('alan yardımı %s ise null döner', async (source) => {
+  it('alan okunamıyorsa (unavailable) null döner', async () => {
     const data = createShellViewData({
-      getFieldHelp: vi.fn(async () => fieldAnswer(source)),
+      getFieldHelp: vi.fn(async () => fieldAnswer('unavailable')),
     } as never);
     await expect(
       data.help?.loadField({ doctype: 'X', fieldname: 'y' }, new AbortController().signal),
     ).resolves.toBeNull();
+  });
+
+  // AJA-6426: yardım yoksa (none) sunucu "yardım iste" işlemini döner. Panel bu işlemi gösterir.
+  it('yardım yoksa (none) metinsiz yanıt ve "yardım iste" işlemi döner', async () => {
+    const data = createShellViewData({
+      getFieldHelp: vi.fn(async () => ({
+        ...fieldAnswer('none'),
+        message: 'No help is available for this field.',
+        actions: ['request_help'],
+        tour_url: null,
+        doc_url: null,
+        support_url: null,
+      })),
+    } as never);
+    await expect(
+      data.help?.loadField({ doctype: 'X', fieldname: 'y' }, new AbortController().signal),
+    ).resolves.toEqual({
+      title: null,
+      content: null,
+      tour_url: null,
+      doc_url: null,
+      support_url: null,
+      requestHelp: true,
+    });
   });
 
   it('bileşen yardımını component_id ile okur; yoksa null döner', async () => {
