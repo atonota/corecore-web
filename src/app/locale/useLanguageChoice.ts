@@ -32,7 +32,7 @@ export interface LanguageChoice {
   /** Son reddedilen kaydın neden metni. Başarılı kayıttan sonra `undefined` olur. */
   error: string | undefined;
   /** Sunulan diller. Her dilin adı kendi dilindedir. */
-  options: ReadonlyArray<(typeof UI_LOCALES)[number]>;
+  options: readonly (typeof UI_LOCALES)[number][];
   /** Geçerli dildeki görünen metinler. */
   text: (typeof MESSAGES)[keyof typeof MESSAGES];
   /**
