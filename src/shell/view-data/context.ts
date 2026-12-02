@@ -132,11 +132,19 @@ export interface ShellHelpAnswer {
   tour_url: string | null;
   doc_url: string | null;
   support_url: string | null;
+  /**
+   * Sunucu bu alan için yardım bulamadı ve "yardım iste" işlemini verdi (`request_help`).
+   * Panel bu durumda "Yardım iste" düğmesini gösterir. Düğme asistan panelini açar.
+   */
+  requestHelp?: boolean;
 }
 
 /** Yardım panelinin sunucu bağlantısı. Yoksa panel yalnız alan açıklamasını gösterir. */
 export interface ShellHelpData {
-  /** Alan yardımını okur. Alan okunamıyorsa ya da yardım yoksa `null` döner. */
+  /**
+   * Alan yardımını okur. Alan okunamıyorsa `null` döner.
+   * Yardım yoksa metinsiz yanıt döner. Sunucu işlemi verdiyse yanıtta `requestHelp` vardır.
+   */
   loadField: (
     query: { doctype: string; fieldname: string },
     signal: AbortSignal,

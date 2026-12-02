@@ -132,6 +132,8 @@ export const mockState: {
   gatewayFailure: GatewayFailure | undefined;
   /** Number of help requests that will fail. Each failure lowers the count by one (G-137). */
   helpFailures: number;
+  /** The field help of the sample title is long and has a long word (AJA-6426). */
+  longFieldHelp: boolean;
   /** Response of the sign-out endpoint. Tests use it to check the error path. */
   logoutOutcome: LogoutOutcome;
   /** Sign-in platform records. Only enabled ones are in the response (G-159). */
@@ -171,6 +173,7 @@ export const mockState: {
   gatewayFailure: undefined,
   logoutOutcome: 'ok',
   helpFailures: 0,
+  longFieldHelp: false,
   aiProviders: new Map(sampleAiProviders.map((item) => [item.name, { ...item }])),
   aiAccounts: new Map(sampleAiAccounts.map((item) => [item.name, { ...item }])),
   aiConnections: new Map(sampleAiConnections.map((item) => [item.name, { ...item }])),
@@ -269,6 +272,7 @@ export function resetMockState(): void {
   mockState.gatewayFailure = undefined;
   mockState.logoutOutcome = 'ok';
   mockState.helpFailures = 0;
+  mockState.longFieldHelp = false;
   mockState.loginProviders = sampleLoginProviders.map((item) => ({ ...item }));
   mockState.linkedAccounts = new Set(sampleLinkedProviders);
   mockState.localSignInMethods = SAMPLE_LOCAL_SIGN_IN_METHODS;
@@ -668,6 +672,13 @@ function guard(request: Request, { write }: { write: boolean }): Response | unde
   }
   return undefined;
 }
+
+/** Dar ekranda taşmayı denemek için uzun yardım metni. Ortadaki sözcük çok uzundur. */
+const LONG_FIELD_HELP = [
+  'Kaydın kısa adını yazın. Ad listede, aramada ve bildirimlerde görünür.',
+  'Kayıtbaşlığıgereklidirvelistedeaynenböylegörünürbuyüzdenkısatutun.',
+  'Adı sonradan değiştirebilirsiniz. Eski ad kayıt geçmişinde kalır.',
+].join(' ');
 
 /** Sıradaki yardım isteği hata alacaksa sunucu hatasını döner ve sayacı azaltır. */
 function helpFailure(): Response | undefined {
@@ -1429,7 +1440,11 @@ export const handlers = [
     const doctype = params.get('doctype') ?? '';
     const fieldname = params.get('fieldname') ?? '';
     if (doctype === sampleFieldHelp.doctype && fieldname === sampleFieldHelp.fieldname) {
-      return message(sampleFieldHelp);
+      return message(
+        mockState.longFieldHelp
+          ? { ...sampleFieldHelp, content: LONG_FIELD_HELP }
+          : sampleFieldHelp,
+      );
     }
     return message({
       doctype,

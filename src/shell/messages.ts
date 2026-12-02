@@ -171,6 +171,8 @@ export const t = {
     tour: 'Tur',
     doc: 'Belge',
     support: 'Destek talebi',
+    /** Sunucu alan için yardım bulamadı. Düğme asistan panelini açar (G-138). */
+    requestHelp: 'Yardım iste',
     tasks: 'Sık görevler',
     tasksEmpty: 'Bu sayfada sık görev yok.',
     mode: 'Kendi kendine destek modu',

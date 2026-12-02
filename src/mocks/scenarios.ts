@@ -48,6 +48,10 @@ const SCENARIOS: Record<string, () => void> = {
   'yardim-ilk-istek-hatasi': () => {
     mockState.helpFailures = 1;
   },
+  /** "Örnek başlık" alanının yardımı uzun metin ve uzun bir sözcük taşır (AJA-6426). */
+  'yardim-uzun-metin': () => {
+    mockState.longFieldHelp = true;
+  },
   /** The home page summary endpoint returns a server error (500). */
   'ana-sayfa-hata': () => {
     mockState.home.failure = true;

@@ -73,3 +73,9 @@
   justify-content: space-between;
   gap: var(--shell-space-lg);
 }
+
+/* Sunucudan gelen yardım metni dar panelde taşmaz (AJA-6426). */
+/* Sözcük boşluklardan sarılır. Yalnız satırdan uzun sözcük bölünür. */
+.shell-help-sec p {
+  overflow-wrap: break-word;
+}

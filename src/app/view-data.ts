@@ -161,12 +161,23 @@ export function createShellViewData(
     record: { Component: Record },
     // Yardım içeriği (G-138). `none` yardım yok, `unavailable` alan okunamaz demektir.
     // İki durumda da panel alan açıklamasına düşer ve bağlantı çizmez.
+    // `none` yanıtı "yardım iste" işlemini taşır. Panel bu işlemi gösterir (AJA-6426).
     help: {
       async loadField(query, signal) {
         const reply = await api.getFieldHelp(query, { signal });
-        return reply.source === 'none' || reply.source === 'unavailable'
-          ? null
-          : toHelpAnswer(reply);
+        if (reply.source === 'unavailable') return null;
+        if (reply.source === 'none') {
+          const answer: ShellHelpAnswer = {
+            title: null,
+            content: null,
+            tour_url: null,
+            doc_url: null,
+            support_url: null,
+          };
+          if (reply.actions.includes('request_help')) answer.requestHelp = true;
+          return answer;
+        }
+        return toHelpAnswer(reply);
       },
       async loadComponent(componentId, signal) {
         const reply = await api.getComponentHelp(componentId, { signal });
