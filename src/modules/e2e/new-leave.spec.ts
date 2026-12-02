@@ -37,9 +37,9 @@ test('ana sayfadaki "Yeni izin talebi" düğmesi forma gider', async ({ page }) 
   await expect(heading(page)).toBeVisible();
 });
 
-test('izin listesindeki "Yeni talep" düğmesi forma gider', async ({ page }) => {
+test('izin listesindeki "Yeni talep" bağlantısı forma gider', async ({ page }) => {
   await page.goto('/hr');
-  await page.getByRole('button', { name: 'Yeni talep', exact: true }).click();
+  await page.getByRole('link', { name: 'Yeni talep', exact: true }).click();
   await expect(page).toHaveURL(/\/hr\/new$/);
   await expect(heading(page)).toBeVisible();
 });
@@ -141,10 +141,20 @@ test('form fare ya da dokunmayla doldurulur ve gönderilir', async ({ page }) =>
   await page.getByLabel('Başlangıç tarihi').fill('2026-12-14');
   await page.getByLabel('Bitiş tarihi').fill('2026-12-15');
   await press(page, page.getByRole('button', { name: 'Talebi gönder', exact: true }));
-  await expect(page.getByText(/Talebiniz gönderildi\. Kayıt: ORNEK-IZIN-\d{4}/)).toBeVisible();
-  // The new request appears in the leave list.
-  await page.goto('/hr');
-  await expect(page.locator('.module-record', { hasText: 'Örnek Kişi' }).first()).toBeVisible();
+  const confirmation = page.getByText(/Talebiniz gönderildi\. Kayıt: ORNEK-IZIN-\d{4}/);
+  await expect(confirmation).toBeVisible();
+  const requestId = (await confirmation.innerText()).match(/ORNEK-IZIN-\d{4}/)?.[0] ?? '';
+  expect(requestId).toMatch(/^ORNEK-IZIN-\d{4}$/);
+
+  // Keep the in-memory mock record by returning through the app router.
+  await press(page, page.getByRole('button', { name: 'Vazgeç', exact: true }));
+  await expect(page).toHaveURL(/\/hr$/);
+  const table = page.getByRole('table', { name: 'İzin talepleri' });
+  const row = table.getByRole('row').filter({
+    has: page.getByText(requestId, { exact: true }),
+  });
+  await expect(row.getByText('Örnek Kişi', { exact: true })).toBeVisible();
+  await expect(row.getByRole('cell', { name: 'Örnek Yıllık İzin', exact: true })).toBeVisible();
 });
 
 test('formda menü bağlantıları etkin sayfa olarak işaretlenmez', async ({ page }) => {

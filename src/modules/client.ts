@@ -8,12 +8,12 @@ export const LEAVE_TYPE_DOCTYPE = 'Leave Type';
 const resource = (doctype: string, name?: string) =>
   `/api/resource/${encodeURIComponent(doctype)}${name === undefined ? '' : `/${encodeURIComponent(name)}`}`;
 
-/** Kayıt ucunun yanıtını açar. Hata ortak istemcinin hata türüyle fırlatılır. */
+/** Unwraps the document endpoint response. Errors use the shared client's error type. */
 async function documentData(
   api: ApiClient,
-  request: Parameters<ApiClient['frappeDocument']>[0],
+  request: Parameters<ApiClient['requestDocument']>[0],
 ): Promise<unknown> {
-  const response = await api.frappeDocument(request);
+  const response = await api.requestDocument(request);
   if (!response.ok) throw response.error;
   const body = response.body;
   return typeof body === 'object' && body !== null && 'data' in body ? body.data : body;
@@ -94,6 +94,7 @@ export function createModuleClient(api: ApiClient): ModuleClient {
             'modified',
             'total_leave_days',
           ],
+          ...(query.status ? { filters: { status: query.status } } : {}),
           start: query.limit_start,
           pageLength: query.limit_page_length,
           orderBy: query.order_by,
@@ -131,13 +132,15 @@ export function createModuleClient(api: ApiClient): ModuleClient {
     getProposal: (id, options) => api.getProposal(id, options),
     approveProposal: (id, digest, options) => api.approveProposal(id, digest, options),
     rejectProposal: (id, options) => api.rejectProposal(id, options),
-    // Bağlı hesap istemcisi ayrı parçadadır. Yalnız hesap sayfası açılınca yüklenir.
+    // The linked account client is a separate chunk. It loads only when the account page opens.
     linkedAccounts: () => import('../api/login-client').then((m) => m.createLoginClient(api)),
-    // Sağlayıcı istemcisi ayrı parçadadır. Yalnız sayfa açılınca yüklenir (ilk yük bütçesi).
+    // The record form of the settings pages uses the shared client (G-97).
+    records: api,
+    // The provider client is a separate chunk. It loads only when the page opens (load budget).
     aiProviders: () => import('../api/provider-client').then((m) => m.createProviderClient(api)),
-    // Bayi istemcisi ayrı parçadadır. Yalnız "Müşteriler" sayfası açılınca yüklenir.
+    // The reseller client is a separate chunk. It loads only when the "Customers" page opens.
     resellers: () => import('../api/reseller-client').then((m) => m.createResellerClient(api)),
-    // Kullanıcı yönetimi istemcisi ayrı parçadadır. Yalnız "Yönetim" sayfası açılınca yüklenir.
+    // The user admin client is a separate chunk. It loads only when the "Administration" page opens.
     userAdmin: () =>
       import('./administration/users-client').then((m) => m.createUserAdminClient(api)),
     // Veri aktarımı istemcisi ayrı parçadadır. Yalnız "Veri aktarımı" sayfası açılınca yüklenir.

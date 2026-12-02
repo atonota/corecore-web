@@ -28,7 +28,7 @@ describe('.env.example: yerel arka uç ayarı', () => {
     // URL against this origin. If the origin stays the production one, logout never reaches Keycloak and its session stays open.
     const env = readExample();
     expect(isLocalHost(new URL(env['VITE_DEV_BACKEND'] ?? '').hostname)).toBe(true);
-    const keycloak = env['VITE_KEYCLOAK_URL'];
+    const keycloak = env['VITE_IDP_URL'];
     expect(keycloak).toBeTruthy();
     expect(isLocalHost(new URL(keycloak ?? '').hostname)).toBe(true);
   });

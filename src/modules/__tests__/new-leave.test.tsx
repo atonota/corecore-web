@@ -337,9 +337,9 @@ describe('Yeni izin talebi formu', () => {
 });
 
 describe('İzin listesi', () => {
-  it('"Yeni talep" düğmesi forma gider', async () => {
+  it('"Yeni talep" bağlantısı forma gider', async () => {
     mount(<LeavePage />, client({ listLeaveApplications: vi.fn().mockResolvedValue([]) }));
-    fireEvent.click(screen.getByRole('button', { name: 'Yeni talep' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Yeni talep' }));
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/hr/new'));
   });
 });

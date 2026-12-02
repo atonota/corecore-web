@@ -30,6 +30,7 @@ function e2eInputs(): Record<string, string> {
 /** Shell tests that use `vi.mock('@ant-design/x')`. See the `projects` comment below. */
 const ANTD_X_MOCK_TESTS = [
   'src/shell/layout/AppShell.test.tsx',
+  'src/shell/layout/layoutSwitch.test.tsx',
   'src/shell/shellRoutes.test.tsx',
   'src/shell/sidebar/Sidebar.test.tsx',
   'src/shell/sidebar/SidebarWidePending.test.tsx',
@@ -40,6 +41,9 @@ export default defineConfig(({ mode }) => {
   // Local backend: if `VITE_DEV_BACKEND` is set, Frappe paths are proxied to it (vite/dev-backend.ts).
   const env = loadEnv(mode, process.cwd(), 'VITE_');
   const backend = readDevBackend(env);
+  // Accept existing deployment settings at build time. Only the neutral keys reach the panel.
+  const legacyIdpUrl = env['VITE_KEYCLOAK_URL'];
+  const legacyIdpRealm = env['VITE_KEYCLOAK_REALM'];
   return {
     // Panel base path: `/panel/` in production, `/` in development and e2e mode (vite/base-path.ts).
     base: resolveBase({ mode, env: process.env }),
@@ -53,6 +57,12 @@ export default defineConfig(({ mode }) => {
       devBackendPlugin(backend, env['VITE_CSRF_META_NAME'] || undefined),
     ],
     define: {
+      ...(mode !== 'e2e' && env['VITE_IDP_URL'] === undefined && legacyIdpUrl !== undefined
+        ? { 'import.meta.env.VITE_IDP_URL': JSON.stringify(legacyIdpUrl) }
+        : {}),
+      ...(mode !== 'e2e' && env['VITE_IDP_REALM'] === undefined && legacyIdpRealm !== undefined
+        ? { 'import.meta.env.VITE_IDP_REALM': JSON.stringify(legacyIdpRealm) }
+        : {}),
       __RUNTIME_DESIGN_SOURCE__: JSON.stringify(runtimeDesignSource),
     },
     resolve: {

@@ -17,22 +17,41 @@ import { ViewDataProvider } from '../view-data';
 import { AppShell } from './AppShell';
 
 const original = window.matchMedia;
+const measurements = new Set<() => void>();
 beforeEach(() => {
   // jsdom has no layout observer. Real strip measurements are covered in Playwright.
   vi.stubGlobal(
     'ResizeObserver',
     class {
-      observe = vi.fn();
+      constructor(private measure: () => void) {}
+      observe = () => measurements.add(this.measure);
       unobserve = vi.fn();
-      disconnect = vi.fn();
+      disconnect = () => measurements.delete(this.measure);
     },
   );
 });
 
-function mockCompact(compact: boolean) {
-  window.matchMedia = (query: string) =>
-    ({
-      matches: compact,
+/**
+ * Measured width of the shell element. jsdom has no layout and reports 0.
+ * Only the shell gets a width. Other elements keep 0, as in plain jsdom.
+ * A width on every element changes other measurements, for example the sidebar's.
+ */
+function mockShellWidth(width: () => number) {
+  vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(function (this: Element) {
+    return this.classList.contains('shell') ? width() : 0;
+  });
+}
+
+/**
+ * `compact` answers the phone query. With `width`, plain `(min-width: N px)` queries are answered
+ * from that screen width. Without `width` they answer like `compact`.
+ */
+function mockCompact(compact: boolean, width?: number, shellWidth = width ?? 0) {
+  mockShellWidth(() => shellWidth);
+  window.matchMedia = (query: string) => {
+    const min = /^\(min-width: (\d+)px\)$/.exec(query);
+    return {
+      matches: min && width !== undefined ? width >= Number(min[1]) : compact,
       media: query,
       onchange: null,
       addListener: () => undefined,
@@ -40,11 +59,40 @@ function mockCompact(compact: boolean) {
       addEventListener: () => undefined,
       removeEventListener: () => undefined,
       dispatchEvent: () => false,
-    }) as MediaQueryList;
+    } as MediaQueryList;
+  };
+}
+
+/** A screen whose size can change while the shell is mounted. Returns the resize function. */
+function mockResizable(first: { compact: boolean; width: number }) {
+  let screenSize = first;
+  mockShellWidth(() => screenSize.width);
+  const listeners = new Set<() => void>();
+  window.matchMedia = (query: string) => {
+    const min = /^\(min-width: (\d+)px\)$/.exec(query);
+    return {
+      get matches() {
+        return min ? screenSize.width >= Number(min[1]) : screenSize.compact;
+      },
+      media: query,
+      onchange: null,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      addEventListener: (_type: string, listener: () => void) => listeners.add(listener),
+      removeEventListener: (_type: string, listener: () => void) => listeners.delete(listener),
+      dispatchEvent: () => false,
+    } as unknown as MediaQueryList;
+  };
+  return (next: { compact: boolean; width: number }) => {
+    screenSize = next;
+    measurements.forEach((measure) => measure());
+    listeners.forEach((listener) => listener());
+  };
 }
 
 afterEach(() => {
   window.matchMedia = original;
+  measurements.clear();
   localStorage.clear();
   vi.unstubAllGlobals();
 });
@@ -299,7 +347,7 @@ describe('AppShell', () => {
   });
 
   it('yardımcı panel geniş ekranda sağ sütundur; tıklamayla açılır, Escape kapatır', async () => {
-    mockCompact(false);
+    mockCompact(false, 1440);
     renderShell();
     const user = userEvent.setup();
     const trigger = screen.getByRole('button', { name: 'Asistan' });
@@ -316,6 +364,73 @@ describe('AppShell', () => {
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('complementary', { name: 'Asistan' })).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
+  });
+
+  // AJA-4341: at 768 px the sidebar and the panel left only 48 px for the page.
+  it('yardımcı panel tablette sayfanın üstüne açılır, sayfa daralmaz; kapanınca odak döner', async () => {
+    mockCompact(false, 768);
+    renderShell();
+    const user = userEvent.setup();
+    const trigger = screen.getByRole('button', { name: 'Asistan' });
+    await user.click(trigger);
+    const panel = screen.getByRole('dialog', { name: 'Asistan' });
+    expect(panel).toHaveAttribute('aria-modal', 'true');
+    expect(panel).toHaveAttribute('data-mode', 'overlay');
+    expect(document.querySelector('.shell')).toHaveAttribute('data-assist-mode', 'overlay');
+    expect(screen.getByRole('main')).toHaveAttribute('inert');
+    expect(document.getElementById('shell-drawer')).toHaveAttribute('inert');
+    expect(within(panel).getByRole('button', { name: 'Asistanı kapat' })).toHaveFocus();
+    expect(document.body).not.toHaveAttribute('data-focus-dim');
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Asistan' })).not.toBeInTheDocument();
+    expect(screen.getByRole('main')).not.toHaveAttribute('inert');
+    expect(document.getElementById('shell-drawer')).not.toHaveAttribute('inert');
+    expect(trigger).toHaveFocus();
+  });
+
+  it.each([
+    [1304, 'overlay'],
+    [1318, 'overlay'],
+    [1319, 'dock'],
+  ] as const)('%i px ekranda 15 px kaydırma çubuğuyla panel %s olur', (width, mode) => {
+    mockCompact(false, width, width - 15);
+    renderShell();
+    expect(document.querySelector('.shell')).toHaveAttribute('data-assist-mode', mode);
+  });
+
+  // AJA-4568: the docked panel becomes a dialog on a narrower screen. Focus must not stay on the inert page.
+  it.each([
+    ['tablet', { compact: false, width: 1024 }],
+    ['telefon', { compact: true, width: 390 }],
+  ])(
+    'sabit panel %s genişliğinde iletişim kutusuna dönünce dışarıdaki odak panele taşınır',
+    async (_name, narrow) => {
+      const resize = mockResizable({ compact: false, width: 1440 });
+      renderShell();
+      const user = userEvent.setup();
+      await user.click(screen.getByRole('button', { name: 'Asistan' }));
+      const outside = screen.getByRole('link', { name: 'Bekleyenler' });
+      act(() => outside.focus());
+      expect(outside).toHaveFocus();
+
+      act(() => resize(narrow));
+      const dialog = screen.getByRole('dialog', { name: 'Asistan' });
+      expect(within(dialog).getByRole('button', { name: 'Asistanı kapat' })).toHaveFocus();
+    },
+  );
+
+  it('panel iletişim kutusundan sabit sütuna dönünce odak yerinde kalır', async () => {
+    const resize = mockResizable({ compact: false, width: 1024 });
+    renderShell();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Asistan' }));
+
+    act(() => resize({ compact: false, width: 1440 }));
+    const outside = screen.getByRole('link', { name: 'Bekleyenler' });
+    act(() => outside.focus());
+    expect(screen.getByRole('complementary', { name: 'Asistan' })).toBeInTheDocument();
+    expect(outside).toHaveFocus();
   });
 
   it('yardımcı panel telefonda tam boy iletişim kutusudur; kapanınca odak döner', async () => {

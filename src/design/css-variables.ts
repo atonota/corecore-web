@@ -5,6 +5,12 @@
  */
 import { readCspNonce } from './csp-nonce';
 import { dropdownAnimation, duration, easing, instantMs } from './motion';
+import {
+  popupRadiusSelectors,
+  radiusCssVariables,
+  segmentedLargeInnerSelectors,
+  segmentedSmallBoxSelector,
+} from './radius';
 import type { ThemeMode } from './source';
 import {
   danger,
@@ -124,6 +130,7 @@ export function rootVariables(): Record<string, string> {
     '--danger-bg-active': danger.light.backgroundActive,
     '--radius': px(radius.control),
     '--card-radius': px(radius.card),
+    ...radiusCssVariables,
     '--hit-expand': String(hitArea.expand),
     '--hit-min-target': px(hitArea.minTarget),
     '--hit-target': px(hitTarget.fine),
@@ -302,6 +309,22 @@ function focusCss(): string {
   ].join('\n');
 }
 
+/** antd açılır kutusu 9 px köşe alır. Kontrolün kendisi 5 px kalır (radius.md 5.3). */
+function popupRadiusCss(): string {
+  return `${Object.values(popupRadiusSelectors).join(', ')} { border-radius: var(--r-menu); }`;
+}
+
+/**
+ * Segmented kontrolü her boyutta kapta 7 px, iç öğede 5 px köşe alır.
+ * Büyük boyutta iç öğe ve gösterge, küçük boyutta kap ayrı kuralla düzeltilir.
+ */
+function segmentedRadiusCss(): string {
+  return [
+    `${segmentedLargeInnerSelectors.join(', ')} { border-radius: var(--r-control); }`,
+    `${segmentedSmallBoxSelector} { border-radius: var(--r-ring); }`,
+  ].join('\n');
+}
+
 /**
  * Dropdown opening motion (source: dropdown.animation). The Controls task uses this name.
  * The curve is the default curve; the duration is the short dropdown duration (AJA-997). There is no tilt.
@@ -362,6 +385,8 @@ export function buildDesignCss(): string {
     focusCss(),
     hitArea.css,
     hitTargetCss(),
+    popupRadiusCss(),
+    segmentedRadiusCss(),
     dropdownMotionCss(),
     reducedMotionCss(),
   ].join('\n\n');

@@ -25,7 +25,7 @@ export type AuthState =
 
 export interface AuthDeps {
   api: Pick<ApiClient, 'getLoggedUser' | 'logout'>;
-  config: Pick<ApiConfig, 'siteUrl' | 'keycloakUrl'>;
+  config: Pick<ApiConfig, 'siteUrl' | 'idpUrl'>;
   csrf: CsrfStore;
   /** Navigates the browser to the given URL. Example: `(url) => window.location.assign(url)`. */
   navigate: (url: string) => void;
@@ -60,16 +60,16 @@ const LOGOUT_PATH_SUFFIX = '/protocol/openid-connect/logout';
 
 /**
  * Validates the Keycloak logout URL (GV-3).
- * The URL's origin must match the `keycloakUrl` origin, so we never go to another domain.
+ * The URL's origin must match the `idpUrl` origin, so we never go to another domain.
  * An `http` URL passes only if the Keycloak root is also `http`. Matching origins guarantee this.
  * The path ends with `/protocol/openid-connect/logout`. The URL contains no username or password.
  */
-export function isSafeLogoutUrl(value: string, keycloakUrl: string): boolean {
+export function isSafeLogoutUrl(value: string, idpUrl: string): boolean {
   let url: URL;
   let base: URL;
   try {
     url = new URL(value);
-    base = new URL(keycloakUrl);
+    base = new URL(idpUrl);
   } catch {
     return false;
   }
@@ -157,7 +157,7 @@ export function createAuth({ api, config, csrf, navigate, currentPath }: AuthDep
       }
       // The Frappe session is closed. The CSRF token in memory is cleared too.
       csrf.clear();
-      if (!isSafeLogoutUrl(target.logout_url, config.keycloakUrl)) {
+      if (!isSafeLogoutUrl(target.logout_url, config.idpUrl)) {
         setState({ status: 'signed_out', notice: 'idp_session_may_remain' });
         return;
       }

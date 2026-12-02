@@ -4,7 +4,7 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from '../../../tests/setup/playwright-fixtures';
-import { SAMPLE_KEYCLOAK_URL } from '../../mocks/fixtures';
+import { SAMPLE_IDP_URL } from '../../mocks/fixtures';
 import { MOCK_START_LINK_KEY, MOCK_START_LOGIN_KEY } from '../../mocks/handlers';
 import { MOCK_SCENARIO_KEY } from '../../mocks/scenarios';
 
@@ -85,7 +85,7 @@ test.describe('giriş ekranı platformları (G-159)', () => {
 
   test('klavyeyle platform düğmesine basınca backend giriş yoluna gidilir', async ({ page }) => {
     // The mock server answers `start_login` with 302. The target is the mock Keycloak root.
-    await page.route(`${SAMPLE_KEYCLOAK_URL}/**`, (route) =>
+    await page.route(`${SAMPLE_IDP_URL}/**`, (route) =>
       route.fulfill({
         status: 200,
         contentType: 'text/html',
@@ -100,7 +100,7 @@ test.describe('giriş ekranı platformları (G-159)', () => {
     await tabTo(page, google);
     await page.keyboard.press('Enter');
 
-    await page.waitForURL((url) => url.origin === SAMPLE_KEYCLOAK_URL);
+    await page.waitForURL((url) => url.origin === SAMPLE_IDP_URL);
     // The mock server recorded the request URL. We return to the panel and read the record.
     await page.goBack();
     await expect(page.getByRole('heading', { name: 'Oturum açın' })).toBeVisible();
