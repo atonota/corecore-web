@@ -9,7 +9,7 @@ import { version as packageVersion } from '../../package.json';
 import type { ApiConfig } from './config';
 import type { CsrfStore } from './csrf';
 import { ApiError, toApiError } from './errors';
-import type { DocumentListQuery, DocumentPage, FrappeV2Paths } from './frappe-v2';
+import type { DocumentListQuery, DocumentPage, DocumentApiPaths } from './document-api';
 import type { paths as HrmsPaths } from './generated/hrms_tr';
 import type { paths as AccessPaths } from './generated/platform_core-access';
 import type { paths as AiPaths } from './generated/platform_core-ai';
@@ -71,6 +71,8 @@ import {
   isUserName,
   readMessage,
 } from './guards';
+
+const LOGGED_USER_PATH = '/api/method/frappe.auth.get_logged_user';
 
 export interface ApiClientDeps {
   config: ApiConfig;
@@ -334,7 +336,7 @@ export function createApiClient({ config, csrf, onSessionExpired }: ApiClientDep
   const mobile = make<MobilePaths>(methodRoot);
   const collection = make<CollectionPaths>(methodRoot);
   const help = make<HelpPaths>(methodRoot);
-  const frappeV2 = make<FrappeV2Paths>(config.siteUrl);
+  const documentApi = make<DocumentApiPaths>(config.siteUrl);
   // Required headers for PWA endpoints. The browser sets the `Origin` header itself and ignores this value.
   // The panel and the tenant site share an origin, so the value is the site origin.
   const pwaHeaders = {
@@ -351,7 +353,7 @@ export function createApiClient({ config, csrf, onSessionExpired }: ApiClientDep
   async function checkSession(): Promise<'alive' | 'ended' | 'unknown'> {
     try {
       const response = await timedFetch(config.timeoutMs)(
-        new Request(`${methodRoot}/frappe.auth.get_logged_user`, {
+        new Request(`${config.siteUrl}${LOGGED_USER_PATH}`, {
           method: 'GET',
           credentials: config.credentials,
           cache: 'no-store',
@@ -430,7 +432,7 @@ export function createApiClient({ config, csrf, onSessionExpired }: ApiClientDep
      */
     getLoggedUser(options: RequestOptions = {}): Promise<string> {
       return unwrap(
-        shell.GET('/api/method/frappe.auth.get_logged_user', {
+        shell.GET(LOGGED_USER_PATH, {
           ...signalOf(options),
           cache: 'no-store',
         }),
@@ -827,7 +829,7 @@ export function createApiClient({ config, csrf, onSessionExpired }: ApiClientDep
       const invalid = pagingError(query.start ?? 0, limit, { maxLimit: 100 });
       if (invalid) throw invalid;
       const { data, error, response } = await settle(
-        frappeV2.GET('/api/v2/document/{doctype}', {
+        documentApi.GET('/api/v2/document/{doctype}', {
           ...signalOf(options),
           params: {
             path: { doctype },
@@ -886,7 +888,7 @@ export function createApiClient({ config, csrf, onSessionExpired }: ApiClientDep
      * The record view uses this method and does not build its own `fetch` layer (SZ-5, security finding B3).
      * No request is sent to a URL outside the allowed paths; an `invalid_request` error is returned.
      */
-    async frappeDocument(request: DocumentRequest): Promise<DocumentResponse> {
+    async requestDocument(request: DocumentRequest): Promise<DocumentResponse> {
       if (!isDocumentPath(request.path)) {
         throw new ApiError({ kind: 'invalid_request', status: 0, code: 'path' });
       }

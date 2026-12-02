@@ -7,7 +7,7 @@ type Guard = (request: Request, options: { write: boolean }) => Response | undef
 interface Helpers {
   guard: Guard;
   message: (body: JsonBodyType) => Response;
-  frappeError: (status: number, excType: string) => Response;
+  apiError: (status: number, excType: string) => Response;
 }
 
 const RIGHTS = ['read', 'write', 'create', 'delete', 'submit', 'cancel', 'amend'] as const;
@@ -80,7 +80,7 @@ function initialState() {
   };
 }
 
-export function adminHandlers({ guard, message, frappeError }: Helpers) {
+export function adminHandlers({ guard, message, apiError }: Helpers) {
   const state = initialState();
   const nextName = (prefix: string) => `${prefix}-${String(++state.counter).padStart(5, '0')}`;
   const page = (rows: Record<string, unknown>[]) =>
@@ -103,11 +103,11 @@ export function adminHandlers({ guard, message, frappeError }: Helpers) {
       const denied = guard(request, { write: false });
       if (denied) return denied;
       const doctype = new URL(request.url).searchParams.get('doctype') ?? '';
-      if (!doctype) return frappeError(417, 'ValidationError');
-      if (adminMockState.missingDoctypes.has(doctype)) return frappeError(404, 'DoesNotExistError');
+      if (!doctype) return apiError(417, 'ValidationError');
+      if (adminMockState.missingDoctypes.has(doctype)) return apiError(404, 'DoesNotExistError');
       // The server closes some types to the tenant admin (`tenant_admin.grantable_type`).
       if (CLOSED_DOCTYPES.has(doctype) || doctype.startsWith('PLT '))
-        return frappeError(403, 'PermissionError');
+        return apiError(403, 'PermissionError');
       const rows = state.permissions.get(doctype) ?? [];
       return message({ doctype, stored: state.permissions.has(doctype), rows });
     }),
@@ -122,9 +122,9 @@ export function adminHandlers({ guard, message, frappeError }: Helpers) {
         permissions?: Record<string, boolean>;
       } | null;
       if (!body?.doctype || !body.role || !body.permissions)
-        return frappeError(417, 'ValidationError');
+        return apiError(417, 'ValidationError');
       if (CLOSED_ROLES.has(body.role)) {
-        return frappeError(403, 'PermissionError');
+        return apiError(403, 'PermissionError');
       }
       const level = body.permlevel ?? 0;
       const rows = state.permissions.get(body.doctype) ?? [];
@@ -173,14 +173,14 @@ export function adminHandlers({ guard, message, frappeError }: Helpers) {
       if (denied) return denied;
       const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
       if (!body?.['user'] || !body['allow'] || !body['for_value']) {
-        return frappeError(417, 'MandatoryError');
+        return apiError(417, 'MandatoryError');
       }
       // Frappe refuses a second copy of the same permission (`DuplicateEntryError`, 409).
       const same = (item: Record<string, unknown>) =>
         ['user', 'allow', 'for_value', 'applicable_for'].every(
           (key) => (item[key] ?? '') === (body[key] ?? ''),
         );
-      if (state.userPermissions.some(same)) return frappeError(409, 'DuplicateEntryError');
+      if (state.userPermissions.some(same)) return apiError(409, 'DuplicateEntryError');
       const record = { ...body, name: nextName('UP') };
       state.userPermissions.unshift(record);
       return HttpResponse.json({ data: record as JsonBodyType });
@@ -189,7 +189,7 @@ export function adminHandlers({ guard, message, frappeError }: Helpers) {
       const denied = guard(request, { write: true });
       if (denied) return denied;
       const index = state.userPermissions.findIndex((item) => item['name'] === params['name']);
-      if (index < 0) return frappeError(404, 'DoesNotExistError');
+      if (index < 0) return apiError(404, 'DoesNotExistError');
       state.userPermissions.splice(index, 1);
       return HttpResponse.json({ data: 'ok' });
     }),
@@ -203,7 +203,7 @@ export function adminHandlers({ guard, message, frappeError }: Helpers) {
       if (denied) return denied;
       const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
       if (!body?.['title'] || !body['document_type'] || !body['role'] || !body['scope']) {
-        return frappeError(417, 'MandatoryError');
+        return apiError(417, 'MandatoryError');
       }
       const record = { ...body, name: nextName('AR') };
       state.accessRules.unshift(record);

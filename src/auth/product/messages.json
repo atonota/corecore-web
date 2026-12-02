@@ -11,16 +11,15 @@
     "pricing_more": "This section will be updated after the plan and price decision.",
     "license_title": "License",
     "license_product": "The code of idp pass uses the MIT license.",
-    "license_keycloak": "Keycloak has its own Apache-2.0 license. The two licenses are separate.",
     "cta": "Sign in to the panel",
     "values": {
       "single_door": {
         "title": "Sign in with idp pass",
-        "body": "The panel has a “Sign in with idp pass” button. Sign-in runs through Keycloak, an open source sign-in server."
+        "body": "The panel has a “Sign in with idp pass” button."
       },
       "one_account": {
         "title": "One sign-in gate",
-        "body": "A person will use one account to enter the panel, Press and tenant sites."
+        "body": "A person will use one account to enter the panel, the site management tool and tenant sites."
       },
       "many_platforms": {
         "title": "Sign in with many platforms",
@@ -32,11 +31,11 @@
       },
       "open_source": {
         "title": "Open source base",
-        "body": "The code of idp pass is open source. The product is built on Keycloak, an open source sign-in server."
+        "body": "The code of idp pass is open source. The product uses an open-source sign-in server."
       },
       "data_location": {
-        "title": "Platform data at Hetzner",
-        "body": "The sign-in server and the platform data will stay on Hetzner servers."
+        "title": "Platform data in Germany",
+        "body": "The sign-in server and platform data will stay in data centres in Germany (EU)."
       },
       "access_rules": {
         "title": "Sign-in and permission are separate",
@@ -54,7 +53,8 @@
         "title": "Identity check",
         "body": "An outside provider will review identity documents. The data region will be known after the provider is chosen."
       }
-    }
+    },
+    "license_components": "The product uses open-source components under their own licenses, including Apache-2.0. The full list is available on request."
   },
   "tr": {
     "title": "idp pass",
@@ -68,16 +68,15 @@
     "pricing_more": "Plan ve fiyat kararı verilince bu bölüm güncellenecek.",
     "license_title": "Lisans",
     "license_product": "idp pass ürününün kodu MIT lisanslıdır.",
-    "license_keycloak": "Keycloak'ın kendi lisansı Apache-2.0'dır. İki lisans birbirinden ayrıdır.",
     "cta": "Panelde oturum açın",
     "values": {
       "single_door": {
         "title": "idp pass ile giriş",
-        "body": "Panelde “idp pass ile oturum aç” düğmesi var. Giriş, açık kaynak giriş sunucusu Keycloak üzerinden yapılır."
+        "body": "Panelde “idp pass ile oturum aç” düğmesi var."
       },
       "one_account": {
         "title": "Tek giriş kapısı",
-        "body": "Kullanıcı tek hesapla panele, Press'e ve kiracı sitelerine girecek."
+        "body": "Kullanıcı tek hesapla panele, site yönetim aracına ve kiracı sitelerine girecek."
       },
       "many_platforms": {
         "title": "Birçok platformla giriş",
@@ -89,11 +88,11 @@
       },
       "open_source": {
         "title": "Açık kaynak temel",
-        "body": "idp pass ürününün kodu açık kaynaktır. Ürün, açık kaynak giriş sunucusu Keycloak üzerine kurulur."
+        "body": "idp pass ürününün kodu açık kaynaktır. Ürün açık kaynak bir giriş sunucusu kullanır."
       },
       "data_location": {
-        "title": "Platform verisi Hetzner'de",
-        "body": "Giriş sunucusu ve platform verisi Hetzner sunucularında duracak."
+        "title": "Platform verisi Almanya’da",
+        "body": "Giriş sunucusu ve platform verisi Almanya’daki veri merkezlerinde kalacak. Almanya, Avrupa Birliği üyesidir."
       },
       "access_rules": {
         "title": "Giriş ile yetki ayrı",
@@ -111,6 +110,7 @@
         "title": "Kimlik doğrulama",
         "body": "Dış bir sağlayıcı kimlik belgesini inceleyecek. Sağlayıcı seçilince verinin bölgesi belli olacak."
       }
-    }
+    },
+    "license_components": "Ürün, kendi lisansları olan açık kaynak bileşenler kullanır. Bu lisanslardan biri Apache-2.0 lisansıdır. Tam listeyi isteyebilirsiniz."
   }
 }

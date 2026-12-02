@@ -185,7 +185,7 @@ describe('explicit approval', () => {
           tenant: 'site',
           user: 'user',
           mode: 'example',
-          pressOrigin: 'https://press.example.test',
+          siteManagerOrigin: 'https://press.example.test',
           accountDeletionStatus: { pending: true },
         }}
       >
@@ -243,7 +243,7 @@ describe('explicit approval', () => {
           tenant: 'example-site',
           user: 'example-user',
           mode: 'example',
-          pressOrigin: 'https://press.example.test',
+          siteManagerOrigin: 'https://press.example.test',
         }}
       >
         <AccountPage />

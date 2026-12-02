@@ -56,7 +56,7 @@ export function ProviderList({ providers, labels, button: Button, onSignIn }: Pr
 }
 
 export interface ProviderSignInProps extends Omit<ProviderListProps, 'providers'> {
-  api: Pick<ApiClient, 'frappeDocument'>;
+  api: Pick<ApiClient, 'requestDocument'>;
 }
 
 /** Reads the platform list from the server and renders the buttons. */
