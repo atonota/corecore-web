@@ -71,6 +71,7 @@ describe('stil dosyalarında köşe (Karar 45, radius.md)', () => {
     );
     expect(users.sort()).toEqual([
       'components/controls/controls.css: .atonota-card.ant-card',
+      'modules/site-plan/plan-detail.css: .plan-card',
       'views/record/RecordView.css: .rv-section-card',
       'views/record/RecordView.css: .rv-state-card',
     ]);
