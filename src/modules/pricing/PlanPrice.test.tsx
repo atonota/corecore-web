@@ -308,3 +308,64 @@ describe('PlanPrice: a service outage does not hide a step the user can do (ProP
     }
   });
 });
+
+describe('PlanPrice: a currency code that is not valid still opens the card (AJA-5333, ProPR P2)', () => {
+  /** The same quote with another currency code in every amount. */
+  function withCurrency(status: TaxStatus, currency: string) {
+    const swap = <T,>(value: T): T =>
+      JSON.parse(
+        JSON.stringify(value, (key, v: unknown) => (key === 'currency' ? currency : v)),
+      ) as T;
+    return swap(sampleQuote(status));
+  }
+
+  function showWith(status: TaxStatus, currency: string, lang: string) {
+    return render(
+      <LanguageProvider initialLanguage={lang}>
+        <PlanPrice planName="Plan A" unit="per month" result={withCurrency(status, currency)} />
+      </LanguageProvider>,
+    );
+  }
+
+  const copy = {
+    en: {
+      net: '100.00',
+      tax: '12.34',
+      gross: '112.34',
+      step: 'Check the price again in a few minutes.',
+    },
+    tr: {
+      net: '100,00',
+      tax: '12,34',
+      gross: '112,34',
+      step: 'Birkaç dakika sonra fiyata yeniden bakın.',
+    },
+  } as const;
+
+  for (const lang of ['en', 'tr'] as const) {
+    for (const currency of ['', 'EURO', '12']) {
+      it(`shows the status and the next step, currency "${currency}" (${lang})`, () => {
+        const { unmount } = showWith('service_unavailable', currency, lang);
+        const card = screen.getByRole('region', { name: 'Plan A' });
+        expect(within(card).getByTestId('plan-price-tax').textContent?.trim()).not.toBe('');
+        expect(within(card).getByTestId('plan-price-next-step')).toHaveTextContent(copy[lang].step);
+        // The amount is the server's amount without a currency sign. Nothing is made up.
+        expect(within(card).getByTestId('plan-price-amount').textContent).toBe(copy[lang].net);
+        unmount();
+      });
+    }
+
+    it(`shows the gross price and the tax without a currency sign (${lang})`, () => {
+      const { unmount } = showWith('calculated', '', lang);
+      const card = screen.getByRole('region', { name: 'Plan A' });
+      expect(within(card).getByTestId('plan-price-amount').textContent).toBe(copy[lang].gross);
+      expect(within(card).getByTestId('plan-price-tax')).toHaveTextContent(copy[lang].tax);
+      unmount();
+    });
+  }
+
+  it('a valid code keeps its currency sign', () => {
+    show('service_unavailable');
+    expect(screen.getByTestId('plan-price-amount').textContent).toMatch(/€/);
+  });
+});
