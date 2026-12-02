@@ -95,6 +95,20 @@ test.describe('dil seçimi (AJA-1772)', () => {
     await expect(page.locator('.shell-foot .ant-select-selection-item')).toHaveText('English (UK)');
   });
 
+  test('dil değişince açık kullanıcı davet formu dolu kalır', async ({ page }) => {
+    await page.goto('/administration');
+    await page.getByRole('button', { name: 'Davet et', exact: true }).click();
+    await page.getByLabel('Ad', { exact: true }).fill('Örnek');
+    await page.getByLabel(/^E-posta/).fill('yeni.kisi@example.test');
+
+    await choose(page, 'English (UK)');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await closeMenu(page);
+
+    await expect(page.getByLabel('First name', { exact: true })).toHaveValue('Örnek');
+    await expect(page.getByLabel(/^E-mail/)).toHaveValue('yeni.kisi@example.test');
+  });
+
   test('profil kaydı reddedilirse eski dil ve neden görünür, form korunur', async ({ page }) => {
     await page.addInitScript(({ key, value }) => sessionStorage.setItem(key, value), {
       key: SCENARIO_KEY,

@@ -130,24 +130,30 @@ function SignedIn({
     return () => ctrl.abort();
   }, [session, user]);
   // Ortam kurulduğu oturum, kullanıcı, kip ve dille saklanır.
-  // Oturum, kullanıcı ya da kip değişince eski ortam kullanılmaz. Yalnız dil değişirse eski ortam
-  // yenisi gelene kadar kalır. Böylece açık modül sayfası formunu korur (AJA-1772).
+  // Oturum, kullanıcı ya da kip değişince eski ortam kullanılmaz.
+  // Yalnız dil değişirse istemci aynı kalır. Böylece açık form kapanmaz (AJA-5773).
   const [loaded, setLoaded] = useState<
     (ModuleEnvironmentKey & { session: PlatformSession; env: ModuleEnvironment }) | undefined
   >(undefined);
   const modules = usableModuleEnvironment(loaded, { session, user, dataMode, locale });
   useEffect(() => {
     let active = true;
-    void loadModuleEnvironment().then(({ createShellModuleEnvironment }) => {
+    void loadModuleEnvironment().then(({ createShellModuleEnvironment, withModuleLocale }) => {
       if (!active) return;
-      const env = createShellModuleEnvironment({
-        api: session.api,
-        tenant: session.config.siteUrl,
-        user,
-        locale,
-        mode: dataMode,
+      const key = { session, user, dataMode, locale };
+      setLoaded((previous) => {
+        const current = usableModuleEnvironment(previous, key);
+        const env = current
+          ? withModuleLocale(current, locale)
+          : createShellModuleEnvironment({
+              api: session.api,
+              tenant: session.config.siteUrl,
+              user,
+              locale,
+              mode: dataMode,
+            });
+        return { ...key, env };
       });
-      setLoaded({ session, user, dataMode, locale, env });
     });
     return () => {
       active = false;
