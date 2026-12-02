@@ -17,15 +17,8 @@ import {
 const ROOT = join(import.meta.dirname, '..', '..', '..');
 const GATE = join(ROOT, 'scripts', 'ui-text-gate.mjs');
 
-/**
- * İzin listesinin üst sınırı. Kapı kurulurken 34 dosyada gömülü metin vardı.
- * Beş genui dosyası kataloğa taşındı ve sınır 29 oldu.
- * AI Studio dosyaları kendi metin tablosuna taşındı ve liste kısaldı.
- * Kapı sonra üç yeni yeri taramaya başladı ve üç deneme sayfasında metin buldu (AJA-4033).
- * Liste bu yüzden 27 dosya oldu. İki deneme sayfası kataloğa taşındı ve sınır 25 oldu (AJA-4105).
- * Sınır bundan sonra yalnız aşağı iner.
- */
-const ALLOW_LIST_MAX = 25;
+/** İzin listesinde 24 dosya var. Liste kısaldıkça üst sınır da düşürülür. */
+const ALLOW_LIST_MAX = 24;
 
 /** Kapı alt süreçte TypeScript ayrıştırıcısını yükler. Yüklü makinede 5 saniyeyi aşabilir. */
 const SPAWN_TIMEOUT = 30_000;
@@ -272,7 +265,7 @@ describe('gömülü metin kapısı', () => {
     const dir = project(
       {
         [file]:
-          // `body` adlı alan taranmaz. Kapı dosya düzeyindeki `label` alanını tarar (AJA-4033).
+          // Kapı dosya düzeyindeki `body` ve `label` alanlarını taramaz. JSX içindeki metni tarar.
           "export const ITEMS = [{ body: 'Rapor' }];\nexport const panel = <p>Yeni metin</p>;",
       },
       [],
