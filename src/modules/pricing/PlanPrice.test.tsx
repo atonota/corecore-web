@@ -369,3 +369,67 @@ describe('PlanPrice: a currency code that is not valid still opens the card (AJA
     expect(screen.getByTestId('plan-price-amount').textContent).toMatch(/€/);
   });
 });
+
+describe('PlanPrice: a small amount keeps the digits the server sent (AJA-5333, ProPR P2)', () => {
+  /** A calculated quote with the given tax and gross totals. */
+  function smallQuote(tax: string, gross: string, currency = 'EUR') {
+    const quote = sampleQuote('calculated');
+    return {
+      ...quote,
+      totals: {
+        ...quote.totals,
+        tax: { value: tax, currency },
+        gross: { value: gross, currency },
+      },
+    };
+  }
+
+  function showQuote(result: ReturnType<typeof smallQuote>, lang: string) {
+    return render(
+      <LanguageProvider initialLanguage={lang}>
+        <PlanPrice planName="Plan A" unit="per month" result={result} />
+      </LanguageProvider>,
+    );
+  }
+
+  /** A rounded zero: "0.00" or "0,00" with no digit after it. */
+  const ROUNDED_ZERO = /(?<!\d)0[.,]00(?!\d)/;
+
+  const copy = {
+    en: { tax: '€0.004', gross: '€100.004', plain: '0.004', padded: '€100.00', half: '€100.50' },
+    tr: { tax: '€0,004', gross: '€100,004', plain: '0,004', padded: '€100,00', half: '€100,50' },
+  } as const;
+
+  for (const lang of ['en', 'tr'] as const) {
+    it(`a tax of "0.004" is not written as zero (${lang})`, () => {
+      const { unmount } = showQuote(smallQuote('0.004', '100.004'), lang);
+      const card = screen.getByRole('region', { name: 'Plan A' });
+      const tax = within(card).getByTestId('plan-price-tax').textContent ?? '';
+      expect(tax).toContain(copy[lang].tax);
+      expect(tax).not.toMatch(ROUNDED_ZERO);
+      expect(within(card).getByTestId('plan-price-amount').textContent).toBe(copy[lang].gross);
+      unmount();
+    });
+
+    it(`a code that is not valid keeps the small digits too (${lang})`, () => {
+      const { unmount } = showQuote(smallQuote('0.004', '100.004', ''), lang);
+      const card = screen.getByRole('region', { name: 'Plan A' });
+      const tax = within(card).getByTestId('plan-price-tax').textContent ?? '';
+      expect(tax).toContain(copy[lang].plain);
+      expect(tax).not.toMatch(ROUNDED_ZERO);
+      unmount();
+    });
+
+    it(`amounts with fewer digits keep the currency's digits (${lang})`, () => {
+      for (const [gross, shown] of [
+        ['100.00', copy[lang].padded],
+        ['100', copy[lang].padded],
+        ['100.5', copy[lang].half],
+      ] as const) {
+        const { unmount } = showQuote(smallQuote('12.34', gross), lang);
+        expect(screen.getByTestId('plan-price-amount').textContent).toBe(shown);
+        unmount();
+      }
+    });
+  }
+});
