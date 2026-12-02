@@ -322,8 +322,33 @@ function subject(selector) {
   return parts[parts.length - 1] ?? '';
 }
 
+const SELECTOR_LIST_PSEUDO = /^:(?:is|where)\(/i;
+
+/** The index of the parenthesis that closes the one at `open`, or -1. */
+function closingParenthesis(text, open) {
+  let depth = 0;
+  for (let i = open; i < text.length; i += 1) {
+    const ch = text[i];
+    if (ch === '"' || ch === "'") i = readCssStringEnd(text, i) - 1;
+    else if (ch === '\\') i = (readCssEscape(text, i)?.end ?? i + 1) - 1;
+    else if (ch === '(') depth += 1;
+    else if (ch === ')' && (depth -= 1) === 0) return i;
+  }
+  return -1;
+}
+
 function isLinkSelector(selector) {
   const compound = subject(selector);
+  // `:is(a.x, a.y)` selects links only when every option does.
+  const list = SELECTOR_LIST_PSEUDO.exec(compound);
+  if (list) {
+    const close = closingParenthesis(compound, list[0].length - 1);
+    if (close === -1) return false;
+    const options = splitTopLevel(compound.slice(list[0].length, close), (text, i) =>
+      text[i] === ',' ? 1 : 0,
+    );
+    return options.every((option) => subject(option) !== '' && isLinkSelector(option));
+  }
   const prefix = readCssName(compound, 0);
   const separator = compound.startsWith('*') ? 1 : prefix.end;
   // A namespace separator is a single, unescaped pipe before the element name.
@@ -429,6 +454,8 @@ function cssDeclarations(css) {
   const out = [];
   const stack = [''];
   let segmentStart = 0;
+  // A semicolon inside parentheses belongs to the value: `if(style(--a: b): normal; else: anywhere)`.
+  let parentheses = 0;
   for (let i = 0; i < css.length; i += 1) {
     const ch = css[i];
     if (ch === '"' || ch === "'") {
@@ -439,7 +466,10 @@ function cssDeclarations(css) {
       i = (readCssEscape(css, i)?.end ?? i + 1) - 1;
       continue;
     }
-    if (ch !== '{' && ch !== '}' && ch !== ';') continue;
+    if (ch === '(') parentheses += 1;
+    else if (ch === ')' && parentheses > 0) parentheses -= 1;
+    if (ch !== '{' && ch !== '}' && (ch !== ';' || parentheses > 0)) continue;
+    parentheses = 0;
     const segment = css.slice(segmentStart, i);
     const current = stack[stack.length - 1] ?? '';
     if (ch === '{') {

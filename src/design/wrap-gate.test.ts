@@ -447,6 +447,57 @@ describe('wrap gate: overflow-wrap: anywhere', () => {
     expect(violations[0]?.reason).toContain('table cell');
   });
 
+  it('keeps a semicolon inside parentheses in the declaration', () => {
+    const css = 'td {\n  color: red;\n  overflow-wrap: if(style(--compact: yes): normal; else: anywhere);\n  color: blue;\n}';
+    const violations = findWrapViolations(css, 'src/a.css');
+    expect(violations).toHaveLength(1);
+    expect(violations[0]).toMatchObject({ line: 3, selector: 'td' });
+    expect(violations[0]?.reason).toContain('table cell');
+    expect(
+      findWrapViolations('td { overflow-wrap: if(style(--compact: yes): normal; else: break-word); }', 'src/a.css'),
+    ).toEqual([]);
+    expect(
+      findWrapViolations('a { overflow-wrap: if(style(--compact: yes): normal; else: anywhere); }', 'src/a.css'),
+    ).toEqual([]);
+    // The declaration after the function is still read on its own.
+    const after = findWrapViolations('td { width: if(style(--a: b): 1px; else: 2px); overflow-wrap: anywhere; }', 'src/a.css');
+    expect(after).toHaveLength(1);
+    // An open parenthesis does not hide the next rule.
+    const next = findWrapViolations('.x { color: rgb(1; }\ntd { overflow-wrap: anywhere; }', 'src/a.css');
+    expect(next).toMatchObject([{ line: 2, selector: 'td' }]);
+  });
+
+  it.each([
+    ':is(a.external, a.download)',
+    ':where(a.external, a.download)',
+    ':is(a)',
+    ':IS( a.external , svg|a )',
+    ':is(a.external, a.download):hover',
+    ':is(td a, .note > a)',
+    '.note :is(a.external, :where(a.download, [role="link"]))',
+    'td||:is(a.external, a.download)',
+  ])('reads %j as a link selector because every option is a link', (selector) => {
+    expect(violationsOf(selector)).toEqual([]);
+  });
+
+  it.each([
+    [':is(a.external, td)', 'table cell'],
+    [':is(a.external, h2.title)', 'heading'],
+    [':is(a.external, a.download) td', 'table cell'],
+    [':is(a td, a.download)', 'table cell'],
+    [':is(a||td)', 'table cell'],
+    [':is(a.external, .note)', 'only allowed on a long link'],
+    [':is(a.external, )', 'only allowed on a long link'],
+    [':is()', 'only allowed on a long link'],
+    [':not(a.external, a.download)', 'only allowed on a long link'],
+    [':is(a.external, a.download', 'only allowed on a long link'],
+    ['.note:is(a.external, a.download)', 'only allowed on a long link'],
+  ])('does not read %j as a link selector', (selector, reason) => {
+    const violations = violationsOf(selector);
+    expect(violations).toHaveLength(1);
+    expect(violations[0]?.reason).toContain(reason);
+  });
+
   it('catches inline styles in TypeScript', () => {
     const tsx = "const s = { overflowWrap: 'anywhere' };";
     const violations = findWrapViolations(tsx, 'src/shell/A.tsx');
