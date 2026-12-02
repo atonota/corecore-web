@@ -176,6 +176,53 @@ test.describe('tablette asistan paneli içeriği ezmez (AJA-4341)', () => {
     await expect(panel).toBeHidden();
   });
 
+  // AJA-5235 ProPR bulgusu: the panel is closed while it is still sliding in. The browser reverses
+  // the motion, so the panel is off screen early. It must be hidden when that shorter motion ends,
+  // not after the full closing time.
+  test('açılış sürerken kapanan panel kayma bitince gizlenir, 768 px', async ({ page }) => {
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await page.goto('/');
+    const trigger = page.getByRole('button', { name: 'Asistan', exact: true });
+    await expect(trigger).toBeVisible();
+    await settle(page);
+    const result = await trigger.evaluate(async (button) => {
+      const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+      const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+      const sliding = (el: Element) =>
+        el
+          .getAnimations()
+          .filter(
+            (a) =>
+              a instanceof CSSTransition &&
+              a.transitionProperty === 'translate' &&
+              a.playState === 'running',
+          );
+      (button as HTMLButtonElement).click();
+      await frame();
+      await frame();
+      const panel = document.getElementById('shell-assist');
+      if (!panel) return null;
+      const openingRunning = sliding(panel).length;
+      await wait(60);
+      (document.activeElement ?? panel).dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+      );
+      await frame();
+      const closing = sliding(panel);
+      const closeDuration = Number(closing[0]?.effect?.getComputedTiming().duration ?? 0);
+      await Promise.all(closing.map((a) => a.finished.catch(() => undefined)));
+      await frame();
+      await frame();
+      return { openingRunning, closeDuration, hidden: panel.hasAttribute('hidden') };
+    });
+    expect(result).not.toBeNull();
+    // The panel was still sliding in when it was closed.
+    expect(result?.openingRunning).toBe(1);
+    // The browser shortened the way back. The panel is hidden as soon as it ends.
+    expect(result?.closeDuration).toBeLessThan(500);
+    expect(result?.hidden).toBe(true);
+  });
+
   test('hareketi azalt açıkken açılış ve kapanış hareketsizdir, 768 px', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width: 768, height: 1024 });
