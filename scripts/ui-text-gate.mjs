@@ -16,7 +16,9 @@
  * - Metin taşıyan parametrenin varsayılan değeri: `function A({ label = 'Ara' })`. Parametre adı
  *   metin özniteliğidir ya da `Label`, `Title`, `Text` gibi bir ekle biter. Örnek: `emptyLabel`.
  * - Geri çağrının döndürdüğü metin: `render={() => 'Metin'}`, `{ render: () => 'Hücre' }`.
+ *   Nesne yöntemi de sayılır: `{ render() { return 'Hücre'; } }`.
  *   Olay işleyici (`onClick`) ile sınıf, biçem ve anahtar geri çağrısı (`rowClassName`) sayılmaz.
+ *   Form verisi döndüren geri çağrı da sayılmaz: `getValueFromEvent`, `getValueProps`, `normalize`.
  * Harf içermeyen metin sayılmaz. Örnek: `·`, `/`, `—`. HTML varlığı da harf sayılmaz: `&nbsp;`.
  *
  * Kapı şu yerleri taramaz:
@@ -109,8 +111,13 @@ const RENDER_PROPERTIES = new Set(['render']);
 const TEXT_NAME_SUFFIX =
   /(?:Label|Title|Text|Placeholder|Message|Description|Hint|Caption|Heading|Tooltip)$/;
 
-/** Sonucu ekran metni olmayan geri çağrı öznitelikleri: olay işleyici, sınıf, biçem, anahtar, kimlik. */
-const NON_TEXT_CALLBACK = /^on[A-Z]|(?:ClassName|className|Style|style|Key|key|Id)$/;
+/**
+ * Sonucu ekran metni olmayan geri çağrı öznitelikleri: olay işleyici, sınıf, biçem, anahtar, kimlik.
+ * Form verisi döndüren geri çağrılar da sayılmaz. Bu değerler formda saklanır, ekranda görünmez.
+ * Örnek: `getValueFromEvent={(e) => (e.target.checked ? 'enabled' : 'disabled')}`.
+ */
+const NON_TEXT_CALLBACK =
+  /^on[A-Z]|^(?:getValueFromEvent|getValueProps|normalize)$|(?:ClassName|className|Style|style|Key|key|Id)$/;
 
 const LETTER = /\p{L}/u;
 /** HTML varlığı: `&nbsp;`, `&#160;`, `&#xA0;`. Varlığın adı çevrilecek metin değildir. */
@@ -284,6 +291,14 @@ export function findEmbeddedText(source, file) {
         (RENDER_PROPERTIES.has(node.name.text) && isFunction(node.initializer)))
     ) {
       addValue(node.initializer);
+    } else if (
+      ts.isMethodDeclaration(node) &&
+      node.body &&
+      ts.isObjectLiteralExpression(node.parent) &&
+      (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name)) &&
+      (TEXT_PROPERTIES.has(node.name.text) || RENDER_PROPERTIES.has(node.name.text))
+    ) {
+      addAll(returnedParts(node));
     } else if ((ts.isBindingElement(node) || ts.isParameter(node)) && node.initializer) {
       const name = defaultedName(node);
       if (name && isTextName(name)) addParts(node.initializer);

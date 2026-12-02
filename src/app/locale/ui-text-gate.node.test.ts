@@ -668,6 +668,41 @@ describe('gömülü metin kapısı', () => {
     expect(hits).toEqual([]);
   });
 
+  it('nesne yöntemi olarak yazılan render geri çağrısının metnini yakalar', () => {
+    const hits = findEmbeddedText(
+      [
+        "const columns = [{ render() { return 'Hücre'; } }];",
+        'export const T = () => (',
+        "  <Table columns={[{ dataIndex: 'ad', title() { return 'Başlık'; } }]} />",
+        ');',
+      ].join('\n'),
+      'src/x/A.tsx',
+    );
+    expect(hits.map((h: { line: number; text: string }) => [h.line, h.text])).toEqual([
+      [1, 'Hücre'],
+      [3, 'Başlık'],
+    ]);
+  });
+
+  it('form verisi döndüren geri çağrının sonucunu metin saymaz', () => {
+    const hits = findEmbeddedText(
+      [
+        'export const F = () => (',
+        '  <Form.Item',
+        "    getValueFromEvent={(e) => (e.target.checked ? 'enabled' : 'disabled')}",
+        "    getValueProps={(v) => ({ checked: v === 'enabled' })}",
+        "    normalize={(v: string) => (v ? 'evet' : 'hayir')}",
+        "    render={() => 'Görünen'}",
+        '  />',
+        ');',
+      ].join('\n'),
+      'src/x/A.tsx',
+    );
+    expect(hits.map((h: { line: number; text: string }) => [h.line, h.text])).toEqual([
+      [6, 'Görünen'],
+    ]);
+  });
+
   it(
     'yeni dosyada üç yeni yerdeki metin kapıyı düşürür',
     () => {
