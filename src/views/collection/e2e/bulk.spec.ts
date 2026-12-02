@@ -31,7 +31,7 @@ test('keyboard opens selection mode, preview and returns focus to the opener', a
   await expect(ack).toBeFocused();
   await page.keyboard.press('Space');
   await expect(confirm).toBeEnabled();
-  // WebKit varsayılan ayarda Tab ile düğmeye gitmez. Safari de böyle davranır.
+  // By default WebKit does not Tab to a button. Safari behaves the same way.
   if (browserName === 'webkit') await confirm.focus();
   else await page.keyboard.press('Tab');
   await expect(confirm).toBeFocused();
@@ -61,7 +61,7 @@ test('pointer and touch select rows; "Vazgeç" keeps records unchanged', async (
   await press(page.getByRole('checkbox', { name: 'ORNEK-0002 seç', exact: true }));
   const bar = page.getByRole('region', { name: 'Toplu işlem', exact: true });
   await expect(bar).toContainText('2 kayıt seçildi');
-  // Toplu işlem düğmeleri dokunma alanı tokenını karşılar.
+  // Bulk action buttons meet the touch-target token.
   const sizes = await bar.getByRole('button').evaluateAll((buttons) =>
     buttons.map((button) => ({
       height: button.getBoundingClientRect().height,

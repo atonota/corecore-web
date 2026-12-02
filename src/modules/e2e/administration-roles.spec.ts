@@ -57,7 +57,7 @@ test('the role matrix saves a change after a before and after review', async ({ 
     if (request.url().includes('set_role_permission')) writes.push(request.method());
   });
   const matrix = await openMatrix(page);
-  // AJA-3608: sahte sunucu bu türe 403 verir. Yalnız bu tür gizlenir, uyarı çıkmaz.
+  // AJA-3608: the fake server returns 403 for this type. Only this type is hidden and no warning appears.
   await expect(matrix.getByRole('rowheader', { name: 'Reseller Customer Link' })).toHaveCount(0);
   await expect(page.getByRole('alert')).toHaveCount(0);
   const box = matrix.getByRole('checkbox', { name: 'Leave Application, düzey 0, Silme' });
@@ -97,7 +97,7 @@ test('a type that is not on the server does not break the matrix (AJA-3762)', as
   const matrix = await openMatrix(page);
   await page.getByLabel('Kayıt türü ekle', { exact: true }).fill('Olmayan Kayıt Türü');
   await page.getByRole('button', { name: 'Ekle', exact: true }).click();
-  // Sahte sunucu bu türe 404 verir. Matris açık kalır ve kısa bir not çıkar.
+  // The fake server returns 404 for this type. The matrix stays open and a short note appears.
   await expect(page.getByText('Bu kayıt türü bulunamadı: Olmayan Kayıt Türü.')).toBeVisible();
   await expect(matrix.getByRole('rowheader', { name: 'Leave Application' }).first()).toBeVisible();
   await expect(matrix.getByRole('rowheader', { name: 'Olmayan Kayıt Türü' })).toHaveCount(0);
@@ -112,7 +112,7 @@ test('a type that is not on the server does not break the matrix (AJA-3762)', as
 test('adding a hidden starting type that is not on the server shows a note (AJA-3947)', async ({
   page,
 }) => {
-  // Bu senaryoda sahte sunucu başlangıç listesindeki "Reseller Customer Link" türüne 404 verir.
+  // In this scenario the fake server returns 404 for the "Reseller Customer Link" type from the starting list.
   await page.addInitScript(([key, value]) => sessionStorage.setItem(key, value), [
     MOCK_SCENARIO_KEY,
     'rol-matrisi-eksik-tur',
@@ -127,7 +127,7 @@ test('adding a hidden starting type that is not on the server shows a note (AJA-
   await expect(matrix.getByRole('rowheader', { name: 'Leave Application' }).first()).toBeVisible();
   await expect(matrix.getByRole('rowheader', { name: 'Reseller Customer Link' })).toHaveCount(0);
   await expect(page.getByRole('alert')).toHaveCount(0);
-  // Not ekranın içinde kalır, yazısı en az 14 px olur ve sayfa yana taşmaz.
+  // The note stays inside the screen, its text is at least 14 px and the page does not overflow sideways.
   const layout = await note.evaluate((element) => {
     const box = element.getBoundingClientRect();
     return {

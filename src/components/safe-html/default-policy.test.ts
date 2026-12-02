@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { allowTextOnlyHtml, installDefaultTrustedTypesPolicy } from './default-policy.ts';
 
 /**
- * Trusted Types varsayılan ilkesi (GV-2, AJA-2283).
- * İlke yalnız `<` içermeyen metne izin verir. Böyle bir metin HTML öğesi üretemez.
- * antd stil kütüphanesi `<style>` öğesine CSS metnini `innerHTML` ile yazar. Bu metin geçer.
+ * Trusted Types default policy (GV-2, AJA-2283).
+ * The policy allows only text without `<`. Such text cannot create an HTML element.
+ * The antd style library writes CSS text into a `<style>` element with `innerHTML`. This text passes.
  */
 describe('allowTextOnlyHtml', () => {
   it('öğe üretemeyen düz metni aynen döndürür', () => {

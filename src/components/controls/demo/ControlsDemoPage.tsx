@@ -120,7 +120,7 @@ function ControlsDemo() {
   );
 }
 
-/** Deneme sayfasının metni Türkçedir. Kontrollerin katalog metni de Türkçe görünür. */
+/** The demo page text is Turkish. The catalogue text of the controls also appears in Turkish. */
 export default function ControlsDemoPage() {
   return (
     <LanguageProvider initialLanguage="tr">

@@ -152,7 +152,7 @@ test('formda menü bağlantıları etkin sayfa olarak işaretlenmez', async ({ p
   await expect(heading(page)).toBeVisible();
   const nav = page.getByRole('navigation', { name: 'Ana gezinme' });
   test.skip(!(await nav.isVisible()), 'menü bu genişlikte kapalı');
-  // "Yeni izin talebi" is a task link. It opens the form and is never the current page (AJA-4347).
+  // The new-leave-request link is a task link. It opens the form and is never the current page (AJA-4347).
   const task = nav.getByRole('link', { name: 'Yeni izin talebi' });
   await expect(task).toHaveCount(1);
   await expect(task).toHaveAttribute('href', /\/hr\/new$/);

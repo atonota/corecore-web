@@ -9,8 +9,8 @@ const TITLE = 'Yapay zekâ sağlayıcıları';
 /** Picks an antd Select option with the keyboard only: focus, down arrow and Enter. */
 async function chooseByKeyboard(page: Page, label: string, option: string) {
   const input = page.getByLabel(label, { exact: true });
-  // Fare imleci son tıklanan yerde kalır. Açılan liste imlecin altına gelirse antd o seçeneği etkin yapar.
-  // WebKit bu olayı fare oynamadan da üretir. İmleç bu yüzden listenin dışına, sol üst köşeye gider.
+  // The mouse pointer stays where it last clicked. If the opened list lands under the pointer, antd makes that option active.
+  // WebKit fires this event even without mouse movement. So the pointer moves outside the list, to the top-left corner.
   await page.mouse.move(0, 0);
   await input.focus();
   await page.keyboard.press('ArrowDown');

@@ -4,15 +4,15 @@ import { CollectionButton as Button } from './CollectionControls';
 import { useCollectionText } from './messages';
 
 /**
- * Toplu işlem satırı ve önizleme. Satır yalnız en az bir kayıt seçiliyken çizilir.
- * Önizleme okunmadan "Onayla" düğmesi kapalı kalır.
+ * Bulk action row and preview. The row is drawn only while at least one record is selected.
+ * The confirm button stays disabled until the preview has been read.
  */
 export function BulkActions({
   selected,
   onClear,
 }: {
   selected: readonly string[];
-  /** Seçimi kaldırır. Odak "Seç" düğmesine taşınır. */
+  /** Clears the selection. Focus moves to the select button. */
   onClear: () => void;
 }) {
   const text = useCollectionText();
@@ -20,7 +20,7 @@ export function BulkActions({
   const openerId = id + '-approve';
   const previewId = id + '-preview';
   const [preview, setPreview] = useState<{ names: string; read: boolean; done: boolean }>();
-  // Odak hedefi çizimden sonra odaklanır. Örneğin önizleme kapanınca odak açan düğmeye döner.
+  // The focus target is focused after rendering. For example, when the preview closes, focus returns to the button that opened it.
   const focusTarget = useRef<string | undefined>(undefined);
   useLayoutEffect(() => {
     if (!focusTarget.current) return;
@@ -28,7 +28,7 @@ export function BulkActions({
     focusTarget.current = undefined;
   });
   const names = selected.join(', ');
-  // Seçim değişirse eski önizleme geçersizdir ve kapanır.
+  // If the selection changes, the old preview is invalid and closes.
   const open = preview?.names === names ? preview : undefined;
   if (selected.length === 0) return null;
   function close() {

@@ -76,7 +76,7 @@ describe('Yeni izin talebi formu', () => {
     expect(within(person).getByText('Personel kaydından geldi.')).toBeVisible();
     expect(within(person).getByText('İzin kayıtlarından hesaplandı.')).toBeVisible();
     expect(within(person).getByLabelText('Kalan yıllık izin')).toHaveValue('14 gün');
-    // Kullanıcının yazdığı alanların kaynağı da yazar.
+    // The source of the fields the user types is also shown.
     expect(screen.getAllByText('Bu bilgiyi siz yazarsınız.').length).toBeGreaterThanOrEqual(3);
     expect(document.querySelector('select')).toBeNull();
   });
@@ -176,7 +176,7 @@ describe('Yeni izin talebi formu', () => {
         expect.objectContaining({ signal: expect.any(AbortSignal) }),
       ),
     );
-    // Yanıt gelene kadar önceki türün değeri görünmez. Kişi adı yerinde kalır.
+    // The previous type's value is hidden until the response arrives. The person's name stays in place.
     expect(balance).toHaveValue('—');
     expect(balance).toHaveAccessibleDescription('Kayıtlar yükleniyor.');
     expect(screen.getByDisplayValue('Örnek Kişi 1')).toBeVisible();
@@ -212,7 +212,7 @@ describe('Yeni izin talebi formu', () => {
     const send = screen.getByRole('button', { name: 'Talebi gönder' });
     fireEvent.change(start, { target: { value: '2026-12-10' } });
     fireEvent.change(end, { target: { value: '2026-12-11' } });
-    // Enter tuşu tarih alanındayken formu gönderir. Alan kilitlenince odak düğmeye geçer.
+    // Enter in the date field submits the form. When the field locks, focus moves to the button.
     end.focus();
     fireEvent.submit(end);
     await waitFor(() => expect(createLeaveApplication).toHaveBeenCalledTimes(1));

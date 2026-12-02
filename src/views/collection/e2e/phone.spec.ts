@@ -10,7 +10,7 @@ const phoneButtons = ['Süzgeç', 'Sırala', 'Seç', 'Tablo'] as const;
 async function noPageOverflow(page: Page) {
   return page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 }
-/** Kayıt metninde harf arası bölme kuralı kullanılmaz. */
+/** The rule for splitting between letters is not used in the record text. */
 async function forcedBreaks(page: Page) {
   return page.evaluate(
     () =>
@@ -49,7 +49,7 @@ test('phone shows record cards, one tool row and a table toggle', async ({ page 
   await page.goto(preview);
   const first = page.getByText('ORNEK-0001', { exact: true });
   await expect(first).toBeVisible();
-  // İlk ekranda en az bir kayıt görünür.
+  // At least one record is visible on the first screen.
   const cards = page.getByRole('list', { name: 'Örnek kayıtlar kayıtları' });
   await expect(cards).toBeVisible();
   const card = cards.getByRole('listitem').first();
@@ -59,7 +59,7 @@ test('phone shows record cards, one tool row and a table toggle', async ({ page 
   expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(viewport?.height ?? 0);
   await expect(page.getByRole('region', { name: 'Kayıt tablosu yatay kaydırma' })).toHaveCount(0);
 
-  // Dört düğme tek satırdadır. Her birinin dokunma alanı en az 48 px'tir.
+  // The four buttons are on one line. Each touch area is at least 48 px.
   const tools = page.getByRole('group', { name: 'Liste araçları' });
   const sizes = await Promise.all(
     phoneButtons.map((name) =>
@@ -70,7 +70,7 @@ test('phone shows record cards, one tool row and a table toggle', async ({ page 
           height: rect.height,
           width: rect.width,
           font: parseFloat(getComputedStyle(button).fontSize),
-          // Dokunma katmanı düğmenin dışına taşar. Bu yüzden metin parçasının sınırı ölçülür.
+          // The touch layer spills outside the button. So the bounds of the text part are measured.
           clipped: [...button.querySelectorAll('span')].some((part) => {
             const inner = part.getBoundingClientRect();
             return inner.left < rect.left - 0.5 || inner.right > rect.right + 0.5;
@@ -91,7 +91,7 @@ test('phone shows record cards, one tool row and a table toggle', async ({ page 
   let axe = await new AxeBuilder({ page }).include('.collection').analyze();
   expect(axe.violations).toEqual([]);
 
-  // "Süzgeç" ve "Sırala" kendi alanlarını açar.
+  // "Filter" and "Sort" open their own areas.
   const filter = tools.getByRole('button', { name: /^Süzgeç/ });
   await expect(page.getByRole('textbox', { name: 'Kayıt ara' })).toBeHidden();
   await filter.click();
@@ -105,7 +105,7 @@ test('phone shows record cards, one tool row and a table toggle', async ({ page 
   await sort.click();
   await expect(page.getByRole('combobox', { name: 'Sıralama alanı' })).toBeHidden();
 
-  // "Tablo" düğmesi kart ile tablo arasında geçiş yapar.
+  // The "Table" button switches between cards and table.
   const toggle = tools.getByRole('button', { name: 'Tablo', exact: true });
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   const restingBackground = await toggle.evaluate(
@@ -113,7 +113,7 @@ test('phone shows record cards, one tool row and a table toggle', async ({ page 
   );
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  // Basılı düğme görsel olarak da ayrılır. İmleç düğmeden çekilir ki üzerine gelme rengi karışmasın.
+  // A pressed button is also set apart visually. The pointer is moved off the button so the hover colour does not interfere.
   if (!testInfo.project.use.isMobile) await page.mouse.move(0, 0);
   await expect
     .poll(() => toggle.evaluate((element) => getComputedStyle(element).backgroundColor))
@@ -129,8 +129,8 @@ test('phone shows record cards, one tool row and a table toggle', async ({ page 
   axe = await new AxeBuilder({ page }).include('.collection').analyze();
   expect(axe.violations).toEqual([]);
 
-  // Kutu klavyeyle odak alır. Ok tuşu kaydırması Chromium'da ölçülür.
-  // Playwright WebKit odaklı kutuyu ok tuşuyla kaydırmaz. Gerçek Safari denetimi ayrıca yapılır.
+  // The box takes focus by keyboard. Arrow key scrolling is measured in Chromium.
+  // Playwright WebKit does not scroll a focused box with the arrow key. Real Safari is checked separately.
   await scroller.focus();
   await expect(scroller).toBeFocused();
   if (testInfo.project.name.startsWith('chromium')) {
@@ -140,8 +140,8 @@ test('phone shows record cards, one tool row and a table toggle', async ({ page 
       element.scrollLeft = 0;
     });
   }
-  // Fare tekerleği ile kayar. Playwright WebKit yatay tekerlek olayını kutuya iletmez.
-  // Bu yüzden tekerlek denetimi Chromium'da koşar. Dokunmatik profilde fare tekerleği yoktur.
+  // It scrolls with the mouse wheel. Playwright WebKit does not pass a horizontal wheel event to the box.
+  // So the wheel check runs in Chromium. The touch profile has no mouse wheel.
   if (testInfo.project.name.startsWith('chromium')) {
     const area = await scroller.boundingBox();
     await page.mouse.move((area?.x ?? 0) + 20, (area?.y ?? 0) + 20);
@@ -151,8 +151,8 @@ test('phone shows record cards, one tool row and a table toggle', async ({ page 
       element.scrollLeft = 0;
     });
   }
-  // Dokunma ile kayar. Chromium gerçek dokunma olaylarını CDP ile üretir.
-  // Linux'ta `synthesizeScrollGesture` dokunma kipinde hiç kaydırmaz. Bu yüzden parmak adım adım sürüklenir.
+  // It scrolls by touch. Chromium produces real touch events through CDP.
+  // On Linux `synthesizeScrollGesture` does not scroll at all in touch mode. So the finger is dragged step by step.
   if (testInfo.project.name.startsWith('chromium')) {
     const area = await scroller.boundingBox();
     const cdp = await page.context().newCDPSession(page);
@@ -167,7 +167,7 @@ test('phone shows record cards, one tool row and a table toggle', async ({ page 
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await expect.poll(() => scroller.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
   }
-  // Geri dönünce kartlar yeniden görünür.
+  // When it goes back, the cards become visible again.
   await toggle.click();
   await expect(cards).toBeVisible();
 });

@@ -79,7 +79,7 @@ describe('bulk action bar', () => {
     expect(confirm).toBeEnabled();
     const calls = list.mock.calls.length;
     fireEvent.click(confirm);
-    // Değişiklik ucu yok. Sonuç alanı bunu açıkça yazar. Başarı ya da ilerleme gösterilmez.
+    // There is no change endpoint. The result area says this plainly. No success or progress is shown.
     expect(within(preview).getByRole('status')).toHaveTextContent(
       'Kayıtlar değişmedi. Onay işlemi henüz bağlı değil.',
     );

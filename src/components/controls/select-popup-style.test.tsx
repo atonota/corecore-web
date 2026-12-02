@@ -1,6 +1,6 @@
 /**
- * antd, `styles.popup.root` doluyken `dropdownStyle` değerini okumaz.
- * Sarmalayıcı iki değeri açılır kutu stilinde birleştirir (AJA-5884).
+ * antd does not read `dropdownStyle` when `styles.popup.root` is set.
+ * The wrapper merges both values into the dropdown style (AJA-5884).
  */
 import { render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
