@@ -17,8 +17,15 @@ import {
 const ROOT = join(import.meta.dirname, '..', '..', '..');
 const GATE = join(ROOT, 'scripts', 'ui-text-gate.mjs');
 
-/** İzin listesinde 24 dosya var. Liste kısaldıkça üst sınır da düşürülür. */
-const ALLOW_LIST_MAX = 24;
+/**
+ * İzin listesinin üst sınırı. Kapı kurulurken 34 dosyada gömülü metin vardı.
+ * Beş genui dosyası kataloğa taşındı ve sınır 29 oldu.
+ * AI Studio dosyaları kendi metin tablosuna taşındı ve liste kısaldı.
+ * Kapı sonra üç yeni yeri taramaya başladı ve üç deneme sayfasında metin buldu (AJA-4033).
+ * Liste bu yüzden 27 dosya oldu. İki deneme sayfası kataloğa taşındı ve liste 25 dosya oldu (AJA-4105).
+ * Sınır listedeki gerçek dosya sayısına eşittir. Sınır bundan sonra yalnız aşağı iner.
+ */
+const ALLOW_LIST_MAX = 25;
 
 /** Kapı alt süreçte TypeScript ayrıştırıcısını yükler. Yüklü makinede 5 saniyeyi aşabilir. */
 const SPAWN_TIMEOUT = 30_000;
@@ -251,7 +258,7 @@ describe('gömülü metin kapısı', () => {
     'kapının görmediği metni taşıyan dosya kapsam dışı listesinde durabilir',
     () => {
       const dir = project(
-        { 'src/old/content.tsx': "export const ITEMS = [{ label: 'Rapor' }];\n" },
+        { 'src/old/content.tsx': "export const ITEMS = [{ body: 'Rapor' }];\n" },
         [],
         [{ dosya: 'src/old/content.tsx', sahip: 'test', neden: 'Metinler ayrı işte taşınacak.' }],
       );
@@ -265,7 +272,7 @@ describe('gömülü metin kapısı', () => {
     const dir = project(
       {
         [file]:
-          // Kapı dosya düzeyindeki `body` ve `label` alanlarını taramaz. JSX içindeki metni tarar.
+          // `body` metin taşıyan bir alan adı değildir. Kapı bu alanı taramaz, JSX metnini tarar.
           "export const ITEMS = [{ body: 'Rapor' }];\nexport const panel = <p>Yeni metin</p>;",
       },
       [],
@@ -273,6 +280,19 @@ describe('gömülü metin kapısı', () => {
     );
     expect(checkEmbeddedText(dir)).toEqual({
       violations: [{ file, line: 2, text: 'Yeni metin' }],
+      stale: [],
+    });
+  });
+
+  it('kapsam dışı kaydı dosya düzeyindeki nesnenin `label` metnini geçirmez', () => {
+    const file = 'src/ai/studio/content.tsx';
+    const dir = project(
+      { [file]: "export const ITEMS = [{ label: 'Rapor', body: 'Ayrıntı' }];\n" },
+      [],
+      [{ dosya: file, sahip: 'test', neden: 'Metinler ayrı işte taşınacak.' }],
+    );
+    expect(checkEmbeddedText(dir)).toEqual({
+      violations: [{ file, line: 1, text: 'Rapor' }],
       stale: [],
     });
   });
@@ -558,6 +578,115 @@ describe('gömülü metin kapısı', () => {
     },
     SPAWN_TIMEOUT,
   );
+
+  it('bileşen parametresinin varsayılan metnini yakalar', () => {
+    const hits = findEmbeddedText(
+      [
+        "export function A({ label = 'Ara', size = 'md', title: heading = `Başlık`, emptyLabel = 'Kayıt yok' }: P) {",
+        "  const { helpText = size ? 'Yardım' : 'Bilgi', mode = 'dark' } = usePanel();",
+        '  return <p className={size} data-mode={mode}>{label}{heading}{emptyLabel}{helpText}</p>;',
+        '}',
+        "export const B = ({ placeholder = 'Yazın', style = 'classic' }: P) => <input placeholder={placeholder} data-style={style} />;",
+        "export function C(title = 'Pencere', kind = 'page') { return <p data-kind={kind}>{title}</p>; }",
+      ].join('\n'),
+      'src/x/A.tsx',
+    );
+    expect(hits.map((h: { line: number; text: string }) => [h.line, h.text])).toEqual([
+      [1, 'Ara'],
+      [1, 'Başlık'],
+      [1, 'Kayıt yok'],
+      [2, 'Yardım'],
+      [2, 'Bilgi'],
+      [5, 'Yazın'],
+      [6, 'Pencere'],
+    ]);
+  });
+
+  it('dosya düzeyindeki nesnede `label` ve `title` metnini yakalar', () => {
+    const hits = findEmbeddedText(
+      [
+        "const OPTIONS = [{ value: 'a', label: 'Ad' }, { key: 'k', title: 'Başlık', kind: 'page' }];",
+        "export const EMPTY = { title: 'Kayıt yok', description: m('x.a'), status: 'empty' };",
+        'export function A() {',
+        "  const saved = { message: 'Kaydedildi', type: 'success' };",
+        '  return <Select options={OPTIONS} data-type={saved.type} />;',
+        '}',
+      ].join('\n'),
+      'src/x/A.tsx',
+    );
+    expect(hits.map((h: { line: number; text: string }) => [h.line, h.text])).toEqual([
+      [1, 'Ad'],
+      [1, 'Başlık'],
+      [2, 'Kayıt yok'],
+      [4, 'Kaydedildi'],
+    ]);
+  });
+
+  it('geri çağrının döndürdüğü metni yakalar', () => {
+    const hits = findEmbeddedText(
+      [
+        "const COLUMNS = [{ dataIndex: 'ad', render: () => 'Satır' }];",
+        'export function A({ x }: { x: boolean }) {',
+        '  return (',
+        '    <Table',
+        "      render={() => 'Metin'}",
+        "      format={(n: number) => { if (n) return `Toplam ${n}`; return x ? 'Var' : 'Yok'; }}",
+        "      footer={function () { return 'Alt bilgi'; }}",
+        "      columns={[{ title: m('x.a'), render: () => 'Hücre' }]}",
+        '    />',
+        '  );',
+        '}',
+      ].join('\n'),
+      'src/x/A.tsx',
+    );
+    expect(hits.map((h: { line: number; text: string }) => [h.line, h.text])).toEqual([
+      [1, 'Satır'],
+      [5, 'Metin'],
+      [6, 'Toplam'],
+      [6, 'Var'],
+      [6, 'Yok'],
+      [7, 'Alt bilgi'],
+      [8, 'Hücre'],
+    ]);
+  });
+
+  it('olay işleyicinin, sınıf ve anahtar geri çağrısının sonucunu metin saymaz', () => {
+    const hits = findEmbeddedText(
+      [
+        'export function A({ x }: { x: boolean }) {',
+        '  return (',
+        '    <Table',
+        "      onAction={() => 'busy'}",
+        "      rowClassName={() => (x ? 'satir secili' : 'satir')}",
+        "      rowKey={() => 'anahtar'}",
+        "      render={(n: number) => m('x.a', { n })}",
+        "      format={() => { const inner = () => 'iç değer'; return inner; }}",
+        '    />',
+        '  );',
+        '}',
+      ].join('\n'),
+      'src/x/A.tsx',
+    );
+    expect(hits).toEqual([]);
+  });
+
+  it(
+    'yeni dosyada üç yeni yerdeki metin kapıyı düşürür',
+    () => {
+      const dir = project({
+        'src/new/Default.tsx':
+          "export const D = ({ label = 'Ara' }: { label?: string }) => <p>{label}</p>;\n",
+        'src/new/content.tsx': "export const ITEMS = [{ label: 'Rapor' }];\n",
+        'src/new/Cell.tsx': "export const C = () => <Cell render={() => 'Metin'} />;\n",
+      });
+      const result = runGate(dir);
+      expect(result.code).not.toBe(0);
+      expect(result.output).toContain('src/new/Default.tsx:1: gömülü metin "Ara"');
+      expect(result.output).toContain('src/new/content.tsx:1: gömülü metin "Rapor"');
+      expect(result.output).toContain('src/new/Cell.tsx:1: gömülü metin "Metin"');
+    },
+    SPAWN_TIMEOUT,
+  );
 });
 
 describe('depodaki durum', () => {
@@ -585,12 +714,13 @@ describe('depodaki durum', () => {
       expect(allowed).not.toContain(file);
   });
 
-  it('AI Studio içerik dosyası kapsam dışı listesindedir ve nedeni yazılıdır', () => {
-    const entry = readOutOfScope(ROOT).find(
-      (item: { dosya: string }) => item.dosya === 'src/ai/studio/content.tsx',
+  it('AI Studio içerik dosyası hiçbir listede değildir ve gömülü metni yoktur', () => {
+    const file = 'src/ai/studio/content.tsx';
+    const listed = [...readAllowList(ROOT), ...readOutOfScope(ROOT)].map(
+      (entry: { dosya: string }) => entry.dosya,
     );
-    expect(entry?.sahip).toBeTruthy();
-    expect(entry?.neden.length).toBeGreaterThanOrEqual(10);
+    expect(listed).not.toContain(file);
+    expect(findEmbeddedText(readFileSync(join(ROOT, file), 'utf8'), file)).toEqual([]);
   });
 
   it('metni kataloğa taşınan kontrol dosyaları hiçbir listede değildir', () => {
@@ -599,19 +729,6 @@ describe('depodaki durum', () => {
     );
     expect(listed).not.toContain('src/components/controls/Dropdown.tsx');
     expect(listed).not.toContain('src/components/controls/ChoiceControls.tsx');
-  });
-
-  it('metni kataloğa taşınan iki deneme sayfası hiçbir listede değildir', () => {
-    const listed = [...readAllowList(ROOT), ...readOutOfScope(ROOT)].map(
-      (entry: { dosya: string }) => entry.dosya,
-    );
-    for (const file of ['src/app/LocaleDemoPage.tsx', 'src/shell/tour/demo/TourDemoPage.tsx']) {
-      expect(listed).not.toContain(file);
-      expect(findEmbeddedText(readFileSync(join(ROOT, file), 'utf8'), file)).toEqual([]);
-    }
-    // Tur sayfasında satır içi izin de kalmaz. Dil adları (Türkçe, English) dil sayfasında kalır.
-    const tour = readFileSync(join(ROOT, 'src/shell/tour/demo/TourDemoPage.tsx'), 'utf8');
-    expect(tour).not.toMatch(/ui-text-gate:\s*allow/);
   });
 
   it('derleme komutları kapıyı önce çalıştırır', () => {
