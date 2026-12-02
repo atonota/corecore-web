@@ -5,7 +5,7 @@ import { FALLBACK_LOCALE, catalogLanguage, type AppLanguage, type LocaleTag } fr
 import { localeBundle, type LocaleBundle } from './locale-map';
 
 export interface LanguageState {
-  /** Full locale tag. Example: `de-DE`. Formats, Ant Design and `<html lang>` use it. */
+  /** Full locale tag. Example: `de-DE`. Formats and Ant Design use it. */
   locale: LocaleTag;
   /** Text catalogue language of the locale. */
   language: AppLanguage;

@@ -46,13 +46,13 @@ export function LanguageProvider({
     () => ({ locale, language, setLanguage, applyLocale, formatting, setFormatting }),
     [locale, language, setLanguage, applyLocale, formatting, setFormatting],
   );
-  // IC-14: sayfa dili seçili dili izler. Sunulan bütün diller soldan sağa yazılır.
+  // IC-14: sayfa dili metin kataloğunu izler. Sunulan bütün diller soldan sağa yazılır.
   // Durum değişimi sayfayı yeniden yüklemez ve ağacı yeniden kurmaz. Formlar ve taslaklar kalır.
   useEffect(() => {
     if (import.meta.env.MODE === 'e2e' && hasPseudoLocale) return;
-    document.documentElement.lang = locale;
+    document.documentElement.lang = language;
     document.documentElement.dir = 'ltr';
-  }, [locale]);
+  }, [language]);
   // Day.js dili genel bir ayardır. Çocuklar çizilmeden önce kurulur; tarih seçici ilk çizimde doğru dili alır.
   // Çağrı aynı dille tekrarlansa da sonuç değişmez.
   dayjs.locale(localeBundle(locale).dayjs);

@@ -138,7 +138,7 @@ it('geç gelen açılış yanıtı gelene kadar profil seçimini bekletir', asyn
   fireEvent.click(
     await screen.findByText('English (UK)', { selector: '.ant-select-item-option-content span' }),
   );
-  await waitFor(() => expect(document.documentElement.lang).toBe('en-GB'));
+  await waitFor(() => expect(document.documentElement.lang).toBe('en'));
   expect(mockState.userLanguage).toBe('en');
 });
 
@@ -151,7 +151,7 @@ it('Türkçe seçimi profil kaydına sitenin tr kodunu gönderir', async () => {
   fireEvent.click(
     await screen.findByText('Türkçe', { selector: '.ant-select-item-option-content span' }),
   );
-  await waitFor(() => expect(document.documentElement.lang).toBe('tr-TR'));
+  await waitFor(() => expect(document.documentElement.lang).toBe('tr'));
   expect(mockState.userLanguage).toBe('tr');
 });
 

@@ -10,12 +10,12 @@ function LocaleProbe() {
   return <output aria-label="Yerel ayar">{useLocale()}</output>;
 }
 
-function TestLanguageSelect({ save }: { save: SaveLanguage }) {
-  return <LanguageSelect choice={useLanguageChoice(save, ['en', 'tr', 'de-DE'])} />;
+function TestLanguageSelect({ save, codes }: { save: SaveLanguage; codes: string[] }) {
+  return <LanguageSelect choice={useLanguageChoice(save, codes)} />;
 }
 
 /** A page with a half-filled form, an open filter and a draft. The language switch sits next to it. */
-function renderPage(save: (tag: string, signal: AbortSignal) => Promise<void>) {
+function renderPage(save: SaveLanguage, codes = ['en', 'tr', 'de-DE']) {
   return render(
     <LanguageProvider initialLanguage="tr-TR">
       <form aria-label="Talep">
@@ -23,7 +23,7 @@ function renderPage(save: (tag: string, signal: AbortSignal) => Promise<void>) {
         <textarea aria-label="Taslak" defaultValue="" />
       </form>
       <input aria-label="Süzgeç" defaultValue="" />
-      <TestLanguageSelect save={save} />
+      <TestLanguageSelect save={save} codes={codes} />
       <LocaleProbe />
     </LanguageProvider>,
   );
@@ -91,8 +91,18 @@ describe('LanguageSelect: dil seçimi profile yazılır (AJA-1772)', () => {
     );
     expect(save).toHaveBeenCalledTimes(1);
     expect(save).toHaveBeenCalledWith('de-DE', expect.any(AbortSignal));
-    expect(document.documentElement.lang).toBe('de-DE');
+    expect(document.documentElement.lang).toBe('en');
     expectPageKept();
+  });
+
+  it.each([
+    ['en-US', 'en-GB'],
+    ['en-GB', 'en-US'],
+  ])('site %s ve %s sununca İngiltere kodu kaydolur', async (first, second) => {
+    const save = vi.fn(() => Promise.resolve());
+    renderPage(save, [first, second, 'tr']);
+    await choose('English (UK)');
+    expect(save).toHaveBeenCalledWith('en-GB', expect.any(AbortSignal));
   });
 
   it('aynı seçim iki kez yapılırsa ikinci istek gitmez, sonuç değişmez', async () => {
@@ -137,7 +147,7 @@ describe('LanguageSelect: dil seçimi profile yazılır (AJA-1772)', () => {
     expect(alert).toHaveTextContent('Dil değişmedi.');
     expect(alert).toHaveTextContent('Bu işlem için izniniz yok.');
     expect(screen.getByRole('status', { name: 'Yerel ayar' })).toHaveTextContent('tr-TR');
-    expect(document.documentElement.lang).toBe('tr-TR');
+    expect(document.documentElement.lang).toBe('tr');
     expect(screen.getByRole('combobox', { name: 'Dil' })).not.toBeDisabled();
     expect(
       screen.getByText('Türkçe', {

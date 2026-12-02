@@ -70,7 +70,10 @@ export function useLanguageChoice(
   const choose = useCallback(
     (next: LocaleTag) => {
       if (busy.current || next === locale) return;
-      const code = languageCodes?.find((code) => matchLocale(code) === next);
+      const code =
+        languageCodes?.find(
+          (code) => code.trim().replace('_', '-').toLowerCase() === next.toLowerCase(),
+        ) ?? languageCodes?.find((code) => matchLocale(code) === next);
       if (code === undefined) return;
       busy.current = true;
       const ctrl = new AbortController();
