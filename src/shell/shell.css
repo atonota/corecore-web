@@ -2416,3 +2416,80 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
   max-width: var(--form-max-width);
   margin-block-end: var(--shell-space-md);
 }
+
+/* ---------- Status parts (G-93) ---------- */
+/* Unread notification counter. It is not a control, so it has no focus or touch area. */
+.shell-notif {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--shell-space-xs);
+  color: var(--shell-tx);
+  font-size: var(--shell-item-icon);
+}
+
+.shell[data-layout='compact'] .shell-notif {
+  order: 1;
+}
+
+.shell-notif-count {
+  min-width: var(--shell-tag-h);
+  height: var(--shell-tag-h);
+  padding: 0 var(--shell-space-sm);
+  border-radius: var(--shell-radius);
+  background: var(--shell-pri);
+  color: var(--shell-bg);
+  font-size: var(--shell-fs-min);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: var(--shell-tag-h);
+  text-align: center;
+}
+
+/* Offline notice. It sits at the top of the page area and wraps on narrow screens. */
+.shell-offline {
+  margin-bottom: var(--shell-space-md);
+}
+
+/* Global search hits below the command field. */
+.shell-search {
+  display: flex;
+  flex-direction: column;
+  gap: var(--shell-space-2xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shell-search-hit {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0;
+  padding-block: var(--shell-space-xs);
+}
+
+span.shell-search-hit {
+  display: flex;
+  padding-inline: var(--shell-item-px);
+  color: var(--shell-tx2);
+}
+
+.shell-search-title {
+  max-width: 100%;
+  color: var(--shell-tx);
+  overflow-wrap: break-word;
+}
+
+.shell-search-meta {
+  max-width: 100%;
+  color: var(--shell-tx2);
+  font-size: var(--shell-fs-min);
+  overflow-wrap: break-word;
+}
+
+.shell-search-note {
+  margin: 0;
+  color: var(--shell-tx2);
+  font-size: var(--shell-fs-min);
+}

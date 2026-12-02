@@ -19,9 +19,7 @@ describe('createShellViewData global arama', () => {
       ok: true,
       status: 200,
       body: {
-        message: [
-          { doctype: 'Leave Application', name: 'HR-LAP-0001', content: 'Yıllık izin' },
-        ],
+        message: [{ doctype: 'Leave Application', name: 'HR-LAP-0001', content: 'Yıllık izin' }],
       },
     });
     const getDocType = vi.fn().mockResolvedValue(meta('Leave Application', 'HR'));
@@ -88,7 +86,9 @@ describe('createShellViewData global arama', () => {
 
 describe('createShellViewData okunmamış bildirim sayısı', () => {
   it('sunucudan okunmamış Notification Log sayısını okur', async () => {
-    const requestDocument = vi.fn().mockResolvedValue({ ok: true, status: 200, body: { message: 4 } });
+    const requestDocument = vi
+      .fn()
+      .mockResolvedValue({ ok: true, status: 200, body: { message: 4 } });
     const data = createShellViewData({ requestDocument } as never);
     const signal = new AbortController().signal;
 
@@ -104,8 +104,12 @@ describe('createShellViewData okunmamış bildirim sayısı', () => {
   });
 
   it('sayı olmayan yanıt hata sayılır', async () => {
-    const requestDocument = vi.fn().mockResolvedValue({ ok: true, status: 200, body: { message: 'x' } });
+    const requestDocument = vi
+      .fn()
+      .mockResolvedValue({ ok: true, status: 200, body: { message: 'x' } });
     const data = createShellViewData({ requestDocument } as never);
-    await expect(data.notifications!.loadUnreadCount(new AbortController().signal)).rejects.toThrow();
+    await expect(
+      data.notifications!.loadUnreadCount(new AbortController().signal),
+    ).rejects.toThrow();
   });
 });

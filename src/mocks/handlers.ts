@@ -159,7 +159,10 @@ export const mockState: {
   userLanguage: string;
   /** Değer `true` ise profil kaydı reddedilir (403 `PermissionError`). */
   languageSaveRejected: boolean;
+  /** Unread `Notification Log` count of the sample user (G-93). */
+  unreadNotifications: number;
 } = {
+  unreadNotifications: 0,
   userLanguage: storedUserLanguage(),
   languageSaveRejected: false,
   roles: [...sampleBootstrap.user.roles],
@@ -287,6 +290,7 @@ export function resetMockState(): void {
   mockState.customerRequests = [];
   mockState.userLanguage = sampleBootstrap.user.language;
   mockState.languageSaveRejected = false;
+  mockState.unreadNotifications = 0;
   resetAdminMockState();
   resetUserAdminState();
   resetSettingsState();
@@ -972,6 +976,53 @@ export const handlers = [
       return new HttpResponse(null, { status: 304, headers: { ETag: SAMPLE_DOCTYPE_ETAG } });
     }
     return message(sampleDocTypeMeta, { headers: { ETag: SAMPLE_DOCTYPE_ETAG } });
+  }),
+
+  // Global search (G-93). Like the real server, the mock returns only records of readable types.
+  // The index also holds a record of a type the sample user cannot read. It never leaves the server.
+  http.get('*/api/method/frappe.utils.global_search.search', ({ request }) => {
+    const denied = guard(request, { write: false });
+    if (denied) return denied;
+    const params = new URL(request.url).searchParams;
+    const text = (params.get('text') ?? '').trim().toLocaleLowerCase('tr');
+    const limit = Number(params.get('limit') ?? '20') || 20;
+    const index = [
+      ...sampleCollection.map((row) => ({
+        doctype: SAMPLE_COLLECTION_DOCTYPE,
+        name: row.name,
+        title: row.title,
+        content: `${row.title} ${row.status}`,
+      })),
+      ...[...mockState.leaves.values()].map((leave) => ({
+        doctype: 'Leave Application',
+        name: leave.name,
+        content: `${leave.employee_name} ${leave.leave_type}`,
+      })),
+      {
+        doctype: RESTRICTED_SAMPLE_DOCTYPE,
+        name: 'GIZLI-0001',
+        content: 'Örnek veri gizli izin kaydı',
+      },
+    ];
+    const readable = (doctype: string) =>
+      doctype === SAMPLE_COLLECTION_DOCTYPE || mockState.readableDocTypes.has(doctype);
+    const hits = text
+      ? index.filter(
+          (row) =>
+            readable(row.doctype) &&
+            `${row.name} ${row.content}`.toLocaleLowerCase('tr').includes(text),
+        )
+      : [];
+    return message(hits.slice(0, limit));
+  }),
+
+  // Unread notification count (G-93). The real server limits `Notification Log` to the user's own rows.
+  http.get('*/api/method/frappe.client.get_count', ({ request }) => {
+    const denied = guard(request, { write: false });
+    if (denied) return denied;
+    const doctype = new URL(request.url).searchParams.get('doctype');
+    if (doctype !== 'Notification Log') return apiError(403, 'PermissionError');
+    return message(mockState.unreadNotifications);
   }),
 
   http.post('*/api/method/platform_core.api.ai.mcp', async ({ request }) => {

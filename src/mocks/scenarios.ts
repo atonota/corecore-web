@@ -66,6 +66,10 @@ const SCENARIOS: Record<string, () => void> = {
   'rol-matrisi-eksik-tur': () => {
     adminMockState.missingDoctypes.add('Reseller Customer Link');
   },
+  /** The sample user has three unread notifications (G-93). */
+  'uc-okunmamis-bildirim': () => {
+    mockState.unreadNotifications = 3;
+  },
 };
 
 function setRole(role: string): void {

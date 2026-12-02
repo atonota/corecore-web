@@ -56,6 +56,7 @@ import {
 } from '../sampleData';
 import type { SidebarVariant } from '../sidebar/Sidebar';
 import { Sidebar } from '../sidebar/Sidebar';
+import { OfflineNotice, UnreadNotifications } from '../status';
 import type { CommandMode } from '../sidebar/CommandBox';
 import { assistDockMinWidth, helpDockQuery, shellCssVars } from '../tokens';
 import type { AccountKind, ShellCredit, ShellWorkspaceData } from '../view-data';
@@ -727,6 +728,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
                 environment={demo ? 'example' : moduleEnvironment}
                 mode={commandMode}
               />
+              <UnreadNotifications />
               {/* The panel opens only on click, touch, Enter and Space. Mouse hover does not open it. */}
               <button
                 ref={assistBtn}
@@ -785,6 +787,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
               />
             </div>
             <main ref={mainRef} className="shell-main" id="main">
+              <OfflineNotice />
               {accountKindFailed && (
                 <div className="shell-hd-err" role="alert">
                   <WarningCircle aria-hidden="true" />

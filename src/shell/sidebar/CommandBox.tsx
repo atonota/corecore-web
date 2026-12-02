@@ -1,12 +1,14 @@
 import { Prompts, Sender } from '@ant-design/x';
 import { LocalizedXProvider } from '@/app/locale/LocalizedXProvider';
 import { Segmented } from 'antd';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { t } from '../messages';
 import type { QuickAction } from '../nav';
 import { routes } from '../paths';
+import { useViewData } from '../view-data';
+import { SearchResults, type SearchState } from './SearchResults';
 
 export type CommandMode = 'ask' | 'do' | 'search';
 
@@ -21,6 +23,8 @@ interface CommandBoxProps {
 /**
  * Command box. A submitted request goes to the assistant page.
  * This version produces no reply. No fake reply is shown.
+ * In "Ara" mode the text goes to the global search (G-93) if the shell has a search connection.
+ * The hits appear below the field. The permission filter stays on the server.
  */
 export function CommandBox({
   actions = [],
@@ -36,10 +40,39 @@ export function CommandBox({
   };
   const [value, setValue] = useState('');
   const navigate = useNavigate();
+  const search = useViewData()?.search;
+  const [found, setFound] = useState<SearchState>({ kind: 'idle' });
+  const running = useRef<AbortController | null>(null);
+  // An open request stops when the box closes or a new search starts.
+  useEffect(() => () => running.current?.abort(), []);
+  // Hits of another mode are not kept.
+  const searching = mode === 'search' && search !== undefined;
+  if (!searching && found.kind !== 'idle') setFound({ kind: 'idle' });
+
+  const runSearch = (q: string) => {
+    if (!search) return;
+    running.current?.abort();
+    const ctrl = new AbortController();
+    running.current = ctrl;
+    setFound({ kind: 'loading' });
+    search.search(q, ctrl.signal).then(
+      (hits) => {
+        if (!ctrl.signal.aborted) setFound({ kind: 'done', hits });
+      },
+      () => {
+        if (!ctrl.signal.aborted) setFound({ kind: 'failed' });
+      },
+    );
+  };
 
   const submit = (text: string) => {
     const q = text.trim();
     if (!q) return;
+    if (searching) {
+      // The text stays in the field so the user can refine the search.
+      runSearch(q);
+      return;
+    }
     setValue('');
     navigate(routes.assistant(), { state: { q, mode } });
     onSubmitted?.();
@@ -80,6 +113,7 @@ export function CommandBox({
             placeholder={t.command.placeholder}
           />
         </div>
+        {searching && <SearchResults state={found} onOpen={onSubmitted} />}
         {actions.length > 0 && (
           <div className="shell-chips" role="group" aria-label={t.command.suggestions}>
             <Prompts

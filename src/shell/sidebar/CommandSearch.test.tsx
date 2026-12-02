@@ -3,10 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 
-import { ViewDataProvider, type ShellSearchData } from '../view-data';
+import type { ShellSearchData } from '../view-data';
+import { ViewDataProvider } from '../view-data/ViewDataProvider';
 import { CommandBox } from './CommandBox';
-
-vi.mock('@ant-design/x', () => import('../testing/antdXMock'));
 
 function Where() {
   const location = useLocation();
@@ -60,9 +59,9 @@ describe('Komut alanı global arama (G-93)', () => {
   });
 
   it('istemci sonuçları süzmez, yalnız sunucunun döndürdüğünü gösterir', async () => {
-    const search = vi.fn<ShellSearchData['search']>().mockResolvedValue([
-      { doctype: 'Note', name: 'NOTE-1', title: 'Toplantı notu' },
-    ]);
+    const search = vi
+      .fn<ShellSearchData['search']>()
+      .mockResolvedValue([{ doctype: 'Note', name: 'NOTE-1', title: 'Toplantı notu' }]);
     renderBox({ search });
     await submit('not');
     const results = await screen.findByRole('list', { name: 'Search results' });
@@ -76,7 +75,7 @@ describe('Komut alanı global arama (G-93)', () => {
     const search = vi.fn<ShellSearchData['search']>().mockResolvedValue([]);
     renderBox({ search });
     await submit('yok');
-    expect(await screen.findByRole('status')).toHaveTextContent('No records found.');
+    expect(await screen.findByText('No records found.')).toHaveAttribute('role', 'status');
   });
 
   it('arama başarısız olursa hata gösterir', async () => {

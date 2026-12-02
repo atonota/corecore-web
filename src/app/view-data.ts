@@ -1,10 +1,12 @@
 import { createElement, lazy } from 'react';
 
 import type { ApiClient } from '@/api';
+import { routes } from '@/shell/paths';
 import type {
   RecordAddress,
   ShellAccount,
   ShellHelpAnswer,
+  ShellSearchHit,
   ShellSidebar,
   ShellViewData,
   ShellWorkspaceData,
@@ -42,6 +44,46 @@ export function moduleSlug(name: string): string {
   // Locale-independent lowercasing (G-132): the Turkish rule would turn the leading `I` of `Integrations` into a dotless i (U+0131).
   // `foldCode` is locale-independent. The URL segment does not vary with the user's language.
   return foldCode(name).split(/\s+/).filter(Boolean).join('-');
+}
+
+/**
+ * Converts a DocType name to a URL segment. Non-ASCII letters are kept. Example: `Exemple Été` -> `exemple-été`.
+ * Returns `undefined` if the segment cannot be converted back to the same name; no link is rendered then.
+ */
+export function slugFromDoctype(doctype: string): string | undefined {
+  // `foldCode` is locale-independent. The URL segment does not vary with the user's language (G-132).
+  const slug = foldCode(doctype).split(/\s+/).filter(Boolean).join('-');
+  return slug !== '' && doctypeFromSlug(slug) === doctype ? slug : undefined;
+}
+
+/** Frappe's global search endpoint (G-93). The server applies the user's read permission. */
+const GLOBAL_SEARCH_PATH = '/api/method/frappe.utils.global_search.search';
+/** At most this many hits are requested. */
+const SEARCH_LIMIT = 20;
+/** Count endpoint. The `Notification Log` permission rule limits the count to the user's own notifications. */
+const COUNT_PATH = '/api/method/frappe.client.get_count';
+
+type SearchRow = Omit<ShellSearchHit, 'href'>;
+
+const text = (v: unknown): v is string => typeof v === 'string' && v.trim() !== '';
+
+/** Reads the hit list from the search response. An invalid response is an error. */
+function toSearchRows(body: unknown): SearchRow[] {
+  const rows = (body as { message?: unknown } | null)?.message;
+  if (!Array.isArray(rows)) throw new Error('Arama yanıtı geçersiz.');
+  return rows.flatMap((row: unknown) => {
+    const r = row as Record<string, unknown> | null;
+    if (!r || !text(r['doctype']) || !text(r['name'])) return [];
+    const name = r['name'];
+    return [
+      {
+        doctype: r['doctype'],
+        name,
+        title: text(r['title']) ? r['title'] : name,
+        ...(text(r['content']) ? { content: r['content'] } : {}),
+      },
+    ];
+  });
 }
 
 const truthy = (v: number | boolean | null | undefined) => v === true || v === 1;
@@ -159,6 +201,60 @@ export function createShellViewData(
       },
     },
     record: { Component: Record },
+    // Global search (G-93). The permission filter stays on the server.
+    // The record page needs the type's module. The definition endpoint gives it and returns 403 for an unreadable type.
+    // A hit whose type the server marks unreadable is dropped. A hit without a module stays plain text.
+    search: {
+      async search(query, signal) {
+        const response = await api.requestDocument({
+          method: 'GET',
+          path: GLOBAL_SEARCH_PATH,
+          query: { text: query, limit: String(SEARCH_LIMIT) },
+          signal,
+        });
+        if (!response.ok) throw response.error;
+        const rows = toSearchRows(response.body);
+        const types = [...new Set(rows.map((r) => r.doctype))];
+        const modules = new Map(
+          await Promise.all(
+            types.map((doctype) =>
+              api.getDocType(doctype, undefined, { signal }).then(
+                (result) =>
+                  [
+                    doctype,
+                    result.status === 'fresh' && result.meta.schema.module
+                      ? moduleSlug(result.meta.schema.module)
+                      : '',
+                  ] as const,
+                () => [doctype, null] as const,
+              ),
+            ),
+          ),
+        );
+        return rows.flatMap((row) => {
+          const module = modules.get(row.doctype);
+          if (module === null || module === undefined) return [];
+          const slug = slugFromDoctype(row.doctype);
+          return [module && slug ? { ...row, href: routes.record(module, slug, row.name) } : row];
+        });
+      },
+    },
+    notifications: {
+      async loadUnreadCount(signal) {
+        const response = await api.requestDocument({
+          method: 'GET',
+          path: COUNT_PATH,
+          query: { doctype: 'Notification Log', filters: JSON.stringify([['read', '=', 0]]) },
+          signal,
+        });
+        if (!response.ok) throw response.error;
+        const count = (response.body as { message?: unknown } | null)?.message;
+        if (typeof count !== 'number' || !Number.isInteger(count) || count < 0) {
+          throw new Error('Bildirim sayısı geçersiz.');
+        }
+        return count;
+      },
+    },
     // Yardım içeriği (G-138). `none` yardım yok, `unavailable` alan okunamaz demektir.
     // İki durumda da panel alan açıklamasına düşer ve bağlantı çizmez.
     help: {
