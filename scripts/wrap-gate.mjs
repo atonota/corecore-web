@@ -120,6 +120,8 @@ function skipDeclarationTrivia(text, start) {
   return end;
 }
 
+const NAME_ARGUMENT_FUNCTIONS = new Set(['env', 'attr']);
+
 /**
  * Reads `overflow-wrap` or `word-wrap` whose value holds the keyword `anywhere`. The keyword may stand
  * next to other tokens or inside a function: `anywhere var(--x,)` and `var(--x, anywhere)` both
@@ -141,6 +143,9 @@ function readWrapDeclaration(text) {
     if (name.end === i) continue;
     if (name.value.toLowerCase() === 'anywhere') return { start, end: name.end };
     i = name.end - 1;
+    // The first argument of `env()` and `attr()` is a name. Only their fallback can be the keyword.
+    if (text[name.end] === '(' && NAME_ARGUMENT_FUNCTIONS.has(name.value.toLowerCase()))
+      i = readCssName(text, skipDeclarationTrivia(text, name.end + 1)).end - 1;
   }
   return null;
 }

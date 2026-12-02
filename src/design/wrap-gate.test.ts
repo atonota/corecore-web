@@ -423,6 +423,30 @@ describe('wrap gate: overflow-wrap: anywhere', () => {
     expect(findWrapViolations(`td { ${declaration}; }`, 'src/a.css')).toEqual([]);
   });
 
+  it.each([
+    'overflow-wrap: env(anywhere, normal)',
+    'overflow-wrap: env( anywhere )',
+    'word-wrap: ENV(/**/anywhere, break-word)',
+    'overflow-wrap: attr(anywhere, normal)',
+    'overflow-wrap: attr(anywhere type(<custom-ident>), normal)',
+    'overflow-wrap: var(--ek, env(anywhere, normal))',
+  ])('reads the first argument of env() and attr() as a name, not a keyword (%j)', (declaration) => {
+    expect(findWrapViolations(`td { ${declaration}; }`, 'src/a.css')).toEqual([]);
+  });
+
+  it.each([
+    'overflow-wrap: env(anywhere, anywhere)',
+    'overflow-wrap: env(safe-area-inset-top, anywhere)',
+    'overflow-wrap: env(anywhere) anywhere',
+    'overflow-wrap: attr(data-wrap type(<custom-ident>), anywhere)',
+    'overflow-wrap: env(anywhere, var(--ek, anywhere))',
+    'overflow-wrap: environment(anywhere)',
+  ])('still reads anywhere in the fallback of env() and attr() (%j)', (declaration) => {
+    const violations = findWrapViolations(`td { ${declaration}; }`, 'src/a.css');
+    expect(violations).toHaveLength(1);
+    expect(violations[0]?.reason).toContain('table cell');
+  });
+
   it('catches inline styles in TypeScript', () => {
     const tsx = "const s = { overflowWrap: 'anywhere' };";
     const violations = findWrapViolations(tsx, 'src/shell/A.tsx');
