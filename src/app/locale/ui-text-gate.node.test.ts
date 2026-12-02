@@ -767,6 +767,44 @@ describe('gömülü metin kapısı', () => {
     ]);
   });
 
+  it('dönüş ifadesindeki işlev çağrısının metnini yine yakalar', () => {
+    const hits = findEmbeddedText(
+      [
+        "const a = <Form.Item normalize={v => (notify({ title: 'Kaydedildi' }), v)} />;",
+        "const b = <Form.Item normalize={v => { return (notify({ title: 'Blok' }), v); }} />;",
+        "const c = <Form.Item normalize={v => v ? v : notify({ title: 'Boş' })} />;",
+        "const d = <Form.Item normalize={v => v || notify({ title: 'Yoksa' })} />;",
+        "const e = <Form.Item getValueProps={v => ({ value: v, extra: warn({ message: 'Alan' }) })} />;",
+        'const rule = {',
+        "  normalize(v: string) { return (notify({ message: 'Yöntem' }), v); },",
+        "  getValueFromEvent: (e: E) => (e.ok ? e.value : notify({ title: 'Nesne' })),",
+        '};',
+      ].join('\n'),
+      'src/x/A.tsx',
+    );
+    expect(hits.map((h: { line: number; text: string }) => [h.line, h.text])).toEqual([
+      [1, 'Kaydedildi'],
+      [2, 'Blok'],
+      [3, 'Boş'],
+      [4, 'Yoksa'],
+      [5, 'Alan'],
+      [7, 'Yöntem'],
+      [8, 'Nesne'],
+    ]);
+  });
+
+  it('virgül ve koşul ifadesinde forma dönen değeri metin saymaz', () => {
+    const hits = findEmbeddedText(
+      [
+        "const a = <Form.Item getValueProps={v => (log(v), { value: { label: 'veri' } })} />;",
+        "const b = <Form.Item normalize={v => (v ? { label: 'evet' } : { label: 'hayir' })} />;",
+        "const c = <Form.Item normalize={v => v || { label: 'yedek' }} />;",
+      ].join('\n'),
+      'src/x/A.tsx',
+    );
+    expect(hits).toEqual([]);
+  });
+
   it('olay geri çağrısının içindeki ekran metnini yine yakalar', () => {
     const hits = findEmbeddedText(
       "export const B = () => <Button onClick={() => notify({ title: 'Kaydedildi' })} />;",
