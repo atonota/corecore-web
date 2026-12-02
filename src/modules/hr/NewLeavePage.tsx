@@ -44,10 +44,12 @@ const CHUNK = /\S+/gu;
 /** A run of letters and digits. Every other sign, such as "&", "-" and "’", separates runs. */
 const WORD_PART = /[\p{L}\p{M}\p{N}]+/gu;
 
-const LETTER = /\p{L}/gu;
+const LETTER = /\p{L}/u;
+const LETTER_OR_DIGIT = /[\p{L}\p{N}]/gu;
 
-function letterCount(text: string): number {
-  return text.match(LETTER)?.length ?? 0;
+/** True when the group has a letter and at least two letters or digits: "R&D", "Q4", "I-9". */
+function isAbbreviation(group: string): boolean {
+  return LETTER.test(group) && (group.match(LETTER_OR_DIGIT)?.length ?? 0) > 1;
 }
 
 /** True when the run has no lowercase letter: "R", "B2B", "19". */
@@ -68,7 +70,8 @@ function lower(part: string, locale: string): string {
 
 /**
  * Writes one chunk. Capital runs that follow each other form a group, whatever sign joins them.
- * A group with at least two letters is an abbreviation and stays: "R" and "D" in "R&D-Partner".
+ * A group with a letter and a second letter or digit is an abbreviation and stays:
+ * "R" and "D" in "R&D-Partner", "Q4", "I-9".
  * Every other run is lowered: "Partner" there, and both runs of "Half-Day".
  * A lone capital letter is not an abbreviation: "X-Ray" becomes "x-ray".
  */
@@ -83,8 +86,8 @@ function chunkInSentence(chunk: string, locale: string): string {
     let end = first;
     while (end < runs.length && runs[end]?.capital) end += 1;
     const group = runs.slice(first, end);
-    const letters = group.reduce((sum, run) => sum + letterCount(run.text), 0);
-    for (const run of group) run.keep = letters > 1;
+    const keep = isAbbreviation(group.map((run) => run.text).join(''));
+    for (const run of group) run.keep = keep;
     first = Math.max(end, first + 1);
   }
   let out = '';
