@@ -3,6 +3,7 @@ import type { ComponentType } from 'react';
 
 import type { AgentSource, AgentTransport } from '@/ai/agent/types';
 import type { ModuleEnvironment } from '@/modules';
+import type { SaveLanguage } from '@/app/locale';
 import type { CollectionDefinition, CollectionSource } from '@/views/collection';
 
 import type { ShellHomeData } from './home-data';
@@ -164,6 +165,11 @@ export interface ShellViewData {
    * If absent, the shell does not draw the sign-out button (test pages).
    */
   signOut?: () => Promise<void>;
+  /** Seçilen dili kullanıcı profiline yazar. Sunucu reddederse hata verir. */
+  saveLanguage?: SaveLanguage;
+  /** Codes of enabled Language records on the signed-in site. */
+  languageCodes?: readonly string[];
+  profileLanguageCode?: string;
   /** Environment for module pages. The shell provides it via `ModuleProvider`. */
   modules?: ModuleEnvironment;
   /**

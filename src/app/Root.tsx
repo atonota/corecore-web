@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { AuthGate, type PlatformSession } from '@/auth';
 import { isPublicPath } from '@/auth/product/path';
@@ -7,12 +7,14 @@ import type { ModuleEnvironment } from '@/modules';
 import { AppContent } from './App';
 import { appPathname } from './base-path';
 import { AppProviders } from './AppProviders';
-import { useLanguage, useSetFormatting, useSetLanguage } from './locale';
+import { useLanguage, useSetFormatting, useSetLanguage, type SaveLanguage } from './locale';
+import { usableModuleEnvironment, type ModuleEnvironmentKey } from './module-environment';
 import type { ThemeModeChoice } from './theme-mode';
 import {
   createShellViewData,
   loadShellAccount,
   loadUserLocale,
+  saveUserLanguage,
   workspaceFromSite,
 } from './view-data';
 
@@ -53,19 +55,47 @@ const ProductPage = lazy(() => import('@/auth/product/ProductPage'));
 function UserLanguage({
   session,
   user,
+  dataMode,
   children,
 }: {
   session: PlatformSession;
   user: string;
-  children: ReactNode;
+  dataMode: ModuleEnvironment['mode'];
+  children?: ReactNode;
 }) {
   const setLanguage = useSetLanguage();
   const setFormatting = useSetFormatting();
+  const [siteLanguages, setSiteLanguages] = useState<{
+    session: PlatformSession;
+    user: string;
+    codes: readonly string[];
+    profileCode: string;
+  }>();
+  const activeLanguages =
+    siteLanguages?.session === session && siteLanguages.user === user ? siteLanguages : undefined;
+  const saveLanguage = useCallback<SaveLanguage>(
+    async (code, signal) => {
+      await saveUserLanguage(session.api, user, code, signal);
+      if (signal.aborted) return;
+      setSiteLanguages((current) =>
+        current?.session === session && current.user === user
+          ? { ...current, profileCode: code }
+          : current,
+      );
+    },
+    [session, user],
+  );
   useEffect(() => {
     const ctrl = new AbortController();
     void loadUserLocale(session.api, user, ctrl.signal).then((locale) => {
       if (ctrl.signal.aborted || locale === undefined) return;
       setLanguage(locale.language);
+      setSiteLanguages({
+        session,
+        user,
+        codes: locale.languageCodes,
+        profileCode: locale.profileLanguageCode,
+      });
       setFormatting({
         time_zone: locale.time_zone,
         currency: locale.currency,
@@ -75,7 +105,18 @@ function UserLanguage({
     });
     return () => ctrl.abort();
   }, [session, user, setLanguage, setFormatting]);
-  return children;
+  return (
+    children ?? (
+      <SignedIn
+        session={session}
+        user={user}
+        dataMode={dataMode}
+        saveLanguage={saveLanguage}
+        languageCodes={activeLanguages?.codes}
+        profileLanguageCode={activeLanguages?.profileCode}
+      />
+    )
+  );
 }
 
 /** While the session is open, sets up the shell's data wiring: collection source and module environment. */
@@ -83,10 +124,16 @@ function SignedIn({
   session,
   user,
   dataMode,
+  saveLanguage,
+  languageCodes,
+  profileLanguageCode,
 }: {
   session: PlatformSession;
   user: string;
   dataMode: ModuleEnvironment['mode'];
+  saveLanguage: SaveLanguage;
+  languageCodes: readonly string[] | undefined;
+  profileLanguageCode: string | undefined;
 }) {
   const locale = useLanguage();
   const [fullName, setFullName] = useState<string | undefined>(undefined);
@@ -97,37 +144,31 @@ function SignedIn({
     });
     return () => ctrl.abort();
   }, [session, user]);
-  // The environment is stored with the session, user, mode and language it was built for. If any changes, the old one is not used.
+  // Ortam kurulduğu oturum, kullanıcı, kip ve dille saklanır.
+  // Oturum, kullanıcı ya da kip değişince eski ortam kullanılmaz.
+  // Yalnız dil değişirse istemci aynı kalır. Böylece açık form kapanmaz (AJA-5773).
   const [loaded, setLoaded] = useState<
-    | {
-        session: PlatformSession;
-        user: string;
-        dataMode: string;
-        locale: string;
-        env: ModuleEnvironment;
-      }
-    | undefined
+    (ModuleEnvironmentKey & { session: PlatformSession; env: ModuleEnvironment }) | undefined
   >(undefined);
-  const modules =
-    loaded &&
-    loaded.session === session &&
-    loaded.user === user &&
-    loaded.dataMode === dataMode &&
-    loaded.locale === locale
-      ? loaded.env
-      : undefined;
+  const modules = usableModuleEnvironment(loaded, { session, user, dataMode, locale });
   useEffect(() => {
     let active = true;
-    void loadModuleEnvironment().then(({ createShellModuleEnvironment }) => {
+    void loadModuleEnvironment().then(({ createShellModuleEnvironment, withModuleLocale }) => {
       if (!active) return;
-      const env = createShellModuleEnvironment({
-        api: session.api,
-        tenant: session.config.siteUrl,
-        user,
-        locale,
-        mode: dataMode,
+      const key = { session, user, dataMode, locale };
+      setLoaded((previous) => {
+        const current = usableModuleEnvironment(previous, key);
+        const env = current
+          ? withModuleLocale(current, locale)
+          : createShellModuleEnvironment({
+              api: session.api,
+              tenant: session.config.siteUrl,
+              user,
+              locale,
+              mode: dataMode,
+            });
+        return { ...key, env };
       });
-      setLoaded({ session, user, dataMode, locale, env });
     });
     return () => {
       active = false;
@@ -145,8 +186,11 @@ function SignedIn({
       ...(modules ? { modules } : {}),
       account: { user, ...(fullName ? { fullName } : {}) },
       signOut: () => session.auth.signOut(),
+      saveLanguage,
+      ...(languageCodes ? { languageCodes } : {}),
+      ...(profileLanguageCode !== undefined ? { profileLanguageCode } : {}),
     }),
-    [base, modules, user, fullName, session],
+    [base, modules, user, fullName, session, saveLanguage, languageCodes, profileLanguageCode],
   );
   return <AppContent viewData={viewData} />;
 }
@@ -180,8 +224,8 @@ export function Root({
     <AppProviders {...(initialThemeChoice ? { initialThemeChoice } : {})} engines={engines}>
       <AuthGate session={session}>
         {(user) => (
-          <UserLanguage session={session} user={user}>
-            {children ?? <SignedIn session={session} user={user} dataMode={dataMode} />}
+          <UserLanguage key={user} session={session} user={user} dataMode={dataMode}>
+            {children}
           </UserLanguage>
         )}
       </AuthGate>
