@@ -805,6 +805,39 @@ describe('gömülü metin kapısı', () => {
     expect(hits).toEqual([]);
   });
 
+  it('getValueProps dönüşünde yalnız value alanını veri sayar', () => {
+    const hits = findEmbeddedText(
+      [
+        "const a = <Form.Item getValueProps={v => ({ value: v, placeholder: 'Ad girin' })} />;",
+        "const b = <Form.Item getValueProps={v => ({ value: v, title: 'Başlık', 'aria-label': 'Ad' })} />;",
+        "const p = { getValueProps: v => ({ value: v, placeholder: 'Soyad girin' }) };",
+        "const c = <Form.Item getValueProps={v => ({ value: { label: 'veri' }, title: 'Görünür' })} />;",
+      ].join('\n'),
+      'src/x/A.tsx',
+    );
+    expect(hits.map((h: { line: number; text: string }) => [h.line, h.text])).toEqual([
+      [1, 'Ad girin'],
+      [2, 'Başlık'],
+      [3, 'Soyad girin'],
+      [4, 'Görünür'],
+    ]);
+  });
+
+  it('yerel sabitten dönen form verisini metin saymaz', () => {
+    const hits = findEmbeddedText(
+      [
+        "const a = <Form.Item normalize={v => { const result = { label: 'internal', value: v }; return result }} />;",
+        "const b = <Form.Item getValueProps={v => { const props = { value: { label: 'veri' }, placeholder: 'Ad girin' }; return props; }} />;",
+        "const c = <Form.Item normalize={v => { const shown = { title: 'Uyarı' }; notify(shown); return v; }} />;",
+      ].join('\n'),
+      'src/x/A.tsx',
+    );
+    expect(hits.map((h: { line: number; text: string }) => [h.line, h.text])).toEqual([
+      [2, 'Ad girin'],
+      [3, 'Uyarı'],
+    ]);
+  });
+
   it('olay geri çağrısının içindeki ekran metnini yine yakalar', () => {
     const hits = findEmbeddedText(
       "export const B = () => <Button onClick={() => notify({ title: 'Kaydedildi' })} />;",
