@@ -55,6 +55,8 @@ const pseudo =
       })
     : null;
 
+export const hasPseudoLocale = pseudo !== null;
+
 /** Bir dilde iletiyi çevirir ve biçimler. Bileşen bunun yerine `useMessage()` kullanır. */
 export function translate(language: AppLanguage, key: MessageKey, values?: MessageValues): string {
   if (pseudo) return pseudo(key, values);

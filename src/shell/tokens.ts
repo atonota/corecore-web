@@ -4,11 +4,8 @@
  * All values come from `design/source/control-size-config.json`.
  * Some decisions are written in the source only as text, e.g. the Turkish phrase for "60 ms opening".
  * Those values are parsed from the text below. If the source changes, the value changes too.
- *
- * TEMPORARY: once the `foundation` work adds a token export under `src/design/`,
- * this file will read from there. See `src/shell/README.md`.
  */
-import config from '@design-source/control-size-config.json';
+import { designSource as config } from '@/design/source';
 
 function num(text: string, pattern: RegExp, name: string): number {
   const m = pattern.exec(text);
