@@ -44,16 +44,19 @@ afterAll(() => {
 /**
  * Holds back the first request that `isLate` picks. The held request ignores its abort signal.
  * After `release()`, the request reads the mock server and its answer reaches the view.
- * `settled` resolves after the view's code has handled that answer or error.
+ * `release()` resolves after the view's code has handled that answer or error.
+ * `signal` is the abort signal the view gave to the held request.
  */
 function holdFirst(isLate: (request: ListRequest) => boolean) {
   const base = sampleSource();
   const gate = deferred();
   const started = deferred();
   let late: Promise<unknown> | undefined;
+  let heldSignal: AbortSignal | undefined;
   const source: CollectionSource = {
     list(request, signal) {
       if (late || !isLate(request)) return base.list(request, signal);
+      heldSignal = signal;
       started.release();
       late = gate.promise.then(() => base.list(request, new AbortController().signal));
       return late;
@@ -62,6 +65,9 @@ function holdFirst(isLate: (request: ListRequest) => boolean) {
   return {
     source,
     started: started.promise,
+    get signal() {
+      return heldSignal;
+    },
     async release() {
       gate.release();
       await late?.then(
@@ -108,6 +114,8 @@ describe('request order', () => {
     fireEvent.change(input, { target: { value: 'paslanmaz vida' } });
     fireEvent.click(screen.getByRole('button', { name: 'Ara' }));
     await screen.findByText('paslanmaz vida sonucu');
+    // The view cancelled the old request before its answer arrived.
+    expect(held.signal?.aborted).toBe(true);
     await act(async () => {
       await held.release();
     });
@@ -137,6 +145,8 @@ describe('request order', () => {
     });
     rerender(<Screen workspace="kurum-b" source={held.source} />);
     await screen.findByText('Kurum B kaydı');
+    // The view cancelled the old request before its answer arrived.
+    expect(held.signal?.aborted).toBe(true);
     await act(async () => {
       await held.release();
     });
@@ -168,6 +178,8 @@ describe('request order', () => {
     });
     rerender(<Screen workspace="kurum-b" source={held.source} />);
     await screen.findByText('Kurum B kaydı');
+    // The view cancelled the old request before its answer arrived.
+    expect(held.signal?.aborted).toBe(true);
     await act(async () => {
       await held.release();
     });
