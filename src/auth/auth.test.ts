@@ -2,14 +2,9 @@ import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createApiClient } from '@/api/client';
-import { type ApiConfig, DEFAULT_KEYCLOAK_URL, readApiConfig } from '@/api/config';
+import { type ApiConfig, DEFAULT_IDP_URL, readApiConfig } from '@/api/config';
 import { createCsrfStore } from '@/api/csrf';
-import {
-  SAMPLE_CSRF_TOKEN,
-  SAMPLE_KEYCLOAK_URL,
-  SAMPLE_USER,
-  sampleLoginUrl,
-} from '@/mocks/fixtures';
+import { SAMPLE_CSRF_TOKEN, SAMPLE_IDP_URL, SAMPLE_USER, sampleLoginUrl } from '@/mocks/fixtures';
 import { mockState, resetMockState } from '@/mocks/handlers';
 import { mockServer } from '@/mocks/node';
 
@@ -20,8 +15,8 @@ const config: ApiConfig = {
   credentials: 'same-origin',
   timeoutMs: 1_000,
   modelTimeoutMs: 2_000,
-  keycloakUrl: SAMPLE_KEYCLOAK_URL,
-  keycloakRealm: 'platform',
+  idpUrl: SAMPLE_IDP_URL,
+  idpRealm: 'platform',
   aiRoute: 'ornek-rota',
   csrfMetaName: 'csrf-token',
 };
@@ -60,33 +55,31 @@ describe('isSafeRedirect', () => {
   );
 });
 
-describe('AtonotA Login giriş adresi', () => {
+describe('idp pass giriş adresi', () => {
   const path = '/realms/platform/protocol/openid-connect/logout';
 
   it('varsayılan Keycloak kökü api.login.atonota.net olur', () => {
-    expect(DEFAULT_KEYCLOAK_URL).toBe('https://api.login.atonota.net');
-    expect(readApiConfig({}, 'https://kiraci.example.test').keycloakUrl).toBe(
+    expect(DEFAULT_IDP_URL).toBe('https://api.login.atonota.net');
+    expect(readApiConfig({}, 'https://kiraci.example.test').idpUrl).toBe(
       'https://api.login.atonota.net',
     );
   });
 
   it('çıkış denetimi yeni kökü kabul eder', () => {
-    expect(isSafeLogoutUrl(`https://api.login.atonota.net${path}`, DEFAULT_KEYCLOAK_URL)).toBe(
-      true,
-    );
+    expect(isSafeLogoutUrl(`https://api.login.atonota.net${path}`, DEFAULT_IDP_URL)).toBe(true);
   });
 
   it.each(['https://id.atonota.net', 'https://id.alpha.atonota.net'])(
     'çıkış denetimi eski kökü reddeder: %s',
     (oldRoot) => {
-      expect(isSafeLogoutUrl(`${oldRoot}${path}`, DEFAULT_KEYCLOAK_URL)).toBe(false);
+      expect(isSafeLogoutUrl(`${oldRoot}${path}`, DEFAULT_IDP_URL)).toBe(false);
     },
   );
 
   it('sahte sunucunun giriş yönlendirmesi api.login.atonota.net köküne gider', () => {
-    expect(SAMPLE_KEYCLOAK_URL).toBe('https://api.login.atonota.net');
+    expect(SAMPLE_IDP_URL).toBe('https://api.login.atonota.net');
     expect(new URL(sampleLoginUrl.login_url).origin).toBe('https://api.login.atonota.net');
-    expect(sampleLoginUrl.brand_name).toBe('AtonotA Login');
+    expect(sampleLoginUrl.brand_name).toBe('idp pass');
   });
 });
 
@@ -94,22 +87,20 @@ describe('isSafeLogoutUrl', () => {
   const path = '/realms/platform/protocol/openid-connect/logout';
 
   it('adres Keycloak kökeniyle aynıysa geçer', () => {
-    expect(isSafeLogoutUrl(`${SAMPLE_KEYCLOAK_URL}${path}?client_id=a`, SAMPLE_KEYCLOAK_URL)).toBe(
-      true,
-    );
+    expect(isSafeLogoutUrl(`${SAMPLE_IDP_URL}${path}?client_id=a`, SAMPLE_IDP_URL)).toBe(true);
   });
 
   it('başka kökenli adres geçmez', () => {
-    expect(isSafeLogoutUrl(`https://baska.example.test${path}`, SAMPLE_KEYCLOAK_URL)).toBe(false);
+    expect(isSafeLogoutUrl(`https://baska.example.test${path}`, SAMPLE_IDP_URL)).toBe(false);
   });
 
   it('http adresi yalnız Keycloak kökü de http ise geçer', () => {
-    expect(isSafeLogoutUrl(`http://api.login.atonota.net${path}`, SAMPLE_KEYCLOAK_URL)).toBe(false);
+    expect(isSafeLogoutUrl(`http://api.login.atonota.net${path}`, SAMPLE_IDP_URL)).toBe(false);
     expect(isSafeLogoutUrl(`http://localhost:8080${path}`, 'http://localhost:8080')).toBe(true);
   });
 
   it('Keycloak kökü bozuksa hiçbir adres geçmez', () => {
-    expect(isSafeLogoutUrl(`${SAMPLE_KEYCLOAK_URL}${path}`, 'kimlik')).toBe(false);
+    expect(isSafeLogoutUrl(`${SAMPLE_IDP_URL}${path}`, 'kimlik')).toBe(false);
   });
 });
 
@@ -237,7 +228,7 @@ describe('createAuth', () => {
     'ftp://api.login.atonota.net/realms/platform/protocol/openid-connect/logout',
     'https://api.login.atonota.net/realms/platform/protocol/openid-connect/logout/ek',
     'https://api.login.atonota.net/realms/platform/protocol/openid-connect/auth',
-    // Kullanıcı bilgisi parçalı adres. Parçalar e-posta taramasına takılmasın diye birleştirilir.
+    // User info is a split address. The parts are joined so the e-mail scan does not flag them.
     [
       'https://kisi:parola',
       'api.login.atonota.net/realms/platform/protocol/openid-connect/logout',
@@ -256,7 +247,7 @@ describe('createAuth', () => {
 
     expect(navigate).not.toHaveBeenCalled();
     expect(csrf.get()).toBeUndefined();
-    // Keycloak oturumu açık kalmış olabilir. Giriş ekranı bunu bir notla söyler (K-3).
+    // The Keycloak session may still be open. The sign-in screen says so with a note (K-3).
     expect(auth.getState()).toEqual({ status: 'signed_out', notice: 'idp_session_may_remain' });
   });
 

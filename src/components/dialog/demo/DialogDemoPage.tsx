@@ -23,35 +23,42 @@ export default function DialogDemoPage() {
 
   return (
     <div className="dialog-demo">
+      {/* ui-text-gate: allow sahip=AJA-1745 neden=Yalnız e2e derlemesinde açılan deneme sayfası, örnek metin çevrilmez */}
       <h2>Taslaklar</h2>
       <ul className="dialog-demo-list" data-testid="drafts">
         {drafts.map((name) => (
           <li key={name}>
             <span>{name}</span>
             <Button data-testid={`remove-${name}`} onClick={() => setRemoving(name)}>
+              {/* ui-text-gate: allow sahip=AJA-1745 neden=Yalnız e2e derlemesinde açılan deneme sayfası, örnek metin çevrilmez */}
               {`${name} sil`}
             </Button>
           </li>
         ))}
       </ul>
       <Button data-testid="open-long" onClick={() => setLongOpen(true)}>
+        {/* ui-text-gate: allow sahip=AJA-1745 neden=Yalnız e2e derlemesinde açılan deneme sayfası, örnek metin çevrilmez */}
         Değişiklikleri gözden geçir
       </Button>
       <Button data-testid="open-panel" onClick={() => setPanelOpen(true)}>
+        {/* ui-text-gate: allow sahip=AJA-1745 neden=Yalnız e2e derlemesinde açılan deneme sayfası, örnek metin çevrilmez */}
         Yan paneli aç
       </Button>
       <ConfirmPopover
+        // ui-text-gate: allow sahip=AJA-1745 neden=Yalnız e2e derlemesinde açılan deneme sayfası, örnek metin çevrilmez
         title="Bağlantı kaldırılsın mı?"
         confirmLabel="Bağlantıyı kaldır"
         cancelLabel="Vazgeç"
         onConfirm={() => setResult('Bağlantı kaldırıldı.')}
       >
+        {/* ui-text-gate: allow sahip=AJA-1745 neden=Yalnız e2e derlemesinde açılan deneme sayfası, örnek metin çevrilmez */}
         <Button data-testid="open-popconfirm">Bağlantıyı kaldır</Button>
       </ConfirmPopover>
       <output data-testid="result">{result}</output>
 
       <ActionDialog
         open={removing !== undefined}
+        // ui-text-gate: allow sahip=AJA-1745 neden=Yalnız e2e derlemesinde açılan deneme sayfası, örnek metin çevrilmez
         title="Taslak silinsin mi?"
         confirmLabel="Taslağı sil"
         cancelLabel="Vazgeç"
@@ -62,10 +69,12 @@ export default function DialogDemoPage() {
         }}
         onCancel={() => setRemoving(undefined)}
       >
+        {/* ui-text-gate: allow sahip=AJA-1745 neden=Yalnız e2e derlemesinde açılan deneme sayfası, örnek metin çevrilmez */}
         <p>{removing} kalıcı olarak silinir.</p>
       </ActionDialog>
       <ActionDialog
         open={longOpen}
+        // ui-text-gate: allow sahip=AJA-1745 neden=Yalnız e2e derlemesinde açılan deneme sayfası, örnek metin çevrilmez
         title="Değişiklikleri gözden geçirin"
         confirmLabel="Değişiklikleri kaydet"
         cancelLabel="Düzenlemeye devam et"
@@ -78,7 +87,9 @@ export default function DialogDemoPage() {
           ))}
         </ul>
       </ActionDialog>
+      {/* ui-text-gate: allow sahip=AJA-1745 neden=Yalnız e2e derlemesinde açılan deneme sayfası, örnek metin çevrilmez */}
       <SidePanel title="Çalışma alanı" open={panelOpen} onClose={() => setPanelOpen(false)}>
+        {/* ui-text-gate: allow sahip=AJA-1745 neden=Yalnız e2e derlemesinde açılan deneme sayfası, örnek metin çevrilmez */}
         <p>Panelin içeriği.</p>
       </SidePanel>
     </div>

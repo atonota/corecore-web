@@ -1,11 +1,14 @@
-// Sözleşmeye uygun sahte uçlar (SZ-12). Geliştirme ve testler gerçek arka uca bağlanmaz.
-// Adresler `*/api/method/...` biçimindedir. Böylece her kökte çalışır.
+// Contract-compliant mock endpoints (SZ-12). Development and tests do not connect to a real
+// backend.
+// Addresses have the form `*/api/method/...`, so they work on every origin.
 import { http, HttpResponse, matchRequestUrl, type JsonBodyType } from 'msw';
 
 import { TOOL_RESULT_PREFIX } from '@/api/ai-protocol';
+import { resetSettingsState, settingsHandlers } from './settings';
 import { resetUserAdminState, userAdminHandlers } from './user-admin';
 import { GROUP_SUMMARY_PATH } from '@/api/group-summary';
-import { adminHandlers } from './admin';
+import { adminHandlers, resetAdminMockState } from './admin';
+import { dataTransferHandlers, resetDataTransferState } from './data-transfer';
 import type { components as CollectionComponents } from '@/api/generated/platform_core-collection';
 
 import {
@@ -35,11 +38,16 @@ import {
   sampleRecentChanges,
   SAMPLE_CSRF_TOKEN,
   SAMPLE_DOCTYPE_ETAG,
+  sampleLeaveBalances,
+  sampleLeaveRequestContext,
+  sampleLeaveTypes,
   SAMPLE_USER,
   sampleBootstrap,
   sampleCompletion,
+  sampleComponentHelp,
   sampleDocTypeMeta,
   sampleDocuments,
+  sampleFieldHelp,
   sampleLoginUrl,
   sampleLoginProviders,
   sampleLinkedProviders,
@@ -53,11 +61,11 @@ import { sampleCommunicationMeta, sampleCommunications } from './communication';
 
 const COMMUNICATION_DOCTYPE = sampleCommunicationMeta.schema.name;
 
-/** Sahte sunucunun durumu. Testler bu değerleri değiştirebilir. `resetMockState` ile sıfırlayın. */
+/** Mock server state. Tests can change these values. Reset with `resetMockState`. */
 /**
- * Sahte model geçidinin verebileceği hatalar ve HTTP durumları.
- * Kodlar model geçidi sözleşmesindeki `Error` listesindendir.
- * Durumlar sözleşmedeki yanıt adlarından gelir: BadRequest 400, PermissionError 403,
+ * Errors and HTTP statuses the mock model gateway can return.
+ * The codes come from the `Error` list in the model gateway contract.
+ * The statuses come from the response names in the contract: BadRequest 400, PermissionError 403,
  * Conflict 409, QuotaError 429, Unavailable 503.
  */
 export const GATEWAY_FAILURES = {
@@ -73,15 +81,21 @@ export const GATEWAY_FAILURES = {
 
 export type GatewayFailure = keyof typeof GATEWAY_FAILURES;
 
-/** Sahte `start_login` isteğinin adresi bu anahtarla oturum deposuna yazılır. Tarayıcı testi okur. */
+/**
+ * The mock `start_login` address is written to session storage under this key. A browser test reads
+ * it.
+ */
 export const MOCK_START_LOGIN_KEY = 'atonota.mock-start-login';
-/** Sahte `start_link` isteğinin adresi bu anahtarla oturum deposuna yazılır. Tarayıcı testi okur. */
+/**
+ * The mock `start_link` address is written to session storage under this key. A browser test reads
+ * it.
+ */
 export const MOCK_START_LINK_KEY = 'atonota.mock-start-link';
 
 /**
- * Sahte çıkış ucunun yanıtı.
- * `ok`: örnek Keycloak çıkış adresi. `failure`: sunucu hatası, oturum açık kalır.
- * `foreign_url`: başka kökenli bir çıkış adresi. Panel bu adrese gitmemelidir.
+ * Response of the mock sign-out endpoint.
+ * `ok`: sample Keycloak sign-out address. `failure`: server error, the session stays open.
+ * `foreign_url`: a sign-out address on another origin. The panel must not go there.
  */
 export type LogoutOutcome = 'ok' | 'failure' | 'foreign_url';
 
@@ -89,38 +103,43 @@ export const mockState: {
   signedIn: boolean;
   proposals: Map<string, ReturnType<typeof sampleProposal>>;
   leaves: Map<string, (typeof sampleLeaves)[number]>;
-  /** Ana sayfa özeti. `failure` doğruysa özet ucu 500 verir. */
+  /** Home page summary. If `failure` is true, the summary endpoint returns 500. */
   home: {
     failure: boolean;
-    /** Doğruysa özet, bekleyen taleplere eski bir sürüm yazar. Onay ve ret çakışma alır. */
+    /**
+     * If true, the summary gives pending requests an old version. Approve and reject get a
+     * conflict.
+     */
     staleVersions: boolean;
     problems: (typeof sampleHomeProblems)[number][];
     recentChanges: (typeof sampleRecentChanges)[number][];
   };
-  /** `Örnek Kayıt` türünün kayıtları. Liste, kayıt okuma ve kaydetme aynı veriyi kullanır. */
+  /** Records of the sample record DocType. List, read and save use the same data. */
   records: Map<string, CollectionRow>;
   installations: { installation_id: string; scope: 'mobile' | 'pwa'; revoked: boolean }[];
-  /** Doluysa model geçidi bu hatayı verir. Testler hata ekranını böyle sınar. */
+  /** If set, the model gateway returns this error. Tests use it to check the error screen. */
   gatewayFailure: GatewayFailure | undefined;
-  /** Çıkış ucunun yanıtı. Testler hata yolunu böyle sınar. */
+  /** Number of help requests that will fail. Each failure lowers the count by one (G-137). */
+  helpFailures: number;
+  /** Response of the sign-out endpoint. Tests use it to check the error path. */
   logoutOutcome: LogoutOutcome;
-  /** Giriş platformu kayıtları. Yalnız açık olanlar yanıta girer (G-159). */
+  /** Sign-in platform records. Only enabled ones are in the response (G-159). */
   loginProviders: { alias: string; display_name: string; enabled: boolean }[];
-  /** Örnek kullanıcının bağlı platformları (G-160). */
+  /** The sample user's linked platforms (G-160). */
   linkedAccounts: Set<string>;
-  /** Platform dışı giriş yollarının sayısı. Örnek: parola. */
+  /** Number of non-platform sign-in methods. Example: password. */
   localSignInMethods: number;
-  /** Yapay zekâ sağlayıcı, hesap ve API bağlantısı kayıtları. Parola alanı burada yoktur. */
+  /** AI provider, account and API connection records. The password field is not here. */
   aiProviders: Map<string, SampleAiProvider>;
   aiAccounts: Map<string, SampleAiAccount>;
   aiConnections: Map<string, SampleAiConnection>;
-  /** Doğruysa kaydetme ve deneme uçları hız sınırı (429 `gateway_busy`) verir. */
+  /** If true, the save and check endpoints return a rate limit (429 `gateway_busy`). */
   providerBusy: boolean;
-  /** Açılış verisindeki kullanıcı rolleri. Rol senaryoları değiştirir (AJA-831). */
+  /** User roles in the boot data. Role scenarios change them (AJA-831). */
   roles: string[];
-  /** Tanım ucunun 200 verdiği modül türleri (G-94). Öteki türlerde 403 döner. */
+  /** Module types the definition endpoint answers with 200 (G-94). Other types get 403. */
   readableDocTypes: Set<string>;
-  /** Gönderilen yeni müşteri istekleri (G-169). */
+  /** Submitted new customer requests (G-169). */
   customerRequests: { name: string; customer_name: string; contact_email: string }[];
 } = {
   roles: [...sampleBootstrap.user.roles],
@@ -131,6 +150,7 @@ export const mockState: {
   localSignInMethods: SAMPLE_LOCAL_SIGN_IN_METHODS,
   gatewayFailure: undefined,
   logoutOutcome: 'ok',
+  helpFailures: 0,
   aiProviders: new Map(sampleAiProviders.map((item) => [item.name, { ...item }])),
   aiAccounts: new Map(sampleAiAccounts.map((item) => [item.name, { ...item }])),
   aiConnections: new Map(sampleAiConnections.map((item) => [item.name, { ...item }])),
@@ -149,7 +169,7 @@ function enabledProviders(): { alias: string; display_name: string }[] {
     .map(({ alias, display_name }) => ({ alias, display_name }));
 }
 
-/** Açık platformlar ve bağlı ama artık kapalı olan platformlar. */
+/** Enabled platforms, plus linked platforms that are now disabled. */
 function linkedAccounts() {
   const providers = mockState.loginProviders
     .filter((item) => item.enabled || mockState.linkedAccounts.has(item.alias))
@@ -172,7 +192,10 @@ function sampleHome(): (typeof mockState)['home'] {
 
 const STALE_VERSION = '2000-01-01 00:00:00.000000';
 
-/** Kararı son değişikliklere en başa yazar. Liste sözleşmedeki gibi en çok 5 öğe tutar. */
+/**
+ * Adds the decision to the top of recent changes. As in the contract, the list holds at most 5
+ * items.
+ */
 function recordLeaveChange(
   leave: (typeof sampleLeaves)[number],
   action: 'approved' | 'rejected' | 'cancelled',
@@ -225,6 +248,7 @@ export function resetMockState(): void {
   mockState.signedIn = true;
   mockState.gatewayFailure = undefined;
   mockState.logoutOutcome = 'ok';
+  mockState.helpFailures = 0;
   mockState.loginProviders = sampleLoginProviders.map((item) => ({ ...item }));
   mockState.linkedAccounts = new Set(sampleLinkedProviders);
   mockState.localSignInMethods = SAMPLE_LOCAL_SIGN_IN_METHODS;
@@ -241,23 +265,29 @@ export function resetMockState(): void {
   mockState.roles = [...sampleBootstrap.user.roles];
   mockState.readableDocTypes = new Set(MENU_READABLE_DOCTYPES);
   mockState.customerRequests = [];
+  resetAdminMockState();
   resetUserAdminState();
+  resetSettingsState();
+  resetDataTransferState();
   connectionSecrets.clear();
   gatewayCalls.save = [];
   gatewayCalls.check = [];
 }
 
 /**
- * Kaydedilen sırlar. Yalnız sahte canlı denemenin sonucunu seçmek için tutulur.
- * Dışa aktarılmaz, hiçbir yanıta ve kayıt listesine yazılmaz.
+ * Saved secrets. Kept only to choose the result of the mock live check.
+ * Not exported, and never written to any response or record list.
  */
 const connectionSecrets = new Map<string, string>();
-/** Kullanıcı başına hız sınırı sayacı: uç başına istek zamanları (ms). */
+/** Per-user rate limit counter: request times per endpoint (ms). */
 const gatewayCalls: { save: number[]; check: number[] } = { save: [], check: [] };
 const GATEWAY_RATE_LIMIT = 10;
 const GATEWAY_RATE_WINDOW_MS = 60_000;
 
-/** Sözleşme: her kullanıcı her ucu 60 saniyede en çok 10 kez çağırır. Aşımda 429 `gateway_busy`. */
+/**
+ * Contract: each user calls each endpoint at most 10 times in 60 seconds. Beyond that, 429
+ * `gateway_busy`.
+ */
 function gatewayBusy(endpoint: keyof typeof gatewayCalls): boolean {
   if (mockState.providerBusy) return true;
   const now = Date.now();
@@ -286,7 +316,9 @@ interface ConnectionBody {
   fields?: unknown;
 }
 
-/** Kaydetme isteğini sözleşmeye göre denetler. Hata varsa yanıtı, yoksa `undefined` döner. */
+/**
+ * Checks a save request against the contract. Returns the error response, or `undefined` if valid.
+ */
 function validateConnection(body: ConnectionBody): Response | undefined {
   const provider = catalogProvider(body.provider);
   if (!provider) return gatewayError(400, 'unknown_provider');
@@ -324,7 +356,7 @@ function validateConnection(body: ConnectionBody): Response | undefined {
     if (field.required && value.trim().length === 0) invalid.push(field.name);
     else if (field.kind === 'url' && value.length > 0 && !URL_FIELD_PATTERN.test(value))
       invalid.push(field.name);
-    // Hesap alanı yalnız yeni hesapla yazılır (sözleşme: ConnectionInput.fields).
+    // The account field is written only with a new account (contract: ConnectionInput.fields).
     else if (field.scope === 'account' && hasAccount && value.length > 0) invalid.push(field.name);
   }
   if (invalid.length > 0) {
@@ -337,7 +369,7 @@ function nextAiName(prefix: string, size: number): string {
   return `${prefix}-${String(size + 1).padStart(4, '0')}`;
 }
 
-/** Sahte canlı denemenin sonucu. Gerçek sağlayıcıya istek gitmez. */
+/** Result of the mock live check. No request goes to a real provider. */
 function sampleCheckStatus(api: SampleAiConnection): SampleAiConnection['connection_status'] {
   const secret = connectionSecrets.get(api.name);
   if (secret !== undefined) {
@@ -350,10 +382,10 @@ function sampleCheckStatus(api: SampleAiConnection): SampleAiConnection['connect
   return 'connected';
 }
 
-/** Kaydı genel satır biçimine çevirir. */
+/** Converts a record to the generic row shape. */
 const asRow = (row: object): Record<string, unknown> => ({ ...row });
 
-/** Frappe API v2 listesi için genel alan seçimi ve sıralama. */
+/** Generic field selection and sorting for the Frappe API v2 list. */
 function listRows<T extends Record<string, unknown>>(rows: T[], url: URL) {
   const fields = parseJsonParam(url, 'fields') ?? ['name'];
   const filters = parseJsonParam(url, 'filters');
@@ -411,7 +443,7 @@ function leaveMatches(leave: Leave, filters: unknown): boolean {
 const SERVER_TIME = 1795340000;
 const MOCK_INSTALLATION_PAGE = 2;
 
-/** PWA uçları oturum ve CSRF ister. Hata gövdesi `code` alanını taşır. */
+/** PWA endpoints require a session and CSRF. The error body carries a `code` field. */
 function pwaError(status: number, code: string) {
   return HttpResponse.json({ server_time: SERVER_TIME, code }, { status });
 }
@@ -419,9 +451,9 @@ function pwaError(status: number, code: string) {
 const APP_VERSION_PATTERN = /^[0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}$/;
 
 /**
- * PWA uçlarının sözleşme denetimi: oturum, CSRF, köken ve iki sürüm başlığı.
- * Tarayıcıdaki işçi `Origin` başlığını göremeyebilir. Bu yüzden başlık yoksa geçer.
- * Başlık varsa isteğin kendi kökeniyle aynı olmalıdır.
+ * Contract check for PWA endpoints: session, CSRF, origin and two version headers.
+ * The worker in the browser may not see the `Origin` header, so a missing header passes.
+ * If the header is present, it must match the request's own origin.
  */
 function pwaGuard(request: Request): Response | undefined {
   if (request.headers.has('Authorization')) return pwaError(403, 'mixed_authentication');
@@ -566,8 +598,8 @@ const LEAVE_FIELDS = new Set([
 const REDIRECT_PATTERN = /^\/(?!\/)[A-Za-z0-9\-._~/?#@!$&()*+,;=%:[\]]*$/;
 
 /**
- * Kaydın bağlantı alanları. `kaynak_kayit` bir önceki kayıttır ve salt okunurdur.
- * `ilgili_kayit` kaydetmeyle değişir; değer `recordLinks` içinde tutulur.
+ * Link fields of the record. `kaynak_kayit` is the previous record and is read-only.
+ * `ilgili_kayit` changes on save; the value is kept in `recordLinks`.
  */
 function sampleRecordLinks(row: CollectionRow) {
   const number = Number(row.name.slice(-4));
@@ -590,29 +622,36 @@ function sampleRecordResponse(row: CollectionRow) {
   });
 }
 
-/** `ilgili_kayit` değerleri. `resetMockState` boşaltır. */
+/** `ilgili_kayit` values. `resetMockState` clears them. */
 const recordLinks = new Map<string, string>();
 
-function frappeError(status: number, excType: string, extra: Record<string, unknown> = {}) {
+function apiError(status: number, excType: string, extra: Record<string, unknown> = {}) {
   return HttpResponse.json({ exc_type: excType, ...extra }, { status });
 }
 
-/** Bayi uçlarını yalnız bayi rolleri kullanır. Öteki hesaplar 403 alır. */
+/** Only reseller roles use reseller endpoints. Other accounts get 403. */
 function resellerGuard(): Response | undefined {
   const reseller = mockState.roles.some(
     (r) => r === 'Reseller Admin' || r === 'Reseller Assistant',
   );
-  return reseller ? undefined : frappeError(403, 'PermissionError');
+  return reseller ? undefined : apiError(403, 'PermissionError');
 }
 
-/** Oturumu ve CSRF başlığını sözleşmedeki gibi denetler. Sorun yoksa `undefined` döner. */
+/** Checks the session and CSRF header as in the contract. Returns `undefined` if all is well. */
 function guard(request: Request, { write }: { write: boolean }): Response | undefined {
-  if (request.headers.has('Authorization')) return frappeError(403, 'PermissionError');
-  if (!mockState.signedIn) return frappeError(401, 'SessionExpired', { session_expired: 1 });
+  if (request.headers.has('Authorization')) return apiError(403, 'PermissionError');
+  if (!mockState.signedIn) return apiError(401, 'SessionExpired', { session_expired: 1 });
   if (write && request.headers.get('X-Frappe-CSRF-Token') !== SAMPLE_CSRF_TOKEN) {
-    return frappeError(400, 'CSRFTokenError');
+    return apiError(400, 'CSRFTokenError');
   }
   return undefined;
+}
+
+/** Sıradaki yardım isteği hata alacaksa sunucu hatasını döner ve sayacı azaltır. */
+function helpFailure(): Response | undefined {
+  if (mockState.helpFailures <= 0) return undefined;
+  mockState.helpFailures -= 1;
+  return apiError(500, 'Exception');
 }
 
 function message(body: JsonBodyType, init?: ResponseInit) {
@@ -668,7 +707,7 @@ interface CompletionBody {
   messages?: { role: string; content: string }[];
 }
 
-/** Örnek model. Gerçek model değildir. Davranışı sabittir ve testler buna güvenir. */
+/** Sample model, not a real one. Its behaviour is fixed and tests rely on it. */
 function sampleModel(body: CompletionBody) {
   const messages = body.messages ?? [];
   const last = messages[messages.length - 1];
@@ -706,9 +745,20 @@ function sampleModel(body: CompletionBody) {
 }
 
 export const handlers = [
-  // G-98 kullanıcı yönetimi. Genel kayıt uçlarından önce gelir.
-  ...userAdminHandlers(guard, message, frappeError, listRows),
-  // "İletişim" listesi (AJA-812, G-63). Genel şema ucundan önce gelir; o uç başka türü reddeder.
+  // G-97 part 3 data transfer (`./data-transfer.ts`). Comes before the generic record endpoints.
+  ...dataTransferHandlers(guard, message, apiError),
+  // G-98 user management. Comes before the generic record endpoints.
+  ...userAdminHandlers(guard, message, apiError, listRows),
+  // G-97 ayar sayfaları (`./settings.ts`). Genel şema ve kayıt uçlarından önce gelir.
+  ...settingsHandlers(
+    guard,
+    message,
+    apiError,
+    (body) => HttpResponse.json(body),
+    () => mockState.readableDocTypes,
+  ),
+  // Communication list (AJA-812, G-63). Comes before the generic schema endpoint, which rejects
+  // other types.
   http.get('*/api/method/platform_core.api.meta.get_doctype', ({ request }) => {
     if (new URL(request.url).searchParams.get('doctype') !== COMMUNICATION_DOCTYPE)
       return undefined;
@@ -724,41 +774,42 @@ export const handlers = [
       HttpResponse.json({ errors: [{ type: 'ValidationError' }] }, { status: 417 })
     );
   }),
-  // G-62 ve G-98 yönetim uçları (`./admin.ts`). Genel kayıt işleyicilerinden önce gelir.
-  ...adminHandlers({ guard, message, frappeError }),
+  // G-62 and G-98 admin endpoints (`./admin.ts`). They come before the generic record handlers.
+  ...adminHandlers({ guard, message, apiError }),
   http.get('*/api/method/frappe.auth.get_logged_user', () =>
     mockState.signedIn
       ? message(SAMPLE_USER)
-      : frappeError(401, 'SessionExpired', { session_expired: 1 }),
+      : apiError(401, 'SessionExpired', { session_expired: 1 }),
   ),
 
-  // Giriş düğmesi bir sayfa geçişidir. Arka uç tarayıcıyı Keycloak giriş adresine yönlendirir.
-  // Sahte sunucuda hedef AtonotA Login köküdür: `https://api.login.atonota.net`.
+  // The sign-in button is a page navigation. The backend redirects the browser to Keycloak sign-in.
+  // On the mock server the target is the AtonotA Login origin: `https://api.login.atonota.net`.
   http.get('*/api/method/platform_core.api.auth.start_login', ({ request }) => {
     const redirectTo = new URL(request.url).searchParams.get('redirect_to');
     if (redirectTo !== null && !REDIRECT_PATTERN.test(redirectTo)) {
-      return frappeError(400, 'InvalidRedirect');
+      return apiError(400, 'InvalidRedirect');
     }
     try {
       globalThis.sessionStorage?.setItem(MOCK_START_LOGIN_KEY, request.url);
     } catch {
-      // Depo yoksa kayıt yapılmaz. Yönlendirme yine olur.
+      // Without storage nothing is recorded. The redirect still happens.
     }
     return HttpResponse.redirect(sampleLoginUrl.login_url, 302);
   }),
 
-  // Hesap bağlama bir sayfa geçişidir. Arka uç Keycloak'ın bağlama akışını başlatır.
-  // Sahte sunucu adresi kaydeder ve tarayıcıyı dönüş yoluna geri gönderir. Bağ kurulmaz.
+  // Account linking is a page navigation. The backend starts Keycloak's linking flow.
+  // The mock server records the address and sends the browser back to the return path. No link is
+  // made.
   http.get('*/api/method/platform_core.api.auth.start_link', ({ request }) => {
     const url = new URL(request.url);
     const redirectTo = url.searchParams.get('redirect_to');
     if (redirectTo === null || !REDIRECT_PATTERN.test(redirectTo)) {
-      return frappeError(400, 'InvalidRedirect');
+      return apiError(400, 'InvalidRedirect');
     }
     try {
       globalThis.sessionStorage?.setItem(MOCK_START_LINK_KEY, request.url);
     } catch {
-      // Depo yoksa kayıt yapılmaz. Yönlendirme yine olur.
+      // Without storage nothing is recorded. The redirect still happens.
     }
     return HttpResponse.redirect(new URL(redirectTo, url.origin).toString(), 302);
   }),
@@ -768,7 +819,7 @@ export const handlers = [
     const body = (text ? JSON.parse(text) : {}) as { redirect_to?: unknown };
     if (body.redirect_to !== undefined) {
       if (typeof body.redirect_to !== 'string' || !REDIRECT_PATTERN.test(body.redirect_to)) {
-        return frappeError(400, 'InvalidRedirect');
+        return apiError(400, 'InvalidRedirect');
       }
     }
     return message(sampleLoginUrl);
@@ -777,7 +828,7 @@ export const handlers = [
   http.post('*/api/method/platform_core.api.auth.logout', ({ request }) => {
     const denied = guard(request, { write: true });
     if (denied) return denied;
-    if (mockState.logoutOutcome === 'failure') return frappeError(500, 'Exception');
+    if (mockState.logoutOutcome === 'failure') return apiError(500, 'Exception');
     mockState.signedIn = false;
     if (mockState.logoutOutcome === 'foreign_url') {
       return message({ logout_url: FOREIGN_LOGOUT_URL });
@@ -785,7 +836,7 @@ export const handlers = [
     return message(sampleLogoutUrl);
   }),
 
-  // AtonotA Login (G-159, G-160). Sözleşme `src/auth/README.md` içindedir.
+  // AtonotA Login (G-159, G-160). The contract is in `src/auth/README.md`.
   http.get('*/api/method/platform_core.api.auth.list_login_providers', () =>
     message({ providers: enabledProviders() }),
   ),
@@ -799,17 +850,18 @@ export const handlers = [
     if (denied) return denied;
     const body = (await request.json().catch(() => ({}))) as { provider?: unknown };
     const provider = typeof body.provider === 'string' ? body.provider : '';
-    if (!mockState.linkedAccounts.has(provider)) return frappeError(404, 'DoesNotExistError');
-    // Son giriş yolu kaldırılamaz. Karar sunucunundur; panel yalnız sonucu gösterir.
+    if (!mockState.linkedAccounts.has(provider)) return apiError(404, 'DoesNotExistError');
+    // The last sign-in method cannot be removed. The server decides; the panel only shows the
+    // result.
     if (mockState.linkedAccounts.size + mockState.localSignInMethods <= 1) {
-      return frappeError(409, 'LastSignInMethod');
+      return apiError(409, 'LastSignInMethod');
     }
     mockState.linkedAccounts.delete(provider);
     return message(linkedAccounts());
   }),
 
-  // Bayi uçları (G-169, G-170). Biçim AJA-831 arka uç testlerinin sözleşmesidir.
-  // Yalnız bayi rolleri kullanır. Yeni müşteri isteğini yalnız "Reseller Admin" gönderir.
+  // Reseller endpoints (G-169, G-170). The shape is the contract of the AJA-831 backend tests.
+  // Only reseller roles use them. Only "Reseller Admin" submits a new customer request.
   http.get('*/api/method/platform_core.api.reseller.list_customers', ({ request }) => {
     const denied = guard(request, { write: false }) ?? resellerGuard();
     if (denied) return denied;
@@ -821,22 +873,22 @@ export const handlers = [
     if (denied) return denied;
     const tenant = new URL(request.url).searchParams.get('customer_tenant');
     const customer = sampleResellerCustomers.find((c) => c.customer_tenant === tenant);
-    // Başka bayinin müşterisi ile olmayan müşteri aynı yanıtı alır.
-    if (!customer) return frappeError(403, 'PermissionError');
+    // Another reseller's customer and a missing customer get the same response.
+    if (!customer) return apiError(403, 'PermissionError');
     return message({ customer_tenant: customer.customer_tenant, status: customer.status });
   }),
 
   http.post('*/api/method/platform_core.api.reseller.request_customer', async ({ request }) => {
     const denied = guard(request, { write: true }) ?? resellerGuard();
     if (denied) return denied;
-    if (!mockState.roles.includes('Reseller Admin')) return frappeError(403, 'PermissionError');
+    if (!mockState.roles.includes('Reseller Admin')) return apiError(403, 'PermissionError');
     const body = (await request.json().catch(() => null)) as {
       customer_name?: unknown;
       contact_email?: unknown;
     } | null;
     const name = typeof body?.customer_name === 'string' ? body.customer_name.trim() : '';
     const email = typeof body?.contact_email === 'string' ? body.contact_email.trim() : '';
-    if (!name || !/^[^@\s]+@[^@\s]+$/.test(email)) return frappeError(417, 'ValidationError');
+    if (!name || !/^[^@\s]+@[^@\s]+$/.test(email)) return apiError(417, 'ValidationError');
     const request_name = `RCR-${String(mockState.customerRequests.length + 1).padStart(4, '0')}`;
     mockState.customerRequests.push({
       name: request_name,
@@ -857,14 +909,14 @@ export const handlers = [
     const denied = guard(request, { write: false });
     if (denied) return denied;
     const doctype = new URL(request.url).searchParams.get('doctype');
-    // Menü yetki denemesi (G-94): modül türlerinde yalnız okunabilirlik önemlidir.
+    // Menu permission probe (G-94): for module types, only readability matters.
     if (doctype && mockState.readableDocTypes.has(doctype)) {
       return message({
         ...sampleDocTypeMeta,
         schema: { ...sampleDocTypeMeta.schema, name: doctype },
       });
     }
-    if (doctype !== sampleDocTypeMeta.schema.name) return frappeError(403, 'PermissionError');
+    if (doctype !== sampleDocTypeMeta.schema.name) return apiError(403, 'PermissionError');
     if (request.headers.get('If-None-Match') === SAMPLE_DOCTYPE_ETAG) {
       return new HttpResponse(null, { status: 304, headers: { ETag: SAMPLE_DOCTYPE_ETAG } });
     }
@@ -913,7 +965,7 @@ export const handlers = [
     if (denied) return denied;
     const id = new URL(request.url).searchParams.get('proposal_id') ?? '';
     const proposal = mockState.proposals.get(id);
-    return proposal ? message(proposal) : frappeError(404, 'DoesNotExistError');
+    return proposal ? message(proposal) : apiError(404, 'DoesNotExistError');
   }),
 
   http.post('*/api/method/platform_core.api.ai.approve_proposal', async ({ request }) => {
@@ -921,7 +973,7 @@ export const handlers = [
     if (denied) return denied;
     const body = (await request.json()) as { proposal_id?: string; digest?: string };
     const proposal = mockState.proposals.get(body.proposal_id ?? '');
-    if (!proposal) return frappeError(404, 'DoesNotExistError');
+    if (!proposal) return apiError(404, 'DoesNotExistError');
     if (proposal.status !== 'pending') {
       return message({ executed: false, deny_reason: 'not_pending', proposal });
     }
@@ -943,15 +995,15 @@ export const handlers = [
     if (denied) return denied;
     const body = (await request.json()) as { proposal_id?: string };
     const proposal = mockState.proposals.get(body.proposal_id ?? '');
-    if (!proposal) return frappeError(404, 'DoesNotExistError');
-    if (proposal.status !== 'pending') return frappeError(417, 'ValidationError');
+    if (!proposal) return apiError(404, 'DoesNotExistError');
+    if (proposal.status !== 'pending') return apiError(417, 'ValidationError');
     const rejected = { ...proposal, status: 'rejected' as const };
     mockState.proposals.set(rejected.proposal_id, rejected);
     return message(rejected);
   }),
 
-  // HRMS izin başvuruları (hrms_tr sözleşmesi).
-  // Yol yalnız izin başvurularını karşılar. Öteki kayıt türleri için sahte uç ayrıca eklenir.
+  // HRMS leave applications (hrms_tr contract).
+  // The route serves only leave applications. Other record types need their own mock endpoint.
   http.get('*/api/resource/Leave%20Application', ({ request }) => {
     const denied = guard(request, { write: false });
     if (denied) return denied;
@@ -959,9 +1011,9 @@ export const handlers = [
     const fields = parseJsonParam(url, 'fields') ?? ['name'];
     const filters = parseJsonParam(url, 'filters');
     if (!Array.isArray(fields) || !fields.every((field) => LEAVE_FIELDS.has(String(field)))) {
-      return frappeError(417, 'ValidationError');
+      return apiError(417, 'ValidationError');
     }
-    if (typeof filters === 'symbol') return frappeError(417, 'ValidationError');
+    if (typeof filters === 'symbol') return apiError(417, 'ValidationError');
     const start = Number(url.searchParams.get('limit_start') ?? 0);
     const length = Number(url.searchParams.get('limit_page_length') ?? 20);
     let rows = [...mockState.leaves.values()].filter((leave) => leaveMatches(leave, filters));
@@ -982,13 +1034,72 @@ export const handlers = [
     return HttpResponse.json({ data: page as JsonBodyType });
   }),
 
+  // New leave request form (AJA-4346): defaults, leave types and creation.
+  http.get('*/api/method/hrms_tr.api.get_leave_request_context', ({ request }) => {
+    const denied = guard(request, { write: false });
+    if (denied) return denied;
+    // An explicit type is resolved by name. An unknown type has no balance.
+    const type = new URL(request.url).searchParams.get('leave_type');
+    if (!type) return message(sampleLeaveRequestContext);
+    const balance = sampleLeaveBalances[type] ?? null;
+    return message({
+      ...sampleLeaveRequestContext,
+      leave_type: balance === null ? null : type,
+      leave_balance: balance,
+      sources: {
+        ...sampleLeaveRequestContext.sources,
+        leave_type: balance === null ? null : 'Leave Type',
+        leave_balance: balance === null ? null : 'Leave Ledger Entry',
+      },
+    });
+  }),
+  http.get('*/api/v2/document/Leave%20Type', ({ request }) => {
+    const denied = guard(request, { write: false });
+    if (denied) return denied;
+    return HttpResponse.json({
+      data: sampleLeaveTypes.map((name) => ({ name })),
+      has_next_page: false,
+    });
+  }),
+  http.post('*/api/resource/Leave%20Application', async ({ request }) => {
+    const denied = guard(request, { write: true });
+    if (denied) return denied;
+    const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+    const value = (key: string) => (typeof body?.[key] === 'string' ? String(body[key]) : '');
+    const employee = value('employee');
+    const leaveType = value('leave_type');
+    const from = value('from_date');
+    const to = value('to_date');
+    if (!employee || !leaveType || !from || !to) return apiError(417, 'MandatoryError');
+    if (employee !== sampleLeaveRequestContext.employee) return apiError(403, 'PermissionError');
+    if (!sampleLeaveTypes.includes(leaveType) || to < from) {
+      return apiError(417, 'ValidationError');
+    }
+    const name = `ORNEK-IZIN-${String(100 + mockState.leaves.size).padStart(4, '0')}`;
+    const days = Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
+    const leave = {
+      name,
+      employee,
+      employee_name: sampleLeaveRequestContext.employee_name,
+      leave_type: leaveType,
+      from_date: from,
+      to_date: to,
+      status: 'Open' as const,
+      docstatus: 0 as const,
+      modified: nextVersion(),
+      total_leave_days: days,
+    };
+    mockState.leaves.set(name, leave);
+    return HttpResponse.json({ data: leave as JsonBodyType });
+  }),
+
   http.get('*/api/resource/Leave%20Application/:name', ({ request, params }) => {
     const denied = guard(request, { write: false });
     if (denied) return denied;
     const leave = mockState.leaves.get(String(params.name));
     return leave
       ? HttpResponse.json({ data: leave as JsonBodyType })
-      : frappeError(404, 'DoesNotExistError');
+      : apiError(404, 'DoesNotExistError');
   }),
 
   http.post('*/api/method/hrms_tr.api.approve_leave', async ({ request }) => {
@@ -996,26 +1107,25 @@ export const handlers = [
     if (denied) return denied;
     const body = (await request.json()) as { name?: string; version?: string };
     const leave = mockState.leaves.get(body.name ?? '');
-    if (!leave) return frappeError(404, 'DoesNotExistError');
-    if (body.version !== leave.modified) return frappeError(417, 'TimestampMismatchError');
-    if (leave.docstatus !== 0 || leave.status !== 'Open')
-      return frappeError(417, 'ValidationError');
+    if (!leave) return apiError(404, 'DoesNotExistError');
+    if (body.version !== leave.modified) return apiError(417, 'TimestampMismatchError');
+    if (leave.docstatus !== 0 || leave.status !== 'Open') return apiError(417, 'ValidationError');
     const modified = nextVersion();
     mockState.leaves.set(leave.name, { ...leave, status: 'Approved', docstatus: 1, modified });
     recordLeaveChange(leave, 'approved', modified);
     return message({ name: leave.name });
   }),
 
-  // Ret, onayla aynı kurala uyar. HRMS reddedilen başvuruyu "Rejected" durumuyla gönderir.
+  // Reject follows the same rule as approve. HRMS sends a rejected application with status
+  // "Rejected".
   http.post('*/api/method/hrms_tr.api.reject_leave', async ({ request }) => {
     const denied = guard(request, { write: true });
     if (denied) return denied;
     const body = (await request.json()) as { name?: string; version?: string };
     const leave = mockState.leaves.get(body.name ?? '');
-    if (!leave) return frappeError(404, 'DoesNotExistError');
-    if (body.version !== leave.modified) return frappeError(417, 'TimestampMismatchError');
-    if (leave.docstatus !== 0 || leave.status !== 'Open')
-      return frappeError(417, 'ValidationError');
+    if (!leave) return apiError(404, 'DoesNotExistError');
+    if (body.version !== leave.modified) return apiError(417, 'TimestampMismatchError');
+    if (leave.docstatus !== 0 || leave.status !== 'Open') return apiError(417, 'ValidationError');
     const modified = nextVersion();
     mockState.leaves.set(leave.name, { ...leave, status: 'Rejected', docstatus: 1, modified });
     recordLeaveChange(leave, 'rejected', modified);
@@ -1025,7 +1135,7 @@ export const handlers = [
   http.get('*/api/method/hrms_tr.api.get_home_summary', ({ request }) => {
     const denied = guard(request, { write: false });
     if (denied) return denied;
-    if (mockState.home.failure) return frappeError(500, 'Exception');
+    if (mockState.home.failure) return apiError(500, 'Exception');
     return message(homeSummary() as JsonBodyType);
   }),
 
@@ -1034,17 +1144,18 @@ export const handlers = [
     if (denied) return denied;
     const body = (await request.json()) as { name?: string; version?: string };
     const leave = mockState.leaves.get(body.name ?? '');
-    if (!leave) return frappeError(404, 'DoesNotExistError');
-    if (body.version !== leave.modified) return frappeError(417, 'TimestampMismatchError');
-    if (leave.docstatus !== 1) return frappeError(417, 'ValidationError');
+    if (!leave) return apiError(404, 'DoesNotExistError');
+    if (body.version !== leave.modified) return apiError(417, 'TimestampMismatchError');
+    if (leave.docstatus !== 1) return apiError(417, 'ValidationError');
     const modified = nextVersion();
     mockState.leaves.set(leave.name, { ...leave, status: 'Cancelled', docstatus: 2, modified });
     recordLeaveChange(leave, 'cancelled', modified);
     return message({ name: leave.name });
   }),
 
-  // Frappe API v2 kayıt listesi. Biçim Frappe 16.56.0 kaynağından doğrulandı (src/api/README.md).
-  // Yalnız örnek kayıt türleri karşılanır. Öteki türler sonraki işleyiciye geçer.
+  // Frappe API v2 record list. The shape was verified against Frappe 16.56.0 source
+  // (src/api/README.md).
+  // Only sample record types are served. Other types pass to the next handler.
   http.get('*/api/v2/document/:doctype', ({ request, params }) => {
     const doctype = String(params.doctype);
     if (doctype !== SAMPLE_COLLECTION_DOCTYPE && doctype !== RESTRICTED_SAMPLE_DOCTYPE) {
@@ -1080,14 +1191,15 @@ export const handlers = [
     });
   }),
 
-  // Frappe bağlantı araması. Yalnız `Örnek Kayıt` türü aranır. Öteki türler yetki reddi alır;
-  // yanıt kayıt adı içermez. Gerçek sunucu da izni olmayan türde arama yapmaz.
+  // Frappe link search. Only the sample record DocType is searched. Other types get a permission
+  // denial; the response has no record names. The real server also does not search types without
+  // permission.
   http.get('*/api/method/frappe.desk.search.search_link', ({ request }) => {
     const denied = guard(request, { write: false });
     if (denied) return denied;
     const url = new URL(request.url);
     if (url.searchParams.get('doctype') !== SAMPLE_COLLECTION_DOCTYPE) {
-      return frappeError(403, 'PermissionError');
+      return apiError(403, 'PermissionError');
     }
     const txt = (url.searchParams.get('txt') ?? '').trim().toLocaleLowerCase('tr');
     const pageLength = Math.min(Math.max(Number(url.searchParams.get('page_length')) || 10, 1), 50);
@@ -1103,36 +1215,37 @@ export const handlers = [
     return message(rows);
   }),
 
-  // Frappe kayıt ucu (`/api/resource/<doctype>/<name>`). Yalnız `Örnek Kayıt` türü karşılanır.
-  // İzin başvuruları yukarıdaki kendi işleyicisindedir. Tür tanımı ucu gibi, öteki türler
-  // yetki reddi (403 `PermissionError`) alır. Kaydetme CSRF belirtecini ve kayıt sürümünü denetler.
+  // Frappe record endpoint (`/api/resource/<doctype>/<name>`). Only the sample record DocType is
+  // served.
+  // Leave applications have their own handler above. As with the type definition endpoint, other
+  // types get a permission denial (403 `PermissionError`). Save checks the CSRF token and version.
   http.get('*/api/resource/:doctype/:name', ({ request, params }) => {
     const denied = guard(request, { write: false });
     if (denied) return denied;
     if (String(params.doctype) !== SAMPLE_COLLECTION_DOCTYPE) {
-      return frappeError(403, 'PermissionError');
+      return apiError(403, 'PermissionError');
     }
     const row = mockState.records.get(String(params.name));
-    return row ? sampleRecordResponse(row) : frappeError(404, 'DoesNotExistError');
+    return row ? sampleRecordResponse(row) : apiError(404, 'DoesNotExistError');
   }),
 
   http.put('*/api/resource/:doctype/:name', async ({ request, params }) => {
     const denied = guard(request, { write: true });
     if (denied) return denied;
     if (String(params.doctype) !== SAMPLE_COLLECTION_DOCTYPE) {
-      return frappeError(403, 'PermissionError');
+      return apiError(403, 'PermissionError');
     }
     const row = mockState.records.get(String(params.name));
-    if (!row) return frappeError(404, 'DoesNotExistError');
+    if (!row) return apiError(404, 'DoesNotExistError');
     const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
-    if (!body || body.modified !== row.modified) return frappeError(417, 'TimestampMismatchError');
+    if (!body || body.modified !== row.modified) return apiError(417, 'TimestampMismatchError');
     if (body.title !== undefined && (typeof body.title !== 'string' || !body.title.trim())) {
-      return frappeError(417, 'MandatoryError');
+      return apiError(417, 'MandatoryError');
     }
     if ('ilgili_kayit' in body) {
       const link = body.ilgili_kayit;
       if (link !== null && (typeof link !== 'string' || !mockState.records.has(link))) {
-        return frappeError(417, 'LinkValidationError');
+        return apiError(417, 'LinkValidationError');
       }
       if (link === null) recordLinks.delete(row.name);
       else recordLinks.set(row.name, link);
@@ -1160,7 +1273,7 @@ export const handlers = [
       const doctype = url.searchParams.get('doctype');
       const denied = guard(request, { write: false });
       if (denied) return denied;
-      if (doctype === RESTRICTED_SAMPLE_DOCTYPE) return frappeError(403, 'PermissionError');
+      if (doctype === RESTRICTED_SAMPLE_DOCTYPE) return apiError(403, 'PermissionError');
 
       const groupBy = url.searchParams.get('group_by');
       const aggregate = url.searchParams.get('aggregate');
@@ -1178,7 +1291,7 @@ export const handlers = [
         (url.searchParams.get('filters')?.length ?? 0) > 8192 ||
         !filters
       ) {
-        return frappeError(400, 'InvalidSummaryQuery');
+        return apiError(400, 'InvalidSummaryQuery');
       }
 
       const rows = [...mockState.records.values()].filter((row) =>
@@ -1207,7 +1320,7 @@ export const handlers = [
     },
   ),
 
-  // Erişim kuralı motoru (platform_core-access sözleşmesi).
+  // Access rule engine (platform_core-access contract).
   http.get('*/api/method/platform_core.api.access.explain_permission', ({ request }) => {
     const denied = guard(request, { write: false });
     if (denied) return denied;
@@ -1217,10 +1330,10 @@ export const handlers = [
     const ptype = url.searchParams.get('ptype') ?? 'read';
     const user = url.searchParams.get('user') ?? SAMPLE_ACCOUNT;
     if (!['read', 'write', 'create', 'delete', 'submit', 'cancel'].includes(ptype)) {
-      return frappeError(417, 'ValidationError');
+      return apiError(417, 'ValidationError');
     }
     if (doctype !== sampleAccessSummary.doctype || user !== SAMPLE_ACCOUNT) {
-      return frappeError(403, 'PermissionError');
+      return apiError(403, 'PermissionError');
     }
     const allowed = name === 'ORNEK-0001';
     return message({
@@ -1242,11 +1355,48 @@ export const handlers = [
     const doctype = new URL(request.url).searchParams.get('doctype');
     return doctype === sampleAccessSummary.doctype
       ? message(sampleAccessSummary)
-      : frappeError(403, 'PermissionError');
+      : apiError(403, 'PermissionError');
   }),
 
-  // Telefon ve PWA kurulumları (platform_core-mobile sözleşmesi, PWA oturumu).
-  // Sözleşmede sayfa en çok 20 kayıttır. Örnek sunucu sayfalamayı göstermek için 2 kayıt verir.
+  // Help content (platform_core-help contract, G-138).
+  // An unknown component gets `null`. An unknown field gets the generic "no help" response.
+  http.get('*/api/method/platform_core.api.help.get_component_help', ({ request }) => {
+    const denied = guard(request, { write: false });
+    if (denied) return denied;
+    const failed = helpFailure();
+    if (failed) return failed;
+    const id = new URL(request.url).searchParams.get('component_id');
+    return message(id === sampleComponentHelp.component_id ? sampleComponentHelp : null);
+  }),
+
+  http.get('*/api/method/platform_core.api.help.get_field_help', ({ request }) => {
+    const denied = guard(request, { write: false });
+    if (denied) return denied;
+    const failed = helpFailure();
+    if (failed) return failed;
+    const params = new URL(request.url).searchParams;
+    const doctype = params.get('doctype') ?? '';
+    const fieldname = params.get('fieldname') ?? '';
+    if (doctype === sampleFieldHelp.doctype && fieldname === sampleFieldHelp.fieldname) {
+      return message(sampleFieldHelp);
+    }
+    return message({
+      doctype,
+      fieldname,
+      source: 'none',
+      topic: null,
+      title: null,
+      content: null,
+      message: 'No help is available for this field.',
+      actions: ['request_help'],
+      tour_url: null,
+      doc_url: null,
+      support_url: null,
+    });
+  }),
+
+  // Phone and PWA installations (platform_core-mobile contract, PWA session).
+  // In the contract a page has at most 20 records. The mock server returns 2 to show paging.
   http.post(
     '*/api/method/platform_core.api.mobile_pwa.v1_list_installations',
     async ({ request }) => {
@@ -1293,7 +1443,7 @@ export const handlers = [
     },
   ),
 
-  // Yapay zekâ sağlayıcı kayıtları (Frappe API v2 listesi). Parola alanı kayıtlarda yoktur.
+  // AI provider records (Frappe API v2 list). The password field is not in the records.
   http.get('*/api/v2/document/:doctype', ({ request, params }) => {
     const doctype = String(params.doctype);
     const rows: Record<string, unknown>[] | undefined =
@@ -1314,7 +1464,7 @@ export const handlers = [
     );
   }),
 
-  // Sağlayıcı kataloğu, bağlantı kaydı ve canlı deneme (model geçidi sözleşmesi).
+  // Provider catalogue, connection save and live check (model gateway contract).
   http.post('*/api/method/platform_core.api.model.provider_catalog', ({ request }) => {
     return guard(request, { write: true }) ?? message(sampleProviderCatalog);
   }),

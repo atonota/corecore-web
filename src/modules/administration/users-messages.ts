@@ -1,6 +1,6 @@
 /**
- * "Yönetim" sayfasının "Kullanıcılar" bölümündeki ekran metinleri (G-98).
- * Metinler G-98 tasarım belgesinin 10. bölümünden gelir.
+ * Screen texts of the "Users" section on the "Administration" page (G-98).
+ * The texts come from section 10 of the G-98 design document.
  */
 import { useModule } from '../context';
 
@@ -20,6 +20,7 @@ const en = {
   inviteAfter:
     'The person appears in the list after the first sign-in. Give the role profile then.',
   inviteChanged: 'The invitation changed after the preview. Preview it again.',
+  inviteUnavailable: 'The invitation service is not working now. Try again later.',
   backToList: 'Back to the list',
   emailInvalid: 'Check the e-mail address.',
   userExists: 'A user with this e-mail already exists.',
@@ -58,6 +59,7 @@ const tr: Record<keyof typeof en, string> = {
   inviteSent: 'Davet gönderildi.',
   inviteAfter: 'Kişi ilk girişten sonra listede görünür. Rol profilini o zaman atayın.',
   inviteChanged: 'Davet önizlemeden sonra değişti. Daveti yeniden önizleyin.',
+  inviteUnavailable: 'Davet hizmeti şu an çalışmıyor. Daha sonra yeniden deneyin.',
   backToList: 'Listeye dön',
   emailInvalid: 'E-posta adresini kontrol edin.',
   userExists: 'Bu e-posta ile bir kullanıcı zaten var.',

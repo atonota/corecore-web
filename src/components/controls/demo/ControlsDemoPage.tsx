@@ -1,8 +1,10 @@
 /**
- * Kontrol deneme sayfası. Yalnız e2e derlemesinde `/_demo/controls` yolunda açılır.
- * Rota satırı `src/shell/routes.ts` içindedir.
+ * Controls demo page. It opens at `/_demo/controls` only in the e2e build.
+ * The route line is in `src/shell/routes.ts`.
  */
 import { useState } from 'react';
+
+import { LanguageProvider } from '@/app/locale';
 
 import {
   Button,
@@ -37,7 +39,7 @@ const items: DropdownItem[] = [
   { key: 'delete', label: 'Sil', danger: true },
 ];
 
-export default function ControlsDemoPage() {
+function ControlsDemo() {
   const [action, setAction] = useState('');
 
   return (
@@ -115,5 +117,14 @@ export default function ControlsDemoPage() {
         />
       </section>
     </div>
+  );
+}
+
+/** Deneme sayfasının metni Türkçedir. Kontrollerin katalog metni de Türkçe görünür. */
+export default function ControlsDemoPage() {
+  return (
+    <LanguageProvider initialLanguage="tr">
+      <ControlsDemo />
+    </LanguageProvider>
   );
 }

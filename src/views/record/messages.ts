@@ -9,6 +9,7 @@ export const RECORD_MESSAGES = {
     loadingRecord: 'Loading record...',
     syncingStatus: 'Synchronizing',
     upToDateStatus: 'Up to date',
+    helpComponentLabel: 'Record form',
     emptyTitle: 'No record to display',
     emptyNotFoundDescription: 'The requested record does not exist or is no longer available.',
     emptySelectionDescription: 'Select a record from the list or create a new one.',
@@ -120,6 +121,7 @@ export const RECORD_MESSAGES = {
     loadingRecord: 'Kayıt yükleniyor...',
     syncingStatus: 'Senkronize ediliyor',
     upToDateStatus: 'Güncel',
+    helpComponentLabel: 'Kayıt formu',
     emptyTitle: 'Gösterilecek kayıt yok',
     emptyNotFoundDescription: 'İstenen kayıt bulunamadı ya da artık erişilebilir değil.',
     emptySelectionDescription: 'Listeden bir kayıt seçin ya da yeni kayıt oluşturun.',
@@ -248,7 +250,7 @@ export function formatRecordMessage(
 }
 
 export function formatRecordInteger(locale: RecordLocale, value: number): string {
-  // Biçim dili dil eşleme dosyasından gelir (IC-13).
+  // The formatting locale comes from the locale mapping file (IC-13).
   return new Intl.NumberFormat(localeBundle(locale).intl, { maximumFractionDigits: 0 }).format(
     value,
   );
