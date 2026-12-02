@@ -12,7 +12,7 @@
  * Yetkiyi her istekte sunucu denetler. Reddedilen istek `ApiError` olarak döner.
  */
 import type { ApiClient, RequestOptions } from '@/api';
-import { createFrappeRecordAdapter, type RecordDataAdapter } from '@/views/record';
+import { createDocumentRecordAdapter, type RecordDataAdapter } from '@/views/record';
 
 import {
   CUSTOM_FIELD_DOCTYPE,
@@ -69,7 +69,7 @@ export interface CustomizationClient {
   resetWorkspaceLayout: (workspace: string, options: RequestOptions) => Promise<void>;
 }
 
-type Api = Pick<ApiClient, 'frappeDocument' | 'listDocuments'>;
+type Api = Pick<ApiClient, 'requestDocument' | 'listDocuments'>;
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
 const flag = (value: unknown) => value === 1 || value === true || value === '1';
@@ -89,7 +89,7 @@ async function call(
   options: RequestOptions,
 ): Promise<unknown> {
   const path = `${METHOD}${endpoint}`;
-  const response = await api.frappeDocument(
+  const response = await api.requestDocument(
     method === 'GET'
       ? {
           method,
@@ -151,7 +151,7 @@ function workspaceRow(row: Record<string, unknown>): WorkspaceRow {
 
 export function createCustomizationClient(api: Api): CustomizationClient {
   return {
-    createAdapter: () => createFrappeRecordAdapter({ api }),
+    createAdapter: () => createDocumentRecordAdapter({ api }),
     listDocTypes: async (options) => {
       const page = await api.listDocuments(
         'DocType',

@@ -2,7 +2,7 @@
 //
 // This file stays out of the first load. The module client loads it with `import()` only when
 // the "Users" section opens. Every request goes through the shared client (SZ-5):
-// `listDocuments` and `frappeDocument` own the site root, the CSRF header, the timeout and the
+// `listDocuments` and `requestDocument` own the site root, the CSRF header, the timeout and the
 // session handling. The server checks the "Tenant Admin" role on every request.
 import { ApiError, type ApiClient } from '../../api';
 import type { InviteInput, UserAdminClient, UserRecord, TenantUser } from '../runtime';
@@ -51,7 +51,7 @@ async function request(
   body?: Record<string, unknown>,
   query?: Record<string, string>,
 ): Promise<unknown> {
-  const response = await api.frappeDocument({
+  const response = await api.requestDocument({
     method,
     path,
     ...(body === undefined ? {} : { body }),

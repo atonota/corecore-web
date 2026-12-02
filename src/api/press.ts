@@ -6,15 +6,15 @@
 // On the "Delete account" button, the panel does a full-page redirect of the user to this page.
 // Re-authentication and confirmation happen on the Press page. Details: src/api/README.md.
 
-export interface PressEnv {
-  VITE_PRESS_URL?: string;
+export interface SiteManagerEnv {
+  VITE_SITE_MANAGER_URL?: string;
   /** True on the Vite dev server. Plain HTTP localhost is accepted only in this case. */
   DEV?: boolean;
 }
 
-export interface PressConfig {
+export interface SiteManagerConfig {
   /** Press origin. Example: `https://press.example.test`. It carries no path, query or user info. */
-  pressUrl: string;
+  siteManagerUrl: string;
 }
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
@@ -28,14 +28,14 @@ function isLocalHost(hostname: string): boolean {
  * If the setting is absent, Press is disabled and `undefined` is returned.
  * If the setting is invalid, it throws. This way a wrong address is never used silently.
  */
-export function readPressConfig(env: PressEnv): PressConfig | undefined {
-  const raw = env.VITE_PRESS_URL?.trim();
+export function readSiteManagerConfig(env: SiteManagerEnv): SiteManagerConfig | undefined {
+  const raw = env.VITE_SITE_MANAGER_URL?.trim();
   if (!raw) return undefined;
   let url: URL;
   try {
     url = new URL(raw);
   } catch {
-    throw new Error('VITE_PRESS_URL is not a valid URL.');
+    throw new Error('VITE_SITE_MANAGER_URL is not a valid URL.');
   }
   const secure =
     url.protocol === 'https:' ||
@@ -47,12 +47,14 @@ export function readPressConfig(env: PressEnv): PressConfig | undefined {
     url.search === '' &&
     url.hash === '';
   if (!secure || !bareOrigin) {
-    throw new Error('VITE_PRESS_URL must be an https origin without path, query or credentials.');
+    throw new Error(
+      'VITE_SITE_MANAGER_URL must be an https origin without path, query or credentials.',
+    );
   }
-  return { pressUrl: url.origin };
+  return { siteManagerUrl: url.origin };
 }
 
 /** Full address of the Press account deletion page. The panel does a full-page redirect to it. */
-export function pressAccountDeletionUrl(config: PressConfig): string {
-  return `${config.pressUrl}/account-deletion`;
+export function pressAccountDeletionUrl(config: SiteManagerConfig): string {
+  return `${config.siteManagerUrl}/account-deletion`;
 }

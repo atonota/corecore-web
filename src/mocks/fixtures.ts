@@ -23,12 +23,12 @@ export const SAMPLE_CSRF_TOKEN = 'ornek-csrf-belirteci';
  * The mock server's Keycloak origin. This origin is the idp pass sign-in address.
  * Browser tests fake this address's response.
  */
-export const SAMPLE_KEYCLOAK_URL = 'https://api.login.atonota.net';
+export const SAMPLE_IDP_URL = 'https://api.login.atonota.net';
 export const SAMPLE_DIGEST = 'a'.repeat(64);
 
 export const sampleLoginUrl: LoginUrl = {
   login_url:
-    `${SAMPLE_KEYCLOAK_URL}/realms/platform/protocol/openid-connect/auth` +
+    `${SAMPLE_IDP_URL}/realms/platform/protocol/openid-connect/auth` +
     '?client_id=site-tenant1&response_type=code&scope=openid&state=ornek&nonce=ornek' +
     '&code_challenge=ornek&code_challenge_method=S256' +
     '&redirect_uri=https%3A%2F%2Fkiraci.example.test%2Fapi%2Fmethod%2Fplatform_core.api.auth.keycloak_callback',
@@ -60,7 +60,7 @@ export const sampleLinkedProviders: readonly string[] = ['google', 'linkedin'];
 export const SAMPLE_LOCAL_SIGN_IN_METHODS = 0;
 
 export const sampleLogoutUrl: LogoutUrl = {
-  logout_url: `${SAMPLE_KEYCLOAK_URL}/realms/platform/protocol/openid-connect/logout?client_id=site-tenant1`,
+  logout_url: `${SAMPLE_IDP_URL}/realms/platform/protocol/openid-connect/logout?client_id=site-tenant1`,
 };
 
 /**
@@ -81,6 +81,7 @@ export const sampleBootstrap: Bootstrap = {
     first_day_of_the_week: 'Monday',
   },
   installed_apps: ['frappe', 'platform_core'],
+  // Profil kaydı yalnız bu sitede açık olan kodları kabul eder.
   languages: [
     { code: 'en', name: 'English' },
     { code: 'tr', name: 'Türkçe' },

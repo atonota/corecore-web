@@ -92,7 +92,7 @@ export interface ModuleClient {
    * Request path of the record form (G-97). Settings pages draw the form from the type's schema with `RecordView`.
    * The request goes through the session's shared API client. The server checks permission on every request.
    */
-  records?: Pick<ApiClient, 'frappeDocument'>;
+  records?: Pick<ApiClient, 'requestDocument'>;
   /**
    * Loads the reseller client (G-169, G-170). The client code is not in the initial load;
    * it downloads only when the "Customers" page calls it.
@@ -267,7 +267,7 @@ export interface ModuleEnvironment {
   /** Realm URL comes from validated auth configuration, never from an arbitrary query string. */
   identityRealmUrl?: string;
   accountSecurityUrl?: string;
-  pressOrigin?: string;
+  siteManagerOrigin?: string;
   /** Only a trusted server state, never a URL query or local success guess. */
   accountDeletionStatus?: unknown;
 }

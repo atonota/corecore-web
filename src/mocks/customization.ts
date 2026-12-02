@@ -14,7 +14,7 @@ type Guard = (request: Request, options: { write: boolean }) => Response | undef
 interface Helpers {
   guard: Guard;
   message: (body: JsonBodyType) => Response;
-  frappeError: (status: number, excType: string) => Response;
+  apiError: (status: number, excType: string) => Response;
   listRows: <T extends Record<string, unknown>>(rows: T[], url: URL) => Response | undefined;
   /** Tanım ucunun 200 verdiği türler. Rol senaryoları değiştirir. */
   readable: () => ReadonlySet<string>;
@@ -185,17 +185,11 @@ async function body(request: Request): Promise<Record<string, unknown> | null> {
   return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : null;
 }
 
-export function customizationHandlers({
-  guard,
-  message,
-  frappeError,
-  listRows,
-  readable,
-}: Helpers) {
+export function customizationHandlers({ guard, message, apiError, listRows, readable }: Helpers) {
   /** Uçları yalnız yönetici çağırır. Sahte sunucu yöneticiyi `Custom Field` okuma izninden tanır. */
   const manager = (request: Request, write: boolean) =>
     guard(request, { write }) ??
-    (readable().has('Custom Field') ? undefined : frappeError(403, 'PermissionError'));
+    (readable().has('Custom Field') ? undefined : apiError(403, 'PermissionError'));
 
   return [
     http.get('*/api/method/platform_core.api.meta.get_doctype', ({ request }) => {
@@ -205,33 +199,33 @@ export function customizationHandlers({
         doctype === TARGET && (state.customFields.size > 0 || state.properties.size > 0);
       if (!fixed && !changed) return undefined;
       if (fixed && !readable().has(doctype))
-        return guard(request, { write: false }) ?? frappeError(403, 'PermissionError');
+        return guard(request, { write: false }) ?? apiError(403, 'PermissionError');
       return guard(request, { write: false }) ?? message(fixed ?? customizedTarget());
     }),
     http.get('*/api/v2/document/DocType', ({ request }) => {
       const denied = guard(request, { write: false });
       if (denied) return denied;
       const rows = [{ name: TARGET, istable: 0, issingle: 0 }];
-      return listRows(rows, new URL(request.url)) ?? frappeError(417, 'ValidationError');
+      return listRows(rows, new URL(request.url)) ?? apiError(417, 'ValidationError');
     }),
     http.get('*/api/v2/document/Custom%20Field', ({ request }) => {
       const denied = guard(request, { write: false });
       if (denied) return denied;
       const rows = [...state.customFields.values()];
-      return listRows(rows, new URL(request.url)) ?? frappeError(417, 'ValidationError');
+      return listRows(rows, new URL(request.url)) ?? apiError(417, 'ValidationError');
     }),
     http.post('*/api/resource/Custom%20Field', async ({ request }) => {
       const denied = guard(request, { write: true });
       if (denied) return denied;
       const values = await body(request);
       const label = typeof values?.['label'] === 'string' ? values['label'].trim() : '';
-      if (!values || !label || values['dt'] !== TARGET) return frappeError(417, 'ValidationError');
+      if (!values || !label || values['dt'] !== TARGET) return apiError(417, 'ValidationError');
       const given = typeof values['fieldname'] === 'string' ? values['fieldname'] : '';
       // Sunucu öneksiz adı reddeder. Boş adı sunucu önekle kurar.
-      if (given && !given.startsWith(CUSTOM_PREFIX)) return frappeError(403, 'PermissionError');
+      if (given && !given.startsWith(CUSTOM_PREFIX)) return apiError(403, 'PermissionError');
       const fieldname = given || `${CUSTOM_PREFIX}${scrub(label)}`;
       const name = `${TARGET}-${fieldname}`;
-      if (state.customFields.has(name)) return frappeError(409, 'DuplicateEntryError');
+      if (state.customFields.has(name)) return apiError(409, 'DuplicateEntryError');
       const row: Row = {
         name,
         dt: TARGET,
@@ -245,17 +239,17 @@ export function customizationHandlers({
       return data(row);
     }),
     // Bu iki türe kayıt yolundan yazma kapalıdır (AJA-2516, AJA-2633).
-    http.all('*/api/resource/Property%20Setter*', () => frappeError(403, 'PermissionError')),
-    http.all('*/api/v2/document/Property%20Setter*', () => frappeError(403, 'PermissionError')),
-    http.post('*/api/resource/Workspace*', () => frappeError(403, 'PermissionError')),
-    http.put('*/api/resource/Workspace*', () => frappeError(403, 'PermissionError')),
-    http.delete('*/api/resource/Workspace*', () => frappeError(403, 'PermissionError')),
+    http.all('*/api/resource/Property%20Setter*', () => apiError(403, 'PermissionError')),
+    http.all('*/api/v2/document/Property%20Setter*', () => apiError(403, 'PermissionError')),
+    http.post('*/api/resource/Workspace*', () => apiError(403, 'PermissionError')),
+    http.put('*/api/resource/Workspace*', () => apiError(403, 'PermissionError')),
+    http.delete('*/api/resource/Workspace*', () => apiError(403, 'PermissionError')),
 
     http.get(`${METHOD}list_field_properties`, ({ request }) => {
       const denied = manager(request, false);
       if (denied) return denied;
       const doctype = new URL(request.url).searchParams.get('doctype');
-      if (doctype !== TARGET) return frappeError(404, 'DoesNotExistError');
+      if (doctype !== TARGET) return apiError(404, 'DoesNotExistError');
       const fields = targetFields().map((item) => {
         const system = isSystem(item);
         return {
@@ -277,19 +271,19 @@ export function customizationHandlers({
       if (denied) return denied;
       const values = await body(request);
       const property = values?.['property'];
-      if (!values || values['doctype'] !== TARGET) return frappeError(404, 'DoesNotExistError');
-      if (property !== 'label' && property !== 'hidden') return frappeError(403, 'PermissionError');
+      if (!values || values['doctype'] !== TARGET) return apiError(404, 'DoesNotExistError');
+      if (property !== 'label' && property !== 'hidden') return apiError(403, 'PermissionError');
       const item = targetFields().find((entry) => entry.fieldname === values['fieldname']);
-      if (!item) return frappeError(404, 'DoesNotExistError');
-      if (isSystem(item)) return frappeError(403, 'PermissionError');
+      if (!item) return apiError(404, 'DoesNotExistError');
+      if (isSystem(item)) return apiError(403, 'PermissionError');
       const raw = values['property_value'];
       let value: string;
       if (property === 'label') {
         value = typeof raw === 'string' ? raw.trim() : '';
-        if (value.length < 1 || value.length > 140) return frappeError(417, 'ValidationError');
+        if (value.length < 1 || value.length > 140) return apiError(417, 'ValidationError');
       } else {
         if (![0, 1, '0', '1', true, false].includes(raw as never))
-          return frappeError(417, 'ValidationError');
+          return apiError(417, 'ValidationError');
         value = raw === 1 || raw === '1' || raw === true ? '1' : '0';
       }
       state.properties.set(`${item.fieldname}-${property}`, value);
@@ -301,7 +295,7 @@ export function customizationHandlers({
       const values = await body(request);
       const key = `${String(values?.['fieldname'])}-${String(values?.['property'])}`;
       if (!values || values['doctype'] !== TARGET || !state.properties.has(key))
-        return frappeError(404, 'DoesNotExistError');
+        return apiError(404, 'DoesNotExistError');
       state.properties.delete(key);
       return message({
         doctype: TARGET,
@@ -322,16 +316,15 @@ export function customizationHandlers({
       if (denied) return denied;
       const values = await body(request);
       const row = state.workspaces.get(String(values?.['workspace'] ?? ''));
-      if (!values || !row) return frappeError(404, 'DoesNotExistError');
-      if (state.developerMode || row.locked) return frappeError(403, 'PermissionError');
+      if (!values || !row) return apiError(404, 'DoesNotExistError');
+      if (state.developerMode || row.locked) return apiError(403, 'PermissionError');
       const hidden = values['hidden'];
       const sequence = values['sequence_id'];
-      if (hidden === undefined && sequence === undefined)
-        return frappeError(417, 'ValidationError');
+      if (hidden === undefined && sequence === undefined) return apiError(417, 'ValidationError');
       if (hidden !== undefined && ![0, 1, true, false].includes(hidden as never))
-        return frappeError(417, 'ValidationError');
+        return apiError(417, 'ValidationError');
       if (sequence !== undefined && (typeof sequence !== 'number' || sequence < 0))
-        return frappeError(417, 'ValidationError');
+        return apiError(417, 'ValidationError');
       const next: WorkspaceRow = {
         ...row,
         ...(hidden === undefined ? {} : { hidden: hidden === 1 || hidden === true ? 1 : 0 }),
@@ -346,8 +339,8 @@ export function customizationHandlers({
       const values = await body(request);
       const name = String(values?.['workspace'] ?? '');
       const original = APPLICATION_WORKSPACES.find((row) => row.name === name);
-      if (!original) return frappeError(404, 'DoesNotExistError');
-      if (state.developerMode || original.locked) return frappeError(403, 'PermissionError');
+      if (!original) return apiError(404, 'DoesNotExistError');
+      if (state.developerMode || original.locked) return apiError(403, 'PermissionError');
       state.workspaces.set(name, { ...original });
       return message({ ...original } as unknown as JsonBodyType);
     }),

@@ -41,7 +41,7 @@ export interface DocumentPage {
 }
 
 /** Paths type for openapi-fetch. Only the list endpoint is defined. */
-export interface FrappeV2Paths {
+export interface DocumentApiPaths {
   '/api/v2/document/{doctype}': {
     parameters: { query?: never; header?: never; path?: never; cookie?: never };
     get: {

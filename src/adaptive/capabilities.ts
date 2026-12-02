@@ -166,10 +166,13 @@ function pointerTypeOf(event: Event): PointerKind | null {
   return t === 'touch' || t === 'mouse' || t === 'pen' ? t : null;
 }
 
-/** Only Tab and Shift+Tab mean keyboard modality. Ctrl, Alt or Meta with Tab does not. */
+/**
+ * Only Tab and Shift+Tab mean keyboard modality. Safari's Option+Tab is the same key, so Alt is
+ * allowed (AJA-3822). Ctrl or Meta with Tab does not count.
+ */
 function isTabKey(event: Event): boolean {
   const e = event as Partial<KeyboardEvent>;
-  return e.key === 'Tab' && !e.altKey && !e.ctrlKey && !e.metaKey;
+  return e.key === 'Tab' && !e.ctrlKey && !e.metaKey;
 }
 
 export interface CapabilityStore {

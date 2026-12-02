@@ -131,7 +131,7 @@ Bu alan sorgu parametresinden veya tarayıcı deposundan doldurulmaz.
 Mevcut sözleşme bu bilgiyi sağlamadığı için kabuk alanı boş bırakır.
 Alan dolarsa bekleyen silme durumu gösterilir.
 Bu durum tamamlanmış silme anlamına gelmez.
-`pressOrigin` verilirse ortak Press adres denetimi çalışır.
+`siteManagerOrigin` verilirse ortak Press adres denetimi çalışır.
 `accountSecurityUrl` verilirse adresin kimlik sunucusuna ait olduğu denetlenir.
 
 ## Doğrulama

@@ -1,21 +1,29 @@
 export {
   FALLBACK_LANGUAGE,
+  FALLBACK_LOCALE,
   SUPPORTED_LANGUAGES,
+  UI_LOCALES,
+  catalogLanguage,
+  matchLocale,
   resolveLanguage,
+  resolveLocale,
   type AppLanguage,
+  type LocaleTag,
 } from './language';
 export { localeBundle, type LocaleBundle, type XLocale } from './locale-map';
 export {
   createFormatter,
-  parseFrappeDatetime,
+  parseDocumentDatetime,
   type FormatSettings,
   type Formatter,
   type SiteFormatting,
 } from './format';
 export { LanguageProvider } from './LanguageProvider';
 export {
+  useApplyLocale,
   useFormat,
   useLanguage,
+  useLocale,
   useLocaleBundle,
   useSetFormatting,
   useSetLanguage,
@@ -30,6 +38,7 @@ export {
   type MessageKey,
   type MessageValues,
 } from './messages';
+export { useLanguageChoice, type LanguageChoice, type SaveLanguage } from './useLanguageChoice';
 export {
   distanceUnit,
   readBootLocale,

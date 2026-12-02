@@ -11,9 +11,15 @@ vi.mock('./RecordRoute', () => ({
     createElement('p', null, `${props.doctype}|${props.name}|${String(props.api === recordApi)}`),
 }));
 
-const recordApi = { listDocuments: vi.fn(), getDocType: vi.fn(), frappeDocument: vi.fn() };
+const recordApi = { listDocuments: vi.fn(), getDocType: vi.fn(), requestDocument: vi.fn() };
 
-import { createShellViewData, doctypeFromSlug, loadShellAccount, moduleSlug } from './view-data';
+import {
+  createShellViewData,
+  doctypeFromSlug,
+  loadShellAccount,
+  moduleSlug,
+  saveUserLanguage,
+} from './view-data';
 
 describe('doctypeFromSlug', () => {
   it('adres parçasını DocType adına çevirir', () => {
@@ -221,46 +227,76 @@ describe('menü yetkisi (G-94)', () => {
 
 describe('bayi hesabını tanıma (AJA-945, G-169, G-170)', () => {
   const PATH = '/api/method/platform_core.api.reseller.list_customers';
-  const kindWith = (frappeDocument: (...args: never[]) => unknown) =>
-    createShellViewData({ frappeDocument } as never).navigation?.loadAccountKind?.(
+  const kindWith = (requestDocument: (...args: never[]) => unknown) =>
+    createShellViewData({ requestDocument } as never).navigation?.loadAccountKind?.(
       new AbortController().signal,
     );
 
   it('müşteri listesi ucu 200 dönerse hesap bayi hesabıdır', async () => {
-    const frappeDocument = vi.fn().mockResolvedValue({
+    const requestDocument = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
       etag: undefined,
       body: { message: [{ customer_tenant: 'musteri-a.example.test' }] },
     });
-    await expect(kindWith(frappeDocument)).resolves.toBe('reseller');
-    expect(frappeDocument).toHaveBeenCalledWith(
+    await expect(kindWith(requestDocument)).resolves.toBe('reseller');
+    expect(requestDocument).toHaveBeenCalledWith(
       expect.objectContaining({ method: 'GET', path: PATH, signal: expect.any(AbortSignal) }),
     );
   });
 
   it('boş müşteri listesi de bayi hesabı sayılır', async () => {
-    const frappeDocument = vi
+    const requestDocument = vi
       .fn()
       .mockResolvedValue({ ok: true, status: 200, etag: undefined, body: { message: [] } });
-    await expect(kindWith(frappeDocument)).resolves.toBe('reseller');
+    await expect(kindWith(requestDocument)).resolves.toBe('reseller');
   });
 
   it('uç 403 dönerse hesap bayi hesabı değildir', async () => {
     const error = new ApiError({ kind: 'forbidden', status: 403 });
-    const frappeDocument = vi.fn().mockResolvedValue({ ok: false, error, body: undefined });
-    await expect(kindWith(frappeDocument)).resolves.toBe('tenant');
+    const requestDocument = vi.fn().mockResolvedValue({ ok: false, error, body: undefined });
+    await expect(kindWith(requestDocument)).resolves.toBe('tenant');
   });
 
   it('başka bir hata gelirse karar verilmez ve hata iletilir', async () => {
     const error = new ApiError({ kind: 'unavailable', status: 500 });
-    const frappeDocument = vi.fn().mockResolvedValue({ ok: false, error, body: undefined });
-    await expect(kindWith(frappeDocument)).rejects.toBe(error);
+    const requestDocument = vi.fn().mockResolvedValue({ ok: false, error, body: undefined });
+    await expect(kindWith(requestDocument)).rejects.toBe(error);
   });
 
   it('ağ hatası da karar vermez', async () => {
-    const frappeDocument = vi.fn().mockRejectedValue(new Error('ağ'));
-    await expect(kindWith(frappeDocument)).rejects.toThrow('ağ');
+    const requestDocument = vi.fn().mockRejectedValue(new Error('ağ'));
+    await expect(kindWith(requestDocument)).rejects.toThrow('ağ');
+  });
+});
+
+describe('saveUserLanguage: dil seçimi profile yazılır (AJA-1772)', () => {
+  it('seçilen dil kullanıcı kaydına hedef durum olarak yazılır', async () => {
+    const requestDocument = vi
+      .fn()
+      .mockResolvedValue({ ok: true, status: 200, etag: undefined, body: { data: {} } });
+    const signal = new AbortController().signal;
+    await saveUserLanguage({ requestDocument }, 'kisi@example.test', 'de-DE', signal);
+    expect(requestDocument).toHaveBeenCalledTimes(1);
+    expect(requestDocument).toHaveBeenCalledWith({
+      method: 'PUT',
+      path: '/api/v2/document/User/kisi%40example.test',
+      body: { language: 'de-DE' },
+      signal,
+    });
+  });
+
+  it('sunucu reddederse hata iletilir', async () => {
+    const error = new ApiError({ kind: 'forbidden', status: 403 });
+    const requestDocument = vi.fn().mockResolvedValue({ ok: false, error, body: undefined });
+    await expect(
+      saveUserLanguage(
+        { requestDocument },
+        'kisi@example.test',
+        'de-DE',
+        new AbortController().signal,
+      ),
+    ).rejects.toBe(error);
   });
 });
 

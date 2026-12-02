@@ -17,7 +17,11 @@ const SCENARIOS: Record<string, () => void> = {
   'oturum-kapali': () => {
     mockState.signedIn = false;
   },
-  /** The provider save and check endpoints return a rate limit (429 `gateway_busy`). */
+  /** Profil dilinin kaydı reddedilir (403 `PermissionError`, AJA-1772). */
+  'dil-kaydi-red': () => {
+    mockState.languageSaveRejected = true;
+  },
+  /** Sağlayıcı kaydetme ve deneme uçları hız sınırı (429 `gateway_busy`) verir. */
   'saglayici-mesgul': () => {
     mockState.providerBusy = true;
   },

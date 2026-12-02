@@ -271,13 +271,26 @@ describe('gömülü metin kapısı', () => {
     const dir = project(
       {
         [file]:
-          "export const ITEMS = [{ label: 'Rapor' }];\nexport const panel = <p>Yeni metin</p>;",
+          "export const ITEMS = [{ body: 'Rapor' }];\nexport const panel = <p>Yeni metin</p>;",
       },
       [],
       [{ dosya: file, sahip: 'test', neden: 'Metinler ayrı işte taşınacak.' }],
     );
     expect(checkEmbeddedText(dir)).toEqual({
       violations: [{ file, line: 2, text: 'Yeni metin' }],
+      stale: [],
+    });
+  });
+
+  it('kapsam dışı kaydı dosya düzeyindeki nesnenin `label` metnini geçirmez', () => {
+    const file = 'src/ai/studio/content.tsx';
+    const dir = project(
+      { [file]: "export const ITEMS = [{ label: 'Rapor', body: 'Ayrıntı' }];\n" },
+      [],
+      [{ dosya: file, sahip: 'test', neden: 'Metinler ayrı işte taşınacak.' }],
+    );
+    expect(checkEmbeddedText(dir)).toEqual({
+      violations: [{ file, line: 1, text: 'Rapor' }],
       stale: [],
     });
   });

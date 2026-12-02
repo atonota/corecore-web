@@ -83,6 +83,8 @@ test('the role matrix saves a change after a before and after review', async ({ 
 
   await save.focus();
   await page.keyboard.press('Enter');
+  await expect(dialog).toBeVisible();
+  await expect(dialog).not.toHaveClass(/ant-zoom-/);
   await page.getByRole('button', { name: 'Değişiklikleri kaydet' }).click();
   await expect(page.getByText('Değişiklikler kaydedildi.')).toBeVisible();
   expect(writes).toEqual(['POST']);
@@ -199,6 +201,10 @@ test('the account adds a user permission', async ({ page }) => {
   const section = page.getByRole('region', { name: 'Kullanıcı izinleri ve kurallar' });
   await section.getByRole('button', { name: 'İzin ekle' }).click();
   const dialog = page.getByRole('dialog');
+  // The dialog opens with a zoom motion. A click during the motion can miss the button
+  // (AJA-2778, AJA-4782). antd removes the motion classes when the motion ends.
+  await expect(dialog).toBeVisible();
+  await expect(dialog).not.toHaveClass(/ant-zoom-/);
   await dialog.getByLabel('Kullanıcı', { exact: true }).fill('ornek.kisi@example.invalid');
   await dialog.getByLabel('Kayıt türü', { exact: true }).fill('Company');
   await dialog.getByLabel('Değer', { exact: true }).fill('Örnek A.Ş.');
@@ -215,6 +221,9 @@ test('a second copy of a user permission says the permission exists (AJA-3611)',
   for (const round of [1, 2]) {
     await section.getByRole('button', { name: 'İzin ekle' }).click();
     const dialog = page.getByRole('dialog');
+    // Wait for the opening motion to end before the click (AJA-4782).
+    await expect(dialog).toBeVisible();
+    await expect(dialog).not.toHaveClass(/ant-zoom-/);
     await dialog.getByLabel('Kullanıcı', { exact: true }).fill('ornek.kisi@example.invalid');
     await dialog.getByLabel('Kayıt türü', { exact: true }).fill('Company');
     await dialog.getByLabel('Değer', { exact: true }).fill('Örnek A.Ş.');
@@ -242,6 +251,8 @@ test('the account adds an access rule', async ({ page }) => {
   );
   await section.getByRole('button', { name: 'Kural ekle' }).click();
   const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog).not.toHaveClass(/ant-zoom-/);
   await dialog.getByLabel('Başlık', { exact: true }).fill('Satış ekibi izinleri');
   await dialog.getByLabel('Kayıt türü', { exact: true }).fill('Leave Application');
   await chooseByKeyboard(page, 'Kuralın rolü', ROLE);

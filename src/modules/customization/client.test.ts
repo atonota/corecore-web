@@ -7,7 +7,7 @@ import { ApiError, type ApiClient } from '@/api';
 
 import { createCustomizationClient } from './client';
 
-type DocumentRequest = Parameters<ApiClient['frappeDocument']>[0];
+type DocumentRequest = Parameters<ApiClient['requestDocument']>[0];
 
 const METHOD = '/api/method/platform_core.api.customization.';
 
@@ -15,7 +15,7 @@ function fakeApi(reply: (request: DocumentRequest) => unknown) {
   const requests: DocumentRequest[] = [];
   const listed: unknown[][] = [];
   const api = {
-    frappeDocument: vi.fn(async (request: DocumentRequest) => {
+    requestDocument: vi.fn(async (request: DocumentRequest) => {
       requests.push(request);
       const value = reply(request);
       if (value instanceof ApiError) return { ok: false as const, error: value, body: undefined };
@@ -25,7 +25,7 @@ function fakeApi(reply: (request: DocumentRequest) => unknown) {
       listed.push(args);
       return { data: [{ fieldname: 'custom_numara' }], hasMore: false };
     }),
-  } as unknown as Pick<ApiClient, 'frappeDocument' | 'listDocuments'>;
+  } as unknown as Pick<ApiClient, 'requestDocument' | 'listDocuments'>;
   return { api, requests, listed };
 }
 
