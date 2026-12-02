@@ -168,6 +168,14 @@ export interface paths {
      *     A write tool opens a proposal and returns the `approval_required` status.
      *     A tool error is not an HTTP error. A tool error is a result that carries `isError: true`.
      *     Every call and every denial is written to an "AI Action Log" record.
+     *     Planned (G-88), not implemented yet: the server does not read _meta today.
+     *     tools/call accepts optional params._meta.page_context. The context is an untrusted
+     *     page hint, never an authorization grant or an implicit tool argument. The server
+     *     validates every referenced record before running the tool or opening a proposal.
+     *     A denied context denies the entire call and is logged. Successful results acknowledge
+     *     the validated hint in _meta.page_context. Context carries identifiers only, not record
+     *     contents, filters or approval flags. It is not stored in the proposal or action log.
+     *     Each write still requires its own preview, digest and separate human approval.
      */
     post: operations['callMcp'];
     delete?: never;
@@ -408,8 +416,12 @@ export interface components {
         | 'tools/list'
         | 'tools/call'
         | 'notifications/initialized';
-      /** @description Carries `name` and `arguments` for `tools/call`. */
-      params?: Record<string, unknown>;
+      /** @description Carries name, arguments and optional _meta.page_context for tools/call. */
+      params?: {
+        _meta?: {
+          page_context?: components['schemas']['PageContext'];
+        };
+      };
     };
     JsonRpcResponse: {
       error?: {
@@ -430,6 +442,12 @@ export interface components {
       resource: string;
       /** @constant */
       scopes_supported: ['mcp'];
+    };
+    /** @description Planned (G-88), not implemented yet. A list page names its DocType. A record page also names its saved document. selected_names contains at most 200 unique document names in the same DocType. Every record needs read permission. Unknown or forbidden references reject the call. The client must refresh this hint when the page or selection changes. Omitting page_context preserves the existing call behavior; explicit null is invalid. */
+    PageContext: {
+      doctype: string;
+      name?: string;
+      selected_names?: string[];
     };
     /** @description Summary of the change the human will approve. It carries no secret field value. */
     Preview: {
@@ -558,6 +576,10 @@ export interface components {
     };
     /** @description MCP tool result. */
     ToolResult: {
+      /** @description Planned (G-88). Present only when a successful call supplied page_context. */
+      _meta?: {
+        page_context?: components['schemas']['PageContext'];
+      };
       content: {
         text: string;
         /** @constant */

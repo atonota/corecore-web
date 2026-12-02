@@ -9,8 +9,8 @@ import type { ViewType } from '../tokens';
 const noop = () => undefined;
 
 /**
- * Uzun süzgeç satırının deneme verisi (AJA-1746). Sayfa `?filters=long` ile açılınca kullanılır.
- * Bu etiketler gerçek kayıt değildir. Etiketler çeviri de değildir.
+ * Sample data for the long filter row (AJA-1746). Used when the page opens with `?filters=long`.
+ * These labels are not real records. They are not translations either.
  */
 const DEMO_LONG_FILTERS: readonly { key: string; label: string }[] = [
   { key: 'region', label: 'Bölge: Kuzey İrlanda, İskoçya ve Galler sınır bölgeleri' },
@@ -21,10 +21,10 @@ const DEMO_LONG_FILTERS: readonly { key: string; label: string }[] = [
 ];
 
 /**
- * Kabuğun deneme sayfası. Yalnız e2e derlemesinde `/_demo/shell` yolunda açılır.
- * Menü burada örnek gruplarla çizilir. Sayfada ekmek kırıntısı bağlantısı ve metin bağlantısı var.
- * Tarayıcı testleri odak, alt çizgi ve dokunma alanını bu öğelerde dener.
- * Sayfa `?filters=long` ile açılınca başlıkta beş uzun etkin süzgeç görünür.
+ * The shell's test page. Opens at `/_demo/shell` only in the e2e build.
+ * Here the menu is rendered with sample groups. The page has a breadcrumb link and a text link.
+ * Browser tests check focus, underline and touch area on these elements.
+ * With `?filters=long` the header shows five long active filters.
  */
 export default function DemoPage() {
   const [params] = useSearchParams();

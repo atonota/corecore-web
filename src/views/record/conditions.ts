@@ -12,7 +12,7 @@ export interface EvaluatedFieldState {
   collapsible: boolean;
 }
 
-export function isFrappeTruthy(value: unknown): boolean {
+export function isDocumentTruthy(value: unknown): boolean {
   if (value === null || value === undefined || value === false || value === 0 || value === '') {
     return false;
   }
@@ -28,9 +28,9 @@ export function evaluateCondition(condition: FieldCondition, context: ConditionC
 
   switch (condition.op) {
     case 'truthy':
-      return isFrappeTruthy(actual);
+      return isDocumentTruthy(actual);
     case 'falsy':
-      return !isFrappeTruthy(actual);
+      return !isDocumentTruthy(actual);
     case 'eq':
       return actual === condition.value;
     case 'ne':
@@ -102,7 +102,7 @@ export function evaluateFieldState(
     unsupported.has('read_only_depends_on');
 
   if (!readOnly && field.set_only_once === true && options.isExistingRecord === true) {
-    if (isFrappeTruthy(options.baseValue)) {
+    if (isDocumentTruthy(options.baseValue)) {
       readOnly = true;
     }
   }

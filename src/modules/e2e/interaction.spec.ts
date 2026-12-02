@@ -5,7 +5,7 @@ test('access form keeps its draft when resized and its branded dropdown opens', 
   page,
 }) => {
   await page.goto('/administration');
-  // Sayfada rol seçicisi de var. Test yalnız "Erişimi açıkla" formunu kullanır.
+  // The page also has a role picker. The test only uses the "Explain access" form.
   const form = page.getByRole('region', { name: 'Erişimi açıkla' });
   await form.getByLabel('Kayıt türü', { exact: true }).fill('Example Proposal Template');
   await form.getByLabel('Kayıt', { exact: true }).fill('example-record');
@@ -67,7 +67,7 @@ test('a long leave heading wraps inside the review', async ({ page }) => {
   // name in the DOM. The wrapping rule is CSS, so the real stylesheet is what gets exercised.
   const name = 'A'.repeat(120);
   await page.goto('/hr');
-  const record = page.locator('.module-record', { hasText: 'ORNEK-IZIN-0001' });
+  const record = page.getByRole('row').filter({ hasText: 'ORNEK-IZIN-0001' });
   await record.getByRole('button', { name: 'İncele', exact: true }).click();
   const heading = page.getByRole('heading', { name: 'ORNEK-IZIN-0001', exact: true, level: 2 });
   await expect(heading).toBeVisible();

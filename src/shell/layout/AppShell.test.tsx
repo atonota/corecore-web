@@ -1,31 +1,57 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@ant-design/x', () => import('../testing/antdXMock'));
 
-import type { AccountKind, ShellViewData } from '../view-data';
+import type { HomeSummary } from '@/api';
+import { LanguageProvider } from '@/app/locale';
+import { ThemeModeProvider } from '@/app/ThemeModeProvider';
+
+import HomePage from '../pages/HomePage';
+import { routes } from '../paths';
+
+import type { AccountKind, ShellHomeData, ShellViewData } from '../view-data';
 import { ViewDataProvider } from '../view-data';
 import { AppShell } from './AppShell';
 
 const original = window.matchMedia;
+const measurements = new Set<() => void>();
 beforeEach(() => {
   // jsdom has no layout observer. Real strip measurements are covered in Playwright.
   vi.stubGlobal(
     'ResizeObserver',
     class {
-      observe = vi.fn();
+      constructor(private measure: () => void) {}
+      observe = () => measurements.add(this.measure);
       unobserve = vi.fn();
-      disconnect = vi.fn();
+      disconnect = () => measurements.delete(this.measure);
     },
   );
 });
 
-function mockCompact(compact: boolean) {
-  window.matchMedia = (query: string) =>
-    ({
-      matches: compact,
+/**
+ * Measured width of the shell element. jsdom has no layout and reports 0.
+ * Only the shell gets a width. Other elements keep 0, as in plain jsdom.
+ * A width on every element changes other measurements, for example the sidebar's.
+ */
+function mockShellWidth(width: () => number) {
+  vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(function (this: Element) {
+    return this.classList.contains('shell') ? width() : 0;
+  });
+}
+
+/**
+ * `compact` answers the phone query. With `width`, plain `(min-width: N px)` queries are answered
+ * from that screen width. Without `width` they answer like `compact`.
+ */
+function mockCompact(compact: boolean, width?: number, shellWidth = width ?? 0) {
+  mockShellWidth(() => shellWidth);
+  window.matchMedia = (query: string) => {
+    const min = /^\(min-width: (\d+)px\)$/.exec(query);
+    return {
+      matches: min && width !== undefined ? width >= Number(min[1]) : compact,
       media: query,
       onchange: null,
       addListener: () => undefined,
@@ -33,24 +59,55 @@ function mockCompact(compact: boolean) {
       addEventListener: () => undefined,
       removeEventListener: () => undefined,
       dispatchEvent: () => false,
-    }) as MediaQueryList;
+    } as MediaQueryList;
+  };
+}
+
+/** A screen whose size can change while the shell is mounted. Returns the resize function. */
+function mockResizable(first: { compact: boolean; width: number }) {
+  let screenSize = first;
+  mockShellWidth(() => screenSize.width);
+  const listeners = new Set<() => void>();
+  window.matchMedia = (query: string) => {
+    const min = /^\(min-width: (\d+)px\)$/.exec(query);
+    return {
+      get matches() {
+        return min ? screenSize.width >= Number(min[1]) : screenSize.compact;
+      },
+      media: query,
+      onchange: null,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      addEventListener: (_type: string, listener: () => void) => listeners.add(listener),
+      removeEventListener: (_type: string, listener: () => void) => listeners.delete(listener),
+      dispatchEvent: () => false,
+    } as unknown as MediaQueryList;
+  };
+  return (next: { compact: boolean; width: number }) => {
+    screenSize = next;
+    measurements.forEach((measure) => measure());
+    listeners.forEach((listener) => listener());
+  };
 }
 
 afterEach(() => {
   window.matchMedia = original;
+  measurements.clear();
   localStorage.clear();
   vi.unstubAllGlobals();
 });
 
-function renderShell(viewData: ShellViewData | null = null) {
+function renderShell(viewData: ShellViewData | null = null, language: 'tr' | 'en' = 'tr') {
   render(
-    <MemoryRouter>
-      <ViewDataProvider value={viewData}>
-        <AppShell>
-          <p>İçerik</p>
-        </AppShell>
-      </ViewDataProvider>
-    </MemoryRouter>,
+    <LanguageProvider initialLanguage={language}>
+      <MemoryRouter>
+        <ViewDataProvider value={viewData}>
+          <AppShell>
+            <p>İçerik</p>
+          </AppShell>
+        </ViewDataProvider>
+      </MemoryRouter>
+    </LanguageProvider>,
   );
 }
 
@@ -75,12 +132,12 @@ describe('AppShell', () => {
   });
 
   it('updates the identity mode from the actual command selection', async () => {
-    mockCompact(false);
+    // The command field lives in the phone menu (mock-up AJA-880, AJA-4347).
+    mockCompact(true);
     renderShell();
     const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Menüyü aç' }));
     await user.click(screen.getByText('Ara', { selector: '.ant-segmented-item-label' }));
-    expect(screen.getByRole('banner', { name: 'Kimlik şeridi' })).toHaveTextContent('KipAra');
-    await user.click(screen.getByRole('button', { name: 'Dar görünüme geç' }));
     expect(screen.getByRole('banner', { name: 'Kimlik şeridi' })).toHaveTextContent('KipAra');
   });
 
@@ -113,6 +170,32 @@ describe('AppShell', () => {
     }
   });
 
+  it('writes the menu in the language of the account (AJA-3611)', async () => {
+    mockCompact(false);
+    renderShell(
+      {
+        navigation: {
+          loadSidebars: vi.fn().mockResolvedValue([]),
+          loadReadable: vi.fn().mockResolvedValue(new Set(['Leave Application'])),
+          loadAccountKind: vi.fn().mockResolvedValue('tenant'),
+        },
+      },
+      'en',
+    );
+    const navigation = screen.getAllByRole('navigation')[0]!;
+    expect(
+      await within(navigation).findByRole('heading', { name: 'Human resources' }),
+    ).toBeInTheDocument();
+    expect(
+      within(navigation).getByRole('heading', { name: 'Review and approve' }),
+    ).toBeInTheDocument();
+    expect(within(navigation).getByRole('heading', { name: 'Administration' })).toBeInTheDocument();
+    expect(within(navigation).getByRole('link', { name: 'Pending' })).toBeInTheDocument();
+    expect(within(navigation).getByRole('link', { name: 'Leave requests' })).toBeInTheDocument();
+    for (const turkish of ['Bekleyenler', 'Yönetim', 'İnsan kaynakları', 'İzin talepleri'])
+      expect(within(navigation).queryByText(turkish)).not.toBeInTheDocument();
+  });
+
   it('omits the people heading when every people page is denied', () => {
     mockCompact(false);
     renderShell();
@@ -121,7 +204,7 @@ describe('AppShell', () => {
   it('menüde örnek grup, uydurma sayı ve örnek ajan yoktur (Ö2)', () => {
     mockCompact(false);
     renderShell();
-    expect(screen.getByRole('link', { name: 'Ana sayfa' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Bekleyenler' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Satış' })).not.toBeInTheDocument();
     expect(screen.queryByText('12')).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'AI ajanları' })).not.toBeInTheDocument();
@@ -255,7 +338,8 @@ describe('AppShell', () => {
     renderShell();
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Menüyü aç' }));
-    await user.click(screen.getByRole('link', { name: 'Ana sayfa' }));
+    const drawer = screen.getByRole('dialog', { name: 'Menü' });
+    await user.click(within(drawer).getByRole('link', { name: 'Bekleyenler' }));
     expect(screen.getByRole('dialog', { hidden: true, name: 'Menü' })).toHaveAttribute(
       'data-open',
       'false',
@@ -263,7 +347,7 @@ describe('AppShell', () => {
   });
 
   it('yardımcı panel geniş ekranda sağ sütundur; tıklamayla açılır, Escape kapatır', async () => {
-    mockCompact(false);
+    mockCompact(false, 1440);
     renderShell();
     const user = userEvent.setup();
     const trigger = screen.getByRole('button', { name: 'Asistan' });
@@ -280,6 +364,73 @@ describe('AppShell', () => {
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('complementary', { name: 'Asistan' })).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
+  });
+
+  // AJA-4341: at 768 px the sidebar and the panel left only 48 px for the page.
+  it('yardımcı panel tablette sayfanın üstüne açılır, sayfa daralmaz; kapanınca odak döner', async () => {
+    mockCompact(false, 768);
+    renderShell();
+    const user = userEvent.setup();
+    const trigger = screen.getByRole('button', { name: 'Asistan' });
+    await user.click(trigger);
+    const panel = screen.getByRole('dialog', { name: 'Asistan' });
+    expect(panel).toHaveAttribute('aria-modal', 'true');
+    expect(panel).toHaveAttribute('data-mode', 'overlay');
+    expect(document.querySelector('.shell')).toHaveAttribute('data-assist-mode', 'overlay');
+    expect(screen.getByRole('main')).toHaveAttribute('inert');
+    expect(document.getElementById('shell-drawer')).toHaveAttribute('inert');
+    expect(within(panel).getByRole('button', { name: 'Asistanı kapat' })).toHaveFocus();
+    expect(document.body).not.toHaveAttribute('data-focus-dim');
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Asistan' })).not.toBeInTheDocument();
+    expect(screen.getByRole('main')).not.toHaveAttribute('inert');
+    expect(document.getElementById('shell-drawer')).not.toHaveAttribute('inert');
+    expect(trigger).toHaveFocus();
+  });
+
+  it.each([
+    [1304, 'overlay'],
+    [1318, 'overlay'],
+    [1319, 'dock'],
+  ] as const)('%i px ekranda 15 px kaydırma çubuğuyla panel %s olur', (width, mode) => {
+    mockCompact(false, width, width - 15);
+    renderShell();
+    expect(document.querySelector('.shell')).toHaveAttribute('data-assist-mode', mode);
+  });
+
+  // AJA-4568: the docked panel becomes a dialog on a narrower screen. Focus must not stay on the inert page.
+  it.each([
+    ['tablet', { compact: false, width: 1024 }],
+    ['telefon', { compact: true, width: 390 }],
+  ])(
+    'sabit panel %s genişliğinde iletişim kutusuna dönünce dışarıdaki odak panele taşınır',
+    async (_name, narrow) => {
+      const resize = mockResizable({ compact: false, width: 1440 });
+      renderShell();
+      const user = userEvent.setup();
+      await user.click(screen.getByRole('button', { name: 'Asistan' }));
+      const outside = screen.getByRole('link', { name: 'Bekleyenler' });
+      act(() => outside.focus());
+      expect(outside).toHaveFocus();
+
+      act(() => resize(narrow));
+      const dialog = screen.getByRole('dialog', { name: 'Asistan' });
+      expect(within(dialog).getByRole('button', { name: 'Asistanı kapat' })).toHaveFocus();
+    },
+  );
+
+  it('panel iletişim kutusundan sabit sütuna dönünce odak yerinde kalır', async () => {
+    const resize = mockResizable({ compact: false, width: 1024 });
+    renderShell();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Asistan' }));
+
+    act(() => resize({ compact: false, width: 1440 }));
+    const outside = screen.getByRole('link', { name: 'Bekleyenler' });
+    act(() => outside.focus());
+    expect(screen.getByRole('complementary', { name: 'Asistan' })).toBeInTheDocument();
+    expect(outside).toHaveFocus();
   });
 
   it('yardımcı panel telefonda tam boy iletişim kutusudur; kapanınca odak döner', async () => {
@@ -317,8 +468,8 @@ describe('AppShell', () => {
 });
 
 /**
- * MVP denetimi: panelde örnek veri kalmaz (23 Kasım 2026).
- * Çalışma alanı, hızlı eylemler ve AI kredisi yalnız sunucu verisinden gelir.
+ * MVP audit: no sample data remains in the panel (23 November 2026).
+ * Workspace, quick actions and AI credit come only from server data.
  */
 describe('AppShell örnek veri yok', () => {
   const sidebars = [
@@ -379,9 +530,10 @@ describe('AppShell örnek veri yok', () => {
   });
 
   it('hızlı eylemler sunucunun izin süzgecinden geçmiş sayfalarından gelir', async () => {
-    mockCompact(false);
+    // Quick actions sit below the command field of the phone menu (AJA-4347).
+    mockCompact(true);
     renderShell({ navigation: { loadSidebars: vi.fn().mockResolvedValue(sidebars) } });
-    const group = await screen.findByRole('group', { name: 'Hızlı eylemler' });
+    const group = await screen.findByRole('group', { name: 'Hızlı eylemler', hidden: true });
     const chips = Array.from(group.querySelectorAll('button')).map((b) => b.textContent);
     expect(chips).toEqual(['Teklifler', 'Siparişler']);
   });
@@ -407,5 +559,114 @@ describe('AppShell örnek veri yok', () => {
     renderShell({ credit: { load: vi.fn().mockResolvedValue({ used: 250, total: 1000 }) } });
     expect(await screen.findByText('AI kredisi')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Kredinin yüzde 25 kısmı kullanıldı' })).toBeVisible();
+  });
+});
+
+// Home page draft gaps (AJA-4347, mock-up AJA-880 screen 2).
+function summary(pending: number): HomeSummary {
+  return {
+    pending_approvals: Array.from({ length: pending }, (_, i) => ({
+      name: `ORNEK-IZIN-000${i + 1}`,
+      version: `v${i + 1}`,
+      employee_name: `Örnek Kişi ${i + 1}`,
+      leave_type: 'Örnek Yıllık İzin',
+      from_date: '2026-12-08',
+      to_date: '2026-12-12',
+      total_leave_days: 5,
+      leave_balance: 11,
+    })),
+    problems: [],
+    recent_changes: [],
+    counts: { pending_approvals: pending, on_leave_today: 0, opened_this_month: 0, problems: 0 },
+  };
+}
+
+function fakeHome(pending: number): ShellHomeData {
+  return {
+    load: vi.fn(() => Promise.resolve(summary(pending))),
+    approve: vi.fn(() => Promise.resolve()),
+    reject: vi.fn(() => Promise.resolve()),
+  };
+}
+
+const leaveNavigation = {
+  loadSidebars: vi.fn().mockResolvedValue([]),
+  loadReadable: vi.fn().mockResolvedValue(new Set(['Leave Application'])),
+};
+
+function renderDraft(viewData: ShellViewData | null, path = '/asistan', page = <p>İçerik</p>) {
+  render(
+    <ThemeModeProvider initialChoice="light">
+      <LanguageProvider initialLanguage="tr">
+        <MemoryRouter initialEntries={[path]}>
+          <ViewDataProvider value={viewData}>
+            <AppShell>{page}</AppShell>
+          </ViewDataProvider>
+        </MemoryRouter>
+      </LanguageProvider>
+    </ThemeModeProvider>,
+  );
+}
+
+const menu = () => screen.getByRole('navigation', { name: 'Ana gezinme' });
+
+describe('AppShell: home page draft (AJA-4347)', () => {
+  beforeEach(() => mockCompact(false));
+  afterEach(() => document.documentElement.removeAttribute('data-theme'));
+
+  it('names the home link "Bekleyenler" and shows the pending count beside it', async () => {
+    renderDraft({ home: fakeHome(2) });
+    const link = await within(menu()).findByRole('link', { name: 'Bekleyenler: 2 bekleyen iş' });
+    expect(link).toHaveAttribute('href', '/');
+    expect(within(link).getByText('2')).toHaveClass('shell-badge');
+  });
+
+  it('hides the badge when nothing is pending', async () => {
+    const home = fakeHome(0);
+    renderDraft({ home });
+    await waitFor(() => expect(home.load).toHaveBeenCalled());
+    const link = within(menu()).getByRole('link', { name: 'Bekleyenler' });
+    expect(link.querySelector('.shell-badge')).toBeNull();
+  });
+
+  it('follows the decisions made on the home page', async () => {
+    const home = fakeHome(1);
+    renderDraft({ home }, '/', <HomePage />);
+    await within(menu()).findByRole('link', { name: 'Bekleyenler: 1 bekleyen iş' });
+    // The home page loads the summary itself. The shell does not load it a second time.
+    expect(home.load).toHaveBeenCalledTimes(1);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Onayla' }));
+    await waitFor(() =>
+      expect(within(menu()).getByRole('link', { name: 'Bekleyenler' })).toBeInTheDocument(),
+    );
+    expect(menu().querySelector('.shell-badge')).toBeNull();
+  });
+
+  it('lists "Yeni izin talebi" under human resources', async () => {
+    renderDraft({ navigation: leaveNavigation });
+    const link = await within(menu()).findByRole('link', { name: 'Yeni izin talebi' });
+    expect(link).toHaveAttribute('href', routes.newLeave());
+    // The link starts a task. It is not the current page, even on the leave list.
+    expect(link).not.toHaveAttribute('aria-current');
+  });
+
+  it('has no command field at the top of the wide sidebar', () => {
+    renderDraft(null);
+    const aside = screen.getByRole('complementary');
+    expect(within(aside).queryByRole('textbox')).not.toBeInTheDocument();
+  });
+
+  it('switches between light and dark from the top bar', async () => {
+    renderDraft(null);
+    const user = userEvent.setup();
+    const bar = screen.getByRole('banner', { name: 'Kimlik şeridi' });
+    const button = within(bar).getByRole('button', { name: 'Koyu tema' });
+    expect(button).toHaveAttribute('aria-pressed', 'false');
+    await user.click(button);
+    expect(button).toHaveAttribute('aria-pressed', 'true');
+    expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
+    await user.click(button);
+    expect(button).toHaveAttribute('aria-pressed', 'false');
+    expect(document.documentElement).toHaveAttribute('data-theme', 'light');
   });
 });
