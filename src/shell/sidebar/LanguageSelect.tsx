@@ -17,6 +17,7 @@ interface LanguageSelectProps {
 export function LanguageSelect({ choice }: LanguageSelectProps) {
   const id = useId();
   const { locale, pending, error, options, text, choose } = choice;
+  // Görünen seçenek aynı kalsa da profildeki kod değişebilir.
   return (
     <div className="shell-lang">
       <label htmlFor={id} className="shell-lang-label">
@@ -25,7 +26,7 @@ export function LanguageSelect({ choice }: LanguageSelectProps) {
       <Select<LocaleTag>
         id={id}
         value={pending ?? locale}
-        onChange={choose}
+        onSelect={choose}
         disabled={pending !== undefined || options.length === 0}
         labelRender={({ label, value }) =>
           label ?? (

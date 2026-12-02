@@ -69,13 +69,20 @@ function UserLanguage({
     session: PlatformSession;
     user: string;
     codes: readonly string[];
+    profileCode: string;
   }>();
-  const languageCodes =
-    siteLanguages?.session === session && siteLanguages.user === user
-      ? siteLanguages.codes
-      : undefined;
+  const activeLanguages =
+    siteLanguages?.session === session && siteLanguages.user === user ? siteLanguages : undefined;
   const saveLanguage = useCallback<SaveLanguage>(
-    (code, signal) => saveUserLanguage(session.api, user, code, signal),
+    async (code, signal) => {
+      await saveUserLanguage(session.api, user, code, signal);
+      if (signal.aborted) return;
+      setSiteLanguages((current) =>
+        current?.session === session && current.user === user
+          ? { ...current, profileCode: code }
+          : current,
+      );
+    },
     [session, user],
   );
   useEffect(() => {
@@ -83,7 +90,12 @@ function UserLanguage({
     void loadUserLocale(session.api, user, ctrl.signal).then((locale) => {
       if (ctrl.signal.aborted || locale === undefined) return;
       setLanguage(locale.language);
-      setSiteLanguages({ session, user, codes: locale.languageCodes });
+      setSiteLanguages({
+        session,
+        user,
+        codes: locale.languageCodes,
+        profileCode: locale.profileLanguageCode,
+      });
       setFormatting({
         time_zone: locale.time_zone,
         currency: locale.currency,
@@ -100,7 +112,8 @@ function UserLanguage({
         user={user}
         dataMode={dataMode}
         saveLanguage={saveLanguage}
-        languageCodes={languageCodes}
+        languageCodes={activeLanguages?.codes}
+        profileLanguageCode={activeLanguages?.profileCode}
       />
     )
   );
@@ -113,12 +126,14 @@ function SignedIn({
   dataMode,
   saveLanguage,
   languageCodes,
+  profileLanguageCode,
 }: {
   session: PlatformSession;
   user: string;
   dataMode: ModuleEnvironment['mode'];
   saveLanguage: SaveLanguage;
   languageCodes: readonly string[] | undefined;
+  profileLanguageCode: string | undefined;
 }) {
   const locale = useLanguage();
   const [fullName, setFullName] = useState<string | undefined>(undefined);
@@ -173,8 +188,9 @@ function SignedIn({
       signOut: () => session.auth.signOut(),
       saveLanguage,
       ...(languageCodes ? { languageCodes } : {}),
+      ...(profileLanguageCode !== undefined ? { profileLanguageCode } : {}),
     }),
-    [base, modules, user, fullName, session, saveLanguage, languageCodes],
+    [base, modules, user, fullName, session, saveLanguage, languageCodes, profileLanguageCode],
   );
   return <AppContent viewData={viewData} />;
 }

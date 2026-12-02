@@ -37,7 +37,7 @@ export interface LanguageChoice {
   text: (typeof MESSAGES)[keyof typeof MESSAGES];
   /**
    * Bir dil seçer. Seçim hedef durumdur (AJA-1772).
-   * Geçerli dili yeniden seçmek istek göndermez. Kayıt sürerken yeni seçim yok sayılır.
+   * Profildeki kodu yeniden seçmek istek göndermez. Kayıt sürerken yeni seçim yok sayılır.
    * Ekran yalnız profil kaydı başarılı olunca değişir. Sayfa yeniden yüklenmez.
    */
   choose: (locale: LocaleTag) => void;
@@ -47,6 +47,7 @@ export interface LanguageChoice {
 export function useLanguageChoice(
   save: SaveLanguage,
   languageCodes: readonly string[] | undefined,
+  profileLanguageCode?: string,
 ): LanguageChoice {
   const locale = useLocale();
   const language = useLanguage();
@@ -69,12 +70,16 @@ export function useLanguageChoice(
 
   const choose = useCallback(
     (next: LocaleTag) => {
-      if (busy.current || next === locale) return;
+      if (busy.current) return;
       const code =
         languageCodes?.find(
           (code) => code.trim().replace('_', '-').toLowerCase() === next.toLowerCase(),
         ) ?? languageCodes?.find((code) => matchLocale(code) === next);
-      if (code === undefined) return;
+      if (
+        code === undefined ||
+        (profileLanguageCode === undefined ? next === locale : code === profileLanguageCode)
+      )
+        return;
       busy.current = true;
       const ctrl = new AbortController();
       controller.current = ctrl;
@@ -95,7 +100,7 @@ export function useLanguageChoice(
         },
       );
     },
-    [applyLocale, languageCodes, locale, save],
+    [applyLocale, languageCodes, locale, profileLanguageCode, save],
   );
 
   const error =

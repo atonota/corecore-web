@@ -94,12 +94,14 @@ function SidebarLanguage({
   rail,
   save,
   languageCodes,
+  profileLanguageCode,
 }: {
   rail: boolean;
   save: SaveLanguage;
   languageCodes: readonly string[] | undefined;
+  profileLanguageCode: string | undefined;
 }) {
-  const choice = useLanguageChoice(save, languageCodes);
+  const choice = useLanguageChoice(save, languageCodes, profileLanguageCode);
   return rail ? null : <LanguageSelect choice={choice} />;
 }
 
@@ -133,6 +135,7 @@ export function SidebarFooter({ rail, credit = null }: SidebarFooterProps) {
           rail={rail}
           save={viewData.saveLanguage}
           languageCodes={viewData.languageCodes}
+          profileLanguageCode={viewData.profileLanguageCode}
         />
       ) : null}
       {viewData?.signOut ? <SignOutButton rail={rail} signOut={viewData.signOut} /> : null}

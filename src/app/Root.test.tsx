@@ -173,3 +173,42 @@ it('örnek sunucu sitede açık olmayan dilin kaydını reddeder', async () => {
   expect(response).toMatchObject({ ok: false, error: { status: 417 } });
   expect(mockState.userLanguage).toBe(sampleBootstrap.user.language);
 });
+
+it.each([
+  ['en-US', 1],
+  ['en-GB', 0],
+] as const)('profil %s iken İngilizce seçimi %i kayıt isteği gönderir', async (language, count) => {
+  const platform = session();
+  vi.spyOn(platform.api, 'getBootstrap').mockResolvedValue({
+    ...sampleBootstrap,
+    user: { ...sampleBootstrap.user, language },
+    languages: [
+      { code: 'en-US', name: 'English (US)' },
+      { code: 'en-GB', name: 'English (UK)' },
+    ],
+  });
+  const save = vi.spyOn(platform.api, 'requestDocument').mockResolvedValue({
+    ok: true,
+    status: 200,
+    etag: undefined,
+    body: { data: { language: 'en-GB' } },
+  });
+  render(<Root session={platform} engines={false} />);
+
+  const select = await screen.findByRole('combobox', { name: 'Language' });
+  const chooseEnglish = async () => {
+    fireEvent.mouseDown(select);
+    fireEvent.click(
+      await screen.findByText('English (UK)', { selector: '.ant-select-item-option-content span' }),
+    );
+  };
+  await waitFor(() => expect(select).toBeEnabled());
+  await chooseEnglish();
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(count));
+  if (count) {
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ body: { language: 'en-GB' } }));
+  }
+  await waitFor(() => expect(select).toBeEnabled());
+  await chooseEnglish();
+  expect(save).toHaveBeenCalledTimes(count);
+});

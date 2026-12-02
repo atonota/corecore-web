@@ -169,6 +169,7 @@ export interface ShellViewData {
   saveLanguage?: SaveLanguage;
   /** Codes of enabled Language records on the signed-in site. */
   languageCodes?: readonly string[];
+  profileLanguageCode?: string;
   /** Environment for module pages. The shell provides it via `ModuleProvider`. */
   modules?: ModuleEnvironment;
   /**

@@ -221,6 +221,7 @@ export async function saveUserLanguage(
 export interface UserLocale {
   /** Raw language. The language context resolves it. */
   language: string;
+  profileLanguageCode: string;
   languageCodes: readonly string[];
   time_zone: string;
   currency: string | null;
@@ -247,6 +248,7 @@ export async function loadUserLocale(
       const locale = readBootLocale((bootstrap as { locale?: unknown }).locale);
       return {
         language: locale.language_tag ?? bootstrap.user.language,
+        profileLanguageCode: bootstrap.user.language,
         languageCodes: Array.isArray(bootstrap.languages)
           ? bootstrap.languages.flatMap((entry) =>
               typeof entry?.code === 'string' ? [entry.code] : [],
