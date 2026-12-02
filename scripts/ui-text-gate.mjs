@@ -119,6 +119,12 @@ const TEXT_NAME_SUFFIX =
 const NON_TEXT_CALLBACK =
   /^on[A-Z]|^(?:getValueFromEvent|getValueProps|normalize)$|(?:ClassName|className|Style|style|Key|key|Id)$/;
 
+/**
+ * Form verisi döndüren geri çağrı adı. Dönen değer formda saklanır, ekranda gösterilmez.
+ * Kapı bu işlevin gövdesini hiç taramaz. Örnek: `getValueProps={() => ({ value: { label: 'x' } })}`.
+ */
+const DATA_CALLBACK = /^(?:getValueFromEvent|getValueProps|normalize)$/;
+
 const LETTER = /\p{L}/u;
 /** HTML varlığı: `&nbsp;`, `&#160;`, `&#xA0;`. Varlığın adı çevrilecek metin değildir. */
 const ENTITY = /&(?:[A-Za-z][A-Za-z0-9]*|#\d+|#[xX][0-9A-Fa-f]+);/g;
@@ -259,6 +265,23 @@ function allowComments(sf) {
   return comments;
 }
 
+/** Düğüm form verisi döndüren bir geri çağrı mı? JSX özniteliği, nesne alanı ve nesne yöntemi sayılır. */
+function isDataCallback(node, sf) {
+  if (ts.isJsxAttribute(node)) {
+    const init = node.initializer;
+    const value = init && ts.isJsxExpression(init) ? init.expression : init;
+    return DATA_CALLBACK.test(node.name.getText(sf)) && isFunction(value);
+  }
+  const named =
+    (ts.isPropertyAssignment(node) || ts.isMethodDeclaration(node)) &&
+    (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name)) &&
+    DATA_CALLBACK.test(node.name.text);
+  if (!named) return false;
+  return ts.isMethodDeclaration(node)
+    ? ts.isObjectLiteralExpression(node.parent)
+    : isFunction(node.initializer);
+}
+
 /**
  * Bir dosyanın gömülü metinleri. Dönüş: `{ file, line, text }` listesi.
  * Hatalı ya da gereksiz izin yorumu `{ file, line, text, kind: 'comment' }` olarak döner.
@@ -273,6 +296,7 @@ export function findEmbeddedText(source, file) {
   const addParts = (expr) => addAll(textParts(expr));
   const addValue = (expr) => addAll(valueParts(expr));
   const visit = (node) => {
+    if (isDataCallback(node, sf)) return;
     if (ts.isJsxText(node)) {
       const text = node.text.trim();
       if (hasLetter(text)) add(node, text.replace(/\s+/g, ' '));
