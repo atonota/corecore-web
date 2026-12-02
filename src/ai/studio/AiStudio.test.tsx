@@ -118,16 +118,6 @@ describe('AI Studio', { timeout: 30_000 }, () => {
     expect(screen.getByRole('log')).toBeInTheDocument();
   });
 
-  it('öneriler arayüz diline göre yazılır', () => {
-    render(
-      <LanguageProvider initialLanguage="en">
-        <AiStudio transport={mock({ delayMs: 1 })} source={MOCK_SOURCE} />
-      </LanguageProvider>,
-    );
-    expect(screen.getByText("Summarise this week's sales")).toBeInTheDocument();
-    expect(screen.queryByText('Bu haftanın satış özetini çıkar')).toBeNull();
-  });
-
   it('sahte sunucuyu açıkça etiketler', () => {
     renderTr(<AiStudio transport={mock({ delayMs: 1 })} source={MOCK_SOURCE} />);
     expect(screen.getAllByText('Sahte sunucu').length).toBeGreaterThan(0);

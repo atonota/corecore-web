@@ -6,10 +6,6 @@ import type { MessageKey } from './en-GB';
  * Eksik anahtar için kaynak katalogdaki (en-GB) metin görünür.
  */
 export const tr: Catalog<MessageKey> = {
-  'aiStudio.notConnected.body':
-    'Bu panel henüz model geçidine bağlı değil. Bu yüzden asistan yanıt veremez.',
-  'aiStudio.notConnected.next': 'Bağlantı kurulunca sohbet bu sayfada açılır.',
-  'aiStudio.notConnected.title': 'AI Studio bağlantısı kurulmadı',
   'controls.dropdown.noResults': 'Sonuç yok.',
   'controls.dropdown.searchLabel': 'Menüde ara',
   'controls.switch.status.off': 'Kapalı',

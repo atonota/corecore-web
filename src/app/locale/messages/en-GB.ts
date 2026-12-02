@@ -5,10 +5,6 @@
  * Yeni metin önce buraya, sonra öteki kataloglara eklenir.
  */
 export const enGB = {
-  'aiStudio.notConnected.body':
-    'This panel is not connected to the model gateway yet. So the assistant cannot answer.',
-  'aiStudio.notConnected.next': 'When the connection is set up, the chat opens on this page.',
-  'aiStudio.notConnected.title': 'AI Studio is not connected',
   'controls.dropdown.noResults': 'No results.',
   'controls.dropdown.searchLabel': 'Search the menu',
   'controls.switch.status.off': 'Off',
