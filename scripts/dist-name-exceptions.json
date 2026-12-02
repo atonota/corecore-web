@@ -1,0 +1,22 @@
+[
+  {
+    "digest": "92e5408a398c104f29b483b3fa4b0877cb85b58a0dd851e9490e573fb6508221",
+    "issue": "AJA-5417",
+    "purpose": "session check path"
+  },
+  {
+    "digest": "88563511dd2a0d5b5e2bae36879f5b45dfcaf2e30983b1aed0b1918d29ad498c",
+    "issue": "AJA-5417",
+    "purpose": "import path"
+  },
+  {
+    "digest": "39f695a10492352fb83712f4cfa82ba950cc4354920c032fd0cb7634b06cda74",
+    "issue": "AJA-5417",
+    "purpose": "record search path"
+  },
+  {
+    "digest": "4f2c9c9c242121cc061ff188aaf9dca8bce75dd01f6c00a814d586dbf3e01024",
+    "issue": "AJA-5417",
+    "purpose": "request verification header"
+  }
+]

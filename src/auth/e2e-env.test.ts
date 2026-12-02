@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { resolveConfig } from 'vite';
 import { describe, expect, it } from 'vitest';
 
-import { SAMPLE_KEYCLOAK_URL } from '../mocks/fixtures';
+import { SAMPLE_IDP_URL } from '../mocks/fixtures';
 
 // Vitest runs from the repository root, where `vite.config.ts` lives.
 const ROOT = process.cwd();
@@ -40,7 +40,7 @@ describe('e2e kipinin ortam ayarı', () => {
   for (const command of ['build', 'serve'] as const) {
     it(`${command}: Keycloak kökü sahte sunucunun Keycloak köküyle aynıdır`, async () => {
       const define = await defineFor('e2e', command);
-      expect(define['import.meta.env.VITE_KEYCLOAK_URL']).toBe(JSON.stringify(SAMPLE_KEYCLOAK_URL));
+      expect(define['import.meta.env.VITE_IDP_URL']).toBe(JSON.stringify(SAMPLE_IDP_URL));
     });
 
     it(`${command}: sahte sunucu e2e kipinde açıktır`, async () => {
@@ -55,14 +55,14 @@ describe('e2e kipinin ortam ayarı', () => {
       const config = await configWithEnvFile(
         command,
         '.env.e2e.local',
-        'VITE_KEYCLOAK_URL=https://yerel.example.test\nVITE_API_MOCKS=off\n',
+        'VITE_IDP_URL=https://yerel.example.test\nVITE_API_MOCKS=off\n',
       );
-      expect(config.define?.['import.meta.env.VITE_KEYCLOAK_URL']).toBe(
+      expect(config.define?.['import.meta.env.VITE_IDP_URL']).toBe(
         JSON.stringify('https://yerel.example.test'),
       );
       expect(config.define?.['import.meta.env.VITE_API_MOCKS']).toBe(JSON.stringify('off'));
       // The mock server plugin reads `config.env`. Both sources give the same value.
-      expect(config.env['VITE_KEYCLOAK_URL']).toBe('https://yerel.example.test');
+      expect(config.env['VITE_IDP_URL']).toBe('https://yerel.example.test');
       expect(config.env['VITE_API_MOCKS']).toBe('off');
     });
 
@@ -70,7 +70,7 @@ describe('e2e kipinin ortam ayarı', () => {
       const config = await configWithEnvFile(
         command,
         '.env.e2e.local',
-        'VITE_KEYCLOAK_URL=https://yerel.example.test\n',
+        'VITE_IDP_URL=https://yerel.example.test\n',
       );
       expect(config.define?.['import.meta.env.VITE_API_MOCKS']).toBe(JSON.stringify('on'));
     });
@@ -78,7 +78,7 @@ describe('e2e kipinin ortam ayarı', () => {
 
   it('üretim kipinde bu değerler verilmez', async () => {
     const define = await defineFor('production', 'build');
-    expect(define['import.meta.env.VITE_KEYCLOAK_URL']).toBeUndefined();
+    expect(define['import.meta.env.VITE_IDP_URL']).toBeUndefined();
     expect(define['import.meta.env.VITE_API_MOCKS']).toBeUndefined();
   });
 });

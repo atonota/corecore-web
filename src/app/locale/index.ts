@@ -7,7 +7,7 @@ export {
 export { localeBundle, type LocaleBundle, type XLocale } from './locale-map';
 export {
   createFormatter,
-  parseFrappeDatetime,
+  parseDocumentDatetime,
   type FormatSettings,
   type Formatter,
   type SiteFormatting,

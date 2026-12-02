@@ -11,9 +11,9 @@ const resource = (doctype: string, name?: string) =>
 /** Unwraps the document endpoint response. Errors use the shared client's error type. */
 async function documentData(
   api: ApiClient,
-  request: Parameters<ApiClient['frappeDocument']>[0],
+  request: Parameters<ApiClient['requestDocument']>[0],
 ): Promise<unknown> {
-  const response = await api.frappeDocument(request);
+  const response = await api.requestDocument(request);
   if (!response.ok) throw response.error;
   const body = response.body;
   return typeof body === 'object' && body !== null && 'data' in body ? body.data : body;
@@ -94,6 +94,7 @@ export function createModuleClient(api: ApiClient): ModuleClient {
             'modified',
             'total_leave_days',
           ],
+          ...(query.status ? { filters: { status: query.status } } : {}),
           start: query.limit_start,
           pageLength: query.limit_page_length,
           orderBy: query.order_by,
@@ -133,6 +134,8 @@ export function createModuleClient(api: ApiClient): ModuleClient {
     rejectProposal: (id, options) => api.rejectProposal(id, options),
     // The linked account client is a separate chunk. It loads only when the account page opens.
     linkedAccounts: () => import('../api/login-client').then((m) => m.createLoginClient(api)),
+    // The record form of the settings pages uses the shared client (G-97).
+    records: api,
     // The provider client is a separate chunk. It loads only when the page opens (load budget).
     aiProviders: () => import('../api/provider-client').then((m) => m.createProviderClient(api)),
     // The reseller client is a separate chunk. It loads only when the "Customers" page opens.

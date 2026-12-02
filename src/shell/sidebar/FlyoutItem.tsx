@@ -9,7 +9,7 @@ import type { WideKit } from '../layout/wideKit';
 import type { AgentStatus } from '../sampleData';
 import { shellTokens } from '../tokens';
 
-export type OpenedBy = 'hover' | 'focus' | 'press' | 'key';
+export type OpenedBy = 'hover' | 'focus' | 'pointer' | 'key';
 
 export interface FlyoutItemRenderProps {
   'data-fly-item': '';
@@ -210,7 +210,7 @@ export function FlyoutItem(p: FlyoutItemProps) {
           onOpen(id, 'focus');
         }}
         onPointerDown={() => {
-          pressWasOpen.current = open && openedBy === 'press';
+          pressWasOpen.current = open && openedBy === 'pointer';
         }}
         onClick={(e) => {
           if (e.detail === 0) {
@@ -219,7 +219,7 @@ export function FlyoutItem(p: FlyoutItemProps) {
             return;
           }
           if (pressWasOpen.current) onClose();
-          else onOpen(id, 'press');
+          else onOpen(id, 'pointer');
           pressWasOpen.current = false;
         }}
         onPointerEnter={(e) => {

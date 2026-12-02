@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../../tests/setup/playwright-fixtures';
 
-import { SAMPLE_KEYCLOAK_URL, SAMPLE_USER, sampleLogoutUrl } from '../../mocks/fixtures';
+import { SAMPLE_IDP_URL, SAMPLE_USER, sampleLogoutUrl } from '../../mocks/fixtures';
 import { MOCK_SCENARIO_KEY } from '../../mocks/scenarios';
 
 const isCompact = (page: Page) => {
@@ -42,7 +42,7 @@ test.describe('oturumu kapatma (B1)', () => {
     page,
   }) => {
     // Keycloak is a mock origin. When the browser goes there, a blank page is returned.
-    await page.route(`${SAMPLE_KEYCLOAK_URL}/**`, (route) =>
+    await page.route(`${SAMPLE_IDP_URL}/**`, (route) =>
       route.fulfill({ status: 200, contentType: 'text/html', body: '<title>Çıkış</title>' }),
     );
     await openSidebar(page);
@@ -53,7 +53,7 @@ test.describe('oturumu kapatma (B1)', () => {
   });
 
   test('tarayıcı testi sahte sunucunun Keycloak kökünü kullanır', async () => {
-    expect(new URL(sampleLogoutUrl.logout_url).origin).toBe(SAMPLE_KEYCLOAK_URL);
+    expect(new URL(sampleLogoutUrl.logout_url).origin).toBe(SAMPLE_IDP_URL);
   });
 
   test('çıkış isteği başarısız olursa hata metni görünür ve oturum açık kalır (K-2)', async ({

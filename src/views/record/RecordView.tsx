@@ -193,7 +193,7 @@ export interface RecordViewProps {
   createMode?: boolean | undefined;
   /**
    * Source of the record data. The app entry builds it with the session's shared API client
-   * (`createFrappeRecordAdapter({ api })`). There is no default adapter (SZ-5).
+   * (`createDocumentRecordAdapter({ api })`). There is no default adapter (SZ-5).
    */
   adapter: RecordDataAdapter;
   locale?: RecordLocale | undefined;
