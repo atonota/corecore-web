@@ -47,8 +47,8 @@ export class RecordApiError extends Error {
  * The adapter builds no `fetch` layer of its own. It does not read the page `meta` tag (security
  * finding B3).
  */
-export interface FrappeRecordAdapterConfig {
-  api: Pick<ApiClient, 'frappeDocument'>;
+export interface DocumentRecordAdapterConfig {
+  api: Pick<ApiClient, 'requestDocument'>;
   locale?: RecordLocale | undefined;
 }
 
@@ -192,7 +192,9 @@ function toRecordError(error: ApiError, rawBody: unknown, locale: RecordLocale):
   }
 }
 
-export function createFrappeRecordAdapter(config: FrappeRecordAdapterConfig): RecordDataAdapter {
+export function createDocumentRecordAdapter(
+  config: DocumentRecordAdapterConfig,
+): RecordDataAdapter {
   const { api } = config;
   const locale: RecordLocale = config.locale ?? 'tr';
   const metaCache = new Map<string, { etag: string | undefined; meta: DocTypeMeta }>();
@@ -210,7 +212,7 @@ export function createFrappeRecordAdapter(config: FrappeRecordAdapterConfig): Re
   ): Promise<JsonHttpResult> {
     let result: DocumentResponse;
     try {
-      result = await api.frappeDocument({
+      result = await api.requestDocument({
         method: init.method ?? 'GET',
         path,
         ...(init.query ? { query: init.query } : {}),

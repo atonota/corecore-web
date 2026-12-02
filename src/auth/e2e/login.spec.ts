@@ -7,7 +7,7 @@ import {
   splitShadows,
   tokenColor,
 } from '../../../tests/setup/odak-gostergesi';
-import { SAMPLE_KEYCLOAK_URL, sampleLoginUrl } from '../../mocks/fixtures';
+import { SAMPLE_IDP_URL, sampleLoginUrl } from '../../mocks/fixtures';
 import { MOCK_START_LOGIN_KEY } from '../../mocks/handlers';
 import { MOCK_SCENARIO_KEY } from '../../mocks/scenarios';
 
@@ -20,7 +20,7 @@ const START_LOGIN = '/api/method/platform_core.api.auth.start_login';
  * The Keycloak URL is the `api.login.atonota.net` root. When the browser goes there, a blank page is returned.
  */
 async function openLogin(page: Page): Promise<void> {
-  await page.route(`${SAMPLE_KEYCLOAK_URL}/**`, (route) =>
+  await page.route(`${SAMPLE_IDP_URL}/**`, (route) =>
     route.fulfill({ status: 200, contentType: 'text/html', body: '<title>idp pass</title>' }),
   );
   await page.addInitScript(([key, value]) => sessionStorage.setItem(key, value), [
@@ -71,7 +71,7 @@ test.describe('idp pass düğmesi', () => {
   test('düğme klavyeyle de basılır', async ({ page, browserName }) => {
     await openLogin(page);
     const button = page.getByRole('button', { name: BUTTON });
-    // The Tab key turns on visible focus mode. Alt+Tab does not (focus rule).
+    // The Tab key turns on visible focus mode. Safari's Option+Tab does too (AJA-3822).
     await page.keyboard.press('Tab');
     await expect(page.locator('html')).toHaveAttribute('data-focus-mode', 'keyboard');
     // Tab moves focus to the button. Enter presses it.

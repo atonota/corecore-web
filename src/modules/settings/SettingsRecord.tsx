@@ -1,7 +1,7 @@
 import { Alert } from 'antd';
 import { useMemo } from 'react';
 
-import { createFrappeRecordAdapter, RecordView } from '@/views/record';
+import { createDocumentRecordAdapter, RecordView } from '@/views/record';
 
 import { useModule } from '../context';
 import { HR_SETTINGS_DOCTYPE, TENANT_BRANDING_DOCTYPE, TENANT_SETTINGS_DOCTYPE } from './doctypes';
@@ -24,7 +24,7 @@ export function SettingsRecord({
   const copy = settingsMessages[locale];
   const api = env?.client?.records;
   const adapter = useMemo(
-    () => (api ? createFrappeRecordAdapter({ api, locale }) : undefined),
+    () => (api ? createDocumentRecordAdapter({ api, locale }) : undefined),
     [api, locale],
   );
   if (!adapter) return <Alert type="warning" showIcon role="alert" message={copy.noClient} />;

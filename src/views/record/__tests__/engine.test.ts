@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createApiClient, createCsrfStore, readApiConfig } from '@/api';
 
-import { createFrappeRecordAdapter, type RecordApiError, stripHtmlTagsSafe } from '../adapter';
+import { createDocumentRecordAdapter, type RecordApiError, stripHtmlTagsSafe } from '../adapter';
 import { evaluateFieldState } from '../conditions';
 import { buildFormLayout } from '../layout';
 import { formatRecordMessage, RECORD_MESSAGES } from '../messages';
@@ -518,7 +518,7 @@ describe('Frappe HTTP adapter (SZ-5, SZ-7, SZ-8, SZ-11, Review 1 Findings 2, 3 &
       csrf,
       onSessionExpired,
     });
-    const adapter = createFrappeRecordAdapter({ api });
+    const adapter = createDocumentRecordAdapter({ api });
     const requestAt = (index: number): Request => {
       const request = fetchMock.mock.calls[index]?.[0];
       if (!(request instanceof Request)) throw new Error(`istek yok: ${index}`);

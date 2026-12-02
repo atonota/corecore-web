@@ -1,7 +1,9 @@
 /**
  * Visible focus mode. Rule: the mode starts off. Only Tab and Shift+Tab turn it on.
  * Arrow keys, Escape, typing and caret mode do not turn it on. `pointerdown` and `touchstart`
- * only turn off the visual mode. CSS shows the indicator via `html[data-focus-mode="keyboard"]`.
+ * only turn off the visual mode. Safari reaches buttons and links with Option+Tab, so Tab with
+ * Alt counts as Tab. Ctrl+Tab and Cmd+Tab belong to the browser and the OS; they do not count.
+ * CSS shows the indicator via `html[data-focus-mode="keyboard"]`.
  * Focus management does not change; only the presentation changes.
  */
 export const FOCUS_MODE_ATTR = 'data-focus-mode';
@@ -27,7 +29,7 @@ export function setKeyboardFocusMode(on: boolean): void {
 }
 
 function onKeyDown(event: KeyboardEvent): void {
-  if (event.key === 'Tab' && !event.altKey && !event.ctrlKey && !event.metaKey) {
+  if (event.key === 'Tab' && !event.ctrlKey && !event.metaKey) {
     setKeyboardFocusMode(true);
   }
 }

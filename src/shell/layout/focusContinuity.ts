@@ -10,20 +10,29 @@ export const FOCUS_KEY_ATTR = 'data-focus-key';
 export interface FocusSnapshot {
   element: HTMLElement;
   key: string | null;
-  selection: [number, number] | null;
+  selection: [number, number, Direction] | null;
 }
 
+const FOCUSABLE = 'input, textarea, button, [tabindex]';
+// Inside a wrapper a link never wins, even with `tabindex` (AJA-5204).
+const INNER = 'input, textarea, button, [tabindex]:not(a)';
+
 type TextControl = HTMLInputElement | HTMLTextAreaElement;
+type Direction = 'forward' | 'backward' | 'none';
 
 function isTextControl(el: Element): el is TextControl {
   return el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement;
 }
 
-function readSelection(el: Element): [number, number] | null {
+function readSelection(el: Element): FocusSnapshot['selection'] {
   if (!isTextControl(el)) return null;
-  // Some input types (for example `number`) have no selection range. Their value is `null`.
-  const { selectionStart, selectionEnd } = el;
-  return selectionStart === null || selectionEnd === null ? null : [selectionStart, selectionEnd];
+  // Some input types (for example `number`) have no selection range.
+  // There the browser gives `null` for the start, the end and the direction together.
+  // So one check is enough. The direction is kept too (AJA-5204).
+  const { selectionStart, selectionEnd, selectionDirection } = el;
+  return selectionStart === null
+    ? null
+    : ([selectionStart, selectionEnd, selectionDirection] as FocusSnapshot['selection']);
 }
 
 /** Reads the focused element, its fallback key and its selection range. */
@@ -42,17 +51,18 @@ export function restoreFocus(root: HTMLElement, snap: FocusSnapshot | null): boo
   if (!snap?.key || snap.element.isConnected) return false;
   const key = CSS.escape(snap.key);
   const named = root.querySelector<HTMLElement>(`[${FOCUS_KEY_ATTR}="${key}"]`);
-  const target = named?.matches('input, textarea, button, [tabindex]')
+  // A link counts only when it carries the key itself. A wrapper or an id never picks a link (AJA-5204).
+  const target = named?.matches(`${FOCUSABLE}, a[href]`)
     ? named
-    : (named?.querySelector<HTMLElement>('input, textarea, button, [tabindex]') ??
-      root.querySelector<HTMLElement>(`#${key}`));
+    : (named?.querySelector<HTMLElement>(INNER) ??
+      root.querySelector<HTMLElement>(`#${key}:not(a)`));
   if (!target) return false;
   target.focus({ preventScroll: true });
-  if (snap.selection && isTextControl(target)) {
+  if (snap.selection) {
     try {
-      target.setSelectionRange(...snap.selection);
+      (target as TextControl).setSelectionRange(...snap.selection);
     } catch {
-      // The new element has no selection range. Focus alone is restored.
+      // The new element has no selection range, for example a button. Focus alone is restored.
     }
   }
   // A disabled element does not take focus. The result tells the caller the truth (AJA-5166).

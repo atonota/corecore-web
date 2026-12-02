@@ -39,7 +39,7 @@ describe('ProductPage', () => {
     for (const title of [
       'Birçok platformla giriş',
       'Bağlı hesaplar',
-      "Platform verisi Hetzner'de",
+      'Platform verisi Almanya’da',
     ]) {
       expect(within(soon).getByText(title)).toBeVisible();
       expect(within(ready).queryByText(title)).not.toBeInTheDocument();

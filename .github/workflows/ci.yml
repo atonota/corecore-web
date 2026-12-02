@@ -46,6 +46,8 @@ jobs:
         run: npm test
       - name: Derleme
         run: npm run build
+      - name: Panel paketindeki adları denetle
+        run: node scripts/check-dist-names.mjs
       # Size budget gate (AJA-1570, BY-1 and BY-2). Limits: scripts/size-budget.json.
       # Measures the build output (raw and gzip) and the real transfer in Chromium.
       # Fails when a limit is exceeded. Only the project owner raises a limit.
@@ -56,25 +58,28 @@ jobs:
       - name: Boyut sınırı
         run: npm run perf:budget
 
-  # Browser tests are split into shards (AJA-961). A single Chromium job took 26 to 27 minutes
-  # and hit the 30-minute limit. Each shard runs a slice of the tests.
-  # If the shard count changes, check the total test count with `npx playwright test --list`.
+  # Chromium 6 parçaya, WebKit 4 parçaya ayrılır (AJA-5362).
+  # Her parçanın süre sınırı 25 dakikadır. Ölçüm hedefi en çok 17 dakika 30 saniyedir.
+  # Parça sayısı değişirse `npx playwright test --list` ile toplam test sayısını denetleyin.
   e2e:
     name: Playwright (${{ matrix.browser }} ${{ matrix.shard }}/${{ matrix.total }})
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     needs: checks
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { browser: chromium, shard: 1, total: 4 }
-          - { browser: chromium, shard: 2, total: 4 }
-          - { browser: chromium, shard: 3, total: 4 }
-          - { browser: chromium, shard: 4, total: 4 }
-          - { browser: webkit, shard: 1, total: 3 }
-          - { browser: webkit, shard: 2, total: 3 }
-          - { browser: webkit, shard: 3, total: 3 }
+          - { browser: chromium, shard: 1, total: 6 }
+          - { browser: chromium, shard: 2, total: 6 }
+          - { browser: chromium, shard: 3, total: 6 }
+          - { browser: chromium, shard: 4, total: 6 }
+          - { browser: chromium, shard: 5, total: 6 }
+          - { browser: chromium, shard: 6, total: 6 }
+          - { browser: webkit, shard: 1, total: 4 }
+          - { browser: webkit, shard: 2, total: 4 }
+          - { browser: webkit, shard: 3, total: 4 }
+          - { browser: webkit, shard: 4, total: 4 }
     steps:
       - name: Depoyu al
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

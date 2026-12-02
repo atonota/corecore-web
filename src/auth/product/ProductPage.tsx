@@ -62,7 +62,7 @@ export default function ProductPage() {
       </Part>
       <Part id="product-license" title={text.license_title}>
         <p className="product-text">{text.license_product}</p>
-        <p className="product-text">{text.license_keycloak}</p>
+        <p className="product-text">{text.license_components}</p>
       </Part>
       <p className="product-text">
         {/* Panel home page: `/panel/` in production, `/` locally. */}
