@@ -81,7 +81,7 @@ const en = {
   keyReused: 'This action was sent with different details. Reload the page and try again.',
   staleKey: 'This action is more than 23 hours old. Reload the list to see the result.',
   actionUncertain:
-    'We did not get an answer. Press the button again. The action will not run twice.',
+    'We did not get an answer. Select the button again. The action will not run twice.',
   keyNotStored:
     'Your browser could not save this action. Nothing was sent. Free up browser storage and try again.',
   actionDone: 'Done.',
