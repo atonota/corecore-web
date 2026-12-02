@@ -277,7 +277,7 @@ export interface components {
     Instant: string;
     /** @description An enabled Frappe Language record. */
     Language: {
-      /** @description Language code, the name of the Language record, such as tr or en. Send this exact code when updating User.language in the profile. */
+      /** @description Language code, the name of the Language record, such as tr or en. */
       code: string;
       /** @description Language name as stored in the Language record. */
       name: string;

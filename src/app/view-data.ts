@@ -197,6 +197,7 @@ export async function loadShellAccount(
 
 /**
  * Seçilen dili oturumdaki kullanıcının profiline yazar (AJA-1772).
+ * Kayıtta sitenin bildirdiği `languages[].code` değeri kullanılır (AJA-5773).
  * İstek hedef durumdur: aynı dili iki kez göndermek aynı profili verir.
  * Frappe'nin standart kayıt ucu kullanılır. Yetkiyi sunucu denetler.
  * Sunucu reddederse ortak hata fırlatılır. Ekran eski dilde kalır.
