@@ -212,3 +212,28 @@ it.each([
   await chooseEnglish();
   expect(save).toHaveBeenCalledTimes(count);
 });
+
+it('profilde kayıtlı Türkçeyi seçince ekran yeni kayıt isteği olmadan Türkçe olur', async () => {
+  const platform = session();
+  const bootstrap = {
+    ...sampleBootstrap,
+    user: { ...sampleBootstrap.user, language: 'tr' },
+    locale: { language_tag: 'en-GB' },
+  };
+  vi.spyOn(platform.api, 'getBootstrap').mockResolvedValue(bootstrap);
+  const save = vi.spyOn(platform.api, 'requestDocument');
+  render(<Root session={platform} engines={false} />);
+
+  const select = await screen.findByRole('combobox', { name: 'Language' });
+  await waitFor(() => expect(select).toBeEnabled());
+  expect(document.documentElement.lang).toBe('en');
+  fireEvent.mouseDown(select);
+  fireEvent.click(
+    await screen.findByText('Türkçe', { selector: '.ant-select-item-option-content span' }),
+  );
+
+  expect(save).not.toHaveBeenCalled();
+  expect(await screen.findByRole('combobox', { name: 'Dil' })).toBeEnabled();
+  expect(document.documentElement.lang).toBe('tr');
+  expect(save).not.toHaveBeenCalled();
+});

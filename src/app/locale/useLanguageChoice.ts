@@ -75,11 +75,15 @@ export function useLanguageChoice(
         languageCodes?.find(
           (code) => code.trim().replace('_', '-').toLowerCase() === next.toLowerCase(),
         ) ?? languageCodes?.find((code) => matchLocale(code) === next);
-      if (
-        code === undefined ||
-        (profileLanguageCode === undefined ? next === locale : code === profileLanguageCode)
-      )
+      if (code === undefined) return;
+      if (code === profileLanguageCode) {
+        if (next !== locale) {
+          setFailure(undefined);
+          applyLocale(next);
+        }
         return;
+      }
+      if (profileLanguageCode === undefined && next === locale) return;
       busy.current = true;
       const ctrl = new AbortController();
       controller.current = ctrl;
