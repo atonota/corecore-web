@@ -25,6 +25,9 @@ jobs:
     steps:
       - name: Depoyu al
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The Turkish comment gate compares HEAD with the base commit. It needs the full history.
+          fetch-depth: 0
       - name: Node kur
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -32,6 +35,12 @@ jobs:
           cache: npm
       - name: Bağımlılıkları kur
         run: npm ci
+      # Rejects Turkish comments that this change adds or edits (AJA-6529, AJA-1407).
+      # Base: the target branch commit for a pull request, the previous main commit for a push.
+      - name: Yeni Türkçe yorum kapısı
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: node scripts/tr-comments-gate.mjs --base "$BASE_SHA"
       # The copy must be byte-for-byte identical to the file on metafrappe/backend main. If the source cannot be fetched, the step fails.
       - name: Kural kopyası metafrappe/backend ile aynı mı
         run: node scripts/standards-gate.mjs
