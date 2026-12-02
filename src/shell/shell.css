@@ -62,7 +62,7 @@
   /* Home page: narrowest width of the summary number box (draft: 10rem). */
   --shell-home-kpi-min: 160px;
   /* G-137 yardım kulakçığının genişliği. Dikey yazı ve ikon bu genişliğe sığar. */
-  --shell-help-tab-w: 32px;
+  --shell-help-tab-w: var(--space-xl);
 
   /* Motion. Durations and easings are central tokens (src/design/motion.ts). Values come from the
      source sample page's `.glide`, skeleton and spin rules. The fade easing is the general S curve;
@@ -166,7 +166,8 @@
   right: var(--shell-item-px);
   bottom: var(--shell-focus-offset);
   height: var(--shell-focus-line);
-  background: var(--shell-pri);
+  /* Odak rengi ortak tokendır. Birincil renk beyaz zeminde 3:1 karşıtlığı sağlamaz (AJA-6226). */
+  background: var(--focus-indicator-color);
   opacity: 0;
   pointer-events: none;
 }
@@ -1818,7 +1819,8 @@ html:has(.shell[data-layout='compact']) {
   inset-inline: var(--shell-space-ml);
   bottom: var(--shell-focus-offset);
   height: var(--shell-focus-line);
-  background: var(--shell-pri);
+  /* Odak rengi ortak tokendır. Birincil renk beyaz zeminde 3:1 karşıtlığı sağlamaz (AJA-6226). */
+  background: var(--focus-indicator-color);
   opacity: 0;
   pointer-events: none;
 }
@@ -2171,14 +2173,15 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
 }
 
 /* ---------- G-137 yardım kulakçığı ve paneli ---------- */
-/* Kulakçık içeriği örtmesin diye içerik sütunu sağda kulakçık kadar yer bırakır. */
+/* Kulakçığın dokunma katmanı içeriğe binmesin diye içerik sağda dokunma alanı kadar yer bırakır
+   (ince işaretçide 44 px, dokunmatik ekranda 48 px). */
 .shell-main {
-  padding-inline-end: var(--shell-help-tab-w);
+  padding-inline-end: var(--hit-target);
 }
 
 /* Panel AI panelinin sağ yuvasını kullanır. Yan yana sığınca üçüncü sütun olur. */
 .shell[data-layout='wide'][data-help='dock'] {
-  grid-template-columns: auto minmax(0, 1fr) var(--shell-help-w);
+  grid-template-columns: auto minmax(0, 1fr) var(--help-panel-width);
 }
 
 .shell-help-tab {
@@ -2191,9 +2194,9 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
   display: inline-flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--shell-space-xs);
+  gap: var(--space-xxs);
   width: var(--shell-help-tab-w);
-  padding: var(--shell-space-md) 0;
+  padding: var(--space-xs) 0;
   /* Kulakçık sağ kenara yapışır. Yalnız iç kenarın köşeleri yuvarlaktır; vurgu çizgisi yoktur. */
   border-start-start-radius: var(--shell-radius);
   border-end-start-radius: var(--shell-radius);
@@ -2222,7 +2225,7 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
 }
 
 .shell-help-tab:hover {
-  background: var(--shell-bg-c);
+  background: var(--color-bg-button-hover);
 }
 
 .shell-help-tab::after {
@@ -2241,7 +2244,7 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
 }
 
 .shell[data-help='dock'] .shell-help-tab {
-  right: var(--shell-help-w);
+  right: var(--help-panel-width);
 }
 
 /* Geniş ekranda yapay zekâ paneli sağ sütundur. Kulakçık panelin üstüne binmez, soluna geçer. */
@@ -2263,8 +2266,8 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
   color: var(--shell-tx);
   opacity: 1;
   transition:
-    opacity var(--shell-rail-dur) var(--shell-ease),
-    display var(--shell-rail-dur) allow-discrete;
+    opacity var(--motion-duration-mid) var(--motion-easing-standard),
+    display var(--motion-duration-mid) allow-discrete;
 }
 
 .shell-help[hidden] {
@@ -2284,7 +2287,7 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
   grid-area: 2 / 2;
   inset-block: 0;
   inset-inline-end: 0;
-  width: var(--shell-help-w);
+  width: var(--help-panel-width);
 }
 
 @starting-style {
@@ -2306,11 +2309,11 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
-  gap: var(--shell-space-sm);
+  gap: var(--space-xs);
   /* Dokunma alanı tokendır: ince işaretçide 44 px, dokunmatik ekranda 48 px. */
   min-width: var(--hit-target);
   min-height: max(var(--shell-hd-btn-h), var(--hit-target));
-  padding: 0 var(--shell-space-ml);
+  padding: 0 var(--space-sm);
   border-radius: var(--shell-radius);
   color: var(--shell-tx);
   font-size: var(--shell-fs);
@@ -2322,8 +2325,8 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
 }
 
 .shell-help-page::after {
-  left: var(--shell-space-ml);
-  right: var(--shell-space-ml);
+  left: var(--space-sm);
+  right: var(--space-sm);
 }
 
 /* Görünen işaret küçük kalır; dokunma alanı `--hit-target` kadardır (ince işaretçide 44 px,
@@ -2370,7 +2373,7 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
 
 .shell-table:focus-visible,
 .shell-kanban:focus-visible {
-  box-shadow: inset 0 calc(-1 * var(--shell-focus-line)) 0 var(--shell-pri);
+  box-shadow: inset 0 calc(-1 * var(--shell-focus-line)) 0 var(--focus-indicator-color);
 }
 
 @media (forced-colors: active) {

@@ -155,6 +155,8 @@ export const t = {
     pageHelp: 'Sayfa yardımı',
     pageEmpty:
       'Bu sayfa için yazılı yardım henüz yok. Alanların yardımını görmek için destek modunu açın.',
+    /** Destek modu açıkken modu açmayı önermez (AJA-6226, F11). */
+    pageEmptyModeOn: 'Bu sayfa için yazılı yardım henüz yok.',
     pageMarker: 'Bu sayfanın yardımı',
     fieldMarker: (label: string) => `${label} alanının yardımı`,
     fieldEmpty: 'Bu alan için yardım metni yok.',
@@ -164,8 +166,9 @@ export const t = {
     loadFailed:
       'Yardım yüklenemedi. Bağlantınızı denetleyin. Sonra “Yardım” düğmesine yeniden basın.',
     /** Panel açıldı ama konunun yardımı sunucudan okunamadı. */
-    answerFailed:
-      'Yardım yüklenemedi. Bağlantınızı denetleyin. Sonra yardım işaretine yeniden basın.',
+    answerFailed: 'Yardım yüklenemedi. Bağlantınızı denetleyin.',
+    /** Hata iletisinin altındaki düğme. İşaret çekmecenin arkasında kalabilir (AJA-6226, F3). */
+    retry: 'Yeniden dene',
     newTab: 'Yeni sekmede açılır.',
     links: 'İlgili bağlantılar',
     tour: 'Tur',

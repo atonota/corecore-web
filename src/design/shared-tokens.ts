@@ -46,6 +46,8 @@ const FROM_PANEL_CSS = [
   'space-xl',
   'space-xxl',
   'form-max-width',
+  'help-panel-width',
+  'content-min-width',
   'card-padding',
   'icon-size',
   'radius',

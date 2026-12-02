@@ -82,7 +82,7 @@ async function panelReady() {
 
 const fieldMark = () => screen.getByRole('button', { name: 'Başlık alanının yardımı' });
 const compMark = () => screen.getByRole('button', { name: 'Kayıt formu bileşeninin yardımı' });
-const helpTab = () => screen.getByRole('button', { name: 'Yardım', exact: true });
+const helpTab = () => screen.getByRole('button', { name: /^Yardım$/ });
 
 describe('F3: hata durumunda "Yeniden dene" düğmesi', () => {
   it('düğme isteği yeniden gönderir; yardım gelince hata kalkar', async () => {
