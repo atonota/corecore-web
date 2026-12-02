@@ -17,6 +17,7 @@ export default defineConfig({
   // A missing reference fails the test. References are never written silently.
   updateSnapshots: 'none',
   retries: 0,
+  use: { ...base.use, locale: 'tr-TR', timezoneId: 'Europe/Istanbul' },
   expect: {
     toHaveScreenshot: { animations: 'disabled', caret: 'hide', scale: 'css' },
   },
