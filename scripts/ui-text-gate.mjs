@@ -228,6 +228,34 @@ function returnedValues(fn) {
   return values;
 }
 
+/**
+ * Dönüş ifadesinden forma gerçekten dönen değerler. Virgül işlecinde yalnız son öğe döner.
+ * Koşul ifadesinde iki dal, `&&`, `||` ve `??` işlecinde iki yan döner.
+ * Örnek: `(notify({ title: 'Ad' }), v)` için yalnız `v` döner.
+ */
+function formValues(expr) {
+  const inner = unwrap(expr);
+  if (!inner) return [];
+  if (ts.isConditionalExpression(inner))
+    return [...formValues(inner.whenTrue), ...formValues(inner.whenFalse)];
+  if (ts.isBinaryExpression(inner)) {
+    const op = inner.operatorToken.kind;
+    if (op === ts.SyntaxKind.CommaToken) return formValues(inner.right);
+    if (
+      op === ts.SyntaxKind.AmpersandAmpersandToken ||
+      op === ts.SyntaxKind.BarBarToken ||
+      op === ts.SyntaxKind.QuestionQuestionToken
+    )
+      return [...formValues(inner.left), ...formValues(inner.right)];
+  }
+  return [inner];
+}
+
+/** Düğüm bir işlev ya da yapıcı çağrısı mı? Örnek: `notify(...)`, `new Hata(...)`. */
+function isCall(node) {
+  return ts.isCallExpression(node) || ts.isNewExpression(node);
+}
+
 /** Değerin metin parçaları. Değer geri çağrıysa döndürdüğü metin sayılır. */
 function valueParts(expr) {
   return isFunction(expr) ? returnedParts(unwrap(expr)) : textParts(expr);
@@ -325,16 +353,18 @@ export function findEmbeddedText(source, file) {
   const addParts = (expr) => addAll(textParts(expr));
   const addValue = (expr) => addAll(valueParts(expr));
   /**
-   * Form verisi geri çağrısının döndürdüğü değerler. Bu değerlerdeki nesne alanları metin sayılmaz.
+   * Form verisi geri çağrısından forma dönen değerler. Bu değerlerdeki nesne alanları metin sayılmaz.
    * Gövdenin geri kalanı yine taranır. Örnek: `normalize={v => { notify({ title: 'Ad' }); return v; }}`
-   * içinde "Ad" yakalanır.
+   * içinde "Ad" yakalanır. İşlev çağrısının argümanı da her zaman taranır.
+   * Örnek: `normalize={v => (notify({ title: 'Ad' }), v)}` içinde "Ad" yakalanır.
    */
   const dataValues = new Set();
   const visit = (node, inData = false) => {
     const callback = dataCallback(node, sf);
-    if (callback) for (const value of returnedValues(callback)) dataValues.add(value);
-    if (dataValues.has(node)) inData = true;
-    else if (ts.isFunctionLike(node)) inData = false;
+    if (callback)
+      for (const value of returnedValues(callback).flatMap(formValues)) dataValues.add(value);
+    if (ts.isFunctionLike(node) || isCall(node)) inData = false;
+    else if (dataValues.has(node)) inData = true;
     const next = (child) => visit(child, inData);
     if (inData && (ts.isPropertyAssignment(node) || ts.isMethodDeclaration(node))) {
       ts.forEachChild(node, next);
