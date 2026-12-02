@@ -103,6 +103,21 @@ describe('wrap gate: overflow-wrap: anywhere', () => {
     },
   );
 
+  it.each([String.raw`\61|h1`, 'a|h1', 'a|td'])(
+    'checks the element after the namespace in %s',
+    (selector) => {
+      const css = `@namespace a url(http://www.w3.org/1999/xhtml);\n${selector} { overflow-wrap: anywhere; }`;
+      expect(findWrapViolations(css, 'src/a.css')).toMatchObject([{ line: 2, selector }]);
+    },
+  );
+
+  it.each(['*|a', '|a', 'svg|a', String.raw`svg|\61:hover`])(
+    'keeps the link exception for %s',
+    (selector) => {
+      expect(findWrapViolations(`${selector} { overflow-wrap: anywhere; }`, 'src/a.css')).toEqual([]);
+    },
+  );
+
   it('keeps real selector whitespace around a comment', () => {
     const css = 'a /**/ :hover { overflow-wrap: anywhere; }';
     expect(findWrapViolations(css, 'src/a.css')).toMatchObject([{ selector: 'a :hover' }]);

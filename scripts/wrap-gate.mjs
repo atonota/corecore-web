@@ -24,9 +24,10 @@ const MIN_REASON = 10;
 const ANYWHERE_DECL = /(?<![-\w])(?:overflow-wrap|word-wrap)\s*:\s*anywhere(?![-\w])/g;
 const ANYWHERE_JS = /(?<![-\w])(?:overflowWrap|wordWrap)['"]?\s*:\s*['"`]anywhere['"`]/g;
 
-const HEADING_RE = /(?:^|[\s>+~(,])h[1-6](?![-\w])|\[role=["']?heading|ant-typography-title/;
+const HEADING_RE =
+  /(?:^|[\s>+~(,|])h[1-6](?![-\w]|\|(?!\|))|\[role=["']?heading|ant-typography-title/;
 const CELL_RE =
-  /(?:^|[\s>+~(,])(?:td|th)(?![-\w])|\[role=["']?(?:cell|gridcell|columnheader|rowheader)|ant-table-cell|ant-descriptions-item-(?:label|content)/;
+  /(?:^|[\s>+~(,|])(?:td|th)(?![-\w]|\|(?!\|))|\[role=["']?(?:cell|gridcell|columnheader|rowheader)|ant-table-cell|ant-descriptions-item-(?:label|content)/;
 const LINK_ROLE_RE = /^\[role=(?:"link"|'link'|link)(?=[\t\n\f\r \]])/;
 
 /** Test and script files are not product styles. */
@@ -272,7 +273,14 @@ function subject(selector) {
 
 function isLinkSelector(selector) {
   const compound = subject(selector);
-  if (readCssName(compound, 0).value.toLowerCase() === 'a') return true;
+  const prefix = readCssName(compound, 0);
+  const separator = compound.startsWith('*') ? 1 : prefix.end;
+  // A namespace separator is a single, unescaped pipe before the element name.
+  const element =
+    compound[separator] === '|' && compound[separator + 1] !== '|'
+      ? readCssName(compound, separator + 1)
+      : prefix;
+  if (element.value.toLowerCase() === 'a') return true;
   return LINK_ROLE_RE.test(decodeSelectorEscapes(compound));
 }
 
