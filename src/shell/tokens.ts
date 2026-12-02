@@ -6,6 +6,7 @@
  * Those values are parsed from the text below. If the source changes, the value changes too.
  */
 import { designSource as config } from '@/design/source';
+import { layout } from '@/design/tokens';
 
 function num(text: string, pattern: RegExp, name: string): number {
   const m = pattern.exec(text);
@@ -132,13 +133,10 @@ export const shellTokens = {
     ring: secondsToMs(aiItem(/halkası:[^\d]*([\d.]+)\s*s/i), 'aiMotion halka'),
   },
   help: {
-    /** Yardım paneli AI panelinin sağ yuvasını paylaşır (kaynak: aiStudio.layout.right). */
-    width: num(config.aiStudio.layout.right, /(\d+)\s*px/, 'aiStudio.layout.right'),
-    /**
-     * Panelin yanında kalan içerik sütununun en dar okunur genişliği. AI Studio da sağ sütunu
-     * ancak orta alana bu kadar yer kalınca açar (`src/ai/studio/AiStudio.tsx`).
-     */
-    contentMin: 600,
+    /** Yardım paneli genişliği. Ortak tokendır: `help-panel-width` (AJA-6226, F7). */
+    width: layout.helpPanelWidth,
+    /** Panelin yanında kalan en dar okunur içerik sütunu. Ortak tokendır: `content-min-width`. */
+    contentMin: layout.contentMinWidth,
   },
   /** Assist panel width on wide screens. It is 26rem in the approved draft (AJA-880). */
   assist: { width: 416 },
@@ -192,7 +190,6 @@ export function shellCssVars(): Record<`--${string}`, string> {
     '--shell-dd-row': `${t.ddRow}px`,
     '--shell-pulse-dur': `${t.motion.pulse}ms`,
     '--shell-ring-dur': `${t.motion.ring}ms`,
-    '--shell-help-w': `${t.help.width}px`,
     '--shell-assist-w': `${t.assist.width}px`,
   };
 }

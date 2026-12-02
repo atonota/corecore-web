@@ -171,6 +171,8 @@ export function rootVariables(): Record<string, string> {
     '--topbar-height': px(layout.topbarHeight),
     '--sidebar-width': px(layout.sidebarWidth),
     '--sidebar-rail-width': px(layout.sidebarRailWidth),
+    '--help-panel-width': px(layout.helpPanelWidth),
+    '--content-min-width': px(layout.contentMinWidth),
     '--card-padding': px(layout.cardPadding),
     '--menu-width': px(layout.menuWidth),
     '--assist-width': px(layout.assistWidth),

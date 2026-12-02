@@ -143,6 +143,12 @@ export interface ShellHelpData {
   ) => Promise<ShellHelpAnswer | null>;
   /** Bileşen yardımını okur. Bileşen için yardım yoksa `null` döner. */
   loadComponent: (componentId: string, signal: AbortSignal) => Promise<ShellHelpAnswer | null>;
+  /**
+   * Genel destek bağlantısı (G-138, AJA-6226 F8). Kaynağı kiracı ayarıdır; kodda sabit adres yoktur.
+   * Konunun yardımı yoksa panel bu bağlantıyı "Destek talebi" satırı olarak gösterir.
+   * Yoksa satır görünmez.
+   */
+  supportUrl?: string | null;
 }
 
 export interface ShellViewData {

@@ -2,6 +2,7 @@ import { ArrowSquareOut, WarningCircle, X } from '@phosphor-icons/react';
 import { forwardRef, useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 
+import { Button } from '@/components/controls/SurfaceControls';
 import { Switch } from '@/components/controls/Switch';
 
 import { t } from '../messages';
@@ -9,7 +10,7 @@ import type { QuickAction } from '../nav';
 import type { ShellHelpAnswer, ShellHelpData } from '../view-data/context';
 import { useViewData } from '../view-data/useViewData';
 import type { HelpTarget } from './context';
-import { helpLinks } from './links';
+import { type HelpLink, helpLinks, safeHelpHref } from './links';
 
 import './help-panel.css';
 
@@ -26,6 +27,8 @@ interface ServerHelp {
   loading: boolean;
   failed: boolean;
   answer: ShellHelpAnswer | null;
+  /** Başarısız isteği yeniden gönderir. */
+  retry: () => void;
 }
 
 /** Sunucuya sorulacak konu. Sayfa yardımı ve belge türü olmayan alan sorulmaz. */
@@ -113,9 +116,35 @@ function useServerHelp(target: HelpTarget, open: boolean, attempt: number): Serv
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, help, open, retry]);
 
-  if (!key) return { loading: false, failed: false, answer: null };
-  if (loaded?.key !== key) return { loading: true, failed: false, answer: null };
-  return { loading: false, failed: loaded.failed, answer: loaded.answer };
+  const retryNow = () => {
+    setLoaded(null);
+    setRetry((n) => n + 1);
+  };
+  if (!key) return { loading: false, failed: false, answer: null, retry: retryNow };
+  if (loaded?.key !== key) return { loading: true, failed: false, answer: null, retry: retryNow };
+  return { loading: false, failed: loaded.failed, answer: loaded.answer, retry: retryNow };
+}
+
+/**
+ * İlgili bağlantılar. Sunucu konunun bağlantılarını verir.
+ * Konunun yardımı yoksa genel destek bağlantısı "Destek talebi" satırı olur (G-138, F8).
+ * Genel bağlantı da güvenlik denetiminden geçer.
+ */
+function relatedLinks(
+  target: HelpTarget,
+  server: ServerHelp,
+  text: string | null,
+  genericSupport: string | null | undefined,
+): HelpLink[] {
+  const links = server.answer ? helpLinks(server.answer) : [];
+  const empty =
+    target.kind !== 'page' &&
+    !server.loading &&
+    !server.failed &&
+    (text === t.help.fieldEmpty || text === t.help.componentEmpty);
+  if (!empty || links.some((l) => l.key === 'support')) return links;
+  const href = safeHelpHref(genericSupport);
+  return href ? [...links, { key: 'support', href }] : links;
 }
 
 interface HelpPanelProps {
@@ -146,8 +175,13 @@ export const HelpPanel = forwardRef<HTMLElement, HelpPanelProps>(function HelpPa
   const drawer = mode === 'drawer';
   const links = tasks.filter((a): a is QuickAction & { to: string } => !!a.to);
   const server = useServerHelp(target, open, attempt);
+  const genericSupport = useViewData()?.help?.supportUrl;
   const text = target.kind === 'page' ? null : targetText(target, server);
-  const related = server.answer ? helpLinks(server.answer) : [];
+  const related = relatedLinks(target, server, text, genericSupport);
+  // Kişi "Yeniden dene" düğmesine basınca istek bitene kadar düğme yerinde kalır. Odak kaybolmaz.
+  const [retrying, setRetrying] = useState(false);
+  if (retrying && !server.loading) setRetrying(false);
+  const showRetry = server.failed || (retrying && server.loading);
 
   return (
     <aside
@@ -180,11 +214,31 @@ export const HelpPanel = forwardRef<HTMLElement, HelpPanelProps>(function HelpPa
             <h3 id={`${titleId}-field`} className="shell-help-h">
               {target.label}
             </h3>
-            {text && <p className="shell-muted">{text}</p>}
-            {server.failed && (
-              <div className="shell-hd-err" role="alert">
-                <WarningCircle aria-hidden="true" />
-                <span>{t.help.answerFailed}</span>
+            {/* Yükleniyor yazısı durum bölgesindedir. Ekran okuyucu yazıyı bir kez okur (F4). */}
+            {text &&
+              (text === t.help.loading ? (
+                <p className="shell-muted" role="status">
+                  {text}
+                </p>
+              ) : (
+                <p className="shell-muted">{text}</p>
+              ))}
+            {showRetry && (
+              <div className="shell-help-retry">
+                {server.failed && (
+                  <div className="shell-hd-err" role="alert">
+                    <WarningCircle aria-hidden="true" />
+                    <span>{t.help.answerFailed}</span>
+                  </div>
+                )}
+                <Button
+                  onClick={() => {
+                    setRetrying(true);
+                    server.retry();
+                  }}
+                >
+                  {t.help.retry}
+                </Button>
               </div>
             )}
           </section>
@@ -224,7 +278,7 @@ export const HelpPanel = forwardRef<HTMLElement, HelpPanelProps>(function HelpPa
           <h3 id={`${titleId}-page`} className="shell-help-h">
             {t.help.pageHelp}
           </h3>
-          <p className="shell-muted">{t.help.pageEmpty}</p>
+          <p className="shell-muted">{selfHelp ? t.help.pageEmptyModeOn : t.help.pageEmpty}</p>
         </section>
 
         <section className="shell-help-sec" aria-labelledby={`${titleId}-tasks`}>

@@ -442,6 +442,15 @@ export const layer = {
   dimSource: antdDefaults.zIndexPopupBase,
 } as const;
 
+/** Reads the help panel width from the source text. A missing number throws instead of guessing. */
+function helpPanelWidthFromSource(text: string): number {
+  const m = /(\d+)\s*px/.exec(text);
+  if (!m?.[1]) {
+    throw new Error('Kaynak dosyada değer bulunamadı: aiStudio.layout.right');
+  }
+  return Number(m[1]);
+}
+
 /** Reading width and content breakpoints (antd screen breakpoints). */
 export const layout = {
   contentMaxWidth: antdDefaults.screenLG,
@@ -451,6 +460,16 @@ export const layout = {
   screenXL: antdDefaults.screenXL,
   sidebarWidth: s.sidebar.widthExpanded,
   sidebarRailWidth: s.sidebar.widthCollapsed,
+  /**
+   * Help panel width (G-137, decision AJA-6226). The help panel shares the AI panel's right slot.
+   * Source: `aiStudio.layout.right` text, for example "... 280 px ...".
+   */
+  helpPanelWidth: helpPanelWidthFromSource(s.aiStudio.layout.right),
+  /**
+   * Narrowest readable content column beside a side panel (help and assist panels, AI Studio).
+   * The source has no field for it; the value is the approved G-137 design (AJA-6225).
+   */
+  contentMinWidth: 600,
   cardPadding: s.cards.padding,
   /** Shell sizes (approved draft): menu, assistant panel, phone bottom bar, narrow menu and icon. */
   menuWidth: s.layoutTokens.menuWidth,

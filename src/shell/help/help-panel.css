@@ -1,6 +1,6 @@
 /* G-137 yardım paneli. Panel ilk açılışta yüklenir; bu stiller de onunla gelir. */
 /* Kulakçık, işaretler ve panelin görünürlük kuralları ilk yükte gerekir; onlar shell.css içindedir. */
-/* Bu dosyada da sabit değer yoktur. Değerler kabuk tokenlarından gelir. */
+/* Bu dosyada da sabit değer yoktur. Boşluklar ortak tokenlardan, öteki değerler kabuk tokenlarından gelir. */
 
 .shell-help[data-mode='dock'] {
   height: 100%;
@@ -26,8 +26,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--shell-space-md);
-  padding: var(--shell-pad) var(--shell-gutter);
+  gap: var(--space-xs);
+  padding: var(--space-sm) var(--space-md);
   box-shadow: inset 0 calc(-1 * var(--shell-hairline)) 0 var(--shell-bd);
 }
 
@@ -41,14 +41,14 @@
 .shell-help-body {
   display: flex;
   flex-direction: column;
-  gap: var(--shell-space-2xl);
-  padding: var(--shell-gutter);
+  gap: var(--space-lg);
+  padding: var(--space-md);
 }
 
 .shell-help-sec {
   display: flex;
   flex-direction: column;
-  gap: var(--shell-space-md);
+  gap: var(--space-xs);
 }
 
 .shell-help-h {
@@ -61,7 +61,7 @@
 .shell-help-tasks {
   display: flex;
   flex-direction: column;
-  gap: var(--shell-space-2xs);
+  gap: var(--space-xxs);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -71,5 +71,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--shell-space-lg);
+  gap: var(--space-sm);
+}
+
+/* Hata iletisi ve altındaki "Yeniden dene" düğmesi (AJA-6226, F3). */
+.shell-help-retry {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-xs);
 }
