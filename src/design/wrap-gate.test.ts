@@ -344,6 +344,54 @@ describe('wrap gate: overflow-wrap: anywhere', () => {
     expect(nestedViolations(String.raw`\61{ overflow-wrap: anywhere; }`)).toEqual([]);
   });
 
+  it.each([
+    '.note[data-kind="x|td"]',
+    '.note[data-kind="x|h2"]',
+    ".note[title='a td']",
+    '.note[title="x, th"]',
+    '.note[data-x=">h1"]',
+    '.note[data-x="(td"]',
+    '.note[svg|td]',
+    '.note[*|h1]',
+    '.note:lang("x td")',
+    '.note:not([data-kind="x|td"])',
+    '.note[data-x="[role=heading"]',
+    '.note[data-x="]"][data-y=" td"]',
+    String.raw`.note[data-x="\" td"]`,
+  ])('does not read text inside an attribute selector or a string as an element (%j)', (selector) => {
+    const violations = violationsOf(selector);
+    expect(violations).toHaveLength(1);
+    expect(violations[0]?.reason).toContain('only allowed on a long link');
+    const allow = [{ dosya: 'src/a.css', secici: selector, sahip: 'x', neden: 'attribute text only' }];
+    expect(findWrapViolations(`${selector} { overflow-wrap: anywhere; }`, 'src/a.css', allow)).toEqual([]);
+  });
+
+  it.each([
+    ['svg|td', 'table cell'],
+    ['td[data-kind="x|y"]', 'table cell'],
+    ['[data-x="]"] td', 'table cell'],
+    ['[data-x="["] th', 'table cell'],
+    ['.note[data-x="y"]>td', 'table cell'],
+    ['.note:not([data-x="y"], td)', 'table cell'],
+    ['[role="cell"]', 'table cell'],
+    ['.note:not([role=gridcell])', 'table cell'],
+    ['[class*="ant-table-cell"]', 'table cell'],
+    ['[ role = "columnheader" ]', 'table cell'],
+    ['[role~="rowheader"]', 'table cell'],
+    ['.note[data-x="y"] h2', 'heading'],
+    ['[data-x="td"]||h3', 'heading'],
+    ["[role='heading']", 'heading'],
+    ['[role=heading i]', 'heading'],
+    ['[ role = heading ]', 'heading'],
+    [String.raw`[role="h\65 ading"]`, 'heading'],
+  ])('still reads the element or role of %j as a %s', (selector, kind) => {
+    const violations = violationsOf(selector);
+    expect(violations).toHaveLength(1);
+    expect(violations[0]?.reason).toContain(kind);
+    const allow = [{ dosya: 'src/a.css', secici: selector, sahip: 'x', neden: 'must not be allowed' }];
+    expect(findWrapViolations(`${selector} { overflow-wrap: anywhere; }`, 'src/a.css', allow)).toHaveLength(1);
+  });
+
   it('catches inline styles in TypeScript', () => {
     const tsx = "const s = { overflowWrap: 'anywhere' };";
     const violations = findWrapViolations(tsx, 'src/shell/A.tsx');

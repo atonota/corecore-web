@@ -24,10 +24,24 @@ const MIN_REASON = 10;
 const ANYWHERE_DECL = /(?<![-\w])(?:overflow-wrap|word-wrap)\s*:\s*anywhere(?![-\w])/g;
 const ANYWHERE_JS = /(?<![-\w])(?:overflowWrap|wordWrap)['"]?\s*:\s*['"`]anywhere['"`]/g;
 
-const HEADING_RE =
-  /(?:^|[\s>+~(,|])h[1-6](?![-\w]|\|(?!\|))|\[role=["']?heading|ant-typography-title/;
-const CELL_RE =
-  /(?:^|[\s>+~(,|])(?:td|th)(?![-\w]|\|(?!\|))|\[role=["']?(?:cell|gridcell|columnheader|rowheader)|ant-table-cell|ant-descriptions-item-(?:label|content)/;
+// Each kind has three tests: the element name outside attribute selectors and strings, the `role`
+// attribute selector, and a class name anywhere in the selector.
+const roleAttribute = (roles) =>
+  new RegExp(`^[\\t\\n\\f\\r ]*role[\\t\\n\\f\\r ]*[~|^$*]?=[\\t\\n\\f\\r ]*["']?(?:${roles})`);
+const KINDS = [
+  {
+    kind: 'heading',
+    element: /(?:^|[\s>+~(,|])h[1-6](?![-\w]|\|(?!\|))/,
+    role: roleAttribute('heading'),
+    className: /ant-typography-title/,
+  },
+  {
+    kind: 'table cell',
+    element: /(?:^|[\s>+~(,|])(?:td|th)(?![-\w]|\|(?!\|))/,
+    role: roleAttribute('cell|gridcell|columnheader|rowheader'),
+    className: /ant-table-cell|ant-descriptions-item-(?:label|content)/,
+  },
+];
 const LINK_ROLE_RE = /^\[role=(?:"link"|'link'|link)(?=[\t\n\f\r \]])/;
 
 /** Test and script files are not product styles. */
@@ -314,10 +328,57 @@ function decodeSelectorEscapes(selector) {
   return mapSelectorEscapes(selector, (value) => (/^[-\w]$/.test(value) ? value : '_'));
 }
 
+/**
+ * Splits a selector into the text outside attribute selectors and strings, and the contents of its
+ * attribute selectors. `.note[data-kind="x|td"]` gives `.note[]` and `data-kind="x|td"`: the text in
+ * the attribute is not an element name.
+ */
+function selectorStructure(selector) {
+  let outside = '';
+  const attributes = [];
+  for (let i = 0; i < selector.length; i += 1) {
+    const ch = selector[i];
+    if (ch === '\\') {
+      const end = readCssEscape(selector, i)?.end ?? i + 1;
+      outside += selector.slice(i, end);
+      i = end - 1;
+    } else if (ch === '"' || ch === "'") {
+      outside += '""';
+      i = readCssStringEnd(selector, i) - 1;
+    } else if (ch === '[') {
+      let end = i + 1;
+      while (end < selector.length && selector[end] !== ']') {
+        if (selector[end] === '"' || selector[end] === "'") end = readCssStringEnd(selector, end);
+        else end = readCssEscape(selector, end)?.end ?? end + 1;
+      }
+      attributes.push(selector.slice(i + 1, end));
+      outside += '[]';
+      i = end;
+    } else {
+      outside += ch;
+    }
+  }
+  return { outside, attributes };
+}
+
 function classify(selector) {
-  const parts = commaParts(selector).filter((part) => !isLinkSelector(part));
-  if (parts.some((part) => HEADING_RE.test(` ${decodeSelectorEscapes(part)}`))) return 'heading';
-  if (parts.some((part) => CELL_RE.test(` ${decodeSelectorEscapes(part)}`))) return 'table cell';
+  const parts = commaParts(selector)
+    .filter((part) => !isLinkSelector(part))
+    .map((part) => {
+      const { outside, attributes } = selectorStructure(part);
+      return {
+        elements: ` ${decodeSelectorEscapes(outside)}`,
+        attributes: attributes.map(decodeSelectorEscapes),
+        text: decodeSelectorEscapes(part),
+      };
+    });
+  for (const { kind, element, role, className } of KINDS) {
+    const matches = (part) =>
+      element.test(part.elements) ||
+      part.attributes.some((attribute) => role.test(attribute)) ||
+      className.test(part.text);
+    if (parts.some(matches)) return kind;
+  }
   return parts.length === 0 ? 'link' : 'other';
 }
 
