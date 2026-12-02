@@ -121,12 +121,14 @@ describe('G-123 condition golden list', () => {
   it('keeps the ordinary field state when the backend marks a condition unsupported', () => {
     const unsupported = golden.cases.filter((item) => item.projection === null);
     expect(unsupported.length).toBeGreaterThan(0);
-    const field = {
+    const field: DocField = {
       fieldname: 'half_day_date',
       fieldtype: 'Date',
       read_only: false,
+      component: null,
+      sensitivity: 'standard',
       unsupported_conditions: ['depends_on'],
-    } as DocField;
+    };
     expect(evaluateFieldState(field, { doc: {} })).toEqual({
       visible: true,
       required: false,
