@@ -71,7 +71,7 @@ test.describe('idp pass düğmesi', () => {
   test('düğme klavyeyle de basılır', async ({ page, browserName }) => {
     await openLogin(page);
     const button = page.getByRole('button', { name: BUTTON });
-    // The Tab key turns on visible focus mode. Alt+Tab does not (focus rule).
+    // The Tab key turns on visible focus mode. Safari's Option+Tab does too (AJA-3822).
     await page.keyboard.press('Tab');
     await expect(page.locator('html')).toHaveAttribute('data-focus-mode', 'keyboard');
     // Tab moves focus to the button. Enter presses it.
