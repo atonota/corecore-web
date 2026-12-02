@@ -728,6 +728,45 @@ describe('gömülü metin kapısı', () => {
     ]);
   });
 
+  it('form verisi geri çağrısının gövdesindeki ekran metnini yine yakalar', () => {
+    const hits = findEmbeddedText(
+      [
+        "const a = <Form.Item normalize={v => { notify({ title: 'Kaydedildi' }); return v; }} />;",
+        'const rule = {',
+        "  getValueProps(v: string) { notify({ message: 'Yöntem' }); return { value: v }; },",
+        "  getValueFromEvent: (e: E) => { notify({ title: 'Alan' }); return e.target.value; },",
+        '};',
+        "const b = <Form.Item getValueProps={() => ({ value: { label: 'veri', onPick: () => notify({ title: 'İç' }) } })} />;",
+      ].join('\n'),
+      'src/x/A.tsx',
+    );
+    expect(hits.map((h: { line: number; text: string }) => [h.line, h.text])).toEqual([
+      [1, 'Kaydedildi'],
+      [3, 'Yöntem'],
+      [4, 'Alan'],
+      [6, 'İç'],
+    ]);
+  });
+
+  it('parantez içindeki geri çağrıyı da işlev olarak tanır', () => {
+    const hits = findEmbeddedText(
+      [
+        'export const F = () => (',
+        '  <Form.Item',
+        "    getValueProps={(() => ({ value: { label: 'internal' } }))}",
+        "    normalize={((v: string) => ({ label: v || 'veri' }))}",
+        "    render={(() => 'Görünen')}",
+        '  />',
+        ');',
+        "const rule = { getValueProps: (() => ({ value: { label: 'nesne' } })) };",
+      ].join('\n'),
+      'src/x/A.tsx',
+    );
+    expect(hits.map((h: { line: number; text: string }) => [h.line, h.text])).toEqual([
+      [5, 'Görünen'],
+    ]);
+  });
+
   it('olay geri çağrısının içindeki ekran metnini yine yakalar', () => {
     const hits = findEmbeddedText(
       "export const B = () => <Button onClick={() => notify({ title: 'Kaydedildi' })} />;",
