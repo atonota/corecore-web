@@ -60,6 +60,8 @@ Sayfa `/data-transfer` adresindedir. Sayfa G-97 kaleminin 3. parçasıdır (AJA-
 - Dışa aktarım en çok 5000 kayıt indirir. Fazlası varsa ekran bunu söyler.
 - Formül gibi başlayan hücreye başta tek tırnak eklenir. Örnek: `=TOPLA(A1)` değeri `'=TOPLA(A1)` olur.
 - "Kişisel verilerim" bölümü KVKK talebini açar. Talep `Personal Data Download Request` kaydıdır.
+- Arayüz talebi `platform_core.api.privacy.request_personal_data` ucuyla açar. Gövde boştur.
+- Arayüz `/api/resource` yolunu kullanmaz. Frappe panel hesabına bu yolda kayıt açma izni vermez.
 - Talep yalnız oturumdaki kullanıcı için açılır. Dosya hazır olunca Frappe e-postayla bağlantı gönderir.
 - İstemci `data-transfer/client.ts` dosyasındadır. Bu dosya ilk yüke girmez.
 

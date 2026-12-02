@@ -143,8 +143,8 @@ export interface DataTransferClient {
     name: string,
     options: RequestOptions,
   ) => Promise<{ status: ImportStatus; failures: ImportFailure[] }>;
-  /** Oturumdaki kullanıcı için KVKK kişisel veri indirme talebi açar. */
-  requestPersonalData: (user: string, options: RequestOptions) => Promise<{ name: string }>;
+  /** Oturumdaki kullanıcı için KVKK kişisel veri indirme talebi açar. Kişiyi sunucu oturumdan alır. */
+  requestPersonalData: (options: RequestOptions) => Promise<{ name: string }>;
 }
 /**
  * Reseller endpoints. The shared client checks responses against the contract.

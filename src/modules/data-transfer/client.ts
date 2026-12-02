@@ -10,13 +10,15 @@
 // - `frappe.core.doctype.data_import.data_import.get_preview_from_template`: önizleme.
 // - `frappe.core.doctype.data_import.data_import.form_start_import`: aktarımı başlatır.
 // - `frappe.core.doctype.data_import.data_import.get_import_logs`: satır sonuçları.
-// - `Personal Data Download Request` belgesi: KVKK kişisel veri indirme talebi.
+// - `platform_core.api.privacy.request_personal_data`: KVKK kişisel veri indirme talebi.
+//   Gövde boştur. Kişiyi sunucu oturumdan alır. Frappe `All` rolüne bu türde kayıt açma izni
+//   vermez. Bu yüzden `/api/resource` yolu 403 döner (AJA-6468).
 import type { ApiClient, DocTypeMeta } from '@/api';
 import type { DataTransferClient, RequestOptions } from '../runtime';
 import { importStatus, parseImportLogs, parsePreview, templateOptions } from './model';
 
 export const DATA_IMPORT_DOCTYPE = 'Data Import';
-export const PERSONAL_DATA_DOCTYPE = 'Personal Data Download Request';
+export const PERSONAL_DATA_METHOD = '/api/method/platform_core.api.privacy.request_personal_data';
 const METHOD = '/api/method/frappe.core.doctype.data_import.data_import';
 /** Dışa aktarımda bir istekte okunan kayıt sayısı. Liste ucunun üst sınırıdır (SZ-10). */
 const PAGE = 100;
@@ -173,13 +175,13 @@ export function createDataTransferClient(api: ApiClient): DataTransferClient {
       return { status: importStatus(record.status), failures: parseImportLogs(logs) };
     },
 
-    async requestPersonalData(user, options: RequestOptions) {
+    async requestPersonalData(options: RequestOptions) {
       return {
         name: nameOf(
           await call(api, {
             method: 'POST',
-            path: resource(PERSONAL_DATA_DOCTYPE),
-            body: { user },
+            path: PERSONAL_DATA_METHOD,
+            body: {},
             signal: options.signal,
           }),
         ),

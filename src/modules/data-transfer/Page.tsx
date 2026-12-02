@@ -4,7 +4,7 @@
 // 1. İçe aktar: şablon, dosya yükleme, sütun eşleme, aktarımı başlatma ve hata raporu.
 //    İş Frappe'nin `Data Import` belgesiyle yapılır.
 // 2. Dışa aktar: liste CSV olarak iner. Yalnız sunucunun okunabilir dediği alanlar yazılır.
-// 3. Kişisel verilerim: KVKK kişisel veri indirme talebi (`Personal Data Download Request`).
+// 3. Kişisel verilerim: KVKK kişisel veri indirme talebi (`platform_core.api.privacy.request_personal_data`).
 //
 // Sahte ilerleme yoktur. Aktarım sonucu yalnız kullanıcı "Sonucu göster" deyince okunur.
 import { Alert, Button, Select } from 'antd';
@@ -443,7 +443,7 @@ function PersonalDataSection() {
           disabled={done}
           loading={spinner(pending)}
           onClick={() =>
-            void run(async (signal) => (await client()).requestPersonalData(env.user, { signal }))
+            void run(async (signal) => (await client()).requestPersonalData({ signal }))
           }
         >
           {pending ? t.personalSending : t.personalButton}

@@ -1,5 +1,6 @@
 // G-97 parça 3: "Veri aktarımı" sayfasının sahte uçları (AJA-2493).
-// Biçimler Frappe'nin `Data Import`, `File` ve `Personal Data Download Request` belgelerini izler.
+// Biçimler Frappe'nin `Data Import` ve `File` belgelerini izler.
+// Kişisel veri talebi `platform_core.api.privacy.request_personal_data` ucundan geçer.
 // Önizleme yüklenen CSV dosyasının ilk satırını okur. Başlığı boş satır hata raporuna düşer.
 import { http, HttpResponse, type JsonBodyType } from 'msw';
 import { SAMPLE_COLLECTION_DOCTYPE, sampleDocTypeMeta } from './fixtures';
@@ -157,15 +158,15 @@ export function dataTransferHandlers(guard: Guard, message: Message, apiError: A
       );
     }),
 
+    // Sunucu ucu kişiyi oturumdan alır. Gövdede alan varsa 400 döner ve kayıt açmaz.
     http.post(
-      `*/api/resource/${encodeURIComponent('Personal Data Download Request')}`,
+      '*/api/method/platform_core.api.privacy.request_personal_data',
       async ({ request }) => {
         const denied = guard(request, { write: true });
         if (denied) return denied;
         const values = await body(request);
-        if (typeof values.user !== 'string' || !values.user)
-          return apiError(417, 'ValidationError');
-        return data({ name: 'PDR-0001', user: values.user });
+        if (Object.keys(values).length > 0) return apiError(400, 'ValidationError');
+        return message({ name: 'PDR-0001' });
       },
     ),
   ];
