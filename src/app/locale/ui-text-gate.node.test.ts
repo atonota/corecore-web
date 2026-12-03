@@ -929,6 +929,27 @@ describe('gömülü metin kapısı', () => {
     ]);
   });
 
+  it('getValueProps içinde hem value hem özellik olan değişkeni veri saymaz', () => {
+    const hits = findEmbeddedText(
+      [
+        "const a = <Form.Item getValueProps={() => { const props = { title: 'Açıklama' }; return { value: props, ...props }; }} />;",
+        "const b = <Form.Item getValueProps={() => { const props = { value: { label: 'internal' }, title: 'Başlık' }; return { value: props, ...props }; }} />;",
+        "const c = <Form.Item getValueProps={() => { const info = { title: 'Bilgi' }; return { value: info, tooltip: info }; }} />;",
+        "const d = <Form.Item getValueProps={() => { const data = { title: 'Ek' }; const props = { value: data, extra: data }; return { ...props }; }} />;",
+        "const e = <Form.Item getValueProps={() => { const data = { label: 'internal' }; const props = { value: { data } }; return props; }} />;",
+        "const f = <Form.Item getValueProps={() => { const data = { title: 'Parça' }; return { value: data, title: data.title }; }} />;",
+      ].join('\n'),
+      'src/x/A.tsx',
+    );
+    expect(hits.map((h: { line: number; text: string }) => [h.line, h.text])).toEqual([
+      [1, 'Açıklama'],
+      [2, 'Başlık'],
+      [3, 'Bilgi'],
+      [4, 'Ek'],
+      [6, 'Parça'],
+    ]);
+  });
+
   it('olay geri çağrısının içindeki ekran metnini yine yakalar', () => {
     const hits = findEmbeddedText(
       "export const B = () => <Button onClick={() => notify({ title: 'Kaydedildi' })} />;",
