@@ -182,7 +182,19 @@ test('ekran Property Setter ve Workspace kayıt yoluna yazmaz (AJA-2534 kabul ö
   await page.getByLabel(/^Yeni ad/).fill('Not');
   await page.getByRole('button', { name: 'Adı kaydet' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Alanın adı değişti.' })).toBeVisible();
+  // Menü kaydı da sunucu ucundan geçer. İstek `set_workspace_layout` ucuna gider.
+  const row = page
+    .getByRole('list', { name: 'Çalışma alanları' })
+    .getByRole('listitem')
+    .filter({ hasText: 'İnsan kaynakları' });
+  await row.getByRole('button', { name: 'Düzenle' }).click();
+  const form = page.getByRole('region', { name: 'İnsan kaynakları' });
+  await form.getByRole('checkbox', { name: 'Menüde gizle' }).check();
+  await form.getByRole('button', { name: 'Menüyü kaydet' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Menü kaydedildi.' })).toBeVisible();
   expect(writes.length).toBeGreaterThan(0);
+  expect(writes.some((path) => path.endsWith('.customization.set_field_property'))).toBe(true);
+  expect(writes.some((path) => path.endsWith('.customization.set_workspace_layout'))).toBe(true);
   for (const path of writes) {
     expect(path).not.toMatch(/\/api\/resource\/(Property%20Setter|Workspace)/);
   }
