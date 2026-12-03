@@ -56,6 +56,30 @@ describe('değişen satırları diff çıktısından okuma', () => {
     expect(added.has('src/d.ts')).toBe(false);
   });
 
+  it('boşluklu ve tırnaklı dosya adını gerçek adıyla okur', () => {
+    const diff = [
+      'diff --git a/src/a b.ts b/src/a b.ts',
+      '--- /dev/null',
+      '+++ b/src/a b.ts\t',
+      '@@ -0,0 +1 @@',
+      '+// one',
+      'diff --git "a/src/\\303\\247al\\304\\261\\305\\237ma.ts" "b/src/\\303\\247al\\304\\261\\305\\237ma.ts"',
+      '--- /dev/null',
+      '+++ "b/src/\\303\\247al\\304\\261\\305\\237ma.ts"',
+      '@@ -0,0 +1,2 @@',
+      '+// one',
+      '+// two',
+      'diff --git "a/src/q\\"u\\\\o\\tte.ts" "b/src/q\\"u\\\\o\\tte.ts"',
+      '--- /dev/null',
+      '+++ "b/src/q\\"u\\\\o\\tte.ts"',
+      '@@ -0,0 +1 @@',
+      '+// one',
+    ].join('\n');
+    const added = parseAddedLines(diff);
+    expect([...added.keys()]).toEqual(['src/a b.ts', 'src/çalışma.ts', 'src/q"u\\o\tte.ts']);
+    expect([...(added.get('src/çalışma.ts') ?? [])]).toEqual([1, 2]);
+  });
+
   it('yalnız sayacın taradığı dosyalara bakar', () => {
     expect(shouldCheck('src/a.tsx')).toBe(true);
     expect(shouldCheck('.github/workflows/ci.yml')).toBe(true);
@@ -169,6 +193,17 @@ describe('komut satırı ve git', () => {
     const result = run(['--base', 'main~1']);
     expect(result.status, result.stderr).toBe(0);
   });
+
+  it.each(['src/qa/a b.ts', 'src/qa/çalışma.ts', 'src/qa/q"uo\tte.ts'])(
+    'dosya adı %j olsa da yeni Türkçe yorumu reddeder',
+    (file) => {
+      put(file, '// Kullanıcı girişini doğrular.\nexport const b = 2;\n');
+      commit('change');
+      const result = run(['--base', 'main~1']);
+      expect(result.status, result.stdout).toBe(1);
+      expect(result.stderr).toContain(`${file}:1`);
+    },
+  );
 
   it('yeniden adlandırılan dosyadaki eski yorumu yeni saymaz', () => {
     expect(git('mv', 'src/a.ts', 'src/renamed.ts').status).toBe(0);
