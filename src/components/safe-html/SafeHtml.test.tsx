@@ -4,27 +4,20 @@ import { describe, expect, it } from 'vitest';
 import { PrintPreview } from './PrintPreview.tsx';
 import { SafeHtml } from './SafeHtml.tsx';
 import { sanitizeHtml } from './sanitize.ts';
+import { XSS_PAYLOADS } from './xss-payloads.ts';
 
-/** Bilinen saldırı örnekleri. Her biri temizlendikten sonra çalışan kod bırakmamalı. */
-const ATTACKS = [
-  '<img src="x" onerror="alert(1)">',
-  '<script>alert(1)</script><p>metin</p>',
-  '<a href="javascript:alert(1)">tıkla</a>',
-  '<svg><script>alert(1)</script></svg>',
-  '<iframe src="https://kotu.example"></iframe>',
-  '<div style="background:url(javascript:alert(1))">x</div>',
-  '<form action="https://kotu.example"><input name="q"></form>',
-  '<math><mtext><table><mglyph><style><img src=x onerror=alert(1)>',
-  '<p onclick="alert(1)">p</p>',
-  '<object data="x.swf"></object><embed src="x.swf">',
-];
+/** Known attack samples. None of them may leave running code after cleaning. */
+const ATTACKS = XSS_PAYLOADS.map((payload) => payload.html);
 
 describe('sanitizeHtml', () => {
   it.each(ATTACKS)('zararlı içeriği temizler: %s', (dirty) => {
     const clean = sanitizeHtml(dirty);
-    expect(clean).not.toMatch(/<script|<iframe|<object|<embed|<form|<svg|<math|<style/i);
+    expect(clean).not.toMatch(
+      /<script|<iframe|<object|<embed|<form|<svg|<math|<style|<base|<meta|<link|<input|<template|<body|<details/i,
+    );
     expect(clean).not.toMatch(/\son\w+=/i);
-    expect(clean).not.toMatch(/javascript:/i);
+    expect(clean).not.toMatch(/javascript:|data:/i);
+    expect(clean).not.toContain('__xssProbe(');
     expect(clean).not.toMatch(/style=/i);
   });
 
