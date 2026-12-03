@@ -370,6 +370,9 @@ function dataCallback(node, sf) {
     const name = node.name.getText(sf);
     return DATA_CALLBACK.test(name) ? resolve(value, name) : null;
   }
+  // Kısa yazım: `{ normalize }`. Alanın değeri aynı adlı işlevdir.
+  if (ts.isShorthandPropertyAssignment(node))
+    return DATA_CALLBACK.test(node.name.text) ? resolve(node.name, node.name.text) : null;
   if (!ts.isPropertyAssignment(node) && !ts.isMethodDeclaration(node)) return null;
   const name = staticName(node.name);
   if (name === null || !DATA_CALLBACK.test(name)) return null;
@@ -751,13 +754,15 @@ function dataNodes(expr, ctx, valueOnly, seen = new Set()) {
 }
 
 /**
- * Kullanımın durduğu form verisi yuvasının adı. Örnek: `normalize={norm}` ve `{ normalize: norm }`
- * için "normalize" döner. Kullanım başka bir yerdeyse `null` döner.
+ * Kullanımın durduğu form verisi yuvasının adı. Örnek: `normalize={norm}`, `{ normalize: norm }` ve
+ * `{ normalize }` için "normalize" döner. Kullanım başka bir yerdeyse `null` döner.
  */
 function callbackSlot(use) {
   let node = use;
   while (unwrap(node.parent) !== node.parent) node = node.parent;
   const parent = node.parent;
+  if (ts.isShorthandPropertyAssignment(parent))
+    return DATA_CALLBACK.test(parent.name.text) ? parent.name.text : null;
   if (ts.isPropertyAssignment(parent)) {
     const name = parent.initializer === node ? staticName(parent.name) : null;
     return name !== null && DATA_CALLBACK.test(name) ? name : null;
