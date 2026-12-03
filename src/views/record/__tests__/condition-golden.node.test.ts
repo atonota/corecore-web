@@ -3,7 +3,9 @@
  * G-123: the panel half of the shared condition golden list (AJA-6428).
  *
  * `condition-golden.json` is a byte-identical copy of `contracts/condition-golden.json` in the
- * backend repository. The backend test checks that each source projects to the listed condition.
+ * backend repository. The digest test proves only that this copy is consistent with itself. The
+ * byte comparison needs a backend checkout: set `ATONOTA_BACKEND_DIR`, as `contracts/sync.mjs` does.
+ * The backend test checks that each source projects to the listed condition.
  * This test checks that the panel evaluates each projection to the listed truth value, and that the
  * listed value is what Frappe Desk computes when it runs the source as JavaScript. The Desk oracle
  * runs only in this Node test; the panel code never evaluates source text.
@@ -88,10 +90,19 @@ function deskOracle(source: string, doc: Doc, parent: Doc | undefined): boolean 
 }
 
 describe('G-123 condition golden list', () => {
-  it('carries the digest that the backend copy also checks', () => {
+  it('carries a digest that matches its own content', () => {
     const { sha256, ...body } = golden;
     const digest = createHash('sha256').update(canonical(body), 'utf8').digest('hex');
     expect(digest).toBe(sha256);
+  });
+
+  // The digest is stored in the file it describes, so it cannot show that two repositories agree.
+  // This comparison reads the raw bytes of both files. It runs when a backend checkout is given.
+  const backendDir = process.env.ATONOTA_BACKEND_DIR;
+  it.skipIf(!backendDir)('is byte-identical to the backend file', () => {
+    const source = readFileSync(join(backendDir ?? '', 'contracts', 'condition-golden.json'));
+    const copy = readFileSync(join(here, 'condition-golden.json'));
+    expect(copy.equals(source), 'the panel copy differs from the backend file').toBe(true);
   });
 
   const supported = golden.cases.filter((item) => item.projection !== null);
@@ -161,7 +172,35 @@ describe('G-123 Leave Application behavior matrix', () => {
   }
 });
 
+/**
+ * Matches code that runs source text: `eval(...)`, `new Function(...)`, `Function(...)`, and
+ * `setTimeout` or `setInterval` with a text literal as the first argument.
+ * A timer that receives text through a variable is not visible to a pattern. Review covers that case.
+ */
+const SOURCE_EVALUATION =
+  /\beval\s*\(|new\s+Function\b|\bFunction\s*\(|\bset(?:Timeout|Interval)\s*\(\s*['"`]/;
+
 describe('G-123 the record engine never evaluates source text', () => {
+  it('recognizes every way of running source text', () => {
+    const forbidden = [
+      'eval("doc.half_day")',
+      'new Function("doc", "return doc.half_day")',
+      'Function("return 1")',
+      'setTimeout("refresh()", 100)',
+      "window.setInterval('refresh()', 100)",
+      'setTimeout(`refresh()`, 100)',
+      'setTimeout (\n  "refresh()",\n  100)',
+    ];
+    for (const line of forbidden) expect(line, line).toMatch(SOURCE_EVALUATION);
+    const allowed = [
+      'setTimeout(() => refresh(), 100)',
+      'setInterval(refresh, 100)',
+      'clearTimeout(timer)',
+      'const evaluate = evaluateCondition(condition, context)',
+    ];
+    for (const line of allowed) expect(line, line).not.toMatch(SOURCE_EVALUATION);
+  });
+
   it('has no eval, new Function or string timers in the record view code', () => {
     const folder = join(here, '..');
     const files = readdirSync(folder).filter(
@@ -170,7 +209,7 @@ describe('G-123 the record engine never evaluates source text', () => {
     expect(files).toContain('conditions.ts');
     for (const name of files) {
       const text = readFileSync(join(folder, name), 'utf8');
-      expect(text, name).not.toMatch(/\beval\s*\(|new\s+Function\b|\bFunction\s*\(/);
+      expect(text, name).not.toMatch(SOURCE_EVALUATION);
     }
   });
 });
