@@ -367,17 +367,27 @@ function DoctypeFields({
   const fieldKey = (fieldname: string) => `${doctype}\u001f${fieldname}`;
   const focus = useReturnFocus();
   // Alan ekleme bildiriminin sırası kayıt başlarken alınır. Örneğin sonra başlayan menü kaydı önce gelir.
-  const addNotice = useRef<Notify | undefined>(undefined);
+  // Her kayıt kendi bildirimini taşır. Bildirim kaydın adıyla bulunur.
+  // Örneğin ilk kaydın geç yanıtı, sonra başlayan ikinci kaydın bildirimini kullanmaz.
+  const addNotices = useRef(new Map<string, Notify>());
   const adapter: RecordDataAdapter = useMemo(() => {
     const scoped = scopedCustomizationAdapter(base, { doctype });
     return {
       ...scoped,
-      saveRecord: (params) => {
-        addNotice.current = beginNotice();
-        return scoped.saveRecord(params);
+      saveRecord: async (params) => {
+        const notify = beginNotice();
+        const record = await scoped.saveRecord(params);
+        addNotices.current.set(record.name, notify);
+        return record;
       },
     };
   }, [base, doctype, beginNotice]);
+  const takeAddNotice = (name: string): Notify => {
+    const notify = addNotices.current.get(name);
+    addNotices.current.delete(name);
+    // Bildirimi bulunmayan yanıt bildirim yazmaz. Yeni bildirim açmak sonraki kaydı ezerdi.
+    return notify ?? (() => undefined);
+  };
 
   const addButton = useRef<HTMLButtonElement>(null);
   const panelRoot = useRef<HTMLElement>(null);
@@ -449,7 +459,7 @@ function DoctypeFields({
             saveActionLabel={c.saveField}
             adapter={adapter}
             locale={locale}
-            onSaved={() => saved('fieldAdded', panel, addNotice.current ?? beginNotice())}
+            onSaved={(record) => saved('fieldAdded', panel, takeAddNotice(record.name))}
           />
         </FormPanel>
       )}
