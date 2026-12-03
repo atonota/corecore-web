@@ -85,9 +85,19 @@ function useFocusAfterLoad(ready: boolean) {
     target.current = undefined;
     element.focus();
   });
-  return useCallback((key: string) => {
-    target.current = key;
-  }, []);
+  return useMemo(
+    () => ({
+      /** Liste gelince odağı bu değere sahip düğmeye verir. */
+      request(key: string) {
+        target.current = key;
+      },
+      /** Odak verilmeyi bekleyen bir düğme varsa doğru döner. */
+      pending() {
+        return target.current !== undefined;
+      },
+    }),
+    [],
+  );
 }
 
 function FormPanel({
@@ -275,15 +285,24 @@ function DoctypeFields({
   };
   const [busy, setBusy] = useState<string>();
   const focus = useReturnFocus();
-  const adapter: RecordDataAdapter = useMemo(
-    () => scopedCustomizationAdapter(base, { doctype }),
-    [base, doctype],
-  );
+  // Alan ekleme bildiriminin sırası kayıt başlarken alınır. Örneğin sonra başlayan menü kaydı önce gelir.
+  const addNotice = useRef<Notify | undefined>(undefined);
+  const adapter: RecordDataAdapter = useMemo(() => {
+    const scoped = scopedCustomizationAdapter(base, { doctype });
+    return {
+      ...scoped,
+      saveRecord: (params) => {
+        addNotice.current = beginNotice();
+        return scoped.saveRecord(params);
+      },
+    };
+  }, [base, doctype, beginNotice]);
 
   const addButton = useRef<HTMLButtonElement>(null);
   const close = () => {
     setPanel(undefined);
-    focus.restore(addButton);
+    // Satırın düğmesi odak bekliyorsa yedek düğme odağı almaz.
+    if (!focusAfterLoad.pending()) focus.restore(addButton);
   };
   const saved = (text: keyof CustomizationCopy, owner: Panel | undefined, notify: Notify) => {
     if (!active.current) return;
@@ -304,7 +323,7 @@ function DoctypeFields({
       if (!active.current) return;
       notify({ kind: 'done', text: row.hidden ? 'shownDone' : 'hiddenDone' });
       // Bu arada form açılmadıysa odak aynı alanın düğmesine döner.
-      if (openPanel.current === undefined) focusAfterLoad(`toggle:${row.fieldname}`);
+      if (openPanel.current === undefined) focusAfterLoad.request(`toggle:${row.fieldname}`);
       changed();
     } catch (error) {
       report(notify, writeFailure(error));
@@ -338,7 +357,7 @@ function DoctypeFields({
             saveActionLabel={c.saveField}
             adapter={adapter}
             locale={locale}
-            onSaved={() => saved('fieldAdded', panel, beginNotice())}
+            onSaved={() => saved('fieldAdded', panel, addNotice.current ?? beginNotice())}
           />
         </FormPanel>
       )}
@@ -355,7 +374,7 @@ function DoctypeFields({
                   {},
                 );
                 if (active.current && openPanel.current === panel)
-                  focusAfterLoad(`rename:${panel.field.fieldname}`);
+                  focusAfterLoad.request(`rename:${panel.field.fieldname}`);
                 saved('renamed', panel, notify);
               } catch (error) {
                 if (openPanel.current === undefined || openPanel.current === panel)
@@ -502,7 +521,7 @@ function SideMenu({
       if (mine()) notify({ kind: 'done', text });
       if (session.current === owner) {
         // Liste yeniden gelince odak aynı satırın "Düzenle" düğmesine döner.
-        focusAfterLoad(`menu:${name}`);
+        focusAfterLoad.request(`menu:${name}`);
         close();
       }
       setRevision((value) => value + 1);
