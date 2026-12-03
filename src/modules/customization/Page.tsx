@@ -68,6 +68,25 @@ function useReturnFocus() {
   return { remember, restore };
 }
 
+/**
+ * Kayıttan sonra liste yeniden yüklenir. Satırın düğmesi de yeniden çizilir.
+ * Liste gelince odak `data-return-focus` değeri aynı olan düğmeye döner.
+ */
+function useFocusAfterLoad(ready: boolean) {
+  const target = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const key = target.current;
+    if (!ready || key === undefined) return;
+    const element = document.querySelector<HTMLElement>(`[data-return-focus="${CSS.escape(key)}"]`);
+    if (!element) return;
+    target.current = undefined;
+    element.focus();
+  });
+  return useCallback((key: string) => {
+    target.current = key;
+  }, []);
+}
+
 function FormPanel({
   title,
   onClose,
@@ -119,12 +138,17 @@ function FieldList({
           {!(row.labelLocked && row.hiddenLocked) && (
             <div className="module-actions">
               {!row.labelLocked && (
-                <Button onClick={() => onRename(row)} disabled={busy !== undefined}>
+                <Button
+                  data-return-focus={`rename:${row.fieldname}`}
+                  onClick={() => onRename(row)}
+                  disabled={busy !== undefined}
+                >
                   {c.rename}
                 </Button>
               )}
               {!row.hiddenLocked && (
                 <Button
+                  data-return-focus={`toggle:${row.fieldname}`}
                   onClick={() => onToggle(row)}
                   loading={busy === row.fieldname}
                   disabled={busy !== undefined && busy !== row.fieldname}
@@ -238,6 +262,7 @@ function DoctypeFields({
     [base, client, doctype, locale],
   );
   const read = useRead(load, `${doctype}:${revision}`);
+  const focusAfterLoad = useFocusAfterLoad(read.state.status === 'ready');
   const [panel, setPanelState] = useState<Panel>();
   // Açık formu tutar. Geciken kayıt yanıtı yalnız kendi formunu kapatır.
   const openPanel = useRef<Panel>(undefined);
@@ -272,6 +297,8 @@ function DoctypeFields({
       );
       if (!active.current) return;
       setNotice({ kind: 'done', text: row.hidden ? 'shownDone' : 'hiddenDone' });
+      // Bu arada form açılmadıysa odak aynı alanın düğmesine döner.
+      if (openPanel.current === undefined) focusAfterLoad(`toggle:${row.fieldname}`);
       changed();
     } catch (error) {
       report(writeFailure(error));
@@ -320,6 +347,8 @@ function DoctypeFields({
                   { doctype, fieldname: panel.field.fieldname, property: 'label', value: label },
                   {},
                 );
+                if (active.current && openPanel.current === panel)
+                  focusAfterLoad(`rename:${panel.field.fieldname}`);
                 saved('renamed', panel);
               } catch (error) {
                 report(writeFailure(error));
@@ -439,6 +468,7 @@ function SideMenu({
     [client, revision],
   );
   const read = useRead(load, `workspaces:${revision}`);
+  const focusAfterLoad = useFocusAfterLoad(read.state.status === 'ready');
   const [editing, setEditingState] = useState<WorkspaceRow>();
   // Açık formu tutar. Geciken kayıt yanıtı yalnız kendi formunu kapatır.
   // Her form açılışı yeni bir oturum sayısı alır. Aynı menü yeniden açılsa da sayı değişir.
@@ -452,12 +482,16 @@ function SideMenu({
     setEditing(undefined);
     focus.restore();
   };
-  async function write(text: keyof CustomizationCopy, action: () => Promise<void>) {
+  async function write(text: keyof CustomizationCopy, name: string, action: () => Promise<void>) {
     const owner = session.current;
     try {
       await action();
       setNotice({ kind: 'done', text });
-      if (session.current === owner) close();
+      if (session.current === owner) {
+        // Liste yeniden gelince odak aynı satırın "Düzenle" düğmesine döner.
+        focusAfterLoad(`menu:${name}`);
+        close();
+      }
       setRevision((value) => value + 1);
     } catch (error) {
       setNotice(writeFailure(error));
@@ -471,11 +505,13 @@ function SideMenu({
             key={editing.name}
             row={editing}
             save={(hidden, sequence) =>
-              write('menuSaved', () =>
+              write('menuSaved', editing.name, () =>
                 client.setWorkspaceLayout(editing.name, { hidden, sequence }, {}),
               )
             }
-            reset={() => write('menuReset', () => client.resetWorkspaceLayout(editing.name, {}))}
+            reset={() =>
+              write('menuReset', editing.name, () => client.resetWorkspaceLayout(editing.name, {}))
+            }
           />
         </FormPanel>
       )}
@@ -494,6 +530,7 @@ function SideMenu({
                   </div>
                   {!row.locked && (
                     <Button
+                      data-return-focus={`menu:${row.name}`}
                       disabled={editing !== undefined}
                       onClick={() => {
                         focus.remember();
