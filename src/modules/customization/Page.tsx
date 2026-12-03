@@ -473,8 +473,10 @@ function SideMenu({
   // Açık formu tutar. Geciken kayıt yanıtı yalnız kendi formunu kapatır.
   // Her form açılışı yeni bir oturum sayısı alır. Aynı menü yeniden açılsa da sayı değişir.
   const session = useRef(0);
+  const formOpen = useRef(false);
   const setEditing = (next: WorkspaceRow | undefined) => {
     session.current += 1;
+    formOpen.current = next !== undefined;
     setEditingState(next);
   };
   const focus = useReturnFocus();
@@ -484,9 +486,11 @@ function SideMenu({
   };
   async function write(text: keyof CustomizationCopy, name: string, action: () => Promise<void>) {
     const owner = session.current;
+    // Başka bir form açıldıysa eski formun yanıtı bildirim yazmaz.
+    const mine = () => session.current === owner || !formOpen.current;
     try {
       await action();
-      setNotice({ kind: 'done', text });
+      if (mine()) setNotice({ kind: 'done', text });
       if (session.current === owner) {
         // Liste yeniden gelince odak aynı satırın "Düzenle" düğmesine döner.
         focusAfterLoad(`menu:${name}`);
@@ -494,7 +498,7 @@ function SideMenu({
       }
       setRevision((value) => value + 1);
     } catch (error) {
-      setNotice(writeFailure(error));
+      if (mine()) setNotice(writeFailure(error));
     }
   }
   return (
