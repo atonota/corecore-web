@@ -782,34 +782,61 @@ function isExported(decl) {
   );
 }
 
+/** Bildirim `const` ile yazılmış tek adlı bir değişken mi? */
+function isConstVariable(decl) {
+  return (
+    ts.isVariableDeclaration(decl) &&
+    ts.isIdentifier(decl.name) &&
+    Boolean(decl.parent.flags & ts.NodeFlags.Const)
+  );
+}
+
+/**
+ * Bildirimin bütün kullanımları aynı türden form verisi yuvası mı? Kullanım başka bir `const`
+ * değişkenin ilk değeriyse o değişkene de bakılır. Örnek: `const normalize = convert;`.
+ */
+function onlyFormSlots(decl, name, props, root, seen) {
+  if (seen.has(decl)) return true;
+  seen.add(decl);
+  return bindingUses(decl, name, root).every((use) => {
+    const slot = callbackSlot(use);
+    if (slot !== null) return (slot === 'getValueProps') === props;
+    let node = use;
+    while (unwrap(node.parent) !== node.parent) node = node.parent;
+    const alias = node.parent;
+    return (
+      isConstVariable(alias) &&
+      alias.initializer === node &&
+      !isExported(alias) &&
+      onlyFormSlots(alias, alias.name.text, props, root, seen)
+    );
+  });
+}
+
 /**
  * Adıyla verilen form verisi işlevi. Örnek: `const norm = v => ({ ... }); <Form.Item normalize={norm} />`.
- * İşlev aynı dosyada `const` ya da `function` ile tanımlanmış olmalıdır. İşlevin bütün kullanımları
- * aynı türden form verisi yuvası olmalıdır. İşlev başka yerde de kullanılıyorsa, çağrılıyorsa ya da
- * dışa aktarılıyorsa `null` döner. Böyle işlevin dönüşü ekranda görünebilir ve taranır.
+ * İşlev aynı dosyada `const` ya da `function` ile tanımlanmış olmalıdır. Ad başka bir `const`
+ * üzerinden de gelebilir: `const normalize = convert;`. İşlevin bütün kullanımları aynı türden form
+ * verisi yuvası olmalıdır. İşlev başka yerde de kullanılıyorsa, çağrılıyorsa ya da dışa
+ * aktarılıyorsa `null` döner. Böyle işlevin dönüşü ekranda görünebilir ve taranır.
  * `props` doğruysa yuva `getValueProps` yuvasıdır.
  */
 function referencedCallback(value, props) {
-  const id = unwrap(value);
+  let id = unwrap(value);
   if (!id || !ts.isIdentifier(id)) return null;
   const root = id.getSourceFile();
-  const decl = resolveBinding(id, root);
-  if (!decl || isExported(decl)) return null;
-  let fn = null;
-  if (ts.isFunctionDeclaration(decl) && decl.body) fn = decl;
-  else if (
-    ts.isVariableDeclaration(decl) &&
-    ts.isIdentifier(decl.name) &&
-    decl.parent.flags & ts.NodeFlags.Const &&
-    isFunction(decl.initializer)
-  )
-    fn = unwrap(decl.initializer);
-  if (!fn) return null;
-  const sameSlot = (use) => {
-    const slot = callbackSlot(use);
-    return slot !== null && (slot === 'getValueProps') === props;
-  };
-  return bindingUses(decl, id.text, root).every(sameSlot) ? fn : null;
+  const followed = new Set();
+  for (;;) {
+    if (!id || !ts.isIdentifier(id)) return null;
+    const decl = resolveBinding(id, root);
+    if (!decl || followed.has(decl) || isExported(decl)) return null;
+    followed.add(decl);
+    if (!onlyFormSlots(decl, id.text, props, root, new Set())) return null;
+    if (ts.isFunctionDeclaration(decl)) return decl.body ? decl : null;
+    if (!isConstVariable(decl)) return null;
+    if (isFunction(decl.initializer)) return unwrap(decl.initializer);
+    id = unwrap(decl.initializer);
+  }
 }
 
 /**
