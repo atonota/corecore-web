@@ -468,6 +468,37 @@ test('kayıt sürerken ad ve menü kutuları değiştirilemez', async ({ page })
   await expect(menu.getByRole('checkbox', { name: 'Menüde gizle' })).toBeDisabled();
 });
 
+test('alan formu açıkken başka satırın ad formu açılamaz', async ({ page }) => {
+  await openDoctype(page);
+  const rename = fieldRow(page, 'Açıklama').getByRole('button', { name: 'Yeniden adlandır' });
+  await expect(rename).toBeEnabled();
+  await page.getByRole('button', { name: 'Alan ekle' }).click();
+  await page
+    .getByRole('region', { name: 'Yeni alan' })
+    .getByLabel(/^Etiket/)
+    .fill('Numara');
+  await expect(rename).toBeDisabled();
+});
+
+test('kaydı süren menü yanıt gelene kadar yeniden açılamaz', async ({ page }) => {
+  await slowWrites(page);
+  await page.goto(PATH);
+  const edit = page
+    .getByRole('list', { name: 'Çalışma alanları' })
+    .getByRole('listitem')
+    .filter({ hasText: 'İnsan kaynakları' })
+    .getByRole('button', { name: 'Düzenle' });
+  await afterResponse(page, '.customization.set_workspace_layout', async () => {
+    await edit.click();
+    const form = page.getByRole('region', { name: 'İnsan kaynakları' });
+    await form.getByRole('checkbox', { name: 'Menüde gizle' }).check();
+    await form.getByRole('button', { name: 'Menüyü kaydet' }).click();
+    await form.getByRole('button', { name: 'Formu kapat' }).click();
+    await expect(edit).toBeDisabled();
+  });
+  await expect(edit).toBeEnabled();
+});
+
 test('yetkisi olmayan kullanıcı sayfayı açamaz (kabul ölçütü 5)', async ({ page }) => {
   await page.addInitScript(([key, value]) => sessionStorage.setItem(key, value), [
     MOCK_SCENARIO_KEY,
