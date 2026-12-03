@@ -421,6 +421,30 @@ test('geç biten alan ekleme sonra başlayan menü kaydının bildirimini silmez
   await expect(page.getByRole('status').filter({ hasText: 'Menü kaydedildi.' })).toBeVisible();
 });
 
+test('belge türü değişse de bekleyen menü kaydının hatası görünür', async ({ page }) => {
+  await slowWrites(page);
+  await openDoctype(page);
+  // "Ana sayfa" kaydı bu senaryoda geç gelir ve hata verir.
+  const failing = page.waitForResponse(
+    (item) => item.url().endsWith('.customization.set_workspace_layout') && item.status() === 417,
+  );
+  await page
+    .getByRole('list', { name: 'Çalışma alanları' })
+    .getByRole('listitem')
+    .filter({ hasText: 'Ana sayfa' })
+    .getByRole('button', { name: 'Düzenle' })
+    .click();
+  const form = page.getByRole('region', { name: 'Ana sayfa' });
+  await form.getByRole('checkbox', { name: 'Menüde gizle' }).check();
+  await form.getByRole('button', { name: 'Menüyü kaydet' }).click();
+  await chooseByKeyboard(page, 'Belge türü', 'İkinci Kayıt');
+  // İkinci türün alan listesi bu senaryoda yüklenmez. Bu uyarı tek başına görünür.
+  await expect(page.getByRole('alert')).toHaveCount(1);
+  await failing;
+  // Menü kaydının hatası ikinci uyarı olarak görünür.
+  await expect(page.getByRole('alert')).toHaveCount(2);
+});
+
 test('yetkisi olmayan kullanıcı sayfayı açamaz (kabul ölçütü 5)', async ({ page }) => {
   await page.addInitScript(([key, value]) => sessionStorage.setItem(key, value), [
     MOCK_SCENARIO_KEY,
