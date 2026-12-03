@@ -8,6 +8,8 @@ import { expect, test } from '../../../tests/setup/playwright-fixtures';
  * The worker serves the form defaults, the leave types and creation (`src/mocks/handlers.ts`).
  */
 const FORM_PATH = '/hr/new';
+// One long word with no space. The same name is in `src/mocks/fixtures.ts`.
+const LONG_TYPE = 'Örnekuzunveboşluksuzyazılmışizintürüadıdır';
 
 // The select popup has opening motion. Reduced motion keeps the key and tap sequences stable.
 test.use({ reducedMotion: 'reduce' });
@@ -155,6 +157,34 @@ test('form fare ya da dokunmayla doldurulur ve gönderilir', async ({ page }) =>
   });
   await expect(row.getByText('Örnek Kişi', { exact: true })).toBeVisible();
   await expect(row.getByRole('cell', { name: 'Örnek Yıllık İzin', exact: true })).toBeVisible();
+});
+
+test('boşluksuz uzun tür adı etiketi sarar ve sayfayı yana taşırmaz', async ({ page }) => {
+  // The mock server lists a type whose name is one long word (`src/mocks/scenarios.ts`).
+  await page.addInitScript(() =>
+    sessionStorage.setItem('atonota.mock-senaryo', 'izin-uzun-tur-adi'),
+  );
+  await page.goto(FORM_PATH);
+  await expect(page.getByText('Personel kaydından geldi.')).toBeVisible();
+  await press(page, typeBox(page).locator('.ant-select-selector'));
+  await expect(popup(page)).toBeVisible();
+  await press(page, popup(page).locator('.ant-select-item-option', { hasText: LONG_TYPE }));
+  await expect(popup(page)).toBeHidden();
+  const balance = page.getByLabel(`Kalan ${LONG_TYPE.toLocaleLowerCase('tr')}`, { exact: true });
+  await expect(balance).toHaveValue('5 gün');
+  const widths = await balance.evaluate((input) => {
+    const label = (input as HTMLInputElement).labels?.[0];
+    const field = label?.closest('.leave-field');
+    return {
+      page: document.documentElement.scrollWidth,
+      viewport: document.documentElement.clientWidth,
+      label: label?.scrollWidth ?? Number.NaN,
+      field: field?.clientWidth ?? 0,
+    };
+  });
+  expect(widths.label).toBeLessThanOrEqual(widths.field);
+  expect(widths.page).toBeLessThanOrEqual(widths.viewport);
+  expect((await new AxeBuilder({ page }).include('.module-page').analyze()).violations).toEqual([]);
 });
 
 test('formda menü bağlantıları etkin sayfa olarak işaretlenmez', async ({ page }) => {
