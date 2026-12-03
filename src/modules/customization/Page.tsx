@@ -315,7 +315,11 @@ function DoctypeFields({
     if (!focusAfterLoad.pending()) focus.restore(addButton);
   };
   const saved = (text: keyof CustomizationCopy, owner: Panel | undefined, notify: Notify) => {
-    if (!active.current) return;
+    // Görünüm kalktıysa yalnız liste yenilenir. Bildirim ve odak eski görünümde kalmaz.
+    if (!active.current) {
+      changed();
+      return;
+    }
     // Başka bir form açıldıysa eski formun yanıtı bildirim yazmaz.
     const current = openPanel.current;
     if (current === undefined || current === owner) notify({ kind: 'done', text });
@@ -330,7 +334,11 @@ function DoctypeFields({
         { doctype, fieldname: row.fieldname, property: 'hidden', value: !row.hidden },
         {},
       );
-      if (!active.current) return;
+      // Görünüm kalktıysa yalnız liste yenilenir. Bildirim ve odak eski görünümde kalmaz.
+      if (!active.current) {
+        changed();
+        return;
+      }
       notify({ kind: 'done', text: row.hidden ? 'shownDone' : 'hiddenDone' });
       // Bu arada form açılmadıysa odak aynı alanın düğmesine döner.
       if (openPanel.current === undefined) focusAfterLoad.request(`toggle:${row.fieldname}`);
