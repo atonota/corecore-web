@@ -1099,6 +1099,25 @@ describe('gömülü metin kapısı', () => {
     ]);
   });
 
+  it('başka bir sabit üzerinden verilen form verisi işlevini çözer', () => {
+    const hits = findEmbeddedText(
+      [
+        "const convert = v => ({ title: 'internal' }); const normalize = convert;",
+        'const a = <Form.Item normalize={normalize} />;',
+        "const open = v => ({ title: 'Açık' }); const alias = open; show(open);",
+        'const b = <Form.Item normalize={alias} />;',
+        "const leaked = v => ({ title: 'Sızan' }); const second = leaked; show(second);",
+        'const c = <Form.Item normalize={second} />;',
+        'const loopA = loopB; const loopB = loopA; const d = <Form.Item normalize={loopA} />;',
+      ].join('\n'),
+      'src/x/A.tsx',
+    );
+    expect(hits.map((h: { line: number; text: string }) => [h.line, h.text])).toEqual([
+      [3, 'Açık'],
+      [5, 'Sızan'],
+    ]);
+  });
+
   it('başka yerde de kullanılan işlevi form verisi işlevi saymaz', () => {
     const hits = findEmbeddedText(
       [
