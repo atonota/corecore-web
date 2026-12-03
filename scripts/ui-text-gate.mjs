@@ -654,15 +654,15 @@ function isValueProperty(prop) {
  */
 function propsData(expr, ctx, seen) {
   const inner = unwrap(expr);
-  const known = inner && (ts.isObjectLiteralExpression(inner) || ts.isIdentifier(inner));
-  return known ? dataNodes(inner, ctx, true, seen).filter((node) => node !== inner) : [];
+  return inner ? dataNodes(inner, ctx, true, seen).filter((node) => node !== inner) : [];
 }
 
 /**
  * Forma dönen ifadenin veri sayılan düğümleri. `ctx` geri çağrıyı taşır: `{ fn, props }`.
  * `getValueProps` alt bileşene özellik döndürür ve `ctx.props` doğrudur. Bu özelliklerden yalnız
  * `value` veridir. `placeholder` ve `title` gibi öteki alanlar ekranda görünür ve taranır.
- * `valueOnly` doğruysa ifade özellik nesnesidir. Dönen ad yerel bir değişkense değişkenin aldığı
+ * `valueOnly` doğruysa ifade özellik nesnesidir. Özellik nesnesi yalnız nesne yazımı ya da yerel
+ * değişkense çözülür. Öteki her ifade taranır. Dönen ad yerel bir değişkense değişkenin aldığı
  * değerler de aynı yolla çözülür. Veri nesnesinin içinde geçen yerel değişkenler de çözülür.
  */
 function dataNodes(expr, ctx, valueOnly, seen = new Set()) {
@@ -684,6 +684,8 @@ function dataNodes(expr, ctx, valueOnly, seen = new Set()) {
         ? dataNodes(prop.name, ctx, false, seen)
         : formValues(prop.initializer).flatMap((v) => dataNodes(v, ctx, false, seen));
     });
+  // Çözülemeyen özellik nesnesi veri sayılmaz. Örnek: `{ tr: { title: 'Ad' } }[v]` taranır.
+  if (valueOnly) return [];
   return [inner, ...nestedNames(inner).flatMap((name) => dataNodes(name, ctx, false, seen))];
 }
 
