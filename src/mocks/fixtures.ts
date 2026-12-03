@@ -294,14 +294,20 @@ export const sampleLeaveRequestContext = {
   },
 } as const;
 
-/** Balance of each leave type. The form asks again when the user picks a type. */
+/**
+ * Balance of each leave type. The keys are the leave types the form lists.
+ * The form asks again when the user picks a type.
+ */
 export const sampleLeaveBalances: Readonly<Record<string, number>> = {
   'Örnek Mazeret İzni': 3,
   'Örnek Yıllık İzin': 14,
 };
 
-/** Leave types the form lists. */
-export const sampleLeaveTypes: readonly string[] = ['Örnek Mazeret İzni', 'Örnek Yıllık İzin'];
+/**
+ * A leave type name with one long word and no space, for the "izin-uzun-tur-adi" scenario.
+ * An administrator types the name freely. The form must wrap the name at 320 CSS px (AJA-4833).
+ */
+export const SAMPLE_LONG_LEAVE_TYPE = 'Örnekuzunveboşluksuzyazılmışizintürüadıdır';
 
 /**
  * The second open application of the "ana-sayfa-iki-bekleyen" scenario.
