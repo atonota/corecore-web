@@ -651,13 +651,13 @@ function localValues(id, ctx, asProps) {
 }
 
 /**
- * Veri değerinin içinde doğrudan değer olarak geçen adlar. Nesne alanı, kısa yazılan alan, dizi öğesi
- * ve yayma işleci gezilir. `shown.id` gibi alan erişimi ve çağrı argümanı sayılmaz.
+ * Veri değerinin içinde doğrudan değer olarak geçen adlar ve atamalar. Nesne alanı, kısa yazılan alan,
+ * dizi öğesi ve yayma işleci gezilir. `shown.id` gibi alan erişimi ve çağrı argümanı sayılmaz.
  * Örnek: `{ inner, list: [inner], more: { ...inner } }` içinde üç `inner` adı döner.
  */
 function nestedNames(expr) {
   return formValues(expr).flatMap((value) => {
-    if (ts.isIdentifier(value)) return [value];
+    if (ts.isIdentifier(value) || isAssignment(value)) return [value];
     if (ts.isArrayLiteralExpression(value))
       return value.elements.flatMap((el) =>
         nestedNames(ts.isSpreadElement(el) ? el.expression : el),
@@ -728,6 +728,36 @@ function dataNodes(expr, ctx, valueOnly, seen = new Set()) {
 }
 
 /**
+ * Düğüm veri bağlamını alt düğümlerine taşır mı? Yalnız değeri olduğu gibi taşıyan düğümler taşır:
+ * nesne, dizi, alan, yayma, parantez, koşul ve mantık işleci. Öteki her düğümde bağlam biter ve
+ * içerik taranır. Örnek: `{ value: (last = { title: 'Ad' }) }` ve `{ node: <Select options={...} /> }`.
+ */
+function keepsData(node) {
+  if (ts.isBinaryExpression(node)) {
+    const op = node.operatorToken.kind;
+    return (
+      op === ts.SyntaxKind.AmpersandAmpersandToken ||
+      op === ts.SyntaxKind.BarBarToken ||
+      op === ts.SyntaxKind.QuestionQuestionToken ||
+      op === ts.SyntaxKind.CommaToken
+    );
+  }
+  return (
+    ts.isObjectLiteralExpression(node) ||
+    ts.isArrayLiteralExpression(node) ||
+    ts.isPropertyAssignment(node) ||
+    ts.isShorthandPropertyAssignment(node) ||
+    ts.isSpreadAssignment(node) ||
+    ts.isSpreadElement(node) ||
+    ts.isParenthesizedExpression(node) ||
+    ts.isAsExpression(node) ||
+    ts.isSatisfiesExpression(node) ||
+    ts.isNonNullExpression(node) ||
+    ts.isConditionalExpression(node)
+  );
+}
+
+/**
  * Bir dosyanın gömülü metinleri. Dönüş: `{ file, line, text }` listesi.
  * Hatalı ya da gereksiz izin yorumu `{ file, line, text, kind: 'comment' }` olarak döner.
  */
@@ -758,6 +788,7 @@ export function findEmbeddedText(source, file) {
     const inDataValue = inData;
     if (ts.isFunctionLike(node) || isCall(node)) inData = false;
     else if (dataValues.has(node)) inData = true;
+    else if (inData && !keepsData(node)) inData = false;
     // Form verisinin içindeki işlev de veri döndürür. Örnek: `({ title() { return 'x'; } })`.
     // İşlevin gövdesi yine taranır. Örnek: `notify({ title: 'Ad' })` yakalanır.
     if (inDataValue && ts.isFunctionLike(node) && node.body) {
