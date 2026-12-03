@@ -72,7 +72,7 @@ export function buildAntdTheme(mode: ThemeMode, options: BuildThemeOptions = {})
     controlHeight: button.md.height,
     controlHeightSM: button.sm.height,
     controlHeightLG: button.lg.height,
-    // Köşeler radius.md basamaklarından gelir (Karar 45).
+    // Corners come from the radius.md steps (Karar 45).
     ...radiusGlobalTokens,
     boxShadowSecondary: shadow.dropdown,
     lineWidth: border.width,

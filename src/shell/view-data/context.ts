@@ -123,8 +123,8 @@ export interface ShellCreditData {
 }
 
 /**
- * Sunucudan gelen yardım (G-138). Alanlar sözleşmedeki adlarla aynıdır.
- * Bağlantı yoksa değer `null` olur. Panel güvensiz adresi ayrıca atar.
+ * Help from the server (G-138). Field names match the names in the contract.
+ * Without a link the value is `null`. The panel also drops unsafe addresses.
  */
 export interface ShellHelpAnswer {
   title: string | null;
@@ -134,14 +134,14 @@ export interface ShellHelpAnswer {
   support_url: string | null;
 }
 
-/** Yardım panelinin sunucu bağlantısı. Yoksa panel yalnız alan açıklamasını gösterir. */
+/** Server connection of the help panel. Without it the panel shows only the field description. */
 export interface ShellHelpData {
-  /** Alan yardımını okur. Alan okunamıyorsa ya da yardım yoksa `null` döner. */
+  /** Reads field help. Returns `null` if the field cannot be read or has no help. */
   loadField: (
     query: { doctype: string; fieldname: string },
     signal: AbortSignal,
   ) => Promise<ShellHelpAnswer | null>;
-  /** Bileşen yardımını okur. Bileşen için yardım yoksa `null` döner. */
+  /** Reads component help. Returns `null` if the component has no help. */
   loadComponent: (componentId: string, signal: AbortSignal) => Promise<ShellHelpAnswer | null>;
 }
 
@@ -165,7 +165,7 @@ export interface ShellViewData {
    * If absent, the shell does not draw the sign-out button (test pages).
    */
   signOut?: () => Promise<void>;
-  /** Seçilen dili kullanıcı profiline yazar. Sunucu reddederse hata verir. */
+  /** Writes the chosen language to the user profile. Throws if the server rejects it. */
   saveLanguage?: SaveLanguage;
   /** Codes of enabled Language records on the signed-in site. */
   languageCodes?: readonly string[];
@@ -177,7 +177,7 @@ export interface ShellViewData {
    * If neither exists, the home page states that the connection is not set up.
    */
   home?: ShellHomeData;
-  /** Yardım içeriği (G-138). Yoksa panel bağlantı çizmez. */
+  /** Help content (G-138). Without it the panel draws no links. */
   help?: ShellHelpData;
 }
 

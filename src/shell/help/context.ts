@@ -1,47 +1,47 @@
 import { createContext, useContext } from 'react';
 
-/** Yardım panelinin konusu. Sayfa ya da tek bir alan olabilir. */
+/** Topic of the help panel. It can be a page or a single field. */
 export type HelpTarget =
   | { kind: 'page' }
   | {
       kind: 'field';
-      /** Ekranda görünen alan adı. Ekran okuyucu işareti bu adla duyurur. */
+      /** Field name shown on screen. Screen readers announce the marker with this name. */
       label: string;
       fieldname: string;
-      /** Frappe alan açıklaması. Sunucu yardımı yoksa panel bunu gösterir. */
+      /** Frappe field description. The panel shows it when there is no server help. */
       description?: string | null | undefined;
-      /** Alanın belge türü. Varsa panel sunucudan alan yardımını okur (G-138). */
+      /** Doctype of the field. If present, the panel reads the field help from the server (G-138). */
       doctype?: string | undefined;
     }
   | {
       kind: 'component';
-      /** Ekranda görünen bileşen adı. Ekran okuyucu işareti bu adla duyurur. */
+      /** Component name shown on screen. Screen readers announce the marker with this name. */
       label: string;
-      /** Yardım kaydındaki bileşen kimliği. Örnek: `record-form`. */
+      /** Component ID in the help record. Example: `record-form`. */
       componentId: string;
     };
 
 export interface HelpApi {
-  /** Kendi kendine destek modu açık mı? */
+  /** Is self-service support mode on? */
   selfHelp: boolean;
-  /** Paneli açar. `trigger` paneli açan öğedir; panel kapanınca odak ona döner. */
+  /** Opens the panel. `trigger` is the element that opened it; focus returns to it when the panel closes. */
   open: (target: HelpTarget, trigger: HTMLElement | null) => void;
 }
 
 export const HelpContext = createContext<HelpApi | null>(null);
 
 /**
- * Alan işaretlerinin belge türü. Kayıt görünümü bunu verir.
- * Alan işareti bu değerle sunucudan alan yardımını ister.
+ * Doctype for the field markers. The record view provides it.
+ * A field marker uses this value to request the field help from the server.
  */
 export const HelpDoctype = createContext<string | undefined>(undefined);
 
 export const useHelpDoctype = () => useContext(HelpDoctype);
 
-/** Kabuk dışında (örneğin bileşen deneme sayfası) bağlam yoktur ve işaret çizilmez. */
+/** Outside the shell (for example a component demo page) there is no context and no marker is drawn. */
 export const useHelp = () => useContext(HelpContext);
 
-/** Destek modu tercihinin tarayıcıdaki anahtarı. */
+/** Browser storage key of the support mode preference. */
 export const SELF_HELP_KEY = 'atonota.shell.selfHelp';
 
 export function readSelfHelp(): boolean {
@@ -56,6 +56,6 @@ export function writeSelfHelp(on: boolean) {
   try {
     window.localStorage.setItem(SELF_HELP_KEY, on ? 'on' : 'off');
   } catch {
-    // Tarayıcı saklamaya izin vermiyor. Tercih yalnız bu oturumda kalır.
+    // The browser does not allow storage. The preference lasts only for this session.
   }
 }
