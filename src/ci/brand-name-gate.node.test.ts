@@ -1,16 +1,17 @@
 // @vitest-environment node
-// Eski ürün adı kapısının testi (AJA-4460).
+// Test for the old product name gate (AJA-4460).
 //
-// Uygulamanın yeni adı "corecore" oldu. Kimlik ürününün yeni adı "idp pass" oldu.
-// Üç dosya eski adı ürün adı olarak yazmamalı: AGENTS.md, README.md ve package.json açıklaması.
-// Kod ve yol adları aynen kalır. Örneğin `atonota-web` paket adı kalır.
+// The app's new name is "corecore". The identity product's new name is "idp pass".
+// Three places must not use the old name as the product name:
+// AGENTS.md, README.md and the package.json description.
+// Code and path names stay as they are. For example, the `atonota-web` package name stays.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { checkFiles, findOldNames } from '../../scripts/brand-name-gate.mjs';
 
 const ROOT = join(import.meta.dirname, '..', '..');
-// Kalıplar parçalı yazıldı. Böylece bu dosya kapının kendi aramasına benzemez.
+// The patterns are written in pieces, so this file does not match the gate's own search.
 const OLD = ['Ato', 'nota'].join('');
 const OLD_LOGIN = `${OLD.slice(0, 6)}A Login`;
 const OLD_DOMAIN = `${OLD.toLowerCase()}.net`;

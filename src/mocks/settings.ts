@@ -1,6 +1,6 @@
-// Ayar sayfalarının sahte sunucusu (G-97 parça 1, AJA-2491).
-// Üç tek kayıtlı tür vardır: genel ayarlar, marka ve İK ayarları.
-// Tür okunamıyorsa şema ve kayıt ucu 403 verir. Gerçek sunucu da öyle davranır.
+// Mock server for the settings pages (G-97 part 1, AJA-2491).
+// There are three single doctypes: general settings, branding and HR settings.
+// If the doctype cannot be read, the schema and record endpoints return 403, as on the real server.
 import { http, type JsonBodyType } from 'msw';
 
 import type { components as ShellComponents } from '@/api/generated/platform_core-shell';
@@ -54,7 +54,7 @@ function meta(name: string, module: string, fields: DocField[]): Meta {
   } as Meta;
 }
 
-/** Güvenli genel ayarlar. System Settings türünün yalnız bu alanları kiracıya açıktır. */
+/** Safe general settings. Only these System Settings fields are open to the tenant. */
 export const tenantSettingsMeta = meta(TENANT_SETTINGS_DOCTYPE, 'Platform Core', [
   field('regional_section', 'Section Break', 'Dil ve bölge', 'section'),
   field('language', 'Select', 'Dil', 'select', {
@@ -100,7 +100,7 @@ export const tenantSettingsMeta = meta(TENANT_SETTINGS_DOCTYPE, 'Platform Core',
   field('email_account', 'Data', 'Giden e-posta hesabı', 'input', { read_only: true }),
 ]);
 
-/** Kiracı markası: logo ve renk tokenları. */
+/** Tenant branding: logo and colour tokens. */
 export const tenantBrandingMeta = meta(TENANT_BRANDING_DOCTYPE, 'Platform Core', [
   field('logo_section', 'Section Break', 'Logo', 'section'),
   field('logo', 'Attach Image', 'Logo', 'attach-image'),
@@ -109,7 +109,7 @@ export const tenantBrandingMeta = meta(TENANT_BRANDING_DOCTYPE, 'Platform Core',
   field('accent_color', 'Color', 'Vurgu rengi', 'color'),
 ]);
 
-/** Uygulama ayar türü örneği. */
+/** Example app settings doctype. */
 export const hrSettingsMeta = meta(HR_SETTINGS_DOCTYPE, 'HR', [
   field('leave_section', 'Section Break', 'İzin', 'section'),
   field('leave_approval_notification', 'Check', 'İzin onayında bildirim gönder', 'check'),
@@ -155,7 +155,7 @@ export function resetSettingsState(): void {
 }
 resetSettingsState();
 
-/** Salt okunur alanlar kayıtta değişmez. Örnek: e-posta alan adı. */
+/** Read-only fields do not change on save. Example: the email domain. */
 function writable(doctype: string): Set<string> {
   const fields = METAS.get(doctype)?.schema.fields ?? [];
   return new Set(fields.filter((f) => !f.read_only).map((f) => f.fieldname));

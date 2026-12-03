@@ -74,7 +74,7 @@ const RecordRoute = lazy(() => import('./RecordRoute'));
  * Wires the shell's list and record routes to the shared API client. The shell does not create its own client.
  * The record route uses the same client: site root, CSRF store and session expiry handling are shared.
  */
-/** Sunucu yardımından panelin kullandığı alanları alır. */
+/** Takes the fields the panel uses from the server help. */
 function toHelpAnswer(reply: ShellHelpAnswer): ShellHelpAnswer {
   return {
     title: reply.title,
@@ -159,8 +159,8 @@ export function createShellViewData(
       },
     },
     record: { Component: Record },
-    // Yardım içeriği (G-138). `none` yardım yok, `unavailable` alan okunamaz demektir.
-    // İki durumda da panel alan açıklamasına düşer ve bağlantı çizmez.
+    // Help content (G-138). `none` means no help, `unavailable` means it could not be read.
+    // In both cases the panel falls back to the field description and draws no links.
     help: {
       async loadField(query, signal) {
         const reply = await api.getFieldHelp(query, { signal });
@@ -196,11 +196,11 @@ export async function loadShellAccount(
 }
 
 /**
- * Seçilen dili oturumdaki kullanıcının profiline yazar (AJA-1772).
- * Kayıtta sitenin bildirdiği `languages[].code` değeri kullanılır (AJA-5773).
- * İstek hedef durumdur: aynı dili iki kez göndermek aynı profili verir.
- * Frappe'nin standart kayıt ucu kullanılır. Yetkiyi sunucu denetler.
- * Sunucu reddederse ortak hata fırlatılır. Ekran eski dilde kalır.
+ * Writes the chosen language to the signed-in user's profile (AJA-1772).
+ * The save uses the `languages[].code` value the site reports (AJA-5773).
+ * The request is a target state: sending the same language twice gives the same profile.
+ * Frappe's standard save endpoint is used. The server checks permission.
+ * If the server refuses, the shared error is thrown. The screen stays in the old language.
  */
 export async function saveUserLanguage(
   api: Pick<ApiClient, 'requestDocument'>,
@@ -217,7 +217,7 @@ export async function saveUserLanguage(
   if (!response.ok) throw response.error;
 }
 
-/** Açılış verisindeki kullanıcı dili, saat dilimi, para birimi, bölge ve ölçü sistemi. */
+/** The user's language, time zone, currency, region and measurement system from the boot data. */
 export interface UserLocale {
   /** Raw language. The language context resolves it. */
   language: string;
