@@ -838,6 +838,58 @@ describe('gömülü metin kapısı', () => {
     ]);
   });
 
+  it('dönen adı return satırının kapsamındaki tanıma bağlar', () => {
+    const hits = findEmbeddedText(
+      [
+        "const a = <Form.Item normalize={v => { if (v) { const res = { title: 'Kaydedildi' }; notify(res); } const res = { value: v, label: 'dis' }; return res; }} />;",
+        "const b = <Form.Item normalize={v => { const res = { title: 'Dış' }; notify(res); if (v) { const res = { label: 'internal' }; return res; } return v; }} />;",
+        "const c = <Form.Item normalize={v => { const res = { label: 'internal' }; items.forEach(res => notify(res)); return res; }} />;",
+        "const d = <Form.Item normalize={v => { for (const res of list) notify({ title: 'Döngü' }); const res = { label: 'internal' }; return res; }} />;",
+      ].join('\n'),
+      'src/x/A.tsx',
+    );
+    expect(hits.map((h: { line: number; text: string }) => [h.line, h.text])).toEqual([
+      [1, 'Kaydedildi'],
+      [2, 'Dış'],
+      [4, 'Döngü'],
+    ]);
+  });
+
+  it('çağrıya ya da JSX içine verilen yerel değişkeni veri saymaz', () => {
+    const hits = findEmbeddedText(
+      [
+        "const a = <Form.Item normalize={v => { const res = { title: 'Kaydedildi' }; notify(res); return res; }} />;",
+        "const b = <Form.Item normalize={v => { const res = { title: 'Sarılı' }; notify({ data: res }); return res; }} />;",
+        "const c = <Form.Item normalize={v => { const res = { title: 'İçeride' }; const run = () => notify(res); run(); return res; }} />;",
+      ].join('\n'),
+      'src/x/A.tsx',
+    );
+    expect(hits.map((h: { line: number; text: string }) => [h.line, h.text])).toEqual([
+      [1, 'Kaydedildi'],
+      [2, 'Sarılı'],
+      [3, 'İçeride'],
+    ]);
+  });
+
+  it('kısa yazılan value alanını ve iç içe yerel değişkeni veri sayar', () => {
+    const hits = findEmbeddedText(
+      [
+        "const a = <Form.Item getValueProps={v => { const value = { label: 'internal' }; return { value }; }} />;",
+        "const b = <Form.Item getValueProps={v => { const value = { label: 'internal' }; return { value, title: 'Görünür' }; }} />;",
+        "const c = <Form.Item getValueProps={v => { const title = { label: 'Özellik' }; return { value: v, title }; }} />;",
+        "const d = <Form.Item normalize={v => { const inner = { label: 'internal' }; return { inner, list: [inner], more: { ...inner } }; }} />;",
+        "const e = <Form.Item normalize={v => { let res; if (v) res = { label: 'a' }; else res = { label: 'b' }; return res; }} />;",
+        "const f = <Form.Item normalize={v => { const shown = { title: 'Uyarı' }; return { id: shown.id }; }} />;",
+      ].join('\n'),
+      'src/x/A.tsx',
+    );
+    expect(hits.map((h: { line: number; text: string }) => [h.line, h.text])).toEqual([
+      [2, 'Görünür'],
+      [3, 'Özellik'],
+      [6, 'Uyarı'],
+    ]);
+  });
+
   it('olay geri çağrısının içindeki ekran metnini yine yakalar', () => {
     const hits = findEmbeddedText(
       "export const B = () => <Button onClick={() => notify({ title: 'Kaydedildi' })} />;",
