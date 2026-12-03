@@ -6,9 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppShell } from '../layout/AppShell';
 
 /**
- * PR #40 incelemesi, bulgu 2 (AJA-2668): panel parçası inmezse kabuk çökmez.
- * Panel modülü burada sahtedir. `fail` açıkken modül okununca hata verir.
- * Bu, tarayıcıda parça dosyasının inmemesiyle aynı sonucu doğurur: `import()` reddedilir.
+ * PR #40 review, finding 2 (AJA-2668): if the panel chunk fails, the shell does not crash.
+ * The panel module is mocked here. With `fail` on, reading the module throws.
+ * This has the same result as the chunk file failing in the browser: `import()` rejects.
  */
 const chunk = vi.hoisted(() => ({ fail: true }));
 
@@ -39,7 +39,7 @@ beforeEach(() => {
       disconnect = vi.fn();
     },
   );
-  // React, yakalanan hatayı konsola da yazar. Test çıktısı temiz kalsın diye susturulur.
+  // React also logs the caught error to the console. It is silenced to keep the test output clean.
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   window.matchMedia = (query: string) =>
     ({
@@ -84,7 +84,7 @@ describe('bulgu 2: panel parçası inmezse', () => {
     expect(screen.getByLabelText('Başlık')).toHaveValue('Taslak');
     expect(tab()).toHaveAttribute('aria-expanded', 'false');
     expect(tab()).toHaveFocus();
-    // Kulakçığın `aria-controls` başvurusu yine var olan öğeyi gösterir.
+    // The tab's `aria-controls` reference still points to an existing element.
     expect(document.getElementById('shell-help')).toHaveAttribute('hidden');
   });
 
