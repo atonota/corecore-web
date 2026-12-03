@@ -1,8 +1,9 @@
 /**
- * Kaynak katalog: İngiliz İngilizcesi (Karar 44, AJA-1407).
- * Anahtar İngilizce ve ASCII yazılır. Biçim: `<alan>.<parça>.<ad>`.
- * Eylem ve durum ayrı anahtardır. Örnek: `x.action.open` düğme, `x.status.open` durum.
- * Yeni metin önce buraya, sonra öteki kataloglara eklenir.
+ * Source catalogue: British English (Decision 44, AJA-1407).
+ * Keys are written in English and ASCII. Format: `<area>.<part>.<name>`.
+ * An action and a status are separate keys.
+ * Example: `x.action.open` button, `x.status.open` status.
+ * New text is added here first, then to the other catalogues.
  */
 export const enGB = {
   'aiStudio.notConnected.body':

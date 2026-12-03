@@ -1,26 +1,36 @@
 import { createContext, useContext, useMemo } from 'react';
 
 import { createFormatter, type Formatter, type SiteFormatting } from './format';
-import { FALLBACK_LANGUAGE, type AppLanguage } from './language';
+import { FALLBACK_LOCALE, catalogLanguage, type AppLanguage, type LocaleTag } from './language';
 import { localeBundle, type LocaleBundle } from './locale-map';
 
 export interface LanguageState {
+  /** Full locale tag. Example: `de-DE`. Formats and Ant Design use it. */
+  locale: LocaleTag;
+  /** Text catalogue language of the locale. */
   language: AppLanguage;
-  /** Açılış verisindeki ham dili alır. Boş dil yedek dile düşer. */
-  setLanguage: (raw: string | null | undefined) => void;
-  /** Açılış verisindeki saat dilimi, para birimi, bölge ve ölçü sistemi (IC-13, AJA-1732). */
+  /**
+   * Takes the raw profile language from the boot data and, if known, the tenant setting.
+   * The order is: profile, tenant, fallback `en-GB`. The browser language is not used.
+   */
+  setLanguage: (raw: string | null | undefined, tenant?: string | null | undefined) => void;
+  /** Applies the language the user chose. The caller saves the choice to the profile first. */
+  applyLocale: (locale: LocaleTag) => void;
+  /** Time zone, currency, region and measurement system from the boot data (IC-13, AJA-1732). */
   formatting: SiteFormatting;
-  /** Açılış verisi gelince saat dilimini ve para birimini kaydeder. */
+  /** Stores the time zone and currency when the boot data arrives. */
   setFormatting: (formatting: SiteFormatting) => void;
 }
 
 /**
- * Sağlayıcı yoksa yedek dil geçerlidir. Örnek: bileşen tek başına sınanır.
- * Bu durumda dil değiştirilemez.
+ * Without a provider the fallback language applies. Example: a component is tested on its own.
+ * In this case the language cannot be changed.
  */
 export const LanguageContext = createContext<LanguageState>({
-  language: FALLBACK_LANGUAGE,
+  locale: FALLBACK_LOCALE,
+  language: catalogLanguage(FALLBACK_LOCALE),
   setLanguage: () => undefined,
+  applyLocale: () => undefined,
   formatting: {},
   setFormatting: () => undefined,
 });
@@ -29,27 +39,37 @@ function useLanguageState(): LanguageState {
   return useContext(LanguageContext);
 }
 
-/** Arayüzün geçerli dili. */
+/** The current full locale tag. Example: `de-DE`. */
+export function useLocale(): LocaleTag {
+  return useLanguageState().locale;
+}
+
+/** The function that applies the language the user chose. */
+export function useApplyLocale(): LanguageState['applyLocale'] {
+  return useLanguageState().applyLocale;
+}
+
+/** The UI's current language. */
 export function useLanguage(): AppLanguage {
   return useLanguageState().language;
 }
 
-/** Açılış verisi gelince dili değiştiren işlev. */
+/** The function that changes the language when the boot data arrives. */
 export function useSetLanguage(): LanguageState['setLanguage'] {
   return useLanguageState().setLanguage;
 }
 
-/** Açılış verisi gelince saat dilimini ve para birimini kaydeden işlev. */
+/** The function that stores the time zone and currency when the boot data arrives. */
 export function useSetFormatting(): LanguageState['setFormatting'] {
   return useLanguageState().setFormatting;
 }
 
 /**
- * Geçerli dilin, saat diliminin ve para biriminin biçimleyicisi (IC-13).
- * Örnek: `useFormat().date('2026-11-27')`.
+ * The formatter for the current language, time zone and currency (IC-13).
+ * Example: `useFormat().date('2026-11-27')`.
  */
 export function useFormat(): Formatter {
-  const { language, formatting } = useLanguageState();
+  const { locale, language, formatting } = useLanguageState();
   const {
     time_zone: timeZone,
     currency,
@@ -57,12 +77,12 @@ export function useFormat(): Formatter {
     measurement_system: measurementSystem,
   } = formatting;
   return useMemo(
-    () => createFormatter({ language, timeZone, currency, region, measurementSystem }),
-    [language, timeZone, currency, region, measurementSystem],
+    () => createFormatter({ language, locale, timeZone, currency, region, measurementSystem }),
+    [language, locale, timeZone, currency, region, measurementSystem],
   );
 }
 
-/** Geçerli dilin antd, Ant Design X ve Day.js nesneleri. */
+/** The antd, Ant Design X and Day.js objects of the current language. */
 export function useLocaleBundle(): LocaleBundle {
-  return localeBundle(useLanguage());
+  return localeBundle(useLocale());
 }

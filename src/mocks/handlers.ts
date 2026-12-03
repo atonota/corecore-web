@@ -98,6 +98,20 @@ export const MOCK_START_LINK_KEY = 'atonota.mock-start-link';
  */
 export type LogoutOutcome = 'ok' | 'failure' | 'foreign_url';
 
+/**
+ * Session storage key for the sample user's saved language.
+ * Browser tests may set it before the page opens.
+ */
+export const MOCK_LANGUAGE_KEY = 'atonota.mock-dil';
+
+function storedUserLanguage(): string {
+  try {
+    return globalThis.sessionStorage?.getItem(MOCK_LANGUAGE_KEY) ?? sampleBootstrap.user.language;
+  } catch {
+    return sampleBootstrap.user.language;
+  }
+}
+
 export const mockState: {
   signedIn: boolean;
   proposals: Map<string, ReturnType<typeof sampleProposal>>;
@@ -142,7 +156,16 @@ export const mockState: {
   readableDocTypes: Set<string>;
   /** Submitted new customer requests (G-169). */
   customerRequests: { name: string; customer_name: string; contact_email: string }[];
+  /**
+   * The sample user's profile language (AJA-1772). The boot data returns this language.
+   * The saved choice is kept in session storage, so it survives a page reload like a real profile.
+   */
+  userLanguage: string;
+  /** If `true`, the profile save is refused (403 `PermissionError`). */
+  languageSaveRejected: boolean;
 } = {
+  userLanguage: storedUserLanguage(),
+  languageSaveRejected: false,
   roles: [...sampleBootstrap.user.roles],
   readableDocTypes: new Set(MENU_READABLE_DOCTYPES),
   customerRequests: [],
@@ -268,6 +291,8 @@ export function resetMockState(): void {
   mockState.roles = [...sampleBootstrap.user.roles];
   mockState.readableDocTypes = new Set(MENU_READABLE_DOCTYPES);
   mockState.customerRequests = [];
+  mockState.userLanguage = sampleBootstrap.user.language;
+  mockState.languageSaveRejected = false;
   resetAdminMockState();
   resetUserAdminState();
   resetSettingsState();
@@ -650,7 +675,7 @@ function guard(request: Request, { write }: { write: boolean }): Response | unde
   return undefined;
 }
 
-/** Sıradaki yardım isteği hata alacaksa sunucu hatasını döner ve sayacı azaltır. */
+/** If the next help request should fail, returns a server error and decrements the counter. */
 function helpFailure(): Response | undefined {
   if (mockState.helpFailures <= 0) return undefined;
   mockState.helpFailures -= 1;
@@ -752,7 +777,7 @@ export const handlers = [
   ...dataTransferHandlers(guard, message, apiError),
   // G-98 user management. Comes before the generic record endpoints.
   ...userAdminHandlers(guard, message, apiError, listRows),
-  // G-97 ayar sayfaları (`./settings.ts`). Genel şema ve kayıt uçlarından önce gelir.
+  // G-97 settings pages (`./settings.ts`). They precede the generic schema and record endpoints.
   ...settingsHandlers(
     guard,
     message,
@@ -904,8 +929,37 @@ export const handlers = [
   http.get('*/api/method/platform_core.api.shell.get_bootstrap', ({ request }) => {
     return (
       guard(request, { write: false }) ??
-      message({ ...sampleBootstrap, user: { ...sampleBootstrap.user, roles: mockState.roles } })
+      message({
+        ...sampleBootstrap,
+        user: { ...sampleBootstrap.user, roles: mockState.roles, language: mockState.userLanguage },
+      })
     );
+  }),
+
+  // Profile language save (AJA-1772). Only the signed-in user's `language` field is written.
+  // The request is a target state: if the same value arrives twice, the profile stays the same.
+  http.put('*/api/v2/document/User/:name', async ({ request, params }) => {
+    const denied = guard(request, { write: true });
+    if (denied) return denied;
+    if (params['name'] !== sampleBootstrap.user.name || mockState.languageSaveRejected) {
+      return HttpResponse.json({ errors: [{ type: 'PermissionError' }] }, { status: 403 });
+    }
+    const body = (await request.json().catch(() => null)) as { language?: unknown } | null;
+    if (
+      !body ||
+      typeof body.language !== 'string' ||
+      Object.keys(body).length !== 1 ||
+      !sampleBootstrap.languages.some(({ code }) => code === body.language)
+    ) {
+      return HttpResponse.json({ errors: [{ type: 'ValidationError' }] }, { status: 417 });
+    }
+    mockState.userLanguage = body.language;
+    try {
+      globalThis.sessionStorage?.setItem(MOCK_LANGUAGE_KEY, body.language);
+    } catch {
+      /* If there is no storage, the choice lasts until the page closes. */
+    }
+    return HttpResponse.json({ data: { name: params['name'], language: body.language } });
   }),
 
   http.get('*/api/method/platform_core.api.meta.get_doctype', ({ request }) => {

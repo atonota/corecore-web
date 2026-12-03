@@ -14,15 +14,18 @@ export type { MessageKey } from './en-GB';
 export type { MessageValues } from './format-message';
 
 /**
- * Kataloğun adı dilin `Intl` etiketidir. Etiket `locale-map.ts` dosyasında yazılır.
- * `en` dili İngiliz İngilizcesidir: katalog `en-GB` olur. `tr` dilinin kataloğu `tr-TR` olur.
+ * A catalogue's name is the language's `Intl` tag. The tag is written in `locale-map.ts`.
+ * The `en` language is British English, so its catalogue is `en-GB`. The `tr` catalogue is `tr-TR`.
  */
 const catalogOf = (language: AppLanguage) => localeBundle(language).intl;
 
-/** Kaynak katalog: yedek dilin kataloğu (`en-GB`). Çeviri eksikse bu katalogdaki metin görünür. */
+/**
+ * Source catalogue: the fallback language's catalogue (`en-GB`).
+ * Its text is shown when a translation is missing.
+ */
 export const SOURCE_CATALOG = catalogOf(FALLBACK_LANGUAGE);
 
-/** Ürün katalogları. Anahtar katalog adıdır. */
+/** Product catalogues. The key is the catalogue name. */
 export const CATALOGS: Readonly<Record<string, Catalog<MessageKey>>> = {
   [SOURCE_CATALOG]: enGB,
   [catalogOf('tr')]: tr,
@@ -55,15 +58,18 @@ const pseudo =
       })
     : null;
 
-/** Bir dilde iletiyi çevirir ve biçimler. Bileşen bunun yerine `useMessage()` kullanır. */
+export const hasPseudoLocale = pseudo !== null;
+
+/** Translates and formats a message in a language. Components use `useMessage()` instead. */
 export function translate(language: AppLanguage, key: MessageKey, values?: MessageValues): string {
   if (pseudo) return pseudo(key, values);
   return translator(catalogOf(language), key, values);
 }
 
 /**
- * Geçerli dilin çeviricisi. Örnek: `const m = useMessage(); m('genui.table.rowCount', { count })`.
- * Dil, dil bağlamından gelir (IC-12).
+ * The translator for the current language.
+ * Example: `const m = useMessage(); m('genui.table.rowCount', { count })`.
+ * The language comes from the language context (IC-12).
  */
 export function useMessage(): (key: MessageKey, values?: MessageValues) => string {
   const language = useLanguage();
