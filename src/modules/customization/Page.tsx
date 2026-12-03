@@ -186,6 +186,7 @@ function RenameForm({ field, save }: { field: FieldRow; save: (label: string) =>
   const [empty, setEmpty] = useState(false);
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (saving) return;
     const label = value.trim();
     if (!label) {
       setEmpty(true);
@@ -208,6 +209,8 @@ function RenameForm({ field, save }: { field: FieldRow; save: (label: string) =>
       <Input
         id={`${id}-label`}
         value={value}
+        // Kayıt sürerken ad değişmez. Sunucuya giden ad ekranda kalır.
+        readOnly={saving}
         maxLength={140}
         required
         aria-invalid={empty || undefined}
@@ -427,6 +430,7 @@ function WorkspaceForm({
   }
   function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (busy) return;
     const sequence = Number(order.trim().replace(',', '.'));
     if (!order.trim() || !Number.isFinite(sequence) || sequence < 0) {
       setInvalid(true);
@@ -436,7 +440,12 @@ function WorkspaceForm({
   }
   return (
     <form className="module-stack" onSubmit={submit} noValidate>
-      <Checkbox checked={hidden} onChange={(event) => setHidden(event.target.checked)}>
+      {/* Kayıt sürerken kutular değişmez. Sunucuya giden değer ekranda kalır. */}
+      <Checkbox
+        checked={hidden}
+        disabled={busy !== undefined}
+        onChange={(event) => setHidden(event.target.checked)}
+      >
         {c.hideInMenu}
       </Checkbox>
       <label htmlFor={`${id}-order`}>{c.order}</label>
@@ -444,6 +453,7 @@ function WorkspaceForm({
         id={`${id}-order`}
         inputMode="decimal"
         value={order}
+        readOnly={busy !== undefined}
         aria-invalid={invalid || undefined}
         aria-describedby={invalid ? `${id}-error` : undefined}
         status={invalid ? 'error' : ''}

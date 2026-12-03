@@ -148,7 +148,13 @@ function editable(name: string): EditableProperty {
 }
 
 function fieldState(message: unknown): FieldPropertyState {
-  if (!isRecord(message) || !Array.isArray(message['fields'])) invalid();
+  // Kilit bilgisi eksikse yanıt geçersizdir. Yoksa kilitli alan düzenlenebilir görünür.
+  if (
+    !isRecord(message) ||
+    !Array.isArray(message['fields']) ||
+    !Array.isArray(message['properties'])
+  )
+    invalid();
   const fields = new Map(
     rows(message['fields'])
       .filter((row) => text(row['fieldname']))
