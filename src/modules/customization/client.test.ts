@@ -136,6 +136,13 @@ describe('alan özellikleri sunucu uçlarından geçer (kabul ölçütü 1)', ()
       { fieldname: 'aciklama', property: 'label', value: 'Not', locked: false },
     ]);
   });
+  it('kilit bilgisi eksik yanıt geçersiz sayılır', async () => {
+    // `properties` eksikse istemci kilitli alanı düzenlenebilir sanabilir (ProPR bulgusu, PR 33).
+    const { api } = fakeApi(() => ({ doctype: 'Örnek Kayıt', fields: [] }));
+    await expect(
+      createCustomizationClient(api).listFieldProperties('Örnek Kayıt', {}),
+    ).rejects.toBeTruthy();
+  });
 });
 
 describe('kiracının eklediği alanlar', () => {

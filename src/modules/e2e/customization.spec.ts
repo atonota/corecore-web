@@ -445,6 +445,29 @@ test('belge türü değişse de bekleyen menü kaydının hatası görünür', a
   await expect(page.getByRole('alert')).toHaveCount(2);
 });
 
+test('kayıt sürerken ad ve menü kutuları değiştirilemez', async ({ page }) => {
+  await slowWrites(page);
+  await openDoctype(page);
+  await fieldRow(page, 'Açıklama').getByRole('button', { name: 'Yeniden adlandır' }).click();
+  const rename = page.getByRole('region', { name: 'Alanı yeniden adlandır' });
+  await rename.getByLabel(/^Yeni ad/).fill('Not');
+  await rename.getByRole('button', { name: 'Adı kaydet' }).click();
+  await expect(rename.getByLabel(/^Yeni ad/)).not.toBeEditable();
+  await expect(page.getByRole('status').filter({ hasText: 'Alanın adı değişti.' })).toBeVisible();
+
+  await page
+    .getByRole('list', { name: 'Çalışma alanları' })
+    .getByRole('listitem')
+    .filter({ hasText: 'İnsan kaynakları' })
+    .getByRole('button', { name: 'Düzenle' })
+    .click();
+  const menu = page.getByRole('region', { name: 'İnsan kaynakları' });
+  await menu.getByLabel('Sıra', { exact: true }).fill('5');
+  await menu.getByRole('button', { name: 'Menüyü kaydet' }).click();
+  await expect(menu.getByLabel('Sıra', { exact: true })).not.toBeEditable();
+  await expect(menu.getByRole('checkbox', { name: 'Menüde gizle' })).toBeDisabled();
+});
+
 test('yetkisi olmayan kullanıcı sayfayı açamaz (kabul ölçütü 5)', async ({ page }) => {
   await page.addInitScript(([key, value]) => sessionStorage.setItem(key, value), [
     MOCK_SCENARIO_KEY,
