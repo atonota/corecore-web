@@ -43,10 +43,10 @@ export function CommandBox({
   const search = useViewData()?.search;
   const [found, setFound] = useState<SearchState>({ kind: 'idle' });
   const running = useRef<AbortController | null>(null);
-  // An open request stops when the box closes or a new search starts.
-  useEffect(() => () => running.current?.abort(), []);
   // Hits of another mode are not kept.
   const searching = mode === 'search' && search !== undefined;
+  // An open request stops when the box closes, the mode changes or a new search starts.
+  useEffect(() => () => running.current?.abort(), [searching]);
   if (!searching && found.kind !== 'idle') setFound({ kind: 'idle' });
 
   const runSearch = (q: string) => {

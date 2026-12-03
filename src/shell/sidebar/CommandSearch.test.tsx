@@ -89,7 +89,7 @@ describe('Komut alanı global arama (G-93)', () => {
     let signal: AbortSignal | undefined;
     const search = vi.fn<ShellSearchData['search']>((_q, s) => {
       signal = s;
-      return new Promise(() => {});
+      return new Promise<never>(() => undefined);
     });
     const box = (mode: 'search' | 'ask') => (
       <ViewDataProvider value={{ search: { search } }}>
