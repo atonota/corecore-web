@@ -73,6 +73,13 @@ type Api = Pick<ApiClient, 'requestDocument' | 'listDocuments'>;
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
 const flag = (value: unknown) => value === 1 || value === true || value === '1';
+
+/** Kilit bilgisini katı okur. Değer eksik ya da tanınmazsa yanıt geçersizdir. */
+function lockFlag(value: unknown): boolean {
+  if (value === 1 || value === true || value === '1') return true;
+  if (value === 0 || value === false || value === '0') return false;
+  return invalid();
+}
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 const rows = (value: unknown) => (Array.isArray(value) ? value.filter(isRecord) : []);
@@ -160,14 +167,14 @@ function fieldState(message: unknown): FieldPropertyState {
       .filter((row) => text(row['fieldname']))
       .map((row) => [
         text(row['fieldname']),
-        { system: flag(row['system']), hiddenLocked: flag(row['hidden_locked']) },
+        { system: lockFlag(row['system']), hiddenLocked: lockFlag(row['hidden_locked']) },
       ]),
   );
   const properties: FieldPropertyRecord[] = rows(message['properties']).flatMap((row) => {
     const name = property(row['property']);
     const fieldname = text(row['fieldname']);
     return name && fieldname
-      ? [{ fieldname, property: name, value: text(row['value']), locked: flag(row['locked']) }]
+      ? [{ fieldname, property: name, value: text(row['value']), locked: lockFlag(row['locked']) }]
       : [];
   });
   return { fields, properties };
@@ -180,7 +187,7 @@ function workspaceRow(row: Record<string, unknown>): WorkspaceRow {
     title: text(row['title']) || text(row['name']),
     hidden: flag(row['hidden']),
     sequence: Number.isFinite(sequence) ? sequence : 0,
-    locked: flag(row['locked']),
+    locked: lockFlag(row['locked']),
   };
 }
 
