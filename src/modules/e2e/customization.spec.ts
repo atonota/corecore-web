@@ -499,6 +499,23 @@ test('kaydı süren menü yanıt gelene kadar yeniden açılamaz', async ({ page
   await expect(edit).toBeEnabled();
 });
 
+test('adı kaydedilen alan yanıt gelene kadar yeniden adlandırılamaz', async ({ page }) => {
+  await slowWrites(page);
+  await openDoctype(page);
+  const rename = fieldRow(page, 'Açıklama').getByRole('button', { name: 'Yeniden adlandır' });
+  await afterResponse(page, '.customization.set_field_property', async () => {
+    await rename.click();
+    const form = page.getByRole('region', { name: 'Alanı yeniden adlandır' });
+    await form.getByLabel(/^Yeni ad/).fill('Not');
+    await form.getByRole('button', { name: 'Adı kaydet' }).click();
+    await form.getByRole('button', { name: 'Formu kapat' }).click();
+    await expect(rename).toBeDisabled();
+  });
+  await expect(
+    fieldRow(page, 'Not').getByRole('button', { name: 'Yeniden adlandır' }),
+  ).toBeEnabled();
+});
+
 test('yetkisi olmayan kullanıcı sayfayı açamaz (kabul ölçütü 5)', async ({ page }) => {
   await page.addInitScript(([key, value]) => sessionStorage.setItem(key, value), [
     MOCK_SCENARIO_KEY,
