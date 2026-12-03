@@ -18,7 +18,7 @@ export type HelpPanelMode = 'dock' | 'drawer';
 interface Loaded {
   key: string;
   answer: ShellHelpAnswer | null;
-  /** İstek başarısız oldu. Bu, sunucunun "yardım yok" yanıtından ayrıdır. */
+  /** The request failed. This differs from the server's "no help" reply. */
   failed: boolean;
 }
 
@@ -28,7 +28,7 @@ interface ServerHelp {
   answer: ShellHelpAnswer | null;
 }
 
-/** Sunucuya sorulacak konu. Sayfa yardımı ve belge türü olmayan alan sorulmaz. */
+/** The topic to ask the server about. Page help and fields without a doctype are not asked. */
 function requestOf(target: HelpTarget, help: ShellHelpData | undefined) {
   if (!help) return null;
   if (target.kind === 'component') {
@@ -48,11 +48,11 @@ function requestOf(target: HelpTarget, help: ShellHelpData | undefined) {
 }
 
 /**
- * Alan ya da bileşen bölümünün metni.
- * Sıra: sunucu yardımı, sonra alan açıklaması, sonra "yardım metni yok".
- * Sunucu yanıtı beklenirken yedek metin yoksa "yükleniyor" yazılır.
- * İstek başarısızsa "yardım metni yok" yazılmaz: yardımın olup olmadığı bilinmez.
- * Bu durumda panel ayrı bir hata iletisi gösterir.
+ * Text of the field or component section.
+ * Order: server help, then the field description, then "no help text".
+ * While the server reply is pending and there is no fallback text, "loading" is shown.
+ * If the request failed, "no help text" is not shown: it is unknown whether help exists.
+ * In that case the panel shows a separate error message.
  */
 function targetText(target: HelpTarget, server: ServerHelp): string | null {
   const fromServer = server.answer?.content?.trim();
@@ -65,22 +65,22 @@ function targetText(target: HelpTarget, server: ServerHelp): string | null {
 }
 
 /**
- * Konunun sunucu yardımını okur (G-138).
- * İstek başarısız olursa panel açık kalır, hata iletisi görünür ve bağlantı çizilmez.
- * Başarılı yanıt saklanır. Hata saklanmaz. İstek iki durumda yeniden gider:
- * panel yeniden açılınca ya da kullanıcı açık panelde yardımı yeniden isteyince (`attempt`).
- * Sabit panel açık kalır. Kullanıcı aynı işarete basınca konu ve açık durumu değişmez.
- * Bu yüzden kabuk her açma isteğinde `attempt` sayısını artırır.
+ * Reads the server help for the topic (G-138).
+ * If the request fails, the panel stays open, the error message shows and no links are drawn.
+ * A successful reply is cached. An error is not cached. The request goes again in two cases:
+ * when the panel reopens, or when the user asks for help again in the open panel (`attempt`).
+ * The docked panel stays open. Pressing the same marker changes neither the topic nor the open state.
+ * So the shell increments `attempt` on every open request.
  */
 function useServerHelp(target: HelpTarget, open: boolean, attempt: number): ServerHelp {
   const help = useViewData()?.help;
   const request = requestOf(target, help);
   const key = request?.key ?? null;
   const [loaded, setLoaded] = useState<Loaded | null>(null);
-  // Son başarılı isteğin konusu ve kaynağı. Aynı konu yeniden açılınca istek yinelenmez.
+  // Topic and source of the last successful request. Reopening the same topic does not repeat it.
   const done = useRef<{ key: string; help: ShellHelpData | undefined } | null>(null);
-  // Yeniden deneme sayısı. Yalnız başarısız isteğin ardından gelen yeni istekte artar.
-  // Böylece süren istek kesilmez ve başarılı yanıt yeniden istenmez.
+  // Retry count. It grows only on a new request that follows a failed one.
+  // So a running request is not cut off and a successful reply is not fetched again.
   const [retry, setRetry] = useState(0);
   const [seenAttempt, setSeenAttempt] = useState(attempt);
   if (seenAttempt !== attempt) {
@@ -108,8 +108,8 @@ function useServerHelp(target: HelpTarget, open: boolean, attempt: number): Serv
       },
     );
     return () => controller.abort();
-    // İstek konu değişince, panel yeniden açılınca ya da yeniden denemede yenilenir.
-    // `request` her çizimde yeni nesnedir.
+    // The request refreshes when the topic changes, the panel reopens or on retry.
+    // `request` is a new object on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, help, open, retry]);
 
@@ -120,22 +120,22 @@ function useServerHelp(target: HelpTarget, open: boolean, attempt: number): Serv
 
 interface HelpPanelProps {
   open: boolean;
-  /** `dock` içerikle yan yana durur. `drawer` tam ekran modal çekmecedir. */
+  /** `dock` sits beside the content. `drawer` is a full-screen modal drawer. */
   mode: HelpPanelMode;
   target: HelpTarget;
-  /** Kullanıcının kaçıncı açma isteği olduğu. Açık panelde aynı işarete basınca da artar. */
+  /** Which open request of the user this is. It also grows when the same marker is pressed in the open panel. */
   attempt: number;
   selfHelp: boolean;
   onSelfHelpChange: (on: boolean) => void;
   onClose: () => void;
-  /** Sık görevler. Kabuğun izin süzgecinden geçmiş hızlı eylemleridir. */
+  /** Frequent tasks. Quick actions that passed the shell's permission filter. */
   tasks: QuickAction[];
 }
 
 /**
- * Yardım paneli. Kabuk paneli ilk açılışta yükler (`React.lazy`). Böylece panel ilk yüke girmez.
- * Panel bir kez yüklenince kapalıyken de DOM'da kalır. Böylece yön değişince açık panel, anahtar ve
- * odak korunur. Yalnız yerleşim öznitelikleri değişir; öğe yeniden kurulmaz.
+ * Help panel. The shell loads the panel on first open (`React.lazy`). So the panel is not in the initial load.
+ * Once loaded, the panel stays in the DOM while closed. So on orientation change the open panel, key and
+ * focus are kept. Only layout attributes change; the element is not rebuilt.
  */
 export const HelpPanel = forwardRef<HTMLElement, HelpPanelProps>(function HelpPanel(
   { open, mode, target, attempt, selfHelp, onSelfHelpChange, onClose, tasks },
@@ -195,9 +195,9 @@ export const HelpPanel = forwardRef<HTMLElement, HelpPanelProps>(function HelpPa
             <h3 id={`${titleId}-links`} className="shell-help-h">
               {t.help.links}
             </h3>
-            {/* Adres sunucudan gelir ve `safeHelpHref` denetiminden geçmiştir. */}
-            {/* Bağlantı yeni sekmede açılır. Böylece kullanıcı kaydedilmemiş formunu kaybetmez. */}
-            {/* Site içi yollar (tur, destek) bu arayüzün sayfası değildir; yönlendiriciden geçmez. */}
+            {/* The address comes from the server and has passed the `safeHelpHref` check. */}
+            {/* The link opens in a new tab. So the user does not lose an unsaved form. */}
+            {/* In-site paths (tour, support) are not pages of this UI; they bypass the router. */}
             <ul className="shell-help-tasks">
               {related.map((link) => (
                 <li key={link.key}>

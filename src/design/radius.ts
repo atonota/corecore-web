@@ -1,8 +1,8 @@
 /**
- * Köşe basamakları (Karar 45, `metafrappe/backend` deposunda `docs/standards/radius.md`).
+ * Corner steps (Karar 45, `docs/standards/radius.md` in the `metafrappe/backend` repo).
  *
- * Köşe değeri yalnız basamak listesinden gelir. Kapsül öğeler listenin dışındadır.
- * Kapsül öğe kısa kenarının yarısını alır. Örnek: yuvarlak düğme, avatar ve pill.
+ * A corner value comes only from the step list. Capsule elements are outside the list.
+ * A capsule element takes half of its short side. Example: round button, avatar and pill.
  */
 import type { ThemeConfig } from 'antd';
 
@@ -15,8 +15,8 @@ export function isLadderRadius(px: number): boolean {
 }
 
 /**
- * Üst düzey boşluklardan böler. Parantez içindeki boşluk bölünmez.
- * Boşluk, sekme ve satır sonu ayraçtır. Örnek: `5px` ve alt satırda `9px`.
+ * Splits on top-level whitespace. Whitespace inside parentheses does not split.
+ * Space, tab and line break are separators. Example: `5px` and `9px` on the next line.
  */
 function splitTopLevel(value: string): string[] {
   const parts: string[] = [];
@@ -37,22 +37,22 @@ function splitTopLevel(value: string): string[] {
 }
 
 /**
- * Kapsül biçimi: `50%` ya da bir yükseklik tokenının yarısı, örneğin `calc(var(--tag-h) / 2)`.
- * Yükseklik tokenının adında `h` ya da `height` parçası bulunur. Örnek: `--btn-h-sm`.
- * Sabit sayının yarısı kapsül sayılmaz. Örneğin `calc(20px / 2)` reddedilir.
+ * Capsule form: `50%` or half of a height token, for example `calc(var(--tag-h) / 2)`.
+ * A height token name contains an `h` or `height` part. Example: `--btn-h-sm`.
+ * Half of a fixed number is not a capsule. For example `calc(20px / 2)` is rejected.
  */
 function isCapsule(part: string): boolean {
   return part === '50%' || /^calc\(var\(--(?:\w+-)*(?:h|height)(?:-\w+)*\)\s*\/\s*2\)$/.test(part);
 }
 
 const STEP_NAMES = 'none|micro|control|ring|menu|surface|surface-lg|panel|shell-sm|shell';
-/** Köşe tokenı: adında `radius` geçen değişken ya da basamak değişkeni (`--r-menu` gibi). */
+/** Corner token: a variable with `radius` in its name, or a step variable (like `--r-menu`). */
 const RADIUS_VAR = new RegExp(`^var\\(--(?:[\\w-]*radius[\\w-]*|r-(?:${STEP_NAMES}))\\)$`);
 
 /**
- * Bir CSS `border-radius` değerindeki izinsiz parçaları döndürür.
- * Boş dizi değerin yönergeye uyduğunu gösterir.
- * Köşe tokenı kabul edilir. Tokenın değerini ayrı test denetler.
+ * Returns the disallowed parts of a CSS `border-radius` value.
+ * An empty array means the value follows the guideline.
+ * A corner token is accepted. A separate test checks the token's value.
  */
 export function radiusViolations(value: string): string[] {
   const clean = value.replace(/!important/gi, '').trim();
@@ -65,13 +65,14 @@ export function radiusViolations(value: string): string[] {
 }
 
 /**
- * Bir stil dosyasındaki izinsiz köşe bildirimlerini döndürür.
- * İki yazım taranır: `border-radius` ailesi ve köşe değişkeni tanımı.
- * Köşe değişkeninin adında `radius` geçer ya da ad `--r-` ile başlar. Örnek: `--foo-radius: 10px`.
- * CSS özellik adı büyük ve küçük harfe duyarsızdır. Örnek: `BORDER-RADIUS: 10px` de taranır.
+ * Returns the disallowed corner declarations in a stylesheet.
+ * Two forms are scanned: the `border-radius` family and corner variable definitions.
+ * A corner variable has `radius` in its name or starts with `--r-`. Example: `--foo-radius: 10px`.
+ * CSS property names are case-insensitive. Example: `BORDER-RADIUS: 10px` is scanned too.
  */
 export function cssRadiusViolations(css: string): string[] {
-  // `@supports (border-radius: 5px)` gibi koşullardaki parantez bildirim değildir. Koşul `{` ya da `;` ile biter.
+  // Parentheses in conditions like `@supports (border-radius: 5px)` are not declarations.
+  // A condition ends with `{` or `;`.
   const clean = stripCssCommentsAndStrings(css).replace(/@[\w-]+[^{};]*/g, ' ');
   const declaration = /(--[\w-]+|\bborder(?:-[a-z]+)*-radius)\s*:\s*([^;{}]+)/gi;
   return [...clean.matchAll(declaration)].flatMap((m) => {
@@ -83,10 +84,10 @@ export function cssRadiusViolations(css: string): string[] {
 }
 
 /**
- * Bir CSS kaynağındaki yorumları boşlukla değiştirir ve metinlerin içini boşaltır.
- * Tırnak içindeki `/*` yorum açmaz. Örnek: `content: "/*"`.
- * Metnin içi bildirim sayılmaz. Örnek: `content: "border-radius: 10px"`.
- * Tırnaklar yerinde kalır. Böylece bildirimin sınırları bozulmaz.
+ * Replaces comments in CSS source with a space and empties the inside of strings.
+ * A `/*` inside quotes does not open a comment. Example: `content: "/*"`.
+ * String contents are not declarations. Example: `content: "border-radius: 10px"`.
+ * The quotes stay in place, so declaration boundaries are kept.
  */
 function stripCssCommentsAndStrings(css: string): string {
   let out = '';
@@ -96,7 +97,7 @@ function stripCssCommentsAndStrings(css: string): string {
     if (css.startsWith('/*', i)) {
       const end = css.indexOf('*/', i + 2);
       i = end === -1 ? css.length : end + 2;
-      // Yorumun yerine boşluk konur. Böylece `5px/**/9px` iki ayrı değer olur.
+      // A space replaces the comment, so `5px/**/9px` becomes two separate values.
       out += ' ';
     } else if (ch === '"' || ch === "'") {
       let j = i + 1;
@@ -114,7 +115,7 @@ function stripCssCommentsAndStrings(css: string): string {
 const [none, micro, control, ring, menu, surface, surfaceLg, panel, shellSm, shell] =
   radiusLadder as [number, number, number, number, number, number, number, number, number, number];
 
-/** Basamakların adları (radius.md 2. bölüm). Değerler kaynak listeden gelir. */
+/** Step names (radius.md section 2). The values come from the source list. */
 export const radiusStep = {
   none,
   micro,
@@ -128,7 +129,7 @@ export const radiusStep = {
   shell,
 } as const;
 
-/** Basamak CSS değişkenleri (radius.md 7.1). Stil dosyaları köşeyi bu adlarla alır. */
+/** Step CSS variables (radius.md 7.1). Stylesheets take corners by these names. */
 export const radiusCssVariables = {
   '--r-none': `${none}px`,
   '--r-micro': `${micro}px`,
@@ -143,8 +144,8 @@ export const radiusCssVariables = {
 } as const;
 
 /**
- * Global antd köşe tokenları (radius.md 7.3).
- * `borderRadiusLG` açılır menüyü çizer: 5 + 4 px iç boşluk = 9.
+ * Global antd corner tokens (radius.md 7.3).
+ * `borderRadiusLG` draws the dropdown menu: 5 + 4 px padding = 9.
  */
 export const radiusGlobalTokens = {
   borderRadiusXS: micro,
@@ -155,8 +156,8 @@ export const radiusGlobalTokens = {
 } as const;
 
 /**
- * Kontrol köşesi her boyutta 5 px kalır (Kural 1).
- * antd bu bileşenlerde `size="large"` iken `borderRadiusLG` tokenını okur.
+ * The control corner stays 5 px at every size (Kural 1).
+ * With `size="large"`, antd reads the `borderRadiusLG` token in these components.
  */
 const anchorAllSizes = {
   borderRadius: control,
@@ -164,7 +165,7 @@ const anchorAllSizes = {
   borderRadiusLG: control,
 } as const;
 
-/** Bileşen düzeyinde köşe tokenları (radius.md 7.3). Kart köşesi kaynaktaki kart değeridir. */
+/** Component-level corner tokens (radius.md 7.3). The card corner is the source card value. */
 export function radiusComponentTokens(cardRadius: number) {
   return {
     Button: anchorAllSizes,
@@ -177,11 +178,12 @@ export function radiusComponentTokens(cardRadius: number) {
     Radio: anchorAllSizes,
     Pagination: anchorAllSizes,
     ColorPicker: anchorAllSizes,
-    // Space.Compact eki tek kontrol gibi davranır (Kural 10).
+    // A Space.Compact addon behaves like a single control (Kural 10).
     Space: anchorAllSizes,
-    // Kap 7 px olur: 5 px iç öğe + 2 px iç boşluk. Bu ölçü üç boyutta da aynıdır.
-    // Küçük iç öğe `borderRadiusXS` okur. Bu yüzden o token burada 5 px'tir.
-    // Büyük iç öğe için `segmentedLargeInnerSelectors`, küçük kap için `segmentedSmallBoxSelector` kuralına bakın.
+    // The container is 7 px: 5 px item + 2 px padding. This is the same at all three sizes.
+    // The small item reads `borderRadiusXS`, so that token is 5 px here.
+    // For the large item see `segmentedLargeInnerSelectors`.
+    // For the small container see the `segmentedSmallBoxSelector` rule.
     Segmented: { borderRadius: ring, borderRadiusXS: control, borderRadiusSM: control, borderRadiusLG: ring },
     Popover: { borderRadiusLG: surfaceLg },
     Card: { borderRadiusLG: cardRadius },
@@ -192,11 +194,12 @@ export function radiusComponentTokens(cardRadius: number) {
 }
 
 /**
- * antd açılır kutularının seçicileri.
- * antd bu kutuda da bileşenin `borderRadiusLG` tokenını okur. Kontrol 5 px'e sabitlenince kutu da 5 px olur.
- * Bu yüzden kutunun köşesi ayrı verilir: 9 px (radius.md 5.3, 5 + 4 px iç boşluk).
- * Projenin kendi bitişik açılır kutusu (`.atonota-control-popup`) dışarıda kalır.
- * O kutunun iç boşluğu yoktur ve kaynak karara göre 5 px köşe alır.
+ * Selectors for antd popups.
+ * antd reads the component's `borderRadiusLG` token for the popup too.
+ * When the control is fixed at 5 px, the popup becomes 5 px as well.
+ * So the popup corner is set separately: 9 px (radius.md 5.3, 5 + 4 px padding).
+ * The project's own attached popup (`.atonota-control-popup`) is left out.
+ * That popup has no padding and gets a 5 px corner by the source decision.
  */
 export const popupRadiusSelectors = {
   Select: '.ant-select-dropdown:not(.atonota-control-popup)',
@@ -206,27 +209,30 @@ export const popupRadiusSelectors = {
 } as const;
 
 /**
- * Büyük Segmented kontrolünün iç öğesi ve kayan göstergesi.
- * antd 5.29.3 varsayılan kabı `borderRadius`, büyük kabı `borderRadiusLG` ile çizer.
- * antd büyük iç öğeyi ve göstergeyi yine `borderRadius` ile çizer. Bu token kap için 7 px'tir.
- * Tek token iki değeri taşıyamaz. Bu yüzden büyük iç öğe köşesini ayrı kuraldan alır: 5 px.
- * antd kuralı üç sınıf taşır. Bu seçici dört sınıfla onu geçer. Yuvarlak biçim (`shape="round"`) kapsül kalır.
+ * The item and sliding indicator of the large Segmented control.
+ * antd 5.29.3 draws the default container with `borderRadius`, the large one with `borderRadiusLG`.
+ * antd still draws the large item and indicator with `borderRadius`. That token is 7 px for the container.
+ * One token cannot hold two values. So the large item takes its corner from a separate rule: 5 px.
+ * The antd rule has three classes. This selector beats it with four.
+ * The round form (`shape="round"`) stays a capsule.
  */
 export const segmentedLargeInnerSelectors = ['item', 'thumb'].map(
   (part) => `.ant-segmented.ant-segmented-lg:not(.ant-segmented-shape-round) .ant-segmented-${part}`,
 );
 
 /**
- * Küçük Segmented kontrolünün kabı.
- * antd 5.29.3 küçük kabı `borderRadiusSM` ile çizer. Orta boyutun iç öğesi de aynı tokenı okur: 5 px.
- * Tek token iki değeri taşıyamaz. Bu yüzden küçük kap köşesini ayrı kuraldan alır: 7 px.
- * antd kuralı iki sınıf taşır. Bu seçici üç sınıfla onu geçer. Yuvarlak biçim (`shape="round"`) kapsül kalır.
+ * The container of the small Segmented control.
+ * antd 5.29.3 draws the small container with `borderRadiusSM`.
+ * The medium item reads the same token: 5 px.
+ * One token cannot hold two values. So the small container takes its corner from a separate rule: 7 px.
+ * The antd rule has two classes. This selector beats it with three.
+ * The round form (`shape="round"`) stays a capsule.
  */
 export const segmentedSmallBoxSelector = '.ant-segmented.ant-segmented-sm:not(.ant-segmented-shape-round)';
 
 type Components = NonNullable<ThemeConfig['components']>;
 
-/** Bileşen tokenlarına köşe tokenlarını ekler. Öteki tokenlar korunur. */
+/** Adds corner tokens to the component tokens. Other tokens are kept. */
 export function withRadius(components: Components, cardRadius: number): Components {
   const out: Record<string, object> = { ...components };
   for (const [name, tokens] of Object.entries(radiusComponentTokens(cardRadius))) {
