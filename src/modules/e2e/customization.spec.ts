@@ -354,6 +354,47 @@ test('gizlemeden sonra odak aynı alanın "Göster" düğmesine döner', async (
   await expect(fieldRow(page, 'Açıklama').getByRole('button', { name: 'Göster' })).toBeFocused();
 });
 
+test('alan gizlemek açık yeni alan formundaki taslağı silmez', async ({ page }) => {
+  await openDoctype(page);
+  await page.getByRole('button', { name: 'Alan ekle' }).click();
+  const form = page.getByRole('region', { name: 'Yeni alan' });
+  await form.getByLabel(/^Etiket/).fill('Müşteri numarası');
+  await fieldRow(page, 'Açıklama').getByRole('button', { name: 'Gizle' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Alan gizlendi.' })).toBeVisible();
+  await expect(fieldRow(page, 'Açıklama').getByText('Gizli', { exact: true })).toBeVisible();
+  // Form türün tanımını yeniden okursa bu okuma da bitsin.
+  await page.waitForLoadState('networkidle');
+  await expect(form.getByLabel(/^Etiket/)).toHaveValue('Müşteri numarası');
+});
+
+test('eski menü isteğinin geç hatası son kaydın bildirimini değiştirmez', async ({ page }) => {
+  await slowWrites(page);
+  await page.goto(PATH);
+  const menu = page.getByRole('list', { name: 'Çalışma alanları' });
+  const edit = (title: string) =>
+    menu.getByRole('listitem').filter({ hasText: title }).getByRole('button', { name: 'Düzenle' });
+  // "Ana sayfa" kaydı bu senaryoda geç gelir ve hata verir.
+  const failing = page.waitForResponse(
+    (item) => item.url().endsWith('.customization.set_workspace_layout') && item.status() === 417,
+  );
+  await edit('Ana sayfa').click();
+  const first = page.getByRole('region', { name: 'Ana sayfa' });
+  await first.getByRole('checkbox', { name: 'Menüde gizle' }).check();
+  await first.getByRole('button', { name: 'Menüyü kaydet' }).click();
+  await first.getByRole('button', { name: 'Formu kapat' }).click();
+  await edit('İnsan kaynakları').click();
+  const second = page.getByRole('region', { name: 'İnsan kaynakları' });
+  await second.getByRole('checkbox', { name: 'Menüde gizle' }).check();
+  await second.getByRole('button', { name: 'Menüyü kaydet' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Menü kaydedildi.' })).toBeVisible();
+  await failing;
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+  await expect(page.getByRole('status').filter({ hasText: 'Menü kaydedildi.' })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
 test('yetkisi olmayan kullanıcı sayfayı açamaz (kabul ölçütü 5)', async ({ page }) => {
   await page.addInitScript(([key, value]) => sessionStorage.setItem(key, value), [
     MOCK_SCENARIO_KEY,

@@ -138,8 +138,11 @@ const state = {
 /** Yavaş kayıt senaryosunda listede görünen ikinci tür. */
 export const SECOND_DOCTYPE = 'İkinci Kayıt';
 
+/** Yavaş kayıt senaryosunda geç gelen ve hata veren menü kaydı. */
+const SLOW_FAILING_WORKSPACE = 'Ana Sayfa';
+
 /** Yavaş kayıt senaryosunun bekleme süresi (ms). */
-const SLOW_WRITE_MS = 1500;
+const SLOW_WRITE_MS = 3000;
 
 /** Senaryoların değiştirdiği durum (`./scenarios.ts`). */
 export const customizationMockState = {
@@ -350,6 +353,11 @@ export function customizationHandlers({ guard, message, apiError, listRows, read
       const row = state.workspaces.get(String(values?.['workspace'] ?? ''));
       if (!values || !row) return apiError(404, 'DoesNotExistError');
       if (state.developerMode || row.locked) return apiError(403, 'PermissionError');
+      // Yavaş kayıt senaryosunda "Ana Sayfa" kaydı daha geç gelir ve hata verir.
+      if (state.slowWrites && row.name === SLOW_FAILING_WORKSPACE) {
+        await delay(SLOW_WRITE_MS * 2);
+        return apiError(417, 'ValidationError');
+      }
       const hidden = values['hidden'];
       const sequence = values['sequence_id'];
       if (hidden === undefined && sequence === undefined) return apiError(417, 'ValidationError');
