@@ -66,6 +66,11 @@ export interface CollectionPage {
 /** List source. In production, `createApiSource` connects to the shared `listDocuments` client. */
 export interface CollectionSource {
   list: (request: ListRequest, signal: AbortSignal) => Promise<unknown>;
+  /**
+   * Deletes one record on the server. The server checks the delete permission.
+   * If missing, the list offers no delete action.
+   */
+  remove?: (doctype: string, name: string, signal: AbortSignal) => Promise<void>;
 }
 /** The `platform_core.api.collection.group_summary` request. It has no page limit. */
 export interface GroupSummaryRequest {

@@ -248,9 +248,9 @@ html[data-focus-mode="keyboard"] .ant-checkbox-wrapper:focus-within, html[data-f
   html[data-focus-mode="keyboard"] .ant-input-affix-wrapper.ant-input-affix-wrapper > .ant-input.ant-input:focus-visible, html[data-focus-mode="keyboard"] .ant-input-affix-wrapper.ant-input-affix-wrapper > .ant-input.ant-input:focus, html[data-focus-mode="keyboard"] .ant-select .ant-select-selection-search-input:focus-visible, html[data-focus-mode="keyboard"] .ant-select .ant-select-selection-search-input:focus, html[data-focus-mode="keyboard"] .ant-checkbox-input:focus-visible, html[data-focus-mode="keyboard"] .ant-radio-input:focus-visible, html[data-focus-mode="keyboard"] .ant-radio-button-input:focus-visible, html[data-focus-mode="keyboard"] .ant-segmented-item-input:focus-visible { outline: none; }
 }
 
-/* Tıklanabilir alan = görünen alan × 1.12 (HIT_RULES R1–R10)
-   --hit-t/r/b/l değerlerini HitArea motoru yazar: ideal olarak her kenar boyutun %6’i,
-   komşu kontrole göre boşluk/2 ile sınırlı. Görünen kutu ve yerleşim değişmez. */
+/* Clickable area = visible area × 1.12 (HIT_RULES R1–R10)
+   The HitArea engine writes the --hit-t/r/b/l values: ideally 6% of the size on each edge,
+   capped at gap/2 next to a neighbouring control. The visible box and layout do not change. */
 .hit { position: relative; }
 .hit::after {
   content: "";
@@ -261,12 +261,12 @@ html[data-focus-mode="keyboard"] .ant-checkbox-wrapper:focus-within, html[data-f
   left: calc(var(--hit-l, 0px) * -1);
 }
 
-/* JS yoksa yedek: yalnızca R1 + R2 (komşu kuralı yok).
-   top/bottom yüzdesi yüksekliğe, left/right yüzdesi genişliğe göre hesaplanır. */
+/* Fallback without JS: only R1 + R2 (no neighbour rule).
+   The top/bottom percentage follows the height, the left/right percentage follows the width. */
 .hit-fallback { position: relative; }
 .hit-fallback::after { content: ""; position: absolute; inset: -6%; }
 
-/* R9: Input için görünmez suffix (affix sarmalayıcıyı zorlar) */
+/* R9: invisible suffix for Input (forces the affix wrapper) */
 .ant-input-suffix:has(> .hit-sfx) { display: none; }
 
 @media (any-pointer: coarse) { :root { --hit-target: 48px; } }

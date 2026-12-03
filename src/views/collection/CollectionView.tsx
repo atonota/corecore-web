@@ -42,6 +42,7 @@ import type {
   SavedView,
   ViewType,
 } from './types';
+import { CollectionError } from './types';
 import './collection.css';
 
 const heavyViews = {
@@ -211,6 +212,9 @@ export function CollectionView({
   });
   // The select button opens selection mode. While the mode is off, rows have no checkbox.
   const [selecting, setSelecting] = useState(false);
+  // The result of the bulk delete. The text stays visible within the same list scope.
+  const [bulkStatus, setBulkStatus] = useState<{ scope: string; text: string }>();
+  const focusSelect = useRef(false);
   const { token } = theme.useToken();
   const titleId = useId();
   const contentId = useId();
@@ -232,6 +236,40 @@ export function CollectionView({
     page
       ? selection.names.filter((name) => page.data.some((row) => row.name === name))
       : [];
+  useLayoutEffect(() => {
+    if (!focusSelect.current) return;
+    focusSelect.current = false;
+    document.getElementById(selectId)?.focus();
+  });
+  const remove = source.remove;
+  async function deleteSelected(names: readonly string[]) {
+    if (!remove) return;
+    const signal = new AbortController().signal;
+    const failed: string[] = [];
+    let denied = false;
+    // Records are deleted one by one. The server checks the delete permission for each record itself.
+    for (const name of names) {
+      try {
+        await remove(definition.doctype, name, signal);
+      } catch (error) {
+        failed.push(name);
+        if (error instanceof CollectionError && error.kind === 'unauthorized') denied = true;
+      }
+    }
+    const deleted = names.length - failed.length;
+    const parts: string[] = [];
+    if (deleted) parts.push(text('collection.bulk.deleted', { count: deleted }));
+    if (failed.length)
+      parts.push(
+        text('collection.bulk.deleteFailed', { count: failed.length, names: failed.join(', ') }),
+      );
+    if (denied) parts.push(text('collection.bulk.deleteDenied'));
+    setBulkStatus({ scope, text: parts.join(' ') });
+    setSelection({ key: scope, names: failed, source, definition });
+    // If no records remain, the selection bar closes. Focus returns to the select button.
+    if (!failed.length) focusSelect.current = true;
+    if (deleted) cache.refresh();
+  }
   function navigate(next: CollectionQuery) {
     setDraft({ base: next.search, search: next.search });
     setParams(writeQuery(params, next));
@@ -518,7 +556,13 @@ export function CollectionView({
                 setSelection({ key: scope, names: [], source, definition });
                 document.getElementById(selectId)?.focus();
               }}
+              onDelete={remove ? deleteSelected : undefined}
             />
+          )}
+          {selecting && query.view === 'table' && remove && (
+            <p role="status" className="collection-bulk-status">
+              {bulkStatus?.scope === scope ? bulkStatus.text : ''}
+            </p>
           )}
         </div>
         <div

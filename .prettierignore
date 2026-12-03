@@ -11,3 +11,5 @@ package-lock.json
 # Arka uçtan birebir kopyalanan sözleşmeler. Biçimi değiştirilmez. Eşleşmeyi contracts/sync.mjs --check denetler.
 contracts/openapi/
 src/design/__fixtures__/
+# Byte-identical copy of the backend contracts/condition-golden.json (G-123).
+src/views/record/__tests__/condition-golden.json

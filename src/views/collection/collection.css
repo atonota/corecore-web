@@ -215,7 +215,8 @@
   padding: var(--collection-gap);
   background: var(--collection-surface);
 }
-.collection-preview p {
+.collection-preview p,
+.collection-bulk-status {
   margin: 0;
 }
 /* Bulk action buttons and the preview box meet the touch-target token. */

@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { SECURITY_HEADERS } from './security-headers.ts';
 
-/** Trusted Types önce rapor kipinde açılır (GV-2, AJA-2283). Sayfa engellenmez, ihlal raporlanır. */
+/** Trusted Types starts in report-only mode (GV-2, AJA-2283). The page is not blocked; violations are reported. */
 describe('Trusted Types rapor kipi', () => {
   it('başlık rapor kipindedir ve betik yuvalarını kapsar', () => {
     expect(SECURITY_HEADERS).toEqual({
