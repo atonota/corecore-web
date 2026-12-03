@@ -1006,6 +1006,43 @@ describe('gömülü metin kapısı', () => {
     ]);
   });
 
+  it('atamanın hedefi çağrıya veriliyorsa atanan değeri veri saymaz', () => {
+    const hits = findEmbeddedText(
+      [
+        "const a = <Form.Item normalize={v => { let tmp; const res = (tmp = { title: 'Ad' }); notify(tmp); return res; }} />;",
+        "const b = <Form.Item normalize={v => { let tmp; return (tmp = { title: 'Dönen' }), notify(tmp), tmp; }} />;",
+        "const c = <Form.Item normalize={v => { let tmp; return (store.last = { title: 'Dış' }); }} />;",
+        "const d = <Form.Item normalize={v => { let tmp; const res = (tmp = { label: 'internal' }); return res; }} />;",
+      ].join('\n'),
+      'src/x/A.tsx',
+    );
+    expect(hits.map((h: { line: number; text: string }) => [h.line, h.text])).toEqual([
+      [1, 'Ad'],
+      [2, 'Dönen'],
+      [3, 'Dış'],
+    ]);
+  });
+
+  it('köşeli parantezle yazılan sabit alan adını tanır', () => {
+    const hits = findEmbeddedText(
+      [
+        "const a = [{ ['render']() { return 'Hücre'; } }];",
+        "const b = [{ ['render']: () => 'Sütun' }, { ['title']: 'Başlık' }, { [`label`]: 'Etiket' }];",
+        "const c = <Form.Item getValueProps={v => ({ ['value']: { label: 'internal' }, ['title']: 'Görünür' })} />;",
+        "const d = { ['normalize']: v => ({ label: 'internal' }) };",
+        "const e = [{ [key]: 'Değişken' }];",
+      ].join('\n'),
+      'src/x/A.tsx',
+    );
+    expect(hits.map((h: { line: number; text: string }) => [h.line, h.text])).toEqual([
+      [1, 'Hücre'],
+      [2, 'Sütun'],
+      [2, 'Başlık'],
+      [2, 'Etiket'],
+      [3, 'Görünür'],
+    ]);
+  });
+
   it('olay geri çağrısının içindeki ekran metnini yine yakalar', () => {
     const hits = findEmbeddedText(
       "export const B = () => <Button onClick={() => notify({ title: 'Kaydedildi' })} />;",
