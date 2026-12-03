@@ -21,6 +21,7 @@ import {
   SignatureField,
 } from './fields/SpecializedFields';
 import { formatRecordMessage } from './messages';
+import { useRecordOverrides } from './overrides';
 import type {
   RecordAssistRequest,
   DocField,
@@ -147,6 +148,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
     onAssistField,
   } = props;
 
+  const fieldOverride = useRecordOverrides().fieldRenderer(doctype, field.fieldname);
   const state = evaluateFieldState(field, {
     doc,
     parent: parentDoc,
@@ -163,6 +165,33 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
 
   if (entry.kind === 'layout') {
     return null;
+  }
+
+  if (fieldOverride) {
+    return (
+      <FieldShell
+        field={field}
+        locale={locale}
+        required={state.required}
+        isDirty={isDirty}
+        error={error}
+        sourceNote={sourceNote}
+        hideLabel={compactCell}
+      >
+        {(a11y) =>
+          fieldOverride({
+            a11y,
+            field,
+            value,
+            doc,
+            readOnly: state.readOnly,
+            required: state.required,
+            locale,
+            onChange: (nextValue) => onChange(field.fieldname, nextValue),
+          })
+        }
+      </FieldShell>
+    );
   }
 
   if (!entry.supported) {
