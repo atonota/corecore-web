@@ -1435,30 +1435,29 @@ html:has(.shell[data-layout='compact']) {
   display: flex;
   flex-direction: column;
   gap: var(--shell-space-ml);
+  /* One colour feeds the strip and its reach across the help-tab gutter. */
+  --shell-hd-bg: var(--shell-bg-c);
+  --shell-hd-reach: 0 0 0 0 transparent;
+
   padding: var(--shell-space-xl) var(--shell-space-2xl) var(--shell-hd-pad-b);
-  background: var(--shell-bg-c);
+  background: var(--shell-hd-bg);
+  box-shadow: var(--shell-hd-reach);
   transition: box-shadow var(--shell-dim-dur) var(--shell-dim-ease);
 }
 
-/* The main column keeps a gutter for the help tab. The page box covers that gutter and pads it
-   back, so the page content keeps its width. The strip crosses the gutter to the page's right
-   edge and never leaves the page box. Its content stays clear of the tab (AJA-6599). */
-.shell-main .shell-page {
-  margin-inline-end: calc(-1 * var(--shell-help-tab-w));
-  padding-inline-end: var(--shell-help-tab-w);
-}
-
+/* The main column keeps a gutter for the help tab. The strip paints its own colour across
+   that gutter, up to the right edge. The paint is a hard shadow, so no box changes size and
+   the header content stays clear of the tab (AJA-6599). */
 .shell-main .shell-hd {
-  margin-inline-end: calc(-1 * var(--shell-help-tab-w));
-  padding-inline-end: calc(var(--shell-space-2xl) + var(--shell-help-tab-w));
+  --shell-hd-reach: var(--shell-help-tab-w) 0 0 0 var(--shell-hd-bg);
 }
 
 .shell-hd[data-stuck='true'] {
-  box-shadow: var(--shell-shadow);
+  box-shadow: var(--shell-hd-reach), var(--shell-shadow);
 }
 
 .shell-hd[data-state='selection'] {
-  background: color-mix(in srgb, var(--shell-pri) 8%, var(--shell-bg-c));
+  --shell-hd-bg: color-mix(in srgb, var(--shell-pri) 8%, var(--shell-bg-c));
 }
 
 .shell-hd-crumbs ol {
@@ -1865,10 +1864,6 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
 @container (max-width: 599px) {
   .shell-hd {
     padding: var(--shell-space-lg) var(--shell-gutter);
-  }
-
-  .shell-main .shell-hd {
-    padding-inline-end: calc(var(--shell-gutter) + var(--shell-help-tab-w));
   }
 
   .shell-body {
