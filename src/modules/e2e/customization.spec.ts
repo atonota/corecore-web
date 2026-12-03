@@ -585,6 +585,51 @@ test('geciken alan kaydı menü formundaki odağı almaz', async ({ page }) => {
   await expect(order).toBeFocused();
 });
 
+test('geciken alan ekleme kaydı menü sırası kutusundaki odağı almaz', async ({ page }) => {
+  await slowWrites(page);
+  await openDoctype(page);
+  await page.getByRole('button', { name: 'Alan ekle' }).click();
+  const form = page.getByRole('region', { name: 'Yeni alan' });
+  await form.getByLabel(/^Etiket/).fill('Müşteri numarası');
+  const order = page.getByRole('region', { name: 'İnsan kaynakları' }).getByLabel('Sıra', {
+    exact: true,
+  });
+  await afterResponse(page, '/api/resource/Custom%20Field', async () => {
+    await form.getByRole('button', { name: 'Alanı ekle' }).click();
+    await page
+      .getByRole('list', { name: 'Çalışma alanları' })
+      .getByRole('listitem')
+      .filter({ hasText: 'İnsan kaynakları' })
+      .getByRole('button', { name: 'Düzenle' })
+      .click();
+    await order.focus();
+  });
+  await expect(form).toHaveCount(0);
+  await expect(page.getByRole('status').filter({ hasText: 'Alan eklendi.' })).toBeVisible();
+  await expect(order).toBeFocused();
+});
+
+test('geciken menü kaydı ad formundaki odağı almaz', async ({ page }) => {
+  await slowWrites(page);
+  await openDoctype(page);
+  const menu = page.getByRole('region', { name: 'İnsan kaynakları' });
+  const name = page.getByLabel(/^Yeni ad/);
+  await afterResponse(page, '.customization.set_workspace_layout', async () => {
+    await page
+      .getByRole('list', { name: 'Çalışma alanları' })
+      .getByRole('listitem')
+      .filter({ hasText: 'İnsan kaynakları' })
+      .getByRole('button', { name: 'Düzenle' })
+      .click();
+    await menu.getByRole('checkbox', { name: 'Menüde gizle' }).check();
+    await menu.getByRole('button', { name: 'Menüyü kaydet' }).click();
+    await fieldRow(page, 'Açıklama').getByRole('button', { name: 'Yeniden adlandır' }).click();
+    await name.focus();
+  });
+  await expect(menu).toHaveCount(0);
+  await expect(name).toBeFocused();
+});
+
 test('formlar açılınca odak ilk alana geçer, kapanınca düğmeye döner', async ({ page }) => {
   await openDoctype(page);
   // Menü formu
