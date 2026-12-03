@@ -223,7 +223,13 @@ function DoctypeFields({
     [base, client, doctype, locale],
   );
   const read = useRead(load, `${doctype}:${revision}`);
-  const [panel, setPanel] = useState<Panel>();
+  const [panel, setPanelState] = useState<Panel>();
+  // Açık formu tutar. Geciken kayıt yanıtı yalnız kendi formunu kapatır.
+  const openPanel = useRef<Panel>(undefined);
+  const setPanel = (next: Panel | undefined) => {
+    openPanel.current = next;
+    setPanelState(next);
+  };
   const [busy, setBusy] = useState<string>();
   const focus = useReturnFocus();
   const adapter: RecordDataAdapter = useMemo(
@@ -235,9 +241,9 @@ function DoctypeFields({
     setPanel(undefined);
     focus.restore();
   };
-  const saved = (text: keyof CustomizationCopy) => {
+  const saved = (text: keyof CustomizationCopy, owner: Panel | undefined) => {
     setNotice({ kind: 'done', text });
-    close();
+    if (owner !== undefined && openPanel.current === owner) close();
     changed();
   };
   async function toggle(row: FieldRow) {
@@ -280,7 +286,7 @@ function DoctypeFields({
             saveActionLabel={c.saveField}
             adapter={adapter}
             locale={locale}
-            onSaved={() => saved('fieldAdded')}
+            onSaved={() => saved('fieldAdded', panel)}
           />
         </FormPanel>
       )}
@@ -295,7 +301,7 @@ function DoctypeFields({
                   { doctype, fieldname: panel.field.fieldname, property: 'label', value: label },
                   {},
                 );
-                saved('renamed');
+                saved('renamed', panel);
               } catch (error) {
                 setNotice(writeFailure(error));
               }
@@ -414,17 +420,27 @@ function SideMenu({
     [client, revision],
   );
   const read = useRead(load, `workspaces:${revision}`);
-  const [editing, setEditing] = useState<WorkspaceRow>();
+  const [editing, setEditingState] = useState<WorkspaceRow>();
+  // Açık formu tutar. Geciken kayıt yanıtı yalnız kendi formunu kapatır.
+  const openRow = useRef<WorkspaceRow>(undefined);
+  const setEditing = (next: WorkspaceRow | undefined) => {
+    openRow.current = next;
+    setEditingState(next);
+  };
   const focus = useReturnFocus();
   const close = () => {
     setEditing(undefined);
     focus.restore();
   };
-  async function write(text: keyof CustomizationCopy, action: () => Promise<void>) {
+  async function write(
+    text: keyof CustomizationCopy,
+    owner: WorkspaceRow,
+    action: () => Promise<void>,
+  ) {
     try {
       await action();
       setNotice({ kind: 'done', text });
-      close();
+      if (openRow.current === owner) close();
       setRevision((value) => value + 1);
     } catch (error) {
       setNotice(writeFailure(error));
@@ -438,11 +454,13 @@ function SideMenu({
             key={editing.name}
             row={editing}
             save={(hidden, sequence) =>
-              write('menuSaved', () =>
+              write('menuSaved', editing, () =>
                 client.setWorkspaceLayout(editing.name, { hidden, sequence }, {}),
               )
             }
-            reset={() => write('menuReset', () => client.resetWorkspaceLayout(editing.name, {}))}
+            reset={() =>
+              write('menuReset', editing, () => client.resetWorkspaceLayout(editing.name, {}))
+            }
           />
         </FormPanel>
       )}
