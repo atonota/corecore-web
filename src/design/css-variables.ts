@@ -215,7 +215,7 @@ export function darkVariables(): Record<string, string> {
 function controlFixCss(): string {
   const { button, input } = sizes;
   return [
-    '/* Input satır kutusu = fontSize + 8; yükseklik sistem boyutuna sabit */',
+    '/* Input line box = fontSize + 8. Height is fixed to the system size. */',
     `.ant-input, .ant-input-affix-wrapper, .ant-input-affix-wrapper > input.ant-input { line-height: ${px(input.md.lineBox)}; }`,
     `.ant-input-sm, .ant-input-affix-wrapper.ant-input-affix-wrapper-sm, .ant-input-affix-wrapper-sm > input.ant-input { line-height: ${px(input.sm.lineBox)}; }`,
     `.ant-input-lg, .ant-input-affix-wrapper.ant-input-affix-wrapper-lg, .ant-input-affix-wrapper-lg > input.ant-input { line-height: ${px(input.lg.lineBox)}; }`,
@@ -227,14 +227,14 @@ function controlFixCss(): string {
     `.ant-btn.ant-btn-sm { font-size: ${px(button.sm.fontSize)}; line-height: ${px(button.sm.lineBox)}; }`,
     `.ant-btn.ant-btn-lg { font-size: ${px(button.lg.fontSize)}; line-height: ${px(button.lg.lineBox)}; }`,
     '.ant-btn:not(:disabled):active, .ant-btn.ant-dropdown-open { box-shadow: none; }',
-    '/* Aramasız Select açıkken seçili metin solmaz: yazma yoktur, değer okunur kalır (AA). */',
+    '/* An open Select without search does not fade the selected text. There is no typing, so the value stays readable (AA). */',
     '.ant-select-single:not(.ant-select-show-search).ant-select-open .ant-select-selection-item { color: inherit; }',
-    '/* Soluk yazı (Typography type="secondary") tema sarmalayıcısı dışında da 4.5:1 verir (AJA-1007). */',
+    '/* Muted text (Typography type="secondary") gives 4.5:1 outside the theme wrapper too (AJA-1007). */',
     ':root .ant-typography.ant-typography-secondary { color: var(--color-text-secondary); }',
-    '/* Seçili kenarlıklı radyo düğmesi yazısını colorPrimary tokenından alır. Yazı vurgu rengidir (AJA-1007). */',
-    '/* Dolu (solid) grupta zemin birincil renktir; yazısı antd kuralında kalır. */',
+    '/* A selected outlined radio button takes its text colour from the colorPrimary token. The text is the accent colour (AJA-1007). */',
+    '/* In a solid group the background is the primary colour. Its text keeps the antd rule. */',
     ':not(.ant-radio-group-solid) > .ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled) { color: var(--color-ink); }',
-    '/* Fare üstü ve basılı radyo düğmesi yazısı colorPrimary ve colorPrimaryHover alır (2.5:1). Yazı bağlantı rengidir (AJA-1023). */',
+    '/* Hovered and pressed radio button text takes colorPrimary and colorPrimaryHover (2.5:1). The text is the link colour (AJA-1023). */',
     ':not(.ant-radio-group-solid) > .ant-radio-button-wrapper:not(.ant-radio-button-wrapper-disabled):hover { color: var(--color-link-hover); }',
     ':not(.ant-radio-group-solid) > .ant-radio-button-wrapper:not(.ant-radio-button-wrapper-disabled):active { color: var(--color-link-active); }',
     '.ant-btn, .ant-input, .ant-select-selection-item { font-weight: var(--font-weight-md); }',
@@ -259,9 +259,9 @@ function primaryButtonCss(): string {
     `${primary}:hover { color: var(--primary-text-hover); }`,
     `[data-theme="dark"] ${primary} { background: var(--primary-bg); color: var(--primary-text); }`,
     `[data-theme="dark"] ${primary}:hover { background: var(--primary-bg-hover); color: var(--primary-text-hover); }`,
-    '/* Basılı: klavyeyle (Space) basılınca üzerine gelme yoktur; metin yine %100 olur (AA). */',
+    '/* Pressed: the Space key gives no hover. The text still stays at 100% (AA). */',
     `[data-theme="dark"] ${primary}:active { background: var(--primary-bg-active); color: var(--primary-text-hover); }`,
-    '/* Düz tehlike düğmesi: zemin kendi basamaklarından gelir; antd düz düğmenin üzerine gelme metnini primaryColor yapar, burada beyaz kalır. */',
+    '/* Solid danger button: the background comes from its own steps. antd sets the solid button hover text to primaryColor. Here it stays white. */',
     `${dangerSolid} { background: var(--danger-bg); color: var(--danger-text); }`,
     `${dangerSolid}:hover { background: var(--danger-bg-hover); color: var(--danger-text); }`,
     `${dangerSolid}:active { background: var(--danger-bg-active); color: var(--danger-text); }`,
@@ -282,15 +282,15 @@ function focusCss(): string {
   const on = 'html[data-focus-mode="keyboard"]';
   const bar = 'inset 0 calc(var(--focus-indicator-size) * -1) 0 0 var(--focus-indicator-color)';
   return [
-    '/* Çevreleyen odak halkası yasak: tarayıcı ve antd outline kapalı. Gösterge aşağıda. */',
+    '/* A surrounding focus ring is not allowed. Browser and antd outlines are off. The indicator is below. */',
     ':focus { outline: none; }',
     ':focus-visible { outline: none; }',
-    '/* antd düğme kuralı 0 px solid bırakır; stil de kapatılır (hesaplanmış outline-style: none). */',
+    '/* The antd button rule leaves 0 px solid. The style is turned off too (computed outline-style: none). */',
     '.ant-btn.ant-btn:not(:disabled):focus-visible, .ant-btn.ant-btn:focus-visible { outline: none; }',
-    '/* Radyo düğmesi: giriş görünmezdir; antd odağı görünen etikete outline olarak çizer. Kapatılır. */',
+    '/* Radio button: the input is invisible. antd draws focus as an outline on the visible label. It is turned off. */',
     '.ant-radio-button-wrapper.ant-radio-button-wrapper:has(:focus-visible) { outline: none; }',
     `${on} :focus-visible { box-shadow: ${bar}; }`,
-    '/* Odaklı metin bağlantısı: seçici metin bağlantısı kuralından daha özgüldür; kalınlık ve renk ezilmez. Menü bağlantısı (data-nav-link) kendi tek göstergesini taşır. */',
+    '/* Focused text link: the selector is more specific than the text link rule. Weight and colour are not overridden. A menu link (data-nav-link) carries its own single indicator. */',
     `${on} ${TEXT_LINK}:focus-visible { box-shadow: none; text-decoration: underline; text-decoration-thickness: var(--focus-indicator-size); text-underline-offset: 0.2em; text-decoration-color: var(--focus-indicator-color); }`,
     `${on} [data-nav-link]:focus-visible { box-shadow: none; }`,
     `${on} .ant-btn:focus-visible { box-shadow: var(--shadow-button), ${bar}; }`,
@@ -300,7 +300,7 @@ function focusCss(): string {
     `${on} .ant-select .ant-select-selection-search-input:focus-visible { box-shadow: none; }`,
     `${on} .ant-checkbox-input:focus-visible, ${on} .ant-radio-input:focus-visible, ${on} .ant-radio-button-input:focus-visible { box-shadow: none; }`,
     `${on} .ant-checkbox-wrapper:focus-within, ${on} .ant-radio-wrapper:focus-within, ${on} .ant-radio-button-wrapper.ant-radio-button-wrapper:has(:focus-visible), ${on} .ant-switch:focus-visible, ${on} .ant-segmented-item:focus-within { box-shadow: ${bar}; }`,
-    '/* Yüksek kontrast: gölge çizilmez; yalnız 2 px CanvasText outline. antd kurallarından daha özgül seçiciler. */',
+    '/* High contrast: no shadow is drawn, only a 2 px CanvasText outline. The selectors are more specific than the antd rules. */',
     '@media (forced-colors: active) {',
     `  ${on} :focus-visible, ${on} .ant-btn:not(:disabled):focus-visible, ${on} .ant-btn.ant-btn:focus-visible { outline: 2px solid CanvasText; outline-offset: 0; box-shadow: none; }`,
     `  ${on} .ant-input-affix-wrapper.ant-input-affix-wrapper:focus-within, ${on} .ant-select.ant-select.ant-select-focused:not(.ant-select-disabled):not(.ant-select-customize-input) .ant-select-selector, ${on} .ant-select.ant-select.ant-select:focus-within:not(.ant-select-disabled):not(.ant-select-customize-input) .ant-select-selector, ${on} .ant-checkbox-wrapper:focus-within, ${on} .ant-radio-wrapper:focus-within, ${on} .ant-radio-button-wrapper.ant-radio-button-wrapper:has(:focus-visible), ${on} .ant-segmented-item:focus-within { outline: 2px solid CanvasText; outline-offset: 0; }`,
@@ -309,14 +309,14 @@ function focusCss(): string {
   ].join('\n');
 }
 
-/** antd açılır kutusu 9 px köşe alır. Kontrolün kendisi 5 px kalır (radius.md 5.3). */
+/** The antd popup gets a 9 px corner. The control itself stays at 5 px (radius.md 5.3). */
 function popupRadiusCss(): string {
   return `${Object.values(popupRadiusSelectors).join(', ')} { border-radius: var(--r-menu); }`;
 }
 
 /**
- * Segmented kontrolü her boyutta kapta 7 px, iç öğede 5 px köşe alır.
- * Büyük boyutta iç öğe ve gösterge, küçük boyutta kap ayrı kuralla düzeltilir.
+ * At every size, Segmented gets a 7 px corner on the container and 5 px on the items.
+ * A separate rule fixes the item and indicator at large size, and the container at small size.
  */
 function segmentedRadiusCss(): string {
   return [
@@ -341,8 +341,8 @@ function hitTargetCss(): string {
 
 function reducedMotionCss(): string {
   return [
-    '/* Azaltılmış hareket: geçiş ve animasyon tamamen durur. Süre 0 s olur; 0.01 ms gibi kısa bir',
-    '   geçiş bile açılır panel konum ölçümünü (getBoundingClientRect) ara değerde yakalar. */',
+    '/* Reduced motion: transitions and animations stop fully. The duration is 0 s. Even a short',
+    '   0.01 ms transition makes the dropdown position measurement (getBoundingClientRect) catch a midway value. */',
     '@media (prefers-reduced-motion: reduce) {',
     '  *, *::before, *::after {',
     '    animation-duration: 0s !important;',
@@ -360,14 +360,14 @@ function baseCss(): string {
   return [
     'html { font-family: var(--font-ui); font-size: 100%; -webkit-text-size-adjust: 100%; }',
     'body { margin: 0; font-family: var(--font-ui); font-size: var(--font-body); line-height: calc(var(--font-body) + 8px); min-width: 320px; }',
-    '/* Tablolar kendi kapsayıcısında kayar; başlık ve ilk sütun sözcük ortasından bölünmez. */',
+    '/* Tables scroll inside their own container. The header and first column do not break mid-word. */',
     '[data-scroll-x] { overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }',
     '.ant-table-thead > tr > th, .ant-table-tbody > tr > td:first-child { word-break: normal; overflow-wrap: normal; white-space: nowrap; }',
     'code, kbd, pre, samp { font-family: var(--font-code); }',
     '*, *::before, *::after { box-sizing: border-box; }',
     'img, svg, video { max-width: 100%; height: auto; }',
-    '/* Metin bağlantıları altı çizilidir: renk tek ayırt edici olmaz (WCAG 1.4.1). */',
-    '/* Özgüllük (0,3,1) antd\'nin `a { text-decoration: none }` kuralını geçer; `:where()` ile sıfırlanırsa antd kazanır. */',
+    '/* Text links are underlined, so colour is not the only cue (WCAG 1.4.1). */',
+    '/* Specificity (0,3,1) beats the antd `a { text-decoration: none }` rule. If `:where()` resets it, antd wins. */',
     `${TEXT_LINK} { text-decoration: underline; text-underline-offset: 0.15em; }`,
   ].join('\n');
 }

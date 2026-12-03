@@ -1,4 +1,5 @@
-// G-139 tur ilerlemesi istemcisi. Sözleşme: atonota/corecore `contracts/platform_core-tour.openapi.yaml`.
+// G-139 tour progress client.
+// Contract: atonota/corecore `contracts/platform_core-tour.openapi.yaml`.
 import { describe, expect, it, vi } from 'vitest';
 
 import type { DocumentRequest, DocumentResponse } from './client';

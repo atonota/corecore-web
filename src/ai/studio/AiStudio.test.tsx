@@ -84,7 +84,7 @@ async function approveDelayNotice(user: ReturnType<typeof setupUser>) {
   const log = screen.getByRole('log');
   await waitFor(() => expect(log.querySelector('[data-genui="confirm"]')).not.toBeNull());
   const block = log.querySelector('[data-genui="confirm"]') as HTMLElement;
-  await user.click(within(block).getByRole('button', { name: 'Gönder' }));
+  await user.click(within(block).getByRole('button', { name: 'Onayla' }));
 }
 
 /** Switches to a conversation from the conversation drawer. */
@@ -256,7 +256,7 @@ describe('AI Studio', { timeout: 30_000 }, () => {
     await waitFor(() => expect(log.querySelector('[data-genui="confirm"]')).not.toBeNull());
     expect(within(log).queryAllByText(/^Onaylıyorum/)).toHaveLength(0);
     const block = log.querySelector('[data-genui="confirm"]') as HTMLElement;
-    await user.click(within(block).getByRole('button', { name: 'Gönder' }));
+    await user.click(within(block).getByRole('button', { name: 'Onayla' }));
     await waitFor(() => expect(within(log).getByText(/^Onaylıyorum/)).toBeInTheDocument());
     await waitFor(() => expect(log).toHaveTextContent('gerçek bir işlem yapılmadı'));
   });
@@ -368,7 +368,7 @@ describe('AI Studio', { timeout: 30_000 }, () => {
     await user.type(screen.getByRole('textbox', { name: 'Asistana mesaj yazın' }), 'merhaba');
     await user.click(screen.getByRole('button', { name: 'Mesajı gönder' }));
     const block = log.querySelector('[data-genui="confirm"]') as HTMLElement;
-    expect(within(block).getByRole('button', { name: 'Gönder' })).toBeDisabled();
+    expect(within(block).getByRole('button', { name: 'Onayla' })).toBeDisabled();
   });
 
   it('bağlam dosyası yalnız kendi sohbetinde kalır', async () => {
@@ -409,7 +409,7 @@ describe('AI Studio', { timeout: 30_000 }, () => {
     await openConversation(user, /^Geciken siparişleri bul$/);
     await waitFor(() => expect(log.querySelector('[data-genui="confirm"]')).not.toBeNull());
     const block = log.querySelector('[data-genui="confirm"]') as HTMLElement;
-    expect(within(block).queryByRole('button', { name: 'Gönder' })).toBeNull();
+    expect(within(block).queryByRole('button', { name: 'Onayla' })).toBeNull();
     expect(within(block).getByRole('status')).toHaveTextContent('Onayınız gönderildi');
   });
 

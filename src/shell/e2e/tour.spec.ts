@@ -1,12 +1,12 @@
 /**
- * G-139 tur motoru, deneme sayfası `/_demo/tour`. Sayfa yalnız e2e derlemesinde vardır.
- * Deneme sayfası ilerlemeyi tarayıcı deposunda tutar. Sayfayı yenilemek "sonraki ziyaret" olur.
- * Denenenler: ilk ziyaret, devam, yeniden başlatma, girdi koruması, kipsiz panel, klavye,
- * duyuru, 320 px taşma, kısa yatay ekran ve axe.
+ * G-139 tour engine, demo page `/_demo/tour`. The page exists only in the e2e build.
+ * The demo page keeps progress in browser storage. Reloading the page counts as the "next visit".
+ * Covered: first visit, resume, restart, input protection, non-modal panel, keyboard,
+ * announcement, 320 px overflow, short landscape screen and axe.
  *
- * Her test boş bir tarayıcı bağlamıyla başlar. Depo zaten boştur. Bu yüzden testten önce
- * sayfa açıp depo silinmez. Öyle yapınca ikinci açılış ilk açılışı yarıda keser.
- * WebKit'te sahte sunucunun kaydı yarıda kalır ve sayfa boş açılabilir (CI, iPhone 13).
+ * Each test starts with an empty browser context. Storage is already empty. So the test does not
+ * open the page and clear storage first. Doing so lets the second load interrupt the first one.
+ * On WebKit the mock server registration stops halfway and the page may open blank (CI, iPhone 13).
  */
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
@@ -52,7 +52,7 @@ test.describe('tur motoru', () => {
     await expect(dialog).toBeVisible();
     await expect(dialog).toHaveAttribute('aria-modal', 'false');
     await expect(page.getByRole('status').filter({ hasText: 'Adım 1 /' })).toBeAttached();
-    // Sayfa kilitlenmez: alan tur açıkken yazılabilir.
+    // The page does not lock: the field can be typed in while the tour is open.
     const input = page.getByRole('textbox', { name: 'Gerekçe' });
     await input.fill('Aile ziyareti');
     await expect(input).toHaveValue('Aile ziyareti');
@@ -119,7 +119,7 @@ test.describe('tur motoru', () => {
   });
 
   test('kısa yatay telefonda panel düğmeleri ekranda kalır', async ({ page }) => {
-    // Yatay telefonda kabuğun çubuğu sol kenara geçer. Çubuğun boyu alt pay sayılmaz.
+    // On a landscape phone the shell bar moves to the left edge. Its size is not a bottom inset.
     await page.setViewportSize({ width: 844, height: 390 });
     await open(page);
     const dialog = panel(page);
@@ -132,7 +132,7 @@ test.describe('tur motoru', () => {
     if (!box) throw new Error('Tur paneli ölçülemedi.');
     expect(box.y).toBeGreaterThanOrEqual(0);
     expect(box.y + box.height).toBeLessThanOrEqual(390);
-    // Panel sol çubuğun üstüne binmez.
+    // The panel does not overlap the left bar.
     const rail = await page.locator('.shell-bar').boundingBox();
     if (rail) expect(box.x).toBeGreaterThanOrEqual(rail.x + rail.width);
     await dialog.getByRole('button', { name: 'İleri' }).click();
