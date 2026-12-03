@@ -7,9 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppShell } from '../layout/AppShell';
 
 /**
- * ProPR bulgusu 2 (AJA-2947): telefonda panel parçası gecikirse uygulama kilitlenmez.
- * Panel modülü burada sahtedir. Modül `gate.open()` çağrılana kadar inmez.
- * Bu, yavaş ağda parça dosyasının geç inmesiyle aynı sonucu doğurur.
+ * ProPR finding 2 (AJA-2947): on a phone the app does not lock if the panel chunk is late.
+ * The panel module is mocked here. The module does not arrive until `gate.open()` is called.
+ * This has the same result as the chunk file arriving late on a slow network.
  */
 const gate = vi.hoisted(() => {
   let open: () => void = () => undefined;
@@ -45,7 +45,7 @@ beforeEach(() => {
       disconnect = vi.fn();
     },
   );
-  // Telefon yerleşimi: panel tam ekran modal çekmecedir.
+  // Phone layout: the panel is a full-screen modal drawer.
   window.matchMedia = (query: string) =>
     ({
       matches: query.includes('max-'),
@@ -81,18 +81,18 @@ describe('bulgu 2: panel parçası gecikirse', () => {
     );
     await userEvent.click(tab());
     expect(tab()).toHaveAttribute('aria-expanded', 'true');
-    // Parça henüz inmedi. Ekranda panel yoktur. Kabuk kilitlenmez.
+    // The chunk has not arrived yet. There is no panel on screen. The shell does not lock.
     expect(holder()).toHaveAttribute('hidden');
     expect(main()).not.toHaveAttribute('inert');
     expect(tab()).not.toHaveAttribute('inert');
     await userEvent.type(screen.getByLabelText('Başlık'), 'Taslak');
     expect(screen.getByLabelText('Başlık')).toHaveValue('Taslak');
-    // Kullanıcı beklemekten vazgeçer ve kulakçığa yeniden dokunur.
+    // The user stops waiting and taps the tab again.
     await userEvent.click(tab());
     expect(tab()).toHaveAttribute('aria-expanded', 'false');
     expect(main()).not.toHaveAttribute('inert');
 
-    // Parça iner. Kullanıcı paneli yeniden açar. Çekmece artık modaldır.
+    // The chunk arrives. The user opens the panel again. The drawer is now modal.
     await userEvent.click(tab());
     gate.open();
     await waitFor(() => expect(holder()).not.toHaveAttribute('hidden'));

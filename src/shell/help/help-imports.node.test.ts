@@ -1,14 +1,14 @@
-// Ad `.node.test.ts` ile biter. Böylece Node türleri yalnız bu testte geçerlidir.
+// The name ends with `.node.test.ts`. So Node types apply only to this test.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const read = (path: string) => readFileSync(`${process.cwd()}/${path}`, 'utf8');
 
 /**
- * İlk yük bütçesi (G-137 incelemesi).
- * Kabuk yardım panelini kendisiyle birlikte indirmez. Panel ilk açılışta iner.
- * Panel `Switch` bileşenini toplu dosyadan almaz. Toplu dosya `InputNumber` ve `Radio`
- * parçalarını da pakete sokar.
+ * Initial load budget (G-137 review).
+ * The shell does not download the help panel with itself. The panel downloads on first open.
+ * The panel does not take `Switch` from the barrel file. The barrel file also pulls `InputNumber`
+ * and `Radio` into the bundle.
  */
 describe('yardım paneli içe aktarmaları', () => {
   it('kabuk paneli yalnız dinamik içe aktarmayla alır', () => {

@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { createTranslator, formatMessage, MessageFormatError } from './format-message';
 
 /**
- * Test kataloğu. Lehçe ve Arapça metin yalnız testte durur.
- * Ürün kataloğunda bu diller yoktur. Test, çoğul seçiminin dilin kuralına uyduğunu gösterir.
+ * Test catalogue. Polish and Arabic text exists only in tests.
+ * The product catalogue has no such languages.
+ * The test shows that plural choice follows the language's rule.
  */
 const fixture = createTranslator({
   source: 'en-GB',
@@ -100,7 +101,7 @@ describe('eylem ve durum ayrı anahtardır', () => {
   it('"Aç" düğmesi ve "Açık" durumu iki ayrı anahtardan gelir', () => {
     expect(fixture('tr', 'door.action.open')).toBe('Aç');
     expect(fixture('tr', 'door.status.open')).toBe('Açık');
-    // İngilizcede iki söz aynı yazılır. Anahtarlar yine ayrıdır.
+    // In English the two words are spelt the same. The keys are still separate.
     expect(fixture('en-GB', 'door.action.open')).toBe(fixture('en-GB', 'door.status.open'));
   });
 });

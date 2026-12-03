@@ -6,7 +6,7 @@ import { createBrowserTourStore } from '../store';
 import { TourPanel, TourRestartButton } from '../TourPanel';
 import { useTour } from '../useTour';
 
-/** Deneme turu. Adımlar hedefsiz, alan hedefli ve kimlik hedefli üç türü dener. */
+/** Demo tour. The steps try three kinds: no target, field target and ID target. */
 const demoTour: TourDefinition = {
   id: 'demo-leave-application',
   version: 1,
@@ -33,9 +33,9 @@ const demoTour: TourDefinition = {
 };
 
 /**
- * G-139 tur motorunun deneme sayfası. Yalnız e2e derlemesinde `/_demo/tour` yolunda açılır.
- * İlerleme tarayıcı deposunda durur. Sayfayı yenilemek sonraki ziyareti taklit eder.
- * Ürün sayfaları sunucu deposunu kullanır: `@/api/tour-client`.
+ * Demo page of the G-139 tour engine. Opens at `/_demo/tour` only in the e2e build.
+ * Progress lives in browser storage. Reloading the page imitates the next visit.
+ * Product pages use the server store: `@/api/tour-client`.
  */
 export default function TourDemoPage() {
   const store = useMemo(() => createBrowserTourStore(window.localStorage, 'demo-user'), []);
@@ -44,25 +44,25 @@ export default function TourDemoPage() {
   return (
     <div className="shell-page">
       <div className="shell-body">
-        {/* ui-text-gate: allow sahip=AJA-3192 neden=Yalnız e2e derlemesinde açılan deneme sayfası, sahte metin çevrilmez */}
+        {/* ui-text-gate: allow sahip=AJA-3192 neden=Demo page opened only in the e2e build, mock text is not translated */}
         <h1>Tur denemesi</h1>
         <p>
           <TourRestartButton tour={tour} />
         </p>
         <form
           data-doctype="Leave Application"
-          // ui-text-gate: allow sahip=AJA-3192 neden=Yalnız e2e derlemesinde açılan deneme sayfası, sahte metin çevrilmez
+          // ui-text-gate: allow sahip=AJA-3192 neden=Demo page opened only in the e2e build, mock text is not translated
           aria-label="İzin formu"
           onSubmit={(event) => event.preventDefault()}
         >
           <div data-fieldname="reason">
-            {/* ui-text-gate: allow sahip=AJA-3192 neden=Yalnız e2e derlemesinde açılan deneme sayfası, sahte metin çevrilmez */}
+            {/* ui-text-gate: allow sahip=AJA-3192 neden=Demo page opened only in the e2e build, mock text is not translated */}
             <label htmlFor={reasonId}>Gerekçe</label>
             <Input id={reasonId} name="reason" />
           </div>
           <p>
             <Button type="primary" htmlType="submit" data-tour-id="demo-save">
-              {/* ui-text-gate: allow sahip=AJA-3192 neden=Yalnız e2e derlemesinde açılan deneme sayfası, sahte metin çevrilmez */}
+              {/* ui-text-gate: allow sahip=AJA-3192 neden=Demo page opened only in the e2e build, mock text is not translated */}
               Kaydet
             </Button>
           </p>
