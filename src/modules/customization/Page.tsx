@@ -119,6 +119,8 @@ function FormPanel({
   useEffect(() => {
     const panel = root.current;
     if (!panel) return;
+    // Form açıldığı andaki odak. Kullanıcı odağı sonra taşırsa geç aktarım iptal olur.
+    const start = document.activeElement;
     const first = () =>
       panel.querySelector<HTMLElement>(
         'input:not([type="hidden"]):not([disabled]):not([readonly]), textarea:not([disabled]), [role="combobox"]',
@@ -138,8 +140,15 @@ function FormPanel({
       return true;
     };
     if (move(first())) return;
+    const userMoved = () => {
+      const active = document.activeElement;
+      return active !== start && active !== document.body && active !== null && active.isConnected;
+    };
     const observer = new MutationObserver(() => {
-      if (move(first())) observer.disconnect();
+      const target = first();
+      if (!target) return;
+      observer.disconnect();
+      if (!userMoved()) move(target);
     });
     observer.observe(panel, { childList: true, subtree: true });
     return () => observer.disconnect();
