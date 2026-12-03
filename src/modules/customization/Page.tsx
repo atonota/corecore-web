@@ -83,6 +83,9 @@ function useFocusAfterLoad(ready: boolean) {
     const element = document.querySelector<HTMLElement>(`[data-return-focus="${CSS.escape(key)}"]`);
     if (!element) return;
     target.current = undefined;
+    // Odak yalnız kaybolduysa geri verilir. Kullanıcı başka yerde çalışıyorsa odak yerinde kalır.
+    const current = document.activeElement;
+    if (current && current !== document.body && current.isConnected) return;
     element.focus();
   });
   return useMemo(
