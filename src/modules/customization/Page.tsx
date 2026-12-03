@@ -7,7 +7,7 @@
  * Sunucunun kilitlediği alan ve sayfa değiştirilemez. Kural `model.ts` dosyasındadır.
  */
 import { Alert, Button, Checkbox, Input, Select, Tag } from 'antd';
-import { useCallback, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import { localeBundle, textMatches } from '@/app/locale';
 import { RecordView, type RecordDataAdapter } from '@/views/record';
@@ -206,6 +206,17 @@ function DoctypeFields({
 }) {
   const c = useCustomizationCopy();
   const locale = useModule()?.locale ?? 'tr';
+  // Tür değişince bu bölüm kalkar. Eski türün geciken yanıtı bildirim yazmaz.
+  const active = useRef(true);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
+  const report = (notice: Notice) => {
+    if (active.current) setNotice(notice);
+  };
   // Her değişiklikten sonra yeni bağdaştırıcı kurulur. Tür tanımı önbelleği boş başlar.
   const base = useMemo(() => {
     void revision;
@@ -242,6 +253,7 @@ function DoctypeFields({
     focus.restore();
   };
   const saved = (text: keyof CustomizationCopy, owner: Panel | undefined) => {
+    if (!active.current) return;
     setNotice({ kind: 'done', text });
     if (owner !== undefined && openPanel.current === owner) close();
     changed();
@@ -253,12 +265,13 @@ function DoctypeFields({
         { doctype, fieldname: row.fieldname, property: 'hidden', value: !row.hidden },
         {},
       );
+      if (!active.current) return;
       setNotice({ kind: 'done', text: row.hidden ? 'shownDone' : 'hiddenDone' });
       changed();
     } catch (error) {
-      setNotice(writeFailure(error));
+      report(writeFailure(error));
     } finally {
-      setBusy(undefined);
+      if (active.current) setBusy(undefined);
     }
   }
 
@@ -303,7 +316,7 @@ function DoctypeFields({
                 );
                 saved('renamed', panel);
               } catch (error) {
-                setNotice(writeFailure(error));
+                report(writeFailure(error));
               }
             }}
           />
@@ -422,9 +435,10 @@ function SideMenu({
   const read = useRead(load, `workspaces:${revision}`);
   const [editing, setEditingState] = useState<WorkspaceRow>();
   // Açık formu tutar. Geciken kayıt yanıtı yalnız kendi formunu kapatır.
-  const openRow = useRef<WorkspaceRow>(undefined);
+  // Her form açılışı yeni bir oturum sayısı alır. Aynı menü yeniden açılsa da sayı değişir.
+  const session = useRef(0);
   const setEditing = (next: WorkspaceRow | undefined) => {
-    openRow.current = next;
+    session.current += 1;
     setEditingState(next);
   };
   const focus = useReturnFocus();
@@ -432,15 +446,12 @@ function SideMenu({
     setEditing(undefined);
     focus.restore();
   };
-  async function write(
-    text: keyof CustomizationCopy,
-    owner: WorkspaceRow,
-    action: () => Promise<void>,
-  ) {
+  async function write(text: keyof CustomizationCopy, action: () => Promise<void>) {
+    const owner = session.current;
     try {
       await action();
       setNotice({ kind: 'done', text });
-      if (openRow.current === owner) close();
+      if (session.current === owner) close();
       setRevision((value) => value + 1);
     } catch (error) {
       setNotice(writeFailure(error));
@@ -454,13 +465,11 @@ function SideMenu({
             key={editing.name}
             row={editing}
             save={(hidden, sequence) =>
-              write('menuSaved', editing, () =>
+              write('menuSaved', () =>
                 client.setWorkspaceLayout(editing.name, { hidden, sequence }, {}),
               )
             }
-            reset={() =>
-              write('menuReset', editing, () => client.resetWorkspaceLayout(editing.name, {}))
-            }
+            reset={() => write('menuReset', () => client.resetWorkspaceLayout(editing.name, {}))}
           />
         </FormPanel>
       )}
