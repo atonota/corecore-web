@@ -200,6 +200,54 @@ test('ekran Property Setter ve Workspace kayıt yoluna yazmaz (AJA-2534 kabul ö
   }
 });
 
+/** Ad ve menü kayıtları geç yanıt alır (ProPR bulgusu, PR 33). */
+async function slowWrites(page: Page) {
+  await page.addInitScript(([key, value]) => sessionStorage.setItem(key, value), [
+    MOCK_SCENARIO_KEY,
+    'ozellestirme-yavas-kayit',
+  ] as const);
+}
+
+test('geciken menü kaydı sonradan açılan başka menü formunu kapatmaz', async ({ page }) => {
+  await slowWrites(page);
+  await page.goto(PATH);
+  const menu = page.getByRole('list', { name: 'Çalışma alanları' });
+  await menu
+    .getByRole('listitem')
+    .filter({ hasText: 'İnsan kaynakları' })
+    .getByRole('button', { name: 'Düzenle' })
+    .click();
+  const first = page.getByRole('region', { name: 'İnsan kaynakları' });
+  await first.getByRole('checkbox', { name: 'Menüde gizle' }).check();
+  await first.getByRole('button', { name: 'Menüyü kaydet' }).click();
+  await first.getByRole('button', { name: 'Formu kapat' }).click();
+  await menu
+    .getByRole('listitem')
+    .filter({ hasText: 'Ana sayfa' })
+    .getByRole('button', { name: 'Düzenle' })
+    .click();
+  const second = page.getByRole('region', { name: 'Ana sayfa' });
+  await second.getByLabel('Sıra', { exact: true }).fill('7');
+  await expect(page.getByRole('status').filter({ hasText: 'Menü kaydedildi.' })).toBeVisible();
+  await expect(second).toBeVisible();
+  await expect(second.getByLabel('Sıra', { exact: true })).toHaveValue('7');
+});
+
+test('geciken ad kaydı sonradan açılan alan formunu kapatmaz', async ({ page }) => {
+  await slowWrites(page);
+  await openDoctype(page);
+  await fieldRow(page, 'Açıklama').getByRole('button', { name: 'Yeniden adlandır' }).click();
+  const rename = page.getByRole('region', { name: 'Alanı yeniden adlandır' });
+  await rename.getByLabel(/^Yeni ad/).fill('Not');
+  await rename.getByRole('button', { name: 'Adı kaydet' }).click();
+  await rename.getByRole('button', { name: 'Formu kapat' }).click();
+  await page.getByRole('button', { name: 'Alan ekle' }).click();
+  const add = page.getByRole('region', { name: 'Yeni alan' });
+  await expect(add).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Alanın adı değişti.' })).toBeVisible();
+  await expect(add).toBeVisible();
+});
+
 test('yetkisi olmayan kullanıcı sayfayı açamaz (kabul ölçütü 5)', async ({ page }) => {
   await page.addInitScript(([key, value]) => sessionStorage.setItem(key, value), [
     MOCK_SCENARIO_KEY,

@@ -4,7 +4,7 @@
 // Uçların sözleşmesi arka uç deposundadır: `contracts/platform_core-customization.openapi.yaml`.
 // `Property Setter` ve `Workspace` kayıt yoluna yazma 403 alır. Gerçek sunucu da böyle yapar.
 // Tür tanımları `platform_core.api.meta.get_doctype` biçimindedir. Veri her sayfa yüklemesinde baştan kurulur.
-import { http, HttpResponse, type JsonBodyType } from 'msw';
+import { delay, http, HttpResponse, type JsonBodyType } from 'msw';
 
 import type { components as ShellComponents } from '@/api/generated/platform_core-shell';
 
@@ -131,12 +131,20 @@ const state = {
   workspaces: initialWorkspaces(),
   /** Geliştirici kipi açıkken menü yazmaları 403 alır. */
   developerMode: false,
+  /** Yavaş kayıt senaryosunda ad ve menü yazmaları geç yanıt alır. */
+  slowWrites: false,
 };
+
+/** Yavaş kayıt senaryosunun bekleme süresi (ms). */
+const SLOW_WRITE_MS = 1500;
 
 /** Senaryoların değiştirdiği durum (`./scenarios.ts`). */
 export const customizationMockState = {
   setDeveloperMode(value: boolean) {
     state.developerMode = value;
+  },
+  setSlowWrites(value: boolean) {
+    state.slowWrites = value;
   },
 };
 
@@ -145,6 +153,7 @@ export function resetCustomizationState() {
   state.properties.clear();
   state.workspaces = initialWorkspaces();
   state.developerMode = false;
+  state.slowWrites = false;
 }
 
 /** Seçili türün alanları: örnek alanlar ve kiracının eklediği alanlar. */
@@ -269,6 +278,7 @@ export function customizationHandlers({ guard, message, apiError, listRows, read
     http.post(`${METHOD}set_field_property`, async ({ request }) => {
       const denied = manager(request, true);
       if (denied) return denied;
+      if (state.slowWrites) await delay(SLOW_WRITE_MS);
       const values = await body(request);
       const property = values?.['property'];
       if (!values || values['doctype'] !== TARGET) return apiError(404, 'DoesNotExistError');
@@ -314,6 +324,7 @@ export function customizationHandlers({ guard, message, apiError, listRows, read
     http.post(`${METHOD}set_workspace_layout`, async ({ request }) => {
       const denied = manager(request, true);
       if (denied) return denied;
+      if (state.slowWrites) await delay(SLOW_WRITE_MS);
       const values = await body(request);
       const row = state.workspaces.get(String(values?.['workspace'] ?? ''));
       if (!values || !row) return apiError(404, 'DoesNotExistError');

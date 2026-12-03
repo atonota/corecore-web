@@ -77,6 +77,10 @@ const SCENARIOS: Record<string, () => void> = {
   'ozellestirme-gelistirici-kipi': () => {
     customizationMockState.setDeveloperMode(true);
   },
+  /** Ad ve menü kayıtları geç yanıt alır. Kullanıcı bu arada başka formu açabilir. */
+  'ozellestirme-yavas-kayit': () => {
+    customizationMockState.setSlowWrites(true);
+  },
 };
 
 function setRole(role: string): void {
