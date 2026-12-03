@@ -1043,6 +1043,24 @@ describe('gömülü metin kapısı', () => {
     ]);
   });
 
+  it('veri nesnesinin içinde değer taşımayan ifadeyi yine tarar', () => {
+    const hits = findEmbeddedText(
+      [
+        "const a = <Form.Item normalize={v => ({ value: (last = { title: 'Bildirim' }) })} />;",
+        "const b = <Form.Item normalize={v => { let tmp; const out = { value: (tmp = { title: 'İç' }) }; notify(tmp); return out; }} />;",
+        "const c = <Form.Item normalize={v => ({ node: <Select options={[{ label: 'Seçenek' }]} /> })} />;",
+        "const d = <Form.Item normalize={v => { let tmp; return { value: (tmp = { label: 'internal' }) }; }} />;",
+        "const e = <Form.Item normalize={v => ({ list: [{ label: 'internal' }], pick: v ? { label: 'a' } : ({ label: 'b' } as Item), ...{ title: 'c' } })} />;",
+      ].join('\n'),
+      'src/x/A.tsx',
+    );
+    expect(hits.map((h: { line: number; text: string }) => [h.line, h.text])).toEqual([
+      [1, 'Bildirim'],
+      [2, 'İç'],
+      [3, 'Seçenek'],
+    ]);
+  });
+
   it('olay geri çağrısının içindeki ekran metnini yine yakalar', () => {
     const hits = findEmbeddedText(
       "export const B = () => <Button onClick={() => notify({ title: 'Kaydedildi' })} />;",
