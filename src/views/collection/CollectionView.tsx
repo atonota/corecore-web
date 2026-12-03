@@ -142,11 +142,15 @@ export function CollectionView({
 }: CollectionViewProps) {
   const text = useCollectionText();
   // Kayıtlı görünüm verilmezse liste yalnız "Tümü" görünümünü sunar.
+  // Verilen görünümlerde süzgeçsiz görünüm yoksa "Tümü" başa eklenir. Kişi süzgeçsiz listeye döner.
   const allLabel = text('collection.savedView.all');
-  const savedViews = useMemo<readonly SavedView[]>(
-    () => givenSavedViews ?? [{ id: 'tumu', label: allLabel, query: {} }],
-    [givenSavedViews, allLabel],
-  );
+  const savedViews = useMemo<readonly SavedView[]>(() => {
+    const all: SavedView = { id: 'tumu', label: allLabel, query: {} };
+    if (!givenSavedViews) return [all];
+    return givenSavedViews.some((view) => Object.keys(view.query).length === 0)
+      ? givenSavedViews
+      : [all, ...givenSavedViews];
+  }, [givenSavedViews, allLabel]);
   const rootRef = useRef<HTMLDivElement>(null);
   const narrow = useNarrow(rootRef);
   // Telefonda "Süzgeç" ve "Sırala" kendi alanlarını açar. Liste önce kart olarak görünür.

@@ -199,6 +199,14 @@ Toplu işlem içeriği sonraki işte gelir.
 Kayıtlı görünümler `savedViews` özelliğinden gelir.
 Örnek görünümler "Bekleyenler", "Bu ay" ve "Tümü" olabilir.
 Özellik verilmezse liste yalnız "Tümü" görünümünü gösterir.
+Verilen listede süzgeçsiz görünüm yoksa liste "Tümü" görünümünü başa ekler.
+
+Uygulamada görünümler sunucudan gelir. Sunucu her kişinin görünümünü ayrı saklar.
+Kabuk önce liste tanımını okur. Sonra `loadSavedViews` ile görünümleri okur.
+Uç `platform_core.api.list_view.get_saved_views` olur. Sözleşme `atonota/corecore` deposundadır.
+Dosya `contracts/platform_core-list-view.openapi.yaml` dosyasıdır.
+İstek başarısız olursa liste yalnız "Tümü" görünümüyle açılır.
+Biçimi bozuk görünüm atlanır. Görünümü kaydetme ve silme sonraki işte gelir.
 
 ```ts
 const savedViews = [
