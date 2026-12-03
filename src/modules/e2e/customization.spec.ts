@@ -289,6 +289,19 @@ test('eski türün geciken kayıt bildirimi yeni seçilen türde görünmez', as
   await expect(page.getByRole('status').filter({ hasText: 'Alan gizlendi.' })).toHaveCount(0);
 });
 
+test('alan ekleme formu klavyeyle kapanınca odak "Alan ekle" düğmesine döner', async ({ page }) => {
+  await openDoctype(page);
+  const add = page.getByRole('button', { name: 'Alan ekle' });
+  await add.focus();
+  await page.keyboard.press('Enter');
+  const form = page.getByRole('region', { name: 'Yeni alan' });
+  await expect(form).toBeVisible();
+  await form.getByRole('button', { name: 'Formu kapat' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(form).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Alan ekle' })).toBeFocused();
+});
+
 test('yetkisi olmayan kullanıcı sayfayı açamaz (kabul ölçütü 5)', async ({ page }) => {
   await page.addInitScript(([key, value]) => sessionStorage.setItem(key, value), [
     MOCK_SCENARIO_KEY,
