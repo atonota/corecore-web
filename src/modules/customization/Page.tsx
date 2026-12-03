@@ -28,6 +28,9 @@ import './customization.css';
 
 type Panel = { kind: 'add' } | { kind: 'rename'; field: FieldRow };
 
+/** Bildirim yazan işlev. Yalnız en son başlayan işlem bildirim yazar. */
+type Notify = (notice: Notice) => void;
+
 type Notice =
   | { kind: 'done'; text: keyof CustomizationCopy }
   | { kind: 'error'; error: FailureKind }
@@ -223,13 +226,13 @@ function DoctypeFields({
   client,
   doctype,
   revision,
-  setNotice,
+  beginNotice,
   changed,
 }: {
   client: CustomizationClient;
   doctype: string;
   revision: number;
-  setNotice: (notice: Notice) => void;
+  beginNotice: () => Notify;
   changed: () => void;
 }) {
   const c = useCustomizationCopy();
@@ -242,8 +245,8 @@ function DoctypeFields({
       active.current = false;
     };
   }, []);
-  const report = (notice: Notice) => {
-    if (active.current) setNotice(notice);
+  const report = (notify: Notify, notice: Notice) => {
+    if (active.current) notify(notice);
   };
   // Her değişiklikten sonra yeni bağdaştırıcı kurulur. Tür tanımı önbelleği boş başlar.
   const base = useMemo(() => {
@@ -282,15 +285,16 @@ function DoctypeFields({
     setPanel(undefined);
     focus.restore(addButton);
   };
-  const saved = (text: keyof CustomizationCopy, owner: Panel | undefined) => {
+  const saved = (text: keyof CustomizationCopy, owner: Panel | undefined, notify: Notify) => {
     if (!active.current) return;
     // Başka bir form açıldıysa eski formun yanıtı bildirim yazmaz.
     const current = openPanel.current;
-    if (current === undefined || current === owner) setNotice({ kind: 'done', text });
+    if (current === undefined || current === owner) notify({ kind: 'done', text });
     if (owner !== undefined && current === owner) close();
     changed();
   };
   async function toggle(row: FieldRow) {
+    const notify = beginNotice();
     setBusy(row.fieldname);
     try {
       await client.setFieldProperty(
@@ -298,12 +302,12 @@ function DoctypeFields({
         {},
       );
       if (!active.current) return;
-      setNotice({ kind: 'done', text: row.hidden ? 'shownDone' : 'hiddenDone' });
+      notify({ kind: 'done', text: row.hidden ? 'shownDone' : 'hiddenDone' });
       // Bu arada form açılmadıysa odak aynı alanın düğmesine döner.
       if (openPanel.current === undefined) focusAfterLoad(`toggle:${row.fieldname}`);
       changed();
     } catch (error) {
-      report(writeFailure(error));
+      report(notify, writeFailure(error));
     } finally {
       if (active.current) setBusy(undefined);
     }
@@ -334,7 +338,7 @@ function DoctypeFields({
             saveActionLabel={c.saveField}
             adapter={adapter}
             locale={locale}
-            onSaved={() => saved('fieldAdded', panel)}
+            onSaved={() => saved('fieldAdded', panel, beginNotice())}
           />
         </FormPanel>
       )}
@@ -344,6 +348,7 @@ function DoctypeFields({
             key={panel.field.fieldname}
             field={panel.field}
             save={async (label) => {
+              const notify = beginNotice();
               try {
                 await client.setFieldProperty(
                   { doctype, fieldname: panel.field.fieldname, property: 'label', value: label },
@@ -351,10 +356,10 @@ function DoctypeFields({
                 );
                 if (active.current && openPanel.current === panel)
                   focusAfterLoad(`rename:${panel.field.fieldname}`);
-                saved('renamed', panel);
+                saved('renamed', panel, notify);
               } catch (error) {
                 if (openPanel.current === undefined || openPanel.current === panel)
-                  report(writeFailure(error));
+                  report(notify, writeFailure(error));
               }
             }}
           />
@@ -456,10 +461,10 @@ function WorkspaceForm({
 
 function SideMenu({
   client,
-  setNotice,
+  beginNotice,
 }: {
   client: CustomizationClient;
-  setNotice: (notice: Notice) => void;
+  beginNotice: () => Notify;
 }) {
   const c = useCustomizationCopy();
   const [revision, setRevision] = useState(0);
@@ -489,11 +494,12 @@ function SideMenu({
   };
   async function write(text: keyof CustomizationCopy, name: string, action: () => Promise<void>) {
     const owner = session.current;
+    const notify = beginNotice();
     // Başka bir form açıldıysa eski formun yanıtı bildirim yazmaz.
     const mine = () => session.current === owner || !formOpen.current;
     try {
       await action();
-      if (mine()) setNotice({ kind: 'done', text });
+      if (mine()) notify({ kind: 'done', text });
       if (session.current === owner) {
         // Liste yeniden gelince odak aynı satırın "Düzenle" düğmesine döner.
         focusAfterLoad(`menu:${name}`);
@@ -501,7 +507,7 @@ function SideMenu({
       }
       setRevision((value) => value + 1);
     } catch (error) {
-      if (mine()) setNotice(writeFailure(error));
+      if (mine()) notify(writeFailure(error));
     }
   }
   return (
@@ -585,6 +591,16 @@ export default function CustomizationPage() {
   const [doctype, setDoctype] = useState<string>();
   const [revision, setRevision] = useState(0);
   const [notice, setNotice] = useState<Notice>();
+  // Her işlem yeni bir sıra alır. Yalnız en son başlayan işlem bildirim yazar.
+  // Örneğin eski bir isteğin geç hatası son kaydın bildiriminin yerine geçmez.
+  const latestNotice = useRef(0);
+  const beginNotice = useCallback((): Notify => {
+    latestNotice.current += 1;
+    const id = latestNotice.current;
+    return (next) => {
+      if (latestNotice.current === id) setNotice(next);
+    };
+  }, []);
 
   return (
     <ModuleFrame title={c.title}>
@@ -611,6 +627,7 @@ export default function CustomizationPage() {
                       options={names.map((name) => ({ value: name, label: name }))}
                       onChange={(value) => {
                         // Belge türü değişince eski bildirim kalkar.
+                        latestNotice.current += 1;
                         setNotice(undefined);
                         setDoctype(value);
                       }}
@@ -625,13 +642,13 @@ export default function CustomizationPage() {
                 client={ready}
                 doctype={doctype}
                 revision={revision}
-                setNotice={setNotice}
+                beginNotice={beginNotice}
                 changed={() => setRevision((value) => value + 1)}
               />
             ) : (
               <p>{c.chooseDoctype}</p>
             )}
-            <SideMenu client={ready} setNotice={setNotice} />
+            <SideMenu client={ready} beginNotice={beginNotice} />
           </>
         )}
       </ResourceView>
