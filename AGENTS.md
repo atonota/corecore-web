@@ -130,10 +130,14 @@ Referansı yenileme adımları şunlardır. Koşucu imajı ya da Playwright sür
 1. Geliştirici dalı GitHub'a gönderir.
 2. Geliştirici şu komutu çalıştırır: `gh workflow run ci.yml --ref <dal> -f visual_baseline=true`.
 3. Koşu bitince geliştirici `gorsel-referans-chromium` ve `gorsel-referans-webkit` artifact'larını indirir.
+   - Referans koşusu “Playwright” denetimini kırmızı yazar. Bu beklenen sonuçtur.
+   - Referans koşusu karşılaştırma yapmaz. Bu yüzden hiçbir commit'i yeşil gösteremez.
+   - Referans koşusu tarayıcı testi parçalarını da koşmaz.
 4. Geliştirici dosyaları `tests/visual/__screenshots__/` klasörüne koyar.
 5. Uygulayıcı dışında biri görüntüleri tek tek inceler. Örneğin QA önceki ve sonraki görüntüyü yan yana açar.
 6. Onaydan sonra geliştirici görüntüleri commit eder ve dalı gönderir.
 7. PR CI'ı gerçek karşılaştırmayı koşar. Karşılaştırma yeşil olmalıdır.
+8. Görüntü değişmediyse yeni commit olmaz. Bu durumda geliştirici PR CI koşusunu yeniden başlatır: `gh run rerun <koşu-numarası>`.
 
 Referanslar sessizce ya da toplu olarak güncellenmez. Her değişen görüntünün nedeni PR açıklamasına yazılır.
 
