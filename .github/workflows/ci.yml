@@ -35,7 +35,7 @@ jobs:
       # The copy must be byte-for-byte identical to the file on metafrappe/backend main. If the source cannot be fetched, the step fails.
       - name: Kural kopyası metafrappe/backend ile aynı mı
         run: node scripts/standards-gate.mjs
-      # Tarayıcı kurulum betiğinin testi (AJA-1715). Test backend deposundan taşındı.
+      # Test for the browser install script (AJA-1715). The test was moved from the backend repository.
       - name: Tarayıcı kurulum betiği testi
         run: python3 -I -m unittest discover -s tests/ci
       - name: Lint
@@ -58,9 +58,9 @@ jobs:
       - name: Boyut sınırı
         run: npm run perf:budget
 
-  # Chromium 6 parçaya, WebKit 4 parçaya ayrılır (AJA-5362).
-  # Her parçanın süre sınırı 25 dakikadır. Ölçüm hedefi en çok 17 dakika 30 saniyedir.
-  # Parça sayısı değişirse `npx playwright test --list` ile toplam test sayısını denetleyin.
+  # Chromium is split into 6 shards and WebKit into 4 shards (AJA-5362).
+  # Each shard has a 25-minute time limit. The measured target is at most 17 minutes 30 seconds.
+  # If the shard count changes, check the total test count with `npx playwright test --list`.
   e2e:
     name: Playwright (${{ matrix.browser }} ${{ matrix.shard }}/${{ matrix.total }})
     runs-on: ubuntu-latest
