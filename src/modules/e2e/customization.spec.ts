@@ -395,6 +395,32 @@ test('eski menü isteğinin geç hatası son kaydın bildirimini değiştirmez',
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
+test('geç biten alan ekleme sonra başlayan menü kaydının bildirimini silmez', async ({ page }) => {
+  await slowWrites(page);
+  await openDoctype(page);
+  // Bu senaryoda alan ekleme menü kaydından daha geç yanıt alır.
+  const added = page.waitForResponse(
+    (item) => item.request().method() === 'POST' && item.url().includes('/Custom%20Field'),
+  );
+  await page.getByRole('button', { name: 'Alan ekle' }).click();
+  const form = page.getByRole('region', { name: 'Yeni alan' });
+  await form.getByLabel(/^Etiket/).fill('Müşteri numarası');
+  await form.getByRole('button', { name: 'Alanı ekle' }).click();
+  await page
+    .getByRole('list', { name: 'Çalışma alanları' })
+    .getByRole('listitem')
+    .filter({ hasText: 'İnsan kaynakları' })
+    .getByRole('button', { name: 'Düzenle' })
+    .click();
+  const menuForm = page.getByRole('region', { name: 'İnsan kaynakları' });
+  await menuForm.getByRole('checkbox', { name: 'Menüde gizle' }).check();
+  await menuForm.getByRole('button', { name: 'Menüyü kaydet' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Menü kaydedildi.' })).toBeVisible();
+  await added;
+  await expect(fieldRow(page, 'Müşteri numarası')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Menü kaydedildi.' })).toBeVisible();
+});
+
 test('yetkisi olmayan kullanıcı sayfayı açamaz (kabul ölçütü 5)', async ({ page }) => {
   await page.addInitScript(([key, value]) => sessionStorage.setItem(key, value), [
     MOCK_SCENARIO_KEY,

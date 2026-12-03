@@ -250,6 +250,8 @@ export function customizationHandlers({ guard, message, apiError, listRows, read
     http.post('*/api/resource/Custom%20Field', async ({ request }) => {
       const denied = guard(request, { write: true });
       if (denied) return denied;
+      // Yavaş kayıt senaryosunda alan ekleme menü kaydından daha geç yanıt alır.
+      if (state.slowWrites) await delay(SLOW_WRITE_MS * 2);
       const values = await body(request);
       const label = typeof values?.['label'] === 'string' ? values['label'].trim() : '';
       if (!values || !label || values['dt'] !== TARGET) return apiError(417, 'ValidationError');
