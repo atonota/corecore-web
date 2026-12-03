@@ -1,3 +1,5 @@
+// @vitest-environment node
+// The upload test parses the multipart body. jsdom File objects do not survive undici FormData parsing.
 import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
