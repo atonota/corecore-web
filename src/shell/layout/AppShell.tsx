@@ -69,19 +69,19 @@ import { useVirtualKeyboard } from './useVirtualKeyboard';
 
 const STORAGE_KEY = 'atonota.shell.sidebar';
 
-// G-137: yardım paneli ilk yüke girmez. Kod kulakçık ilk kez açılınca iner.
-// Kulakçığa fare gelince ya da odak gelince indirme önceden başlar.
+// G-137: the help panel is not in the initial load. Its code downloads when the tab first opens.
+// Hovering or focusing the tab starts the download early.
 const loadHelpPanel = () => import('../help/HelpPanel');
-// `React.lazy` başarısız indirmeyi saklar. Bu yüzden her yeni denemede yeni bir bileşen kurulur.
+// `React.lazy` caches a failed download. So every new attempt builds a new component.
 const lazyHelpPanel = () => lazy(() => loadHelpPanel().then((m) => ({ default: m.HelpPanel })));
 const preloadHelpPanel = () => {
-  // Ön yükleme başarısız olabilir. Hata burada yutulur; kullanıcı kulakçığa basınca yeniden denenir.
+  // The preload may fail. The error is swallowed here; it is retried when the user presses the tab.
   loadHelpPanel().catch(() => undefined);
 };
 
 /**
- * Panel kodu inmeden önce boş ve gizli yer tutucu durur.
- * Böylece kulakçığın `aria-controls` başvurusu her zaman var olan bir öğeyi gösterir.
+ * An empty, hidden placeholder stands in until the panel code arrives.
+ * So the tab's `aria-controls` reference always points to an existing element.
  */
 const helpPlaceholder = <aside id="shell-help" className="shell-help" hidden />;
 
@@ -446,30 +446,30 @@ export function AppShell({ children, assistant }: AppShellProps) {
     };
   }, [isDrawer]);
 
-  // G-137 yardım paneli. AI paneliyle aynı sağ yuvayı kullanır.
+  // G-137 help panel. It uses the same right slot as the AI panel.
   const dockFits = useMedia(helpDockQuery(variant === 'rail'));
   const helpMode = !compact && dockFits ? 'dock' : 'drawer';
   const [helpOpen, setHelpOpen] = useState(false);
   const [helpTarget, setHelpTarget] = useState<HelpTarget>({ kind: 'page' });
   const [selfHelp, setSelfHelp] = useState(readSelfHelp);
   const helpTab = useRef<HTMLButtonElement>(null);
-  // Panel tembel yüklenir. Öğe DOM'a girince odak etkisi yeniden çalışsın diye durumda tutulur.
+  // The panel is lazy-loaded. The element is kept in state so the focus effect reruns when it enters the DOM.
   const [helpPanel, setHelpPanel] = useState<HTMLElement | null>(null);
   const [helpLoaded, setHelpLoaded] = useState(false);
   const [HelpPanel, setHelpPanelView] = useState(lazyHelpPanel);
-  // Panel parçası inmezse kabuk yerinde kalır ve bu ileti görünür.
+  // If the panel chunk fails, the shell stays in place and this message shows.
   const [helpFailed, setHelpFailed] = useState(false);
-  // Kullanıcının açma isteklerinin sayısı. Açık panel bu sayıyla başarısız yardım isteğini yeniler.
+  // Count of the user's open requests. The open panel uses it to retry a failed help request.
   const [helpAttempt, setHelpAttempt] = useState(0);
   const helpTrigger = useRef<HTMLElement | null>(null);
   const helpReturn = useRef(false);
-  // Kullanıcı paneli açınca odak panele taşınır. Sayfa değişimi odağı taşımaz.
+  // When the user opens the panel, focus moves to it. A page change does not move focus.
   const helpFocus = useRef(false);
-  // Çekmece, panel ekrana çizilince modal olur. Panel parçası gecikirse ekranda panel yoktur.
-  // O sırada kabuk etkileşime açık kalır ve kullanıcı kulakçığa dokunarak çıkar.
+  // The drawer becomes modal once the panel is drawn. If the panel chunk is late, there is no panel on screen.
+  // Meanwhile the shell stays interactive and the user leaves by tapping the tab.
   const helpModal = helpOpen && helpMode === 'drawer' && helpPanel !== null;
 
-  // Sayfa değişince panel eski alanın yardımını bırakır ve sayfa yardımına döner.
+  // On page change the panel drops the old field's help and returns to the page help.
   const { pathname } = useLocation();
   const [helpPath, setHelpPath] = useState(pathname);
   if (helpPath !== pathname) {
@@ -494,7 +494,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
     setHelpOpen(false);
   }, []);
 
-  // Panel parçası inmedi. Panel kapanır, odak açan öğeye döner ve sonraki basış yeniden dener.
+  // The panel chunk did not arrive. The panel closes, focus returns to the opener and the next press retries.
   const failHelp = useCallback(() => {
     setHelpLoaded(false);
     setHelpPanelView(lazyHelpPanel);
@@ -586,7 +586,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
       const target = openerEl.current?.isConnected ? openerEl.current : menuBtn.current;
       target?.focus();
     }
-    // Panel kapanınca odak paneli açan öğeye döner: kulakçık ya da yardım işareti.
+    // When the panel closes, focus returns to the element that opened it: the tab or a help marker.
     if (!helpOpen && helpReturn.current) {
       helpReturn.current = false;
       const back = helpTrigger.current;
@@ -594,9 +594,9 @@ export function AppShell({ children, assistant }: AppShellProps) {
     }
   }, [modalOpen, helpModal, helpOpen]);
 
-  // Kullanıcı paneli açınca odak panele taşınır. Odak zaten paneldeyse yerinde kalır.
-  // Çekmece modaldır ve geri kalan kabuğu kapatır. Panel sabit moddan çekmeceye geçince
-  // dışarıda kalan odak da panele taşınır. Sabit modda sayfa değişimi odağı taşımaz.
+  // When the user opens the panel, focus moves to it. If focus is already in the panel, it stays.
+  // The drawer is modal and covers the rest of the shell. When the panel switches from docked to drawer,
+  // focus left outside also moves to the panel. In docked mode a page change does not move focus.
   useEffect(() => {
     if (!helpOpen) return;
     const p = helpPanel;
@@ -606,9 +606,9 @@ export function AppShell({ children, assistant }: AppShellProps) {
     p.querySelector<HTMLElement>('[data-help-close]')?.focus();
   }, [helpOpen, helpTarget, helpPanel, helpModal]);
 
-  // Çekmece modaldır: Escape her yerden kapatır. Sabit panel modal değildir: Escape yalnız
-  // odak panelde, paneli açan öğede ya da hiçbir öğede değilken kapatır. Böylece formdaki bir
-  // açılır listeyi Escape ile kapatan kullanıcı yardım panelini de kapatmış olmaz.
+  // The drawer is modal: Escape closes it from anywhere. The docked panel is not modal: Escape closes it
+  // only when focus is in the panel, on its opener or on no element. So a user who closes a dropdown
+  // in the form with Escape does not also close the help panel.
   useEffect(() => {
     if (!helpOpen) return undefined;
     const onKey = (e: KeyboardEvent) => {
@@ -846,7 +846,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
               onFocus={preloadHelpPanel}
               onClick={() => {
                 if (!helpOpen) return openHelp({ kind: 'page' }, helpTab.current);
-                // Kullanıcı kulakçığa bastı. Odak kulakçıkta kalır, paneli açan işarete gitmez.
+                // The user pressed the tab. Focus stays on the tab and does not go to the marker that opened the panel.
                 helpTrigger.current = helpTab.current;
                 return closeHelp();
               }}

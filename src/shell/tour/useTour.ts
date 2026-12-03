@@ -1,9 +1,9 @@
 /**
- * G-139 tur kancası. Ziyaret başında ilerlemeyi okur, turu açar ve her adımı kaydeder.
+ * G-139 tour hook. At the start of a visit it reads progress, opens the tour and saves each step.
  *
- * - Tur odağı çalmaz. Kullanıcı yazarken tur açılırsa yazı sürer.
- * - Tur sayfayı değiştirmez: form temizlenmez, sayfa değişmez, girdi silinmez.
- * - Kayıt hatası turu bozmaz. Kayıtlar sırayla gider; eski kayıt yeni kaydın önüne geçmez.
+ * - The tour does not steal focus. If the tour opens while the user types, typing continues.
+ * - The tour does not change the page: the form is not cleared, the page does not change, input is not lost.
+ * - A save error does not break the tour. Saves go in order; an old save does not overtake a newer one.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -30,11 +30,11 @@ export interface TourController {
   snooze(): void;
   skip(): void;
   restart(): void;
-  /** Panelin kök öğesini bağlar. Kapanınca odak panelin içindeyse yeniden başlatma düğmesine döner. */
+  /** Binds the panel's root element. On close, if focus is inside the panel, it returns to the restart button. */
   bindPanel(element: HTMLElement | null): void;
-  /** Yeniden başlatma düğmesini bağlar. */
+  /** Binds the restart button. */
   bindRestart(element: HTMLButtonElement | null): void;
-  /** Düğüm panelin içinde mi? */
+  /** Is the node inside the panel? */
   inPanel(node: Node): boolean;
 }
 
@@ -49,7 +49,7 @@ const CLOSED: TourState = { open: false, steps: [], index: 0 };
 export interface UseTourOptions {
   definition: TourDefinition;
   store: TourStore;
-  /** Kapalıysa tur kendiliğinden açılmaz. Yeniden başlatma düğmesi yine çalışır. */
+  /** When off, the tour does not open by itself. The restart button still works. */
   autoStart?: boolean;
 }
 
@@ -95,7 +95,7 @@ export function useTour({ definition, store, autoStart = true }: UseTourOptions)
     const panel = panelRef.current;
     const active = document.activeElement;
     if (panel && active instanceof Node && panel.contains(active)) {
-      // Odak kaybolmasın: yeniden başlatma düğmesine döner.
+      // So focus is not lost: it returns to the restart button.
       restartRef.current?.focus();
     }
     setState(CLOSED);
@@ -129,7 +129,7 @@ export function useTour({ definition, store, autoStart = true }: UseTourOptions)
     };
   }, [definition, store, autoStart, show, setState]);
 
-  /** Sıradaki gösterilebilir adım. Hedefi sonradan kaybolan adım atlanır. */
+  /** Next step that can be shown. A step whose target later disappears is skipped. */
   const move = useCallback(
     (direction: 1 | -1) => {
       const current = stateRef.current;

@@ -1,6 +1,6 @@
 // Favourite client (AJA-1774). The favourite button sends the target state, never "toggle".
 //
-// Team A's idempotency contract (`contracts/idempotency.md`, section "Eylem türleri") calls this
+// Team A's idempotency contract (`contracts/idempotency.md`, action types section) calls this
 // kind of endpoint "hedef durum" (target state): sending the same target twice gives the same
 // result, so no `Idempotency-Key` header is needed.
 //

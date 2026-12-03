@@ -1,5 +1,5 @@
-// G-139 tur ilerlemesi depoları. Sunucu deposu `@/api/tour-client` içindedir.
-// Tarayıcı deposu yalnız deneme sayfası içindir. Anahtar kullanıcı ve tur kimliğini taşır.
+// G-139 tour progress stores. The server store is in `@/api/tour-client`.
+// The browser store is only for the demo page. The key carries the user and the tour ID.
 import { describe, expect, it } from 'vitest';
 
 import type { TourProgress } from './model';

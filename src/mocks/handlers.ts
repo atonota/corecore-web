@@ -40,7 +40,6 @@ import {
   SAMPLE_DOCTYPE_ETAG,
   sampleLeaveBalances,
   sampleLeaveRequestContext,
-  sampleLeaveTypes,
   SAMPLE_USER,
   sampleBootstrap,
   sampleCompletion,
@@ -99,7 +98,10 @@ export const MOCK_START_LINK_KEY = 'atonota.mock-start-link';
  */
 export type LogoutOutcome = 'ok' | 'failure' | 'foreign_url';
 
-/** Örnek kullanıcının kayıtlı dilinin oturum deposu anahtarı. Tarayıcı testleri bunu sayfa açılmadan yazabilir. */
+/**
+ * Session storage key for the sample user's saved language.
+ * Browser tests may set it before the page opens.
+ */
 export const MOCK_LANGUAGE_KEY = 'atonota.mock-dil';
 
 function storedUserLanguage(): string {
@@ -114,6 +116,8 @@ export const mockState: {
   signedIn: boolean;
   proposals: Map<string, ReturnType<typeof sampleProposal>>;
   leaves: Map<string, (typeof sampleLeaves)[number]>;
+  /** Leave types of the new leave request form with their balances. Scenarios add a type. */
+  leaveBalances: Record<string, number>;
   /** Home page summary. If `failure` is true, the summary endpoint returns 500. */
   home: {
     failure: boolean;
@@ -127,6 +131,8 @@ export const mockState: {
   };
   /** Records of the sample record DocType. List, read and save use the same data. */
   records: Map<string, CollectionRow>;
+  /** Sample record names the server refuses to delete (403). Tests use it for the permission path. */
+  deleteDenied: Set<string>;
   installations: { installation_id: string; scope: 'mobile' | 'pwa'; revoked: boolean }[];
   /** If set, the model gateway returns this error. Tests use it to check the error screen. */
   gatewayFailure: GatewayFailure | undefined;
@@ -153,11 +159,11 @@ export const mockState: {
   /** Submitted new customer requests (G-169). */
   customerRequests: { name: string; customer_name: string; contact_email: string }[];
   /**
-   * Örnek kullanıcının profil dili (AJA-1772). Açılış verisi bu dili döner.
-   * Kayıtlı seçim oturum deposunda tutulur. Böylece gerçek profil gibi sayfa yenilemesinden sonra kalır.
+   * The sample user's profile language (AJA-1772). The boot data returns this language.
+   * The saved choice is kept in session storage, so it survives a page reload like a real profile.
    */
   userLanguage: string;
-  /** Değer `true` ise profil kaydı reddedilir (403 `PermissionError`). */
+  /** If `true`, the profile save is refused (403 `PermissionError`). */
   languageSaveRejected: boolean;
 } = {
   userLanguage: storedUserLanguage(),
@@ -178,8 +184,10 @@ export const mockState: {
   signedIn: true,
   proposals: new Map<string, ReturnType<typeof sampleProposal>>(),
   leaves: new Map(sampleLeaves.map((leave) => [leave.name, { ...leave }])),
+  leaveBalances: { ...sampleLeaveBalances },
   home: sampleHome(),
   records: sampleRecords(),
+  deleteDenied: new Set<string>(),
   installations: sampleInstallations.map((item) => ({ ...item })),
 };
 
@@ -274,8 +282,10 @@ export function resetMockState(): void {
   mockState.localSignInMethods = SAMPLE_LOCAL_SIGN_IN_METHODS;
   mockState.proposals.clear();
   mockState.leaves = new Map(sampleLeaves.map((leave) => [leave.name, { ...leave }]));
+  mockState.leaveBalances = { ...sampleLeaveBalances };
   mockState.home = sampleHome();
   mockState.records = sampleRecords();
+  mockState.deleteDenied = new Set();
   recordLinks.clear();
   mockState.installations = sampleInstallations.map((item) => ({ ...item }));
   mockState.aiProviders = new Map(sampleAiProviders.map((item) => [item.name, { ...item }]));
@@ -669,7 +679,7 @@ function guard(request: Request, { write }: { write: boolean }): Response | unde
   return undefined;
 }
 
-/** Sıradaki yardım isteği hata alacaksa sunucu hatasını döner ve sayacı azaltır. */
+/** If the next help request should fail, returns a server error and decrements the counter. */
 function helpFailure(): Response | undefined {
   if (mockState.helpFailures <= 0) return undefined;
   mockState.helpFailures -= 1;
@@ -771,7 +781,7 @@ export const handlers = [
   ...dataTransferHandlers(guard, message, apiError),
   // G-98 user management. Comes before the generic record endpoints.
   ...userAdminHandlers(guard, message, apiError, listRows),
-  // G-97 ayar sayfaları (`./settings.ts`). Genel şema ve kayıt uçlarından önce gelir.
+  // G-97 settings pages (`./settings.ts`). They precede the generic schema and record endpoints.
   ...settingsHandlers(
     guard,
     message,
@@ -930,8 +940,8 @@ export const handlers = [
     );
   }),
 
-  // Profil dili kaydı (AJA-1772). Yalnız oturumdaki kullanıcının `language` alanı yazılır.
-  // İstek hedef durumdur: aynı değer iki kez gelirse profil aynı kalır.
+  // Profile language save (AJA-1772). Only the signed-in user's `language` field is written.
+  // The request is a target state: if the same value arrives twice, the profile stays the same.
   http.put('*/api/v2/document/User/:name', async ({ request, params }) => {
     const denied = guard(request, { write: true });
     if (denied) return denied;
@@ -951,7 +961,7 @@ export const handlers = [
     try {
       globalThis.sessionStorage?.setItem(MOCK_LANGUAGE_KEY, body.language);
     } catch {
-      /* Depo yoksa seçim sayfa kapanana kadar kalır. */
+      /* If there is no storage, the choice lasts until the page closes. */
     }
     return HttpResponse.json({ data: { name: params['name'], language: body.language } });
   }),
@@ -1092,7 +1102,7 @@ export const handlers = [
     // An explicit type is resolved by name. An unknown type has no balance.
     const type = new URL(request.url).searchParams.get('leave_type');
     if (!type) return message(sampleLeaveRequestContext);
-    const balance = sampleLeaveBalances[type] ?? null;
+    const balance = mockState.leaveBalances[type] ?? null;
     return message({
       ...sampleLeaveRequestContext,
       leave_type: balance === null ? null : type,
@@ -1108,7 +1118,7 @@ export const handlers = [
     const denied = guard(request, { write: false });
     if (denied) return denied;
     return HttpResponse.json({
-      data: sampleLeaveTypes.map((name) => ({ name })),
+      data: Object.keys(mockState.leaveBalances).map((name) => ({ name })),
       has_next_page: false,
     });
   }),
@@ -1123,7 +1133,7 @@ export const handlers = [
     const to = value('to_date');
     if (!employee || !leaveType || !from || !to) return apiError(417, 'MandatoryError');
     if (employee !== sampleLeaveRequestContext.employee) return apiError(403, 'PermissionError');
-    if (!sampleLeaveTypes.includes(leaveType) || to < from) {
+    if (!Object.hasOwn(mockState.leaveBalances, leaveType) || to < from) {
       return apiError(417, 'ValidationError');
     }
     const name = `ORNEK-IZIN-${String(100 + mockState.leaves.size).padStart(4, '0')}`;
@@ -1240,6 +1250,19 @@ export const handlers = [
       data: page as JsonBodyType,
       has_next_page: rows.length > start + limit,
     });
+  }),
+
+  // Frappe API v2 record delete. Only the sample record DocType is served. The server checks the
+  // delete permission per record; names in `deleteDenied` get a permission denial.
+  http.delete('*/api/v2/document/:doctype/:name', ({ request, params }) => {
+    if (String(params.doctype) !== SAMPLE_COLLECTION_DOCTYPE) return undefined;
+    const denied = guard(request, { write: true });
+    if (denied) return denied;
+    const name = String(params.name);
+    if (mockState.deleteDenied.has(name)) return apiError(403, 'PermissionError');
+    if (!mockState.records.delete(name)) return apiError(404, 'DoesNotExistError');
+    recordLinks.delete(name);
+    return HttpResponse.json({ data: 'ok' });
   }),
 
   // Frappe link search. Only the sample record DocType is searched. Other types get a permission

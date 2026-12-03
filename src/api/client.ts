@@ -199,7 +199,7 @@ export interface PermissionLogQuery {
   page_length?: number;
 }
 
-/** Alan yardımı sorgusu. Dil verilmezse isteğin dili kullanılır. */
+/** Field help query. If no language is given, the request's language is used. */
 export interface FieldHelpQuery {
   doctype: string;
   fieldname: string;
