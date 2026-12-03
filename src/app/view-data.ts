@@ -1,7 +1,6 @@
 import { createElement, lazy } from 'react';
 
 import type { ApiClient } from '@/api';
-import { routes } from '@/shell/paths';
 import type {
   RecordAddress,
   ShellAccount,
@@ -55,6 +54,11 @@ export function slugFromDoctype(doctype: string): string | undefined {
   const slug = foldCode(doctype).split(/\s+/).filter(Boolean).join('-');
   return slug !== '' && doctypeFromSlug(slug) === doctype ? slug : undefined;
 }
+
+// Same shape as `routes.record` in `src/shell/paths.ts`. That file is not imported here.
+// It pulls the module registry into the sign-in screen. Test: `src/modules/e2e/ilk-yuk.spec.ts`.
+const recordHref = (module: string, doctype: string, name: string) =>
+  `/${encodeURIComponent(module)}/${encodeURIComponent(doctype)}/${encodeURIComponent(name)}`;
 
 /** Frappe's global search endpoint (G-93). The server applies the user's read permission. */
 const GLOBAL_SEARCH_PATH = '/api/method/frappe.utils.global_search.search';
@@ -235,7 +239,7 @@ export function createShellViewData(
           const module = modules.get(row.doctype);
           if (module === null || module === undefined) return [];
           const slug = slugFromDoctype(row.doctype);
-          return [module && slug ? { ...row, href: routes.record(module, slug, row.name) } : row];
+          return [module && slug ? { ...row, href: recordHref(module, slug, row.name) } : row];
         });
       },
     },
