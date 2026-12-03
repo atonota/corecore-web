@@ -381,7 +381,7 @@ describe('createShellViewData yardım bağlantısı (G-138)', () => {
     ).resolves.toBeNull();
   });
 
-  // AJA-6426: yardım yoksa (none) sunucu "yardım iste" işlemini döner. Panel bu işlemi gösterir.
+  // AJA-6426: with no help (none) the server returns the "request help" action. The panel shows this action.
   it('yardım yoksa (none) metinsiz yanıt ve "yardım iste" işlemi döner', async () => {
     const data = createShellViewData({
       getFieldHelp: vi.fn(async () => ({
