@@ -950,6 +950,27 @@ describe('gömülü metin kapısı', () => {
     ]);
   });
 
+  it('getValueProps dönüşü çözülemiyorsa içindeki metni yine yakalar', () => {
+    const hits = findEmbeddedText(
+      [
+        "const a = <Form.Item getValueProps={v => ({ tr: { title: 'Başlık' } }[v])} />;",
+        "const b = <Form.Item getValueProps={v => [{ placeholder: 'Ad girin' }][0]} />;",
+        "const c = <Form.Item getValueProps={v => { const table = { tr: { title: 'Tablo' } }; return table[v]; }} />;",
+        "const d = <Form.Item getValueProps={v => { const table = { tr: { title: 'Seçim' } }; const picked = table[v]; return picked; }} />;",
+        "const e = <Form.Item getValueProps={v => ({ ...{ tr: { title: 'Yayılan' } }[v], value: { label: 'internal' } })} />;",
+        "const f = <Form.Item normalize={v => ({ tr: { title: 'veri' } }[v])} />;",
+      ].join('\n'),
+      'src/x/A.tsx',
+    );
+    expect(hits.map((h: { line: number; text: string }) => [h.line, h.text])).toEqual([
+      [1, 'Başlık'],
+      [2, 'Ad girin'],
+      [3, 'Tablo'],
+      [4, 'Seçim'],
+      [5, 'Yayılan'],
+    ]);
+  });
+
   it('olay geri çağrısının içindeki ekran metnini yine yakalar', () => {
     const hits = findEmbeddedText(
       "export const B = () => <Button onClick={() => notify({ title: 'Kaydedildi' })} />;",
