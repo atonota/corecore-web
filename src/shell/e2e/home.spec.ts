@@ -299,3 +299,61 @@ test.describe('ana sayfa: Bekleyenler', () => {
     expect(c.size).toBeCloseTo(c.token, 0);
   });
 });
+
+/**
+ * Edges of the page header strip, the main column and the viewport, in CSS px.
+ * The strip paints its colour past its box with a hard shadow. `paint` is where that colour ends.
+ */
+async function stripEdges(page: Page) {
+  return page.evaluate(() => {
+    const el = document.querySelector('.shell-hd');
+    const strip = el?.getBoundingClientRect();
+    const main = document.querySelector('.shell-main')?.getBoundingClientRect();
+    const style = el ? getComputedStyle(el) : null;
+    // Computed form: "<colour> <x>px <y>px <blur>px <spread>px". The first shadow is the reach.
+    const first =
+      /^(.*?\)|[a-z]+)\s+(-?[\d.]+)px\s+(-?[\d.]+)px\s+(-?[\d.]+)px\s+(-?[\d.]+)px/.exec(
+        style?.boxShadow ?? '',
+      );
+    const hard = first ? [3, 4, 5].every((i) => Number(first[i]) === 0) : false;
+    return {
+      paint: (strip?.right ?? -1) + (hard && first ? Number(first[2]) : 0),
+      reachColour: first?.[1] ?? '',
+      stripColour: style?.backgroundColor ?? '',
+      main: main?.right ?? -2,
+      viewport: document.documentElement.clientWidth,
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    };
+  });
+}
+
+test.describe('sayfa başlığı şeridi (AJA-6599)', () => {
+  test('şerit ana sütunun sağ kenarına kadar uzanır ve sayfa taşmaz', async ({ page }) => {
+    await open(page);
+    const edges = await stripEdges(page);
+    expect(edges.paint).toBeCloseTo(edges.main, 0);
+    // The reach has the strip's own colour, so the strip reads as one piece.
+    expect(edges.reachColour).toBe(edges.stripColour);
+    expect(edges.overflow).toBeLessThanOrEqual(0);
+    // The primary action stays clear of the help tab on the right edge.
+    const action = await page
+      .getByRole('button', { name: 'Yeni izin talebi', exact: true })
+      .boundingBox();
+    const tab = await page.locator('.shell-help-tab').boundingBox();
+    if (action && tab) expect(action.x + action.width).toBeLessThanOrEqual(tab.x);
+  });
+
+  test.describe('1366 px', () => {
+    test.use({ viewport: { width: 1366, height: 768 } });
+
+    test('şerit ekranın sağ kenarına kadar uzanır', async ({ page }, testInfo) => {
+      test.skip(!testInfo.project.name.endsWith('-desktop'), 'yalnız masaüstü projelerinde koşar');
+      await open(page);
+      const edges = await stripEdges(page);
+      expect(edges.viewport).toBe(1366);
+      expect(edges.paint).toBeCloseTo(1366, 0);
+      expect(edges.reachColour).toBe(edges.stripColour);
+      expect(edges.overflow).toBeLessThanOrEqual(0);
+    });
+  });
+});

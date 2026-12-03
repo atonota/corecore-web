@@ -1435,17 +1435,29 @@ html:has(.shell[data-layout='compact']) {
   display: flex;
   flex-direction: column;
   gap: var(--shell-space-ml);
+  /* One colour feeds the strip and its reach across the help-tab gutter. */
+  --shell-hd-bg: var(--shell-bg-c);
+  --shell-hd-reach: 0 0 0 0 transparent;
+
   padding: var(--shell-space-xl) var(--shell-space-2xl) var(--shell-hd-pad-b);
-  background: var(--shell-bg-c);
+  background: var(--shell-hd-bg);
+  box-shadow: var(--shell-hd-reach);
   transition: box-shadow var(--shell-dim-dur) var(--shell-dim-ease);
 }
 
+/* The main column keeps a gutter for the help tab. The strip paints its own colour across
+   that gutter, up to the right edge. The paint is a hard shadow, so no box changes size and
+   the header content stays clear of the tab (AJA-6599). */
+.shell-main .shell-hd {
+  --shell-hd-reach: var(--shell-help-tab-w) 0 0 0 var(--shell-hd-bg);
+}
+
 .shell-hd[data-stuck='true'] {
-  box-shadow: var(--shell-shadow);
+  box-shadow: var(--shell-hd-reach), var(--shell-shadow);
 }
 
 .shell-hd[data-state='selection'] {
-  background: color-mix(in srgb, var(--shell-pri) 8%, var(--shell-bg-c));
+  --shell-hd-bg: color-mix(in srgb, var(--shell-pri) 8%, var(--shell-bg-c));
 }
 
 .shell-hd-crumbs ol {

@@ -61,8 +61,9 @@ function FormField({
   labelId: string;
   error?: string | undefined;
   errorId: string;
-  note: string;
-  noteId: string;
+  /** Source note. A field with its own hint has no second note (AJA-6599). */
+  note?: string;
+  noteId?: string;
   wide?: boolean;
   children: ReactNode;
 }) {
@@ -83,9 +84,11 @@ function FormField({
           {error}
         </p>
       )}
-      <p className="leave-note" id={noteId}>
-        {note}
-      </p>
+      {note && (
+        <p className="leave-note" id={noteId}>
+          {note}
+        </p>
+      )}
     </div>
   );
 }
@@ -417,8 +420,6 @@ export default function NewLeavePage() {
               htmlFor={ids.desc}
               labelId={`${ids.desc}-label`}
               errorId={err(ids.desc)}
-              note={copy.sourceUser}
-              noteId={src(ids.desc)}
               wide
             >
               <Input.TextArea
@@ -428,7 +429,7 @@ export default function NewLeavePage() {
                 maxLength={DESCRIPTION_MAX}
                 autoSize={{ minRows: 3 }}
                 disabled={locked}
-                aria-describedby={describedBy(`${ids.desc}-hint`, src(ids.desc))}
+                aria-describedby={`${ids.desc}-hint`}
                 onChange={(e) => setDescription(e.target.value)}
               />
               <div className="leave-desc-row">

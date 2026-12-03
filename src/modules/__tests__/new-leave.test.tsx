@@ -81,6 +81,23 @@ describe('Yeni izin talebi formu', () => {
     expect(document.querySelector('select')).toBeNull();
   });
 
+  it('"Açıklama" alanının altında tek not vardır (AJA-6599)', () => {
+    mount(<NewLeavePage />, client());
+    const box = screen.getByLabelText('Açıklama');
+    const field = box.closest('.leave-field') as HTMLElement;
+    expect(
+      within(field).getByText('Yöneticiniz bu metni okur. En çok 500 harf yazabilirsiniz.'),
+    ).toBeVisible();
+    expect(within(field).queryByText('Bu bilgiyi siz yazarsınız.')).not.toBeInTheDocument();
+    expect(field.querySelectorAll('p')).toHaveLength(1);
+    // The field is described by that one note only.
+    const described = (box.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean);
+    expect(described).toHaveLength(1);
+    expect(document.getElementById(described[0] ?? '')).toHaveTextContent(
+      'Yöneticiniz bu metni okur.',
+    );
+  });
+
   it('üç düğme vardır: "Yardımcıyla yaz", "Vazgeç" ve "Talebi gönder"', () => {
     mount(<NewLeavePage />, client());
     for (const name of ['Yardımcıyla yaz', 'Vazgeç', 'Talebi gönder']) {
