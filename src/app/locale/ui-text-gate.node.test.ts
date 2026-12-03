@@ -580,6 +580,36 @@ describe('gömülü metin kapısı', () => {
     SPAWN_TIMEOUT,
   );
 
+  it('ortak pencerenin `confirmLabel` ve `cancelLabel` metnini yakalar (IC-10)', () => {
+    const hits = findEmbeddedText(
+      [
+        'export function A() {',
+        '  return (',
+        '    <ActionDialog',
+        '      confirmLabel="Kaydı sil"',
+        "      cancelLabel={busy ? 'Bekle' : 'Vazgeç'}",
+        "      emptyText={m('empty')}",
+        '    />',
+        '  );',
+        '}',
+      ].join('\n'),
+      'src/x/A.tsx',
+    );
+    expect(hits.map((h: { text: string }) => h.text)).toEqual(['Kaydı sil', 'Bekle', 'Vazgeç']);
+  });
+
+  it('`Label`, `Title` ya da `Text` ekiyle biten JSX özniteliğindeki metni yakalar', () => {
+    const hits = findEmbeddedText(
+      [
+        'export const A = () => (',
+        '  <Panel emptyLabel="Kayıt yok" dialogTitle="Ayarlar" labelClassName="dar" />',
+        ');',
+      ].join('\n'),
+      'src/x/A.tsx',
+    );
+    expect(hits.map((h: { text: string }) => h.text)).toEqual(['Kayıt yok', 'Ayarlar']);
+  });
+
   it('bileşen parametresinin varsayılan metnini yakalar', () => {
     const hits = findEmbeddedText(
       [

@@ -182,6 +182,21 @@ describe('user management (G-98)', () => {
     expect(await screen.findByText('Rol profili atandı.')).toBeVisible();
   });
 
+  it('returns focus to the change button when the role profile dialog closes (RE-10)', async () => {
+    renderPage(fakeClient());
+    fireEvent.click(await screen.findByRole('button', { name: /Örnek Çalışan/ }));
+    const change = await screen.findByRole('button', { name: 'Rol profilini değiştir' });
+    change.focus();
+    fireEvent.click(change);
+    const dialog = await screen.findByRole('dialog');
+    // A real browser moves focus into the dialog. jsdom does not, so the test moves it.
+    const closeButton = within(dialog).getByRole('button', { name: /close|kapat/i });
+    closeButton.focus();
+    fireEvent.click(closeButton);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(change).toHaveFocus());
+  });
+
   it('keeps the role profile button closed on the own account', async () => {
     renderPage(fakeClient());
     fireEvent.click(await screen.findByRole('button', { name: /Örnek Yönetici/ }));
