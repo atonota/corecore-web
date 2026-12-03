@@ -55,14 +55,27 @@ function useCustomizationClient() {
 /**
  * Odağı açan düğmeye geri verir.
  * Düğme sayfadan kalktıysa odak yedek düğmeye gider. Örneğin "Alan ekle" düğmesi yeniden çizilir.
+ * Kullanıcı kapanan formun dışında bir öğedeyse odak yerinde kalır.
+ * Örneğin geciken kayıt formu kapatırken kullanıcı menü sırası kutusunda yazıyor olabilir.
  */
 function useReturnFocus() {
   const opener = useRef<HTMLElement | null>(null);
   const remember = () => {
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   };
-  const restore = (fallback?: { current: HTMLElement | null }) => {
+  const restore = (
+    fallback?: { current: HTMLElement | null },
+    scope?: { current: HTMLElement | null },
+  ) => {
     const target = opener.current;
+    // Karar kapanış anında verilir. Form kalkınca içindeki odak sayfanın gövdesine düşer.
+    const active = document.activeElement;
+    const elsewhere =
+      active instanceof HTMLElement &&
+      active !== document.body &&
+      active.isConnected &&
+      !scope?.current?.contains(active);
+    if (elsewhere) return;
     requestAnimationFrame(() => {
       if (target?.isConnected) target.focus();
       else if (fallback?.current?.isConnected) fallback.current.focus();
@@ -106,14 +119,18 @@ function useFocusAfterLoad(ready: boolean) {
 function FormPanel({
   title,
   onClose,
+  panelRef,
   children,
 }: {
   title: string;
   onClose: () => void;
+  /** Formun kökü. Kapanışta odağın formun içinde olup olmadığı buradan anlaşılır. */
+  panelRef?: React.RefObject<HTMLElement>;
   children: React.ReactNode;
 }) {
   const c = useCustomizationCopy();
-  const root = useRef<HTMLElement>(null);
+  const own = useRef<HTMLElement>(null);
+  const root = panelRef ?? own;
   // Form açılınca odak ilk düzenlenebilir alana geçer. Yeni alan formu geç çizilir.
   // Kullanıcı bu arada başka bir alanda yazıyorsa odak yerinde kalır.
   useEffect(() => {
@@ -152,7 +169,7 @@ function FormPanel({
     });
     observer.observe(panel, { childList: true, subtree: true });
     return () => observer.disconnect();
-  }, []);
+  }, [root]);
   return (
     <section
       ref={root}
@@ -363,10 +380,11 @@ function DoctypeFields({
   }, [base, doctype, beginNotice]);
 
   const addButton = useRef<HTMLButtonElement>(null);
+  const panelRoot = useRef<HTMLElement>(null);
   const close = () => {
-    setPanel(undefined);
     // Satırın düğmesi odak bekliyorsa yedek düğme odağı almaz.
-    if (!focusAfterLoad.pending()) focus.restore(addButton);
+    if (!focusAfterLoad.pending()) focus.restore(addButton, panelRoot);
+    setPanel(undefined);
   };
   const saved = (text: keyof CustomizationCopy, owner: Panel | undefined, notify: Notify) => {
     // Görünüm kalktıysa yalnız liste yenilenir. Bildirim ve odak eski görünümde kalmaz.
@@ -423,7 +441,7 @@ function DoctypeFields({
         </div>
       )}
       {panel?.kind === 'add' && (
-        <FormPanel title={c.newField} onClose={close}>
+        <FormPanel title={c.newField} onClose={close} panelRef={panelRoot}>
           <RecordView
             doctype={CUSTOM_FIELD_DOCTYPE}
             createMode
@@ -436,7 +454,7 @@ function DoctypeFields({
         </FormPanel>
       )}
       {panel?.kind === 'rename' && (
-        <FormPanel title={c.renameTitle} onClose={close}>
+        <FormPanel title={c.renameTitle} onClose={close} panelRef={panelRoot}>
           <RenameForm
             key={panel.field.fieldname}
             field={panel.field}
@@ -596,9 +614,10 @@ function SideMenu({
   const focus = useReturnFocus();
   // Kaydı süren menüler. Yanıt gelene kadar bu menüler yeniden açılmaz.
   const [saving, setSaving] = useState<ReadonlySet<string>>(new Set());
+  const panelRoot = useRef<HTMLElement>(null);
   const close = () => {
+    focus.restore(undefined, panelRoot);
     setEditing(undefined);
-    focus.restore();
   };
   async function write(text: keyof CustomizationCopy, name: string, action: () => Promise<void>) {
     const owner = session.current;
@@ -628,7 +647,7 @@ function SideMenu({
   return (
     <Section title={c.menu}>
       {editing && (
-        <FormPanel title={editing.title} onClose={close}>
+        <FormPanel title={editing.title} onClose={close} panelRef={panelRoot}>
           <WorkspaceForm
             key={editing.name}
             row={editing}
