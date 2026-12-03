@@ -131,6 +131,8 @@ export const mockState: {
   };
   /** Records of the sample record DocType. List, read and save use the same data. */
   records: Map<string, CollectionRow>;
+  /** Sample record names the server refuses to delete (403). Tests use it for the permission path. */
+  deleteDenied: Set<string>;
   installations: { installation_id: string; scope: 'mobile' | 'pwa'; revoked: boolean }[];
   /** If set, the model gateway returns this error. Tests use it to check the error screen. */
   gatewayFailure: GatewayFailure | undefined;
@@ -185,6 +187,7 @@ export const mockState: {
   leaveBalances: { ...sampleLeaveBalances },
   home: sampleHome(),
   records: sampleRecords(),
+  deleteDenied: new Set<string>(),
   installations: sampleInstallations.map((item) => ({ ...item })),
 };
 
@@ -282,6 +285,7 @@ export function resetMockState(): void {
   mockState.leaveBalances = { ...sampleLeaveBalances };
   mockState.home = sampleHome();
   mockState.records = sampleRecords();
+  mockState.deleteDenied = new Set();
   recordLinks.clear();
   mockState.installations = sampleInstallations.map((item) => ({ ...item }));
   mockState.aiProviders = new Map(sampleAiProviders.map((item) => [item.name, { ...item }]));
@@ -1246,6 +1250,19 @@ export const handlers = [
       data: page as JsonBodyType,
       has_next_page: rows.length > start + limit,
     });
+  }),
+
+  // Frappe API v2 record delete. Only the sample record DocType is served. The server checks the
+  // delete permission per record; names in `deleteDenied` get a permission denial.
+  http.delete('*/api/v2/document/:doctype/:name', ({ request, params }) => {
+    if (String(params.doctype) !== SAMPLE_COLLECTION_DOCTYPE) return undefined;
+    const denied = guard(request, { write: true });
+    if (denied) return denied;
+    const name = String(params.name);
+    if (mockState.deleteDenied.has(name)) return apiError(403, 'PermissionError');
+    if (!mockState.records.delete(name)) return apiError(404, 'DoesNotExistError');
+    recordLinks.delete(name);
+    return HttpResponse.json({ data: 'ok' });
   }),
 
   // Frappe link search. Only the sample record DocType is searched. Other types get a permission

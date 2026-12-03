@@ -107,6 +107,11 @@ export function createShellViewData(
       pending ??= loadCollectionSource().then((module) => module.createApiSource(api));
       return (await pending).list(request, signal);
     },
+    // The server checks the delete permission per record (G-70 bulk delete).
+    async remove(doctype, name, signal) {
+      pending ??= loadCollectionSource().then((module) => module.createApiSource(api));
+      await (await pending).remove?.(doctype, name, signal);
+    },
   };
   return {
     collection: {
