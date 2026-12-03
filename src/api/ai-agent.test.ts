@@ -1,4 +1,3 @@
-import type { useXAgent } from '@ant-design/x';
 import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -6,12 +5,7 @@ import { SAMPLE_CSRF_TOKEN, SAMPLE_IDP_URL, sampleCompletion } from '@/mocks/fix
 import { mockState, resetMockState } from '@/mocks/handlers';
 import { mockServer } from '@/mocks/node';
 
-import {
-  type AgentInput,
-  type AssistantReply,
-  type ChatMessage,
-  createAgentRequest,
-} from './ai-agent';
+import { type AssistantReply, createAgentRequest } from './ai-agent';
 import { createApiClient } from './client';
 import type { ApiConfig } from './config';
 import { createCsrfStore } from './csrf';
@@ -30,11 +24,7 @@ const config: ApiConfig = {
 function setup() {
   const api = createApiClient({ config, csrf: createCsrfStore(SAMPLE_CSRF_TOKEN) });
   const request = createAgentRequest({ api, route: config.aiRoute });
-  // Type check: the adapter can be passed straight to the `useXAgent` config.
-  const agentConfig: Parameters<typeof useXAgent<ChatMessage, AgentInput, AssistantReply>>[0] = {
-    request,
-  };
-  const agent = { request: agentConfig.request ?? request };
+  const agent = { request };
 
   function ask(text: string) {
     const updates: AssistantReply[] = [];

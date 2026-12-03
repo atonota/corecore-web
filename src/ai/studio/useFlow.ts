@@ -1,4 +1,4 @@
-import { XStream } from '@ant-design/x';
+import { XStream } from '@ant-design/x-sdk';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { approveFlow, createFlow, receiveServerEvent } from '../agent';

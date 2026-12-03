@@ -192,7 +192,7 @@ test('controls match the locked height and font size', async ({ page, hasTouch }
     for (const [surface, text] of [
       ['.ant-btn', '.ant-btn'],
       ['.ant-input-affix-wrapper', '.ant-input'],
-      ['.ant-select-selector', '.ant-select-selection-item'],
+      ['.ant-select', '.ant-select-content'],
       ['.ant-input-number', '.ant-input-number-input'],
     ] as const) {
       await expect(row.locator(surface), `${size} ${surface}`).toHaveCSS(
@@ -233,7 +233,7 @@ test('choice controls match the locked height and font size', async ({ page, has
     await expect.soft(target, control).toHaveCSS('height', `${expected}px`, { timeout: 1000 });
     await expect.soft(target, control).toHaveCSS('font-size', `${fontSize}px`, { timeout: 1000 });
   }
-  await expect(page.locator('.controls-demo-row').first().locator('.ant-checkbox-inner')).toHaveCSS(
+  await expect(page.locator('.controls-demo-row').first().locator('.ant-checkbox')).toHaveCSS(
     'width',
     '20px',
   );
@@ -415,7 +415,7 @@ test('open menu with long text stays inside the viewport', async ({ page }) => {
 test('select joins its popup and only the popup has a shadow', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const row = page.getByTestId('row-small');
-  const selector = row.locator('.ant-select-selector');
+  const selector = row.locator('.ant-select');
   await selector.click();
   const popup = page.locator('.atonota-select-popup');
   await expect(popup).toBeVisible();
@@ -483,7 +483,7 @@ for (const scheme of ['light', 'dark'] as const) {
     for (const control of [
       '.atonota-button',
       '.ant-input-affix-wrapper',
-      '.ant-select-selector',
+      '.ant-select',
       '.ant-input-number',
       '.ant-checkbox-wrapper',
       '.ant-radio-wrapper',
@@ -505,7 +505,7 @@ test('keyboard focus shows one indicator that does not surround the control', as
   const cases: [string, Locator, Locator][] = [
     ['button', row.locator('.atonota-button'), row.locator('.atonota-button')],
     ['input', row.locator('.ant-input'), row.locator('.ant-input-affix-wrapper')],
-    ['select', row.getByRole('combobox'), row.locator('.ant-select-selector')],
+    ['select', row.getByRole('combobox'), row.locator('.ant-select')],
     ['number', row.locator('.ant-input-number-input'), row.locator('.ant-input-number')],
     [
       'checkbox',
@@ -564,7 +564,7 @@ test('touch targets are at least 48 px on a touch screen', async ({ page, hasTou
       '.atonota-button',
       '.ant-input-affix-wrapper',
       '.ant-input-number',
-      '.ant-select-selector',
+      '.ant-select',
       'a.atonota-link',
       '.ant-checkbox-wrapper',
       '.ant-radio-wrapper',
@@ -596,7 +596,7 @@ test.describe('select input methods', () => {
     await expect(page.locator('select')).toHaveCount(0);
     const row = page.getByTestId('row-middle');
     const combobox = row.getByRole('combobox');
-    const selector = row.locator('.ant-select-selector');
+    const selector = row.locator('.ant-select');
     const popup = page.locator('.atonota-select-popup:not(.ant-select-dropdown-hidden)');
 
     await keyboardFocus(page, combobox);
@@ -919,7 +919,7 @@ for (const [name, build] of Object.entries(choiceCases)) {
 
 test('checkbox mark uses the shared transition in both directions', async ({ page }) => {
   const checkbox = page.getByRole('checkbox', { name: 'Seç', exact: true });
-  const mark = page.locator('.atonota-checkbox', { has: checkbox }).locator('.ant-checkbox-inner');
+  const mark = page.locator('.atonota-checkbox', { has: checkbox }).locator('.ant-checkbox');
   for (const checked of [true, false]) {
     await checkbox.setChecked(checked);
     const transition = await mark.evaluate((element) => {

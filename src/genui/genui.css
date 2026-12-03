@@ -164,7 +164,8 @@
  * This rule is stronger. A word in a cell is never split in the middle (AJA-1782).
  */
 .genui-table-scroll .ant-table .ant-table-cell,
-.genui-table-scroll .ant-table .ant-table-measure-cell {
+.genui-table-scroll .ant-table .ant-table-measure-cell,
+.genui-table-scroll .ant-table .ant-table-measure-row > td {
   word-break: normal;
   overflow-wrap: normal;
 }
@@ -738,9 +739,8 @@ html[data-focus-mode='keyboard']
 html[data-focus-mode='keyboard']
   .genui
   .ant-select.ant-select-focused.ant-select-outlined:not(.ant-select-disabled):not(
-    .ant-select-customize-input
-  ):not(.ant-pagination-size-changer):focus-within
-  .ant-select-selector {
+    .ant-pagination-size-changer
+  ):focus-within {
   border-color: var(--ai-border-control);
   box-shadow: inset 0 calc(var(--focus-indicator-size) * -1) 0 0 var(--focus-indicator-color);
 }

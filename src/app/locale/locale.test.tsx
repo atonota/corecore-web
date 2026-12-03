@@ -69,7 +69,7 @@ describe('AppProviders: Ant Design ve Day.js aynı dili kullanır', () => {
       </AppProviders>,
     );
     expect(screen.getByRole('status', { name: 'Dil' })).toHaveTextContent('en');
-    expect(screen.getByText('No Data', VISIBLE)).toBeInTheDocument();
+    expect(screen.getByText('No data', VISIBLE)).toBeInTheDocument();
     expect(screen.getByRole('status', { name: 'Gün' })).toHaveTextContent('Friday');
     expect(dayjs.locale()).toBe('en-gb');
   });
@@ -84,7 +84,7 @@ describe('AppProviders: Ant Design ve Day.js aynı dili kullanır', () => {
       </AppProviders>,
     );
     expect(screen.getByRole('status', { name: 'Dil' })).toHaveTextContent('en');
-    expect(screen.getByText('No Data', VISIBLE)).toBeInTheDocument();
+    expect(screen.getByText('No data', VISIBLE)).toBeInTheDocument();
     expect(screen.getByRole('status', { name: 'Gün' })).toHaveTextContent('Friday');
     expect(screen.getByRole('status', { name: 'Kısa tarih' })).toHaveTextContent('27/11/2026');
     expect(dayjs.locale()).toBe('en-gb');
@@ -121,7 +121,7 @@ describe('Ant Design X: dil alanları antd nesnesiyle birleşir', () => {
         </LocalizedXProvider>
       </AppProviders>,
     );
-    expect(screen.getByText('No Data', VISIBLE)).toBeInTheDocument();
+    expect(screen.getByText('No data', VISIBLE)).toBeInTheDocument();
   });
 });
 
@@ -166,7 +166,7 @@ describe('Root: dil açılış verisinden gelir', () => {
     await waitFor(() =>
       expect(screen.getByRole('status', { name: 'Dil' })).toHaveTextContent('en'),
     );
-    expect(screen.getByText('No Data', VISIBLE)).toBeInTheDocument();
+    expect(screen.getByText('No data', VISIBLE)).toBeInTheDocument();
     expect(screen.getByRole('status', { name: 'Gün' })).toHaveTextContent('Friday');
   });
 
@@ -177,7 +177,7 @@ describe('Root: dil açılış verisinden gelir', () => {
         <LanguageProbe />
       </Root>,
     );
-    expect(await screen.findByText('No Data', VISIBLE)).toBeInTheDocument();
+    expect(await screen.findByText('No data', VISIBLE)).toBeInTheDocument();
     expect(screen.getByRole('status', { name: 'Dil' })).toHaveTextContent('en');
     expect(screen.getByRole('status', { name: 'Gün' })).toHaveTextContent('Friday');
     expect(screen.getByRole('status', { name: 'Kısa tarih' })).toHaveTextContent('27/11/2026');

@@ -35,7 +35,7 @@ Bu kararlar orkestratörün kararlarıdır. Kayıt tarihi 23 Kasım 2026 Pazarte
 | --- | --- |
 | Arayüz kütüphanesi | React 18.3 ve TypeScript, katı mod |
 | Derleme | Vite |
-| Bileşenler | `antd` 5.29.3 ve `@ant-design/x` 1.6.1 |
+| Bileşenler | `antd` 6.7.2, `@ant-design/x` 2.10.0 ve `@ant-design/x-sdk` 2.10.0 (G-66, AJA-6893) |
 | İkonlar | `@phosphor-icons/react`, ağırlık `regular` |
 | Yazı tipi | Outfit (`@fontsource-variable/outfit`), kod için JetBrains Mono |
 | Paket yöneticisi | npm ve `package-lock.json` |

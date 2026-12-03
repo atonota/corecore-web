@@ -32,7 +32,7 @@ async function languageSelect(page: Page) {
 /** Opens the list by its visible box. The selected text sits over the search input. */
 async function openList(page: Page) {
   await expect(await languageSelect(page)).toBeEnabled();
-  await page.locator('.shell-lang .ant-select-selector').click();
+  await page.locator('.shell-lang .ant-select').click();
 }
 
 async function choose(page: Page, name: string) {
@@ -92,7 +92,7 @@ test.describe('dil seçimi (AJA-1772)', () => {
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await expect(await languageSelect(page)).toBeVisible();
-    await expect(page.locator('.shell-foot .ant-select-selection-item')).toHaveText('English (UK)');
+    await expect(page.locator('.shell-foot .ant-select-content')).toHaveText('English (UK)');
   });
 
   test('dil değişince açık kullanıcı davet formu dolu kalır', async ({ page }) => {
@@ -125,7 +125,7 @@ test.describe('dil seçimi (AJA-1772)', () => {
       'Bu işlem için izniniz yok.',
     );
     await expect(page.locator('html')).toHaveAttribute('lang', 'tr');
-    await expect(page.locator('.shell-foot .ant-select-selection-item')).toHaveText('Türkçe');
+    await expect(page.locator('.shell-foot .ant-select-content')).toHaveText('Türkçe');
     expect(await pageMark(page)).toBe(1);
     await closeMenu(page);
     await expectPageKept(page);
@@ -144,7 +144,7 @@ test.describe('tarayıcı dili kayıtlı seçimi ezmez', () => {
     expect(await page.evaluate(() => navigator.language)).toBe('tr-TR');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await languageSelect(page);
-    await expect(page.locator('.shell-foot .ant-select-selection-item')).toHaveText('Deutsch');
+    await expect(page.locator('.shell-foot .ant-select-content')).toHaveText('Deutsch');
   });
 });
 

@@ -40,28 +40,27 @@ test('kontrol her boyutta 5 px kalır, bitişik Select kutusu da 5 px alır', as
     for (const part of [
       // `has` iç bulucuyu dış öğeye göre arar. Bu yüzden iç bulucu `page` ile başlar.
       row.locator('.ant-input-affix-wrapper', { has: page.getByRole('textbox', { name: 'Ad' }) }),
-      row.locator('.ant-select-selector', { has: page.getByRole('combobox', { name: 'Durum' }) }),
+      row.locator('.ant-select', { has: page.getByRole('combobox', { name: 'Durum' }) }),
       row.locator('.ant-input-number', { has: page.getByRole('spinbutton', { name: 'Adet' }) }),
     ]) {
       await expect(part, size).toHaveCSS('border-radius', '5px');
     }
   }
   await expect(
-    page
-      .locator('.ant-checkbox', { has: page.getByRole('checkbox', { name: 'Seç' }) })
-      .locator('.ant-checkbox-inner'),
+    // antd 6 kutuyu girişi saran `.ant-checkbox` öğesinde çizer.
+    page.locator('.ant-checkbox', { has: page.getByRole('checkbox', { name: 'Seç' }) }),
     // antd onay kutusunu `borderRadiusSM` ile çizer. Karar 45 bu değeri kontrol köşesi (5 px) yapar.
   ).toHaveCSS('border-radius', '5px');
 
   const middle = page.getByTestId('row-middle');
   const combobox = middle.getByRole('combobox', { name: 'Durum' });
   await middle
-    .locator('.ant-select-selector', { has: page.getByRole('combobox', { name: 'Durum' }) })
+    .locator('.ant-select', { has: page.getByRole('combobox', { name: 'Durum' }) })
     .click();
   const popup = await selectPopup(page, combobox);
   await expect(popup).toBeVisible();
   // Kutunun açıldığı yönü geometriden ölçer. Sınıf adına güvenmez.
-  const control = middle.locator('.ant-select-selector', {
+  const control = middle.locator('.ant-select', {
     has: page.getByRole('combobox', { name: 'Durum' }),
   });
   const controlBox = await control.boundingBox();

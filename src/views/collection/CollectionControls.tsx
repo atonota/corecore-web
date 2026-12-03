@@ -103,7 +103,7 @@ export function CollectionSelect<Value extends string | number>(props: SelectPro
       styles={{ popup: { root: { boxShadow: 'var(--shadow-dropdown)', padding: 0 } } }}
       suffixIcon={<CaretDown weight="regular" aria-hidden />}
       menuItemSelectedIcon={<Check weight="regular" aria-hidden />}
-      dropdownAlign={{ offset: [0, 0] }}
+      popupAlign={{ offset: [0, 0] }}
       virtual={false}
       getPopupContainer={(trigger) =>
         (trigger.closest('.collection') as HTMLElement | null) ?? trigger
@@ -120,14 +120,8 @@ export function CollectionSelect<Value extends string | number>(props: SelectPro
         </div>
       )}
       transitionName={reducedMotion ? '' : 'collection-dropdown'}
-      onMouseDown={(event) => {
-        // The expanded ring targets the root. Use the public ref and controlled state.
-        if (event.target === event.currentTarget && !selectProps.disabled) {
-          event.preventDefault();
-          select.current?.focus();
-          setOpen((value) => !value);
-        }
-      }}
+      // antd 6: the root itself opens the list and focuses the input on press, including the
+      // expanded ring on the root. A second toggle here would close the list again.
     />
   );
 }

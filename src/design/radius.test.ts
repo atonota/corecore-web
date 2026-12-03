@@ -561,7 +561,7 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
   });
 
   it('büyük Segmented kontrolünde kap 7 px, iç öğe 5 px olur', () => {
-    // antd 5.29.3: the container reads `borderRadius`, the large container `borderRadiusLG`,
+    // antd 6.7.2 (as 5.29.3): the container reads `borderRadius`, the large container `borderRadiusLG`,
     // and the large item and indicator `borderRadius`.
     // One token cannot hold two values, so the large item's corner is set by a separate rule.
     expect(buildAntdTheme('light').components?.Segmented).toMatchObject({
@@ -585,7 +585,7 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
 
   describe('Segmented bütün boyutlarda kap 7 px, iç öğe 5 px olur', () => {
     type Token = 'borderRadiusXS' | 'borderRadiusSM' | 'borderRadius' | 'borderRadiusLG';
-    /** antd 5.29.3 `segmented/style/index.js`: the token the container and item read at each size. */
+    /** antd 6.7.2 (as 5.29.3) `segmented/style/index.js`: the token the container and item read at each size. */
     const ANTD: Record<'middle' | 'large' | 'small', { box: Token; inner: Token }> = {
       middle: { box: 'borderRadius', inner: 'borderRadiusSM' },
       large: { box: 'borderRadiusLG', inner: 'borderRadius' },
@@ -610,7 +610,7 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
       const require = createRequire(import.meta.url);
       const pkg = require('antd/package.json') as { version: string };
       // If the antd version changes, re-read the table from the source.
-      expect(pkg.version).toBe('5.29.3');
+      expect(pkg.version).toBe('6.7.2');
       const src = readFileSync(require.resolve('antd/es/segmented/style/index.js'), 'utf8').replace(/\s+/g, ' ');
       const cls = '\\$\\{componentCls\\}';
       const inner = `\\[\`${cls}-item, ${cls}-thumb\`\\]: \\{ borderRadius: token\\.(\\w+) \\}`;

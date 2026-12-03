@@ -4,6 +4,7 @@ import { LanguageProvider } from '@/app/locale';
 import {
   cleanup,
   configure,
+  fireEvent,
   getConfig,
   render,
   screen,
@@ -111,6 +112,25 @@ async function send(text: string) {
 // These tests render the whole studio and follow the mock stream to the end. On a loaded machine
 // one test takes a few seconds. The time budget is explicit. Expectations and event checks stay the same.
 describe('AI Studio', { timeout: 30_000 }, () => {
+  it('mesaj kutusunda boşluk ve Shift+Enter yazıya girer (antd 6 Cascader tuşları yutmaz)', async () => {
+    renderTr(<AiStudio transport={mock({ delayMs: 1 })} source={MOCK_SOURCE} />);
+    const user = setupUser();
+    const box = screen.getByRole('textbox', { name: 'Asistana mesaj yazın' });
+    await user.type(box, 'Geciken siparişleri{Shift>}{Enter}{/Shift}bul');
+    expect(box).toHaveValue('Geciken siparişleri\nbul');
+  });
+
+  it('eğik çizgi komut listesini açar, Enter ilk komutu seçer', async () => {
+    renderTr(<AiStudio transport={mock({ delayMs: 1 })} source={MOCK_SOURCE} />);
+    const user = setupUser();
+    const box = screen.getByRole('textbox', { name: 'Asistana mesaj yazın' });
+    await user.type(box, '/');
+    // antd 6 Cascader reads the legacy `which` code. Browsers send 13; user-event sends 0.
+    fireEvent.keyDown(box, { key: 'Enter', code: 'Enter', keyCode: 13, which: 13 });
+    fireEvent.keyUp(box, { key: 'Enter', code: 'Enter', keyCode: 13, which: 13 });
+    await waitFor(() => expect(box).toHaveValue('Bu haftanın satış özetini çıkar'));
+  });
+
   it('boş durumda karşılama ve kategorili önerileri gösterir', () => {
     renderTr(<AiStudio transport={mock({ delayMs: 1 })} source={MOCK_SOURCE} />);
     expect(screen.getByRole('heading', { name: /corecore asistanı/ })).toBeInTheDocument();
@@ -321,7 +341,8 @@ describe('AI Studio', { timeout: 30_000 }, () => {
     expect(requests[2]?.intent).toBe('regenerate');
     expect(requests[2]?.message.action).toBeUndefined();
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Mesajı gönder' })).toBeEnabled(),
+      // The stop button turns back into Send when the reply ends. X 2 keeps Send disabled while the box is empty.
+      expect(screen.getByRole('button', { name: 'Mesajı gönder' })).toBeInTheDocument(),
     );
     expect(log).not.toHaveTextContent('zaten kullanıldı');
   });
@@ -363,7 +384,8 @@ describe('AI Studio', { timeout: 30_000 }, () => {
     const log = screen.getByRole('log');
     await waitFor(() => expect(log.querySelector('[data-genui="confirm"]')).not.toBeNull());
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Mesajı gönder' })).toBeEnabled(),
+      // The stop button turns back into Send when the reply ends. X 2 keeps Send disabled while the box is empty.
+      expect(screen.getByRole('button', { name: 'Mesajı gönder' })).toBeInTheDocument(),
     );
     await user.type(screen.getByRole('textbox', { name: 'Asistana mesaj yazın' }), 'merhaba');
     await user.click(screen.getByRole('button', { name: 'Mesajı gönder' }));

@@ -53,7 +53,7 @@ for (const theme of ['light', 'dark']) {
         font: getComputedStyle(root).fontFamily,
         shortControls:
           root.getAttribute('data-rv-viewport') === 'phone'
-            ? [...root.querySelectorAll('.ant-btn, .ant-select-selector, input[type="date"]')]
+            ? [...root.querySelectorAll('.ant-btn, .ant-select, input[type="date"]')]
                 .filter((el) => el.getBoundingClientRect().height < 48)
                 .map((el) => el.className)
             : [],
@@ -93,7 +93,7 @@ test('keyboard error focus has one underline and no surrounding ring', async ({ 
   await expect(page.getByRole('button', { name: 'Talebi gönder' })).toBeVisible();
   const type = page.getByRole('combobox', { name: /İzin türü/ });
   const restingBorder = await type.evaluate((el) => {
-    const selector = el.closest('.ant-select')?.querySelector('.ant-select-selector');
+    const selector = el.closest('.ant-select');
     if (!selector) throw new Error('Missing select surface');
     return getComputedStyle(selector).borderColor;
   });
@@ -103,7 +103,7 @@ test('keyboard error focus has one underline and no surrounding ring', async ({ 
   await expect(page.locator('.rv-root')).toHaveAttribute('data-rv-kbd', 'true');
   await expect(page.locator('.ant-select')).toHaveClass(/ant-select-focused/);
   const focus = await type.evaluate(async (el) => {
-    const selector = el.closest('.ant-select')?.querySelector('.ant-select-selector');
+    const selector = el.closest('.ant-select');
     if (!selector) throw new Error('Missing select surface');
     selector.getBoundingClientRect();
     await Promise.all(selector.getAnimations().map((animation) => animation.finished));

@@ -78,7 +78,8 @@
 }
 
 /* The source tag must be readable. The warning colour stays on the background; text uses the main text colour. */
-.ai-scope .ant-tag.ant-tag-warning {
+/* antd 6 colours preset tags with `.ant-tag.ant-tag-warning:not(.ant-tag-disabled).ant-tag-filled`. This rule is stronger. */
+.ai-scope .ant-tag.ant-tag.ant-tag-warning.ant-tag-warning:not(.ant-tag-disabled) {
   color: var(--ai-text);
 }
 
@@ -89,14 +90,32 @@
   padding: var(--ai-gap-md) var(--ai-gap);
 }
 
-.ai-log .ant-bubble-list {
-  gap: var(--ai-gap-lg);
+/* `.ai-log` is the only scroll area. Ant Design X 2 scrolls an inner box, so that box does not scroll here. */
+.ai-log .ant-bubble-list,
+.ai-log .ant-bubble-list-scroll-box {
   max-height: none;
   overflow: visible;
 }
 
-.ai-log .ant-bubble-content-wrapper {
+.ai-log .ant-bubble-list-scroll-content {
+  gap: var(--ai-gap-lg);
+  /* X 2 adds side padding here. `.ai-log` already has its own padding, as with X 1. */
+  padding-inline: 0;
+}
+
+.ai-log .ant-bubble-body {
   min-width: 0;
+}
+
+/* Ant Design X 2 keeps a gap after a start bubble and sizes its body to the content.
+   An answer uses the full chat width, as in X 1. */
+.ai-log .ant-bubble-list .ant-bubble.ant-bubble-start.ant-bubble-start {
+  padding-inline-end: 0;
+}
+
+.ai-log .ant-bubble-start .ant-bubble-body {
+  flex: 1 1 auto;
+  width: 100%;
 }
 
 .ai-log .ant-bubble-start .ant-bubble-content {
@@ -444,10 +463,6 @@
   background: var(--ai-bg-e);
 }
 
-.ai-sender .ant-sender:focus-within::after {
-  border-width: 1px;
-}
-
 /*
  * Focus (general rule: a surrounding focus ring is forbidden).
  * The antd button and the browser draw a surrounding line on focus. It is off in the AI area.
@@ -456,7 +471,7 @@
  */
 .ai-scope :focus-visible,
 .ai-scope .ant-btn.ant-btn:focus-visible,
-.ai-scope .ant-actions-list-item:focus-visible {
+.ai-scope .ant-actions-list > .ant-actions-item:focus-visible {
   outline: none;
 }
 

@@ -1,5 +1,6 @@
-import { useXAgent, useXChat } from '@ant-design/x';
-import { useCallback, useLayoutEffect, useRef } from 'react';
+import { AbstractChatProvider, AbstractXRequestClass, useXChat } from '@ant-design/x-sdk';
+import type { TransformMessage, XRequestOptions } from '@ant-design/x-sdk';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
 import type { GenUIAction, GenUIActionResult, GenUIDecisions } from '@/genui';
 
@@ -10,6 +11,7 @@ import type { Generation } from './generation';
 
 interface AgentInput {
   message: ChatMessage;
+  /** History sent with the request. The provider fills it from the chat store. */
   messages: ChatMessage[];
   intent?: AgentIntent;
   actionId?: string;
@@ -107,8 +109,89 @@ function finalize<T extends StoredMessage>(list: readonly T[]): T[] {
   });
 }
 
+type RunRequest = (input: AgentInput, callbacks: RequestCallbacks) => void;
+
+interface RequestCallbacks {
+  onUpdate: (chunk: ChatMessage) => void;
+  onSuccess: (chunks: ChatMessage[]) => void;
+}
+
 /**
- * Conversation state. useXAgent runs the request, useXChat holds the messages.
+ * Manual request for the x-sdk chat provider.
+ * x-sdk 2 removed `useXAgent`. The provider calls `run` once for each `onRequest`.
+ * The generation rules live in `useStudioChat`. This class only forwards the chunks.
+ */
+class StudioRequest extends AbstractXRequestClass<AgentInput, ChatMessage, ChatMessage> {
+  readonly isTimeout = false;
+  readonly isStreamTimeout = false;
+  readonly manual = true;
+  private requesting = false;
+  private controller: AbortController | null = null;
+  private runRequest: RunRequest | null = null;
+
+  constructor() {
+    // x-sdk needs a non-empty base URL. The transport owns the real address, so this is only a label.
+    super('studio-transport', { manual: true });
+  }
+
+  /** `useStudioChat` attaches the runner after mount. Refs are read only when a request runs, never during render. */
+  attach(runRequest: RunRequest): void {
+    this.runRequest = runRequest;
+  }
+
+  get asyncHandler(): Promise<void> {
+    return Promise.resolve();
+  }
+
+  get isRequesting(): boolean {
+    return this.requesting;
+  }
+
+  run(input?: AgentInput): void {
+    if (!input || !this.runRequest) return;
+    const callbacks = this.options.callbacks;
+    this.requesting = true;
+    this.controller = input.controller;
+    const headers = new Headers();
+    this.runRequest(input, {
+      onUpdate: (chunk) => callbacks?.onUpdate?.(chunk, headers),
+      onSuccess: (chunks) => {
+        this.requesting = false;
+        callbacks?.onSuccess?.(chunks, headers);
+      },
+    });
+  }
+
+  abort(): void {
+    this.requesting = false;
+    this.controller?.abort();
+  }
+}
+
+/** Chat provider: the user message is the local message, every chunk is a whole reply. */
+class StudioProvider extends AbstractChatProvider<ChatMessage, AgentInput, ChatMessage> {
+  transformParams(
+    requestParams: Partial<AgentInput>,
+    _options: XRequestOptions<AgentInput, ChatMessage, ChatMessage>,
+  ): AgentInput {
+    return { ...requestParams, messages: this.getMessages() } as AgentInput;
+  }
+
+  transformLocalMessage(requestParams: Partial<AgentInput>): ChatMessage {
+    return requestParams.message as ChatMessage;
+  }
+
+  transformMessage({
+    chunk,
+    chunks,
+    originMessage,
+  }: TransformMessage<ChatMessage, ChatMessage>): ChatMessage {
+    return chunk ?? chunks[chunks.length - 1] ?? originMessage ?? emptyAssistant();
+  }
+}
+
+/**
+ * Conversation state. A custom x-sdk provider runs the request, useXChat holds the messages.
  *
  * Streaming rules (AJA-1780):
  * - Every chunk carries the conversation, message and generation IDs.
@@ -127,40 +210,50 @@ export function useStudioChat(transport: AgentTransport, conversationId = 'defau
   const conversation = useRef(conversationId);
   const counter = useRef(0);
   const usedActions = useRef(new Set<string>());
+  const transportRef = useRef(transport);
 
   useLayoutEffect(() => {
     conversation.current = conversationId;
-  }, [conversationId]);
+    transportRef.current = transport;
+  }, [conversationId, transport]);
 
-  const [agent] = useXAgent<ChatMessage, AgentInput, ChatMessage>({
-    request: (
-      { message, messages, intent = 'message', actionId, generation, controller, idempotencyKey },
-      { onUpdate, onSuccess, onStream },
-    ) => {
-      onStream?.(controller);
-      const current = () =>
-        acceptChunk(generation, active.current?.generation ?? null, conversation.current);
-      void runAgent({
-        transport,
-        request: {
-          intent,
-          message: message as UserMessage,
-          history: messages.filter((m) => m !== message && isFinished(m)).map(withoutAction),
-          ...(actionId ? { actionId } : {}),
-          ...(idempotencyKey ? { idempotencyKey } : {}),
-        },
-        signal: controller.signal,
-        onUpdate: (update) => {
-          if (current()) onUpdate(update);
-        },
-      }).then((final) => {
-        // A generation that was stopped, or whose conversation changed, writes nothing. Not even its final state.
-        if (!current()) return;
-        active.current = null;
-        onSuccess([final]);
-      });
-    },
-  });
+  const [request] = useState(() => new StudioRequest());
+  const [provider] = useState(() => new StudioProvider({ request }));
+
+  useLayoutEffect(() => {
+    request.attach(
+      (
+        { message, messages, intent = 'message', actionId, generation, controller, idempotencyKey },
+        { onUpdate, onSuccess },
+      ) => {
+        const current = () =>
+          acceptChunk(generation, active.current?.generation ?? null, conversation.current);
+        void runAgent({
+          transport: transportRef.current,
+          request: {
+            intent,
+            message: message as UserMessage,
+            history: messages.filter((m) => m !== message && isFinished(m)).map(withoutAction),
+            ...(actionId ? { actionId } : {}),
+            ...(idempotencyKey ? { idempotencyKey } : {}),
+          },
+          signal: controller.signal,
+          onUpdate: (update) => {
+            if (current()) onUpdate(update);
+          },
+        }).then((final) => {
+          // A generation that was stopped, or whose conversation changed, writes nothing. Not even its final state.
+          if (!current()) return;
+          active.current = null;
+          onSuccess([final]);
+        });
+      },
+    );
+  }, [request]);
+
+  // x-sdk 2 loads the store's first message list one tick after mount and then replaces the list.
+  // The first list is the store's own content at that moment, so a message sent right after mount survives.
+  const readStore = useRef<() => StoredMessage[]>(() => []);
 
   const { onRequest, messages, setMessages } = useXChat<
     ChatMessage,
@@ -168,11 +261,21 @@ export function useStudioChat(transport: AgentTransport, conversationId = 'defau
     AgentInput,
     ChatMessage
   >({
-    agent,
+    provider,
     requestPlaceholder: () => emptyAssistant(),
-    transformMessage: ({ chunk, chunks, originMessage }) =>
-      chunk ?? chunks[chunks.length - 1] ?? originMessage ?? emptyAssistant(),
+    defaultMessages: async () => {
+      await Promise.resolve();
+      return readStore.current() as { id: string | number; message: ChatMessage }[];
+    },
   });
+
+  useLayoutEffect(() => {
+    readStore.current = () => {
+      let current: StoredMessage[] = [];
+      setMessages((all) => (current = all));
+      return current;
+    };
+  }, [setMessages]);
 
   const last = messages[messages.length - 1];
   const busy = last?.status === 'loading' || last?.status === 'updating';

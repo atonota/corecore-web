@@ -12,7 +12,7 @@ function stops(
   page: Page,
 ): { name: string; focus: Locator; indicator: Locator; inner?: Locator }[] {
   const input = page.getByTestId('input-md');
-  const selectInput = page.locator('.ant-select-selection-search-input').first();
+  const selectInput = page.locator('.ant-select-input').first();
   return [
     { name: 'düğme', focus: page.getByTestId('btn-md'), indicator: page.getByTestId('btn-md') },
     {
@@ -24,7 +24,7 @@ function stops(
     {
       name: 'açılır liste',
       focus: selectInput,
-      indicator: page.locator('.ant-select-selector').first(),
+      indicator: page.locator('.ant-select').first(),
       inner: selectInput,
     },
   ];
@@ -443,7 +443,8 @@ test.describe('koyu birincil düğme kontrastı', () => {
     const btn = page.getByTestId('btn-modal-primary');
     await expect(btn).toBeVisible();
     const modalBg = await dialog
-      .locator('.ant-modal-content')
+      // antd 6 renamed the modal surface to `.ant-modal-container`.
+      .locator('.ant-modal-container')
       .evaluate((el) => getComputedStyle(el).backgroundColor);
     const pageBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     expect(modalBg, 'pencere zemini sayfa zemininden farklı').not.toBe(pageBg);
@@ -517,11 +518,10 @@ test.describe('yer tutucu ve açık seçim metni', () => {
       // Select placeholder
       const select = page.getByTestId('select-md');
       await select.evaluate((el) => el.scrollIntoView({ block: 'start' }));
-      const selectorBg = await select
-        .locator('.ant-select-selector')
-        .evaluate((el) => getComputedStyle(el).backgroundColor);
+      // antd 6: the Select root (the test ID element) is the visible box.
+      const selectorBg = await select.evaluate((el) => getComputedStyle(el).backgroundColor);
       const phColor = await select
-        .locator('.ant-select-selection-placeholder')
+        .locator('.ant-select-placeholder')
         .evaluate((el) => getComputedStyle(el).color);
       expect(await contrast(phColor, selectorBg), 'select yer tutucu').toBeGreaterThanOrEqual(4.5);
       // Selected text in a Select opened with the mouse
@@ -532,7 +532,7 @@ test.describe('yer tutucu ve açık seçim metni', () => {
       await select.click();
       await expect(page.locator('.ant-select-dropdown')).toBeVisible();
       const itemColor = await select
-        .locator('.ant-select-selection-item')
+        .locator('.ant-select-content')
         .evaluate((el) => getComputedStyle(el).color);
       expect(
         await contrast(itemColor, selectorBg),

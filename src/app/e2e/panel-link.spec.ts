@@ -49,9 +49,9 @@ test.describe('kayıt sayfası: bağlantı alanı', () => {
     // Enter is not pressed until the filtered result arrives. The initial list also contains sample record 5.
     await expect(dropdown.getByText('Örnek veri 1', { exact: true })).toHaveCount(0);
     await page.keyboard.press('Enter');
-    await expect(
-      page.locator('[data-fieldname="ilgili_kayit"] .ant-select-selection-item'),
-    ).toHaveText('Örnek veri 5');
+    await expect(page.locator('[data-fieldname="ilgili_kayit"] .ant-select-content')).toHaveText(
+      'Örnek veri 5',
+    );
     await expect(page.getByText('1 kaydedilmemiş değişiklik')).toBeVisible();
     expect(await overflowX(page)).toBeLessThanOrEqual(0);
   });

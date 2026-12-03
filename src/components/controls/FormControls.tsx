@@ -137,6 +137,9 @@ const SelectField = forwardRef(function Select<Value, Option extends SelectOptio
   ref: ForwardedRef<SelectRef>,
 ) {
   const select = useRef<SelectRef | null>(null);
+  // antd 6 also accepts a function here. The wrapper only merges the object form.
+  const styles = typeof props.styles === 'function' ? undefined : props.styles;
+  const slotClassNames = typeof classNames === 'function' ? undefined : classNames;
   const setSelect = useCallback(
     (value: SelectRef | null) => {
       select.current = value;
@@ -162,20 +165,20 @@ const SelectField = forwardRef(function Select<Value, Option extends SelectOptio
       // The wrapper merges both into the popup style. `styles.popup.root` wins on the same key.
       {...(dropdownStyle && {
         styles: {
-          ...props.styles,
+          ...styles,
           popup: {
-            ...props.styles?.popup,
-            root: { ...dropdownStyle, ...props.styles?.popup?.root },
+            ...styles?.popup,
+            root: { ...dropdownStyle, ...styles?.popup?.root },
           },
         },
       })}
       classNames={{
-        ...classNames,
+        ...slotClassNames,
         popup: {
-          ...classNames?.popup,
+          ...slotClassNames?.popup,
           root: [
             'atonota-select-popup atonota-control-popup',
-            classNames?.popup?.root ?? popupClassName ?? dropdownClassName,
+            slotClassNames?.popup?.root ?? popupClassName ?? dropdownClassName,
           ]
             .filter(Boolean)
             .join(' '),

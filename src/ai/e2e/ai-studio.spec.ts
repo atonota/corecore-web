@@ -106,12 +106,15 @@ test.describe('AI Studio', () => {
     const width = page.viewportSize()?.width ?? 0;
     expect(box && box.x + box.width).toBeLessThanOrEqual(width);
     // Cells do not break mid-word and do not overflow.
-    const cells = await table.locator('th, td').evaluateAll((els) =>
-      els.map((el) => ({
-        wrap: getComputedStyle(el).overflowWrap,
-        fits: el.scrollWidth <= el.clientWidth + 1,
-      })),
-    );
+    // antd 6 adds a hidden, zero-height measure row. Only visible cells count.
+    const cells = await table
+      .locator('th, tr:not(.ant-table-measure-row) > td')
+      .evaluateAll((els) =>
+        els.map((el) => ({
+          wrap: getComputedStyle(el).overflowWrap,
+          fits: el.scrollWidth <= el.clientWidth + 1,
+        })),
+      );
     for (const cell of cells) expect(cell).toEqual({ wrap: 'normal', fits: true });
   });
 
@@ -198,12 +201,13 @@ test.describe('AI Studio', () => {
   test('fareyle odakta gösterge çıkmaz', async ({ page }) => {
     await open(page);
     await page.getByRole('textbox', { name: 'Asistana mesaj yazın' }).click();
+    // Ant Design X 2 draws the Sender frame with its own border, not with ::after.
     const ring = await page.locator('.ai-sender .ant-sender').evaluate((el) => {
-      const after = getComputedStyle(el, '::after');
+      const style = getComputedStyle(el);
       return {
-        color: after.borderTopColor,
-        width: after.borderTopWidth,
-        outline: getComputedStyle(el).outlineStyle,
+        color: style.borderTopColor,
+        width: style.borderTopWidth,
+        outline: style.outlineStyle,
       };
     });
     expect(ring.color).not.toBe('rgb(0, 170, 204)');
@@ -220,7 +224,8 @@ test.describe('AI Studio', () => {
     await expect(form).toBeVisible({ timeout: 15_000 });
     const input = form.getByLabel('Kural adı');
     const selectRoot = form.locator('.ant-select').first();
-    const select = selectRoot.locator('.ant-select-selector');
+    // antd 6: the Select root is the visible box.
+    const select = selectRoot;
 
     /**
      * Measures the edges. First it waits for all CSS transitions on the element to finish.

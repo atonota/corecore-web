@@ -11,7 +11,13 @@ import { designSource as controlSizeConfig } from '@/design/source';
 import { theme as antdTheme, type ThemeConfig } from 'antd';
 import type { CSSProperties } from 'react';
 import { radiusGlobalTokens, withRadius } from '@/design/radius';
-import { danger, focusIndicator, hitTarget, primary as accessiblePrimary } from '@/design/tokens';
+import {
+  danger,
+  focusIndicator,
+  hitTarget,
+  placeholder,
+  primary as accessiblePrimary,
+} from '@/design/tokens';
 
 export type RecordThemeMode = 'light' | 'dark';
 
@@ -56,6 +62,8 @@ export function buildRecordAntdTheme(mode: RecordThemeMode): ThemeConfig {
       colorLinkHover: primary.hover,
       colorLinkActive: primary.active,
       colorInfo: primary.color,
+      // antd's default placeholder is below 4.5:1. Use the shared AA value.
+      colorTextPlaceholder: placeholder[mode],
       fontFamily: "'Outfit Variable', 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif",
       fontFamilyCode: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
       fontSize: controlSizeConfig.typography.default,

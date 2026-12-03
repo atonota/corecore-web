@@ -273,7 +273,8 @@ describe('Tablo bloğu', () => {
         onAction={accept()}
       />,
     );
-    const cells = container.querySelectorAll('tbody td');
+    // antd 6 adds a hidden measure row first. Only data rows count.
+    const cells = container.querySelectorAll('tbody tr.ant-table-row td');
     expect(cells[0]).toHaveClass('genui-cell-id');
     expect(cells[1]).toHaveClass('genui-cell-text');
   });

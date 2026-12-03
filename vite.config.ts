@@ -66,10 +66,16 @@ export default defineConfig(({ mode }) => {
       __RUNTIME_DESIGN_SOURCE__: JSON.stringify(runtimeDesignSource),
     },
     resolve: {
-      alias: {
-        '@': fileURLToPath(new URL('./src', import.meta.url)),
-        '@design-source': fileURLToPath(new URL('./design/source', import.meta.url)),
-      },
+      alias: [
+        { find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) },
+        {
+          find: '@design-source',
+          replacement: fileURLToPath(new URL('./design/source', import.meta.url)),
+        },
+        // Ant Design X 2 imports some @rc-component/util helpers from the CommonJS `lib` folder.
+        // antd already loads the same helpers from `es`. Without this alias the bundle holds both copies.
+        { find: /^@rc-component\/util\/lib\/(.*)$/, replacement: '@rc-component/util/es/$1' },
+      ],
     },
     build: {
       // Build manifest (.vite/manifest.json): list of chunks and dependencies. Capability-based delivery
@@ -99,7 +105,16 @@ export default defineConfig(({ mode }) => {
               // onları da sayar); tablo kodu giriş parçasına girerdi. Üretim paketini
               // src/app/build-output.node.test.ts denetler.
               ...(mode === 'e2e'
-                ? []
+                ? [
+                    // Ant Design X 2 shares the cssinjs modules with the X provider chunk.
+                    // Without this group the e2e build placed them in that chunk, the chunks imported each
+                    // other in a cycle and the page crashed on load ("P is not a constructor"). The style
+                    // packages never import antd or X, so this chunk forms no cycle. No `$initial` tag here.
+                    {
+                      name: 'antd-style',
+                      test: /node_modules\/@ant-design\/(cssinjs|cssinjs-utils|colors|fast-color)\//,
+                    },
+                  ]
                 : [
                     // The group is two chunks, split at the package boundary. Why: one chunk is over the
                     // single-chunk limit (scripts/size-budget.json, singleJsGzipBytes). `antd` imports the
@@ -164,7 +179,7 @@ export default defineConfig(({ mode }) => {
             exclude: ['node_modules', 'dist', '**/e2e/**', ...ANTD_X_MOCK_TESTS],
             deps: {
               optimizer: {
-                client: { enabled: true, include: ['antd', '@ant-design/x'] },
+                client: { enabled: true, include: ['antd', '@ant-design/x', '@ant-design/x-sdk'] },
               },
             },
           },

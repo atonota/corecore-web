@@ -13,9 +13,9 @@ for (const theme of ['light', 'dark']) {
     await expect(name).toHaveAccessibleDescription('Personel kaydından geldi.');
     const type = page.getByRole('combobox', { name: /İzin türü/ });
     await expect(type).toHaveAccessibleDescription('Size ayrılan izin hakkından geldi.');
-    await expect(
-      page.locator('[data-fieldname="leave_type"] .ant-select-selection-item'),
-    ).toHaveText('Yıllık izin');
+    await expect(page.locator('[data-fieldname="leave_type"] .ant-select-content')).toHaveText(
+      'Yıllık izin',
+    );
     const balance = page.getByLabel('Kalan yıllık izin');
     // Intl may separate the unit with a regular, nonbreaking or narrow nonbreaking space.
     await expect(balance).toHaveValue(/^8,5[ \u00a0\u202f]gün$/);
@@ -77,17 +77,18 @@ test('a null leave type stays empty until the user selects it', async ({ page },
   await expect(page.getByLabel('Kalan yıllık izin')).toHaveValue('');
   const type = page.getByRole('combobox', { name: /İzin türü/ });
   await expect(type).toHaveValue('');
+  // antd 6 always renders .ant-select-content; a chosen value adds -has-value.
   await expect(
-    page.locator('[data-fieldname="leave_type"] .ant-select-selection-item'),
+    page.locator('[data-fieldname="leave_type"] .ant-select-content-has-value'),
   ).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath('empty-leave-type.png'), fullPage: true });
-  await page.locator('[data-fieldname="leave_type"] .ant-select-selector').click();
+  await page.locator('[data-fieldname="leave_type"] .ant-select').click();
   await expect(page.locator('.ant-select-dropdown')).toBeVisible();
   await expect(page.locator('.ant-select-item-option-active')).toHaveText('Yıllık izin');
   await type.press('ArrowDown');
   await type.press('Enter');
   await type.press('Escape');
-  await expect(page.locator('[data-fieldname="leave_type"] .ant-select-selection-item')).toHaveText(
+  await expect(page.locator('[data-fieldname="leave_type"] .ant-select-content')).toHaveText(
     'Mazeret izni',
   );
   await expect(type).toHaveAccessibleDescription('');
@@ -116,7 +117,7 @@ test('changing a prefilled choice removes its source and resize retains the draf
   await page.goto(FORM);
   const type = page.getByRole('combobox', { name: /İzin türü/ });
   await expect(type).toHaveAccessibleDescription('Size ayrılan izin hakkından geldi.');
-  await page.locator('[data-fieldname="leave_type"] .ant-select-selector').click();
+  await page.locator('[data-fieldname="leave_type"] .ant-select').click();
   await expect(type).toHaveAttribute('aria-expanded', 'true');
   await expect(page.locator('.ant-select-dropdown')).toBeVisible();
   await expect(page.locator('.ant-select-item-option-active')).toHaveText('Yıllık izin');

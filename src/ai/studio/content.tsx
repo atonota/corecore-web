@@ -1,10 +1,10 @@
-import type { PromptProps } from '@ant-design/x';
+import type { PromptsItemType } from '@ant-design/x';
 import { Lightning, Package, ChartBar, Sparkle } from '@phosphor-icons/react';
 
 import type { StudioStrings } from './strings';
 
 /** Categorised suggestions in the empty state (Prompts, nested). Texts follow the UI language. */
-export function welcomePrompts(t: StudioStrings): PromptProps[] {
+export function welcomePrompts(t: StudioStrings): PromptsItemType[] {
   return [
     {
       key: 'report',
