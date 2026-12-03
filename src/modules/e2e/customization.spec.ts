@@ -547,6 +547,26 @@ test('türden çıkıp dönünce kaydı süren alan kilitli kalır', async ({ pa
   ).toBeEnabled();
 });
 
+test('geciken alan kaydı menü formundaki odağı almaz', async ({ page }) => {
+  await slowWrites(page);
+  await openDoctype(page);
+  const order = page.getByRole('region', { name: 'İnsan kaynakları' }).getByLabel('Sıra', {
+    exact: true,
+  });
+  await afterResponse(page, '.customization.set_field_property', async () => {
+    await fieldRow(page, 'Açıklama').getByRole('button', { name: 'Gizle' }).click();
+    await page
+      .getByRole('list', { name: 'Çalışma alanları' })
+      .getByRole('listitem')
+      .filter({ hasText: 'İnsan kaynakları' })
+      .getByRole('button', { name: 'Düzenle' })
+      .click();
+    await order.focus();
+  });
+  await expect(fieldRow(page, 'Açıklama').getByText('Gizli', { exact: true })).toBeVisible();
+  await expect(order).toBeFocused();
+});
+
 test('yetkisi olmayan kullanıcı sayfayı açamaz (kabul ölçütü 5)', async ({ page }) => {
   await page.addInitScript(([key, value]) => sessionStorage.setItem(key, value), [
     MOCK_SCENARIO_KEY,
