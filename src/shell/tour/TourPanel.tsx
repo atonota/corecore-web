@@ -1,11 +1,11 @@
 /**
- * G-139 tur paneli. Kipsiz iletişim kutusudur: sayfayı kilitlemez, odağı çalmaz.
+ * G-139 tour panel. A non-modal dialog: it does not lock the page and does not steal focus.
  *
- * - Ok tuşları panelin içindeyken ileri ve geri gider. Alanda yazan kullanıcıyı etkilemez.
- * - Escape turu erteler. Panelin dışında Escape yalnız başka bir öğe işlemediyse ve
- *   odak yazı alanında değilse turu erteler. Açık bir açılır listeyi kapatan Escape turu ertelemez.
- * - Adım bir `role="status"` bölgesinde duyurulur. Bölge tur kapalıyken de sayfada durur.
- * - Hedefe kaydırma, azaltılmış hareket isteniyorsa anında olur. Panelin kendi hareketi yoktur.
+ * - Arrow keys go forward and back while inside the panel. They do not affect a user typing in a field.
+ * - Escape postpones the tour. Outside the panel, Escape postpones the tour only if no other element
+ *   handled it and focus is not in a text field. An Escape that closes an open dropdown does not postpone the tour.
+ * - The step is announced in a `role="status"` region. The region stays on the page while the tour is closed too.
+ * - Scrolling to the target is instant when reduced motion is requested. The panel has no motion of its own.
  */
 import { Button } from 'antd';
 import { useEffect, useId, type KeyboardEvent } from 'react';
@@ -27,7 +27,7 @@ function isTyping(target: EventTarget | null): boolean {
   );
 }
 
-/** Etkin adımın hedefini işaretler ve görünür yapar. */
+/** Marks the active step's target and makes it visible. */
 function useTargetHighlight(tour: TourController, reduced: boolean) {
   const target = tour.step?.target;
   useEffect(() => {
@@ -46,7 +46,7 @@ function useTargetHighlight(tour: TourController, reduced: boolean) {
   }, [target, reduced]);
 }
 
-/** Panelin dışında basılan Escape. */
+/** Escape pressed outside the panel. */
 function useOutsideEscape(tour: TourController) {
   const { open, snooze, inPanel } = tour;
   useEffect(() => {
@@ -134,7 +134,7 @@ export function TourPanel({ tour }: { tour: TourController }) {
   );
 }
 
-/** Turu baştan açan düğme. Sayfa onu kendi başlığında ya da yardım alanında gösterir. */
+/** Button that restarts the tour. The page shows it in its own header or help area. */
 export function TourRestartButton({ tour }: { tour: TourController }) {
   const { restart, bindRestart } = tour;
   return (
