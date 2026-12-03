@@ -164,6 +164,16 @@ function useShellNav(): {
     from: unknown;
     kind: AccountKind | 'failed';
   } | null>(null);
+  // G-94: the menu is fetched again when the user comes back to the tab.
+  // Example: the user activates an app in the store tab, or an admin changes the role. The menu follows the new data.
+  const [refresh, setRefresh] = useState(0);
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') setRefresh((n) => n + 1);
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, []);
   useEffect(() => {
     if (!navigation) return undefined;
     const ctrl = new AbortController();
@@ -190,7 +200,7 @@ function useShellNav(): {
       },
     );
     return () => ctrl.abort();
-  }, [navigation]);
+  }, [navigation, refresh]);
   const kind = navigation && accountKind?.from === navigation ? accountKind.kind : null;
   // The server's sidebar groups have passed Frappe's permission filter (`resolve_sidebar`).
   // DocTypes in a group are therefore treated as readable. Module pages are probed via the definition endpoint.

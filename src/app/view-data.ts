@@ -127,7 +127,12 @@ export function createShellViewData(
       async loadSidebars(signal) {
         try {
           const bootstrap = await api.getBootstrap({ signal });
-          return (bootstrap.sidebars ?? []).flatMap((s) => toShellSidebar(s) ?? []);
+          // G-94: a sidebar owned by an app that is not installed does not enter the menu.
+          // A sidebar without an app name, or a response without an app list, is not filtered.
+          const installed = new Set(bootstrap.installed_apps ?? []);
+          return (bootstrap.sidebars ?? [])
+            .filter((s) => !s.data.app || installed.size === 0 || installed.has(s.data.app))
+            .flatMap((s) => toShellSidebar(s) ?? []);
         } catch {
           return [];
         }
