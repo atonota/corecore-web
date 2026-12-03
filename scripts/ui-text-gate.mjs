@@ -143,6 +143,27 @@ function isLiteral(node) {
 }
 
 /**
+ * Alan, yöntem ya da açılan alan adının sabit metni. Köşeli parantezle yazılan sabit ad da okunur.
+ * Örnek: `title`, `'title'` ve `['title']` için "title" döner. `[key]` için `null` döner.
+ */
+function staticName(name) {
+  if (!name) return null;
+  if (ts.isIdentifier(name) || isLiteral(name)) return name.text;
+  if (ts.isComputedPropertyName(name)) {
+    let inner = name.expression;
+    while (
+      ts.isParenthesizedExpression(inner) ||
+      ts.isAsExpression(inner) ||
+      ts.isSatisfiesExpression(inner) ||
+      ts.isNonNullExpression(inner)
+    )
+      inner = inner.expression;
+    return isLiteral(inner) ? inner.text : null;
+  }
+  return null;
+}
+
+/**
  * İfadenin ekranda görünen sabit metin parçaları. Dönüş: `{ node, text }` listesi.
  * Koşulun dalları (`x ? 'Aç' : 'Kapat'`), mantık işlecinin sonucu (`x && 'Aç'`, `x ?? 'Yok'`) ve
  * şablonun sabit parçaları (`` `Toplam ${n}` `` → "Toplam") metin sayılır. `+` işlecinin iki yanı,
@@ -244,13 +265,11 @@ function isAssignment(node) {
 /**
  * Dönüş ifadesinden forma gerçekten dönen değerler. Virgül işlecinde yalnız son öğe döner.
  * Koşul ifadesinde iki dal, `&&`, `||` ve `??` işlecinde iki yan döner.
- * Atama ifadesinde atanan değer döner. Örnek: `(tmp = res)` için `res` döner.
  * Örnek: `(notify({ title: 'Ad' }), v)` için yalnız `v` döner.
  */
 function formValues(expr) {
   const inner = unwrap(expr);
   if (!inner) return [];
-  if (isAssignment(inner)) return formValues(inner.right);
   if (ts.isConditionalExpression(inner))
     return [...formValues(inner.whenTrue), ...formValues(inner.whenFalse)];
   if (ts.isBinaryExpression(inner)) {
@@ -285,8 +304,7 @@ function isTextName(name) {
  * için `title`, `(label = 'Ad')` için `label`. Ad yazıyla verilmediyse `null` döner.
  */
 function defaultedName(node) {
-  const name = (ts.isBindingElement(node) && node.propertyName) || node.name;
-  return ts.isIdentifier(name) || ts.isStringLiteral(name) ? name.text : null;
+  return staticName((ts.isBindingElement(node) && node.propertyName) || node.name);
 }
 
 /** TypeScript'in ayırdığı kod parçalarının arasındaki yorumları okur. */
@@ -346,12 +364,9 @@ function dataCallback(node, sf) {
     const name = node.name.getText(sf);
     return DATA_CALLBACK.test(name) && isFunction(value) ? { fn: unwrap(value), name } : null;
   }
-  const named =
-    (ts.isPropertyAssignment(node) || ts.isMethodDeclaration(node)) &&
-    (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name)) &&
-    DATA_CALLBACK.test(node.name.text);
-  if (!named) return null;
-  const name = node.name.text;
+  if (!ts.isPropertyAssignment(node) && !ts.isMethodDeclaration(node)) return null;
+  const name = staticName(node.name);
+  if (name === null || !DATA_CALLBACK.test(name)) return null;
   if (ts.isMethodDeclaration(node))
     return ts.isObjectLiteralExpression(node.parent) ? { fn: node, name } : null;
   return isFunction(node.initializer) ? { fn: unwrap(node.initializer), name } : null;
@@ -522,8 +537,7 @@ function localVariable(id, fn) {
 
 /** Nesne alanının adı. Hesaplanan ad için boş metin döner. */
 function propertyKey(prop) {
-  const name = prop.name;
-  return ts.isIdentifier(name) || ts.isStringLiteral(name) ? name.text : '';
+  return staticName(prop.name) ?? '';
 }
 
 /**
@@ -607,6 +621,18 @@ function bindingRoles(decl, ctx, visiting = new Set()) {
 }
 
 /**
+ * Ad veri sayılabilen bir yerel değişkense bildirimi döner, değilse `null` döner.
+ * Bütünüyle veri sayılacak değişkenin tek rolü `data` olmalıdır. `asProps` doğruysa `props` rolü de
+ * kabul edilir. Değişken ekranda görünebiliyorsa `null` döner.
+ */
+function localRoles(id, ctx, asProps) {
+  const decl = localVariable(id, ctx.fn);
+  if (!decl) return null;
+  const roles = bindingRoles(decl, ctx);
+  return roles.has('shown') || (roles.has('props') && !asProps) ? null : decl;
+}
+
+/**
  * Yerel değişkenin aldığı değerler: ilk değer ve sonraki atamalar. Ad, yazıldığı yerin kapsamına
  * göre çözülür. Değişken ekranda görünebiliyorsa boş liste döner ve değişken taranır.
  * Bütünüyle veri sayılacak değişkenin tek rolü `data` olmalıdır. `asProps` doğruysa değişken
@@ -614,10 +640,8 @@ function bindingRoles(decl, ctx, visiting = new Set()) {
  * Örnek: `v => { const result = { value: v }; return result; }` içinde `result` için nesne döner.
  */
 function localValues(id, ctx, asProps) {
-  const decl = localVariable(id, ctx.fn);
+  const decl = localRoles(id, ctx, asProps);
   if (!decl) return [];
-  const roles = bindingRoles(decl, ctx);
-  if (roles.has('shown') || (roles.has('props') && !asProps)) return [];
   const values = decl.initializer ? [decl.initializer] : [];
   for (const use of bindingUses(decl, id.text, ctx.fn)) {
     const parent = use.parent;
@@ -652,11 +676,7 @@ function nestedNames(expr) {
 /** Nesne alanının adı `value` mi? Kısa yazım da sayılır: `{ value }`. */
 function isValueProperty(prop) {
   if (ts.isShorthandPropertyAssignment(prop)) return prop.name.text === 'value';
-  return (
-    ts.isPropertyAssignment(prop) &&
-    (ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name)) &&
-    prop.name.text === 'value'
-  );
+  return ts.isPropertyAssignment(prop) && staticName(prop.name) === 'value';
 }
 
 /**
@@ -682,6 +702,13 @@ function dataNodes(expr, ctx, valueOnly, seen = new Set()) {
   const mark = `${valueOnly ? 'p' : 'd'}${inner.pos}:${inner.end}`;
   if (seen.has(mark)) return [];
   seen.add(mark);
+  if (isAssignment(inner)) {
+    // Atanan değer hedef değişkende de durur. Hedef ekranda görünebiliyorsa değer veri sayılmaz.
+    // Örnek: `const res = (tmp = { title: 'Ad' }); notify(tmp);` içinde "Ad" taranır.
+    const target = unwrap(inner.left);
+    const held = ts.isIdentifier(target) && localRoles(target, ctx, valueOnly);
+    return held ? formValues(inner.right).flatMap((v) => dataNodes(v, ctx, valueOnly, seen)) : [];
+  }
   if (ts.isIdentifier(inner)) {
     const values = localValues(inner, ctx, valueOnly).flatMap(formValues);
     return values.length ? values.flatMap((v) => dataNodes(v, ctx, valueOnly, seen)) : [inner];
@@ -757,21 +784,21 @@ export function findEmbeddedText(source, file) {
       else if (isFunction(value) && !NON_TEXT_CALLBACK.test(name)) addValue(value);
     } else if (ts.isJsxExpression(node) && !ts.isJsxAttribute(node.parent)) {
       addParts(node.expression);
-    } else if (
-      ts.isPropertyAssignment(node) &&
-      (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name)) &&
-      (TEXT_PROPERTIES.has(node.name.text) ||
-        (RENDER_PROPERTIES.has(node.name.text) && isFunction(node.initializer)))
-    ) {
-      addValue(node.initializer);
+    } else if (ts.isPropertyAssignment(node)) {
+      const name = staticName(node.name);
+      if (
+        name !== null &&
+        (TEXT_PROPERTIES.has(name) || (RENDER_PROPERTIES.has(name) && isFunction(node.initializer)))
+      )
+        addValue(node.initializer);
     } else if (
       ts.isMethodDeclaration(node) &&
       node.body &&
-      ts.isObjectLiteralExpression(node.parent) &&
-      (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name)) &&
-      (TEXT_PROPERTIES.has(node.name.text) || RENDER_PROPERTIES.has(node.name.text))
+      ts.isObjectLiteralExpression(node.parent)
     ) {
-      addAll(returnedParts(node));
+      const name = staticName(node.name);
+      if (name !== null && (TEXT_PROPERTIES.has(name) || RENDER_PROPERTIES.has(name)))
+        addAll(returnedParts(node));
     } else if ((ts.isBindingElement(node) || ts.isParameter(node)) && node.initializer) {
       const name = defaultedName(node);
       if (name && isTextName(name)) addParts(node.initializer);
