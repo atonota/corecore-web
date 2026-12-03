@@ -133,7 +133,12 @@ const state = {
   developerMode: false,
   /** Yavaş kayıt senaryosunda ad ve menü yazmaları geç yanıt alır. */
   slowWrites: false,
+  /** Alan yazmaları test "bırak" isteği gönderene kadar bekler. */
+  holdFieldWrites: false,
 };
+
+/** Bekleyen alan yazmalarını bırakan işlevler. */
+let releaseFieldWrites: (() => void)[] = [];
 
 /** Yavaş kayıt senaryosunda listede görünen ikinci tür. */
 export const SECOND_DOCTYPE = 'İkinci Kayıt';
@@ -152,6 +157,9 @@ export const customizationMockState = {
   setSlowWrites(value: boolean) {
     state.slowWrites = value;
   },
+  setHoldFieldWrites(value: boolean) {
+    state.holdFieldWrites = value;
+  },
 };
 
 export function resetCustomizationState() {
@@ -160,6 +168,8 @@ export function resetCustomizationState() {
   state.workspaces = initialWorkspaces();
   state.developerMode = false;
   state.slowWrites = false;
+  state.holdFieldWrites = false;
+  releaseFieldWrites = [];
 }
 
 /** Seçili türün alanları: örnek alanlar ve kiracının eklediği alanlar. */
@@ -303,10 +313,19 @@ export function customizationHandlers({ guard, message, apiError, listRows, read
       });
       return message({ doctype, properties, fields });
     }),
+    // Test bu uçla bekleyen alan yazmalarını bırakır. Uç yalnız sahte sunucudadır.
+    http.post('*/__mock/ozellestirme/birak', () => {
+      const waiting = releaseFieldWrites;
+      releaseFieldWrites = [];
+      for (const release of waiting) release();
+      return HttpResponse.json({ released: waiting.length });
+    }),
     http.post(`${METHOD}set_field_property`, async ({ request }) => {
       const denied = manager(request, true);
       if (denied) return denied;
-      if (state.slowWrites) await delay(SLOW_WRITE_MS);
+      if (state.holdFieldWrites)
+        await new Promise<void>((release) => releaseFieldWrites.push(release));
+      else if (state.slowWrites) await delay(SLOW_WRITE_MS);
       const values = await body(request);
       const property = values?.['property'];
       if (!values || values['doctype'] !== TARGET) return apiError(404, 'DoesNotExistError');

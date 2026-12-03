@@ -261,6 +261,21 @@ test('geciken ad kaydı sonradan açılan alan formunu kapatmaz', async ({ page 
   await expect(fieldRow(page, 'Not')).toBeVisible();
 });
 
+/** Alan yazmaları test bırakana kadar bekler. Tür değiştiren testler zamana bağlı kalmaz. */
+async function heldFieldWrites(page: Page) {
+  await page.addInitScript(([key, value]) => sessionStorage.setItem(key, value), [
+    MOCK_SCENARIO_KEY,
+    'ozellestirme-bekleyen-alan-kaydi',
+  ] as const);
+}
+
+/** Bekleyen alan yazmalarını bırakır. */
+async function releaseFieldWrites(page: Page) {
+  await page.evaluate(async () => {
+    await fetch('/__mock/ozellestirme/birak', { method: 'POST' });
+  });
+}
+
 /** Sahte sunucunun yanıtı geldikten sonra React'in çizimini bekler. */
 async function afterResponse(page: Page, endpoint: string, action: () => Promise<void>) {
   const response = page.waitForResponse((item) => item.url().endsWith(endpoint));
@@ -293,11 +308,12 @@ test('geciken menü kaydı aynı menünün yeniden açılan formunu kapatmaz', a
 });
 
 test('eski türün geciken kayıt bildirimi yeni seçilen türde görünmez', async ({ page }) => {
-  await slowWrites(page);
+  await heldFieldWrites(page);
   await openDoctype(page);
   await afterResponse(page, '.customization.set_field_property', async () => {
     await fieldRow(page, 'Açıklama').getByRole('button', { name: 'Gizle' }).click();
     await chooseByKeyboard(page, 'Belge türü', 'İkinci Kayıt');
+    await releaseFieldWrites(page);
   });
   await expect(page.getByRole('status').filter({ hasText: 'Alan gizlendi.' })).toHaveCount(0);
 });
@@ -517,19 +533,20 @@ test('adı kaydedilen alan yanıt gelene kadar yeniden adlandırılamaz', async 
 });
 
 test('türden çıkıp dönünce biten gizleme kaydı listede görünür', async ({ page }) => {
-  await slowWrites(page);
+  await heldFieldWrites(page);
   await openDoctype(page);
   await afterResponse(page, '.customization.set_field_property', async () => {
     await fieldRow(page, 'Açıklama').getByRole('button', { name: 'Gizle' }).click();
     await chooseByKeyboard(page, 'Belge türü', 'İkinci Kayıt');
     await chooseByKeyboard(page, 'Belge türü', DOCTYPE);
     await expect(fieldRow(page, 'Açıklama')).toBeVisible();
+    await releaseFieldWrites(page);
   });
   await expect(fieldRow(page, 'Açıklama').getByText('Gizli', { exact: true })).toBeVisible();
 });
 
 test('türden çıkıp dönünce kaydı süren alan kilitli kalır', async ({ page }) => {
-  await slowWrites(page);
+  await heldFieldWrites(page);
   await openDoctype(page);
   const row = () => fieldRow(page, 'Açıklama');
   await afterResponse(page, '.customization.set_field_property', async () => {
@@ -541,6 +558,7 @@ test('türden çıkıp dönünce kaydı süren alan kilitli kalır', async ({ pa
     await chooseByKeyboard(page, 'Belge türü', DOCTYPE);
     await expect(row().getByRole('button', { name: 'Yeniden adlandır' })).toBeDisabled();
     await expect(row().getByRole('button', { name: 'Gizle' })).toBeDisabled();
+    await releaseFieldWrites(page);
   });
   await expect(
     fieldRow(page, 'Not').getByRole('button', { name: 'Yeniden adlandır' }),

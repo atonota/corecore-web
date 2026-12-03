@@ -81,6 +81,11 @@ const SCENARIOS: Record<string, () => void> = {
   'ozellestirme-yavas-kayit': () => {
     customizationMockState.setSlowWrites(true);
   },
+  /** Yavaş kayıt senaryosudur. Ek olarak alan yazmaları test bırakana kadar bekler. */
+  'ozellestirme-bekleyen-alan-kaydi': () => {
+    customizationMockState.setSlowWrites(true);
+    customizationMockState.setHoldFieldWrites(true);
+  },
 };
 
 function setRole(role: string): void {
