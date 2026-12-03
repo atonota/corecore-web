@@ -1,7 +1,7 @@
 import { Sparkle } from '@phosphor-icons/react';
 import { Tooltip } from 'antd';
 import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 
 import { useLanguage } from '@/app/locale';
 
@@ -254,11 +254,11 @@ export function Sidebar({
           ))}
       </>
     );
-    // A task link (for example a new request) is never the current page. It has no aria-current.
+    // A task link (for example a new request) is the current page only on its own address (AJA-6599).
     const link = l.action ? (
-      <Link {...props} data-nav-task="">
+      <NavLink {...props} end data-nav-task="">
         {body}
-      </Link>
+      </NavLink>
     ) : (
       <NavLink {...props} end={l.to === '/' || hasDeeperLink(l.to, leafPaths)}>
         {body}

@@ -247,8 +247,9 @@ export const t = {
     loadErrorText: 'Bağlantı kopmuş ya da uygulama güncellenmiş olabilir. Yeniden deneyin.',
     aiStudio: 'AI Studio',
     assistant: 'Asistan',
-    assistantText:
-      'Sorunuz alındı. Asistan yanıtı bu sürümde yok. Yanıt yüzeyi sonraki işte gelecek.',
+    /** Shown only after the user sends a question. An opened page shows no progress (AJA-6599). */
+    assistantReceived: 'Sorunuz alındı.',
+    assistantText: 'Asistan yanıtı bu sürümde yok. Yanıt yüzeyi sonraki işte gelecek.',
     sample: 'Bu sayfadaki veriler örnektir.',
     checkingAccess: 'Sayfa yetkiniz denetleniyor.',
     accountKindError:
