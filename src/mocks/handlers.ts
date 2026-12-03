@@ -40,7 +40,6 @@ import {
   SAMPLE_DOCTYPE_ETAG,
   sampleLeaveBalances,
   sampleLeaveRequestContext,
-  sampleLeaveTypes,
   SAMPLE_USER,
   sampleBootstrap,
   sampleCompletion,
@@ -117,6 +116,8 @@ export const mockState: {
   signedIn: boolean;
   proposals: Map<string, ReturnType<typeof sampleProposal>>;
   leaves: Map<string, (typeof sampleLeaves)[number]>;
+  /** Leave types of the new leave request form with their balances. Scenarios add a type. */
+  leaveBalances: Record<string, number>;
   /** Home page summary. If `failure` is true, the summary endpoint returns 500. */
   home: {
     failure: boolean;
@@ -183,6 +184,7 @@ export const mockState: {
   signedIn: true,
   proposals: new Map<string, ReturnType<typeof sampleProposal>>(),
   leaves: new Map(sampleLeaves.map((leave) => [leave.name, { ...leave }])),
+  leaveBalances: { ...sampleLeaveBalances },
   home: sampleHome(),
   records: sampleRecords(),
   deleteDenied: new Set<string>(),
@@ -280,6 +282,7 @@ export function resetMockState(): void {
   mockState.localSignInMethods = SAMPLE_LOCAL_SIGN_IN_METHODS;
   mockState.proposals.clear();
   mockState.leaves = new Map(sampleLeaves.map((leave) => [leave.name, { ...leave }]));
+  mockState.leaveBalances = { ...sampleLeaveBalances };
   mockState.home = sampleHome();
   mockState.records = sampleRecords();
   mockState.deleteDenied = new Set();
@@ -1099,7 +1102,7 @@ export const handlers = [
     // An explicit type is resolved by name. An unknown type has no balance.
     const type = new URL(request.url).searchParams.get('leave_type');
     if (!type) return message(sampleLeaveRequestContext);
-    const balance = sampleLeaveBalances[type] ?? null;
+    const balance = mockState.leaveBalances[type] ?? null;
     return message({
       ...sampleLeaveRequestContext,
       leave_type: balance === null ? null : type,
@@ -1115,7 +1118,7 @@ export const handlers = [
     const denied = guard(request, { write: false });
     if (denied) return denied;
     return HttpResponse.json({
-      data: sampleLeaveTypes.map((name) => ({ name })),
+      data: Object.keys(mockState.leaveBalances).map((name) => ({ name })),
       has_next_page: false,
     });
   }),
@@ -1130,7 +1133,7 @@ export const handlers = [
     const to = value('to_date');
     if (!employee || !leaveType || !from || !to) return apiError(417, 'MandatoryError');
     if (employee !== sampleLeaveRequestContext.employee) return apiError(403, 'PermissionError');
-    if (!sampleLeaveTypes.includes(leaveType) || to < from) {
+    if (!Object.hasOwn(mockState.leaveBalances, leaveType) || to < from) {
       return apiError(417, 'ValidationError');
     }
     const name = `ORNEK-IZIN-${String(100 + mockState.leaves.size).padStart(4, '0')}`;
