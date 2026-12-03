@@ -98,7 +98,7 @@ describe('saat dilimi açılış verisinden gelir (IC-13)', () => {
 });
 
 describe('yaz saati gecesinde tekrarlanan saat ayrı görünür (AJA-1931)', () => {
-  // Londra'da 25 Ekim 2026 günü 01:30 iki kez yaşanır.
+  // In London, 01:30 on 25 October 2026 happens twice.
   const first = '2026-10-25T01:30:00+01:00';
   const second = '2026-10-25T01:30:00+00:00';
 
@@ -119,7 +119,7 @@ describe('yaz saati gecesinde tekrarlanan saat ayrı görünür (AJA-1931)', () 
     expect(en.documentDateTime('2026-10-25T03:30:00+00:00')).toBe(
       'Sunday, 25 October 2026 at 03:30',
     );
-    // Mart'ta atlanan saat tekrarlanmaz. Bu yüzden kısaltma eklenmez.
+    // The hour skipped in March is not repeated. So no abbreviation is added.
     expect(en.documentDateTime('2026-03-29T02:30:00+01:00')).toBe('Sunday, 29 March 2026 at 02:30');
   });
 });
@@ -130,7 +130,7 @@ describe('saat dilimi yazmayan değer kısaltma almaz (AJA-2912)', () => {
   const second = '2026-10-25T01:30:00Z';
 
   it('saat dilimi yazmayan değer tekrarlanan saatte kısaltmasız yazılır', () => {
-    // Bu değer Londra'da iki ayrı anı gösterebilir. Ekran hangi an olduğunu bilemez.
+    // In London this value can mean two different instants. The screen cannot know which one.
     expect(en.documentDateTime('2026-10-25 01:30:00')).toBe('Sunday, 25 October 2026 at 01:30');
     expect(en.documentTime('2026-10-25 01:30:00')).toBe('01:30');
   });
@@ -149,10 +149,10 @@ describe('saat dilimi yazmayan değer kısaltma almaz (AJA-2912)', () => {
 
   it('time() tekrarlanmayan saatte eski metni yazar', () => {
     expect(en.time(new Date('2026-10-25T03:30:00Z'))).toBe('03:30');
-    // 02:00 GMT tekrarlanan saatin dışındadır.
+    // 02:00 GMT is outside the repeated hour.
     expect(en.time(new Date('2026-10-25T02:00:00Z'))).toBe('02:00');
     expect(en.dateTime(new Date('2026-10-25T02:00:00Z'))).toBe('Sunday, 25 October 2026 at 02:00');
-    // Mart'ta atlanan saat tekrarlanmaz.
+    // The hour skipped in March is not repeated.
     expect(en.time(new Date('2026-03-29T02:30:00+01:00'))).toBe('02:30');
     expect(en.documentTime('2026-03-29T02:30:00+01:00')).toBe('02:30');
     expect(en.documentDateTime('2026-03-29 02:30:00')).toBe('Sunday, 29 March 2026 at 02:30');
@@ -163,7 +163,7 @@ describe('saat dilimi yazmayan değer kısaltma almaz (AJA-2912)', () => {
   });
 
   it('saat farkı biçimleyicisi aynı saat dilimi için yalnız bir kez kurulur', () => {
-    // Bu saat dilimini başka test kullanmaz. Sayım bu yüzden sıfırdan başlar.
+    // No other test uses this time zone. So the count starts from zero.
     const zone = 'Pacific/Auckland';
     const original = Intl.DateTimeFormat;
     let built = 0;
