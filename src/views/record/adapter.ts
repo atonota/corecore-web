@@ -9,6 +9,7 @@ import {
   validateRecordEnvelope,
 } from './schema';
 import type {
+  CancelRecordParams,
   DocTypeMeta,
   GetDocTypeMetaParams,
   GetRecordParams,
@@ -20,24 +21,33 @@ import type {
   RecordLocale,
   RunDocActionParams,
   SaveRecordParams,
+  SubmitRecordParams,
 } from './types';
 
 export class RecordApiError extends Error {
   public readonly code: RecordErrorCode;
   public readonly status: number | undefined;
   public readonly fieldErrors: Readonly<Record<string, string>> | undefined;
+  /** Every sanitised server message of a validation error, in server order. */
+  public readonly serverMessages: readonly string[] | undefined;
+  /** Field names from a MandatoryError, when the server sends the exception line. */
+  public readonly missingFields: readonly string[] | undefined;
 
   public constructor(options: {
     code: RecordErrorCode;
     message: string;
     status?: number | undefined;
     fieldErrors?: Readonly<Record<string, string>> | undefined;
+    serverMessages?: readonly string[] | undefined;
+    missingFields?: readonly string[] | undefined;
   }) {
     super(options.message);
     this.name = 'RecordApiError';
     this.code = options.code;
     this.status = options.status;
     this.fieldErrors = options.fieldErrors;
+    this.serverMessages = options.serverMessages;
+    this.missingFields = options.missingFields;
   }
 }
 
@@ -121,6 +131,85 @@ function extractSafeServerMessage(body: Record<string, unknown>): string | undef
   return undefined;
 }
 
+/** Returns every sanitised message from `_server_messages` and v2 `errors`. Malformed items are skipped. */
+function extractAllServerMessages(body: Record<string, unknown>): string[] {
+  const result: string[] = [];
+  const raw = body['_server_messages'];
+  if (typeof raw === 'string' && raw.length > 0) {
+    try {
+      const outer: unknown = JSON.parse(raw);
+      if (Array.isArray(outer)) {
+        for (const item of outer) {
+          if (typeof item !== 'string') continue;
+          try {
+            const inner: unknown = JSON.parse(item);
+            if (
+              typeof inner === 'object' &&
+              inner !== null &&
+              typeof (inner as Record<string, unknown>)['message'] === 'string'
+            ) {
+              const clean = stripHtmlTagsSafe(
+                String((inner as Record<string, unknown>)['message']),
+              );
+              if (clean.length > 0) result.push(clean);
+            }
+          } catch {
+            // Skip one malformed message (SZ-8).
+          }
+        }
+      }
+    } catch {
+      // Never expose malformed serialized server messages (SZ-8).
+    }
+  }
+  const v2Errors = body['errors'];
+  if (Array.isArray(v2Errors)) {
+    for (const item of v2Errors) {
+      if (
+        typeof item === 'object' &&
+        item !== null &&
+        typeof (item as Record<string, unknown>)['message'] === 'string'
+      ) {
+        const clean = stripHtmlTagsSafe(String((item as Record<string, unknown>)['message']));
+        if (clean.length > 0) result.push(clean);
+      }
+    }
+  }
+  return result;
+}
+
+const FIELDNAME_PATTERN = /^[a-z_][a-z0-9_]{0,139}$/;
+
+/**
+ * Frappe raises `MandatoryError("[doctype, name]: field_a, field_b")`. The line reaches the client
+ * only when tracebacks are allowed. Only plain field names are kept.
+ */
+function extractMissingFields(body: Record<string, unknown>): string[] | undefined {
+  const candidates: string[] = [];
+  if (typeof body['exception'] === 'string') candidates.push(body['exception']);
+  const v2Errors = body['errors'];
+  if (Array.isArray(v2Errors)) {
+    for (const item of v2Errors) {
+      if (typeof item === 'object' && item !== null) {
+        const text = (item as Record<string, unknown>)['exception'];
+        if (typeof text === 'string') candidates.push(text);
+      }
+    }
+  }
+  for (const candidate of candidates) {
+    const lines = candidate.trim().split('\n');
+    const line = lines[lines.length - 1] ?? '';
+    const match = /MandatoryError: \[[^\]]*\]: (.+)$/.exec(line);
+    if (!match?.[1]) continue;
+    const names = match[1]
+      .split(',')
+      .map((name) => name.trim())
+      .filter((name) => FIELDNAME_PATTERN.test(name));
+    if (names.length > 0) return names;
+  }
+  return undefined;
+}
+
 function extractExcType(body: Record<string, unknown>): string | undefined {
   if (typeof body['exc_type'] === 'string' && body['exc_type'].length > 0) {
     return body['exc_type'];
@@ -184,7 +273,14 @@ function toRecordError(error: ApiError, rawBody: unknown, locale: RecordLocale):
       return make('invalid_response', formatRecordMessage(locale, 'invalidServerResponse'));
     case 'invalid_request':
       if (error.status === 417 || (excType !== undefined && VALIDATION_TYPES.has(excType))) {
-        return make('validation', safeMsg ?? formatRecordMessage(locale, 'validationServerError'));
+        const serverMessages = extractAllServerMessages(body);
+        return new RecordApiError({
+          code: 'validation',
+          status,
+          message: safeMsg ?? formatRecordMessage(locale, 'validationServerError'),
+          serverMessages: serverMessages.length > 0 ? serverMessages : undefined,
+          missingFields: extractMissingFields(body),
+        });
       }
       return make('server_error', formatRecordMessage(locale, 'errorDefaultDescription'));
     default:
@@ -235,6 +331,17 @@ export function createDocumentRecordAdapter(
       });
     }
     return { notModified: false, etag: result.etag, body: result.body };
+  }
+
+  function parseRecordResult(body: unknown): RecordDocument {
+    try {
+      return validateRecordEnvelope(body);
+    } catch {
+      throw new RecordApiError({
+        code: 'invalid_response',
+        message: formatRecordMessage(locale, 'invalidServerResponse'),
+      });
+    }
   }
 
   return {
@@ -402,6 +509,25 @@ export function createDocumentRecordAdapter(
           message: formatRecordMessage(locale, 'invalidServerResponse'),
         });
       }
+    },
+
+    async submitRecord(params: SubmitRecordParams): Promise<RecordDocument> {
+      // Frappe 16 `frappe.client.submit` loads the sent document and checks `modified` (SZ-11).
+      const result = await requestJsonWithMeta('/api/method/frappe.client.submit', {
+        method: 'POST',
+        body: { doc: { ...params.record, doctype: params.doctype } },
+        externalSignal: params.signal,
+      });
+      return parseRecordResult(result.body);
+    },
+
+    async cancelRecord(params: CancelRecordParams): Promise<RecordDocument> {
+      const result = await requestJsonWithMeta('/api/method/frappe.client.cancel', {
+        method: 'POST',
+        body: { doctype: params.doctype, name: params.name },
+        externalSignal: params.signal,
+      });
+      return parseRecordResult(result.body);
     },
 
     async runDocAction(params: RunDocActionParams): Promise<RecordDocument | undefined> {

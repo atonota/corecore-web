@@ -11,7 +11,7 @@ import type { DocTypeMeta, RecordDataAdapter, RecordDocument } from '../types';
 
 // G-71: document lifecycle buttons (Save, Submit, Cancel, Amend) and server field errors.
 
-function makeMeta(isSubmittable: boolean | undefined): DocTypeMeta {
+function makeMeta(isSubmittable: boolean | 'absent'): DocTypeMeta {
   return {
     schema: {
       name: 'Leave Application',
@@ -20,7 +20,7 @@ function makeMeta(isSubmittable: boolean | undefined): DocTypeMeta {
       title_field: null,
       search_fields: 'employee_name',
       sort_field: 'modified',
-      ...(isSubmittable === undefined ? {} : { is_submittable: isSubmittable }),
+      ...(isSubmittable === 'absent' ? {} : { is_submittable: isSubmittable }),
       fields: [
         {
           fieldname: 'employee_name',
@@ -59,7 +59,7 @@ const DRAFT: RecordDocument = {
 function createAdapter(
   record: RecordDocument,
   overrides?: Partial<RecordDataAdapter>,
-  isSubmittable: boolean | undefined = true,
+  isSubmittable: boolean | 'absent' = true,
 ): RecordDataAdapter {
   return {
     getDocTypeMeta: vi.fn(async () => makeMeta(isSubmittable)),
@@ -124,8 +124,8 @@ describe('RecordView document lifecycle buttons (G-71)', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Onayla' }));
     await confirmDialog(user, 'Vazgeç');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(adapter.submitRecord).not.toHaveBeenCalled();
+    expect(screen.getByText('Taslak')).toBeInTheDocument();
   });
 
   it('cancels a submitted record after confirmation', async () => {
@@ -174,7 +174,7 @@ describe('RecordView document lifecycle buttons (G-71)', () => {
   });
 
   it('shows no lifecycle buttons when the DocType is not submittable', async () => {
-    const adapter = createAdapter({ ...DRAFT, docstatus: 0 }, undefined, undefined);
+    const adapter = createAdapter({ ...DRAFT, docstatus: 0 }, undefined, 'absent');
     render(<RecordView doctype="Leave Application" name="HR-LAP-1" adapter={adapter} />);
     await screen.findByDisplayValue('Örnek Kişi');
     expect(screen.queryByRole('button', { name: 'Onayla' })).toBeNull();
