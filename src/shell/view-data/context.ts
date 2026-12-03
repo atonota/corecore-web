@@ -4,7 +4,7 @@ import type { ComponentType } from 'react';
 import type { AgentSource, AgentTransport } from '@/ai/agent/types';
 import type { ModuleEnvironment } from '@/modules';
 import type { SaveLanguage } from '@/app/locale';
-import type { CollectionDefinition, CollectionSource } from '@/views/collection';
+import type { CollectionDefinition, CollectionSource, SavedView } from '@/views/collection';
 
 import type { ShellHomeData } from './home-data';
 
@@ -22,6 +22,11 @@ export interface ShellCollectionData {
   ) => Promise<CollectionDefinition>;
   /** The source that forwards list requests to the server. */
   source: CollectionSource;
+  /**
+   * Reads the user's saved views of a DocType from the server (G-70).
+   * If absent or the request fails, the list offers only the "Tümü" view.
+   */
+  loadSavedViews?: (doctype: string, signal: AbortSignal) => Promise<readonly SavedView[]>;
   /**
    * Display name of the type in the URL. Before the definition arrives (loading and error screens) this is the page header.
    * Example: `/satis/teklif` -> `Teklif`. If absent, the header is the generic "Records" title.

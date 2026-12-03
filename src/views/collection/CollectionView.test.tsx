@@ -463,6 +463,16 @@ describe('four-part list and URL state', () => {
       expect(screen.getByRole('radio', { name: view.label })).not.toBeChecked();
   });
 
+  it('adds the "Tümü" view first when the given views have none (G-70)', async () => {
+    mountList('', vi.fn(sampleSource().list), [
+      { id: 'bekleyen', label: 'Bekleyenler', query: { filter: 'status', value: 'Açık' } },
+    ]);
+    await screen.findByText('ORNEK-0001');
+    const radios = screen.getAllByRole('radio');
+    expect(radios.map((radio) => radio.getAttribute('value'))).toEqual(['tumu', 'bekleyen']);
+    expect(screen.getByRole('radio', { name: 'Tümü' })).toBeChecked();
+  });
+
   it('keeps an empty bulk slot until a row is selected', async () => {
     const { container } = render(
       <MemoryRouter>
