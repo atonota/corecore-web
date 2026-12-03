@@ -85,6 +85,27 @@ describe('Komut alanı global arama (G-93)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/could not search/i);
   });
 
+  it('kip "Ara" kipinden çıkınca süren arama isteği durur', async () => {
+    let signal: AbortSignal | undefined;
+    const search = vi.fn<ShellSearchData['search']>((_q, s) => {
+      signal = s;
+      return new Promise(() => {});
+    });
+    const box = (mode: 'search' | 'ask') => (
+      <ViewDataProvider value={{ search: { search } }}>
+        <MemoryRouter initialEntries={['/']}>
+          <CommandBox mode={mode} />
+        </MemoryRouter>
+      </ViewDataProvider>
+    );
+    const { rerender } = render(box('search'));
+    await submit('izin');
+    expect(signal?.aborted).toBe(false);
+
+    rerender(box('ask'));
+    expect(signal?.aborted).toBe(true);
+  });
+
   it('arama bağlantısı yoksa istek asistana gider', async () => {
     renderBox(undefined);
     await submit('izin');
