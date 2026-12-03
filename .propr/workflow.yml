@@ -1,8 +1,8 @@
 # yaml-language-server: $schema=https://docs.propr.dev/schemas/repository-workflow.schema.json
-# Biçim: ProPR belgesi "Configure repository workflow policy and hooks"
-# (docs/features/repository-workflow.md, bölüm "Auto-merge policy").
-# Bu yollardan birini değiştiren PR'ı ProPR kendiliğinden birleştirmez.
-# Bu PR'ları insan birleştirir.
+# Format: ProPR document "Configure repository workflow policy and hooks"
+# (docs/features/repository-workflow.md, section "Auto-merge policy").
+# ProPR does not merge a PR automatically if it changes one of these paths.
+# A human merges these PRs.
 auto_merge:
   enabled: true
   protected_paths:
