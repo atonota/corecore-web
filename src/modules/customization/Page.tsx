@@ -113,8 +113,43 @@ function FormPanel({
   children: React.ReactNode;
 }) {
   const c = useCustomizationCopy();
+  const root = useRef<HTMLElement>(null);
+  // Form açılınca odak ilk düzenlenebilir alana geçer. Yeni alan formu geç çizilir.
+  // Kullanıcı bu arada başka bir alanda yazıyorsa odak yerinde kalır.
+  useEffect(() => {
+    const panel = root.current;
+    if (!panel) return;
+    const first = () =>
+      panel.querySelector<HTMLElement>(
+        'input:not([type="hidden"]):not([disabled]):not([readonly]), textarea:not([disabled]), [role="combobox"]',
+      );
+    const busyElsewhere = () => {
+      const active = document.activeElement;
+      return (
+        active instanceof HTMLElement &&
+        active.isConnected &&
+        !panel.contains(active) &&
+        (active.matches('input, textarea, [contenteditable="true"]') || active.isContentEditable)
+      );
+    };
+    const move = (target: HTMLElement | null) => {
+      if (!target) return false;
+      if (!busyElsewhere()) target.focus();
+      return true;
+    };
+    if (move(first())) return;
+    const observer = new MutationObserver(() => {
+      if (move(first())) observer.disconnect();
+    });
+    observer.observe(panel, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, []);
   return (
-    <section className="module-stack module-review customization-panel" aria-label={title}>
+    <section
+      ref={root}
+      className="module-stack module-review customization-panel"
+      aria-label={title}
+    >
       <div className="module-actions">
         <Button onClick={onClose}>{c.closeForm}</Button>
       </div>
