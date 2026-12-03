@@ -124,6 +124,7 @@ function FieldList({
   rows,
   busy,
   formOpen,
+  renaming,
   onRename,
   onToggle,
 }: {
@@ -131,6 +132,8 @@ function FieldList({
   busy: string | undefined;
   /** Bir form açıkken ad formu açılmaz. Açık formdaki taslak kaybolmaz. */
   formOpen: boolean;
+  /** Adı kaydedilen alanlar. Yanıt gelene kadar bu alanlar yeniden adlandırılmaz. */
+  renaming: ReadonlySet<string>;
   onRename: (row: FieldRow) => void;
   onToggle: (row: FieldRow) => void;
 }) {
@@ -157,7 +160,7 @@ function FieldList({
                 <Button
                   data-return-focus={`rename:${row.fieldname}`}
                   onClick={() => onRename(row)}
-                  disabled={busy !== undefined || formOpen}
+                  disabled={busy !== undefined || formOpen || renaming.has(row.fieldname)}
                 >
                   {c.rename}
                 </Button>
@@ -290,6 +293,7 @@ function DoctypeFields({
     setPanelState(next);
   };
   const [busy, setBusy] = useState<string>();
+  const [renaming, setRenaming] = useState<ReadonlySet<string>>(new Set());
   const focus = useReturnFocus();
   // Alan ekleme bildiriminin sırası kayıt başlarken alınır. Örneğin sonra başlayan menü kaydı önce gelir.
   const addNotice = useRef<Notify | undefined>(undefined);
@@ -374,6 +378,8 @@ function DoctypeFields({
             field={panel.field}
             save={async (label) => {
               const notify = beginNotice();
+              const fieldname = panel.field.fieldname;
+              setRenaming((current) => new Set(current).add(fieldname));
               try {
                 await client.setFieldProperty(
                   { doctype, fieldname: panel.field.fieldname, property: 'label', value: label },
@@ -385,6 +391,13 @@ function DoctypeFields({
               } catch (error) {
                 if (openPanel.current === undefined || openPanel.current === panel)
                   report(notify, writeFailure(error));
+              } finally {
+                if (active.current)
+                  setRenaming((current) => {
+                    const next = new Set(current);
+                    next.delete(fieldname);
+                    return next;
+                  });
               }
             }}
           />
@@ -396,6 +409,7 @@ function DoctypeFields({
             rows={rows}
             busy={busy}
             formOpen={panel !== undefined}
+            renaming={renaming}
             onRename={(field) => {
               focus.remember();
               setPanel({ kind: 'rename', field });
