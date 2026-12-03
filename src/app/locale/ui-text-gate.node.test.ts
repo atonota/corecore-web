@@ -1080,6 +1080,25 @@ describe('gömülü metin kapısı', () => {
     ]);
   });
 
+  it('kısa yazılan form verisi alanını da çözer', () => {
+    const hits = findEmbeddedText(
+      [
+        "const normalize = () => ({ title: 'draft' });",
+        'const a = <Form.Item {...{ normalize }} />;',
+        "const getValueProps = v => ({ value: { label: 'internal' }, placeholder: 'Ad girin' });",
+        'const b = { getValueProps };',
+        "function getValueFromEvent(e) { return { label: 'internal' }; }",
+        'const c = { getValueFromEvent }; const d = { getValueFromEvent: getValueFromEvent };',
+        "const render = () => ({ title: 'Görünen' }); const e = { render };",
+      ].join('\n'),
+      'src/x/A.tsx',
+    );
+    expect(hits.map((h: { line: number; text: string }) => [h.line, h.text])).toEqual([
+      [3, 'Ad girin'],
+      [7, 'Görünen'],
+    ]);
+  });
+
   it('başka yerde de kullanılan işlevi form verisi işlevi saymaz', () => {
     const hits = findEmbeddedText(
       [
