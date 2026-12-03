@@ -1061,6 +1061,60 @@ describe('gömülü metin kapısı', () => {
     ]);
   });
 
+  it('adıyla verilen form verisi işlevini çözer', () => {
+    const hits = findEmbeddedText(
+      [
+        "const norm = v => ({ title: 'draft' });",
+        'const a = <Form.Item normalize={norm} />;',
+        "function withNotice(v) { notify({ title: 'Göster' }); return { label: 'internal' }; }",
+        'const b = <Form.Item normalize={withNotice} />;',
+        "const valueProps = v => ({ value: { label: 'internal' }, placeholder: 'Ad girin' });",
+        'const c = <Form.Item getValueProps={valueProps} />;',
+        "const config = { getValueFromEvent: toState }; function toState(e) { return { label: 'internal' }; }",
+      ].join('\n'),
+      'src/x/A.tsx',
+    );
+    expect(hits.map((h: { line: number; text: string }) => [h.line, h.text])).toEqual([
+      [3, 'Göster'],
+      [5, 'Ad girin'],
+    ]);
+  });
+
+  it('başka yerde de kullanılan işlevi form verisi işlevi saymaz', () => {
+    const hits = findEmbeddedText(
+      [
+        "const both = v => ({ title: 'İkili' });",
+        'const a = <Form.Item normalize={both} />; const t = <Table columns={[{ render: both }]} />;',
+        "const called = v => ({ title: 'Çağrılan' });",
+        'const b = <Form.Item normalize={called} />; show(called(1));',
+        "const mixed = v => ({ value: v, title: 'Karışık' });",
+        'const c = <Form.Item normalize={mixed} getValueProps={mixed} />;',
+        "export const shared = v => ({ title: 'Paylaşılan' });",
+        'const d = <Form.Item normalize={shared} />;',
+        "let swapped = v => ({ title: 'Değişen' });",
+        'const e = <Form.Item normalize={swapped} />;',
+      ].join('\n'),
+      'src/x/A.tsx',
+    );
+    expect(hits.map((h: { line: number; text: string }) => [h.line, h.text])).toEqual([
+      [1, 'İkili'],
+      [3, 'Çağrılan'],
+      [5, 'Karışık'],
+      [7, 'Paylaşılan'],
+      [9, 'Değişen'],
+    ]);
+  });
+
+  it('uzun takma ad zincirinde yavaşlamaz', () => {
+    const steps = Array.from({ length: 15 }, (_, i) => `const a${i + 1} = v ? a${i} : a${i};`).join(
+      ' ',
+    );
+    const source = `const x = <Form.Item normalize={v => { const a0 = { label: 'internal' }; ${steps} return a15; }} />;`;
+    const started = Date.now();
+    expect(findEmbeddedText(source, 'src/x/A.tsx')).toEqual([]);
+    expect(Date.now() - started).toBeLessThan(2000);
+  }, 60_000);
+
   it('olay geri çağrısının içindeki ekran metnini yine yakalar', () => {
     const hits = findEmbeddedText(
       "export const B = () => <Button onClick={() => notify({ title: 'Kaydedildi' })} />;",
