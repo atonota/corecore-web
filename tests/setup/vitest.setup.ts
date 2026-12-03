@@ -21,9 +21,15 @@ if (typeof window !== 'undefined' && typeof window.matchMedia !== 'function') {
 // Tests that measure size stub their own observer on top of this one.
 if (typeof window !== 'undefined' && typeof window.ResizeObserver !== 'function') {
   window.ResizeObserver = class {
-    observe(): void {}
-    unobserve(): void {}
-    disconnect(): void {}
+    observe(): void {
+      return;
+    }
+    unobserve(): void {
+      return;
+    }
+    disconnect(): void {
+      return;
+    }
   };
 }
 
@@ -33,9 +39,15 @@ if (typeof window !== 'undefined' && typeof window.IntersectionObserver !== 'fun
     readonly root = null;
     readonly rootMargin = '0px';
     readonly thresholds: readonly number[] = [];
-    observe(): void {}
-    unobserve(): void {}
-    disconnect(): void {}
+    observe(): void {
+      return;
+    }
+    unobserve(): void {
+      return;
+    }
+    disconnect(): void {
+      return;
+    }
     takeRecords(): IntersectionObserverEntry[] {
       return [];
     }

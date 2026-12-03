@@ -47,6 +47,11 @@ afterEach(() => {
 afterAll(() => {
   mockServer.close();
 });
+// The global test setup adds a ResizeObserver for antd 6. In jsdom every box is 0 px wide, so the
+// collection would switch to its phone layout. These tests cover the wide layout, as before antd 6:
+// without ResizeObserver the collection keeps the wide layout (see useNarrow).
+vi.stubGlobal('ResizeObserver', undefined);
+
 describe('collection UI', () => {
   it('explains shared URL filters whose fields have no choices', async () => {
     const definition = {

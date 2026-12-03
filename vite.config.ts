@@ -66,10 +66,16 @@ export default defineConfig(({ mode }) => {
       __RUNTIME_DESIGN_SOURCE__: JSON.stringify(runtimeDesignSource),
     },
     resolve: {
-      alias: {
-        '@': fileURLToPath(new URL('./src', import.meta.url)),
-        '@design-source': fileURLToPath(new URL('./design/source', import.meta.url)),
-      },
+      alias: [
+        { find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) },
+        {
+          find: '@design-source',
+          replacement: fileURLToPath(new URL('./design/source', import.meta.url)),
+        },
+        // Ant Design X 2 imports some @rc-component/util helpers from the CommonJS `lib` folder.
+        // antd already loads the same helpers from `es`. Without this alias the bundle holds both copies.
+        { find: /^@rc-component\/util\/lib\/(.*)$/, replacement: '@rc-component/util/es/$1' },
+      ],
     },
     build: {
       // Build manifest (.vite/manifest.json): list of chunks and dependencies. Capability-based delivery

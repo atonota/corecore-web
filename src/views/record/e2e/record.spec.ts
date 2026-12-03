@@ -167,7 +167,7 @@ test.describe('imza alanı ve bağlantı araması', () => {
     await page.goto(`${HARNESS}?linkError=1`);
     await expect(page.getByRole('heading', { level: 1, name: 'Örnek Kişi' })).toBeVisible();
 
-    const deptSelector = page.locator('[data-fieldname="department"] .ant-select-selector');
+    const deptSelector = page.locator('[data-fieldname="department"] .ant-select');
     await deptSelector.scrollIntoViewIfNeeded();
     await deptSelector.click();
     await expect(page.getByText('Arama sunucusuna ulaşılamadı.')).toBeVisible();

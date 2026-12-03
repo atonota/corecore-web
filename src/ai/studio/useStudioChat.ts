@@ -122,36 +122,33 @@ interface RequestCallbacks {
  * The generation rules live in `useStudioChat`. This class only forwards the chunks.
  */
 class StudioRequest extends AbstractXRequestClass<AgentInput, ChatMessage, ChatMessage> {
+  readonly isTimeout = false;
+  readonly isStreamTimeout = false;
+  readonly manual = true;
   private requesting = false;
   private controller: AbortController | null = null;
+  private runRequest: RunRequest | null = null;
 
-  constructor(private readonly runRequest: RunRequest) {
+  constructor() {
     // x-sdk needs a non-empty base URL. The transport owns the real address, so this is only a label.
     super('studio-transport', { manual: true });
+  }
+
+  /** `useStudioChat` attaches the runner after mount. Refs are read only when a request runs, never during render. */
+  attach(runRequest: RunRequest): void {
+    this.runRequest = runRequest;
   }
 
   get asyncHandler(): Promise<void> {
     return Promise.resolve();
   }
 
-  get isTimeout(): boolean {
-    return false;
-  }
-
-  get isStreamTimeout(): boolean {
-    return false;
-  }
-
   get isRequesting(): boolean {
     return this.requesting;
   }
 
-  get manual(): boolean {
-    return true;
-  }
-
   run(input?: AgentInput): void {
-    if (!input) return;
+    if (!input || !this.runRequest) return;
     const callbacks = this.options.callbacks;
     this.requesting = true;
     this.controller = input.controller;
@@ -220,47 +217,39 @@ export function useStudioChat(transport: AgentTransport, conversationId = 'defau
     transportRef.current = transport;
   }, [conversationId, transport]);
 
-  const [provider] = useState(
-    () =>
-      new StudioProvider({
-        request: new StudioRequest(
-          (
-            {
-              message,
-              messages,
-              intent = 'message',
-              actionId,
-              generation,
-              controller,
-              idempotencyKey,
-            },
-            { onUpdate, onSuccess },
-          ) => {
-            const current = () =>
-              acceptChunk(generation, active.current?.generation ?? null, conversation.current);
-            void runAgent({
-              transport: transportRef.current,
-              request: {
-                intent,
-                message: message as UserMessage,
-                history: messages.filter((m) => m !== message && isFinished(m)).map(withoutAction),
-                ...(actionId ? { actionId } : {}),
-                ...(idempotencyKey ? { idempotencyKey } : {}),
-              },
-              signal: controller.signal,
-              onUpdate: (update) => {
-                if (current()) onUpdate(update);
-              },
-            }).then((final) => {
-              // A generation that was stopped, or whose conversation changed, writes nothing. Not even its final state.
-              if (!current()) return;
-              active.current = null;
-              onSuccess([final]);
-            });
+  const [request] = useState(() => new StudioRequest());
+  const [provider] = useState(() => new StudioProvider({ request }));
+
+  useLayoutEffect(() => {
+    request.attach(
+      (
+        { message, messages, intent = 'message', actionId, generation, controller, idempotencyKey },
+        { onUpdate, onSuccess },
+      ) => {
+        const current = () =>
+          acceptChunk(generation, active.current?.generation ?? null, conversation.current);
+        void runAgent({
+          transport: transportRef.current,
+          request: {
+            intent,
+            message: message as UserMessage,
+            history: messages.filter((m) => m !== message && isFinished(m)).map(withoutAction),
+            ...(actionId ? { actionId } : {}),
+            ...(idempotencyKey ? { idempotencyKey } : {}),
           },
-        ),
-      }),
-  );
+          signal: controller.signal,
+          onUpdate: (update) => {
+            if (current()) onUpdate(update);
+          },
+        }).then((final) => {
+          // A generation that was stopped, or whose conversation changed, writes nothing. Not even its final state.
+          if (!current()) return;
+          active.current = null;
+          onSuccess([final]);
+        });
+      },
+    );
+  }, [request]);
 
   // x-sdk 2 loads the store's first message list one tick after mount and then replaces the list.
   // The first list is the store's own content at that moment, so a message sent right after mount survives.
@@ -280,11 +269,13 @@ export function useStudioChat(transport: AgentTransport, conversationId = 'defau
     },
   });
 
-  readStore.current = () => {
-    let current: StoredMessage[] = [];
-    setMessages((all) => (current = all));
-    return current;
-  };
+  useLayoutEffect(() => {
+    readStore.current = () => {
+      let current: StoredMessage[] = [];
+      setMessages((all) => (current = all));
+      return current;
+    };
+  }, [setMessages]);
 
   const last = messages[messages.length - 1];
   const busy = last?.status === 'loading' || last?.status === 'updating';

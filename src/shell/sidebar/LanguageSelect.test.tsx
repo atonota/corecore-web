@@ -151,7 +151,7 @@ describe('LanguageSelect: dil seçimi profile yazılır (AJA-1772)', () => {
     expect(screen.getByRole('combobox', { name: 'Dil' })).not.toBeDisabled();
     expect(
       screen.getByText('Türkçe', {
-        selector: '.ant-select-selection-item, .ant-select-selection-item *',
+        selector: '.ant-select-content, .ant-select-content *',
       }),
     ).toBeInTheDocument();
     expectPageKept();

@@ -33,7 +33,7 @@
 .rv-root :focus-visible,
 .rv-root .ant-btn:focus,
 .rv-root .ant-btn:focus-visible,
-.rv-root .ant-checkbox-inner {
+.rv-root .ant-checkbox {
   outline: none;
   outline-width: 0;
 }
@@ -85,9 +85,8 @@
 .rv-root[data-rv-kbd='true'] .ant-input-number.ant-input-number-outlined.ant-input-number-focused,
 .rv-root[data-rv-kbd='true']
   .ant-select.ant-select-focused.ant-select-outlined:not(.ant-select-disabled):not(
-    .ant-select-customize-input
-  ):not(.ant-pagination-size-changer)
-  .ant-select-selector {
+    .ant-pagination-size-changer
+  ) {
   outline: none;
   box-shadow:
     var(--rv-shadow-input),
@@ -152,7 +151,7 @@
   .rv-root[data-rv-kbd='true'] :focus-visible,
   .rv-root[data-rv-kbd='true'] .ant-input:focus,
   .rv-root[data-rv-kbd='true'] .ant-input-affix-wrapper:focus-within,
-  .rv-root[data-rv-kbd='true'] .ant-select-focused .ant-select-selector {
+  .rv-root[data-rv-kbd='true'] .ant-select-focused {
     outline: 2px solid CanvasText;
     box-shadow: none;
   }
@@ -725,11 +724,11 @@
 }
 
 /* The visible controls retain their central size tokens; touch surfaces need room. */
-.rv-root[data-rv-viewport='phone'] :is(.ant-btn, .ant-input, .ant-select, .ant-select-selector) {
+.rv-root[data-rv-viewport='phone'] :is(.ant-btn, .ant-input, .ant-select) {
   min-height: var(--rv-hit-target);
 }
 @media (any-pointer: coarse) {
-  .rv-root :is(.ant-btn, .ant-input, .ant-select, .ant-select-selector) {
+  .rv-root :is(.ant-btn, .ant-input, .ant-select) {
     min-height: var(--rv-hit-target);
   }
 }

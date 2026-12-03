@@ -610,7 +610,7 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
       const require = createRequire(import.meta.url);
       const pkg = require('antd/package.json') as { version: string };
       // If the antd version changes, re-read the table from the source.
-      expect(pkg.version).toBe('5.29.3');
+      expect(pkg.version).toBe('6.7.2');
       const src = readFileSync(require.resolve('antd/es/segmented/style/index.js'), 'utf8').replace(/\s+/g, ' ');
       const cls = '\\$\\{componentCls\\}';
       const inner = `\\[\`${cls}-item, ${cls}-thumb\`\\]: \\{ borderRadius: token\\.(\\w+) \\}`;

@@ -89,13 +89,18 @@
   padding: var(--ai-gap-md) var(--ai-gap);
 }
 
-.ai-log .ant-bubble-list {
-  gap: var(--ai-gap-lg);
+/* `.ai-log` is the only scroll area. Ant Design X 2 scrolls an inner box, so that box does not scroll here. */
+.ai-log .ant-bubble-list,
+.ai-log .ant-bubble-list-scroll-box {
   max-height: none;
   overflow: visible;
 }
 
-.ai-log .ant-bubble-content-wrapper {
+.ai-log .ant-bubble-list-scroll-content {
+  gap: var(--ai-gap-lg);
+}
+
+.ai-log .ant-bubble-body {
   min-width: 0;
 }
 

@@ -104,13 +104,10 @@ test.describe('temel kapılar', () => {
     await page.mouse.click(box.x + box.width / 2, box.y + 1);
     // antd's role="listbox" element is for screen readers and has zero size; the visible list is .ant-select-dropdown.
     await expect(page.locator('.ant-select-dropdown')).toBeVisible();
-    await expect(root.locator('.ant-select-selection-search-input')).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    );
+    await expect(root.locator('.ant-select-input')).toHaveAttribute('aria-expanded', 'true');
     await page.locator('.ant-select-item-option', { hasText: 'Orta' }).click();
     await expect(page.locator('.ant-select-dropdown')).toBeHidden();
-    await expect(root.locator('.ant-select-selection-item')).toHaveText('Orta');
+    await expect(root.locator('.ant-select-content')).toHaveText('Orta');
     expect(await page.locator('select').count()).toBe(0);
   });
 
@@ -124,7 +121,7 @@ test.describe('temel kapılar', () => {
     const popup = page.locator('.ant-select-dropdown');
     await expect(popup).toBeVisible();
     await expect(popup).toHaveCSS('border-radius', '9px');
-    await expect(root.locator('.ant-select-selector')).toHaveCSS('border-radius', '5px');
+    await expect(root).toHaveCSS('border-radius', '5px');
     await expect(page.locator('.ant-select-item-option').first()).toHaveCSS('border-radius', '5px');
   });
 
@@ -137,9 +134,7 @@ test.describe('temel kapılar', () => {
     await page.getByTestId('select-md').click();
     await expect(page.locator('.ant-select-dropdown')).toBeVisible();
     await page.locator('.ant-select-item-option', { hasText: 'Orta' }).click();
-    await expect(page.getByTestId('select-md').locator('.ant-select-selection-item')).toHaveText(
-      'Orta',
-    );
+    await expect(page.getByTestId('select-md').locator('.ant-select-content')).toHaveText('Orta');
   }
 
   test('axe: erişilebilirlik ihlali yok', async ({ page }) => {

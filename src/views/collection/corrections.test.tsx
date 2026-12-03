@@ -20,6 +20,11 @@ afterEach(() => {
 afterAll(() => {
   mockServer.close();
 });
+// The global test setup adds a ResizeObserver for antd 6. In jsdom every box is 0 px wide, so the
+// collection would switch to its phone layout. These tests cover the wide layout, as before antd 6:
+// without ResizeObserver the collection keeps the wide layout (see useNarrow).
+vi.stubGlobal('ResizeObserver', undefined);
+
 describe('review corrections', () => {
   it('refetches a cached page after permission revocation instead of showing old data', async () => {
     let finish: ((value: unknown) => void) | undefined;
@@ -163,6 +168,21 @@ describe('review corrections', () => {
     ).toBe('<b>Örnek</b>');
   });
   it('preserves keyboard active option when stationary pointer events fire during scroll, while still allowing real mouse motion', async () => {
+    // The open antd 6 list measures itself and needs a ResizeObserver.
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe(): void {
+          return;
+        }
+        unobserve(): void {
+          return;
+        }
+        disconnect(): void {
+          return;
+        }
+      },
+    );
     render(
       <MemoryRouter>
         <CollectionView
@@ -175,9 +195,9 @@ describe('review corrections', () => {
     await screen.findByText('ORNEK-0001');
     const combobox = screen.getByRole('combobox', { name: 'Görünüm' });
     fireEvent.mouseMove(combobox, { clientX: 104, clientY: 231 });
+    // antd 6 opens the list on the press itself, with the first option active.
     fireEvent.mouseDown(combobox, { clientX: 104, clientY: 231 });
     fireEvent.focus(combobox);
-    fireEvent.keyDown(combobox, { key: 'ArrowDown', code: 'ArrowDown', keyCode: 40, which: 40 });
     await screen.findByRole('listbox');
     expect(combobox).toHaveAttribute('aria-activedescendant', expect.stringMatching(/_0$/));
 

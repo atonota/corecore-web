@@ -1,5 +1,6 @@
 import { SignOut, XCircle } from '@phosphor-icons/react';
 import { Button, message } from 'antd';
+import type { MessageArgsProps } from 'antd';
 import { useRef, useState } from 'react';
 
 import { useFormat, useLanguageChoice, type Formatter, type SaveLanguage } from '@/app/locale';
@@ -173,7 +174,10 @@ function SignOutButton({ rail, signOut }: { rail: boolean; signOut: () => Promis
           // The toast is visual only. The announcement lives in the `alert` region, so the text is not read twice.
           // The icon is hidden too: the antd icon carries the English name "close-circle" (review 2, K-2).
           // The `anticon` class gives the icon antd's error colour and spacing.
-          void toast.open({
+          // antd 6 gives every toast `role="alert"`. `role="none"` keeps this one silent.
+          // antd passes extra keys through to the notice, but `ArgsProps` does not type `role`.
+          const visualOnly: MessageArgsProps & { role: 'none' } = {
+            role: 'none',
             type: 'error',
             icon: (
               <span className="anticon" aria-hidden="true">
@@ -181,7 +185,8 @@ function SignOutButton({ rail, signOut }: { rail: boolean; signOut: () => Promis
               </span>
             ),
             content: <span aria-hidden="true">{t.footer.signOutError}</span>,
-          });
+          };
+          void toast.open(visualOnly);
         }
       },
     );

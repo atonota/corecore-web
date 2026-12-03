@@ -64,6 +64,8 @@ vi.stubGlobal(
   'ResizeObserver',
   class {
     observe = vi.fn();
+    // antd 6 components also call unobserve.
+    unobserve = vi.fn();
     disconnect = vi.fn();
   },
 );

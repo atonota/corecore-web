@@ -220,7 +220,8 @@ test.describe('AI Studio', () => {
     await expect(form).toBeVisible({ timeout: 15_000 });
     const input = form.getByLabel('Kural adı');
     const selectRoot = form.locator('.ant-select').first();
-    const select = selectRoot.locator('.ant-select-selector');
+    // antd 6: the Select root is the visible box.
+    const select = selectRoot;
 
     /**
      * Measures the edges. First it waits for all CSS transitions on the element to finish.

@@ -110,7 +110,7 @@ test('form klavyeyle doldurulur ve gönderilir', async ({ page }) => {
   );
   await page.keyboard.press('Enter');
   await expect(type).toHaveAttribute('aria-expanded', 'false');
-  await expect(typeBox(page).locator('.ant-select-selector')).toHaveText('Örnek Mazeret İzni');
+  await expect(typeBox(page).locator('.ant-select')).toHaveText('Örnek Mazeret İzni');
   // The balance and its label follow the chosen leave type.
   await expect(page.getByLabel('Kalan örnek mazeret izni', { exact: true })).toHaveValue('3 gün');
   await expect(page.getByLabel('Kalan yıllık izin')).toHaveCount(0);
@@ -125,13 +125,13 @@ test('form klavyeyle doldurulur ve gönderilir', async ({ page }) => {
 test('form fare ya da dokunmayla doldurulur ve gönderilir', async ({ page }) => {
   await page.goto(FORM_PATH);
   await expect(page.getByText('Personel kaydından geldi.')).toBeVisible();
-  await press(page, typeBox(page).locator('.ant-select-selector'));
+  await press(page, typeBox(page).locator('.ant-select'));
   await expect(popup(page)).toBeVisible();
   await press(
     page,
     popup(page).locator('.ant-select-item-option', { hasText: 'Örnek Yıllık İzin' }),
   );
-  await expect(typeBox(page).locator('.ant-select-selector')).toHaveText('Örnek Yıllık İzin');
+  await expect(typeBox(page).locator('.ant-select')).toHaveText('Örnek Yıllık İzin');
   await expect(page.getByLabel('Kalan örnek yıllık izin', { exact: true })).toHaveValue('14 gün');
   // The long label does not push the page wider than the screen.
   const widths = await page.evaluate(() => [
@@ -166,7 +166,7 @@ test('boşluksuz uzun tür adı etiketi sarar ve sayfayı yana taşırmaz', asyn
   );
   await page.goto(FORM_PATH);
   await expect(page.getByText('Personel kaydından geldi.')).toBeVisible();
-  await press(page, typeBox(page).locator('.ant-select-selector'));
+  await press(page, typeBox(page).locator('.ant-select'));
   await expect(popup(page)).toBeVisible();
   await press(page, popup(page).locator('.ant-select-item-option', { hasText: LONG_TYPE }));
   await expect(popup(page)).toBeHidden();

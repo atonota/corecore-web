@@ -5,12 +5,7 @@ import { SAMPLE_CSRF_TOKEN, SAMPLE_IDP_URL, sampleCompletion } from '@/mocks/fix
 import { mockState, resetMockState } from '@/mocks/handlers';
 import { mockServer } from '@/mocks/node';
 
-import {
-  type AgentInput,
-  type AssistantReply,
-  type ChatMessage,
-  createAgentRequest,
-} from './ai-agent';
+import { type AssistantReply, createAgentRequest } from './ai-agent';
 import { createApiClient } from './client';
 import type { ApiConfig } from './config';
 import { createCsrfStore } from './csrf';

@@ -37,9 +37,7 @@ async function choose(page: Page, label: string, option: string) {
   await page.keyboard.press('ArrowDown');
   await expect(page.locator('.ant-select-item-option', { hasText: option }).last()).toBeVisible();
   await page.keyboard.press('Enter');
-  await expect(
-    page.locator('.ant-select-selection-item', { hasText: option }).first(),
-  ).toBeVisible();
+  await expect(page.locator('.ant-select-content', { hasText: option }).first()).toBeVisible();
 }
 
 test('kullanıcı şablonu indirir, dosyayı yükler, eşler ve hata raporunu görür', async ({
