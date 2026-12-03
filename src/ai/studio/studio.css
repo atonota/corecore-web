@@ -456,7 +456,7 @@
  */
 .ai-scope :focus-visible,
 .ai-scope .ant-btn.ant-btn:focus-visible,
-.ai-scope .ant-actions-list-item:focus-visible {
+.ai-scope .ant-actions-list > .ant-actions-item:focus-visible {
   outline: none;
 }
 

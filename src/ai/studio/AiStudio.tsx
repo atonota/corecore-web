@@ -258,9 +258,10 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
     if (message.role === 'user') {
       return {
         key,
+        role: 'user',
         placement: 'end',
         content: message,
-        messageRender: (m: ChatMessage) => (
+        contentRender: (m: ChatMessage) => (
           <div className="ai-user">
             <span>{m.text}</span>
             {m.role === 'user' && m.files && m.files.length > 0 && (
@@ -279,11 +280,12 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
     const finished = message.phase === 'done' || message.phase === 'cancelled';
     return {
       key,
+      role: 'ai',
       placement: 'start',
       variant: 'borderless',
       loading: message.phase === 'waiting' && message.steps.length === 0,
       content: message,
-      messageRender: (m: ChatMessage) =>
+      contentRender: (m: ChatMessage) =>
         m.role === 'assistant' ? (
           <AssistantBody
             message={m}
@@ -310,14 +312,20 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
 
   const sender = (
     <Suggestion items={slashCommands(t)} onSelect={(command) => setValue(command)}>
-      {({ onTrigger, onKeyDown }) => (
+      {({ onTrigger, onKeyDown, open }) => (
         <Sender
           value={value}
           onChange={(next) => {
             setValue(next);
             onTrigger(next === '/' ? undefined : false);
           }}
-          onKeyDown={onKeyDown}
+          onKeyDown={(event) => {
+            // Suggestion wraps the box in an antd 6 Cascader. While its list is closed, the Cascader
+            // treats Space and Enter as "open the list" and cancels them: spaces and Shift+Enter
+            // line breaks would never reach the text. Keep both keys inside the message box.
+            if (!open && (event.key === ' ' || event.key === 'Enter')) event.stopPropagation();
+            return onKeyDown(event);
+          }}
           onSubmit={submit}
           onCancel={cancel}
           loading={busy}
@@ -333,7 +341,7 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
               onClick={() => setAttachOpen((open) => !open)}
             />
           }
-          actions={(_, { components }) => {
+          suffix={(_, { components }) => {
             const { SendButton, LoadingButton, SpeechButton } = components;
             return busy ? (
               <LoadingButton aria-label={t.stop} />

@@ -103,7 +103,7 @@ export function CollectionSelect<Value extends string | number>(props: SelectPro
       styles={{ popup: { root: { boxShadow: 'var(--shadow-dropdown)', padding: 0 } } }}
       suffixIcon={<CaretDown weight="regular" aria-hidden />}
       menuItemSelectedIcon={<Check weight="regular" aria-hidden />}
-      dropdownAlign={{ offset: [0, 0] }}
+      popupAlign={{ offset: [0, 0] }}
       virtual={false}
       getPopupContainer={(trigger) =>
         (trigger.closest('.collection') as HTMLElement | null) ?? trigger

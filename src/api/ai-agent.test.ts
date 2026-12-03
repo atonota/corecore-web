@@ -1,4 +1,3 @@
-import type { useXAgent } from '@ant-design/x';
 import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -30,11 +29,7 @@ const config: ApiConfig = {
 function setup() {
   const api = createApiClient({ config, csrf: createCsrfStore(SAMPLE_CSRF_TOKEN) });
   const request = createAgentRequest({ api, route: config.aiRoute });
-  // Type check: the adapter can be passed straight to the `useXAgent` config.
-  const agentConfig: Parameters<typeof useXAgent<ChatMessage, AgentInput, AssistantReply>>[0] = {
-    request,
-  };
-  const agent = { request: agentConfig.request ?? request };
+  const agent = { request };
 
   function ask(text: string) {
     const updates: AssistantReply[] = [];

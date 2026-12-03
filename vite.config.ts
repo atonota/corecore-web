@@ -164,7 +164,7 @@ export default defineConfig(({ mode }) => {
             exclude: ['node_modules', 'dist', '**/e2e/**', ...ANTD_X_MOCK_TESTS],
             deps: {
               optimizer: {
-                client: { enabled: true, include: ['antd', '@ant-design/x'] },
+                client: { enabled: true, include: ['antd', '@ant-design/x', '@ant-design/x-sdk'] },
               },
             },
           },

@@ -1,11 +1,11 @@
 import { Conversations } from '@ant-design/x';
-import type { Conversation } from '@ant-design/x';
+import type { ConversationItemType } from '@ant-design/x';
 import { Plus, Trash } from '@phosphor-icons/react';
 import { Button } from 'antd';
 
 import { useStudioStrings } from './strings';
 
-export interface StudioConversation extends Conversation {
+export interface StudioConversation extends ConversationItemType {
   key: string;
   label: string;
   group: string;
