@@ -305,9 +305,11 @@ async function stripEdges(page: Page) {
   return page.evaluate(() => {
     const strip = document.querySelector('.shell-hd')?.getBoundingClientRect();
     const main = document.querySelector('.shell-main')?.getBoundingClientRect();
+    const pageBox = document.querySelector('.shell-page')?.getBoundingClientRect();
     return {
       strip: strip?.right ?? -1,
       main: main?.right ?? -2,
+      page: pageBox?.right ?? -3,
       viewport: document.documentElement.clientWidth,
       overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     };
@@ -319,6 +321,8 @@ test.describe('sayfa başlığı şeridi (AJA-6599)', () => {
     await open(page);
     const edges = await stripEdges(page);
     expect(edges.strip).toBeCloseTo(edges.main, 0);
+    // The strip stays inside the page box. A narrowed page never shows an overflowing strip.
+    expect(edges.strip).toBeLessThanOrEqual(edges.page + 0.5);
     expect(edges.overflow).toBeLessThanOrEqual(0);
     // The primary action stays clear of the help tab on the right edge.
     const action = await page

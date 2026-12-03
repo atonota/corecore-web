@@ -1440,8 +1440,14 @@ html:has(.shell[data-layout='compact']) {
   transition: box-shadow var(--shell-dim-dur) var(--shell-dim-ease);
 }
 
-/* The main column keeps a gutter for the help tab. The strip crosses that gutter to the right
-   edge. Its content stays clear of the tab (AJA-6599). */
+/* The main column keeps a gutter for the help tab. The page box covers that gutter and pads it
+   back, so the page content keeps its width. The strip crosses the gutter to the page's right
+   edge and never leaves the page box. Its content stays clear of the tab (AJA-6599). */
+.shell-main .shell-page {
+  margin-inline-end: calc(-1 * var(--shell-help-tab-w));
+  padding-inline-end: var(--shell-help-tab-w);
+}
+
 .shell-main .shell-hd {
   margin-inline-end: calc(-1 * var(--shell-help-tab-w));
   padding-inline-end: calc(var(--shell-space-2xl) + var(--shell-help-tab-w));
