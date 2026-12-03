@@ -104,6 +104,35 @@ async function call(
   return isRecord(body) && 'message' in body ? body.message : undefined;
 }
 
+type ListQuery = NonNullable<Parameters<Api['listDocuments']>[1]>;
+
+/** Sunucu bir sayfada en çok 100 kayıt verir. */
+const PAGE_SIZE = 100;
+
+/**
+ * Listenin bütün sayfalarını okur. Sunucu "devamı yok" diyene kadar sürer.
+ * Eksik liste yanlış karar doğurur. Örneğin listede olmayan özel alan sistem alanı sayılır.
+ * Sıra `name asc` olur. Sabit sıra olmazsa kayıt iki sayfa arasında kaybolabilir.
+ */
+async function listAll(
+  api: Api,
+  doctype: string,
+  query: Pick<ListQuery, 'fields' | 'filters'>,
+  options: RequestOptions,
+): Promise<Record<string, unknown>[]> {
+  const all: Record<string, unknown>[] = [];
+  for (;;) {
+    const page = await api.listDocuments(
+      doctype,
+      { ...query, orderBy: 'name asc', start: all.length, limit: PAGE_SIZE },
+      options,
+    );
+    all.push(...page.data);
+    // Boş sayfa ilerleme sağlamaz. Sunucu yine de "devamı var" derse okuma durur.
+    if (!page.hasNextPage || page.data.length === 0) return all;
+  }
+}
+
 function property(value: unknown): EditableProperty | undefined {
   return typeof value === 'string' &&
     Object.prototype.hasOwnProperty.call(EDITABLE_PROPERTIES, value)
@@ -153,25 +182,26 @@ export function createCustomizationClient(api: Api): CustomizationClient {
   return {
     createAdapter: () => createDocumentRecordAdapter({ api }),
     listDocTypes: async (options) => {
-      const page = await api.listDocuments(
+      const all = await listAll(
+        api,
         'DocType',
-        { fields: ['name'], filters: { istable: 0, issingle: 0 }, orderBy: 'name asc', limit: 100 },
+        { fields: ['name'], filters: { istable: 0, issingle: 0 } },
         options,
       );
-      return page.data.map((row) => text(row['name'])).filter(Boolean);
+      return all.map((row) => text(row['name'])).filter(Boolean);
     },
     listCustomFieldnames: async (doctype, options) => {
-      const page = await api.listDocuments(
+      const all = await listAll(
+        api,
         CUSTOM_FIELD_DOCTYPE,
         {
           fields: ['fieldname'],
           // Uygulamanın kurduğu alanda `is_system_generated` 1 olur. O alan sistem alanıdır.
           filters: { dt: doctype, is_system_generated: 0 },
-          limit: 100,
         },
         options,
       );
-      return new Set(page.data.map((row) => text(row['fieldname'])).filter(Boolean));
+      return new Set(all.map((row) => text(row['fieldname'])).filter(Boolean));
     },
     listFieldProperties: async (doctype, options) =>
       fieldState(await call(api, 'GET', 'list_field_properties', { doctype }, options)),
