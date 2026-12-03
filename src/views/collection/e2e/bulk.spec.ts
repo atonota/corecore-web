@@ -86,6 +86,44 @@ test('pointer and touch select rows; "Vazgeç" keeps records unchanged', async (
   await expect(bar).toContainText('2 kayıt seçildi');
 });
 
+test('bulk delete reaches the server and stays readable', async ({ page }, testInfo) => {
+  await page.goto(preview);
+  await expect(page.getByText('ORNEK-0001', { exact: true })).toBeVisible();
+  const touch = testInfo.project.name === 'iphone-13';
+  const press = async (locator: ReturnType<typeof page.getByRole>) => {
+    if (touch) await locator.tap();
+    else await locator.click();
+  };
+  const removed: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'DELETE') removed.push(new URL(request.url()).pathname);
+  });
+  await press(page.getByRole('button', { name: 'Seç', exact: true }));
+  await press(page.getByRole('checkbox', { name: 'ORNEK-0001 seç', exact: true }));
+  const bar = page.getByRole('region', { name: 'Toplu işlem', exact: true });
+  await press(bar.getByRole('button', { name: 'Seçilenleri sil' }));
+  const box = page.getByRole('region', { name: 'Toplu işlem önizlemesi' });
+  await expect(box).toContainText('1 kayıt silinir: ORNEK-0001.');
+  await expect(box).toContainText('Risk düzeyi: R3 Yüksek. Kayıtlar kalıcı olarak silinir.');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  const smallest = await box.evaluate((element) =>
+    Math.min(
+      ...[...element.querySelectorAll('p, label, button')].map((node) =>
+        parseFloat(getComputedStyle(node).fontSize),
+      ),
+    ),
+  );
+  expect(smallest).toBeGreaterThanOrEqual(14);
+  const axe = await new AxeBuilder({ page }).include('.collection').analyze();
+  expect(axe.violations).toEqual([]);
+  await press(box.getByRole('checkbox', { name: 'Önizlemeyi okudum.' }));
+  await press(box.getByRole('button', { name: 'Sil', exact: true }));
+  await expect(page.getByRole('status').filter({ hasText: '1 kayıt silindi.' })).toBeVisible();
+  await expect(page.getByText('ORNEK-0001', { exact: true })).toHaveCount(0);
+  expect(removed).toEqual([expect.stringMatching(/^\/api\/v2\/document\/[^/]+\/ORNEK-0001$/)]);
+  await expect(page.getByRole('button', { name: 'Seç', exact: true })).toBeFocused();
+});
+
 test('captures 320 and 1366 screenshots with an open preview', async ({ page }, testInfo) => {
   test.skip(!screenshotDir, 'AJA_SCREENSHOT_DIR verilmedi.');
   test.skip(testInfo.project.name !== 'chromium-desktop', 'Görüntü yalnız bir projede alınır.');
