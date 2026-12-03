@@ -221,7 +221,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
         isDirty={isDirty}
         error={error}
         hideLabel
-        // Tablo hücresinde işaret çizilmez. Hücredeki alan alt tablonundur, belge türü üst belgenindir.
+        // No marker is drawn in a table cell. The field in the cell belongs to the child table, the document type belongs to the parent document.
         helpBesideControl={!compactCell}
       >
         {(a11y) => (

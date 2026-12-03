@@ -58,7 +58,7 @@ function isCapital(part: string, locale: string): boolean {
 }
 
 /**
- * Lowers one run. Outside Turkish, "İ" lowers to "i" plus a separate dot sign (U+0307).
+ * Lowers one run. Outside Turkish, the dotted capital I (U+0130) lowers to `i` plus a separate dot sign (U+0307).
  * The plain "i" is written, and a dot sign left after an "i" is removed.
  */
 function lower(part: string, locale: string): string {
@@ -100,11 +100,11 @@ function chunkInSentence(chunk: string, locale: string): string {
 }
 
 /**
- * Writes a leave type name inside a sentence: "Mazeret İzni" becomes "mazeret izni".
+ * Writes a leave type name inside a sentence: `Mazeret Izni` (with a dotted capital I, U+0130) becomes `mazeret izni`.
  * An abbreviation stays as it is, next to any sign: "R&D Leave" becomes "R&D leave",
- * "R&D-Partner Leave" becomes "R&D-partner leave", "R&D’nin İzni" becomes "R&D’nin izni",
+ * "R&D-Partner Leave" becomes "R&D-partner leave", `R&D’nin Izni` (dotted capital I) becomes `R&D’nin izni`,
  * "B2B-Partner Leave" becomes "B2B-partner leave", "FMLA/Medical Leave" becomes "FMLA/medical leave".
- * The name is first brought to NFC, so "I" plus a dot sign counts as "İ".
+ * The name is first brought to NFC, so `I` plus a dot sign counts as the dotted capital I (U+0130).
  */
 function typeInSentence(name: string, locale: string): string {
   return name

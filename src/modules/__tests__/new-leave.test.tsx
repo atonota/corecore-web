@@ -81,10 +81,10 @@ describe('Yeni izin talebi formu', () => {
     expect(await within(person).findByDisplayValue('Örnek Kişi 1')).toBeVisible();
     expect(within(person).getByText('Personel kaydından geldi.')).toBeVisible();
     expect(within(person).getByText('İzin kayıtlarından hesaplandı.')).toBeVisible();
-    // Tür seçilmedi. Etiket bir tür adı taşımaz.
+    // No type is selected. The label carries no type name.
     expect(within(person).getByLabelText('Kalan izin')).toHaveValue('14 gün');
     expect(screen.queryByLabelText('Kalan yıllık izin')).toBeNull();
-    // Kullanıcının yazdığı alanların kaynağı da yazar.
+    // The source of the fields the user types is also shown.
     expect(screen.getAllByText('Bu bilgiyi siz yazarsınız.').length).toBeGreaterThanOrEqual(3);
     expect(document.querySelector('select')).toBeNull();
   });
@@ -184,9 +184,9 @@ describe('Yeni izin talebi formu', () => {
         expect.objectContaining({ signal: expect.any(AbortSignal) }),
       ),
     );
-    // Etiket seçilen türün adını taşır.
+    // The label carries the selected type's name.
     expect(balance).toHaveAccessibleName('Kalan örnek mazeret izni');
-    // Yanıt gelene kadar önceki türün değeri görünmez. Kişi adı yerinde kalır.
+    // The previous type's value is hidden until the response arrives. The person's name stays in place.
     expect(balance).toHaveValue('—');
     expect(balance).toHaveAccessibleDescription('Kayıtlar yükleniyor.');
     expect(screen.getByDisplayValue('Örnek Kişi 1')).toBeVisible();
@@ -233,20 +233,20 @@ describe('Yeni izin talebi formu', () => {
     ['B2B-Partner Leave', 'Remaining B2B-partner leave'],
     ['Örnek Mazeret İzni', 'Remaining örnek mazeret izni'],
     ['ÖRN/İdari İzin', 'Remaining ÖRN/idari izin'],
-    // Noktalama içeren kısaltma tek parça sayılır.
+    // An abbreviation containing punctuation counts as one piece.
     ['R&D Leave', 'Remaining R&D leave'],
     ['R&D/Medical Leave', 'Remaining R&D/medical leave'],
     ['R&D-Partner Leave', 'Remaining R&D-partner leave'],
     ['Partner-R&D Leave', 'Remaining partner-R&D leave'],
     ['S.S.K.-Partner Leave', 'Remaining S.S.K.-partner leave'],
-    // Kısaltmadan sonra hangi işaret gelirse gelsin kısaltma büyük harfle kalır.
+    // Whatever sign follows an abbreviation, the abbreviation stays in capitals.
     ['R&D’s Leave', 'Remaining R&D’s leave'],
     ["R&D's Leave", "Remaining R&D's leave"],
     ['R&D(Partner) Leave', 'Remaining R&D(partner) leave'],
     ['R&D+Partner Leave', 'Remaining R&D+partner leave'],
     ['(R&D) Leave', 'Remaining (R&D) leave'],
     ['Partner_R&D Leave', 'Remaining partner_R&D leave'],
-    // Tek harf ve rakam da kısaltmadır. Tek başına duran harf kısaltma değildir.
+    // Letters with digits are also abbreviations. A lone single letter is not an abbreviation.
     ['Q4 Leave', 'Remaining Q4 leave'],
     ['I-9 Leave', 'Remaining I-9 leave'],
     ['4Q-Partner Leave', 'Remaining 4Q-partner leave'],
@@ -256,7 +256,7 @@ describe('Yeni izin talebi formu', () => {
     ['S.S.K. Leave', 'Remaining S.S.K. leave'],
     ['COVID-19 Leave', 'Remaining COVID-19 leave'],
     ['Half-Day Leave', 'Remaining half-day leave'],
-    // Sunucu adı NFD biçiminde gönderebilir. "İ" o zaman "I" ve ayrı nokta işareti olur.
+    // The server may send the name in NFD form. Then the dotted capital I (U+0130) becomes `I` plus a separate dot sign.
     ['I\u0307dari I\u0307zin', 'Remaining idari izin'],
     ['O\u0308rnek Mazeret I\u0307zni', 'Remaining örnek mazeret izni'],
   ])('İngilizce ekranda "%s" türü için etiket "%s" olur', async (type, label) => {
@@ -269,7 +269,7 @@ describe('Yeni izin talebi formu', () => {
     });
     mount(<NewLeavePage />, client({ getLeaveRequestContext }), vi.fn(), 'en');
     const balance = await screen.findByDisplayValue('14 days');
-    // Tam eşitlik aranır. Harfin üstünde fazladan nokta işareti kalırsa test düşer.
+    // Exact equality is required. The test fails if an extra dot sign is left above a letter.
     expect(balance).toHaveAccessibleName(label);
   });
 
@@ -330,7 +330,7 @@ describe('Yeni izin talebi formu', () => {
     const send = screen.getByRole('button', { name: 'Talebi gönder' });
     fireEvent.change(start, { target: { value: '2026-12-10' } });
     fireEvent.change(end, { target: { value: '2026-12-11' } });
-    // Enter tuşu tarih alanındayken formu gönderir. Alan kilitlenince odak düğmeye geçer.
+    // Enter in the date field submits the form. When the field locks, focus moves to the button.
     end.focus();
     fireEvent.submit(end);
     await waitFor(() => expect(createLeaveApplication).toHaveBeenCalledTimes(1));

@@ -1,11 +1,11 @@
 import DOMPurify, { type Config } from 'dompurify';
 
 /**
- * Tek HTML temizleyicisi (GV-2, AJA-2283).
+ * The single HTML sanitiser (GV-2, AJA-2283).
  *
- * Dışarıdan gelen HTML yalnız bu izin listesiyle temizlenir. Listede olmayan öğe ve öznitelik silinir.
- * Betik, stil, form, gömülü çerçeve, SVG ve MathML listede yoktur. Olay öznitelikleri (`on...`) de yoktur.
- * Listeyi genişletmek güvenlik kararıdır. Yeni öğe için önce zararlı içerik testine örnek ekleyin.
+ * HTML from outside is sanitised only with this allow list. Elements and attributes not on the list are removed.
+ * Script, style, form, embedded frame, SVG and MathML are not on the list. Event attributes (`on...`) are not either.
+ * Extending the list is a security decision. For a new element, first add a sample to the harmful content test.
  */
 const CONFIG = {
   ALLOWED_TAGS: [
@@ -42,20 +42,20 @@ const CONFIG = {
     'ul',
   ],
   ALLOWED_ATTR: ['href', 'title', 'colspan', 'rowspan', 'scope', 'target'],
-  // İzinli adres türleri yalnız web, e-posta ve telefondur. `javascript:` ve `data:` silinir.
-  // DOMPurify adres olmayan öznitelikleri de bu kalıpla sınar. Bu yüzden şemasız değer de geçer.
-  // Örneğin `title` metni, `/yol` ve `_blank` geçer. Kalıp DOMPurify varsayılanının dar biçimidir.
+  // Allowed URL types are only web, email and phone. `javascript:` and `data:` are removed.
+  // DOMPurify also checks non-URL attributes with this pattern. So a value without a scheme also passes.
+  // For example, `title` text, `/path` and `_blank` pass. The pattern is a narrower form of the DOMPurify default.
   ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto|tel):|[^a-z]|[a-z+.-]+(?:[^a-z+.\-:]|$))/i,
   ALLOW_DATA_ATTR: false,
   ALLOW_ARIA_ATTR: false,
 } satisfies Config;
 
-/** Paylaşılan DOMPurify örneğini değiştirmemek için ayrı bir örnek kurulur. */
+/** A separate instance is created so the shared DOMPurify instance is not changed. */
 const purifier = DOMPurify(window);
 
 purifier.addHook('afterSanitizeAttributes', (node) => {
   if (node.tagName !== 'A' || !node.hasAttribute('target')) return;
-  // Yeni sekme yalnız `_blank` olabilir. Açılan sayfa bu pencereye erişemez.
+  // A new tab can only be `_blank`. The opened page cannot reach this window.
   if (node.getAttribute('target') === '_blank') {
     node.setAttribute('rel', 'noopener noreferrer');
   } else {
@@ -63,15 +63,15 @@ purifier.addHook('afterSanitizeAttributes', (node) => {
   }
 });
 
-/** HTML'i izin listesiyle temizler ve metin döndürür. */
+/** Sanitises HTML with the allow list and returns text. */
 export function sanitizeHtml(dirty: string): string {
   return purifier.sanitize(dirty, CONFIG);
 }
 
 /**
- * Trusted Types ilkesi. Tarayıcı destekliyorsa HTML yuvalarına yalnız bu ilkenin çıktısı gider.
- * Başlık şimdilik rapor kipindedir (`vite/security-headers.ts`). Tarayıcı desteklemiyorsa temiz metin
- * döner.
+ * Trusted Types policy. If the browser supports it, only the output of this policy goes to HTML sinks.
+ * The header is in report mode for now (`vite/security-headers.ts`). If the browser does not support it,
+ * clean text is returned.
  */
 interface TrustedTypesFactory {
   createPolicy(
@@ -85,7 +85,7 @@ const policy = factory?.createPolicy('atonota-safe-html', {
   createHTML: sanitizeHtml,
 });
 
-/** Temizlenmiş HTML'i, varsa Trusted Types nesnesi olarak döndürür. */
+/** Returns sanitised HTML as a Trusted Types object when available. */
 export function toTrustedHtml(dirty: string): TrustedHTML | string {
   return policy ? policy.createHTML(dirty) : sanitizeHtml(dirty);
 }

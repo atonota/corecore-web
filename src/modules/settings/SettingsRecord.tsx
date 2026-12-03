@@ -8,9 +8,9 @@ import { HR_SETTINGS_DOCTYPE, TENANT_BRANDING_DOCTYPE, TENANT_SETTINGS_DOCTYPE }
 import { settingsMessages, type SettingsMessageKey } from './messages';
 
 /**
- * Tek kayıtlı ayar türünü kayıt formuyla açar (G-97). Form elle yazılmaz.
- * `RecordView` alanları, bölümleri ve doğrulamayı türün şemasından çizer (G-69, G-71).
- * Kaydın adı türün adıdır. Okuma ve yazma yetkisini sunucu her istekte denetler.
+ * Opens a single-record settings type with the record form (G-97). The form is not hand-written.
+ * `RecordView` draws fields, sections and validation from the type's schema (G-69, G-71).
+ * The record name is the type name. The server checks read and write permission on every request.
  */
 export function SettingsRecord({
   doctype,
@@ -40,7 +40,7 @@ export function SettingsRecord({
   );
 }
 
-// Üç ayar sayfası tek parçada durur. Ayrı parçalar toplam JS sınırını gereksiz büyütür.
+// The three settings pages live in one chunk. Separate chunks needlessly grow the total JS limit.
 export function GeneralPage() {
   return <SettingsRecord doctype={TENANT_SETTINGS_DOCTYPE} titleKey="general" />;
 }
