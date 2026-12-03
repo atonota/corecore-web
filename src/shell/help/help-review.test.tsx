@@ -9,8 +9,8 @@ import { ViewDataProvider } from '../view-data';
 import { HelpMarker, SELF_HELP_KEY } from './index';
 
 /**
- * PR #40 incelemesinin bulguları (AJA-2668).
- * Her test bir bulgunun beklenen davranışını yazar.
+ * Findings of the PR #40 review (AJA-2668).
+ * Each test describes the expected behaviour of one finding.
  */
 
 const original = window.matchMedia;
@@ -20,7 +20,7 @@ interface Layout {
   dock: boolean;
 }
 
-/** Yerleşimi test içinde değiştirir. Dönen işlev yeni yerleşimi dinleyicilere bildirir. */
+/** Changes the layout inside the test. The returned function notifies listeners of the new layout. */
 function mockMedia(initial: Layout) {
   let state = initial;
   const listeners = new Set<() => void>();
@@ -231,8 +231,8 @@ describe('bulgu 6: başarısız yardım isteği', () => {
 });
 
 /**
- * QA bulgusu (AJA-2702, AJA-2715): sabit panel açık kalır.
- * Kullanıcı aynı işarete yeniden basar. Önceki istek başarısızsa istek yeniden gider.
+ * QA finding (AJA-2702, AJA-2715): the docked panel stays open.
+ * The user presses the same marker again. If the previous request failed, the request goes again.
  */
 describe('AJA-2715: sabit panel açıkken aynı işarete yeniden basma', () => {
   it('önceki istek başarısızsa istek yeniden gider ve yardım görünür', async () => {
@@ -246,7 +246,7 @@ describe('AJA-2715: sabit panel açıkken aynı işarete yeniden basma', () => {
     await userEvent.click(compMark());
     const p = within(await panelReady());
     expect(await p.findByText(FAILED)).toBeInTheDocument();
-    // Panel açık kalır. Kullanıcı paneli kapatmadan aynı işarete basar.
+    // The panel stays open. The user presses the same marker without closing the panel.
     await userEvent.click(compMark());
     expect(await p.findByText('Kaydı bu formda düzenlersiniz.')).toBeInTheDocument();
     expect(p.queryByText(FAILED)).toBeNull();
@@ -266,7 +266,7 @@ describe('AJA-2715: sabit panel açıkken aynı işarete yeniden basma', () => {
     const alert = await p.findByRole('alert');
     expect(alert).toHaveTextContent(FAILED);
     expect(p.queryByText(EMPTY)).toBeNull();
-    // İkinci deneme de başarısız olur. İleti kalır ve istek yeniden gitmiştir.
+    // The second try fails too. The message stays and the request has gone again.
     await userEvent.click(compMark());
     await waitFor(() => expect(loadComponent).toHaveBeenCalledTimes(2));
     expect(await p.findByRole('alert')).toHaveTextContent(FAILED);
@@ -296,7 +296,7 @@ describe('AJA-2715: sabit panel açıkken aynı işarete yeniden basma', () => {
     const p = within(await panelReady());
     expect(await p.findByText(EMPTY)).toBeInTheDocument();
     expect(p.queryByRole('alert')).toBeNull();
-    // "Yardım yok" da bir yanıttır. Yeniden basmak yeni istek göndermez.
+    // "No help" is a reply too. Pressing again does not send a new request.
     await userEvent.click(compMark());
     expect(loadComponent).toHaveBeenCalledTimes(1);
   });
@@ -321,8 +321,8 @@ describe('AJA-2715: sabit panel açıkken aynı işarete yeniden basma', () => {
 });
 
 /**
- * ProPR bulgusu 4 (AJA-2947): paneli bir alan işareti açar, kullanıcı kulakçıktan kapatır.
- * Beklenen: odak kullanıcının bastığı kulakçıkta kalır. Odak alan işaretine gitmez.
+ * ProPR finding 4 (AJA-2947): a field marker opens the panel, the user closes it with the tab.
+ * Expected: focus stays on the tab the user pressed. Focus does not go to the field marker.
  */
 describe('AJA-2947: paneli kulakçıktan kapatma', () => {
   it('paneli alan işareti açtıysa kulakçık kapatınca odak kulakçığa döner', async () => {

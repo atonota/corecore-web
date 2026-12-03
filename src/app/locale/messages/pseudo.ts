@@ -100,7 +100,7 @@ function mapText(message: string, map: (text: string) => string): { out: string;
 
 /**
  * Turns a source message into a pseudo message. Variables, plural forms and `#` stay as they are.
- * Example: `Source` becomes `⟦Šöûŕçé one⟧`.
+ * Example: `Save` becomes `⟦Šàṽé one⟧`.
  */
 export function pseudoMessage(message: string, kind: PseudoKind): string {
   const wrap = (text: string) => {
@@ -147,7 +147,8 @@ function hasUnmarkedLetter(text: string): boolean {
 /**
  * Finds text that did not come from the catalogue. Input is the visible text of a page in a pseudo locale.
  * Every letter must stand inside a marker pair. Text without letters is not a message.
- * Example: `['⟦Šöûŕçé one⟧', 'Save', '⟦À one⟧ Save ⟦Ɓ one⟧', '12']` returns the second and third text.
+ * Example: `['⟦Šàṽé one⟧', 'Save', '⟦À one⟧ Save ⟦Ɓ one⟧', '12']`
+ * returns the second and third text.
  */
 export function findEmbeddedText(texts: readonly string[]): string[] {
   const embedded: string[] = [];

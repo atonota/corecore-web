@@ -304,7 +304,7 @@ export function createMockTransport({
     const queue = admit(request, received) ?? events(request, received, newId);
     const encoder = new TextEncoder();
     let index = 0;
-    // Bekleyen zamanlayıcıyı ve iptal dinleyicisini bırakır. Bekleyen iş yoksa boştur.
+    // Releases the pending timer and the abort listener. Empty when nothing is pending.
     let release: (() => void) | undefined;
     const stream = new ReadableStream<Uint8Array>({
       pull(controller) {
@@ -333,7 +333,7 @@ export function createMockTransport({
           release = settle;
         });
       },
-      // Okur akışı bırakınca akış kapanır. Bekleyen zamanlayıcı kapanmış akışa dokunursa hata fırlatır.
+      // The stream closes when the reader releases it. A pending timer that touches the closed stream throws.
       cancel() {
         release?.();
       },

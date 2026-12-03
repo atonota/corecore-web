@@ -139,7 +139,7 @@ export const t = {
       save: 'Kaydet',
     },
   },
-  /** Dil seçimi deneme sayfası (AJA-1772). Yalnız e2e derlemesinde vardır. */
+  /** Language choice demo page (AJA-1772). Exists only in the e2e build. */
   languageDemo: {
     title: 'Dil denemesi',
     intro: 'Formu doldurun. Sonra menüden dili değiştirin. Yazdıklarınız kalır.',
@@ -163,7 +163,7 @@ export const t = {
     loading: 'Yardım yükleniyor.',
     loadFailed:
       'Yardım yüklenemedi. Bağlantınızı denetleyin. Sonra “Yardım” düğmesine yeniden basın.',
-    /** Panel açıldı ama konunun yardımı sunucudan okunamadı. */
+    /** The panel opened, but the topic's help could not be read from the server. */
     answerFailed:
       'Yardım yüklenemedi. Bağlantınızı denetleyin. Sonra yardım işaretine yeniden basın.',
     newTab: 'Yeni sekmede açılır.',

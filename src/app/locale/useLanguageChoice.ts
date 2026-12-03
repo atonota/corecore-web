@@ -5,10 +5,10 @@ import { ApiError, userMessage } from '@/api';
 import { matchLocale, UI_LOCALES, type LocaleTag } from './language';
 import { useApplyLocale, useLanguage, useLocale } from './language-context';
 
-/** Seçilen dili kullanıcı profiline kaydeder. Sunucu reddederse hata verir. */
+/** Saves the chosen language to the user profile. Throws if the server rejects it. */
 export type SaveLanguage = (code: string, signal: AbortSignal) => Promise<void>;
 
-/** Dil düğmesinin görünen metinleri. */
+/** The visible text of the language button. */
 const MESSAGES = {
   en: {
     label: 'Language',
@@ -25,25 +25,26 @@ const MESSAGES = {
 } as const;
 
 export interface LanguageChoice {
-  /** Ekranın şu an kullandığı dil. */
+  /** The language the screen uses now. */
   locale: LocaleTag;
-  /** Kaydedilen dil. Kayıt yoksa `undefined` olur. */
+  /** The saved language. `undefined` if nothing is saved. */
   pending: LocaleTag | undefined;
-  /** Son reddedilen kaydın neden metni. Başarılı kayıttan sonra `undefined` olur. */
+  /** The reason text of the last rejected save. `undefined` after a successful save. */
   error: string | undefined;
-  /** Sunulan diller. Her dilin adı kendi dilindedir. */
+  /** Supported languages. Each language's name is in that language. */
   options: readonly (typeof UI_LOCALES)[number][];
-  /** Geçerli dildeki görünen metinler. */
+  /** The visible text in the current language. */
   text: (typeof MESSAGES)[keyof typeof MESSAGES];
   /**
-   * Bir dil seçer. Seçim hedef durumdur (AJA-1772).
-   * Profildeki kodu yeniden seçmek istek göndermez. Kayıt sürerken yeni seçim yok sayılır.
-   * Ekran yalnız profil kaydı başarılı olunca değişir. Sayfa yeniden yüklenmez.
+   * Chooses a language. The choice is the target state (AJA-1772).
+   * Choosing the code already in the profile sends no request.
+   * A new choice is ignored while a save is running.
+   * The screen changes only after the profile save succeeds. The page is not reloaded.
    */
   choose: (locale: LocaleTag) => void;
 }
 
-/** Dil düğmesinin durumu ve işlemleri. `save` seçimi profile yazar. */
+/** The language button's state and actions. `save` writes the choice to the profile. */
 export function useLanguageChoice(
   save: SaveLanguage,
   languageCodes: readonly string[] | undefined,
