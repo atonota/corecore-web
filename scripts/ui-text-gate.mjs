@@ -342,56 +342,216 @@ function dataCallback(node, sf) {
   return isFunction(node.initializer) ? { fn: unwrap(node.initializer), name } : null;
 }
 
-/**
- * Geri çağrının gövdesinde adı verilen yerel değişkenin ilk değeri. İç içe işleve girilmez.
- * Örnek: `v => { const result = { value: v }; return result; }` içinde `result` için nesne döner.
- */
-function localInitializer(fn, name) {
-  const body = fn.body;
-  if (!body || !ts.isBlock(body)) return null;
-  let found = null;
+/** Bildirimin tanıttığı adlar. Açılan alanlar da gezilir: `const { a, b: [c] } = x`. */
+function boundNames(name, decl, out = []) {
+  if (ts.isIdentifier(name)) out.push({ text: name.text, decl });
+  else
+    for (const element of name.elements)
+      if (ts.isBindingElement(element)) boundNames(element.name, element, out);
+  return out;
+}
+
+/** Deyim listesinin doğrudan tanıttığı adlar: `const`, `let`, `var`, işlev ve sınıf. */
+function statementNames(statements) {
+  return statements.flatMap((statement) => {
+    if (ts.isVariableStatement(statement))
+      return statement.declarationList.declarations.flatMap((d) => boundNames(d.name, d));
+    if ((ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) && statement.name)
+      return [{ text: statement.name.text, decl: statement }];
+    return [];
+  });
+}
+
+/** İşlevin bütün gövdesinde geçerli `var` adları. İç içe işleve girilmez. */
+function hoistedNames(fn) {
+  const names = [];
   const visit = (node) => {
-    if (found || ts.isFunctionLike(node)) return;
-    if (
-      ts.isVariableDeclaration(node) &&
-      ts.isIdentifier(node.name) &&
-      node.name.text === name &&
-      node.initializer
-    ) {
-      found = node.initializer;
-      return;
-    }
+    if (ts.isFunctionLike(node)) return;
+    if (ts.isVariableDeclarationList(node) && !(node.flags & ts.NodeFlags.BlockScoped))
+      for (const d of node.declarations) boundNames(d.name, d, names);
     ts.forEachChild(node, visit);
   };
-  visit(body);
-  return found;
+  if (fn.body) ts.forEachChild(fn.body, visit);
+  return names;
+}
+
+/** Kapsam düğümünün tanıttığı adlar. Kapsam: blok, döngü, `catch`, `switch` ve işlev. */
+function scopeNames(node) {
+  if (ts.isBlock(node) || ts.isSourceFile(node) || ts.isModuleBlock(node))
+    return statementNames(node.statements);
+  if (ts.isCaseBlock(node)) return statementNames(node.clauses.flatMap((c) => [...c.statements]));
+  if (ts.isForStatement(node) || ts.isForInStatement(node) || ts.isForOfStatement(node))
+    return node.initializer && ts.isVariableDeclarationList(node.initializer)
+      ? node.initializer.declarations.flatMap((d) => boundNames(d.name, d))
+      : [];
+  if (ts.isCatchClause(node))
+    return node.variableDeclaration
+      ? boundNames(node.variableDeclaration.name, node.variableDeclaration)
+      : [];
+  if (ts.isFunctionLike(node)) {
+    const own =
+      (ts.isFunctionExpression(node) || ts.isClassExpression(node)) && node.name
+        ? [{ text: node.name.text, decl: node }]
+        : [];
+    return [
+      ...node.parameters.flatMap((p) => boundNames(p.name, p)),
+      ...hoistedNames(node),
+      ...own,
+    ];
+  }
+  return [];
+}
+
+/**
+ * Adın bağlı olduğu bildirim. Arama adın yazıldığı yerden başlar ve geri çağrıya kadar dışa gider.
+ * En yakın kapsamdaki bildirim kazanır. Geri çağrının dışındaki ad için `null` döner.
+ * Örnek: `if (v) { const res = 1; } const res = 2; return res;` içinde `res` ikinci bildirime bağlıdır.
+ */
+function resolveBinding(id, fn) {
+  for (let node = id.parent; node; node = node.parent) {
+    const match = scopeNames(node).find((entry) => entry.text === id.text);
+    if (match) return match.decl;
+    if (node === fn) return null;
+  }
+  return null;
+}
+
+/** Ad bir değer mi? Alan adı, öznitelik adı ve `a.b` içindeki `b` değer değildir. */
+function isReference(id) {
+  const parent = id.parent;
+  if (ts.isShorthandPropertyAssignment(parent)) return true;
+  if (ts.isPropertyAccessExpression(parent)) return parent.expression === id;
+  if (ts.isBindingElement(parent)) return parent.initializer === id;
+  if (ts.isJsxAttribute(parent)) return false;
+  if (
+    ts.isPropertyAssignment(parent) ||
+    ts.isMethodDeclaration(parent) ||
+    ts.isVariableDeclaration(parent) ||
+    ts.isParameter(parent)
+  )
+    return parent.name !== id;
+  return true;
+}
+
+/** Bildirime bağlı bütün ad kullanımları. İç içe işlevlere de bakılır. */
+function bindingUses(decl, name, fn) {
+  const uses = [];
+  const visit = (node) => {
+    if (
+      ts.isIdentifier(node) &&
+      node.text === name &&
+      isReference(node) &&
+      resolveBinding(node, fn) === decl
+    )
+      uses.push(node);
+    ts.forEachChild(node, visit);
+  };
+  ts.forEachChild(fn, visit);
+  return uses;
+}
+
+/**
+ * Kullanım bir çağrının argümanında ya da JSX içinde mi? Böyle değer ekranda görünebilir.
+ * Örnek: `notify(res)`, `notify({ data: res })`, `<Uyari {...res} />`.
+ */
+function isShown(use, fn) {
+  for (let node = use; node.parent && node !== fn; node = node.parent) {
+    const parent = node.parent;
+    if (isCall(parent) && parent.expression !== node) return true;
+    if (ts.isTaggedTemplateExpression(parent) && parent.tag !== node) return true;
+    if (ts.isJsxExpression(parent) || ts.isJsxSpreadAttribute(parent) || ts.isJsxAttribute(parent))
+      return true;
+  }
+  return false;
+}
+
+const ASSIGNMENTS = new Set([
+  ts.SyntaxKind.EqualsToken,
+  ts.SyntaxKind.BarBarEqualsToken,
+  ts.SyntaxKind.AmpersandAmpersandEqualsToken,
+  ts.SyntaxKind.QuestionQuestionEqualsToken,
+]);
+
+/**
+ * Yerel değişkenin aldığı değerler: ilk değer ve sonraki atamalar. Ad, yazıldığı yerin kapsamına
+ * göre çözülür. Değişken bir çağrıya ya da JSX içine de veriliyorsa boş liste döner. Böyle değişken
+ * ekranda görünebilir ve taranır. Parametre ve açılan alan için de boş liste döner.
+ * Örnek: `v => { const result = { value: v }; return result; }` içinde `result` için nesne döner.
+ */
+function localValues(id, fn) {
+  const decl = resolveBinding(id, fn);
+  if (!decl || !ts.isVariableDeclaration(decl) || !ts.isIdentifier(decl.name)) return [];
+  const uses = bindingUses(decl, id.text, fn);
+  if (uses.some((use) => isShown(use, fn))) return [];
+  const values = decl.initializer ? [decl.initializer] : [];
+  for (const use of uses) {
+    const parent = use.parent;
+    if (
+      ts.isBinaryExpression(parent) &&
+      parent.left === use &&
+      ASSIGNMENTS.has(parent.operatorToken.kind)
+    )
+      values.push(parent.right);
+  }
+  return values;
+}
+
+/**
+ * Veri değerinin içinde doğrudan değer olarak geçen adlar. Nesne alanı, kısa yazılan alan, dizi öğesi
+ * ve yayma işleci gezilir. `shown.id` gibi alan erişimi ve çağrı argümanı sayılmaz.
+ * Örnek: `{ inner, list: [inner], more: { ...inner } }` içinde üç `inner` adı döner.
+ */
+function nestedNames(expr) {
+  return formValues(expr).flatMap((value) => {
+    if (ts.isIdentifier(value)) return [value];
+    if (ts.isArrayLiteralExpression(value))
+      return value.elements.flatMap((el) =>
+        nestedNames(ts.isSpreadElement(el) ? el.expression : el),
+      );
+    if (ts.isObjectLiteralExpression(value))
+      return value.properties.flatMap((prop) => {
+        if (ts.isShorthandPropertyAssignment(prop)) return [prop.name];
+        if (ts.isPropertyAssignment(prop)) return nestedNames(prop.initializer);
+        if (ts.isSpreadAssignment(prop)) return nestedNames(prop.expression);
+        return [];
+      });
+    return [];
+  });
+}
+
+/** Nesne alanının adı `value` mi? Kısa yazım da sayılır: `{ value }`. */
+function isValueProperty(prop) {
+  if (ts.isShorthandPropertyAssignment(prop)) return prop.name.text === 'value';
+  return (
+    ts.isPropertyAssignment(prop) &&
+    (ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name)) &&
+    prop.name.text === 'value'
+  );
 }
 
 /**
  * Forma dönen ifadenin veri sayılan düğümleri. `getValueProps` alt bileşene özellik döndürür.
  * Bu özelliklerden yalnız `value` veridir. `placeholder` ve `title` gibi öteki alanlar ekranda
- * görünür ve taranır. Dönen ad yerel bir değişkense değişkenin ilk değeri de veri sayılır.
+ * görünür ve taranır. Dönen ad yerel bir değişkense değişkenin aldığı değerler de veri sayılır.
+ * Veri nesnesinin içinde geçen yerel değişkenler de aynı yolla çözülür.
  */
 function dataNodes(expr, fn, valueOnly, seen = new Set()) {
   const inner = unwrap(expr);
   if (!inner || seen.has(inner)) return [];
   seen.add(inner);
   if (ts.isIdentifier(inner)) {
-    const init = localInitializer(fn, inner.text);
-    return init ? formValues(init).flatMap((v) => dataNodes(v, fn, valueOnly, seen)) : [inner];
+    const values = localValues(inner, fn).flatMap(formValues);
+    return values.length ? values.flatMap((v) => dataNodes(v, fn, valueOnly, seen)) : [inner];
   }
   if (valueOnly && ts.isObjectLiteralExpression(inner))
     return inner.properties
-      .filter(
-        (prop) =>
-          ts.isPropertyAssignment(prop) &&
-          (ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name)) &&
-          prop.name.text === 'value',
-      )
+      .filter(isValueProperty)
       .flatMap((prop) =>
-        formValues(prop.initializer).flatMap((v) => dataNodes(v, fn, false, seen)),
+        ts.isShorthandPropertyAssignment(prop)
+          ? dataNodes(prop.name, fn, false, seen)
+          : formValues(prop.initializer).flatMap((v) => dataNodes(v, fn, false, seen)),
       );
-  return [inner];
+  return [inner, ...nestedNames(inner).flatMap((name) => dataNodes(name, fn, false, seen))];
 }
 
 /**
