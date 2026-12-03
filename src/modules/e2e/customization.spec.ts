@@ -567,6 +567,35 @@ test('geciken alan kaydı menü formundaki odağı almaz', async ({ page }) => {
   await expect(order).toBeFocused();
 });
 
+test('formlar açılınca odak ilk alana geçer, kapanınca düğmeye döner', async ({ page }) => {
+  await openDoctype(page);
+  // Menü formu
+  const edit = page
+    .getByRole('list', { name: 'Çalışma alanları' })
+    .getByRole('listitem')
+    .filter({ hasText: 'İnsan kaynakları' })
+    .getByRole('button', { name: 'Düzenle' });
+  await edit.focus();
+  await page.keyboard.press('Enter');
+  const menu = page.getByRole('region', { name: 'İnsan kaynakları' });
+  await expect(menu.getByRole('checkbox', { name: 'Menüde gizle' })).toBeFocused();
+  await menu.getByRole('button', { name: 'Formu kapat' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(edit).toBeFocused();
+  // Ad formu
+  await fieldRow(page, 'Açıklama').getByRole('button', { name: 'Yeniden adlandır' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel(/^Yeni ad/)).toBeFocused();
+  await page
+    .getByRole('region', { name: 'Alanı yeniden adlandır' })
+    .getByRole('button', { name: 'Formu kapat' })
+    .click();
+  // Yeni alan formu türün tanımını yükledikten sonra çizilir.
+  await page.getByRole('button', { name: 'Alan ekle' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('region', { name: 'Yeni alan' }).getByLabel(/^Etiket/)).toBeFocused();
+});
+
 test('yetkisi olmayan kullanıcı sayfayı açamaz (kabul ölçütü 5)', async ({ page }) => {
   await page.addInitScript(([key, value]) => sessionStorage.setItem(key, value), [
     MOCK_SCENARIO_KEY,
