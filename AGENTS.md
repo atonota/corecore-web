@@ -113,6 +113,36 @@ Proje sahibinin genel kuralları bu depoda da geçerlidir. Orkestratör 26 Kası
 - Çalıştırılmayan denetim `not_run` diye raporlanır.
 - Boyut sınırı kapısı `npm run perf:budget` komutudur. Kapı CI'da derlemeden sonra koşar. Sınırlar `scripts/size-budget.json` dosyasında tarihle yazılıdır. Sınır aşılınca kapı başarısız olur. Önce kodu küçültün. Sınırı yalnız sistem mimarı yükseltir. Kapı yetenek profili motorunu da ölçer. Motor `src/adaptive/` klasörüdür. Motorun sınırı 3072 bayt gzip değeridir ve adı `engineJsGzipBytes` alanıdır.
 
+### Görsel regresyon kapısı
+
+Kapı ekran görüntüsünü referans görüntüyle karşılaştırır. Fark varsa CI işi kırmızı olur. Kaynak iş G-74 kaydıdır (AJA-6429).
+
+- Test dosyası `tests/visual/gorsel.spec.ts` dosyasıdır. Ayar dosyası `playwright.visual.config.ts` dosyasıdır.
+- Kapı Chromium ve WebKit ile koşar. Firefox koşulmaz.
+- Referanslar `tests/visual/__screenshots__/<proje>/` klasöründedir.
+- Referansı yalnız GitHub'ın `ubuntu-24.04` koşucusu üretir. Yazı çizimi işletim sistemine göre değişir.
+- Test macOS'ta atlanır. Yerelde geçen test kapının kanıtı değildir.
+- Referans eksikse kapı kırmızı olur. Kapı referansı hiçbir zaman kendisi yazmaz.
+- `tests/ci/test_gorsel_kapi.py` testi her referansın var olduğunu denetler.
+
+Referansı yenileme adımları şunlardır. Koşucu imajı ya da Playwright sürümü değişince de bu adımlar uygulanır.
+
+1. Geliştirici dalı GitHub'a gönderir.
+2. Geliştirici şu komutu çalıştırır: `gh workflow run ci.yml --ref <dal> -f visual_baseline=true`.
+3. Koşu bitince geliştirici `gorsel-referans-chromium` ve `gorsel-referans-webkit` artifact'larını indirir.
+   - Referans koşusu “Playwright” denetimini kırmızı yazar. Bu beklenen sonuçtur.
+   - Referans koşusu karşılaştırma yapmaz. Bu yüzden hiçbir commit'i yeşil gösteremez.
+   - Referans koşusu tarayıcı testi parçalarını da koşmaz.
+4. Geliştirici dosyaları `tests/visual/__screenshots__/` klasörüne koyar.
+5. Uygulayıcı dışında biri görüntüleri tek tek inceler. Örneğin QA önceki ve sonraki görüntüyü yan yana açar.
+6. Onaydan sonra geliştirici görüntüleri commit eder ve dalı gönderir.
+7. PR CI'ı gerçek karşılaştırmayı koşar. Karşılaştırma yeşil olmalıdır.
+8. Görüntü değişmediyse yeni commit olmaz. Bu durumda geliştirici PR CI koşusunu yeniden başlatır: `gh run rerun <koşu-numarası>`.
+
+Referanslar sessizce ya da toplu olarak güncellenmez. Her değişen görüntünün nedeni PR açıklamasına yazılır.
+
+Karşılaştırma kırmızı olursa fark görüntüleri `gorsel-fark-<tarayıcı>` artifact'ındadır.
+
 ## Git
 
 - Commit'in yazarı ve committer'ı şu kimliktir: `karacaismail <35493655+karacaismail@users.noreply.github.com>`.

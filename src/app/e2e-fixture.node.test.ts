@@ -19,7 +19,11 @@ function specFiles(dir: string): string[] {
 
 /** Browser tests take `test` and `expect` from the shared fixture. */
 describe('tarayıcı testi gerçek sunucu koruması', () => {
-  const specs = [...specFiles(join(ROOT, 'src')), ...specFiles(join(ROOT, 'tests', 'e2e'))];
+  const specs = [
+    ...specFiles(join(ROOT, 'src')),
+    ...specFiles(join(ROOT, 'tests', 'e2e')),
+    ...specFiles(join(ROOT, 'tests', 'visual')),
+  ];
 
   it('tarayıcı testi dosyaları bulunur', () => {
     expect(specs.length).toBeGreaterThan(10);
