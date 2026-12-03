@@ -1,13 +1,14 @@
 /**
- * TS ve JS kaynağındaki satır içi köşe değerlerini sözdizimi ağacıyla tarar.
- * Bu dosya yalnız testlerde ve denetimde yüklenir. Uygulama paketine girmez, çünkü TypeScript derleyicisini çeker.
+ * Scans inline corner values in TS and JS source using the syntax tree.
+ * This file loads only in tests and checks. It stays out of the app bundle
+ * because it pulls in the TypeScript compiler.
  */
 import ts from 'typescript';
 
 import { isLadderRadius, radiusViolations } from './radius.ts';
 
 const BORDER_NAME = /^border\w*Radius\w*$/;
-/** CSS yazımı. Örnek: `border-top-left-radius`. Tırnaklı ya da hesaplanan anahtarda görülür. */
+/** CSS spelling. Example: `border-top-left-radius`. Seen in quoted or computed keys. */
 const BORDER_KEBAB = /^border(?:-[a-z]+)*-radius$/i;
 const VARIABLE_NAME = /^--(?:[\w-]*radius[\w-]*|r-[\w-]+)$/;
 
@@ -16,9 +17,9 @@ function isRadiusKey(text: string): boolean {
 }
 
 /**
- * Özellik adının yazıldığı hâli ile adın kendisini döndürür.
- * Köşeli parantez içindeki sabit anahtar da çözülür. Örnek: `['borderRadius']`, `` [`border${'Radius'}`] ``.
- * Anahtar koşula bağlıysa bütün olası adlara bakılır. Hesaplanamayan anahtar taranmaz.
+ * Returns the property name as written, which is the name itself.
+ * A constant key in square brackets is resolved too. Example: `['borderRadius']`, `` [`border${'Radius'}`] ``.
+ * If the key depends on a condition, all possible names are checked. A key that cannot be computed is not scanned.
  */
 function propertyName(name: ts.PropertyName): string | undefined {
   if (ts.isIdentifier(name)) return BORDER_NAME.test(name.text) ? name.text : undefined;
@@ -26,7 +27,8 @@ function propertyName(name: ts.PropertyName): string | undefined {
     return isRadiusKey(name.text) ? name.text : undefined;
   }
   if (ts.isComputedPropertyName(name)) {
-    // Anahtarın olası sonuçlarından biri köşe adıysa değer denetlenir. Örnek: `[compact ? 'borderRadius' : 'padding']`.
+    // If one possible key is a corner name, the value is checked.
+    // Example: `[compact ? 'borderRadius' : 'padding']`.
     const keys = possibleValues(name.expression) ?? [];
     const radiusKey = keys.find((key) => typeof key === 'string' && isRadiusKey(key));
     return typeof radiusKey === 'string' ? radiusKey : undefined;
@@ -35,8 +37,8 @@ function propertyName(name: ts.PropertyName): string | undefined {
 }
 
 /**
- * Değeri değiştirmeyen sarmalayıcıları açar: parantez, `as`, `<T>x`, `satisfies` ve `!`.
- * İç içe yazımlar da açılır.
+ * Unwraps wrappers that do not change the value: parentheses, `as`, `<T>x`, `satisfies` and `!`.
+ * Nested wrappers are unwrapped too.
  */
 function unwrap(node: ts.Expression): ts.Expression {
   let value = node;
@@ -61,7 +63,7 @@ const ARITHMETIC = new Set([
   ts.SyntaxKind.AsteriskAsteriskToken,
 ]);
 
-/** Sonucu sayı ya da metin olmayan işleçler. Örnek: `size > 10`. Bu işleçlerin yaprakları köşe değeri değildir. */
+/** Operators whose result is not a number or string. Example: `size > 10`. Their leaves are not corner values. */
 const BOOLEAN_RESULT = new Set([
   ts.SyntaxKind.LessThanToken,
   ts.SyntaxKind.LessThanEqualsToken,
@@ -77,7 +79,7 @@ const BOOLEAN_RESULT = new Set([
 
 type Constant = number | string | boolean;
 
-/** Sabit ikili işleçler. Hesabı JavaScript yapar: `'5' * 2` sonucu 10, `'1' + 2` sonucu '12' olur. */
+/** Constant binary operators. JavaScript does the maths: `'5' * 2` gives 10, `'1' + 2` gives '12'. */
 const BINARY_OPERATORS = new Map<ts.SyntaxKind, (a: Constant, b: Constant) => Constant>([
   [ts.SyntaxKind.PlusToken, (a, b) => (a as number) + (b as number)],
   [ts.SyntaxKind.MinusToken, (a, b) => (a as number) - (b as number)],
@@ -101,22 +103,22 @@ const UNARY_OPERATORS = new Map<ts.SyntaxKind, (a: Constant) => Constant>([
 ]);
 
 /**
- * Olası bir sonuç. Sonuç ya bir sabittir ya da değeri bilinmeyen bir düğümdür.
- * Bilinmeyen düğüm bir ad, çağrı ya da tanınmayan ifadedir. Örnek: `count`, `theme.radius`, `height / 2`.
- * Bilinmeyen düğüm yalnız kendi içinde yaprak yaprak taranır. Koşulu belirleyen sabit sonuç sayılmaz.
+ * A possible result. It is either a constant or a node whose value is unknown.
+ * An unknown node is a name, a call or an unrecognised expression. Example: `count`, `theme.radius`, `height / 2`.
+ * An unknown node is scanned leaf by leaf, only within itself. A constant that only decides a condition is not a result.
  */
 type Possible = Constant | ts.Node | PartialText;
 
 /**
- * Bir kısmı bilinmeyen metin. Bilinmeyen her parçanın yerinde `HOLE` işareti durur.
- * Örnek: `${size}px 10%` metni `HOLE` + `px 10%` olur. `holes` bilinmeyen parçaların düğümleridir.
+ * A string that is partly unknown. Each unknown part is replaced by the `HOLE` marker.
+ * Example: `${size}px 10%` becomes `HOLE` + `px 10%`. `holes` are the nodes of the unknown parts.
  */
 interface PartialText {
   text: string;
   holes: ts.Node[];
 }
 
-/** Bilinmeyen parçanın yer tutucusu. Kaynaktaki sabit metinde bu işaret geçerse `?` ile değişir. */
+/** Placeholder for an unknown part. If constant source text contains this marker, it becomes `?`. */
 const HOLE = '\uE000';
 
 function isConstant(value: Possible): value is Constant {
@@ -141,12 +143,12 @@ function joinText(...parts: Possible[]): PartialText {
   return { text: texts.map((part) => part.text).join(''), holes: texts.flatMap((part) => part.holes) };
 }
 
-/** Metin birleşimi kesin mi? `+` işlecinde bir taraf metinse sonuç metindir. Örnek: `size + 'px'`. */
+/** Is this surely string concatenation? With `+`, if one side is a string the result is a string. Example: `size + 'px'`. */
 function isText(value: Possible): boolean {
   return typeof value === 'string' || isPartialText(value);
 }
 
-/** Bir ifadenin olası sonuç sayısı bunu aşarsa hesap bırakılır ve yaprak tarama kuralı sürer. */
+/** If an expression has more possible results than this, evaluation stops and the leaf scan rule applies. */
 const MAX_COMBINATIONS = 64;
 
 function unique(values: Possible[]): Possible[] | undefined {
@@ -155,10 +157,10 @@ function unique(values: Possible[]): Possible[] | undefined {
 }
 
 /**
- * İfadenin alabileceği bütün sonuçları JavaScript kuralıyla hesaplar.
- * Koşulda iki dal da, `??`, `||` ve `&&` işleçlerinde iki taraf da olası sonuçtur.
- * Örnek: `(a ? 3 : 5) * 2` sonucu 6 ve 10 olur. `4 + 5` 9, `'5' * 2` 10, `10 + 'px'` '10px' olur.
- * Bir ad ya da tanınmayan ifade kendi düğümüyle döner. Olası sonuç sayısı 64'ü aşarsa `undefined` döner.
+ * Computes every result the expression can have, using JavaScript rules.
+ * Both branches of a condition, and both sides of `??`, `||` and `&&`, are possible results.
+ * Example: `(a ? 3 : 5) * 2` gives 6 and 10. `4 + 5` gives 9, `'5' * 2` 10, `10 + 'px'` '10px'.
+ * A name or unrecognised expression returns its own node. Returns `undefined` if there are more than 64 results.
  */
 function possibleValues(node: ts.Expression): Possible[] | undefined {
   const value = unwrap(node);
@@ -179,7 +181,7 @@ function possibleValues(node: ts.Expression): Possible[] | undefined {
       const next: Possible[] = [];
       for (const text of texts) {
         for (const part of parts) {
-          // Bilinmeyen parça yer tutucuyla birleşir. Böylece metnin sabit değerleri de denetlenir.
+          // The unknown part joins as a placeholder, so the string's constant values are checked too.
           next.push(
             isConstant(text) && isConstant(part)
               ? text + String(part) + span.literal.text
@@ -209,9 +211,9 @@ function possibleValues(node: ts.Expression): Possible[] | undefined {
     kind === ts.SyntaxKind.BarBarToken ||
     kind === ts.SyntaxKind.AmpersandAmpersandToken
   ) {
-    // Kısa devre: her olası sol değer için sonuç ayrı hesaplanır.
-    // Sol değer bilinmiyorsa sonuç ya sol değerin kendisi ya da sağ taraftır.
-    // Örnek: `(count ?? 10) && theme.radius` sonucu `count` ya da `theme.radius` olur. 10 yalnız koşulu belirler.
+    // Short circuit: the result is computed separately for each possible left value.
+    // If the left value is unknown, the result is either the left value itself or the right side.
+    // Example: `(count ?? 10) && theme.radius` gives `count` or `theme.radius`. 10 only decides the condition.
     const results: Possible[] = [];
     for (const a of left) {
       if (!isConstant(a)) results.push(a, ...right);
@@ -228,7 +230,7 @@ function possibleValues(node: ts.Expression): Possible[] | undefined {
   for (const a of left) {
     for (const b of right) {
       if (isConstant(a) && isConstant(b)) results.push(operator(a, b));
-      // Bir taraf metinse `+` metin birleştirir. Örnek: `size + 'px 10%'` sonucu `HOLE` + `px 10%` olur.
+      // If one side is a string, `+` concatenates. Example: `size + 'px 10%'` gives `HOLE` + `px 10%`.
       else if (kind === ts.SyntaxKind.PlusToken && (isText(a) || isText(b))) results.push(joinText(a, b));
       else results.push(value);
     }
@@ -236,36 +238,36 @@ function possibleValues(node: ts.Expression): Possible[] | undefined {
   return unique(results);
 }
 
-/** Tek bir sabit sonuç varsa döndürür. Örnek: `4 + 5` 9 olur. Ad, koşul ya da seçenek varsa `undefined` döner. */
+/** Returns the single constant result, if any. Example: `4 + 5` gives 9. Returns `undefined` for a name, condition or choice. */
 function constantValue(node: ts.Expression): Constant | undefined {
   const values = possibleValues(node);
   const [first] = values ?? [];
   return values?.length === 1 && first !== undefined && isConstant(first) ? first : undefined;
 }
 
-/** Yalnız yazılı sayılardan oluşan hesabı çözer. Örnek: `4 + 5` 9 olur. Bir ad ya da metin varsa `undefined` döner. */
+/** Resolves maths made only of literal numbers. Example: `4 + 5` gives 9. Returns `undefined` for a name or string. */
 function constantNumber(node: ts.Expression): number | undefined {
   const value = constantValue(node);
   return typeof value === 'number' ? value : undefined;
 }
 
-/** Metindeki `px` sayılarını denetler. Örnek: `'10px' * size` içinde 10 izinsizdir. */
+/** Checks the `px` numbers in a string. Example: in `'10px' * size`, 10 is not allowed. */
 function isAllowedPxText(text: string): boolean {
   return [...text.matchAll(/(\d*\.?\d+(?:e[+-]?\d+)?)px/gi)].every((m) => isLadderRadius(Number(m[1])));
 }
 
-/** Birimli sayı. Bir adın içindeki sayı sayılmaz. Örnek: `--r-2xl` içindeki `2xl` birimli sayı değildir. */
+/** A number with a unit. A number inside a name does not count. Example: `2xl` in `--r-2xl` is not one. */
 const UNIT_NUMBER = /(?<![A-Za-z_][\w-]*)(\d*\.?\d+(?:e[+-]?\d+)?)([a-z%]+)/gi;
 const HOLE_BESIDE_DIGIT = new RegExp(`[\\d.]${HOLE}|${HOLE}[\\d.]`);
-/** Yer tutucuya bitişik birim. Bir adın içindeki yer tutucu sayı değildir. Örnek: `var(--HOLE-radius)`. */
+/** A unit right after the placeholder. A placeholder inside a name is not a number. Example: `var(--HOLE-radius)`. */
 const HOLE_UNIT = new RegExp(`(?<![A-Za-z_][\\w-]*|--[\\w-]*)${HOLE}([a-z%]+)`, 'gi');
 
 /**
- * Yer tutucuya değen değeri denetler. Değerin büyüklüğü bilinmez, sabit kısmı denetlenir.
- * Birimli her sabit sayı `px` olmalı ve basamaktan gelmelidir. Örnek: `calc(HOLEpx + 1em)` izinsizdir.
- * Yer tutucuya bitişik rakam izinsizdir, çünkü sayının büyüklüğü bilinmez. Örnek: `HOLE0px`.
- * Yer tutucuya bitişik birim yalnız `px` olabilir. Başka birimde bilinmeyen sayı basamakla denetlenemez.
- * Örnek: `HOLEpx` geçer. `HOLErem`, `HOLEem` ve `HOLE%` izinsizdir.
+ * Checks a value that touches the placeholder. Its size is unknown, so the constant part is checked.
+ * Every constant number with a unit must be `px` and come from the steps. Example: `calc(HOLEpx + 1em)` is not allowed.
+ * A digit next to the placeholder is not allowed, because the number's size is unknown. Example: `HOLE0px`.
+ * A unit next to the placeholder may only be `px`. An unknown number in another unit cannot be checked against the steps.
+ * Example: `HOLEpx` passes. `HOLErem`, `HOLEem` and `HOLE%` are not allowed.
  */
 function isAllowedHolePart(part: string): boolean {
   if (HOLE_BESIDE_DIGIT.test(part)) return false;
@@ -274,26 +276,26 @@ function isAllowedHolePart(part: string): boolean {
 }
 
 /**
- * Bir kısmı bilinmeyen metni düz metin kuralıyla denetler.
- * Metin boşlukla ve `/` işaretiyle değerlere bölünür. Yer tutucuya değmeyen değer tam sabittir.
- * Tam sabit değer düz metin kuralına uyar. Örnek: `HOLEpx 10%` içinde `10%` izinsizdir, `HOLEpx 5px` geçer.
+ * Checks a partly unknown string with the plain string rule.
+ * The string is split into values on whitespace and `/`. A value that does not touch the placeholder is fully constant.
+ * A fully constant value follows the plain string rule. Example: in `HOLEpx 10%`, `10%` is not allowed; `HOLEpx 5px` passes.
  */
 function isAllowedPartialText(text: string): boolean {
   return radiusViolations(text).every((part) => part.includes(HOLE) && isAllowedHolePart(part));
 }
 
 /**
- * Değerin içinde ulaşılabilen her sayı ve metin yaprağını denetler. Bir yaprak izinsizse değer izinsizdir.
- * Örnek: `radius ?? 10`, `on && 10`, `(a, 10)` ve `compact ? 5 : 10` reddedilir.
- * Ad, özellik ve çağrı sonucu taranmaz: değeri tema ve değişken testleri denetler.
- * Tanınmayan ifade türünde bütün alt öğeler taranır. Bilinmeyen tür sessizce geçmez.
+ * Checks every reachable number and string leaf in the value. If one leaf is not allowed, the value is not allowed.
+ * Example: `radius ?? 10`, `on && 10`, `(a, 10)` and `compact ? 5 : 10` are rejected.
+ * Names, properties and call results are not scanned. Theme and variable tests check their values.
+ * For an unrecognised expression kind, all children are scanned. An unknown kind does not pass silently.
  */
 function isAllowedValue(node: ts.Node): boolean {
   if (ts.isTypeNode(node)) return true;
   const value = ts.isExpression(node) ? unwrap(node) : node;
   if (!ts.isExpression(value)) return isAllowedLeaves(value);
-  // Olası her sonuç denetlenir. Örnek: `(a ? 3 : 5) * 2` sonuçları 6 ve 10 olur, ikisi de reddedilir.
-  // Bilinmeyen sonuç yalnız kendi düğümünde taranır. Örnek: `(count ?? 10) && theme.radius` geçer.
+  // Every possible result is checked. Example: `(a ? 3 : 5) * 2` gives 6 and 10, and both are rejected.
+  // An unknown result is scanned only in its own node. Example: `(count ?? 10) && theme.radius` passes.
   const possible = possibleValues(value);
   if (possible === undefined) return isAllowedLeaves(value);
   return possible.every((result) => {
@@ -306,26 +308,28 @@ function isAllowedValue(node: ts.Node): boolean {
 }
 
 /**
- * Değeri bilinmeyen bir düğümün sayı ve metin yapraklarını denetler.
- * Alt ifadeler yine `isAllowedValue` ile denetlenir. Alt düğüm her zaman daha küçüktür, bu yüzden tarama biter.
+ * Checks the number and string leaves of a node whose value is unknown.
+ * Sub-expressions are checked with `isAllowedValue` again. A child is always smaller, so the scan ends.
  */
 function isAllowedLeaves(value: ts.Node): boolean {
   if (ts.isStringLiteral(value) || ts.isNoSubstitutionTemplateLiteral(value)) {
     return radiusViolations(value.text).length === 0;
   }
   if (ts.isTemplateExpression(value)) {
-    // Olası sonuç sayısı sınırı aşınca buraya gelinir. Her yer bilinmeyen sayılır, sabit değerler yine denetlenir.
+    // We get here when the result count exceeds the limit. Every slot is unknown; constants are still checked.
     const text = value.templateSpans.reduce(
       (all, span) => all + HOLE + fixedText(span.literal.text),
       fixedText(value.head.text),
     );
     return isAllowedPartialText(text) && value.templateSpans.every((span) => isAllowedValue(span.expression));
   }
-  // Koşul kapalıyken de bir dal çalışır. Bu yüzden iki dal da denetlenir. Koşulun kendisi köşe değeri değildir.
+  // One branch runs even when the condition is false, so both branches are checked.
+  // The condition itself is not a corner value.
   if (ts.isConditionalExpression(value)) return isAllowedValue(value.whenTrue) && isAllowedValue(value.whenFalse);
   if (ts.isBinaryExpression(value) && BOOLEAN_RESULT.has(value.operatorToken.kind)) return true;
-  // Hesapta bir ad varsa sonuç addan gelir. Sabit işlenen köşe değeri değildir, metin işlenendeki `px` sayısı denetlenir.
-  // Örnek: `height / 2` ve `size + 'px'` geçer. `(radius ?? 10) * 1` ve `size + '10px'` geçmez.
+  // If the maths contains a name, the result comes from that name. A constant operand is not a corner value.
+  // The `px` number in a string operand is checked.
+  // Example: `height / 2` and `size + 'px'` pass. `(radius ?? 10) * 1` and `size + '10px'` fail.
   if (ts.isBinaryExpression(value) && ARITHMETIC.has(value.operatorToken.kind)) {
     const plus = value.operatorToken.kind === ts.SyntaxKind.PlusToken;
     return [value.left, value.right].every((side, index) => {
@@ -333,7 +337,7 @@ function isAllowedLeaves(value: ts.Node): boolean {
       if (constantNumber(operand) !== undefined) return true;
       if (ts.isStringLiteral(operand) || ts.isNoSubstitutionTemplateLiteral(operand)) {
         if (!plus) return isAllowedPxText(operand.text);
-        // `+` metin birleştirir. Öteki taraf bilinmeyen sayılır, metnin sabit değerleri denetlenir.
+        // `+` concatenates. The other side counts as unknown; the string's constants are checked.
         const text = fixedText(operand.text);
         return isAllowedPartialText(index === 0 ? text + HOLE : HOLE + text);
       }
@@ -341,7 +345,8 @@ function isAllowedLeaves(value: ts.Node): boolean {
     });
   }
   if (ts.isIdentifier(value) || ts.isPrivateIdentifier(value) || value.kind === ts.SyntaxKind.ThisKeyword) return true;
-  // Özellik, öğe ve çağrıda yalnız sol taraf taranır. Örnek: `steps[10]` ve `theme.radius(10)` geçer, `[10][0]` geçmez.
+  // For property, element and call, only the left side is scanned.
+  // Example: `steps[10]` and `theme.radius(10)` pass, `[10][0]` fails.
   if (ts.isPropertyAccessExpression(value) || ts.isElementAccessExpression(value)) {
     return isAllowedValue(value.expression);
   }
@@ -354,10 +359,10 @@ function isAllowedLeaves(value: ts.Node): boolean {
 }
 
 /**
- * Bir TS ya da JS kaynağındaki izinsiz satır içi köşe değerlerini döndürür.
- * Ayrıştırıcı dili dosya adından seçer. `.ts`, `.mts` ve `.cts` dosyasında `<T>` JSX etiketi sayılmaz.
- * Yalnız nesne özelliği taranır. Yorum, metin ve JSX metni özellik sayılmaz.
- * Örnek: `style={{ borderRadius: 10 }}`. Değer bir addan gelirse satır geçer.
+ * Returns disallowed inline corner values in TS or JS source.
+ * The parser picks the language from the file name. In `.ts`, `.mts` and `.cts` files `<T>` is not a JSX tag.
+ * Only object properties are scanned. Comments, strings and JSX text are not properties.
+ * Example: `style={{ borderRadius: 10 }}`. If the value comes from a name, the line passes.
  */
 export function inlineRadiusViolations(source: string, fileName = 'x.tsx'): string[] {
   const file = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, false);
@@ -372,7 +377,7 @@ export function inlineRadiusViolations(source: string, fileName = 'x.tsx'): stri
   return found;
 }
 
-/** Köşe taramasına giren kaynak dosyalar. */
+/** Source files included in the corner scan. */
 export function isScannedSource(name: string): boolean {
   return /\.[cm]?[jt]sx?$/.test(name) && !/\.(test|spec)\.[cm]?[jt]sx?$/.test(name) && !/\.d\.[cm]?ts$/.test(name);
 }

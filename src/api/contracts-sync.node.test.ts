@@ -8,7 +8,7 @@ import { readCommit, run } from '../../contracts/sync.mjs';
 
 function makeSource({ git = false, commitFile }: { git?: boolean; commitFile?: string } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'sozlesme-kaynak-'));
-  // Sözleşmeler depo kökündedir.
+  // The contracts are in the repository root.
   mkdirSync(join(root, 'contracts'), { recursive: true });
   mkdirSync(join(root, 'docs'), { recursive: true });
   writeFileSync(join(root, 'contracts', 'a.openapi.yaml'), 'openapi: 3.1.0\n');
@@ -99,7 +99,7 @@ describe('sözleşme kopyalama betiği', () => {
       const source = makeSource({ commitFile: 'abc1234' });
       const target = mkdtempSync(join(tmpdir(), 'sozlesme-hedef-'));
       run(['--source', source, '--target', target]);
-      // Dosyalar ve commit aynı kalır. Yalnız depo adı eski kaynağı yazar.
+      // Files and commit stay the same. Only the repository name gives the old source.
       const path = join(target, 'SOURCE.json');
       const stored = JSON.parse(readFileSync(path, 'utf8'));
       writeFileSync(path, `${JSON.stringify({ ...stored, repository }, null, 2)}\n`);

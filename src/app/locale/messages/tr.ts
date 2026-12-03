@@ -2,8 +2,8 @@ import type { Catalog } from './format-message';
 import type { MessageKey } from './en-GB';
 
 /**
- * Türkçe katalog. Var olan Türkçe metin buraya aynen taşınır.
- * Eksik anahtar için kaynak katalogdaki (en-GB) metin görünür.
+ * Turkish catalogue. Existing Turkish text is moved here unchanged.
+ * For a missing key, the source catalogue (en-GB) text is shown.
  */
 export const tr: Catalog<MessageKey> = {
   'aiStudio.notConnected.body':
