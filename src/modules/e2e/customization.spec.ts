@@ -528,6 +528,25 @@ test('türden çıkıp dönünce biten gizleme kaydı listede görünür', async
   await expect(fieldRow(page, 'Açıklama').getByText('Gizli', { exact: true })).toBeVisible();
 });
 
+test('türden çıkıp dönünce kaydı süren alan kilitli kalır', async ({ page }) => {
+  await slowWrites(page);
+  await openDoctype(page);
+  const row = () => fieldRow(page, 'Açıklama');
+  await afterResponse(page, '.customization.set_field_property', async () => {
+    await row().getByRole('button', { name: 'Yeniden adlandır' }).click();
+    const form = page.getByRole('region', { name: 'Alanı yeniden adlandır' });
+    await form.getByLabel(/^Yeni ad/).fill('Not');
+    await form.getByRole('button', { name: 'Adı kaydet' }).click();
+    await chooseByKeyboard(page, 'Belge türü', 'İkinci Kayıt');
+    await chooseByKeyboard(page, 'Belge türü', DOCTYPE);
+    await expect(row().getByRole('button', { name: 'Yeniden adlandır' })).toBeDisabled();
+    await expect(row().getByRole('button', { name: 'Gizle' })).toBeDisabled();
+  });
+  await expect(
+    fieldRow(page, 'Not').getByRole('button', { name: 'Yeniden adlandır' }),
+  ).toBeEnabled();
+});
+
 test('yetkisi olmayan kullanıcı sayfayı açamaz (kabul ölçütü 5)', async ({ page }) => {
   await page.addInitScript(([key, value]) => sessionStorage.setItem(key, value), [
     MOCK_SCENARIO_KEY,
