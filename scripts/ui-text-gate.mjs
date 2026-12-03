@@ -450,19 +450,106 @@ function bindingUses(decl, name, fn) {
   return uses;
 }
 
-/**
- * Kullanım bir çağrının argümanında ya da JSX içinde mi? Böyle değer ekranda görünebilir.
- * Örnek: `notify(res)`, `notify({ data: res })`, `<Uyari {...res} />`.
- */
-function isShown(use, fn) {
-  for (let node = use; node.parent && node !== fn; node = node.parent) {
-    const parent = node.parent;
-    if (isCall(parent) && parent.expression !== node) return true;
-    if (ts.isTaggedTemplateExpression(parent) && parent.tag !== node) return true;
-    if (ts.isJsxExpression(parent) || ts.isJsxSpreadAttribute(parent) || ts.isJsxAttribute(parent))
-      return true;
+/** Düğümü saran en yakın işlev. */
+function enclosingFunction(node) {
+  let current = node.parent;
+  while (current && !ts.isFunctionLike(current)) current = current.parent;
+  return current;
+}
+
+/** Değeri olduğu gibi taşıyan üst düğüm mü? Örnek: parantez, nesne alanı, dizi öğesi, `a.b`, `x ? a : b`. */
+function carriesValue(parent, node) {
+  if (
+    ts.isParenthesizedExpression(parent) ||
+    ts.isAsExpression(parent) ||
+    ts.isSatisfiesExpression(parent) ||
+    ts.isNonNullExpression(parent) ||
+    ts.isShorthandPropertyAssignment(parent) ||
+    ts.isSpreadAssignment(parent) ||
+    ts.isSpreadElement(parent) ||
+    ts.isObjectLiteralExpression(parent) ||
+    ts.isArrayLiteralExpression(parent)
+  )
+    return true;
+  if (ts.isPropertyAssignment(parent)) return parent.initializer === node;
+  if (ts.isPropertyAccessExpression(parent)) return parent.expression === node;
+  if (ts.isConditionalExpression(parent)) return parent.condition !== node;
+  if (ts.isBinaryExpression(parent)) {
+    const op = parent.operatorToken.kind;
+    return (
+      op === ts.SyntaxKind.AmpersandAmpersandToken ||
+      op === ts.SyntaxKind.BarBarToken ||
+      op === ts.SyntaxKind.QuestionQuestionToken ||
+      (op === ts.SyntaxKind.CommaToken && parent.right === node)
+    );
   }
   return false;
+}
+
+const COMPARISONS = new Set([
+  ts.SyntaxKind.EqualsEqualsToken,
+  ts.SyntaxKind.EqualsEqualsEqualsToken,
+  ts.SyntaxKind.ExclamationEqualsToken,
+  ts.SyntaxKind.ExclamationEqualsEqualsToken,
+  ts.SyntaxKind.LessThanToken,
+  ts.SyntaxKind.LessThanEqualsToken,
+  ts.SyntaxKind.GreaterThanToken,
+  ts.SyntaxKind.GreaterThanEqualsToken,
+  ts.SyntaxKind.InKeyword,
+  ts.SyntaxKind.InstanceOfKeyword,
+]);
+
+/** Ad yerel bir değişkense bildirimi döner. Parametre ve açılan alan için `null` döner. */
+function localVariable(id, fn) {
+  const decl = resolveBinding(id, fn);
+  return decl && ts.isVariableDeclaration(decl) && ts.isIdentifier(decl.name) ? decl : null;
+}
+
+/**
+ * Kullanım yalnız forma mı gidiyor? İzinli yollar: geri çağrının `return` ifadesi, koşul sınaması,
+ * atamanın hedefi ve yalnız forma giden başka bir yerel değişken. Öteki her kullanım ekranda
+ * görünebilir sayılır. Örnek: `notify(res)`, `<Uyari {...res} />`, `const { title } = res`.
+ */
+function isFormUse(use, fn, visiting) {
+  let node = use;
+  while (carriesValue(node.parent, node)) node = node.parent;
+  const parent = node.parent;
+  if (parent === fn) return fn.body === node;
+  if (ts.isReturnStatement(parent)) return enclosingFunction(parent) === fn;
+  if (ts.isVariableDeclaration(parent))
+    return (
+      parent.initializer === node &&
+      ts.isIdentifier(parent.name) &&
+      resolveBinding(parent.name, fn) === parent &&
+      flowsOnlyToForm(parent, fn, visiting)
+    );
+  if (ts.isBinaryExpression(parent)) {
+    const op = parent.operatorToken.kind;
+    if (COMPARISONS.has(op)) return true;
+    if (op === ts.SyntaxKind.CommaToken) return parent.left === node;
+    if (!ASSIGNMENTS.has(op)) return false;
+    if (parent.left === node) return true;
+    const target = unwrap(parent.left);
+    const decl = ts.isIdentifier(target) ? localVariable(target, fn) : null;
+    return Boolean(decl) && flowsOnlyToForm(decl, fn, visiting);
+  }
+  if (ts.isConditionalExpression(parent)) return parent.condition === node;
+  return (
+    ts.isIfStatement(parent) ||
+    ts.isExpressionStatement(parent) ||
+    ts.isTypeOfExpression(parent) ||
+    (ts.isPrefixUnaryExpression(parent) && parent.operator === ts.SyntaxKind.ExclamationToken)
+  );
+}
+
+/**
+ * Yerel değişkenin bütün kullanımları yalnız forma mı gidiyor? Takma adlar da izlenir.
+ * Örnek: `const alias = res; notify(alias);` içinde `res` ekranda görünebilir.
+ */
+function flowsOnlyToForm(decl, fn, visiting = new Set()) {
+  if (visiting.has(decl)) return true;
+  visiting.add(decl);
+  return bindingUses(decl, decl.name.text, fn).every((use) => isFormUse(use, fn, visiting));
 }
 
 const ASSIGNMENTS = new Set([
@@ -474,17 +561,15 @@ const ASSIGNMENTS = new Set([
 
 /**
  * Yerel değişkenin aldığı değerler: ilk değer ve sonraki atamalar. Ad, yazıldığı yerin kapsamına
- * göre çözülür. Değişken bir çağrıya ya da JSX içine de veriliyorsa boş liste döner. Böyle değişken
+ * göre çözülür. Değişken forma gitmeyen bir yerde de kullanılıyorsa boş liste döner. Böyle değişken
  * ekranda görünebilir ve taranır. Parametre ve açılan alan için de boş liste döner.
  * Örnek: `v => { const result = { value: v }; return result; }` içinde `result` için nesne döner.
  */
 function localValues(id, fn) {
-  const decl = resolveBinding(id, fn);
-  if (!decl || !ts.isVariableDeclaration(decl) || !ts.isIdentifier(decl.name)) return [];
-  const uses = bindingUses(decl, id.text, fn);
-  if (uses.some((use) => isShown(use, fn))) return [];
+  const decl = localVariable(id, fn);
+  if (!decl || !flowsOnlyToForm(decl, fn)) return [];
   const values = decl.initializer ? [decl.initializer] : [];
-  for (const use of uses) {
+  for (const use of bindingUses(decl, id.text, fn)) {
     const parent = use.parent;
     if (
       ts.isBinaryExpression(parent) &&
@@ -530,6 +615,16 @@ function isValueProperty(prop) {
 }
 
 /**
+ * Özellik nesnesine yayılan değerin veri düğümleri. Yalnız nesne ve yerel değişken çözülür.
+ * Örnek: `{ ...props }` içinde `props` nesnesinin `value` alanı veridir.
+ */
+function propsData(expr, fn, seen) {
+  const inner = unwrap(expr);
+  const known = inner && (ts.isObjectLiteralExpression(inner) || ts.isIdentifier(inner));
+  return known ? dataNodes(inner, fn, true, seen).filter((node) => node !== inner) : [];
+}
+
+/**
  * Forma dönen ifadenin veri sayılan düğümleri. `getValueProps` alt bileşene özellik döndürür.
  * Bu özelliklerden yalnız `value` veridir. `placeholder` ve `title` gibi öteki alanlar ekranda
  * görünür ve taranır. Dönen ad yerel bir değişkense değişkenin aldığı değerler de veri sayılır.
@@ -544,13 +639,14 @@ function dataNodes(expr, fn, valueOnly, seen = new Set()) {
     return values.length ? values.flatMap((v) => dataNodes(v, fn, valueOnly, seen)) : [inner];
   }
   if (valueOnly && ts.isObjectLiteralExpression(inner))
-    return inner.properties
-      .filter(isValueProperty)
-      .flatMap((prop) =>
-        ts.isShorthandPropertyAssignment(prop)
-          ? dataNodes(prop.name, fn, false, seen)
-          : formValues(prop.initializer).flatMap((v) => dataNodes(v, fn, false, seen)),
-      );
+    return inner.properties.flatMap((prop) => {
+      if (ts.isSpreadAssignment(prop))
+        return formValues(prop.expression).flatMap((v) => propsData(v, fn, seen));
+      if (!isValueProperty(prop)) return [];
+      return ts.isShorthandPropertyAssignment(prop)
+        ? dataNodes(prop.name, fn, false, seen)
+        : formValues(prop.initializer).flatMap((v) => dataNodes(v, fn, false, seen));
+    });
   return [inner, ...nestedNames(inner).flatMap((name) => dataNodes(name, fn, false, seen))];
 }
 
