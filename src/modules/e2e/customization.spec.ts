@@ -516,6 +516,18 @@ test('adı kaydedilen alan yanıt gelene kadar yeniden adlandırılamaz', async 
   ).toBeEnabled();
 });
 
+test('türden çıkıp dönünce biten gizleme kaydı listede görünür', async ({ page }) => {
+  await slowWrites(page);
+  await openDoctype(page);
+  await afterResponse(page, '.customization.set_field_property', async () => {
+    await fieldRow(page, 'Açıklama').getByRole('button', { name: 'Gizle' }).click();
+    await chooseByKeyboard(page, 'Belge türü', 'İkinci Kayıt');
+    await chooseByKeyboard(page, 'Belge türü', DOCTYPE);
+    await expect(fieldRow(page, 'Açıklama')).toBeVisible();
+  });
+  await expect(fieldRow(page, 'Açıklama').getByText('Gizli', { exact: true })).toBeVisible();
+});
+
 test('yetkisi olmayan kullanıcı sayfayı açamaz (kabul ölçütü 5)', async ({ page }) => {
   await page.addInitScript(([key, value]) => sessionStorage.setItem(key, value), [
     MOCK_SCENARIO_KEY,
