@@ -212,25 +212,34 @@ test('geciken menü kaydı sonradan açılan başka menü formunu kapatmaz', asy
   await slowWrites(page);
   await page.goto(PATH);
   const menu = page.getByRole('list', { name: 'Çalışma alanları' });
-  await menu
-    .getByRole('listitem')
-    .filter({ hasText: 'İnsan kaynakları' })
-    .getByRole('button', { name: 'Düzenle' })
-    .click();
-  const first = page.getByRole('region', { name: 'İnsan kaynakları' });
-  await first.getByRole('checkbox', { name: 'Menüde gizle' }).check();
-  await first.getByRole('button', { name: 'Menüyü kaydet' }).click();
-  await first.getByRole('button', { name: 'Formu kapat' }).click();
-  await menu
-    .getByRole('listitem')
-    .filter({ hasText: 'Ana sayfa' })
-    .getByRole('button', { name: 'Düzenle' })
-    .click();
   const second = page.getByRole('region', { name: 'Ana sayfa' });
-  await second.getByLabel('Sıra', { exact: true }).fill('7');
-  await expect(page.getByRole('status').filter({ hasText: 'Menü kaydedildi.' })).toBeVisible();
+  await afterResponse(page, '.customization.set_workspace_layout', async () => {
+    await menu
+      .getByRole('listitem')
+      .filter({ hasText: 'İnsan kaynakları' })
+      .getByRole('button', { name: 'Düzenle' })
+      .click();
+    const first = page.getByRole('region', { name: 'İnsan kaynakları' });
+    await first.getByRole('checkbox', { name: 'Menüde gizle' }).check();
+    await first.getByRole('button', { name: 'Menüyü kaydet' }).click();
+    await first.getByRole('button', { name: 'Formu kapat' }).click();
+    await menu
+      .getByRole('listitem')
+      .filter({ hasText: 'Ana sayfa' })
+      .getByRole('button', { name: 'Düzenle' })
+      .click();
+    await second.getByLabel('Sıra', { exact: true }).fill('7');
+  });
   await expect(second).toBeVisible();
   await expect(second.getByLabel('Sıra', { exact: true })).toHaveValue('7');
+  // Eski formun yanıtı açık formun yanında bildirim göstermez (ProPR bulgusu, 0e43f3d).
+  await expect(page.getByRole('status').filter({ hasText: 'Menü kaydedildi.' })).toHaveCount(0);
+  // Liste yine yenilenir. Kaydedilen menü gizli görünür.
+  await expect(
+    menu.getByRole('listitem').filter({ hasText: 'İnsan kaynakları' }).getByText('Gizli', {
+      exact: true,
+    }),
+  ).toBeVisible();
 });
 
 test('geciken ad kaydı sonradan açılan alan formunu kapatmaz', async ({ page }) => {
