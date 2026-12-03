@@ -646,7 +646,8 @@ export default function CustomizationPage() {
                       options={names.map((name) => ({ value: name, label: name }))}
                       onChange={(value) => {
                         // Belge türü değişince eski bildirim kalkar.
-                        latestNotice.current += 1;
+                        // Eski türün alan yanıtlarını `DoctypeFields` kendisi susturur.
+                        // Menü kaydının sonucu tür değişse de görünür.
                         setNotice(undefined);
                         setDoctype(value);
                       }}
