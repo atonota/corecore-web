@@ -101,6 +101,26 @@ class VisualGateWorkflow(unittest.TestCase):
         self.assertRegex(result, r"needs:\s*\[[^\]]*\bvisual\b[^\]]*\]")
         self.assertIn("needs.visual.result", result)
 
+    def test_baseline_mode_cannot_pass_the_aggregator(self):
+        """A reference run compares nothing, so it must not write a green `Playwright` check.
+
+        `Playwright` is a required check. The reference run is started on the PR branch, so its
+        checks land on the same commit as the PR run. The aggregator must fail in that mode.
+        """
+        result = job_block(self.workflow, "e2e-result")
+        # A skipped aggregator would count as green for a required check.
+        self.assertRegex(result, re.compile(r"^    if:\s*\$\{\{ always\(\) \}\}\s*$", re.MULTILINE))
+        self.assertRegex(result, r"BASELINE:\s*\$\{\{ inputs\.visual_baseline \}\}")
+        self.assertIn('test "$BASELINE" != true', result)
+        check = result[result.index("Parça sonuçlarını denetle"):]
+        self.assertRegex(check, r"if:\s*\$\{\{ always\(\) \}\}")
+        self.assertIn('test "$BASELINE" != true', check)
+
+    def test_baseline_mode_skips_the_browser_matrix(self):
+        """The reference run only makes images. The ten e2e shards add nothing to it."""
+        e2e = job_block(self.workflow, "e2e")
+        self.assertRegex(e2e, re.compile(r"^    if:\s*\$\{\{ !inputs\.visual_baseline \}\}\s*$", re.MULTILINE))
+
 
 class VisualGateConfig(unittest.TestCase):
     def setUp(self):
@@ -147,6 +167,10 @@ class VisualGateInstructions(unittest.TestCase):
         self.assertIn("gh workflow run ci.yml --ref <dal> -f visual_baseline=true", text)
         self.assertIn(PINNED_RUNNER, text)
         self.assertIn("gorsel-referans-", text)
+
+    def test_agents_md_says_the_reference_run_is_red(self):
+        text = AGENTS.read_text(encoding="utf-8")
+        self.assertIn("Referans koşusu “Playwright” denetimini kırmızı yazar.", text)
 
 
 class BrowserCachePerImage(unittest.TestCase):
