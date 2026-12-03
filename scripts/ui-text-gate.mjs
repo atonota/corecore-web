@@ -228,14 +228,29 @@ function returnedValues(fn) {
   return values;
 }
 
+/** Değer atayan işleçler: `=`, `||=`, `&&=` ve `??=`. */
+const ASSIGNMENTS = new Set([
+  ts.SyntaxKind.EqualsToken,
+  ts.SyntaxKind.BarBarEqualsToken,
+  ts.SyntaxKind.AmpersandAmpersandEqualsToken,
+  ts.SyntaxKind.QuestionQuestionEqualsToken,
+]);
+
+/** Düğüm bir atama ifadesi mi? Örnek: `tmp = res`. */
+function isAssignment(node) {
+  return ts.isBinaryExpression(node) && ASSIGNMENTS.has(node.operatorToken.kind);
+}
+
 /**
  * Dönüş ifadesinden forma gerçekten dönen değerler. Virgül işlecinde yalnız son öğe döner.
  * Koşul ifadesinde iki dal, `&&`, `||` ve `??` işlecinde iki yan döner.
+ * Atama ifadesinde atanan değer döner. Örnek: `(tmp = res)` için `res` döner.
  * Örnek: `(notify({ title: 'Ad' }), v)` için yalnız `v` döner.
  */
 function formValues(expr) {
   const inner = unwrap(expr);
   if (!inner) return [];
+  if (isAssignment(inner)) return formValues(inner.right);
   if (ts.isConditionalExpression(inner))
     return [...formValues(inner.whenTrue), ...formValues(inner.whenFalse)];
   if (ts.isBinaryExpression(inner)) {
@@ -524,14 +539,6 @@ function useRoles(use, ctx, visiting) {
   let node = use;
   let outer = null;
   let partial = false;
-  while (carriesValue(node.parent, node)) {
-    const parent = node.parent;
-    if (ts.isPropertyAssignment(parent) || ts.isShorthandPropertyAssignment(parent))
-      outer = propertyKey(parent);
-    else if (ts.isArrayLiteralExpression(parent)) outer = '';
-    else if (ts.isPropertyAccessExpression(parent)) partial = true;
-    node = parent;
-  }
   /** Değerin gittiği yerin rolünü kullanımın rolüne çevirir. */
   const place = (role) => {
     if (role !== 'props') return role;
@@ -540,33 +547,49 @@ function useRoles(use, ctx, visiting) {
   };
   const through = (decl) => [...bindingRoles(decl, ctx, visiting)].map(place);
   const returned = () => [place(ctx.props ? 'props' : 'data')];
+  const roles = [];
+  for (;;) {
+    const parent = node.parent;
+    if (isAssignment(parent) && parent.right === node) {
+      // Atanan değer hedef değişkene gider. Atamanın sonucu da akmaya devam eder: `notify(tmp = res)`.
+      const target = unwrap(parent.left);
+      const decl = ts.isIdentifier(target) ? localVariable(target, ctx.fn) : null;
+      roles.push(...(decl ? through(decl) : ['shown']));
+    } else if (!carriesValue(parent, node)) break;
+    else if (ts.isPropertyAssignment(parent) || ts.isShorthandPropertyAssignment(parent))
+      outer = propertyKey(parent);
+    else if (ts.isArrayLiteralExpression(parent)) outer = '';
+    else if (ts.isPropertyAccessExpression(parent)) partial = true;
+    node = parent;
+  }
   const parent = node.parent;
-  if (parent === ctx.fn) return ctx.fn.body === node ? returned() : ['shown'];
+  if (parent === ctx.fn) return [...roles, ...(ctx.fn.body === node ? returned() : ['shown'])];
   if (ts.isReturnStatement(parent))
-    return enclosingFunction(parent) === ctx.fn ? returned() : ['shown'];
+    return [...roles, ...(enclosingFunction(parent) === ctx.fn ? returned() : ['shown'])];
   if (ts.isVariableDeclaration(parent)) {
-    const local = parent.initializer === node && ts.isIdentifier(parent.name);
-    return local && resolveBinding(parent.name, ctx.fn) === parent ? through(parent) : ['shown'];
+    const local =
+      parent.initializer === node &&
+      ts.isIdentifier(parent.name) &&
+      resolveBinding(parent.name, ctx.fn) === parent;
+    return [...roles, ...(local ? through(parent) : ['shown'])];
   }
   if (ts.isBinaryExpression(parent)) {
     const op = parent.operatorToken.kind;
-    if (COMPARISONS.has(op)) return [];
-    if (op === ts.SyntaxKind.CommaToken) return parent.left === node ? [] : ['shown'];
-    if (!ASSIGNMENTS.has(op)) return ['shown'];
-    if (parent.left === node) return [];
-    const target = unwrap(parent.left);
-    const decl = ts.isIdentifier(target) ? localVariable(target, ctx.fn) : null;
-    return decl ? through(decl) : ['shown'];
+    const neutral =
+      COMPARISONS.has(op) ||
+      (op === ts.SyntaxKind.CommaToken && parent.left === node) ||
+      (ASSIGNMENTS.has(op) && parent.left === node);
+    return neutral ? roles : [...roles, 'shown'];
   }
-  if (ts.isConditionalExpression(parent)) return parent.condition === node ? [] : ['shown'];
   const tested =
+    (ts.isConditionalExpression(parent) && parent.condition === node) ||
     ts.isIfStatement(parent) ||
     ts.isWhileStatement(parent) ||
     ts.isSwitchStatement(parent) ||
     ts.isExpressionStatement(parent) ||
     ts.isTypeOfExpression(parent) ||
     (ts.isPrefixUnaryExpression(parent) && parent.operator === ts.SyntaxKind.ExclamationToken);
-  return tested ? [] : ['shown'];
+  return tested ? roles : [...roles, 'shown'];
 }
 
 /**
@@ -583,13 +606,6 @@ function bindingRoles(decl, ctx, visiting = new Set()) {
   return roles;
 }
 
-const ASSIGNMENTS = new Set([
-  ts.SyntaxKind.EqualsToken,
-  ts.SyntaxKind.BarBarEqualsToken,
-  ts.SyntaxKind.AmpersandAmpersandEqualsToken,
-  ts.SyntaxKind.QuestionQuestionEqualsToken,
-]);
-
 /**
  * Yerel değişkenin aldığı değerler: ilk değer ve sonraki atamalar. Ad, yazıldığı yerin kapsamına
  * göre çözülür. Değişken ekranda görünebiliyorsa boş liste döner ve değişken taranır.
@@ -605,12 +621,7 @@ function localValues(id, ctx, asProps) {
   const values = decl.initializer ? [decl.initializer] : [];
   for (const use of bindingUses(decl, id.text, ctx.fn)) {
     const parent = use.parent;
-    if (
-      ts.isBinaryExpression(parent) &&
-      parent.left === use &&
-      ASSIGNMENTS.has(parent.operatorToken.kind)
-    )
-      values.push(parent.right);
+    if (isAssignment(parent) && parent.left === use) values.push(parent.right);
   }
   return values;
 }
@@ -717,10 +728,21 @@ export function findEmbeddedText(source, file) {
       for (const value of returnedValues(callback.fn).flatMap(formValues))
         for (const data of dataNodes(value, ctx, props)) dataValues.add(data);
     }
+    const inDataValue = inData;
     if (ts.isFunctionLike(node) || isCall(node)) inData = false;
     else if (dataValues.has(node)) inData = true;
+    // Form verisinin içindeki işlev de veri döndürür. Örnek: `({ title() { return 'x'; } })`.
+    // İşlevin gövdesi yine taranır. Örnek: `notify({ title: 'Ad' })` yakalanır.
+    if (inDataValue && ts.isFunctionLike(node) && node.body) {
+      const ctx = { fn: node, props: false };
+      for (const value of returnedValues(node).flatMap(formValues))
+        for (const data of dataNodes(value, ctx, false)) dataValues.add(data);
+    }
     const next = (child) => visit(child, inData);
-    if (inData && (ts.isPropertyAssignment(node) || ts.isMethodDeclaration(node))) {
+    if (
+      (inData && ts.isPropertyAssignment(node)) ||
+      (inDataValue && ts.isMethodDeclaration(node))
+    ) {
       ts.forEachChild(node, next);
       return;
     }
