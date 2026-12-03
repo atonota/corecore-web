@@ -609,6 +609,35 @@ test('geciken alan ekleme kaydı menü sırası kutusundaki odağı almaz', asyn
   await expect(order).toBeFocused();
 });
 
+test('ilk alan kaydının yanıtı ikinci kaydın bildirimini erken göstermez', async ({ page }) => {
+  await slowWrites(page);
+  await openDoctype(page);
+  const done = page.getByRole('status').filter({ hasText: 'Alan eklendi.' });
+  const isAdd = (item: { url(): string; request(): { method(): string } }) =>
+    item.url().endsWith('/api/resource/Custom%20Field') && item.request().method() === 'POST';
+  const addField = async (label: string) => {
+    await page.getByRole('button', { name: 'Alan ekle' }).click();
+    const form = page.getByRole('region', { name: 'Yeni alan' });
+    await form.getByLabel(/^Etiket/).fill(label);
+    await form.getByRole('button', { name: 'Alanı ekle' }).click();
+    // Kayıt sürerken yönetici formu kapatır. Sahte sunucu bu kaydı 6 saniye bekletir.
+    await form.getByRole('button', { name: 'Formu kapat' }).click();
+    await expect(form).toHaveCount(0);
+  };
+  const first = page.waitForResponse(isAdd);
+  await addField('Müşteri numarası');
+  await addField('Sipariş numarası');
+  await first;
+  const second = page.waitForResponse(isAdd);
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
+  // İkinci kayıt hâlâ sürüyor. Bildirim ikinci kaydın yanıtını bekler.
+  await expect(done).toHaveCount(0);
+  await second;
+  await expect(done).toBeVisible();
+});
+
 test('geciken menü kaydı ad formundaki odağı almaz', async ({ page }) => {
   await slowWrites(page);
   await openDoctype(page);
