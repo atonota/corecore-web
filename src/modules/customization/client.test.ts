@@ -136,6 +136,37 @@ describe('alan özellikleri sunucu uçlarından geçer (kabul ölçütü 1)', ()
       { fieldname: 'aciklama', property: 'label', value: 'Not', locked: false },
     ]);
   });
+  it.each([
+    [
+      'alanın gizleme kilidi',
+      { fields: [{ fieldname: 'custom_numara', system: false }], properties: [] },
+    ],
+    [
+      'alanın sistem bilgisi',
+      { fields: [{ fieldname: 'custom_numara', hidden_locked: false }], properties: [] },
+    ],
+    [
+      'ad kaydının kilidi',
+      {
+        fields: [],
+        properties: [{ fieldname: 'custom_numara', property: 'label', value: 'Numara' }],
+      },
+    ],
+  ])('%s eksikse yanıt geçersiz sayılır', async (_name, body) => {
+    // Eksik kilit kilitsiz sayılmaz (ProPR bulgusu, PR 33).
+    const { api } = fakeApi(() => ({ doctype: 'Örnek Kayıt', ...body }));
+    await expect(
+      createCustomizationClient(api).listFieldProperties('Örnek Kayıt', {}),
+    ).rejects.toBeTruthy();
+  });
+
+  it('menü sayfasının kilidi eksikse yanıt geçersiz sayılır', async () => {
+    const { api } = fakeApi(() => ({
+      workspaces: [{ name: 'HR', title: 'İnsan kaynakları', hidden: 0, sequence_id: 2 }],
+    }));
+    await expect(createCustomizationClient(api).listWorkspaces({})).rejects.toBeTruthy();
+  });
+
   it('kilit bilgisi eksik yanıt geçersiz sayılır', async () => {
     // `properties` eksikse istemci kilitli alanı düzenlenebilir sanabilir (ProPR bulgusu, PR 33).
     const { api } = fakeApi(() => ({ doctype: 'Örnek Kayıt', fields: [] }));
