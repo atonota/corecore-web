@@ -356,20 +356,26 @@ function allowComments(sf) {
 /**
  * Düğüm form verisi döndüren bir geri çağrıysa `{ fn, name }` döner, değilse `null` döner.
  * JSX özniteliği, nesne alanı ve nesne yöntemi sayılır. Dış parantez açılır.
+ * Geri çağrı adıyla da verilebilir. Örnek: `normalize={norm}`. Bkz. `referencedCallback`.
  */
 function dataCallback(node, sf) {
+  const resolve = (value, name) => {
+    if (isFunction(value)) return { fn: unwrap(value), name };
+    const fn = referencedCallback(value, name === 'getValueProps');
+    return fn ? { fn, name } : null;
+  };
   if (ts.isJsxAttribute(node)) {
     const init = node.initializer;
     const value = init && ts.isJsxExpression(init) ? init.expression : init;
     const name = node.name.getText(sf);
-    return DATA_CALLBACK.test(name) && isFunction(value) ? { fn: unwrap(value), name } : null;
+    return DATA_CALLBACK.test(name) ? resolve(value, name) : null;
   }
   if (!ts.isPropertyAssignment(node) && !ts.isMethodDeclaration(node)) return null;
   const name = staticName(node.name);
   if (name === null || !DATA_CALLBACK.test(name)) return null;
   if (ts.isMethodDeclaration(node))
     return ts.isObjectLiteralExpression(node.parent) ? { fn: node, name } : null;
-  return isFunction(node.initializer) ? { fn: unwrap(node.initializer), name } : null;
+  return resolve(node.initializer, name);
 }
 
 /** Bildirimin tanıttığı adlar. Açılan alanlar da gezilir: `const { a, b: [c] } = x`. */
@@ -457,7 +463,11 @@ function isReference(id) {
     ts.isPropertyAssignment(parent) ||
     ts.isMethodDeclaration(parent) ||
     ts.isVariableDeclaration(parent) ||
-    ts.isParameter(parent)
+    ts.isParameter(parent) ||
+    ts.isFunctionDeclaration(parent) ||
+    ts.isFunctionExpression(parent) ||
+    ts.isClassDeclaration(parent) ||
+    ts.isClassExpression(parent)
   )
     return parent.name !== id;
   return true;
@@ -611,12 +621,25 @@ function useRoles(use, ctx, visiting) {
  * Örnek: `const alias = res; notify(alias);` içinde `res` için `shown` rolü döner.
  */
 function bindingRoles(decl, ctx, visiting = new Set()) {
+  ctx.roles ??= new Map();
+  const known = ctx.roles.get(decl);
+  if (known) return known;
   const roles = new Set();
-  if (visiting.has(decl)) return roles;
+  if (visiting.has(decl)) {
+    // Döngü: `let a = b; b = a;`. Bu sonuç eksiktir ve saklanmaz.
+    ctx.cut = true;
+    return roles;
+  }
+  const cutBefore = ctx.cut;
+  ctx.cut = false;
   visiting.add(decl);
   for (const use of bindingUses(decl, decl.name.text, ctx.fn))
     for (const role of useRoles(use, ctx, visiting)) roles.add(role);
   visiting.delete(decl);
+  // Tamamlanan sonuç geri çağrı boyunca saklanır. Böylece aynı değişken yeniden hesaplanmaz.
+  const complete = !ctx.cut || visiting.size === 0;
+  if (complete) ctx.roles.set(decl, roles);
+  ctx.cut = cutBefore || !complete;
   return roles;
 }
 
@@ -728,6 +751,63 @@ function dataNodes(expr, ctx, valueOnly, seen = new Set()) {
 }
 
 /**
+ * Kullanımın durduğu form verisi yuvasının adı. Örnek: `normalize={norm}` ve `{ normalize: norm }`
+ * için "normalize" döner. Kullanım başka bir yerdeyse `null` döner.
+ */
+function callbackSlot(use) {
+  let node = use;
+  while (unwrap(node.parent) !== node.parent) node = node.parent;
+  const parent = node.parent;
+  if (ts.isPropertyAssignment(parent)) {
+    const name = parent.initializer === node ? staticName(parent.name) : null;
+    return name !== null && DATA_CALLBACK.test(name) ? name : null;
+  }
+  const attribute = ts.isJsxExpression(parent) ? parent.parent : null;
+  if (!attribute || !ts.isJsxAttribute(attribute) || attribute.initializer !== parent) return null;
+  const name = attribute.name.getText();
+  return DATA_CALLBACK.test(name) ? name : null;
+}
+
+/** Bildirim dışa aktarılıyor mu? Örnek: `export const norm = ...`, `export function norm() {}`. */
+function isExported(decl) {
+  const owner = ts.isVariableDeclaration(decl) ? decl.parent.parent : decl;
+  return Boolean(
+    ts.canHaveModifiers(owner) &&
+    ts.getModifiers(owner)?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword),
+  );
+}
+
+/**
+ * Adıyla verilen form verisi işlevi. Örnek: `const norm = v => ({ ... }); <Form.Item normalize={norm} />`.
+ * İşlev aynı dosyada `const` ya da `function` ile tanımlanmış olmalıdır. İşlevin bütün kullanımları
+ * aynı türden form verisi yuvası olmalıdır. İşlev başka yerde de kullanılıyorsa, çağrılıyorsa ya da
+ * dışa aktarılıyorsa `null` döner. Böyle işlevin dönüşü ekranda görünebilir ve taranır.
+ * `props` doğruysa yuva `getValueProps` yuvasıdır.
+ */
+function referencedCallback(value, props) {
+  const id = unwrap(value);
+  if (!id || !ts.isIdentifier(id)) return null;
+  const root = id.getSourceFile();
+  const decl = resolveBinding(id, root);
+  if (!decl || isExported(decl)) return null;
+  let fn = null;
+  if (ts.isFunctionDeclaration(decl) && decl.body) fn = decl;
+  else if (
+    ts.isVariableDeclaration(decl) &&
+    ts.isIdentifier(decl.name) &&
+    decl.parent.flags & ts.NodeFlags.Const &&
+    isFunction(decl.initializer)
+  )
+    fn = unwrap(decl.initializer);
+  if (!fn) return null;
+  const sameSlot = (use) => {
+    const slot = callbackSlot(use);
+    return slot !== null && (slot === 'getValueProps') === props;
+  };
+  return bindingUses(decl, id.text, root).every(sameSlot) ? fn : null;
+}
+
+/**
  * Düğüm veri bağlamını alt düğümlerine taşır mı? Yalnız değeri olduğu gibi taşıyan düğümler taşır:
  * nesne, dizi, alan, yayma, parantez, koşul ve mantık işleci. Öteki her düğümde bağlam biter ve
  * içerik taranır. Örnek: `{ value: (last = { title: 'Ad' }) }` ve `{ node: <Select options={...} /> }`.
@@ -777,7 +857,7 @@ export function findEmbeddedText(source, file) {
    * Örnek: `normalize={v => (notify({ title: 'Ad' }), v)}` içinde "Ad" yakalanır.
    */
   const dataValues = new Set();
-  const visit = (node, inData = false) => {
+  const collect = (node) => {
     const callback = dataCallback(node, sf);
     if (callback) {
       const props = callback.name === 'getValueProps';
@@ -785,6 +865,11 @@ export function findEmbeddedText(source, file) {
       for (const value of returnedValues(callback.fn).flatMap(formValues))
         for (const data of dataNodes(value, ctx, props)) dataValues.add(data);
     }
+    ts.forEachChild(node, collect);
+  };
+  // Veri değerleri taramadan önce toplanır. Adıyla verilen işlev dosyada daha önce yazılmış olabilir.
+  collect(sf);
+  const visit = (node, inData = false) => {
     const inDataValue = inData;
     if (ts.isFunctionLike(node) || isCall(node)) inData = false;
     else if (dataValues.has(node)) inData = true;
