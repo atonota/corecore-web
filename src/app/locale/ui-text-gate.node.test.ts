@@ -890,6 +890,45 @@ describe('gömülü metin kapısı', () => {
     ]);
   });
 
+  it('takma adla çağrıya verilen yerel değişkeni veri saymaz', () => {
+    const hits = findEmbeddedText(
+      [
+        "const a = <Form.Item normalize={v => { const res = { title: 'Uyarı' }; const alias = res; notify(alias); return res; }} />;",
+        "const b = <Form.Item normalize={v => { const res = { title: 'Sarmal' }; const box = { res }; notify(box); return res; }} />;",
+        "const c = <Form.Item normalize={v => { const res = { title: 'Atama' }; let other; other = res; notify(other); return res; }} />;",
+        "const d = <Form.Item normalize={v => { const res = { title: 'Açılan' }; const { title } = res; notify(title); return res; }} />;",
+        "const e = <Form.Item normalize={v => { const res = { title: 'Kapanış' }; const get = () => res; notify(get()); return res; }} />;",
+        "const f = <Form.Item normalize={v => { const first = { label: 'internal' }; const second = first; return second; }} />;",
+        "const g = <Form.Item normalize={v => { const res = { label: 'internal' }; if (res.label) return res; return v; }} />;",
+      ].join('\n'),
+      'src/x/A.tsx',
+    );
+    expect(hits.map((h: { line: number; text: string }) => [h.line, h.text])).toEqual([
+      [1, 'Uyarı'],
+      [2, 'Sarmal'],
+      [3, 'Atama'],
+      [4, 'Açılan'],
+      [5, 'Kapanış'],
+    ]);
+  });
+
+  it('getValueProps dönüşünde yayılan nesnenin value alanını veri sayar', () => {
+    const hits = findEmbeddedText(
+      [
+        "const a = <Form.Item getValueProps={v => { const props = { value: { label: 'internal' } }; return { ...props }; }} />;",
+        "const b = <Form.Item getValueProps={v => { const props = { value: { label: 'internal' }, placeholder: 'Ad girin' }; return { ...props, title: 'Başlık' }; }} />;",
+        "const c = <Form.Item getValueProps={v => ({ ...{ value: { label: 'internal' } } })} />;",
+        "const d = <Form.Item getValueProps={v => { const base = { value: { label: 'internal' } }; const props = { ...base, placeholder: 'Soyad girin' }; return props; }} />;",
+      ].join('\n'),
+      'src/x/A.tsx',
+    );
+    expect(hits.map((h: { line: number; text: string }) => [h.line, h.text])).toEqual([
+      [2, 'Ad girin'],
+      [2, 'Başlık'],
+      [4, 'Soyad girin'],
+    ]);
+  });
+
   it('olay geri çağrısının içindeki ekran metnini yine yakalar', () => {
     const hits = findEmbeddedText(
       "export const B = () => <Button onClick={() => notify({ title: 'Kaydedildi' })} />;",
