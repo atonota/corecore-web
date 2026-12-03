@@ -284,8 +284,10 @@ function DoctypeFields({
   };
   const saved = (text: keyof CustomizationCopy, owner: Panel | undefined) => {
     if (!active.current) return;
-    setNotice({ kind: 'done', text });
-    if (owner !== undefined && openPanel.current === owner) close();
+    // Başka bir form açıldıysa eski formun yanıtı bildirim yazmaz.
+    const current = openPanel.current;
+    if (current === undefined || current === owner) setNotice({ kind: 'done', text });
+    if (owner !== undefined && current === owner) close();
     changed();
   };
   async function toggle(row: FieldRow) {
@@ -351,7 +353,8 @@ function DoctypeFields({
                   focusAfterLoad(`rename:${panel.field.fieldname}`);
                 saved('renamed', panel);
               } catch (error) {
-                report(writeFailure(error));
+                if (openPanel.current === undefined || openPanel.current === panel)
+                  report(writeFailure(error));
               }
             }}
           />
