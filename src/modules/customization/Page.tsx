@@ -124,7 +124,7 @@ function FieldList({
   rows,
   busy,
   formOpen,
-  renaming,
+  pending,
   onRename,
   onToggle,
 }: {
@@ -132,8 +132,8 @@ function FieldList({
   busy: string | undefined;
   /** Bir form açıkken ad formu açılmaz. Açık formdaki taslak kaybolmaz. */
   formOpen: boolean;
-  /** Adı kaydedilen alanlar. Yanıt gelene kadar bu alanlar yeniden adlandırılmaz. */
-  renaming: ReadonlySet<string>;
+  /** Kaydı süren alanlar. Yanıt gelene kadar bu alanlar değiştirilmez. */
+  pending: (fieldname: string) => boolean;
   onRename: (row: FieldRow) => void;
   onToggle: (row: FieldRow) => void;
 }) {
@@ -160,7 +160,7 @@ function FieldList({
                 <Button
                   data-return-focus={`rename:${row.fieldname}`}
                   onClick={() => onRename(row)}
-                  disabled={busy !== undefined || formOpen || renaming.has(row.fieldname)}
+                  disabled={busy !== undefined || formOpen || pending(row.fieldname)}
                 >
                   {c.rename}
                 </Button>
@@ -170,7 +170,9 @@ function FieldList({
                   data-return-focus={`toggle:${row.fieldname}`}
                   onClick={() => onToggle(row)}
                   loading={busy === row.fieldname}
-                  disabled={busy !== undefined && busy !== row.fieldname}
+                  disabled={
+                    busy !== row.fieldname && (busy !== undefined || pending(row.fieldname))
+                  }
                 >
                   {row.hidden ? c.show : c.hide}
                 </Button>
@@ -246,10 +248,15 @@ function DoctypeFields({
   doctype,
   revision,
   beginNotice,
+  pendingFields,
+  markField,
   changed,
 }: {
   client: CustomizationClient;
   doctype: string;
+  /** Kaydı süren alanlar. Kilit sayfadadır. Tür değişip geri dönülse de kilit kalır. */
+  pendingFields: ReadonlySet<string>;
+  markField: (key: string, on: boolean) => void;
   revision: number;
   beginNotice: () => Notify;
   changed: () => void;
@@ -293,7 +300,7 @@ function DoctypeFields({
     setPanelState(next);
   };
   const [busy, setBusy] = useState<string>();
-  const [renaming, setRenaming] = useState<ReadonlySet<string>>(new Set());
+  const fieldKey = (fieldname: string) => `${doctype}\u001f${fieldname}`;
   const focus = useReturnFocus();
   // Alan ekleme bildiriminin sırası kayıt başlarken alınır. Örneğin sonra başlayan menü kaydı önce gelir.
   const addNotice = useRef<Notify | undefined>(undefined);
@@ -329,6 +336,7 @@ function DoctypeFields({
   async function toggle(row: FieldRow) {
     const notify = beginNotice();
     setBusy(row.fieldname);
+    markField(fieldKey(row.fieldname), true);
     try {
       await client.setFieldProperty(
         { doctype, fieldname: row.fieldname, property: 'hidden', value: !row.hidden },
@@ -346,6 +354,7 @@ function DoctypeFields({
     } catch (error) {
       report(notify, writeFailure(error));
     } finally {
+      markField(fieldKey(row.fieldname), false);
       if (active.current) setBusy(undefined);
     }
   }
@@ -387,7 +396,7 @@ function DoctypeFields({
             save={async (label) => {
               const notify = beginNotice();
               const fieldname = panel.field.fieldname;
-              setRenaming((current) => new Set(current).add(fieldname));
+              markField(fieldKey(fieldname), true);
               try {
                 await client.setFieldProperty(
                   { doctype, fieldname: panel.field.fieldname, property: 'label', value: label },
@@ -400,12 +409,7 @@ function DoctypeFields({
                 if (openPanel.current === undefined || openPanel.current === panel)
                   report(notify, writeFailure(error));
               } finally {
-                if (active.current)
-                  setRenaming((current) => {
-                    const next = new Set(current);
-                    next.delete(fieldname);
-                    return next;
-                  });
+                markField(fieldKey(fieldname), false);
               }
             }}
           />
@@ -417,7 +421,7 @@ function DoctypeFields({
             rows={rows}
             busy={busy}
             formOpen={panel !== undefined}
-            renaming={renaming}
+            pending={(fieldname) => pendingFields.has(fieldKey(fieldname))}
             onRename={(field) => {
               focus.remember();
               setPanel({ kind: 'rename', field });
@@ -655,6 +659,16 @@ export default function CustomizationPage() {
   const [doctype, setDoctype] = useState<string>();
   const [revision, setRevision] = useState(0);
   const [notice, setNotice] = useState<Notice>();
+  // Kaydı süren alanlar. Anahtar tür ve alan adından oluşur.
+  const [pendingFields, setPendingFields] = useState<ReadonlySet<string>>(new Set());
+  const markField = useCallback((key: string, on: boolean) => {
+    setPendingFields((current) => {
+      const next = new Set(current);
+      if (on) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  }, []);
   // Her işlem yeni bir sıra alır. Yalnız en son başlayan işlem bildirim yazar.
   // Örneğin eski bir isteğin geç hatası son kaydın bildiriminin yerine geçmez.
   const latestNotice = useRef(0);
@@ -708,6 +722,8 @@ export default function CustomizationPage() {
                 doctype={doctype}
                 revision={revision}
                 beginNotice={beginNotice}
+                pendingFields={pendingFields}
+                markField={markField}
                 changed={() => setRevision((value) => value + 1)}
               />
             ) : (
