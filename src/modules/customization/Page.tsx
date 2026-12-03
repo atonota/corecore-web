@@ -49,16 +49,20 @@ function useCustomizationClient() {
   return useRead<CustomizationClient>(load ? read : null, 'customization-client');
 }
 
-/** Odağı açan düğmeye geri verir. Düğme artık yoksa odak yerinde kalır. */
+/**
+ * Odağı açan düğmeye geri verir.
+ * Düğme sayfadan kalktıysa odak yedek düğmeye gider. Örneğin "Alan ekle" düğmesi yeniden çizilir.
+ */
 function useReturnFocus() {
   const opener = useRef<HTMLElement | null>(null);
   const remember = () => {
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   };
-  const restore = () => {
+  const restore = (fallback?: { current: HTMLElement | null }) => {
     const target = opener.current;
     requestAnimationFrame(() => {
       if (target?.isConnected) target.focus();
+      else if (fallback?.current?.isConnected) fallback.current.focus();
     });
   };
   return { remember, restore };
@@ -248,9 +252,10 @@ function DoctypeFields({
     [base, doctype],
   );
 
+  const addButton = useRef<HTMLButtonElement>(null);
   const close = () => {
     setPanel(undefined);
-    focus.restore();
+    focus.restore(addButton);
   };
   const saved = (text: keyof CustomizationCopy, owner: Panel | undefined) => {
     if (!active.current) return;
@@ -280,6 +285,7 @@ function DoctypeFields({
       {!panel && (
         <div className="module-actions">
           <Button
+            ref={addButton}
             type="primary"
             onClick={() => {
               focus.remember();
