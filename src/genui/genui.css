@@ -164,7 +164,8 @@
  * This rule is stronger. A word in a cell is never split in the middle (AJA-1782).
  */
 .genui-table-scroll .ant-table .ant-table-cell,
-.genui-table-scroll .ant-table .ant-table-measure-cell {
+.genui-table-scroll .ant-table .ant-table-measure-cell,
+.genui-table-scroll .ant-table .ant-table-measure-row > td {
   word-break: normal;
   overflow-wrap: normal;
 }

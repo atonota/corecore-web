@@ -324,6 +324,21 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
             // treats Space and Enter as "open the list" and cancels them: spaces and Shift+Enter
             // line breaks would never reach the text. Keep both keys inside the message box.
             if (!open && (event.key === ' ' || event.key === 'Enter')) event.stopPropagation();
+            // X 2 Sender enables its own Enter send one effect after the text changes. A fast Enter
+            // (for example right after a paste) could be dropped, so the studio sends it here.
+            // During IME candidate selection (isComposing or key code 229) Sender keeps its own rule.
+            const composing = event.nativeEvent.isComposing || event.keyCode === 229;
+            const plainEnter =
+              event.key === 'Enter' &&
+              !event.shiftKey &&
+              !event.ctrlKey &&
+              !event.altKey &&
+              !event.metaKey;
+            if (!open && plainEnter && !composing) {
+              event.preventDefault();
+              submit((event.target as HTMLTextAreaElement).value);
+              return false;
+            }
             return onKeyDown(event);
           }}
           onSubmit={submit}

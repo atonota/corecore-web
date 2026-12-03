@@ -210,7 +210,7 @@ export const popupRadiusSelectors = {
 
 /**
  * The item and sliding indicator of the large Segmented control.
- * antd 5.29.3 draws the default container with `borderRadius`, the large one with `borderRadiusLG`.
+ * antd 6.7.2 (as 5.29.3) draws the default container with `borderRadius`, the large one with `borderRadiusLG`.
  * antd still draws the large item and indicator with `borderRadius`. That token is 7 px for the container.
  * One token cannot hold two values. So the large item takes its corner from a separate rule: 5 px.
  * The antd rule has three classes. This selector beats it with four.
@@ -222,7 +222,7 @@ export const segmentedLargeInnerSelectors = ['item', 'thumb'].map(
 
 /**
  * The container of the small Segmented control.
- * antd 5.29.3 draws the small container with `borderRadiusSM`.
+ * antd 6.7.2 (as 5.29.3) draws the small container with `borderRadiusSM`.
  * The medium item reads the same token: 5 px.
  * One token cannot hold two values. So the small container takes its corner from a separate rule: 7 px.
  * The antd rule has two classes. This selector beats it with three.

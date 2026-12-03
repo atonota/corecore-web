@@ -12,7 +12,8 @@ for (const theme of ['light', 'dark']) {
     await expect(checkbox).not.toBeChecked();
     await expect(checkbox).not.toHaveAttribute('aria-invalid');
     const restingBorder = await checkbox.evaluate((input) => {
-      const inner = input.nextElementSibling;
+      // antd 6 draws the box on the `.ant-checkbox` parent; antd 5 used a sibling `.ant-checkbox-inner`.
+      const inner = input.closest('.ant-checkbox');
       if (!inner) throw new Error('Missing checkbox surface');
       return getComputedStyle(inner).borderColor;
     });
@@ -26,7 +27,8 @@ for (const theme of ['light', 'dark']) {
 
     const focus = await checkbox.evaluate(async (input) => {
       const wrapper = input.closest('.ant-checkbox-wrapper');
-      const inner = input.nextElementSibling;
+      // antd 6 draws the box on the `.ant-checkbox` parent; antd 5 used a sibling `.ant-checkbox-inner`.
+      const inner = input.closest('.ant-checkbox');
       const parent = input.parentElement;
       const error = input.closest('.rv-field')?.querySelector('.rv-field-error');
       if (!wrapper || !inner || !parent || !error) {

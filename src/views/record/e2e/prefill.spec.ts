@@ -77,7 +77,10 @@ test('a null leave type stays empty until the user selects it', async ({ page },
   await expect(page.getByLabel('Kalan yıllık izin')).toHaveValue('');
   const type = page.getByRole('combobox', { name: /İzin türü/ });
   await expect(type).toHaveValue('');
-  await expect(page.locator('[data-fieldname="leave_type"] .ant-select-content')).toHaveCount(0);
+  // antd 6 always renders .ant-select-content; a chosen value adds -has-value.
+  await expect(
+    page.locator('[data-fieldname="leave_type"] .ant-select-content-has-value'),
+  ).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath('empty-leave-type.png'), fullPage: true });
   await page.locator('[data-fieldname="leave_type"] .ant-select').click();
   await expect(page.locator('.ant-select-dropdown')).toBeVisible();

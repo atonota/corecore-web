@@ -443,7 +443,8 @@ test.describe('koyu birincil düğme kontrastı', () => {
     const btn = page.getByTestId('btn-modal-primary');
     await expect(btn).toBeVisible();
     const modalBg = await dialog
-      .locator('.ant-modal-content')
+      // antd 6 renamed the modal surface to `.ant-modal-container`.
+      .locator('.ant-modal-container')
       .evaluate((el) => getComputedStyle(el).backgroundColor);
     const pageBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     expect(modalBg, 'pencere zemini sayfa zemininden farklı').not.toBe(pageBg);

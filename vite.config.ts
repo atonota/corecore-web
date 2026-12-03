@@ -105,7 +105,16 @@ export default defineConfig(({ mode }) => {
               // onları da sayar); tablo kodu giriş parçasına girerdi. Üretim paketini
               // src/app/build-output.node.test.ts denetler.
               ...(mode === 'e2e'
-                ? []
+                ? [
+                    // Ant Design X 2 shares the cssinjs modules with the X provider chunk.
+                    // Without this group the e2e build placed them in that chunk, the chunks imported each
+                    // other in a cycle and the page crashed on load ("P is not a constructor"). The style
+                    // packages never import antd or X, so this chunk forms no cycle. No `$initial` tag here.
+                    {
+                      name: 'antd-style',
+                      test: /node_modules\/@ant-design\/(cssinjs|cssinjs-utils|colors|fast-color)\//,
+                    },
+                  ]
                 : [
                     // The group is two chunks, split at the package boundary. Why: one chunk is over the
                     // single-chunk limit (scripts/size-budget.json, singleJsGzipBytes). `antd` imports the

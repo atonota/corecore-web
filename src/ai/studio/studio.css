@@ -78,7 +78,8 @@
 }
 
 /* The source tag must be readable. The warning colour stays on the background; text uses the main text colour. */
-.ai-scope .ant-tag.ant-tag-warning {
+/* antd 6 colours preset tags with `.ant-tag.ant-tag-warning:not(.ant-tag-disabled).ant-tag-filled`. This rule is stronger. */
+.ai-scope .ant-tag.ant-tag.ant-tag-warning.ant-tag-warning:not(.ant-tag-disabled) {
   color: var(--ai-text);
 }
 
@@ -98,10 +99,23 @@
 
 .ai-log .ant-bubble-list-scroll-content {
   gap: var(--ai-gap-lg);
+  /* X 2 adds side padding here. `.ai-log` already has its own padding, as with X 1. */
+  padding-inline: 0;
 }
 
 .ai-log .ant-bubble-body {
   min-width: 0;
+}
+
+/* Ant Design X 2 keeps a gap after a start bubble and sizes its body to the content.
+   An answer uses the full chat width, as in X 1. */
+.ai-log .ant-bubble-list .ant-bubble.ant-bubble-start.ant-bubble-start {
+  padding-inline-end: 0;
+}
+
+.ai-log .ant-bubble-start .ant-bubble-body {
+  flex: 1 1 auto;
+  width: 100%;
 }
 
 .ai-log .ant-bubble-start .ant-bubble-content {
@@ -447,10 +461,6 @@
 .ai-sender .ant-sender:focus-within {
   border-color: var(--ai-border);
   background: var(--ai-bg-e);
-}
-
-.ai-sender .ant-sender:focus-within::after {
-  border-width: 1px;
 }
 
 /*

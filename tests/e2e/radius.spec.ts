@@ -47,9 +47,8 @@ test('kontrol her boyutta 5 px kalır, bitişik Select kutusu da 5 px alır', as
     }
   }
   await expect(
-    page
-      .locator('.ant-checkbox', { has: page.getByRole('checkbox', { name: 'Seç' }) })
-      .locator('.ant-checkbox'),
+    // antd 6 kutuyu girişi saran `.ant-checkbox` öğesinde çizer.
+    page.locator('.ant-checkbox', { has: page.getByRole('checkbox', { name: 'Seç' }) }),
     // antd onay kutusunu `borderRadiusSM` ile çizer. Karar 45 bu değeri kontrol köşesi (5 px) yapar.
   ).toHaveCSS('border-radius', '5px');
 

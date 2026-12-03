@@ -285,6 +285,8 @@ function focusCss(): string {
     '/* A surrounding focus ring is not allowed. Browser and antd outlines are off. The indicator is below. */',
     ':focus { outline: none; }',
     ':focus-visible { outline: none; }',
+    '/* antd 6 adds a global `a:focus-visible` outline. This selector is stronger. The forced-colors rule below still wins. */',
+    ':root a:focus-visible { outline: none; }',
     '/* The antd button rule leaves 0 px solid. The style is turned off too (computed outline-style: none). */',
     '.ant-btn.ant-btn:not(:disabled):focus-visible, .ant-btn.ant-btn:focus-visible { outline: none; }',
     '/* Radio button: the input is invisible. antd draws focus as an outline on the visible label. It is turned off. */',

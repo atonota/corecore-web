@@ -120,14 +120,8 @@ export function CollectionSelect<Value extends string | number>(props: SelectPro
         </div>
       )}
       transitionName={reducedMotion ? '' : 'collection-dropdown'}
-      onMouseDown={(event) => {
-        // The expanded ring targets the root. Use the public ref and controlled state.
-        if (event.target === event.currentTarget && !selectProps.disabled) {
-          event.preventDefault();
-          select.current?.focus();
-          setOpen((value) => !value);
-        }
-      }}
+      // antd 6: the root itself opens the list and focuses the input on press, including the
+      // expanded ring on the root. A second toggle here would close the list again.
     />
   );
 }
