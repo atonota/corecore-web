@@ -245,16 +245,20 @@ test('geciken menü kaydı sonradan açılan başka menü formunu kapatmaz', asy
 test('geciken ad kaydı sonradan açılan alan formunu kapatmaz', async ({ page }) => {
   await slowWrites(page);
   await openDoctype(page);
-  await fieldRow(page, 'Açıklama').getByRole('button', { name: 'Yeniden adlandır' }).click();
-  const rename = page.getByRole('region', { name: 'Alanı yeniden adlandır' });
-  await rename.getByLabel(/^Yeni ad/).fill('Not');
-  await rename.getByRole('button', { name: 'Adı kaydet' }).click();
-  await rename.getByRole('button', { name: 'Formu kapat' }).click();
-  await page.getByRole('button', { name: 'Alan ekle' }).click();
   const add = page.getByRole('region', { name: 'Yeni alan' });
+  await afterResponse(page, '.customization.set_field_property', async () => {
+    await fieldRow(page, 'Açıklama').getByRole('button', { name: 'Yeniden adlandır' }).click();
+    const rename = page.getByRole('region', { name: 'Alanı yeniden adlandır' });
+    await rename.getByLabel(/^Yeni ad/).fill('Not');
+    await rename.getByRole('button', { name: 'Adı kaydet' }).click();
+    await rename.getByRole('button', { name: 'Formu kapat' }).click();
+    await page.getByRole('button', { name: 'Alan ekle' }).click();
+    await expect(add).toBeVisible();
+  });
   await expect(add).toBeVisible();
-  await expect(page.getByRole('status').filter({ hasText: 'Alanın adı değişti.' })).toBeVisible();
-  await expect(add).toBeVisible();
+  // Eski formun yanıtı açık formun yanında bildirim göstermez. Liste yine yenilenir.
+  await expect(page.getByRole('status').filter({ hasText: 'Alanın adı değişti.' })).toHaveCount(0);
+  await expect(fieldRow(page, 'Not')).toBeVisible();
 });
 
 /** Sahte sunucunun yanıtı geldikten sonra React'in çizimini bekler. */
