@@ -147,19 +147,31 @@ test('form fare ya da dokunmayla doldurulur ve gönderilir', async ({ page }) =>
   await expect(row.getByRole('cell', { name: 'Örnek Yıllık İzin', exact: true })).toBeVisible();
 });
 
-test('formda menü bağlantıları etkin sayfa olarak işaretlenmez', async ({ page }) => {
+test('formda menüdeki "Yeni izin talebi" öğesi seçili görünür', async ({ page }) => {
   await page.goto(FORM_PATH);
   await expect(heading(page)).toBeVisible();
   const nav = page.getByRole('navigation', { name: 'Ana gezinme' });
   test.skip(!(await nav.isVisible()), 'menü bu genişlikte kapalı');
-  // "Yeni izin talebi" is a task link. It opens the form and is never the current page (AJA-4347).
+  // Mock-up AJA-880: the open form's menu item is the current page (AJA-6599).
   const task = nav.getByRole('link', { name: 'Yeni izin talebi' });
   await expect(task).toHaveCount(1);
   await expect(task).toHaveAttribute('href', /\/hr\/new$/);
-  await expect(task).not.toHaveAttribute('aria-current', 'page');
+  await expect(task).toHaveAttribute('aria-current', 'page');
+  // Only one item is selected. The leave list is a different page.
   await expect(nav.getByRole('link', { name: 'İzin talepleri' })).not.toHaveAttribute(
     'aria-current',
     'page',
+  );
+  await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
+});
+
+test('"Açıklama" alanının altında tek not vardır', async ({ page }) => {
+  await page.goto(FORM_PATH);
+  await expect(heading(page)).toBeVisible();
+  const field = page.locator('.leave-field').filter({ has: page.getByLabel('Açıklama') });
+  await expect(field.locator('p')).toHaveCount(1);
+  await expect(field.locator('p')).toHaveText(
+    'Yöneticiniz bu metni okur. En çok 500 harf yazabilirsiniz.',
   );
 });
 

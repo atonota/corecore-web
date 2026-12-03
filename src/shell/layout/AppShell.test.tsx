@@ -646,8 +646,29 @@ describe('AppShell: home page draft (AJA-4347)', () => {
     renderDraft({ navigation: leaveNavigation });
     const link = await within(menu()).findByRole('link', { name: 'Yeni izin talebi' });
     expect(link).toHaveAttribute('href', routes.newLeave());
-    // The link starts a task. It is not the current page, even on the leave list.
+    // The link is not the current page on another page.
     expect(link).not.toHaveAttribute('aria-current');
+  });
+
+  it('marks "Yeni izin talebi" as the current page while the form is open (AJA-6599)', async () => {
+    renderDraft({ navigation: leaveNavigation }, routes.newLeave());
+    const link = await within(menu()).findByRole('link', { name: 'Yeni izin talebi' });
+    expect(link).toHaveAttribute('aria-current', 'page');
+    // Only one menu item is selected. The leave list is a different page.
+    expect(within(menu()).getByRole('link', { name: 'İzin talepleri' })).not.toHaveAttribute(
+      'aria-current',
+    );
+    expect(menu().querySelectorAll('[aria-current="page"]')).toHaveLength(1);
+  });
+
+  it('does not mark "Yeni izin talebi" on the leave list (AJA-6599)', async () => {
+    renderDraft({ navigation: leaveNavigation }, '/hr');
+    const link = await within(menu()).findByRole('link', { name: 'Yeni izin talebi' });
+    expect(link).not.toHaveAttribute('aria-current');
+    expect(within(menu()).getByRole('link', { name: 'İzin talepleri' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
   });
 
   it('has no command field at the top of the wide sidebar', () => {
