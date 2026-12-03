@@ -971,6 +971,41 @@ describe('gömülü metin kapısı', () => {
     ]);
   });
 
+  it('atama sonucuyla çağrıya verilen yerel değişkeni veri saymaz', () => {
+    const hits = findEmbeddedText(
+      [
+        "const a = <Form.Item normalize={v => { const res = { title: 'Kaydedildi' }; let tmp; notify(tmp = res); return res; }} />;",
+        "const b = <Form.Item normalize={v => { const res = { title: 'Zincir' }; let first, second; first = second = res; notify(first); return res; }} />;",
+        "const c = <Form.Item normalize={v => { const res = { label: 'internal' }; let tmp; return (tmp = res); }} />;",
+        "const d = <Form.Item normalize={v => { const res = { label: 'internal' }; let first, second; first = second = res; return first; }} />;",
+      ].join('\n'),
+      'src/x/A.tsx',
+    );
+    expect(hits.map((h: { line: number; text: string }) => [h.line, h.text])).toEqual([
+      [1, 'Kaydedildi'],
+      [2, 'Zincir'],
+    ]);
+  });
+
+  it('form verisindeki yöntemin ve işlevin dönüşünü metin saymaz', () => {
+    const hits = findEmbeddedText(
+      [
+        "const a = <Form.Item normalize={() => ({ title() { return 'internal'; } })} />;",
+        "const b = <Form.Item normalize={() => ({ title() { notify({ title: 'Göster' }); return { label: 'internal' }; } })} />;",
+        "const c = <Form.Item normalize={() => ({ label: () => ({ title: 'internal' }) })} />;",
+        "const d = [{ title() { return 'Sütun'; } }];",
+        "const e = <Form.Item getValueProps={v => ({ value: v, title() { return 'Başlık'; } })} />;",
+        "const f = <Form.Item getValueProps={v => ({ value: { label() { return 'internal'; } } })} />;",
+      ].join('\n'),
+      'src/x/A.tsx',
+    );
+    expect(hits.map((h: { line: number; text: string }) => [h.line, h.text])).toEqual([
+      [2, 'Göster'],
+      [4, 'Sütun'],
+      [5, 'Başlık'],
+    ]);
+  });
+
   it('olay geri çağrısının içindeki ekran metnini yine yakalar', () => {
     const hits = findEmbeddedText(
       "export const B = () => <Button onClick={() => notify({ title: 'Kaydedildi' })} />;",
