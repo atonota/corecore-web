@@ -231,9 +231,11 @@ export function customizationHandlers({ guard, message, apiError, listRows, read
     (readable().has('Custom Field') ? undefined : apiError(403, 'PermissionError'));
 
   return [
-    http.get('*/api/method/platform_core.api.meta.get_doctype', ({ request }) => {
+    http.get('*/api/method/platform_core.api.meta.get_doctype', async ({ request }) => {
       const doctype = new URL(request.url).searchParams.get('doctype') ?? '';
       const fixed = METAS[doctype];
+      // Yavaş kayıt senaryosunda yeni alan formunun tanımı geç gelir.
+      if (state.slowWrites && doctype === 'Custom Field') await delay(SLOW_WRITE_MS);
       const changed =
         doctype === TARGET && (state.customFields.size > 0 || state.properties.size > 0);
       if (!fixed && !changed) return undefined;

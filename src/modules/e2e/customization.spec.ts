@@ -596,6 +596,26 @@ test('formlar açılınca odak ilk alana geçer, kapanınca düğmeye döner', a
   await expect(page.getByRole('region', { name: 'Yeni alan' }).getByLabel(/^Etiket/)).toBeFocused();
 });
 
+test('form geç yüklenirken kullanıcının taşıdığı odak yerinde kalır', async ({ page }) => {
+  await slowWrites(page);
+  await openDoctype(page);
+  // Bu senaryoda yeni alan formunun tanımı geç gelir.
+  const meta = page.waitForResponse((item) => {
+    const url = new URL(item.url());
+    return (
+      url.pathname.endsWith('.get_doctype') && url.searchParams.get('doctype') === 'Custom Field'
+    );
+  });
+  await page.getByRole('button', { name: 'Alan ekle' }).focus();
+  await page.keyboard.press('Enter');
+  const form = page.getByRole('region', { name: 'Yeni alan' });
+  const close = form.getByRole('button', { name: 'Formu kapat' });
+  await close.focus();
+  await meta;
+  await expect(form.getByLabel(/^Etiket/)).toBeVisible();
+  await expect(close).toBeFocused();
+});
+
 test('yetkisi olmayan kullanıcı sayfayı açamaz (kabul ölçütü 5)', async ({ page }) => {
   await page.addInitScript(([key, value]) => sessionStorage.setItem(key, value), [
     MOCK_SCENARIO_KEY,
