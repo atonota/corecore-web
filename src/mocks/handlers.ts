@@ -8,7 +8,11 @@ import { resetSettingsState, settingsHandlers } from './settings';
 import { resetUserAdminState, userAdminHandlers } from './user-admin';
 import { GROUP_SUMMARY_PATH } from '@/api/group-summary';
 import { adminHandlers, resetAdminMockState } from './admin';
-import { customizationHandlers, resetCustomizationState } from './customization';
+import {
+  customizationHandlers,
+  customizationScenarioHandlers,
+  resetCustomizationState,
+} from './customization';
 import { dataTransferHandlers, resetDataTransferState } from './data-transfer';
 import type { components as CollectionComponents } from '@/api/generated/platform_core-collection';
 
@@ -775,6 +779,8 @@ function sampleModel(body: CompletionBody) {
 }
 
 export const handlers = [
+  // G-97 parça 2 yavaş kayıt senaryosu. Yalnız bu senaryoda tür listesini verir.
+  ...customizationScenarioHandlers({ guard, listRows, apiError }),
   // G-97 part 3 data transfer (`./data-transfer.ts`). Comes before the generic record endpoints.
   ...dataTransferHandlers(guard, message, apiError),
   // G-98 user management. Comes before the generic record endpoints.

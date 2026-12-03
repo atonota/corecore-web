@@ -248,6 +248,47 @@ test('geciken ad kaydı sonradan açılan alan formunu kapatmaz', async ({ page 
   await expect(add).toBeVisible();
 });
 
+/** Sahte sunucunun yanıtı geldikten sonra React'in çizimini bekler. */
+async function afterResponse(page: Page, endpoint: string, action: () => Promise<void>) {
+  const response = page.waitForResponse((item) => item.url().endsWith(endpoint));
+  await action();
+  await response;
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+}
+
+test('geciken menü kaydı aynı menünün yeniden açılan formunu kapatmaz', async ({ page }) => {
+  await slowWrites(page);
+  await page.goto(PATH);
+  const menu = page.getByRole('list', { name: 'Çalışma alanları' });
+  const edit = menu
+    .getByRole('listitem')
+    .filter({ hasText: 'İnsan kaynakları' })
+    .getByRole('button', { name: 'Düzenle' });
+  const form = page.getByRole('region', { name: 'İnsan kaynakları' });
+  await afterResponse(page, '.customization.set_workspace_layout', async () => {
+    await edit.click();
+    await form.getByRole('checkbox', { name: 'Menüde gizle' }).check();
+    await form.getByRole('button', { name: 'Menüyü kaydet' }).click();
+    await form.getByRole('button', { name: 'Formu kapat' }).click();
+    await edit.click();
+    await form.getByLabel('Sıra', { exact: true }).fill('7');
+  });
+  await expect(form).toBeVisible();
+  await expect(form.getByLabel('Sıra', { exact: true })).toHaveValue('7');
+});
+
+test('eski türün geciken kayıt bildirimi yeni seçilen türde görünmez', async ({ page }) => {
+  await slowWrites(page);
+  await openDoctype(page);
+  await afterResponse(page, '.customization.set_field_property', async () => {
+    await fieldRow(page, 'Açıklama').getByRole('button', { name: 'Gizle' }).click();
+    await chooseByKeyboard(page, 'Belge türü', 'İkinci Kayıt');
+  });
+  await expect(page.getByRole('status').filter({ hasText: 'Alan gizlendi.' })).toHaveCount(0);
+});
+
 test('yetkisi olmayan kullanıcı sayfayı açamaz (kabul ölçütü 5)', async ({ page }) => {
   await page.addInitScript(([key, value]) => sessionStorage.setItem(key, value), [
     MOCK_SCENARIO_KEY,

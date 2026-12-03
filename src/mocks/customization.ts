@@ -135,6 +135,9 @@ const state = {
   slowWrites: false,
 };
 
+/** Yavaş kayıt senaryosunda listede görünen ikinci tür. */
+export const SECOND_DOCTYPE = 'İkinci Kayıt';
+
 /** Yavaş kayıt senaryosunun bekleme süresi (ms). */
 const SLOW_WRITE_MS = 1500;
 
@@ -194,6 +197,30 @@ async function body(request: Request): Promise<Record<string, unknown> | null> {
   return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : null;
 }
 
+/**
+ * Yavaş kayıt senaryosunda tür listesine ikinci tür eklenir.
+ * Bu uç veri aktarma uçlarından önce gelir. Öteki durumlarda yanıt vermez.
+ * O zaman veri aktarma ucu yalnız örnek türü döndürür.
+ */
+export function customizationScenarioHandlers({
+  guard,
+  listRows,
+  apiError,
+}: Pick<Helpers, 'guard' | 'listRows' | 'apiError'>) {
+  return [
+    http.get('*/api/v2/document/DocType', ({ request }) => {
+      if (!state.slowWrites) return undefined;
+      const denied = guard(request, { write: false });
+      if (denied) return denied;
+      const rows = [
+        { name: TARGET, istable: 0, issingle: 0 },
+        { name: SECOND_DOCTYPE, istable: 0, issingle: 0 },
+      ];
+      return listRows(rows, new URL(request.url)) ?? apiError(417, 'ValidationError');
+    }),
+  ];
+}
+
 export function customizationHandlers({ guard, message, apiError, listRows, readable }: Helpers) {
   /** Uçları yalnız yönetici çağırır. Sahte sunucu yöneticiyi `Custom Field` okuma izninden tanır. */
   const manager = (request: Request, write: boolean) =>
@@ -210,12 +237,6 @@ export function customizationHandlers({ guard, message, apiError, listRows, read
       if (fixed && !readable().has(doctype))
         return guard(request, { write: false }) ?? apiError(403, 'PermissionError');
       return guard(request, { write: false }) ?? message(fixed ?? customizedTarget());
-    }),
-    http.get('*/api/v2/document/DocType', ({ request }) => {
-      const denied = guard(request, { write: false });
-      if (denied) return denied;
-      const rows = [{ name: TARGET, istable: 0, issingle: 0 }];
-      return listRows(rows, new URL(request.url)) ?? apiError(417, 'ValidationError');
     }),
     http.get('*/api/v2/document/Custom%20Field', ({ request }) => {
       const denied = guard(request, { write: false });
