@@ -1,6 +1,6 @@
 /**
- * Tur panelinin görünen metinleri. Tur içeriğini (adım başlığı ve metni) tur tanımı verir.
- * Değer gerektiren metinler işlevdir. Cümle parçalardan birleştirilmez.
+ * Visible texts of the tour panel. The tour definition gives the tour content (step title and text).
+ * Texts that need values are functions. A sentence is not assembled from parts.
  */
 export const tourText = {
   label: (name: string) => `Tur: ${name}`,

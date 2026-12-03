@@ -43,7 +43,7 @@ export function ThemeModeProvider({
     try {
       safeStorage()?.setItem(THEME_MODE_STORAGE_KEY, next);
     } catch {
-      // Depolama kapalıysa seçim yalnız oturumda kalır.
+      // If storage is disabled, the choice lasts only for the session.
     }
   }, []);
 

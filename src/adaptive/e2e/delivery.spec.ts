@@ -218,7 +218,7 @@ async function expectLayout(page: Page, layout: 'compact' | 'wide') {
   await expect(page.locator('.shell')).toHaveAttribute('data-layout', layout);
 }
 
-/** The command box is in the sidebar. On a phone the sidebar is a drawer behind "Menüyü aç". */
+/** The command box is in the sidebar. On a phone the sidebar is a drawer behind the open-menu button. */
 async function openCommandBox(page: Page) {
   const field = page.getByPlaceholder(COMMAND_PLACEHOLDER);
   if (!(await field.isVisible())) await page.getByRole('button', { name: 'Menüyü aç' }).click();

@@ -4,7 +4,7 @@
 //   await page.addInitScript(() => sessionStorage.setItem('atonota.mock-senaryo', 'cikis-hatasi'));
 // The mock server reads this name on start. This file is bundled only with the mock server.
 import { adminMockState } from './admin';
-import { PANEL_ROLE_PROFILES, sampleSecondOpenLeave } from './fixtures';
+import { PANEL_ROLE_PROFILES, SAMPLE_LONG_LEAVE_TYPE, sampleSecondOpenLeave } from './fixtures';
 import { type LogoutOutcome, mockState } from './handlers';
 
 export const MOCK_SCENARIO_KEY = 'atonota.mock-senaryo';
@@ -16,11 +16,11 @@ const SCENARIOS: Record<string, () => void> = {
   'oturum-kapali': () => {
     mockState.signedIn = false;
   },
-  /** Profil dilinin kaydı reddedilir (403 `PermissionError`, AJA-1772). */
+  /** The profile language save is refused (403 `PermissionError`, AJA-1772). */
   'dil-kaydi-red': () => {
     mockState.languageSaveRejected = true;
   },
-  /** Sağlayıcı kaydetme ve deneme uçları hız sınırı (429 `gateway_busy`) verir. */
+  /** The provider save and test endpoints return a rate limit (429 `gateway_busy`). */
   'saglayici-mesgul': () => {
     mockState.providerBusy = true;
   },
@@ -43,6 +43,10 @@ const SCENARIOS: Record<string, () => void> = {
     for (const leave of [...mockState.leaves.values()]) {
       if (leave.status === 'Open') mockState.leaves.delete(leave.name);
     }
+  },
+  // The form lists a third leave type. Its name is one long word with no space (AJA-4833).
+  'izin-uzun-tur-adi': () => {
+    mockState.leaveBalances[SAMPLE_LONG_LEAVE_TYPE] = 5;
   },
   /** The first help request gets a server error (500). Later requests get a response. */
   'yardim-ilk-istek-hatasi': () => {

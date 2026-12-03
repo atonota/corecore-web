@@ -9,7 +9,7 @@ import { HelpMarker, SELF_HELP_KEY } from './index';
 const original = window.matchMedia;
 
 beforeEach(() => {
-  // jsdom'da ResizeObserver yoktur. Alt çubuk ve kimlik şeridi ölçümü Playwright'ta sınanır.
+  // jsdom has no ResizeObserver. Bottom bar and identity strip measurements are tested in Playwright.
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -20,7 +20,7 @@ beforeEach(() => {
   );
 });
 
-/** `wide` geniş kabuğu, `dock` yan yana yerleşimi açar. */
+/** `wide` enables the wide shell, `dock` the side-by-side layout. */
 function mockMedia({ compact, dock }: { compact: boolean; dock: boolean }) {
   window.matchMedia = (query: string) =>
     ({
@@ -58,8 +58,8 @@ function renderShell() {
 const tab = () => screen.getByRole('button', { name: 'Yardım' });
 
 /**
- * Panel ilk açılışta tembel yüklenir. Panel kodu inip odak panele geçene kadar bekler.
- * Beklenen davranış aynıdır: açılınca odak panelin içindedir.
+ * The panel lazy-loads on first open. Waits until the panel code arrives and focus moves to the panel.
+ * The expected behaviour is the same: once open, focus is inside the panel.
  */
 async function panelReady() {
   await waitFor(() =>

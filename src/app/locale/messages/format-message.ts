@@ -1,14 +1,14 @@
 /**
- * ICU MessageFormat alt kümesi (G-73, IC-10, IC-11).
+ * ICU MessageFormat subset (G-73, IC-10, IC-11).
  *
- * Desteklenen yazımlar:
- * - Adlı değişken: `{name}`. Sırayla verilen değişken (`{0}`) kabul edilmez.
- * - Çoğul: `{count, plural, =0 {...} one {...} few {...} other {...}}`. `other` zorunludur.
- *   Kesin sayı (`=0`) kategoriden önce gelir. Kategoriyi `Intl.PluralRules` seçer.
- *   Biçimin içindeki `#` sayıyı dilin sayı biçimiyle yazar.
+ * Supported syntax:
+ * - Named variable: `{name}`. A positional variable (`{0}`) is not accepted.
+ * - Plural: `{count, plural, =0 {...} one {...} few {...} other {...}}`. `other` is required.
+ *   An exact number (`=0`) comes before the category. `Intl.PluralRules` picks the category.
+ *   `#` inside a form writes the number in the language's number format.
  *
- * İleti tam cümledir. Cümle parçalardan birleştirilmez.
- * Yeni çeviri kitaplığı eklenmez; bu dosya yerli ve küçük kalır.
+ * A message is a full sentence. Sentences are not built from parts.
+ * No new translation library is added; this file stays in-house and small.
  */
 
 export type MessageValues = Readonly<Record<string, string | number>>;
@@ -53,7 +53,7 @@ function parse(source: string): Part[] {
     at += 1;
   }
 
-  /** `inPlural` doğruysa `#` sayının yeridir ve `}` biçimi kapatır. */
+  /** When `inPlural` is true, `#` marks the number and `}` closes the form. */
   function readParts(inPlural: boolean): Part[] {
     const parts: Part[] = [];
     let text = '';
@@ -136,7 +136,10 @@ function parseCached(message: string): Part[] {
   return parts;
 }
 
-/** İletideki değişkenlerin adları. Katalog denetimi çevirinin değişkenlerini kaynakla karşılaştırır. */
+/**
+ * Names of the variables in a message.
+ * The catalogue check compares a translation's variables with the source.
+ */
 export function messageArguments(message: string): string[] {
   const names = new Set<string>();
   const visit = (parts: Part[]) => {
@@ -153,8 +156,8 @@ export function messageArguments(message: string): string[] {
 }
 
 /**
- * Değeri yalnız nesnenin kendi alanından okur. Ata nesnenin alanı okunmaz.
- * Örneğin `{constructor}` değişkeni verilmediyse ekrana işlev metni yazılmaz.
+ * Reads the value only from the object's own property. A prototype property is not read.
+ * For example, if `{constructor}` is not given, function source text is not shown on screen.
  */
 function ownValue(values: MessageValues, name: string): string | number | undefined {
   return Object.hasOwn(values, name) ? values[name] : undefined;
@@ -170,7 +173,7 @@ function render(locale: string, parts: Part[], values: MessageValues, count?: nu
       const value = ownValue(values, part.name);
       out += value === undefined ? `{${part.name}}` : String(value);
     } else {
-      // Boş metin sayı değildir. `Number('')` sıfır verir ve `=0` biçimini seçerdi.
+      // Empty text is not a number. `Number('')` gives zero and would pick the `=0` form.
       const raw = ownValue(values, part.name);
       const value = typeof raw === 'string' && raw.trim() === '' ? Number.NaN : Number(raw);
       if (!Number.isFinite(value)) {
@@ -189,8 +192,8 @@ function render(locale: string, parts: Part[], values: MessageValues, count?: nu
 }
 
 /**
- * İletiyi biçimler. `locale` bir `Intl` dil etiketidir. Örnek: `en-GB`, `tr-TR`, `pl`.
- * Değeri verilmeyen değişken `{ad}` olarak kalır; ekranda eksik değer böylece görünür.
+ * Formats a message. `locale` is an `Intl` locale tag. Example: `en-GB`, `tr-TR`, `pl`.
+ * A variable without a value stays as `{name}`, so the missing value is visible on screen.
  */
 export function formatMessage(locale: string, message: string, values: MessageValues = {}): string {
   return render(locale, parseCached(message), values);
@@ -199,12 +202,15 @@ export function formatMessage(locale: string, message: string, values: MessageVa
 export type Catalog<K extends string> = Readonly<Partial<Record<K, string>>>;
 
 /**
- * Katalog takımından çevirici kurar. İleti önce istenen dilde aranır.
- * Çeviri eksikse kaynak katalogdaki metin görünür. Anahtar hiç yoksa anahtarın kendisi görünür.
+ * Builds a translator from a set of catalogues.
+ * A message is looked up first in the requested language.
+ * If the translation is missing, the source catalogue text is shown.
+ * If the key is missing, the key itself is shown.
  *
- * Bozuk ileti ekranı düşürmez. Çeviri çözülemezse kaynak metin görünür. Kaynak metin de
- * çözülemezse anahtar görünür. Katalog testi bozuk iletiyi derlemeden önce yakalar (catalog.test.ts).
- * `formatMessage` ise hata vermeyi sürdürür.
+ * A broken message does not crash the screen. If the translation cannot be parsed,
+ * the source text is shown. If the source text cannot be parsed either, the key is shown.
+ * The catalogue test catches broken messages before the build (catalog.test.ts).
+ * `formatMessage` itself still throws.
  */
 export function createTranslator<K extends string>(options: {
   source: string;
