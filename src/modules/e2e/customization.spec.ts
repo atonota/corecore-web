@@ -302,6 +302,45 @@ test('alan ekleme formu klavyeyle kapanınca odak "Alan ekle" düğmesine döner
   await expect(page.getByRole('button', { name: 'Alan ekle' })).toBeFocused();
 });
 
+test('menü kaydından sonra odak aynı satırın "Düzenle" düğmesine döner', async ({ page }) => {
+  await page.goto(PATH);
+  const menu = page.getByRole('list', { name: 'Çalışma alanları' });
+  const edit = () =>
+    menu
+      .getByRole('listitem')
+      .filter({ hasText: 'İnsan kaynakları' })
+      .getByRole('button', { name: 'Düzenle' });
+  await edit().focus();
+  await page.keyboard.press('Enter');
+  const form = page.getByRole('region', { name: 'İnsan kaynakları' });
+  await form.getByRole('checkbox', { name: 'Menüde gizle' }).check();
+  await form.getByRole('button', { name: 'Menüyü kaydet' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status').filter({ hasText: 'Menü kaydedildi.' })).toBeVisible();
+  await expect(edit()).toBeFocused();
+});
+
+test('ad kaydından sonra odak aynı alanın düğmesine döner', async ({ page }) => {
+  await openDoctype(page);
+  await fieldRow(page, 'Açıklama').getByRole('button', { name: 'Yeniden adlandır' }).focus();
+  await page.keyboard.press('Enter');
+  await page.getByLabel(/^Yeni ad/).fill('Not');
+  await page.getByRole('button', { name: 'Adı kaydet' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status').filter({ hasText: 'Alanın adı değişti.' })).toBeVisible();
+  await expect(
+    fieldRow(page, 'Not').getByRole('button', { name: 'Yeniden adlandır' }),
+  ).toBeFocused();
+});
+
+test('gizlemeden sonra odak aynı alanın "Göster" düğmesine döner', async ({ page }) => {
+  await openDoctype(page);
+  await fieldRow(page, 'Açıklama').getByRole('button', { name: 'Gizle' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status').filter({ hasText: 'Alan gizlendi.' })).toBeVisible();
+  await expect(fieldRow(page, 'Açıklama').getByRole('button', { name: 'Göster' })).toBeFocused();
+});
+
 test('yetkisi olmayan kullanıcı sayfayı açamaz (kabul ölçütü 5)', async ({ page }) => {
   await page.addInitScript(([key, value]) => sessionStorage.setItem(key, value), [
     MOCK_SCENARIO_KEY,
