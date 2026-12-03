@@ -123,11 +123,14 @@ function FormPanel({
 function FieldList({
   rows,
   busy,
+  formOpen,
   onRename,
   onToggle,
 }: {
   rows: FieldRow[];
   busy: string | undefined;
+  /** Bir form açıkken ad formu açılmaz. Açık formdaki taslak kaybolmaz. */
+  formOpen: boolean;
   onRename: (row: FieldRow) => void;
   onToggle: (row: FieldRow) => void;
 }) {
@@ -154,7 +157,7 @@ function FieldList({
                 <Button
                   data-return-focus={`rename:${row.fieldname}`}
                   onClick={() => onRename(row)}
-                  disabled={busy !== undefined}
+                  disabled={busy !== undefined || formOpen}
                 >
                   {c.rename}
                 </Button>
@@ -392,6 +395,7 @@ function DoctypeFields({
           <FieldList
             rows={rows}
             busy={busy}
+            formOpen={panel !== undefined}
             onRename={(field) => {
               focus.remember();
               setPanel({ kind: 'rename', field });
@@ -517,6 +521,8 @@ function SideMenu({
     setEditingState(next);
   };
   const focus = useReturnFocus();
+  // Kaydı süren menüler. Yanıt gelene kadar bu menüler yeniden açılmaz.
+  const [saving, setSaving] = useState<ReadonlySet<string>>(new Set());
   const close = () => {
     setEditing(undefined);
     focus.restore();
@@ -524,6 +530,7 @@ function SideMenu({
   async function write(text: keyof CustomizationCopy, name: string, action: () => Promise<void>) {
     const owner = session.current;
     const notify = beginNotice();
+    setSaving((current) => new Set(current).add(name));
     // Başka bir form açıldıysa eski formun yanıtı bildirim yazmaz.
     const mine = () => session.current === owner || !formOpen.current;
     try {
@@ -537,6 +544,12 @@ function SideMenu({
       setRevision((value) => value + 1);
     } catch (error) {
       if (mine()) notify(writeFailure(error));
+    } finally {
+      setSaving((current) => {
+        const next = new Set(current);
+        next.delete(name);
+        return next;
+      });
     }
   }
   return (
@@ -573,7 +586,7 @@ function SideMenu({
                   {!row.locked && (
                     <Button
                       data-return-focus={`menu:${row.name}`}
-                      disabled={editing !== undefined}
+                      disabled={editing !== undefined || saving.has(row.name)}
                       onClick={() => {
                         focus.remember();
                         setEditing(row);
