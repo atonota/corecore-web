@@ -42,25 +42,59 @@ export function shouldCheck(file) {
   return !file.split('/').some((part) => SKIP_DIRS.has(part));
 }
 
+const C_ESCAPES = { a: 7, b: 8, t: 9, n: 10, v: 11, f: 12, r: 13, '"': 34, '\\': 92 };
+
+/**
+ * Reads the path of a `+++ ` diff header. Git ends a path that has a space with a tab. Git puts a path
+ * with a special or non-ASCII character in double quotes and writes its bytes as C escapes.
+ * Example: `"b/\303\251.ts"` has the two bytes of one UTF-8 letter.
+ */
+export function readDiffPath(raw) {
+  if (!raw.startsWith('"')) return raw.replace(/\t$/, '');
+  const bytes = [];
+  for (let i = 1; i < raw.length && raw[i] !== '"'; i++) {
+    if (raw[i] !== '\\') {
+      bytes.push(...Buffer.from(raw[i], 'utf8'));
+      continue;
+    }
+    const octal = /^[0-7]{1,3}/.exec(raw.slice(i + 1));
+    if (octal) {
+      bytes.push(Number.parseInt(octal[0], 8));
+      i += octal[0].length;
+    } else {
+      i += 1;
+      bytes.push(C_ESCAPES[raw[i]] ?? raw.charCodeAt(i));
+    }
+  }
+  return Buffer.from(bytes).toString('utf8');
+}
+
 /**
  * Reads a `git diff --unified=0` output. Returns a map from the new file path to the set of added
  * line numbers. A changed line is an added line in the diff. Deleted files are left out.
+ * The lines of a hunk are skipped by count. So an added line that looks like a header is not a header.
  */
 export function parseAddedLines(diff) {
   const added = new Map();
   let current = null;
+  let body = 0;
   for (const line of diff.split('\n')) {
-    if (line.startsWith('diff --git ')) {
+    if (body > 0) {
+      if (!line.startsWith('\\')) body -= 1;
+    } else if (line.startsWith('diff --git ')) {
       current = null;
     } else if (line.startsWith('+++ ')) {
-      const path = line.slice(4);
+      const path = readDiffPath(line.slice(4));
       current = path === '/dev/null' ? null : new Set();
       if (current) added.set(path.replace(/^b\//, ''), current);
-    } else if (current && line.startsWith('@@')) {
-      const match = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/.exec(line);
+    } else if (line.startsWith('@@')) {
+      const match = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(line);
       if (!match) continue;
-      const start = Number(match[1]);
-      const count = match[2] === undefined ? 1 : Number(match[2]);
+      const removed = match[1] === undefined ? 1 : Number(match[1]);
+      const start = Number(match[2]);
+      const count = match[3] === undefined ? 1 : Number(match[3]);
+      body = removed + count;
+      if (!current) continue;
       for (let n = start; n < start + count; n++) current.add(n);
     }
   }

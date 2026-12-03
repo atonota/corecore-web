@@ -80,6 +80,24 @@ describe('değişen satırları diff çıktısından okuma', () => {
     expect([...(added.get('src/çalışma.ts') ?? [])]).toEqual([1, 2]);
   });
 
+  it('başlığa benzeyen eklenmiş satırı dosya başlığı saymaz', () => {
+    const diff = [
+      'diff --git a/src/a.ts b/src/a.ts',
+      '--- a/src/a.ts',
+      '+++ b/src/a.ts',
+      '@@ -1 +1,2 @@',
+      '-old',
+      '+++ b/notes.md',
+      '+@@ -1 +50 @@',
+      '\\ No newline at end of file',
+      '@@ -9,0 +11 @@',
+      '+// one',
+    ].join('\n');
+    const added = parseAddedLines(diff);
+    expect([...added.keys()]).toEqual(['src/a.ts']);
+    expect([...(added.get('src/a.ts') ?? [])]).toEqual([1, 2, 11]);
+  });
+
   it('yalnız sayacın taradığı dosyalara bakar', () => {
     expect(shouldCheck('src/a.tsx')).toBe(true);
     expect(shouldCheck('.github/workflows/ci.yml')).toBe(true);
