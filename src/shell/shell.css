@@ -305,7 +305,13 @@ html[data-focus-mode='keyboard']
   padding-inline-end: env(safe-area-inset-right);
   box-shadow: var(--shell-shadow);
   translate: 0 0;
-  transition: translate var(--shell-rail-dur) var(--shell-ease);
+  transition: translate var(--shell-assist-dur) var(--shell-assist-ease);
+}
+
+/* Closing (AJA-5235): the panel slides back out to the right with the same curve and duration.
+   It is already inert while it moves. It is hidden when the motion ends. */
+.shell[data-layout='wide'] .shell-assist[data-mode='overlay'][data-open='false'] {
+  translate: 100% 0;
 }
 
 @starting-style {
