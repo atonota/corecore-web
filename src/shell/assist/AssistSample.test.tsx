@@ -12,9 +12,9 @@ function renderPanel() {
   return render(
     <AssistPanel
       open
-      compact={false}
+      mode="dock"
       onClose={vi.fn()}
-      panelRef={() => undefined}
+      panelRef={{ current: null }}
       closeRef={() => undefined}
     />,
   );
@@ -77,9 +77,9 @@ describe('yardımcı paneldeki örnek akış (AJA-4330)', () => {
     render(
       <AssistPanel
         open
-        compact={false}
+        mode="dock"
         onClose={vi.fn()}
-        panelRef={() => undefined}
+        panelRef={{ current: null }}
         closeRef={() => undefined}
       >
         <p>Gerçek içerik</p>

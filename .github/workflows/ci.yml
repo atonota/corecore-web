@@ -25,6 +25,9 @@ jobs:
     steps:
       - name: Depoyu al
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The Turkish comment gate compares HEAD with the base commit. It needs the full history.
+          fetch-depth: 0
       - name: Node kur
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -32,10 +35,16 @@ jobs:
           cache: npm
       - name: Bağımlılıkları kur
         run: npm ci
-      # The copy must be byte-for-byte identical to the file on frappesetup main. If the source cannot be fetched, the step fails.
-      - name: Kural kopyası frappesetup ile aynı mı
+      # Rejects Turkish comments that this change adds or edits (AJA-6529, AJA-1407).
+      # Base: the target branch commit for a pull request, the previous main commit for a push.
+      - name: Yeni Türkçe yorum kapısı
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: node scripts/tr-comments-gate.mjs --base "$BASE_SHA"
+      # The copy must be byte-for-byte identical to the file on metafrappe/backend main. If the source cannot be fetched, the step fails.
+      - name: Kural kopyası metafrappe/backend ile aynı mı
         run: node scripts/standards-gate.mjs
-      # Tarayıcı kurulum betiğinin testi (AJA-1715). Test backend deposundan taşındı.
+      # Test for the browser install script (AJA-1715). The test was moved from the backend repository.
       - name: Tarayıcı kurulum betiği testi
         run: python3 -I -m unittest discover -s tests/ci
       - name: Lint
@@ -46,6 +55,8 @@ jobs:
         run: npm test
       - name: Derleme
         run: npm run build
+      - name: Panel paketindeki adları denetle
+        run: node scripts/check-dist-names.mjs
       # Size budget gate (AJA-1570, BY-1 and BY-2). Limits: scripts/size-budget.json.
       # Measures the build output (raw and gzip) and the real transfer in Chromium.
       # Fails when a limit is exceeded. Only the project owner raises a limit.
@@ -56,25 +67,28 @@ jobs:
       - name: Boyut sınırı
         run: npm run perf:budget
 
-  # Browser tests are split into shards (AJA-961). A single Chromium job took 26 to 27 minutes
-  # and hit the 30-minute limit. Each shard runs a slice of the tests.
+  # Chromium is split into 6 shards and WebKit into 4 shards (AJA-5362).
+  # Each shard has a 25-minute time limit. The measured target is at most 17 minutes 30 seconds.
   # If the shard count changes, check the total test count with `npx playwright test --list`.
   e2e:
     name: Playwright (${{ matrix.browser }} ${{ matrix.shard }}/${{ matrix.total }})
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     needs: checks
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { browser: chromium, shard: 1, total: 4 }
-          - { browser: chromium, shard: 2, total: 4 }
-          - { browser: chromium, shard: 3, total: 4 }
-          - { browser: chromium, shard: 4, total: 4 }
-          - { browser: webkit, shard: 1, total: 3 }
-          - { browser: webkit, shard: 2, total: 3 }
-          - { browser: webkit, shard: 3, total: 3 }
+          - { browser: chromium, shard: 1, total: 6 }
+          - { browser: chromium, shard: 2, total: 6 }
+          - { browser: chromium, shard: 3, total: 6 }
+          - { browser: chromium, shard: 4, total: 6 }
+          - { browser: chromium, shard: 5, total: 6 }
+          - { browser: chromium, shard: 6, total: 6 }
+          - { browser: webkit, shard: 1, total: 4 }
+          - { browser: webkit, shard: 2, total: 4 }
+          - { browser: webkit, shard: 3, total: 4 }
+          - { browser: webkit, shard: 4, total: 4 }
     steps:
       - name: Depoyu al
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

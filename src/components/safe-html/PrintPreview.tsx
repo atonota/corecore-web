@@ -3,26 +3,27 @@ import { useLayoutEffect, useRef } from 'react';
 import { toTrustedHtml } from './sanitize.ts';
 
 export interface PrintPreviewProps {
-  /** Ekran okuyucunun okuyacağı çerçeve adı. Örneğin "Fatura önizlemesi". */
+  /** Frame name read by screen readers. For example "Invoice preview". */
   title: string;
-  /** Yazdırılacak belge. Basılmadan önce izin listesiyle temizlenir. */
+  /** Document to print. It is sanitised with the allow list before rendering. */
   html: string;
   className?: string;
 }
 
 /**
- * Yazdırma önizlemesi (GV-2, AJA-2283).
+ * Print preview (GV-2, AJA-2283).
  *
- * Belge boş `sandbox` özellikli çerçevede açılır. Bu en kısıtlı kiptir. Betik, form, açılır pencere
- * ve aynı köken kapalıdır. Belge ayrıca temizlenir. `srcdoc` bir HTML yuvasıdır. React 18 bu
- * özniteliği metne çevirir. Bu yüzden değer Trusted Types nesnesi olarak doğrudan yazılır.
+ * The document opens in a frame with an empty `sandbox` attribute. This is the most restrictive mode.
+ * Scripts, forms, popups and same-origin access are blocked. The document is also sanitised.
+ * `srcdoc` is an HTML sink. React 18 converts this attribute to text.
+ * So the value is written directly as a Trusted Types object.
  */
 export function PrintPreview({ title, html, className }: PrintPreviewProps) {
   const frame = useRef<HTMLIFrameElement>(null);
 
   useLayoutEffect(() => {
     if (frame.current) {
-      // Tür tanımı yalnız metin kabul eder. Tarayıcı TrustedHTML nesnesini de kabul eder.
+      // The type definition accepts only text. The browser also accepts a TrustedHTML object.
       frame.current.srcdoc = toTrustedHtml(html) as string;
     }
   }, [html]);

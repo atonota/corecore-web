@@ -1,16 +1,16 @@
-// Veri aktarımı istemcisi (G-97 parça 3, AJA-2493).
+// Data transfer client (G-97 part 3, AJA-2493).
 //
-// Bu dosya ilk yüke girmez. Modül istemcisi onu yalnız "Veri aktarımı" sayfası açılınca yükler.
-// İstekler ortak istemcinin `frappeDocument` yönteminden geçer: site kökü, CSRF, zaman aşımı
-// ve oturum süresi işi oradadır (SZ-5). Yetkiyi her istekte sunucu denetler.
+// This file is not in the first load. The module client loads it only when the data transfer page opens.
+// Requests go through the shared client's `requestDocument` method: site root, CSRF, timeout
+// and session expiry are handled there (SZ-5). The server checks permission on every request.
 //
-// Frappe uçları (Frappe 15 ve 16):
-// - `Data Import` belgesi: aktarım kaydı, dosya, sütun eşlemesi (`template_options`) ve durum.
-// - `File` belgesi: dosya içeriği base64 olarak JSON gövdesiyle yazılır (`decode: 1`).
-// - `frappe.core.doctype.data_import.data_import.get_preview_from_template`: önizleme.
-// - `frappe.core.doctype.data_import.data_import.form_start_import`: aktarımı başlatır.
-// - `frappe.core.doctype.data_import.data_import.get_import_logs`: satır sonuçları.
-// - `Personal Data Download Request` belgesi: KVKK kişisel veri indirme talebi.
+// Frappe endpoints (Frappe 15 and 16):
+// - `Data Import` document: import record, file, column mapping (`template_options`) and status.
+// - `File` document: the file content is written as base64 in a JSON body (`decode: 1`).
+// - `frappe.core.doctype.data_import.data_import.get_preview_from_template`: preview.
+// - `frappe.core.doctype.data_import.data_import.form_start_import`: starts the import.
+// - `frappe.core.doctype.data_import.data_import.get_import_logs`: row results.
+// - `Personal Data Download Request` document: KVKK personal data download request.
 import type { ApiClient, DocTypeMeta } from '@/api';
 import type { DataTransferClient, RequestOptions } from '../runtime';
 import { importStatus, parseImportLogs, parsePreview, templateOptions } from './model';
@@ -18,9 +18,9 @@ import { importStatus, parseImportLogs, parsePreview, templateOptions } from './
 export const DATA_IMPORT_DOCTYPE = 'Data Import';
 export const PERSONAL_DATA_DOCTYPE = 'Personal Data Download Request';
 const METHOD = '/api/method/frappe.core.doctype.data_import.data_import';
-/** Dışa aktarımda bir istekte okunan kayıt sayısı. Liste ucunun üst sınırıdır (SZ-10). */
+/** Number of records read per request during export. It is the upper limit of the list endpoint (SZ-10). */
 const PAGE = 100;
-/** Dışa aktarımın en çok kayıt sayısı. Fazlası için ekran "ilk kayıtlar indirildi" der. */
+/** Maximum number of records in an export. For more, the screen says only the first records were downloaded. */
 export const EXPORT_LIMIT = 5000;
 
 const resource = (doctype: string, name?: string) =>
@@ -31,9 +31,9 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 async function call(
   api: ApiClient,
-  request: Parameters<ApiClient['frappeDocument']>[0],
+  request: Parameters<ApiClient['requestDocument']>[0],
 ): Promise<unknown> {
-  const response = await api.frappeDocument(request);
+  const response = await api.requestDocument(request);
   if (!response.ok) throw response.error;
   const body = response.body;
   if (isRecord(body) && 'data' in body) return body.data;

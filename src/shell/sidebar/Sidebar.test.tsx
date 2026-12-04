@@ -57,6 +57,29 @@ describe('Sidebar', () => {
     );
   });
 
+  // AJA-3377: on a child page the parent path's link also counted as active. Screen readers announced two "current page" items.
+  it.each([
+    ['/settings', 'Genel ayarlar'],
+    ['/settings/branding', 'Marka'],
+    ['/settings/hr', 'İK ayarları'],
+    ['/administration', 'Yönetim'],
+    ['/administration/ai-providers', 'Yapay zekâ sağlayıcıları'],
+  ])('S3: %s adresinde yalnız bir bağlantı aria-current taşır', (path, label) => {
+    render(
+      <LanguageProvider initialLanguage="tr">
+        <MemoryRouter initialEntries={[path]}>
+          <FocusDimProvider>
+            <Sidebar variant="solid" onVariantChange={vi.fn()} nav={routeNav} agents={[]} />
+          </FocusDimProvider>
+        </MemoryRouter>
+      </LanguageProvider>,
+    );
+    const current = screen
+      .getAllByRole('link')
+      .filter((link) => link.getAttribute('aria-current') === 'page');
+    expect(current.map((link) => link.textContent)).toEqual([label]);
+  });
+
   it('F5: odak flyout açar, sağ ok içeri girer, Escape kapatır', async () => {
     const { user } = setup();
     const parent = screen.getByRole('button', { name: 'Satış' });

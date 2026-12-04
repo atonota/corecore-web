@@ -71,12 +71,12 @@ test('table preserves readability, keyboard focus, selection and URL history', a
 }, testInfo) => {
   await page.goto(preview + '?experimentalViews=1');
   await expect(page.getByText('ORNEK-0001', { exact: true })).toBeVisible();
-  // Telefonda tablo "Tablo" düğmesiyle açılır. Arama "Süzgeç" düğmesiyle açılır.
+  // On a phone the table opens with the "Table" button. Search opens with the "Filter" button.
   await openPhoneTools(page);
   await showTable(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   const scroller = page.getByRole('region', { name: 'Kayıt tablosu yatay kaydırma' });
-  // Dar telefonda tablo kendi kapsayıcısında kayar. Geniş ekranda sığabilir.
+  // On a narrow phone the table scrolls inside its own container. On a wide screen it may fit.
   if ((page.viewportSize()?.width ?? 0) <= 400)
     expect(await scroller.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(
       true,
@@ -91,11 +91,11 @@ test('table preserves readability, keyboard focus, selection and URL history', a
         .map((element) => parseFloat(getComputedStyle(element).fontSize)),
     );
   expect(Math.min(...fontSizes)).toBeGreaterThanOrEqual(14);
-  // Görünüm satırı önce gelir: kayıtlı görünüm, görünüm türü ve "Seç", sonra arama.
-  // macOS WebKit varsayılan ayarda Tab ile radyo düğmesine ve düğmelere gitmez. Safari de böyle davranır.
-  // Linux WebKit bu ayarı kullanmaz. Orada Tab, Chromium gibi her denetime gider.
+  // The view row comes first: saved view, view type and the select button, then search.
+  // By default macOS WebKit does not Tab to radio buttons and buttons. Safari behaves the same way.
+  // Linux WebKit does not use this setting. There Tab reaches every control, like Chromium.
   const tabSkipsControls = browserName === 'webkit' && process.platform === 'darwin';
-  // Telefon düğmelerine basıldıysa Tab sırası başlıktan yeniden başlar.
+  // If the phone buttons were pressed, the Tab order restarts from the heading.
   if (isPhone(page)) await page.getByRole('heading', { name: 'Örnek kayıtlar' }).click();
   await page.keyboard.press('Tab');
   if (!tabSkipsControls) {
@@ -103,7 +103,7 @@ test('table preserves readability, keyboard focus, selection and URL history', a
     await page.keyboard.press('Tab');
   }
   await expect(page.getByRole('combobox', { name: 'Görünüm', exact: true })).toBeFocused();
-  // Telefonda sıra "Süzgeç", "Sırala", "Seç" ve "Tablo" olur. Geniş ekranda yalnız "Seç" vardır.
+  // On a phone the order is Filter, Sort, Select and Table. On a wide screen only Select exists.
   if (!tabSkipsControls) {
     const order = isPhone(page) ? [/^Süzgeç/, /^Sırala$/, /^Seç$/, /^Tablo$/] : [/^Seç$/];
     for (const name of order) {
@@ -171,7 +171,7 @@ test('loads only requested views and supports keyboard dropdown navigation', asy
   await expect(page.getByRole('combobox', { name: 'Görünüm', exact: true })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('listbox')).not.toBeVisible();
-  // Arama ortak istemciyle /api/v2/document ucuna `like` süzgeci olarak gider.
+  // Search goes through the shared client to /api/v2/document as a `like` filter.
   const searched = page.waitForRequest((request) => {
     const url = new URL(request.url());
     return (
@@ -231,12 +231,12 @@ test('shows all data states, light theme and reduced motion', async ({ page }, t
   await page.goto(preview + '?theme=light');
   await expect(page.getByText('ORNEK-0001', { exact: true })).toBeVisible();
   await openPhoneTools(page);
-  // Telefonda tek seçenekli "Görünüm" listesi yoktur. Açılır liste "Sıralama alanı" ile denenir.
+  // On a phone there is no single-option "View" list. The dropdown is tested with the sort field.
   const popupOwner = page.getByRole('combobox', {
     name: isPhone(page) ? 'Sıralama alanı' : 'Görünüm',
     exact: true,
   });
-  // Liste klavyeyle açılır. Seçili değer metni alanın üstünde durur ve tıklamayı kendisi alır.
+  // The list opens with the keyboard. The selected value text sits above the field and takes the click itself.
   await popupOwner.focus();
   await page.keyboard.press('ArrowDown');
   expect(
@@ -292,7 +292,7 @@ test('default gate prevents summary rendering and downloads from a shared URL', 
     page.getByText('İstenen görünüm şu anda kapalı. Tablo gösteriliyor.', { exact: true }),
   ).toBeVisible();
   const viewType = page.getByRole('combobox', { name: 'Görünüm', exact: true });
-  // Telefonda tek seçenekli görünüm listesi gösterilmez.
+  // On a phone the single-option view list is not shown.
   if (isPhone(page)) await expect(viewType).toHaveCount(0);
   else {
     await viewType.focus();

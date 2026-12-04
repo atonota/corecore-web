@@ -92,7 +92,7 @@ function LanguageButtons() {
           onClick={() => setLanguage('tr')}
           lang="tr"
         >
-          {/* ui-text-gate: allow sahip=AJA-3192 neden=Dil adı her arayüz dilinde kendi dilinde yazılır */}
+          {/* ui-text-gate: allow sahip=AJA-3192 neden=Each language name is shown in its own language in every UI language */}
           Türkçe
         </Button>
         <Button
@@ -101,7 +101,7 @@ function LanguageButtons() {
           onClick={() => setLanguage('en')}
           lang="en"
         >
-          {/* ui-text-gate: allow sahip=AJA-3192 neden=Dil adı her arayüz dilinde kendi dilinde yazılır */}
+          {/* ui-text-gate: allow sahip=AJA-3192 neden=Each language name is shown in its own language in every UI language */}
           English
         </Button>
       </Flex>
@@ -125,7 +125,7 @@ function Summary() {
       <dl className="locale-demo-list">
         <Row label={text.amount} value={format.currency(AMOUNT)} />
         <Row label={text.distance} value={format.distance(ROAD_KM)} />
-        <Row label={text.closes} value={format.frappeDateTime(CLOSES_AT)} />
+        <Row label={text.closes} value={format.documentDateTime(CLOSES_AT)} />
         <Row label={text.due} value={format.date(DUE_DAY)} />
         <Row label={text.intl} value={format.intl} />
       </dl>

@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from 'react';
 import type {
   AiConnectionListing,
+  ApiClient,
   ConnectionCheck,
   ConnectionInput,
   CustomerRequest,
@@ -12,6 +13,7 @@ import type {
   SavedConnection,
 } from '../api';
 import type { DocTypeMeta } from '../api';
+import type { BillingClient } from './billing/model';
 import { ModuleContext } from './context';
 import type { ImportFailure, ImportPreview, ImportStatus } from './data-transfer/model';
 
@@ -30,7 +32,12 @@ export interface NewLeaveApplication {
 export interface ModuleClient {
   getProfile?: (options: RequestOptions) => Promise<unknown>;
   listLeaveApplications?: (
-    query: { limit_start: number; limit_page_length: number; order_by: 'modified desc, name asc' },
+    query: {
+      limit_start: number;
+      limit_page_length: number;
+      order_by: 'modified desc, name asc' | 'name asc';
+      status?: 'Open' | 'Approved' | 'Rejected' | 'Cancelled';
+    },
     options: RequestOptions,
   ) => Promise<unknown>;
   getLeaveApplication?: (name: string, options: RequestOptions) => Promise<unknown>;
@@ -60,7 +67,7 @@ export interface ModuleClient {
     },
     options: RequestOptions,
   ) => Promise<unknown>;
-  /** G-62 ve G-98: rol, izin satırı, kullanıcı izni, erişim kuralı ve değişiklik kaydı uçları. */
+  /** G-62 and G-98: role, permission row, user permission, access rule and change log endpoints. */
   admin?: AdminClient;
   listProposals?: (
     query: { limit: number; start: number },
@@ -70,52 +77,63 @@ export interface ModuleClient {
   approveProposal?: (id: string, digest: string, options: RequestOptions) => Promise<unknown>;
   rejectProposal?: (id: string, options: RequestOptions) => Promise<unknown>;
   /**
-   * AtonotA Login bağlı hesap istemcisini yükler (G-160). İstemci kodu ilk yüke girmez;
-   * yalnız hesap sayfasının "Bağlı hesaplar" bölümü çağırınca iner.
+   * Loads the AtonotA Login linked account client (G-160). Its code is not in the initial load;
+   * it downloads only when the account page's "Linked accounts" section calls it.
    */
   linkedAccounts?: () => Promise<LinkedAccountsClient>;
   /**
-   * Yapay zekâ sağlayıcı istemcisini yükler: katalog, bağlantı listesi, kayıt ve deneme.
-   * İstemci kodu ilk yüke girmez; yalnız "Yapay zekâ sağlayıcıları" sayfası çağırınca iner.
+   * Loads the AI provider client: catalogue, connection list, save and test.
+   * The client code is not in the initial load;
+   * it downloads only when the "AI providers" page calls it.
    */
   aiProviders?: () => Promise<AiProviderClient>;
   /**
-   * Bayi istemcisini yükler (G-169, G-170). İstemci kodu ilk yüke girmez;
-   * yalnız "Müşteriler" sayfası çağırınca iner.
+   * Request path of the record form (G-97). Settings pages draw the form from the type's schema with `RecordView`.
+   * The request goes through the session's shared API client. The server checks permission on every request.
+   */
+  records?: Pick<ApiClient, 'requestDocument'>;
+  /**
+   * Loads the reseller client (G-169, G-170). The client code is not in the initial load;
+   * it downloads only when the "Customers" page calls it.
    */
   resellers?: () => Promise<ResellerClient>;
   /**
-   * Kullanıcı yönetimi istemcisini yükler (G-98): kullanıcı listesi, davet ve rol profili.
-   * İstemci kodu ilk yüke girmez; yalnız "Yönetim" sayfası çağırınca iner.
+   * Loads the user admin client (G-98): user list, invitation and role profile.
+   * The client code is not in the initial load; it downloads only when "Administration" calls it.
    */
   userAdmin?: () => Promise<UserAdminClient>;
   /**
-   * Veri aktarımı istemcisini yükler (G-97 parça 3): içe aktarım, dışa aktarım ve KVKK talebi.
-   * İstemci kodu ilk yüke girmez; yalnız "Veri aktarımı" sayfası çağırınca iner.
+   * Loads the data transfer client (G-97 part 3): import, export and KVKK request.
+   * The client code is not in the first load; it downloads only when the data transfer page calls it.
    */
   dataTransfer?: () => Promise<DataTransferClient>;
+  /**
+   * Loads the billing and terms acceptance client (AJA-1785). The client code is not in the first load;
+   * it downloads only when the billing details page calls it.
+   */
+  billing?: () => Promise<BillingClient>;
 }
 /**
- * Veri aktarımı uçları (G-97 parça 3). Yetkiyi her istekte sunucu denetler.
- * İçe aktarım Frappe'nin `Data Import` belgesiyle yapılır.
+ * Data transfer endpoints (G-97 part 3). The server checks permission on every request.
+ * Import is done with Frappe's `Data Import` document.
  */
 export interface DataTransferClient {
-  /** İçe ya da dışa aktarılabilecek kayıt türleri. Liste yetkisi yoksa sunucu 403 döner. */
+  /** Record types that can be imported or exported. Without list permission the server returns 403. */
   listDoctypes: (purpose: 'import' | 'export', options: RequestOptions) => Promise<string[]>;
-  /** Sunucunun kullanıcıya göre süzdüğü tanım. Yalnız okunabilir alanlar gelir. */
+  /** The definition the server filters per user. Only readable fields come. */
   getMeta: (doctype: string, options: RequestOptions) => Promise<DocTypeMeta>;
   listRows: (
     doctype: string,
     fields: string[],
     options: RequestOptions,
   ) => Promise<{ rows: Record<string, unknown>[]; truncated: boolean }>;
-  /** Aktarım kaydını açar, dosyayı ekler ve Frappe önizlemesini döner. */
+  /** Opens the import record, attaches the file and returns the Frappe preview. */
   prepareImport: (
     doctype: string,
     file: File,
     options: RequestOptions,
   ) => Promise<{ name: string; preview: ImportPreview }>;
-  /** Eşlemeyi kaydeder ve aktarımı başlatır. Sütun sırası anahtardır; `null` "aktarma" demektir. */
+  /** Saves the mapping and starts the import. The column order is the key; `null` means "do not import". */
   startImport: (
     name: string,
     map: Record<number, string | null>,
@@ -125,10 +143,13 @@ export interface DataTransferClient {
     name: string,
     options: RequestOptions,
   ) => Promise<{ status: ImportStatus; failures: ImportFailure[] }>;
-  /** Oturumdaki kullanıcı için KVKK kişisel veri indirme talebi açar. */
+  /** Opens a KVKK personal data download request for the signed-in user. */
   requestPersonalData: (user: string, options: RequestOptions) => Promise<{ name: string }>;
 }
-/** Bayi uçları. Ortak istemci yanıtları sözleşmeyle denetler. Yetkiyi sunucu denetler. */
+/**
+ * Reseller endpoints. The shared client checks responses against the contract.
+ * The server checks permission.
+ */
 export interface ResellerClient {
   listCustomers: (options: RequestOptions) => Promise<ResellerCustomer[]>;
   customerStatus: (tenant: string, options: RequestOptions) => Promise<CustomerStatus>;
@@ -137,14 +158,14 @@ export interface ResellerClient {
     options: RequestOptions,
   ) => Promise<CustomerRequest>;
 }
-/** Kiracının bir kullanıcısı. Ad, Frappe kullanıcı kimliğidir (e-posta). */
+/** A user of the tenant. The name is the Frappe user ID (email). */
 export interface TenantUser {
   name: string;
   fullName: string;
   enabled: boolean;
   lastLogin: string | null;
 }
-/** Rol profili ve roller sunucu bu alanları gizlerse yoktur. Boş liste "profil yok" demektir. */
+/** Profiles and roles are absent if the server hides them. An empty list means "no profile". */
 export interface UserRecord extends TenantUser {
   roleProfiles?: string[];
   roles?: string[];
@@ -158,7 +179,7 @@ export interface InvitePreview {
   digest: string;
   operations: { operation: string; target?: string; destructive: boolean }[];
 }
-/** Kullanıcı yönetimi uçları. Sunucu her istekte rolü yeniden denetler. */
+/** User admin endpoints. The server rechecks the role on every request. */
 export interface UserAdminClient {
   listUsers: (
     query: { start: number },
@@ -170,7 +191,7 @@ export interface UserAdminClient {
     name: string,
     options?: RequestOptions,
   ) => Promise<{ name: string; roles: string[] }>;
-  /** Önizleme yalnız okur. Dönen özet, gönderme isteğinin onayıdır. */
+  /** The preview only reads. The returned digest confirms the send request. */
   previewInvite: (input: InviteInput, options?: RequestOptions) => Promise<InvitePreview>;
   sendInvite: (input: InviteInput, digest: string, options?: RequestOptions) => Promise<void>;
   setRoleProfiles: (
@@ -181,8 +202,9 @@ export interface UserAdminClient {
 }
 export type { AiConnectionListing };
 /**
- * Yönetim sayfasının rol ve yetki uçları. Ortak istemci yanıtı açar. Sayfa alanları
- * `../contracts` ayrıştırıcılarıyla denetler. Sunucu her istekte yetkiyi yeniden denetler.
+ * Role and permission endpoints of the administration page. The shared client unwraps the response.
+ * The page checks fields with the `../contracts` parsers.
+ * The server rechecks permission on every request.
  */
 export interface AdminClient {
   listRoles: (options: RequestOptions) => Promise<unknown>;
@@ -212,16 +234,16 @@ export interface AdminClient {
     options: RequestOptions,
   ) => Promise<unknown>;
 }
-/** Bağlı hesap uçları. Ortak istemci yanıtları sözleşmeyle denetler. */
+/** Linked account endpoints. The shared client checks responses against the contract. */
 export interface LinkedAccountsClient {
   listLinkedAccounts: (options: RequestOptions) => Promise<LinkedAccounts>;
-  /** Bir platform bağını kaldırır. Son giriş yolunda sunucu 409 `LastSignInMethod` döner. */
+  /** Removes a platform link. On the last sign-in method it returns 409 `LastSignInMethod`. */
   unlinkAccount: (provider: string, options: RequestOptions) => Promise<LinkedAccounts>;
 }
-/** Sayfanın kullandığı sağlayıcı uçları. Ortak istemci yanıtları sözleşmeyle denetler. */
+/** Provider endpoints used by the page. The shared client checks responses against the contract. */
 export interface AiProviderClient {
   listProviderCatalog: (options: RequestOptions) => Promise<ProviderCatalog>;
-  /** Satırlar ham kayıttır. Sayfa yalnız bilinen alanları okur. Parola alanı istenmez. */
+  /** Rows are raw records. The page reads only known fields. The password field is not fetched. */
   listAiConnections: (options: RequestOptions) => Promise<AiConnectionListing>;
   saveProviderConnection: (
     input: ConnectionInput,
@@ -239,7 +261,7 @@ export interface ModuleEnvironment {
   /** Realm URL comes from validated auth configuration, never from an arbitrary query string. */
   identityRealmUrl?: string;
   accountSecurityUrl?: string;
-  pressOrigin?: string;
+  siteManagerOrigin?: string;
   /** Only a trusted server state, never a URL query or local success guess. */
   accountDeletionStatus?: unknown;
 }

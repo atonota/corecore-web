@@ -44,7 +44,7 @@ export function readQuery(
     saved: savedViews.some((item) => item.id === saved) ? saved : '',
   };
 }
-/** Kayıtlı görünüm arama, süzgeç ve sıralamayı baştan kurar. Sayfa boyutu ve görünüm türü kalır. */
+/** A saved view rebuilds search, filter and sort from scratch. Page size and view type stay. */
 export function applySavedView(query: CollectionQuery, view: SavedView): CollectionQuery {
   return {
     ...query,
@@ -88,7 +88,7 @@ export function toListRequest(
     limit_page_length: safe.size,
   };
 }
-/** Adreste kayıtlı görünüm yoksa, sorgusu birebir uyan görünüm seçili sayılır. */
+/** If the address has no saved view, the view whose query matches exactly is counted as selected. */
 export function isSavedViewActive(query: CollectionQuery, view: SavedView): boolean {
   if (query.saved) return query.saved === view.id;
   const applied = applySavedView(query, view);

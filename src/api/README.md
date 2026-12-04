@@ -30,13 +30,13 @@ Panel şöyle çalışır:
 Adresi `pressAccountDeletionUrl(config)` işlevi verir. Örnek:
 
 ```ts
-import { pressAccountDeletionUrl, readPressConfig } from '@/api';
+import { pressAccountDeletionUrl, readSiteManagerConfig } from '@/api';
 
-const press = readPressConfig(import.meta.env);
+const press = readSiteManagerConfig(import.meta.env);
 if (press) window.location.assign(pressAccountDeletionUrl(press));
 ```
 
-`readPressConfig` işlevi `VITE_PRESS_URL` ayarını okur. Ayar yoksa işlev `undefined` döner. O zaman panel düğmeyi göstermez.
+`readSiteManagerConfig` işlevi `VITE_SITE_MANAGER_URL` ayarını okur. Ayar yoksa işlev `undefined` döner. O zaman panel düğmeyi göstermez.
 
 Ayar yalnız kök olabilir. Örnek: `https://press.example.test`. Şu değerler hata verir:
 
@@ -79,17 +79,17 @@ Yanıt şöyledir:
 - Frappe toplam kayıt sayısını vermez.
 - Hatada gövde `{ "errors": [{ "type": "PermissionError" }] }` olur.
 
-İstemci işlevi `listDocuments(doctype, query, options)` olur. Tipler `frappe-v2.ts` dosyasındadır. İstemci sayfa boyunu 1 ile 100 arasında tutar. Bu sınır proje kararıdır (SZ-10).
+İstemci işlevi `listDocuments(doctype, query, options)` olur. Tipler `document-api.ts` dosyasındadır. İstemci sayfa boyunu 1 ile 100 arasında tutar. Bu sınır proje kararıdır (SZ-10).
 
 Gruplu sayım ve toplam için `groupSummary` işlevini kullanın.
 
 Frappe sürümü değişince biçimi yeniden doğrulayın.
 
-## Karar: kayıt görünümü için `frappeDocument`
+## Karar: kayıt görünümü için `requestDocument`
 
 Kayıt görünümü Frappe'nin standart kayıt uçlarını kullanır. Örnekler `/api/resource/<tür>/<ad>` okuma ve kaydetme uçlarıdır. Bu uçlar OpenAPI sözleşmelerimizde yoktur.
 
-Kayıt görünümü kendi `fetch` katmanını kurmaz. İstekleri `frappeDocument(request)` işlevi gönderir. Bu işlev ortak istemcinin parçasıdır. Bu karar güvenlik bulgusu B3 ve inceleme 2 Ö3 için alındı.
+Kayıt görünümü kendi `fetch` katmanını kurmaz. İstekleri `requestDocument(request)` işlevi gönderir. Bu işlev ortak istemcinin parçasıdır. Bu karar güvenlik bulgusu B3 ve inceleme 2 Ö3 için alındı.
 
 İşlev şu ortak kuralları uygular:
 
@@ -163,3 +163,42 @@ npx --no-install prettier --write "$output"
 - Salt okunur bağlantı alanı sunucuya istek atmaz. Yalnız kayıtta zaten okunan hedef adını gösterir.
 - Sahte sunucu aynı ucu karşılar. Yalnız `Örnek Kayıt` türü aranır. Öteki türler 403 alır.
 
+
+## Frappe istemci SDK (G-68)
+
+Bu bölüm 3 Aralık 2026 Perşembe günü eklendi. Kaynak iş AJA-6861 kaydıdır. Biçim Frappe 16 ve Press kaynağından doğrulandı.
+
+### CSRF belirtecini yenileme
+
+- Yazan istek `CSRFTokenError` alabilir. Bu durumda istemci belirteci yeniler.
+- Yeni belirteç `platform_core.api.auth.get_csrf_token` ucundan gelir.
+- İstemci isteği yalnız bir kez yeniden gönderir. İkinci ret `csrf` hatası olur.
+- Aynı anda gelen retler tek yenileme isteği paylaşır.
+- Kural `requestDocument` ve `uploadFile` için geçerlidir.
+
+### Hatanın gideceği ekran
+
+`frappeErrorDetails(error, body)` hatanın gideceği ekranı söyler:
+
+- `ValidationError` ailesi `fields` ekranına gider. Temizlenmiş iletiler `messages` alanındadır.
+- `MandatoryError` eksik alan adlarını `fields` alanına yazar. Sunucu bu satırı yalnız hata izi açıkken yollar.
+- `PermissionError` `permission` ekranına gider. Sunucu iletisi taşınmaz.
+- `CSRFTokenError` `refresh` ekranına gider.
+- Oturum bitişi `session` ekranına gider.
+
+### Dosya yükleme
+
+`uploadFile` dosyayı `/api/method/upload_file` ucuna çok parçalı form ile yollar. Dosya varsayılan olarak özeldir.
+
+### Canlı olaylar
+
+- `createRealtime(socket)` socket.io olaylarını dinler.
+- Kayıt için `subscribeDoc`, liste için `subscribeList` kullanılır.
+- Press iş ilerlemesi için `onAgentJob` kullanılır.
+- socket.io kitaplığı bu klasörde yüklenmez. Çağıran taraf soketi verir. Bağlantı ayarını `realtimeOptions` verir.
+
+### Sorgu anahtarları
+
+- `frappeKeys` TanStack Query anahtarlarını üretir.
+- Her anahtar `['frappe', kapsam]` ile başlar. Kapsam `site` ya da `press` olur.
+- `keysToInvalidate` canlı olaydan sonra silinecek anahtarları verir.

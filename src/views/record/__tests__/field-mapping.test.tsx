@@ -1,0 +1,137 @@
+import { render } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+
+import { CatalogField } from '../catalog';
+import type { DocField, DocTypeMeta, RecordDataAdapter } from '../types';
+
+/**
+ * G-69: every Frappe field type maps to one AntD component. One row per field type.
+ * The selector is the AntD root class (or the native element) that the component renders.
+ */
+const FIELD_MAPPING: readonly {
+  fieldtype: string;
+  component: string;
+  selector: string;
+  options?: string;
+}[] = [
+  { fieldtype: 'Data', component: 'input', selector: 'input.ant-input' },
+  { fieldtype: 'Small Text', component: 'text-area', selector: 'textarea' },
+  { fieldtype: 'Text', component: 'text-area', selector: 'textarea' },
+  { fieldtype: 'Long Text', component: 'text-area', selector: 'textarea' },
+  { fieldtype: 'Int', component: 'int', selector: '.ant-input-number' },
+  { fieldtype: 'Float', component: 'float', selector: '.ant-input-number' },
+  { fieldtype: 'Currency', component: 'currency', selector: '.ant-input-number' },
+  { fieldtype: 'Percent', component: 'percent', selector: '.ant-input-number' },
+  { fieldtype: 'Duration', component: 'duration', selector: '.ant-input-number' },
+  // G-69 asks for DatePicker/TimePicker. The form uses the browser's own date box today.
+  // The deviation is listed in AJA-6863; these rows lock the current mapping until it is decided.
+  { fieldtype: 'Date', component: 'date', selector: 'input[type="date"]' },
+  { fieldtype: 'Datetime', component: 'datetime', selector: 'input[type="datetime-local"]' },
+  { fieldtype: 'Time', component: 'time', selector: 'input[type="time"]' },
+  { fieldtype: 'Select', component: 'select', selector: '.ant-select' },
+  { fieldtype: 'Link', component: 'link-select', selector: '.ant-select', options: 'User' },
+  { fieldtype: 'Dynamic Link', component: 'dynamic-link', selector: '.ant-select' },
+  {
+    fieldtype: 'Table MultiSelect',
+    component: 'table-multiselect',
+    selector: '.ant-select-multiple',
+    options: 'Expense Tag Link',
+  },
+  { fieldtype: 'Table', component: 'table', selector: 'table', options: 'Expense Tag Link' },
+  { fieldtype: 'Check', component: 'check', selector: '.ant-checkbox, .ant-switch' },
+  { fieldtype: 'Attach', component: 'attach', selector: '.ant-upload' },
+  { fieldtype: 'Attach Image', component: 'attach-image', selector: '.ant-upload' },
+  { fieldtype: 'Text Editor', component: 'text-editor', selector: '[contenteditable], textarea' },
+  { fieldtype: 'Color', component: 'color', selector: '.ant-color-picker-trigger' },
+  { fieldtype: 'Rating', component: 'rating', selector: '.ant-rate' },
+  { fieldtype: 'Geolocation', component: 'geolocation', selector: '.ant-input-number' },
+  { fieldtype: 'Signature', component: 'signature', selector: 'canvas' },
+  { fieldtype: 'JSON', component: 'json', selector: 'textarea' },
+  { fieldtype: 'Code', component: 'code', selector: 'textarea' },
+  { fieldtype: 'Password', component: 'password', selector: 'input[type="password"]' },
+];
+
+const META: DocTypeMeta = {
+  schema: {
+    name: 'Expense Claim',
+    module: 'HRMS TR',
+    sensitivity: 'standard',
+    fields: [],
+    title_field: null,
+    search_fields: '',
+    sort_field: null,
+  },
+  child_tables: {
+    'Expense Tag Link': {
+      name: 'Expense Tag Link',
+      module: 'HRMS TR',
+      sensitivity: 'standard',
+      title_field: null,
+      search_fields: '',
+      sort_field: null,
+      fields: [
+        {
+          fieldname: 'tag',
+          fieldtype: 'Link',
+          label: 'Etiket',
+          options: 'Tag',
+          in_list_view: true,
+          read_only: false,
+          component: 'link',
+          sensitivity: 'standard',
+        },
+      ],
+    },
+  },
+  catalog_version: 2,
+  meta_hash: 'aaaa',
+  perm_version: 'bbbb',
+  mobile_cache_allowed: false,
+};
+
+function stubAdapter(): RecordDataAdapter {
+  return {
+    getDocTypeMeta: vi.fn(),
+    getRecord: vi.fn(),
+    saveRecord: vi.fn(),
+    searchLink: vi.fn(async () => []),
+  };
+}
+
+describe('G-69 alan tipi → AntD bileşeni eşlemesi', () => {
+  it.each(FIELD_MAPPING)('$fieldtype alanı $selector olarak çizilir', (row) => {
+    const field: DocField = {
+      fieldname: 'alan',
+      fieldtype: row.fieldtype,
+      label: row.fieldtype,
+      read_only: false,
+      component: row.component,
+      sensitivity: 'standard',
+      ...(row.options ? { options: row.options } : {}),
+      ...(row.fieldtype === 'Select'
+        ? {
+            choices: [
+              { value: 'A', label: 'A' },
+              { value: 'B', label: 'B' },
+            ],
+          }
+        : {}),
+    };
+    const { container } = render(
+      <CatalogField
+        field={field}
+        value={null}
+        doc={{ name: 'new-1' }}
+        doctype="Expense Claim"
+        meta={META}
+        adapter={stubAdapter()}
+        locale="tr"
+        onChange={vi.fn()}
+      />,
+    );
+    expect(
+      container.querySelector(row.selector),
+      `${row.fieldtype} → ${row.selector}`,
+    ).not.toBeNull();
+  });
+});

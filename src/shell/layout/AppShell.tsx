@@ -20,7 +20,13 @@ import { ThemeModeContext } from '@/app/theme-mode';
 import { RESELLER_LINK_DOCTYPE } from '@/modules';
 
 import { type ShellAccess, ShellAccessContext } from '../access';
-import { ASSIST_PANEL_ID, AssistPanel, type AssistPanelApi, AssistPanelContext } from '../assist';
+import {
+  ASSIST_PANEL_ID,
+  AssistPanel,
+  type AssistPanelApi,
+  AssistPanelContext,
+  type AssistPanelMode,
+} from '../assist';
 import { FocusDimProvider } from '../focus-dim';
 import type { HelpApi, HelpTarget } from '../help/context';
 import { HelpContext, readSelfHelp, writeSelfHelp } from '../help/context';
@@ -50,30 +56,33 @@ import {
 } from '../sampleData';
 import type { SidebarVariant } from '../sidebar/Sidebar';
 import { Sidebar } from '../sidebar/Sidebar';
+import { OfflineNotice, UnreadNotifications } from '../status';
 import type { CommandMode } from '../sidebar/CommandBox';
-import { helpDockQuery, shellCssVars } from '../tokens';
+import { assistDockMinWidth, helpDockQuery, shellCssVars } from '../tokens';
 import type { AccountKind, ShellCredit, ShellWorkspaceData } from '../view-data';
 import { useViewData } from '../view-data';
 import { homeDataForModules } from '../view-data/home-data';
 import { workspaceMessages, workspaceText } from '../workspaceMessages';
 import { BottomBar } from './BottomBar';
+import { type FocusSnapshot, restoreFocus, snapshotFocus } from './focusContinuity';
 import { useCompactLayout, useMedia } from './useMedia';
+import { useVirtualKeyboard } from './useVirtualKeyboard';
 
 const STORAGE_KEY = 'atonota.shell.sidebar';
 
-// G-137: yardım paneli ilk yüke girmez. Kod kulakçık ilk kez açılınca iner.
-// Kulakçığa fare gelince ya da odak gelince indirme önceden başlar.
+// G-137: the help panel is not in the initial load. Its code downloads when the tab first opens.
+// Hovering or focusing the tab starts the download early.
 const loadHelpPanel = () => import('../help/HelpPanel');
-// `React.lazy` başarısız indirmeyi saklar. Bu yüzden her yeni denemede yeni bir bileşen kurulur.
+// `React.lazy` caches a failed download. So every new attempt builds a new component.
 const lazyHelpPanel = () => lazy(() => loadHelpPanel().then((m) => ({ default: m.HelpPanel })));
 const preloadHelpPanel = () => {
-  // Ön yükleme başarısız olabilir. Hata burada yutulur; kullanıcı kulakçığa basınca yeniden denenir.
+  // The preload may fail. The error is swallowed here; it is retried when the user presses the tab.
   loadHelpPanel().catch(() => undefined);
 };
 
 /**
- * Panel kodu inmeden önce boş ve gizli yer tutucu durur.
- * Böylece kulakçığın `aria-controls` başvurusu her zaman var olan bir öğeyi gösterir.
+ * An empty, hidden placeholder stands in until the panel code arrives.
+ * So the tab's `aria-controls` reference always points to an existing element.
  */
 const helpPlaceholder = <aside id="shell-help" className="shell-help" hidden />;
 
@@ -156,6 +165,16 @@ function useShellNav(): {
     from: unknown;
     kind: AccountKind | 'failed';
   } | null>(null);
+  // G-94: the menu is fetched again when the user comes back to the tab.
+  // Example: the user activates an app in the store tab, or an admin changes the role. The menu follows the new data.
+  const [refresh, setRefresh] = useState(0);
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') setRefresh((n) => n + 1);
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, []);
   useEffect(() => {
     if (!navigation) return undefined;
     const ctrl = new AbortController();
@@ -182,7 +201,7 @@ function useShellNav(): {
       },
     );
     return () => ctrl.abort();
-  }, [navigation]);
+  }, [navigation, refresh]);
   const kind = navigation && accountKind?.from === navigation ? accountKind.kind : null;
   // The server's sidebar groups have passed Frappe's permission filter (`resolve_sidebar`).
   // DocTypes in a group are therefore treated as readable. Module pages are probed via the definition endpoint.
@@ -262,6 +281,20 @@ function useShellCredit(demo: boolean): ShellCredit | null {
 }
 
 /**
+ * Shell type. The media query decides it (`COMPACT_QUERY`).
+ * While the virtual keyboard is open, the shell type does not change (AJA-3605 section 5, rule 5).
+ * A keyboard shrinks only the visual viewport, but some browsers also resize the window.
+ * Typing must not move the field to another layout. The new type applies once the keyboard closes.
+ */
+function useShellLayout(): boolean {
+  const media = useCompactLayout();
+  const keyboard = useVirtualKeyboard();
+  const [compact, setCompact] = useState(media);
+  if (!keyboard && compact !== media) setCompact(media);
+  return compact;
+}
+
+/**
  * Pending count for the "Bekleyenler" badge (mock-up AJA-880).
  * The home page loads the same summary and reports the count, so on the home page the shell does not load it.
  * On other pages the shell loads the summary once per connection. If the request fails, no badge is shown.
@@ -318,7 +351,7 @@ interface AppShellProps {
  * On phones the sidebar becomes a drawer. This keeps state and focus across orientation changes.
  */
 export function AppShell({ children, assistant }: AppShellProps) {
-  const compact = useCompactLayout();
+  const compact = useShellLayout();
   const [variant, setVariant] = useState<SidebarVariant>(readVariant);
   const [drawerOpen, setDrawerOpen] = useState(false);
   // The button that opened the menu. Focus returns to this button on close.
@@ -353,6 +386,13 @@ export function AppShell({ children, assistant }: AppShellProps) {
   const workspaces = demo ? DEMO_WORKSPACES : liveWorkspaces;
   const credit = useShellCredit(demo);
   const isDrawer = compact;
+  // Phone to wide screen: the open drawer closes (rule 3). Focus does not go to the opener.
+  // The shell type is never part of a React `key`, so the tree and form data stay in place (rule 2).
+  const [layoutWas, setLayoutWas] = useState(isDrawer);
+  if (layoutWas !== isDrawer) {
+    setLayoutWas(isDrawer);
+    if (!isDrawer && drawerOpen) setDrawerOpen(false);
+  }
   const modalOpen = isDrawer && drawerOpen;
   const [assistOpen, setAssistOpen] = useState(false);
   const assistBtn = useRef<HTMLButtonElement>(null);
@@ -360,9 +400,27 @@ export function AppShell({ children, assistant }: AppShellProps) {
   const assistPanelRef = useRef<HTMLDivElement>(null);
   const assistCloseRef = useRef<HTMLButtonElement>(null);
   const assistReturnFocus = useRef(false);
-  // On phones the panel is a full-height dialog. The rest of the shell becomes non-interactive.
-  const assistModal = isDrawer && assistOpen;
+  // On wide screens the panel is a column beside the page only if the page stays readable (AJA-4341).
+  // Otherwise the panel opens on top of the page. On phones it is a full-height dialog.
+  // In both dialog modes the rest of the shell becomes non-interactive.
   const shellRef = useRef<HTMLDivElement>(null);
+  const [assistFits, setAssistFits] = useState(false);
+  const dockMinWidth = assistDockMinWidth(variant === 'rail');
+  useLayoutEffect(() => {
+    const shell = shellRef.current;
+    if (!shell) return undefined;
+    const measure = () => setAssistFits(shell.clientWidth >= dockMinWidth);
+    measure();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', measure);
+      return () => window.removeEventListener('resize', measure);
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(shell);
+    return () => observer.disconnect();
+  }, [dockMinWidth]);
+  const assistMode: AssistPanelMode = isDrawer ? 'sheet' : assistFits ? 'dock' : 'overlay';
+  const assistModal = assistOpen && assistMode !== 'dock';
   // The phone panel does not cover the sample data note. The note sits outside and above the shell.
   // The note's visible height is the shell's top edge on screen. Without a note the value is 0.
   useLayoutEffect(() => {
@@ -399,30 +457,30 @@ export function AppShell({ children, assistant }: AppShellProps) {
     };
   }, [isDrawer]);
 
-  // G-137 yardım paneli. AI paneliyle aynı sağ yuvayı kullanır.
+  // G-137 help panel. It uses the same right slot as the AI panel.
   const dockFits = useMedia(helpDockQuery(variant === 'rail'));
   const helpMode = !compact && dockFits ? 'dock' : 'drawer';
   const [helpOpen, setHelpOpen] = useState(false);
   const [helpTarget, setHelpTarget] = useState<HelpTarget>({ kind: 'page' });
   const [selfHelp, setSelfHelp] = useState(readSelfHelp);
   const helpTab = useRef<HTMLButtonElement>(null);
-  // Panel tembel yüklenir. Öğe DOM'a girince odak etkisi yeniden çalışsın diye durumda tutulur.
+  // The panel is lazy-loaded. The element is kept in state so the focus effect reruns when it enters the DOM.
   const [helpPanel, setHelpPanel] = useState<HTMLElement | null>(null);
   const [helpLoaded, setHelpLoaded] = useState(false);
   const [HelpPanel, setHelpPanelView] = useState(lazyHelpPanel);
-  // Panel parçası inmezse kabuk yerinde kalır ve bu ileti görünür.
+  // If the panel chunk fails, the shell stays in place and this message shows.
   const [helpFailed, setHelpFailed] = useState(false);
-  // Kullanıcının açma isteklerinin sayısı. Açık panel bu sayıyla başarısız yardım isteğini yeniler.
+  // Count of the user's open requests. The open panel uses it to retry a failed help request.
   const [helpAttempt, setHelpAttempt] = useState(0);
   const helpTrigger = useRef<HTMLElement | null>(null);
   const helpReturn = useRef(false);
-  // Kullanıcı paneli açınca odak panele taşınır. Sayfa değişimi odağı taşımaz.
+  // When the user opens the panel, focus moves to it. A page change does not move focus.
   const helpFocus = useRef(false);
-  // Çekmece, panel ekrana çizilince modal olur. Panel parçası gecikirse ekranda panel yoktur.
-  // O sırada kabuk etkileşime açık kalır ve kullanıcı kulakçığa dokunarak çıkar.
+  // The drawer becomes modal once the panel is drawn. If the panel chunk is late, there is no panel on screen.
+  // Meanwhile the shell stays interactive and the user leaves by tapping the tab.
   const helpModal = helpOpen && helpMode === 'drawer' && helpPanel !== null;
 
-  // Sayfa değişince panel eski alanın yardımını bırakır ve sayfa yardımına döner.
+  // On page change the panel drops the old field's help and returns to the page help.
   const { pathname } = useLocation();
   const [helpPath, setHelpPath] = useState(pathname);
   if (helpPath !== pathname) {
@@ -447,7 +505,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
     setHelpOpen(false);
   }, []);
 
-  // Panel parçası inmedi. Panel kapanır, odak açan öğeye döner ve sonraki basış yeniden dener.
+  // The panel chunk did not arrive. The panel closes, focus returns to the opener and the next press retries.
   const failHelp = useCallback(() => {
     setHelpLoaded(false);
     setHelpPanelView(lazyHelpPanel);
@@ -486,6 +544,16 @@ export function AppShell({ children, assistant }: AppShellProps) {
     });
   }, []);
 
+  // "Yardım iste" (G-138). Yardım paneli kapanır ve asistan paneli açılır.
+  // Asistan kapanınca odak yardımı açan öğeye döner. Bu öğe çoğunlukla alan işaretidir.
+  const requestHelp = useCallback(() => {
+    helpReturn.current = false;
+    helpFocus.current = false;
+    assistOpener.current = helpTrigger.current;
+    setHelpOpen(false);
+    setAssistOpen(true);
+  }, []);
+
   const assistApi = useMemo<AssistPanelApi>(
     () => ({ open: assistOpen, toggle: toggleAssist, close: closeAssist }),
     [assistOpen, toggleAssist, closeAssist],
@@ -496,6 +564,13 @@ export function AppShell({ children, assistant }: AppShellProps) {
     if (assistOpen) assistCloseRef.current?.focus();
   }, [assistOpen]);
 
+  // The screen can narrow while the docked panel is open. The panel then becomes a dialog and the
+  // page becomes non-interactive. Focus that is outside the panel moves into it (AJA-4568).
+  useEffect(() => {
+    if (!assistModal || assistPanelRef.current?.contains(document.activeElement)) return;
+    assistCloseRef.current?.focus();
+  }, [assistModal]);
+
   // While the drawer, the phone assist panel or the help drawer is open, the rest of the shell is non-interactive.
   // When the panel closes, focus returns to the element that opened it. The element is made interactive first.
   useLayoutEffect(() => {
@@ -503,8 +578,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
     for (const el of [mainRef.current, topRef.current, barRef.current]) {
       el?.toggleAttribute('inert', modalOpen || assistModal || helpModal);
     }
-    if (isDrawer) drawer?.toggleAttribute('inert', assistModal || helpModal);
-    else drawer?.toggleAttribute('inert', helpModal);
+    drawer?.toggleAttribute('inert', assistModal || helpModal);
     helpTab.current?.toggleAttribute('inert', modalOpen || assistModal || helpModal);
     if (!assistOpen && assistReturnFocus.current) {
       assistReturnFocus.current = false;
@@ -533,7 +607,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
       const target = openerEl.current?.isConnected ? openerEl.current : menuBtn.current;
       target?.focus();
     }
-    // Panel kapanınca odak paneli açan öğeye döner: kulakçık ya da yardım işareti.
+    // When the panel closes, focus returns to the element that opened it: the tab or a help marker.
     if (!helpOpen && helpReturn.current) {
       helpReturn.current = false;
       const back = helpTrigger.current;
@@ -541,9 +615,9 @@ export function AppShell({ children, assistant }: AppShellProps) {
     }
   }, [modalOpen, helpModal, helpOpen]);
 
-  // Kullanıcı paneli açınca odak panele taşınır. Odak zaten paneldeyse yerinde kalır.
-  // Çekmece modaldır ve geri kalan kabuğu kapatır. Panel sabit moddan çekmeceye geçince
-  // dışarıda kalan odak da panele taşınır. Sabit modda sayfa değişimi odağı taşımaz.
+  // When the user opens the panel, focus moves to it. If focus is already in the panel, it stays.
+  // The drawer is modal and covers the rest of the shell. When the panel switches from docked to drawer,
+  // focus left outside also moves to the panel. In docked mode a page change does not move focus.
   useEffect(() => {
     if (!helpOpen) return;
     const p = helpPanel;
@@ -553,9 +627,9 @@ export function AppShell({ children, assistant }: AppShellProps) {
     p.querySelector<HTMLElement>('[data-help-close]')?.focus();
   }, [helpOpen, helpTarget, helpPanel, helpModal]);
 
-  // Çekmece modaldır: Escape her yerden kapatır. Sabit panel modal değildir: Escape yalnız
-  // odak panelde, paneli açan öğede ya da hiçbir öğede değilken kapatır. Böylece formdaki bir
-  // açılır listeyi Escape ile kapatan kullanıcı yardım panelini de kapatmış olmaz.
+  // The drawer is modal: Escape closes it from anywhere. The docked panel is not modal: Escape closes it
+  // only when focus is in the panel, on its opener or on no element. So a user who closes a dropdown
+  // in the form with Escape does not also close the help panel.
   useEffect(() => {
     if (!helpOpen) return undefined;
     const onKey = (e: KeyboardEvent) => {
@@ -590,6 +664,54 @@ export function AppShell({ children, assistant }: AppShellProps) {
     return () => document.removeEventListener('keydown', onKey);
   }, [modalOpen, closeDrawer]);
 
+  // The last focused element in the shell. After a layout switch it tells where focus was.
+  const lastFocus = useRef<FocusSnapshot | null>(null);
+  useEffect(() => {
+    const shell = shellRef.current;
+    if (!shell) return undefined;
+    const track = (e: Event) => {
+      if (shell.contains(document.activeElement))
+        lastFocus.current = snapshotFocus(document.activeElement);
+      else if (e.type === 'focusin') lastFocus.current = null;
+    };
+    // Focus is tracked on the document. A window outside the shell then clears the old record,
+    // so a layout switch does not pull focus out of that window (AJA-5166).
+    document.addEventListener('focusin', track);
+    // The selection range changes without a focus event. The last range is kept for rule 6.
+    document.addEventListener('selectionchange', track);
+    return () => {
+      document.removeEventListener('focusin', track);
+      document.removeEventListener('selectionchange', track);
+    };
+  }, []);
+
+  // After a layout switch, focus stays on its element (rule 3). Two cases move it:
+  // wide to phone: the menu is now inside the closed drawer, so focus goes to the menu button;
+  // phone to wide: the focused element is gone (for example the close button), so focus goes to the menu.
+  // If an element really was rebuilt, the fallback restores focus and selection on it (rule 6).
+  // This effect runs after the `inert` effects above, so its targets are already interactive.
+  const layoutBefore = useRef(isDrawer);
+  useLayoutEffect(() => {
+    if (layoutBefore.current === isDrawer) return;
+    layoutBefore.current = isDrawer;
+    const shell = shellRef.current;
+    const drawer = drawerRef.current;
+    const last = lastFocus.current;
+    if (!shell || !drawer || !last) return;
+    if (last.element.isConnected) {
+      if (isDrawer && drawer.contains(last.element) && !drawerOpen) menuBtn.current?.focus();
+      return;
+    }
+    if (restoreFocus(shell, last)) return;
+    const target = isDrawer
+      ? menuBtn.current
+      : (drawer.querySelector<HTMLElement>('[aria-current="page"]') ??
+        drawer.querySelector<HTMLElement>('[data-sb-top], a[href], button'));
+    target?.focus();
+    // `drawerOpen` is read at the moment of the switch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isDrawer]);
+
   // The top bar shows the open workspace's name. Without data the name is hidden.
   const ws = workspaces?.items.find((w) => w.id === workspaces.current) ?? workspaces?.items[0];
 
@@ -604,6 +726,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
             data-layout={isDrawer ? 'compact' : 'wide'}
             data-variant={variant}
             data-assist={assistOpen ? 'open' : 'closed'}
+            data-assist-mode={assistMode}
             data-help={helpOpen ? helpMode : 'closed'}
           >
             <header ref={topRef} className="shell-identity" aria-label={workspaceText.identity}>
@@ -625,6 +748,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
                 environment={demo ? 'example' : moduleEnvironment}
                 mode={commandMode}
               />
+              <UnreadNotifications />
               {/* The panel opens only on click, touch, Enter and Space. Mouse hover does not open it. */}
               <button
                 ref={assistBtn}
@@ -683,6 +807,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
               />
             </div>
             <main ref={mainRef} className="shell-main" id="main">
+              <OfflineNotice />
               {accountKindFailed && (
                 <div className="shell-hd-err" role="alert">
                   <WarningCircle aria-hidden="true" />
@@ -708,7 +833,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
             </main>
             <AssistPanel
               open={assistOpen}
-              compact={isDrawer}
+              mode={assistMode}
               onClose={closeAssist}
               panelRef={assistPanelRef}
               closeRef={assistCloseRef}
@@ -728,6 +853,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
                     onSelfHelpChange={changeSelfHelp}
                     onClose={closeHelp}
                     tasks={quickActions}
+                    onRequestHelp={requestHelp}
                   />
                 </Suspense>
               </HelpBoundary>
@@ -744,7 +870,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
               onFocus={preloadHelpPanel}
               onClick={() => {
                 if (!helpOpen) return openHelp({ kind: 'page' }, helpTab.current);
-                // Kullanıcı kulakçığa bastı. Odak kulakçıkta kalır, paneli açan işarete gitmez.
+                // The user pressed the tab. Focus stays on the tab and does not go to the marker that opened the panel.
                 helpTrigger.current = helpTab.current;
                 return closeHelp();
               }}

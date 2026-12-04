@@ -35,8 +35,7 @@ export const valueProps: readonly ValueProp[] = [
     key: 'open_source',
     requirement: 'G-157',
     status: 'ready',
-    evidence:
-      'Proje sahibinin 23 Kasım 2026 kararları, 5. madde: ürün kodu MIT, Keycloak Apache-2.0.',
+    evidence: 'Proje sahibinin 23 Kasım 2026 kararları, 5. madde.',
   },
   // Single-account sign-in to the panel, Press and tenant site is a P1 acceptance criterion; not yet verified.
   { key: 'one_account', requirement: 'G-158', status: 'soon' },

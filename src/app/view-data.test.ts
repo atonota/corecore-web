@@ -11,9 +11,15 @@ vi.mock('./RecordRoute', () => ({
     createElement('p', null, `${props.doctype}|${props.name}|${String(props.api === recordApi)}`),
 }));
 
-const recordApi = { listDocuments: vi.fn(), getDocType: vi.fn(), frappeDocument: vi.fn() };
+const recordApi = { listDocuments: vi.fn(), getDocType: vi.fn(), requestDocument: vi.fn() };
 
-import { createShellViewData, doctypeFromSlug, loadShellAccount, moduleSlug } from './view-data';
+import {
+  createShellViewData,
+  doctypeFromSlug,
+  loadShellAccount,
+  moduleSlug,
+  saveUserLanguage,
+} from './view-data';
 
 describe('doctypeFromSlug', () => {
   it('adres parçasını DocType adına çevirir', () => {
@@ -179,6 +185,45 @@ describe('menü verisi (navigation)', () => {
     expect(group?.children[0]?.to).not.toMatch(/%C4%B1|ı/);
   });
 
+  // G-94: The menu follows the installed apps. A sidebar of an app that is not installed does not enter the menu.
+  it('kurulu olmayan uygulamanın grubunu menüye almaz, uygulama kurulunca grup gelir (G-94)', async () => {
+    const sidebars = [
+      sidebar('Satış', {
+        app: 'erpnext',
+        module: 'Selling',
+        items: [{ label: 'Teklifler', link_type: 'DocType', link_to: 'Quotation' }],
+      }),
+      sidebar('İK', {
+        app: 'hrms',
+        module: 'HR',
+        items: [{ label: 'İzinler', link_type: 'DocType', link_to: 'Leave Application' }],
+      }),
+    ];
+    const load = async (installed_apps: string[]) => {
+      const getBootstrap = vi.fn().mockResolvedValue({ installed_apps, sidebars });
+      const data = createShellViewData({ getBootstrap } as never);
+      const groups = await data.navigation?.loadSidebars(new AbortController().signal);
+      return (groups ?? []).map((g) => g.id);
+    };
+    await expect(load(['frappe', 'erpnext'])).resolves.toEqual(['Satış']);
+    await expect(load(['frappe', 'erpnext', 'hrms'])).resolves.toEqual(['Satış', 'İK']);
+  });
+
+  it('uygulama adı olmayan grup kurulu uygulama listesinden etkilenmez (G-94)', async () => {
+    const getBootstrap = vi.fn().mockResolvedValue({
+      installed_apps: ['frappe'],
+      sidebars: [
+        sidebar('Ayarlar', {
+          module: 'Setup',
+          items: [{ label: 'Kullanıcılar', link_type: 'DocType', link_to: 'User' }],
+        }),
+      ],
+    });
+    const data = createShellViewData({ getBootstrap } as never);
+    const groups = await data.navigation?.loadSidebars(new AbortController().signal);
+    expect(groups?.map((g) => g.id)).toEqual(['Ayarlar']);
+  });
+
   it('sahte sunucunun açılış verisinde sidebar yoksa menüye grup eklemez', async () => {
     const getBootstrap = vi.fn().mockResolvedValue({ sidebars: [] });
     const data = createShellViewData({ getBootstrap } as never);
@@ -221,46 +266,76 @@ describe('menü yetkisi (G-94)', () => {
 
 describe('bayi hesabını tanıma (AJA-945, G-169, G-170)', () => {
   const PATH = '/api/method/platform_core.api.reseller.list_customers';
-  const kindWith = (frappeDocument: (...args: never[]) => unknown) =>
-    createShellViewData({ frappeDocument } as never).navigation?.loadAccountKind?.(
+  const kindWith = (requestDocument: (...args: never[]) => unknown) =>
+    createShellViewData({ requestDocument } as never).navigation?.loadAccountKind?.(
       new AbortController().signal,
     );
 
   it('müşteri listesi ucu 200 dönerse hesap bayi hesabıdır', async () => {
-    const frappeDocument = vi.fn().mockResolvedValue({
+    const requestDocument = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
       etag: undefined,
       body: { message: [{ customer_tenant: 'musteri-a.example.test' }] },
     });
-    await expect(kindWith(frappeDocument)).resolves.toBe('reseller');
-    expect(frappeDocument).toHaveBeenCalledWith(
+    await expect(kindWith(requestDocument)).resolves.toBe('reseller');
+    expect(requestDocument).toHaveBeenCalledWith(
       expect.objectContaining({ method: 'GET', path: PATH, signal: expect.any(AbortSignal) }),
     );
   });
 
   it('boş müşteri listesi de bayi hesabı sayılır', async () => {
-    const frappeDocument = vi
+    const requestDocument = vi
       .fn()
       .mockResolvedValue({ ok: true, status: 200, etag: undefined, body: { message: [] } });
-    await expect(kindWith(frappeDocument)).resolves.toBe('reseller');
+    await expect(kindWith(requestDocument)).resolves.toBe('reseller');
   });
 
   it('uç 403 dönerse hesap bayi hesabı değildir', async () => {
     const error = new ApiError({ kind: 'forbidden', status: 403 });
-    const frappeDocument = vi.fn().mockResolvedValue({ ok: false, error, body: undefined });
-    await expect(kindWith(frappeDocument)).resolves.toBe('tenant');
+    const requestDocument = vi.fn().mockResolvedValue({ ok: false, error, body: undefined });
+    await expect(kindWith(requestDocument)).resolves.toBe('tenant');
   });
 
   it('başka bir hata gelirse karar verilmez ve hata iletilir', async () => {
     const error = new ApiError({ kind: 'unavailable', status: 500 });
-    const frappeDocument = vi.fn().mockResolvedValue({ ok: false, error, body: undefined });
-    await expect(kindWith(frappeDocument)).rejects.toBe(error);
+    const requestDocument = vi.fn().mockResolvedValue({ ok: false, error, body: undefined });
+    await expect(kindWith(requestDocument)).rejects.toBe(error);
   });
 
   it('ağ hatası da karar vermez', async () => {
-    const frappeDocument = vi.fn().mockRejectedValue(new Error('ağ'));
-    await expect(kindWith(frappeDocument)).rejects.toThrow('ağ');
+    const requestDocument = vi.fn().mockRejectedValue(new Error('ağ'));
+    await expect(kindWith(requestDocument)).rejects.toThrow('ağ');
+  });
+});
+
+describe('saveUserLanguage: dil seçimi profile yazılır (AJA-1772)', () => {
+  it('seçilen dil kullanıcı kaydına hedef durum olarak yazılır', async () => {
+    const requestDocument = vi
+      .fn()
+      .mockResolvedValue({ ok: true, status: 200, etag: undefined, body: { data: {} } });
+    const signal = new AbortController().signal;
+    await saveUserLanguage({ requestDocument }, 'kisi@example.test', 'de-DE', signal);
+    expect(requestDocument).toHaveBeenCalledTimes(1);
+    expect(requestDocument).toHaveBeenCalledWith({
+      method: 'PUT',
+      path: '/api/v2/document/User/kisi%40example.test',
+      body: { language: 'de-DE' },
+      signal,
+    });
+  });
+
+  it('sunucu reddederse hata iletilir', async () => {
+    const error = new ApiError({ kind: 'forbidden', status: 403 });
+    const requestDocument = vi.fn().mockResolvedValue({ ok: false, error, body: undefined });
+    await expect(
+      saveUserLanguage(
+        { requestDocument },
+        'kisi@example.test',
+        'de-DE',
+        new AbortController().signal,
+      ),
+    ).rejects.toBe(error);
   });
 });
 
@@ -336,13 +411,37 @@ describe('createShellViewData yardım bağlantısı (G-138)', () => {
     );
   });
 
-  it.each(['none', 'unavailable'])('alan yardımı %s ise null döner', async (source) => {
+  it('alan okunamıyorsa (unavailable) null döner', async () => {
     const data = createShellViewData({
-      getFieldHelp: vi.fn(async () => fieldAnswer(source)),
+      getFieldHelp: vi.fn(async () => fieldAnswer('unavailable')),
     } as never);
     await expect(
       data.help?.loadField({ doctype: 'X', fieldname: 'y' }, new AbortController().signal),
     ).resolves.toBeNull();
+  });
+
+  // AJA-6426: with no help (none) the server returns the "request help" action. The panel shows this action.
+  it('yardım yoksa (none) metinsiz yanıt ve "yardım iste" işlemi döner', async () => {
+    const data = createShellViewData({
+      getFieldHelp: vi.fn(async () => ({
+        ...fieldAnswer('none'),
+        message: 'No help is available for this field.',
+        actions: ['request_help'],
+        tour_url: null,
+        doc_url: null,
+        support_url: null,
+      })),
+    } as never);
+    await expect(
+      data.help?.loadField({ doctype: 'X', fieldname: 'y' }, new AbortController().signal),
+    ).resolves.toEqual({
+      title: null,
+      content: null,
+      tour_url: null,
+      doc_url: null,
+      support_url: null,
+      requestHelp: true,
+    });
   });
 
   it('bileşen yardımını component_id ile okur; yoksa null döner', async () => {

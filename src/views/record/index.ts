@@ -1,6 +1,6 @@
 export {
-  createFrappeRecordAdapter,
-  type FrappeRecordAdapterConfig,
+  createDocumentRecordAdapter,
+  type DocumentRecordAdapterConfig,
   RecordApiError,
   stripHtmlTagsSafe,
 } from './adapter';
@@ -18,7 +18,7 @@ export {
   evaluateCondition,
   type EvaluatedFieldState,
   evaluateFieldState,
-  isFrappeTruthy,
+  isDocumentTruthy,
 } from './conditions';
 export {
   buildFormLayout,
@@ -35,6 +35,14 @@ export {
   RECORD_MESSAGES,
   type RecordMessageKey,
 } from './messages';
+export {
+  createRecordOverrideRegistry,
+  type RecordFieldOverride,
+  type RecordFieldOverrideProps,
+  type RecordOverride,
+  RecordOverrideProvider,
+  type RecordOverrideRegistry,
+} from './overrides';
 export { RecordErrorBoundary, type RecordErrorBoundaryProps } from './RecordErrorBoundary';
 export { RecordLinkProvider, type RecordLinkRenderer, type RecordLinkTarget } from './recordLink';
 export { RecordNavigator } from './RecordNavigator';

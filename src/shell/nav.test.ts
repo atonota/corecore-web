@@ -229,4 +229,24 @@ describe('bayi menüsü ve "Müşteriler" sayfası (G-169, G-170)', () => {
     // A non-module path does not go through this gate. Example: the home page.
     expect(moduleAllowed('/', new Set())).toBe(true);
   });
+
+  it('ayar sayfaları yalnız kendi ayar türü okunabilirse açılır (G-97)', () => {
+    const pages: [string, string][] = [
+      ['/settings', 'Tenant Settings'],
+      ['/settings/branding', 'Tenant Branding'],
+      ['/settings/hr', 'HR Settings'],
+    ];
+    for (const [path, doctype] of pages) {
+      // Unauthorised user: the server does not treat this type as readable. The page does not open and is not in the menu.
+      expect(moduleAllowed(path, new Set())).toBe(false);
+      expect(permittedNav(routeNav, new Set()).map((e) => e.label)).not.toContain(
+        moduleRegistrations.find((m) => m.path === path)?.label.tr,
+      );
+      // A tenant admin can read the type. The page opens.
+      expect(moduleAllowed(path, new Set([doctype]))).toBe(true);
+      // A reseller account cannot open tenant settings.
+      expect(moduleAllowed(path, new Set([doctype, LINK]))).toBe(false);
+      expect(requiredDocTypes).toContain(doctype);
+    }
+  });
 });

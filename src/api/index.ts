@@ -8,12 +8,23 @@ export type {
   DocumentResponse,
   JsonRpcRequest,
   RequestOptions,
+  UploadedFile,
+  UploadFileRequest,
 } from './client';
-export { readApiConfig, DEFAULT_KEYCLOAK_REALM, DEFAULT_KEYCLOAK_URL } from './config';
+export { readApiConfig, DEFAULT_IDP_REALM, DEFAULT_IDP_URL } from './config';
 export type { ApiConfig, ApiEnv } from './config';
 export { createCsrfStore, readCsrfFromDocument } from './csrf';
 export type { CsrfStore } from './csrf';
 export { ApiError, toApiError, userMessage } from './errors';
+export {
+  IDEMPOTENCY_HEADER,
+  KEY_MAX_AGE_MS,
+  createIdempotentRunner,
+  createKeyStore,
+  idempotencyKeyName,
+  isNotOlder,
+} from './idempotency';
+export type { ActionOutcome, IdempotentRunner, KeyStore, StoredKey } from './idempotency';
 export type { ApiErrorKind, MessageLocale } from './errors';
 export type {
   ApprovalOutcome,
@@ -58,8 +69,8 @@ export type {
   PermissionType,
   RecentChange,
 } from './guards';
-export { pressAccountDeletionUrl, readPressConfig } from './press';
-export type { PressConfig, PressEnv } from './press';
+export { pressAccountDeletionUrl, readSiteManagerConfig } from './press';
+export type { SiteManagerConfig, SiteManagerEnv } from './press';
 export type { Installation, InstallationPage, Revoked } from './guards';
 export { PROVIDER_ALIAS_PATTERN, isProviderAlias } from './guards';
 export type { LinkedAccounts, LinkedProvider, LoginClient, LoginProvider } from './login-client';
@@ -69,7 +80,7 @@ export type {
   DocumentPage,
   FilterOperator,
   FilterScalar,
-} from './frappe-v2';
+} from './document-api';
 export type { GroupSummary, GroupSummaryFilters, GroupSummaryQuery } from './group-summary';
 export type {
   ConnectionCheck,
@@ -89,3 +100,15 @@ export type {
   CustomerStatus,
   ResellerCustomer,
 } from './reseller-client';
+export { VALIDATION_ERROR_TYPES, frappeErrorDetails, readServerMessages } from './frappe-errors';
+export type { ErrorScreen, FrappeErrorDetails } from './frappe-errors';
+export { createRealtime, realtimeOptions } from './realtime';
+export type {
+  AgentJobUpdate,
+  DocUpdate,
+  Realtime,
+  RealtimeOptions,
+  RealtimeSocket,
+} from './realtime';
+export { frappeKeys, keysToInvalidate } from './query-keys';
+export type { InvalidationEvent, QueryScope } from './query-keys';

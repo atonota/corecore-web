@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Atonota platformunun ayrı arayüzü",
+  "description": "corecore uygulamasının ayrı arayüzü",
   "engines": {
     "node": ">=22.12.0"
   },
@@ -16,10 +16,12 @@
     "preview": "vite preview --port 4173 --strictPort",
     "perf:initial-load": "node scripts/initial-load.mjs",
     "perf:budget": "node scripts/initial-load.mjs --check",
-    "lint": "eslint . && prettier --check . && npm run check:motion && npm run check:wrap && npm run tokens:shared -- --check",
+    "lint": "eslint . && prettier --check . && npm run check:motion && npm run check:wrap && npm run check:brand && npm run tokens:shared -- --check",
     "check:motion": "node scripts/motion-gate.mjs",
     "check:wrap": "node scripts/wrap-gate.mjs",
+    "check:brand": "node scripts/brand-name-gate.mjs",
     "check:tr-comments": "node scripts/tr-comments.mjs",
+    "check:tr-comments:new": "node scripts/tr-comments-gate.mjs --base origin/main",
     "format": "prettier --write .",
     "typecheck": "npm run api:types:check && tsc -p tsconfig.json --noEmit && tsc -p tsconfig.node.json --noEmit",
     "api:types": "node contracts/generate-types.mjs",

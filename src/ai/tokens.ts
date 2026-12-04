@@ -11,7 +11,7 @@
  * source are parsed. If parsing fails, the module throws while loading. This way a
  * wrong value is not used silently when the source changes.
  */
-import config from '@design-source/control-size-config.json';
+import { designSource as config } from '@/design/source';
 
 function fail(what: string): never {
   throw new Error(`AI tokenı kaynak dosyada bulunamadı: ${what}`);

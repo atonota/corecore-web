@@ -21,9 +21,12 @@ for (const [path, title] of pageCases) {
     const fontSizes = await page.locator('.module-page').evaluate((root) =>
       Array.from(root.querySelectorAll('p, h1, h2, label, button, td, th, dd, dt, a'))
         .filter((element) => element.getBoundingClientRect().width > 0)
-        .map((element) => Number.parseFloat(getComputedStyle(element).fontSize)),
+        .map((element) => ({
+          name: element.textContent?.trim(),
+          size: Number.parseFloat(getComputedStyle(element).fontSize),
+        })),
     );
-    expect(fontSizes.every((size) => size >= 14)).toBe(true);
+    expect(fontSizes.filter(({ size }) => size < 14)).toEqual([]);
     expect((await new AxeBuilder({ page }).include('.module-page').analyze()).violations).toEqual(
       [],
     );
@@ -77,8 +80,9 @@ test('a leave approval requires review and keeps the original record version', a
     if (request.url().includes('hrms_tr.api.approve_leave')) writes.push(request.method());
   });
   await page.goto('/hr');
-  const record = page.locator('.module-record', { hasText: 'ORNEK-IZIN-0001' });
-  await expect(record).toContainText('Açık');
+  const record = page.getByRole('row').filter({ hasText: 'ORNEK-IZIN-0001' });
+  await page.getByRole('tab', { name: 'Tümü' }).click();
+  await expect(record).toContainText('Bekliyor');
   await record.getByRole('button', { name: 'İncele', exact: true }).click();
   const approve = page.getByRole('button', { name: 'İzni onayla', exact: true });
   await expect(approve).toBeDisabled();
@@ -92,4 +96,50 @@ test('a leave approval requires review and keeps the original record version', a
   expect(writes).toEqual(['POST']);
   // The list refreshes after the write: the mock now reports the record as approved.
   await expect(record).toContainText('Onaylandı');
+});
+
+test('leave list has seven readable columns and keeps horizontal scroll inside the table', async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date('2026-11-30T12:00:00Z'));
+  await page.goto('/hr');
+  const table = page.getByRole('table', { name: 'İzin talepleri' });
+  await expect(table).toBeVisible();
+  await expect(table.getByRole('columnheader').filter({ hasText: /\S/ })).toHaveText([
+    'Kişi',
+    'Tür',
+    'Başlangıç',
+    'Bitiş',
+    'Gün',
+    'Durum',
+    'Açıklama',
+  ]);
+  const scroll = table.locator('..');
+  const width = await page.evaluate(() => document.documentElement.clientWidth);
+  if (width === 320) {
+    expect(await scroll.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
+    await page.keyboard.press('Tab');
+    await scroll.focus();
+    await expect(scroll).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(() => scroll.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
+  }
+  await expect(page.getByRole('link', { name: 'Yeni talep' })).toHaveAttribute('href', '/hr/new');
+  await expect(page.locator('.module-context')).toHaveCount(0);
+  await expect(page.getByRole('tab')).toHaveText(['Bekleyenler', 'Bu ay', 'Tümü']);
+  await expect(table.getByRole('checkbox')).toHaveCount(2);
+  const selectAll = table.getByRole('checkbox', { name: 'Bu sayfadaki tüm kayıtları seç' });
+  await selectAll.check();
+  await expect(table.getByRole('checkbox', { name: 'ORNEK-IZIN-0001 seç' })).toBeChecked();
+  await selectAll.uncheck();
+  await page.getByRole('tab', { name: 'Bu ay' }).click();
+  await expect(table.getByRole('row').filter({ hasText: 'ORNEK-IZIN-0001' })).toBeVisible();
+  await expect(table.getByRole('row').filter({ hasText: 'ORNEK-IZIN-0002' })).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Tümü' }).click();
+  await expect(table.getByRole('row').filter({ hasText: 'ORNEK-IZIN-0002' })).toBeVisible();
+  const approvedFilter = page.getByRole('button', { name: 'Onaylandı', exact: true });
+  if (test.info().project.use.hasTouch) await approvedFilter.tap();
+  else await approvedFilter.click();
+  await expect(table.getByRole('row').filter({ hasText: 'ORNEK-IZIN-0002' })).toBeVisible();
+  await expect(table.getByRole('row').filter({ hasText: 'ORNEK-IZIN-0001' })).toHaveCount(0);
 });

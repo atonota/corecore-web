@@ -30,6 +30,7 @@ function e2eInputs(): Record<string, string> {
 /** Shell tests that use `vi.mock('@ant-design/x')`. See the `projects` comment below. */
 const ANTD_X_MOCK_TESTS = [
   'src/shell/layout/AppShell.test.tsx',
+  'src/shell/layout/layoutSwitch.test.tsx',
   'src/shell/shellRoutes.test.tsx',
   'src/shell/sidebar/Sidebar.test.tsx',
   'src/shell/sidebar/SidebarWidePending.test.tsx',
@@ -40,6 +41,9 @@ export default defineConfig(({ mode }) => {
   // Local backend: if `VITE_DEV_BACKEND` is set, Frappe paths are proxied to it (vite/dev-backend.ts).
   const env = loadEnv(mode, process.cwd(), 'VITE_');
   const backend = readDevBackend(env);
+  // Accept existing deployment settings at build time. Only the neutral keys reach the panel.
+  const legacyIdpUrl = env['VITE_KEYCLOAK_URL'];
+  const legacyIdpRealm = env['VITE_KEYCLOAK_REALM'];
   return {
     // Panel base path: `/panel/` in production, `/` in development and e2e mode (vite/base-path.ts).
     base: resolveBase({ mode, env: process.env }),
@@ -53,6 +57,12 @@ export default defineConfig(({ mode }) => {
       devBackendPlugin(backend, env['VITE_CSRF_META_NAME'] || undefined),
     ],
     define: {
+      ...(mode !== 'e2e' && env['VITE_IDP_URL'] === undefined && legacyIdpUrl !== undefined
+        ? { 'import.meta.env.VITE_IDP_URL': JSON.stringify(legacyIdpUrl) }
+        : {}),
+      ...(mode !== 'e2e' && env['VITE_IDP_REALM'] === undefined && legacyIdpRealm !== undefined
+        ? { 'import.meta.env.VITE_IDP_REALM': JSON.stringify(legacyIdpRealm) }
+        : {}),
       __RUNTIME_DESIGN_SOURCE__: JSON.stringify(runtimeDesignSource),
     },
     resolve: {
@@ -81,13 +91,13 @@ export default defineConfig(({ mode }) => {
                 includeDependenciesRecursively: false,
               },
               { name: 'icons', test: /node_modules\/@phosphor-icons\// },
-              // Giriş ekranının zaten indirdiği antd modülleri kendi grubunda durur ('$initial').
-              // Neden: tembel bir parça (örneğin yardım paneli) bu modüllerden birkaçını alınca
-              // paketleyici giriş parçalarını böler. Bölünen parçalar ayrı sıkıştırılır; ilk yük büyür.
-              // Yalnız tembel sayfaların kullandığı antd modülleri bu gruba girmez.
-              // E2e kipinde grup kapalıdır. O kipte deneme sayfaları da giriş noktasıdır ('$initial'
-              // onları da sayar); tablo kodu giriş parçasına girerdi. Üretim paketini
-              // src/app/build-output.node.test.ts denetler.
+              // antd modules that the entry screen already downloads stay in their own group ('$initial').
+              // Reason: when a lazy chunk (for example the help panel) takes some of these modules,
+              // the bundler splits the entry chunks. Split chunks are compressed separately, so the initial load grows.
+              // antd modules used only by lazy pages do not join this group.
+              // The group is off in e2e mode. In that mode the demo pages are entry points too ('$initial'
+              // counts them as well), so table code would enter the entry chunk. The production bundle is checked by
+              // src/app/build-output.node.test.ts.
               ...(mode === 'e2e'
                 ? []
                 : [

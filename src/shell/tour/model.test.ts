@@ -1,7 +1,7 @@
-// G-139 tur motorunun kuralları. Beklenen sonuçlar gereksinim metninden gelir:
-// ilk ziyarette tur açılır; atla, ertele, yeniden başlat ve kaldığı yerden devam;
-// ilerleme kullanıcı + tur + sürüm anahtarıyla saklanır; sürüm değişince yalnız yeni adımlar;
-// hedef belge türü + alan adıyla ya da `data-tour-id` ile bulunur; hedef yoksa adım atlanır.
+// Rules of the G-139 tour engine. The expected results come from the requirement text:
+// the tour opens on the first visit; skip, postpone, restart and resume from where it stopped;
+// progress is stored by a user + tour + version key; on a version change only the new steps;
+// the target is found by doctype + field name or by `data-tour-id`; a step without a target is skipped.
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {

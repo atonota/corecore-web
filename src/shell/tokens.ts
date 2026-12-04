@@ -4,11 +4,8 @@
  * All values come from `design/source/control-size-config.json`.
  * Some decisions are written in the source only as text, e.g. the Turkish phrase for "60 ms opening".
  * Those values are parsed from the text below. If the source changes, the value changes too.
- *
- * TEMPORARY: once the `foundation` work adds a token export under `src/design/`,
- * this file will read from there. See `src/shell/README.md`.
  */
-import config from '@design-source/control-size-config.json';
+import { designSource as config } from '@/design/source';
 
 function num(text: string, pattern: RegExp, name: string): number {
   const m = pattern.exec(text);
@@ -135,13 +132,22 @@ export const shellTokens = {
     ring: secondsToMs(aiItem(/halkası:[^\d]*([\d.]+)\s*s/i), 'aiMotion halka'),
   },
   help: {
-    /** Yardım paneli AI panelinin sağ yuvasını paylaşır (kaynak: aiStudio.layout.right). */
+    /** The help panel shares the AI panel's right slot (source: aiStudio.layout.right). */
     width: num(config.aiStudio.layout.right, /(\d+)\s*px/, 'aiStudio.layout.right'),
     /**
-     * Panelin yanında kalan içerik sütununun en dar okunur genişliği. AI Studio da sağ sütunu
-     * ancak orta alana bu kadar yer kalınca açar (`src/ai/studio/AiStudio.tsx`).
+     * Narrowest readable width of the content column next to the panel. AI Studio also opens the
+     * right column only when the middle area has this much room (`src/ai/studio/AiStudio.tsx`).
      */
     contentMin: 600,
+  },
+  /**
+   * Assist panel width on wide screens. It is 26rem in the approved draft (AJA-880).
+   * On a tablet the panel slides over the page. Opening and closing use the rail motion (AJA-5235).
+   */
+  assist: {
+    width: 416,
+    duration: num(railMotion, /(\d+)\s*ms/, 'sidebar.railToggle.motion'),
+    easing: str(railMotion, /(cubic-bezier\([^)]*\))/, 'sidebar.railToggle.motion'),
   },
   /** Approved workspace model, section 6: minimum 14 px, body 16 px. */
   typography: { ...config.typography, min: 14, default: 16 },
@@ -194,6 +200,9 @@ export function shellCssVars(): Record<`--${string}`, string> {
     '--shell-pulse-dur': `${t.motion.pulse}ms`,
     '--shell-ring-dur': `${t.motion.ring}ms`,
     '--shell-help-w': `${t.help.width}px`,
+    '--shell-assist-w': `${t.assist.width}px`,
+    '--shell-assist-dur': `${t.assist.duration}ms`,
+    '--shell-assist-ease': t.assist.easing,
   };
 }
 
@@ -206,10 +215,20 @@ export function hexToRgba(hex: string, alpha: number): string {
 }
 
 /**
- * Yardım paneli içerikle yan yana sığıyor mu? Eşik içerikten gelir: sidebar, panel ve
- * okunur içerik sütunu. Sığmazsa panel tam ekran çekmece olur.
+ * Does the help panel fit beside the content? The threshold comes from the content: sidebar, panel and
+ * readable content column. If it does not fit, the panel becomes a full-screen drawer.
  */
 export function helpDockQuery(rail: boolean): string {
   const sb = rail ? shellTokens.sidebar.widthCollapsed : shellTokens.sidebar.widthExpanded;
   return `(min-width: ${sb + shellTokens.help.width + shellTokens.help.contentMin}px)`;
+}
+
+/**
+ * Does the assist panel fit beside the page (AJA-4341)? The threshold is the sidebar, the panel
+ * and the same readable page column as the help panel. If it does not fit, the panel opens on
+ * top of the page as a dialog. The page keeps its width.
+ */
+export function assistDockMinWidth(rail: boolean): number {
+  const sb = rail ? shellTokens.sidebar.widthCollapsed : shellTokens.sidebar.widthExpanded;
+  return sb + shellTokens.assist.width + shellTokens.help.contentMin;
 }

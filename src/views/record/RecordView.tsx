@@ -176,7 +176,7 @@ function buildInitialNewRecord(meta: DocTypeMeta): RecordDocument {
   return initial;
 }
 
-/** Kayıt formunun yardım kaydındaki bileşen kimliği (G-138 `component_id`). */
+/** Component id in the help record of the record form (G-138 `component_id`). */
 export const RECORD_FORM_HELP_ID = 'record-form';
 
 export interface RecordNavigatorConfig {
@@ -192,8 +192,8 @@ export interface RecordViewProps {
   name?: string | undefined;
   createMode?: boolean | undefined;
   /**
-   * Kayıt verisinin kaynağı. Uygulama girişi oturumun ortak API istemcisiyle kurar
-   * (`createFrappeRecordAdapter({ api })`). Varsayılan bağdaştırıcı yoktur (SZ-5).
+   * Source of the record data. The app entry builds it with the session's shared API client
+   * (`createDocumentRecordAdapter({ api })`). There is no default adapter (SZ-5).
    */
   adapter: RecordDataAdapter;
   locale?: RecordLocale | undefined;
@@ -205,13 +205,13 @@ export interface RecordViewProps {
   onCreateNew?: (() => void) | undefined;
   onSignIn?: (() => void) | undefined;
   /**
-   * Salt okunur bağlantı alanındaki hedef kayda bağlantı çizer. Uygulama yönlendiricinin
-   * bağlantısını verir. Verilmezse hedef kaydın adı düz metin olarak görünür.
+   * Renders the link to the target record of a read-only link field. The app supplies the
+   * router's link. If omitted, the target record's name shows as plain text.
    */
   renderRecordLink?: RecordLinkRenderer | undefined;
   /**
-   * Uzun metin alanındaki "Yardımcıyla yaz" düğmesinin olayı. Uygulama yardımcı paneli açar.
-   * Form alanı değiştirmez. Verilmezse düğme görünmez.
+   * Handler of the "Write with assistant" button on long text fields. The app opens the assistant
+   * panel. The form does not change the field. If omitted, the button is hidden.
    */
   onAssistField?: ((request: RecordAssistRequest) => void) | undefined;
 }
@@ -933,7 +933,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
   return (
     <form
       ref={formRef}
-      // G-139: tur adımı alanı belge türü ve alan adıyla bulur.
+      // G-139: the tour step finds the field by document type and field name.
       data-doctype={doctype}
       noValidate
       onSubmit={(event) => {
@@ -1018,7 +1018,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
         ) : null}
       </header>
 
-      {/* Alan yardım işaretleri sunucudan bu belge türüyle yardım ister (G-138). */}
+      {/* Field help markers ask the server for help with this document type (G-138). */}
       <HelpDoctype.Provider value={doctype}>
         <div className="rv-body">
           {meta.catalog_version > CATALOG_VERSION ? (

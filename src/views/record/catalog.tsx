@@ -1,11 +1,12 @@
 import { CalendarBlank, Clock, Sparkle, WarningCircle } from '@phosphor-icons/react';
-import { Button, Checkbox, Input, InputNumber, Select } from 'antd';
+import { Button, Checkbox, InputNumber, Select } from 'antd';
+import { PlainInput as Input } from '@/components/controls';
 import type { ReactNode } from 'react';
 
 import { localeBundle, textMatches } from '@/app/locale';
 
 import { CATALOG_VERSION, resolveCatalogEntry } from './catalogRegistry';
-import { evaluateFieldState, isFrappeTruthy } from './conditions';
+import { evaluateFieldState, isDocumentTruthy } from './conditions';
 import { ChildTableField, TableMultiSelectField } from './fields/ChildTableField';
 import { type FieldControlA11yProps, FieldShell } from './fields/FieldShell';
 import { LinkField } from './fields/LinkField';
@@ -21,6 +22,7 @@ import {
   SignatureField,
 } from './fields/SpecializedFields';
 import { formatRecordMessage } from './messages';
+import { useRecordOverrides } from './overrides';
 import type {
   RecordAssistRequest,
   DocField,
@@ -108,11 +110,11 @@ export interface CatalogFieldProps {
   compactCell?: boolean | undefined;
   onChange: (fieldname: string, nextValue: unknown) => void;
   onFieldAction?: ((field: DocField) => void) | undefined;
-  /** Verilirse uzun metin alanında tek bir "Yardımcıyla yaz" düğmesi görünür. */
+  /** If given, a single "Write with assistant" button shows on long text fields. */
   onAssistField?: ((request: RecordAssistRequest) => void) | undefined;
 }
 
-/** Yardımcının açıldığı zor alanlar: serbest uzun metin. Kod ve JSON bu kapsamda değildir. */
+/** Hard fields that open the assistant: free long text. Code and JSON are out of scope. */
 const ASSISTABLE_TYPES: ReadonlySet<string> = new Set([
   'Small Text',
   'Text',
@@ -147,6 +149,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
     onAssistField,
   } = props;
 
+  const fieldOverride = useRecordOverrides().fieldRenderer(doctype, field.fieldname);
   const state = evaluateFieldState(field, {
     doc,
     parent: parentDoc,
@@ -163,6 +166,33 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
 
   if (entry.kind === 'layout') {
     return null;
+  }
+
+  if (fieldOverride) {
+    return (
+      <FieldShell
+        field={field}
+        locale={locale}
+        required={state.required}
+        isDirty={isDirty}
+        error={error}
+        sourceNote={sourceNote}
+        hideLabel={compactCell}
+      >
+        {(a11y) =>
+          fieldOverride({
+            a11y,
+            field,
+            value,
+            doc,
+            readOnly: state.readOnly,
+            required: state.required,
+            locale,
+            onChange: (nextValue) => onChange(field.fieldname, nextValue),
+          })
+        }
+      </FieldShell>
+    );
   }
 
   if (!entry.supported) {
@@ -221,7 +251,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
         isDirty={isDirty}
         error={error}
         hideLabel
-        // Tablo hücresinde işaret çizilmez. Hücredeki alan alt tablonundur, belge türü üst belgenindir.
+        // No marker is drawn in a table cell. The field in the cell belongs to the child table, the document type belongs to the parent document.
         helpBesideControl={!compactCell}
       >
         {(a11y) => (
@@ -404,7 +434,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
       case 'Select':
       case 'Autocomplete': {
         const choices = deriveSelectChoices(field);
-        const selectVal: string | undefined = isFrappeTruthy(strVal) ? strVal : undefined;
+        const selectVal: string | undefined = isDocumentTruthy(strVal) ? strVal : undefined;
         return (
           <Select<string | undefined>
             id={a11y.controlId}

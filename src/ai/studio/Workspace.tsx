@@ -1,4 +1,4 @@
-import { Paperclip, ShieldCheck, Wrench } from '@phosphor-icons/react';
+import { LinkSimple, ShieldCheck, Wrench } from '@phosphor-icons/react';
 import { Tag } from 'antd';
 
 import { GenUI } from '@/genui';
@@ -41,7 +41,7 @@ export function Workspace({
       </section>
       <section>
         <h2 className="ai-panel-h">
-          <Paperclip aria-hidden />
+          <LinkSimple aria-hidden />
           {t.conversationFiles}
         </h2>
         <p className="ai-note">{t.fileNameOnly}</p>

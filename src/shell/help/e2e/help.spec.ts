@@ -5,14 +5,14 @@ import { expect, test } from '../../../../tests/setup/playwright-fixtures';
 import { isRingShadow, splitShadows } from '../../../../tests/setup/odak-gostergesi';
 
 /**
- * G-137: yardım kulakçığı ve kendi kendine destek modu.
- * Kayıt sayfası sahte sunucudan gelir. Alan yardım işareti bu sayfada denenir.
+ * G-137: help tab and self-service support mode.
+ * The record page comes from the mock server. The field help marker is tested on this page.
  */
 const LIST = `/ornek/${encodeURIComponent('örnek-kayıt')}`;
 const RECORD = `${LIST}/ORNEK-0003`;
 const FIELD = 'Örnek başlık';
 
-/** Yan yana yerleşim için gereken genişlik: sidebar 288 + panel 280 + okunur içerik 600. */
+/** Width needed for the side-by-side layout: sidebar 288 + panel 280 + readable content 600. */
 const DOCK_MIN = 288 + 280 + 600;
 
 const tab = (page: Page) => page.getByRole('button', { name: 'Yardım', exact: true });
@@ -31,16 +31,16 @@ async function openRecord(page: Page) {
 }
 
 /**
- * Klavyeyle sonraki ya da önceki öğeye geçer.
- * WebKit Tab tuşuyla düğmelere gitmez. Safari'de bu iş için Option+Tab kullanılır.
- * Bu yüzden WebKit'te tuşa Alt eklenir. Olay yine Tab tuşudur.
+ * Moves to the next or previous element with the keyboard.
+ * WebKit does not reach buttons with Tab. Safari uses Option+Tab for this.
+ * So on WebKit Alt is added to the key. The event is still a Tab key.
  */
 function tabKey(browserName: string, back = false) {
   const alt = browserName === 'webkit' ? 'Alt+' : '';
   return `${alt}${back ? 'Shift+' : ''}Tab`;
 }
 
-/** Açılış ve solma hareketleri bitene kadar bekler. */
+/** Waits until the open and fade motions finish. */
 async function motionDone(page: Page) {
   await page.evaluate(() =>
     Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))),
@@ -48,11 +48,11 @@ async function motionDone(page: Page) {
 }
 
 /**
- * Sayfayı aşağı kaydırır.
- * Dokunmatik profillerde fare tekerleği kullanılmaz; sayfa betikle kayar.
- * Başsız Linux Chromium'da CDP parmak hareketi (`Input.synthesizeScrollGesture`)
- * `window.scrollY` üretmediği için dokunmatik Chromium ve WebKit aynı yolu kullanır.
- * Masaüstünde fare tekerleği kullanılır.
+ * Scrolls the page down.
+ * Touch profiles do not use the mouse wheel; the page scrolls by script.
+ * Headless Linux Chromium's CDP finger gesture (`Input.synthesizeScrollGesture`)
+ * produces no `window.scrollY`, so touch Chromium and WebKit use the same path.
+ * Desktop uses the mouse wheel.
  */
 async function scrollDown(page: Page, hasTouch: boolean, by: number) {
   if (hasTouch) {
@@ -69,7 +69,7 @@ async function overflowX(page: Page) {
 }
 
 test.beforeEach(async ({ page }) => {
-  // Her test kapalı modla başlar. Tercih tarayıcıda saklanır.
+  // Each test starts with the mode off. The preference is kept in the browser.
   await page.addInitScript(() => {
     if (!sessionStorage.getItem('g137-hazir')) {
       localStorage.removeItem('atonota.shell.selfHelp');
@@ -94,17 +94,17 @@ test.describe('yardım kulakçığı', () => {
     expect(await overflowX(page)).toBeLessThanOrEqual(0);
   });
 
-  // Beklenen: kulakçık sağ kenara değer. Sayfa kayınca ekrandaki yeri değişmez.
-  // Profil dokunmatikse fare tekerleği kullanılmaz; sayfa betikle kaydırılır.
+  // Expected: the tab touches the right edge. Its place on screen does not move when the page scrolls.
+  // On a touch profile the mouse wheel is not used; the page is scrolled by script.
   test('kulakçık sağ kenara yapışıktır ve kaydırmada yerinde kalır', async ({ page, hasTouch }) => {
     await openRecord(page);
-    // Kaydırma denemesi anlamlı olsun diye sayfa ekrandan uzun yapılır.
+    // The page is made taller than the screen so the scroll check is meaningful.
     await page.locator('#main').evaluate((el) => {
       const pad = document.createElement('div');
       pad.style.blockSize = '200vh';
       el.append(pad);
     });
-    // Kaydırma çubuğu varsa sağ kenar onun solundadır.
+    // If there is a scrollbar, the right edge is to its left.
     const vw = await page.evaluate(() => document.documentElement.clientWidth);
     const before = await tab(page).boundingBox();
     expect(before).not.toBeNull();
@@ -119,7 +119,7 @@ test.describe('yardım kulakçığı', () => {
     await openRecord(page);
     await tab(page).click();
     await expect(panel(page)).toBeVisible();
-    // Odak panele taşınır.
+    // Focus moves to the panel.
     await expect
       .poll(() => page.evaluate(() => !!document.activeElement?.closest('#shell-help')))
       .toBe(true);
@@ -139,8 +139,8 @@ test.describe('yardım kulakçığı', () => {
     await expect(modeSwitch(page)).toHaveAttribute('aria-checked', 'true');
   });
 
-  // Beklenen: klavyeyle kulakçığa gelinir. Odak göstergesi kutuyu çevreleyen halka değildir.
-  // WebKit'te klavye geçişi Alt ile yapılır. Bkz. `tabKey`.
+  // Expected: the keyboard reaches the tab. The focus indicator is not a ring around the box.
+  // On WebKit keyboard navigation uses Alt. See `tabKey`.
   test('odak göstergesi çevreleyen halka değildir', async ({ page, browserName }) => {
     await openRecord(page);
     await tab(page).focus();
@@ -167,8 +167,8 @@ test.describe('yardım kulakçığı', () => {
 });
 
 test.describe('ilk yük', () => {
-  // Beklenen: panel kodu sayfayla birlikte inmez. Kulakçık ilk kez açılınca iner.
-  // Parça adı `HelpPanel-` ile başlar.
+  // Expected: the panel code does not download with the page. It downloads when the tab first opens.
+  // The chunk name starts with `HelpPanel-`.
   test('panel kodu kulakçık açılınca iner', async ({ page }) => {
     const scripts: string[] = [];
     page.on('request', (r) => {
@@ -185,15 +185,15 @@ test.describe('ilk yük', () => {
 });
 
 // PR #40 incelemesi, bulgu 2 (AJA-2668).
-// Beklenen: panel parçası inmezse kabuk ve yazılan girdi yerinde kalır. Kullanıcı hata iletisini görür.
-// Kulakçığa yeniden basınca parça yeniden istenir ve panel açılır.
+// Expected: if the panel chunk fails, the shell and the typed input stay in place. The user sees the error message.
+// Pressing the tab again requests the chunk again and the panel opens.
 test.describe('panel parçası inmezse', () => {
   test('kabuk yerinde kalır; yeniden deneme paneli açar', async ({ page, context }) => {
     await openRecord(page);
     const field = page.getByRole('textbox', { name: new RegExp(FIELD) });
     await field.fill('Taslak');
-    // Sahte sunucunun servis işçisi isteği karşılar. Bu yüzden `page.route` parçayı kesemez.
-    // Bağlantı kesilir. Böylece parça isteği telefonun çevrimdışı kalması gibi başarısız olur.
+    // The mock server's service worker answers requests. So `page.route` cannot block the chunk.
+    // The connection is cut. So the chunk request fails like a phone going offline.
     await context.setOffline(true);
     await tab(page).click();
     const alert = page.getByRole('alert').filter({ hasText: 'Yardım yüklenemedi' });
@@ -208,9 +208,9 @@ test.describe('panel parçası inmezse', () => {
   });
 });
 
-// PR #40 incelemesi, küçük not 8 (AJA-2668).
-// Beklenen: kulakçığın ve sayfa yardım işaretinin dokunma alanı `--hit-target` kadardır.
-// Bu değer ince işaretçide 44 px, dokunmatik ekranda 48 px olur.
+// PR #40 review, minor note 8 (AJA-2668).
+// Expected: the touch area of the tab and of the page help marker equals `--hit-target`.
+// This value is 44 px for a fine pointer and 48 px on a touch screen.
 test.describe('dokunma alanı', () => {
   const hitTarget = (page: Page) =>
     page.evaluate(() =>
@@ -224,7 +224,7 @@ test.describe('dokunma alanı', () => {
     const box = await tab(page).boundingBox();
     if (!box) throw new Error('kulakçık görünmüyor');
     expect(box.height).toBeGreaterThanOrEqual(hit);
-    // Kulakçık sağ kenardadır. Dokunma katmanı içeri doğru genişler.
+    // The tab is at the right edge. The touch layer grows inwards.
     const inner = { x: box.x + box.width - hit + 1, y: box.y + box.height / 2 };
     const onTab = await page.evaluate(
       ({ x, y }) => !!document.elementFromPoint(x, y)?.closest('.shell-help-tab'),
@@ -287,7 +287,7 @@ test.describe('kendi kendine destek modu', () => {
 });
 
 // G-138 sunucu verisi sahte sunucudan gelir (src/mocks/handlers.ts).
-// Bileşen "record-form" üç bağlantı verir. "Örnek başlık" alanı destek bağlantısı vermez.
+// Component "record-form" gives three links. The "Sample title" field gives no support link.
 test.describe('bileşen yardımı ve bağlantılar', () => {
   const component = (page: Page) =>
     page.getByRole('button', { name: 'Kayıt formu bileşeninin yardımı' });
@@ -350,11 +350,11 @@ test.describe('bileşen yardımı ve bağlantılar', () => {
   });
 });
 
-// QA bulgusu (AJA-2702, AJA-2715): yardım isteği başarısız olur.
-// Beklenen: panel hata olduğunu söyler. "Yardım metni yok" yazmaz.
-// Sabit panelde kullanıcı aynı işarete yeniden basar ve istek yeniden gider.
-// Çekmece sayfayı kapatır. Bu yüzden kullanıcı önce çekmeceyi kapatır, sonra işarete basar.
-// Sahte sunucu bu senaryoda ilk yardım isteğine hata verir, sonraki isteği karşılar.
+// QA finding (AJA-2702, AJA-2715): the help request fails.
+// Expected: the panel says there is an error. It does not say "No help text".
+// In the docked panel the user presses the same marker again and the request goes again.
+// The drawer covers the page. So the user first closes the drawer, then presses the marker.
+// In this scenario the mock server fails the first help request and answers the next one.
 test.describe('yardım isteği başarısız olursa', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() =>
@@ -400,7 +400,7 @@ test.describe('sağ yuva ve çekmece', () => {
     test.skip(!docked(page), 'yalnız yan yana sığan genişlik');
     await openRecord(page);
     await tab(page).click();
-    // Panel ilk açılışta yüklenir. Ölçüm panel görününce yapılır.
+    // The panel loads on first open. The measurement is taken once the panel is visible.
     await expect(panel(page)).toBeVisible();
     await expect(panel(page)).not.toHaveAttribute('role', 'dialog');
     const main = await page.locator('#main').boundingBox();
@@ -408,7 +408,7 @@ test.describe('sağ yuva ve çekmece', () => {
     expect(Math.round((main?.x ?? 0) + (main?.width ?? 0))).toBeLessThanOrEqual(
       Math.round(box?.x ?? 0) + 1,
     );
-    // Sayfa etkileşime açık kalır.
+    // The page stays interactive.
     await page.getByRole('textbox', { name: new RegExp(FIELD) }).fill('Yan yana');
     await expect(page.getByRole('textbox', { name: new RegExp(FIELD) })).toHaveValue('Yan yana');
   });
@@ -448,8 +448,8 @@ test.describe('sağ yuva ve çekmece', () => {
   });
 });
 
-// Beklenen: açık panelde axe ihlali yoktur. Ölçüm solma bittikten sonra yapılır.
-// Solma sürerken renkler yarı saydamdır. O anki karşıtlık gerçek görünümü göstermez.
+// Expected: no axe violations in the open panel. The check runs after the fade ends.
+// During the fade colours are semi-transparent. Contrast at that moment is not the real look.
 test('açık panel axe denetiminden geçer', async ({ page }) => {
   await openRecord(page);
   await tab(page).click();
@@ -480,7 +480,7 @@ test('bağlantılı bileşen paneli axe denetiminden geçer', async ({ page }) =
   expect(result.violations).toEqual([]);
 });
 
-// ProPR bulguları 3, 4, 5 ve 6 (AJA-2947).
+// ProPR findings 3, 4, 5 and 6 (AJA-2947).
 test.describe('AJA-2947: ProPR bulguları', () => {
   async function modeOn(page: Page) {
     await openRecord(page);
@@ -490,7 +490,7 @@ test.describe('AJA-2947: ProPR bulguları', () => {
     await expect(panel(page)).toBeHidden();
   }
 
-  // Bulgu 3. Beklenen: sabit panel solarken yerinde kalır. Kenar çubuğu ve içerik sıçramaz.
+  // Finding 3. Expected: the docked panel stays in place while fading. The sidebar and content do not jump.
   test('sabit panel kapanırken panel ve içerik yerinden oynamaz', async ({ page }) => {
     test.skip(!docked(page), 'yalnız yan yana sığan genişlik');
     await openRecord(page);
@@ -520,7 +520,7 @@ test.describe('AJA-2947: ProPR bulguları', () => {
     });
     const open = frames[0];
     if (!open) throw new Error('ölçüm yok');
-    // Solma süren karelerde panel hâlâ çizilir. Bu karelerde yerleşim açık hâldeki gibidir.
+    // In frames during the fade the panel is still drawn. In these frames the layout matches the open state.
     for (const frame of frames.slice(1).filter((f) => f.shown)) {
       expect(frame.panel).toEqual(open.panel);
       expect(frame.mainLeft).toBe(open.mainLeft);
@@ -529,7 +529,7 @@ test.describe('AJA-2947: ProPR bulguları', () => {
     await expect(panel(page)).toBeHidden();
   });
 
-  // Bulgu 4. Beklenen: kullanıcı kulakçığa basarak kapatır. Odak kulakçıkta kalır, sayfa kaymaz.
+  // Finding 4. Expected: the user closes by pressing the tab. Focus stays on the tab, the page does not scroll.
   test('paneli alan işareti açar; kulakçık kapatınca odak kulakçıkta kalır', async ({ page }) => {
     test.skip(!docked(page), 'çekmece modunda kulakçık panelin altındadır');
     await modeOn(page);
@@ -540,7 +540,8 @@ test.describe('AJA-2947: ProPR bulguları', () => {
     await expect(tab(page)).toBeFocused();
   });
 
-  // Bulgu 5. Beklenen: geniş ekranda kulakçık yapay zekâ panelinin üstüne binmez.
+  // Finding 5. Expected: on a wide screen the tab does not overlap the AI panel.
+  // If the panel is a side column, the tab is to its left. If the panel is a dialog, the tab is hidden.
   test('kulakçık açık yapay zekâ panelinin üstüne binmez', async ({ page }) => {
     await openRecord(page);
     const wide = (await page.locator('.shell').getAttribute('data-layout')) === 'wide';
@@ -549,24 +550,33 @@ test.describe('AJA-2947: ProPR bulguları', () => {
     const assist = page.locator('.shell-assist');
     await expect(assist).toBeVisible();
     await motionDone(page);
+    // On a tablet the panel opens as a dialog over the page (AJA-4341).
+    // The rest of the page is inert. The tab is hidden too and does not overlap the panel.
+    if ((await assist.getAttribute('data-mode')) === 'overlay') {
+      await expect(tab(page)).toBeHidden();
+      await page.getByRole('button', { name: 'Asistanı kapat' }).click();
+      await expect(assist).toBeHidden();
+      await expect(tab(page)).toBeVisible();
+      return;
+    }
     const a = await assist.boundingBox();
     const b = await tab(page).boundingBox();
     if (!a || !b) throw new Error('panel ya da kulakçık görünmüyor');
     expect(Math.round(b.x + b.width)).toBeLessThanOrEqual(Math.round(a.x) + 1);
-    // Kulakçık yine çalışır: yardımı açar ve yapay zekâ panelini kapatır.
+    // The tab still works: it opens help and closes the AI panel.
     await tab(page).click();
     await expect(tab(page)).toHaveAttribute('aria-expanded', 'true');
     await expect(assist).toBeHidden();
   });
 
-  // Bulgu 6. Beklenen: alan yardım işaretinin dokunma alanı `--hit-target` kadardır.
-  // Görünen işaret küçük kalır. Dokunma katmanı dört yöne taşar ve başka kontrolün altında kalmaz.
+  // Finding 6. Expected: the touch area of the field help marker equals `--hit-target`.
+  // The visible marker stays small. The touch layer spills in four directions and is not under another control.
   test('alan yardım işaretinin dokunma alanı en az dokunma alanı tokenı kadardır', async ({
     page,
   }) => {
     await modeOn(page);
     const hits = await marker(page).evaluate((mark) => {
-      // İşaret ekranın ortasına gelir. Böylece sabit üst ve alt çubuk ölçümü örtmez.
+      // The marker is moved to the middle of the screen. So the fixed top and bottom bars do not cover the measurement.
       mark.scrollIntoView({ block: 'center' });
       const hit = parseFloat(
         getComputedStyle(document.documentElement).getPropertyValue('--hit-target'),
@@ -587,5 +597,91 @@ test.describe('AJA-2947: ProPR bulguları', () => {
     });
     expect(hits.hit).toBeGreaterThanOrEqual(44);
     expect(hits).toEqual({ hit: hits.hit, left: true, right: true, top: true, bottom: true });
+  });
+});
+
+// AJA-6426 (G-138): alan yardımı formda görünür. Yardım yoksa "yardım iste" işlemi görünür.
+// Sahte sunucu "Örnek başlık" alanına yardım metni verir. Öteki alanlara "yardım yok" yanıtı verir.
+test.describe('alan yardımı ve "yardım iste" işlemi', () => {
+  const NOTE = 'Açıklama';
+  const noteMarker = (page: Page) => page.getByRole('button', { name: `${NOTE} alanının yardımı` });
+  const requestHelp = (page: Page) => panel(page).getByRole('button', { name: 'Yardım iste' });
+
+  async function modeOn(page: Page) {
+    await openRecord(page);
+    await tab(page).click();
+    await modeSwitch(page).click();
+    await page.keyboard.press('Escape');
+    await expect(panel(page)).toBeHidden();
+  }
+
+  /** Panel ve sayfa yatayda taşmaz. Paneldeki metin en az 14 CSS px'tir. */
+  async function fits(page: Page) {
+    expect(await overflowX(page)).toBeLessThanOrEqual(0);
+    expect(await panel(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(
+      0,
+    );
+    const size = await panel(page).evaluate((el) =>
+      Math.min(
+        ...[...el.querySelectorAll('p, h3, button, a')]
+          .filter((n) => n.getClientRects().length > 0)
+          .map((n) => parseFloat(getComputedStyle(n).fontSize)),
+      ),
+    );
+    expect(size).toBeGreaterThanOrEqual(14);
+  }
+
+  test('yardım metni olan alanda metin görünür; "yardım iste" görünmez', async ({ page }) => {
+    await modeOn(page);
+    await marker(page).click();
+    await expect(
+      panel(page).getByText('Kaydın kısa adını yazın. Ad listede görünür.'),
+    ).toBeVisible();
+    await expect(requestHelp(page)).toHaveCount(0);
+    await fits(page);
+  });
+
+  test('yardımı olmayan alanda "yardım iste" görünür; dokununca asistan açılır', async ({
+    page,
+    hasTouch,
+  }) => {
+    await modeOn(page);
+    if (hasTouch) await noteMarker(page).tap();
+    else await noteMarker(page).click();
+    await expect(panel(page).getByText('Bu alan için yardım metni yok.')).toBeVisible();
+    await expect(requestHelp(page)).toBeVisible();
+    await fits(page);
+    if (hasTouch) await requestHelp(page).tap();
+    else await requestHelp(page).click();
+    await expect(page.locator('#shell-assist')).toHaveAttribute('data-open', 'true');
+    await expect(panel(page)).toBeHidden();
+  });
+
+  test('klavyeyle açılır; "yardım iste" Enter ile asistanı açar', async ({ page }) => {
+    await modeOn(page);
+    await noteMarker(page).focus();
+    await page.keyboard.press('Enter');
+    await expect(requestHelp(page)).toBeVisible();
+    await requestHelp(page).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#shell-assist')).toHaveAttribute('data-open', 'true');
+    await expect(page.locator('#shell-assist')).toContainText(/./);
+    await page.keyboard.press('Escape');
+    await expect(noteMarker(page)).toBeFocused();
+  });
+
+  test.describe('uzun yardım metni', () => {
+    test.beforeEach(async ({ page }) => {
+      await page.addInitScript(() =>
+        sessionStorage.setItem('atonota.mock-senaryo', 'yardim-uzun-metin'),
+      );
+    });
+
+    test('uzun metin ve uzun sözcük panelden taşmaz', async ({ page }) => {
+      await modeOn(page);
+      await marker(page).click();
+      await expect(panel(page).getByText(/Kayıtbaşlığıgereklidir/)).toBeVisible();
+      await fits(page);
+    });
   });
 });

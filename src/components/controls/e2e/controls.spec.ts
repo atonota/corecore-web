@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
 import designSource from '../../../../design/source/control-size-config.json' with { type: 'json' };
 
-// Ortak deneme yolu (AGENTS.md, src/shell/routes.ts). Yalnız e2e derlemesinde açılır.
+// Shared demo route (AGENTS.md, src/shell/routes.ts). It opens only in the e2e build.
 const demo = '/_demo/controls';
 
 async function box(locator: Locator) {
@@ -204,7 +204,7 @@ test('controls match the locked height and font size', async ({ page, hasTouch }
     await expect(page.getByTestId(`link-${size}`)).toHaveCSS('font-size', `${fontSize}px`);
   }
 
-  // Karar 45: 24 px iç boşluklu kart 21 px köşe alır (radius.md).
+  // Decision 45: a card with 24 px padding gets a 21 px corner radius (radius.md).
   await expect(page.getByTestId('card')).toHaveCSS(
     'border-radius',
     `${designSource.cards.radius}px`,
@@ -316,6 +316,35 @@ test('Tab enables a single focus indicator and pointer input turns it off', asyn
   await expect(trigger).toBeFocused();
   await next.click();
   await expect(next).toHaveCSS('outline-style', 'none');
+  expect(await indicator()).toBe('none');
+});
+
+test('Safari Option+Tab alone shows one focus indicator; a click does not (AJA-3822)', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'webkit', 'Option+Tab is the Safari way to reach buttons');
+  const html = page.locator('html');
+  const trigger = page.getByRole('button', { name: 'İşlemler', exact: true });
+  const next = page.getByRole('button', { name: 'shortcut', exact: true });
+  const indicator = () => next.evaluate((element) => getComputedStyle(element, '::before').content);
+
+  // A click never turns the indicator on.
+  await trigger.click();
+  await page.keyboard.press('Escape');
+  await expect(html).not.toHaveAttribute('data-focus-mode', 'keyboard');
+  await trigger.focus();
+  await expect(html).not.toHaveAttribute('data-focus-mode', 'keyboard');
+
+  // No plain Tab first: Option+Tab alone must turn keyboard mode on.
+  await page.keyboard.press('Alt+Tab');
+  await expect(next).toBeFocused();
+  await expect(html).toHaveAttribute('data-focus-mode', 'keyboard');
+  await expect(next).toHaveCSS('outline-style', 'none');
+  expect(await indicator()).toBe('""');
+
+  await next.click();
+  await expect(html).not.toHaveAttribute('data-focus-mode', 'keyboard');
   expect(await indicator()).toBe('none');
 });
 

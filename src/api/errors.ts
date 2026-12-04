@@ -44,6 +44,7 @@ export class ApiError extends Error {
   /**
    * True on an ambiguous 403 response. The session may have ended.
    * The client verifies the session with a separate, uncached request.
+   * The value stays true if the session query gives no result. The value becomes false if the session is open.
    */
   readonly needsSessionCheck: boolean;
 
@@ -68,6 +69,7 @@ const SESSION_CODES = new Set([
 ]);
 const CONFLICT_CODES = new Set([
   'TimestampMismatchError',
+  'VersionConflictError',
   'document_changed',
   'version_conflict',
   'operation_conflict',

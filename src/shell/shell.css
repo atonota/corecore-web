@@ -56,14 +56,12 @@
   --shell-form-max: 560px;
   /* Minimum width of the left bar on a landscape phone. Source: approved draft, `--rail-w`. */
   --shell-bar-rail-w: 5.5rem;
-  /* Assist panel width on wide screens. It is 26rem in the approved draft. */
-  --shell-assist-w: 416px;
   /* Visible height of the sample data note. The shell measures it and writes it inline. 0 without a note. */
   --shell-note-h: 0px;
   --shell-zero: 0px;
   /* Home page: narrowest width of the summary number box (draft: 10rem). */
   --shell-home-kpi-min: 160px;
-  /* G-137 yardım kulakçığının genişliği. Dikey yazı ve ikon bu genişliğe sığar. */
+  /* Width of the G-137 help tab. The vertical text and the icon fit this width. */
   --shell-help-tab-w: 32px;
 
   /* Motion. Durations and easings are central tokens (src/design/motion.ts). Values come from the
@@ -252,17 +250,28 @@ html[data-focus-mode='keyboard']
   flex-direction: column;
   flex: 1 1 auto;
   min-height: 0;
+  /* The page never grows past the main area, even as a fixed-size side panel. */
+  max-height: 100%;
+}
+
+/* A header taller than the page (long filters, large text, narrow panel) scrolls inside
+   its own box. Nothing in it is cut off (AJA-1746). The body takes the remaining height. */
+.shell[data-layout='wide'] .shell-hd {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .shell[data-layout='wide'] .shell-body {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-height: 0;
   overflow: auto;
 }
 
 /* ---------- Assist panel ---------- */
-/* On wide screens the panel is the right-hand grid column. Page content narrows and is not covered. */
-.shell[data-layout='wide'][data-assist='open'] {
+/* On wide screens the panel is the right-hand grid column. Page content narrows and is not covered.
+   This happens only when the page keeps a readable column beside the panel (`assistDockMinWidth`). */
+.shell[data-layout='wide'][data-assist='open'][data-assist-mode='dock'] {
   grid-template-columns: auto minmax(0, 1fr) var(--shell-assist-w);
 }
 
@@ -281,6 +290,34 @@ html[data-focus-mode='keyboard']
 .shell[data-layout='wide'] .shell-assist {
   height: 100%;
   overflow: auto;
+}
+
+/* Tablet (AJA-4341): the panel does not fit beside a readable page. It opens on top of the page
+   from the right, below the sample data note. The page keeps its width and takes no input. */
+.shell[data-layout='wide'] .shell-assist[data-mode='overlay'] {
+  position: fixed;
+  inset: var(--shell-note-h) 0 0 auto;
+  z-index: var(--shell-z-raised);
+  width: min(var(--shell-assist-w), 100%);
+  height: auto;
+  overscroll-behavior: contain;
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-inline-end: env(safe-area-inset-right);
+  box-shadow: var(--shell-shadow);
+  translate: 0 0;
+  transition: translate var(--shell-assist-dur) var(--shell-assist-ease);
+}
+
+/* Closing (AJA-5235): the panel slides back out to the right with the same curve and duration.
+   It is already inert while it moves. It is hidden when the motion ends. */
+.shell[data-layout='wide'] .shell-assist[data-mode='overlay'][data-open='false'] {
+  translate: 100% 0;
+}
+
+@starting-style {
+  .shell[data-layout='wide'] .shell-assist[data-mode='overlay']:not([hidden]) {
+    translate: 100% 0;
+  }
 }
 
 .shell-assist-head {
@@ -1487,7 +1524,12 @@ html:has(.shell[data-layout='compact']) {
   font-size: var(--shell-hd-title);
   font-weight: var(--shell-hd-title-fw);
   line-height: var(--shell-hd-title-lh);
-  overflow-wrap: normal;
+  /* Words wrap whole. Only a word longer than the whole line breaks,
+     so a long compound title stays on screen (AJA-1746).
+     As a flex item the title may shrink below its longest word. */
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: break-word;
   word-break: normal;
   text-wrap: balance;
 }
@@ -1717,16 +1759,99 @@ html:has(.shell[data-layout='compact']) {
   font-variant-numeric: tabular-nums;
 }
 
+/* Active filters (AJA-1746). A filter that does not fit wraps onto a new line.
+   No filter is hidden. "Clear" wraps with the chips and never leaves the row. */
 .shell-hd-chips {
   display: flex;
   flex-basis: 100%;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--shell-space-sm);
+  min-width: 0;
+}
+
+.shell-hd-chiplist {
+  display: contents;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .shell-hd-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-width: 0;
   margin: 0;
+  padding-inline-start: var(--shell-space-md);
+  border-radius: var(--shell-radius);
+  background: var(--shell-ghost);
+  color: var(--shell-tx);
+  font-size: var(--shell-fs);
+}
+
+/* The label wraps between words. Only a word longer than the whole line breaks. */
+.shell-hd-chip-label {
+  min-width: 0;
+  padding-block: var(--shell-space-xs);
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+.shell-hd-chip-x {
+  all: unset;
+  position: relative;
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--hit-target);
+  height: var(--hit-target);
+  border-radius: var(--shell-radius);
+  color: var(--shell-tx2);
+  font-size: var(--shell-item-icon);
+  cursor: pointer;
+}
+
+.shell-hd-chip-x:hover {
+  color: var(--shell-tx);
+}
+
+.shell-hd-chip-x::after {
+  content: '';
+  position: absolute;
+  inset-inline: var(--shell-space-ml);
+  bottom: var(--shell-focus-offset);
+  height: var(--shell-focus-line);
+  background: var(--shell-pri);
+  opacity: 0;
+  pointer-events: none;
+}
+
+html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
+  opacity: 1;
+}
+
+@media (forced-colors: active) {
+  html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible {
+    outline: var(--shell-focus-line) solid CanvasText;
+  }
+}
+
+/* "Clear" keeps the touch area and wraps its own label instead of leaving the row. */
+.shell-hd-clear.ant-btn {
+  max-width: 100%;
+  height: auto;
+  min-width: var(--hit-target);
+  min-height: var(--hit-target);
+  padding-inline: var(--shell-space-md);
+  white-space: normal;
+}
+
+.shell-hd-clear.ant-btn > span {
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 
 /* Narrow container: edge padding drops to the phone value. */
@@ -2051,13 +2176,13 @@ html:has(.shell[data-layout='compact']) {
   }
 }
 
-/* ---------- G-137 yardım kulakçığı ve paneli ---------- */
-/* Kulakçık içeriği örtmesin diye içerik sütunu sağda kulakçık kadar yer bırakır. */
+/* ---------- G-137 help tab and panel ---------- */
+/* The content column leaves room on the right equal to the tab, so the tab does not cover content. */
 .shell-main {
   padding-inline-end: var(--shell-help-tab-w);
 }
 
-/* Panel AI panelinin sağ yuvasını kullanır. Yan yana sığınca üçüncü sütun olur. */
+/* The panel uses the AI panel's right slot. When they fit side by side it becomes a third column. */
 .shell[data-layout='wide'][data-help='dock'] {
   grid-template-columns: auto minmax(0, 1fr) var(--shell-help-w);
 }
@@ -2075,7 +2200,7 @@ html:has(.shell[data-layout='compact']) {
   gap: var(--shell-space-xs);
   width: var(--shell-help-tab-w);
   padding: var(--shell-space-md) 0;
-  /* Kulakçık sağ kenara yapışır. Yalnız iç kenarın köşeleri yuvarlaktır; vurgu çizgisi yoktur. */
+  /* The tab sticks to the right edge. Only the inner-edge corners are rounded; there is no accent line. */
   border-start-start-radius: var(--shell-radius);
   border-end-start-radius: var(--shell-radius);
   background: var(--shell-bg-el);
@@ -2087,10 +2212,10 @@ html:has(.shell[data-layout='compact']) {
   translate: 0 -50%;
 }
 
-/* Dokunma katmanı. Kulakçığın görünen genişliği dardır; dokunma alanı `--hit-target` kadardır
-   (ince işaretçide 44 px, dokunmatik ekranda 48 px). Katman içeri doğru genişler: kulakçık sağ
-   kenara yapışıktır. Katman fiziksel sağ kenara bağlıdır. Sağdan sola yazıda da ekran dışına
-   taşmaz. */
+/* Touch layer. The tab's visible width is narrow; the touch area equals `--hit-target`
+   (44 px for a fine pointer, 48 px on a touch screen). The layer grows inwards: the tab sticks to
+   the right edge. The layer is tied to the physical right edge. In right-to-left text it does not
+   leave the screen either. */
 .shell-help-tab::before {
   content: '';
   position: absolute;
@@ -2125,9 +2250,15 @@ html:has(.shell[data-layout='compact']) {
   right: var(--shell-help-w);
 }
 
-/* Geniş ekranda yapay zekâ paneli sağ sütundur. Kulakçık panelin üstüne binmez, soluna geçer. */
-.shell[data-layout='wide'][data-assist='open'] .shell-help-tab {
+/* On a wide screen the AI panel is the right column. The tab does not overlap the panel; it moves to its left. */
+.shell[data-layout='wide'][data-assist='open'][data-assist-mode='dock'] .shell-help-tab {
   right: var(--shell-assist-w);
+}
+
+/* On a tablet the panel opens as a dialog over the page (AJA-4341). The tab is already
+   inert (`inert`). It is hidden while the panel is open so it does not overlap the panel. */
+.shell[data-layout='wide'][data-assist='open'][data-assist-mode='overlay'] .shell-help-tab {
+  visibility: hidden;
 }
 
 .shell-help {
@@ -2147,9 +2278,9 @@ html:has(.shell[data-layout='compact']) {
   opacity: 0;
 }
 
-/* Sabit panel kapanınca ızgara hemen iki sütuna döner. Panel solarken hâlâ çizilir.
-   Panel bu sürede akıştan çıkar ve içerik hücresinin sağ kenarında, eski yerinde kalır.
-   Böylece panel alt satıra düşmez; kenar çubuğu ve içerik sıçramaz. */
+/* When the docked panel closes, the grid returns to two columns at once. The panel is still drawn while fading.
+   During that time the panel leaves the flow and stays in its old place at the right edge of the content cell.
+   So the panel does not drop to the next row; the sidebar and content do not jump. */
 .shell[data-layout='wide'] {
   position: relative;
 }
@@ -2168,7 +2299,7 @@ html:has(.shell[data-layout='compact']) {
   }
 }
 
-/* Destek modu açıkken görünen işaretler. */
+/* Markers visible while support mode is on. */
 .shell-help-bar {
   display: flex;
   justify-content: flex-end;
@@ -2182,7 +2313,7 @@ html:has(.shell[data-layout='compact']) {
   display: inline-flex;
   align-items: center;
   gap: var(--shell-space-sm);
-  /* Dokunma alanı tokendır: ince işaretçide 44 px, dokunmatik ekranda 48 px. */
+  /* The touch area is a token: 44 px for a fine pointer, 48 px on a touch screen. */
   min-width: var(--hit-target);
   min-height: max(var(--shell-hd-btn-h), var(--hit-target));
   padding: 0 var(--shell-space-ml);
@@ -2201,9 +2332,9 @@ html:has(.shell[data-layout='compact']) {
   right: var(--shell-space-ml);
 }
 
-/* Görünen işaret küçük kalır; dokunma alanı `--hit-target` kadardır (ince işaretçide 44 px,
-   dokunmatik ekranda 48 px). Dikey boşluk dokunma katmanına yer açar. Böylece katman alttaki
-   giriş alanının altında kalmaz. */
+/* The visible marker stays small; the touch area equals `--hit-target` (44 px for a fine pointer,
+   48 px on a touch screen). Vertical spacing makes room for the touch layer. So the layer does not
+   end up under the input field below. */
 .shell-help-mark {
   width: var(--shell-avatar);
   height: var(--shell-avatar);
@@ -2253,4 +2384,118 @@ html:has(.shell[data-layout='compact']) {
   .shell-kanban:focus-visible {
     outline: var(--shell-focus-line) solid CanvasText;
   }
+}
+
+/* Language button under the sidebar (AJA-1772). The list fills the width of the bottom area. */
+.shell-lang {
+  display: flex;
+  flex-direction: column;
+  gap: var(--shell-space-sm);
+  min-width: 0;
+}
+
+.shell-lang-label {
+  font-size: var(--shell-fs);
+}
+
+.shell-lang .atonota-select {
+  width: 100%;
+}
+
+.shell-lang-error {
+  margin: 0;
+  font-size: var(--shell-fs);
+}
+
+/* Language choice demo page (AJA-1772). Exists only in the e2e build. */
+.shell-demo-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--shell-space-md);
+  max-width: var(--form-max-width);
+}
+
+.shell-demo-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--shell-space-sm);
+  max-width: var(--form-max-width);
+  margin-block-end: var(--shell-space-md);
+}
+
+/* ---------- Status parts (G-93) ---------- */
+/* Unread notification counter. It is not a control, so it has no focus or touch area. */
+.shell-notif {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--shell-space-xs);
+  color: var(--shell-tx);
+  font-size: var(--shell-item-icon);
+}
+
+.shell[data-layout='compact'] .shell-notif {
+  order: 1;
+}
+
+.shell-notif-count {
+  min-width: var(--shell-tag-h);
+  height: var(--shell-tag-h);
+  padding: 0 var(--shell-space-sm);
+  border-radius: var(--shell-radius);
+  background: var(--shell-pri);
+  color: var(--shell-bg);
+  font-size: var(--shell-fs-min);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: var(--shell-tag-h);
+  text-align: center;
+}
+
+/* Offline notice. It sits at the top of the page area and wraps on narrow screens. */
+.shell-offline {
+  margin-bottom: var(--shell-space-md);
+}
+
+/* Global search hits below the command field. */
+.shell-search {
+  display: flex;
+  flex-direction: column;
+  gap: var(--shell-space-2xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shell-search-hit {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0;
+  padding-block: var(--shell-space-xs);
+}
+
+span.shell-search-hit {
+  display: flex;
+  padding-inline: var(--shell-item-px);
+  color: var(--shell-tx2);
+}
+
+.shell-search-title {
+  max-width: 100%;
+  color: var(--shell-tx);
+  overflow-wrap: break-word;
+}
+
+.shell-search-meta {
+  max-width: 100%;
+  color: var(--shell-tx2);
+  font-size: var(--shell-fs-min);
+  overflow-wrap: break-word;
+}
+
+.shell-search-note {
+  margin: 0;
+  color: var(--shell-tx2);
+  font-size: var(--shell-fs-min);
 }

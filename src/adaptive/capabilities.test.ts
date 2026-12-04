@@ -187,6 +187,13 @@ describe('input and hover', () => {
     expect(store.getSnapshot().input.modality).toBe('pointer');
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', ctrlKey: true }));
     expect(store.getSnapshot().input.modality).toBe('pointer');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', metaKey: true }));
+    expect(store.getSnapshot().input.modality).toBe('pointer');
+    // Safari reaches buttons with Option+Tab. That key is Tab too.
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', altKey: true }));
+    expect(store.getSnapshot().input.modality).toBe('keyboard');
+    document.dispatchEvent(new Event('pointerdown'));
+    expect(store.getSnapshot().input.modality).toBe('pointer');
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true }));
     expect(store.getSnapshot().input.modality).toBe('keyboard');
 

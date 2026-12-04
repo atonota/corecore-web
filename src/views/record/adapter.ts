@@ -1,4 +1,5 @@
 import { type ApiClient, ApiError, type DocumentRequest, type DocumentResponse } from '@/api';
+import { stripHtmlTagsSafe } from '@/api/frappe-errors';
 
 import { formatRecordMessage } from './messages';
 import { validateNewRecordContext } from './prefill';
@@ -42,37 +43,18 @@ export class RecordApiError extends Error {
 }
 
 /**
- * Kayıt bağdaştırıcısının ayarı. İstekler oturumun ortak API istemcisinden geçer (SZ-5).
- * Site kökü, çerez ayarı, CSRF deposu, zaman aşımı ve oturum süresi işi istemcidedir.
- * Bağdaştırıcı kendi `fetch` katmanını kurmaz. Sayfadaki `meta` öğesini okumaz (güvenlik bulgusu B3).
+ * Record adapter options. Requests go through the session's shared API client (SZ-5).
+ * Site root, cookie setting, CSRF store, timeout and session expiry live in the client.
+ * The adapter builds no `fetch` layer of its own. It does not read the page `meta` tag (security
+ * finding B3).
  */
-export interface FrappeRecordAdapterConfig {
-  api: Pick<ApiClient, 'frappeDocument'>;
+export interface DocumentRecordAdapterConfig {
+  api: Pick<ApiClient, 'requestDocument'>;
   locale?: RecordLocale | undefined;
 }
 
-const HTML_ENTITY_MAP: Readonly<Record<string, string>> = {
-  '&amp;': '&',
-  '&lt;': '<',
-  '&gt;': '>',
-  '&quot;': '"',
-  '&#39;': "'",
-  '&#x27;': "'",
-  '&nbsp;': ' ',
-};
-
-/**
- * Strips actual HTML markup tags without eating mathematical '<' comparisons,
- * then decodes standard HTML entities safely (GV-2, Review 1 Minor 1).
- */
-export function stripHtmlTagsSafe(input: string): string {
-  const withoutTags = input.replace(/<\/?[a-zA-Z][a-zA-Z0-9-]*(?:\s+[^<>]*)?>/g, ' ');
-  const decoded = withoutTags.replace(
-    /&(?:amp|lt|gt|quot|nbsp|#39|#x27);/gi,
-    (entity) => HTML_ENTITY_MAP[entity.toLowerCase()] ?? entity,
-  );
-  return decoded.replace(/\s+/g, ' ').trim();
-}
+// The sanitiser lives in the shared API layer. It is re-exported here for existing callers.
+export { stripHtmlTagsSafe };
 
 function extractSafeServerMessage(body: Record<string, unknown>): string | undefined {
   const rawServerMessages = body['_server_messages'];
@@ -157,7 +139,7 @@ function asRecord(body: unknown): Record<string, unknown> {
     : {};
 }
 
-/** Ortak hata türünü kayıt görünümünün hata koduna çevirir. Sunucu iletisi temizlenerek gösterilir. */
+/** Maps the shared error type to the record view's error code. The server message is sanitised. */
 function toRecordError(error: ApiError, rawBody: unknown, locale: RecordLocale): RecordApiError {
   const body = asRecord(rawBody);
   const excType = extractExcType(body);
@@ -191,7 +173,9 @@ function toRecordError(error: ApiError, rawBody: unknown, locale: RecordLocale):
   }
 }
 
-export function createFrappeRecordAdapter(config: FrappeRecordAdapterConfig): RecordDataAdapter {
+export function createDocumentRecordAdapter(
+  config: DocumentRecordAdapterConfig,
+): RecordDataAdapter {
   const { api } = config;
   const locale: RecordLocale = config.locale ?? 'tr';
   const metaCache = new Map<string, { etag: string | undefined; meta: DocTypeMeta }>();
@@ -209,7 +193,7 @@ export function createFrappeRecordAdapter(config: FrappeRecordAdapterConfig): Re
   ): Promise<JsonHttpResult> {
     let result: DocumentResponse;
     try {
-      result = await api.frappeDocument({
+      result = await api.requestDocument({
         method: init.method ?? 'GET',
         path,
         ...(init.query ? { query: init.query } : {}),
@@ -218,7 +202,7 @@ export function createFrappeRecordAdapter(config: FrappeRecordAdapterConfig): Re
         signal: init.externalSignal,
       });
     } catch (err) {
-      // Kullanıcı iptali olduğu gibi iletilir. Ekran iptali hata saymaz.
+      // A user abort is passed through as is. The screen does not treat an abort as an error.
       if (init.externalSignal?.aborted || !(err instanceof ApiError)) throw err;
       throw toRecordError(err, undefined, locale);
     }

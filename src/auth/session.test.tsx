@@ -23,8 +23,8 @@ describe('readApiConfig', () => {
     const config = readApiConfig({}, 'https://kiraci.example.test');
     expect(config.siteUrl).toBe('https://kiraci.example.test');
     expect(config.credentials).toBe('same-origin');
-    expect(config.keycloakUrl).toBe('https://api.login.atonota.net');
-    expect(config.keycloakRealm).toBe('platform');
+    expect(config.idpUrl).toBe('https://api.login.atonota.net');
+    expect(config.idpRealm).toBe('platform');
     expect(config.aiRoute).toBe('');
   });
 

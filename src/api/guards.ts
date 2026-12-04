@@ -515,7 +515,7 @@ export const isRevoked: Guard<Revoked> = (value): value is Revoked =>
   Number.isInteger(value.revoked) &&
   value.revoked >= 0;
 
-// Frappe API v2 record list (src/api/frappe-v2.ts).
+// Frappe API v2 record list (src/api/document-api.ts).
 export interface RawDocumentPage {
   data: Record<string, unknown>[];
   has_next_page: boolean;
@@ -540,8 +540,8 @@ export function isProviderAlias(value: unknown): value is string {
   return typeof value === 'string' && PROVIDER_ALIAS_PATTERN.test(value);
 }
 
-// Yardım içeriği (platform_core-help sözleşmesi, G-138).
-// Üç bağlantı alanı her yanıtta bulunur. Boş bağlantı `null` gelir.
+// Help content (platform_core-help contract, G-138).
+// The three link fields are in every response. An empty link comes as `null`.
 const HELP_LINKS = ['tour_url', 'doc_url', 'support_url'] as const;
 const FIELD_HELP_SOURCES: readonly string[] = [
   'tenant',
@@ -570,7 +570,7 @@ export const isFieldHelp: Guard<FieldHelp> = (value): value is FieldHelp =>
   isNullableString(value.topic) &&
   hasHelpText(value);
 
-/** Bileşen yardımı ya da `null`. Bileşen için yardım yoksa sunucu `null` döner. */
+/** Component help or `null`. The server returns `null` if the component has no help. */
 export const isComponentHelpOrNull: Guard<ComponentHelp | null> = (
   value,
 ): value is ComponentHelp | null =>

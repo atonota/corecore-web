@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
-import { SAMPLE_CSRF_TOKEN, SAMPLE_KEYCLOAK_URL } from '@/mocks/fixtures';
+import { SAMPLE_CSRF_TOKEN, SAMPLE_IDP_URL } from '@/mocks/fixtures';
 import { resetMockState } from '@/mocks/handlers';
 import { mockServer } from '@/mocks/node';
 
@@ -17,15 +17,15 @@ const config: ApiConfig = {
   credentials: 'same-origin',
   timeoutMs: 1_000,
   modelTimeoutMs: 2_000,
-  keycloakUrl: SAMPLE_KEYCLOAK_URL,
-  keycloakRealm: 'platform',
+  idpUrl: SAMPLE_IDP_URL,
+  idpRealm: 'platform',
   aiRoute: 'ornek-rota',
   csrfMetaName: 'csrf-token',
 };
 
 const api = () => createApiClient({ config, csrf: createCsrfStore(SAMPLE_CSRF_TOKEN) });
 
-/** Sözleşmedeki (platform_core-help 0.2.0) bileşen yardımı örneği. */
+/** Component help example from the contract (platform_core-help 0.2.0). */
 const component = {
   component_id: 'record-form',
   source: 'tenant',
