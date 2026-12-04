@@ -12,11 +12,12 @@ import {
   WarningCircle,
   X,
 } from '@phosphor-icons/react';
-import { Button, Dropdown, Input, Segmented, Select } from 'antd';
+import { Button, Dropdown, Segmented, Select } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { useFormat } from '@/app/locale';
+import { PlainInput as Input } from '@/components/controls';
 
 import { t } from '../messages';
 import type { ViewType } from '../tokens';
