@@ -269,6 +269,60 @@ export type DocumentResponse =
   | { ok: true; status: number; etag: string | undefined; body: unknown }
   | { ok: false; error: ApiError; body: unknown };
 
+/** A file upload through Frappe's `upload_file` method (G-68). */
+export interface UploadFileRequest {
+  file: Blob;
+  /** File name sent to the server. Defaults to the name of a `File`. */
+  fileName?: string;
+  /** Private by default. A private file is served only to signed-in users with access. */
+  isPrivate?: boolean;
+  /** Record the file is attached to. */
+  doctype?: string;
+  docname?: string;
+  /** Attach field of the record. */
+  fieldname?: string;
+  /** Frappe file folder. The server default is `Home`. */
+  folder?: string;
+  signal?: AbortSignal;
+}
+
+export interface UploadedFile {
+  name: string;
+  file_url: string;
+  file_name?: string;
+  is_private?: 0 | 1;
+}
+
+function isUploadedFile(value: unknown): value is UploadedFile {
+  return (
+    isRecord(value) &&
+    typeof value.name === 'string' &&
+    typeof value.file_url === 'string' &&
+    (value.file_name === undefined || typeof value.file_name === 'string') &&
+    (value.is_private === undefined || value.is_private === 0 || value.is_private === 1)
+  );
+}
+
+function isCsrfToken(value: unknown): value is { csrf_token: string } {
+  return isRecord(value) && typeof value.csrf_token === 'string' && value.csrf_token.length > 0;
+}
+
+/** Is the response Frappe's CSRF rejection? The body is read from a clone, so the response stays readable. */
+async function isCsrfRejection(response: Response): Promise<boolean> {
+  if (response.ok || !isJsonResponse(response)) return false;
+  try {
+    const body: unknown = await response.clone().json();
+    if (!isRecord(body)) return false;
+    if (body.exc_type === 'CSRFTokenError') return true;
+    return (
+      Array.isArray(body.errors) &&
+      (body.errors as unknown[]).some((item) => isRecord(item) && item.type === 'CSRFTokenError')
+    );
+  } catch {
+    return false;
+  }
+}
+
 /** Allowed record path. Origin, query, fragment, and `.` and `..` segments are forbidden. */
 const DOCUMENT_PATH = /^\/api\/(?:resource|method|v2)\/[^?#\\]+$/;
 
@@ -376,6 +430,44 @@ export function createApiClient({ config, csrf, onSessionExpired }: ApiClientDep
       onSessionExpired?.(error);
     }
     return error;
+  }
+
+  let csrfRefresh: Promise<string | undefined> | undefined;
+
+  /**
+   * Gets a fresh CSRF token for this session and stores it (G-68, CSRFTokenError → refresh).
+   * Parallel callers share one request. A failure returns `undefined`; the caller keeps the first error.
+   */
+  function refreshCsrf(): Promise<string | undefined> {
+    csrfRefresh ??= (async () => {
+      try {
+        const token = await unwrap(
+          identity.GET('/platform_core.api.auth.get_csrf_token', { cache: 'no-store' }),
+          isCsrfToken,
+          { notifySessionExpired: false },
+        );
+        csrf.set(token.csrf_token);
+        return token.csrf_token;
+      } catch {
+        return undefined;
+      } finally {
+        csrfRefresh = undefined;
+      }
+    })();
+    return csrfRefresh;
+  }
+
+  /**
+   * Sends a request built by `build`. If a writing request gets `CSRFTokenError`, the token is
+   * refreshed and the request is sent once more. Frappe checks the token before the handler runs,
+   * so the rejected request changed nothing. There is no second retry.
+   */
+  async function sendWithCsrfRetry(build: () => Request, timeoutMs: number): Promise<Response> {
+    const first = prepare(build());
+    const response = await timedFetch(timeoutMs)(first);
+    if (SAFE_METHODS.has(first.method) || !(await isCsrfRejection(response))) return response;
+    if (!(await refreshCsrf())) return response;
+    return timedFetch(timeoutMs)(prepare(build()));
   }
 
   async function fail(
@@ -899,18 +991,17 @@ export function createApiClient({ config, csrf, onSessionExpired }: ApiClientDep
       const headers = new Headers();
       if (request.body !== undefined) headers.set('Content-Type', 'application/json');
       if (request.etag) headers.set('If-None-Match', request.etag);
-      const outgoing = prepare(
-        new Request(url, {
-          method: request.method,
-          headers,
-          credentials: config.credentials,
-          ...(request.body === undefined ? {} : { body: JSON.stringify(request.body) }),
-          ...(request.signal ? { signal: request.signal } : {}),
-        }),
-      );
-      const response = await timedFetch(
+      const response = await sendWithCsrfRetry(
+        () =>
+          new Request(url, {
+            method: request.method,
+            headers,
+            credentials: config.credentials,
+            ...(request.body === undefined ? {} : { body: JSON.stringify(request.body) }),
+            ...(request.signal ? { signal: request.signal } : {}),
+          }),
         request.timeout === 'model' ? config.modelTimeoutMs : config.timeoutMs,
-      )(outgoing);
+      );
       const etag = response.headers.get('ETag') ?? undefined;
       if (response.status === 304) return { ok: true, status: 304, etag, body: undefined };
       if (response.ok) {
@@ -936,6 +1027,60 @@ export function createApiClient({ config, csrf, onSessionExpired }: ApiClientDep
         if (error instanceof ApiError) return { ok: false, error, body };
         throw error;
       }
+    },
+
+    /** Gets a fresh CSRF token and stores it. Returns `undefined` if the server gives none. */
+    refreshCsrfToken(): Promise<string | undefined> {
+      return refreshCsrf();
+    },
+
+    /**
+     * Uploads a file with Frappe's `upload_file` method as a multipart form (G-68).
+     * The form field names follow Frappe 16 `frappe/handler.py` `upload_file`.
+     */
+    async uploadFile(request: UploadFileRequest): Promise<UploadedFile> {
+      const fileName =
+        request.fileName ?? (request.file instanceof File ? request.file.name : 'file');
+      const build = () => {
+        const form = new FormData();
+        form.append('file', request.file, fileName);
+        form.append('is_private', request.isPrivate === false ? '0' : '1');
+        if (request.doctype) form.append('doctype', request.doctype);
+        if (request.docname) form.append('docname', request.docname);
+        if (request.fieldname) form.append('fieldname', request.fieldname);
+        if (request.folder) form.append('folder', request.folder);
+        return new Request(`${config.siteUrl}/api/method/upload_file`, {
+          method: 'POST',
+          body: form,
+          credentials: config.credentials,
+          ...(request.signal ? { signal: request.signal } : {}),
+        });
+      };
+      const response = await sendWithCsrfRetry(build, config.timeoutMs);
+      if (!isJsonResponse(response)) {
+        if (response.ok) throw new ApiError({ kind: 'invalid_response', status: response.status });
+        return fail(response, undefined);
+      }
+      let body: unknown;
+      try {
+        body = await settle(response.json(), request.signal);
+      } catch (error) {
+        if (request.signal?.aborted) throw error;
+        if (response.ok) throw new ApiError({ kind: 'invalid_response', status: response.status });
+      }
+      if (!response.ok) return fail(response, body);
+      const value = readMessage(body);
+      if (!isUploadedFile(value)) {
+        throw new ApiError({ kind: 'invalid_response', status: response.status });
+      }
+      sessionExpiredNotified = false;
+      const { name, file_url, file_name, is_private } = value;
+      return {
+        name,
+        file_url,
+        ...(file_name === undefined ? {} : { file_name }),
+        ...(is_private === undefined ? {} : { is_private }),
+      };
     },
 
     /** Requests a reply from the model gateway. The model key stays on the server (AX-2). */

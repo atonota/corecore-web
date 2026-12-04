@@ -8,6 +8,8 @@ export type {
   DocumentResponse,
   JsonRpcRequest,
   RequestOptions,
+  UploadedFile,
+  UploadFileRequest,
 } from './client';
 export { readApiConfig, DEFAULT_IDP_REALM, DEFAULT_IDP_URL } from './config';
 export type { ApiConfig, ApiEnv } from './config';
@@ -89,3 +91,15 @@ export type {
   CustomerStatus,
   ResellerCustomer,
 } from './reseller-client';
+export { VALIDATION_ERROR_TYPES, frappeErrorDetails, readServerMessages } from './frappe-errors';
+export type { ErrorScreen, FrappeErrorDetails } from './frappe-errors';
+export { createRealtime, realtimeOptions } from './realtime';
+export type {
+  AgentJobUpdate,
+  DocUpdate,
+  Realtime,
+  RealtimeOptions,
+  RealtimeSocket,
+} from './realtime';
+export { frappeKeys, keysToInvalidate } from './query-keys';
+export type { InvalidationEvent, QueryScope } from './query-keys';
