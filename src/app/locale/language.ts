@@ -81,3 +81,21 @@ export function catalogLanguage(tag: LocaleTag): AppLanguage {
 export function defaultLocaleOf(language: AppLanguage): LocaleTag {
   return UI_LOCALES.find((entry) => entry.language === language)?.tag ?? FALLBACK_LOCALE;
 }
+
+/**
+ * Açılış verisindeki açık dillerin kodları (AJA-4772). Kaynak `languages[].code` alanıdır.
+ * Liste sitenin etkin dil kayıtlarıdır. Örnek: `en` ve `tr`.
+ * Bozuk kayıt atlanır. Liste yoksa sonuç boştur.
+ */
+export function openLanguageCodes(bootstrap: unknown): string[] {
+  const languages =
+    bootstrap && typeof bootstrap === 'object'
+      ? (bootstrap as { languages?: unknown }).languages
+      : undefined;
+  if (!Array.isArray(languages)) return [];
+  return languages.flatMap((entry: unknown) => {
+    const code =
+      entry && typeof entry === 'object' ? (entry as { code?: unknown }).code : undefined;
+    return typeof code === 'string' ? [code] : [];
+  });
+}
