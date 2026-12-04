@@ -1,4 +1,4 @@
-/** Modül ortamının hangi koşul için kurulduğu. */
+/** The conditions the module environment was built for. */
 export interface ModuleEnvironmentKey {
   session: unknown;
   user: string;
@@ -7,10 +7,10 @@ export interface ModuleEnvironmentKey {
 }
 
 /**
- * Kabuğun şu an kullanabileceği modül ortamını seçer.
- * Oturum, kullanıcı ya da veri kipi değiştiyse eski ortam kullanılmaz.
- * Yalnız dil değiştiyse eski ortam yenisi gelene kadar kalır (AJA-1772).
- * Böylece modül sayfası kaldırılmaz. Formu, süzgeci ve taslağı kalır.
+ * Picks the module environment the shell can use right now.
+ * If the session, user or data mode changed, the old environment is not used.
+ * If only the language changed, the old environment stays until the new one arrives (AJA-1772).
+ * So the module page is not unmounted. Its form, filter and draft are kept.
  */
 export function usableModuleEnvironment<Env>(
   loaded: (ModuleEnvironmentKey & { env: Env }) | undefined,

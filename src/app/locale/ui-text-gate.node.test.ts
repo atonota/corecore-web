@@ -18,15 +18,18 @@ const ROOT = join(import.meta.dirname, '..', '..', '..');
 const GATE = join(ROOT, 'scripts', 'ui-text-gate.mjs');
 
 /**
- * İzin listesinin üst sınırı. Kapı kurulurken 34 dosyada gömülü metin vardı.
- * Beş genui dosyası kataloğa taşındı ve sınır 29 oldu.
- * AI Studio dosyaları kendi metin tablosuna taşındı ve liste kısaldı.
- * Kapı sonra üç yeni yeri taramaya başladı ve üç deneme sayfasında metin buldu (AJA-4033).
- * Liste bu yüzden 27 dosya oldu. Sınır bundan sonra yalnız aşağı iner.
+ * Upper limit of the allow list. When the gate was set up, 34 files had embedded text.
+ * Five genui files moved to the catalogue and the limit became 29.
+ * AI Studio files moved to their own text table and the list got shorter.
+ * The gate then started scanning three new places and found text on three demo pages (AJA-4033).
+ * So the list became 27 files. From now on the limit only goes down.
  */
 const ALLOW_LIST_MAX = 27;
 
-/** Kapı alt süreçte TypeScript ayrıştırıcısını yükler. Yüklü makinede 5 saniyeyi aşabilir. */
+/**
+ * The gate loads the TypeScript parser in a child process.
+ * On a busy machine this can exceed 5 seconds.
+ */
 const SPAWN_TIMEOUT = 30_000;
 
 const temps: string[] = [];

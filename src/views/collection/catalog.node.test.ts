@@ -10,7 +10,7 @@ function read(name: string) {
   return readFileSync(join(DIR, name), 'utf8');
 }
 
-/** Yorumlar görünen metin değildir. Örnek: `// "Seç" düğmesi seçim kipini açar.` */
+/** Comments are not visible text. Example: `// The select button opens selection mode.` */
 function code(name: string) {
   return read(name)
     .replace(/\/\*[\s\S]*?\*\//g, '')
@@ -18,8 +18,8 @@ function code(name: string) {
 }
 
 /**
- * AJA-1195 ile eklenen görünen metinler. Bu metinler dil kataloğundan gelir (IC-10).
- * Metin bileşende tırnak içinde ya da JSX metni olarak yazılmamalıdır.
+ * Visible texts added with AJA-1195. These texts come from the language catalogue (IC-10).
+ * The text must not be written in the component inside quotes or as JSX text.
  */
 const MOVED: Record<string, readonly string[]> = {
   'BulkActions.tsx': [
@@ -35,6 +35,10 @@ const MOVED: Record<string, readonly string[]> = {
     'Önizlemeyi okudum.',
     'Onayla',
     'Vazgeç',
+    'Seçilenleri sil',
+    'kayıt silinir',
+    'Risk düzeyi: R3 Yüksek. Kayıtlar kalıcı olarak silinir.',
+    'Kayıtlar siliniyor.',
   ],
   'CardView.tsx': [' kayıtları', ' seç'],
   'TableView.tsx': ['Bu sayfadaki tüm kayıtları seç', ' seç'],
@@ -64,11 +68,11 @@ const MOVED: Record<string, readonly string[]> = {
     ' süzgecini kaldır',
     'Koleksiyon içeriği',
   ],
-  // AJA-1567 deneme sayfasına tek h1 ekledi. Başlık görünmez ama ekran okuyucu okur (AJA-1621).
+  // AJA-1567 added a single h1 to the preview page. The heading is not visible but screen readers read it (AJA-1621).
   'preview/main.tsx': ['Koleksiyon örneği'],
 };
 
-/** Metnin bileşende gömülü yazımı: tırnak içinde ya da iki JSX etiketi arasında. */
+/** Text written inline in the component: inside quotes or between two JSX tags. */
 function embedded(source: string, text: string) {
   const escaped = text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return new RegExp(`['"\`]${escaped}|${escaped}['"\`]|>\\s*${escaped}\\s*<`).test(source);
@@ -83,15 +87,15 @@ describe('liste metinleri dil kataloğundan gelir (IC-10)', () => {
   });
 });
 
-/** Sınıf adıyla öğe bulma. Örnek: `locator('.collection-select')`, `querySelector('.x')`. */
+/** Finding an element by class name. Example: `locator('.collection-select')`, `querySelector('.x')`. */
 const CLASS_LOCATOR = /(?:locator|querySelector(?:All)?(?:<[^>]+>)?)\(\s*['"`][^'"`]*\.[a-z][\w-]*/;
 
-/** AJA-1195 ile eklenen e2e dosyaları. Bu dosyaların bütün satırları yenidir. */
+/** e2e files added with AJA-1195. Every line of these files is new. */
 const NEW_SPEC_FILES = ['list-parts.spec.ts', 'phone.spec.ts', 'phone-helpers.ts', 'bulk.spec.ts'];
 
 /**
- * `collection.spec.ts` eski bir dosyadır. AJA-1195 bu dosyaya iki açma satırı ekledi.
- * Eski satırlara dokunulmaz (KR-2). Bu yüzden yalnız eklenen iki satır denetlenir.
+ * `collection.spec.ts` is an old file. AJA-1195 added two opening lines to this file.
+ * Old lines are not touched (KR-2). So only the two added lines are checked.
  */
 const NEW_COLLECTION_LINES = [/filter\(\{ has: popupOwner \}\)/, /filter\(\{ has: viewType \}\)/];
 
@@ -108,7 +112,7 @@ describe('yeni e2e testleri öğeyi rol ve etiketle bulur (TE-4)', () => {
         .filter((line) => NEW_COLLECTION_LINES.some((pattern) => pattern.test(line)))
         .map((line) => `collection.spec.ts: ${line.trim()}`),
     ];
-    // Axe taramasının kapsamı CSS seçicisiyle verilir. Bu satır öğe bulmaz, taranacak alanı söyler.
+    // The axe scan scope is given as a CSS selector. This line does not find an element, it names the area to scan.
     const offenders = lines.filter((line) => CLASS_LOCATOR.test(line) && !/AxeBuilder/.test(line));
     expect(offenders).toEqual([]);
   });

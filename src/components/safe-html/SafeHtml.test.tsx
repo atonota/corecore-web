@@ -5,7 +5,7 @@ import { PrintPreview } from './PrintPreview.tsx';
 import { SafeHtml } from './SafeHtml.tsx';
 import { sanitizeHtml } from './sanitize.ts';
 
-/** Bilinen saldırı örnekleri. Her biri temizlendikten sonra çalışan kod bırakmamalı. */
+/** Known attack samples. Each one must leave no runnable code after sanitising. */
 const ATTACKS = [
   '<img src="x" onerror="alert(1)">',
   '<script>alert(1)</script><p>metin</p>',
@@ -59,7 +59,7 @@ describe('PrintPreview', () => {
     );
     const frame = container.querySelector('iframe');
     expect(frame).not.toBeNull();
-    // Boş sandbox en kısıtlı kiptir: betik, form, açılır pencere ve aynı köken kapalıdır.
+    // An empty sandbox is the most restrictive mode: scripts, forms, popups and same-origin access are blocked.
     expect(frame!.getAttribute('sandbox')).toBe('');
     expect(frame).toHaveAttribute('title', 'Fatura önizlemesi');
     const srcdoc = frame!.getAttribute('srcdoc') ?? '';

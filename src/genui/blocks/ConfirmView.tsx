@@ -1,5 +1,6 @@
 import { ArrowCounterClockwise, CheckCircle, Warning, XCircle } from '@phosphor-icons/react';
-import { Alert, Button, Checkbox, Input } from 'antd';
+import { Alert, Button, Checkbox } from 'antd';
+import { PlainInput as Input } from '@/components/controls';
 import { useEffect, useId, useState } from 'react';
 
 import type { ConfirmBlock, GenUIActionHandler, GenUIDecision } from '../types';

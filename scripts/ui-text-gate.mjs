@@ -1,46 +1,46 @@
 #!/usr/bin/env node
 /**
- * Gömülü metin kapısı (G-73, IC-1). Bileşene gömülü ekran metni bulursa başarısız olur.
- * Ekran metni çeviri kataloğundan gelir: `src/app/locale/messages/`.
+ * Embedded text gate (G-73, IC-1). Fails if it finds screen text embedded in a component.
+ * Screen text comes from the translation catalogue: `src/app/locale/messages/`.
  *
- * Kapı `src/` altındaki `.tsx` dosyalarını TypeScript ayrıştırıcısıyla okur. Şunları metin sayar:
- * - JSX metni: `<p>Kayıt yok</p>`.
- * - Metin taşıyan öznitelikteki sabit metin: `aria-label="Göstergeler"`.
- * - JSX ifadesindeki sabit metin: `<b>{'Kaynak'}</b>`.
- * - Koşullu metin: `{x ? 'Aç' : 'Kapat'}`, `{x && 'Aç'}`. Öznitelikte de: `aria-label={x ? 'Aç' : 'Kapat'}`.
- * - Değişkenli metnin sabit parçası: `` {`Toplam ${n}`} `` → "Toplam".
- * - Öznitelik içindeki JSX metni: `extra={<span>Ek bilgi</span>}`.
- * - `+` ile birleştirilen metin: `{'Toplam: ' + n}`. Dizi içindeki metin: `{['Liste']}`.
- * - Nesnenin metin alanı: `options={[{ label: 'Seçenek' }]}`. Nesne dosya düzeyinde de olabilir:
- *   `const options = [{ label: 'Ad' }]`.
- * - Metin taşıyan parametrenin varsayılan değeri: `function A({ label = 'Ara' })`. Parametre adı
- *   metin özniteliğidir ya da `Label`, `Title`, `Text` gibi bir ekle biter. Örnek: `emptyLabel`.
- * - Geri çağrının döndürdüğü metin: `render={() => 'Metin'}`, `{ render: () => 'Hücre' }`.
- *   Nesne yöntemi de sayılır: `{ render() { return 'Hücre'; } }`.
- *   Olay işleyici (`onClick`) ile sınıf, biçem ve anahtar geri çağrısı (`rowClassName`) sayılmaz.
- *   Form verisi döndüren geri çağrı da sayılmaz: `getValueFromEvent`, `getValueProps`, `normalize`.
- * Harf içermeyen metin sayılmaz. Örnek: `·`, `/`, `—`. HTML varlığı da harf sayılmaz: `&nbsp;`.
+ * The gate reads `.tsx` files under `src/` with the TypeScript parser. It counts these as text:
+ * - JSX text: `<p>No records</p>`.
+ * - A literal in a text-carrying attribute: `aria-label="Indicators"`.
+ * - A literal in a JSX expression: `<b>{'Source'}</b>`.
+ * - Conditional text: `{x ? 'Open' : 'Close'}`, `{x && 'Open'}`. Also in attributes: `aria-label={x ? 'Open' : 'Close'}`.
+ * - The literal part of interpolated text: `` {`Total ${n}`} `` → "Total".
+ * - JSX text inside an attribute: `extra={<span>More info</span>}`.
+ * - Text joined with `+`: `{'Total: ' + n}`. Text inside an array: `{['List']}`.
+ * - A text field of an object: `options={[{ label: 'Option' }]}`. The object can also be at file level:
+ *   `const options = [{ label: 'Name' }]`.
+ * - The default value of a text-carrying parameter: `function A({ label = 'Search' })`. The parameter name
+ *   is a text attribute or ends with a suffix such as `Label`, `Title` or `Text`. Example: `emptyLabel`.
+ * - Text returned by a callback: `render={() => 'Text'}`, `{ render: () => 'Cell' }`.
+ *   Object methods such as `render() { return "Cell"; }` are checked too.
+ *   Form callbacks (`getValueFromEvent`, `getValueProps`, `normalize`) may return stored data.
+ *   Event handlers (`onClick`) and class, style and key callbacks (`rowClassName`) are not counted.
+ * Text without letters is not counted. Example: `·`, `/`, `—`. HTML entities do not count as letters either: `&nbsp;`.
  *
- * Kapı şu yerleri taramaz:
- * - Metin taşımayan adla yazılan alan ve parametre. Örnek: `{ body: 'Metin' }`, `mode = 'Koyu'`.
- * - `.ts` dosyası. Kapı yalnız `.tsx` dosyasını okur.
- * Böyle metni olduğu bilinen dosya izin dosyasının `kapsamDisi` listesine yazılır. Her kayıt
- * dosya yolu, sahip ve en az 10 karakterlik neden ister. Dosya silinince kayıt da silinir.
- * Bu kayıt, kapının dosyada bulduğu metne izin vermez.
+ * The gate does not scan these places:
+ * - Fields and parameters with a name that does not carry text. Example: `{ body: 'Text' }`, `mode = 'Dark'`.
+ * - `.ts` files. The gate reads only `.tsx` files.
+ * A file known to have such text is listed in the `kapsamDisi` list of the allow file. Each entry
+ * needs the file path, an owner and a reason of at least 10 characters. Delete the entry when the file is deleted.
+ * This entry does not allow text that the gate finds in the file.
  *
- * Test, örnek veri ve e2e dosyaları taranmaz. `preview` ve `harness` klasörü yalnız deneme
- * sayfasıysa taranmaz. Deneme sayfası klasöründe `index.html` dosyası bulunur.
+ * Test, sample data and e2e files are not scanned. `preview` and `harness` folders are skipped only
+ * if they are demo pages. A demo page folder contains an `index.html` file.
  *
- * Satır içi izin: metin ekran metni değilse yorum yazın. Kodun yanındaki yorum kendi satırını kapsar.
- * Satırda tek başına duran yorum sonraki satırı kapsar.
- * Yazım: `ui-text-gate: allow sahip=<iş> neden=<en az 10 karakter>`.
- * Sahibi ya da nedeni eksik yorum hata sayılır. Hiçbir metni geçirmeyen yorum da hata sayılır.
+ * Inline allow: if the text is not screen text, write a comment. A comment next to code covers its own line.
+ * A comment alone on a line covers the next line.
+ * Syntax: `ui-text-gate: allow sahip=<task> neden=<at least 10 characters>`.
+ * A comment without an owner or a reason is an error. A comment that lets no text through is also an error.
  *
- * Var olan dosyalar `scripts/ui-text-gate.allow.json` izin listesindedir. Dosya kataloğa taşınınca
- * listeden çıkarılır. Metni kalmayan dosya listede kalırsa kapı yine başarısız olur; liste böylece
- * yalnız kısalır. Kapı `npm run build` ve `npm run build:e2e` komutlarından önce çalışır.
+ * Existing files are in the `scripts/ui-text-gate.allow.json` allow list. A file is removed from the
+ * list once it moves to the catalogue. If a file with no text left stays in the list, the gate still fails, so
+ * the list only shrinks. The gate runs before the `npm run build` and `npm run build:e2e` commands.
  *
- * Kullanım: node scripts/ui-text-gate.mjs [kök]
+ * Usage: node scripts/ui-text-gate.mjs [root]
  */
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
@@ -59,12 +59,12 @@ const SKIP_DIRS = new Set([
 ]);
 
 /**
- * Deneme sayfası klasörleri. Klasör yalnız `index.html` içeriyorsa atlanır (bkz. vite.config.ts).
- * Aynı adı taşıyan ürün klasörü taranır. Örnek: `src/modules/invoice/preview/`.
+ * Demo page folders. A folder is skipped only if it contains `index.html` (see vite.config.ts).
+ * A product folder with the same name is scanned. Example: `src/modules/invoice/preview/`.
  */
 const HARNESS_DIRS = new Set(['preview', 'harness']);
 
-/** Ekranda okunan ya da ekran okuyucunun söylediği öznitelikler. */
+/** Attributes that are read on screen or announced by a screen reader. */
 const TEXT_ATTRIBUTES = new Set([
   'aria-label',
   'aria-description',
@@ -94,7 +94,7 @@ const TEXT_ATTRIBUTES = new Set([
   'children',
 ]);
 
-/** Nesnede metin taşıyan alanlar. Örnek: `options={[{ label: 'Seçenek' }]}`. */
+/** Object fields that carry text. Example: `options={[{ label: 'Option' }]}`. */
 const TEXT_PROPERTIES = new Set([
   'label',
   'title',
@@ -104,30 +104,22 @@ const TEXT_PROPERTIES = new Set([
   'placeholder',
 ]);
 
-/** Nesnede sonucu ekrana yazılan geri çağrı alanları. Örnek: `columns={[{ render: () => 'Hücre' }]}`. */
+/** Object callback fields whose result is written to the screen. Example: `columns={[{ render: () => 'Cell' }]}`. */
 const RENDER_PROPERTIES = new Set(['render']);
 
-/** Metin taşıyan parametre adının eki. Örnek: `emptyLabel`, `helpText`, `dialogTitle`. */
+/** Suffixes of text-carrying parameter names. Example: `emptyLabel`, `helpText`, `dialogTitle`. */
 const TEXT_NAME_SUFFIX =
   /(?:Label|Title|Text|Placeholder|Message|Description|Hint|Caption|Heading|Tooltip)$/;
 
-/**
- * Sonucu ekran metni olmayan geri çağrı öznitelikleri: olay işleyici, sınıf, biçem, anahtar, kimlik.
- * Form verisi döndüren geri çağrılar da sayılmaz. Bu değerler formda saklanır, ekranda görünmez.
- * Örnek: `getValueFromEvent={(e) => (e.target.checked ? 'enabled' : 'disabled')}`.
- */
+/** Callback attributes returning events, styling, identifiers or form data rather than UI text. */
 const NON_TEXT_CALLBACK =
   /^on[A-Z]|^(?:getValueFromEvent|getValueProps|normalize)$|(?:ClassName|className|Style|style|Key|key|Id)$/;
 
-/**
- * Form verisi döndüren geri çağrı adı. Dönen değer formda saklanır, ekranda gösterilmez.
- * Kapı yalnız işlevin döndürdüğü değeri metin saymaz. Örnek: `getValueProps={() => ({ value: { label: 'x' } })}`.
- * Gövdedeki öteki ekran metni yine yakalanır. Örnek: `notify({ title: 'Kaydedildi' })`.
- */
+/** Inspect visible text inside form callbacks while exempting stored return values. */
 const DATA_CALLBACK = /^(?:getValueFromEvent|getValueProps|normalize)$/;
 
 const LETTER = /\p{L}/u;
-/** HTML varlığı: `&nbsp;`, `&#160;`, `&#xA0;`. Varlığın adı çevrilecek metin değildir. */
+/** HTML entity: `&nbsp;`, `&#160;`, `&#xA0;`. The entity name is not text to translate. */
 const ENTITY = /&(?:[A-Za-z][A-Za-z0-9]*|#\d+|#[xX][0-9A-Fa-f]+);/g;
 const ALLOW_MARK = /ui-text-gate:\s*allow\b/;
 const ALLOW_FULL = /ui-text-gate:\s*allow\s+sahip=(\S+)\s+neden=(.+?)\s*(?:\*\/|$)/;
@@ -143,8 +135,7 @@ function isLiteral(node) {
 }
 
 /**
- * Alan, yöntem ya da açılan alan adının sabit metni. Köşeli parantezle yazılan sabit ad da okunur.
- * Örnek: `title`, `'title'` ve `['title']` için "title" döner. `[key]` için `null` döner.
+ * Read identifiers and literal property names, including computed literals such as ['title'].
  */
 function staticName(name) {
   if (!name) return null;
@@ -164,11 +155,11 @@ function staticName(name) {
 }
 
 /**
- * İfadenin ekranda görünen sabit metin parçaları. Dönüş: `{ node, text }` listesi.
- * Koşulun dalları (`x ? 'Aç' : 'Kapat'`), mantık işlecinin sonucu (`x && 'Aç'`, `x ?? 'Yok'`) ve
- * şablonun sabit parçaları (`` `Toplam ${n}` `` → "Toplam") metin sayılır. `+` işlecinin iki yanı,
- * dizinin öğeleri ve şablondaki ifadeler de gezilir. Koşulun kendisi, karşılaştırma ve işlev
- * çağrısı (`m('anahtar')`) metin sayılmaz.
+ * Literal text parts of an expression that appear on screen. Returns a list of `{ node, text }`.
+ * The branches of a conditional (`x ? 'Open' : 'Close'`), the result of a logical operator (`x && 'Open'`, `x ?? 'None'`) and
+ * the literal parts of a template (`` `Total ${n}` `` → "Total") count as text. Both sides of `+`,
+ * array elements and template expressions are also walked. The condition itself, comparisons and function
+ * calls (`m('key')`) do not count as text.
  */
 function textParts(expr) {
   if (!expr) return [];
@@ -203,7 +194,7 @@ function textParts(expr) {
   return [];
 }
 
-/** Dış sarmalayıcıları açar: parantez, `as`, `satisfies` ve `!`. Örnek: `(() => 'Metin')`. */
+/** Unwrap parentheses and TypeScript assertions. */
 function unwrap(node) {
   let inner = node;
   while (
@@ -217,24 +208,21 @@ function unwrap(node) {
   return inner;
 }
 
-/** Düğüm bir geri çağrı mı? Dış parantez açılır: `(() => 'Metin')` de işlevdir. */
+/** Recognize wrapped callback functions. */
 function isFunction(node) {
   const inner = unwrap(node);
   return Boolean(inner && (ts.isArrowFunction(inner) || ts.isFunctionExpression(inner)));
 }
 
 /**
- * Geri çağrının döndürdüğü sabit metin parçaları. Örnek: `() => 'Metin'`, `() => { return 'Metin'; }`.
- * İç içe yazılan başka işlevin döndürdüğü değer sayılmaz.
+ * Literal text parts returned by a callback. Example: `() => 'Text'`, `() => { return 'Text'; }`.
+ * Values returned by another nested function are not counted.
  */
 function returnedParts(fn) {
   return returnedValues(fn).flatMap(textParts);
 }
 
-/**
- * Geri çağrının döndürdüğü ifadeler. Kısa gövdede gövdenin kendisi, blok gövdede her `return`
- * ifadesi döner. İç içe yazılan başka işlevin `return` ifadesi sayılmaz.
- */
+/** Collect return expressions while skipping nested functions. */
 function returnedValues(fn) {
   const body = unwrap(fn).body;
   if (!body) return [];
@@ -249,7 +237,7 @@ function returnedValues(fn) {
   return values;
 }
 
-/** Değer atayan işleçler: `=`, `||=`, `&&=` ve `??=`. */
+/** Operators that assign a value. */
 const ASSIGNMENTS = new Set([
   ts.SyntaxKind.EqualsToken,
   ts.SyntaxKind.BarBarEqualsToken,
@@ -257,16 +245,12 @@ const ASSIGNMENTS = new Set([
   ts.SyntaxKind.QuestionQuestionEqualsToken,
 ]);
 
-/** Düğüm bir atama ifadesi mi? Örnek: `tmp = res`. */
+/** Recognize assignment expressions. */
 function isAssignment(node) {
   return ts.isBinaryExpression(node) && ASSIGNMENTS.has(node.operatorToken.kind);
 }
 
-/**
- * Dönüş ifadesinden forma gerçekten dönen değerler. Virgül işlecinde yalnız son öğe döner.
- * Koşul ifadesinde iki dal, `&&`, `||` ve `??` işlecinde iki yan döner.
- * Örnek: `(notify({ title: 'Ad' }), v)` için yalnız `v` döner.
- */
+/** Follow returned values, including the final operand of a comma expression. */
 function formValues(expr) {
   const inner = unwrap(expr);
   if (!inner) return [];
@@ -285,12 +269,12 @@ function formValues(expr) {
   return [inner];
 }
 
-/** Düğüm bir işlev ya da yapıcı çağrısı mı? Örnek: `notify(...)`, `new Hata(...)`. */
+/** Recognize calls and constructor invocations. */
 function isCall(node) {
   return ts.isCallExpression(node) || ts.isNewExpression(node);
 }
 
-/** Değerin metin parçaları. Değer geri çağrıysa döndürdüğü metin sayılır. */
+/** Text parts of a value. If the value is a callback, the text it returns is counted. */
 function valueParts(expr) {
   return isFunction(expr) ? returnedParts(unwrap(expr)) : textParts(expr);
 }
@@ -300,14 +284,14 @@ function isTextName(name) {
 }
 
 /**
- * Varsayılan değeri olan parametrenin ya da açılan alanın adı. Örnek: `{ title: heading = 'Ad' }`
- * için `title`, `(label = 'Ad')` için `label`. Ad yazıyla verilmediyse `null` döner.
+ * Name of a parameter or destructured field with a default value. Example: `title` for
+ * `{ title: heading = 'Name' }`, `label` for `(label = 'Name')`. Returns `null` if the name is not literal.
  */
 function defaultedName(node) {
   return staticName((ts.isBindingElement(node) && node.propertyName) || node.name);
 }
 
-/** TypeScript'in ayırdığı kod parçalarının arasındaki yorumları okur. */
+/** Reads the comments between the tokens that TypeScript produces. */
 function allowComments(sf) {
   const source = sf.text;
   const comments = [];
@@ -353,11 +337,7 @@ function allowComments(sf) {
   return comments;
 }
 
-/**
- * Düğüm form verisi döndüren bir geri çağrıysa `{ fn, name }` döner, değilse `null` döner.
- * JSX özniteliği, nesne alanı ve nesne yöntemi sayılır. Dış parantez açılır.
- * Geri çağrı adıyla da verilebilir. Örnek: `normalize={norm}`. Bkz. `referencedCallback`.
- */
+/** Resolve inline or named form callbacks in JSX, properties and methods. */
 function dataCallback(node, sf) {
   const resolve = (value, name) => {
     if (isFunction(value)) return { fn: unwrap(value), name };
@@ -370,7 +350,7 @@ function dataCallback(node, sf) {
     const name = node.name.getText(sf);
     return DATA_CALLBACK.test(name) ? resolve(value, name) : null;
   }
-  // Kısa yazım: `{ normalize }`. Alanın değeri aynı adlı işlevdir.
+  // Shorthand properties reference the function of the same name.
   if (ts.isShorthandPropertyAssignment(node))
     return DATA_CALLBACK.test(node.name.text) ? resolve(node.name, node.name.text) : null;
   if (!ts.isPropertyAssignment(node) && !ts.isMethodDeclaration(node)) return null;
@@ -381,7 +361,7 @@ function dataCallback(node, sf) {
   return resolve(node.initializer, name);
 }
 
-/** Bildirimin tanıttığı adlar. Açılan alanlar da gezilir: `const { a, b: [c] } = x`. */
+/** Collect names from declarations and destructuring. */
 function boundNames(name, decl, out = []) {
   if (ts.isIdentifier(name)) out.push({ text: name.text, decl });
   else
@@ -390,7 +370,7 @@ function boundNames(name, decl, out = []) {
   return out;
 }
 
-/** Deyim listesinin doğrudan tanıttığı adlar: `const`, `let`, `var`, işlev ve sınıf. */
+/** Collect declarations introduced directly by a statement list. */
 function statementNames(statements) {
   return statements.flatMap((statement) => {
     if (ts.isVariableStatement(statement))
@@ -401,7 +381,7 @@ function statementNames(statements) {
   });
 }
 
-/** İşlevin bütün gövdesinde geçerli `var` adları. İç içe işleve girilmez. */
+/** Collect function-scoped var declarations, skipping nested functions. */
 function hoistedNames(fn) {
   const names = [];
   const visit = (node) => {
@@ -414,7 +394,7 @@ function hoistedNames(fn) {
   return names;
 }
 
-/** Kapsam düğümünün tanıttığı adlar. Kapsam: blok, döngü, `catch`, `switch` ve işlev. */
+/** List bindings introduced by this scope. */
 function scopeNames(node) {
   if (ts.isBlock(node) || ts.isSourceFile(node) || ts.isModuleBlock(node))
     return statementNames(node.statements);
@@ -441,11 +421,7 @@ function scopeNames(node) {
   return [];
 }
 
-/**
- * Adın bağlı olduğu bildirim. Arama adın yazıldığı yerden başlar ve geri çağrıya kadar dışa gider.
- * En yakın kapsamdaki bildirim kazanır. Geri çağrının dışındaki ad için `null` döner.
- * Örnek: `if (v) { const res = 1; } const res = 2; return res;` içinde `res` ikinci bildirime bağlıdır.
- */
+/** Find the nearest binding within the callback, respecting shadowing. */
 function resolveBinding(id, fn) {
   for (let node = id.parent; node; node = node.parent) {
     const match = scopeNames(node).find((entry) => entry.text === id.text);
@@ -455,7 +431,7 @@ function resolveBinding(id, fn) {
   return null;
 }
 
-/** Ad bir değer mi? Alan adı, öznitelik adı ve `a.b` içindeki `b` değer değildir. */
+/** Distinguish value references from property names. */
 function isReference(id) {
   const parent = id.parent;
   if (ts.isShorthandPropertyAssignment(parent)) return true;
@@ -476,7 +452,7 @@ function isReference(id) {
   return true;
 }
 
-/** Bildirime bağlı bütün ad kullanımları. İç içe işlevlere de bakılır. */
+/** Collect references to a binding, including uses in nested functions. */
 function bindingUses(decl, name, fn) {
   const uses = [];
   const visit = (node) => {
@@ -493,14 +469,14 @@ function bindingUses(decl, name, fn) {
   return uses;
 }
 
-/** Düğümü saran en yakın işlev. */
+/** Find the nearest enclosing function. */
 function enclosingFunction(node) {
   let current = node.parent;
   while (current && !ts.isFunctionLike(current)) current = current.parent;
   return current;
 }
 
-/** Değeri olduğu gibi taşıyan üst düğüm mü? Örnek: parantez, nesne alanı, dizi öğesi, `a.b`, `x ? a : b`. */
+/** Check whether the parent carries the child value onward. */
 function carriesValue(parent, node) {
   if (
     ts.isParenthesizedExpression(parent) ||
@@ -542,31 +518,23 @@ const COMPARISONS = new Set([
   ts.SyntaxKind.InstanceOfKeyword,
 ]);
 
-/** Ad yerel bir değişkense bildirimi döner. Parametre ve açılan alan için `null` döner. */
+/** Resolve local variables, excluding parameters and destructured bindings. */
 function localVariable(id, fn) {
   const decl = resolveBinding(id, fn);
   return decl && ts.isVariableDeclaration(decl) && ts.isIdentifier(decl.name) ? decl : null;
 }
 
-/** Nesne alanının adı. Hesaplanan ad için boş metin döner. */
+/** Read a statically known property name. */
 function propertyKey(prop) {
   return staticName(prop.name) ?? '';
 }
 
-/**
- * Kullanımın rolleri. Üç rol vardır:
- * - `data`: değer formda saklanır. Örnek: `normalize` dönüşü ve `getValueProps` dönüşündeki `value`.
- * - `props`: değer `getValueProps` dönüşünün kendisidir. Yalnız `value` alanı veridir.
- * - `shown`: değer ekranda görünebilir. Örnek: `notify(res)`, `<Uyari {...res} />`,
- *   `const { title } = res` ve `getValueProps` dönüşündeki `title: res`.
- * Koşul sınaması ve atamanın hedefi rol vermez. Değer başka bir yerel değişkene giderse o değişkenin
- * rolleri alınır. Tanınmayan her kullanım `shown` sayılır.
- */
+/** Classify uses as stored data, returned props or potentially visible values. Unknown uses count as visible. */
 function useRoles(use, ctx, visiting) {
   let node = use;
   let outer = null;
   let partial = false;
-  /** Değerin gittiği yerin rolünü kullanımın rolüne çevirir. */
+  /** Map the destination role back to the value being traced. */
   const place = (role) => {
     if (role !== 'props') return role;
     if (outer === null) return partial ? 'shown' : 'props';
@@ -578,7 +546,7 @@ function useRoles(use, ctx, visiting) {
   for (;;) {
     const parent = node.parent;
     if (isAssignment(parent) && parent.right === node) {
-      // Atanan değer hedef değişkene gider. Atamanın sonucu da akmaya devam eder: `notify(tmp = res)`.
+      // Follow both the assignment target and the resulting expression value.
       const target = unwrap(parent.left);
       const decl = ts.isIdentifier(target) ? localVariable(target, ctx.fn) : null;
       roles.push(...(decl ? through(decl) : ['shown']));
@@ -619,17 +587,14 @@ function useRoles(use, ctx, visiting) {
   return tested ? roles : [...roles, 'shown'];
 }
 
-/**
- * Yerel değişkenin bütün kullanımlarının rolleri. Takma adlar da izlenir.
- * Örnek: `const alias = res; notify(alias);` içinde `res` için `shown` rolü döner.
- */
+/** Collect all roles of a binding through its uses and aliases. */
 function bindingRoles(decl, ctx, visiting = new Set()) {
   ctx.roles ??= new Map();
   const known = ctx.roles.get(decl);
   if (known) return known;
   const roles = new Set();
   if (visiting.has(decl)) {
-    // Döngü: `let a = b; b = a;`. Bu sonuç eksiktir ve saklanmaz.
+    // A cycle produces incomplete results. Skip caching them.
     ctx.cut = true;
     return roles;
   }
@@ -639,18 +604,14 @@ function bindingRoles(decl, ctx, visiting = new Set()) {
   for (const use of bindingUses(decl, decl.name.text, ctx.fn))
     for (const role of useRoles(use, ctx, visiting)) roles.add(role);
   visiting.delete(decl);
-  // Tamamlanan sonuç geri çağrı boyunca saklanır. Böylece aynı değişken yeniden hesaplanmaz.
+  // Cache completed results for the remaining traversal.
   const complete = !ctx.cut || visiting.size === 0;
   if (complete) ctx.roles.set(decl, roles);
   ctx.cut = cutBefore || !complete;
   return roles;
 }
 
-/**
- * Ad veri sayılabilen bir yerel değişkense bildirimi döner, değilse `null` döner.
- * Bütünüyle veri sayılacak değişkenin tek rolü `data` olmalıdır. `asProps` doğruysa `props` rolü de
- * kabul edilir. Değişken ekranda görünebiliyorsa `null` döner.
- */
+/** Accept locals used solely for data or, when requested, returned props. */
 function localRoles(id, ctx, asProps) {
   const decl = localVariable(id, ctx.fn);
   if (!decl) return null;
@@ -658,13 +619,7 @@ function localRoles(id, ctx, asProps) {
   return roles.has('shown') || (roles.has('props') && !asProps) ? null : decl;
 }
 
-/**
- * Yerel değişkenin aldığı değerler: ilk değer ve sonraki atamalar. Ad, yazıldığı yerin kapsamına
- * göre çözülür. Değişken ekranda görünebiliyorsa boş liste döner ve değişken taranır.
- * Bütünüyle veri sayılacak değişkenin tek rolü `data` olmalıdır. `asProps` doğruysa değişken
- * özellik nesnesidir ve `props` rolü de kabul edilir. Parametre ve açılan alan için boş liste döner.
- * Örnek: `v => { const result = { value: v }; return result; }` içinde `result` için nesne döner.
- */
+/** Collect initializers and subsequent assignments for eligible locals, respecting scope. */
 function localValues(id, ctx, asProps) {
   const decl = localRoles(id, ctx, asProps);
   if (!decl) return [];
@@ -676,11 +631,7 @@ function localValues(id, ctx, asProps) {
   return values;
 }
 
-/**
- * Veri değerinin içinde doğrudan değer olarak geçen adlar ve atamalar. Nesne alanı, kısa yazılan alan,
- * dizi öğesi ve yayma işleci gezilir. `shown.id` gibi alan erişimi ve çağrı argümanı sayılmaz.
- * Örnek: `{ inner, list: [inner], more: { ...inner } }` içinde üç `inner` adı döner.
- */
+/** Find values carried by fields, arrays and spreads. Skip call arguments and property receivers. */
 function nestedNames(expr) {
   return formValues(expr).flatMap((value) => {
     if (ts.isIdentifier(value) || isAssignment(value)) return [value];
@@ -699,29 +650,19 @@ function nestedNames(expr) {
   });
 }
 
-/** Nesne alanının adı `value` mi? Kısa yazım da sayılır: `{ value }`. */
+/** Recognize the value field, including shorthand. */
 function isValueProperty(prop) {
   if (ts.isShorthandPropertyAssignment(prop)) return prop.name.text === 'value';
   return ts.isPropertyAssignment(prop) && staticName(prop.name) === 'value';
 }
 
-/**
- * Özellik nesnesine yayılan değerin veri düğümleri. Yalnız nesne ve yerel değişken çözülür.
- * Örnek: `{ ...props }` içinde `props` nesnesinin `value` alanı veridir.
- */
+/** Find stored value fields in object spreads and local props bindings. */
 function propsData(expr, ctx, seen) {
   const inner = unwrap(expr);
   return inner ? dataNodes(inner, ctx, true, seen).filter((node) => node !== inner) : [];
 }
 
-/**
- * Forma dönen ifadenin veri sayılan düğümleri. `ctx` geri çağrıyı taşır: `{ fn, props }`.
- * `getValueProps` alt bileşene özellik döndürür ve `ctx.props` doğrudur. Bu özelliklerden yalnız
- * `value` veridir. `placeholder` ve `title` gibi öteki alanlar ekranda görünür ve taranır.
- * `valueOnly` doğruysa ifade özellik nesnesidir. Özellik nesnesi yalnız nesne yazımı ya da yerel
- * değişkense çözülür. Öteki her ifade taranır. Dönen ad yerel bir değişkense değişkenin aldığı
- * değerler de aynı yolla çözülür. Veri nesnesinin içinde geçen yerel değişkenler de çözülür.
- */
+/** Trace stored returns through local bindings. Only the value field of getValueProps is form data. */
 function dataNodes(expr, ctx, valueOnly, seen = new Set()) {
   const inner = unwrap(expr);
   if (!inner) return [];
@@ -729,8 +670,8 @@ function dataNodes(expr, ctx, valueOnly, seen = new Set()) {
   if (seen.has(mark)) return [];
   seen.add(mark);
   if (isAssignment(inner)) {
-    // Atanan değer hedef değişkende de durur. Hedef ekranda görünebiliyorsa değer veri sayılmaz.
-    // Örnek: `const res = (tmp = { title: 'Ad' }); notify(tmp);` içinde "Ad" taranır.
+    // An assignment can expose data through its target.
+    // For example, notify(tmp) may display a title previously assigned to tmp.
     const target = unwrap(inner.left);
     const held = ts.isIdentifier(target) && localRoles(target, ctx, valueOnly);
     return held ? formValues(inner.right).flatMap((v) => dataNodes(v, ctx, valueOnly, seen)) : [];
@@ -748,15 +689,12 @@ function dataNodes(expr, ctx, valueOnly, seen = new Set()) {
         ? dataNodes(prop.name, ctx, false, seen)
         : formValues(prop.initializer).flatMap((v) => dataNodes(v, ctx, false, seen));
     });
-  // Çözülemeyen özellik nesnesi veri sayılmaz. Örnek: `{ tr: { title: 'Ad' } }[v]` taranır.
+  // Continue scanning unresolved props expressions.
   if (valueOnly) return [];
   return [inner, ...nestedNames(inner).flatMap((name) => dataNodes(name, ctx, false, seen))];
 }
 
-/**
- * Kullanımın durduğu form verisi yuvasının adı. Örnek: `normalize={norm}`, `{ normalize: norm }` ve
- * `{ normalize }` için "normalize" döner. Kullanım başka bir yerdeyse `null` döner.
- */
+/** Identify the form callback slot containing a reference. */
 function callbackSlot(use) {
   let node = use;
   while (unwrap(node.parent) !== node.parent) node = node.parent;
@@ -773,7 +711,7 @@ function callbackSlot(use) {
   return DATA_CALLBACK.test(name) ? name : null;
 }
 
-/** Bildirim dışa aktarılıyor mu? Örnek: `export const norm = ...`, `export function norm() {}`. */
+/** Check whether a declaration is exported. */
 function isExported(decl) {
   const owner = ts.isVariableDeclaration(decl) ? decl.parent.parent : decl;
   return Boolean(
@@ -782,7 +720,7 @@ function isExported(decl) {
   );
 }
 
-/** Bildirim `const` ile yazılmış tek adlı bir değişken mi? */
+/** Recognize a const variable with a single identifier. */
 function isConstVariable(decl) {
   return (
     ts.isVariableDeclaration(decl) &&
@@ -791,10 +729,7 @@ function isConstVariable(decl) {
   );
 }
 
-/**
- * Bildirimin bütün kullanımları aynı türden form verisi yuvası mı? Kullanım başka bir `const`
- * değişkenin ilk değeriyse o değişkene de bakılır. Örnek: `const normalize = convert;`.
- */
+/** Follow const aliases and require every use to occupy a compatible form callback slot. */
 function onlyFormSlots(decl, name, props, root, seen) {
   if (seen.has(decl)) return true;
   seen.add(decl);
@@ -813,14 +748,7 @@ function onlyFormSlots(decl, name, props, root, seen) {
   });
 }
 
-/**
- * Adıyla verilen form verisi işlevi. Örnek: `const norm = v => ({ ... }); <Form.Item normalize={norm} />`.
- * İşlev aynı dosyada `const` ya da `function` ile tanımlanmış olmalıdır. Ad başka bir `const`
- * üzerinden de gelebilir: `const normalize = convert;`. İşlevin bütün kullanımları aynı türden form
- * verisi yuvası olmalıdır. İşlev başka yerde de kullanılıyorsa, çağrılıyorsa ya da dışa
- * aktarılıyorsa `null` döner. Böyle işlevin dönüşü ekranda görünebilir ve taranır.
- * `props` doğruysa yuva `getValueProps` yuvasıdır.
- */
+/** Resolve local callbacks used exclusively in compatible form slots. Exported and shared callbacks can return visible text. */
 function referencedCallback(value, props) {
   let id = unwrap(value);
   if (!id || !ts.isIdentifier(id)) return null;
@@ -839,11 +767,7 @@ function referencedCallback(value, props) {
   }
 }
 
-/**
- * Düğüm veri bağlamını alt düğümlerine taşır mı? Yalnız değeri olduğu gibi taşıyan düğümler taşır:
- * nesne, dizi, alan, yayma, parantez, koşul ve mantık işleci. Öteki her düğümde bağlam biter ve
- * içerik taranır. Örnek: `{ value: (last = { title: 'Ad' }) }` ve `{ node: <Select options={...} /> }`.
- */
+/** Propagate the data context through expressions that carry values and resume scanning elsewhere. */
 function keepsData(node) {
   if (ts.isBinaryExpression(node)) {
     const op = node.operatorToken.kind;
@@ -870,8 +794,8 @@ function keepsData(node) {
 }
 
 /**
- * Bir dosyanın gömülü metinleri. Dönüş: `{ file, line, text }` listesi.
- * Hatalı ya da gereksiz izin yorumu `{ file, line, text, kind: 'comment' }` olarak döner.
+ * Embedded texts of a file. Returns a list of `{ file, line, text }`.
+ * A faulty or unneeded allow comment is returned as `{ file, line, text, kind: 'comment' }`.
  */
 export function findEmbeddedText(source, file) {
   const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
@@ -882,12 +806,7 @@ export function findEmbeddedText(source, file) {
   };
   const addParts = (expr) => addAll(textParts(expr));
   const addValue = (expr) => addAll(valueParts(expr));
-  /**
-   * Form verisi geri çağrısından forma dönen değerler. Bu değerlerdeki nesne alanları metin sayılmaz.
-   * Gövdenin geri kalanı yine taranır. Örnek: `normalize={v => { notify({ title: 'Ad' }); return v; }}`
-   * içinde "Ad" yakalanır. İşlev çağrısının argümanı da her zaman taranır.
-   * Örnek: `normalize={v => (notify({ title: 'Ad' }), v)}` içinde "Ad" yakalanır.
-   */
+  /** Identify stored callback results while scanning side effects and call arguments for visible text. */
   const dataValues = new Set();
   const collect = (node) => {
     const callback = dataCallback(node, sf);
@@ -899,15 +818,15 @@ export function findEmbeddedText(source, file) {
     }
     ts.forEachChild(node, collect);
   };
-  // Veri değerleri taramadan önce toplanır. Adıyla verilen işlev dosyada daha önce yazılmış olabilir.
+  // Collect stored values first because callbacks can be declared before use.
   collect(sf);
   const visit = (node, inData = false) => {
     const inDataValue = inData;
     if (ts.isFunctionLike(node) || isCall(node)) inData = false;
     else if (dataValues.has(node)) inData = true;
     else if (inData && !keepsData(node)) inData = false;
-    // Form verisinin içindeki işlev de veri döndürür. Örnek: `({ title() { return 'x'; } })`.
-    // İşlevin gövdesi yine taranır. Örnek: `notify({ title: 'Ad' })` yakalanır.
+    // Functions inside form data may themselves return stored data.
+    // Continue scanning their bodies for visible text such as notification titles.
     if (inDataValue && ts.isFunctionLike(node) && node.body) {
       const ctx = { fn: node, props: false };
       for (const value of returnedValues(node).flatMap(formValues))
@@ -996,7 +915,7 @@ function sourceFiles(dir) {
   });
 }
 
-/** Kökteki `src/` altında bütün gömülü metinler. Yollar köke görelidir ve `/` ile yazılır. */
+/** All embedded texts under `src/` in the root. Paths are relative to the root and use `/`. */
 export function scanEmbeddedText(root) {
   const src = join(root, 'src');
   if (!existsSync(src)) return [];
@@ -1005,7 +924,7 @@ export function scanEmbeddedText(root) {
   );
 }
 
-/** İzin listesi. Her kayıt `{ dosya, sahip, neden }` biçimindedir. */
+/** Allow list. Each entry has the form `{ dosya, sahip, neden }`. */
 export function readAllowList(root) {
   const path = join(root, ALLOW_FILE);
   if (!existsSync(path)) return [];
@@ -1013,8 +932,8 @@ export function readAllowList(root) {
 }
 
 /**
- * Kapsam dışı listesi. Kapının taramadığı yerde metni olduğu bilinen dosyalar buraya yazılır.
- * Her kayıt `{ dosya, sahip, neden }` biçimindedir. Kapı bu dosyalar için "metin kalmadı" demez.
+ * Out-of-scope list. Files known to have text where the gate does not scan are listed here.
+ * Each entry has the form `{ dosya, sahip, neden }`. The gate does not report "no text left" for these files.
  */
 export function readOutOfScope(root) {
   const path = join(root, ALLOW_FILE);
@@ -1022,7 +941,7 @@ export function readOutOfScope(root) {
   return JSON.parse(readFileSync(path, 'utf8')).kapsamDisi ?? [];
 }
 
-/** Kapsam dışı kaydının eksikleri. Dönüş: `{ kind: 'list', file, text }` listesi. */
+/** Problems in out-of-scope entries. Returns a list of `{ kind: 'list', file, text }`. */
 function outOfScopeProblems(root, entries) {
   return entries.flatMap((entry) => {
     const file = String(entry.dosya ?? '');
@@ -1036,7 +955,7 @@ function outOfScopeProblems(root, entries) {
   });
 }
 
-/** Kapının sonucu: izinsiz metinler, bozuk kayıtlar ve gereksiz kalan izin kayıtları. */
+/** Gate result: texts without permission, broken entries and leftover allow entries. */
 export function checkEmbeddedText(root) {
   const allowed = new Set(readAllowList(root).map((entry) => entry.dosya));
   const outOfScope = readOutOfScope(root);
@@ -1051,7 +970,7 @@ export function checkEmbeddedText(root) {
   };
 }
 
-/** Dosya doğrudan mı çalıştı? Sembolik bağlı yol gerçek yola çevrilir, yoksa kapı sessizce geçer. */
+/** Was the file run directly? A symlinked path is resolved to the real path; otherwise the gate passes silently. */
 function isMain() {
   if (!process.argv[1]) return false;
   try {

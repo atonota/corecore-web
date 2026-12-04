@@ -8,8 +8,8 @@ import { localeBundle } from './locale-map';
 import { hasPseudoLocale } from './messages';
 
 /**
- * Uygulamanın tek dil bağlamı. Dil, açılış verisindeki kullanıcı dilinden gelir.
- * Oturum açılmadan önce dil yedek dildir.
+ * The app's single language context. The language comes from the user language in the boot data.
+ * Before sign-in the language is the fallback language.
  */
 export function LanguageProvider({
   initialLanguage,
@@ -46,15 +46,16 @@ export function LanguageProvider({
     () => ({ locale, language, setLanguage, applyLocale, formatting, setFormatting }),
     [locale, language, setLanguage, applyLocale, formatting, setFormatting],
   );
-  // IC-14: sayfa dili metin kataloğunu izler. Sunulan bütün diller soldan sağa yazılır.
-  // Durum değişimi sayfayı yeniden yüklemez ve ağacı yeniden kurmaz. Formlar ve taslaklar kalır.
+  // IC-14: the page language follows the text catalogue. All supported languages are left-to-right.
+  // A state change does not reload the page or rebuild the tree. Forms and drafts are kept.
   useEffect(() => {
     if (import.meta.env.MODE === 'e2e' && hasPseudoLocale) return;
     document.documentElement.lang = language;
     document.documentElement.dir = 'ltr';
   }, [language]);
-  // Day.js dili genel bir ayardır. Çocuklar çizilmeden önce kurulur; tarih seçici ilk çizimde doğru dili alır.
-  // Çağrı aynı dille tekrarlansa da sonuç değişmez.
+  // The Day.js locale is a global setting. It is set before children render,
+  // so the date picker gets the right language on first render.
+  // Repeating the call with the same language changes nothing.
   dayjs.locale(localeBundle(locale).dayjs);
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 }

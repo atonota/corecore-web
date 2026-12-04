@@ -1,6 +1,6 @@
 /**
- * Kontrol metinleri çeviri kataloğundan gelir (AJA-2951, IC-1).
- * Açılır menünün arama kutusu ve anahtarın durum metni ekranın dilinde yazılır.
+ * Control texts come from the translation catalogue (AJA-2951, IC-1).
+ * The dropdown search box and the switch state text are written in the screen language.
  */
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';

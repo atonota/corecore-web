@@ -237,14 +237,14 @@ describe('bayi menüsü ve "Müşteriler" sayfası (G-169, G-170)', () => {
       ['/settings/hr', 'HR Settings'],
     ];
     for (const [path, doctype] of pages) {
-      // Yetkisiz kullanıcı: sunucu bu türü okunabilir saymaz. Sayfa açılmaz, menüde görünmez.
+      // Unauthorised user: the server does not treat this type as readable. The page does not open and is not in the menu.
       expect(moduleAllowed(path, new Set())).toBe(false);
       expect(permittedNav(routeNav, new Set()).map((e) => e.label)).not.toContain(
         moduleRegistrations.find((m) => m.path === path)?.label.tr,
       );
-      // Kiracı yöneticisi türü okuyabilir. Sayfa açılır.
+      // A tenant admin can read the type. The page opens.
       expect(moduleAllowed(path, new Set([doctype]))).toBe(true);
-      // Bayi hesabı kiracı ayarlarını açamaz.
+      // A reseller account cannot open tenant settings.
       expect(moduleAllowed(path, new Set([doctype, LINK]))).toBe(false);
       expect(requiredDocTypes).toContain(doctype);
     }

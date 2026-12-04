@@ -116,7 +116,7 @@ describe('ana sayfa simgeleri', () => {
   });
 });
 
-/** G-137: yardım panelinin stilleri panel parçasıyla gelir. Aynı token kuralı orada da geçerlidir. */
+/** G-137: the help panel styles come with the panel chunk. The same token rule applies there too. */
 describe('help-panel.css', () => {
   const panelCss = readFileSync(`${process.cwd()}/src/shell/help/help-panel.css`, 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '')
@@ -130,9 +130,9 @@ describe('help-panel.css', () => {
 });
 
 /**
- * PR #40 incelemesi (AJA-2668), küçük not 8 ve 9.
- * Kulakçığın görünen genişliği dardır. Dokunma katmanı `--hit-target` kadar genişler.
- * Bu token ince işaretçide 44 px, dokunmatik ekranda 48 px olur.
+ * PR #40 review (AJA-2668), minor notes 8 and 9.
+ * The tab's visible width is narrow. The touch layer grows to `--hit-target`.
+ * This token is 44 px for a fine pointer and 48 px on a touch screen.
  */
 describe('yardım kulakçığı ve işaretleri', () => {
   const rule = (source: string, selector: string) => {

@@ -1,5 +1,5 @@
 /**
- * Plan detail (AJA-1744). Design: AJA-1743, "Dar alanda plan ayrıntısının okuma sırası".
+ * Plan detail (AJA-1744). Design: AJA-1743, the reading order of plan detail in a narrow space.
  *
  * Reading order at every width: name, distinguishing detail, price, select button, other features.
  * The card decides its layout from its own width (container query), not from the screen width.

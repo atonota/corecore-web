@@ -21,6 +21,7 @@
     "check:wrap": "node scripts/wrap-gate.mjs",
     "check:brand": "node scripts/brand-name-gate.mjs",
     "check:tr-comments": "node scripts/tr-comments.mjs",
+    "check:tr-comments:new": "node scripts/tr-comments-gate.mjs --base origin/main",
     "format": "prettier --write .",
     "typecheck": "npm run api:types:check && tsc -p tsconfig.json --noEmit && tsc -p tsconfig.node.json --noEmit",
     "api:types": "node contracts/generate-types.mjs",

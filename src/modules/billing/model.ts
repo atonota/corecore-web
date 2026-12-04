@@ -41,7 +41,7 @@ export function addressFormat(country: string): AddressFormat {
 }
 
 /**
- * Billing countries on the screen. The open market is `TR` only (A Takımı PO). Other countries
+ * Billing countries on the screen. The open market is `TR` only (A Team PO). Other countries
  * use the default format; they show that the form follows the billing country.
  */
 export const BILLING_COUNTRIES = ['TR', 'GB', 'DE', 'US'] as const;
@@ -74,7 +74,7 @@ export interface SavedBilling {
   tax_id_check?: TaxIdCheck | null;
 }
 
-/** Languages of the terms text. The open languages are `en` and `tr` (A Takımı PO). */
+/** Languages of the terms text. The open languages are `en` and `tr` (A Team PO). */
 export type TermsLocale = 'en' | 'tr';
 
 export interface TermsText {
