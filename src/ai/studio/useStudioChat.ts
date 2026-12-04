@@ -13,7 +13,7 @@ interface AgentInput {
   messages: ChatMessage[];
   intent?: AgentIntent;
   actionId?: string;
-  /** Bu yanıtın her parçasının taşıdığı kimlikler. */
+  /** The IDs carried by every part of this reply. */
   generation: Generation;
   controller: AbortController;
   idempotencyKey?: string;
@@ -75,7 +75,7 @@ function isFinished(message: ChatMessage): boolean {
   return message.role === 'user' || message.phase !== 'waiting';
 }
 
-/** Onaylanan onay ya da form kararı ticari bir işlemdir. Kendi iş anahtarını taşır. */
+/** An approved confirmation or form decision is a business action. It carries its own idempotency key. */
 function isApproval(message: UserMessage): boolean {
   return (
     (message.action?.kind === 'confirm' || message.action?.kind === 'form') &&
@@ -90,8 +90,8 @@ interface StoredMessage {
 }
 
 /**
- * Hâlâ yüklenen ya da akan yanıtları "durduruldu" olarak kapatır.
- * Durdurulan yanıtın blokları gösterilmez (U5).
+ * Closes replies that are still loading or streaming as "stopped".
+ * The blocks of a stopped reply are not shown (U5).
  */
 function finalize<T extends StoredMessage>(list: readonly T[]): T[] {
   return list.map((item) => {
@@ -154,7 +154,7 @@ export function useStudioChat(transport: AgentTransport, conversationId = 'defau
           if (current()) onUpdate(update);
         },
       }).then((final) => {
-        // Durdurulan ya da konuşması değişen üretim hiçbir şey yazmaz. Son durumunu da yazmaz.
+        // A generation that was stopped, or whose conversation changed, writes nothing. Not even its final state.
         if (!current()) return;
         active.current = null;
         onSuccess([final]);
@@ -202,8 +202,8 @@ export function useStudioChat(transport: AgentTransport, conversationId = 'defau
   /** Sends the message. The result is passed to the block. */
   const send = useCallback(
     (message: UserMessage): GenUIActionResult => {
-      // Etkin üretim kilittir. Çizimi beklemeden hemen değişir.
-      // Art arda iki basış bir kez gönderir. Durdurmadan hemen sonra gönderme kabul edilir.
+      // The active generation is a lock. It changes at once, without waiting for a render.
+      // Two quick presses send once. Sending right after a stop is accepted.
       if (active.current) return 'busy';
       const actionId = actionIdOf(message);
       if (actionId) {
@@ -223,7 +223,7 @@ export function useStudioChat(transport: AgentTransport, conversationId = 'defau
     [begin, onRequest],
   );
 
-  /** Yanıtı durdurur. Yanıt ekranda "durduruldu" olarak kalır. */
+  /** Stops the reply. The reply stays on screen as "stopped". */
   const cancel = useCallback(() => {
     if (end()) setMessages((all) => finalize(all));
   }, [end, setMessages]);

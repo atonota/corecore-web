@@ -1,12 +1,12 @@
-// "Veri aktarımı" sayfası (G-97 parça 3, AJA-2493).
+// Data transfer page (G-97 part 3, AJA-2493).
 //
-// Üç bölüm vardır:
-// 1. İçe aktar: şablon, dosya yükleme, sütun eşleme, aktarımı başlatma ve hata raporu.
-//    İş Frappe'nin `Data Import` belgesiyle yapılır.
-// 2. Dışa aktar: liste CSV olarak iner. Yalnız sunucunun okunabilir dediği alanlar yazılır.
-// 3. Kişisel verilerim: KVKK kişisel veri indirme talebi (`Personal Data Download Request`).
+// There are three sections:
+// 1. Import: template, file upload, column mapping, starting the import and the error report.
+//    The work is done with Frappe's `Data Import` document.
+// 2. Export: the list downloads as CSV. Only fields the server marks as readable are written.
+// 3. My personal data: KVKK personal data download request (`Personal Data Download Request`).
 //
-// Sahte ilerleme yoktur. Aktarım sonucu yalnız kullanıcı "Sonucu göster" deyince okunur.
+// There is no fake progress. The import result is read only when the user asks to show the result.
 import { Alert, Button, Select } from 'antd';
 import { useId, useMemo, useState } from 'react';
 import { localeBundle, textMatches } from '@/app/locale';
@@ -30,10 +30,10 @@ import {
 import './data-transfer.css';
 
 /**
- * Düğmenin yükleme simgesi yalnız uzun işte açılır.
- * Kısa işte simge açılmadan kapanırsa Ant Design simgeyi kapanışta takılı bırakır.
- * Takılan simge görünmez ama sonsuza dek döner (AJA-2493, masaüstü CI hatası).
- * Düğme yazısı yine hemen değişir. Böylece kullanıcı işin sürdüğünü görür.
+ * The button's loading icon turns on only for long jobs.
+ * If the icon turns off before it shows on a short job, Ant Design leaves it stuck on closing.
+ * The stuck icon is invisible but spins forever (AJA-2493, desktop CI failure).
+ * The button text still changes at once. So the user sees that the job is running.
  */
 const SPIN_DELAY_MS = 300;
 
@@ -41,7 +41,7 @@ function spinner(on: boolean): boolean | { delay: number } {
   return on ? { delay: SPIN_DELAY_MS } : false;
 }
 
-/** Sayfa istemcisini tembel yükler. İstemci yoksa (örnek kip dışı) `null` döner. */
+/** Loads the page client lazily. Returns `null` when there is no client (outside demo mode). */
 function useClient(): (() => Promise<DataTransferClient>) | null {
   return useModule()?.client?.dataTransfer ?? null;
 }
@@ -88,7 +88,7 @@ function DoctypeSelect({
         options={doctypes.map((doctype) => ({ value: doctype, label: doctype }))}
         onChange={onChange}
         showSearch
-        // antd'nin kendi süzgeci kullanıcının dilini dikkate almaz (GILT 10).
+        // antd's own filter ignores the user's language (GILT 10).
         filterOption={(input, option) => textMatches(String(option?.label ?? ''), input, intl)}
       />
     </div>
@@ -301,7 +301,7 @@ function MappingForm({
       <p>{t.rowCount(prepared.preview.rows)}</p>
       <p>{t.mappingNote}</p>
       {locked ? (
-        // Aktarım başlayınca eşleme değişmez. Seçim kutusu yerine okunur metin görünür.
+        // The mapping cannot change once the import starts. Read-only text shows instead of the select box.
         <dl className="module-records">
           {prepared.preview.columns.map((column) => (
             <div key={column.index} className="data-transfer-field">

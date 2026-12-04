@@ -1,4 +1,4 @@
-/* "Veri aktarımı" sayfası. Değerler ortak tokenlardan gelir. */
+/* Data transfer page. Values come from the shared tokens. */
 .data-transfer-field {
   display: flex;
   flex-direction: column;
@@ -9,12 +9,12 @@
 .data-transfer-field label {
   overflow-wrap: break-word;
 }
-/* Kural yalnız bu sayfanın eşleme bölümünü etkiler. Ortak `.module-page` sınıfına yazılmaz. */
+/* The rule affects only this page's mapping section. It is not written into the shared `.module-page` class. */
 .data-transfer-mapping h3 {
   margin: 0;
   font-size: var(--module-font);
 }
-/* Yerel dosya seçici dar ekranda taşmaz. Dokunma alanı ortak tokendır. */
+/* The native file picker does not overflow on narrow screens. The touch area is a shared token. */
 .data-transfer-file {
   max-width: 100%;
   min-height: var(--hit-target);

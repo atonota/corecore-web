@@ -7,7 +7,7 @@
  *
  * Single source: `design/source/control-size-config.json`.
  */
-import controlSizeConfig from '@design-source/control-size-config.json';
+import { designSource as controlSizeConfig } from '@/design/source';
 import { theme as antdTheme, type ThemeConfig } from 'antd';
 import type { CSSProperties } from 'react';
 import { radiusGlobalTokens, withRadius } from '@/design/radius';
@@ -64,7 +64,7 @@ export function buildRecordAntdTheme(mode: RecordThemeMode): ThemeConfig {
       controlHeight: sizes.md.input.height,
       controlHeightSM: sizes.sm.input.height,
       controlHeightLG: sizes.lg.input.height,
-      // Köşeler radius.md basamaklarından gelir (Karar 45).
+      // Corners come from the radius.md steps (Decision 45).
       ...radiusGlobalTokens,
       controlOutline: 'transparent',
       controlOutlineWidth: 0,

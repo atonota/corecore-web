@@ -2,12 +2,14 @@ import { SignOut, XCircle } from '@phosphor-icons/react';
 import { Button, message } from 'antd';
 import { useRef, useState } from 'react';
 
-import { useFormat, type Formatter } from '@/app/locale';
+import { useFormat, useLanguageChoice, type Formatter, type SaveLanguage } from '@/app/locale';
 
 import { t } from '../messages';
 import { sampleUser } from '../sampleData';
 import type { ShellAccount, ShellCredit } from '../view-data';
 import { useViewData } from '../view-data';
+
+import { LanguageSelect } from './LanguageSelect';
 
 interface SidebarFooterProps {
   rail: boolean;
@@ -88,6 +90,21 @@ function CreditRing({ rail, credit }: { rail: boolean; credit: ShellCredit }) {
   );
 }
 
+function SidebarLanguage({
+  rail,
+  save,
+  languageCodes,
+  profileLanguageCode,
+}: {
+  rail: boolean;
+  save: SaveLanguage;
+  languageCodes: readonly string[] | undefined;
+  profileLanguageCode: string | undefined;
+}) {
+  const choice = useLanguageChoice(save, languageCodes, profileLanguageCode);
+  return rail ? null : <LanguageSelect choice={choice} />;
+}
+
 /**
  * B1: AI credit and user. The darkest surface of the sidebar.
  * Without credit data the meter is not rendered. No made-up numbers are shown.
@@ -112,6 +129,15 @@ export function SidebarFooter({ rail, credit = null }: SidebarFooterProps) {
           </span>
         )}
       </div>
+      {/* The narrow rail has no room for the list. The wide sidebar and the phone drawer show the list. */}
+      {viewData?.saveLanguage ? (
+        <SidebarLanguage
+          rail={rail}
+          save={viewData.saveLanguage}
+          languageCodes={viewData.languageCodes}
+          profileLanguageCode={viewData.profileLanguageCode}
+        />
+      ) : null}
       {viewData?.signOut ? <SignOutButton rail={rail} signOut={viewData.signOut} /> : null}
     </div>
   );

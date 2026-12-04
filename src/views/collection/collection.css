@@ -11,7 +11,7 @@
   line-height: var(--collection-line);
 }
 .collection {
-  /* Satır yüksekliği düzeyi `data-row` ile seçilir. Dokunmatik ekranda en az lg olur. */
+  /* The row height level is chosen with `data-row`. On a touch screen it is at least lg. */
   --collection-row: var(--collection-row-md);
 }
 .collection[data-row='sm'] {
@@ -25,7 +25,7 @@
     --collection-row: var(--collection-row-lg);
   }
 }
-/* Gizli parçalar düzen kurallarından önce gelir. */
+/* Hidden parts come before the layout rules. */
 .collection [hidden] {
   display: none;
 }
@@ -118,7 +118,7 @@
   gap: var(--collection-gap);
   align-items: end;
 }
-/* Telefonda dört düğme tek satıra sığar. Her düğmenin dokunma alanı en az 48 px'tir. */
+/* On a phone, four buttons fit on one line. Each button's touch area is at least 48 px. */
 .collection[data-layout='phone'] .collection-listbar {
   flex: 1 1 100%;
   gap: var(--collection-chip-gap);
@@ -131,7 +131,7 @@
   font-size: var(--collection-chip-font);
   gap: var(--collection-chip-gap);
 }
-/* Basılı düğme seçili zeminle ayrılır (taslaktaki aria-pressed görünümü). */
+/* A pressed button is set apart by the selected background (the aria-pressed look from the draft). */
 .collection .collection-listbar > .collection-button[aria-pressed='true'] {
   background: var(--collection-selected);
 }
@@ -215,10 +215,11 @@
   padding: var(--collection-gap);
   background: var(--collection-surface);
 }
-.collection-preview p {
+.collection-preview p,
+.collection-bulk-status {
   margin: 0;
 }
-/* Toplu işlem düğmeleri ve önizleme kutusu dokunma alanı tokenını karşılar. */
+/* Bulk action buttons and the preview box meet the touch-target token. */
 .collection-bulk .collection-button,
 .collection-preview .collection-button,
 .collection-listbar > .collection-button {
@@ -254,7 +255,7 @@
 }
 .collection-table th,
 .collection-table td {
-  /* Satır yüksekliği tokendan gelir. Uzun metin satırı büyütür, sözcüğü bölmez. */
+  /* Row height comes from the token. Long text grows the row and does not split words. */
   height: var(--collection-row);
   padding: 0 var(--collection-gap);
   vertical-align: middle;

@@ -14,7 +14,12 @@
     "totalJsGzipBytes": 750000,
     "totalAllGzipBytes": 923000,
     "initialTransferBytes": 284000,
-    "engineJsGzipBytes": 3072
+    "engineJsGzipBytes": 3072,
+    "wideJsGzipBytes": 1500,
+    "wideCssGzipBytes": 1200
+  },
+  "wide": {
+    "decision": "Mimar kararı, 30 Kasım 2026 Pazartesi (AJA-3821). Geniş parça JS sınırı 1500 bayt, CSS sınırı 1200 bayt gzip değeridir (AJA-4012)."
   },
   "engine": {
     "decision": "Mimar kararı, 30 Kasım 2026 Pazartesi (AJA-3821). Sınır 3072 bayt gzip değeridir.",

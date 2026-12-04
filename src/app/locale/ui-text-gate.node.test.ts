@@ -17,10 +17,13 @@ import {
 const ROOT = join(import.meta.dirname, '..', '..', '..');
 const GATE = join(ROOT, 'scripts', 'ui-text-gate.mjs');
 
-/** İzin listesinden dosya çıktıkça üst sınır düşürülür. */
+/** Three demo files moved to the catalogue, lowering the allow-list limit from 27 to 24. */
 const ALLOW_LIST_MAX = 24;
 
-/** Kapı alt süreçte TypeScript ayrıştırıcısını yükler. Yüklü makinede 5 saniyeyi aşabilir. */
+/**
+ * The gate loads the TypeScript parser in a child process.
+ * On a busy machine this can exceed 5 seconds.
+ */
 const SPAWN_TIMEOUT = 30_000;
 
 const temps: string[] = [];

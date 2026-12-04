@@ -3,7 +3,7 @@
  * The format locale comes from the language context. The time zone and currency come from the boot data.
  * Components do not build `Intl` objects with a hard-coded locale; they use the `useFormat()` hook.
  */
-import type { AppLanguage } from './language';
+import type { AppLanguage, LocaleTag } from './language';
 import { localeBundle } from './locale-map';
 import { distanceUnit, type DistanceUnit, type MeasurementSystem } from './market';
 
@@ -13,14 +13,16 @@ export interface SiteFormatting {
   time_zone?: string | null | undefined;
   /** The site's default currency. Example: `TRY`. If absent, the amount is written as a plain number. */
   currency?: string | null | undefined;
-  /** `locale` alanındaki bölge. Örnek: `GB`. Uzaklık birimi için kullanılır. */
+  /** The region in the `locale` field. Example: `GB`. Used for the distance unit. */
   region?: string | null | undefined;
-  /** `locale` alanındaki ölçü sistemi. Bölgenin önüne geçer. */
+  /** The measurement system in the `locale` field. It takes precedence over the region. */
   measurement_system?: MeasurementSystem | null | undefined;
 }
 
 export interface FormatSettings {
   language: AppLanguage;
+  /** Full locale tag. If absent, the language's default locale is used. Example: `de-DE`. */
+  locale?: LocaleTag | undefined;
   timeZone?: string | null | undefined;
   currency?: string | null | undefined;
   region?: string | null | undefined;
@@ -32,7 +34,7 @@ const KM_PER_MILE = 1.609344;
 
 export interface Formatter {
   language: AppLanguage;
-  /** `Intl` dil etiketi. */
+  /** `Intl` locale tag. */
   intl: string;
   /** The site's time zone. Undefined if the boot data has not arrived or the zone is not recognised. */
   timeZone: string | undefined;
@@ -152,12 +154,12 @@ function zoneOffset(instant: number, timeZone: string): number {
   return wall - Math.floor(instant / 1000) * 1000;
 }
 
-/** Milisaniye olarak altı saat. Her yaz saati kayması bundan kısadır. */
+/** Six hours in milliseconds. Every daylight saving shift is shorter than this. */
 const SIX_HOURS = 6 * 60 * 60 * 1000;
 
 /**
- * Anın duvar saati bu saat diliminde iki kez yaşanıyor mu, bunu söyler.
- * Örnek: Londra'da 25 Ekim 2026 günü 01:30 önce BST, sonra GMT olur.
+ * Tells whether the instant's wall-clock time happens twice in this time zone.
+ * Example: in London, 01:30 on 25 October 2026 is first BST, then GMT.
  */
 function isRepeatedWallTime(instant: number, timeZone: string): boolean {
   const offset = zoneOffset(instant, timeZone);
@@ -171,7 +173,10 @@ function isRepeatedWallTime(instant: number, timeZone: string): boolean {
   );
 }
 
-/** Değer saat farkı yazıyor mu, bunu söyler. Örnek: `2026-10-25T01:30:00+01:00` ya da sonu `Z` olan değer. */
+/**
+ * Tells whether the value states an offset.
+ * Example: `2026-10-25T01:30:00+01:00` or a value ending in `Z`.
+ */
 function hasZoneOffset(value: string): boolean {
   return ZONED_DATETIME.test(value.trim());
 }
@@ -226,15 +231,16 @@ export function parseDocumentDatetime(
 
 /** Builds a formatter from the language, time zone and currency. */
 export function createFormatter(settings: FormatSettings): Formatter {
-  const intl = localeBundle(settings.language).intl;
-  // Broken boot data does not crash the screen. Unrecognised time zones and currency codes are ignored.
+  const intl = localeBundle(settings.locale ?? settings.language).intl;
+  // Broken boot data does not crash the screen. An unknown time zone or currency code is ignored.
   const timeZone = validTimeZone(settings.timeZone);
   const currencyCode = validCurrency(settings.currency);
   const zone = timeZone ? { timeZone } : {};
   const dayFormat = new Intl.DateTimeFormat(intl, { ...DAY, timeZone: 'UTC' });
   const timeFormat = new Intl.DateTimeFormat(intl, { ...TIME, ...zone });
   const dateTimeFormat = new Intl.DateTimeFormat(intl, { ...DAY, ...TIME, ...zone });
-  // Yaz saati gecesinde bir saat tekrarlanır. Saat dilimi kısaltması iki anı birbirinden ayırır.
+  // On a daylight saving night one hour repeats.
+  // The time zone abbreviation tells the two instants apart.
   const zonedDateTimeFormat = new Intl.DateTimeFormat(intl, {
     ...DAY,
     ...TIME,

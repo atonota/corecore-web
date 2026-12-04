@@ -1,14 +1,15 @@
 import dayjs from 'dayjs';
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import { type SiteFormatting } from './format';
+import type { SiteFormatting } from './format';
 import { LanguageContext, type LanguageState } from './language-context';
-import { resolveLanguage, type AppLanguage } from './language';
+import { catalogLanguage, resolveLocale, type LocaleTag } from './language';
 import { localeBundle } from './locale-map';
+import { hasPseudoLocale } from './messages';
 
 /**
- * The application's single language context. The language comes from the user language in the boot data.
- * Before sign-in, the language is the fallback language.
+ * The app's single language context. The language comes from the user language in the boot data.
+ * Before sign-in the language is the fallback language.
  */
 export function LanguageProvider({
   initialLanguage,
@@ -20,13 +21,15 @@ export function LanguageProvider({
   initialFormatting?: SiteFormatting | undefined;
   children: ReactNode;
 }) {
-  const [language, setResolved] = useState<AppLanguage>(() => resolveLanguage(initialLanguage));
+  const [locale, setLocale] = useState<LocaleTag>(() => resolveLocale(initialLanguage));
+  const language = catalogLanguage(locale);
   const [formatting, setFormattingState] = useState<SiteFormatting>(() => initialFormatting ?? {});
   // The functions stay stable. Boot data is not re-requested when the language changes.
   const setLanguage = useCallback<LanguageState['setLanguage']>(
-    (raw) => setResolved(resolveLanguage(raw)),
+    (raw, tenant) => setLocale(resolveLocale(raw, tenant)),
     [],
   );
+  const applyLocale = useCallback<LanguageState['applyLocale']>((next) => setLocale(next), []);
   const setFormatting = useCallback<LanguageState['setFormatting']>(
     (next) =>
       setFormattingState((prev) =>
@@ -40,11 +43,19 @@ export function LanguageProvider({
     [],
   );
   const value = useMemo<LanguageState>(
-    () => ({ language, setLanguage, formatting, setFormatting }),
-    [language, setLanguage, formatting, setFormatting],
+    () => ({ locale, language, setLanguage, applyLocale, formatting, setFormatting }),
+    [locale, language, setLanguage, applyLocale, formatting, setFormatting],
   );
-  // The Day.js locale is a global setting. It is set before children render, so the date picker gets the right locale on first render.
-  // Repeating the call with the same locale does not change the result.
-  dayjs.locale(localeBundle(language).dayjs);
+  // IC-14: the page language follows the text catalogue. All supported languages are left-to-right.
+  // A state change does not reload the page or rebuild the tree. Forms and drafts are kept.
+  useEffect(() => {
+    if (import.meta.env.MODE === 'e2e' && hasPseudoLocale) return;
+    document.documentElement.lang = language;
+    document.documentElement.dir = 'ltr';
+  }, [language]);
+  // The Day.js locale is a global setting. It is set before children render,
+  // so the date picker gets the right language on first render.
+  // Repeating the call with the same language changes nothing.
+  dayjs.locale(localeBundle(locale).dayjs);
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 }

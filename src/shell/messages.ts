@@ -139,6 +139,15 @@ export const t = {
       save: 'Kaydet',
     },
   },
+  /** Language choice demo page (AJA-1772). Exists only in the e2e build. */
+  languageDemo: {
+    title: 'Dil denemesi',
+    intro: 'Formu doldurun. Sonra menüden dili değiştirin. Yazdıklarınız kalır.',
+    form: 'Talep',
+    subject: 'Konu',
+    draft: 'Taslak',
+    filter: 'Süzgeç',
+  },
   help: {
     tab: 'Yardım',
     title: 'Yardım',
@@ -154,7 +163,7 @@ export const t = {
     loading: 'Yardım yükleniyor.',
     loadFailed:
       'Yardım yüklenemedi. Bağlantınızı denetleyin. Sonra “Yardım” düğmesine yeniden basın.',
-    /** Panel açıldı ama konunun yardımı sunucudan okunamadı. */
+    /** The panel opened, but the topic's help could not be read from the server. */
     answerFailed:
       'Yardım yüklenemedi. Bağlantınızı denetleyin. Sonra yardım işaretine yeniden basın.',
     newTab: 'Yeni sekmede açılır.',
@@ -162,6 +171,8 @@ export const t = {
     tour: 'Tur',
     doc: 'Belge',
     support: 'Destek talebi',
+    /** Sunucu alan için yardım bulamadı. Düğme asistan panelini açar (G-138). */
+    requestHelp: 'Yardım iste',
     tasks: 'Sık görevler',
     tasksEmpty: 'Bu sayfada sık görev yok.',
     mode: 'Kendi kendine destek modu',

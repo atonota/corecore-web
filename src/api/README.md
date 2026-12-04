@@ -163,3 +163,42 @@ npx --no-install prettier --write "$output"
 - Salt okunur bağlantı alanı sunucuya istek atmaz. Yalnız kayıtta zaten okunan hedef adını gösterir.
 - Sahte sunucu aynı ucu karşılar. Yalnız `Örnek Kayıt` türü aranır. Öteki türler 403 alır.
 
+
+## Frappe istemci SDK (G-68)
+
+Bu bölüm 3 Aralık 2026 Perşembe günü eklendi. Kaynak iş AJA-6861 kaydıdır. Biçim Frappe 16 ve Press kaynağından doğrulandı.
+
+### CSRF belirtecini yenileme
+
+- Yazan istek `CSRFTokenError` alabilir. Bu durumda istemci belirteci yeniler.
+- Yeni belirteç `platform_core.api.auth.get_csrf_token` ucundan gelir.
+- İstemci isteği yalnız bir kez yeniden gönderir. İkinci ret `csrf` hatası olur.
+- Aynı anda gelen retler tek yenileme isteği paylaşır.
+- Kural `requestDocument` ve `uploadFile` için geçerlidir.
+
+### Hatanın gideceği ekran
+
+`frappeErrorDetails(error, body)` hatanın gideceği ekranı söyler:
+
+- `ValidationError` ailesi `fields` ekranına gider. Temizlenmiş iletiler `messages` alanındadır.
+- `MandatoryError` eksik alan adlarını `fields` alanına yazar. Sunucu bu satırı yalnız hata izi açıkken yollar.
+- `PermissionError` `permission` ekranına gider. Sunucu iletisi taşınmaz.
+- `CSRFTokenError` `refresh` ekranına gider.
+- Oturum bitişi `session` ekranına gider.
+
+### Dosya yükleme
+
+`uploadFile` dosyayı `/api/method/upload_file` ucuna çok parçalı form ile yollar. Dosya varsayılan olarak özeldir.
+
+### Canlı olaylar
+
+- `createRealtime(socket)` socket.io olaylarını dinler.
+- Kayıt için `subscribeDoc`, liste için `subscribeList` kullanılır.
+- Press iş ilerlemesi için `onAgentJob` kullanılır.
+- socket.io kitaplığı bu klasörde yüklenmez. Çağıran taraf soketi verir. Bağlantı ayarını `realtimeOptions` verir.
+
+### Sorgu anahtarları
+
+- `frappeKeys` TanStack Query anahtarlarını üretir.
+- Her anahtar `['frappe', kapsam]` ile başlar. Kapsam `site` ya da `press` olur.
+- `keysToInvalidate` canlı olaydan sonra silinecek anahtarları verir.

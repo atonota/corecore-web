@@ -1,7 +1,7 @@
 import source from '../design/source/control-size-config.json' with { type: 'json' };
 
 const { defaultColor, defaultHoverColor } = source.derived.antdTheme.components.Button;
-// Karar metinleri (decision) çalışma verisine girmez.
+// Decision texts (decision) do not go into the runtime data.
 const { decision: _lightPaletteDecision, ...lightPalette } = source.lightPalette;
 const { decision: _layoutDecision, ...layoutTokens } = source.layoutTokens;
 
@@ -11,12 +11,13 @@ export const runtimeDesignSource = {
     min: source.typography.min,
     default: source.typography.default,
     headings: source.typography.headings,
+    lineHeightRule: source.typography.lineHeightRule,
   },
   primary: source.primary,
   lightPalette,
   textPalette: { light: source.textPalette.light, dark: source.textPalette.dark },
   layoutTokens,
-  radius: { default: source.radius.default },
+  radius: { default: source.radius.default, ladder: source.radius.ladder },
   sizes: { sm: source.sizes.sm, md: source.sizes.md, lg: source.sizes.lg },
   fontWeight: {
     sm: source.fontWeight.sm,
@@ -40,11 +41,26 @@ export const runtimeDesignSource = {
     switch: source.choice.switch,
     tabs: source.choice.tabs,
     tag: source.choice.tag,
+    tagHeights: source.choice.tagHeights,
   },
+  header: {
+    settings: source.header.settings,
+    viewTypes: source.header.viewTypes,
+    dataStates: source.header.dataStates,
+  },
+  aiMotion: { items: source.aiMotion.items },
+  mascot: {
+    sizes: source.mascot.sizes,
+    colors: source.mascot.colors,
+    motion: source.mascot.motion,
+  },
+  aiStudio: { layout: source.aiStudio.layout, genui: { rules: source.aiStudio.genui.rules } },
   sidebar: {
     widthExpanded: source.sidebar.widthExpanded,
     widthCollapsed: source.sidebar.widthCollapsed,
     item: source.sidebar.item,
+    active: source.sidebar.active,
+    footer: source.sidebar.footer,
     flyout: source.sidebar.flyout,
     railToggle: { motion: source.sidebar.railToggle.motion },
   },

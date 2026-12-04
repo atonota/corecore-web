@@ -14,7 +14,7 @@ function renderPanel() {
       open
       mode="dock"
       onClose={vi.fn()}
-      panelRef={() => undefined}
+      panelRef={{ current: null }}
       closeRef={() => undefined}
     />,
   );
@@ -79,7 +79,7 @@ describe('yardımcı paneldeki örnek akış (AJA-4330)', () => {
         open
         mode="dock"
         onClose={vi.fn()}
-        panelRef={() => undefined}
+        panelRef={{ current: null }}
         closeRef={() => undefined}
       >
         <p>Gerçek içerik</p>

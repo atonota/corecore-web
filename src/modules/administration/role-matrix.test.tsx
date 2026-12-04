@@ -1,6 +1,6 @@
-// AJA-3608: tek bir kayıt türüne gelen 403 bütün rol matrisini düşürmez.
-// AJA-3762: sunucuda olmayan türe gelen 404 de bütün matrisi düşürmez.
-// AJA-3947: 404 ile gizlenen başlangıç türü elle eklenince not çıkar.
+// AJA-3608: a 403 for a single record type does not fail the whole role matrix.
+// AJA-3762: a 404 for a type missing on the server does not fail the whole matrix either.
+// AJA-3947: a note appears when a starting type hidden by a 404 is added by hand.
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api';
@@ -59,7 +59,7 @@ async function chooseRole() {
   fireEvent.click(await screen.findByTitle(ROLE));
 }
 
-// jsdom ResizeObserver vermez. Matris yalnız kaydırma notu için ölçüm yapar.
+// jsdom has no ResizeObserver. The matrix measures only for the scroll note.
 vi.stubGlobal(
   'ResizeObserver',
   class {
@@ -72,7 +72,7 @@ afterEach(cleanup);
 
 describe('role matrix and closed record types (AJA-3608)', () => {
   it('the starting list asks for the reseller link type', () => {
-    // Bu test hatanın koşulunu sabitler. Liste değişirse aşağıdaki testler yine geçerlidir.
+    // This test pins the bug's condition. If the list changes, the tests below stay valid.
     expect(moduleRegistrations.flatMap((entry) => entry.requires ?? [])).toContain(CLOSED);
   });
 
@@ -112,7 +112,7 @@ describe('role matrix and closed record types (AJA-3608)', () => {
     expect(
       await screen.findByText('Bu kayıt türünün izinlerini yönetemezsiniz: Kapalı Tür.'),
     ).toBeVisible();
-    // Başlangıç listesindeki kapalı tür için uyarı çıkmaz.
+    // No warning for a closed type from the starting list.
     expect(screen.queryByText(new RegExp(CLOSED))).toBeNull();
   });
 
@@ -138,7 +138,7 @@ describe('role matrix and closed record types (AJA-3608)', () => {
     expect(within(matrix).getByRole('rowheader', { name: 'Leave Application' })).toBeVisible();
     expect(within(matrix).queryByRole('rowheader', { name: CLOSED })).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
-    // Başlangıç listesindeki eksik tür için not çıkmaz.
+    // No note for a missing type from the starting list.
     expect(screen.queryByText(new RegExp(CLOSED))).toBeNull();
   });
 
@@ -157,7 +157,7 @@ describe('role matrix and closed record types (AJA-3608)', () => {
   });
 
   it('tells the admin when they add a hidden starting type that does not exist (AJA-3947)', async () => {
-    // Başlangıç listesindeki tür 404 ile gizlenir. Yönetici aynı adı elle yazınca not çıkar.
+    // A starting-list type hidden by a 404. A note appears when the admin types the same name.
     renderMatrix(fakeAdmin(new Set(), {}, new Set([CLOSED])));
     await chooseRole();
     const matrix = await screen.findByRole('region', { name: `Rol matrisi: ${ROLE}` });
@@ -170,7 +170,7 @@ describe('role matrix and closed record types (AJA-3608)', () => {
     expect(within(matrix).getByRole('rowheader', { name: 'Leave Application' })).toBeVisible();
     expect(within(matrix).queryByRole('rowheader', { name: CLOSED })).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
-    // Aynı ad ikinci kez eklenince not bir kez yazılır.
+    // When the same name is added a second time, the note is written once.
     fireEvent.change(input, { target: { value: CLOSED } });
     fireEvent.click(screen.getByRole('button', { name: 'Ekle' }));
     expect(screen.getAllByText(`Bu kayıt türü bulunamadı: ${CLOSED}.`)).toHaveLength(1);
@@ -192,7 +192,7 @@ describe('role matrix and closed record types (AJA-3608)', () => {
   });
 
   it('adding a hidden starting type that is closed still shows no note (AJA-3947)', async () => {
-    // 403 davranışı değişmez: başlangıç listesindeki kapalı tür için not çıkmaz.
+    // The 403 behaviour does not change: no note for a closed type from the starting list.
     renderMatrix(fakeAdmin(new Set([CLOSED])));
     await chooseRole();
     await screen.findByRole('region', { name: `Rol matrisi: ${ROLE}` });
@@ -219,7 +219,7 @@ describe('role matrix and closed record types (AJA-3608)', () => {
   });
 
   it('opens an empty matrix when every starting type is missing (AJA-3762)', async () => {
-    // ProPR bulgusu: bütün türler 404 dönünce "Kayıt türü ekle" formu kaybolmamalı.
+    // ProPR finding: when every type returns 404, the add-record-type form must not disappear.
     const admin = fakeAdmin(new Set(), {
       listRolePermissions: vi.fn(async (doctype: string) => {
         if (doctype !== 'Var Olan Tür') throw missing();
@@ -254,7 +254,7 @@ describe('role matrix and closed record types (AJA-3608)', () => {
   });
 
   it('still fails the matrix when the types are only closed or missing (AJA-3762)', async () => {
-    // Var olan bütün türler kapalıysa 403 davranışı geçerlidir.
+    // If every existing type is closed, the 403 behaviour applies.
     const admin = fakeAdmin(new Set(), {
       listRolePermissions: vi.fn(async (doctype: string) => {
         if (doctype === CLOSED) throw missing();

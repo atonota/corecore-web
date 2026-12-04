@@ -11,8 +11,8 @@ import { useTour } from '../useTour';
 type Translate = ReturnType<typeof useMessage>;
 
 /**
- * Deneme turu. Adımlar hedefsiz, alan hedefli ve kimlik hedefli üç türü dener.
- * Metinler çeviri kataloğundan gelir (`tourDemo.*`, AJA-4105). Kimlikler dile göre değişmez.
+ * Demo tour covering steps with no target, a field target and an ID target.
+ * Text comes from the tourDemo catalogue. IDs stay stable across locales.
  */
 function demoTour(m: Translate): TourDefinition {
   return {
@@ -42,9 +42,9 @@ function demoTour(m: Translate): TourDefinition {
 }
 
 /**
- * G-139 tur motorunun deneme sayfası. Yalnız e2e derlemesinde `/_demo/tour` yolunda açılır.
- * İlerleme tarayıcı deposunda durur. Sayfayı yenilemek sonraki ziyareti taklit eder.
- * Ürün sayfaları sunucu deposunu kullanır: `@/api/tour-client`.
+ * Demo page of the G-139 tour engine. Opens at `/_demo/tour` only in the e2e build.
+ * Progress lives in browser storage. Reloading the page imitates the next visit.
+ * Product pages use the server store: `@/api/tour-client`.
  */
 export default function TourDemoPage() {
   const m = useMessage();

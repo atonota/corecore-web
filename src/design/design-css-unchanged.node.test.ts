@@ -19,3 +19,11 @@ describe('panel tasarım CSS çıktısı', () => {
     expect(`${buildDesignCss()}\n`).toBe(before);
   });
 });
+
+describe('panel tasarım CSS yorumları', () => {
+  it('yorumlar İngiliz İngilizcesidir, Türkçe harf taşımaz (AJA-7047)', () => {
+    const comments = before.match(/\/\*[\s\S]*?\*\//g) ?? [];
+    expect(comments.length).toBeGreaterThan(0);
+    expect(comments.filter((comment) => /[çğıöşüÇĞİÖŞÜ]/.test(comment))).toEqual([]);
+  });
+});

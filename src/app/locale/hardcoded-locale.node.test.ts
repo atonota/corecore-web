@@ -9,6 +9,16 @@ const SRC = join(import.meta.dirname, '..', '..');
 /** The locale map file. Ant Design and Day.js locale objects are imported only here. */
 const LOCALE_MAP = 'app/locale/locale-map.ts';
 
+/**
+ * The list of supported languages (AJA-1772).
+ * Full locale tags are written only here and in the map file.
+ */
+const LOCALE_LIST = 'app/locale/language.ts';
+
+/**
+ * Hard-coded locale object import.
+ * Example: `antd/locale/tr_TR`, `antd/es/locale/en_US`, `dayjs/locale/tr`.
+ */
 /** Pseudo locale tags for the test build are defined only here (IC-15). They are not format locales. */
 const PSEUDO_LOCALES = 'app/locale/messages/pseudo.ts';
 
@@ -39,7 +49,8 @@ function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
     if (statSync(path).isDirectory()) return sourceFiles(path);
-    return /\.(ts|tsx)$/.test(name) && !/\.test\.(ts|tsx)$/.test(name) ? [path] : [];
+    // Unit tests and browser tests are not runtime code; they may name a locale to check it.
+    return /\.(ts|tsx)$/.test(name) && !/\.(test|spec)\.(ts|tsx)$/.test(name) ? [path] : [];
   });
 }
 
@@ -93,7 +104,7 @@ describe('sabit dil yalnız eşleme dosyasındadır', () => {
   it('tarih, sayı ve harf dönüşümünde dil sabit yazılmaz (IC-13)', () => {
     const offenders = sourceFiles(SRC)
       .map((path) => relative(SRC, path))
-      .filter((path) => path !== LOCALE_MAP && path !== PSEUDO_LOCALES)
+      .filter((path) => ![LOCALE_MAP, LOCALE_LIST, PSEUDO_LOCALES].includes(path))
       .filter((path) => !SAMPLE_DATA.some((dir) => path.startsWith(dir)))
       .filter((path) => HARDCODED_FORMAT_LOCALE.test(readFileSync(join(SRC, path), 'utf8')));
     expect(offenders).toEqual([]);
@@ -161,7 +172,7 @@ const CASE_ALLOWED = new Set([
   // HTML tag names are ASCII and case-insensitive by the HTML standard.
   'design/csp-nonce.ts',
   // HTML entity names are ASCII. The map key is lower case.
-  'views/record/adapter.ts',
+  'api/frappe-errors.ts',
   // The sample record name prefix is built from the DocType name. This is sample data.
   'shell/sampleData.ts',
   // Test tooling: tag names in failure messages are ASCII. The code runs inside the page.

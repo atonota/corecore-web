@@ -1,17 +1,17 @@
 import { Component, type ReactNode } from 'react';
 
 interface HelpBoundaryProps {
-  /** Panel yüklenemezse çizilen yer tutucu. */
+  /** Placeholder drawn when the panel cannot load. */
   fallback: ReactNode;
-  /** Kabuk bu çağrıyla paneli kapatır ve kullanıcıya hata iletisini gösterir. */
+  /** The shell closes the panel with this call and shows the user the error message. */
   onError: () => void;
   children: ReactNode;
 }
 
 /**
- * Yardım panelinin hata sınırı (AJA-2668).
- * Panel ilk açılışta ayrı bir parça olarak iner. Parça inmezse `React.lazy` hata fırlatır.
- * Sınır bu hatayı tutar. Böylece kabuk ve kullanıcının yazdığı form yerinde kalır.
+ * Error boundary of the help panel (AJA-2668).
+ * The panel downloads as a separate chunk on first open. If the chunk fails, `React.lazy` throws.
+ * The boundary catches this error. So the shell and the form the user typed stay in place.
  */
 export class HelpBoundary extends Component<HelpBoundaryProps, { failed: boolean }> {
   override state = { failed: false };

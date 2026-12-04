@@ -42,7 +42,7 @@ Bu kararlar orkestratörün kararlarıdır. Kayıt tarihi 23 Kasım 2026 Pazarte
 | Birim testi | Vitest ve Testing Library |
 | Tarayıcı testi | Playwright: Chromium, WebKit ve iPhone 13 profili. Firefox koşulmaz. |
 | Erişilebilirlik testi | axe |
-| Kimlik | Keycloak, OIDC ve PKCE. Kimlik ürünü idp pass ürünüdür. Giriş ekranı `login.idpass.dev`, program geçidi `api.idpass.dev` adresidir. |
+| Kimlik | Keycloak, OIDC ve PKCE. Kimlik ürünü idp pass ürünüdür. Giriş ekranı `pass.idpass.dev`, program geçidi `api.idpass.dev` adresidir. |
 | API istemcisi | Arka uç OpenAPI sözleşmelerinden üretilir. |
 | Sahte sunucu | MSW. Geliştirme ve testler gerçek arka uca bağlı değildir. |
 

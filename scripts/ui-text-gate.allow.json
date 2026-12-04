@@ -22,51 +22,6 @@
       "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
     },
     {
-      "dosya": "src/genui/blocks/ChangeTable.tsx",
-      "sahip": "genui-blocks",
-      "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
-    },
-    {
-      "dosya": "src/genui/blocks/ConfirmView.tsx",
-      "sahip": "genui-blocks",
-      "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
-    },
-    {
-      "dosya": "src/genui/blocks/EventsView.tsx",
-      "sahip": "genui-blocks",
-      "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
-    },
-    {
-      "dosya": "src/genui/blocks/FormView.tsx",
-      "sahip": "genui-blocks",
-      "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
-    },
-    {
-      "dosya": "src/genui/blocks/QueueView.tsx",
-      "sahip": "genui-blocks",
-      "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
-    },
-    {
-      "dosya": "src/genui/blocks/ReviewView.tsx",
-      "sahip": "genui-blocks",
-      "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
-    },
-    {
-      "dosya": "src/genui/blocks/ScopeView.tsx",
-      "sahip": "genui-blocks",
-      "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
-    },
-    {
-      "dosya": "src/genui/blocks/SourceList.tsx",
-      "sahip": "genui-blocks",
-      "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
-    },
-    {
-      "dosya": "src/genui/demo/GenuiDemoPage.tsx",
-      "sahip": "genui-demo",
-      "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
-    },
-    {
       "dosya": "src/shell/header/WorkspaceIdentity.tsx",
       "sahip": "shell-header",
       "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."

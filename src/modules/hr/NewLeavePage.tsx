@@ -26,6 +26,7 @@ import {
 } from '@/views/record/prefill';
 import type { NewRecordContext } from '@/views/record/types';
 
+import { fill } from '../administration/format';
 import { object, text } from '../contracts';
 import { useModule } from '../context';
 import { failureKind, type FailureKind, useRead } from '../data';
@@ -36,6 +37,82 @@ import './new-leave.css';
 
 /** Description length limit. The hint under the field says the same number. */
 const DESCRIPTION_MAX = 500;
+
+/** A chunk between spaces: "R&D-Partner", "S.S.K.", "FMLA/Medical", "COVID-19". */
+const CHUNK = /\S+/gu;
+
+/** A run of letters and digits. Every other sign, such as "&", "-" and "’", separates runs. */
+const WORD_PART = /[\p{L}\p{M}\p{N}]+/gu;
+
+const LETTER = /\p{L}/u;
+const LETTER_OR_DIGIT = /[\p{L}\p{N}]/gu;
+
+/** True when the group has a letter and at least two letters or digits: "R&D", "Q4", "I-9". */
+function isAbbreviation(group: string): boolean {
+  return LETTER.test(group) && (group.match(LETTER_OR_DIGIT)?.length ?? 0) > 1;
+}
+
+/** True when the run has no lowercase letter: "R", "B2B", "19". */
+function isCapital(part: string, locale: string): boolean {
+  return part === part.toLocaleUpperCase(locale);
+}
+
+/**
+ * Lowers one run. Outside Turkish, the dotted capital I (U+0130) lowers to `i` plus a separate dot sign (U+0307).
+ * The plain "i" is written, and a dot sign left after an "i" is removed.
+ */
+function lower(part: string, locale: string): string {
+  return part
+    .replace(/İ/g, 'i')
+    .toLocaleLowerCase(locale)
+    .replace(/i\u0307/g, 'i');
+}
+
+/**
+ * Writes one chunk. Capital runs that follow each other form a group, whatever sign joins them.
+ * A group with a letter and a second letter or digit is an abbreviation and stays:
+ * "R" and "D" in "R&D-Partner", "Q4", "I-9".
+ * Every other run is lowered: "Partner" there, and both runs of "Half-Day".
+ * A lone capital letter is not an abbreviation: "X-Ray" becomes "x-ray".
+ */
+function chunkInSentence(chunk: string, locale: string): string {
+  const runs = [...chunk.matchAll(WORD_PART)].map((match) => ({
+    start: match.index,
+    text: match[0],
+    capital: isCapital(match[0], locale),
+    keep: false,
+  }));
+  for (let first = 0; first < runs.length;) {
+    let end = first;
+    while (end < runs.length && runs[end]?.capital) end += 1;
+    const group = runs.slice(first, end);
+    const keep = isAbbreviation(group.map((run) => run.text).join(''));
+    for (const run of group) run.keep = keep;
+    first = Math.max(end, first + 1);
+  }
+  let out = '';
+  let at = 0;
+  for (const run of runs) {
+    out += chunk.slice(at, run.start) + (run.keep ? run.text : lower(run.text, locale));
+    at = run.start + run.text.length;
+  }
+  return out + chunk.slice(at);
+}
+
+/**
+ * Writes a leave type name inside a sentence: `Mazeret Izni` (with a dotted capital I, U+0130) becomes `mazeret izni`.
+ * An abbreviation stays as it is, next to any sign: "R&D Leave" becomes "R&D leave",
+ * "R&D-Partner Leave" becomes "R&D-partner leave", `R&D’nin Izni` (dotted capital I) becomes `R&D’nin izni`,
+ * "B2B-Partner Leave" becomes "B2B-partner leave", "FMLA/Medical Leave" becomes "FMLA/medical leave".
+ * The name is first brought to NFC, so `I` plus a dot sign counts as the dotted capital I (U+0130).
+ */
+function typeInSentence(name: string, locale: string): string {
+  return name
+    .normalize('NFC')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .replace(CHUNK, (chunk) => chunkInSentence(chunk, locale));
+}
 
 type Field = 'leave_type' | 'from_date' | 'to_date';
 type Errors = Partial<Record<Field | 'employee', string>>;
@@ -262,6 +339,10 @@ export default function NewLeavePage() {
   };
 
   const balance = formatLeaveBalance(balanceContext?.leave_balance, locale);
+  // The balance belongs to the chosen leave type, so its label names that type.
+  const balanceLabel = chosenType?.trim()
+    ? fill(copy.leaveBalanceOf, { type: typeInSentence(chosenType, locale) })
+    : copy.leaveBalance;
   const sending = send.status === 'pending';
   const done = send.status === 'done';
   // Sent values must match the screen. The fields stay locked during and after sending.
@@ -311,7 +392,7 @@ export default function NewLeavePage() {
               />
             </FormField>
             <FormField
-              label={copy.leaveBalance}
+              label={balanceLabel}
               htmlFor={ids.balance}
               labelId={`${ids.balance}-label`}
               errorId={err(ids.balance)}

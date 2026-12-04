@@ -5,15 +5,15 @@ import type { HelpTarget } from './context';
 import { useHelp, useHelpDoctype } from './context';
 
 /**
- * Yardım işareti. Yalnız kendi kendine destek modu açıkken görünür.
- * Alan işareti ekran okuyucuya alan adıyla duyurulur. Örnek: "Başlık alanının yardımı".
- * Bileşen işareti bileşen adıyla duyurulur. Örnek: "Kayıt formu bileşeninin yardımı".
+ * Help marker. Visible only while self-service support mode is on.
+ * A field marker is announced to screen readers with the field name. Example: "Help for the Title field".
+ * A component marker is announced with the component name. Example: "Help for the Record form component".
  */
 export function HelpMarker({ target }: { target: HelpTarget }) {
   const help = useHelp();
   const doctype = useHelpDoctype();
   if (!help?.selfHelp) return null;
-  // Alan işareti belge türünü kayıt görünümünün bağlamından alır (`HelpDoctype`).
+  // The field marker takes the doctype from the record view context (`HelpDoctype`).
   const subject =
     target.kind === 'field' && !target.doctype && doctype ? { ...target, doctype } : target;
   if (target.kind === 'page') {

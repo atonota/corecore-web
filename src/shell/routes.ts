@@ -101,7 +101,7 @@ const moduleIcons: Record<string, Icon> = {
   'site-plan': Buildings,
   'ai-operations': Robot,
   customers: UsersThree,
-  // Ayar sayfaları pakette zaten bulunan simgeyi kullanır. Yeni simge toplam JS sınırını aşar.
+  // Settings pages use an icon already in the bundle. A new icon would exceed the total JS limit.
   settings: Wrench,
   'settings-branding': Wrench,
   'settings-hr': Wrench,
@@ -156,6 +156,12 @@ export const lazyRoutes: RouteEntry[] = [
           load: () => import('@/components/controls/demo/ControlsDemoPage'),
         },
         {
+          path: '/_demo/dil',
+          label: 'Dil denemesi',
+          icon: Flask,
+          load: () => import('./pages/LanguageDemoPage'),
+        },
+        {
           path: '/_demo/bidi',
           label: 'Yazı yönü denemesi',
           icon: Flask,
@@ -168,6 +174,12 @@ export const lazyRoutes: RouteEntry[] = [
           load: () => import('@/genui/demo/GenuiDemoPage'),
         },
         {
+          path: '/_demo/idempotency',
+          label: 'İş anahtarı denemesi',
+          icon: Flask,
+          load: () => import('@/modules/demo/IdempotencyDemoPage'),
+        },
+        {
           path: '/_demo/tour',
           label: 'Tur denemesi',
           icon: Flask,
@@ -178,6 +190,12 @@ export const lazyRoutes: RouteEntry[] = [
           label: 'Fatura denemesi',
           icon: Flask,
           load: () => import('@/modules/billing/demo/BillingDemoPage'),
+        },
+        {
+          path: '/_demo/plan-detail',
+          label: 'Plan ayrıntısı denemesi',
+          icon: Flask,
+          load: () => import('@/modules/site-plan/demo/PlanDetailDemoPage'),
         },
       ]
     : []),

@@ -5,6 +5,7 @@ import type {
   RecordAddress,
   ShellAccount,
   ShellHelpAnswer,
+  ShellSearchHit,
   ShellSidebar,
   ShellViewData,
   ShellWorkspaceData,
@@ -13,6 +14,7 @@ import type { CollectionSource } from '@/views/collection/source';
 import { capitalizeCode, foldCode } from './locale/code';
 
 import { readBootLocale, type MeasurementSystem } from './locale/market';
+import { openLanguageCodes } from './locale/language';
 
 // This file is in the initial-load chunk. The collection source and definition builder must not be in the initial load.
 // The chain is fetched via `import()` only when the list route makes its first request (orchestrator addendum: initial load).
@@ -42,6 +44,51 @@ export function moduleSlug(name: string): string {
   // Locale-independent lowercasing (G-132): the Turkish rule would turn the leading `I` of `Integrations` into a dotless i (U+0131).
   // `foldCode` is locale-independent. The URL segment does not vary with the user's language.
   return foldCode(name).split(/\s+/).filter(Boolean).join('-');
+}
+
+/**
+ * Converts a DocType name to a URL segment. Non-ASCII letters are kept. Example: `Exemple Été` -> `exemple-été`.
+ * Returns `undefined` if the segment cannot be converted back to the same name; no link is rendered then.
+ */
+export function slugFromDoctype(doctype: string): string | undefined {
+  // `foldCode` is locale-independent. The URL segment does not vary with the user's language (G-132).
+  const slug = foldCode(doctype).split(/\s+/).filter(Boolean).join('-');
+  return slug !== '' && doctypeFromSlug(slug) === doctype ? slug : undefined;
+}
+
+// Same shape as `routes.record` in `src/shell/paths.ts`. That file is not imported here.
+// It pulls the module registry into the sign-in screen. Test: `src/modules/e2e/ilk-yuk.spec.ts`.
+const recordHref = (module: string, doctype: string, name: string) =>
+  `/${encodeURIComponent(module)}/${encodeURIComponent(doctype)}/${encodeURIComponent(name)}`;
+
+/** Frappe's global search endpoint (G-93). The server applies the user's read permission. */
+const GLOBAL_SEARCH_PATH = '/api/method/frappe.utils.global_search.search';
+/** At most this many hits are requested. */
+const SEARCH_LIMIT = 20;
+/** Count endpoint. The `Notification Log` permission rule limits the count to the user's own notifications. */
+const COUNT_PATH = '/api/method/frappe.client.get_count';
+
+type SearchRow = Omit<ShellSearchHit, 'href'>;
+
+const text = (v: unknown): v is string => typeof v === 'string' && v.trim() !== '';
+
+/** Reads the hit list from the search response. An invalid response is an error. */
+function toSearchRows(body: unknown): SearchRow[] {
+  const rows = (body as { message?: unknown } | null)?.message;
+  if (!Array.isArray(rows)) throw new Error('Arama yanıtı geçersiz.');
+  return rows.flatMap((row: unknown) => {
+    const r = row as Record<string, unknown> | null;
+    if (!r || !text(r['doctype']) || !text(r['name'])) return [];
+    const name = r['name'];
+    return [
+      {
+        doctype: r['doctype'],
+        name,
+        title: text(r['title']) ? r['title'] : name,
+        ...(text(r['content']) ? { content: r['content'] } : {}),
+      },
+    ];
+  });
 }
 
 const truthy = (v: number | boolean | null | undefined) => v === true || v === 1;
@@ -74,7 +121,7 @@ const RecordRoute = lazy(() => import('./RecordRoute'));
  * Wires the shell's list and record routes to the shared API client. The shell does not create its own client.
  * The record route uses the same client: site root, CSRF store and session expiry handling are shared.
  */
-/** Sunucu yardımından panelin kullandığı alanları alır. */
+/** Takes the fields the panel uses from the server help. */
 function toHelpAnswer(reply: ShellHelpAnswer): ShellHelpAnswer {
   return {
     title: reply.title,
@@ -107,6 +154,11 @@ export function createShellViewData(
       pending ??= loadCollectionSource().then((module) => module.createApiSource(api));
       return (await pending).list(request, signal);
     },
+    // The server checks the delete permission per record (G-70 bulk delete).
+    async remove(doctype, name, signal) {
+      pending ??= loadCollectionSource().then((module) => module.createApiSource(api));
+      await (await pending).remove?.(doctype, name, signal);
+    },
   };
   return {
     collection: {
@@ -127,7 +179,12 @@ export function createShellViewData(
       async loadSidebars(signal) {
         try {
           const bootstrap = await api.getBootstrap({ signal });
-          return (bootstrap.sidebars ?? []).flatMap((s) => toShellSidebar(s) ?? []);
+          // G-94: a sidebar owned by an app that is not installed does not enter the menu.
+          // A sidebar without an app name, or a response without an app list, is not filtered.
+          const installed = new Set(bootstrap.installed_apps ?? []);
+          return (bootstrap.sidebars ?? [])
+            .filter((s) => !s.data.app || installed.size === 0 || installed.has(s.data.app))
+            .flatMap((s) => toShellSidebar(s) ?? []);
         } catch {
           return [];
         }
@@ -159,14 +216,79 @@ export function createShellViewData(
       },
     },
     record: { Component: Record },
-    // Yardım içeriği (G-138). `none` yardım yok, `unavailable` alan okunamaz demektir.
-    // İki durumda da panel alan açıklamasına düşer ve bağlantı çizmez.
+    // Global search (G-93). The permission filter stays on the server.
+    // The record page needs the type's module. The definition endpoint gives it and returns 403 for an unreadable type.
+    // A hit whose type the server marks unreadable is dropped. A hit without a module stays plain text.
+    search: {
+      async search(query, signal) {
+        const response = await api.requestDocument({
+          method: 'GET',
+          path: GLOBAL_SEARCH_PATH,
+          query: { text: query, limit: String(SEARCH_LIMIT) },
+          signal,
+        });
+        if (!response.ok) throw response.error;
+        const rows = toSearchRows(response.body);
+        const types = [...new Set(rows.map((r) => r.doctype))];
+        const modules = new Map(
+          await Promise.all(
+            types.map((doctype) =>
+              api.getDocType(doctype, undefined, { signal }).then(
+                (result) =>
+                  [
+                    doctype,
+                    result.status === 'fresh' && result.meta.schema.module
+                      ? moduleSlug(result.meta.schema.module)
+                      : '',
+                  ] as const,
+                () => [doctype, null] as const,
+              ),
+            ),
+          ),
+        );
+        return rows.flatMap((row) => {
+          const module = modules.get(row.doctype);
+          if (module === null || module === undefined) return [];
+          const slug = slugFromDoctype(row.doctype);
+          return [module && slug ? { ...row, href: recordHref(module, slug, row.name) } : row];
+        });
+      },
+    },
+    notifications: {
+      async loadUnreadCount(signal) {
+        const response = await api.requestDocument({
+          method: 'GET',
+          path: COUNT_PATH,
+          query: { doctype: 'Notification Log', filters: JSON.stringify([['read', '=', 0]]) },
+          signal,
+        });
+        if (!response.ok) throw response.error;
+        const count = (response.body as { message?: unknown } | null)?.message;
+        if (typeof count !== 'number' || !Number.isInteger(count) || count < 0) {
+          throw new Error('Bildirim sayısı geçersiz.');
+        }
+        return count;
+      },
+    },
+    // Help content (G-138). `none` means no help, `unavailable` means it could not be read.
+    // In both cases the panel falls back to the field description and draws no links.
+    // A `none` reply carries the "request help" action. The panel shows this action (AJA-6426).
     help: {
       async loadField(query, signal) {
         const reply = await api.getFieldHelp(query, { signal });
-        return reply.source === 'none' || reply.source === 'unavailable'
-          ? null
-          : toHelpAnswer(reply);
+        if (reply.source === 'unavailable') return null;
+        if (reply.source === 'none') {
+          const answer: ShellHelpAnswer = {
+            title: null,
+            content: null,
+            tour_url: null,
+            doc_url: null,
+            support_url: null,
+          };
+          if (reply.actions.includes('request_help')) answer.requestHelp = true;
+          return answer;
+        }
+        return toHelpAnswer(reply);
       },
       async loadComponent(componentId, signal) {
         const reply = await api.getComponentHelp(componentId, { signal });
@@ -195,10 +317,34 @@ export async function loadShellAccount(
   return { user };
 }
 
-/** User language, time zone, currency, region and measurement system from the bootstrap data. */
+/**
+ * Writes the chosen language to the signed-in user's profile (AJA-1772).
+ * The save uses the `languages[].code` value the site reports (AJA-5773).
+ * The request is a target state: sending the same language twice gives the same profile.
+ * Frappe's standard save endpoint is used. The server checks permission.
+ * If the server refuses, the shared error is thrown. The screen stays in the old language.
+ */
+export async function saveUserLanguage(
+  api: Pick<ApiClient, 'requestDocument'>,
+  user: string,
+  code: string,
+  signal: AbortSignal,
+): Promise<void> {
+  const response = await api.requestDocument({
+    method: 'PUT',
+    path: `/api/v2/document/User/${encodeURIComponent(user)}`,
+    body: { language: code },
+    signal,
+  });
+  if (!response.ok) throw response.error;
+}
+
+/** The user's language, time zone, currency, region and measurement system from the boot data. */
 export interface UserLocale {
   /** Raw language. The language context resolves it. */
   language: string;
+  profileLanguageCode: string;
+  languageCodes: readonly string[];
   time_zone: string;
   currency: string | null;
   /** Region from the `locale` field. Absent on old servers. */
@@ -224,6 +370,8 @@ export async function loadUserLocale(
       const locale = readBootLocale((bootstrap as { locale?: unknown }).locale);
       return {
         language: locale.language_tag ?? bootstrap.user.language,
+        profileLanguageCode: bootstrap.user.language,
+        languageCodes: openLanguageCodes(bootstrap),
         time_zone: locale.time_zone ?? bootstrap.formatting.time_zone,
         currency: locale.transaction_currency ?? bootstrap.formatting.currency,
         ...(locale.region ? { region: locale.region } : {}),

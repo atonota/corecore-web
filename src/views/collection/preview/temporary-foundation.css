@@ -12,7 +12,7 @@
   left: calc(-1 * var(--hit-l, 0px));
 }
 
-/* Geçici dokunma alanı tokenı. Kaldırma koşulu: foundation main dalına girince silinir. */
+/* Temporary touch-target token. Removal condition: it is deleted when foundation enters the main branch. */
 [data-collection-preview] {
   --hit-target: var(--hit-target-fine);
 }

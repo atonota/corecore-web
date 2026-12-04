@@ -3,6 +3,7 @@ import type { ComponentType } from 'react';
 
 import type { AgentSource, AgentTransport } from '@/ai/agent/types';
 import type { ModuleEnvironment } from '@/modules';
+import type { SaveLanguage } from '@/app/locale';
 import type { CollectionDefinition, CollectionSource } from '@/views/collection';
 
 import type { ShellHomeData } from './home-data';
@@ -122,8 +123,8 @@ export interface ShellCreditData {
 }
 
 /**
- * Sunucudan gelen yardım (G-138). Alanlar sözleşmedeki adlarla aynıdır.
- * Bağlantı yoksa değer `null` olur. Panel güvensiz adresi ayrıca atar.
+ * Help from the server (G-138). Field names match the names in the contract.
+ * Without a link the value is `null`. The panel also drops unsafe addresses.
  */
 export interface ShellHelpAnswer {
   title: string | null;
@@ -131,17 +132,53 @@ export interface ShellHelpAnswer {
   tour_url: string | null;
   doc_url: string | null;
   support_url: string | null;
+  /**
+   * The server found no help for this field and offered the "request help" action (`request_help`).
+   * The panel then shows the "Yardım iste" button. The button opens the assistant panel.
+   */
+  requestHelp?: boolean;
 }
 
-/** Yardım panelinin sunucu bağlantısı. Yoksa panel yalnız alan açıklamasını gösterir. */
+/** Server connection of the help panel. Without it the panel shows only the field description. */
 export interface ShellHelpData {
-  /** Alan yardımını okur. Alan okunamıyorsa ya da yardım yoksa `null` döner. */
+  /**
+   * Reads field help. Returns `null` if the field cannot be read.
+   * Returns an answer without text if there is no help. The answer has `requestHelp` if the server offered that action.
+   */
   loadField: (
     query: { doctype: string; fieldname: string },
     signal: AbortSignal,
   ) => Promise<ShellHelpAnswer | null>;
-  /** Bileşen yardımını okur. Bileşen için yardım yoksa `null` döner. */
+  /** Reads component help. Returns `null` if the component has no help. */
   loadComponent: (componentId: string, signal: AbortSignal) => Promise<ShellHelpAnswer | null>;
+}
+
+/** A global search hit (G-93). Fields come from Frappe's `global_search.search` endpoint. */
+export interface ShellSearchHit {
+  doctype: string;
+  /** Record name. */
+  name: string;
+  /** Text shown for the hit. If the server sends no title, it is the record name. */
+  title: string;
+  /** Matching text from the record. */
+  content?: string;
+  /** Address of the record page. If absent, the hit is shown as plain text without a link. */
+  href?: string;
+}
+
+/**
+ * Global search connection of the command field (G-93).
+ * The permission filter stays on the server. The panel does not filter hits by itself.
+ */
+export interface ShellSearchData {
+  /** Searches all records. Rejects if the request fails. */
+  search: (text: string, signal: AbortSignal) => Promise<ShellSearchHit[]>;
+}
+
+/** Notification connection of the shell (G-93). */
+export interface ShellNotificationData {
+  /** Reads the user's unread notification count. Rejects if the request fails. */
+  loadUnreadCount: (signal: AbortSignal) => Promise<number>;
 }
 
 export interface ShellViewData {
@@ -164,6 +201,11 @@ export interface ShellViewData {
    * If absent, the shell does not draw the sign-out button (test pages).
    */
   signOut?: () => Promise<void>;
+  /** Writes the chosen language to the user profile. Throws if the server rejects it. */
+  saveLanguage?: SaveLanguage;
+  /** Codes of enabled Language records on the signed-in site. */
+  languageCodes?: readonly string[];
+  profileLanguageCode?: string;
   /** Environment for module pages. The shell provides it via `ModuleProvider`. */
   modules?: ModuleEnvironment;
   /**
@@ -171,8 +213,12 @@ export interface ShellViewData {
    * If neither exists, the home page states that the connection is not set up.
    */
   home?: ShellHomeData;
-  /** Yardım içeriği (G-138). Yoksa panel bağlantı çizmez. */
+  /** Help content (G-138). Without it the panel draws no links. */
   help?: ShellHelpData;
+  /** Global search (G-93). If absent, the command field sends the text to the assistant. */
+  search?: ShellSearchData;
+  /** Unread notifications (G-93). If absent, the counter is hidden. */
+  notifications?: ShellNotificationData;
 }
 
 /** AI Studio transport and the source name shown on screen (AX-7). */
