@@ -45,7 +45,11 @@ export const ENGINE_ENTRY = 'src/adaptive/index.ts';
 export const SHELL_ENTRY = 'src/shell/index.ts';
 export const WIDE_ENTRY = 'src/shell/wide/index.ts';
 
-/** Optional limits: enforced only when present in the budget file (architect decision pending). */
+/**
+ * Wide-screen limits: enforced only when present in the budget file. The architect set them on
+ * 30 November 2026 (AJA-3821) and they are in scripts/size-budget.json since PR #69 (AJA-4012):
+ * 1500 bytes JS, 1200 bytes CSS.
+ */
 export const OPTIONAL_LIMIT_KEYS = ['wideJsGzipBytes', 'wideCssGzipBytes'];
 
 /** Limits reported in exact bytes instead of KB: they are small (AJA-3826, AJA-4012). */
