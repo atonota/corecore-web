@@ -477,10 +477,17 @@ export function createApiClient({ config, csrf, onSessionExpired }: ApiClientDep
   ): Promise<never> {
     let error = toApiError(response.status, body, response.headers);
     if (error.kind === 'forbidden' && error.needsSessionCheck) {
+      const session = await checkSession();
+      // Sorgu sonuç vermediyse işaret doğru kalır. Oturum bitmiş olabilir.
       error =
-        (await checkSession()) === 'ended'
+        session === 'ended'
           ? new ApiError({ kind: 'session_expired', status: error.status, code: error.code })
-          : new ApiError({ kind: 'forbidden', status: error.status, code: error.code });
+          : new ApiError({
+              kind: 'forbidden',
+              status: error.status,
+              code: error.code,
+              needsSessionCheck: session === 'unknown',
+            });
     }
     if (error.kind === 'session_expired' && notify) throw sessionExpired(error);
     throw error;
