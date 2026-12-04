@@ -62,7 +62,7 @@ describe('brand name gate', () => {
     for (const file of ['AGENTS.md', 'README.md', 'package.json']) {
       expect(files[file]).toContain('corecore');
     }
-    for (const name of ['idp pass', 'login.idpass.dev', 'api.idpass.dev']) {
+    for (const name of ['idp pass', 'pass.idpass.dev', 'api.idpass.dev']) {
       expect(files['AGENTS.md']).toContain(name);
     }
     expect(JSON.parse(files['package.json'] ?? '{}').name).toBe(`${OLD.toLowerCase()}-web`);
