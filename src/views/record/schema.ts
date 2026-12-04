@@ -41,6 +41,7 @@ const ALLOWED_DOCTYPE_KEYS = new Set([
   'search_fields',
   'sort_field',
   'sensitivity',
+  'is_submittable',
 ]);
 
 const ALLOWED_FIELD_KEYS = new Set([
@@ -364,6 +365,11 @@ export function validateDocTypeSchema(input: unknown, path = '$.schema'): DocTyp
     search_fields: assertString(input['search_fields'], `${path}.search_fields`),
     sort_field: assertNullableString(input['sort_field'], `${path}.sort_field`),
     sensitivity: assertSensitivity(input['sensitivity'], `${path}.sensitivity`),
+    ...(input['is_submittable'] === undefined
+      ? {}
+      : {
+          is_submittable: assertBoolean(input['is_submittable'], `${path}.is_submittable`),
+        }),
   };
 }
 
