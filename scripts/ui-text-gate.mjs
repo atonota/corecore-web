@@ -16,6 +16,8 @@
  * - The default value of a text-carrying parameter: `function A({ label = 'Search' })`. The parameter name
  *   is a text attribute or ends with a suffix such as `Label`, `Title` or `Text`. Example: `emptyLabel`.
  * - Text returned by a callback: `render={() => 'Text'}`, `{ render: () => 'Cell' }`.
+ *   Object methods such as `render() { return "Cell"; }` are checked too.
+ *   Form callbacks (`getValueFromEvent`, `getValueProps`, `normalize`) may return stored data.
  *   Event handlers (`onClick`) and class, style and key callbacks (`rowClassName`) are not counted.
  * Text without letters is not counted. Example: `·`, `/`, `—`. HTML entities do not count as letters either: `&nbsp;`.
  *
@@ -109,8 +111,12 @@ const RENDER_PROPERTIES = new Set(['render']);
 const TEXT_NAME_SUFFIX =
   /(?:Label|Title|Text|Placeholder|Message|Description|Hint|Caption|Heading|Tooltip)$/;
 
-/** Callback attributes whose result is not screen text: event handlers, class, style, key and id. */
-const NON_TEXT_CALLBACK = /^on[A-Z]|(?:ClassName|className|Style|style|Key|key|Id)$/;
+/** Callback attributes returning events, styling, identifiers or form data rather than UI text. */
+const NON_TEXT_CALLBACK =
+  /^on[A-Z]|^(?:getValueFromEvent|getValueProps|normalize)$|(?:ClassName|className|Style|style|Key|key|Id)$/;
+
+/** Inspect visible text inside form callbacks while exempting stored return values. */
+const DATA_CALLBACK = /^(?:getValueFromEvent|getValueProps|normalize)$/;
 
 const LETTER = /\p{L}/u;
 /** HTML entity: `&nbsp;`, `&#160;`, `&#xA0;`. The entity name is not text to translate. */
@@ -126,6 +132,26 @@ function hasLetter(text) {
 
 function isLiteral(node) {
   return node && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node));
+}
+
+/**
+ * Read identifiers and literal property names, including computed literals such as ['title'].
+ */
+function staticName(name) {
+  if (!name) return null;
+  if (ts.isIdentifier(name) || isLiteral(name)) return name.text;
+  if (ts.isComputedPropertyName(name)) {
+    let inner = name.expression;
+    while (
+      ts.isParenthesizedExpression(inner) ||
+      ts.isAsExpression(inner) ||
+      ts.isSatisfiesExpression(inner) ||
+      ts.isNonNullExpression(inner)
+    )
+      inner = inner.expression;
+    return isLiteral(inner) ? inner.text : null;
+  }
+  return null;
 }
 
 /**
@@ -168,8 +194,24 @@ function textParts(expr) {
   return [];
 }
 
+/** Unwrap parentheses and TypeScript assertions. */
+function unwrap(node) {
+  let inner = node;
+  while (
+    inner &&
+    (ts.isParenthesizedExpression(inner) ||
+      ts.isAsExpression(inner) ||
+      ts.isSatisfiesExpression(inner) ||
+      ts.isNonNullExpression(inner))
+  )
+    inner = inner.expression;
+  return inner;
+}
+
+/** Recognize wrapped callback functions. */
 function isFunction(node) {
-  return node && (ts.isArrowFunction(node) || ts.isFunctionExpression(node));
+  const inner = unwrap(node);
+  return Boolean(inner && (ts.isArrowFunction(inner) || ts.isFunctionExpression(inner)));
 }
 
 /**
@@ -177,20 +219,64 @@ function isFunction(node) {
  * Values returned by another nested function are not counted.
  */
 function returnedParts(fn) {
-  if (!ts.isBlock(fn.body)) return textParts(fn.body);
-  const parts = [];
+  return returnedValues(fn).flatMap(textParts);
+}
+
+/** Collect return expressions while skipping nested functions. */
+function returnedValues(fn) {
+  const body = unwrap(fn).body;
+  if (!body) return [];
+  if (!ts.isBlock(body)) return [body];
+  const values = [];
   const visit = (node) => {
     if (ts.isFunctionLike(node)) return;
-    if (ts.isReturnStatement(node)) parts.push(...textParts(node.expression));
+    if (ts.isReturnStatement(node) && node.expression) values.push(node.expression);
     ts.forEachChild(node, visit);
   };
-  visit(fn.body);
-  return parts;
+  visit(body);
+  return values;
+}
+
+/** Operators that assign a value. */
+const ASSIGNMENTS = new Set([
+  ts.SyntaxKind.EqualsToken,
+  ts.SyntaxKind.BarBarEqualsToken,
+  ts.SyntaxKind.AmpersandAmpersandEqualsToken,
+  ts.SyntaxKind.QuestionQuestionEqualsToken,
+]);
+
+/** Recognize assignment expressions. */
+function isAssignment(node) {
+  return ts.isBinaryExpression(node) && ASSIGNMENTS.has(node.operatorToken.kind);
+}
+
+/** Follow returned values, including the final operand of a comma expression. */
+function formValues(expr) {
+  const inner = unwrap(expr);
+  if (!inner) return [];
+  if (ts.isConditionalExpression(inner))
+    return [...formValues(inner.whenTrue), ...formValues(inner.whenFalse)];
+  if (ts.isBinaryExpression(inner)) {
+    const op = inner.operatorToken.kind;
+    if (op === ts.SyntaxKind.CommaToken) return formValues(inner.right);
+    if (
+      op === ts.SyntaxKind.AmpersandAmpersandToken ||
+      op === ts.SyntaxKind.BarBarToken ||
+      op === ts.SyntaxKind.QuestionQuestionToken
+    )
+      return [...formValues(inner.left), ...formValues(inner.right)];
+  }
+  return [inner];
+}
+
+/** Recognize calls and constructor invocations. */
+function isCall(node) {
+  return ts.isCallExpression(node) || ts.isNewExpression(node);
 }
 
 /** Text parts of a value. If the value is a callback, the text it returns is counted. */
 function valueParts(expr) {
-  return isFunction(expr) ? returnedParts(expr) : textParts(expr);
+  return isFunction(expr) ? returnedParts(unwrap(expr)) : textParts(expr);
 }
 
 function isTextName(name) {
@@ -202,8 +288,7 @@ function isTextName(name) {
  * `{ title: heading = 'Name' }`, `label` for `(label = 'Name')`. Returns `null` if the name is not literal.
  */
 function defaultedName(node) {
-  const name = (ts.isBindingElement(node) && node.propertyName) || node.name;
-  return ts.isIdentifier(name) || ts.isStringLiteral(name) ? name.text : null;
+  return staticName((ts.isBindingElement(node) && node.propertyName) || node.name);
 }
 
 /** Reads the comments between the tokens that TypeScript produces. */
@@ -252,6 +337,462 @@ function allowComments(sf) {
   return comments;
 }
 
+/** Resolve inline or named form callbacks in JSX, properties and methods. */
+function dataCallback(node, sf) {
+  const resolve = (value, name) => {
+    if (isFunction(value)) return { fn: unwrap(value), name };
+    const fn = referencedCallback(value, name === 'getValueProps');
+    return fn ? { fn, name } : null;
+  };
+  if (ts.isJsxAttribute(node)) {
+    const init = node.initializer;
+    const value = init && ts.isJsxExpression(init) ? init.expression : init;
+    const name = node.name.getText(sf);
+    return DATA_CALLBACK.test(name) ? resolve(value, name) : null;
+  }
+  // Shorthand properties reference the function of the same name.
+  if (ts.isShorthandPropertyAssignment(node))
+    return DATA_CALLBACK.test(node.name.text) ? resolve(node.name, node.name.text) : null;
+  if (!ts.isPropertyAssignment(node) && !ts.isMethodDeclaration(node)) return null;
+  const name = staticName(node.name);
+  if (name === null || !DATA_CALLBACK.test(name)) return null;
+  if (ts.isMethodDeclaration(node))
+    return ts.isObjectLiteralExpression(node.parent) ? { fn: node, name } : null;
+  return resolve(node.initializer, name);
+}
+
+/** Collect names from declarations and destructuring. */
+function boundNames(name, decl, out = []) {
+  if (ts.isIdentifier(name)) out.push({ text: name.text, decl });
+  else
+    for (const element of name.elements)
+      if (ts.isBindingElement(element)) boundNames(element.name, element, out);
+  return out;
+}
+
+/** Collect declarations introduced directly by a statement list. */
+function statementNames(statements) {
+  return statements.flatMap((statement) => {
+    if (ts.isVariableStatement(statement))
+      return statement.declarationList.declarations.flatMap((d) => boundNames(d.name, d));
+    if ((ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) && statement.name)
+      return [{ text: statement.name.text, decl: statement }];
+    return [];
+  });
+}
+
+/** Collect function-scoped var declarations, skipping nested functions. */
+function hoistedNames(fn) {
+  const names = [];
+  const visit = (node) => {
+    if (ts.isFunctionLike(node)) return;
+    if (ts.isVariableDeclarationList(node) && !(node.flags & ts.NodeFlags.BlockScoped))
+      for (const d of node.declarations) boundNames(d.name, d, names);
+    ts.forEachChild(node, visit);
+  };
+  if (fn.body) ts.forEachChild(fn.body, visit);
+  return names;
+}
+
+/** List bindings introduced by this scope. */
+function scopeNames(node) {
+  if (ts.isBlock(node) || ts.isSourceFile(node) || ts.isModuleBlock(node))
+    return statementNames(node.statements);
+  if (ts.isCaseBlock(node)) return statementNames(node.clauses.flatMap((c) => [...c.statements]));
+  if (ts.isForStatement(node) || ts.isForInStatement(node) || ts.isForOfStatement(node))
+    return node.initializer && ts.isVariableDeclarationList(node.initializer)
+      ? node.initializer.declarations.flatMap((d) => boundNames(d.name, d))
+      : [];
+  if (ts.isCatchClause(node))
+    return node.variableDeclaration
+      ? boundNames(node.variableDeclaration.name, node.variableDeclaration)
+      : [];
+  if (ts.isFunctionLike(node)) {
+    const own =
+      (ts.isFunctionExpression(node) || ts.isClassExpression(node)) && node.name
+        ? [{ text: node.name.text, decl: node }]
+        : [];
+    return [
+      ...node.parameters.flatMap((p) => boundNames(p.name, p)),
+      ...hoistedNames(node),
+      ...own,
+    ];
+  }
+  return [];
+}
+
+/** Find the nearest binding within the callback, respecting shadowing. */
+function resolveBinding(id, fn) {
+  for (let node = id.parent; node; node = node.parent) {
+    const match = scopeNames(node).find((entry) => entry.text === id.text);
+    if (match) return match.decl;
+    if (node === fn) return null;
+  }
+  return null;
+}
+
+/** Distinguish value references from property names. */
+function isReference(id) {
+  const parent = id.parent;
+  if (ts.isShorthandPropertyAssignment(parent)) return true;
+  if (ts.isPropertyAccessExpression(parent)) return parent.expression === id;
+  if (ts.isBindingElement(parent)) return parent.initializer === id;
+  if (ts.isJsxAttribute(parent)) return false;
+  if (
+    ts.isPropertyAssignment(parent) ||
+    ts.isMethodDeclaration(parent) ||
+    ts.isVariableDeclaration(parent) ||
+    ts.isParameter(parent) ||
+    ts.isFunctionDeclaration(parent) ||
+    ts.isFunctionExpression(parent) ||
+    ts.isClassDeclaration(parent) ||
+    ts.isClassExpression(parent)
+  )
+    return parent.name !== id;
+  return true;
+}
+
+/** Collect references to a binding, including uses in nested functions. */
+function bindingUses(decl, name, fn) {
+  const uses = [];
+  const visit = (node) => {
+    if (
+      ts.isIdentifier(node) &&
+      node.text === name &&
+      isReference(node) &&
+      resolveBinding(node, fn) === decl
+    )
+      uses.push(node);
+    ts.forEachChild(node, visit);
+  };
+  ts.forEachChild(fn, visit);
+  return uses;
+}
+
+/** Find the nearest enclosing function. */
+function enclosingFunction(node) {
+  let current = node.parent;
+  while (current && !ts.isFunctionLike(current)) current = current.parent;
+  return current;
+}
+
+/** Check whether the parent carries the child value onward. */
+function carriesValue(parent, node) {
+  if (
+    ts.isParenthesizedExpression(parent) ||
+    ts.isAsExpression(parent) ||
+    ts.isSatisfiesExpression(parent) ||
+    ts.isNonNullExpression(parent) ||
+    ts.isShorthandPropertyAssignment(parent) ||
+    ts.isSpreadAssignment(parent) ||
+    ts.isSpreadElement(parent) ||
+    ts.isObjectLiteralExpression(parent) ||
+    ts.isArrayLiteralExpression(parent)
+  )
+    return true;
+  if (ts.isPropertyAssignment(parent)) return parent.initializer === node;
+  if (ts.isPropertyAccessExpression(parent)) return parent.expression === node;
+  if (ts.isConditionalExpression(parent)) return parent.condition !== node;
+  if (ts.isBinaryExpression(parent)) {
+    const op = parent.operatorToken.kind;
+    return (
+      op === ts.SyntaxKind.AmpersandAmpersandToken ||
+      op === ts.SyntaxKind.BarBarToken ||
+      op === ts.SyntaxKind.QuestionQuestionToken ||
+      (op === ts.SyntaxKind.CommaToken && parent.right === node)
+    );
+  }
+  return false;
+}
+
+const COMPARISONS = new Set([
+  ts.SyntaxKind.EqualsEqualsToken,
+  ts.SyntaxKind.EqualsEqualsEqualsToken,
+  ts.SyntaxKind.ExclamationEqualsToken,
+  ts.SyntaxKind.ExclamationEqualsEqualsToken,
+  ts.SyntaxKind.LessThanToken,
+  ts.SyntaxKind.LessThanEqualsToken,
+  ts.SyntaxKind.GreaterThanToken,
+  ts.SyntaxKind.GreaterThanEqualsToken,
+  ts.SyntaxKind.InKeyword,
+  ts.SyntaxKind.InstanceOfKeyword,
+]);
+
+/** Resolve local variables, excluding parameters and destructured bindings. */
+function localVariable(id, fn) {
+  const decl = resolveBinding(id, fn);
+  return decl && ts.isVariableDeclaration(decl) && ts.isIdentifier(decl.name) ? decl : null;
+}
+
+/** Read a statically known property name. */
+function propertyKey(prop) {
+  return staticName(prop.name) ?? '';
+}
+
+/** Classify uses as stored data, returned props or potentially visible values. Unknown uses count as visible. */
+function useRoles(use, ctx, visiting) {
+  let node = use;
+  let outer = null;
+  let partial = false;
+  /** Map the destination role back to the value being traced. */
+  const place = (role) => {
+    if (role !== 'props') return role;
+    if (outer === null) return partial ? 'shown' : 'props';
+    return outer === 'value' ? 'data' : 'shown';
+  };
+  const through = (decl) => [...bindingRoles(decl, ctx, visiting)].map(place);
+  const returned = () => [place(ctx.props ? 'props' : 'data')];
+  const roles = [];
+  for (;;) {
+    const parent = node.parent;
+    if (isAssignment(parent) && parent.right === node) {
+      // Follow both the assignment target and the resulting expression value.
+      const target = unwrap(parent.left);
+      const decl = ts.isIdentifier(target) ? localVariable(target, ctx.fn) : null;
+      roles.push(...(decl ? through(decl) : ['shown']));
+    } else if (!carriesValue(parent, node)) break;
+    else if (ts.isPropertyAssignment(parent) || ts.isShorthandPropertyAssignment(parent))
+      outer = propertyKey(parent);
+    else if (ts.isArrayLiteralExpression(parent)) outer = '';
+    else if (ts.isPropertyAccessExpression(parent)) partial = true;
+    node = parent;
+  }
+  const parent = node.parent;
+  if (parent === ctx.fn) return [...roles, ...(ctx.fn.body === node ? returned() : ['shown'])];
+  if (ts.isReturnStatement(parent))
+    return [...roles, ...(enclosingFunction(parent) === ctx.fn ? returned() : ['shown'])];
+  if (ts.isVariableDeclaration(parent)) {
+    const local =
+      parent.initializer === node &&
+      ts.isIdentifier(parent.name) &&
+      resolveBinding(parent.name, ctx.fn) === parent;
+    return [...roles, ...(local ? through(parent) : ['shown'])];
+  }
+  if (ts.isBinaryExpression(parent)) {
+    const op = parent.operatorToken.kind;
+    const neutral =
+      COMPARISONS.has(op) ||
+      (op === ts.SyntaxKind.CommaToken && parent.left === node) ||
+      (ASSIGNMENTS.has(op) && parent.left === node);
+    return neutral ? roles : [...roles, 'shown'];
+  }
+  const tested =
+    (ts.isConditionalExpression(parent) && parent.condition === node) ||
+    ts.isIfStatement(parent) ||
+    ts.isWhileStatement(parent) ||
+    ts.isSwitchStatement(parent) ||
+    ts.isExpressionStatement(parent) ||
+    ts.isTypeOfExpression(parent) ||
+    (ts.isPrefixUnaryExpression(parent) && parent.operator === ts.SyntaxKind.ExclamationToken);
+  return tested ? roles : [...roles, 'shown'];
+}
+
+/** Collect all roles of a binding through its uses and aliases. */
+function bindingRoles(decl, ctx, visiting = new Set()) {
+  ctx.roles ??= new Map();
+  const known = ctx.roles.get(decl);
+  if (known) return known;
+  const roles = new Set();
+  if (visiting.has(decl)) {
+    // A cycle produces incomplete results. Skip caching them.
+    ctx.cut = true;
+    return roles;
+  }
+  const cutBefore = ctx.cut;
+  ctx.cut = false;
+  visiting.add(decl);
+  for (const use of bindingUses(decl, decl.name.text, ctx.fn))
+    for (const role of useRoles(use, ctx, visiting)) roles.add(role);
+  visiting.delete(decl);
+  // Cache completed results for the remaining traversal.
+  const complete = !ctx.cut || visiting.size === 0;
+  if (complete) ctx.roles.set(decl, roles);
+  ctx.cut = cutBefore || !complete;
+  return roles;
+}
+
+/** Accept locals used solely for data or, when requested, returned props. */
+function localRoles(id, ctx, asProps) {
+  const decl = localVariable(id, ctx.fn);
+  if (!decl) return null;
+  const roles = bindingRoles(decl, ctx);
+  return roles.has('shown') || (roles.has('props') && !asProps) ? null : decl;
+}
+
+/** Collect initializers and subsequent assignments for eligible locals, respecting scope. */
+function localValues(id, ctx, asProps) {
+  const decl = localRoles(id, ctx, asProps);
+  if (!decl) return [];
+  const values = decl.initializer ? [decl.initializer] : [];
+  for (const use of bindingUses(decl, id.text, ctx.fn)) {
+    const parent = use.parent;
+    if (isAssignment(parent) && parent.left === use) values.push(parent.right);
+  }
+  return values;
+}
+
+/** Find values carried by fields, arrays and spreads. Skip call arguments and property receivers. */
+function nestedNames(expr) {
+  return formValues(expr).flatMap((value) => {
+    if (ts.isIdentifier(value) || isAssignment(value)) return [value];
+    if (ts.isArrayLiteralExpression(value))
+      return value.elements.flatMap((el) =>
+        nestedNames(ts.isSpreadElement(el) ? el.expression : el),
+      );
+    if (ts.isObjectLiteralExpression(value))
+      return value.properties.flatMap((prop) => {
+        if (ts.isShorthandPropertyAssignment(prop)) return [prop.name];
+        if (ts.isPropertyAssignment(prop)) return nestedNames(prop.initializer);
+        if (ts.isSpreadAssignment(prop)) return nestedNames(prop.expression);
+        return [];
+      });
+    return [];
+  });
+}
+
+/** Recognize the value field, including shorthand. */
+function isValueProperty(prop) {
+  if (ts.isShorthandPropertyAssignment(prop)) return prop.name.text === 'value';
+  return ts.isPropertyAssignment(prop) && staticName(prop.name) === 'value';
+}
+
+/** Find stored value fields in object spreads and local props bindings. */
+function propsData(expr, ctx, seen) {
+  const inner = unwrap(expr);
+  return inner ? dataNodes(inner, ctx, true, seen).filter((node) => node !== inner) : [];
+}
+
+/** Trace stored returns through local bindings. Only the value field of getValueProps is form data. */
+function dataNodes(expr, ctx, valueOnly, seen = new Set()) {
+  const inner = unwrap(expr);
+  if (!inner) return [];
+  const mark = `${valueOnly ? 'p' : 'd'}${inner.pos}:${inner.end}`;
+  if (seen.has(mark)) return [];
+  seen.add(mark);
+  if (isAssignment(inner)) {
+    // An assignment can expose data through its target.
+    // For example, notify(tmp) may display a title previously assigned to tmp.
+    const target = unwrap(inner.left);
+    const held = ts.isIdentifier(target) && localRoles(target, ctx, valueOnly);
+    return held ? formValues(inner.right).flatMap((v) => dataNodes(v, ctx, valueOnly, seen)) : [];
+  }
+  if (ts.isIdentifier(inner)) {
+    const values = localValues(inner, ctx, valueOnly).flatMap(formValues);
+    return values.length ? values.flatMap((v) => dataNodes(v, ctx, valueOnly, seen)) : [inner];
+  }
+  if (valueOnly && ts.isObjectLiteralExpression(inner))
+    return inner.properties.flatMap((prop) => {
+      if (ts.isSpreadAssignment(prop))
+        return formValues(prop.expression).flatMap((v) => propsData(v, ctx, seen));
+      if (!isValueProperty(prop)) return [];
+      return ts.isShorthandPropertyAssignment(prop)
+        ? dataNodes(prop.name, ctx, false, seen)
+        : formValues(prop.initializer).flatMap((v) => dataNodes(v, ctx, false, seen));
+    });
+  // Continue scanning unresolved props expressions.
+  if (valueOnly) return [];
+  return [inner, ...nestedNames(inner).flatMap((name) => dataNodes(name, ctx, false, seen))];
+}
+
+/** Identify the form callback slot containing a reference. */
+function callbackSlot(use) {
+  let node = use;
+  while (unwrap(node.parent) !== node.parent) node = node.parent;
+  const parent = node.parent;
+  if (ts.isShorthandPropertyAssignment(parent))
+    return DATA_CALLBACK.test(parent.name.text) ? parent.name.text : null;
+  if (ts.isPropertyAssignment(parent)) {
+    const name = parent.initializer === node ? staticName(parent.name) : null;
+    return name !== null && DATA_CALLBACK.test(name) ? name : null;
+  }
+  const attribute = ts.isJsxExpression(parent) ? parent.parent : null;
+  if (!attribute || !ts.isJsxAttribute(attribute) || attribute.initializer !== parent) return null;
+  const name = attribute.name.getText();
+  return DATA_CALLBACK.test(name) ? name : null;
+}
+
+/** Check whether a declaration is exported. */
+function isExported(decl) {
+  const owner = ts.isVariableDeclaration(decl) ? decl.parent.parent : decl;
+  return Boolean(
+    ts.canHaveModifiers(owner) &&
+    ts.getModifiers(owner)?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword),
+  );
+}
+
+/** Recognize a const variable with a single identifier. */
+function isConstVariable(decl) {
+  return (
+    ts.isVariableDeclaration(decl) &&
+    ts.isIdentifier(decl.name) &&
+    Boolean(decl.parent.flags & ts.NodeFlags.Const)
+  );
+}
+
+/** Follow const aliases and require every use to occupy a compatible form callback slot. */
+function onlyFormSlots(decl, name, props, root, seen) {
+  if (seen.has(decl)) return true;
+  seen.add(decl);
+  return bindingUses(decl, name, root).every((use) => {
+    const slot = callbackSlot(use);
+    if (slot !== null) return (slot === 'getValueProps') === props;
+    let node = use;
+    while (unwrap(node.parent) !== node.parent) node = node.parent;
+    const alias = node.parent;
+    return (
+      isConstVariable(alias) &&
+      alias.initializer === node &&
+      !isExported(alias) &&
+      onlyFormSlots(alias, alias.name.text, props, root, seen)
+    );
+  });
+}
+
+/** Resolve local callbacks used exclusively in compatible form slots. Exported and shared callbacks can return visible text. */
+function referencedCallback(value, props) {
+  let id = unwrap(value);
+  if (!id || !ts.isIdentifier(id)) return null;
+  const root = id.getSourceFile();
+  const followed = new Set();
+  for (;;) {
+    if (!id || !ts.isIdentifier(id)) return null;
+    const decl = resolveBinding(id, root);
+    if (!decl || followed.has(decl) || isExported(decl)) return null;
+    followed.add(decl);
+    if (!onlyFormSlots(decl, id.text, props, root, new Set())) return null;
+    if (ts.isFunctionDeclaration(decl)) return decl.body ? decl : null;
+    if (!isConstVariable(decl)) return null;
+    if (isFunction(decl.initializer)) return unwrap(decl.initializer);
+    id = unwrap(decl.initializer);
+  }
+}
+
+/** Propagate the data context through expressions that carry values and resume scanning elsewhere. */
+function keepsData(node) {
+  if (ts.isBinaryExpression(node)) {
+    const op = node.operatorToken.kind;
+    return (
+      op === ts.SyntaxKind.AmpersandAmpersandToken ||
+      op === ts.SyntaxKind.BarBarToken ||
+      op === ts.SyntaxKind.QuestionQuestionToken ||
+      op === ts.SyntaxKind.CommaToken
+    );
+  }
+  return (
+    ts.isObjectLiteralExpression(node) ||
+    ts.isArrayLiteralExpression(node) ||
+    ts.isPropertyAssignment(node) ||
+    ts.isShorthandPropertyAssignment(node) ||
+    ts.isSpreadAssignment(node) ||
+    ts.isSpreadElement(node) ||
+    ts.isParenthesizedExpression(node) ||
+    ts.isAsExpression(node) ||
+    ts.isSatisfiesExpression(node) ||
+    ts.isNonNullExpression(node) ||
+    ts.isConditionalExpression(node)
+  );
+}
+
 /**
  * Embedded texts of a file. Returns a list of `{ file, line, text }`.
  * A faulty or unneeded allow comment is returned as `{ file, line, text, kind: 'comment' }`.
@@ -265,7 +806,40 @@ export function findEmbeddedText(source, file) {
   };
   const addParts = (expr) => addAll(textParts(expr));
   const addValue = (expr) => addAll(valueParts(expr));
-  const visit = (node) => {
+  /** Identify stored callback results while scanning side effects and call arguments for visible text. */
+  const dataValues = new Set();
+  const collect = (node) => {
+    const callback = dataCallback(node, sf);
+    if (callback) {
+      const props = callback.name === 'getValueProps';
+      const ctx = { fn: callback.fn, props };
+      for (const value of returnedValues(callback.fn).flatMap(formValues))
+        for (const data of dataNodes(value, ctx, props)) dataValues.add(data);
+    }
+    ts.forEachChild(node, collect);
+  };
+  // Collect stored values first because callbacks can be declared before use.
+  collect(sf);
+  const visit = (node, inData = false) => {
+    const inDataValue = inData;
+    if (ts.isFunctionLike(node) || isCall(node)) inData = false;
+    else if (dataValues.has(node)) inData = true;
+    else if (inData && !keepsData(node)) inData = false;
+    // Functions inside form data may themselves return stored data.
+    // Continue scanning their bodies for visible text such as notification titles.
+    if (inDataValue && ts.isFunctionLike(node) && node.body) {
+      const ctx = { fn: node, props: false };
+      for (const value of returnedValues(node).flatMap(formValues))
+        for (const data of dataNodes(value, ctx, false)) dataValues.add(data);
+    }
+    const next = (child) => visit(child, inData);
+    if (
+      (inData && ts.isPropertyAssignment(node)) ||
+      (inDataValue && ts.isMethodDeclaration(node))
+    ) {
+      ts.forEachChild(node, next);
+      return;
+    }
     if (ts.isJsxText(node)) {
       const text = node.text.trim();
       if (hasLetter(text)) add(node, text.replace(/\s+/g, ' '));
@@ -277,18 +851,26 @@ export function findEmbeddedText(source, file) {
       else if (isFunction(value) && !NON_TEXT_CALLBACK.test(name)) addValue(value);
     } else if (ts.isJsxExpression(node) && !ts.isJsxAttribute(node.parent)) {
       addParts(node.expression);
+    } else if (ts.isPropertyAssignment(node)) {
+      const name = staticName(node.name);
+      if (
+        name !== null &&
+        (TEXT_PROPERTIES.has(name) || (RENDER_PROPERTIES.has(name) && isFunction(node.initializer)))
+      )
+        addValue(node.initializer);
     } else if (
-      ts.isPropertyAssignment(node) &&
-      (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name)) &&
-      (TEXT_PROPERTIES.has(node.name.text) ||
-        (RENDER_PROPERTIES.has(node.name.text) && isFunction(node.initializer)))
+      ts.isMethodDeclaration(node) &&
+      node.body &&
+      ts.isObjectLiteralExpression(node.parent)
     ) {
-      addValue(node.initializer);
+      const name = staticName(node.name);
+      if (name !== null && (TEXT_PROPERTIES.has(name) || RENDER_PROPERTIES.has(name)))
+        addAll(returnedParts(node));
     } else if ((ts.isBindingElement(node) || ts.isParameter(node)) && node.initializer) {
       const name = defaultedName(node);
       if (name && isTextName(name)) addParts(node.initializer);
     }
-    ts.forEachChild(node, visit);
+    ts.forEachChild(node, next);
   };
   visit(sf);
   const found = hits
