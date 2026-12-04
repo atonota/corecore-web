@@ -53,6 +53,10 @@ const SCENARIOS: Record<string, () => void> = {
   'yardim-ilk-istek-hatasi': () => {
     mockState.helpFailures = 1;
   },
+  /** The help of the "Örnek başlık" field carries long text and one long word (AJA-6426). */
+  'yardim-uzun-metin': () => {
+    mockState.longFieldHelp = true;
+  },
   /** The home page summary endpoint returns a server error (500). */
   'ana-sayfa-hata': () => {
     mockState.home.failure = true;
@@ -72,19 +76,23 @@ const SCENARIOS: Record<string, () => void> = {
     adminMockState.missingDoctypes.add('Reseller Customer Link');
   },
   /**
-   * Sitede geliştirici kipi açıktır. Sunucu kenar menüsü yazmalarını 403 ile reddeder (AJA-2534).
+   * In developer mode, the server rejects sidebar writes with HTTP 403 (AJA-2534).
    */
   'ozellestirme-gelistirici-kipi': () => {
     customizationMockState.setDeveloperMode(true);
   },
-  /** Ad ve menü kayıtları geç yanıt alır. Kullanıcı bu arada başka formu açabilir. */
+  /** Delay name and menu saves so the user can open another form while a save is pending. */
   'ozellestirme-yavas-kayit': () => {
     customizationMockState.setSlowWrites(true);
   },
-  /** Yavaş kayıt senaryosudur. Ek olarak alan yazmaları test bırakana kadar bekler. */
+  /** Delay saves and hold field writes until the test releases them. */
   'ozellestirme-bekleyen-alan-kaydi': () => {
     customizationMockState.setSlowWrites(true);
     customizationMockState.setHoldFieldWrites(true);
+  },
+  /** The sample user has three unread notifications (G-93). */
+  'uc-okunmamis-bildirim': () => {
+    mockState.unreadNotifications = 3;
   },
 };
 

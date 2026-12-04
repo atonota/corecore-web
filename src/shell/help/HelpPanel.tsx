@@ -1,4 +1,4 @@
-import { ArrowSquareOut, WarningCircle, X } from '@phosphor-icons/react';
+import { ArrowSquareOut, ChatCircleText, WarningCircle, X } from '@phosphor-icons/react';
 import { forwardRef, useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -130,6 +130,11 @@ interface HelpPanelProps {
   onClose: () => void;
   /** Frequent tasks. Quick actions that passed the shell's permission filter. */
   tasks: QuickAction[];
+  /**
+   * "Yardım iste" işlemi (G-138). Sunucu alan için yardım bulamazsa bu işlemi verir.
+   * Kabuk yardım panelini kapatır ve asistan panelini açar. Yoksa düğme çizilmez.
+   */
+  onRequestHelp?: () => void;
 }
 
 /**
@@ -138,7 +143,7 @@ interface HelpPanelProps {
  * focus are kept. Only layout attributes change; the element is not rebuilt.
  */
 export const HelpPanel = forwardRef<HTMLElement, HelpPanelProps>(function HelpPanel(
-  { open, mode, target, attempt, selfHelp, onSelfHelpChange, onClose, tasks },
+  { open, mode, target, attempt, selfHelp, onSelfHelpChange, onClose, tasks, onRequestHelp },
   ref,
 ) {
   const titleId = useId();
@@ -148,6 +153,7 @@ export const HelpPanel = forwardRef<HTMLElement, HelpPanelProps>(function HelpPa
   const server = useServerHelp(target, open, attempt);
   const text = target.kind === 'page' ? null : targetText(target, server);
   const related = server.answer ? helpLinks(server.answer) : [];
+  const canRequest = target.kind === 'field' && !!server.answer?.requestHelp && !!onRequestHelp;
 
   return (
     <aside
@@ -181,6 +187,12 @@ export const HelpPanel = forwardRef<HTMLElement, HelpPanelProps>(function HelpPa
               {target.label}
             </h3>
             {text && <p className="shell-muted">{text}</p>}
+            {canRequest && (
+              <button type="button" className="shell-item" onClick={onRequestHelp}>
+                <ChatCircleText aria-hidden="true" />
+                <span>{t.help.requestHelp}</span>
+              </button>
+            )}
             {server.failed && (
               <div className="shell-hd-err" role="alert">
                 <WarningCircle aria-hidden="true" />

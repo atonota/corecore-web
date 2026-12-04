@@ -1,6 +1,6 @@
 /**
- * "Veri aktarımı" sayfasının ekran metinleri (G-97 parça 3).
- * Kayıt türü ve alan adları bu dosyada değildir. Onları sunucu verir.
+ * On-screen texts of the data transfer page (G-97 part 3).
+ * Record type and field names are not in this file. The server provides them.
  */
 import { useModule } from '../context';
 

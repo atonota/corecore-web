@@ -47,7 +47,7 @@ export const MENU_GROUPS = {
   'Site ve plan': '/site-plan',
   'Yapay zekâ işlemleri': '/ai-operations',
   Müşteriler: '/customers',
-  // Kiracı ayarları (G-97). Yalnız kiracı yöneticisi açar.
+  // Tenant settings (G-97). Only the tenant admin opens them.
   'Genel ayarlar': '/settings',
   Marka: '/settings/branding',
   'İK ayarları': '/settings/hr',

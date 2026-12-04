@@ -1,11 +1,11 @@
 import { expect, test, type Locator, type Page } from '../setup/playwright-fixtures';
 
-// Karar 45 köşe değerlerini tarayıcıda ölçer (radius.md, AJA-5884).
-// Kaynak denetimi `src/design/radius.test.ts` dosyasıdır. Bu dosya yalnız çizilen sonucu ölçer.
-// Kendi bileşenlerimiz rol, etiket ya da data-testid ile bulunur (AJA-1433).
-// Ant Design iç parçasının rolü yoktur. Test önce bileşeni bulur, sonra iç parçayı sınıf adıyla seçer.
+// Measures the decision 45 corner values in the browser (radius.md, AJA-5884).
+// The source check is `src/design/radius.test.ts`. This file only measures the rendered result.
+// Our own components are found by role, label or data-testid (AJA-1433).
+// Ant Design inner parts have no role. The test finds the component first, then picks the inner part by class name.
 
-/** Açık Select kutusunu combobox'ın denetlediği liste üzerinden bulur. */
+/** Finds the open Select popup through the list the combobox controls. */
 async function selectPopup(page: Page, combobox: Locator) {
   const listId = await combobox.getAttribute('aria-controls');
   expect(listId).toBeTruthy();
@@ -38,7 +38,7 @@ test('kontrol her boyutta 5 px kalır, bitişik Select kutusu da 5 px alır', as
     const row = page.getByTestId(`row-${size}`);
     await expect(row.getByTestId(`button-${size}`)).toHaveCSS('border-radius', '5px');
     for (const part of [
-      // `has` iç bulucuyu dış öğeye göre arar. Bu yüzden iç bulucu `page` ile başlar.
+      // `has` resolves the inner locator relative to the outer element. So the inner locator starts from `page`.
       row.locator('.ant-input-affix-wrapper', { has: page.getByRole('textbox', { name: 'Ad' }) }),
       row.locator('.ant-select-selector', { has: page.getByRole('combobox', { name: 'Durum' }) }),
       row.locator('.ant-input-number', { has: page.getByRole('spinbutton', { name: 'Adet' }) }),
@@ -50,7 +50,7 @@ test('kontrol her boyutta 5 px kalır, bitişik Select kutusu da 5 px alır', as
     page
       .locator('.ant-checkbox', { has: page.getByRole('checkbox', { name: 'Seç' }) })
       .locator('.ant-checkbox-inner'),
-    // antd onay kutusunu `borderRadiusSM` ile çizer. Karar 45 bu değeri kontrol köşesi (5 px) yapar.
+    // antd draws the checkbox with `borderRadiusSM`. Decision 45 sets this value to the control radius (5 px).
   ).toHaveCSS('border-radius', '5px');
 
   const middle = page.getByTestId('row-middle');
@@ -60,7 +60,7 @@ test('kontrol her boyutta 5 px kalır, bitişik Select kutusu da 5 px alır', as
     .click();
   const popup = await selectPopup(page, combobox);
   await expect(popup).toBeVisible();
-  // Kutunun açıldığı yönü geometriden ölçer. Sınıf adına güvenmez.
+  // Measures the direction the popup opens from geometry. It does not trust the class name.
   const control = middle.locator('.ant-select-selector', {
     has: page.getByRole('combobox', { name: 'Durum' }),
   });
@@ -76,8 +76,8 @@ test('kontrol her boyutta 5 px kalır, bitişik Select kutusu da 5 px alır', as
       bottom: [style.borderBottomLeftRadius, style.borderBottomRightRadius],
     };
   });
-  // Kutu kontrole bitişiktir. Kontrole bakan iki köşe düzdür, öteki iki köşe kontrol köşesidir.
-  // 9 px yalnız ayrık antd kutusunun köşesidir (`popupRadiusSelectors`, foundation.spec.ts).
+  // The popup touches the control. The two corners facing the control are square; the other two use the control radius.
+  // 9 px is only the radius of a detached antd popup (`popupRadiusSelectors`, foundation.spec.ts).
   expect(corners).toEqual(
     opensDown
       ? { top: ['0px', '0px'], bottom: ['5px', '5px'] }
@@ -87,8 +87,8 @@ test('kontrol her boyutta 5 px kalır, bitişik Select kutusu da 5 px alır', as
   await expect(popup).toBeHidden();
 });
 
-// Klavye odağı alt kenarda düz bir çizgidir. Çizgi yuvarlak köşeyi izlerse kıvrılır.
-// Bu yüzden çizginin değdiği alt köşeler odakta 0 px olur. Üst köşeler 5 px kalır.
+// Keyboard focus is a straight line on the bottom edge. The line would curve if it followed a rounded corner.
+// So the bottom corners the line touches become 0 px on focus. The top corners stay 5 px.
 test('kullanıcı satırında klavye odağı düz bir alt çizgidir', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' });
   await page.goto('/administration');
@@ -119,15 +119,15 @@ test('kullanıcı satırında klavye odağı düz bir alt çizgidir', async ({ p
   await expect(page.locator('html')).toHaveAttribute('data-focus-mode', 'keyboard');
 
   const focused = await read();
-  // Çevreleyen halka yoktur. Tek gösterge alt kenardaki iç çizgidir.
+  // There is no surrounding ring. The only indicator is the inner line on the bottom edge.
   expect(focused.outline).toBe('none');
   expect(focused.shadow).toMatch(/ 0px -2px 0px 0px inset$/);
   expect(focused.shadow.split('inset').length - 1).toBe(1);
   expect(focused.top).toEqual(['5px', '5px']);
   expect(focused.bottom).toEqual(['0px', '0px']);
 
-  // Fare kullanılınca görünür odak kapanır ve köşeler geri gelir.
-  // Olay doğrudan gönderilir. Gerçek tıklama yatay telefonda menü bağlantısına denk gelebilir.
+  // When the mouse is used, the visible focus turns off and the corners come back.
+  // The event is dispatched directly. A real click could land on a menu link on a landscape phone.
   await page.locator('html').dispatchEvent('pointerdown');
   await expect(page.locator('html')).not.toHaveAttribute('data-focus-mode', 'keyboard');
   expect((await read()).bottom).toEqual(['5px', '5px']);

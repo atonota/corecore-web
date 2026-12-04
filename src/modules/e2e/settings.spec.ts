@@ -1,6 +1,6 @@
-// G-97 parça 1 (AJA-2491): kiracı ayarları ve marka ekranı.
-// Form elle yazılmaz. Kayıt katmanı formu türün şemasından çizer. Sahte sunucu `src/mocks/settings.ts`.
-// Rol kapısı `tests/e2e/rol-*.spec.ts` dosyalarında denetlenir.
+// G-97 part 1 (AJA-2491): tenant settings and branding screen.
+// The form is not hand-written. The record layer draws it from the type's schema. Fake server: `src/mocks/settings.ts`.
+// The role gate is checked in the `tests/e2e/rol-*.spec.ts` files.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '../../../tests/setup/playwright-fixtures';
 
@@ -24,7 +24,7 @@ test('genel ayarlar dil, saat dilimi, biçim, oturum ve e-posta bilgisini göste
     await expect(page.getByRole('heading', { name: section, level: 2 })).toBeVisible();
   }
   await expect(page.getByLabel('Oturum süresi (saat:dakika)')).toHaveValue('06:00');
-  // E-posta alan adı ve hesabı yalnız görünür. Kiracı yöneticisi bunları değiştiremez.
+  // The email domain and account are display-only. The tenant admin cannot change them.
   const email: [string, string][] = [
     ['E-posta alan adı', 'kiraci.example.test'],
     ['Giden e-posta hesabı', 'bildirim@kiraci.example.test'],
@@ -43,7 +43,7 @@ test('kiracı yöneticisi oturum süresini değiştirir ve kaydeder', async ({ p
   await open(page, '/settings', 'Genel ayarlar');
   const field = page.getByLabel('Oturum süresi (saat:dakika)');
   await field.fill('04:00');
-  // Test yalnız isteği değil, sunucunun başarılı yanıtını bekler. Kayıt reddedilirse test düşer.
+  // The test waits for the server's successful response, not just the request. If the save is rejected, the test fails.
   const saved = page.waitForResponse(
     (response) =>
       response.request().method() === 'PUT' &&
@@ -54,10 +54,10 @@ test('kiracı yöneticisi oturum süresini değiştirir ve kaydeder', async ({ p
   expect(response.ok()).toBe(true);
   const body = response.request().postDataJSON() as Record<string, unknown>;
   expect(body['session_expiry']).toBe('04:00');
-  // Salt okunur e-posta alanları kayıt isteğine girmez.
+  // The read-only email fields are not part of the save request.
   expect(body).not.toHaveProperty('email_domain');
-  // Sunucunun sakladığı kayıt yeni değeri taşır. Sahte sunucu sayfa yenilenince sıfırlanır.
-  // Bu yüzden kalıcılık sayfa yenilenerek değil, sunucu yanıtıyla denetlenir.
+  // The record the server stored carries the new value. The fake server resets when the page reloads.
+  // So persistence is checked with the server response, not by reloading the page.
   const stored = (await response.json()) as { data: Record<string, unknown> };
   expect(stored.data['session_expiry']).toBe('04:00');
   await expect(field).toHaveValue('04:00');

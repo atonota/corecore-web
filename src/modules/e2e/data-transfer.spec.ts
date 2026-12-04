@@ -1,6 +1,6 @@
-// "Veri aktarımı" sayfası tarayıcıda (G-97 parça 3, AJA-2493).
-// Sayfa 320 pikselden başlar. Yatay taşmaz. Yazı en az 14 pikseldir. axe ihlali yoktur.
-// Akış: şablon, yükleme, sütun eşleme, hata raporu, dışa aktarım ve KVKK talebi.
+// Data transfer page in the browser (G-97 part 3, AJA-2493).
+// The page starts at 320 pixels. It does not overflow horizontally. Text is at least 14 pixels. There are no axe violations.
+// Flow: template, upload, column mapping, error report, export and KVKK request.
 import { readFile } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
@@ -30,7 +30,7 @@ async function expectReadableLayout(page: Page) {
   expect((await new AxeBuilder({ page }).include('.module-page').analyze()).violations).toEqual([]);
 }
 
-/** antd Select'i klavyeyle seçer: odak, aşağı ok ve Enter. Liste tek seçenek taşır. */
+/** Picks an antd Select with the keyboard: focus, arrow down and Enter. The list carries a single option. */
 async function choose(page: Page, label: string, option: string) {
   const input = page.getByLabel(label, { exact: true });
   await input.focus();
@@ -81,7 +81,7 @@ test('dışa aktarım yalnız okunabilir alanları yazar', async ({ page }) => {
   const file = await download;
   const csv = (await readFile(await file.path(), 'utf8')).replace(/^\uFEFF/, '');
   const [header = ''] = csv.split('\r\n');
-  // Sütunlar yalnız tanım ucunun verdiği okunabilir alanlardır. İlk sütun kayıt kimliğidir.
+  // The columns are only the readable fields the definition endpoint gives. The first column is the record ID.
   expect(header).toBe(READABLE_HEADER);
   await expect(section.getByText(/kayıt indirildi\./)).toBeVisible();
   await expectReadableLayout(page);
@@ -97,7 +97,7 @@ test('kullanıcı kişisel veri indirme talebi açar', async ({ page }) => {
   await expectReadableLayout(page);
 });
 
-/** "Yönetim" sayfasında bir kullanıcı kaydını açar. Kayıt başlığının ölçülerini verir. */
+/** Opens a user record on the administration page. Returns the measurements of the record title. */
 async function userTitleStyle(page: Page) {
   await expect(page.getByRole('heading', { name: 'Yönetim', level: 1 })).toBeVisible();
   const list = page.getByRole('list', { name: 'Kullanıcı listesi' });
@@ -114,7 +114,7 @@ async function userTitleStyle(page: Page) {
   });
 }
 
-// AJA-3379: sayfanın CSS dosyası tarayıcıda kalır. Kural başka modül sayfasına sızmamalı.
+// AJA-3379: the page's CSS file stays in the browser. The rule must not leak into another module page.
 test('veri aktarımı sayfası açıldıktan sonra başka modül sayfasının h3 başlığı değişmez', async ({
   page,
 }) => {
@@ -123,7 +123,7 @@ test('veri aktarımı sayfası açıldıktan sonra başka modül sayfasının h3
 
   await page.goto(PATH);
   await expect(page.getByRole('heading', { level: 1, name: 'Veri aktarımı' })).toBeVisible();
-  // Sayfa yeniden yüklenmez. Böylece "Veri aktarımı" sayfasının CSS dosyası tarayıcıda kalır.
+  // The page is not reloaded. So the CSS file of the data transfer page stays in the browser.
   await page.evaluate(() => {
     window.history.pushState({}, '', '/administration');
     window.dispatchEvent(new PopStateEvent('popstate'));

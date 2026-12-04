@@ -185,6 +185,45 @@ describe('menü verisi (navigation)', () => {
     expect(group?.children[0]?.to).not.toMatch(/%C4%B1|ı/);
   });
 
+  // G-94: The menu follows the installed apps. A sidebar of an app that is not installed does not enter the menu.
+  it('kurulu olmayan uygulamanın grubunu menüye almaz, uygulama kurulunca grup gelir (G-94)', async () => {
+    const sidebars = [
+      sidebar('Satış', {
+        app: 'erpnext',
+        module: 'Selling',
+        items: [{ label: 'Teklifler', link_type: 'DocType', link_to: 'Quotation' }],
+      }),
+      sidebar('İK', {
+        app: 'hrms',
+        module: 'HR',
+        items: [{ label: 'İzinler', link_type: 'DocType', link_to: 'Leave Application' }],
+      }),
+    ];
+    const load = async (installed_apps: string[]) => {
+      const getBootstrap = vi.fn().mockResolvedValue({ installed_apps, sidebars });
+      const data = createShellViewData({ getBootstrap } as never);
+      const groups = await data.navigation?.loadSidebars(new AbortController().signal);
+      return (groups ?? []).map((g) => g.id);
+    };
+    await expect(load(['frappe', 'erpnext'])).resolves.toEqual(['Satış']);
+    await expect(load(['frappe', 'erpnext', 'hrms'])).resolves.toEqual(['Satış', 'İK']);
+  });
+
+  it('uygulama adı olmayan grup kurulu uygulama listesinden etkilenmez (G-94)', async () => {
+    const getBootstrap = vi.fn().mockResolvedValue({
+      installed_apps: ['frappe'],
+      sidebars: [
+        sidebar('Ayarlar', {
+          module: 'Setup',
+          items: [{ label: 'Kullanıcılar', link_type: 'DocType', link_to: 'User' }],
+        }),
+      ],
+    });
+    const data = createShellViewData({ getBootstrap } as never);
+    const groups = await data.navigation?.loadSidebars(new AbortController().signal);
+    expect(groups?.map((g) => g.id)).toEqual(['Ayarlar']);
+  });
+
   it('sahte sunucunun açılış verisinde sidebar yoksa menüye grup eklemez', async () => {
     const getBootstrap = vi.fn().mockResolvedValue({ sidebars: [] });
     const data = createShellViewData({ getBootstrap } as never);
@@ -372,13 +411,37 @@ describe('createShellViewData yardım bağlantısı (G-138)', () => {
     );
   });
 
-  it.each(['none', 'unavailable'])('alan yardımı %s ise null döner', async (source) => {
+  it('alan okunamıyorsa (unavailable) null döner', async () => {
     const data = createShellViewData({
-      getFieldHelp: vi.fn(async () => fieldAnswer(source)),
+      getFieldHelp: vi.fn(async () => fieldAnswer('unavailable')),
     } as never);
     await expect(
       data.help?.loadField({ doctype: 'X', fieldname: 'y' }, new AbortController().signal),
     ).resolves.toBeNull();
+  });
+
+  // AJA-6426: with no help (none) the server returns the "request help" action. The panel shows this action.
+  it('yardım yoksa (none) metinsiz yanıt ve "yardım iste" işlemi döner', async () => {
+    const data = createShellViewData({
+      getFieldHelp: vi.fn(async () => ({
+        ...fieldAnswer('none'),
+        message: 'No help is available for this field.',
+        actions: ['request_help'],
+        tour_url: null,
+        doc_url: null,
+        support_url: null,
+      })),
+    } as never);
+    await expect(
+      data.help?.loadField({ doctype: 'X', fieldname: 'y' }, new AbortController().signal),
+    ).resolves.toEqual({
+      title: null,
+      content: null,
+      tour_url: null,
+      doc_url: null,
+      support_url: null,
+      requestHelp: true,
+    });
   });
 
   it('bileşen yardımını component_id ile okur; yoksa null döner', async () => {
