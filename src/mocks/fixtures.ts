@@ -421,6 +421,8 @@ export const MENU_READABLE_DOCTYPES: readonly string[] = [
   'PLT AI API',
   'PLT AI Account',
   'PLT AI Provider',
+  'Custom Field',
+  'Workspace',
   'Leave Application',
   // Settings pages (G-97). Only the tenant administrator can read them.
   'Tenant Settings',

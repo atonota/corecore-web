@@ -65,6 +65,17 @@ export const moduleRegistrations: readonly ModuleRegistration[] = [
     load: () => import('./ai-providers/Page'),
   },
   {
+    // Yönetim bölümünün alt sayfası (G-97 parça 2). Kod yalnız bu sayfa açılınca iner.
+    id: 'customization',
+    path: '/administration/customization',
+    label: { en: 'Customisation', tr: 'Özelleştirme' },
+    // Kapı bu iki türün okuma iznine bakar (`./customization/model.ts`, `CUSTOMIZATION_DOCTYPES`).
+    // Sunucu "Tenant Admin" rolüne `Property Setter` okuma izni vermez (AJA-2516).
+    requires: ['Custom Field', 'Workspace'],
+    excludes: TENANT_ONLY,
+    load: () => import('./customization/Page'),
+  },
+  {
     id: 'hr',
     path: LEAVE_PATHS.list,
     label: { en: 'Leave requests', tr: 'İzin talepleri' },
