@@ -225,6 +225,46 @@ describe('AppShell', () => {
     expect(loadSidebars).toHaveBeenCalledWith(expect.any(AbortSignal));
   });
 
+  // G-94: After an app is activated or the role changes, the menu is fetched again.
+  // The user comes back to the tab (for example from the app store). The menu follows the new server data.
+  it('sekmeye dönünce menü yeniden çekilir; kurulu uygulama ve rol değişince menü değişir (G-94)', async () => {
+    mockCompact(false);
+    const sales = {
+      id: 'Satış',
+      label: 'Satış',
+      module: 'selling',
+      links: [{ label: 'Teklifler', doctype: 'Quotation' }],
+    };
+    const hr = {
+      id: 'İK',
+      label: 'İnsan kaynakları',
+      module: 'hr',
+      links: [{ label: 'Çalışanlar', doctype: 'Employee' }],
+    };
+    // First the role sees Sales. Then the HR app is installed and the role loses Sales.
+    const loadSidebars = vi.fn().mockResolvedValueOnce([sales]).mockResolvedValue([hr]);
+    const loadReadable = vi
+      .fn()
+      .mockResolvedValueOnce(new Set<string>())
+      .mockResolvedValue(new Set(['Leave Application']));
+    renderShell({ navigation: { loadSidebars, loadReadable } });
+    expect(await screen.findByRole('link', { name: 'Teklifler' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'İzin talepleri' })).not.toBeInTheDocument();
+
+    const visibility = vi.spyOn(document, 'visibilityState', 'get');
+    visibility.mockReturnValue('hidden');
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(loadSidebars).toHaveBeenCalledTimes(1);
+
+    visibility.mockReturnValue('visible');
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(await screen.findByRole('link', { name: 'Çalışanlar' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Teklifler' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'İzin talepleri' })).toBeInTheDocument();
+    expect(loadSidebars).toHaveBeenCalledTimes(2);
+    expect(loadReadable).toHaveBeenCalledTimes(2);
+  });
+
   it('menü yalnız sunucunun okumaya izin verdiği sayfaları gösterir (G-94)', async () => {
     mockCompact(false);
     const loadReadable = vi.fn().mockResolvedValue(new Set(['Leave Application']));
