@@ -132,11 +132,19 @@ export interface ShellHelpAnswer {
   tour_url: string | null;
   doc_url: string | null;
   support_url: string | null;
+  /**
+   * The server found no help for this field and offered the "request help" action (`request_help`).
+   * The panel then shows the "Yardım iste" button. The button opens the assistant panel.
+   */
+  requestHelp?: boolean;
 }
 
 /** Server connection of the help panel. Without it the panel shows only the field description. */
 export interface ShellHelpData {
-  /** Reads field help. Returns `null` if the field cannot be read or has no help. */
+  /**
+   * Reads field help. Returns `null` if the field cannot be read.
+   * Returns an answer without text if there is no help. The answer has `requestHelp` if the server offered that action.
+   */
   loadField: (
     query: { doctype: string; fieldname: string },
     signal: AbortSignal,

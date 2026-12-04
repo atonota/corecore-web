@@ -533,6 +533,16 @@ export function AppShell({ children, assistant }: AppShellProps) {
     });
   }, []);
 
+  // "Yardım iste" (G-138). Yardım paneli kapanır ve asistan paneli açılır.
+  // Asistan kapanınca odak yardımı açan öğeye döner. Bu öğe çoğunlukla alan işaretidir.
+  const requestHelp = useCallback(() => {
+    helpReturn.current = false;
+    helpFocus.current = false;
+    assistOpener.current = helpTrigger.current;
+    setHelpOpen(false);
+    setAssistOpen(true);
+  }, []);
+
   const assistApi = useMemo<AssistPanelApi>(
     () => ({ open: assistOpen, toggle: toggleAssist, close: closeAssist }),
     [assistOpen, toggleAssist, closeAssist],
@@ -830,6 +840,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
                     onSelfHelpChange={changeSelfHelp}
                     onClose={closeHelp}
                     tasks={quickActions}
+                    onRequestHelp={requestHelp}
                   />
                 </Suspense>
               </HelpBoundary>

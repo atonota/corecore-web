@@ -166,12 +166,23 @@ export function createShellViewData(
     record: { Component: Record },
     // Help content (G-138). `none` means no help, `unavailable` means it could not be read.
     // In both cases the panel falls back to the field description and draws no links.
+    // A `none` reply carries the "request help" action. The panel shows this action (AJA-6426).
     help: {
       async loadField(query, signal) {
         const reply = await api.getFieldHelp(query, { signal });
-        return reply.source === 'none' || reply.source === 'unavailable'
-          ? null
-          : toHelpAnswer(reply);
+        if (reply.source === 'unavailable') return null;
+        if (reply.source === 'none') {
+          const answer: ShellHelpAnswer = {
+            title: null,
+            content: null,
+            tour_url: null,
+            doc_url: null,
+            support_url: null,
+          };
+          if (reply.actions.includes('request_help')) answer.requestHelp = true;
+          return answer;
+        }
+        return toHelpAnswer(reply);
       },
       async loadComponent(componentId, signal) {
         const reply = await api.getComponentHelp(componentId, { signal });

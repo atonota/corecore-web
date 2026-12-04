@@ -407,6 +407,15 @@ Bileşen yardımı ve bağlantılar da yapıldı (G-137, G-138).
 - Sunucu sözleşmesi `contracts/openapi/platform_core-help.openapi.yaml` dosyasıdır. Sürüm `0.2.0` olur.
 - Uygulama girişi bağlantıyı `src/app/view-data.ts` içinde kurar. Kabuk API istemcisi kurmaz.
 
+Alan için yardım yoksa "Yardım iste" düğmesi görünür (AJA-6426).
+
+- Sunucu yardım bulamazsa `none` yanıtı döner. Yanıtta `request_help` işlemi vardır.
+- Bu durumda panel "Bu alan için yardım metni yok." yazar. Altında "Yardım iste" düğmesi görünür.
+- Düğme yardım panelini kapatır ve asistan panelini açar.
+- Asistan kapanınca odak alanın yardım işaretine döner.
+- Alan okunamıyorsa (`unavailable`) düğme görünmez.
+- Uzun yardım metni dar panelde sarılır. Satırdan uzun sözcük bölünür ve panel taşmaz.
+
 PR #40 incelemesinden sonra şu kurallar eklendi (AJA-2668).
 
 - Panel parçası inmezse kabuk ve form yerinde kalır. Panel kapanır ve içerikte "Yardım yüklenemedi" iletisi görünür. Hata sınırı `help/HelpBoundary.tsx` dosyasıdır.
