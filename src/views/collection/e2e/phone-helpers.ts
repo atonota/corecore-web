@@ -1,10 +1,10 @@
 import type { Page } from '../../../../tests/setup/playwright-fixtures';
 
-/** Önizleme telefon düzenine 48rem altında geçer. Kök yazı %100 iken bu 768 px'tir. */
+/** The preview switches to the phone layout below 48rem. At 100% root font size this is 768 px. */
 export function isPhone(page: Page) {
   return (page.viewportSize()?.width ?? 0) < 768;
 }
-/** Telefonda arama, süzgeç ve sıralama alanlarını açar. Geniş ekranda bir şey yapmaz. */
+/** On a phone it opens the search, filter and sort areas. On a wide screen it does nothing. */
 export async function openPhoneTools(page: Page) {
   if (!isPhone(page)) return;
   const tools = page.getByRole('group', { name: 'Liste araçları' });
@@ -13,7 +13,7 @@ export async function openPhoneTools(page: Page) {
     if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click();
   }
 }
-/** Telefonda kart yerine tabloyu gösterir. Geniş ekranda bir şey yapmaz. */
+/** On a phone it shows the table instead of cards. On a wide screen it does nothing. */
 export async function showTable(page: Page) {
   if (!isPhone(page)) return;
   const toggle = page

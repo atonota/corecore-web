@@ -1,9 +1,9 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CollectionView } from './CollectionView';
 import { mockServer } from '@/mocks/node';
-import { resetMockState } from '@/mocks/handlers';
+import { mockState, resetMockState } from '@/mocks/handlers';
 import { sampleDefinition } from './sample';
 import { sampleSource } from './test-support/api';
 import type { CollectionSource } from './types';
@@ -79,7 +79,7 @@ describe('bulk action bar', () => {
     expect(confirm).toBeEnabled();
     const calls = list.mock.calls.length;
     fireEvent.click(confirm);
-    // Değişiklik ucu yok. Sonuç alanı bunu açıkça yazar. Başarı ya da ilerleme gösterilmez.
+    // There is no change endpoint. The result area says this plainly. No success or progress is shown.
     expect(within(preview).getByRole('status')).toHaveTextContent(
       'Kayıtlar değişmedi. Onay işlemi henüz bağlı değil.',
     );
@@ -144,5 +144,60 @@ describe('bulk action bar', () => {
     expect(screen.queryByRole('region', { name: 'Toplu işlem' })).not.toBeInTheDocument();
     fireEvent.click(toggle);
     expect(screen.getByRole('checkbox', { name: 'ORNEK-0001 seç' })).not.toBeChecked();
+  });
+});
+
+describe('bulk delete', () => {
+  it('deletes the selected records on the server after the preview is read', async () => {
+    mount();
+    await openSelection();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'ORNEK-0001 seç' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'ORNEK-0002 seç' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Seçilenleri sil' }));
+    const preview = screen.getByRole('region', { name: 'Toplu işlem önizlemesi' });
+    expect(preview).toHaveTextContent('2 kayıt silinir: ORNEK-0001, ORNEK-0002.');
+    expect(preview).toHaveTextContent('Risk düzeyi: R3 Yüksek. Kayıtlar kalıcı olarak silinir.');
+    const confirm = within(preview).getByRole('button', { name: 'Sil' });
+    expect(confirm).toBeDisabled();
+    fireEvent.click(within(preview).getByRole('checkbox', { name: 'Önizlemeyi okudum.' }));
+    fireEvent.click(confirm);
+    expect(await screen.findByText('2 kayıt silindi.')).toHaveAttribute('role', 'status');
+    await waitFor(() => {
+      expect(screen.queryByText('ORNEK-0001')).not.toBeInTheDocument();
+    });
+    expect(mockState.records.has('ORNEK-0001')).toBe(false);
+    expect(mockState.records.has('ORNEK-0002')).toBe(false);
+    expect(screen.queryByRole('region', { name: 'Toplu işlem' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Seç' })).toHaveFocus();
+  });
+
+  it('keeps refused records selected and names them', async () => {
+    mockState.deleteDenied.add('ORNEK-0002');
+    mount();
+    await openSelection();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'ORNEK-0001 seç' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'ORNEK-0002 seç' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Seçilenleri sil' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Önizlemeyi okudum.' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sil' }));
+    const status = await screen.findByText(/1 kayıt silindi\./);
+    expect(status).toHaveTextContent(
+      '1 kayıt silindi. 1 kayıt silinemedi: ORNEK-0002. Bu kayıtları silme yetkiniz yok.',
+    );
+    await waitFor(() => {
+      expect(screen.queryByText('ORNEK-0001')).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole('checkbox', { name: 'ORNEK-0002 seç' })).toBeChecked();
+    expect(screen.getByRole('region', { name: 'Toplu işlem' })).toHaveTextContent(
+      '1 kayıt seçildi',
+    );
+    expect(screen.getByRole('button', { name: 'Seçilenleri sil' })).toHaveFocus();
+  });
+
+  it('offers no delete action when the source cannot delete', async () => {
+    mount({ list: sampleSource().list });
+    await openSelection();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'ORNEK-0001 seç' }));
+    expect(screen.queryByRole('button', { name: 'Seçilenleri sil' })).not.toBeInTheDocument();
   });
 });

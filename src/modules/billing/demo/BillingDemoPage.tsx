@@ -1,7 +1,7 @@
 /**
- * Billing deneme sayfası (AJA-1785). Yalnız e2e derlemesinde `/_demo/billing` yolunda açılır.
- * Sahte istemci istekleri `window.__billingRequests` listesine yazar. Test bu listeyi okur.
- * `?tax=unavailable` vergi servisinin kapalı olduğu durumu gösterir.
+ * Billing demo page (AJA-1785). Opens at `/_demo/billing` in the e2e build only.
+ * The fake client writes its requests to the `window.__billingRequests` list. The test reads this list.
+ * `?tax=unavailable` shows the state where the tax service is down.
  */
 import { useMemo, useState } from 'react';
 
@@ -75,11 +75,11 @@ export default function BillingDemoPage() {
     <div lang={locale}>
       <div className="module-actions" style={{ padding: 'var(--space-md)' }}>
         <Button aria-pressed={locale === 'tr'} onClick={() => setLocale('tr')} lang="tr">
-          {/* ui-text-gate: allow sahip=AJA-5185 neden=Dil adı her arayüz dilinde kendi dilinde yazılır */}
+          {/* ui-text-gate: allow sahip=AJA-5185 neden=A language name is written in its own language in every UI language */}
           Türkçe
         </Button>
         <Button aria-pressed={locale === 'en'} onClick={() => setLocale('en')} lang="en">
-          {/* ui-text-gate: allow sahip=AJA-5185 neden=Dil adı her arayüz dilinde kendi dilinde yazılır */}
+          {/* ui-text-gate: allow sahip=AJA-5185 neden=A language name is written in its own language in every UI language */}
           English
         </Button>
       </div>

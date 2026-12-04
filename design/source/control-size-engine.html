@@ -1806,14 +1806,14 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
   /** Tıklanabilir alanın CSS karşılığı (export ve önizleme için). */
   function hitCss(cfg) {
     var E = cfg.hitArea.expand;
-    return '/* Tıklanabilir alan = görünen alan × ' + (1 + E).toFixed(2) + ' (HIT_RULES R1–R10)\n' +
-      '   --hit-t/r/b/l değerlerini HitArea motoru yazar: ideal olarak her kenar boyutun %' + round2(E * 50) + '’i,\n' +
-      '   komşu kontrole göre boşluk/2 ile sınırlı. Görünen kutu ve yerleşim değişmez. */\n' +
+    return '/* Clickable area = visible area × ' + (1 + E).toFixed(2) + ' (HIT_RULES R1–R10)\n' +
+      '   The HitArea engine writes the --hit-t/r/b/l values: ideally ' + round2(E * 50) + '% of the size on each edge,\n' +
+      '   capped at gap/2 next to a neighbouring control. The visible box and layout do not change. */\n' +
       '.hit { position: relative; }\n' +
       '.hit::after {\n  content: "";\n  position: absolute;\n  top: calc(var(--hit-t, 0px) * -1);\n  right: calc(var(--hit-r, 0px) * -1);\n  bottom: calc(var(--hit-b, 0px) * -1);\n  left: calc(var(--hit-l, 0px) * -1);\n}\n\n' +
-      '/* JS yoksa yedek: yalnızca R1 + R2 (komşu kuralı yok).\n   top/bottom yüzdesi yüksekliğe, left/right yüzdesi genişliğe göre hesaplanır. */\n' +
+      '/* Fallback without JS: only R1 + R2 (no neighbour rule).\n   The top/bottom percentage follows the height, the left/right percentage follows the width. */\n' +
       '.hit-fallback { position: relative; }\n.hit-fallback::after { content: ""; position: absolute; inset: -' + round2(E * 50) + '%; }\n\n' +
-      '/* R9: Input için görünmez suffix (affix sarmalayıcıyı zorlar) */\n.ant-input-suffix:has(> .hit-sfx) { display: none; }';
+      '/* R9: invisible suffix for Input (forces the affix wrapper) */\n.ant-input-suffix:has(> .hit-sfx) { display: none; }';
   }
   function buildCss(cfg) {
     var s = cfg.sizes, t = cfg.typography, lines = [];

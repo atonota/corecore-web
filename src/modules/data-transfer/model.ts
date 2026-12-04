@@ -1,8 +1,8 @@
-// Veri aktarımı sayfasının saf işlevleri (G-97 parça 3, AJA-2493).
+// Pure functions of the data transfer page (G-97 part 3, AJA-2493).
 //
-// Alan listesi sunucunun tanım ucundan gelir (`platform_core.api.meta.get_doctype`).
-// Uç yalnız kullanıcının okuyabildiği alanları verir. Dışa aktarım yalnız bu alanları yazar.
-// Sunucu satırda fazladan alan gönderse bile o alan dosyaya girmez.
+// The field list comes from the server's definition endpoint (`platform_core.api.meta.get_doctype`).
+// The endpoint returns only fields the user can read. Export writes only these fields.
+// Even if the server sends an extra field in a row, that field does not enter the file.
 import type { DocTypeMeta } from '@/api';
 
 export interface DataColumn {
@@ -10,7 +10,7 @@ export interface DataColumn {
   label: string;
 }
 
-/** Değer taşımayan ya da dışa aktarılmayan alan türleri. Parola hiçbir zaman yazılmaz. */
+/** Field types that carry no value or are not exported. A password is never written. */
 const NO_VALUE_TYPES = new Set([
   'Section Break',
   'Column Break',
@@ -25,7 +25,7 @@ const NO_VALUE_TYPES = new Set([
   'Password',
 ]);
 
-/** Frappe sütun eşlemesinde "bu sütunu aktarma" değeri. */
+/** The Frappe column-mapping value for "do not import this column". */
 export const SKIP_COLUMN = "Don't Import";
 
 type Field = DocTypeMeta['schema']['fields'][number];
@@ -35,7 +35,7 @@ const valueFields = (meta: DocTypeMeta): Field[] =>
 
 const labelOf = (field: Field) => field.label?.trim() || field.fieldname;
 
-/** Dışa aktarım sütunları. İlk sütun kayıt kimliğidir. Kalanlar okunabilir değer alanlarıdır. */
+/** Export columns. The first column is the record ID. The rest are readable value fields. */
 export function exportColumns(meta: DocTypeMeta): DataColumn[] {
   return [
     { fieldname: 'name', label: 'ID' },
@@ -44,8 +44,8 @@ export function exportColumns(meta: DocTypeMeta): DataColumn[] {
 }
 
 /**
- * Aktarım şablonunun sütunları. Yalnız yazılabilir değer alanları girer.
- * Frappe sütun başlığını etiketle ya da alan adıyla eşler. Etiket iki alanda aynıysa alan adı yazılır.
+ * Columns of the import template. Only writable value fields are included.
+ * Frappe matches a column header by label or by field name. If two fields share a label, the field name is written.
  */
 export function templateColumns(meta: DocTypeMeta): DataColumn[] {
   const fields = valueFields(meta).filter((field) => !field.read_only);
@@ -57,7 +57,7 @@ export function templateColumns(meta: DocTypeMeta): DataColumn[] {
   }));
 }
 
-/** Tablo programında formül gibi çalışabilecek başlangıçlar. */
+/** Prefixes that a spreadsheet program may run as a formula. */
 const FORMULA_START = /^[=+\-@\t\r]/;
 
 function cell(value: unknown): string {
@@ -68,7 +68,7 @@ function cell(value: unknown): string {
   return /[",\r\n]/.test(text) || text !== text.trim() ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
-/** CSV metni üretir. Satırdan yalnız verilen sütunlar okunur. Satır sonu CRLF olur. */
+/** Builds the CSV text. Only the given columns are read from a row. Line endings are CRLF. */
 export function toCsv(columns: readonly DataColumn[], rows: readonly Record<string, unknown>[]) {
   const lines = [columns.map((column) => cell(column.label)).join(',')];
   for (const row of rows)
@@ -79,7 +79,7 @@ export function toCsv(columns: readonly DataColumn[], rows: readonly Record<stri
 export interface PreviewColumn {
   index: number;
   header: string;
-  /** Frappe'nin önerdiği alan. Eşleşme yoksa `null` olur. */
+  /** The field Frappe suggests. It is `null` when there is no match. */
   field: string | null;
 }
 export interface ImportPreview {
@@ -90,7 +90,7 @@ export interface ImportPreview {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** `get_preview_from_template` yanıtını okur. Biçim bozuksa `invalid_response` hatası verir. */
+/** Reads the `get_preview_from_template` response. Throws an `invalid_response` error if the format is broken. */
 export function parsePreview(value: unknown): ImportPreview {
   if (!isRecord(value) || !Array.isArray(value.columns) || !Array.isArray(value.data)) {
     throw new Error('invalid_response');
@@ -106,7 +106,7 @@ export function parsePreview(value: unknown): ImportPreview {
   return { columns, rows: value.data.length };
 }
 
-/** Eşlemeyi Frappe `template_options` alanının JSON metnine çevirir. */
+/** Converts the mapping to the JSON text of Frappe's `template_options` field. */
 export function templateOptions(map: Readonly<Record<number, string | null>>): string {
   const columnToField = Object.fromEntries(
     Object.entries(map).map(([index, field]) => [index, field ?? SKIP_COLUMN]),
@@ -115,7 +115,7 @@ export function templateOptions(map: Readonly<Record<number, string | null>>): s
 }
 
 export interface ImportFailure {
-  /** Dosyadaki satır numaraları. Başlık satırı 1. satırdır. */
+  /** Row numbers in the file. The header row is row 1. */
   rows: number[];
   messages: string[];
 }
@@ -131,14 +131,14 @@ function parseJsonList(value: unknown): unknown[] {
   }
 }
 
-/** Sunucu iletisindeki HTML etiketlerini atar. Ekran iletiyi düz metin olarak yazar. */
+/** Strips HTML tags from the server message. The screen shows the message as plain text. */
 const plain = (text: string) =>
   text
     .replace(/<[^>]*>/g, '')
     .replace(/\s+/g, ' ')
     .trim();
 
-/** `get_import_logs` yanıtından yalnız başarısız satırları çıkarır. */
+/** Extracts only the failed rows from the `get_import_logs` response. */
 export function parseImportLogs(value: unknown): ImportFailure[] {
   if (!Array.isArray(value)) throw new Error('invalid_response');
   return value.filter(isRecord).flatMap((log) => {
@@ -160,7 +160,7 @@ export function parseImportLogs(value: unknown): ImportFailure[] {
   });
 }
 
-/** Frappe Data Import durumları. Bilinmeyen değer "Pending" sayılır. */
+/** Frappe Data Import statuses. An unknown value counts as "Pending". */
 export type ImportStatus = 'Pending' | 'Success' | 'Partial Success' | 'Error' | 'Timed Out';
 const STATUSES = new Set<ImportStatus>([
   'Pending',

@@ -1,4 +1,5 @@
 import { type ApiClient, ApiError, type DocumentRequest, type DocumentResponse } from '@/api';
+import { stripHtmlTagsSafe } from '@/api/frappe-errors';
 
 import { formatRecordMessage } from './messages';
 import { validateNewRecordContext } from './prefill';
@@ -52,28 +53,8 @@ export interface DocumentRecordAdapterConfig {
   locale?: RecordLocale | undefined;
 }
 
-const HTML_ENTITY_MAP: Readonly<Record<string, string>> = {
-  '&amp;': '&',
-  '&lt;': '<',
-  '&gt;': '>',
-  '&quot;': '"',
-  '&#39;': "'",
-  '&#x27;': "'",
-  '&nbsp;': ' ',
-};
-
-/**
- * Strips actual HTML markup tags without eating mathematical '<' comparisons,
- * then decodes standard HTML entities safely (GV-2, Review 1 Minor 1).
- */
-export function stripHtmlTagsSafe(input: string): string {
-  const withoutTags = input.replace(/<\/?[a-zA-Z][a-zA-Z0-9-]*(?:\s+[^<>]*)?>/g, ' ');
-  const decoded = withoutTags.replace(
-    /&(?:amp|lt|gt|quot|nbsp|#39|#x27);/gi,
-    (entity) => HTML_ENTITY_MAP[entity.toLowerCase()] ?? entity,
-  );
-  return decoded.replace(/\s+/g, ' ').trim();
-}
+// The sanitiser lives in the shared API layer. It is re-exported here for existing callers.
+export { stripHtmlTagsSafe };
 
 function extractSafeServerMessage(body: Record<string, unknown>): string | undefined {
   const rawServerMessages = body['_server_messages'];

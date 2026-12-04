@@ -8,9 +8,9 @@ import { CatalogField } from '../catalog';
 import type { DocField, DocTypeMeta, RecordDataAdapter } from '../types';
 
 /**
- * PR #40 incelemesi, küçük not 7 (AJA-2668).
- * Onay kutusu etiketini kendi çizer. Bu alanın da yardım işareti olur.
- * Tablo hücresinde etiket sütun başlığındadır. Hücrede işaret çizilmez.
+ * PR #40 review, minor note 7 (AJA-2668).
+ * The checkbox draws its own label. This field also gets a help marker.
+ * In a table cell the label is in the column header. No marker is drawn in the cell.
  */
 const adapter: RecordDataAdapter = {
   getDocTypeMeta: vi.fn(),
@@ -59,7 +59,7 @@ describe('etiketi gizli alanın yardım işareti', () => {
       expect.objectContaining({ kind: 'field', fieldname: 'is_active', label: 'Etkin' }),
       mark,
     );
-    // İşaret onay kutusunun adını değiştirmez.
+    // The marker does not change the checkbox's name.
     expect(screen.getByRole('checkbox', { name: 'Etkin' })).toBeInTheDocument();
   });
 
@@ -68,8 +68,8 @@ describe('etiketi gizli alanın yardım işareti', () => {
     expect(screen.queryByRole('button', { name: /alanının yardımı/ })).toBeNull();
   });
 
-  // Alt tablonun onay kutusu da etiketini gizler. Hücrede yine işaret çizilmez.
-  // Çizilseydi işaret üst belgenin türüyle alt tablo alanını sorardı.
+  // The child table's checkbox also hides its label. No marker is drawn in the cell either.
+  // If drawn, the marker would ask about the child table field with the parent document's type.
   it('tablo hücresindeki onay kutusunda yardım işareti çizilmez', () => {
     renderField(check, vi.fn(), true);
     expect(screen.queryByRole('button', { name: /alanının yardımı/ })).toBeNull();

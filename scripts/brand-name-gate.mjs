@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Brand name gate (AJA-4460). The app is now called "corecore" (corecore.dev). The identity product
- * is now called "idp pass" (idpass.dev, login.idpass.dev, api.idpass.dev).
+ * is now called "idp pass" (idpass.dev, pass.idpass.dev, api.idpass.dev).
  *
  * Three files must not use the old names as product names: AGENTS.md, README.md and the
  * `description` field of package.json. Code and path names stay: the `atonota-web` package name and

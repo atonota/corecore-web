@@ -9,10 +9,10 @@ import { routes } from '../paths';
 const noop = () => undefined;
 
 /**
- * Dil seçimi deneme sayfası (AJA-1772). Yalnız e2e derlemesinde `/_demo/dil` adresinde açılır.
- * Sayfada yarım dolu bir form, bir taslak ve açık bir süzgeç vardır.
- * Değerler yalnız sayfanın kendi durumunda yaşar. Sayfa yenilenir ya da yeniden kurulursa silinir.
- * Tarayıcı testi dili değiştirir ve değerlerin kaldığını denetler.
+ * Language choice demo page (AJA-1772). Opens at `/_demo/dil` only in the e2e build.
+ * The page has a half-filled form, a draft and an open filter.
+ * The values live only in the page's own state. They are lost if the page reloads or remounts.
+ * The browser test changes the language and checks that the values remain.
  */
 export default function LanguageDemoPage() {
   const id = useId();

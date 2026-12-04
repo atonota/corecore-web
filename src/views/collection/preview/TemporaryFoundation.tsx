@@ -34,7 +34,7 @@ export function TemporaryFoundation({
   const reduced = useSyncExternalStore(subscribe, snapshot, () => false);
   const config = collectionTheme(mode, reduced);
   const design = theme.getDesignToken(config);
-  // Tarayıcı tuvali de temanın rengini alır. Sayfa kısa olsa da altta beyaz alan kalmaz.
+  // The browser canvas also takes the theme colour. Even if the page is short, no white area is left at the bottom.
   useLayoutEffect(() => {
     document.documentElement.style.colorScheme = mode;
   }, [mode]);

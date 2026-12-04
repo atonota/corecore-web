@@ -3,12 +3,12 @@ import { useCallback } from 'react';
 import { localeBundle, useLanguage, type AppLanguage } from '@/app/locale';
 
 /**
- * Liste görünümünün dil kataloğu (IC-10). Anahtarlar İngilizce ve ASCII yazılır (IC-9).
- * Katalogda şimdilik yalnız `tr` metinleri var. İngilizce metin çeviri işinde eklenir.
- * Çevirisi olmayan dil kaynak metne, yani `tr` kataloğuna düşer. Metin uydurulmaz.
+ * Language catalogue of the list view (IC-10). Keys are written in English and ASCII (IC-9).
+ * For now the catalogue has only `tr` texts. English text is added in the translation work.
+ * A language without a translation falls back to the source text, the `tr` catalogue. No text is invented.
  *
- * Sayılı metin `{count}` yer tutucusuyla yazılır (IC-11). Çoğul biçim `Intl.PluralRules` ile seçilir.
- * Çoğul metin bir nesnedir. Örnek: `{ other: '{count} kayıt seçildi' }`. `other` biçimi zorunludur.
+ * Counted text is written with the `{count}` placeholder (IC-11). The plural form is chosen with `Intl.PluralRules`.
+ * Plural text is an object. Example: `{ other: '{count} records selected' }`. The `other` form is required.
  */
 type Plural = Readonly<Partial<Record<Intl.LDMLPluralRule, string>> & { other: string }>;
 type Message = string | Plural;
@@ -26,6 +26,14 @@ const tr = {
   'collection.bulk.approve': 'Onayla',
   'collection.bulk.cancel': 'Vazgeç',
   'collection.bulk.notConnected': 'Kayıtlar değişmedi. Onay işlemi henüz bağlı değil.',
+  'collection.bulk.deleteSelected': 'Seçilenleri sil',
+  'collection.bulk.deleteSummary': { other: '{count} kayıt silinir: {names}.' },
+  'collection.bulk.deleteRisk': 'Risk düzeyi: R3 Yüksek. Kayıtlar kalıcı olarak silinir.',
+  'collection.bulk.delete': 'Sil',
+  'collection.bulk.deleting': 'Kayıtlar siliniyor.',
+  'collection.bulk.deleted': { other: '{count} kayıt silindi.' },
+  'collection.bulk.deleteFailed': { other: '{count} kayıt silinemedi: {names}.' },
+  'collection.bulk.deleteDenied': 'Bu kayıtları silme yetkiniz yok.',
   'collection.row.select': '{name} seç',
   'collection.table.selectPage': 'Bu sayfadaki tüm kayıtları seç',
   'collection.cards.label': '{label} kayıtları',
@@ -63,7 +71,7 @@ const tr = {
 
 export type CollectionMessageKey = keyof typeof tr;
 
-/** Kaynak dil `tr` kataloğudur. Öteki diller çeviri işinde eklenir. */
+/** The source language is the `tr` catalogue. Other languages are added in the translation work. */
 const SOURCE_LANGUAGE = 'tr' satisfies AppLanguage;
 
 export const COLLECTION_MESSAGES: Partial<
@@ -92,7 +100,7 @@ export function formatCollectionMessage(
   });
 }
 
-/** Bileşen metni kullanıcının diliyle alır. Dil, dil bağlamından gelir (IC-12). */
+/** The component takes its text in the user's language. The language comes from the language context (IC-12). */
 export function useCollectionText() {
   const language = useLanguage();
   return useCallback(

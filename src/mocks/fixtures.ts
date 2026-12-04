@@ -81,7 +81,7 @@ export const sampleBootstrap: Bootstrap = {
     first_day_of_the_week: 'Monday',
   },
   installed_apps: ['frappe', 'platform_core'],
-  // Profil kaydı yalnız bu sitede açık olan kodları kabul eder.
+  // The profile save accepts only codes enabled on this site.
   languages: [
     { code: 'en', name: 'English' },
     { code: 'tr', name: 'Türkçe' },
@@ -294,14 +294,20 @@ export const sampleLeaveRequestContext = {
   },
 } as const;
 
-/** Balance of each leave type. The form asks again when the user picks a type. */
+/**
+ * Balance of each leave type. The keys are the leave types the form lists.
+ * The form asks again when the user picks a type.
+ */
 export const sampleLeaveBalances: Readonly<Record<string, number>> = {
   'Örnek Mazeret İzni': 3,
   'Örnek Yıllık İzin': 14,
 };
 
-/** Leave types the form lists. */
-export const sampleLeaveTypes: readonly string[] = ['Örnek Mazeret İzni', 'Örnek Yıllık İzin'];
+/**
+ * A leave type name with one long word and no space, for the "izin-uzun-tur-adi" scenario.
+ * An administrator types the name freely. The form must wrap the name at 320 CSS px (AJA-4833).
+ */
+export const SAMPLE_LONG_LEAVE_TYPE = 'Örnekuzunveboşluksuzyazılmışizintürüadıdır';
 
 /**
  * The second open application of the "ana-sayfa-iki-bekleyen" scenario.
@@ -416,7 +422,7 @@ export const MENU_READABLE_DOCTYPES: readonly string[] = [
   'PLT AI Account',
   'PLT AI Provider',
   'Leave Application',
-  // Ayar sayfaları (G-97). Yalnız kiracı yöneticisi okur.
+  // Settings pages (G-97). Only the tenant administrator can read them.
   'Tenant Settings',
   'Tenant Branding',
   'HR Settings',
@@ -669,8 +675,8 @@ export const SAMPLE_SECRET_RESULTS: Record<string, ConnectionStatus> = {
 /** This address is not on the approved address list. */
 export const SAMPLE_UNAPPROVED_URL = 'https://onaysiz.example.test';
 
-// Yardım içeriği (platform_core-help sözleşmesi 0.2.0, G-138). Adresler örnektir.
-// Kayıt formu üç bağlantı verir. "Örnek başlık" alanı destek bağlantısı vermez.
+// Help content (platform_core-help contract 0.2.0, G-138). The URLs are examples.
+// The record form gives three links. The sample title field gives no support link.
 export const sampleComponentHelp: HelpComponents['schemas']['ComponentHelp'] = {
   component_id: 'record-form',
   source: 'tenant',

@@ -1,5 +1,5 @@
-// Kiracı ayarları ve marka ekranı (G-97 parça 1, AJA-2491).
-// Ayar formları elle yazılmaz. Formu kayıt katmanı (`RecordView`) türün şemasından çizer.
+// Tenant settings and branding screen (G-97 part 1, AJA-2491).
+// Settings forms are not hand-written. The record layer (`RecordView`) draws the form from the type's schema.
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -41,8 +41,8 @@ async function openPage(path: string, client: ModuleClient, locale: 'tr' | 'en' 
   );
 }
 
-// Sayfa parçaları ilk kez yüklenirken tam koşuda 5 saniyeyi aşabilir.
-// Parçalar testlerden önce bir kez yüklenir. Süre `routes.test.ts` ile aynıdır.
+// Loading page chunks for the first time can take over 5 seconds in a full run.
+// The chunks are loaded once before the tests. The timeout matches `routes.test.ts`.
 beforeAll(async () => {
   await Promise.all(
     moduleRegistrations.filter((m) => m.path.startsWith('/settings')).map((m) => m.load()),
@@ -62,7 +62,7 @@ describe('Kiracı ayarları (G-97)', () => {
   ])('%s sayfası %s türünü kayıt formuyla açar', async (path, doctype, title) => {
     await openPage(path, { records: records() });
     expect(await screen.findByText(`${doctype}|${doctype}|${title}|tr`)).toBeInTheDocument();
-    // Tek kayıtlı ayar türünde kaydın adı türün adıdır (Frappe Single DocType).
+    // For a single-record settings type, the record name is the type name (Frappe Single DocType).
     expect(seen.at(-1)?.adapter).toBeDefined();
   });
 

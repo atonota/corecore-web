@@ -18,5 +18,15 @@
     "digest": "4f2c9c9c242121cc061ff188aaf9dca8bce75dd01f6c00a814d586dbf3e01024",
     "issue": "AJA-5417",
     "purpose": "request verification header"
+  },
+  {
+    "digest": "e3a9dd2d1ef3935ac16e894d489337e2c14a287edddea5617983f4d9162196c7",
+    "issue": "AJA-6427",
+    "purpose": "global search path"
+  },
+  {
+    "digest": "b2f5fe4dad7dcb5436cf124f22227b0b919eda4d73f7820dde49a39be2759371",
+    "issue": "AJA-6427",
+    "purpose": "unread notification count path"
   }
 ]

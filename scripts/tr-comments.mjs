@@ -4,7 +4,7 @@
  *
  * Finds code comments in the repository and counts the Turkish ones. The script does not change comments.
  * It prints the count per folder and in total. The `--list` option also prints file and line.
- * The script always exits with code 0. The CI gate is set up by task AJA-1458.
+ * The script always exits with code 0. The CI gate is `scripts/tr-comments-gate.mjs` (AJA-6529).
  *
  * Comments are found with parsers. Comments are not guessed with regular expressions.
  * - `.ts`, `.tsx`, `.js` and `.mjs` files are parsed by the `typescript` package.
@@ -30,8 +30,8 @@ import { fileURLToPath } from 'node:url';
 
 import ts from 'typescript';
 
-const SCAN_EXT = new Set(['.ts', '.tsx', '.js', '.mjs', '.css', '.yml', '.yaml', '.sh']);
-const SKIP_DIRS = new Set([
+export const SCAN_EXT = new Set(['.ts', '.tsx', '.js', '.mjs', '.css', '.yml', '.yaml', '.sh']);
+export const SKIP_DIRS = new Set([
   'node_modules',
   'dist',
   'coverage',
@@ -46,7 +46,7 @@ const SKIP_DIRS = new Set([
 ]);
 
 /** Files that come from the backend or are generated from it. Counted separately. */
-const OPENAPI_PREFIXES = ['contracts/openapi/', 'src/api/generated/'];
+export const OPENAPI_PREFIXES = ['contracts/openapi/', 'src/api/generated/'];
 
 const TR_LETTERS = /[çğıİöşüÇĞÖŞÜ]/;
 
@@ -162,6 +162,7 @@ function tsComments(text, file) {
         range.kind === ts.SyntaxKind.SingleLineCommentTrivia ? raw.slice(2) : raw.slice(2, -2);
       found.set(range.pos, {
         line: sf.getLineAndCharacterOfPosition(range.pos).line + 1,
+        endLine: sf.getLineAndCharacterOfPosition(range.end).line + 1,
         text: cleanBlock(body),
       });
     }
@@ -193,7 +194,11 @@ function cssComments(text) {
     } else if (c === '/' && text[i + 1] === '*') {
       const end = text.indexOf('*/', i + 2);
       const stop = end === -1 ? text.length : end;
-      out.push({ line: lineAt(text, i), text: cleanBlock(text.slice(i + 2, stop)) });
+      out.push({
+        line: lineAt(text, i),
+        endLine: lineAt(text, stop),
+        text: cleanBlock(text.slice(i + 2, stop)),
+      });
       i = stop + 2;
     } else {
       i++;
@@ -241,7 +246,7 @@ function shComments(text, firstLine = 1) {
           i += m[0].length - 1;
         }
       } else if (c === '#' && SH_WORD_START.has(line[i - 1])) {
-        out.push({ line: firstLine + n, text: line.slice(i + 1).trim() });
+        out.push({ line: firstLine + n, endLine: firstLine + n, text: line.slice(i + 1).trim() });
         break;
       }
     }
@@ -286,7 +291,7 @@ function yamlComments(text) {
   for (let n = 0; n < lines.length; n++) {
     const line = lines[n];
     const { value, comment } = splitYamlLine(line, state);
-    if (comment !== null) out.push({ line: n + 1, text: comment });
+    if (comment !== null) out.push({ line: n + 1, endLine: n + 1, text: comment });
     const block = /(^|[\s:-])([|>])[-+0-9]*\s*$/.exec(value);
     if (!block || state.quote) continue;
     // Block scalar: the following lines are indented deeper than this line. Blank lines belong to the block too.
@@ -303,7 +308,10 @@ function yamlComments(text) {
 
 // --- Common -----------------------------------------------------------------------------------
 
-/** Returns all comments in the file: `{ line, text }`. Line numbers start at 1. */
+/**
+ * Returns all comments in the file: `{ line, endLine, text }`. Line numbers start at 1.
+ * `endLine` is the last line of the comment. It differs from `line` only for block comments.
+ */
 export function extractComments(text, file) {
   const ext = extname(file);
   if (ext === '.css') return cssComments(text);
