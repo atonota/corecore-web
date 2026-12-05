@@ -17,7 +17,7 @@ import {
 const ROOT = join(import.meta.dirname, '..', '..', '..');
 const GATE = join(ROOT, 'scripts', 'ui-text-gate.mjs');
 
-/** Three demo files moved to the catalogue, lowering the allow-list limit from 27 to 24. */
+/** Test, izin listesi bu üst sınırı aşarsa başarısız olur. */
 const ALLOW_LIST_MAX = 24;
 
 /**
@@ -268,7 +268,7 @@ describe('gömülü metin kapısı', () => {
     const dir = project(
       {
         [file]:
-          // Kapı bu örnekte yalnız paragrafın içindeki JSX metnini bildirir.
+          // Kapı body alanını taramaz. Kapsam dışı kaydına rağmen paragraf metnini bildirir.
           "export const ITEMS = [{ body: 'Rapor' }];\nexport const panel = <p>Yeni metin</p>;",
       },
       [],
