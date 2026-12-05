@@ -15,6 +15,7 @@ import { capitalizeCode, foldCode } from './locale/code';
 
 import { readBootLocale, type MeasurementSystem } from './locale/market';
 import { openLanguageCodes } from './locale/language';
+import { readBootBranding, type TenantBranding } from './tenant-branding';
 
 // This file is in the initial-load chunk. The collection source and definition builder must not be in the initial load.
 // The chain is fetched via `import()` only when the list route makes its first request (orchestrator addendum: initial load).
@@ -351,6 +352,8 @@ export interface UserLocale {
   region?: string;
   /** Measurement system from the `locale` field. Absent on old servers. */
   measurement_system?: MeasurementSystem;
+  /** Tenant branding from the `branding` field (G-63, G-67). */
+  branding: TenantBranding;
 }
 
 /**
@@ -368,6 +371,7 @@ export async function loadUserLocale(
       // The `locale` field is new (AJA-1766). The generated types do not carry it yet; it is read with checks.
       // Each new value wins over its old field. A missing value falls back to the old field.
       const locale = readBootLocale((bootstrap as { locale?: unknown }).locale);
+      const branding = readBootBranding((bootstrap as { branding?: unknown }).branding);
       return {
         language: locale.language_tag ?? bootstrap.user.language,
         profileLanguageCode: bootstrap.user.language,
@@ -376,6 +380,7 @@ export async function loadUserLocale(
         currency: locale.transaction_currency ?? bootstrap.formatting.currency,
         ...(locale.region ? { region: locale.region } : {}),
         ...(locale.measurement_system ? { measurement_system: locale.measurement_system } : {}),
+        branding,
       };
     }
   } catch {

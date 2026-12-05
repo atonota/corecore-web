@@ -42,6 +42,8 @@ export interface SidebarProps {
   grouped?: boolean;
   commandMode?: CommandMode;
   onCommandModeChange?: (mode: CommandMode) => void;
+  /** Same-origin tenant logo path from bootstrap branding (G-67). */
+  logoUrl?: string | null | undefined;
 }
 
 interface OpenState {
@@ -64,6 +66,7 @@ export function Sidebar({
   grouped = false,
   commandMode,
   onCommandModeChange,
+  logoUrl,
 }: SidebarProps) {
   // Rail, the right-hand panel and the gliding background come from the wide-screen chunk.
   // Until it arrives the sidebar is drawn solid (AJA-3667).
@@ -333,7 +336,7 @@ export function Sidebar({
       data-wide={kit ? 'ready' : undefined}
     >
       <div className="shell-sb-top">
-        <WorkspaceSwitcher rail={rail} data={workspaces} />
+        <WorkspaceSwitcher rail={rail} data={workspaces} logoUrl={logoUrl} />
         {kit && (
           <kit.RailToggle rail={rail} onToggle={() => onVariantChange(rail ? 'solid' : 'rail')} />
         )}

@@ -9,6 +9,7 @@ import { appPathname } from './base-path';
 import { AppProviders } from './AppProviders';
 import { useLanguage, useSetFormatting, useSetLanguage, type SaveLanguage } from './locale';
 import { usableModuleEnvironment, type ModuleEnvironmentKey } from './module-environment';
+import { DEFAULT_TENANT_BRANDING, useSetTenantBranding } from './tenant-branding';
 import type { ThemeModeChoice } from './theme-mode';
 import {
   createShellViewData,
@@ -65,11 +66,13 @@ function UserLanguage({
 }) {
   const setLanguage = useSetLanguage();
   const setFormatting = useSetFormatting();
+  const setBranding = useSetTenantBranding();
   const [siteLanguages, setSiteLanguages] = useState<{
     session: PlatformSession;
     user: string;
     codes: readonly string[];
     profileCode: string;
+    logoUrl: string | null;
   }>();
   const activeLanguages =
     siteLanguages?.session === session && siteLanguages.user === user ? siteLanguages : undefined;
@@ -90,11 +93,13 @@ function UserLanguage({
     void loadUserLocale(session.api, user, ctrl.signal).then((locale) => {
       if (ctrl.signal.aborted || locale === undefined) return;
       setLanguage(locale.language);
+      setBranding(locale.branding);
       setSiteLanguages({
         session,
         user,
         codes: locale.languageCodes,
         profileCode: locale.profileLanguageCode,
+        logoUrl: locale.branding.logoUrl,
       });
       setFormatting({
         time_zone: locale.time_zone,
@@ -103,8 +108,11 @@ function UserLanguage({
         measurement_system: locale.measurement_system,
       });
     });
-    return () => ctrl.abort();
-  }, [session, user, setLanguage, setFormatting]);
+    return () => {
+      ctrl.abort();
+      setBranding(DEFAULT_TENANT_BRANDING);
+    };
+  }, [session, user, setLanguage, setFormatting, setBranding]);
   return (
     children ?? (
       <SignedIn
@@ -114,6 +122,7 @@ function UserLanguage({
         saveLanguage={saveLanguage}
         languageCodes={activeLanguages?.codes}
         profileLanguageCode={activeLanguages?.profileCode}
+        logoUrl={activeLanguages?.logoUrl}
       />
     )
   );
@@ -127,6 +136,7 @@ function SignedIn({
   saveLanguage,
   languageCodes,
   profileLanguageCode,
+  logoUrl,
 }: {
   session: PlatformSession;
   user: string;
@@ -134,6 +144,7 @@ function SignedIn({
   saveLanguage: SaveLanguage;
   languageCodes: readonly string[] | undefined;
   profileLanguageCode: string | undefined;
+  logoUrl: string | null | undefined;
 }) {
   const locale = useLanguage();
   const [fullName, setFullName] = useState<string | undefined>(undefined);
@@ -189,8 +200,19 @@ function SignedIn({
       saveLanguage,
       ...(languageCodes ? { languageCodes } : {}),
       ...(profileLanguageCode !== undefined ? { profileLanguageCode } : {}),
+      ...(logoUrl ? { logoUrl } : {}),
     }),
-    [base, modules, user, fullName, session, saveLanguage, languageCodes, profileLanguageCode],
+    [
+      base,
+      modules,
+      user,
+      fullName,
+      session,
+      saveLanguage,
+      languageCodes,
+      profileLanguageCode,
+      logoUrl,
+    ],
   );
   return <AppContent viewData={viewData} />;
 }

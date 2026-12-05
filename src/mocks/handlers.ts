@@ -169,8 +169,11 @@ export const mockState: {
   languageSaveRejected: boolean;
   /** Unread `Notification Log` count of the sample user (G-93). */
   unreadNotifications: number;
+  /** Tenant branding fields returned by `get_bootstrap` (G-63, G-67). */
+  branding: { logo_url: string | null; primary_color: string | null };
 } = {
   unreadNotifications: 0,
+  branding: { logo_url: null, primary_color: null },
   userLanguage: storedUserLanguage(),
   languageSaveRejected: false,
   roles: [...sampleBootstrap.user.roles],
@@ -305,6 +308,7 @@ export function resetMockState(): void {
   mockState.userLanguage = sampleBootstrap.user.language;
   mockState.languageSaveRejected = false;
   mockState.unreadNotifications = 0;
+  mockState.branding = { logo_url: null, primary_color: null };
   resetAdminMockState();
   resetUserAdminState();
   resetSettingsState();
@@ -951,9 +955,24 @@ export const handlers = [
       message({
         ...sampleBootstrap,
         user: { ...sampleBootstrap.user, roles: mockState.roles, language: mockState.userLanguage },
+        branding: { ...mockState.branding },
       })
     );
   }),
+
+  // Sample wide tenant logo served from `/files/` for G-67 browser tests.
+  http.get(
+    '*/files/kiraci-logo.svg',
+    () =>
+      new HttpResponse(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="48" viewBox="0 0 240 48">' +
+          '<rect width="240" height="48" rx="8" fill="#0a7d5a"/>' +
+          '<circle cx="28" cy="24" r="12" fill="#ffffff"/>' +
+          '<rect x="52" y="16" width="160" height="16" rx="4" fill="#ffffff"/>' +
+          '</svg>',
+        { headers: { 'Content-Type': 'image/svg+xml; charset=utf-8' } },
+      ),
+  ),
 
   // Profile language save (AJA-1772). Only the signed-in user's `language` field is written.
   // The request is a target state: if the same value arrives twice, the profile stays the same.

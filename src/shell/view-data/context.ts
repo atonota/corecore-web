@@ -219,6 +219,8 @@ export interface ShellViewData {
   search?: ShellSearchData;
   /** Unread notifications (G-93). If absent, the counter is hidden. */
   notifications?: ShellNotificationData;
+  /** Same-origin tenant logo path (`/files/...`) from bootstrap branding (G-67). */
+  logoUrl?: string | null | undefined;
 }
 
 /** AI Studio transport and the source name shown on screen (AX-7). */

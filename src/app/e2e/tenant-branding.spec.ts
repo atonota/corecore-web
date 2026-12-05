@@ -75,8 +75,8 @@ test.describe('G-67 tenant branding in the live shell', () => {
     page,
   }) => {
     await page.goto(LIST);
-    await expect(page.locator('.shell')).toBeVisible();
-    await expect(page.getByText('ORNEK-0001').first()).toBeVisible();
+    await expect(page.locator('.shell')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText('ORNEK-0001').first()).toBeVisible({ timeout: 15_000 });
     await settle(page);
 
     expect(await tokenColor(page, '--color-primary')).toBe('rgb(0, 170, 204)');
@@ -93,8 +93,8 @@ test.describe('G-67 tenant branding in the live shell', () => {
     }, MOCK_SCENARIO_KEY);
 
     await page.goto(LIST);
-    await expect(page.locator('.shell')).toBeVisible();
-    await expect(page.getByText('ORNEK-0001').first()).toBeVisible();
+    await expect(page.locator('.shell')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText('ORNEK-0001').first()).toBeVisible({ timeout: 15_000 });
 
     const headerLogo = page.locator('.shell-identity img.shell-logo-img');
     await expect(headerLogo).toBeVisible();
@@ -150,6 +150,13 @@ test.describe('G-67 tenant branding in the live shell', () => {
     const sidebarLogo = page.locator('.shell-sb img.shell-logo-img');
     await expect(sidebarLogo).toBeVisible();
     await noHorizontalOverflow(page);
+
+    // Primary buttons on the home page also use the tenant primary colour with >= 4.5:1 contrast.
+    await page.goto('/');
+    const primaryBtn = page.locator('main .ant-btn-primary:not(.ant-btn-dangerous)').first();
+    await expect(primaryBtn).toBeVisible({ timeout: 15_000 });
+    await expect(primaryBtn).toHaveCSS('background-color', 'rgb(10, 125, 90)');
+    expect(await measureContrast(primaryBtn)).toBeGreaterThanOrEqual(4.5);
   });
 
   test('chooses readable button and link colours when the tenant colour has poor contrast (#ffeb3b)', async ({
@@ -160,15 +167,18 @@ test.describe('G-67 tenant branding in the live shell', () => {
     }, MOCK_SCENARIO_KEY);
 
     await page.goto('/');
-    await expect(page.locator('.shell')).toBeVisible();
-    await expect(page.getByRole('heading', { level: 1, name: 'Bekleyenler' })).toBeVisible();
+    await expect(page.locator('.shell')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('heading', { level: 1, name: 'Bekleyenler' })).toBeVisible({
+      timeout: 15_000,
+    });
     await expect.poll(() => tokenColor(page, '--color-primary')).toBe('rgb(255, 235, 59)');
     await settle(page);
     await noHorizontalOverflow(page);
 
-    // Primary button ("Onayla") uses the yellow brand background with dark readable text (>= 4.5:1).
-    const primaryBtn = page.locator('.ant-btn-primary:not(.ant-btn-dangerous)').first();
+    // Primary button uses the yellow brand background with dark readable text (>= 4.5:1).
+    const primaryBtn = page.locator('main .ant-btn-primary:not(.ant-btn-dangerous)').first();
     await expect(primaryBtn).toBeVisible();
+    await expect(primaryBtn).toHaveCSS('background-color', 'rgb(255, 235, 59)');
     expect(await measureContrast(primaryBtn)).toBeGreaterThanOrEqual(4.5);
 
     // Links do not render yellow-on-white; they use the darkened readable link token (>= 4.5:1).

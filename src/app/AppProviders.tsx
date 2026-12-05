@@ -1,5 +1,5 @@
 import { App as AntdApp, ConfigProvider, theme as antdThemeApi } from 'antd';
-import { useEffect, useMemo, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { buildAntdTheme } from '@/design/antd-theme';
 import { installCspNonce } from '@/design/csp-nonce';
@@ -9,6 +9,12 @@ import { startFocusMode } from '@/engines/focus-mode';
 import { startHitAreaEngine } from '@/engines/hit-area';
 
 import { LanguageProvider, useLocaleBundle, type SiteFormatting } from './locale';
+import {
+  DEFAULT_TENANT_BRANDING,
+  TenantBrandingContext,
+  useTenantBranding,
+  type TenantBranding,
+} from './tenant-branding';
 import { ThemeModeProvider } from './ThemeModeProvider';
 import { useThemeMode, type ThemeModeChoice } from './theme-mode';
 import { usePrefersReducedMotion } from './use-reduced-motion';
@@ -40,9 +46,15 @@ function ThemedProviders({ children }: { children: ReactNode }) {
   const csp = useCspConfig();
   const reducedMotion = usePrefersReducedMotion();
   const { antd: locale } = useLocaleBundle();
+  const branding = useTenantBranding();
+
+  useLayoutEffect(() => {
+    ensureDesignStyles(document, { primaryColor: branding.primaryColor });
+  }, [branding.primaryColor]);
+
   const theme = useMemo(
-    () => buildAntdTheme(resolved, { reducedMotion }),
-    [resolved, reducedMotion],
+    () => buildAntdTheme(resolved, { reducedMotion, primaryColor: branding.primaryColor }),
+    [resolved, reducedMotion, branding.primaryColor],
   );
 
   return (
@@ -66,6 +78,8 @@ export interface AppProvidersProps {
   initialLanguage?: string;
   /** Initial time zone and currency. Once the session opens, they come from the bootstrap data. Tests supply them here. */
   initialFormatting?: SiteFormatting;
+  /** Initial tenant branding. Once the session opens, branding comes from the bootstrap data (G-67). */
+  initialBranding?: TenantBranding | undefined;
   /** For turning the engines off in tests. Enabled by default. */
   engines?: boolean;
 }
@@ -79,10 +93,18 @@ export function AppProviders({
   initialThemeChoice,
   initialLanguage,
   initialFormatting,
+  initialBranding,
   engines = true,
 }: AppProvidersProps) {
+  const [branding, setBranding] = useState<TenantBranding>(
+    () => initialBranding ?? DEFAULT_TENANT_BRANDING,
+  );
+  const brandingContext = useMemo(() => ({ branding, setBranding }), [branding]);
+
   useEffect(() => {
-    ensureDesignStyles();
+    return () => {
+      ensureDesignStyles(document);
+    };
   }, []);
 
   useEffect(() => {
@@ -96,10 +118,12 @@ export function AppProviders({
   }, [engines]);
 
   return (
-    <LanguageProvider initialLanguage={initialLanguage} initialFormatting={initialFormatting}>
-      <ThemeModeProvider {...(initialThemeChoice ? { initialChoice: initialThemeChoice } : {})}>
-        <ThemedProviders>{children}</ThemedProviders>
-      </ThemeModeProvider>
-    </LanguageProvider>
+    <TenantBrandingContext.Provider value={brandingContext}>
+      <LanguageProvider initialLanguage={initialLanguage} initialFormatting={initialFormatting}>
+        <ThemeModeProvider {...(initialThemeChoice ? { initialChoice: initialThemeChoice } : {})}>
+          <ThemedProviders>{children}</ThemedProviders>
+        </ThemeModeProvider>
+      </LanguageProvider>
+    </TenantBrandingContext.Provider>
   );
 }
