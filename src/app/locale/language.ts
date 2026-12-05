@@ -30,7 +30,7 @@ export function resolveLanguage(raw: string | null | undefined): AppLanguage {
  * Languages offered in the language button (AJA-1772).
  * Each language's name is written in that language.
  * `tag` is the full locale tag used for formats.
- * `language` is the text catalogue language. It is written to `<html lang>` (IC-14).
+ * `language` is the text catalogue language; its default tag (`defaultLocaleOf`) is written to `<html lang>` (IC-14).
  * There is no German catalogue yet.
  * Until the translation work adds one, choosing German makes dates, numbers
  * and Ant Design text German.
