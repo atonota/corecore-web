@@ -29,7 +29,7 @@ export interface NavLeaf {
   to: string;
   icon: Icon;
   badge?: number;
-  /** Screen reader text of the badge. Example: "2 bekleyen iş". Without it, the number is read alone. */
+  /** Screen reader text of the badge. Example: "2 pending tasks". Without it, the number is read alone. */
   badgeLabel?: string;
   /** The link starts a task, for example a new request. It is never marked as the current page. */
   action?: boolean;

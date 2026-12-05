@@ -1,20 +1,20 @@
 /**
- * G-139 tur motorunun kuralları. Bu dosya saf işlevler içerir; React kullanmaz.
+ * Rules of the G-139 tour engine. This file holds pure functions; it does not use React.
  *
- * - Tur içeriği arayüzdedir (`TourDefinition`). Sunucu yalnız ilerlemeyi tutar.
- * - İlerleme kullanıcı + tur + sürüm anahtarıyla saklanır. Kullanıcıyı sunucu oturumdan bilir.
- * - Tur sürümü değişince yalnız görülmemiş adımlar gösterilir.
- * - Adım hedefi `data-tour-id` ya da belge türü + alan adıyla bulunur. Hedef yoksa adım atlanır.
- * Sözleşme: atonota/corecore `contracts/platform_core-tour.openapi.yaml`.
+ * - Tour content lives in the UI (`TourDefinition`). The server keeps only the progress.
+ * - Progress is stored by a user + tour + version key. The server knows the user from the session.
+ * - When the tour version changes, only unseen steps are shown.
+ * - A step target is found by `data-tour-id` or by doctype + field name. A step without a target is skipped.
+ * Contract: atonota/corecore `contracts/platform_core-tour.openapi.yaml`.
  */
 
 export type TourStatus = 'active' | 'snoozed' | 'skipped' | 'completed';
 
-/** Adımın hedefi. Ya `tourId` ya da `doctype` ile `fieldname` verilir. Hedefsiz adım ortada açılır. */
+/** Target of a step. Either `tourId`, or `doctype` with `fieldname`, is given. A step without a target opens centred. */
 export type TourTarget = { tourId: string } | { doctype: string; fieldname: string };
 
 export interface TourStep {
-  /** Değişmeyen adım kimliği. Küçük harf, rakam, nokta, tire ve alt çizgi. */
+  /** Stable step ID. Lower-case letters, digits, dot, hyphen and underscore. */
   id: string;
   title: string;
   body: string;
@@ -22,16 +22,16 @@ export interface TourStep {
 }
 
 export interface TourDefinition {
-  /** Değişmeyen tur kimliği. Örnek: `leave-application`. */
+  /** Stable tour ID. Example: `leave-application`. */
   id: string;
-  /** İçerik sürümü. Yeni adım eklenince artırılır. */
+  /** Content version. Incremented when a new step is added. */
   version: number;
-  /** Panelde görünen tur adı. */
+  /** Tour name shown in the panel. */
   label: string;
   steps: readonly TourStep[];
 }
 
-/** Sunucudaki ilerleme. Alan adları sözleşmedeki adlardır. */
+/** Progress on the server. Field names are the names in the contract. */
 export interface TourProgress {
   tour_id: string;
   version: number;
@@ -60,7 +60,7 @@ export const MAX_TOUR_VERSION = 100_000;
 
 const closed: TourPlan = { open: false, steps: [], index: 0 };
 
-/** Ziyaret başında turun açılıp açılmayacağını ve hangi adımların gösterileceğini söyler. */
+/** Says at the start of a visit whether the tour opens and which steps are shown. */
 export function planTour(
   definition: TourDefinition,
   progress: TourProgress | null,
@@ -70,12 +70,12 @@ export function planTour(
   if (!progress || options.restart) return { open: all.length > 0, steps: all, index: 0 };
   const seen = new Set(progress.seen_steps);
   if (progress.version < definition.version) {
-    // Yeni sürüm: yalnız yeni adımlar. Önceki durum ne olursa olsun.
+    // New version: only the new steps, whatever the previous state was.
     const fresh = all.filter((step) => !seen.has(step.id));
     return fresh.length > 0 ? { open: true, steps: fresh, index: 0 } : closed;
   }
   if (progress.status === 'completed' || progress.status === 'skipped') return closed;
-  // Devam: görülmemiş adımlar ve kalınan adım. Kalınan adımdan açılır.
+  // Resume: unseen steps and the step where the user stopped. It opens at that step.
   const pending = all.filter((step) => !seen.has(step.id) || step.id === progress.current_step);
   if (pending.length === 0) return closed;
   const index = Math.max(
@@ -89,7 +89,7 @@ function unique(steps: readonly string[]): string[] {
   return [...new Set(steps)].slice(0, MAX_SEEN_STEPS);
 }
 
-/** Bir olaydan sonraki ilerlemeyi hesaplar. Sürüm her zaman tanımın sürümüdür. */
+/** Computes the progress after an event. The version is always the definition's version. */
 export function progressAfter(
   definition: TourDefinition,
   progress: TourProgress | null,
@@ -112,7 +112,7 @@ export function progressAfter(
     case 'snooze':
       return { ...base, status: 'snoozed' };
     case 'skip':
-      // Atlanan sürümün adımları görülmüş sayılır. Sonraki sürümde yalnız yeni adımlar çıkar.
+      // The steps of a skipped version count as seen. The next version shows only new steps.
       return {
         ...base,
         status: 'skipped',
@@ -125,12 +125,12 @@ export function progressAfter(
   }
 }
 
-/** CSS öznitelik değerini tırnak içinde güvenle yazar. */
+/** Writes a CSS attribute value safely inside quotes. */
 function attr(value: string): string {
   return `"${value.replace(/["\\]/g, '\\$&')}"`;
 }
 
-/** Adımın hedef öğesini bulur. Bulamazsa `null` döner. */
+/** Finds the target element of a step. Returns `null` if not found. */
 export function resolveTarget(target: TourTarget, root: ParentNode = document): HTMLElement | null {
   if ('tourId' in target) {
     return root.querySelector<HTMLElement>(`[data-tour-id=${attr(target.tourId)}]`);
@@ -140,7 +140,7 @@ export function resolveTarget(target: TourTarget, root: ParentNode = document): 
   );
 }
 
-/** Sayfada gösterilebilen adımlar: hedefsiz adımlar ve hedefi bulunan adımlar. */
+/** Steps that can be shown on the page: steps without a target and steps whose target is found. */
 export function visibleSteps(steps: readonly TourStep[], root: ParentNode = document): TourStep[] {
   return steps.filter((step) => !step.target || resolveTarget(step.target, root) !== null);
 }
@@ -151,7 +151,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const isIdentifier = (value: unknown): value is string =>
   typeof value === 'string' && TOUR_ID_PATTERN.test(value);
 
-/** Sunucudan ya da tarayıcı deposundan gelen değeri sözleşmeye göre denetler. */
+/** Checks a value from the server or browser storage against the contract. */
 export function isTourProgress(value: unknown): value is TourProgress {
   return (
     isRecord(value) &&
@@ -168,7 +168,7 @@ export function isTourProgress(value: unknown): value is TourProgress {
   );
 }
 
-/** Sunucunun birleştirme kuralı. Bellek ve tarayıcı depoları da aynı kuralı uygular. */
+/** The server's merge rule. The memory and browser stores apply the same rule. */
 export function mergeProgress(
   stored: TourProgress | null,
   incoming: TourProgress,

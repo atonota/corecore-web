@@ -129,7 +129,7 @@ export function SidebarFooter({ rail, credit = null }: SidebarFooterProps) {
           </span>
         )}
       </div>
-      {/* Dar şeritte listeye yer yoktur. Geniş kenar çubuğu ve telefon çekmecesi listeyi gösterir. */}
+      {/* The narrow rail has no room for the list. The wide sidebar and the phone drawer show the list. */}
       {viewData?.saveLanguage ? (
         <SidebarLanguage
           rail={rail}

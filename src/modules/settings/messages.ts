@@ -1,4 +1,4 @@
-/** Ayar sayfalarının ekran metinleri (G-97). */
+/** On-screen texts of the settings pages (G-97). */
 export const settingsMessages = {
   tr: {
     general: 'Genel ayarlar',

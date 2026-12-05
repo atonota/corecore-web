@@ -7,7 +7,7 @@ export interface HelpLink {
   href: string;
 }
 
-// Denetim kod noktasıyla yapılır. Böylece kontrol karakteri düzenli ifadeye girmez.
+// The check uses code points. So control characters do not enter the regular expression.
 const hasControl = (value: string) =>
   [...value].some((ch) => {
     const code = ch.charCodeAt(0);
@@ -15,10 +15,10 @@ const hasControl = (value: string) =>
   });
 
 /**
- * Yardım bağlantısını denetler. Sunucu da aynı kuralı uygular (G-138). Bu denetim ikinci kattır.
- * Yalnız `https` adresi ya da site içi yol kabul edilir.
- * Boş değer, başka şema, `//` ile başlayan yol, ters eğik çizgi ve kimlik bilgisi atılır.
- * Örnek: `/tours/invoice` kabul edilir. `javascript:alert(1)` atılır.
+ * Checks a help link. The server applies the same rule too (G-138). This check is a second layer.
+ * Only an `https` address or an in-site path is accepted.
+ * Empty values, other schemes, paths starting with `//`, backslashes and credentials are dropped.
+ * Example: `/tours/invoice` is accepted. `javascript:alert(1)` is dropped.
  */
 export function safeHelpHref(value: string | null | undefined): string | null {
   if (typeof value !== 'string') return null;
@@ -35,7 +35,7 @@ export function safeHelpHref(value: string | null | undefined): string | null {
   return href;
 }
 
-/** Verilen ve güvenli bağlantıları Tur, Belge, Destek talebi sırasıyla döner. */
+/** Returns the given safe links in the order Tour, Documentation, Support request. */
 export function helpLinks(
   answer: Pick<ShellHelpAnswer, 'tour_url' | 'doc_url' | 'support_url'>,
 ): HelpLink[] {

@@ -3,8 +3,8 @@ import { ESLint } from 'eslint';
 import { describe, expect, it } from 'vitest';
 
 /**
- * GV-2 kapısı. HTML basan kod yalnız `src/components/safe-html/` klasöründe durur.
- * Kural `eslint.config.js` içindedir. `npm run lint` bu kuralı CI'da koşar.
+ * GV-2 gate. Code that renders HTML lives only in the `src/components/safe-html/` folder.
+ * The rule is in `eslint.config.js`. `npm run lint` runs this rule in CI.
  */
 const eslint = new ESLint();
 

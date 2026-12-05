@@ -1,4 +1,4 @@
-// G-139 tur paneli: ilk ziyaret, devam, sürüm yükseltmesi, girdi koruması ve erişilebilirlik.
+// G-139 tour panel: first visit, resume, version upgrade, input protection and accessibility.
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -59,7 +59,7 @@ describe('TourPanel', () => {
     expect(dialog).toHaveAttribute('aria-modal', 'false');
     expect(within(dialog).getByRole('heading', { name: 'Hoş geldiniz' })).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Adım 1 / 3: Hoş geldiniz');
-    // Sayfa kilitlenmez: form erişilebilir ağaçta kalır.
+    // The page does not lock: the form stays in the accessibility tree.
     expect(screen.getByRole('form', { name: 'İzin formu' })).not.toHaveAttribute('aria-hidden');
     expect(screen.getByRole('form', { name: 'İzin formu' }).closest('[inert]')).toBeNull();
   });
@@ -109,7 +109,7 @@ describe('TourPanel', () => {
       status: 'snoozed',
       current_step: 'reason',
     });
-    // Odak sayfada kalır: yeniden başlatma düğmesine döner.
+    // Focus stays on the page: it returns to the restart button.
     expect(screen.getByRole('button', { name: 'Turu yeniden başlat' })).toHaveFocus();
   });
 
@@ -173,7 +173,7 @@ describe('TourPanel', () => {
     const dialog = await panel();
     const input = screen.getByRole('textbox', { name: 'Gerekçe' });
     await user.type(input, 'Aile ziyareti');
-    // Tur odağı alandan çalmaz. Yazı sürer.
+    // The tour does not steal focus from the field. Typing continues.
     expect(input).toHaveFocus();
     await user.click(within(dialog).getByRole('button', { name: 'İleri' }));
     await user.click(input);
