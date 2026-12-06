@@ -110,7 +110,7 @@ describe('Veri aktarımı sayfası', () => {
     fireEvent.click(within(section).getByRole('button', { name: 'Dosyayı yükle' }));
     expect(await within(section).findByText('Dosyada 2 satır var.')).toBeTruthy();
     expect(client.prepareImport).toHaveBeenCalledWith('Employee', file, expect.anything());
-    // İkinci sütun "Aktarma" seçili gelir. Kullanıcı onu alana eşler.
+    // The second column comes with "Aktarma" (Do not import) selected. The user maps it to a field.
     await choose('“Extra” sütununun alanı', 'Full name');
     fireEvent.click(within(section).getByRole('button', { name: 'Aktarımı başlat' }));
     await waitFor(() =>

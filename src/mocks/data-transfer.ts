@@ -1,7 +1,8 @@
-// G-97 parça 3: "Veri aktarımı" sayfasının sahte uçları (AJA-2493).
-// Biçimler Frappe'nin `Data Import` ve `File` belgelerini izler.
-// Kişisel veri talebi `platform_core.api.privacy.request_personal_data` ucundan geçer.
-// Önizleme yüklenen CSV dosyasının ilk satırını okur. Başlığı boş satır hata raporuna düşer.
+// G-97 part 3: mock endpoints for the data transfer page (AJA-2493).
+// The shapes follow Frappe's `Data Import` and `File` doctypes.
+// Personal data requests go through the `platform_core.api.privacy.request_personal_data` endpoint.
+// The preview reads the first row of the uploaded CSV file.
+// A row with an empty header goes to the error report.
 import { http, HttpResponse, type JsonBodyType } from 'msw';
 import { SAMPLE_COLLECTION_DOCTYPE, sampleDocTypeMeta } from './fixtures';
 
@@ -51,7 +52,7 @@ async function body(request: Request): Promise<Record<string, unknown>> {
 
 export function dataTransferHandlers(guard: Guard, message: Message, apiError: ApiError) {
   return [
-    // Kayıt türü listesi. Örnek kullanıcı yalnız örnek kayıt türünü aktarabilir.
+    // Doctype list. The sample user can transfer only the sample doctype.
     http.get('*/api/v2/document/DocType', ({ request }) => {
       const denied = guard(request, { write: false });
       if (denied) return denied;
@@ -139,7 +140,7 @@ export function dataTransferHandlers(guard: Guard, message: Message, apiError: A
       if (denied) return denied;
       const record = imports.get(String((await body(request)).data_import));
       if (!record) return apiError(404, 'DoesNotExistError');
-      // Dosyada başlık 1. satırdır. İlk kayıt 2. satırdadır.
+      // In the file the header is row 1. The first record is on row 2.
       return message(
         csvRows(record.file).rows.map((row, index) =>
           row[0]

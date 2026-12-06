@@ -25,7 +25,7 @@ const config: ApiConfig = {
 
 const api = () => createApiClient({ config, csrf: createCsrfStore(SAMPLE_CSRF_TOKEN) });
 
-/** Sözleşmedeki (platform_core-help 0.2.0) bileşen yardımı örneği. */
+/** Component help example from the contract (platform_core-help 0.2.0). */
 const component = {
   component_id: 'record-form',
   source: 'tenant',

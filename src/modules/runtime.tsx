@@ -103,37 +103,37 @@ export interface ModuleClient {
    */
   userAdmin?: () => Promise<UserAdminClient>;
   /**
-   * Veri aktarımı istemcisini yükler (G-97 parça 3): içe aktarım, dışa aktarım ve KVKK talebi.
-   * İstemci kodu ilk yüke girmez; yalnız "Veri aktarımı" sayfası çağırınca iner.
+   * Loads the data transfer client (G-97 part 3): import, export and KVKK request.
+   * The client code is not in the first load; it downloads only when the data transfer page calls it.
    */
   dataTransfer?: () => Promise<DataTransferClient>;
   /**
-   * Fatura ve koşul kabul istemcisini yükler (AJA-1785). İstemci kodu ilk yüke girmez;
-   * yalnız "Fatura bilgileri" sayfası çağırınca iner.
+   * Loads the billing and terms acceptance client (AJA-1785). The client code is not in the first load;
+   * it downloads only when the billing details page calls it.
    */
   billing?: () => Promise<BillingClient>;
 }
 /**
- * Veri aktarımı uçları (G-97 parça 3). Yetkiyi her istekte sunucu denetler.
- * İçe aktarım Frappe'nin `Data Import` belgesiyle yapılır.
+ * Data transfer endpoints (G-97 part 3). The server checks permission on every request.
+ * Import is done with Frappe's `Data Import` document.
  */
 export interface DataTransferClient {
-  /** İçe ya da dışa aktarılabilecek kayıt türleri. Liste yetkisi yoksa sunucu 403 döner. */
+  /** Record types that can be imported or exported. Without list permission the server returns 403. */
   listDoctypes: (purpose: 'import' | 'export', options: RequestOptions) => Promise<string[]>;
-  /** Sunucunun kullanıcıya göre süzdüğü tanım. Yalnız okunabilir alanlar gelir. */
+  /** The definition the server filters per user. Only readable fields come. */
   getMeta: (doctype: string, options: RequestOptions) => Promise<DocTypeMeta>;
   listRows: (
     doctype: string,
     fields: string[],
     options: RequestOptions,
   ) => Promise<{ rows: Record<string, unknown>[]; truncated: boolean }>;
-  /** Aktarım kaydını açar, dosyayı ekler ve Frappe önizlemesini döner. */
+  /** Opens the import record, attaches the file and returns the Frappe preview. */
   prepareImport: (
     doctype: string,
     file: File,
     options: RequestOptions,
   ) => Promise<{ name: string; preview: ImportPreview }>;
-  /** Eşlemeyi kaydeder ve aktarımı başlatır. Sütun sırası anahtardır; `null` "aktarma" demektir. */
+  /** Saves the mapping and starts the import. The column order is the key; `null` means "do not import". */
   startImport: (
     name: string,
     map: Record<number, string | null>,
@@ -143,7 +143,10 @@ export interface DataTransferClient {
     name: string,
     options: RequestOptions,
   ) => Promise<{ status: ImportStatus; failures: ImportFailure[] }>;
-  /** Oturumdaki kullanıcı için KVKK kişisel veri indirme talebi açar. Kişiyi sunucu oturumdan alır. */
+  /**
+   * Opens a KVKK personal data download request for the signed-in user.
+   * The server reads the user from the session.
+   */
   requestPersonalData: (options: RequestOptions) => Promise<{ name: string }>;
 }
 /**

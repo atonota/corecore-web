@@ -1,5 +1,6 @@
 import { Alert, Button } from 'antd';
 import { useCallback, useState } from 'react';
+import { appendUnique } from '../../api/request-order';
 import { useModule } from '../context';
 import { useRead } from '../data';
 import { useCopy } from '../messages';
@@ -16,17 +17,18 @@ function PermissionLogList({ admin }: { admin: AdminClient }) {
   // Pages are read in order. "Older records" adds one more page.
   const load = useCallback(
     async (signal: AbortSignal) => {
-      const logs: PermissionLogEntry[] = [];
+      const read: PermissionLogEntry[] = [];
       let hasMore = false;
       for (let page = 0; page < pages; page += 1) {
         const result = parsePermissionLogs(
           await admin.listPermissionLogs({ start: page * PAGE, page_length: PAGE }, { signal }),
         );
-        logs.push(...result.logs);
+        read.push(...result.logs);
         hasMore = result.hasMore;
         if (!hasMore) break;
       }
-      return { logs, hasMore };
+      // A new entry can shift the next page by one record. Each record still shows once.
+      return { logs: appendUnique([], read), hasMore };
     },
     [admin, pages],
   );

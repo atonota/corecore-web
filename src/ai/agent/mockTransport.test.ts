@@ -11,8 +11,8 @@ const request: AgentRequest = {
 };
 
 /**
- * Okur akışı bırakınca akış kapanır. Bekleyen zamanlayıcı kapanmış akışa dokunmamalıdır.
- * Dokunursa zamanlayıcı hata fırlatır. Vitest bu hatayı "Unhandled error" diye yazar (AJA-2972).
+ * The stream closes when the reader releases it. A pending timer must not touch the closed stream.
+ * If it does, the timer throws. Vitest reports this error as "Unhandled error" (AJA-2972).
  */
 describe('createMockTransport, okur akışı bırakınca', () => {
   afterEach(() => {

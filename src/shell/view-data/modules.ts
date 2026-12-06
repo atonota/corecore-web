@@ -29,7 +29,7 @@ export function createShellModuleEnvironment({
   return env;
 }
 
-/** Dil değişirken modül ve ana sayfa bağlantılarını korur. */
+/** Keeps the module and home page links while the language changes. */
 export function withModuleLocale(
   env: ModuleEnvironment,
   locale: NonNullable<ModuleEnvironment['locale']>,
