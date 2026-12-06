@@ -1,9 +1,9 @@
-// G-97 parça 2 (AJA-2492, AJA-2534) sahte uçları: "Özelleştirme" sayfası.
-// `Custom Field` Frappe'nin kayıt yolundan yazılır.
-// Alan adı, gizlilik ve kenar menüsü sunucu uçlarından geçer: `platform_core.api.customization.*`.
-// Uçların sözleşmesi arka uç deposundadır: `contracts/platform_core-customization.openapi.yaml`.
-// `Property Setter` ve `Workspace` kayıt yoluna yazma 403 alır. Gerçek sunucu da böyle yapar.
-// Tür tanımları `platform_core.api.meta.get_doctype` biçimindedir. Veri her sayfa yüklemesinde baştan kurulur.
+// G-97 part 2 (AJA-2492, AJA-2534) mock endpoints for the customisation page.
+// `Custom Field` is written via Frappe's standard record endpoint.
+// Field labels, visibility and the side menu go through server endpoints: `platform_core.api.customization.*`.
+// The contract lives in the backend repository: `contracts/platform_core-customization.openapi.yaml`.
+// Generic record writes to `Property Setter` and `Workspace` return HTTP 403, matching the real server.
+// DocType schemas follow the `platform_core.api.meta.get_doctype` shape; state resets on each page load.
 import { delay, http, HttpResponse, type JsonBodyType } from 'msw';
 
 import type { components as ShellComponents } from '@/api/generated/platform_core-shell';
@@ -16,7 +16,7 @@ interface Helpers {
   message: (body: JsonBodyType) => Response;
   apiError: (status: number, excType: string) => Response;
   listRows: <T extends Record<string, unknown>>(rows: T[], url: URL) => Response | undefined;
-  /** Tanım ucunun 200 verdiği türler. Rol senaryoları değiştirir. */
+  /** DocType names for which the metadata endpoint returns HTTP 200; modified by role scenarios. */
   readable: () => ReadonlySet<string>;
 }
 
@@ -70,7 +70,7 @@ const METAS: Record<string, Meta> = {
   ]),
 };
 
-/** Frappe'nin sistem sütunları. Sunucu bu alanlara gelen isteği reddeder. */
+/** Frappe's built-in system columns; the server rejects property changes targeting them. */
 const FRAPPE_COLUMNS = new Set([
   'name',
   'owner',
@@ -106,11 +106,11 @@ interface WorkspaceRow {
   locked: 0 | 1;
 }
 
-/** Uygulamanın değerleri. Sıfırlama bu değerlere döner. */
+/** Default application workspace values restored on reset. */
 const APPLICATION_WORKSPACES: readonly WorkspaceRow[] = [
   { name: 'Ana Sayfa', title: 'Ana sayfa', module: 'Core', hidden: 0, sequence_id: 1, locked: 0 },
   { name: 'HR', title: 'İnsan kaynakları', module: 'HR', hidden: 0, sequence_id: 2, locked: 0 },
-  // Operatörün sitede kurduğu ortak sayfa. Bu sayfa standart değildir ve kilitlidir.
+  // Shared workspace created on the site by the operator; non-standard and locked.
   {
     name: 'Depo Raporlari',
     title: 'Depo raporları',
@@ -126,30 +126,30 @@ const initialWorkspaces = () =>
 
 const state = {
   customFields: new Map<string, Row>(),
-  /** Alan özelliği kayıtları. Anahtar: `alan-özellik`. */
+  /** Field property overrides keyed by `<fieldname>-<property>`. */
   properties: new Map<string, string>(),
   workspaces: initialWorkspaces(),
-  /** Geliştirici kipi açıkken menü yazmaları 403 alır. */
+  /** When developer mode is on, workspace layout writes return HTTP 403. */
   developerMode: false,
-  /** Yavaş kayıt senaryosunda ad ve menü yazmaları geç yanıt alır. */
+  /** Delays rename and workspace writes in the slow-save scenario. */
   slowWrites: false,
-  /** Alan yazmaları test "bırak" isteği gönderene kadar bekler. */
+  /** Holds field property writes until the test calls the release endpoint. */
   holdFieldWrites: false,
 };
 
-/** Bekleyen alan yazmalarını bırakan işlevler. */
+/** Callbacks that release held field writes. */
 let releaseFieldWrites: (() => void)[] = [];
 
-/** Yavaş kayıt senaryosunda listede görünen ikinci tür. */
+/** Second DocType shown in the list during the slow-save scenario. */
 export const SECOND_DOCTYPE = 'İkinci Kayıt';
 
-/** Yavaş kayıt senaryosunda geç gelen ve hata veren menü kaydı. */
+/** Workspace whose save resolves late and fails during the slow-save scenario. */
 const SLOW_FAILING_WORKSPACE = 'Ana Sayfa';
 
-/** Yavaş kayıt senaryosunun bekleme süresi (ms). */
+/** Artificial delay (ms) used by the slow-save scenario. */
 const SLOW_WRITE_MS = 3000;
 
-/** Senaryoların değiştirdiği durum (`./scenarios.ts`). */
+/** Mutable state hooks exposed to mock scenarios (`./scenarios.ts`). */
 export const customizationMockState = {
   setDeveloperMode(value: boolean) {
     state.developerMode = value;
@@ -172,7 +172,7 @@ export function resetCustomizationState() {
   releaseFieldWrites = [];
 }
 
-/** Seçili türün alanları: örnek alanlar ve kiracının eklediği alanlar. */
+/** Fields of the target DocType: sample fields followed by tenant-added custom fields. */
 function targetFields() {
   return [
     ...sampleDocTypeMeta.schema.fields,
@@ -182,7 +182,7 @@ function targetFields() {
   ];
 }
 
-/** Seçili türün tanımına özel alanları ve özellik değişikliklerini uygular. */
+/** Applies custom fields and property overrides to the target DocType schema. */
 function customizedTarget(): Meta {
   const fields = targetFields().map((item) => {
     const label = state.properties.get(`${item.fieldname}-label`);
@@ -196,7 +196,7 @@ function customizedTarget(): Meta {
   return { ...sampleDocTypeMeta, schema: { ...sampleDocTypeMeta.schema, fields } } as Meta;
 }
 
-/** Zorunlu standart alan ve Frappe sütunu sistem alanıdır. */
+/** Required standard fields and built-in Frappe columns count as system fields. */
 function isSystem(item: { fieldname: string; reqd?: boolean }) {
   if (FRAPPE_COLUMNS.has(item.fieldname)) return true;
   if (item.fieldname.startsWith(CUSTOM_PREFIX)) return false;
@@ -211,9 +211,9 @@ async function body(request: Request): Promise<Record<string, unknown> | null> {
 }
 
 /**
- * Yavaş kayıt senaryosunda tür listesine ikinci tür eklenir.
- * Bu uç veri aktarma uçlarından önce gelir. Öteki durumlarda yanıt vermez.
- * O zaman veri aktarma ucu yalnız örnek türü döndürür.
+ * Adds a second DocType to the list during the slow-save scenario.
+ * Registered before data-transfer handlers; passes through in all other scenarios
+ * so the data-transfer handler returns only the sample DocType.
  */
 export function customizationScenarioHandlers({
   guard,
@@ -235,7 +235,7 @@ export function customizationScenarioHandlers({
 }
 
 export function customizationHandlers({ guard, message, apiError, listRows, readable }: Helpers) {
-  /** Uçları yalnız yönetici çağırır. Sahte sunucu yöneticiyi `Custom Field` okuma izninden tanır. */
+  /** Only administrators may call these endpoints, identified in mock mode by `Custom Field` read access. */
   const manager = (request: Request, write: boolean) =>
     guard(request, { write }) ??
     (readable().has('Custom Field') ? undefined : apiError(403, 'PermissionError'));
@@ -244,7 +244,7 @@ export function customizationHandlers({ guard, message, apiError, listRows, read
     http.get('*/api/method/platform_core.api.meta.get_doctype', async ({ request }) => {
       const doctype = new URL(request.url).searchParams.get('doctype') ?? '';
       const fixed = METAS[doctype];
-      // Yavaş kayıt senaryosunda yeni alan formunun tanımı geç gelir.
+      // Delay the `Custom Field` schema response in the slow-save scenario.
       if (state.slowWrites && doctype === 'Custom Field') await delay(SLOW_WRITE_MS);
       const changed =
         doctype === TARGET && (state.customFields.size > 0 || state.properties.size > 0);
@@ -262,13 +262,13 @@ export function customizationHandlers({ guard, message, apiError, listRows, read
     http.post('*/api/resource/Custom%20Field', async ({ request }) => {
       const denied = guard(request, { write: true });
       if (denied) return denied;
-      // Yavaş kayıt senaryosunda alan ekleme menü kaydından daha geç yanıt alır.
+      // Delay adding a field longer than workspace saves in the slow-save scenario.
       if (state.slowWrites) await delay(SLOW_WRITE_MS * 2);
       const values = await body(request);
       const label = typeof values?.['label'] === 'string' ? values['label'].trim() : '';
       if (!values || !label || values['dt'] !== TARGET) return apiError(417, 'ValidationError');
       const given = typeof values['fieldname'] === 'string' ? values['fieldname'] : '';
-      // Sunucu öneksiz adı reddeder. Boş adı sunucu önekle kurar.
+      // Reject unprefixed fieldnames; derive a prefixed fieldname when omitted.
       if (given && !given.startsWith(CUSTOM_PREFIX)) return apiError(403, 'PermissionError');
       const fieldname = given || `${CUSTOM_PREFIX}${scrub(label)}`;
       const name = `${TARGET}-${fieldname}`;
@@ -285,7 +285,7 @@ export function customizationHandlers({ guard, message, apiError, listRows, read
       state.customFields.set(name, row);
       return data(row);
     }),
-    // Bu iki türe kayıt yolundan yazma kapalıdır (AJA-2516, AJA-2633).
+    // Generic record writes to `Property Setter` and `Workspace` are forbidden (AJA-2516, AJA-2633).
     http.all('*/api/resource/Property%20Setter*', () => apiError(403, 'PermissionError')),
     http.all('*/api/v2/document/Property%20Setter*', () => apiError(403, 'PermissionError')),
     http.post('*/api/resource/Workspace*', () => apiError(403, 'PermissionError')),
@@ -313,7 +313,7 @@ export function customizationHandlers({ guard, message, apiError, listRows, read
       });
       return message({ doctype, properties, fields });
     }),
-    // Test bu uçla bekleyen alan yazmalarını bırakır. Uç yalnız sahte sunucudadır.
+    // Mock-only test endpoint that releases held field writes.
     http.post('*/__mock/ozellestirme/birak', () => {
       const waiting = releaseFieldWrites;
       releaseFieldWrites = [];
@@ -376,7 +376,7 @@ export function customizationHandlers({ guard, message, apiError, listRows, read
       const row = state.workspaces.get(String(values?.['workspace'] ?? ''));
       if (!values || !row) return apiError(404, 'DoesNotExistError');
       if (state.developerMode || row.locked) return apiError(403, 'PermissionError');
-      // Yavaş kayıt senaryosunda "Ana Sayfa" kaydı daha geç gelir ve hata verir.
+      // In the slow-save scenario, saving `SLOW_FAILING_WORKSPACE` resolves later and fails.
       if (state.slowWrites && row.name === SLOW_FAILING_WORKSPACE) {
         await delay(SLOW_WRITE_MS * 2);
         return apiError(417, 'ValidationError');

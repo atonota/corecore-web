@@ -1,0 +1,283 @@
+// G-97 part 2 (AJA-2492, AJA-2534): unit tests for the customisation page.
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { ThemeModeContext } from '@/app/theme-mode';
+import { contrastRatio } from '@/design/color';
+import { danger, darkPalette, palette } from '@/design/tokens';
+import {
+  RecordApiError,
+  type DocTypeMeta,
+  type RecordDataAdapter,
+  type RecordDocument,
+} from '@/views/record';
+
+import { ModuleProvider, type ModuleClient } from '../runtime';
+import CustomizationPage from './Page';
+import type { CustomizationClient } from './client';
+import type { FieldPropertyState } from './model';
+
+const TARGET = 'Örnek Kayıt';
+
+function targetMeta(hidden = false): DocTypeMeta {
+  return {
+    catalog_version: 2,
+    child_tables: {},
+    meta_hash: 'a'.repeat(64),
+    perm_version: 'b'.repeat(64),
+    mobile_cache_allowed: false,
+    schema: {
+      name: TARGET,
+      module: 'Custom',
+      title_field: null,
+      search_fields: '',
+      sort_field: null,
+      sensitivity: 'standard',
+      fields: [
+        {
+          fieldname: 'aciklama',
+          fieldtype: 'Data',
+          label: 'Açıklama',
+          read_only: false,
+          hidden,
+          component: 'input',
+          sensitivity: 'standard',
+        },
+      ],
+    },
+  } as DocTypeMeta;
+}
+
+const customFieldMeta: DocTypeMeta = {
+  catalog_version: 2,
+  child_tables: {},
+  meta_hash: 'c'.repeat(64),
+  perm_version: 'd'.repeat(64),
+  mobile_cache_allowed: false,
+  schema: {
+    name: 'Custom Field',
+    module: 'Custom',
+    title_field: null,
+    search_fields: '',
+    sort_field: null,
+    sensitivity: 'standard',
+    fields: [
+      {
+        fieldname: 'dt',
+        fieldtype: 'Link',
+        label: 'Belge türü',
+        options: 'DocType',
+        reqd: true,
+        read_only: false,
+        component: 'link-select',
+        sensitivity: 'standard',
+      },
+      {
+        fieldname: 'label',
+        fieldtype: 'Data',
+        label: 'Etiket',
+        reqd: true,
+        read_only: false,
+        component: 'input',
+        sensitivity: 'standard',
+      },
+    ],
+  },
+} as DocTypeMeta;
+
+function makeClient(
+  overrides: {
+    adapter?: Partial<RecordDataAdapter>;
+    client?: Partial<CustomizationClient>;
+    state?: () => FieldPropertyState;
+  } = {},
+) {
+  let hidden = false;
+  const getDocTypeMeta = vi.fn(async ({ doctype }: { doctype: string }) =>
+    doctype === 'Custom Field' ? customFieldMeta : targetMeta(hidden),
+  );
+  const saveRecord = vi.fn(async ({ data }: { data: Record<string, unknown> }) => ({
+    name: `${TARGET}-custom_ek`,
+    modified: '2026-11-28 10:00:00',
+    ...data,
+  }));
+  const adapter: RecordDataAdapter = {
+    getDocTypeMeta,
+    getRecord: vi.fn(),
+    saveRecord,
+    searchLink: vi.fn(async () => []),
+    ...overrides.adapter,
+  };
+  const client: CustomizationClient = {
+    createAdapter: vi.fn(() => ({ ...adapter })),
+    listDocTypes: vi.fn(async () => [TARGET]),
+    listCustomFieldnames: vi.fn(async () => new Set<string>()),
+    listFieldProperties: vi.fn(async () =>
+      overrides.state
+        ? overrides.state()
+        : {
+            fields: new Map([['aciklama', { system: false, hiddenLocked: false }]]),
+            properties: [],
+          },
+    ),
+    setFieldProperty: vi.fn(async (change) => {
+      if (change.property === 'hidden') hidden = Boolean(change.value);
+    }),
+    removeFieldProperty: vi.fn(async () => undefined),
+    listWorkspaces: vi.fn(async () => [
+      { name: 'HR', title: 'İnsan kaynakları', hidden: false, sequence: 2, locked: false },
+    ]),
+    setWorkspaceLayout: vi.fn(async () => undefined),
+    resetWorkspaceLayout: vi.fn(async () => undefined),
+    ...overrides.client,
+  };
+  return { client, adapter, getDocTypeMeta, saveRecord };
+}
+
+function renderPage(
+  client: CustomizationClient,
+  options: { locale?: 'tr' | 'en'; theme?: 'light' | 'dark' } = {},
+) {
+  const mode = options.theme ?? 'light';
+  const moduleClient: ModuleClient = { customization: () => Promise.resolve(client) };
+  return render(
+    <ThemeModeContext.Provider value={{ choice: mode, resolved: mode, setChoice: vi.fn() }}>
+      <ModuleProvider
+        value={{
+          tenant: 'example-site',
+          user: 'user@example.invalid',
+          mode: 'example',
+          locale: options.locale ?? 'tr',
+          client: moduleClient,
+        }}
+      >
+        <CustomizationPage />
+      </ModuleProvider>
+    </ThemeModeContext.Provider>,
+  );
+}
+
+async function chooseDoctype(option = TARGET) {
+  const select = await screen.findByLabelText('Belge türü');
+  fireEvent.mouseDown(select);
+  const items = await screen.findAllByText(option, { selector: '.ant-select-item-option-content' });
+  fireEvent.click(items[items.length - 1]!);
+  await screen.findByRole('list', { name: 'Alanlar' });
+}
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe('Özelleştirme sayfası birim testleri', () => {
+  it('form doğrulama hataları açık ve koyu temada merkezi danger metin rengini kullanır', async () => {
+    for (const mode of ['light', 'dark'] as const) {
+      const { client } = makeClient();
+      const { container, unmount } = renderPage(client, { theme: mode });
+      await chooseDoctype();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Yeniden adlandır' }));
+      const renameInput = screen.getByLabelText('Yeni ad');
+      fireEvent.change(renameInput, { target: { value: '   ' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Adı kaydet' }));
+      expect(await screen.findByText('Yeni bir ad yazın.')).toBeTruthy();
+
+      const wrapper = container.querySelector<HTMLElement>('[style*="--customization-error"]');
+      expect(wrapper?.style.getPropertyValue('--customization-error'), mode).toBe(
+        danger[mode].color,
+      );
+      const surface = mode === 'light' ? palette.light.panel : darkPalette.panel;
+      expect(contrastRatio(danger[mode].color, surface), mode).toBeGreaterThanOrEqual(4.5);
+      unmount();
+    }
+  });
+
+  it('form kapandıktan sonra reddedilen alan ekleme isteği hatayı üst bildirimde gösterir', async () => {
+    let rejectSave!: (reason: unknown) => void;
+    const { client } = makeClient({
+      adapter: {
+        saveRecord: vi.fn(
+          () =>
+            new Promise<RecordDocument>((_, reject) => {
+              rejectSave = reject;
+            }),
+        ),
+      },
+    });
+    renderPage(client);
+    await chooseDoctype();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Alan ekle' }));
+    const form = await screen.findByRole('region', { name: 'Yeni alan' });
+    fireEvent.change(within(form).getByLabelText(/^Etiket/), {
+      target: { value: 'Müşteri numarası' },
+    });
+    fireEvent.click(within(form).getByRole('button', { name: 'Alanı ekle' }));
+    await waitFor(() => expect(rejectSave).toBeTypeOf('function'));
+
+    // Close the form before the server rejects the request.
+    fireEvent.click(within(form).getByRole('button', { name: 'Formu kapat' }));
+    expect(screen.queryByRole('region', { name: 'Yeni alan' })).toBeNull();
+
+    rejectSave(
+      new RecordApiError({ code: 'unauthorized', status: 403, message: 'Permission denied' }),
+    );
+    expect(
+      await screen.findByText(
+        'Sunucu bu değişikliği kabul etmedi. Bu ayarı değiştirme izniniz yok.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('yeni alan formu açıkken alan gizlemek Custom Field tanımını yeniden çekmez', async () => {
+    const { client, getDocTypeMeta } = makeClient();
+    renderPage(client);
+    await chooseDoctype();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Alan ekle' }));
+    const form = await screen.findByRole('region', { name: 'Yeni alan' });
+    await within(form).findByLabelText(/^Etiket/);
+
+    const customMetaCalls = () =>
+      getDocTypeMeta.mock.calls.filter(([arg]) => arg.doctype === 'Custom Field').length;
+    expect(customMetaCalls()).toBe(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Gizle' }));
+    await screen.findByText('Alan gizlendi.');
+    expect(customMetaCalls()).toBe(1);
+  });
+
+  it('yenilenen listede kilitlenen alanın odak isteği takılı kalmaz', async () => {
+    let lockedAfterSave = false;
+    const { client } = makeClient({
+      client: {
+        setFieldProperty: vi.fn(async () => {
+          lockedAfterSave = true;
+        }),
+      },
+      state: () => ({
+        fields: new Map([['aciklama', { system: false, hiddenLocked: lockedAfterSave }]]),
+        properties: [],
+      }),
+    });
+    renderPage(client);
+    await chooseDoctype();
+
+    const hideBtn = screen.getByRole('button', { name: 'Gizle' });
+    hideBtn.focus();
+    fireEvent.click(hideBtn);
+    await screen.findByText('Alan gizlendi.');
+    expect(screen.queryByRole('button', { name: 'Göster' })).toBeNull();
+
+    // Open and close the add-field form; focus must still return to "Alan ekle".
+    const addBtn = screen.getByRole('button', { name: 'Alan ekle' });
+    addBtn.focus();
+    fireEvent.click(addBtn);
+    const form = await screen.findByRole('region', { name: 'Yeni alan' });
+    const closeBtn = within(form).getByRole('button', { name: 'Formu kapat' });
+    closeBtn.focus();
+    fireEvent.click(closeBtn);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Alan ekle' })).toHaveFocus());
+  });
+});

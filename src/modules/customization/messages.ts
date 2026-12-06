@@ -1,4 +1,4 @@
-/** "Özelleştirme" sayfasının ekran metinleri. Alan adlarını sunucunun tür tanımı verir. */
+/** On-screen texts of the customisation page. Field names come from the server's DocType schema. */
 import { useModule } from '../context';
 
 const en = {

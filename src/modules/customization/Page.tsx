@@ -1,19 +1,35 @@
 /**
- * "Özelleştirme" sayfası (G-97 parça 2, AJA-2492, AJA-2534).
- * Kiracı yöneticisi bir belge türüne alan ekler. Alanı yeniden adlandırır ya da gizler.
- * Kenar menüsündeki çalışma alanlarını gizler ya da sıralar.
- * Alan ekleme formunu kayıt katmanı (`RecordView`) türün tanımından çizer.
- * Ad, gizlilik ve menü değişikliği sunucu uçlarından geçer (AJA-2516 kararı).
- * Sunucunun kilitlediği alan ve sayfa değiştirilemez. Kural `model.ts` dosyasındadır.
+ * Customisation page (G-97 part 2, AJA-2492, AJA-2534).
+ * A tenant administrator adds fields to a document type, renames or hides fields,
+ * and hides or reorders workspaces in the side menu.
+ * The record layer (`RecordView`) renders the add-field form from the DocType schema.
+ * Field label, visibility and menu changes go through server endpoints (AJA-2516).
+ * Fields and workspaces locked by the server cannot be modified; see `model.ts`.
  */
 import { Alert, Button, Checkbox, Input, Select, Tag } from 'antd';
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import { localeBundle, textMatches } from '@/app/locale';
-import { RecordView, type RecordDataAdapter } from '@/views/record';
+import { ThemeModeContext } from '@/app/theme-mode';
+import { danger } from '@/design/tokens';
+import {
+  RecordApiError,
+  RecordView,
+  type RecordDataAdapter,
+  type RecordErrorCode,
+} from '@/views/record';
 
 import { useModule } from '../context';
-import { failureKind, useRead, type FailureKind } from '../data';
+import { failureKind, useRead, type FailureKind, type Resource } from '../data';
 import { useCopy } from '../messages';
 import { ModuleFrame, ResourceView, Section } from '../shared';
 import type { CustomizationClient, WorkspaceRow } from './client';
@@ -28,7 +44,7 @@ import './customization.css';
 
 type Panel = { kind: 'add' } | { kind: 'rename'; field: FieldRow };
 
-/** Bildirim yazan işlev. Yalnız en son başlayan işlem bildirim yazar. */
+/** Callback that writes a notice; only the most recently started operation may publish one. */
 type Notify = (notice: Notice) => void;
 
 type Notice =
@@ -36,13 +52,30 @@ type Notice =
   | { kind: 'error'; error: FailureKind }
   | { kind: 'refused' };
 
-/** Sunucunun yazma reddi (403) ayrı ve anlaşılır bir iletiyle gösterilir. */
+/** Shows a dedicated, clear message when the server rejects a write with HTTP 403. */
 function writeFailure(error: unknown): Notice {
   const kind = failureKind(error, true);
   return kind === 'forbidden' ? { kind: 'refused' } : { kind: 'error', error: kind };
 }
 
-/** İstemci ayrı parçadadır. Yalnız bu sayfa açılınca iner. */
+const RECORD_FAILURES: Partial<Record<RecordErrorCode, FailureKind>> = {
+  session_expired: 'expired',
+  not_found: 'notFound',
+  conflict: 'conflict',
+  validation: 'requestRejected',
+  rate_limited: 'rateLimited',
+};
+
+/** Maps a record-layer error from a closed add-field form to a page notice. */
+function recordFailure(error: unknown): Notice {
+  if (error instanceof RecordApiError) {
+    if (error.code === 'unauthorized') return { kind: 'refused' };
+    return { kind: 'error', error: RECORD_FAILURES[error.code] ?? 'uncertain' };
+  }
+  return writeFailure(error);
+}
+
+/** Loads the customisation client chunk on demand when this page opens. */
 function useCustomizationClient() {
   const load = useModule()?.client?.customization;
   const read = useCallback(async () => {
@@ -53,10 +86,10 @@ function useCustomizationClient() {
 }
 
 /**
- * Odağı açan düğmeye geri verir.
- * Düğme sayfadan kalktıysa odak yedek düğmeye gider. Örneğin "Alan ekle" düğmesi yeniden çizilir.
- * Kullanıcı kapanan formun dışında bir öğedeyse odak yerinde kalır.
- * Örneğin geciken kayıt formu kapatırken kullanıcı menü sırası kutusunda yazıyor olabilir.
+ * Returns focus to the button that opened a form.
+ * Falls back to a secondary button if the opener unmounted (for example the "Add field" button).
+ * Leaves focus in place when the user has already moved outside the closing form
+ * (for example typing into the menu order input while a delayed save closes its form).
  */
 function useReturnFocus() {
   const opener = useRef<HTMLElement | null>(null);
@@ -68,7 +101,7 @@ function useReturnFocus() {
     scope?: { current: HTMLElement | null },
   ) => {
     const target = opener.current;
-    // Karar kapanış anında verilir. Form kalkınca içindeki odak sayfanın gövdesine düşer.
+    // Decide at close time before unmounting drops focus inside the form back to `document.body`.
     const active = document.activeElement;
     const elsewhere =
       active instanceof HTMLElement &&
@@ -85,29 +118,30 @@ function useReturnFocus() {
 }
 
 /**
- * Kayıttan sonra liste yeniden yüklenir. Satırın düğmesi de yeniden çizilir.
- * Liste gelince odak `data-return-focus` değeri aynı olan düğmeye döner.
+ * After a save reloads the list and re-renders row buttons, returns focus to the button
+ * with the matching `data-return-focus` attribute once the list settles.
  */
-function useFocusAfterLoad(ready: boolean) {
+function useFocusAfterLoad(status: Resource<unknown>['status']) {
   const target = useRef<string | undefined>(undefined);
   useEffect(() => {
     const key = target.current;
-    if (!ready || key === undefined) return;
+    if (status === 'loading' || key === undefined) return;
+    target.current = undefined;
+    if (status !== 'ready') return;
     const element = document.querySelector<HTMLElement>(`[data-return-focus="${CSS.escape(key)}"]`);
     if (!element) return;
-    target.current = undefined;
-    // Odak yalnız kaybolduysa geri verilir. Kullanıcı başka yerde çalışıyorsa odak yerinde kalır.
+    // Restore focus only if focus was lost to `document.body`; never steal focus from another control.
     const current = document.activeElement;
     if (current && current !== document.body && current.isConnected) return;
     element.focus();
   });
   return useMemo(
     () => ({
-      /** Liste gelince odağı bu değere sahip düğmeye verir. */
+      /** Requests returning focus to the button with this key when the reloaded list is ready. */
       request(key: string) {
         target.current = key;
       },
-      /** Odak verilmeyi bekleyen bir düğme varsa doğru döner. */
+      /** Returns true while a post-reload button focus request is still pending. */
       pending() {
         return target.current !== undefined;
       },
@@ -124,19 +158,19 @@ function FormPanel({
 }: {
   title: string;
   onClose: () => void;
-  /** Formun kökü. Kapanışta odağın formun içinde olup olmadığı buradan anlaşılır. */
+  /** Root element of the form panel, used on close to check whether focus is still inside it. */
   panelRef?: React.RefObject<HTMLElement>;
   children: React.ReactNode;
 }) {
   const c = useCustomizationCopy();
   const own = useRef<HTMLElement>(null);
   const root = panelRef ?? own;
-  // Form açılınca odak ilk düzenlenebilir alana geçer. Yeni alan formu geç çizilir.
-  // Kullanıcı bu arada başka bir alanda yazıyorsa odak yerinde kalır.
+  // Move focus to the first editable control when the form opens. The add-field form renders asynchronously;
+  // keep focus in place if the user starts typing elsewhere in the meantime.
   useEffect(() => {
     const panel = root.current;
     if (!panel) return;
-    // Form açıldığı andaki odak. Kullanıcı odağı sonra taşırsa geç aktarım iptal olur.
+    // Focus at the moment the form opened; cancel delayed focus transfer if the user moves focus later.
     const start = document.activeElement;
     const first = () =>
       panel.querySelector<HTMLElement>(
@@ -194,9 +228,9 @@ function FieldList({
 }: {
   rows: FieldRow[];
   busy: string | undefined;
-  /** Bir form açıkken ad formu açılmaz. Açık formdaki taslak kaybolmaz. */
+  /** Disable opening a rename form while another form is open so unsaved drafts are not lost. */
   formOpen: boolean;
-  /** Kaydı süren alanlar. Yanıt gelene kadar bu alanlar değiştirilmez. */
+  /** Fields with an in-flight write; locked until the server responds. */
   pending: (fieldname: string) => boolean;
   onRename: (row: FieldRow) => void;
   onToggle: (row: FieldRow) => void;
@@ -249,25 +283,28 @@ function FieldList({
   );
 }
 
-/** Ad formu. Yalnız yeni adı alır. Kayıt sunucu ucundan geçer. */
+/** Rename form: collects only the new label and writes via the server endpoint. */
 function RenameForm({ field, save }: { field: FieldRow; save: (label: string) => Promise<void> }) {
   const c = useCustomizationCopy();
   const id = useId();
   const [value, setValue] = useState(field.label);
   const [saving, setSaving] = useState(false);
+  const savingLock = useRef(false);
   const [empty, setEmpty] = useState(false);
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (saving) return;
+    if (savingLock.current) return;
     const label = value.trim();
     if (!label) {
       setEmpty(true);
       return;
     }
+    savingLock.current = true;
     setSaving(true);
     try {
       await save(label);
     } finally {
+      savingLock.current = false;
       setSaving(false);
     }
   }
@@ -281,7 +318,7 @@ function RenameForm({ field, save }: { field: FieldRow; save: (label: string) =>
       <Input
         id={`${id}-label`}
         value={value}
-        // Kayıt sürerken ad değişmez. Sunucuya giden ad ekranda kalır.
+        // Keep the submitted label read-only on screen while the save request is in flight.
         readOnly={saving}
         maxLength={140}
         required
@@ -318,7 +355,7 @@ function DoctypeFields({
 }: {
   client: CustomizationClient;
   doctype: string;
-  /** Kaydı süren alanlar. Kilit sayfadadır. Tür değişip geri dönülse de kilit kalır. */
+  /** Fields with an in-flight write, tracked at page level so locks survive DocType switches. */
   pendingFields: ReadonlySet<string>;
   markField: (key: string, on: boolean) => void;
   revision: number;
@@ -327,7 +364,7 @@ function DoctypeFields({
 }) {
   const c = useCustomizationCopy();
   const locale = useModule()?.locale ?? 'tr';
-  // Tür değişince bu bölüm kalkar. Eski türün geciken yanıtı bildirim yazmaz.
+  // Switching the selected DocType unmounts this section; suppress delayed notices from the old DocType.
   const active = useRef(true);
   useEffect(() => {
     active.current = true;
@@ -338,98 +375,107 @@ function DoctypeFields({
   const report = (notify: Notify, notice: Notice) => {
     if (active.current) notify(notice);
   };
-  // Her değişiklikten sonra yeni bağdaştırıcı kurulur. Tür tanımı önbelleği boş başlar.
-  const base = useMemo(() => {
-    void revision;
-    return client.createAdapter();
-  }, [client, revision]);
+  // Keep a stable base adapter for the `Custom Field` schema while creating a fresh reader per revision
+  // so target DocType metadata reads always start with an empty cache after a change.
+  const formBase = useMemo(() => client.createAdapter(locale), [client, locale]);
   const load = useCallback(
     async (signal: AbortSignal) => {
+      void revision;
+      const reader = client.createAdapter(locale);
       const [meta, custom, state] = await Promise.all([
-        base.getDocTypeMeta({ doctype, language: locale, signal }),
+        reader.getDocTypeMeta({ doctype, language: locale, signal }),
         client.listCustomFieldnames(doctype, { signal }),
         client.listFieldProperties(doctype, { signal }),
       ]);
       return fieldRows(meta, custom, state);
     },
-    [base, client, doctype, locale],
+    [client, doctype, locale, revision],
   );
   const read = useRead(load, `${doctype}:${revision}`);
-  const focusAfterLoad = useFocusAfterLoad(read.state.status === 'ready');
+  const focusAfterLoad = useFocusAfterLoad(read.state.status);
   const [panel, setPanelState] = useState<Panel>();
-  // Açık formu tutar. Geciken kayıt yanıtı yalnız kendi formunu kapatır.
+  // Track the currently open form so a delayed save response closes only its own form.
   const openPanel = useRef<Panel>(undefined);
   const setPanel = (next: Panel | undefined) => {
     openPanel.current = next;
     setPanelState(next);
   };
   const [busy, setBusy] = useState<string>();
+  const toggleLock = useRef(false);
   const fieldKey = (fieldname: string) => `${doctype}\u001f${fieldname}`;
   const focus = useReturnFocus();
-  // Alan ekleme bildiriminin sırası kayıt başlarken alınır. Örneğin sonra başlayan menü kaydı önce gelir.
-  // Her kayıt kendi bildirimini taşır. Bildirim kaydın adıyla bulunur.
-  // Örneğin ilk kaydın geç yanıtı, sonra başlayan ikinci kaydın bildirimini kullanmaz.
+  // Reserve the add-field notice slot when saving starts so a menu save started later wins.
+  // Key each notice by the saved record name so a slow first save never consumes a second save's slot.
   const addNotices = useRef(new Map<string, Notify>());
   const adapter: RecordDataAdapter = useMemo(() => {
-    const scoped = scopedCustomizationAdapter(base, { doctype });
+    const scoped = scopedCustomizationAdapter(formBase, { doctype, locale });
     return {
       ...scoped,
       saveRecord: async (params) => {
         const notify = beginNotice();
-        const record = await scoped.saveRecord(params);
-        addNotices.current.set(record.name, notify);
-        return record;
+        try {
+          const record = await scoped.saveRecord(params);
+          addNotices.current.set(record.name, notify);
+          return record;
+        } catch (error) {
+          if (openPanel.current === undefined) report(notify, recordFailure(error));
+          throw error;
+        }
       },
     };
-  }, [base, doctype, beginNotice]);
+  }, [formBase, doctype, locale, beginNotice]);
   const takeAddNotice = (name: string): Notify => {
     const notify = addNotices.current.get(name);
     addNotices.current.delete(name);
-    // Bildirimi bulunmayan yanıt bildirim yazmaz. Yeni bildirim açmak sonraki kaydı ezerdi.
+    // Do not allocate a new notice if none was stored; doing so would overwrite a newer operation's notice.
     return notify ?? (() => undefined);
   };
 
   const addButton = useRef<HTMLButtonElement>(null);
   const panelRoot = useRef<HTMLElement>(null);
   const close = () => {
-    // Satırın düğmesi odak bekliyorsa yedek düğme odağı almaz.
+    // Skip fallback focus restoration when a specific row button is already waiting for focus after reload.
     if (!focusAfterLoad.pending()) focus.restore(addButton, panelRoot);
     setPanel(undefined);
   };
   const saved = (text: keyof CustomizationCopy, owner: Panel | undefined, notify: Notify) => {
-    // Görünüm kalktıysa yalnız liste yenilenir. Bildirim ve odak eski görünümde kalmaz.
+    // If this DocType view unmounted, refresh revision state without publishing notices or moving focus.
     if (!active.current) {
       changed();
       return;
     }
-    // Başka bir form açıldıysa eski formun yanıtı bildirim yazmaz.
+    // Suppress the old form's notice when another form has been opened in the meantime.
     const current = openPanel.current;
     if (current === undefined || current === owner) notify({ kind: 'done', text });
     if (owner !== undefined && current === owner) close();
     changed();
   };
   async function toggle(row: FieldRow) {
+    const key = fieldKey(row.fieldname);
+    if (toggleLock.current || pendingFields.has(key)) return;
+    toggleLock.current = true;
     const notify = beginNotice();
     setBusy(row.fieldname);
-    markField(fieldKey(row.fieldname), true);
+    markField(key, true);
     try {
       await client.setFieldProperty(
         { doctype, fieldname: row.fieldname, property: 'hidden', value: !row.hidden },
         {},
       );
-      // Görünüm kalktıysa yalnız liste yenilenir. Bildirim ve odak eski görünümde kalmaz.
+      // If this DocType view unmounted, refresh revision state without publishing notices or moving focus.
       if (!active.current) {
         changed();
         return;
       }
       notify({ kind: 'done', text: row.hidden ? 'shownDone' : 'hiddenDone' });
-      // Bu arada form açılmadıysa odak aynı alanın düğmesine döner.
+      // Return focus to the same field's toggle button unless a form opened in the meantime.
       if (openPanel.current === undefined) focusAfterLoad.request(`toggle:${row.fieldname}`);
       changed();
     } catch (error) {
       report(notify, writeFailure(error));
     } finally {
-      markField(fieldKey(row.fieldname), false);
+      toggleLock.current = false;
+      markField(key, false);
       if (active.current) setBusy(undefined);
     }
   }
@@ -509,7 +555,7 @@ function DoctypeFields({
   );
 }
 
-/** Menü formu. Yalnız gizlilik ve sıra değişir. Kayıt sunucu ucundan geçer. */
+/** Workspace menu form: edits only visibility and order via the server endpoint. */
 function WorkspaceForm({
   row,
   save,
@@ -525,17 +571,21 @@ function WorkspaceForm({
   const [order, setOrder] = useState(String(row.sequence));
   const [invalid, setInvalid] = useState(false);
   const [busy, setBusy] = useState<'save' | 'reset'>();
+  const busyLock = useRef(false);
   async function run(kind: 'save' | 'reset', action: () => Promise<void>) {
+    if (busyLock.current) return;
+    busyLock.current = true;
     setBusy(kind);
     try {
       await action();
     } finally {
+      busyLock.current = false;
       setBusy(undefined);
     }
   }
   function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (busy) return;
+    if (busyLock.current) return;
     const sequence = Number(order.trim().replace(',', '.'));
     if (!order.trim() || !Number.isFinite(sequence) || sequence < 0) {
       setInvalid(true);
@@ -545,7 +595,7 @@ function WorkspaceForm({
   }
   return (
     <form className="module-stack" onSubmit={submit} noValidate>
-      {/* Kayıt sürerken kutular değişmez. Sunucuya giden değer ekranda kalır. */}
+      {/* Keep controls locked while a request is in flight so the submitted values stay visible. */}
       <Checkbox
         checked={hidden}
         disabled={busy !== undefined}
@@ -610,10 +660,9 @@ function SideMenu({
     [client, revision],
   );
   const read = useRead(load, `workspaces:${revision}`);
-  const focusAfterLoad = useFocusAfterLoad(read.state.status === 'ready');
+  const focusAfterLoad = useFocusAfterLoad(read.state.status);
   const [editing, setEditingState] = useState<WorkspaceRow>();
-  // Açık formu tutar. Geciken kayıt yanıtı yalnız kendi formunu kapatır.
-  // Her form açılışı yeni bir oturum sayısı alır. Aynı menü yeniden açılsa da sayı değişir.
+  // Track the open session so a delayed save closes only its own form, even if the same workspace reopens.
   const session = useRef(0);
   const formOpen = useRef(false);
   const setEditing = (next: WorkspaceRow | undefined) => {
@@ -622,7 +671,7 @@ function SideMenu({
     setEditingState(next);
   };
   const focus = useReturnFocus();
-  // Kaydı süren menüler. Yanıt gelene kadar bu menüler yeniden açılmaz.
+  // Workspaces with an in-flight write cannot be reopened until the server responds.
   const [saving, setSaving] = useState<ReadonlySet<string>>(new Set());
   const panelRoot = useRef<HTMLElement>(null);
   const close = () => {
@@ -633,13 +682,13 @@ function SideMenu({
     const owner = session.current;
     const notify = beginNotice();
     setSaving((current) => new Set(current).add(name));
-    // Başka bir form açıldıysa eski formun yanıtı bildirim yazmaz.
+    // Suppress the old form's notice if another workspace form has been opened in the meantime.
     const mine = () => session.current === owner || !formOpen.current;
     try {
       await action();
       if (mine()) notify({ kind: 'done', text });
       if (session.current === owner) {
-        // Liste yeniden gelince odak aynı satırın "Düzenle" düğmesine döner.
+        // Return focus to the same row's "Edit" button once the refreshed workspace list renders.
         focusAfterLoad.request(`menu:${name}`);
         close();
       }
@@ -724,6 +773,10 @@ function NoticeLine({ notice }: { notice: Notice | undefined }) {
 export default function CustomizationPage() {
   const c = useCustomizationCopy();
   const id = useId();
+  const mode = useContext(ThemeModeContext)?.resolved ?? 'light';
+  // Inline form errors use the central `danger` text colour (at least 4.5:1 on every surface).
+  // `--danger-text` is white text for solid danger buttons and must not be used on panel surfaces.
+  const pageStyle = { '--customization-error': danger[mode].color } as CSSProperties;
   const intl = localeBundle(useModule()?.locale ?? 'tr').intl;
   const clientRead = useCustomizationClient();
   const client = clientRead.state.status === 'ready' ? clientRead.state.data : undefined;
@@ -735,7 +788,7 @@ export default function CustomizationPage() {
   const [doctype, setDoctype] = useState<string>();
   const [revision, setRevision] = useState(0);
   const [notice, setNotice] = useState<Notice>();
-  // Kaydı süren alanlar. Anahtar tür ve alan adından oluşur.
+  // In-flight field writes keyed by DocType and fieldname.
   const [pendingFields, setPendingFields] = useState<ReadonlySet<string>>(new Set());
   const markField = useCallback((key: string, on: boolean) => {
     setPendingFields((current) => {
@@ -745,8 +798,7 @@ export default function CustomizationPage() {
       return next;
     });
   }, []);
-  // Her işlem yeni bir sıra alır. Yalnız en son başlayan işlem bildirim yazar.
-  // Örneğin eski bir isteğin geç hatası son kaydın bildiriminin yerine geçmez.
+  // Assign a monotonic sequence to every write so late responses from older writes cannot overwrite newer notices.
   const latestNotice = useRef(0);
   const beginNotice = useCallback((): Notify => {
     latestNotice.current += 1;
@@ -758,57 +810,58 @@ export default function CustomizationPage() {
 
   return (
     <ModuleFrame title={c.title}>
-      <p>{c.intro}</p>
-      <p className="customization-note">{c.hidingNote}</p>
-      <NoticeLine notice={notice} />
-      <ResourceView state={clientRead.state} retry={clientRead.refresh}>
-        {(ready) => (
-          <>
-            <Section title={c.pickTitle}>
-              <ResourceView state={doctypes.state} retry={doctypes.refresh}>
-                {(names) => (
-                  <div className="module-stack customization-picker">
-                    <label htmlFor={`${id}-doctype`}>{c.doctype}</label>
-                    <Select<string>
-                      id={`${id}-doctype`}
-                      value={doctype ?? null}
-                      placeholder={c.chooseDoctype}
-                      showSearch
-                      // antd'nin kendi süzgeci kullanıcının dilini dikkate almaz (GILT 10).
-                      filterOption={(input, option) =>
-                        textMatches(String(option?.label ?? ''), input, intl)
-                      }
-                      options={names.map((name) => ({ value: name, label: name }))}
-                      onChange={(value) => {
-                        // Belge türü değişince eski bildirim kalkar.
-                        // Eski türün alan yanıtlarını `DoctypeFields` kendisi susturur.
-                        // Menü kaydının sonucu tür değişse de görünür.
-                        setNotice(undefined);
-                        setDoctype(value);
-                      }}
-                    />
-                  </div>
-                )}
-              </ResourceView>
-            </Section>
-            {doctype ? (
-              <DoctypeFields
-                key={doctype}
-                client={ready}
-                doctype={doctype}
-                revision={revision}
-                beginNotice={beginNotice}
-                pendingFields={pendingFields}
-                markField={markField}
-                changed={() => setRevision((value) => value + 1)}
-              />
-            ) : (
-              <p>{c.chooseDoctype}</p>
-            )}
-            <SideMenu client={ready} beginNotice={beginNotice} />
-          </>
-        )}
-      </ResourceView>
+      <div className="module-stack" style={pageStyle}>
+        <p>{c.intro}</p>
+        <p className="customization-note">{c.hidingNote}</p>
+        <NoticeLine notice={notice} />
+        <ResourceView state={clientRead.state} retry={clientRead.refresh}>
+          {(ready) => (
+            <>
+              <Section title={c.pickTitle}>
+                <ResourceView state={doctypes.state} retry={doctypes.refresh}>
+                  {(names) => (
+                    <div className="module-stack customization-picker">
+                      <label htmlFor={`${id}-doctype`}>{c.doctype}</label>
+                      <Select<string>
+                        id={`${id}-doctype`}
+                        value={doctype ?? null}
+                        placeholder={c.chooseDoctype}
+                        showSearch
+                        // antd's built-in filter ignores the active user language (GILT 10).
+                        filterOption={(input, option) =>
+                          textMatches(String(option?.label ?? ''), input, intl)
+                        }
+                        options={names.map((name) => ({ value: name, label: name }))}
+                        onChange={(value) => {
+                          // Clear stale notices on DocType switch; `DoctypeFields` suppresses late field responses
+                          // from the previous DocType while pending menu writes still publish their outcome.
+                          setNotice(undefined);
+                          setDoctype(value);
+                        }}
+                      />
+                    </div>
+                  )}
+                </ResourceView>
+              </Section>
+              {doctype ? (
+                <DoctypeFields
+                  key={doctype}
+                  client={ready}
+                  doctype={doctype}
+                  revision={revision}
+                  beginNotice={beginNotice}
+                  pendingFields={pendingFields}
+                  markField={markField}
+                  changed={() => setRevision((value) => value + 1)}
+                />
+              ) : (
+                <p>{c.chooseDoctype}</p>
+              )}
+              <SideMenu client={ready} beginNotice={beginNotice} />
+            </>
+          )}
+        </ResourceView>
+      </div>
     </ModuleFrame>
   );
 }

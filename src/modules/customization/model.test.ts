@@ -1,4 +1,4 @@
-// G-97 parça 2 (AJA-2492, AJA-2534): özelleştirme ekranının kuralları. Test koddan önce yazıldı.
+// G-97 part 2 (AJA-2492, AJA-2534): rules for the customisation screen. Written before the code.
 import { describe, expect, it, vi } from 'vitest';
 
 import { moduleAllowed } from '@/shell/nav';
@@ -111,7 +111,13 @@ describe('sistem alanları', () => {
         doctype: 'Custom Field',
         data: { dt: SCOPE.doctype, label: 'Sahip', fieldname: 'owner', fieldtype: 'Data' },
       }),
-    ).rejects.toBeInstanceOf(RecordApiError);
+    ).rejects.toThrow('Bu ad bir sistem alanına aittir.');
+    await expect(
+      scopedCustomizationAdapter(adapter, { ...SCOPE, locale: 'en' }).saveRecord({
+        doctype: 'Custom Field',
+        data: { dt: SCOPE.doctype, label: 'Owner', fieldname: 'owner', fieldtype: 'Data' },
+      }),
+    ).rejects.toThrow('This name belongs to a system field.');
     expect(saved).toEqual([]);
   });
 });
@@ -126,6 +132,12 @@ describe('Property Setter genel REST ile yazılmaz (kabul ölçütü 1)', () => 
         data: { doc_type: SCOPE.doctype, field_name: 'aciklama', property: 'label', value: 'Not' },
       }),
     ).rejects.toBeInstanceOf(RecordApiError);
+    await expect(
+      scopedCustomizationAdapter(adapter, { ...SCOPE, locale: 'en' }).saveRecord({
+        doctype: 'Property Setter',
+        data: { doc_type: SCOPE.doctype, field_name: 'aciklama', property: 'label', value: 'Note' },
+      }),
+    ).rejects.toThrow('This change is only allowed through the customisation endpoints.');
     expect(saved).toEqual([]);
   });
 
@@ -180,7 +192,12 @@ describe('alan ekleme', () => {
       doctype: 'Custom Field',
       data: { label: 'Numara', fieldtype: 'Data' },
     });
+    await scoped.saveRecord({
+      doctype: 'Custom Field',
+      data: { label: 'Kod', fieldname: 'custom_   ', fieldtype: 'Data' },
+    });
     expect(saved[0]?.data['fieldname']).toBeUndefined();
+    expect(saved[1]?.data['fieldname']).toBeUndefined();
   });
 });
 

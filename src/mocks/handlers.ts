@@ -798,7 +798,7 @@ function sampleModel(body: CompletionBody) {
 }
 
 export const handlers = [
-  // G-97 parça 2 yavaş kayıt senaryosu. Yalnız bu senaryoda tür listesini verir.
+  // G-97 part 2 slow-save scenario; overrides the DocType list only when that scenario is active.
   ...customizationScenarioHandlers({ guard, listRows, apiError }),
   // G-97 part 3 data transfer (`./data-transfer.ts`). Comes before the generic record endpoints.
   ...dataTransferHandlers(guard, message, apiError),
@@ -831,7 +831,7 @@ export const handlers = [
   }),
   // G-62 and G-98 admin endpoints (`./admin.ts`). They come before the generic record handlers.
   ...adminHandlers({ guard, message, apiError }),
-  // G-97 parça 2 özelleştirme uçları (`./customization.ts`). Genel tanım ve kayıt uçlarından önce gelir.
+  // G-97 part 2 customisation endpoints (`./customization.ts`). Comes before generic metadata and record endpoints.
   ...customizationHandlers({
     guard,
     message,

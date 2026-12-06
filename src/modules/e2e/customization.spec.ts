@@ -1,7 +1,7 @@
-// G-97 parça 2 (AJA-2492, AJA-2534): "Özelleştirme" sayfası. Test koddan önce yazıldı.
-// Kiracı yöneticisi alan ekler, alanı yeniden adlandırır ya da gizler ve kenar menüsünü düzenler.
-// Ad, gizlilik ve menü değişikliği sunucu uçlarından geçer (AJA-2516 kararı).
-// Sahte sunucu `src/mocks/customization.ts` dosyasındadır.
+// G-97 part 2 (AJA-2492, AJA-2534): customisation page browser tests. Written before the code.
+// A tenant administrator adds fields, renames or hides fields, and arranges the side menu.
+// Field label, visibility and menu changes go through server endpoints (AJA-2516).
+// Mock handlers live in `src/mocks/customization.ts`.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '../../../tests/setup/playwright-fixtures';
 import { MOCK_SCENARIO_KEY } from '@/mocks/scenarios';
@@ -10,7 +10,7 @@ const PATH = '/administration/customization';
 const TITLE = 'Özelleştirme';
 const DOCTYPE = 'Örnek Kayıt';
 
-/** antd Select'i yalnız klavyeyle seçer: odak, aşağı ok ve Enter. */
+/** Selects an antd Select option using only the keyboard: focus, ArrowDown and Enter. */
 async function chooseByKeyboard(page: Page, label: string, option: string) {
   const input = page.getByLabel(label, { exact: true });
   await input.focus();
@@ -182,7 +182,7 @@ test('ekran Property Setter ve Workspace kayıt yoluna yazmaz (AJA-2534 kabul ö
   await page.getByLabel(/^Yeni ad/).fill('Not');
   await page.getByRole('button', { name: 'Adı kaydet' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Alanın adı değişti.' })).toBeVisible();
-  // Menü kaydı da sunucu ucundan geçer. İstek `set_workspace_layout` ucuna gider.
+  // Menu saves also go through the server endpoint `set_workspace_layout`.
   const row = page
     .getByRole('list', { name: 'Çalışma alanları' })
     .getByRole('listitem')
@@ -200,7 +200,7 @@ test('ekran Property Setter ve Workspace kayıt yoluna yazmaz (AJA-2534 kabul ö
   }
 });
 
-/** Ad ve menü kayıtları geç yanıt alır (ProPR bulgusu, PR 33). */
+/** Enables delayed rename and workspace save responses (ProPR finding, PR 33). */
 async function slowWrites(page: Page) {
   await page.addInitScript(([key, value]) => sessionStorage.setItem(key, value), [
     MOCK_SCENARIO_KEY,
@@ -232,9 +232,9 @@ test('geciken menü kaydı sonradan açılan başka menü formunu kapatmaz', asy
   });
   await expect(second).toBeVisible();
   await expect(second.getByLabel('Sıra', { exact: true })).toHaveValue('7');
-  // Eski formun yanıtı açık formun yanında bildirim göstermez (ProPR bulgusu, 0e43f3d).
+  // Do not display an older form's save notice beside a newly opened form (ProPR finding, 0e43f3d).
   await expect(page.getByRole('status').filter({ hasText: 'Menü kaydedildi.' })).toHaveCount(0);
-  // Liste yine yenilenir. Kaydedilen menü gizli görünür.
+  // The list still refreshes so the saved workspace appears hidden.
   await expect(
     menu.getByRole('listitem').filter({ hasText: 'İnsan kaynakları' }).getByText('Gizli', {
       exact: true,
@@ -256,12 +256,12 @@ test('geciken ad kaydı sonradan açılan alan formunu kapatmaz', async ({ page 
     await expect(add).toBeVisible();
   });
   await expect(add).toBeVisible();
-  // Eski formun yanıtı açık formun yanında bildirim göstermez. Liste yine yenilenir.
+  // Do not display an older form's save notice beside a newly opened form; still refresh the list.
   await expect(page.getByRole('status').filter({ hasText: 'Alanın adı değişti.' })).toHaveCount(0);
   await expect(fieldRow(page, 'Not')).toBeVisible();
 });
 
-/** Alan yazmaları test bırakana kadar bekler. Tür değiştiren testler zamana bağlı kalmaz. */
+/** Holds field writes until the test explicitly releases them so DocType-switch tests stay deterministic. */
 async function heldFieldWrites(page: Page) {
   await page.addInitScript(([key, value]) => sessionStorage.setItem(key, value), [
     MOCK_SCENARIO_KEY,
@@ -269,14 +269,14 @@ async function heldFieldWrites(page: Page) {
   ] as const);
 }
 
-/** Bekleyen alan yazmalarını bırakır. */
+/** Releases all held field writes on the mock server. */
 async function releaseFieldWrites(page: Page) {
   await page.evaluate(async () => {
     await fetch('/__mock/ozellestirme/birak', { method: 'POST' });
   });
 }
 
-/** Sahte sunucunun yanıtı geldikten sonra React'in çizimini bekler. */
+/** Waits for the mock server response and subsequent React commit frames. */
 async function afterResponse(page: Page, endpoint: string, action: () => Promise<void>) {
   const response = page.waitForResponse((item) => item.url().endsWith(endpoint));
   await action();
@@ -378,7 +378,7 @@ test('alan gizlemek açık yeni alan formundaki taslağı silmez', async ({ page
   await fieldRow(page, 'Açıklama').getByRole('button', { name: 'Gizle' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Alan gizlendi.' })).toBeVisible();
   await expect(fieldRow(page, 'Açıklama').getByText('Gizli', { exact: true })).toBeVisible();
-  // Form türün tanımını yeniden okursa bu okuma da bitsin.
+  // Wait for any pending network activity before asserting the preserved draft.
   await page.waitForLoadState('networkidle');
   await expect(form.getByLabel(/^Etiket/)).toHaveValue('Müşteri numarası');
 });
@@ -389,7 +389,7 @@ test('eski menü isteğinin geç hatası son kaydın bildirimini değiştirmez',
   const menu = page.getByRole('list', { name: 'Çalışma alanları' });
   const edit = (title: string) =>
     menu.getByRole('listitem').filter({ hasText: title }).getByRole('button', { name: 'Düzenle' });
-  // "Ana sayfa" kaydı bu senaryoda geç gelir ve hata verir.
+  // Saving the home workspace resolves late and fails in this scenario.
   const failing = page.waitForResponse(
     (item) => item.url().endsWith('.customization.set_workspace_layout') && item.status() === 417,
   );
@@ -414,7 +414,7 @@ test('eski menü isteğinin geç hatası son kaydın bildirimini değiştirmez',
 test('geç biten alan ekleme sonra başlayan menü kaydının bildirimini silmez', async ({ page }) => {
   await slowWrites(page);
   await openDoctype(page);
-  // Bu senaryoda alan ekleme menü kaydından daha geç yanıt alır.
+  // Adding a field resolves slower than saving a workspace in this scenario.
   const added = page.waitForResponse(
     (item) => item.request().method() === 'POST' && item.url().includes('/Custom%20Field'),
   );
@@ -440,7 +440,7 @@ test('geç biten alan ekleme sonra başlayan menü kaydının bildirimini silmez
 test('belge türü değişse de bekleyen menü kaydının hatası görünür', async ({ page }) => {
   await slowWrites(page);
   await openDoctype(page);
-  // "Ana sayfa" kaydı bu senaryoda geç gelir ve hata verir.
+  // Saving the home workspace resolves late and fails in this scenario.
   const failing = page.waitForResponse(
     (item) => item.url().endsWith('.customization.set_workspace_layout') && item.status() === 417,
   );
@@ -454,10 +454,10 @@ test('belge türü değişse de bekleyen menü kaydının hatası görünür', a
   await form.getByRole('checkbox', { name: 'Menüde gizle' }).check();
   await form.getByRole('button', { name: 'Menüyü kaydet' }).click();
   await chooseByKeyboard(page, 'Belge türü', 'İkinci Kayıt');
-  // İkinci türün alan listesi bu senaryoda yüklenmez. Bu uyarı tek başına görünür.
+  // The second DocType's field list fails to load in this scenario, showing one alert initially.
   await expect(page.getByRole('alert')).toHaveCount(1);
   await failing;
-  // Menü kaydının hatası ikinci uyarı olarak görünür.
+  // Once the workspace save fails, its error appears as a second alert.
   await expect(page.getByRole('alert')).toHaveCount(2);
 });
 
@@ -620,7 +620,7 @@ test('ilk alan kaydının yanıtı ikinci kaydın bildirimini erken göstermez',
     const form = page.getByRole('region', { name: 'Yeni alan' });
     await form.getByLabel(/^Etiket/).fill(label);
     await form.getByRole('button', { name: 'Alanı ekle' }).click();
-    // Kayıt sürerken yönetici formu kapatır. Sahte sunucu bu kaydı 6 saniye bekletir.
+    // Close the form while the save is in flight; the mock server holds this request for 6 seconds.
     await form.getByRole('button', { name: 'Formu kapat' }).click();
     await expect(form).toHaveCount(0);
   };
@@ -632,7 +632,7 @@ test('ilk alan kaydının yanıtı ikinci kaydın bildirimini erken göstermez',
   await page.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
   );
-  // İkinci kayıt hâlâ sürüyor. Bildirim ikinci kaydın yanıtını bekler.
+  // The second save is still in flight, so the success status waits for the second response.
   await expect(done).toHaveCount(0);
   await second;
   await expect(done).toBeVisible();
@@ -661,7 +661,7 @@ test('geciken menü kaydı ad formundaki odağı almaz', async ({ page }) => {
 
 test('formlar açılınca odak ilk alana geçer, kapanınca düğmeye döner', async ({ page }) => {
   await openDoctype(page);
-  // Menü formu
+  // Workspace menu form
   const edit = page
     .getByRole('list', { name: 'Çalışma alanları' })
     .getByRole('listitem')
@@ -674,7 +674,7 @@ test('formlar açılınca odak ilk alana geçer, kapanınca düğmeye döner', a
   await menu.getByRole('button', { name: 'Formu kapat' }).focus();
   await page.keyboard.press('Enter');
   await expect(edit).toBeFocused();
-  // Ad formu
+  // Field rename form
   await fieldRow(page, 'Açıklama').getByRole('button', { name: 'Yeniden adlandır' }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByLabel(/^Yeni ad/)).toBeFocused();
@@ -682,7 +682,7 @@ test('formlar açılınca odak ilk alana geçer, kapanınca düğmeye döner', a
     .getByRole('region', { name: 'Alanı yeniden adlandır' })
     .getByRole('button', { name: 'Formu kapat' })
     .click();
-  // Yeni alan formu türün tanımını yükledikten sonra çizilir.
+  // The add-field form renders its inputs once the DocType schema arrives.
   await page.getByRole('button', { name: 'Alan ekle' }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('region', { name: 'Yeni alan' }).getByLabel(/^Etiket/)).toBeFocused();
@@ -691,7 +691,7 @@ test('formlar açılınca odak ilk alana geçer, kapanınca düğmeye döner', a
 test('form geç yüklenirken kullanıcının taşıdığı odak yerinde kalır', async ({ page }) => {
   await slowWrites(page);
   await openDoctype(page);
-  // Bu senaryoda yeni alan formunun tanımı geç gelir.
+  // The `Custom Field` schema response is delayed in this scenario.
   const meta = page.waitForResponse((item) => {
     const url = new URL(item.url());
     return (

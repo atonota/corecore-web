@@ -1,18 +1,22 @@
 /**
- * Özelleştirme sayfasının istemcisi (G-97 parça 2). Kod ilk yüke girmez.
- * Modül istemcisi bu dosyayı yalnız `customization()` çağrısında yükler.
+ * Client for the customisation page (G-97 part 2). Excluded from the initial load chunk;
+ * the module client loads this file on demand when `customization()` is called.
  *
- * Kurallar AJA-2516 ve AJA-2633 kararlarındadır:
- * - Alan eklemek için `Custom Field` kaydı Frappe'nin kayıt yolundan yazılır.
- * - Alanın adı ve gizliliği yalnız sunucu uçlarından değişir. `Property Setter` kayıt yoluna yazılmaz.
- * - Kenar menüsü yalnız sunucu uçlarından değişir. `Workspace` kayıt yoluna yazılmaz.
+ * Rules come from decisions AJA-2516 and AJA-2633:
+ * - Adding a field writes a `Custom Field` document via Frappe's standard record endpoint.
+ * - Field labels and visibility change only via server endpoints; `Property Setter` is never written directly.
+ * - The side menu changes only via server endpoints; `Workspace` is never written directly.
  *
- * Uçların sözleşmesi arka uç deposundadır: `contracts/platform_core-customization.openapi.yaml`.
- * Bu ön uç kopyasına sözleşme henüz eşitlenmedi. Tipler bu yüzden bu dosyada yazılıdır.
- * Yetkiyi her istekte sunucu denetler. Reddedilen istek `ApiError` olarak döner.
+ * The endpoint contract lives in the backend repository (`contracts/platform_core-customization.openapi.yaml`)
+ * and has not been synced to this frontend copy yet, so the types are declared here.
+ * The server checks permission on every request; rejected requests surface as `ApiError`.
  */
 import type { ApiClient, RequestOptions } from '@/api';
-import { createDocumentRecordAdapter, type RecordDataAdapter } from '@/views/record';
+import {
+  createDocumentRecordAdapter,
+  type RecordDataAdapter,
+  type RecordLocale,
+} from '@/views/record';
 
 import {
   CUSTOM_FIELD_DOCTYPE,
@@ -28,9 +32,9 @@ export interface WorkspaceRow {
   name: string;
   title: string;
   hidden: boolean;
-  /** Menüdeki sıra. Site ayarı uygulandıktan sonraki değerdir. */
+  /** Effective menu order after applying any site-level override. */
   sequence: number;
-  /** Uygulamanın kurmadığı ortak sayfa. Bu sayfayı yalnız operatör değiştirir. */
+  /** Shared workspace not installed by the application; only the operator may change it. */
   locked: boolean;
 }
 
@@ -38,7 +42,7 @@ export interface FieldPropertyChange {
   doctype: string;
   fieldname: string;
   property: EditableProperty;
-  /** `label` için yeni ad, `hidden` için gizlilik. */
+  /** New label text for `label`, or boolean visibility state for `hidden`. */
   value: string | boolean;
 }
 
@@ -48,12 +52,12 @@ export interface WorkspaceLayout {
 }
 
 export interface CustomizationClient {
-  /** `Custom Field` formu için yeni bağdaştırıcı. Tür tanımı önbelleği her değişiklikten sonra boş başlar. */
-  createAdapter: () => RecordDataAdapter;
+  /** Fresh record adapter so DocType metadata reads start with an empty cache after changes. */
+  createAdapter: (locale?: RecordLocale) => RecordDataAdapter;
   listDocTypes: (options: RequestOptions) => Promise<string[]>;
-  /** Kiracının bu türe eklediği alanların adları. Uygulamanın kurduğu alan sayılmaz. */
+  /** Names of custom fields added by the tenant to this DocType (excludes app-generated fields). */
   listCustomFieldnames: (doctype: string, options: RequestOptions) => Promise<Set<string>>;
-  /** Sunucunun alan kararı: hangi alan değişir, hangi kayıt kilitlidir. */
+  /** Server field decisions: which fields are editable and which property overrides are locked. */
   listFieldProperties: (doctype: string, options: RequestOptions) => Promise<FieldPropertyState>;
   setFieldProperty: (change: FieldPropertyChange, options: RequestOptions) => Promise<void>;
   removeFieldProperty: (
@@ -74,7 +78,7 @@ type Api = Pick<ApiClient, 'requestDocument' | 'listDocuments'>;
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
 const flag = (value: unknown) => value === 1 || value === true || value === '1';
 
-/** Kilit bilgisini katı okur. Değer eksik ya da tanınmazsa yanıt geçersizdir. */
+/** Strictly parses a lock flag; missing or unrecognised values invalidate the response. */
 function lockFlag(value: unknown): boolean {
   if (value === 1 || value === true || value === '1') return true;
   if (value === 0 || value === false || value === '0') return false;
@@ -113,13 +117,13 @@ async function call(
 
 type ListQuery = NonNullable<Parameters<Api['listDocuments']>[1]>;
 
-/** Sunucu bir sayfada en çok 100 kayıt verir. */
+/** Maximum number of rows returned per page by the server. */
 const PAGE_SIZE = 100;
 
 /**
- * Listenin bütün sayfalarını okur. Sunucu "devamı yok" diyene kadar sürer.
- * Eksik liste yanlış karar doğurur. Örneğin listede olmayan özel alan sistem alanı sayılır.
- * Sıra `name asc` olur. Sabit sıra olmazsa kayıt iki sayfa arasında kaybolabilir.
+ * Fetches every page of a list until the server reports no further pages.
+ * A truncated list would misclassify fields (for example treating a tenant custom field as a system field).
+ * Uses `name asc` ordering so records cannot be skipped or duplicated across page boundaries.
  */
 async function listAll(
   api: Api,
@@ -135,7 +139,7 @@ async function listAll(
       options,
     );
     all.push(...page.data);
-    // Boş sayfa ilerleme sağlamaz. Sunucu yine de "devamı var" derse okuma durur.
+    // Stop on an empty page even if `hasNextPage` is still true to avoid an infinite loop.
     if (!page.hasNextPage || page.data.length === 0) return all;
   }
 }
@@ -149,13 +153,13 @@ function property(value: unknown): EditableProperty | undefined {
 
 function editable(name: string): EditableProperty {
   const known = property(name);
-  // Başka özellik ekrandan değişmez. İstek sunucuya gitmez.
+  // Reject unsupported properties on the client without sending a request.
   if (!known) throw new Error('unsupported_property');
   return known;
 }
 
 function fieldState(message: unknown): FieldPropertyState {
-  // Kilit bilgisi eksikse yanıt geçersizdir. Yoksa kilitli alan düzenlenebilir görünür.
+  // Reject responses missing lock metadata so locked fields can never appear editable.
   if (
     !isRecord(message) ||
     !Array.isArray(message['fields']) ||
@@ -193,7 +197,7 @@ function workspaceRow(row: Record<string, unknown>): WorkspaceRow {
 
 export function createCustomizationClient(api: Api): CustomizationClient {
   return {
-    createAdapter: () => createDocumentRecordAdapter({ api }),
+    createAdapter: (locale) => createDocumentRecordAdapter({ api, locale }),
     listDocTypes: async (options) => {
       const all = await listAll(
         api,
@@ -209,7 +213,7 @@ export function createCustomizationClient(api: Api): CustomizationClient {
         CUSTOM_FIELD_DOCTYPE,
         {
           fields: ['fieldname'],
-          // Uygulamanın kurduğu alanda `is_system_generated` 1 olur. O alan sistem alanıdır.
+          // App-installed fields carry `is_system_generated: 1` and count as system fields.
           filters: { dt: doctype, is_system_generated: 0 },
         },
         options,
@@ -255,7 +259,7 @@ export function createCustomizationClient(api: Api): CustomizationClient {
         .filter((row) => row.name);
     },
     setWorkspaceLayout: async (workspace, layout, options) => {
-      // Sunucu yalnız iki değeri alır: gizlilik ve sıra. Başlık, içerik ve roller gönderilmez.
+      // Send only visibility and sequence; title, content and roles are never sent from the client.
       await call(
         api,
         'POST',

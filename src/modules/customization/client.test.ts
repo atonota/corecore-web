@@ -1,6 +1,6 @@
-// G-97 özelleştirme istemcisi (AJA-2534). Test koddan önce yazıldı.
-// İstemci `Property Setter` türüne genel REST ile yazmaz. Yazmalar sunucu uçlarından geçer.
-// Uçların sözleşmesi arka uçta `contracts/platform_core-customization.openapi.yaml` dosyasındadır.
+// G-97 customisation client (AJA-2534). Written before the code.
+// The client never writes to `Property Setter` via generic REST; writes go through server endpoints.
+// The contract lives in the backend repository at `contracts/platform_core-customization.openapi.yaml`.
 import { describe, expect, it, vi } from 'vitest';
 
 import { ApiError, type ApiClient } from '@/api';
@@ -153,7 +153,7 @@ describe('alan özellikleri sunucu uçlarından geçer (kabul ölçütü 1)', ()
       },
     ],
   ])('%s eksikse yanıt geçersiz sayılır', async (_name, body) => {
-    // Eksik kilit kilitsiz sayılmaz (ProPR bulgusu, PR 33).
+    // Missing lock flags are never treated as unlocked (ProPR finding, PR 33).
     const { api } = fakeApi(() => ({ doctype: 'Örnek Kayıt', ...body }));
     await expect(
       createCustomizationClient(api).listFieldProperties('Örnek Kayıt', {}),
@@ -168,11 +168,19 @@ describe('alan özellikleri sunucu uçlarından geçer (kabul ölçütü 1)', ()
   });
 
   it('kilit bilgisi eksik yanıt geçersiz sayılır', async () => {
-    // `properties` eksikse istemci kilitli alanı düzenlenebilir sanabilir (ProPR bulgusu, PR 33).
+    // Without `properties`, the client could mistake a locked field for editable (ProPR finding, PR 33).
     const { api } = fakeApi(() => ({ doctype: 'Örnek Kayıt', fields: [] }));
     await expect(
       createCustomizationClient(api).listFieldProperties('Örnek Kayıt', {}),
     ).rejects.toBeTruthy();
+  });
+
+  it('kayıt bağdaştırıcısı seçili dili hata iletilerine taşır', async () => {
+    const { api } = fakeApi(() => new ApiError({ kind: 'forbidden', status: 403 }));
+    const enAdapter = createCustomizationClient(api).createAdapter('en');
+    await expect(
+      enAdapter.saveRecord({ doctype: 'Custom Field', data: { label: 'Extra' } }),
+    ).rejects.toThrow(/do not have permission/i);
   });
 });
 
@@ -188,7 +196,7 @@ describe('kiracının eklediği alanlar', () => {
   });
 });
 
-/** Sayfalı sahte liste. Sunucu gibi `start` ve `limit` değerine göre keser. */
+/** Paged mock list that slices by `start` and `limit` like the server. */
 function pagedApi(names: string[], field: 'name' | 'fieldname') {
   const queries: { start?: number; limit?: number; orderBy?: string }[] = [];
   const api = {
@@ -224,7 +232,7 @@ describe('listeler ilk 100 kayıtta durmaz (ProPR bulgusu, AJA-2492)', () => {
     expect(names.size).toBe(250);
     expect(names.has('custom_101')).toBe(true);
     expect(queries.map((query) => query.start ?? 0)).toEqual([0, 100, 200]);
-    // Sayfalar arasında sıra kaymasın diye sorgu sabit sırayla gider.
+    // Use a deterministic sort order so rows cannot shift between pages.
     expect(queries.every((query) => query.orderBy === 'name asc')).toBe(true);
   });
 
