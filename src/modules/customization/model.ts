@@ -136,7 +136,7 @@ export function scopedCustomizationAdapter(
     async saveRecord(params) {
       if (SERVER_ONLY_DOCTYPES.has(params.doctype))
         refuse(VALIDATION_MESSAGES[locale].serverOnlyDoctype);
-      if (params.doctype === CUSTOM_FIELD_DOCTYPE && !params.name) {
+      if (params.doctype === CUSTOM_FIELD_DOCTYPE) {
         const { fieldname: given, ...data } = params.data;
         const fieldname = customFieldname(given, locale);
         return adapter.saveRecord({

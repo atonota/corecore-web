@@ -6,7 +6,7 @@
  * Field label, visibility and menu changes go through server endpoints (AJA-2516).
  * Fields and workspaces locked by the server cannot be modified; see `model.ts`.
  */
-import { Alert, Button, Checkbox, Input, Select, Tag } from 'antd';
+import { Alert, Button, Checkbox, Select, Tag } from 'antd';
 import {
   type CSSProperties,
   useCallback,
@@ -20,6 +20,8 @@ import {
 
 import { localeBundle, textMatches } from '@/app/locale';
 import { ThemeModeContext } from '@/app/theme-mode';
+import { PlainInput as Input } from '@/components/controls';
+import { duration } from '@/design/motion';
 import { danger } from '@/design/tokens';
 import {
   RecordApiError,
@@ -86,6 +88,14 @@ function useCustomizationClient() {
 }
 
 /**
+ * Delays the button loading icon so short requests never leave Ant Design's spinner stuck closing.
+ * Controls and double-click locks still take effect immediately (see AJA-2493).
+ */
+function spinner(on: boolean): boolean | { delay: number } {
+  return on ? { delay: duration.slow } : false;
+}
+
+/**
  * Returns focus to the button that opened a form.
  * Falls back to a secondary button if the opener unmounted (for example the "Add field" button).
  * Leaves focus in place when the user has already moved outside the closing form
@@ -93,13 +103,24 @@ function useCustomizationClient() {
  */
 function useReturnFocus() {
   const opener = useRef<HTMLElement | null>(null);
-  const remember = () => {
-    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const frame = useRef<number | undefined>(undefined);
+  const cancelPending = () => {
+    if (frame.current !== undefined) {
+      cancelAnimationFrame(frame.current);
+      frame.current = undefined;
+    }
+  };
+  useEffect(() => cancelPending, []);
+  const remember = (trigger?: HTMLElement | null) => {
+    cancelPending();
+    opener.current =
+      trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
   };
   const restore = (
     fallback?: { current: HTMLElement | null },
     scope?: { current: HTMLElement | null },
   ) => {
+    cancelPending();
     const target = opener.current;
     // Decide at close time before unmounting drops focus inside the form back to `document.body`.
     const active = document.activeElement;
@@ -109,7 +130,11 @@ function useReturnFocus() {
       active.isConnected &&
       !scope?.current?.contains(active);
     if (elsewhere) return;
-    requestAnimationFrame(() => {
+    frame.current = requestAnimationFrame(() => {
+      frame.current = undefined;
+      // Do not steal focus if another control received focus before the animation frame ran.
+      const current = document.activeElement;
+      if (current && current !== document.body && current.isConnected) return;
       if (target?.isConnected) target.focus();
       else if (fallback?.current?.isConnected) fallback.current.focus();
     });
@@ -232,7 +257,7 @@ function FieldList({
   formOpen: boolean;
   /** Fields with an in-flight write; locked until the server responds. */
   pending: (fieldname: string) => boolean;
-  onRename: (row: FieldRow) => void;
+  onRename: (row: FieldRow, trigger: HTMLElement) => void;
   onToggle: (row: FieldRow) => void;
 }) {
   const c = useCustomizationCopy();
@@ -257,7 +282,7 @@ function FieldList({
               {!row.labelLocked && (
                 <Button
                   data-return-focus={`rename:${row.fieldname}`}
-                  onClick={() => onRename(row)}
+                  onClick={(event) => onRename(row, event.currentTarget)}
                   disabled={busy !== undefined || formOpen || pending(row.fieldname)}
                 >
                   {c.rename}
@@ -267,7 +292,8 @@ function FieldList({
                 <Button
                   data-return-focus={`toggle:${row.fieldname}`}
                   onClick={() => onToggle(row)}
-                  loading={busy === row.fieldname}
+                  loading={spinner(busy === row.fieldname)}
+                  aria-busy={busy === row.fieldname || undefined}
                   disabled={
                     busy !== row.fieldname && (busy !== undefined || pending(row.fieldname))
                   }
@@ -336,7 +362,12 @@ function RenameForm({ field, save }: { field: FieldRow; save: (label: string) =>
         </p>
       )}
       <div className="module-actions">
-        <Button type="primary" htmlType="submit" loading={saving}>
+        <Button
+          type="primary"
+          htmlType="submit"
+          loading={spinner(saving)}
+          aria-busy={saving || undefined}
+        >
           {c.saveName}
         </Button>
       </div>
@@ -487,8 +518,8 @@ function DoctypeFields({
           <Button
             ref={addButton}
             type="primary"
-            onClick={() => {
-              focus.remember();
+            onClick={(event) => {
+              focus.remember(event.currentTarget);
               setPanel({ kind: 'add' });
             }}
           >
@@ -543,8 +574,8 @@ function DoctypeFields({
             busy={busy}
             formOpen={panel !== undefined}
             pending={(fieldname) => pendingFields.has(fieldKey(fieldname))}
-            onRename={(field) => {
-              focus.remember();
+            onRename={(field, trigger) => {
+              focus.remember(trigger);
               setPanel({ kind: 'rename', field });
             }}
             onToggle={(row) => void toggle(row)}
@@ -626,13 +657,15 @@ function WorkspaceForm({
         <Button
           type="primary"
           htmlType="submit"
-          loading={busy === 'save'}
+          loading={spinner(busy === 'save')}
+          aria-busy={busy === 'save' || undefined}
           disabled={busy === 'reset'}
         >
           {c.saveMenu}
         </Button>
         <Button
-          loading={busy === 'reset'}
+          loading={spinner(busy === 'reset')}
+          aria-busy={busy === 'reset' || undefined}
           disabled={busy === 'save'}
           onClick={() => void run('reset', reset)}
         >
@@ -675,7 +708,7 @@ function SideMenu({
   const [saving, setSaving] = useState<ReadonlySet<string>>(new Set());
   const panelRoot = useRef<HTMLElement>(null);
   const close = () => {
-    focus.restore(undefined, panelRoot);
+    if (!focusAfterLoad.pending()) focus.restore(undefined, panelRoot);
     setEditing(undefined);
   };
   async function write(text: keyof CustomizationCopy, name: string, action: () => Promise<void>) {
@@ -738,8 +771,8 @@ function SideMenu({
                     <Button
                       data-return-focus={`menu:${row.name}`}
                       disabled={editing !== undefined || saving.has(row.name)}
-                      onClick={() => {
-                        focus.remember();
+                      onClick={(event) => {
+                        focus.remember(event.currentTarget);
                         setEditing(row);
                       }}
                     >

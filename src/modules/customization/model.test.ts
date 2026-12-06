@@ -168,7 +168,13 @@ describe('alan ekleme', () => {
       doctype: 'Custom Field',
       data: { dt: 'User', label: 'Ek alan', fieldtype: 'Data' },
     });
+    await scoped.saveRecord({
+      doctype: 'Custom Field',
+      name: 'Örnek Kayıt-custom_ek',
+      data: { dt: 'User', label: 'Güncel etiket' },
+    });
     expect(saved[0]?.data['dt']).toBe(SCOPE.doctype);
+    expect(saved[1]?.data['dt']).toBe(SCOPE.doctype);
   });
 
   it('verilen alan adı custom_ önekini alır', async () => {

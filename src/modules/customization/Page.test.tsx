@@ -280,4 +280,45 @@ describe('Özelleştirme sayfası birim testleri', () => {
     fireEvent.click(closeBtn);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Alan ekle' })).toHaveFocus());
   });
+
+  it('giriş kutuları ortak metin kurallarını kullanır ve IME sırasında Enter göndermez', async () => {
+    const { client } = makeClient();
+    renderPage(client);
+    await chooseDoctype();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Yeniden adlandır' }));
+    const renameInput = screen.getByLabelText('Yeni ad');
+    // Native maxlength splits multi-code-unit graphemes; PlainInput enforces the limit via Intl.Segmenter instead.
+    expect(renameInput).not.toHaveAttribute('maxlength');
+    expect(fireEvent.keyDown(renameInput, { key: 'Enter', isComposing: true })).toBe(false);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Düzenle' }));
+    const orderInput = screen.getByLabelText('Sıra');
+    expect(fireEvent.keyDown(orderInput, { key: 'Enter', isComposing: true })).toBe(false);
+  });
+
+  it('WebKit gibi tıklamada odak almayan düğmeye kapanışta odak döner ve yeni odağı çalmaz', async () => {
+    const { client } = makeClient();
+    renderPage(client);
+    await chooseDoctype();
+
+    // Simulate WebKit pointer click: `document.activeElement` stays on `document.body` during `click`.
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    const editBtn = screen.getByRole('button', { name: 'Düzenle' });
+    fireEvent.click(editBtn);
+    const menuForm = await screen.findByRole('region', { name: 'İnsan kaynakları' });
+    fireEvent.click(within(menuForm).getByRole('button', { name: 'Formu kapat' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Düzenle' })).toHaveFocus());
+
+    // Open rename form, close it, and immediately focus "Alan ekle" before rAF fires.
+    const renameBtn = screen.getByRole('button', { name: 'Yeniden adlandır' });
+    renameBtn.focus();
+    fireEvent.click(renameBtn);
+    const renameForm = await screen.findByRole('region', { name: 'Alanı yeniden adlandır' });
+    fireEvent.click(within(renameForm).getByRole('button', { name: 'Formu kapat' }));
+    const addBtn = screen.getByRole('button', { name: 'Alan ekle' });
+    addBtn.focus();
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(addBtn).toHaveFocus();
+  });
 });
