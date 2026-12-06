@@ -1,44 +1,44 @@
 #!/usr/bin/env node
 /**
- * Gömülü metin kapısı (G-73, IC-1). Bileşene gömülü ekran metni bulursa başarısız olur.
- * Ekran metni çeviri kataloğundan gelir: `src/app/locale/messages/`.
+ * Embedded text gate (G-73, IC-1). Fails if it finds screen text embedded in a component.
+ * Screen text comes from the translation catalogue: `src/app/locale/messages/`.
  *
- * Kapı `src/` altındaki `.tsx` dosyalarını TypeScript ayrıştırıcısıyla okur. Şunları metin sayar:
- * - JSX metni: `<p>Kayıt yok</p>`.
- * - Metin taşıyan öznitelikteki sabit metin: `aria-label="Göstergeler"`.
- * - JSX ifadesindeki sabit metin: `<b>{'Kaynak'}</b>`.
- * - Koşullu metin: `{x ? 'Aç' : 'Kapat'}`, `{x && 'Aç'}`. Öznitelikte de: `aria-label={x ? 'Aç' : 'Kapat'}`.
- * - Değişkenli metnin sabit parçası: `` {`Toplam ${n}`} `` → "Toplam".
- * - Öznitelik içindeki JSX metni: `extra={<span>Ek bilgi</span>}`.
- * - `+` ile birleştirilen metin: `{'Toplam: ' + n}`. Dizi içindeki metin: `{['Liste']}`.
- * - Nesnenin metin alanı: `options={[{ label: 'Seçenek' }]}`. Nesne dosya düzeyinde de olabilir:
- *   `const options = [{ label: 'Ad' }]`.
- * - Metin taşıyan parametrenin varsayılan değeri: `function A({ label = 'Ara' })`. Parametre adı
- *   metin özniteliğidir ya da `Label`, `Title`, `Text` gibi bir ekle biter. Örnek: `emptyLabel`.
- * - Geri çağrının döndürdüğü metin: `render={() => 'Metin'}`, `{ render: () => 'Hücre' }`.
- *   Olay işleyici (`onClick`) ile sınıf, biçem ve anahtar geri çağrısı (`rowClassName`) sayılmaz.
- * Harf içermeyen metin sayılmaz. Örnek: `·`, `/`, `—`. HTML varlığı da harf sayılmaz: `&nbsp;`.
+ * The gate reads `.tsx` files under `src/` with the TypeScript parser. It counts these as text:
+ * - JSX text: `<p>No records</p>`.
+ * - A literal in a text-carrying attribute: `aria-label="Indicators"`.
+ * - A literal in a JSX expression: `<b>{'Source'}</b>`.
+ * - Conditional text: `{x ? 'Open' : 'Close'}`, `{x && 'Open'}`. Also in attributes: `aria-label={x ? 'Open' : 'Close'}`.
+ * - The literal part of interpolated text: `` {`Total ${n}`} `` → "Total".
+ * - JSX text inside an attribute: `extra={<span>More info</span>}`.
+ * - Text joined with `+`: `{'Total: ' + n}`. Text inside an array: `{['List']}`.
+ * - A text field of an object: `options={[{ label: 'Option' }]}`. The object can also be at file level:
+ *   `const options = [{ label: 'Name' }]`.
+ * - The default value of a text-carrying parameter: `function A({ label = 'Search' })`. The parameter name
+ *   is a text attribute or ends with a suffix such as `Label`, `Title` or `Text`. Example: `emptyLabel`.
+ * - Text returned by a callback: `render={() => 'Text'}`, `{ render: () => 'Cell' }`.
+ *   Event handlers (`onClick`) and class, style and key callbacks (`rowClassName`) are not counted.
+ * Text without letters is not counted. Example: `·`, `/`, `—`. HTML entities do not count as letters either: `&nbsp;`.
  *
- * Kapı şu yerleri taramaz:
- * - Metin taşımayan adla yazılan alan ve parametre. Örnek: `{ body: 'Metin' }`, `mode = 'Koyu'`.
- * - `.ts` dosyası. Kapı yalnız `.tsx` dosyasını okur.
- * Böyle metni olduğu bilinen dosya izin dosyasının `kapsamDisi` listesine yazılır. Her kayıt
- * dosya yolu, sahip ve en az 10 karakterlik neden ister. Dosya silinince kayıt da silinir.
- * Bu kayıt, kapının dosyada bulduğu metne izin vermez.
+ * The gate does not scan these places:
+ * - Fields and parameters with a name that does not carry text. Example: `{ body: 'Text' }`, `mode = 'Dark'`.
+ * - `.ts` files. The gate reads only `.tsx` files.
+ * A file known to have such text is listed in the `kapsamDisi` list of the allow file. Each entry
+ * needs the file path, an owner and a reason of at least 10 characters. Delete the entry when the file is deleted.
+ * This entry does not allow text that the gate finds in the file.
  *
- * Test, örnek veri ve e2e dosyaları taranmaz. `preview` ve `harness` klasörü yalnız deneme
- * sayfasıysa taranmaz. Deneme sayfası klasöründe `index.html` dosyası bulunur.
+ * Test, sample data and e2e files are not scanned. `preview` and `harness` folders are skipped only
+ * if they are demo pages. A demo page folder contains an `index.html` file.
  *
- * Satır içi izin: metin ekran metni değilse yorum yazın. Kodun yanındaki yorum kendi satırını kapsar.
- * Satırda tek başına duran yorum sonraki satırı kapsar.
- * Yazım: `ui-text-gate: allow sahip=<iş> neden=<en az 10 karakter>`.
- * Sahibi ya da nedeni eksik yorum hata sayılır. Hiçbir metni geçirmeyen yorum da hata sayılır.
+ * Inline allow: if the text is not screen text, write a comment. A comment next to code covers its own line.
+ * A comment alone on a line covers the next line.
+ * Syntax: `ui-text-gate: allow sahip=<task> neden=<at least 10 characters>`.
+ * A comment without an owner or a reason is an error. A comment that lets no text through is also an error.
  *
- * Var olan dosyalar `scripts/ui-text-gate.allow.json` izin listesindedir. Dosya kataloğa taşınınca
- * listeden çıkarılır. Metni kalmayan dosya listede kalırsa kapı yine başarısız olur; liste böylece
- * yalnız kısalır. Kapı `npm run build` ve `npm run build:e2e` komutlarından önce çalışır.
+ * Existing files are in the `scripts/ui-text-gate.allow.json` allow list. A file is removed from the
+ * list once it moves to the catalogue. If a file with no text left stays in the list, the gate still fails, so
+ * the list only shrinks. The gate runs before the `npm run build` and `npm run build:e2e` commands.
  *
- * Kullanım: node scripts/ui-text-gate.mjs [kök]
+ * Usage: node scripts/ui-text-gate.mjs [root]
  */
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
@@ -57,12 +57,12 @@ const SKIP_DIRS = new Set([
 ]);
 
 /**
- * Deneme sayfası klasörleri. Klasör yalnız `index.html` içeriyorsa atlanır (bkz. vite.config.ts).
- * Aynı adı taşıyan ürün klasörü taranır. Örnek: `src/modules/invoice/preview/`.
+ * Demo page folders. A folder is skipped only if it contains `index.html` (see vite.config.ts).
+ * A product folder with the same name is scanned. Example: `src/modules/invoice/preview/`.
  */
 const HARNESS_DIRS = new Set(['preview', 'harness']);
 
-/** Ekranda okunan ya da ekran okuyucunun söylediği öznitelikler. */
+/** Attributes that are read on screen or announced by a screen reader. */
 const TEXT_ATTRIBUTES = new Set([
   'aria-label',
   'aria-description',
@@ -92,7 +92,7 @@ const TEXT_ATTRIBUTES = new Set([
   'children',
 ]);
 
-/** Nesnede metin taşıyan alanlar. Örnek: `options={[{ label: 'Seçenek' }]}`. */
+/** Object fields that carry text. Example: `options={[{ label: 'Option' }]}`. */
 const TEXT_PROPERTIES = new Set([
   'label',
   'title',
@@ -102,18 +102,18 @@ const TEXT_PROPERTIES = new Set([
   'placeholder',
 ]);
 
-/** Nesnede sonucu ekrana yazılan geri çağrı alanları. Örnek: `columns={[{ render: () => 'Hücre' }]}`. */
+/** Object callback fields whose result is written to the screen. Example: `columns={[{ render: () => 'Cell' }]}`. */
 const RENDER_PROPERTIES = new Set(['render']);
 
-/** Metin taşıyan parametre adının eki. Örnek: `emptyLabel`, `helpText`, `dialogTitle`. */
+/** Suffixes of text-carrying parameter names. Example: `emptyLabel`, `helpText`, `dialogTitle`. */
 const TEXT_NAME_SUFFIX =
   /(?:Label|Title|Text|Placeholder|Message|Description|Hint|Caption|Heading|Tooltip)$/;
 
-/** Sonucu ekran metni olmayan geri çağrı öznitelikleri: olay işleyici, sınıf, biçem, anahtar, kimlik. */
+/** Callback attributes whose result is not screen text: event handlers, class, style, key and id. */
 const NON_TEXT_CALLBACK = /^on[A-Z]|(?:ClassName|className|Style|style|Key|key|Id)$/;
 
 const LETTER = /\p{L}/u;
-/** HTML varlığı: `&nbsp;`, `&#160;`, `&#xA0;`. Varlığın adı çevrilecek metin değildir. */
+/** HTML entity: `&nbsp;`, `&#160;`, `&#xA0;`. The entity name is not text to translate. */
 const ENTITY = /&(?:[A-Za-z][A-Za-z0-9]*|#\d+|#[xX][0-9A-Fa-f]+);/g;
 const ALLOW_MARK = /ui-text-gate:\s*allow\b/;
 const ALLOW_FULL = /ui-text-gate:\s*allow\s+sahip=(\S+)\s+neden=(.+?)\s*(?:\*\/|$)/;
@@ -129,11 +129,11 @@ function isLiteral(node) {
 }
 
 /**
- * İfadenin ekranda görünen sabit metin parçaları. Dönüş: `{ node, text }` listesi.
- * Koşulun dalları (`x ? 'Aç' : 'Kapat'`), mantık işlecinin sonucu (`x && 'Aç'`, `x ?? 'Yok'`) ve
- * şablonun sabit parçaları (`` `Toplam ${n}` `` → "Toplam") metin sayılır. `+` işlecinin iki yanı,
- * dizinin öğeleri ve şablondaki ifadeler de gezilir. Koşulun kendisi, karşılaştırma ve işlev
- * çağrısı (`m('anahtar')`) metin sayılmaz.
+ * Literal text parts of an expression that appear on screen. Returns a list of `{ node, text }`.
+ * The branches of a conditional (`x ? 'Open' : 'Close'`), the result of a logical operator (`x && 'Open'`, `x ?? 'None'`) and
+ * the literal parts of a template (`` `Total ${n}` `` → "Total") count as text. Both sides of `+`,
+ * array elements and template expressions are also walked. The condition itself, comparisons and function
+ * calls (`m('key')`) do not count as text.
  */
 function textParts(expr) {
   if (!expr) return [];
@@ -173,8 +173,8 @@ function isFunction(node) {
 }
 
 /**
- * Geri çağrının döndürdüğü sabit metin parçaları. Örnek: `() => 'Metin'`, `() => { return 'Metin'; }`.
- * İç içe yazılan başka işlevin döndürdüğü değer sayılmaz.
+ * Literal text parts returned by a callback. Example: `() => 'Text'`, `() => { return 'Text'; }`.
+ * Values returned by another nested function are not counted.
  */
 function returnedParts(fn) {
   if (!ts.isBlock(fn.body)) return textParts(fn.body);
@@ -188,7 +188,7 @@ function returnedParts(fn) {
   return parts;
 }
 
-/** Değerin metin parçaları. Değer geri çağrıysa döndürdüğü metin sayılır. */
+/** Text parts of a value. If the value is a callback, the text it returns is counted. */
 function valueParts(expr) {
   return isFunction(expr) ? returnedParts(expr) : textParts(expr);
 }
@@ -198,15 +198,15 @@ function isTextName(name) {
 }
 
 /**
- * Varsayılan değeri olan parametrenin ya da açılan alanın adı. Örnek: `{ title: heading = 'Ad' }`
- * için `title`, `(label = 'Ad')` için `label`. Ad yazıyla verilmediyse `null` döner.
+ * Name of a parameter or destructured field with a default value. Example: `title` for
+ * `{ title: heading = 'Name' }`, `label` for `(label = 'Name')`. Returns `null` if the name is not literal.
  */
 function defaultedName(node) {
   const name = (ts.isBindingElement(node) && node.propertyName) || node.name;
   return ts.isIdentifier(name) || ts.isStringLiteral(name) ? name.text : null;
 }
 
-/** TypeScript'in ayırdığı kod parçalarının arasındaki yorumları okur. */
+/** Reads the comments between the tokens that TypeScript produces. */
 function allowComments(sf) {
   const source = sf.text;
   const comments = [];
@@ -253,8 +253,8 @@ function allowComments(sf) {
 }
 
 /**
- * Bir dosyanın gömülü metinleri. Dönüş: `{ file, line, text }` listesi.
- * Hatalı ya da gereksiz izin yorumu `{ file, line, text, kind: 'comment' }` olarak döner.
+ * Embedded texts of a file. Returns a list of `{ file, line, text }`.
+ * A faulty or unneeded allow comment is returned as `{ file, line, text, kind: 'comment' }`.
  */
 export function findEmbeddedText(source, file) {
   const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
@@ -333,7 +333,7 @@ function sourceFiles(dir) {
   });
 }
 
-/** Kökteki `src/` altında bütün gömülü metinler. Yollar köke görelidir ve `/` ile yazılır. */
+/** All embedded texts under `src/` in the root. Paths are relative to the root and use `/`. */
 export function scanEmbeddedText(root) {
   const src = join(root, 'src');
   if (!existsSync(src)) return [];
@@ -342,7 +342,7 @@ export function scanEmbeddedText(root) {
   );
 }
 
-/** İzin listesi. Her kayıt `{ dosya, sahip, neden }` biçimindedir. */
+/** Allow list. Each entry has the form `{ dosya, sahip, neden }`. */
 export function readAllowList(root) {
   const path = join(root, ALLOW_FILE);
   if (!existsSync(path)) return [];
@@ -350,8 +350,8 @@ export function readAllowList(root) {
 }
 
 /**
- * Kapsam dışı listesi. Kapının taramadığı yerde metni olduğu bilinen dosyalar buraya yazılır.
- * Her kayıt `{ dosya, sahip, neden }` biçimindedir. Kapı bu dosyalar için "metin kalmadı" demez.
+ * Out-of-scope list. Files known to have text where the gate does not scan are listed here.
+ * Each entry has the form `{ dosya, sahip, neden }`. The gate does not report "no text left" for these files.
  */
 export function readOutOfScope(root) {
   const path = join(root, ALLOW_FILE);
@@ -359,7 +359,7 @@ export function readOutOfScope(root) {
   return JSON.parse(readFileSync(path, 'utf8')).kapsamDisi ?? [];
 }
 
-/** Kapsam dışı kaydının eksikleri. Dönüş: `{ kind: 'list', file, text }` listesi. */
+/** Problems in out-of-scope entries. Returns a list of `{ kind: 'list', file, text }`. */
 function outOfScopeProblems(root, entries) {
   return entries.flatMap((entry) => {
     const file = String(entry.dosya ?? '');
@@ -373,7 +373,7 @@ function outOfScopeProblems(root, entries) {
   });
 }
 
-/** Kapının sonucu: izinsiz metinler, bozuk kayıtlar ve gereksiz kalan izin kayıtları. */
+/** Gate result: texts without permission, broken entries and leftover allow entries. */
 export function checkEmbeddedText(root) {
   const allowed = new Set(readAllowList(root).map((entry) => entry.dosya));
   const outOfScope = readOutOfScope(root);
@@ -388,7 +388,7 @@ export function checkEmbeddedText(root) {
   };
 }
 
-/** Dosya doğrudan mı çalıştı? Sembolik bağlı yol gerçek yola çevrilir, yoksa kapı sessizce geçer. */
+/** Was the file run directly? A symlinked path is resolved to the real path; otherwise the gate passes silently. */
 function isMain() {
   if (!process.argv[1]) return false;
   try {

@@ -1,6 +1,6 @@
 /**
- * Metni dosya olarak indirir. Dosya tarayıcıda üretilir; sunucuya ikinci istek gitmez.
- * Başa UTF-8 imi (BOM) eklenir. Böylece tablo programları Türkçe harfleri doğru açar.
+ * Downloads the text as a file. The file is built in the browser; no second request goes to the server.
+ * A UTF-8 mark (BOM) is added at the start. So spreadsheet programs open Turkish letters correctly.
  */
 export function saveTextFile(name: string, content: string) {
   const blob = new Blob(['\uFEFF', content], { type: 'text/csv;charset=utf-8' });
@@ -12,12 +12,12 @@ export function saveTextFile(name: string, content: string) {
   document.body.append(link);
   link.click();
   link.remove();
-  // Tarayıcı indirmeyi başlatınca adres bırakılır.
+  // Release the object URL once the browser starts the download.
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
 const UNSAFE = new Set('\\/:*?"<>|');
 
-/** Dosya adında yol ayırıcı ve denetim karakteri kalmaz. */
+/** No path separator or control character stays in the file name. */
 export const fileName = (doctype: string, suffix = '') =>
   `${Array.from(doctype, (char) => (UNSAFE.has(char) || char.charCodeAt(0) < 32 ? '-' : char)).join('')}${suffix}.csv`;

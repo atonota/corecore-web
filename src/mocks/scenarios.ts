@@ -52,6 +52,10 @@ const SCENARIOS: Record<string, () => void> = {
   'yardim-ilk-istek-hatasi': () => {
     mockState.helpFailures = 1;
   },
+  /** The help of the "Örnek başlık" field carries long text and one long word (AJA-6426). */
+  'yardim-uzun-metin': () => {
+    mockState.longFieldHelp = true;
+  },
   /** The home page summary endpoint returns a server error (500). */
   'ana-sayfa-hata': () => {
     mockState.home.failure = true;
@@ -69,6 +73,10 @@ const SCENARIOS: Record<string, () => void> = {
    */
   'rol-matrisi-eksik-tur': () => {
     adminMockState.missingDoctypes.add('Reseller Customer Link');
+  },
+  /** The sample user has three unread notifications (G-93). */
+  'uc-okunmamis-bildirim': () => {
+    mockState.unreadNotifications = 3;
   },
 };
 

@@ -204,7 +204,7 @@ test('controls match the locked height and font size', async ({ page, hasTouch }
     await expect(page.getByTestId(`link-${size}`)).toHaveCSS('font-size', `${fontSize}px`);
   }
 
-  // Karar 45: 24 px iç boşluklu kart 21 px köşe alır (radius.md).
+  // Decision 45: a card with 24 px padding gets a 21 px corner radius (radius.md).
   await expect(page.getByTestId('card')).toHaveCSS(
     'border-radius',
     `${designSource.cards.radius}px`,

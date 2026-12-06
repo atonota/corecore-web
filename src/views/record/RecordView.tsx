@@ -176,7 +176,7 @@ function buildInitialNewRecord(meta: DocTypeMeta): RecordDocument {
   return initial;
 }
 
-/** Kayıt formunun yardım kaydındaki bileşen kimliği (G-138 `component_id`). */
+/** Component id in the help record of the record form (G-138 `component_id`). */
 export const RECORD_FORM_HELP_ID = 'record-form';
 
 export interface RecordNavigatorConfig {
@@ -933,7 +933,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
   return (
     <form
       ref={formRef}
-      // G-139: tur adımı alanı belge türü ve alan adıyla bulur.
+      // G-139: the tour step finds the field by document type and field name.
       data-doctype={doctype}
       noValidate
       onSubmit={(event) => {
@@ -1018,7 +1018,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
         ) : null}
       </header>
 
-      {/* Alan yardım işaretleri sunucudan bu belge türüyle yardım ister (G-138). */}
+      {/* Field help markers ask the server for help with this document type (G-138). */}
       <HelpDoctype.Provider value={doctype}>
         <div className="rv-body">
           {meta.catalog_version > CATALOG_VERSION ? (

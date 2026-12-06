@@ -160,7 +160,27 @@ Ana bileşen bu adres seçeneğini okumaz.
 Gerçek uygulamada ayarı yalnız çağıran kod açabilir.
 
 Seçim çubuğu seçilen kayıtları gösterir ve seçimi kaldırır.
-Bu teslimde kayıt değiştiren toplu işlem yoktur.
+
+## Toplu silme
+
+Kaynakta `remove` işlevi varsa seçim çubuğunda "Seçilenleri sil" düğmesi görünür.
+`createApiSource` bu işlevi ortak `requestDocument` istemcisiyle kurar.
+İstek Frappe'nin `DELETE /api/v2/document/<tür>/<ad>` ucuna gider.
+Sunucu her kayıtta silme yetkisini kendisi denetler.
+
+1. Kullanıcı kayıtları seçer ve "Seçilenleri sil" düğmesine basar.
+2. Önizleme silinecek kayıtları ve "R3 Yüksek" risk düzeyini yazar.
+3. Kullanıcı "Önizlemeyi okudum." kutusunu işaretler. Sonra "Sil" düğmesine basar.
+4. Liste kayıtları sırayla siler. Silme sürerken düğmeler kapalıdır.
+5. Sonuç metni silinen ve silinemeyen kayıtları yazar.
+
+Yetki hatasında metin "Bu kayıtları silme yetkiniz yok." cümlesini ekler.
+Silinemeyen kayıtlar seçili kalır. Odak "Seçilenleri sil" düğmesine döner.
+Bütün kayıtlar silinirse seçim çubuğu kapanır. Odak "Seç" düğmesine döner.
+Silmeden sonra liste sunucudan yeniden okunur. Eski satırlar yeni yanıt gelene kadar görünür.
+
+"Seçilenleri onayla" düğmesi hâlâ bağlı değildir.
+Ata, etiketle ve dışa aktar işlemleri sonraki işlerde gelir.
 
 ## Dört parça
 

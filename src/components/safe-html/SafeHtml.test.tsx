@@ -6,7 +6,7 @@ import { SafeHtml } from './SafeHtml.tsx';
 import { sanitizeHtml } from './sanitize.ts';
 import { XSS_PAYLOADS } from './xss-payloads.ts';
 
-/** Known attack samples. None of them may leave running code after cleaning. */
+/** Known attack samples. Each one must leave no runnable code after sanitising. */
 const ATTACKS = XSS_PAYLOADS.map((payload) => payload.html);
 
 describe('sanitizeHtml', () => {
@@ -52,7 +52,7 @@ describe('PrintPreview', () => {
     );
     const frame = container.querySelector('iframe');
     expect(frame).not.toBeNull();
-    // Boş sandbox en kısıtlı kiptir: betik, form, açılır pencere ve aynı köken kapalıdır.
+    // An empty sandbox is the most restrictive mode: scripts, forms, popups and same-origin access are blocked.
     expect(frame!.getAttribute('sandbox')).toBe('');
     expect(frame).toHaveAttribute('title', 'Fatura önizlemesi');
     const srcdoc = frame!.getAttribute('srcdoc') ?? '';
