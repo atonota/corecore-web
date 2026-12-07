@@ -28,6 +28,7 @@ import {
   RecordView,
   type RecordDataAdapter,
   type RecordErrorCode,
+  type RecordLocale,
 } from '@/views/record';
 
 import { useModule } from '../context';
@@ -173,6 +174,10 @@ function useFocusAfterLoad(status: Resource<unknown>['status']) {
       /** Returns true while a post-reload button focus request is still pending. */
       pending() {
         return target.current !== undefined;
+      },
+      /** Cancels any pending post-reload button focus request when a new form opens. */
+      clear() {
+        target.current = undefined;
       },
     }),
     [],
@@ -385,7 +390,7 @@ function AddFieldForm({
 }: {
   owner: Panel;
   baseAdapter: RecordDataAdapter;
-  locale: 'tr' | 'en';
+  locale: RecordLocale;
   mode: 'light' | 'dark';
   beginNotice: () => Notify;
   openPanel: React.RefObject<Panel | undefined>;
@@ -487,6 +492,7 @@ function DoctypeFields({
   // Track the currently open form so a delayed save response closes only its own form.
   const openPanel = useRef<Panel>(undefined);
   const setPanel = (next: Panel | undefined) => {
+    if (next !== undefined) focusAfterLoad.clear();
     openPanel.current = next;
     setPanelState(next);
   };
@@ -747,6 +753,7 @@ function SideMenu({
   const session = useRef(0);
   const formOpen = useRef(false);
   const setEditing = (next: WorkspaceRow | undefined) => {
+    if (next !== undefined) focusAfterLoad.clear();
     session.current += 1;
     formOpen.current = next !== undefined;
     setEditingState(next);

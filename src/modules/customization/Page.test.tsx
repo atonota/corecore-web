@@ -415,4 +415,50 @@ describe('Özelleştirme sayfası birim testleri', () => {
       expect(setWorkspaceLayout).toHaveBeenCalledWith('HR', { hidden: false, sequence: 2.5 }, {}),
     );
   });
+
+  it('liste yenilenirken açılıp kapatılan yeni alan formu odağı Alan ekle düğmesine döndürür', async () => {
+    let releaseReload!: (state: FieldPropertyState) => void;
+    let callCount = 0;
+    const { client } = makeClient({
+      client: {
+        listFieldProperties: vi.fn(() => {
+          callCount += 1;
+          const next: FieldPropertyState = {
+            fields: new Map([['aciklama', { system: false, hiddenLocked: false }]]),
+            properties: [],
+          };
+          if (callCount === 1) return Promise.resolve(next);
+          return new Promise<FieldPropertyState>((resolve) => {
+            releaseReload = resolve;
+          });
+        }),
+      },
+    });
+    renderPage(client);
+    await chooseDoctype();
+
+    // Hide a field so `focusAfterLoad` queues `toggle:aciklama` while the list reload stays in flight.
+    const hideBtn = screen.getByRole('button', { name: 'Gizle' });
+    hideBtn.focus();
+    fireEvent.click(hideBtn);
+    await screen.findByText('Alan gizlendi.');
+    expect(releaseReload).toBeTypeOf('function');
+
+    // Open and close "Alan ekle" before the reload resolves; focus must return to "Alan ekle" and stay there.
+    const addBtn = screen.getByRole('button', { name: 'Alan ekle' });
+    addBtn.focus();
+    fireEvent.click(addBtn);
+    const form = await screen.findByRole('region', { name: 'Yeni alan' });
+    const closeBtn = within(form).getByRole('button', { name: 'Formu kapat' });
+    closeBtn.focus();
+    fireEvent.click(closeBtn);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Alan ekle' })).toHaveFocus());
+
+    releaseReload({
+      fields: new Map([['aciklama', { system: false, hiddenLocked: false }]]),
+      properties: [],
+    });
+    await screen.findByRole('button', { name: 'Göster' });
+    expect(screen.getByRole('button', { name: 'Alan ekle' })).toHaveFocus();
+  });
 });
