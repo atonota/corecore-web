@@ -95,24 +95,38 @@ function spinner(on: boolean): boolean | { delay: number } {
   return on ? { delay: duration.slow } : false;
 }
 
+/** True when no page control currently holds focus. */
+function isUnfocused(element: Element | null): boolean {
+  return (
+    !element ||
+    element === document.body ||
+    element === document.documentElement ||
+    !element.isConnected
+  );
+}
+
 /**
- * Returns focus to the button that opened a form.
+ * Returns focus to the button that opened a form after React unmounts the form.
  * Falls back to a secondary button if the opener unmounted (for example the "Add field" button).
  * Leaves focus in place when the user has already moved outside the closing form
  * (for example typing into the menu order input while a delayed save closes its form).
  */
 function useReturnFocus() {
   const opener = useRef<HTMLElement | null>(null);
-  const frame = useRef<number | undefined>(undefined);
-  const cancelPending = () => {
-    if (frame.current !== undefined) {
-      cancelAnimationFrame(frame.current);
-      frame.current = undefined;
-    }
-  };
-  useEffect(() => cancelPending, []);
+  const pending = useRef<{
+    target: HTMLElement | null;
+    fallback?: { current: HTMLElement | null } | undefined;
+  }>();
+  useEffect(() => {
+    const next = pending.current;
+    if (!next) return;
+    pending.current = undefined;
+    if (!isUnfocused(document.activeElement)) return;
+    if (next.target?.isConnected) next.target.focus();
+    else if (next.fallback?.current?.isConnected) next.fallback.current.focus();
+  });
   const remember = (trigger?: HTMLElement | null) => {
-    cancelPending();
+    pending.current = undefined;
     opener.current =
       trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
   };
@@ -120,24 +134,15 @@ function useReturnFocus() {
     fallback?: { current: HTMLElement | null },
     scope?: { current: HTMLElement | null },
   ) => {
-    cancelPending();
-    const target = opener.current;
     // Decide at close time before unmounting drops focus inside the form back to `document.body`.
     const active = document.activeElement;
     const elsewhere =
-      active instanceof HTMLElement &&
-      active !== document.body &&
-      active.isConnected &&
-      !scope?.current?.contains(active);
-    if (elsewhere) return;
-    frame.current = requestAnimationFrame(() => {
-      frame.current = undefined;
-      // Do not steal focus if another control received focus before the animation frame ran.
-      const current = document.activeElement;
-      if (current && current !== document.body && current.isConnected) return;
-      if (target?.isConnected) target.focus();
-      else if (fallback?.current?.isConnected) fallback.current.focus();
-    });
+      active instanceof HTMLElement && !isUnfocused(active) && !scope?.current?.contains(active);
+    if (elsewhere) {
+      pending.current = undefined;
+      return;
+    }
+    pending.current = { target: opener.current, fallback };
   };
   return { remember, restore };
 }
@@ -155,9 +160,8 @@ function useFocusAfterLoad(status: Resource<unknown>['status']) {
     if (status !== 'ready') return;
     const element = document.querySelector<HTMLElement>(`[data-return-focus="${CSS.escape(key)}"]`);
     if (!element) return;
-    // Restore focus only if focus was lost to `document.body`; never steal focus from another control.
-    const current = document.activeElement;
-    if (current && current !== document.body && current.isConnected) return;
+    // Restore focus only if focus was lost to the document; never steal focus from another control.
+    if (!isUnfocused(document.activeElement)) return;
     element.focus();
   });
   return useMemo(
@@ -191,40 +195,30 @@ function FormPanel({
   const own = useRef<HTMLElement>(null);
   const root = panelRef ?? own;
   // Move focus to the first editable control when the form opens. The add-field form renders asynchronously;
-  // keep focus in place if the user starts typing elsewhere in the meantime.
+  // keep focus in place if the user moves focus elsewhere in the meantime.
   useEffect(() => {
     const panel = root.current;
     if (!panel) return;
-    // Focus at the moment the form opened; cancel delayed focus transfer if the user moves focus later.
-    const start = document.activeElement;
     const first = () =>
       panel.querySelector<HTMLElement>(
-        'input:not([type="hidden"]):not([disabled]):not([readonly]), textarea:not([disabled]), [role="combobox"]',
+        'input:not([type="hidden"]):not([disabled]):not([readonly]), textarea:not([disabled]):not([readonly]), [role="combobox"]:not([disabled]):not([aria-disabled="true"])',
       );
-    const busyElsewhere = () => {
-      const active = document.activeElement;
-      return (
-        active instanceof HTMLElement &&
-        active.isConnected &&
-        !panel.contains(active) &&
-        (active.matches('input, textarea, [contenteditable="true"]') || active.isContentEditable)
-      );
-    };
-    const move = (target: HTMLElement | null) => {
-      if (!target) return false;
-      if (!busyElsewhere()) target.focus();
-      return true;
-    };
-    if (move(first())) return;
+    const initial = first();
+    if (initial) {
+      initial.focus();
+      return;
+    }
+    // Focus at the moment the form opened; cancel delayed focus transfer if the user moves focus later.
+    const start = document.activeElement;
     const userMoved = () => {
       const active = document.activeElement;
-      return active !== start && active !== document.body && active !== null && active.isConnected;
+      return !isUnfocused(active) && active !== start;
     };
     const observer = new MutationObserver(() => {
       const target = first();
       if (!target) return;
       observer.disconnect();
-      if (!userMoved()) move(target);
+      if (!userMoved()) target.focus();
     });
     observer.observe(panel, { childList: true, subtree: true });
     return () => observer.disconnect();
@@ -335,7 +329,11 @@ function RenameForm({ field, save }: { field: FieldRow; save: (label: string) =>
     }
   }
   return (
-    <form className="module-stack" onSubmit={(event) => void submit(event)} noValidate>
+    <form
+      className="module-stack customization-form"
+      onSubmit={(event) => void submit(event)}
+      noValidate
+    >
       <h3>{c.renameTitle}</h3>
       <p className="customization-meta">
         <code>{field.fieldname}</code>
@@ -375,9 +373,69 @@ function RenameForm({ field, save }: { field: FieldRow; save: (label: string) =>
   );
 }
 
+function AddFieldForm({
+  owner,
+  baseAdapter,
+  locale,
+  mode,
+  beginNotice,
+  openPanel,
+  report,
+  onSaved,
+}: {
+  owner: Panel;
+  baseAdapter: RecordDataAdapter;
+  locale: 'tr' | 'en';
+  mode: 'light' | 'dark';
+  beginNotice: () => Notify;
+  openPanel: React.RefObject<Panel | undefined>;
+  report: (notify: Notify, notice: Notice) => void;
+  onSaved: (owner: Panel, notify: Notify) => void;
+}) {
+  const c = useCustomizationCopy();
+  // Reserve the add-field notice slot when saving starts so a menu save started later wins.
+  // Each mounted add-field form owns its own ref so concurrent saves never collide on record names.
+  const noticeRef = useRef<Notify>();
+  const adapter: RecordDataAdapter = useMemo(
+    () => ({
+      ...baseAdapter,
+      saveRecord: async (params) => {
+        const notify = beginNotice();
+        noticeRef.current = notify;
+        try {
+          return await baseAdapter.saveRecord(params);
+        } catch (error) {
+          if (noticeRef.current === notify) noticeRef.current = undefined;
+          if (openPanel.current === undefined) report(notify, recordFailure(error));
+          throw error;
+        }
+      },
+    }),
+    [baseAdapter, beginNotice, openPanel, report],
+  );
+  return (
+    <RecordView
+      doctype={CUSTOM_FIELD_DOCTYPE}
+      createMode
+      title={c.newField}
+      saveActionLabel={c.saveField}
+      adapter={adapter}
+      locale={locale}
+      themeMode={mode}
+      onSaved={() => {
+        // Do not allocate a new notice if none was stored; doing so would overwrite a newer operation's notice.
+        const notify = noticeRef.current ?? (() => undefined);
+        noticeRef.current = undefined;
+        onSaved(owner, notify);
+      }}
+    />
+  );
+}
+
 function DoctypeFields({
   client,
   doctype,
+  mode,
   revision,
   beginNotice,
   pendingFields,
@@ -386,6 +444,7 @@ function DoctypeFields({
 }: {
   client: CustomizationClient;
   doctype: string;
+  mode: 'light' | 'dark';
   /** Fields with an in-flight write, tracked at page level so locks survive DocType switches. */
   pendingFields: ReadonlySet<string>;
   markField: (key: string, on: boolean) => void;
@@ -403,9 +462,9 @@ function DoctypeFields({
       active.current = false;
     };
   }, []);
-  const report = (notify: Notify, notice: Notice) => {
+  const report = useCallback((notify: Notify, notice: Notice) => {
     if (active.current) notify(notice);
-  };
+  }, []);
   // Keep a stable base adapter for the `Custom Field` schema while creating a fresh reader per revision
   // so target DocType metadata reads always start with an empty cache after a change.
   const formBase = useMemo(() => client.createAdapter(locale), [client, locale]);
@@ -435,32 +494,10 @@ function DoctypeFields({
   const toggleLock = useRef(false);
   const fieldKey = (fieldname: string) => `${doctype}\u001f${fieldname}`;
   const focus = useReturnFocus();
-  // Reserve the add-field notice slot when saving starts so a menu save started later wins.
-  // Key each notice by the saved record name so a slow first save never consumes a second save's slot.
-  const addNotices = useRef(new Map<string, Notify>());
-  const adapter: RecordDataAdapter = useMemo(() => {
-    const scoped = scopedCustomizationAdapter(formBase, { doctype, locale });
-    return {
-      ...scoped,
-      saveRecord: async (params) => {
-        const notify = beginNotice();
-        try {
-          const record = await scoped.saveRecord(params);
-          addNotices.current.set(record.name, notify);
-          return record;
-        } catch (error) {
-          if (openPanel.current === undefined) report(notify, recordFailure(error));
-          throw error;
-        }
-      },
-    };
-  }, [formBase, doctype, locale, beginNotice]);
-  const takeAddNotice = (name: string): Notify => {
-    const notify = addNotices.current.get(name);
-    addNotices.current.delete(name);
-    // Do not allocate a new notice if none was stored; doing so would overwrite a newer operation's notice.
-    return notify ?? (() => undefined);
-  };
+  const baseAdapter = useMemo(
+    () => scopedCustomizationAdapter(formBase, { doctype, locale }),
+    [formBase, doctype, locale],
+  );
 
   const addButton = useRef<HTMLButtonElement>(null);
   const panelRoot = useRef<HTMLElement>(null);
@@ -529,14 +566,15 @@ function DoctypeFields({
       )}
       {panel?.kind === 'add' && (
         <FormPanel title={c.newField} onClose={close} panelRef={panelRoot}>
-          <RecordView
-            doctype={CUSTOM_FIELD_DOCTYPE}
-            createMode
-            title={c.newField}
-            saveActionLabel={c.saveField}
-            adapter={adapter}
+          <AddFieldForm
+            owner={panel}
+            baseAdapter={baseAdapter}
             locale={locale}
-            onSaved={(record) => saved('fieldAdded', panel, takeAddNotice(record.name))}
+            mode={mode}
+            beginNotice={beginNotice}
+            openPanel={openPanel}
+            report={report}
+            onSaved={(owner, notify) => saved('fieldAdded', owner, notify)}
           />
         </FormPanel>
       )}
@@ -617,15 +655,18 @@ function WorkspaceForm({
   function submit(event: React.FormEvent) {
     event.preventDefault();
     if (busyLock.current) return;
-    const sequence = Number(order.trim().replace(',', '.'));
-    if (!order.trim() || !Number.isFinite(sequence) || sequence < 0) {
+    const trimmed = order.trim();
+    const sequence = /^\d+(?:[.,]\d+)?$/.test(trimmed)
+      ? Number(trimmed.replace(',', '.'))
+      : Number.NaN;
+    if (!Number.isFinite(sequence) || sequence < 0) {
       setInvalid(true);
       return;
     }
     void run('save', () => save(hidden, sequence));
   }
   return (
-    <form className="module-stack" onSubmit={submit} noValidate>
+    <form className="module-stack customization-form" onSubmit={submit} noValidate>
       {/* Keep controls locked while a request is in flight so the submitted values stay visible. */}
       <Checkbox
         checked={hidden}
@@ -684,6 +725,13 @@ function SideMenu({
   beginNotice: () => Notify;
 }) {
   const c = useCustomizationCopy();
+  const active = useRef(true);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
   const [revision, setRevision] = useState(0);
   const load = useCallback(
     async (signal: AbortSignal) => {
@@ -719,6 +767,7 @@ function SideMenu({
     const mine = () => session.current === owner || !formOpen.current;
     try {
       await action();
+      if (!active.current) return;
       if (mine()) notify({ kind: 'done', text });
       if (session.current === owner) {
         // Return focus to the same row's "Edit" button once the refreshed workspace list renders.
@@ -727,13 +776,15 @@ function SideMenu({
       }
       setRevision((value) => value + 1);
     } catch (error) {
-      if (mine()) notify(writeFailure(error));
+      if (active.current && mine()) notify(writeFailure(error));
     } finally {
-      setSaving((current) => {
-        const next = new Set(current);
-        next.delete(name);
-        return next;
-      });
+      if (active.current) {
+        setSaving((current) => {
+          const next = new Set(current);
+          next.delete(name);
+          return next;
+        });
+      }
     }
   }
   return (
@@ -857,6 +908,7 @@ export default function CustomizationPage() {
                       <label htmlFor={`${id}-doctype`}>{c.doctype}</label>
                       <Select<string>
                         id={`${id}-doctype`}
+                        className="customization-select"
                         value={doctype ?? null}
                         placeholder={c.chooseDoctype}
                         showSearch
@@ -881,6 +933,7 @@ export default function CustomizationPage() {
                   key={doctype}
                   client={ready}
                   doctype={doctype}
+                  mode={mode}
                   revision={revision}
                   beginNotice={beginNotice}
                   pendingFields={pendingFields}

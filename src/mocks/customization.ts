@@ -254,13 +254,13 @@ export function customizationHandlers({ guard, message, apiError, listRows, read
       return guard(request, { write: false }) ?? message(fixed ?? customizedTarget());
     }),
     http.get('*/api/v2/document/Custom%20Field', ({ request }) => {
-      const denied = guard(request, { write: false });
+      const denied = manager(request, false);
       if (denied) return denied;
       const rows = [...state.customFields.values()];
       return listRows(rows, new URL(request.url)) ?? apiError(417, 'ValidationError');
     }),
     http.post('*/api/resource/Custom%20Field', async ({ request }) => {
-      const denied = guard(request, { write: true });
+      const denied = manager(request, true);
       if (denied) return denied;
       // Delay adding a field longer than workspace saves in the slow-save scenario.
       if (state.slowWrites) await delay(SLOW_WRITE_MS * 2);

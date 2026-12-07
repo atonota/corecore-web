@@ -8,6 +8,7 @@
  * 3. Reject generic record writes to `Property Setter` and `Workspace` before they leave the client.
  * The server still checks permission on every request; this filter only protects the screen.
  */
+import { foldCode } from '@/app/locale/code';
 import type { DocField, DocTypeMeta, RecordDataAdapter, RecordLocale } from '@/views/record';
 import { RecordApiError } from '@/views/record';
 
@@ -117,7 +118,8 @@ function customFieldname(value: unknown, locale: RecordLocale): string | undefin
   const name = value.trim();
   const bare = name.startsWith(CUSTOM_PREFIX) ? name.slice(CUSTOM_PREFIX.length).trim() : name;
   if (!bare) return undefined;
-  if (FRAPPE_SYSTEM_FIELDNAMES.has(name)) refuse(VALIDATION_MESSAGES[locale].systemFieldname);
+  if (FRAPPE_SYSTEM_FIELDNAMES.has(foldCode(name)))
+    refuse(VALIDATION_MESSAGES[locale].systemFieldname);
   return `${CUSTOM_PREFIX}${bare}`;
 }
 

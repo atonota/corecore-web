@@ -321,4 +321,98 @@ describe('Özelleştirme sayfası birim testleri', () => {
     await new Promise((resolve) => requestAnimationFrame(resolve));
     expect(addBtn).toHaveFocus();
   });
+
+  it('koyu temada yeni alan formu koyu RecordView temasıyla çizilir', async () => {
+    const { client } = makeClient();
+    const { container } = renderPage(client, { theme: 'dark' });
+    await chooseDoctype();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Alan ekle' }));
+    const form = await screen.findByRole('region', { name: 'Yeni alan' });
+    await within(form).findByLabelText(/^Etiket/);
+    expect(container.querySelector('.rv-root')).toHaveAttribute('data-theme', 'dark');
+  });
+
+  it('önceki odak başka bir giriş kutusundayken açılan form odağı ilk denetime taşır', async () => {
+    const { client } = makeClient();
+    renderPage(client);
+    await chooseDoctype();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Yeniden adlandır' }));
+    const renameInput = screen.getByLabelText('Yeni ad');
+    expect(renameInput).toHaveFocus();
+
+    // Opening the menu form while an input holds focus must still move focus into the new form.
+    fireEvent.click(screen.getByRole('button', { name: 'Düzenle' }));
+    const menuForm = await screen.findByRole('region', { name: 'İnsan kaynakları' });
+    expect(within(menuForm).getByRole('checkbox', { name: 'Menüde gizle' })).toHaveFocus();
+  });
+
+  it('yeni alan formunda odak girişteyken geciken kayıt tamamlanınca odak Alan ekle düğmesine döner ve aynı adlı kayıtlar karışmaz', async () => {
+    const resolvers: ((doc: RecordDocument) => void)[] = [];
+    const { client } = makeClient({
+      adapter: {
+        saveRecord: vi.fn(
+          () =>
+            new Promise<RecordDocument>((resolve) => {
+              resolvers.push(resolve);
+            }),
+        ),
+      },
+    });
+    renderPage(client);
+    await chooseDoctype();
+
+    // First save: close form, open second form, start second save, resolve with identical record names.
+    fireEvent.click(screen.getByRole('button', { name: 'Alan ekle' }));
+    const firstForm = await screen.findByRole('region', { name: 'Yeni alan' });
+    fireEvent.change(within(firstForm).getByLabelText(/^Etiket/), { target: { value: 'Alan 1' } });
+    fireEvent.click(within(firstForm).getByRole('button', { name: 'Alanı ekle' }));
+    await waitFor(() => expect(resolvers).toHaveLength(1));
+    fireEvent.click(within(firstForm).getByRole('button', { name: 'Formu kapat' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Alan ekle' }));
+    const secondForm = await screen.findByRole('region', { name: 'Yeni alan' });
+    const secondLabel = await within(secondForm).findByLabelText(/^Etiket/);
+    secondLabel.focus();
+    fireEvent.change(secondLabel, { target: { value: 'Alan 2' } });
+    fireEvent.submit(secondForm.querySelector('form')!);
+    await waitFor(() => expect(resolvers).toHaveLength(2));
+
+    // Resolve both saves in the same turn with the same record name while the second form is open.
+    const sameDoc: RecordDocument = {
+      name: `${TARGET}-custom_ayni`,
+      modified: '2026-11-28 10:00:00',
+      dt: TARGET,
+      label: 'Alan',
+    };
+    resolvers[0]!(sameDoc);
+    resolvers[1]!(sameDoc);
+    expect(await screen.findByText('Alan eklendi.')).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Alan ekle' })).toHaveFocus());
+  });
+
+  it('menü sıra alanı onaltılık, bilimsel gösterim ve eksi sıfırı reddeder', async () => {
+    const setWorkspaceLayout = vi.fn(async () => undefined);
+    const { client } = makeClient({ client: { setWorkspaceLayout } });
+    renderPage(client);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Düzenle' }));
+    const orderInput = screen.getByLabelText('Sıra');
+    for (const bad of ['0x10', '1e2', '-0']) {
+      fireEvent.change(orderInput, { target: { value: bad } });
+      fireEvent.click(screen.getByRole('button', { name: 'Menüyü kaydet' }));
+      expect(
+        await screen.findByText('Sıra 0 ya da daha büyük bir sayı olmalıdır.'),
+        bad,
+      ).toBeTruthy();
+    }
+    expect(setWorkspaceLayout).not.toHaveBeenCalled();
+
+    fireEvent.change(orderInput, { target: { value: '2,5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Menüyü kaydet' }));
+    await waitFor(() =>
+      expect(setWorkspaceLayout).toHaveBeenCalledWith('HR', { hidden: false, sequence: 2.5 }, {}),
+    );
+  });
 });

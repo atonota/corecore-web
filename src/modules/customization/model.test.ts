@@ -115,7 +115,7 @@ describe('sistem alanları', () => {
     await expect(
       scopedCustomizationAdapter(adapter, { ...SCOPE, locale: 'en' }).saveRecord({
         doctype: 'Custom Field',
-        data: { dt: SCOPE.doctype, label: 'Owner', fieldname: 'owner', fieldtype: 'Data' },
+        data: { dt: SCOPE.doctype, label: 'Owner', fieldname: 'OWNER', fieldtype: 'Data' },
       }),
     ).rejects.toThrow('This name belongs to a system field.');
     expect(saved).toEqual([]);

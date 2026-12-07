@@ -9,9 +9,23 @@
   font-family: var(--font-code);
   overflow-wrap: break-word;
 }
-.customization-picker .ant-select {
+.customization-picker,
+.customization-form {
+  max-width: var(--form-max-width);
+  min-width: 0;
+}
+.customization-picker label,
+.customization-form label {
+  overflow-wrap: break-word;
+}
+.customization-select {
   width: 100%;
   max-width: 100%;
+}
+.customization-panel h3 {
+  margin: 0;
+  font-size: var(--module-font);
+  overflow-wrap: break-word;
 }
 .customization-status:empty {
   display: none;

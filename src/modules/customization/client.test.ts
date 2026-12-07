@@ -4,6 +4,10 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { ApiError, type ApiClient } from '@/api';
+import { SAMPLE_CSRF_TOKEN } from '@/mocks/fixtures';
+import { resetMockState } from '@/mocks/handlers';
+import { mockServer } from '@/mocks/node';
+import { applyMockScenario } from '@/mocks/scenarios';
 
 import { createCustomizationClient } from './client';
 
@@ -303,5 +307,29 @@ describe('kenar menüsü sunucu uçlarından geçer (kabul ölçütü 3)', () =>
     const { api, requests } = fakeApi(() => row);
     await createCustomizationClient(api).setWorkspaceLayout('HR', { hidden: true }, {});
     expect(requests.every((request) => !request.path.startsWith('/api/resource/'))).toBe(true);
+  });
+});
+
+describe('sahte sunucu Custom Field uçlarında yönetici yetkisini denetler (SZ-12)', () => {
+  it('Custom Field okuma yetkisi olmayan rol liste ve oluşturma uçlarından 403 alır', async () => {
+    mockServer.listen({ onUnhandledFrame: 'error' });
+    try {
+      applyMockScenario('rol-tenant-admin-assistant');
+      const listRes = await fetch('https://kiraci.example.test/api/v2/document/Custom%20Field');
+      expect(listRes.status).toBe(403);
+      const createRes = await fetch('https://kiraci.example.test/api/resource/Custom%20Field', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Frappe-CSRF-Token': SAMPLE_CSRF_TOKEN,
+        },
+        body: JSON.stringify({ dt: 'Örnek Kayıt', label: 'Ek', fieldtype: 'Data' }),
+      });
+      expect(createRes.status).toBe(403);
+    } finally {
+      mockServer.resetHandlers();
+      resetMockState();
+      mockServer.close();
+    }
   });
 });
