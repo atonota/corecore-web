@@ -80,6 +80,13 @@ export function createModuleClient(api: ApiClient): ModuleClient {
       const { user, truncated } = await api.getBootstrap(options);
       return { name: user.name, fullName: user.full_name, roles: user.roles, truncated };
     },
+    getFeatureDecision: (query, options) =>
+      documentData(api, {
+        method: 'GET',
+        path: '/api/method/platform_core.subscription.feature_decision',
+        query: { app: query.app, feature: query.feature, operation: 'read' },
+        signal: options.signal,
+      }),
     listLeaveApplications: (query, options) =>
       api.listLeaveApplications(
         {

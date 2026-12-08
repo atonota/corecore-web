@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AssistPanelContext } from '@/shell/assist/context';
 
-import { useFeatureReadOnly, withFeatureGate } from '../feature-gate';
+import { useFeatureReadOnly } from '../feature-flag';
+import { withFeatureGate } from '../feature-page';
 import { moduleRegistrations } from '../registry';
 import { ModuleProvider, type ModuleClient } from '../runtime';
 
@@ -131,7 +132,8 @@ describe('module feature flag (G-106)', () => {
     mount((await hr!.load()).default, api);
     expect(await screen.findByRole('link', { name: 'Planı yükselt' })).toBeVisible();
     expect(api.listLeaveApplications).not.toHaveBeenCalled();
-  });
+    // The first import of the leave page transforms its whole tree. That takes longer than 5 s.
+  }, 30_000);
 
   it('removes the write actions of the leave list in a read-only module', async () => {
     const hr = moduleRegistrations.find((m) => m.id === 'hr');

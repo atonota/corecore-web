@@ -8,6 +8,7 @@ import './leave.css';
 import { useCallback, useId, useState } from 'react';
 import { leaveCommand, object, parseLeave, parseLeaveList, text, type Leave } from '../contracts';
 import { useMutation, useRead } from '../data';
+import { useFeatureReadOnly } from '../feature-flag';
 import { useCopy } from '../messages';
 import { useModule } from '../context';
 import { LEAVE_PATHS } from '../registry';
@@ -45,6 +46,7 @@ function LeaveReview({
   );
 }
 function LeaveDecision({ leave, changed }: { leave: Leave; changed: () => void }) {
+  const readOnly = useFeatureReadOnly();
   const env = useModule();
   const copy = useCopy();
   const action = useMutation();
@@ -90,7 +92,8 @@ function LeaveDecision({ leave, changed }: { leave: Leave; changed: () => void }
         <dd>{leave.total_leave_days ?? copy.notProvided}</dd>
       </dl>
       {!canAct && needsVersion && <Alert type="warning" message={copy.versionMissing} />}
-      {canAct && (
+      {/* A read-only application offers no approval or cancellation. The server refuses them too. */}
+      {canAct && !readOnly && (
         <>
           <Checkbox
             checked={consent}
@@ -260,6 +263,7 @@ function LeaveTable({ records, inspect }: { records: Leave[]; inspect: (name: st
 }
 
 export default function LeavePage() {
+  const readOnly = useFeatureReadOnly();
   const env = useModule();
   const copy = useCopy();
   const tabsId = useId();
@@ -378,9 +382,12 @@ export default function LeavePage() {
       title={copy.hr}
       showContext={false}
       headerAction={
-        <Link className="ant-btn leave-new" data-hit-target to={LEAVE_PATHS.create}>
-          {copy.leaveNew}
-        </Link>
+        // A read-only application takes no new request. The gate shows the upgrade call instead.
+        readOnly ? undefined : (
+          <Link className="ant-btn leave-new" data-hit-target to={LEAVE_PATHS.create}>
+            {copy.leaveNew}
+          </Link>
+        )
       }
     >
       <ConfigProvider
