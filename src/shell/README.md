@@ -138,7 +138,7 @@ Menü, kullanıcının açamadığı sayfayı göstermez. Süzgeç `nav.ts` içi
 
 Kodda rol adı yoktur. Yetki bilgisi gelmezse menü yetki isteyen sayfayı göstermez.
 
-Kullanıcı sekmeye dönünce kabuk menüyü ve yetkiyi yeniden çeker. Sunucuya ulaşılamazsa kabuk eski menüyü ve eski yetkiyi korur. Örneğin ağ kesikken sayfa içeriği kalkmaz. Kabuk, kullanıcı sekmeye yeniden dönünce bir kez daha dener.
+Kullanıcı sekmeye dönünce kabuk menüyü ve yetkiyi yeniden çeker. İstek düşerse kabuk eski menüyü ve eski yetkiyi korur. Örneğin ağ kesikken sayfa içeriği kalkmaz. Sunucu 500 ya da 429 yanıtı verirse de sayfa içeriği kalkmaz. Kabuk yalnız sunucunun açık ret yanıtını yetki bilgisi sayar. Örneğin 403 yanıtı açık rettir. Kabuk, kullanıcı sekmeye yeniden dönünce bir kez daha dener.
 
 ### Bayi menüsü (G-169, G-170)
 

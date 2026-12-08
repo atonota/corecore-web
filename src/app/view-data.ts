@@ -133,14 +133,12 @@ function toHelpAnswer(reply: ShellHelpAnswer): ShellHelpAnswer {
 }
 
 /**
- * True when the request got no answer from the server: no network, a timeout, or a server that is down.
- * Such a failure says nothing about the menu or the permissions (G-94).
+ * True when the server explicitly refused the request: 403 (no permission) or 404 (no such thing).
+ * Only such a reply is an answer about the menu or the permissions (G-94).
+ * Any other failure says nothing about them. Examples: no network, a 500 reply, a 429 reply.
  */
-function isConnectionFailure(error: unknown): boolean {
-  return (
-    error instanceof ApiError &&
-    (error.kind === 'network' || error.kind === 'timeout' || error.kind === 'unavailable')
-  );
+function isRefusal(error: unknown): boolean {
+  return error instanceof ApiError && (error.kind === 'forbidden' || error.kind === 'not_found');
 }
 
 export function createShellViewData(
@@ -186,8 +184,8 @@ export function createShellViewData(
       title: ({ doctype }) => doctypeFromSlug(doctype),
     },
     navigation: {
-      // The menu never shows made-up groups: with no data or a failed request the list is empty.
-      // A connection failure is rejected instead, so the shell can keep the menu it already has.
+      // The menu never shows made-up groups: with no data or a refused request the list is empty.
+      // Any other failure is rejected instead, so the shell can keep the menu it already has.
       async loadSidebars(signal) {
         try {
           const bootstrap = await api.getBootstrap({ signal });
@@ -198,21 +196,21 @@ export function createShellViewData(
             .filter((s) => !s.data.app || installed.size === 0 || installed.has(s.data.app))
             .flatMap((s) => toShellSidebar(s) ?? []);
         } catch (error) {
-          if (isConnectionFailure(error)) throw error;
-          return [];
+          if (isRefusal(error)) return [];
+          throw error;
         }
       },
       // The definition endpoint returns 403 for a type without read permission (`platform_core.shell.metadata`).
-      // A type that gets a response counts as readable. An error or abort means not readable.
-      // A connection failure is not an answer: the promise is rejected and the shell keeps what it has.
+      // A type that gets a response counts as readable. A refused type counts as not readable.
+      // Any other failure is not an answer: the promise is rejected and the shell keeps what it has.
       async loadReadable(doctypes, signal) {
         const results = await Promise.all(
           doctypes.map((doctype) =>
             api.getDocType(doctype, undefined, { signal }).then(
               () => doctype,
               (error: unknown) => {
-                if (isConnectionFailure(error)) throw error;
-                return null;
+                if (isRefusal(error)) return null;
+                throw error;
               },
             ),
           ),
