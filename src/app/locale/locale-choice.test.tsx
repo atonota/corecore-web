@@ -82,7 +82,7 @@ describe('tarayıcı dili kayıtlı seçimi ezmez', () => {
     expect(screen.getByRole('status', { name: 'Gün' })).toHaveTextContent('Freitag');
     expect(screen.getByRole('status', { name: 'Biçim dili' })).toHaveTextContent('de-DE');
     expect(screen.getByRole('status', { name: 'Sayı' })).toHaveTextContent('1.234,5');
-    expect(document.documentElement.lang).toBe('en');
+    expect(document.documentElement.lang).toBe('en-GB');
     expect(document.documentElement.dir).toBe('ltr');
   });
 
@@ -95,6 +95,6 @@ describe('tarayıcı dili kayıtlı seçimi ezmez', () => {
       </LanguageProvider>,
     );
     expect(screen.getByRole('status', { name: 'Yerel ayar' })).toHaveTextContent('en-GB');
-    expect(document.documentElement.lang).toBe('en');
+    expect(document.documentElement.lang).toBe('en-GB');
   });
 });
