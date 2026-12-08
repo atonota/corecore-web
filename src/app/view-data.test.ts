@@ -230,21 +230,60 @@ describe('menü verisi (navigation)', () => {
     await expect(data.navigation?.loadSidebars(new AbortController().signal)).resolves.toEqual([]);
   });
 
-  it('istek başarısızsa uydurma grup göstermez', async () => {
-    const getBootstrap = vi.fn().mockRejectedValue(new Error('ağ'));
+  it('sunucu isteği reddederse (403) uydurma grup göstermez', async () => {
+    const getBootstrap = vi
+      .fn()
+      .mockRejectedValue(new ApiError({ kind: 'forbidden', status: 403 }));
     const data = createShellViewData({ getBootstrap } as never);
     await expect(data.navigation?.loadSidebars(new AbortController().signal)).resolves.toEqual([]);
   });
 });
 
-// G-94: A connection failure is not an answer. The shell must be able to tell it apart from an empty menu.
-describe('bağlantı hatası boş yanıt sayılmaz (G-94)', () => {
-  it.each(['network', 'timeout', 'unavailable'] as const)(
-    'menü isteği "%s" hatasıyla düşerse hata iletilir',
-    async (kind) => {
-      const error = new ApiError({ kind, status: kind === 'unavailable' ? 503 : 0 });
+// G-94: Only an explicit refusal from the server is an answer. Any other failure is not.
+// The shell must be able to tell such a failure apart from an empty menu or an empty permission set.
+// Example: a 500 or a 429 reply says nothing about what the user may open.
+describe('başarısız istek boş yanıt sayılmaz (G-94)', () => {
+  const failures = [
+    ['network', 0],
+    ['timeout', 0],
+    ['unavailable', 503],
+    ['unknown', 500],
+    ['rate_limited', 429],
+    ['session_expired', 401],
+    ['invalid_response', 200],
+  ] as const;
+
+  it.each(failures)(
+    'menü isteği "%s" (%i) hatasıyla düşerse hata iletilir',
+    async (kind, status) => {
+      const error = new ApiError({ kind, status });
       const data = createShellViewData({ getBootstrap: vi.fn().mockRejectedValue(error) } as never);
       await expect(data.navigation?.loadSidebars(new AbortController().signal)).rejects.toBe(error);
+    },
+  );
+
+  it('menü isteği bilinmeyen bir hatayla düşerse hata iletilir', async () => {
+    const error = new Error('beklenmeyen');
+    const data = createShellViewData({ getBootstrap: vi.fn().mockRejectedValue(error) } as never);
+    await expect(data.navigation?.loadSidebars(new AbortController().signal)).rejects.toBe(error);
+  });
+
+  it.each(failures)(
+    'yetki sorgusu "%s" (%i) hatasıyla düşerse hata iletilir, izin kümesi boş dönmez',
+    async (kind, status) => {
+      const error = new ApiError({ kind, status });
+      const getDocType = vi.fn((doctype: string) =>
+        doctype === 'Leave Application'
+          ? Promise.resolve({ status: 'fresh', meta: sampleMeta })
+          : Promise.reject(error),
+      );
+      const data = createShellViewData({ getDocType } as never);
+      await expect(
+        data.navigation?.loadReadable?.(
+          ['Leave Application', 'PLT AI API'],
+          new AbortController().signal,
+        ),
+      ).rejects.toBe(error);
     },
   );
 
@@ -278,7 +317,7 @@ describe('menü yetkisi (G-94)', () => {
     const getDocType = vi.fn((doctype: string) =>
       doctype === 'Leave Application'
         ? Promise.resolve({ status: 'fresh', meta: sampleMeta })
-        : Promise.reject(new Error('403')),
+        : Promise.reject(new ApiError({ kind: 'forbidden', status: 403 })),
     );
     const data = createShellViewData({ getDocType } as never);
     const signal = new AbortController().signal;
@@ -291,8 +330,8 @@ describe('menü yetkisi (G-94)', () => {
     expect(getDocType).toHaveBeenCalledWith('PLT AI API', undefined, { signal });
   });
 
-  it('istek başarısızsa hiçbir DocType okunabilir sayılmaz', async () => {
-    const getDocType = vi.fn().mockRejectedValue(new Error('ağ'));
+  it('tür sunucuda yoksa (404) okunabilir sayılmaz', async () => {
+    const getDocType = vi.fn().mockRejectedValue(new ApiError({ kind: 'not_found', status: 404 }));
     const data = createShellViewData({ getDocType } as never);
     await expect(
       data.navigation?.loadReadable?.(['Leave Application'], new AbortController().signal),
