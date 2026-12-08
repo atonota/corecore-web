@@ -556,8 +556,8 @@ export function AppShell({ children, assistant }: AppShellProps) {
     });
   }, []);
 
-  // "Yardım iste" (G-138). Yardım paneli kapanır ve asistan paneli açılır.
-  // Asistan kapanınca odak yardımı açan öğeye döner. Bu öğe çoğunlukla alan işaretidir.
+  // The "request help" action (G-138). The help panel closes and the assistant panel opens.
+  // When the assistant closes, focus returns to the element that opened help. This is mostly the field marker.
   const requestHelp = useCallback(() => {
     helpReturn.current = false;
     helpFocus.current = false;
