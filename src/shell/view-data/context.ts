@@ -47,11 +47,15 @@ export interface ShellSidebar {
 }
 
 export interface ShellNavigationData {
-  /** Fetches the menu groups. Returns an empty list if there is no data or the request fails. */
+  /**
+   * Fetches the menu groups. Returns an empty list if there is no data or the server refuses the request.
+   * If the server cannot be reached, the promise is rejected. The shell then keeps the menu it has.
+   */
   loadSidebars: (signal: AbortSignal) => Promise<ShellSidebar[]>;
   /**
    * Returns which of the given DocType names the user can read (G-94).
-   * The server makes the decision. If the request fails, the type counts as unreadable.
+   * The server makes the decision. If the server refuses the request, the type counts as unreadable.
+   * If the server cannot be reached, the promise is rejected. The shell then keeps the set it has.
    * Without a connection, the menu does not show pages that require permission.
    */
   loadReadable?: (doctypes: readonly string[], signal: AbortSignal) => Promise<ReadonlySet<string>>;

@@ -1,6 +1,6 @@
 import { createElement, lazy } from 'react';
 
-import type { ApiClient } from '@/api';
+import { type ApiClient, ApiError } from '@/api';
 import type {
   RecordAddress,
   ShellAccount,
@@ -132,6 +132,17 @@ function toHelpAnswer(reply: ShellHelpAnswer): ShellHelpAnswer {
   };
 }
 
+/**
+ * True when the request got no answer from the server: no network, a timeout, or a server that is down.
+ * Such a failure says nothing about the menu or the permissions (G-94).
+ */
+function isConnectionFailure(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    (error.kind === 'network' || error.kind === 'timeout' || error.kind === 'unavailable')
+  );
+}
+
 export function createShellViewData(
   api: Pick<
     ApiClient,
@@ -176,6 +187,7 @@ export function createShellViewData(
     },
     navigation: {
       // The menu never shows made-up groups: with no data or a failed request the list is empty.
+      // A connection failure is rejected instead, so the shell can keep the menu it already has.
       async loadSidebars(signal) {
         try {
           const bootstrap = await api.getBootstrap({ signal });
@@ -185,18 +197,23 @@ export function createShellViewData(
           return (bootstrap.sidebars ?? [])
             .filter((s) => !s.data.app || installed.size === 0 || installed.has(s.data.app))
             .flatMap((s) => toShellSidebar(s) ?? []);
-        } catch {
+        } catch (error) {
+          if (isConnectionFailure(error)) throw error;
           return [];
         }
       },
       // The definition endpoint returns 403 for a type without read permission (`platform_core.shell.metadata`).
       // A type that gets a response counts as readable. An error or abort means not readable.
+      // A connection failure is not an answer: the promise is rejected and the shell keeps what it has.
       async loadReadable(doctypes, signal) {
         const results = await Promise.all(
           doctypes.map((doctype) =>
             api.getDocType(doctype, undefined, { signal }).then(
               () => doctype,
-              () => null,
+              (error: unknown) => {
+                if (isConnectionFailure(error)) throw error;
+                return null;
+              },
             ),
           ),
         );

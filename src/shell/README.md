@@ -138,6 +138,8 @@ Menü, kullanıcının açamadığı sayfayı göstermez. Süzgeç `nav.ts` içi
 
 Kodda rol adı yoktur. Yetki bilgisi gelmezse menü yetki isteyen sayfayı göstermez.
 
+Kullanıcı sekmeye dönünce kabuk menüyü ve yetkiyi yeniden çeker. Sunucuya ulaşılamazsa kabuk eski menüyü ve eski yetkiyi korur. Örneğin ağ kesikken sayfa içeriği kalkmaz. Kabuk, kullanıcı sekmeye yeniden dönünce bir kez daha dener.
+
 ### Bayi menüsü (G-169, G-170)
 
 Bayi rolleri yalnız "Hesap", "Site ve plan" ve "Müşteriler" gruplarını görür. Süzgeç yine `permittedNav` işlevidir.
