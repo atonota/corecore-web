@@ -47,8 +47,8 @@ import './customization.css';
 
 type Panel = { kind: 'add' } | { kind: 'rename'; field: FieldRow };
 
-/** Callback that writes a notice; only the most recently started operation may publish one. */
-type Notify = (notice: Notice) => void;
+/** Callback that writes or clears a notice; only the most recently started operation may publish one. */
+type Notify = (notice: Notice | undefined) => void;
 
 type Notice =
   | { kind: 'done'; text: keyof CustomizationCopy }
@@ -394,7 +394,7 @@ function AddFieldForm({
   mode: 'light' | 'dark';
   beginNotice: () => Notify;
   openPanel: React.RefObject<Panel | undefined>;
-  report: (notify: Notify, notice: Notice) => void;
+  report: (notify: Notify, notice: Notice | undefined) => void;
   onSaved: (owner: Panel, notify: Notify) => void;
 }) {
   const c = useCustomizationCopy();
@@ -412,11 +412,12 @@ function AddFieldForm({
         } catch (error) {
           if (noticeRef.current === notify) noticeRef.current = undefined;
           if (openPanel.current === undefined) report(notify, recordFailure(error));
+          else if (openPanel.current === owner) report(notify, undefined);
           throw error;
         }
       },
     }),
-    [baseAdapter, beginNotice, openPanel, report],
+    [baseAdapter, beginNotice, openPanel, owner, report],
   );
   return (
     <RecordView
@@ -467,7 +468,7 @@ function DoctypeFields({
       active.current = false;
     };
   }, []);
-  const report = useCallback((notify: Notify, notice: Notice) => {
+  const report = useCallback((notify: Notify, notice: Notice | undefined) => {
     if (active.current) notify(notice);
   }, []);
   // Keep a stable base adapter for the `Custom Field` schema while creating a fresh reader per revision
@@ -528,6 +529,7 @@ function DoctypeFields({
     const key = fieldKey(row.fieldname);
     if (toggleLock.current || pendingFields.has(key)) return;
     toggleLock.current = true;
+    const panelAtStart = openPanel.current;
     const notify = beginNotice();
     setBusy(row.fieldname);
     markField(key, true);
@@ -542,8 +544,8 @@ function DoctypeFields({
         return;
       }
       notify({ kind: 'done', text: row.hidden ? 'shownDone' : 'hiddenDone' });
-      // Return focus to the same field's toggle button unless a form opened in the meantime.
-      if (openPanel.current === undefined) focusAfterLoad.request(`toggle:${row.fieldname}`);
+      // Return focus to the same field's toggle button unless a different form opened in the meantime.
+      if (openPanel.current === panelAtStart) focusAfterLoad.request(`toggle:${row.fieldname}`);
       changed();
     } catch (error) {
       report(notify, writeFailure(error));

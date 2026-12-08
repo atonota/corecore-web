@@ -461,4 +461,61 @@ describe('Özelleştirme sayfası birim testleri', () => {
     await screen.findByRole('button', { name: 'Göster' });
     expect(screen.getByRole('button', { name: 'Alan ekle' })).toHaveFocus();
   });
+
+  it('yeni alan formu açıkken klavyeyle alan gizlenince odak yenilenen Göster düğmesine döner', async () => {
+    const { client } = makeClient();
+    renderPage(client);
+    await chooseDoctype();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Alan ekle' }));
+    await screen.findByRole('region', { name: 'Yeni alan' });
+
+    const hideBtn = screen.getByRole('button', { name: 'Gizle' });
+    hideBtn.focus();
+    fireEvent.click(hideBtn);
+    // Simulate list unmount dropping focus back to `document.body` while reloading.
+    (document.activeElement as HTMLElement | null)?.blur?.();
+
+    const showBtn = await screen.findByRole('button', { name: 'Göster' });
+    await waitFor(() => expect(showBtn).toHaveFocus());
+  });
+
+  it('açık yeni alan formunda kayıt başarısız olunca üstteki eski başarı bildirimi temizlenir', async () => {
+    let shouldFail = false;
+    const { client } = makeClient({
+      adapter: {
+        saveRecord: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
+          if (shouldFail) {
+            throw new RecordApiError({
+              code: 'unauthorized',
+              status: 403,
+              message: 'Permission denied',
+            });
+          }
+          return { name: `${TARGET}-custom_ilk`, modified: '2026-11-28 10:00:00', ...data };
+        }),
+      },
+    });
+    renderPage(client);
+    await chooseDoctype();
+
+    // First field succeeds and leaves "Alan eklendi." in the top status line.
+    fireEvent.click(screen.getByRole('button', { name: 'Alan ekle' }));
+    const firstForm = await screen.findByRole('region', { name: 'Yeni alan' });
+    fireEvent.change(within(firstForm).getByLabelText(/^Etiket/), {
+      target: { value: 'İlk alan' },
+    });
+    fireEvent.click(within(firstForm).getByRole('button', { name: 'Alanı ekle' }));
+    expect(await screen.findByText('Alan eklendi.')).toBeTruthy();
+
+    // Second field fails while the form remains open; the stale "Alan eklendi." status must disappear.
+    shouldFail = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Alan ekle' }));
+    const secondForm = await screen.findByRole('region', { name: 'Yeni alan' });
+    fireEvent.change(within(secondForm).getByLabelText(/^Etiket/), {
+      target: { value: 'İkinci alan' },
+    });
+    fireEvent.click(within(secondForm).getByRole('button', { name: 'Alanı ekle' }));
+    await waitFor(() => expect(screen.queryByText('Alan eklendi.')).toBeNull());
+  });
 });

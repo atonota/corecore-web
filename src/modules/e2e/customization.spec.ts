@@ -13,15 +13,28 @@ const DOCTYPE = 'Örnek Kayıt';
 /** Selects an antd Select option using only the keyboard: focus, ArrowDown and Enter. */
 async function chooseByKeyboard(page: Page, label: string, option: string) {
   const input = page.getByLabel(label, { exact: true });
+  // Move the stationary pointer out of the dropdown area so desktop hover never overrides active option state.
+  await page.mouse.move(0, 0);
   await input.focus();
   await page.keyboard.press('ArrowDown');
   const item = page.locator('.ant-select-item-option', { hasText: option }).last();
   await expect(item).toBeVisible();
+  // Wait for rc-select's open-time `setTimeout` hook that activates any previously selected option.
+  await page.evaluate(
+    () => new Promise((done) => setTimeout(() => requestAnimationFrame(done), 0)),
+  );
+  const activeClass = /ant-select-item-option-active/;
   for (let step = 0; step < 10; step += 1) {
-    if ((await item.getAttribute('class'))?.includes('ant-select-item-option-active')) break;
+    const active = await input.getAttribute('aria-activedescendant');
+    if (activeClass.test((await item.getAttribute('class')) ?? '')) break;
     await page.keyboard.press('ArrowDown');
+    await expect(input).not.toHaveAttribute('aria-activedescendant', active ?? '');
   }
+  await expect(item).toHaveClass(activeClass);
   await page.keyboard.press('Enter');
+  await expect(
+    page.locator('.ant-select', { has: input }).locator('.ant-select-selection-item'),
+  ).toHaveText(option);
   await expect(page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)')).toHaveCount(
     0,
   );
