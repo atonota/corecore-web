@@ -1,6 +1,6 @@
 /**
- * İş anahtarı deneme sayfası. Yalnız e2e derlemesinde `/_demo/idempotency` yolunda açılır.
- * Rota satırı `src/shell/routes.ts` içindedir. Sunucu sahtedir; ağ isteği gitmez.
+ * Idempotency key demo page. It opens at `/_demo/idempotency` in the e2e build only.
+ * The route line is in `src/shell/routes.ts`. The server is fake; no network request goes out.
  */
 import { Button } from 'antd';
 import { useMemo, useRef, useState } from 'react';
@@ -23,15 +23,15 @@ const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, 
 
 type DemoWindow = Window & {
   __idempotencyDemoHold?: boolean;
-  /** Kayıt açma isteğiyle giden iş anahtarları. İki sekmeli test bu listeyi okur. */
+  /** The idempotency keys sent with the create request. The two-tab test reads this list. */
   __idempotencyDemoKeys?: string[];
   __idempotencyDemoRelease?: () => void;
 };
 
 /**
- * Sahte yanıtın ne zaman geleceğini belirler.
- * Test `__idempotencyDemoHold` değerini açarsa yanıt `__idempotencyDemoRelease()` çağrısını bekler.
- * Böylece test sonucu makinenin hızına bağlı kalmaz. Değer kapalıysa yanıt 800 milisaniye sonra gelir.
+ * Decides when the fake response arrives.
+ * If the test turns `__idempotencyDemoHold` on, the response waits for the `__idempotencyDemoRelease()` call.
+ * So the test result does not depend on the speed of the machine. If the value is off, the response arrives after 800 milliseconds.
  */
 const respond = () => {
   const target = window as DemoWindow;
@@ -48,7 +48,7 @@ const team = 'example-site';
 function Demo() {
   const m = useMessage();
   const runner = useMemo(() => createIdempotentRunner({ store: createKeyStore() }), []);
-  // Gönderilen istek sayısı. Sayaç düz bir değişkendir; React güncelleme işlevini yeniden çalıştırabilir.
+  // The number of requests sent. The counter is a plain variable; React may run the updater function again.
   const sent = useRef(0);
   const [requests, setRequests] = useState(0);
   const count = () => {
