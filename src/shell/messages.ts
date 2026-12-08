@@ -171,7 +171,7 @@ export const t = {
     tour: 'Tur',
     doc: 'Belge',
     support: 'Destek talebi',
-    /** Sunucu alan için yardım bulamadı. Düğme asistan panelini açar (G-138). */
+    /** The server found no help for the field. The button opens the assistant panel (G-138). */
     requestHelp: 'Yardım iste',
     tasks: 'Sık görevler',
     tasksEmpty: 'Bu sayfada sık görev yok.',

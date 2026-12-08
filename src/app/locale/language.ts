@@ -83,9 +83,9 @@ export function defaultLocaleOf(language: AppLanguage): LocaleTag {
 }
 
 /**
- * Açılış verisindeki açık dillerin kodları (AJA-4772). Kaynak `languages[].code` alanıdır.
- * Liste sitenin etkin dil kayıtlarıdır. Örnek: `en` ve `tr`.
- * Bozuk kayıt atlanır. Liste yoksa sonuç boştur.
+ * The codes of the enabled languages in the bootstrap data (AJA-4772). The source is the `languages[].code` field.
+ * The list holds the active language records of the site. Example: `en` and `tr`.
+ * A malformed record is skipped. The result is empty when there is no list.
  */
 export function openLanguageCodes(bootstrap: unknown): string[] {
   const languages =
