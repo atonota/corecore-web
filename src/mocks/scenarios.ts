@@ -78,6 +78,18 @@ const SCENARIOS: Record<string, () => void> = {
   'uc-okunmamis-bildirim': () => {
     mockState.unreadNotifications = 3;
   },
+  // User language in the boot data (IC-14, AJA-1364).
+  'dil-en': () => {
+    mockState.userLanguage = 'en';
+  },
+  /** The boot data has no language. The screen stays in the fallback language. */
+  'dil-yok': () => {
+    mockState.userLanguage = '';
+  },
+  /** Right-to-left pseudo language. Accepted only in the e2e build. */
+  'dil-sahte-rtl': () => {
+    mockState.userLanguage = 'ar-XB';
+  },
 };
 
 function setRole(role: string): void {
