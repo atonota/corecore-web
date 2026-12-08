@@ -237,6 +237,42 @@ describe('menü verisi (navigation)', () => {
   });
 });
 
+// G-94: A connection failure is not an answer. The shell must be able to tell it apart from an empty menu.
+describe('bağlantı hatası boş yanıt sayılmaz (G-94)', () => {
+  it.each(['network', 'timeout', 'unavailable'] as const)(
+    'menü isteği "%s" hatasıyla düşerse hata iletilir',
+    async (kind) => {
+      const error = new ApiError({ kind, status: kind === 'unavailable' ? 503 : 0 });
+      const data = createShellViewData({ getBootstrap: vi.fn().mockRejectedValue(error) } as never);
+      await expect(data.navigation?.loadSidebars(new AbortController().signal)).rejects.toBe(error);
+    },
+  );
+
+  it('yetki sorgusu ağ hatasıyla düşerse hata iletilir, izin kümesi boş dönmez', async () => {
+    const error = new ApiError({ kind: 'network', status: 0 });
+    const getDocType = vi.fn((doctype: string) =>
+      doctype === 'Leave Application'
+        ? Promise.resolve({ status: 'fresh', meta: sampleMeta })
+        : Promise.reject(error),
+    );
+    const data = createShellViewData({ getDocType } as never);
+    await expect(
+      data.navigation?.loadReadable?.(
+        ['Leave Application', 'PLT AI API'],
+        new AbortController().signal,
+      ),
+    ).rejects.toBe(error);
+  });
+
+  it('yetki sorgusu 403 dönerse tür okunamaz sayılır, hata iletilmez', async () => {
+    const getDocType = vi.fn().mockRejectedValue(new ApiError({ kind: 'forbidden', status: 403 }));
+    const data = createShellViewData({ getDocType } as never);
+    await expect(
+      data.navigation?.loadReadable?.(['PLT AI API'], new AbortController().signal),
+    ).resolves.toEqual(new Set());
+  });
+});
+
 describe('menü yetkisi (G-94)', () => {
   it('sunucunun okumaya izin verdiği DocType adlarını döner', async () => {
     const getDocType = vi.fn((doctype: string) =>
