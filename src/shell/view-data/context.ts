@@ -134,7 +134,7 @@ export interface ShellHelpAnswer {
   support_url: string | null;
   /**
    * The server found no help for this field and offered the "request help" action (`request_help`).
-   * The panel then shows the "Yardım iste" button. The button opens the assistant panel.
+   * The panel then shows the `requestHelp` button. The button opens the assistant panel.
    */
   requestHelp?: boolean;
 }

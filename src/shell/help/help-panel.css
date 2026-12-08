@@ -74,8 +74,8 @@
   gap: var(--shell-space-lg);
 }
 
-/* Sunucudan gelen yardım metni dar panelde taşmaz (AJA-6426). */
-/* Sözcük boşluklardan sarılır. Yalnız satırdan uzun sözcük bölünür. */
+/* Help text from the server does not overflow in the narrow panel (AJA-6426). */
+/* Words wrap at spaces. Only a word longer than the line is broken. */
 .shell-help-sec p {
   overflow-wrap: break-word;
 }

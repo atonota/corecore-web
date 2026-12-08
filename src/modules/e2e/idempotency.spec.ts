@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '../../../tests/setup/playwright-fixtures';
 import AxeBuilder from '@axe-core/playwright';
 
-// Deneme yolu yalnız e2e derlemesinde açılır (src/shell/routes.ts). Sunucu sahtedir.
+// The demo route opens in the e2e build only (src/shell/routes.ts). The server is fake.
 const demo = '/_demo/idempotency';
 
 /**

@@ -22,9 +22,11 @@ const GATE = join(ROOT, 'scripts', 'ui-text-gate.mjs');
  * Five genui files moved to the catalogue and the limit became 29.
  * AI Studio files moved to their own text table and the list got shorter.
  * The gate then started scanning three new places and found text on three demo pages (AJA-4033).
- * So the list became 27 files. From now on the limit only goes down.
+ * So the list became 27 files. Nine more genui files left the list (AJA-5871) and two demo pages
+ * moved to the catalogue (AJA-4105), leaving 16 files.
+ * The limit matches the current file count and only goes down.
  */
-const ALLOW_LIST_MAX = 27;
+const ALLOW_LIST_MAX = 16;
 
 /**
  * The gate loads the TypeScript parser in a child process.
@@ -274,6 +276,7 @@ describe('gömülü metin kapısı', () => {
     const dir = project(
       {
         [file]:
+          // `body` is not a text field name, so the gate skips it and reports the JSX text.
           "export const ITEMS = [{ body: 'Rapor' }];\nexport const panel = <p>Yeni metin</p>;",
       },
       [],
