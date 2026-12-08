@@ -64,7 +64,7 @@ export function buildRecordAntdTheme(mode: RecordThemeMode): ThemeConfig {
       controlHeight: sizes.md.input.height,
       controlHeightSM: sizes.sm.input.height,
       controlHeightLG: sizes.lg.input.height,
-      // Köşeler radius.md basamaklarından gelir (Karar 45).
+      // Corners come from the radius.md steps (Decision 45).
       ...radiusGlobalTokens,
       controlOutline: 'transparent',
       controlOutlineWidth: 0,

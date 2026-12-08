@@ -5,6 +5,7 @@ export {
   UI_LOCALES,
   catalogLanguage,
   matchLocale,
+  openLanguageCodes,
   resolveLanguage,
   resolveLocale,
   type AppLanguage,

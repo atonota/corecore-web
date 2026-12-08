@@ -8,7 +8,7 @@ import { KpisView } from './KpisView';
 import { SourceView } from './SourceView';
 import { TableView } from './TableView';
 
-/** Açılış verisi henüz yok (AJA-1732). Dil, sahte açılış verisi gibi sağlayıcıya verilir. */
+/** There is no boot data yet (AJA-1732). The language is given to the provider like mock boot data. */
 function inLanguage(language: string, node: JSX.Element) {
   return render(<LanguageProvider initialLanguage={language}>{node}</LanguageProvider>);
 }

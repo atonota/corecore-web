@@ -91,13 +91,13 @@ export default defineConfig(({ mode }) => {
                 includeDependenciesRecursively: false,
               },
               { name: 'icons', test: /node_modules\/@phosphor-icons\// },
-              // Giriş ekranının zaten indirdiği antd modülleri kendi grubunda durur ('$initial').
-              // Neden: tembel bir parça (örneğin yardım paneli) bu modüllerden birkaçını alınca
-              // paketleyici giriş parçalarını böler. Bölünen parçalar ayrı sıkıştırılır; ilk yük büyür.
-              // Yalnız tembel sayfaların kullandığı antd modülleri bu gruba girmez.
-              // E2e kipinde grup kapalıdır. O kipte deneme sayfaları da giriş noktasıdır ('$initial'
-              // onları da sayar); tablo kodu giriş parçasına girerdi. Üretim paketini
-              // src/app/build-output.node.test.ts denetler.
+              // antd modules that the entry screen already downloads stay in their own group ('$initial').
+              // Reason: when a lazy chunk (for example the help panel) takes some of these modules,
+              // the bundler splits the entry chunks. Split chunks are compressed separately, so the initial load grows.
+              // antd modules used only by lazy pages do not join this group.
+              // The group is off in e2e mode. In that mode the demo pages are entry points too ('$initial'
+              // counts them as well), so table code would enter the entry chunk. The production bundle is checked by
+              // src/app/build-output.node.test.ts.
               ...(mode === 'e2e'
                 ? []
                 : [

@@ -1,19 +1,19 @@
 /**
- * Tur ilerlemesi depoları. Ürün sayfaları sunucu deposunu kullanır: `@/api/tour-client`.
- * Bellek deposu birim testleri içindir. Tarayıcı deposu yalnız deneme sayfası içindir.
- * Üç depo da sunucunun birleştirme kuralını uygular (`mergeProgress`).
+ * Tour progress stores. Product pages use the server store: `@/api/tour-client`.
+ * The memory store is for unit tests. The browser store is only for the demo page.
+ * All three stores apply the server's merge rule (`mergeProgress`).
  */
 import { isTourProgress, mergeProgress, type TourProgress } from './model';
 
 export interface TourSaveOptions {
-  /** Turu baştan başlatır. Görülen adımlar silinir. */
+  /** Restarts the tour. Seen steps are cleared. */
   restart?: boolean;
 }
 
 export interface TourStore {
-  /** İlk ziyarette `null` döner. */
+  /** Returns `null` on the first visit. */
   load(tourId: string): Promise<TourProgress | null>;
-  /** Birleştirilmiş ilerlemeyi döner. */
+  /** Returns the merged progress. */
   save(progress: TourProgress, options?: TourSaveOptions): Promise<TourProgress>;
 }
 
@@ -33,7 +33,7 @@ export function createMemoryTourStore(): TourStore {
   };
 }
 
-/** `localStorage` gibi en küçük depolama arayüzü. */
+/** The smallest storage interface, like `localStorage`. */
 export interface TourBacking {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
@@ -41,7 +41,7 @@ export interface TourBacking {
 
 const KEY = 'atonota.tour';
 
-/** Yalnız deneme sayfası içindir. Anahtar kullanıcıyı ve turu taşır. */
+/** Only for the demo page. The key carries the user and the tour. */
 export function createBrowserTourStore(backing: TourBacking, user: string): TourStore {
   const key = (tourId: string) => `${KEY}:${user}:${tourId}`;
   const read = (tourId: string): TourProgress | null => {

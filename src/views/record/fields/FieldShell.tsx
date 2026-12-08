@@ -21,8 +21,8 @@ export interface FieldShellProps {
   sourceNote?: string | undefined;
   hideLabel?: boolean | undefined;
   /**
-   * Etiket gizliyken yardım işaretini kontrolün yanında çizer.
-   * Onay kutusu etiketini kendi çizer; işareti bu yolla alır. Tablo hücresinde işaret çizilmez.
+   * While the label is hidden, it draws the help marker next to the control.
+   * The checkbox draws its own label and gets the marker this way. No marker is drawn in a table cell.
    */
   helpBesideControl?: boolean | undefined;
   children: (a11y: FieldControlA11yProps) => ReactNode;

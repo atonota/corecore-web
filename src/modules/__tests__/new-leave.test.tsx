@@ -39,11 +39,17 @@ function Where() {
   return <p data-testid="where">{useLocation().pathname}</p>;
 }
 
-function mount(node: ReactNode, api: ModuleClient, toggle = vi.fn()) {
+function mount(node: ReactNode, api: ModuleClient, toggle = vi.fn(), locale?: 'tr' | 'en') {
   render(
     <AssistPanelContext.Provider value={{ open: false, toggle, close: vi.fn() }}>
       <ModuleProvider
-        value={{ tenant: 'example-site', user: 'example-user', mode: 'example', client: api }}
+        value={{
+          tenant: 'example-site',
+          user: 'example-user',
+          mode: 'example',
+          client: api,
+          ...(locale ? { locale } : {}),
+        }}
       >
         <MemoryRouter initialEntries={['/', LEAVE_PATHS.create]} initialIndex={1}>
           <Routes>
@@ -75,8 +81,10 @@ describe('Yeni izin talebi formu', () => {
     expect(await within(person).findByDisplayValue('Örnek Kişi 1')).toBeVisible();
     expect(within(person).getByText('Personel kaydından geldi.')).toBeVisible();
     expect(within(person).getByText('İzin kayıtlarından hesaplandı.')).toBeVisible();
-    expect(within(person).getByLabelText('Kalan yıllık izin')).toHaveValue('14 gün');
-    // Kullanıcının yazdığı alanların kaynağı da yazar.
+    // No type is selected. The label carries no type name.
+    expect(within(person).getByLabelText('Kalan izin')).toHaveValue('14 gün');
+    expect(screen.queryByLabelText('Kalan yıllık izin')).toBeNull();
+    // The source of the fields the user types is also shown.
     expect(screen.getAllByText('Bu bilgiyi siz yazarsınız.').length).toBeGreaterThanOrEqual(3);
     expect(document.querySelector('select')).toBeNull();
   });
@@ -166,7 +174,7 @@ describe('Yeni izin talebi formu', () => {
         : Promise.resolve(context),
     );
     mount(<NewLeavePage />, client({ getLeaveRequestContext }));
-    const balance = screen.getByLabelText('Kalan yıllık izin');
+    const balance = screen.getByLabelText('Kalan izin');
     await waitFor(() => expect(balance).toHaveValue('14 gün'));
     await user.click(screen.getByRole('combobox', { name: 'İzin türü' }));
     await user.click(await screen.findByTitle('Örnek Mazeret İzni'));
@@ -176,7 +184,9 @@ describe('Yeni izin talebi formu', () => {
         expect.objectContaining({ signal: expect.any(AbortSignal) }),
       ),
     );
-    // Yanıt gelene kadar önceki türün değeri görünmez. Kişi adı yerinde kalır.
+    // The label carries the selected type's name.
+    expect(balance).toHaveAccessibleName('Kalan örnek mazeret izni');
+    // The previous type's value is hidden until the response arrives. The person's name stays in place.
     expect(balance).toHaveValue('—');
     expect(balance).toHaveAccessibleDescription('Kayıtlar yükleniyor.');
     expect(screen.getByDisplayValue('Örnek Kişi 1')).toBeVisible();
@@ -190,6 +200,114 @@ describe('Yeni izin talebi formu', () => {
     });
     await waitFor(() => expect(balance).toHaveValue('3 gün'));
     expect(balance).toHaveAccessibleDescription('İzin kayıtlarından hesaplandı.');
+  });
+
+  it('sunucu izin türünü önceden verirse etiket o türün adını taşır', async () => {
+    const getLeaveRequestContext = vi.fn().mockResolvedValue({
+      message: {
+        ...context.message,
+        leave_type: 'Örnek Yıllık İzin',
+        sources: { ...context.message.sources, leave_type: 'Leave Type' },
+      },
+    });
+    mount(<NewLeavePage />, client({ getLeaveRequestContext }));
+    expect(await screen.findByLabelText('Kalan örnek yıllık izin')).toHaveValue('14 gün');
+  });
+
+  it('etiket kısaltmayı büyük harfle bırakır ve İngilizce ekranda da türü yazar', async () => {
+    const user = userEvent.setup();
+    mount(
+      <NewLeavePage />,
+      client({ listLeaveTypes: vi.fn().mockResolvedValue(['ORN Sample Leave']) }),
+      vi.fn(),
+      'en',
+    );
+    expect(await screen.findByLabelText('Remaining leave')).toBeVisible();
+    await user.click(screen.getByRole('combobox', { name: 'Leave type' }));
+    await user.click(await screen.findByTitle('ORN Sample Leave'));
+    expect(await screen.findByLabelText('Remaining ORN sample leave')).toBeVisible();
+  });
+
+  it.each([
+    ['FMLA/Medical Leave', 'Remaining FMLA/medical leave'],
+    ['B2B-Partner Leave', 'Remaining B2B-partner leave'],
+    ['Örnek Mazeret İzni', 'Remaining örnek mazeret izni'],
+    ['ÖRN/İdari İzin', 'Remaining ÖRN/idari izin'],
+    // An abbreviation containing punctuation counts as one piece.
+    ['R&D Leave', 'Remaining R&D leave'],
+    ['R&D/Medical Leave', 'Remaining R&D/medical leave'],
+    ['R&D-Partner Leave', 'Remaining R&D-partner leave'],
+    ['Partner-R&D Leave', 'Remaining partner-R&D leave'],
+    ['S.S.K.-Partner Leave', 'Remaining S.S.K.-partner leave'],
+    // Whatever sign follows an abbreviation, the abbreviation stays in capitals.
+    ['R&D’s Leave', 'Remaining R&D’s leave'],
+    ["R&D's Leave", "Remaining R&D's leave"],
+    ['R&D(Partner) Leave', 'Remaining R&D(partner) leave'],
+    ['R&D+Partner Leave', 'Remaining R&D+partner leave'],
+    ['(R&D) Leave', 'Remaining (R&D) leave'],
+    ['Partner_R&D Leave', 'Remaining partner_R&D leave'],
+    // Letters with digits are also abbreviations. A lone single letter is not an abbreviation.
+    ['Q4 Leave', 'Remaining Q4 leave'],
+    ['I-9 Leave', 'Remaining I-9 leave'],
+    ['4Q-Partner Leave', 'Remaining 4Q-partner leave'],
+    ['X-Ray Leave', 'Remaining x-ray leave'],
+    ['Type A Leave', 'Remaining type a leave'],
+    ['Leave 2026', 'Remaining leave 2026'],
+    ['S.S.K. Leave', 'Remaining S.S.K. leave'],
+    ['COVID-19 Leave', 'Remaining COVID-19 leave'],
+    ['Half-Day Leave', 'Remaining half-day leave'],
+    // The server may send the name in NFD form. Then the dotted capital I (U+0130) becomes `I` plus a separate dot sign.
+    ['I\u0307dari I\u0307zin', 'Remaining idari izin'],
+    ['O\u0308rnek Mazeret I\u0307zni', 'Remaining örnek mazeret izni'],
+  ])('İngilizce ekranda "%s" türü için etiket "%s" olur', async (type, label) => {
+    const getLeaveRequestContext = vi.fn().mockResolvedValue({
+      message: {
+        ...context.message,
+        leave_type: type,
+        sources: { ...context.message.sources, leave_type: 'Leave Type' },
+      },
+    });
+    mount(<NewLeavePage />, client({ getLeaveRequestContext }), vi.fn(), 'en');
+    const balance = await screen.findByDisplayValue('14 days');
+    // Exact equality is required. The test fails if an extra dot sign is left above a letter.
+    expect(balance).toHaveAccessibleName(label);
+  });
+
+  it('Türkçe ekranda eğik çizgiyle ayrılan kısaltma büyük harfle kalır', async () => {
+    const getLeaveRequestContext = vi.fn().mockResolvedValue({
+      message: {
+        ...context.message,
+        leave_type: 'ÖRN/İdari İzin',
+        sources: { ...context.message.sources, leave_type: 'Leave Type' },
+      },
+    });
+    mount(<NewLeavePage />, client({ getLeaveRequestContext }));
+    expect(await screen.findByLabelText('Kalan ÖRN/idari izin')).toHaveValue('14 gün');
+  });
+
+  it('Türkçe ekranda kesme işaretiyle ek alan kısaltma büyük harfle kalır', async () => {
+    const getLeaveRequestContext = vi.fn().mockResolvedValue({
+      message: {
+        ...context.message,
+        leave_type: 'R&D’nin İzni',
+        sources: { ...context.message.sources, leave_type: 'Leave Type' },
+      },
+    });
+    mount(<NewLeavePage />, client({ getLeaveRequestContext }));
+    expect(await screen.findByLabelText('Kalan R&D’nin izni')).toHaveValue('14 gün');
+  });
+
+  it('Türkçe ekranda NFD biçimindeki ad ve noktalı kısaltma doğru yazılır', async () => {
+    const getLeaveRequestContext = vi.fn().mockResolvedValue({
+      message: {
+        ...context.message,
+        leave_type: 'AR&GE I\u0307dari I\u0307zin',
+        sources: { ...context.message.sources, leave_type: 'Leave Type' },
+      },
+    });
+    mount(<NewLeavePage />, client({ getLeaveRequestContext }));
+    const balance = await screen.findByDisplayValue('14 gün');
+    expect(balance).toHaveAccessibleName('Kalan AR&GE idari izin');
   });
 
   it('gönderim sürerken alanlar kilitlenir, hata gelince yeniden açılır', async () => {
@@ -212,7 +330,7 @@ describe('Yeni izin talebi formu', () => {
     const send = screen.getByRole('button', { name: 'Talebi gönder' });
     fireEvent.change(start, { target: { value: '2026-12-10' } });
     fireEvent.change(end, { target: { value: '2026-12-11' } });
-    // Enter tuşu tarih alanındayken formu gönderir. Alan kilitlenince odak düğmeye geçer.
+    // Enter in the date field submits the form. When the field locks, focus moves to the button.
     end.focus();
     fireEvent.submit(end);
     await waitFor(() => expect(createLeaveApplication).toHaveBeenCalledTimes(1));

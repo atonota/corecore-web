@@ -8,16 +8,16 @@ interface LanguageSelectProps {
 }
 
 /**
- * Dil düğmesi (AJA-1772). Markalı antd listesidir. Native `<select>` kullanılmaz.
- * Her seçenek adını kendi dilinde gösterir ve kendi `lang` değerini taşır (WCAG 3.1.2).
- * Ekran yalnız profil kaydı başarılı olunca değişir. Sayfa yeniden yüklenmez.
- * Bu yüzden adres, formlar, süzgeçler ve taslaklar kalır.
- * Kayıt reddedilirse eski dil kalır. Neden listenin altında görünür.
+ * Language button (AJA-1772). A branded antd list. A native `<select>` is not used.
+ * Each option shows its name in its own language and carries its own `lang` value (WCAG 3.1.2).
+ * The screen changes only when the profile save succeeds. The page does not reload.
+ * So the address, forms, filters and drafts remain.
+ * If the save is rejected, the old language remains. The reason shows below the list.
  */
 export function LanguageSelect({ choice }: LanguageSelectProps) {
   const id = useId();
   const { locale, pending, error, options, text, choose } = choice;
-  // Görünen seçenek aynı kalsa da profildeki kod değişebilir.
+  // The code in the profile can change even if the visible option stays the same.
   return (
     <div className="shell-lang">
       <label htmlFor={id} className="shell-lang-label">

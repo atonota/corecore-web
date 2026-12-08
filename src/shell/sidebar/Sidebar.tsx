@@ -222,7 +222,7 @@ export function Sidebar({
   };
 
   const renderLeaf = (l: NavLeaf) => {
-    // The badge text joins the link name. Example: "Bekleyenler: 2 bekleyen iş".
+    // The badge text joins the link name. Example: "Pending: 2 pending tasks".
     const badgeText = l.badge !== undefined && l.badgeLabel ? l.badgeLabel : undefined;
     const props = {
       to: l.to,

@@ -144,9 +144,9 @@ function SignedIn({
     });
     return () => ctrl.abort();
   }, [session, user]);
-  // Ortam kurulduğu oturum, kullanıcı, kip ve dille saklanır.
-  // Oturum, kullanıcı ya da kip değişince eski ortam kullanılmaz.
-  // Yalnız dil değişirse istemci aynı kalır. Böylece açık form kapanmaz (AJA-5773).
+  // The environment is stored with the session, user, mode and language it was built for.
+  // When the session, user or mode changes, the old environment is not used.
+  // If only the language changes, the client is kept, so an open form stays open (AJA-5773).
   const [loaded, setLoaded] = useState<
     (ModuleEnvironmentKey & { session: PlatformSession; env: ModuleEnvironment }) | undefined
   >(undefined);
