@@ -3,16 +3,16 @@ import { useMemo } from 'react';
 import { toTrustedHtml } from './sanitize.ts';
 
 export interface SafeHtmlProps {
-  /** Dışarıdan gelen HTML. Basılmadan önce izin listesiyle temizlenir. */
+  /** HTML from outside. It is sanitised with the allow list before rendering. */
   html: string;
   className?: string;
 }
 
 /**
- * Ön yüzde HTML basan tek bileşen (GV-2, AJA-2283).
+ * The only component in the front end that renders HTML (GV-2, AJA-2283).
  *
- * `dangerouslySetInnerHTML` yalnız bu klasörde geçer. ESLint kuralı başka dosyayı reddeder.
- * Düz metin için bu bileşeni kullanmayın. React metni zaten güvenli basar.
+ * `dangerouslySetInnerHTML` appears only in this folder. The ESLint rule rejects any other file.
+ * Do not use this component for plain text. React already renders text safely.
  */
 export function SafeHtml({ html, className }: SafeHtmlProps) {
   const trusted = useMemo(() => toTrustedHtml(html), [html]);

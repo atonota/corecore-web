@@ -54,7 +54,7 @@ export const sampleDefinition = createDefinition(sampleMeta, {
   groupField: 'status',
 });
 
-/** Örnek kayıtlı görünümler. Sahte kayıtlarda tarih alanı yoktur. Bu yüzden "Bu ay" yerine tutar sırası vardır. */
+/** Sample saved views. The fake records have no date field. So there is an amount order instead of "This month". */
 export const sampleSavedViews: readonly SavedView[] = [
   { id: 'bekleyen', label: 'Bekleyenler', query: { filter: 'status', value: 'Açık' } },
   { id: 'tutar', label: 'Tutara göre', query: { sort: 'amount', direction: 'desc' } },

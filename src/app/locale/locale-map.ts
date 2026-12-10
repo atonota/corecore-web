@@ -30,16 +30,17 @@ export interface LocaleBundle {
   intl: string;
 }
 
-/** Ant Design X'in kendi dil alanları. Bu sürümde boştur. */
+/** Ant Design X's own locale fields. Empty in this release. */
 const X_FIELDS: Record<LocaleTag, Partial<XLocale>> = { 'en-GB': {}, 'tr-TR': {}, 'de-DE': {} };
 
 /**
- * Arayüzün İngilizcesi İngiliz İngilizcesidir (AJA-1407). Bu yüzden `en-GB` dili `en-GB` paketlerini kullanır.
- * Örnek: hafta pazartesi başlar, tarih `27/11/2026` yazılır, saat 24 saatliktir.
+ * The UI's English is British English (AJA-1407).
+ * So the `en-GB` language uses the `en-GB` packages.
+ * Example: the week starts on Monday, the date is written `27/11/2026`, the clock is 24-hour.
  */
 const ANTD: Record<LocaleTag, AntdLocale> = { 'en-GB': enGB, 'tr-TR': trTR, 'de-DE': deDE };
 
-/** Day.js dil adları. Bütün diller yukarıda yüklenir. */
+/** Day.js locale names. All locales are loaded above. */
 const DAYJS: Record<LocaleTag, string> = { 'en-GB': 'en-gb', 'tr-TR': 'tr', 'de-DE': 'de' };
 
 const BUNDLES = Object.fromEntries(
@@ -56,8 +57,8 @@ const BUNDLES = Object.fromEntries(
 ) as Record<LocaleTag, LocaleBundle>;
 
 /**
- * Bir dil etiketinin antd, Ant Design X, Day.js ve `Intl` nesneleri.
- * Katalog dili kendi varsayılan etiketini kullanır. Örnek: `en` için `en-GB`.
+ * The antd, Ant Design X, Day.js and `Intl` objects of a locale tag.
+ * A catalogue language uses its own default tag. Example: `en-GB` for `en`.
  */
 export function localeBundle(locale: AppLanguage | LocaleTag): LocaleBundle {
   return BUNDLES[

@@ -19,16 +19,16 @@ test('draws the four parts in order without horizontal overflow', async ({ page 
     .evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().top));
   expect([...tops].sort((a, b) => a - b)).toEqual(tops);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  // Süzgeç satırındaki alanlar içeriği kadar yüksektir. Tablo öncesinde boş alan kalmaz.
+  // Fields in the filter row are only as tall as their content. No empty space is left before the table.
   const fields = page
     .getByRole('group', { name: 'Sıralama' })
     .or(page.getByRole('group', { name: 'Süzgeç alanları' }))
     .getByRole('combobox');
-  // Telefonda alanlar kapalı başlar. Geniş ekranda en az bir alan ölçülür.
+  // On a phone the fields start closed. On a wide screen at least one field is measured.
   if (!isPhone(page)) await expect(fields.first()).toBeVisible();
   const slack = await fields.evaluateAll((inputs) =>
     inputs.map((input) => {
-      // Alanın etiketi içeriğinden uzun olmaz. İçeriğin en alt kenarı etiketin alt kenarıdır.
+      // A field's label is not taller than its content. The content's bottom edge is the label's bottom edge.
       const label = input.closest('label');
       if (!label) return 0;
       const bottoms = [...label.querySelectorAll('*')].map(
@@ -38,13 +38,13 @@ test('draws the four parts in order without horizontal overflow', async ({ page 
     }),
   );
   for (const value of slack) expect(value).toBeLessThanOrEqual(1);
-  // Kayıtlı görünüm seçenekleri dokunma alanı tokenını karşılar.
+  // Saved view options meet the touch-target token.
   const sizes = await page
     .getByRole('group', { name: 'Kayıtlı görünüm' })
     .getByRole('radio')
     .evaluateAll((inputs) =>
       inputs.map((input) => {
-        // Dokunma alanı radyo düğmesini saran etikettir.
+        // The touch area is the label that wraps the radio button.
         const label = input.closest('label') ?? input;
         return {
           height: label.getBoundingClientRect().height,
@@ -87,11 +87,11 @@ test('saved views use one keyboard underline and arrow keys', async ({ page, bro
   await expect(page.getByText('ORNEK-0001', { exact: true })).toBeVisible();
   await page.keyboard.press('Tab');
   const all = page.getByRole('radio', { name: 'Tümü' });
-  // WebKit varsayılan ayarda Tab ile radyo düğmesine gitmez. Klavye kipi açıkken odağı taşırız.
+  // By default WebKit does not Tab to a radio button. We move focus while keyboard mode is on.
   if (browserName === 'webkit') await all.focus();
   await expect(all).toBeFocused();
   const style = await all.evaluate((input) => {
-    // Odak çizgisi radyo düğmesini saran etikette görünür.
+    // The focus line shows on the label that wraps the radio button.
     const computed = getComputedStyle(input.closest('label') ?? input);
     return {
       shadow: computed.boxShadow,
@@ -118,7 +118,7 @@ test('a shared filtered link opens the same list in a new tab and search survive
   await expect(tab.getByText('ORNEK-0001', { exact: true })).toBeVisible();
   await openPhoneTools(tab);
   await expect(tab.getByRole('list', { name: 'Etkin süzgeçler' })).toContainText('Durum: Açık');
-  // Sıralama "Bekleyenler" görünümünden farklıdır. Bu yüzden hiçbir kayıtlı görünüm seçili değildir.
+  // The sort differs from the "Pending" view. So no saved view is selected.
   await expect(tab.getByRole('radio', { name: 'Bekleyenler' })).not.toBeChecked();
   await expect(tab.getByRole('group', { name: 'Sıralama' })).toContainText('Tutar');
   await tab.close();

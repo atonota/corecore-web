@@ -1,0 +1,214 @@
+{
+  "_note": "Legacy physical direction declarations (IC-14, AJA-1364). Each entry holds the file, owner, reason and exact declarations with occurrence counts. A new physical rule fails even in an allowed file. Do not add new entries; new CSS uses logical properties.",
+  "entries": [
+    {
+      "file": "src/ai/studio/studio.css",
+      "owner": "ai-studio",
+      "reason": "Legacy physical direction rule written before AJA-1364. Remove once migrated to logical properties.",
+      "declarations": [
+        {
+          "declaration": "border-right: 1px solid var(--ai-border)",
+          "count": 1
+        },
+        {
+          "declaration": "border-left: 1px solid var(--ai-border)",
+          "count": 1
+        },
+        {
+          "declaration": "margin-left: auto",
+          "count": 1
+        },
+        {
+          "declaration": "margin-left: var(--ai-gap-xs)",
+          "count": 1
+        },
+        {
+          "declaration": "padding-left: var(--ai-gap-md)",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "file": "src/components/controls/controls.css",
+      "owner": "controls",
+      "reason": "Legacy physical direction rule written before AJA-1364. Remove once migrated to logical properties.",
+      "declarations": [
+        {
+          "declaration": "right: calc(-1 * (var(--hit-r) + var(--ant-line-width)))",
+          "count": 1
+        },
+        {
+          "declaration": "left: calc(-1 * (var(--hit-l) + var(--ant-line-width)))",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "file": "src/genui/genui.css",
+      "owner": "ai-studio",
+      "reason": "Legacy physical direction rule written before AJA-1364. Remove once migrated to logical properties.",
+      "declarations": [
+        {
+          "declaration": "margin-left: auto",
+          "count": 3
+        },
+        {
+          "declaration": "text-align: left",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "file": "src/modules/administration/admin.css",
+      "owner": "modules",
+      "reason": "Legacy physical direction rule written before AJA-1364. Remove once migrated to logical properties.",
+      "declarations": [
+        {
+          "declaration": "left: 0",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "file": "src/shell/shell.css",
+      "owner": "shell",
+      "reason": "Legacy physical direction rule written before AJA-1364. Remove once migrated to logical properties.",
+      "declarations": [
+        {
+          "declaration": "left: var(--shell-item-px)",
+          "count": 1
+        },
+        {
+          "declaration": "right: var(--shell-item-px)",
+          "count": 1
+        },
+        {
+          "declaration": "padding-left: max(var(--shell-gutter), env(safe-area-inset-left))",
+          "count": 1
+        },
+        {
+          "declaration": "padding-right: max(var(--shell-gutter), env(safe-area-inset-right))",
+          "count": 1
+        },
+        {
+          "declaration": "left: var(--shell-space-ml)",
+          "count": 2
+        },
+        {
+          "declaration": "right: var(--shell-space-ml)",
+          "count": 2
+        },
+        {
+          "declaration": "left: 0",
+          "count": 1
+        },
+        {
+          "declaration": "padding-left: env(safe-area-inset-left)",
+          "count": 2
+        },
+        {
+          "declaration": "right: var(--shell-pad)",
+          "count": 1
+        },
+        {
+          "declaration": "padding-left: var(--shell-bar-inline, 0)",
+          "count": 1
+        },
+        {
+          "declaration": "padding-right: calc(var(--shell-hd-btn-h) + var(--shell-space-xs))",
+          "count": 1
+        },
+        {
+          "declaration": "left: calc(-1 * var(--shell-pad))",
+          "count": 1
+        },
+        {
+          "declaration": "right: calc(-1 * var(--shell-focus-offset))",
+          "count": 1
+        },
+        {
+          "declaration": "margin-left: auto",
+          "count": 1
+        },
+        {
+          "declaration": "margin-right: var(--shell-space-sm)",
+          "count": 1
+        },
+        {
+          "declaration": "left: 50%",
+          "count": 1
+        },
+        {
+          "declaration": "margin-left: var(--shell-space-sm)",
+          "count": 1
+        },
+        {
+          "declaration": "right: 0",
+          "count": 2
+        },
+        {
+          "declaration": "left: var(--shell-space-sm)",
+          "count": 2
+        },
+        {
+          "declaration": "right: var(--shell-space-sm)",
+          "count": 2
+        },
+        {
+          "declaration": "right: var(--shell-help-w)",
+          "count": 1
+        },
+        {
+          "declaration": "right: var(--shell-assist-w)",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "file": "src/shell/wide/wide.css",
+      "owner": "shell",
+      "reason": "Legacy physical direction rule written before AJA-1364. Remove once migrated to logical properties.",
+      "declarations": [
+        {
+          "declaration": "left: calc(-1 * var(--shell-space-ml))",
+          "count": 1
+        },
+        {
+          "declaration": "left: var(--shell-space-md)",
+          "count": 1
+        },
+        {
+          "declaration": "right: var(--shell-space-md)",
+          "count": 1
+        },
+        {
+          "declaration": "left: calc(-1 * var(--shell-caret) / 2)",
+          "count": 1
+        },
+        {
+          "declaration": "left: 0",
+          "count": 1
+        },
+        {
+          "declaration": "right: 0",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "file": "src/views/collection/preview/temporary-foundation.css",
+      "owner": "views-collection",
+      "reason": "Legacy physical direction rule written before AJA-1364. Remove once migrated to logical properties.",
+      "declarations": [
+        {
+          "declaration": "right: calc(-1 * var(--hit-r, 0px))",
+          "count": 1
+        },
+        {
+          "declaration": "left: calc(-1 * var(--hit-l, 0px))",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

@@ -1,11 +1,11 @@
 /**
- * Ayar sayfalarının kayıt türleri (G-97). Her biri tek kayıtlı türdür (Frappe Single DocType).
- * Tek kayıtlı türde kaydın adı türün adıyla aynıdır.
- * Bu dosya ilk yüke girer. Bu yüzden içinde yalnız adlar vardır.
+ * Record types of the settings pages (G-97). Each is a single-record type (Frappe Single DocType).
+ * In a single-record type the record name equals the type name.
+ * This file is in the first load. So it holds names only.
  */
-/** Güvenli genel ayarlar: dil, saat dilimi, biçimler, oturum süresi, e-posta alan adı ve hesabı. */
+/** Safe general settings: language, time zone, formats, session duration, email domain and account. */
 export const TENANT_SETTINGS_DOCTYPE = 'Tenant Settings';
-/** Kiracı markası: logo ve renk tokenları. */
+/** Tenant branding: logo and colour tokens. */
 export const TENANT_BRANDING_DOCTYPE = 'Tenant Branding';
-/** Uygulama ayar türü örneği: İK uygulamasının ayarları. */
+/** Example app settings type: settings of the HR app. */
 export const HR_SETTINGS_DOCTYPE = 'HR Settings';

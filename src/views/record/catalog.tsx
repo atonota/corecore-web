@@ -1,5 +1,6 @@
 import { CalendarBlank, Clock, Sparkle, WarningCircle } from '@phosphor-icons/react';
-import { Button, Checkbox, Input, InputNumber, Select } from 'antd';
+import { Button, Checkbox, InputNumber, Select } from 'antd';
+import { PlainInput as Input } from '@/components/controls';
 import type { ReactNode } from 'react';
 
 import { localeBundle, textMatches } from '@/app/locale';
@@ -21,6 +22,7 @@ import {
   SignatureField,
 } from './fields/SpecializedFields';
 import { formatRecordMessage } from './messages';
+import { useRecordOverrides } from './overrides';
 import type {
   RecordAssistRequest,
   DocField,
@@ -147,6 +149,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
     onAssistField,
   } = props;
 
+  const fieldOverride = useRecordOverrides().fieldRenderer(doctype, field.fieldname);
   const state = evaluateFieldState(field, {
     doc,
     parent: parentDoc,
@@ -163,6 +166,33 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
 
   if (entry.kind === 'layout') {
     return null;
+  }
+
+  if (fieldOverride) {
+    return (
+      <FieldShell
+        field={field}
+        locale={locale}
+        required={state.required}
+        isDirty={isDirty}
+        error={error}
+        sourceNote={sourceNote}
+        hideLabel={compactCell}
+      >
+        {(a11y) =>
+          fieldOverride({
+            a11y,
+            field,
+            value,
+            doc,
+            readOnly: state.readOnly,
+            required: state.required,
+            locale,
+            onChange: (nextValue) => onChange(field.fieldname, nextValue),
+          })
+        }
+      </FieldShell>
+    );
   }
 
   if (!entry.supported) {
@@ -221,7 +251,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
         isDirty={isDirty}
         error={error}
         hideLabel
-        // Tablo hücresinde işaret çizilmez. Hücredeki alan alt tablonundur, belge türü üst belgenindir.
+        // No marker is drawn in a table cell. The field in the cell belongs to the child table, the document type belongs to the parent document.
         helpBesideControl={!compactCell}
       >
         {(a11y) => (

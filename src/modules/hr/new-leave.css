@@ -26,8 +26,10 @@
   gap: calc(var(--module-gap) / 2);
   min-width: 0;
 }
+/* The label can carry a leave type name. A word longer than the line wraps inside the field. */
 .leave-label {
   font-weight: var(--font-weight-sm);
+  overflow-wrap: break-word;
 }
 .leave-readonly {
   display: flex;

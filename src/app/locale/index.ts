@@ -5,6 +5,7 @@ export {
   UI_LOCALES,
   catalogLanguage,
   matchLocale,
+  openLanguageCodes,
   resolveLanguage,
   resolveLocale,
   type AppLanguage,
@@ -20,6 +21,14 @@ export {
 } from './format';
 export { LanguageProvider } from './LanguageProvider';
 export {
+  applyDocumentLanguage,
+  documentLanguageFromLocale,
+  resolveDocumentLanguage,
+  type DocumentLanguage,
+  type ResolveOptions,
+  type TextDirection,
+} from './document-language';
+export {
   useApplyLocale,
   useFormat,
   useLanguage,
@@ -27,6 +36,7 @@ export {
   useLocaleBundle,
   useSetFormatting,
   useSetLanguage,
+  useTextDirection,
 } from './language-context';
 export { capitalizeCode, codeMatches, foldCode } from './code';
 export { compareText, foldText, textMatches } from './text';

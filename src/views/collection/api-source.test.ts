@@ -128,3 +128,36 @@ describe('createApiSource (listDocuments bağlantısı)', () => {
     ).rejects.toBe(abort);
   });
 });
+
+describe('createApiSource (kayıt silme)', () => {
+  it('deletes a record through DELETE /api/v2/document/<doctype>/<name>', async () => {
+    await sampleSource().remove?.(
+      SAMPLE_COLLECTION_DOCTYPE,
+      'ORNEK-0001',
+      new AbortController().signal,
+    );
+    expect(requests.at(-1)?.pathname).toBe(
+      `/api/v2/document/${encodeURIComponent(SAMPLE_COLLECTION_DOCTYPE)}/ORNEK-0001`,
+    );
+    expect(mockState.records.has('ORNEK-0001')).toBe(false);
+  });
+
+  it('encodes the record name as one path segment', async () => {
+    await expect(
+      sampleSource().remove?.(SAMPLE_COLLECTION_DOCTYPE, 'A/B', new AbortController().signal),
+    ).rejects.toBeInstanceOf(CollectionError);
+    expect(requests.at(-1)?.pathname.endsWith('/A%2FB')).toBe(true);
+  });
+
+  it('maps a delete permission denial to an unauthorized collection error', async () => {
+    mockState.deleteDenied.add('ORNEK-0002');
+    await expect(
+      sampleSource().remove?.(
+        SAMPLE_COLLECTION_DOCTYPE,
+        'ORNEK-0002',
+        new AbortController().signal,
+      ),
+    ).rejects.toMatchObject({ kind: 'unauthorized' });
+    expect(mockState.records.has('ORNEK-0002')).toBe(true);
+  });
+});

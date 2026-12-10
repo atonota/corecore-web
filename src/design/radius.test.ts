@@ -19,10 +19,10 @@ import {
 } from './radius';
 import { inlineRadiusViolations } from './radius-scan';
 
-/** Karar 45: `radius.md` yönergesindeki basamak listesi. */
+/** Karar 45: the step list in the `radius.md` guideline. */
 const YONERGE = [0, 3, 5, 7, 9, 13, 17, 21, 25, 29];
 
-/** JSON içinde adı "radius" geçen bütün sayı alanlarını yoluyla döndürür. */
+/** Returns every number field in JSON whose name contains "radius", with its path. */
 function radiusNumbers(node: unknown, path = ''): [string, number][] {
   if (Array.isArray(node)) return node.flatMap((v, i) => radiusNumbers(v, `${path}[${i}]`));
   if (node && typeof node === 'object') {
@@ -35,7 +35,7 @@ function radiusNumbers(node: unknown, path = ''): [string, number][] {
   return [];
 }
 
-/** JSON içindeki metinlerde geçen CSS köşe değerleri ve "N px radius" ifadeleri. */
+/** CSS corner values and "N px radius" phrases found in JSON strings. */
 function radiusInStrings(node: unknown): string[] {
   if (typeof node === 'string') {
     const css = [...node.matchAll(/radius\s*:\s*([^;\n}]+)/gi)].flatMap((m) =>
@@ -52,7 +52,7 @@ function radiusInStrings(node: unknown): string[] {
   return [];
 }
 
-/** antd'nin çözdüğü bütün köşe tokenları: global ve bileşen düzeyi. */
+/** All corner tokens antd resolves: global and component level. */
 function themeRadii(config: ThemeConfig): [string, unknown][] {
   const global = Object.entries(antdThemeApi.getDesignToken(config)).filter(([k]) =>
     /^borderRadius/.test(k),
@@ -148,7 +148,7 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
         "const ok = { borderRadius: 9, borderRadiusSM: 0, borderTopLeftRadius: '50%', '--x-radius': 'var(--radius)' };",
       ),
     ).toEqual([]);
-    // Değer bir addan gelirse satır geçer. Adın değerini tema ve değişken testleri denetler.
+    // If the value comes from a name, the line passes. Theme and variable tests check that name's value.
     expect(inlineRadiusViolations('const t = { borderRadius: radiusStep.control };')).toEqual([]);
     expect(inlineRadiusViolations('interface P { borderRadius: number }')).toEqual([]);
     expect(inlineRadiusViolations('/** Örnek: borderRadius: 10 */\n// borderRadius: 10\n')).toEqual([]);
@@ -159,13 +159,13 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
     expect(inlineRadiusViolations(`const a = { accept: 'image/*' };${tail}`)).toEqual(['borderRadius: 10']);
     expect(inlineRadiusViolations(`const a = { accept: "image/*" };${tail}`)).toEqual(['borderRadius: 10']);
     expect(inlineRadiusViolations(`const a = \`image/*\`;${tail}`)).toEqual(['borderRadius: 10']);
-    // Satır yorumundaki `/*` de yorum açmaz.
+    // A `/*` inside a line comment does not open a comment either.
     expect(inlineRadiusViolations(`// örnek: image/*${tail}`)).toEqual(['borderRadius: 10']);
-    // Yorumun içindeki tırnak metin açmaz. Yorum yine silinir.
+    // A quote inside a comment does not open a string. The comment is still removed.
     expect(inlineRadiusViolations("/* don't: borderRadius: 10 */\nconst s = { borderRadius: 4 };")).toEqual([
       'borderRadius: 4',
     ]);
-    // Metnin içindeki `/*` ve `*/` çifti de yorum sayılmaz.
+    // A `/*` and `*/` pair inside a string is not a comment either.
     expect(inlineRadiusViolations("const u = 'a/*b*/c'; const s = { borderRadius: 10 };")).toEqual([
       'borderRadius: 10',
     ]);
@@ -191,11 +191,11 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
     expect(inlineRadiusViolations("const hint = 'borderRadius: 10';")).toEqual([]);
     expect(inlineRadiusViolations('const hint = `borderRadius: 10`;')).toEqual([]);
     expect(inlineRadiusViolations("const hint = \"'--foo-radius': '10px'\";")).toEqual([]);
-    // Metinden sonraki nesne özelliği yine denetlenir.
+    // An object property after a string is still checked.
     expect(inlineRadiusViolations('const hint = "borderRadius: 10"; const s = { borderRadius: 10 };')).toEqual([
       'borderRadius: 10',
     ]);
-    // Tırnaklı özellik adı metin değildir. Bu ad yine denetlenir.
+    // A quoted property name is not a string. This name is still checked.
     expect(inlineRadiusViolations("const s = { 'borderRadius': 10 };")).toEqual(["'borderRadius': 10"]);
   });
 
@@ -208,11 +208,11 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
   it('koddan sonra gelen satır yorumu taranmaz', () => {
     expect(inlineRadiusViolations('const x = { padding: 5 }; // borderRadius: 10')).toEqual([]);
     expect(inlineRadiusViolations("const x = { padding: 5 }; // '--foo-radius': '10px'\n")).toEqual([]);
-    // Yorumdan sonraki satır yine denetlenir.
+    // The line after a comment is still checked.
     expect(inlineRadiusViolations('const x = 1; // not\nconst s = { borderRadius: 10 };')).toEqual([
       'borderRadius: 10',
     ]);
-    // Tırnak içindeki `//` yorum açmaz.
+    // A `//` inside quotes does not open a comment.
     expect(inlineRadiusViolations("const u = 'https://x'; const s = { borderRadius: 10 };")).toEqual([
       'borderRadius: 10',
     ]);
@@ -227,10 +227,10 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
     expect(inlineRadiusViolations("<p>Don't</p>\n<p>It's</p>\n<i style={{ borderRadius: 10 }} />")).toEqual([
       'borderRadius: 10',
     ]);
-    // JSX metnindeki `//` ve `/*` yorum açmaz.
+    // `//` and `/*` in JSX text do not open a comment.
     expect(inlineRadiusViolations('<a>https://x</a><i style={{ borderRadius: 10 }} />')).toEqual(['borderRadius: 10']);
     expect(inlineRadiusViolations('<a>image/*</a><i style={{ borderRadius: 10 }} />')).toEqual(['borderRadius: 10']);
-    // JSX metnindeki köşe yazısı özellik sayılmaz.
+    // Corner text in JSX text is not a property.
     expect(inlineRadiusViolations('<p>borderRadius: 10</p>')).toEqual([]);
   });
 
@@ -247,7 +247,7 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
   it.each(['a.ts', 'a.mts', 'a.cts'])('%s dosyasında `<T>` JSX etiketi sayılmaz', (name) => {
     const tail = '\nconst style = { borderRadius: 10 };';
     expect(inlineRadiusViolations(`const identity = <T>(x: T) => x;${tail}`, name)).toEqual(['borderRadius: 10']);
-    // Eski tür dönüşümü yazımı da JSX etiketi değildir.
+    // The old type assertion syntax is not a JSX tag either.
     expect(inlineRadiusViolations(`const n = <number>value;${tail}`, name)).toEqual(['borderRadius: 10']);
   });
 
@@ -256,7 +256,7 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
     expect(inlineRadiusViolations(jsx, name)).toEqual(['borderRadius: 10']);
   });
 
-  // Sarmalayıcı yalnız türü değiştirir ya da değeri gruplar. Değer yine yazılı değerdir.
+  // A wrapper only changes the type or groups the value. The value is still the literal value.
   const wrappers = [
     '<number>10',
     '<const>10',
@@ -279,7 +279,7 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
     expect(inlineRadiusViolations(`const s = { borderRadius: ${value} };`, 'a.ts')).toEqual([`borderRadius: ${value}`]);
   });
 
-  // Koşullu değerde iki dal da denetlenir. Kapalı koşulda da izinsiz köşe çıkmasın.
+  // Both branches of a conditional value are checked. No disallowed corner even when the condition is false.
   it.each([
     ['compact ? 5 : 10', 'a.tsx'],
     ['compact ? 10 : 5', 'a.tsx'],
@@ -298,7 +298,8 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
     }
   });
 
-  // Değerdeki her sayı ve metin yaprağı denetlenir. Yedek değer, virgül ve bilinmeyen ifade de taranır.
+  // Every number and string leaf in the value is checked.
+  // Fallback values, commas and unknown expressions are scanned too.
   it.each([
     'radius ?? 10',
     'radius || 10',
@@ -351,7 +352,8 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
     'on && 10',
     '(count ?? 10) || 5',
     '(count || 10) || 5',
-    // Şablon metninin ve birleşimin tam sabit değerleri düz metin kuralıyla denetlenir. Bütün birimler girer.
+    // Fully constant values in template strings and concatenation follow the plain string rule.
+    // All units are included.
     '`${size}px 10%`',
     "size + 'px 10%'",
     '`${size}px 1em`',
@@ -365,7 +367,8 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
     '`calc(${size}px + 1em)`',
     '`${size}0px`',
     "(a + b) + 'px 2vw'",
-    // Yer tutucuya bitişik birim yalnız `px` olabilir. Bilinmeyen sayının başka birimi basamakla denetlenemez.
+    // A unit next to the placeholder may only be `px`.
+    // An unknown number in another unit cannot be checked against the steps.
     "size + 'rem'",
     '`${size}rem`',
     "size + 'em'",
@@ -449,7 +452,7 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
   });
 
   it('olası sonuç sayısı sınırı aşınca da metnin sabit değerleri denetlenir', () => {
-    // Yedi koşul 128 olası sonuç verir. Sınır 64 olduğu için yaprak tarama kuralı çalışır.
+    // Seven conditions give 128 possible results. The limit is 64, so the leaf scan rule runs.
     const many = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((name) => `(${name} ? x${name} : '')`).join(' + ');
     const scan = (value: string) => inlineRadiusViolations(`const s = { borderRadius: ${value} };`, 'a.ts').length;
     expect(scan(`\`\${${many}}px 10%\``)).toBe(1);
@@ -553,13 +556,14 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
     }
     expect(Object.keys(popupRadiusSelectors)).toEqual(['Select', 'Cascader', 'Mentions', 'DatePicker']);
     expect(rootVariables()['--r-menu']).toBe('9px');
-    // Projenin kendi bitişik açılır kutusu bu kuralın dışındadır. O kutu kaynak karara göre 5 px alır.
+    // The project's own attached popup is outside this rule. It gets 5 px by the source decision.
     expect(popupRadiusSelectors.Select).toContain(':not(.atonota-control-popup)');
   });
 
   it('büyük Segmented kontrolünde kap 7 px, iç öğe 5 px olur', () => {
-    // antd 5.29.3: kap `borderRadius`, büyük kap `borderRadiusLG`, büyük iç öğe ve gösterge `borderRadius` okur.
-    // Tek token iki değeri taşıyamaz. Bu yüzden büyük iç öğenin köşesi ayrı kuralla verilir.
+    // antd 5.29.3: the container reads `borderRadius`, the large container `borderRadiusLG`,
+    // and the large item and indicator `borderRadius`.
+    // One token cannot hold two values, so the large item's corner is set by a separate rule.
     expect(buildAntdTheme('light').components?.Segmented).toMatchObject({
       borderRadius: 7,
       borderRadiusSM: 5,
@@ -572,7 +576,7 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
     expect(rootVariables()['--r-control']).toBe('5px');
     expect(segmentedLargeInnerSelectors).toHaveLength(2);
     for (const selector of segmentedLargeInnerSelectors) {
-      // antd kuralı üç sınıf taşır. Bu kural dört sınıfla onu geçer. Yuvarlak biçim kapsül kalır.
+      // The antd rule has three classes. This rule beats it with four. The round form stays a capsule.
       expect(selector).toMatch(
         /^\.ant-segmented\.ant-segmented-lg:not\(\.ant-segmented-shape-round\) \.ant-segmented-(item|thumb)$/,
       );
@@ -581,7 +585,7 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
 
   describe('Segmented bütün boyutlarda kap 7 px, iç öğe 5 px olur', () => {
     type Token = 'borderRadiusXS' | 'borderRadiusSM' | 'borderRadius' | 'borderRadiusLG';
-    /** antd 5.29.3 `segmented/style/index.js`: her boyutta kabın ve iç öğenin okuduğu token. */
+    /** antd 5.29.3 `segmented/style/index.js`: the token the container and item read at each size. */
     const ANTD: Record<'middle' | 'large' | 'small', { box: Token; inner: Token }> = {
       middle: { box: 'borderRadius', inner: 'borderRadiusSM' },
       large: { box: 'borderRadiusLG', inner: 'borderRadius' },
@@ -589,7 +593,7 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
     };
     const SUFFIX = { middle: '', large: '-lg', small: '-sm' } as const;
 
-    /** Tasarım CSS'i bu seçici için köşe veriyorsa px değerini döndürür. */
+    /** Returns the px value if the design CSS sets a corner for this selector. */
     function cssOverride(selector: string): number | undefined {
       const vars = rootVariables();
       for (const line of buildDesignCss().split('\n')) {
@@ -605,7 +609,7 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
     it('testteki token tablosu antd kaynağıyla aynıdır', () => {
       const require = createRequire(import.meta.url);
       const pkg = require('antd/package.json') as { version: string };
-      // antd sürümü değişirse tablo kaynaktan yeniden okunur.
+      // If the antd version changes, re-read the table from the source.
       expect(pkg.version).toBe('5.29.3');
       const src = readFileSync(require.resolve('antd/es/segmented/style/index.js'), 'utf8').replace(/\s+/g, ' ');
       const cls = '\\$\\{componentCls\\}';
@@ -636,7 +640,7 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
     }
 
     it('küçük kabın kuralı antd kuralını geçer, yuvarlak biçim kapsül kalır', () => {
-      // antd kuralı iki sınıf taşır. Bu kural üç sınıf taşır.
+      // The antd rule has two classes. This rule has three.
       expect(segmentedSmallBoxSelector).toBe('.ant-segmented.ant-segmented-sm:not(.ant-segmented-shape-round)');
     });
   });
@@ -652,7 +656,7 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
     expect(bad("const s = { ['--foo-radius']: '10px' };")).toBe(1);
     expect(bad('<div style={{ [`border${"Radius"}`]: 10 }} />')).toBe(1);
     expect(bad("const s = { ['borderRadius']: 5, ['border' + 'Radius']: 9 };")).toBe(0);
-    // Anahtar hesaplanamıyorsa köşe sayılmaz.
+    // A key that cannot be computed is not a corner.
     expect(bad('const s = { [key]: 10 };')).toBe(0);
     expect(bad("const s = { ['color']: 10 };")).toBe(0);
   });
@@ -691,7 +695,7 @@ describe('köşe basamakları (Karar 45, radius.md)', () => {
 
   it('TypeScript içinde üretilen tasarım CSS\'i köşe denetiminden geçer', () => {
     const css = buildDesignCss();
-    // Denetim boş metinde de geçer. Bu yüzden köşe bildirimlerinin varlığı ayrıca sayılır.
+    // The check also passes on empty text, so corner declarations are counted separately.
     expect((css.match(/border-radius\s*:/g) ?? []).length).toBeGreaterThanOrEqual(1);
     expect((css.match(/--r-[\w-]+\s*:/g) ?? []).length).toBe(10);
     expect(cssRadiusViolations(css)).toEqual([]);

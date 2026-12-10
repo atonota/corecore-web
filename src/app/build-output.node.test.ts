@@ -43,7 +43,7 @@ const LAZY_CHUNKS = [
   { name: 'yönlendirici', test: /^router-/ },
   { name: 'ikonlar', test: /^icons-/ },
   { name: 'Ant Design X', test: /^antd-x-/ },
-  // G-137 yardım paneli kulakçık ilk kez açılınca iner.
+  // The G-137 help panel loads when its tab is first opened.
   { name: 'yardım paneli', test: /^HelpPanel-/ },
 ];
 
@@ -190,12 +190,12 @@ describe('üretim derlemesi (vite build)', () => {
   });
 
   it('giriş ekranı tablo kodunu indirmez (antd-initial parçası yalnız giriş modüllerini taşır)', () => {
-    // rc-table iç kancasının adı küçültmeden sonra da kalır. Tablo yalnız tembel sayfalarda gerekir.
+    // The rc-table internal hook name survives minification. Tables are needed only on lazy pages.
     for (const name of initialAssets(outDir).filter((file) => file.endsWith('.js'))) {
       const text = readFileSync(join(outDir, name), 'utf8');
       expect(text.includes('rc-table-internal-hook'), `${name}: ilk yükte tablo kodu`).toBe(false);
     }
-    // Giriş ekranının antd modülleri kendi grubundadır (iki parça). Bkz. vite.config.ts `antd-initial`.
+    // Login screen antd modules have their own group (two chunks). See vite.config.ts `antd-initial`.
     expect(initialAssets(outDir).some((p) => /^assets\/antd-initial-/.test(p))).toBe(true);
   });
 

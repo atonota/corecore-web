@@ -1,14 +1,14 @@
 body {
   margin: 0;
 }
-/* Sayfa arka planı temanın yerleşim rengidir. Koyu temada üstte beyaz şerit kalmaz. */
+/* The page background is the theme's layout colour. In the dark theme no white strip is left at the top. */
 [data-collection-preview] {
   min-height: 100dvh;
   color: var(--preview-text);
   background: var(--preview-bg);
   color-scheme: var(--preview-scheme);
 }
-/* Sayfanın tek h1 başlığı. Liste kendi başlığını h2 ile çizer. Başlık yalnız ekran okuyucuya görünür. */
+/* The page's single h1 heading. The list draws its own heading with h2. The heading is visible only to screen readers. */
 .preview-title {
   position: absolute;
   width: 1px;

@@ -1,0 +1,20 @@
+.xss-demo {
+  display: grid;
+  gap: var(--space-md);
+  padding: var(--space-md);
+  min-inline-size: 0;
+}
+
+.xss-demo__list {
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0;
+  padding-inline-start: var(--space-lg);
+}
+
+.xss-demo__print {
+  inline-size: 100%;
+  min-block-size: 12rem;
+  border: 0;
+  background: var(--color-bg-panel);
+}

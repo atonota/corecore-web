@@ -3,11 +3,11 @@ import { expect, test } from '../setup/playwright-fixtures';
 const DEMO = '/_demo/foundation';
 
 /**
- * Perdenin bulanıklığı (backdrop-filter) yazılımla çizilen tarayıcıda çok pahalıdır.
- * CI'daki Linux WebKit, 1440 px genişlikte bir kareyi saniyelerce çizemez (AJA-2062).
- * Çizim durunca geçiş de ilerlemez ve renk ara değerde kalır.
- * Bu yüzden süre ve eğri testi yalnız bulanıklığı kapatır. Renk, süre ve eğri denetimi aynen kalır.
- * Bulanıklığın kendisi azaltılmış hareket testinde denetlenir. O testte geçiş yoktur.
+ * The overlay blur (backdrop-filter) is very expensive in a software-rendered browser.
+ * Linux WebKit in CI cannot paint a 1440 px wide frame for several seconds (AJA-2062).
+ * When painting stalls, the transition stalls too and the colour stays at an intermediate value.
+ * So the duration and easing test only disables the blur. The colour, duration and easing checks stay.
+ * The blur itself is checked in the reduced-motion test. That test has no transition.
  */
 const NO_BLUR_CSS =
   '.focus-dim-overlay { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }';
@@ -62,7 +62,7 @@ test.describe('odak perdesi hareketi', () => {
     await expect(overlay).toHaveCSS('backdrop-filter', 'blur(0px)');
     await page.getByTestId('dim-toggle').click();
     await expect(overlay).toHaveCSS('background-color', 'rgba(100, 116, 139, 0.33)');
-    // Açık perde arkasını bulanıklaştırır. Değer `--focus-dim-blur` değişkeninden gelir.
+    // The open overlay blurs what is behind it. The value comes from the `--focus-dim-blur` variable.
     const blur = await page.evaluate(() =>
       getComputedStyle(document.documentElement).getPropertyValue('--focus-dim-blur').trim(),
     );

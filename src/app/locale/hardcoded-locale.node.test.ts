@@ -9,10 +9,16 @@ const SRC = join(import.meta.dirname, '..', '..');
 /** The locale map file. Ant Design and Day.js locale objects are imported only here. */
 const LOCALE_MAP = 'app/locale/locale-map.ts';
 
-/** Sunulan dillerin listesi (AJA-1772). Tam dil etiketleri yalnız burada ve eşleme dosyasında yazılır. */
+/**
+ * The list of supported languages (AJA-1772).
+ * Full locale tags are written only here and in the map file.
+ */
 const LOCALE_LIST = 'app/locale/language.ts';
 
-/** Sabit dil nesnesi aktarımı. Örnek: `antd/locale/tr_TR`, `antd/es/locale/en_US`, `dayjs/locale/tr`. */
+/**
+ * Hard-coded locale object import.
+ * Example: `antd/locale/tr_TR`, `antd/es/locale/en_US`, `dayjs/locale/tr`.
+ */
 /** Pseudo locale tags for the test build are defined only here (IC-15). They are not format locales. */
 const PSEUDO_LOCALES = 'app/locale/messages/pseudo.ts';
 
@@ -166,7 +172,7 @@ const CASE_ALLOWED = new Set([
   // HTML tag names are ASCII and case-insensitive by the HTML standard.
   'design/csp-nonce.ts',
   // HTML entity names are ASCII. The map key is lower case.
-  'views/record/adapter.ts',
+  'api/frappe-errors.ts',
   // The sample record name prefix is built from the DocType name. This is sample data.
   'shell/sampleData.ts',
   // Test tooling: tag names in failure messages are ASCII. The code runs inside the page.

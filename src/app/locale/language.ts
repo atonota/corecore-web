@@ -27,12 +27,14 @@ export function resolveLanguage(raw: string | null | undefined): AppLanguage {
 }
 
 /**
- * Dil düğmesinde sunulan diller (AJA-1772). Her dilin adı kendi dilinde yazılır.
- * `tag` biçimler için kullanılan tam dil etiketidir.
- * `language` metin kataloğunun dilidir. `<html lang>` değerine yazılır (IC-14).
- * Almanca kataloğu henüz yoktur.
- * Çeviri işi katalog ekleyene kadar Almanca seçimde tarih, sayı ve Ant Design metinleri Almanca olur.
- * Uygulamanın kendi metinleri İngilizce katalogdan gelir (IC-16).
+ * Languages offered in the language button (AJA-1772).
+ * Each language's name is written in that language.
+ * `tag` is the full locale tag used for formats.
+ * `language` is the text catalogue language; its default tag (`defaultLocaleOf`) is written to `<html lang>` (IC-14).
+ * There is no German catalogue yet.
+ * Until the translation work adds one, choosing German makes dates, numbers
+ * and Ant Design text German.
+ * The app's own text comes from the English catalogue (IC-16).
  */
 export const UI_LOCALES = [
   { tag: 'en-GB', name: 'English (UK)', language: 'en' },
@@ -42,12 +44,12 @@ export const UI_LOCALES = [
 
 export type LocaleTag = (typeof UI_LOCALES)[number]['tag'];
 
-/** Arayüzün tek yedek dili. Karar 44: İngiliz İngilizcesi. */
+/** The UI's single fallback language. Decision 44: British English. */
 export const FALLBACK_LOCALE: LocaleTag = 'en-GB';
 
 /**
- * Ham dil değerini sunulan bir dil etiketine eşler. Büyük ve küçük harf fark etmez.
- * Örnek: `de` için `de-DE`, `en-US` için `en-GB`. Sunulmayan dil `undefined` döner.
+ * Maps a raw language value to a supported locale tag. Case does not matter.
+ * Example: `de` gives `de-DE`, `en-US` gives `en-GB`. An unsupported language returns `undefined`.
  */
 export function matchLocale(raw: string | null | undefined): LocaleTag | undefined {
   const code = (raw ?? '').trim().replace('_', '-').toLowerCase();
@@ -59,8 +61,9 @@ export function matchLocale(raw: string | null | undefined): LocaleTag | undefin
 }
 
 /**
- * Arayüz dilini seçer (AJA-1772). Sıra şöyledir: kullanıcı profili, kiracı ayarı, yedek dil.
- * Tarayıcı dili hiç okunmaz. Bu yüzden tarayıcı kayıtlı seçimi ezmez.
+ * Chooses the UI language (AJA-1772).
+ * The order is: user profile, tenant setting, fallback language.
+ * The browser language is never read. So the browser does not override a saved choice.
  */
 export function resolveLocale(
   profile: string | null | undefined,
@@ -69,12 +72,30 @@ export function resolveLocale(
   return matchLocale(profile) ?? matchLocale(tenant) ?? FALLBACK_LOCALE;
 }
 
-/** Bir dilin metin kataloğu. Örnek: Almanca katalog gelene kadar `de-DE` için `en`. */
+/** The text catalogue of a language. Example: `en` for `de-DE` until a German catalogue exists. */
 export function catalogLanguage(tag: LocaleTag): AppLanguage {
   return UI_LOCALES.find((entry) => entry.tag === tag)?.language ?? FALLBACK_LANGUAGE;
 }
 
-/** Bir katalog dilinin varsayılan etiketi. Örnek: `en` için `en-GB`. */
+/** The default tag of a catalogue language. Example: `en-GB` for `en`. */
 export function defaultLocaleOf(language: AppLanguage): LocaleTag {
   return UI_LOCALES.find((entry) => entry.language === language)?.tag ?? FALLBACK_LOCALE;
+}
+
+/**
+ * The codes of the enabled languages in the bootstrap data (AJA-4772). The source is the `languages[].code` field.
+ * The list holds the active language records of the site. Example: `en` and `tr`.
+ * A malformed record is skipped. The result is empty when there is no list.
+ */
+export function openLanguageCodes(bootstrap: unknown): string[] {
+  const languages =
+    bootstrap && typeof bootstrap === 'object'
+      ? (bootstrap as { languages?: unknown }).languages
+      : undefined;
+  if (!Array.isArray(languages)) return [];
+  return languages.flatMap((entry: unknown) => {
+    const code =
+      entry && typeof entry === 'object' ? (entry as { code?: unknown }).code : undefined;
+    return typeof code === 'string' ? [code] : [];
+  });
 }

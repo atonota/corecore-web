@@ -189,3 +189,88 @@ describe('bileşen yardımı ve bağlantılar (G-137, G-138)', () => {
     expect(mark).toHaveFocus();
   });
 });
+
+// AJA-6426 (G-138): the server returns the "request help" action when it finds no help for the field.
+// The panel shows this action as a button. The button opens the assistant panel.
+describe('alan yardımı yoksa "yardım iste" işlemi (G-138)', () => {
+  const none = (): ShellHelpAnswer => ({
+    title: null,
+    content: null,
+    tour_url: null,
+    doc_url: null,
+    support_url: null,
+    requestHelp: true,
+  });
+
+  function renderBare(help: ShellHelpData) {
+    render(
+      <MemoryRouter>
+        <ViewDataProvider value={{ help }}>
+          <AppShell>
+            <HelpDoctype.Provider value="Örnek Kayıt">
+              <HelpMarker target={{ kind: 'field', label: 'Not', fieldname: 'not' }} />
+            </HelpDoctype.Provider>
+          </AppShell>
+        </ViewDataProvider>
+      </MemoryRouter>,
+    );
+  }
+
+  const fieldMark = () => screen.getByRole('button', { name: 'Not alanının yardımı' });
+  const requestButton = (p: ReturnType<typeof within>) =>
+    p.findByRole('button', { name: 'Yardım iste' });
+
+  it('yardım metni varsa metin görünür; "yardım iste" düğmesi görünmez', async () => {
+    localStorage.setItem(SELF_HELP_KEY, 'on');
+    mockMedia();
+    renderShell(fakeHelp());
+    await userEvent.click(screen.getByRole('button', { name: 'Başlık alanının yardımı' }));
+    const p = within(await panelReady());
+    expect(await p.findByText('Kaydın kısa adı.')).toBeInTheDocument();
+    expect(p.queryByRole('button', { name: 'Yardım iste' })).toBeNull();
+  });
+
+  it('yardım yoksa "yardım metni yok" ve "yardım iste" düğmesi görünür', async () => {
+    localStorage.setItem(SELF_HELP_KEY, 'on');
+    mockMedia();
+    renderBare(fakeHelp({ loadField: vi.fn(async () => none()) }));
+    await userEvent.click(fieldMark());
+    const p = within(await panelReady());
+    expect(await p.findByText('Bu alan için yardım metni yok.')).toBeInTheDocument();
+    expect(await requestButton(p)).toBeInTheDocument();
+  });
+
+  it('sunucu işlem vermezse "yardım iste" düğmesi çizilmez', async () => {
+    localStorage.setItem(SELF_HELP_KEY, 'on');
+    mockMedia();
+    renderBare(fakeHelp({ loadField: vi.fn(async () => null) }));
+    await userEvent.click(fieldMark());
+    const p = within(await panelReady());
+    expect(await p.findByText('Bu alan için yardım metni yok.')).toBeInTheDocument();
+    expect(p.queryByRole('button', { name: 'Yardım iste' })).toBeNull();
+  });
+
+  it('klavyeyle: işaret Enter ile açılır; "yardım iste" asistanı açar, yardım kapanır', async () => {
+    localStorage.setItem(SELF_HELP_KEY, 'on');
+    mockMedia();
+    renderBare(fakeHelp({ loadField: vi.fn(async () => none()) }));
+    fieldMark().focus();
+    await userEvent.keyboard('{Enter}');
+    const p = within(await panelReady());
+    const button = await requestButton(p);
+    button.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() =>
+      expect(document.getElementById('shell-assist')).toHaveAttribute('data-open', 'true'),
+    );
+    expect(document.getElementById('shell-help')).toHaveAttribute('hidden');
+    // Focus is inside the assistant panel. When the panel closes, focus returns to the field marker.
+    await waitFor(() =>
+      expect(document.getElementById('shell-assist')).toContainElement(
+        document.activeElement as HTMLElement,
+      ),
+    );
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(fieldMark()).toHaveFocus());
+  });
+});

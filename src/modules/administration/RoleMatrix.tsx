@@ -1,6 +1,7 @@
-import { Alert, Button, Checkbox, Input, Select } from 'antd';
+import { Alert, Button, Checkbox, Select } from 'antd';
 
 import { ActionDialog } from '@/components/dialog';
+import { PlainInput as Input } from '@/components/controls';
 import {
   useCallback,
   useEffect,
@@ -61,7 +62,7 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
   const [role, setRole] = useState<string>();
   const [doctypes, setDoctypes] = useState<string[]>(STARTING_DOCTYPES);
   const [draftDoctype, setDraftDoctype] = useState('');
-  // Yöneticinin "Kayıt türü ekle" formuna yazdığı başlangıç türleri (AJA-3947).
+  // Starting types the admin typed into the add-record-type form (AJA-3947).
   const [askedStarting, setAskedStarting] = useState<string[]>([]);
   const [changes, setChanges] = useState<Map<ChangeKey, boolean>>(new Map());
   const [reviewing, setReviewing] = useState(false);
@@ -83,8 +84,8 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
           ),
         ),
       );
-      // 403 ve 404 yalnız o türü gizler. Başka bir hata bütün matrisi düşürür.
-      // Örneğin 500 hatasında eksik matris gösterilmez.
+      // 403 and 404 hide only that type. Any other error fails the whole matrix.
+      // For example, a 500 error does not show a partial matrix.
       const closed: string[] = [];
       const missing: string[] = [];
       const rows: PermissionRow[] = [];
@@ -100,8 +101,8 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
           else throw table.reason;
         }
       });
-      // Hiç satır yoksa ve en az bir tür kapalıysa bölüm "yetki yok" kutusunu gösterir.
-      // Türlerin hepsi yalnız eksikse matris boş açılır. Yönetici başka bir tür ekleyebilir.
+      // If there are no rows and at least one type is closed, the section shows the "no permission" box.
+      // If the types are all merely missing, the matrix opens empty. The admin can add another type.
       if (rows.length === 0 && closed.length > 0) throw firstForbidden;
       return { rows, closed, missing };
     },
@@ -114,10 +115,10 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
       : undefined;
   const readOnly = roleInfo?.standard ?? true;
   const rows = matrix.state.status === 'ready' ? matrix.state.data.rows : [];
-  // Yalnız yöneticinin kendi eklediği kapalı ya da eksik tür için not çıkar.
+  // Show a note only for a closed or missing type the admin added.
   const added = (list: string[]) => list.filter((doctype) => !STARTING_DOCTYPES.includes(doctype));
   const closedAdded = matrix.state.status === 'ready' ? added(matrix.state.data.closed) : [];
-  // Başlangıç listesindeki eksik tür sessizce gizlenir. Yönetici bu adı elle yazarsa not çıkar.
+  // A missing type from the starting list is hidden silently. If the admin types that name, show a note.
   const missingAdded =
     matrix.state.status === 'ready'
       ? matrix.state.data.missing.filter(

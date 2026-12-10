@@ -10,13 +10,13 @@ const HTML_SINK_CALL =
   '/^(insertAdjacentHTML|createContextualFragment|parseFromString|setHTMLUnsafe|parseHTMLUnsafe)$/';
 const DOCUMENT_NAME = '/^(document|contentDocument)$/';
 const DOCUMENT_OBJECT = `:matches([callee.object.name=${DOCUMENT_NAME}], [callee.object.property.name=${DOCUMENT_NAME}])`;
-// Öznitelik adı HTML belgesinde büyük ve küçük harf ayırmaz.
+// Attribute names are case-insensitive in an HTML document.
 const SRCDOC_FIRST_ARGUMENT =
   ':matches([arguments.0.value=/^srcdoc$/i], [arguments.0.expressions.length=0][arguments.0.quasis.0.value.cooked=/^srcdoc$/i])';
 
 /**
- * Üye adını üç yazımda yakalar: `a.ad`, `a["ad"]` ve a[`ad`].
- * `path` boşsa düğümün kendisi üyedir. Örneğin `callee` verilirse çağrılan üyeye bakar.
+ * Matches a member name in three spellings: `a.ad`, `a["ad"]` and a[`ad`].
+ * If `path` is empty, the node itself is the member. For example, `callee` checks the called member.
  */
 function memberNamed(path, pattern) {
   const p = path ? `${path}.` : '';
@@ -63,10 +63,10 @@ export default tseslint.config(
     },
   },
   {
-    // GV-2 (AJA-2283, AJA-2914): HTML yalnız `src/components/safe-html/` klasöründen basılır.
-    // Kapının testi `src/components/safe-html/html-sink-gate.test.ts` dosyasındadır.
-    // Kural söz dizimine bakar. `Object.assign(el, { innerHTML })` gibi dolaylı yazımı göremez.
-    // Bu yazımı tarayıcıda Trusted Types raporlar.
+    // GV-2 (AJA-2283, AJA-2914): HTML is written only from the `src/components/safe-html/` folder.
+    // The gate's test is in `src/components/safe-html/html-sink-gate.test.ts`.
+    // The rule checks syntax. It cannot see indirect writes such as `Object.assign(el, { innerHTML })`.
+    // Trusted Types reports such writes in the browser.
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/components/safe-html/**', '**/*.test.{ts,tsx}', '**/e2e/**'],
     rules: {

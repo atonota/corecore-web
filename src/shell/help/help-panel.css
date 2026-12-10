@@ -1,6 +1,6 @@
-/* G-137 yardım paneli. Panel ilk açılışta yüklenir; bu stiller de onunla gelir. */
-/* Kulakçık, işaretler ve panelin görünürlük kuralları ilk yükte gerekir; onlar shell.css içindedir. */
-/* Bu dosyada da sabit değer yoktur. Değerler kabuk tokenlarından gelir. */
+/* G-137 help panel. The panel loads on first open; these styles come with it. */
+/* The tab, the markers and the panel visibility rules are needed on first load; they live in shell.css. */
+/* This file has no hard-coded values either. Values come from the shell tokens. */
 
 .shell-help[data-mode='dock'] {
   height: 100%;
@@ -9,7 +9,7 @@
   box-shadow: inset var(--shell-hairline) 0 0 var(--shell-bd);
 }
 
-/* Yer yetmezse panel tam ekran modal çekmecedir. */
+/* If there is not enough room, the panel is a full-screen modal drawer. */
 .shell-help[data-mode='drawer'] {
   position: fixed;
   inset: 0;
@@ -72,4 +72,10 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--shell-space-lg);
+}
+
+/* Help text from the server does not overflow in the narrow panel (AJA-6426). */
+/* Words wrap at spaces. Only a word longer than the line is broken. */
+.shell-help-sec p {
+  overflow-wrap: break-word;
 }

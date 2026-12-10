@@ -225,6 +225,100 @@ describe('AppShell', () => {
     expect(loadSidebars).toHaveBeenCalledWith(expect.any(AbortSignal));
   });
 
+  // G-94: After an app is activated or the role changes, the menu is fetched again.
+  // The user comes back to the tab (for example from the app store). The menu follows the new server data.
+  it('sekmeye dönünce menü yeniden çekilir; kurulu uygulama ve rol değişince menü değişir (G-94)', async () => {
+    mockCompact(false);
+    const sales = {
+      id: 'Satış',
+      label: 'Satış',
+      module: 'selling',
+      links: [{ label: 'Teklifler', doctype: 'Quotation' }],
+    };
+    const hr = {
+      id: 'İK',
+      label: 'İnsan kaynakları',
+      module: 'hr',
+      links: [{ label: 'Çalışanlar', doctype: 'Employee' }],
+    };
+    // First the role sees Sales. Then the HR app is installed and the role loses Sales.
+    const loadSidebars = vi.fn().mockResolvedValueOnce([sales]).mockResolvedValue([hr]);
+    const loadReadable = vi
+      .fn()
+      .mockResolvedValueOnce(new Set<string>())
+      .mockResolvedValue(new Set(['Leave Application']));
+    renderShell({ navigation: { loadSidebars, loadReadable } });
+    expect(await screen.findByRole('link', { name: 'Teklifler' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'İzin talepleri' })).not.toBeInTheDocument();
+
+    const visibility = vi.spyOn(document, 'visibilityState', 'get');
+    visibility.mockReturnValue('hidden');
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(loadSidebars).toHaveBeenCalledTimes(1);
+
+    visibility.mockReturnValue('visible');
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(await screen.findByRole('link', { name: 'Çalışanlar' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Teklifler' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'İzin talepleri' })).toBeInTheDocument();
+    expect(loadSidebars).toHaveBeenCalledTimes(2);
+    expect(loadReadable).toHaveBeenCalledTimes(2);
+  });
+
+  // G-94: The user comes back to the tab while the network is down (for example after the laptop wakes up).
+  // The failed refetch must not empty the menu or the permission set. The next return fetches again.
+  it('sekmeye dönüşte istek düşerse eski menü ve eski izinler kalır; ağ gelince menü yenilenir (G-94)', async () => {
+    mockCompact(false);
+    const sales = {
+      id: 'Satış',
+      label: 'Satış',
+      module: 'selling',
+      links: [{ label: 'Teklifler', doctype: 'Quotation' }],
+    };
+    const hr = {
+      id: 'İK',
+      label: 'İnsan kaynakları',
+      module: 'hr',
+      links: [{ label: 'Çalışanlar', doctype: 'Employee' }],
+    };
+    const offline = new Error('ağ');
+    const loadSidebars = vi
+      .fn()
+      .mockResolvedValueOnce([sales])
+      .mockRejectedValueOnce(offline)
+      .mockResolvedValue([hr]);
+    const loadReadable = vi
+      .fn()
+      .mockResolvedValueOnce(new Set(['Leave Application']))
+      .mockRejectedValueOnce(offline)
+      .mockResolvedValue(new Set<string>());
+    const loadAccountKind = vi
+      .fn()
+      .mockResolvedValueOnce('tenant')
+      .mockRejectedValueOnce(offline)
+      .mockResolvedValue('tenant');
+    renderShell({ navigation: { loadSidebars, loadReadable, loadAccountKind } });
+    expect(await screen.findByRole('link', { name: 'Teklifler' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'İzin talepleri' })).toBeInTheDocument();
+
+    const visibility = vi.spyOn(document, 'visibilityState', 'get');
+    visibility.mockReturnValue('visible');
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    await waitFor(() => expect(loadAccountKind).toHaveBeenCalledTimes(2));
+    await act(async () => Promise.resolve());
+    expect(screen.getByRole('link', { name: 'Teklifler' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'İzin talepleri' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(await screen.findByRole('link', { name: 'Çalışanlar' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Teklifler' })).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole('link', { name: 'İzin talepleri' })).not.toBeInTheDocument(),
+    );
+    expect(loadSidebars).toHaveBeenCalledTimes(3);
+  });
+
   it('menü yalnız sunucunun okumaya izin verdiği sayfaları gösterir (G-94)', async () => {
     mockCompact(false);
     const loadReadable = vi.fn().mockResolvedValue(new Set(['Leave Application']));
@@ -387,6 +481,46 @@ describe('AppShell', () => {
     expect(screen.getByRole('main')).not.toHaveAttribute('inert');
     expect(document.getElementById('shell-drawer')).not.toHaveAttribute('inert');
     expect(trigger).toHaveFocus();
+  });
+
+  // AJA-5235: on a tablet the panel also slides out when it closes. Semantics change at once.
+  it('tablette panel kapanırken kayarak çıkar; hemen etkileşim dışı kalır ve odak döner', async () => {
+    mockCompact(false, 768);
+    renderShell();
+    const user = userEvent.setup();
+    const trigger = screen.getByRole('button', { name: 'Asistan' });
+    await user.click(trigger);
+    const panel = screen.getByRole('dialog', { name: 'Asistan' });
+
+    await user.keyboard('{Escape}');
+    // The closing panel is still drawn, but it is already out of the accessibility tree and takes no input.
+    expect(panel).toBeInTheDocument();
+    expect(panel).not.toHaveAttribute('hidden');
+    expect(panel).toHaveAttribute('data-open', 'false');
+    expect(panel).toHaveAttribute('inert');
+    expect(panel).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.queryByRole('dialog', { name: 'Asistan' })).not.toBeInTheDocument();
+    expect(screen.getByRole('main')).not.toHaveAttribute('inert');
+    expect(trigger).toHaveFocus();
+    // The panel is hidden when the closing motion ends.
+    await waitFor(() => expect(panel).toHaveAttribute('hidden'), { timeout: 2000 });
+    expect(panel).not.toHaveAttribute('inert');
+  });
+
+  it('hareketi azalt açıkken tablet paneli hemen gizlenir', async () => {
+    mockCompact(false, 768);
+    const answer = window.matchMedia;
+    window.matchMedia = (query: string) => {
+      const list = answer(query);
+      return query.includes('prefers-reduced-motion') ? { ...list, matches: true } : list;
+    };
+    renderShell();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Asistan' }));
+    const panel = screen.getByRole('dialog', { name: 'Asistan' });
+    await user.keyboard('{Escape}');
+    expect(panel).toHaveAttribute('hidden');
+    expect(panel).not.toHaveAttribute('inert');
   });
 
   it.each([

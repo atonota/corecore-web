@@ -1,5 +1,6 @@
 import { createContext, useContext, useMemo } from 'react';
 
+import type { TextDirection } from './document-language';
 import { createFormatter, type Formatter, type SiteFormatting } from './format';
 import { FALLBACK_LOCALE, catalogLanguage, type AppLanguage, type LocaleTag } from './language';
 import { localeBundle, type LocaleBundle } from './locale-map';
@@ -9,26 +10,29 @@ export interface LanguageState {
   locale: LocaleTag;
   /** Text catalogue language of the locale. */
   language: AppLanguage;
+  /** Text direction of the language. `<html dir>` and antd use it (IC-14). */
+  dir: TextDirection;
   /**
-   * Açılış verisindeki ham profil dilini ve biliniyorsa kiracı ayarını alır.
-   * Sıra şöyledir: profil, kiracı, yedek `en-GB`. Tarayıcı dili kullanılmaz.
+   * Takes the raw profile language from the boot data and, if known, the tenant setting.
+   * The order is: profile, tenant, fallback `en-GB`. The browser language is not used.
    */
   setLanguage: (raw: string | null | undefined, tenant?: string | null | undefined) => void;
-  /** Kullanıcının seçtiği dili uygular. Çağıran seçimi önce profile kaydeder. */
+  /** Applies the language the user chose. The caller saves the choice to the profile first. */
   applyLocale: (locale: LocaleTag) => void;
-  /** Açılış verisindeki saat dilimi, para birimi, bölge ve ölçü sistemi (IC-13, AJA-1732). */
+  /** Time zone, currency, region and measurement system from the boot data (IC-13, AJA-1732). */
   formatting: SiteFormatting;
-  /** Açılış verisi gelince saat dilimini ve para birimini kaydeder. */
+  /** Stores the time zone and currency when the boot data arrives. */
   setFormatting: (formatting: SiteFormatting) => void;
 }
 
 /**
- * Sağlayıcı yoksa yedek dil geçerlidir. Örnek: bileşen tek başına sınanır.
- * Bu durumda dil değiştirilemez.
+ * Without a provider the fallback language applies. Example: a component is tested on its own.
+ * In this case the language cannot be changed.
  */
 export const LanguageContext = createContext<LanguageState>({
   locale: FALLBACK_LOCALE,
   language: catalogLanguage(FALLBACK_LOCALE),
+  dir: 'ltr',
   setLanguage: () => undefined,
   applyLocale: () => undefined,
   formatting: {},
@@ -39,34 +43,39 @@ function useLanguageState(): LanguageState {
   return useContext(LanguageContext);
 }
 
-/** Geçerli tam dil etiketi. Örnek: `de-DE`. */
+/** The current full locale tag. Example: `de-DE`. */
 export function useLocale(): LocaleTag {
   return useLanguageState().locale;
 }
 
-/** Kullanıcının seçtiği dili uygulayan işlev. */
+/** The function that applies the language the user chose. */
 export function useApplyLocale(): LanguageState['applyLocale'] {
   return useLanguageState().applyLocale;
 }
 
-/** Arayüzün geçerli dili. */
+/** The UI's current language. */
 export function useLanguage(): AppLanguage {
   return useLanguageState().language;
 }
 
-/** Açılış verisi gelince dili değiştiren işlev. */
+/** Text direction of the current language: `ltr` or `rtl`. */
+export function useTextDirection(): TextDirection {
+  return useLanguageState().dir;
+}
+
+/** The function that changes the language when the boot data arrives. */
 export function useSetLanguage(): LanguageState['setLanguage'] {
   return useLanguageState().setLanguage;
 }
 
-/** Açılış verisi gelince saat dilimini ve para birimini kaydeden işlev. */
+/** The function that stores the time zone and currency when the boot data arrives. */
 export function useSetFormatting(): LanguageState['setFormatting'] {
   return useLanguageState().setFormatting;
 }
 
 /**
- * Geçerli dilin, saat diliminin ve para biriminin biçimleyicisi (IC-13).
- * Örnek: `useFormat().date('2026-11-27')`.
+ * The formatter for the current language, time zone and currency (IC-13).
+ * Example: `useFormat().date('2026-11-27')`.
  */
 export function useFormat(): Formatter {
   const { locale, language, formatting } = useLanguageState();
@@ -82,7 +91,7 @@ export function useFormat(): Formatter {
   );
 }
 
-/** Geçerli dilin antd, Ant Design X ve Day.js nesneleri. */
+/** The antd, Ant Design X and Day.js objects of the current language. */
 export function useLocaleBundle(): LocaleBundle {
   return localeBundle(useLocale());
 }

@@ -25,7 +25,7 @@ export const routes = {
     `/${encodeURIComponent(module)}/${encodeURIComponent(doctype)}/${encodeURIComponent(name)}`,
   agent: (id: string) => `/ajanlar/${encodeURIComponent(id)}`,
   /**
-   * Address of "Yeni izin talebi" (new leave request). The home page button and the menu link use it.
+   * Address of the new leave request link. The home page button and the menu link use it.
    * The target is the leave request form (AJA-4346). Source: `LEAVE_PATHS` in `src/modules/registry.ts`.
    */
   newLeave: (): string => LEAVE_PATHS.create,

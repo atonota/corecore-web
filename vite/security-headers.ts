@@ -1,11 +1,14 @@
 /**
- * Ön yüz yanıtlarının güvenlik başlıkları (GV-2 ve GV-6, AJA-2283).
+ * Security headers for front-end responses (GV-2 and GV-6, AJA-2283).
  *
- * Trusted Types önce rapor kipinde açılır. Tarayıcı HTML yuvasına giden düz metni engellemez.
- * Yalnız ihlali raporlar. İhlaller temizlenince başlık `Content-Security-Policy` adıyla zorunlu olur.
+ * Trusted Types starts in report-only mode. The browser does not block plain text sent to an HTML sink.
+ * It only reports the violation. Once violations are cleared, the header becomes enforced as `Content-Security-Policy`.
  *
- * Vite geliştirme ve önizleme sunucusu bu başlığı gönderir. Üretimde paneli sunan katman da aynı
- * başlığı göndermelidir. O katman bu deponun dışındadır.
+ * The condition for the switch to enforced mode is written in
+ * `docs/guvenlik/trusted-types-zorunlu-kip.md` (G-145, AJA-6875).
+ *
+ * The Vite dev and preview servers send this header. In production, the layer that serves the panel must
+ * send the same header too. That layer is outside this repository.
  */
 export const SECURITY_HEADERS: Readonly<Record<string, string>> = Object.freeze({
   'Content-Security-Policy-Report-Only': "require-trusted-types-for 'script'",

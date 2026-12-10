@@ -1,4 +1,5 @@
-import { Alert, Button, Checkbox, ConfigProvider, Input, Select, Switch, Tabs, theme } from 'antd';
+import { Alert, Button, Checkbox, ConfigProvider, Select, Switch, Tabs, theme, } from 'antd';
+import { PlainInput as Input } from '@/components/controls';
 import { useCallback, useId, useState, type ReactNode } from 'react';
 
 import { ActionDialog } from '@/components/dialog';

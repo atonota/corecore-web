@@ -1,5 +1,7 @@
 // This folder is owned by the `api-client` task.
 export { createApiClient } from './client';
+export { appendUnique, createLatestRequest, scopedKey } from './request-order';
+export type { LatestTicket } from './request-order';
 export type {
   ApiClient,
   ApiClientDeps,
@@ -8,12 +10,23 @@ export type {
   DocumentResponse,
   JsonRpcRequest,
   RequestOptions,
+  UploadedFile,
+  UploadFileRequest,
 } from './client';
 export { readApiConfig, DEFAULT_IDP_REALM, DEFAULT_IDP_URL } from './config';
 export type { ApiConfig, ApiEnv } from './config';
 export { createCsrfStore, readCsrfFromDocument } from './csrf';
 export type { CsrfStore } from './csrf';
 export { ApiError, toApiError, userMessage } from './errors';
+export {
+  IDEMPOTENCY_HEADER,
+  KEY_MAX_AGE_MS,
+  createIdempotentRunner,
+  createKeyStore,
+  idempotencyKeyName,
+  isNotOlder,
+} from './idempotency';
+export type { ActionOutcome, IdempotentRunner, KeyStore, StoredKey } from './idempotency';
 export type { ApiErrorKind, MessageLocale } from './errors';
 export type {
   ApprovalOutcome,
@@ -89,3 +102,15 @@ export type {
   CustomerStatus,
   ResellerCustomer,
 } from './reseller-client';
+export { VALIDATION_ERROR_TYPES, frappeErrorDetails, readServerMessages } from './frappe-errors';
+export type { ErrorScreen, FrappeErrorDetails } from './frappe-errors';
+export { createRealtime, realtimeOptions } from './realtime';
+export type {
+  AgentJobUpdate,
+  DocUpdate,
+  Realtime,
+  RealtimeOptions,
+  RealtimeSocket,
+} from './realtime';
+export { frappeKeys, keysToInvalidate } from './query-keys';
+export type { InvalidationEvent, QueryScope } from './query-keys';

@@ -13,7 +13,8 @@ const intlOrFallback = (intl: string | undefined) => intl || FALLBACK_INTL;
 
 /**
  * Lower-cases text with the case rules of the user's language.
- * Example: in Turkish `Isparta` becomes `ısparta`. In British English it becomes `isparta`.
+ * Example: in Turkish `Isparta` starts with dotless i (U+0131).
+ * In British English it becomes `isparta`.
  */
 export function foldText(text: string, intl?: string): string {
   return text.toLocaleLowerCase(intlOrFallback(intl));
@@ -22,7 +23,8 @@ export function foldText(text: string, intl?: string): string {
 /**
  * Does the text contain the search query? Case is compared in the user's language.
  * The query is trimmed. An empty query matches every text.
- * Example: in Turkish the query `istanbul` matches `İstanbul`.
+ * Example: in Turkish the query `istanbul` matches `Istanbul`
+ * written with dotted capital I (U+0130).
  */
 export function textMatches(text: string, query: string, intl?: string): boolean {
   const search = foldText(query.trim(), intl);
@@ -33,7 +35,8 @@ const collators = new Map<string, Intl.Collator>();
 
 /**
  * Compare function that sorts text in the user's language. Numbers inside text sort as numbers.
- * Example: in Turkish `Çorum` comes after `Cide` and before `Denizli`.
+ * Example: in Turkish `Corum` written with C-cedilla (U+00C7)
+ * comes after `Cide` and before `Denizli`.
  */
 export function compareText(intl?: string): (a: string, b: string) => number {
   const locale = intlOrFallback(intl);

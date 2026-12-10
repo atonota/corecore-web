@@ -21,7 +21,7 @@ const field = (fieldname: string, fieldtype: string, extra: Partial<Field> = {})
   ...extra,
 });
 
-/** Sunucu tanımı yalnız kullanıcının okuyabildiği alanları verir. `salary` burada yoktur. */
+/** The server definition gives only the fields the user can read. `salary` is not here. */
 const meta: DocTypeMeta = {
   catalog_version: 2,
   child_tables: {},
