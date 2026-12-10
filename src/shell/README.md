@@ -138,6 +138,8 @@ Menü, kullanıcının açamadığı sayfayı göstermez. Süzgeç `nav.ts` içi
 
 Kodda rol adı yoktur. Yetki bilgisi gelmezse menü yetki isteyen sayfayı göstermez.
 
+Kullanıcı sekmeye dönünce kabuk menüyü ve yetkiyi yeniden çeker. İstek düşerse kabuk eski menüyü ve eski yetkiyi korur. Örneğin ağ kesikken sayfa içeriği kalkmaz. Sunucu 500 ya da 429 yanıtı verirse de sayfa içeriği kalkmaz. Kabuk yalnız sunucunun açık ret yanıtını yetki bilgisi sayar. Örneğin 403 yanıtı açık rettir. Kabuk, kullanıcı sekmeye yeniden dönünce bir kez daha dener.
+
 ### Bayi menüsü (G-169, G-170)
 
 Bayi rolleri yalnız "Hesap", "Site ve plan" ve "Müşteriler" gruplarını görür. Süzgeç yine `permittedNav` işlevidir.
@@ -407,6 +409,15 @@ Bileşen yardımı ve bağlantılar da yapıldı (G-137, G-138).
 - Sunucu sözleşmesi `contracts/openapi/platform_core-help.openapi.yaml` dosyasıdır. Sürüm `0.2.0` olur.
 - Uygulama girişi bağlantıyı `src/app/view-data.ts` içinde kurar. Kabuk API istemcisi kurmaz.
 
+Alan için yardım yoksa "Yardım iste" düğmesi görünür (AJA-6426).
+
+- Sunucu yardım bulamazsa `none` yanıtı döner. Yanıtta `request_help` işlemi vardır.
+- Bu durumda panel "Bu alan için yardım metni yok." yazar. Altında "Yardım iste" düğmesi görünür.
+- Düğme yardım panelini kapatır ve asistan panelini açar.
+- Asistan kapanınca odak alanın yardım işaretine döner.
+- Alan okunamıyorsa (`unavailable`) düğme görünmez.
+- Uzun yardım metni dar panelde sarılır. Satırdan uzun sözcük bölünür ve panel taşmaz.
+
 PR #40 incelemesinden sonra şu kurallar eklendi (AJA-2668).
 
 - Panel parçası inmezse kabuk ve form yerinde kalır. Panel kapanır ve içerikte "Yardım yüklenemedi" iletisi görünür. Hata sınırı `help/HelpBoundary.tsx` dosyasıdır.
@@ -418,3 +429,39 @@ PR #40 incelemesinden sonra şu kurallar eklendi (AJA-2668).
 - Başarısız yardım isteği saklanmaz. Kullanıcı işareti yeniden açınca istek yeniden gider. Başarılı yanıt saklanır.
 - Onay kutusu alanının yardım işareti kutunun yanında durur. Tablo hücresinde işaret çizilmez.
 - Kulakçığın görünen genişliği 32 px kalır. Dokunma katmanı `--hit-target` kadar genişler. Sayfa yardım işareti de `--hit-target` kadar yüksektir.
+
+## Çevrimdışı uyarısı, bildirim sayacı ve global arama (G-93)
+
+Bu bölüm 2 Aralık 2026 Çarşamba günü yazıldı. Kaynak iş AJA-6427 kaydıdır.
+
+### Çevrimdışı uyarısı
+
+- Tarayıcının bağlantısı kopunca sayfanın üstünde bir uyarı görünür.
+- Bağlantı gelince uyarı kendiliğinden kalkar.
+- Uyarı `role="status"` taşır. Ekran okuyucu uyarıyı kullanıcının işini kesmeden okur.
+- Kod `src/shell/status/OfflineNotice.tsx` dosyasındadır.
+
+### Okunmamış bildirim sayacı
+
+- Sayaç kimlik şeridinde, asistan düğmesinin yanında durur.
+- Sayıyı sunucu verir. Uç `frappe.client.get_count` ucudur. Tür `Notification Log` olur.
+- Sunucu yalnız kullanıcının kendi bildirimlerini sayar.
+- Sayaç `role="img"` taşır. Adı tam sayıyı söyler. Örnek: "3 okunmamış bildirim".
+- Sayı 99'dan büyükse rozet "99+" gösterir. Ad yine tam sayıyı söyler.
+- Okunmamış bildirim yoksa sayaç görünmez. İstek başarısız olursa da görünmez.
+- Bağlantı geri gelince sayaç sayıyı yeniden okur.
+
+### Global arama
+
+- Komut alanı "Ara" kipindeyse metin global aramaya gider.
+- Uç `frappe.utils.global_search.search` ucudur.
+- İzin süzgeci sunucuda kalır. Panel sonuçları kendi başına süzmez.
+- Panel her sonucun türünü tanım ucuna sorar. Tanım ucu okunamaz tür için 403 verir. Panel bu türün sonucunu göstermez.
+- Sonuç kayıt sayfasına bağlantı olur. Türün modülü bilinmezse sonuç düz metin kalır.
+- Arama bağlantısı yoksa metin eskisi gibi asistana gider.
+
+### Testler
+
+- Birim testleri: `src/shell/status/*.test.tsx`, `src/shell/sidebar/CommandSearch.test.tsx`, `src/app/view-data-search.test.ts`.
+- Tarayıcı testi: `src/shell/e2e/status-search.spec.ts`. Arama testi telefon menüsünde koşar.
+- Sahte sunucu senaryosu `uc-okunmamis-bildirim` sayacı 3 yapar.

@@ -56,6 +56,7 @@ import {
 } from '../sampleData';
 import type { SidebarVariant } from '../sidebar/Sidebar';
 import { Sidebar } from '../sidebar/Sidebar';
+import { OfflineNotice, UnreadNotifications } from '../status';
 import type { CommandMode } from '../sidebar/CommandBox';
 import { assistDockMinWidth, helpDockQuery, shellCssVars } from '../tokens';
 import type { AccountKind, ShellCredit, ShellWorkspaceData } from '../view-data';
@@ -164,19 +165,35 @@ function useShellNav(): {
     from: unknown;
     kind: AccountKind | 'failed';
   } | null>(null);
+  // G-94: the menu is fetched again when the user comes back to the tab.
+  // Example: the user activates an app in the store tab, or an admin changes the role. The menu follows the new data.
+  const [refresh, setRefresh] = useState(0);
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') setRefresh((n) => n + 1);
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, []);
   useEffect(() => {
     if (!navigation) return undefined;
     const ctrl = new AbortController();
-    void navigation.loadSidebars(ctrl.signal).then((sidebars) => {
-      if (!ctrl.signal.aborted) setGroups(navFromSidebars(sidebars));
-    });
+    // A failed refetch keeps the old menu. Example: the user comes back to the tab while the network is down.
+    // The next return to the tab fetches again.
+    navigation.loadSidebars(ctrl.signal).then(
+      (sidebars) => {
+        if (!ctrl.signal.aborted) setGroups(navFromSidebars(sidebars));
+      },
+      () => undefined,
+    );
     navigation.loadReadable?.(requiredDocTypes, ctrl.signal).then(
       (readable) => {
         if (ctrl.signal.aborted) return;
         setProbed(readable);
         setProbedFrom(navigation);
       },
-      // If permission data does not arrive, the set stays empty. The menu hides pages that need permission.
+      // If permission data does not arrive, the set stays as it is: empty on first load, the old set on a refetch.
+      // With an empty set the menu hides pages that need permission.
       () => {
         if (!ctrl.signal.aborted) setProbedFrom(navigation);
       },
@@ -185,12 +202,18 @@ function useShellNav(): {
       (kind) => {
         if (!ctrl.signal.aborted) setAccountKind({ from: navigation, kind });
       },
+      // A failed refetch keeps the account type this connection already gave.
       () => {
-        if (!ctrl.signal.aborted) setAccountKind({ from: navigation, kind: 'failed' });
+        if (ctrl.signal.aborted) return;
+        setAccountKind((known) =>
+          known?.from === navigation && known.kind !== 'failed'
+            ? known
+            : { from: navigation, kind: 'failed' },
+        );
       },
     );
     return () => ctrl.abort();
-  }, [navigation]);
+  }, [navigation, refresh]);
   const kind = navigation && accountKind?.from === navigation ? accountKind.kind : null;
   // The server's sidebar groups have passed Frappe's permission filter (`resolve_sidebar`).
   // DocTypes in a group are therefore treated as readable. Module pages are probed via the definition endpoint.
@@ -533,6 +556,16 @@ export function AppShell({ children, assistant }: AppShellProps) {
     });
   }, []);
 
+  // The "request help" action (G-138). The help panel closes and the assistant panel opens.
+  // When the assistant closes, focus returns to the element that opened help. This is mostly the field marker.
+  const requestHelp = useCallback(() => {
+    helpReturn.current = false;
+    helpFocus.current = false;
+    assistOpener.current = helpTrigger.current;
+    setHelpOpen(false);
+    setAssistOpen(true);
+  }, []);
+
   const assistApi = useMemo<AssistPanelApi>(
     () => ({ open: assistOpen, toggle: toggleAssist, close: closeAssist }),
     [assistOpen, toggleAssist, closeAssist],
@@ -727,6 +760,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
                 environment={demo ? 'example' : moduleEnvironment}
                 mode={commandMode}
               />
+              <UnreadNotifications />
               {/* The panel opens only on click, touch, Enter and Space. Mouse hover does not open it. */}
               <button
                 ref={assistBtn}
@@ -785,6 +819,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
               />
             </div>
             <main ref={mainRef} className="shell-main" id="main">
+              <OfflineNotice />
               {accountKindFailed && (
                 <div className="shell-hd-err" role="alert">
                   <WarningCircle aria-hidden="true" />
@@ -830,6 +865,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
                     onSelfHelpChange={changeSelfHelp}
                     onClose={closeHelp}
                     tasks={quickActions}
+                    onRequestHelp={requestHelp}
                   />
                 </Suspense>
               </HelpBoundary>

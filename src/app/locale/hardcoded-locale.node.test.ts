@@ -172,7 +172,7 @@ const CASE_ALLOWED = new Set([
   // HTML tag names are ASCII and case-insensitive by the HTML standard.
   'design/csp-nonce.ts',
   // HTML entity names are ASCII. The map key is lower case.
-  'views/record/adapter.ts',
+  'api/frappe-errors.ts',
   // The sample record name prefix is built from the DocType name. This is sample data.
   'shell/sampleData.ts',
   // Test tooling: tag names in failure messages are ASCII. The code runs inside the page.

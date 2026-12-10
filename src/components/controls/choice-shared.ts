@@ -4,8 +4,8 @@ import type { CSSProperties } from 'react';
 import { designSource } from '@/design';
 
 /**
- * Seçim bileşenlerinin ortak parçaları. Her bileşen kendi dosyasından alınabilsin diye ayrıdır.
- * Örneğin `Switch` tek başına alınınca `Radio` ve `Checkbox` pakete girmez.
+ * Shared parts of the choice components. Kept separate so each component can be imported from its own file.
+ * For example, importing `Switch` alone does not pull `Radio` and `Checkbox` into the bundle.
  */
 export const choice = designSource.choice;
 export type ChoiceKey = 'checkbox' | 'radio' | 'switch' | 'tabs' | 'tag';

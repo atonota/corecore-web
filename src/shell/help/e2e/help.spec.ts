@@ -599,3 +599,89 @@ test.describe('AJA-2947: ProPR bulguları', () => {
     expect(hits).toEqual({ hit: hits.hit, left: true, right: true, top: true, bottom: true });
   });
 });
+
+// AJA-6426 (G-138): field help shows in the form. Without help the "request help" action shows.
+// The fake server returns help text for the `title` field. It answers "no help" for the other fields.
+test.describe('alan yardımı ve "yardım iste" işlemi', () => {
+  const NOTE = 'Açıklama';
+  const noteMarker = (page: Page) => page.getByRole('button', { name: `${NOTE} alanının yardımı` });
+  const requestHelp = (page: Page) => panel(page).getByRole('button', { name: 'Yardım iste' });
+
+  async function modeOn(page: Page) {
+    await openRecord(page);
+    await tab(page).click();
+    await modeSwitch(page).click();
+    await page.keyboard.press('Escape');
+    await expect(panel(page)).toBeHidden();
+  }
+
+  /** The panel and the page do not overflow horizontally. Text in the panel is at least 14 CSS px. */
+  async function fits(page: Page) {
+    expect(await overflowX(page)).toBeLessThanOrEqual(0);
+    expect(await panel(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(
+      0,
+    );
+    const size = await panel(page).evaluate((el) =>
+      Math.min(
+        ...[...el.querySelectorAll('p, h3, button, a')]
+          .filter((n) => n.getClientRects().length > 0)
+          .map((n) => parseFloat(getComputedStyle(n).fontSize)),
+      ),
+    );
+    expect(size).toBeGreaterThanOrEqual(14);
+  }
+
+  test('yardım metni olan alanda metin görünür; "yardım iste" görünmez', async ({ page }) => {
+    await modeOn(page);
+    await marker(page).click();
+    await expect(
+      panel(page).getByText('Kaydın kısa adını yazın. Ad listede görünür.'),
+    ).toBeVisible();
+    await expect(requestHelp(page)).toHaveCount(0);
+    await fits(page);
+  });
+
+  test('yardımı olmayan alanda "yardım iste" görünür; dokununca asistan açılır', async ({
+    page,
+    hasTouch,
+  }) => {
+    await modeOn(page);
+    if (hasTouch) await noteMarker(page).tap();
+    else await noteMarker(page).click();
+    await expect(panel(page).getByText('Bu alan için yardım metni yok.')).toBeVisible();
+    await expect(requestHelp(page)).toBeVisible();
+    await fits(page);
+    if (hasTouch) await requestHelp(page).tap();
+    else await requestHelp(page).click();
+    await expect(page.locator('#shell-assist')).toHaveAttribute('data-open', 'true');
+    await expect(panel(page)).toBeHidden();
+  });
+
+  test('klavyeyle açılır; "yardım iste" Enter ile asistanı açar', async ({ page }) => {
+    await modeOn(page);
+    await noteMarker(page).focus();
+    await page.keyboard.press('Enter');
+    await expect(requestHelp(page)).toBeVisible();
+    await requestHelp(page).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#shell-assist')).toHaveAttribute('data-open', 'true');
+    await expect(page.locator('#shell-assist')).toContainText(/./);
+    await page.keyboard.press('Escape');
+    await expect(noteMarker(page)).toBeFocused();
+  });
+
+  test.describe('uzun yardım metni', () => {
+    test.beforeEach(async ({ page }) => {
+      await page.addInitScript(() =>
+        sessionStorage.setItem('atonota.mock-senaryo', 'yardim-uzun-metin'),
+      );
+    });
+
+    test('uzun metin ve uzun sözcük panelden taşmaz', async ({ page }) => {
+      await modeOn(page);
+      await marker(page).click();
+      await expect(panel(page).getByText(/Kayıtbaşlığıgereklidir/)).toBeVisible();
+      await fits(page);
+    });
+  });
+});

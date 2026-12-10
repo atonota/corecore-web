@@ -1,7 +1,8 @@
 // The "Customers" page (G-169, G-170). Shows the reseller's linked customers and site statuses.
 // "Reseller Admin" sends a new customer request. "Reseller Assistant" only reads the page.
 // The menu and page gate do not open this page to a tenant account. The server still checks.
-import { Alert, Button, Input } from 'antd';
+import { Alert, Button } from 'antd';
+import { PlainInput as Input } from '@/components/controls';
 import { useCallback, useId, useState } from 'react';
 
 import type { CustomerStatus, ResellerCustomer } from '../../api';

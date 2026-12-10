@@ -91,7 +91,7 @@ describe('LanguageSelect: dil seçimi profile yazılır (AJA-1772)', () => {
     );
     expect(save).toHaveBeenCalledTimes(1);
     expect(save).toHaveBeenCalledWith('de-DE', expect.any(AbortSignal));
-    expect(document.documentElement.lang).toBe('en');
+    expect(document.documentElement.lang).toBe('en-GB');
     expectPageKept();
   });
 
@@ -147,7 +147,7 @@ describe('LanguageSelect: dil seçimi profile yazılır (AJA-1772)', () => {
     expect(alert).toHaveTextContent('Dil değişmedi.');
     expect(alert).toHaveTextContent('Bu işlem için izniniz yok.');
     expect(screen.getByRole('status', { name: 'Yerel ayar' })).toHaveTextContent('tr-TR');
-    expect(document.documentElement.lang).toBe('tr');
+    expect(document.documentElement.lang).toBe('tr-TR');
     expect(screen.getByRole('combobox', { name: 'Dil' })).not.toBeDisabled();
     expect(
       screen.getByText('Türkçe', {

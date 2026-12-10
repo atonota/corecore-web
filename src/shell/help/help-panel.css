@@ -73,3 +73,9 @@
   justify-content: space-between;
   gap: var(--shell-space-lg);
 }
+
+/* Help text from the server does not overflow in the narrow panel (AJA-6426). */
+/* Words wrap at spaces. Only a word longer than the line is broken. */
+.shell-help-sec p {
+  overflow-wrap: break-word;
+}

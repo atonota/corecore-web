@@ -8,9 +8,9 @@ import { displayCell } from './presentation';
 import type { ViewProps } from './types';
 
 /**
- * Telefon kart satırı. Her kayıt bir kart olur.
- * Kartın başında ilk alan kalın yazılır. Öteki alanlar ad ve değer olarak sıralanır.
- * Kayıt adı kartın sonunda durur. `recordHref` verilirse kayıt adı bağlantı olur.
+ * Phone card row. Each record becomes one card.
+ * The first field is shown in bold at the top of the card. The other fields are listed as name and value.
+ * The record name sits at the end of the card. If `recordHref` is given, the record name becomes a link.
  */
 export function CardView({
   definition,

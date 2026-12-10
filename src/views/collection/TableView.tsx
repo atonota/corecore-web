@@ -15,7 +15,7 @@ export function TableView({
   onSelect,
   recordHref,
 }: ViewProps & {
-  /** Seçim kipi açıksa ilk sütunda seçim kutuları görünür. */
+  /** If selection mode is on, checkboxes appear in the first column. */
   selecting: boolean;
   selected: string[];
   onSelect: (names: string[]) => void;

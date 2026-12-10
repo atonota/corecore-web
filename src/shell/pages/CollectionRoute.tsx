@@ -3,6 +3,7 @@ import { Button, theme } from 'antd';
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 
+import { scopedKey } from '@/api/request-order';
 import type { CollectionDefinition, SavedView } from '@/views/collection';
 import { CollectionView } from '@/views/collection';
 
@@ -21,11 +22,14 @@ type Loaded =
  */
 export default function CollectionRoute() {
   const { module = '', doctype = '' } = useParams();
-  const data = useViewData()?.collection;
+  const viewData = useViewData();
+  const data = viewData?.collection;
+  const workspace = viewData?.workspaces?.current;
   const { token } = theme.useToken();
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const key = `${module}/${doctype}/${attempt}`;
+  // The open organisation is part of the key. A late definition of the old organisation never matches.
+  const key = scopedKey(workspace ?? '', `${module}/${doctype}/${attempt}`);
 
   useEffect(() => {
     if (!data) return undefined;
@@ -113,6 +117,7 @@ export default function CollectionRoute() {
           mode={isDarkColor(token.colorBgLayout) ? 'dark' : 'light'}
           recordHref={(name) => routes.record(module, doctype, name)}
           savedViews={views?.key === key ? views.list : undefined}
+          workspace={workspace}
         />
       </div>
     </div>

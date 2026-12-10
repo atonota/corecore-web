@@ -211,16 +211,130 @@ describe('menü verisi (navigation)', () => {
     expect(group?.children[0]?.to).not.toMatch(/%C4%B1|ı/);
   });
 
+  // G-94: The menu follows the installed apps. A sidebar of an app that is not installed does not enter the menu.
+  it('kurulu olmayan uygulamanın grubunu menüye almaz, uygulama kurulunca grup gelir (G-94)', async () => {
+    const sidebars = [
+      sidebar('Satış', {
+        app: 'erpnext',
+        module: 'Selling',
+        items: [{ label: 'Teklifler', link_type: 'DocType', link_to: 'Quotation' }],
+      }),
+      sidebar('İK', {
+        app: 'hrms',
+        module: 'HR',
+        items: [{ label: 'İzinler', link_type: 'DocType', link_to: 'Leave Application' }],
+      }),
+    ];
+    const load = async (installed_apps: string[]) => {
+      const getBootstrap = vi.fn().mockResolvedValue({ installed_apps, sidebars });
+      const data = createShellViewData({ getBootstrap } as never);
+      const groups = await data.navigation?.loadSidebars(new AbortController().signal);
+      return (groups ?? []).map((g) => g.id);
+    };
+    await expect(load(['frappe', 'erpnext'])).resolves.toEqual(['Satış']);
+    await expect(load(['frappe', 'erpnext', 'hrms'])).resolves.toEqual(['Satış', 'İK']);
+  });
+
+  it('uygulama adı olmayan grup kurulu uygulama listesinden etkilenmez (G-94)', async () => {
+    const getBootstrap = vi.fn().mockResolvedValue({
+      installed_apps: ['frappe'],
+      sidebars: [
+        sidebar('Ayarlar', {
+          module: 'Setup',
+          items: [{ label: 'Kullanıcılar', link_type: 'DocType', link_to: 'User' }],
+        }),
+      ],
+    });
+    const data = createShellViewData({ getBootstrap } as never);
+    const groups = await data.navigation?.loadSidebars(new AbortController().signal);
+    expect(groups?.map((g) => g.id)).toEqual(['Ayarlar']);
+  });
+
   it('sahte sunucunun açılış verisinde sidebar yoksa menüye grup eklemez', async () => {
     const getBootstrap = vi.fn().mockResolvedValue({ sidebars: [] });
     const data = createShellViewData({ getBootstrap } as never);
     await expect(data.navigation?.loadSidebars(new AbortController().signal)).resolves.toEqual([]);
   });
 
-  it('istek başarısızsa uydurma grup göstermez', async () => {
-    const getBootstrap = vi.fn().mockRejectedValue(new Error('ağ'));
+  it('sunucu isteği reddederse (403) uydurma grup göstermez', async () => {
+    const getBootstrap = vi
+      .fn()
+      .mockRejectedValue(new ApiError({ kind: 'forbidden', status: 403 }));
     const data = createShellViewData({ getBootstrap } as never);
     await expect(data.navigation?.loadSidebars(new AbortController().signal)).resolves.toEqual([]);
+  });
+});
+
+// G-94: Only an explicit refusal from the server is an answer. Any other failure is not.
+// The shell must be able to tell such a failure apart from an empty menu or an empty permission set.
+// Example: a 500 or a 429 reply says nothing about what the user may open.
+describe('başarısız istek boş yanıt sayılmaz (G-94)', () => {
+  const failures = [
+    ['network', 0],
+    ['timeout', 0],
+    ['unavailable', 503],
+    ['unknown', 500],
+    ['rate_limited', 429],
+    ['session_expired', 401],
+    ['invalid_response', 200],
+  ] as const;
+
+  it.each(failures)(
+    'menü isteği "%s" (%i) hatasıyla düşerse hata iletilir',
+    async (kind, status) => {
+      const error = new ApiError({ kind, status });
+      const data = createShellViewData({ getBootstrap: vi.fn().mockRejectedValue(error) } as never);
+      await expect(data.navigation?.loadSidebars(new AbortController().signal)).rejects.toBe(error);
+    },
+  );
+
+  it('menü isteği bilinmeyen bir hatayla düşerse hata iletilir', async () => {
+    const error = new Error('beklenmeyen');
+    const data = createShellViewData({ getBootstrap: vi.fn().mockRejectedValue(error) } as never);
+    await expect(data.navigation?.loadSidebars(new AbortController().signal)).rejects.toBe(error);
+  });
+
+  it.each(failures)(
+    'yetki sorgusu "%s" (%i) hatasıyla düşerse hata iletilir, izin kümesi boş dönmez',
+    async (kind, status) => {
+      const error = new ApiError({ kind, status });
+      const getDocType = vi.fn((doctype: string) =>
+        doctype === 'Leave Application'
+          ? Promise.resolve({ status: 'fresh', meta: sampleMeta })
+          : Promise.reject(error),
+      );
+      const data = createShellViewData({ getDocType } as never);
+      await expect(
+        data.navigation?.loadReadable?.(
+          ['Leave Application', 'PLT AI API'],
+          new AbortController().signal,
+        ),
+      ).rejects.toBe(error);
+    },
+  );
+
+  it('yetki sorgusu ağ hatasıyla düşerse hata iletilir, izin kümesi boş dönmez', async () => {
+    const error = new ApiError({ kind: 'network', status: 0 });
+    const getDocType = vi.fn((doctype: string) =>
+      doctype === 'Leave Application'
+        ? Promise.resolve({ status: 'fresh', meta: sampleMeta })
+        : Promise.reject(error),
+    );
+    const data = createShellViewData({ getDocType } as never);
+    await expect(
+      data.navigation?.loadReadable?.(
+        ['Leave Application', 'PLT AI API'],
+        new AbortController().signal,
+      ),
+    ).rejects.toBe(error);
+  });
+
+  it('yetki sorgusu 403 dönerse tür okunamaz sayılır, hata iletilmez', async () => {
+    const getDocType = vi.fn().mockRejectedValue(new ApiError({ kind: 'forbidden', status: 403 }));
+    const data = createShellViewData({ getDocType } as never);
+    await expect(
+      data.navigation?.loadReadable?.(['PLT AI API'], new AbortController().signal),
+    ).resolves.toEqual(new Set());
   });
 });
 
@@ -229,7 +343,7 @@ describe('menü yetkisi (G-94)', () => {
     const getDocType = vi.fn((doctype: string) =>
       doctype === 'Leave Application'
         ? Promise.resolve({ status: 'fresh', meta: sampleMeta })
-        : Promise.reject(new Error('403')),
+        : Promise.reject(new ApiError({ kind: 'forbidden', status: 403 })),
     );
     const data = createShellViewData({ getDocType } as never);
     const signal = new AbortController().signal;
@@ -242,8 +356,8 @@ describe('menü yetkisi (G-94)', () => {
     expect(getDocType).toHaveBeenCalledWith('PLT AI API', undefined, { signal });
   });
 
-  it('istek başarısızsa hiçbir DocType okunabilir sayılmaz', async () => {
-    const getDocType = vi.fn().mockRejectedValue(new Error('ağ'));
+  it('tür sunucuda yoksa (404) okunabilir sayılmaz', async () => {
+    const getDocType = vi.fn().mockRejectedValue(new ApiError({ kind: 'not_found', status: 404 }));
     const data = createShellViewData({ getDocType } as never);
     await expect(
       data.navigation?.loadReadable?.(['Leave Application'], new AbortController().signal),
@@ -398,13 +512,37 @@ describe('createShellViewData yardım bağlantısı (G-138)', () => {
     );
   });
 
-  it.each(['none', 'unavailable'])('alan yardımı %s ise null döner', async (source) => {
+  it('alan okunamıyorsa (unavailable) null döner', async () => {
     const data = createShellViewData({
-      getFieldHelp: vi.fn(async () => fieldAnswer(source)),
+      getFieldHelp: vi.fn(async () => fieldAnswer('unavailable')),
     } as never);
     await expect(
       data.help?.loadField({ doctype: 'X', fieldname: 'y' }, new AbortController().signal),
     ).resolves.toBeNull();
+  });
+
+  // AJA-6426: with no help (none) the server returns the "request help" action. The panel shows this action.
+  it('yardım yoksa (none) metinsiz yanıt ve "yardım iste" işlemi döner', async () => {
+    const data = createShellViewData({
+      getFieldHelp: vi.fn(async () => ({
+        ...fieldAnswer('none'),
+        message: 'No help is available for this field.',
+        actions: ['request_help'],
+        tour_url: null,
+        doc_url: null,
+        support_url: null,
+      })),
+    } as never);
+    await expect(
+      data.help?.loadField({ doctype: 'X', fieldname: 'y' }, new AbortController().signal),
+    ).resolves.toEqual({
+      title: null,
+      content: null,
+      tour_url: null,
+      doc_url: null,
+      support_url: null,
+      requestHelp: true,
+    });
   });
 
   it('bileşen yardımını component_id ile okur; yoksa null döner', async () => {

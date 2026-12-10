@@ -52,11 +52,16 @@ export interface ShellSidebar {
 }
 
 export interface ShellNavigationData {
-  /** Fetches the menu groups. Returns an empty list if there is no data or the request fails. */
+  /**
+   * Fetches the menu groups. Returns an empty list if there is no data or the server refuses the request.
+   * On any other failure the promise is rejected. The shell then keeps the menu it has.
+   * Examples: no network, a 500 reply, a 429 reply.
+   */
   loadSidebars: (signal: AbortSignal) => Promise<ShellSidebar[]>;
   /**
    * Returns which of the given DocType names the user can read (G-94).
-   * The server makes the decision. If the request fails, the type counts as unreadable.
+   * The server makes the decision. If the server refuses the request, the type counts as unreadable.
+   * On any other failure the promise is rejected. The shell then keeps the set it has.
    * Without a connection, the menu does not show pages that require permission.
    */
   loadReadable?: (doctypes: readonly string[], signal: AbortSignal) => Promise<ReadonlySet<string>>;
@@ -137,17 +142,53 @@ export interface ShellHelpAnswer {
   tour_url: string | null;
   doc_url: string | null;
   support_url: string | null;
+  /**
+   * The server found no help for this field and offered the "request help" action (`request_help`).
+   * The panel then shows the `requestHelp` button. The button opens the assistant panel.
+   */
+  requestHelp?: boolean;
 }
 
 /** Server connection of the help panel. Without it the panel shows only the field description. */
 export interface ShellHelpData {
-  /** Reads field help. Returns `null` if the field cannot be read or has no help. */
+  /**
+   * Reads field help. Returns `null` if the field cannot be read.
+   * Returns an answer without text if there is no help. The answer has `requestHelp` if the server offered that action.
+   */
   loadField: (
     query: { doctype: string; fieldname: string },
     signal: AbortSignal,
   ) => Promise<ShellHelpAnswer | null>;
   /** Reads component help. Returns `null` if the component has no help. */
   loadComponent: (componentId: string, signal: AbortSignal) => Promise<ShellHelpAnswer | null>;
+}
+
+/** A global search hit (G-93). Fields come from Frappe's `global_search.search` endpoint. */
+export interface ShellSearchHit {
+  doctype: string;
+  /** Record name. */
+  name: string;
+  /** Text shown for the hit. If the server sends no title, it is the record name. */
+  title: string;
+  /** Matching text from the record. */
+  content?: string;
+  /** Address of the record page. If absent, the hit is shown as plain text without a link. */
+  href?: string;
+}
+
+/**
+ * Global search connection of the command field (G-93).
+ * The permission filter stays on the server. The panel does not filter hits by itself.
+ */
+export interface ShellSearchData {
+  /** Searches all records. Rejects if the request fails. */
+  search: (text: string, signal: AbortSignal) => Promise<ShellSearchHit[]>;
+}
+
+/** Notification connection of the shell (G-93). */
+export interface ShellNotificationData {
+  /** Reads the user's unread notification count. Rejects if the request fails. */
+  loadUnreadCount: (signal: AbortSignal) => Promise<number>;
 }
 
 export interface ShellViewData {
@@ -184,6 +225,10 @@ export interface ShellViewData {
   home?: ShellHomeData;
   /** Help content (G-138). Without it the panel draws no links. */
   help?: ShellHelpData;
+  /** Global search (G-93). If absent, the command field sends the text to the assistant. */
+  search?: ShellSearchData;
+  /** Unread notifications (G-93). If absent, the counter is hidden. */
+  notifications?: ShellNotificationData;
 }
 
 /** AI Studio transport and the source name shown on screen (AX-7). */

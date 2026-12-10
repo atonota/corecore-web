@@ -10,6 +10,7 @@ import {
   lazy,
   Suspense,
   useCallback,
+  useEffect,
   useSyncExternalStore,
   useId,
   useLayoutEffect,
@@ -19,6 +20,7 @@ import {
 } from 'react';
 import type { ErrorInfo, ReactNode, RefObject } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { scopedKey } from '@/api/request-order';
 import { BulkActions } from './BulkActions';
 import { useCollectionText } from './messages';
 import { CardView } from './CardView';
@@ -78,9 +80,9 @@ class ViewBoundary extends Component<{ children: ReactNode }, { failed: boolean 
   }
 }
 /**
- * Koleksiyon kendi genişliği telefon kırılımının altındaysa `true` döner.
- * Ölçü pencereye değil koleksiyon kutusuna bakar. Kök yazı büyüyünce kırılım da büyür.
- * ResizeObserver yoksa (ör. jsdom) geniş düzen kalır.
+ * Returns `true` if the collection's own width is below the phone breakpoint.
+ * The measure looks at the collection box, not the window. When the root font grows, the breakpoint grows too.
+ * Without ResizeObserver (e.g. jsdom) the wide layout stays.
  */
 function useNarrow(ref: RefObject<HTMLElement | null>) {
   const [narrow, setNarrow] = useState(false);
@@ -120,13 +122,18 @@ export interface CollectionViewProps {
    */
   recordHref?: ((name: string) => string) | undefined;
   /**
-   * Kayıtlı görünümler. Örnek: "Bekleyenler", "Bu ay" ve "Tümü".
-   * Seçilen görünüm adreste `saved` alanında tutulur.
+   * Open organisation (workspace) ID. A change discards every pending request and cached page
+   * of the old organisation. A late response or error of the old organisation is not shown.
+   */
+  workspace?: string | undefined;
+  /**
+   * Saved views. Example: "Pending", "This month" and "All".
+   * The selected view is kept in the `saved` field of the address.
    */
   savedViews?: readonly SavedView[] | undefined;
   /**
-   * Tablo satır yüksekliği: `sm` 36, `md` 42, `lg` 48 px. Varsayılan `md`.
-   * Dokunmatik ekranda (`any-pointer: coarse`) satır en az `lg` olur.
+   * Table row height: `sm` 36, `md` 42, `lg` 48 px. Default is `md`.
+   * On a touch screen (`any-pointer: coarse`) the row is at least `lg`.
    */
   rowHeight?: CollectionRowHeight | undefined;
 }
@@ -137,12 +144,13 @@ export function CollectionView({
   summarySource,
   enableExperimentalCollectionViews = false,
   recordHref,
+  workspace = '',
   savedViews: givenSavedViews,
   rowHeight = 'md',
 }: CollectionViewProps) {
   const text = useCollectionText();
-  // Kayıtlı görünüm verilmezse liste yalnız "Tümü" görünümünü sunar.
-  // Verilen görünümlerde süzgeçsiz görünüm yoksa "Tümü" başa eklenir. Kişi süzgeçsiz listeye döner.
+  // If no saved views are given, the list offers only the "All" view.
+  // If the given views have no unfiltered view, "All" is added first. The user can return to the unfiltered list.
   const allLabel = text('collection.savedView.all');
   const savedViews = useMemo<readonly SavedView[]>(() => {
     const all: SavedView = { id: 'tumu', label: allLabel, query: {} };
@@ -153,7 +161,7 @@ export function CollectionView({
   }, [givenSavedViews, allLabel]);
   const rootRef = useRef<HTMLDivElement>(null);
   const narrow = useNarrow(rootRef);
-  // Telefonda "Süzgeç" ve "Sırala" kendi alanlarını açar. Liste önce kart olarak görünür.
+  // On a phone, "Filter" and "Sort" open their own areas. The list first appears as cards.
   const [filterOpen, setFilterOpen] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
   const [layout, setLayout] = useState<'cards' | 'table'>('cards');
@@ -161,7 +169,7 @@ export function CollectionView({
   const sortFieldsRef = useRef<HTMLDivElement>(null);
   const filterFieldsRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    // Ekran daralınca odak gizlenecek bir alandaysa o alan açık kalır. Odak ve girdi kaybolmaz.
+    // When the screen narrows, an area that holds focus stays open. Focus and input are not lost.
     if (!narrow) return;
     const active = document.activeElement;
     if (!active) return;
@@ -187,8 +195,12 @@ export function CollectionView({
   });
   const search = draft.base === query.search ? draft.search : query.search;
   const request = useMemo(() => toListRequest(definition, query), [definition, query]);
-  const key = JSON.stringify(request);
-  const cache = useMemo(() => createCollectionCache({ source, definition }), [source, definition]);
+  const key = scopedKey(workspace, JSON.stringify(request));
+  const cache = useMemo(
+    () => createCollectionCache({ source, definition, workspace }),
+    [source, definition, workspace],
+  );
+  useEffect(() => () => cache.dispose(), [cache]);
   const subscribe = useCallback(
     (listener: () => void) => cache.subscribe(key, request, listener),
     [cache, key, request],
@@ -202,7 +214,7 @@ export function CollectionView({
         : undefined,
     [definition, query],
   );
-  const summary = useGroupSummary(summarySource, summaryRequest);
+  const summary = useGroupSummary(summarySource, summaryRequest, workspace);
   const [selection, setSelection] = useState<{
     key: string;
     names: string[];
@@ -214,9 +226,9 @@ export function CollectionView({
     source,
     definition,
   });
-  // "Seç" düğmesi seçim kipini açar. Kip kapalıyken satırlarda seçim kutusu yoktur.
+  // The select button opens selection mode. While the mode is off, rows have no checkbox.
   const [selecting, setSelecting] = useState(false);
-  // Toplu silmenin sonucu. Metin aynı liste kapsamında görünür kalır.
+  // The result of the bulk delete. The text stays visible within the same list scope.
   const [bulkStatus, setBulkStatus] = useState<{ scope: string; text: string }>();
   const focusSelect = useRef(false);
   const { token } = theme.useToken();
@@ -227,9 +239,9 @@ export function CollectionView({
   const filterFieldsId = useId();
   const sortFieldsId = useId();
   const page = current?.status === 'ready' ? current.page : undefined;
-  // Sayfa düğmeleri ilk yanıt gelene kadar gizlidir. Böylece düğme ilk çizimde son rengindedir.
-  // Kapalıdan açığa renk geçişi koşmaz. Hata yanıtında da düğmeler görünür, kullanıcı geri dönebilir.
-  // Sonraki yüklemelerde düğmeler görünür kalır, odak kaybolmaz.
+  // Page buttons stay hidden until the first response arrives. So the button is in its final colour on first paint.
+  // No colour transition runs from hidden to shown. Buttons are also shown on an error response so the user can go back.
+  // On later loads the buttons stay visible and focus is not lost.
   const [settled, setSettled] = useState(false);
   if (current && !settled) setSettled(true);
   const scope = key + query.view;
@@ -251,7 +263,7 @@ export function CollectionView({
     const signal = new AbortController().signal;
     const failed: string[] = [];
     let denied = false;
-    // Kayıtlar sırayla silinir. Sunucu her kayıtta silme yetkisini kendisi denetler.
+    // Records are deleted one by one. The server checks the delete permission for each record itself.
     for (const name of names) {
       try {
         await remove(definition.doctype, name, signal);
@@ -270,7 +282,7 @@ export function CollectionView({
     if (denied) parts.push(text('collection.bulk.deleteDenied'));
     setBulkStatus({ scope, text: parts.join(' ') });
     setSelection({ key: scope, names: failed, source, definition });
-    // Hiç kayıt kalmazsa seçim çubuğu kapanır. Odak "Seç" düğmesine döner.
+    // If no records remain, the selection bar closes. Focus returns to the select button.
     if (!failed.length) focusSelect.current = true;
     if (deleted) cache.refresh();
   }
@@ -279,7 +291,7 @@ export function CollectionView({
     setParams(writeQuery(params, next));
   }
   function update(patch: Partial<CollectionQuery>) {
-    // Kullanıcı süzgeci, aramayı ya da sıralamayı elle değiştirirse kayıtlı görünüm seçimi kalkar.
+    // If the user changes the filter, search or sort by hand, the saved view selection is cleared.
     const custom = ['search', 'sort', 'direction', 'filter', 'value'].some(
       (field) => field in patch,
     );
@@ -407,7 +419,7 @@ export function CollectionView({
                 id={selectId}
                 aria-pressed={selecting}
                 onClick={() => {
-                  // Kip kapanınca seçim de kalkar.
+                  // When the mode closes, the selection is cleared too.
                   if (selecting) setSelection({ key: scope, names: [], source, definition });
                   setSelecting(!selecting);
                 }}

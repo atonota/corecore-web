@@ -171,6 +171,8 @@ export const t = {
     tour: 'Tur',
     doc: 'Belge',
     support: 'Destek talebi',
+    /** The server found no help for the field. The button opens the assistant panel (G-138). */
+    requestHelp: 'Yardım iste',
     tasks: 'Sık görevler',
     tasksEmpty: 'Bu sayfada sık görev yok.',
     mode: 'Kendi kendine destek modu',

@@ -41,10 +41,10 @@ export interface CollectionQuery {
   direction: 'asc' | 'desc';
   filter: string;
   value: string;
-  /** Seçilen kayıtlı görünümün kimliği. Seçim yoksa boş metindir. */
+  /** The id of the selected saved view. If there is no selection, it is an empty string. */
   saved: string;
 }
-/** Kayıtlı görünüm listenin süzgecini ve sıralamasını birlikte seçer. */
+/** A saved view selects the list's filter and sort together. */
 export interface SavedView {
   id: string;
   label: string;

@@ -52,6 +52,10 @@ const SCENARIOS: Record<string, () => void> = {
   'yardim-ilk-istek-hatasi': () => {
     mockState.helpFailures = 1;
   },
+  /** The help of the `title` field carries long text and one long word (AJA-6426). */
+  'yardim-uzun-metin': () => {
+    mockState.longFieldHelp = true;
+  },
   /** The home page summary endpoint returns a server error (500). */
   'ana-sayfa-hata': () => {
     mockState.home.failure = true;
@@ -69,6 +73,22 @@ const SCENARIOS: Record<string, () => void> = {
    */
   'rol-matrisi-eksik-tur': () => {
     adminMockState.missingDoctypes.add('Reseller Customer Link');
+  },
+  /** The sample user has three unread notifications (G-93). */
+  'uc-okunmamis-bildirim': () => {
+    mockState.unreadNotifications = 3;
+  },
+  // User language in the boot data (IC-14, AJA-1364).
+  'dil-en': () => {
+    mockState.userLanguage = 'en';
+  },
+  /** The boot data has no language. The screen stays in the fallback language. */
+  'dil-yok': () => {
+    mockState.userLanguage = '';
+  },
+  /** Right-to-left pseudo language. Accepted only in the e2e build. */
+  'dil-sahte-rtl': () => {
+    mockState.userLanguage = 'ar-XB';
   },
 };
 
