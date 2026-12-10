@@ -42,7 +42,7 @@ function wrap(node: React.ReactNode) {
   );
 }
 
-/** Test ekranı: kayıt ve "Save" düğmesi. Geç gelen yanıt `useLatestRecord` ile süzülür. */
+/** Test screen: a record and the "Save" button. `useLatestRecord` filters a late response. */
 function TicketScreen({
   initial,
   send,
@@ -87,7 +87,7 @@ describe('idempotent action on screen', () => {
     fireEvent.click(button);
     fireEvent.click(button);
 
-    // Bekleme sırasında düğme durumu söyler.
+    // The button announces the state while it waits.
     const busy = screen.getByRole('button', { name: /Processing/ });
     expect(busy).toHaveAttribute('aria-busy', 'true');
     fireEvent.click(busy);

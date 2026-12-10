@@ -352,6 +352,51 @@ describe('group summary views', () => {
     await screen.findByText('Sunucu özeti yükleniyor. Şimdilik bu sayfa özetlenir.');
     expect(screen.queryByText(/Toplam 23 kayıt/)).not.toBeInTheDocument();
   });
+  it('does not show organisation A totals on the organisation B screen (AJA-6153)', async () => {
+    const source = sampleSource();
+    let releaseA: (value: unknown) => void = () => undefined;
+    // Organisation A answers late, after organisation B is open. The late answer ignores its signal.
+    const groupSummary = vi.fn(() => {
+      if (groupSummary.mock.calls.length === 1) {
+        return new Promise((resolve) => {
+          releaseA = resolve;
+        });
+      }
+      return Promise.resolve({
+        groups: [{ value: 'Açık', count: 4 }],
+        totalCount: 4,
+        truncated: false,
+      });
+    });
+    const summarySource = { groupSummary };
+    const view = (workspace: string) => (
+      <MemoryRouter initialEntries={['/?view=pivot']}>
+        <CollectionView
+          definition={exampleDefinition}
+          source={source}
+          summarySource={summarySource}
+          workspace={workspace}
+          enableExperimentalCollectionViews
+        />
+      </MemoryRouter>
+    );
+    const mounted = render(view('kurum-a'));
+    await waitFor(() => {
+      expect(groupSummary).toHaveBeenCalledTimes(1);
+    });
+    mounted.rerender(view('kurum-b'));
+    await screen.findByText(
+      'Özet bütün uygun kayıtları kapsar. Toplam 4 kayıt.',
+      undefined,
+      LAZY_VIEW,
+    );
+    await act(async () => {
+      releaseA(summary);
+      await Promise.resolve();
+    });
+    expect(screen.queryByText(/Toplam 23 kayıt/)).not.toBeInTheDocument();
+    expect(screen.getByText('Özet bütün uygun kayıtları kapsar. Toplam 4 kayıt.')).toBeVisible();
+  });
   it('aborts the summary request when the view unmounts', async () => {
     let signal: AbortSignal | undefined;
     const groupSummary = vi.fn((_request: unknown, abort: AbortSignal) => {

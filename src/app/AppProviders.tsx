@@ -8,7 +8,7 @@ import { FocusDimOverlay } from '@/engines/focus-dim';
 import { startFocusMode } from '@/engines/focus-mode';
 import { startHitAreaEngine } from '@/engines/hit-area';
 
-import { LanguageProvider, useLocaleBundle, type SiteFormatting } from './locale';
+import { LanguageProvider, useLocaleBundle, useTextDirection, type SiteFormatting } from './locale';
 import {
   DEFAULT_TENANT_BRANDING,
   TenantBrandingContext,
@@ -47,6 +47,7 @@ function ThemedProviders({ children }: { children: ReactNode }) {
   const reducedMotion = usePrefersReducedMotion();
   const { antd: locale } = useLocaleBundle();
   const branding = useTenantBranding();
+  const direction = useTextDirection();
 
   useLayoutEffect(() => {
     ensureDesignStyles(document, { primaryColor: branding.primaryColor });
@@ -58,7 +59,7 @@ function ThemedProviders({ children }: { children: ReactNode }) {
   );
 
   return (
-    <ConfigProvider theme={theme} locale={locale} {...(csp ? { csp } : {})}>
+    <ConfigProvider theme={theme} locale={locale} direction={direction} {...(csp ? { csp } : {})}>
       <AntdApp>
         <BodyTheme />
         {children}

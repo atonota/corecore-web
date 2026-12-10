@@ -1,6 +1,6 @@
 import { createElement, lazy } from 'react';
 
-import type { ApiClient } from '@/api';
+import { type ApiClient, ApiError } from '@/api';
 import type {
   RecordAddress,
   ShellAccount,
@@ -133,6 +133,15 @@ function toHelpAnswer(reply: ShellHelpAnswer): ShellHelpAnswer {
   };
 }
 
+/**
+ * True when the server explicitly refused the request: 403 (no permission) or 404 (no such thing).
+ * Only such a reply is an answer about the menu or the permissions (G-94).
+ * Any other failure says nothing about them. Examples: no network, a 500 reply, a 429 reply.
+ */
+function isRefusal(error: unknown): boolean {
+  return error instanceof ApiError && (error.kind === 'forbidden' || error.kind === 'not_found');
+}
+
 export function createShellViewData(
   api: Pick<
     ApiClient,
@@ -176,7 +185,8 @@ export function createShellViewData(
       title: ({ doctype }) => doctypeFromSlug(doctype),
     },
     navigation: {
-      // The menu never shows made-up groups: with no data or a failed request the list is empty.
+      // The menu never shows made-up groups: with no data or a refused request the list is empty.
+      // Any other failure is rejected instead, so the shell can keep the menu it already has.
       async loadSidebars(signal) {
         try {
           const bootstrap = await api.getBootstrap({ signal });
@@ -186,18 +196,23 @@ export function createShellViewData(
           return (bootstrap.sidebars ?? [])
             .filter((s) => !s.data.app || installed.size === 0 || installed.has(s.data.app))
             .flatMap((s) => toShellSidebar(s) ?? []);
-        } catch {
-          return [];
+        } catch (error) {
+          if (isRefusal(error)) return [];
+          throw error;
         }
       },
       // The definition endpoint returns 403 for a type without read permission (`platform_core.shell.metadata`).
-      // A type that gets a response counts as readable. An error or abort means not readable.
+      // A type that gets a response counts as readable. A refused type counts as not readable.
+      // Any other failure is not an answer: the promise is rejected and the shell keeps what it has.
       async loadReadable(doctypes, signal) {
         const results = await Promise.all(
           doctypes.map((doctype) =>
             api.getDocType(doctype, undefined, { signal }).then(
               () => doctype,
-              () => null,
+              (error: unknown) => {
+                if (isRefusal(error)) return null;
+                throw error;
+              },
             ),
           ),
         );

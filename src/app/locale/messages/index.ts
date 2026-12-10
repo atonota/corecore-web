@@ -58,11 +58,12 @@ const pseudo =
       })
     : null;
 
+export const activePseudoLocale = pseudo?.locale ?? null;
 export const hasPseudoLocale = pseudo !== null;
 
 /** Translates and formats a message in a language. Components use `useMessage()` instead. */
 export function translate(language: AppLanguage, key: MessageKey, values?: MessageValues): string {
-  if (pseudo) return pseudo(key, values);
+  if (pseudo) return pseudo.translate(key, values);
   return translator(catalogOf(language), key, values);
 }
 

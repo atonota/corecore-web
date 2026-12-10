@@ -52,7 +52,7 @@ const SCENARIOS: Record<string, () => void> = {
   'yardim-ilk-istek-hatasi': () => {
     mockState.helpFailures = 1;
   },
-  /** The help of the "Örnek başlık" field carries long text and one long word (AJA-6426). */
+  /** The help of the `title` field carries long text and one long word (AJA-6426). */
   'yardim-uzun-metin': () => {
     mockState.longFieldHelp = true;
   },
@@ -77,6 +77,18 @@ const SCENARIOS: Record<string, () => void> = {
   /** The sample user has three unread notifications (G-93). */
   'uc-okunmamis-bildirim': () => {
     mockState.unreadNotifications = 3;
+  },
+  // User language in the boot data (IC-14, AJA-1364).
+  'dil-en': () => {
+    mockState.userLanguage = 'en';
+  },
+  /** The boot data has no language. The screen stays in the fallback language. */
+  'dil-yok': () => {
+    mockState.userLanguage = '';
+  },
+  /** Right-to-left pseudo language. Accepted only in the e2e build. */
+  'dil-sahte-rtl': () => {
+    mockState.userLanguage = 'ar-XB';
   },
   /** Tenant branding with a wide SVG logo and an emerald primary colour (G-67). */
   'kiraci-markasi': () => {

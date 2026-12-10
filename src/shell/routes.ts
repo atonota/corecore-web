@@ -197,6 +197,12 @@ export const lazyRoutes: RouteEntry[] = [
           icon: Flask,
           load: () => import('@/modules/site-plan/demo/PlanDetailDemoPage'),
         },
+        {
+          path: '/_demo/xss',
+          label: 'XSS denemesi',
+          icon: Flask,
+          load: () => import('@/components/safe-html/demo/XssDemoPage'),
+        },
       ]
     : []),
 ];
