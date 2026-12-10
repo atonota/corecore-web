@@ -3,7 +3,7 @@ import { foldCode } from '@/app/locale/code';
 import { ApiError } from './errors';
 
 /**
- * İş anahtarı. Sözleşme: `metafrappe/backend` deposunda `contracts/idempotency.md` (AJA-1749).
+ * İş anahtarı. Sözleşme: `atonota/corecore` deposunda `contracts/idempotency.md` (AJA-1749).
  *
  * İstemci her kullanıcı niyeti için bir anahtar üretir. Anahtar `localStorage` içinde durur.
  * Böylece ikinci sekme aynı anahtarı gönderir. Ağ hatasında ve zaman aşımında aynı anahtar yeniden gider.

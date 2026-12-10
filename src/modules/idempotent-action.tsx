@@ -8,7 +8,7 @@ import { useCopy } from './messages';
 
 /**
  * Kalıcı etkisi olan bir eylemin düğmesi ve sonucu.
- * Sözleşme: `metafrappe/backend` deposunda `contracts/idempotency.md` (AJA-1749, AJA-1754).
+ * Sözleşme: `atonota/corecore` deposunda `contracts/idempotency.md` (AJA-1749, AJA-1754).
  *
  * - İki basış tek istek gönderir. Süren istek varken düğme "Processing" der.
  * - Kayıp yanıtta aynı iş anahtarıyla yeniden denenir.
