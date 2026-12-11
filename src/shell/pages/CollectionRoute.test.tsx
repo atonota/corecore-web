@@ -80,6 +80,34 @@ describe('CollectionRoute', () => {
     expect(screen.getByRole('button', { name: 'Yeniden dene' })).toBeInTheDocument();
   });
 
+  it('kayıtlı görünümleri sunucudan alır ve "Tümü" ile birlikte gösterir (G-70)', async () => {
+    const loadSavedViews = vi.fn(() =>
+      Promise.resolve([{ id: 'v1', label: 'Açıklar', query: { filter: 'status', value: 'Açık' } }]),
+    );
+    mount({
+      collection: {
+        loadDefinition: () => Promise.resolve(sampleDefinition),
+        loadSavedViews,
+        source: sampleSource,
+      },
+    });
+    expect(await screen.findByRole('radio', { name: 'Açıklar' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Tümü' })).toBeChecked();
+    expect(loadSavedViews).toHaveBeenCalledWith(sampleDefinition.doctype, expect.any(AbortSignal));
+  });
+
+  it('kayıtlı görünüm okunamazsa liste yalnız "Tümü" ile açılır', async () => {
+    mount({
+      collection: {
+        loadDefinition: () => Promise.resolve(sampleDefinition),
+        loadSavedViews: () => Promise.reject(new Error('x')),
+        source: sampleSource,
+      },
+    });
+    expect(await screen.findByText('ORNEK-0001')).toBeInTheDocument();
+    expect(screen.getAllByRole('radio').map((r) => r.getAttribute('value'))).toEqual(['tumu']);
+  });
+
   it('sayfa değişince eski tanım isteği iptal edilir (RE-7)', async () => {
     const signals: AbortSignal[] = [];
     const loadDefinition = vi.fn((_: unknown, signal: AbortSignal) => {

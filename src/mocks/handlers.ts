@@ -1314,6 +1314,26 @@ export const handlers = [
     });
   }),
 
+  // Saved list views of the current user (G-70). Only the sample record DocType has a view.
+  // Contract: `atonota/corecore` -> `contracts/platform_core-list-view.openapi.yaml`.
+  http.get('*/api/method/platform_core.api.list_view.get_saved_views', ({ request }) => {
+    if (!mockState.signedIn) {
+      return HttpResponse.json({ exc_type: 'SessionExpired' }, { status: 401 });
+    }
+    const doctype = new URL(request.url).searchParams.get('doctype');
+    const views =
+      doctype === SAMPLE_COLLECTION_DOCTYPE
+        ? [
+            {
+              id: 'baslik-ters',
+              label: 'Başlığa göre tersten',
+              query: { search: '', sort: 'title', direction: 'desc', filter: '', value: '' },
+            },
+          ]
+        : [];
+    return HttpResponse.json({ message: { views } });
+  }),
+
   // Frappe API v2 record delete. Only the sample record DocType is served. The server checks the
   // delete permission per record; names in `deleteDenied` get a permission denial.
   http.delete('*/api/v2/document/:doctype/:name', ({ request, params }) => {

@@ -150,11 +150,15 @@ export function CollectionView({
 }: CollectionViewProps) {
   const text = useCollectionText();
   // If no saved views are given, the list offers only the "All" view.
+  // If the given views have no unfiltered view, "All" is added first. The user can return to the unfiltered list.
   const allLabel = text('collection.savedView.all');
-  const savedViews = useMemo<readonly SavedView[]>(
-    () => givenSavedViews ?? [{ id: 'tumu', label: allLabel, query: {} }],
-    [givenSavedViews, allLabel],
-  );
+  const savedViews = useMemo<readonly SavedView[]>(() => {
+    const all: SavedView = { id: 'tumu', label: allLabel, query: {} };
+    if (!givenSavedViews) return [all];
+    return givenSavedViews.some((view) => Object.keys(view.query).length === 0)
+      ? givenSavedViews
+      : [all, ...givenSavedViews];
+  }, [givenSavedViews, allLabel]);
   const rootRef = useRef<HTMLDivElement>(null);
   const narrow = useNarrow(rootRef);
   // On a phone, "Filter" and "Sort" open their own areas. The list first appears as cards.
