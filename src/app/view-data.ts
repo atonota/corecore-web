@@ -151,9 +151,11 @@ export function createShellViewData(
     | 'getFieldHelp'
     | 'getComponentHelp'
   >,
+  /** Origin of the tenant site. It scopes the shared schema cache (G-63). */
+  tenant?: string,
 ): ShellViewData {
   function Record(address: RecordAddress) {
-    return createElement(RecordRoute, { ...address, api });
+    return createElement(RecordRoute, { ...address, api, tenant });
   }
   // The shared wiring from the `views-collection` work forwards list requests to the server.
   // The wiring is set up once, on the first request.

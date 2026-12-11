@@ -1,8 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createApiClient, createCsrfStore, readApiConfig } from '@/api';
+import { createSchemaCache, type SchemaScope } from '@/api/schema-cache';
 
-import { createDocumentRecordAdapter, type RecordApiError, stripHtmlTagsSafe } from '../adapter';
+import {
+  type CachedSchema,
+  createDocumentRecordAdapter,
+  type RecordApiError,
+  stripHtmlTagsSafe,
+} from '../adapter';
 import { evaluateFieldState } from '../conditions';
 import { buildFormLayout } from '../layout';
 import { formatRecordMessage, RECORD_MESSAGES } from '../messages';
@@ -762,5 +768,105 @@ describe('Frappe HTTP adapter (SZ-5, SZ-7, SZ-8, SZ-11, Review 1 Findings 2, 3 &
       code: 'validation',
       message: 'Başlık zorunlu',
     } satisfies Partial<RecordApiError>);
+  });
+});
+
+describe('schema cache keyed by bootstrap meta_hash (G-63, AJA-6422)', () => {
+  const SITE = 'https://kiraci.example.test';
+
+  function setup(scope: { current: SchemaScope | undefined }) {
+    const fetchMock = vi.fn<(request: Request) => Promise<Response>>();
+    vi.stubGlobal('fetch', fetchMock);
+    const api = createApiClient({
+      config: { ...readApiConfig({ VITE_SITE_URL: SITE }, SITE), timeoutMs: 1_000 },
+      csrf: createCsrfStore('csrf-test-token'),
+      onSessionExpired: vi.fn(),
+    });
+    const schemaCache = createSchemaCache<CachedSchema>();
+    const adapter = createDocumentRecordAdapter({
+      api,
+      schemaCache,
+      schemaScope: () => Promise.resolve(scope.current),
+    });
+    const requestAt = (index: number): Request => {
+      const request = fetchMock.mock.calls[index]?.[0];
+      if (!(request instanceof Request)) throw new Error(`istek yok: ${index}`);
+      return request;
+    };
+    return { fetchMock, adapter, schemaCache, requestAt };
+  }
+
+  function metaResponse(label: string, etag: string): Response {
+    const envelope = structuredClone(SAMPLE_META_ENVELOPE);
+    const field = envelope.message.schema.fields.find((f) => f.fieldname === 'employee');
+    if (field) field.label = label;
+    return new Response(JSON.stringify(envelope), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json', ETag: etag },
+    });
+  }
+
+  const labelOf = (meta: DocTypeMeta) =>
+    meta.schema.fields.find((f) => f.fieldname === 'employee')?.label;
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('meta_hash aynıysa önbellekteki şemayı ETag ile yeniden doğrular', async () => {
+    const scope = {
+      current: { tenant: SITE, user: 'ayse@example.test', metaHash: 'a'.repeat(64) },
+    };
+    const { fetchMock, adapter, requestAt } = setup(scope);
+    fetchMock.mockResolvedValueOnce(metaResponse('Çalışan', '"etag-v1"'));
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 304 }));
+
+    expect(labelOf(await adapter.getDocTypeMeta({ doctype: 'Leave Application' }))).toBe('Çalışan');
+    expect(labelOf(await adapter.getDocTypeMeta({ doctype: 'Leave Application' }))).toBe('Çalışan');
+    expect(requestAt(1).headers.get('If-None-Match')).toBe('"etag-v1"');
+  });
+
+  it('meta_hash değişince eski şemayı ve ETag değerini kullanmaz', async () => {
+    const scope = {
+      current: { tenant: SITE, user: 'ayse@example.test', metaHash: 'a'.repeat(64) },
+    };
+    const { fetchMock, adapter, schemaCache, requestAt } = setup(scope);
+    fetchMock.mockResolvedValueOnce(metaResponse('Çalışan', '"etag-v1"'));
+    await adapter.getDocTypeMeta({ doctype: 'Leave Application' });
+
+    scope.current = { ...scope.current, metaHash: 'b'.repeat(64) };
+    fetchMock.mockResolvedValueOnce(metaResponse('Personel', '"etag-v2"'));
+    const meta = await adapter.getDocTypeMeta({ doctype: 'Leave Application' });
+
+    expect(requestAt(1).headers.get('If-None-Match')).toBeNull();
+    expect(labelOf(meta)).toBe('Personel');
+    expect(schemaCache.size()).toBe(1);
+  });
+
+  it('kiracı değişince önceki kiracının şemasını kullanmaz', async () => {
+    const scope = {
+      current: { tenant: SITE, user: 'ayse@example.test', metaHash: 'a'.repeat(64) },
+    };
+    const { fetchMock, adapter, requestAt } = setup(scope);
+    fetchMock.mockResolvedValueOnce(metaResponse('Çalışan', '"etag-v1"'));
+    await adapter.getDocTypeMeta({ doctype: 'Leave Application' });
+
+    scope.current = { ...scope.current, tenant: 'https://kiraci-b.example.test' };
+    fetchMock.mockResolvedValueOnce(metaResponse('Personel', '"etag-b"'));
+    const meta = await adapter.getDocTypeMeta({ doctype: 'Leave Application' });
+
+    expect(requestAt(1).headers.get('If-None-Match')).toBeNull();
+    expect(labelOf(meta)).toBe('Personel');
+  });
+
+  it('kapsam okunamazsa şemayı önbelleğe yazmaz', async () => {
+    const { fetchMock, adapter, schemaCache, requestAt } = setup({ current: undefined });
+    fetchMock.mockResolvedValueOnce(metaResponse('Çalışan', '"etag-v1"'));
+    fetchMock.mockResolvedValueOnce(metaResponse('Çalışan', '"etag-v1"'));
+    await adapter.getDocTypeMeta({ doctype: 'Leave Application' });
+    await adapter.getDocTypeMeta({ doctype: 'Leave Application' });
+
+    expect(schemaCache.size()).toBe(0);
+    expect(requestAt(1).headers.get('If-None-Match')).toBeNull();
   });
 });

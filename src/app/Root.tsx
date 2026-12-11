@@ -178,7 +178,10 @@ function SignedIn({
   // The workspace is the session's site. If the URL cannot be parsed, no workspace is added; the switcher shows only the logo.
   const base = useMemo(() => {
     const workspaces = workspaceFromSite(session.config.siteUrl);
-    return { ...createShellViewData(session.api), ...(workspaces ? { workspaces } : {}) };
+    return {
+      ...createShellViewData(session.api, session.config.siteUrl),
+      ...(workspaces ? { workspaces } : {}),
+    };
   }, [session]);
   const viewData = useMemo(
     () => ({
