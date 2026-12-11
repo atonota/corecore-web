@@ -24,54 +24,54 @@ export default function DialogDemoPage() {
 
   return (
     <div className="dialog-demo">
-      {/* ui-text-gate: allow sahip=AJA-1745 neden=Yalnız e2e derlemesinde açılan deneme sayfası, örnek metin çevrilmez */}
+      {/* ui-text-gate: allow sahip=AJA-1745 neden=Demo page opened only in the e2e build, sample text is not translated */}
       <h2>Taslaklar</h2>
       <ul className="dialog-demo-list" data-testid="drafts">
         {drafts.map((name) => (
           <li key={name}>
             <span>{name}</span>
             <Button data-testid={`remove-${name}`} onClick={() => setRemoving(name)}>
-              {/* ui-text-gate: allow sahip=AJA-1745 neden=Yalnız e2e derlemesinde açılan deneme sayfası, örnek metin çevrilmez */}
+              {/* ui-text-gate: allow sahip=AJA-1745 neden=Demo page opened only in the e2e build, sample text is not translated */}
               {`${name} sil`}
             </Button>
           </li>
         ))}
       </ul>
       <Button data-testid="open-long" onClick={() => setLongOpen(true)}>
-        {/* ui-text-gate: allow sahip=AJA-1745 neden=Yalnız e2e derlemesinde açılan deneme sayfası, örnek metin çevrilmez */}
+        {/* ui-text-gate: allow sahip=AJA-1745 neden=Demo page opened only in the e2e build, sample text is not translated */}
         Değişiklikleri gözden geçir
       </Button>
       <Button data-testid="open-panel" onClick={() => setPanelOpen(true)}>
-        {/* ui-text-gate: allow sahip=AJA-1745 neden=Yalnız e2e derlemesinde açılan deneme sayfası, örnek metin çevrilmez */}
+        {/* ui-text-gate: allow sahip=AJA-1745 neden=Demo page opened only in the e2e build, sample text is not translated */}
         Yan paneli aç
       </Button>
       <ConfirmPopover
-        // ui-text-gate: allow sahip=AJA-1745 neden=Yalnız e2e derlemesinde açılan deneme sayfası, örnek metin çevrilmez
+        // ui-text-gate: allow sahip=AJA-1745 neden=Demo page opened only in the e2e build, sample text is not translated
         title="Bağlantı kaldırılsın mı?"
-        // ui-text-gate: allow sahip=AJA-1745 neden=Yalnız e2e derlemesinde açılan deneme sayfası, örnek metin çevrilmez
+        // ui-text-gate: allow sahip=AJA-1745 neden=Demo page opened only in the e2e build, sample text is not translated
         confirmLabel="Bağlantıyı kaldır"
-        // ui-text-gate: allow sahip=AJA-1745 neden=Yalnız e2e derlemesinde açılan deneme sayfası, örnek metin çevrilmez
+        // ui-text-gate: allow sahip=AJA-1745 neden=Demo page opened only in the e2e build, sample text is not translated
         cancelLabel="Vazgeç"
         onConfirm={() => setResult('Bağlantı kaldırıldı.')}
       >
-        {/* ui-text-gate: allow sahip=AJA-1745 neden=Yalnız e2e derlemesinde açılan deneme sayfası, örnek metin çevrilmez */}
+        {/* ui-text-gate: allow sahip=AJA-1745 neden=Demo page opened only in the e2e build, sample text is not translated */}
         <Button data-testid="open-popconfirm">Bağlantıyı kaldır</Button>
       </ConfirmPopover>
       <output data-testid="result">{result}</output>
       <input
         ref={note}
         data-testid="note"
-        // ui-text-gate: allow sahip=AJA-1745 neden=Yalnız e2e derlemesinde açılan deneme sayfası, örnek metin çevrilmez
+        // ui-text-gate: allow sahip=AJA-1745 neden=Demo page opened only in the e2e build, sample text is not translated
         aria-label="Not"
       />
 
       <ActionDialog
         open={removing !== undefined}
-        // ui-text-gate: allow sahip=AJA-1745 neden=Yalnız e2e derlemesinde açılan deneme sayfası, örnek metin çevrilmez
+        // ui-text-gate: allow sahip=AJA-1745 neden=Demo page opened only in the e2e build, sample text is not translated
         title="Taslak silinsin mi?"
-        // ui-text-gate: allow sahip=AJA-1745 neden=Yalnız e2e derlemesinde açılan deneme sayfası, örnek metin çevrilmez
+        // ui-text-gate: allow sahip=AJA-1745 neden=Demo page opened only in the e2e build, sample text is not translated
         confirmLabel="Taslağı sil"
-        // ui-text-gate: allow sahip=AJA-1745 neden=Yalnız e2e derlemesinde açılan deneme sayfası, örnek metin çevrilmez
+        // ui-text-gate: allow sahip=AJA-1745 neden=Demo page opened only in the e2e build, sample text is not translated
         cancelLabel="Vazgeç"
         danger
         onConfirm={() => {
@@ -80,16 +80,16 @@ export default function DialogDemoPage() {
         }}
         onCancel={() => setRemoving(undefined)}
       >
-        {/* ui-text-gate: allow sahip=AJA-1745 neden=Yalnız e2e derlemesinde açılan deneme sayfası, örnek metin çevrilmez */}
+        {/* ui-text-gate: allow sahip=AJA-1745 neden=Demo page opened only in the e2e build, sample text is not translated */}
         <p>{removing} kalıcı olarak silinir.</p>
       </ActionDialog>
       <ActionDialog
         open={longOpen}
-        // ui-text-gate: allow sahip=AJA-1745 neden=Yalnız e2e derlemesinde açılan deneme sayfası, örnek metin çevrilmez
+        // ui-text-gate: allow sahip=AJA-1745 neden=Demo page opened only in the e2e build, sample text is not translated
         title="Değişiklikleri gözden geçirin"
-        // ui-text-gate: allow sahip=AJA-1745 neden=Yalnız e2e derlemesinde açılan deneme sayfası, örnek metin çevrilmez
+        // ui-text-gate: allow sahip=AJA-1745 neden=Demo page opened only in the e2e build, sample text is not translated
         confirmLabel="Değişiklikleri kaydet"
-        // ui-text-gate: allow sahip=AJA-1745 neden=Yalnız e2e derlemesinde açılan deneme sayfası, örnek metin çevrilmez
+        // ui-text-gate: allow sahip=AJA-1745 neden=Demo page opened only in the e2e build, sample text is not translated
         cancelLabel="Düzenlemeye devam et"
         onConfirm={() => setLongOpen(false)}
         onCancel={() => setLongOpen(false)}
@@ -100,9 +100,9 @@ export default function DialogDemoPage() {
           ))}
         </ul>
       </ActionDialog>
-      {/* ui-text-gate: allow sahip=AJA-1745 neden=Yalnız e2e derlemesinde açılan deneme sayfası, örnek metin çevrilmez */}
+      {/* ui-text-gate: allow sahip=AJA-1745 neden=Demo page opened only in the e2e build, sample text is not translated */}
       <SidePanel title="Çalışma alanı" open={panelOpen} onClose={() => setPanelOpen(false)}>
-        {/* ui-text-gate: allow sahip=AJA-1745 neden=Yalnız e2e derlemesinde açılan deneme sayfası, örnek metin çevrilmez */}
+        {/* ui-text-gate: allow sahip=AJA-1745 neden=Demo page opened only in the e2e build, sample text is not translated */}
         <p>Panelin içeriği.</p>
         <Button
           data-testid="panel-to-note"
@@ -112,7 +112,7 @@ export default function DialogDemoPage() {
             requestAnimationFrame(() => note.current?.focus());
           }}
         >
-          {/* ui-text-gate: allow sahip=AJA-1745 neden=Yalnız e2e derlemesinde açılan deneme sayfası, örnek metin çevrilmez */}
+          {/* ui-text-gate: allow sahip=AJA-1745 neden=Demo page opened only in the e2e build, sample text is not translated */}
           Nota geç
         </Button>
       </SidePanel>

@@ -15,8 +15,8 @@ const VAGUE = new Set([
 ]);
 
 /**
- * Lower case without a fixed language. The dot of "İ" is dropped, so "İptal" and "IPTAL"
- * both become "iptal".
+ * Lower case without a fixed language. The combining dot of U+0130 (capital dotted I) is
+ * dropped after NFD decomposition, so dotted and dotless uppercase forms fold to the same key.
  */
 export function foldLabel(label: string): string {
   return label
