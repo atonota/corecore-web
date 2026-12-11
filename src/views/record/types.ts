@@ -89,6 +89,8 @@ export interface DocTypeSchema {
   search_fields: string;
   sort_field: string | null;
   sensitivity: Sensitivity;
+  /** True when records of this type are submitted, cancelled and amended (docstatus). */
+  is_submittable?: boolean | undefined;
 }
 
 export interface DocTypeMeta {
@@ -194,6 +196,19 @@ export interface SaveRecordParams {
   signal?: AbortSignal | undefined;
 }
 
+export interface SubmitRecordParams {
+  doctype: string;
+  /** The saved record as last read. Frappe checks `modified` before it submits. */
+  record: RecordDocument;
+  signal?: AbortSignal | undefined;
+}
+
+export interface CancelRecordParams {
+  doctype: string;
+  name: string;
+  signal?: AbortSignal | undefined;
+}
+
 export interface RunDocActionParams {
   doctype: string;
   name: string;
@@ -215,4 +230,8 @@ export interface RecordDataAdapter {
   saveRecord: (params: SaveRecordParams) => Promise<RecordDocument>;
   searchLink: (params: LinkSearchParams) => Promise<readonly LinkOption[]>;
   runDocAction?: ((params: RunDocActionParams) => Promise<RecordDocument | undefined>) | undefined;
+  /** Submits a saved draft (docstatus 0 to 1). */
+  submitRecord?: ((params: SubmitRecordParams) => Promise<RecordDocument>) | undefined;
+  /** Cancels a submitted record (docstatus 1 to 2). */
+  cancelRecord?: ((params: CancelRecordParams) => Promise<RecordDocument>) | undefined;
 }
