@@ -179,6 +179,9 @@ const CASE_ALLOWED = new Set([
   'testing/gilt/playwright.ts',
   // Test tooling: the pseudo-locale alphabet is ASCII a-z. It is not user text.
   'testing/gilt/pseudo.ts',
+  // Confirm label check: the label is compared with a fixed word list. The fold must not depend on
+  // the user's language. It is not search or sort.
+  'components/dialog/labels.ts',
 ]);
 
 function countMatches(source: string, pattern: RegExp): number {
