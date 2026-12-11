@@ -8,6 +8,11 @@ import { resetSettingsState, settingsHandlers } from './settings';
 import { resetUserAdminState, userAdminHandlers } from './user-admin';
 import { GROUP_SUMMARY_PATH } from '@/api/group-summary';
 import { adminHandlers, resetAdminMockState } from './admin';
+import {
+  customizationHandlers,
+  customizationScenarioHandlers,
+  resetCustomizationState,
+} from './customization';
 import { dataTransferHandlers, resetDataTransferState } from './data-transfer';
 import type { components as CollectionComponents } from '@/api/generated/platform_core-collection';
 
@@ -307,6 +312,7 @@ export function resetMockState(): void {
   mockState.unreadNotifications = 0;
   resetAdminMockState();
   resetUserAdminState();
+  resetCustomizationState();
   resetSettingsState();
   resetDataTransferState();
   connectionSecrets.clear();
@@ -792,6 +798,8 @@ function sampleModel(body: CompletionBody) {
 }
 
 export const handlers = [
+  // G-97 part 2 slow-save scenario; overrides the DocType list only when that scenario is active.
+  ...customizationScenarioHandlers({ guard, listRows, apiError }),
   // G-97 part 3 data transfer (`./data-transfer.ts`). Comes before the generic record endpoints.
   ...dataTransferHandlers(guard, message, apiError),
   // G-98 user management. Comes before the generic record endpoints.
@@ -823,6 +831,14 @@ export const handlers = [
   }),
   // G-62 and G-98 admin endpoints (`./admin.ts`). They come before the generic record handlers.
   ...adminHandlers({ guard, message, apiError }),
+  // G-97 part 2 customisation endpoints (`./customization.ts`). Comes before generic metadata and record endpoints.
+  ...customizationHandlers({
+    guard,
+    message,
+    apiError,
+    listRows,
+    readable: () => mockState.readableDocTypes,
+  }),
   http.get('*/api/method/frappe.auth.get_logged_user', () =>
     mockState.signedIn
       ? message(SAMPLE_USER)
