@@ -1,0 +1,59 @@
+/* Plan price card (AJA-1761). Values come only from the central tokens (src/design/README.md). */
+.plan-price {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-inline-size: 0;
+  padding: var(--space-md);
+  /* Panel step token (21 px). `--card-radius` is reserved for the shared card components. */
+  border-radius: var(--r-panel);
+  background: var(--color-bg-panel-alt);
+  color: var(--color-text);
+  font-size: var(--font-body);
+}
+
+.plan-price > * {
+  margin: 0;
+}
+
+/* Text wraps only between words. Only strings longer than a line break inside (no `anywhere`). */
+.plan-price-name,
+.plan-price-line,
+.plan-price-amount,
+.plan-price-unit,
+.plan-price-tax,
+.plan-price-step {
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+.plan-price-name {
+  font-size: var(--font-h3);
+  font-weight: var(--font-weight-lg);
+}
+
+.plan-price-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-xs);
+}
+
+.plan-price-amount {
+  /* A flex item. Without this it cannot be narrower than its longest string, so a long amount
+     would leave the card. A short amount still stays on one line (ProPR P2). */
+  min-inline-size: 0;
+  font-size: var(--font-h2);
+  font-weight: var(--font-weight-lg);
+}
+
+.plan-price-unit {
+  /* Also a flex item. The unit comes from plan data, so a long unit with no break point
+     must not leave the card either (ProPR P2). */
+  min-inline-size: 0;
+}
+
+.plan-price-unit,
+.plan-price-step {
+  color: var(--color-text-quiet);
+}
