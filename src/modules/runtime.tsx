@@ -31,6 +31,11 @@ export interface NewLeaveApplication {
 /** Normalized, schema-checked results from the shared API client. No fetch or session logic lives here. */
 export interface ModuleClient {
   getProfile?: (options: RequestOptions) => Promise<unknown>;
+  /** The server's subscription decision for an app feature (G-106). Server gates use the same one. */
+  getFeatureDecision?: (
+    query: { app: string; feature: string },
+    options: RequestOptions,
+  ) => Promise<unknown>;
   listLeaveApplications?: (
     query: {
       limit_start: number;

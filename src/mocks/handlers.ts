@@ -823,6 +823,24 @@ export const handlers = [
   }),
   // G-62 and G-98 admin endpoints (`./admin.ts`). They come before the generic record handlers.
   ...adminHandlers({ guard, message, apiError }),
+  // G-106: the sample site has an active plan. Every feature is open for reading and writing.
+  http.get('*/api/method/platform_core.subscription.feature_decision', () =>
+    mockState.signedIn
+      ? message({
+          allowed: true,
+          operations: { read: true, write: true, export: true },
+          read_only_reason: null,
+          plan: 'sample-plan',
+          state: {
+            installed: true,
+            subscribed: true,
+            enabled: true,
+            suspended: false,
+            read_only: false,
+          },
+        })
+      : apiError(403, 'PermissionError'),
+  ),
   http.get('*/api/method/frappe.auth.get_logged_user', () =>
     mockState.signedIn
       ? message(SAMPLE_USER)
