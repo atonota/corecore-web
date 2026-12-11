@@ -47,11 +47,16 @@ export interface ShellSidebar {
 }
 
 export interface ShellNavigationData {
-  /** Fetches the menu groups. Returns an empty list if there is no data or the request fails. */
+  /**
+   * Fetches the menu groups. Returns an empty list if there is no data or the server refuses the request.
+   * On any other failure the promise is rejected. The shell then keeps the menu it has.
+   * Examples: no network, a 500 reply, a 429 reply.
+   */
   loadSidebars: (signal: AbortSignal) => Promise<ShellSidebar[]>;
   /**
    * Returns which of the given DocType names the user can read (G-94).
-   * The server makes the decision. If the request fails, the type counts as unreadable.
+   * The server makes the decision. If the server refuses the request, the type counts as unreadable.
+   * On any other failure the promise is rejected. The shell then keeps the set it has.
    * Without a connection, the menu does not show pages that require permission.
    */
   loadReadable?: (doctypes: readonly string[], signal: AbortSignal) => Promise<ReadonlySet<string>>;
@@ -134,7 +139,7 @@ export interface ShellHelpAnswer {
   support_url: string | null;
   /**
    * The server found no help for this field and offered the "request help" action (`request_help`).
-   * The panel then shows the "Yardım iste" button. The button opens the assistant panel.
+   * The panel then shows the `requestHelp` button. The button opens the assistant panel.
    */
   requestHelp?: boolean;
 }

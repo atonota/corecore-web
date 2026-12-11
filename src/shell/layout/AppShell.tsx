@@ -178,16 +178,22 @@ function useShellNav(): {
   useEffect(() => {
     if (!navigation) return undefined;
     const ctrl = new AbortController();
-    void navigation.loadSidebars(ctrl.signal).then((sidebars) => {
-      if (!ctrl.signal.aborted) setGroups(navFromSidebars(sidebars));
-    });
+    // A failed refetch keeps the old menu. Example: the user comes back to the tab while the network is down.
+    // The next return to the tab fetches again.
+    navigation.loadSidebars(ctrl.signal).then(
+      (sidebars) => {
+        if (!ctrl.signal.aborted) setGroups(navFromSidebars(sidebars));
+      },
+      () => undefined,
+    );
     navigation.loadReadable?.(requiredDocTypes, ctrl.signal).then(
       (readable) => {
         if (ctrl.signal.aborted) return;
         setProbed(readable);
         setProbedFrom(navigation);
       },
-      // If permission data does not arrive, the set stays empty. The menu hides pages that need permission.
+      // If permission data does not arrive, the set stays as it is: empty on first load, the old set on a refetch.
+      // With an empty set the menu hides pages that need permission.
       () => {
         if (!ctrl.signal.aborted) setProbedFrom(navigation);
       },
@@ -196,8 +202,14 @@ function useShellNav(): {
       (kind) => {
         if (!ctrl.signal.aborted) setAccountKind({ from: navigation, kind });
       },
+      // A failed refetch keeps the account type this connection already gave.
       () => {
-        if (!ctrl.signal.aborted) setAccountKind({ from: navigation, kind: 'failed' });
+        if (ctrl.signal.aborted) return;
+        setAccountKind((known) =>
+          known?.from === navigation && known.kind !== 'failed'
+            ? known
+            : { from: navigation, kind: 'failed' },
+        );
       },
     );
     return () => ctrl.abort();
@@ -544,8 +556,8 @@ export function AppShell({ children, assistant }: AppShellProps) {
     });
   }, []);
 
-  // "Yardım iste" (G-138). Yardım paneli kapanır ve asistan paneli açılır.
-  // Asistan kapanınca odak yardımı açan öğeye döner. Bu öğe çoğunlukla alan işaretidir.
+  // The "request help" action (G-138). The help panel closes and the assistant panel opens.
+  // When the assistant closes, focus returns to the element that opened help. This is mostly the field marker.
   const requestHelp = useCallback(() => {
     helpReturn.current = false;
     helpFocus.current = false;

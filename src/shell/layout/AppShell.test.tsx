@@ -265,6 +265,60 @@ describe('AppShell', () => {
     expect(loadReadable).toHaveBeenCalledTimes(2);
   });
 
+  // G-94: The user comes back to the tab while the network is down (for example after the laptop wakes up).
+  // The failed refetch must not empty the menu or the permission set. The next return fetches again.
+  it('sekmeye dönüşte istek düşerse eski menü ve eski izinler kalır; ağ gelince menü yenilenir (G-94)', async () => {
+    mockCompact(false);
+    const sales = {
+      id: 'Satış',
+      label: 'Satış',
+      module: 'selling',
+      links: [{ label: 'Teklifler', doctype: 'Quotation' }],
+    };
+    const hr = {
+      id: 'İK',
+      label: 'İnsan kaynakları',
+      module: 'hr',
+      links: [{ label: 'Çalışanlar', doctype: 'Employee' }],
+    };
+    const offline = new Error('ağ');
+    const loadSidebars = vi
+      .fn()
+      .mockResolvedValueOnce([sales])
+      .mockRejectedValueOnce(offline)
+      .mockResolvedValue([hr]);
+    const loadReadable = vi
+      .fn()
+      .mockResolvedValueOnce(new Set(['Leave Application']))
+      .mockRejectedValueOnce(offline)
+      .mockResolvedValue(new Set<string>());
+    const loadAccountKind = vi
+      .fn()
+      .mockResolvedValueOnce('tenant')
+      .mockRejectedValueOnce(offline)
+      .mockResolvedValue('tenant');
+    renderShell({ navigation: { loadSidebars, loadReadable, loadAccountKind } });
+    expect(await screen.findByRole('link', { name: 'Teklifler' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'İzin talepleri' })).toBeInTheDocument();
+
+    const visibility = vi.spyOn(document, 'visibilityState', 'get');
+    visibility.mockReturnValue('visible');
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    await waitFor(() => expect(loadAccountKind).toHaveBeenCalledTimes(2));
+    await act(async () => Promise.resolve());
+    expect(screen.getByRole('link', { name: 'Teklifler' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'İzin talepleri' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(await screen.findByRole('link', { name: 'Çalışanlar' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Teklifler' })).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole('link', { name: 'İzin talepleri' })).not.toBeInTheDocument(),
+    );
+    expect(loadSidebars).toHaveBeenCalledTimes(3);
+  });
+
   it('menü yalnız sunucunun okumaya izin verdiği sayfaları gösterir (G-94)', async () => {
     mockCompact(false);
     const loadReadable = vi.fn().mockResolvedValue(new Set(['Leave Application']));
