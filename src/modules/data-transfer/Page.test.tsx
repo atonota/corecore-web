@@ -161,10 +161,9 @@ describe('Veri aktarımı sayfası', () => {
       ),
     ).toBeTruthy();
     expect(client.requestPersonalData).toHaveBeenCalledTimes(1);
-    expect(client.requestPersonalData).toHaveBeenCalledWith(
-      'user@example.invalid',
-      expect.anything(),
-    );
+    // Kişiyi sunucu oturumdan alır. Arayüz kullanıcı adını göndermez.
+    expect(client.requestPersonalData).toHaveBeenCalledWith(expect.anything());
+    expect(vi.mocked(client.requestPersonalData).mock.calls[0]).toHaveLength(1);
   });
 
   it('kayıt türü listesine yetki yoksa içe ve dışa aktarımı açmaz, kişisel veri talebi kalır', async () => {

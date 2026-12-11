@@ -143,8 +143,11 @@ export interface DataTransferClient {
     name: string,
     options: RequestOptions,
   ) => Promise<{ status: ImportStatus; failures: ImportFailure[] }>;
-  /** Opens a KVKK personal data download request for the signed-in user. */
-  requestPersonalData: (user: string, options: RequestOptions) => Promise<{ name: string }>;
+  /**
+   * Opens a KVKK personal data download request for the signed-in user.
+   * The server reads the user from the session.
+   */
+  requestPersonalData: (options: RequestOptions) => Promise<{ name: string }>;
 }
 /**
  * Reseller endpoints. The shared client checks responses against the contract.
