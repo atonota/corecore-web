@@ -63,9 +63,12 @@ export function contrastRatio(a: string, b: string): number {
 export function darkenToContrast(hex: string, background: string, minRatio = 4.5): string {
   let rgb = parseHex(hex);
   let current = toHex(rgb);
-  for (let step = 0; step < 100 && contrastRatio(current, background) < minRatio; step += 1) {
+  for (let step = 0; step < 250 && contrastRatio(current, background) < minRatio; step += 1) {
     rgb = [rgb[0] * 0.97, rgb[1] * 0.97, rgb[2] * 0.97];
     current = toHex(rgb);
+  }
+  if (contrastRatio(current, background) < minRatio && contrastRatio('#000000', background) >= minRatio) {
+    return '#000000';
   }
   return current;
 }
@@ -82,7 +85,20 @@ export function lightenToContrast(hex: string, background: string, minRatio = 4.
     rgb = [rgb[0] + (255 - rgb[0]) * 0.03, rgb[1] + (255 - rgb[1]) * 0.03, rgb[2] + (255 - rgb[2]) * 0.03];
     current = toHex(rgb);
   }
+  if (contrastRatio(current, background) < minRatio && contrastRatio('#ffffff', background) >= minRatio) {
+    return '#ffffff';
+  }
   return current;
+}
+
+/**
+ * Picks `#ffffff` or `#000000`, whichever gives higher contrast on the given solid background.
+ * For any sRGB colour the higher of the two is at least sqrt(21) ≈ 4.58:1 (WCAG 2.2 AA).
+ */
+export function readableTextOn(background: string): '#000000' | '#ffffff' {
+  return contrastRatio('#ffffff', background) >= contrastRatio('#000000', background)
+    ? '#ffffff'
+    : '#000000';
 }
 
 /** Lays `fg` over `background` at `alpha` opacity; returns a solid colour. */

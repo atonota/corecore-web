@@ -90,6 +90,20 @@ const SCENARIOS: Record<string, () => void> = {
   'dil-sahte-rtl': () => {
     mockState.userLanguage = 'ar-XB';
   },
+  /** Tenant branding with a wide SVG logo and an emerald primary colour (G-67). */
+  'kiraci-markasi': () => {
+    mockState.branding = {
+      logo_url: '/files/kiraci-logo.svg',
+      primary_color: '#0a7d5a',
+    };
+  },
+  /** Tenant branding with a low-contrast bright yellow primary colour (G-67 contrast fallback). */
+  'kiraci-acik-renk': () => {
+    mockState.branding = {
+      logo_url: '/files/kiraci-logo.svg',
+      primary_color: '#ffeb3b',
+    };
+  },
 };
 
 function setRole(role: string): void {
