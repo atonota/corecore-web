@@ -40,7 +40,7 @@ function resolveLinkFilters(
   const resolve = (value: unknown): unknown => {
     if (Array.isArray(value)) return value.map(resolve);
     if (typeof value !== 'string') return value;
-    const reference = /^(?:eval:\s*)?(doc|parent)\.(\w+)$/.exec(value);
+    const reference = /^(?:eval:\s*)?(doc|parent)\.([\p{L}\p{N}_]+)$/u.exec(value);
     if (reference?.[2]) {
       const document = reference[1] === 'parent' ? parentDoc : doc;
       const fieldname = reference[2];

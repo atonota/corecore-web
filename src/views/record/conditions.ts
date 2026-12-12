@@ -76,13 +76,6 @@ export interface EvaluateFieldStateOptions extends ConditionContext {
   parentReadOnly?: boolean | undefined;
 }
 
-function hasValue(value: unknown, fieldtype?: DocField['fieldtype']) {
-  if ((fieldtype === 'Table' || fieldtype === 'Table MultiSelect') && Array.isArray(value)) {
-    return value.length > 0;
-  }
-  return value != null && value !== '';
-}
-
 export function evaluateFieldState(
   field: DocField,
   options: EvaluateFieldStateOptions,
@@ -102,15 +95,21 @@ export function evaluateFieldState(
     required = false;
   }
 
-  const readOnly =
+  let readOnly =
     field.read_only ||
     field.fieldtype === 'Read Only' ||
     options.parentReadOnly === true ||
-    unsupported.has('read_only_depends_on') ||
-    (options.isExistingRecord === true &&
-      field.set_only_once === true &&
-      hasValue(options.baseValue, field.fieldtype)) ||
-    Boolean(field.read_only_depends_on && evaluateCondition(field.read_only_depends_on, options));
+    unsupported.has('read_only_depends_on');
+
+  if (!readOnly && field.set_only_once === true && options.isExistingRecord === true) {
+    if (isDocumentTruthy(options.baseValue)) {
+      readOnly = true;
+    }
+  }
+
+  if (!readOnly && field.read_only_depends_on) {
+    readOnly = evaluateCondition(field.read_only_depends_on, options);
+  }
 
   let collapsible = field.collapsible === true;
   if (collapsible && field.collapsible_depends_on && !unsupported.has('collapsible_depends_on')) {

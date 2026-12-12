@@ -304,3 +304,33 @@ describe.each([
     },
   );
 });
+
+it('resolves Turkish-letter field names in Link filters', async () => {
+  const adapter = stubAdapter();
+  render(
+    <CatalogField
+      field={{
+        fieldname: 'employee',
+        fieldtype: 'Link',
+        component: 'link-select',
+        options: 'Employee',
+        read_only: false,
+        sensitivity: 'standard',
+        link_filters: { company: 'doc.şirket' },
+      }}
+      value={null}
+      doc={{ şirket: 'C1' }}
+      doctype={META.schema.name}
+      meta={META}
+      adapter={adapter}
+      locale="tr"
+      onChange={vi.fn()}
+    />,
+  );
+  fireEvent.mouseDown(screen.getByRole('combobox'));
+  await waitFor(() =>
+    expect(adapter.searchLink).toHaveBeenCalledWith(
+      expect.objectContaining({ filters: { company: 'C1' } }),
+    ),
+  );
+});

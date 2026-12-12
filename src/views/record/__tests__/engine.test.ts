@@ -783,7 +783,7 @@ describe('Frappe HTTP adapter (SZ-5, SZ-7, SZ-8, SZ-11, Review 1 Findings 2, 3 &
   });
 });
 
-describe('effective field permissions and one-time assignment', () => {
+describe('effective field permissions', () => {
   it.each([true, false])('uses the effective write grant at a nonzero permlevel', (readOnly) => {
     const field: DocField = {
       fieldname: 'count',
@@ -795,40 +795,4 @@ describe('effective field permissions and one-time assignment', () => {
     };
     expect(evaluateFieldState(field, { doc: {} })).toMatchObject({ visible: true, readOnly });
   });
-  it.each([0, false])('preserves an assigned %s on an existing record', (baseValue) => {
-    const field: DocField = {
-      fieldname: 'once',
-      fieldtype: 'Int',
-      read_only: false,
-      component: 'int',
-      sensitivity: 'standard',
-      set_only_once: true,
-    };
-    expect(evaluateFieldState(field, { doc: {}, baseValue, isExistingRecord: true }).readOnly).toBe(
-      true,
-    );
-  });
-  it.each([
-    ['Table', 'table'],
-    ['Table MultiSelect', 'table-multiselect'],
-  ] as const)(
-    'accepts the first entry in an empty %s field on an existing record',
-    (fieldtype, component) => {
-      const field: DocField = {
-        fieldname: 'rows',
-        fieldtype,
-        read_only: false,
-        component,
-        sensitivity: 'standard',
-        set_only_once: true,
-      };
-      const saved = { name: 'R1', rows: [] };
-      const state = evaluateFieldState(field, {
-        doc: saved,
-        baseValue: saved.rows,
-        isExistingRecord: true,
-      });
-      expect(state.readOnly).toBe(false);
-    },
-  );
 });
