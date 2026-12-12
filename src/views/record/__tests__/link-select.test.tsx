@@ -58,9 +58,9 @@ describe('bağlantı alanı: arka ucun link-select bileşen adı', () => {
     expect(entry.canonicalType).toBe('Link');
   });
 
-  it('Dynamic Link bu işte desteklenmez; link-select adıyla da desteklenmeyen alan kalır', () => {
+  it('Dynamic Link alanı link-select adıyla desteklenir', () => {
     const entry = resolveCatalogEntry({ fieldtype: 'Dynamic Link', component: 'link-select' });
-    expect(entry.supported).toBe(false);
+    expect(entry.supported).toBe(true);
   });
 
   it('düzenlemede "Desteklenmeyen alan" yerine arayan seçim alanı çizilir', async () => {

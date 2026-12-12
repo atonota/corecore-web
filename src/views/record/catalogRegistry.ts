@@ -84,8 +84,7 @@ const CATALOG_DEFINITIONS: Readonly<Record<string, Omit<CatalogEntry, 'supported
     kind: 'field',
     canonicalType: 'Dynamic Link',
     minCatalogVersion: 1,
-    // No `link-select` on purpose: the backend Dynamic Link field stays unsupported in this work.
-    allowedComponents: ['dynamic-link', 'link', 'select'],
+    allowedComponents: ['dynamic-link', 'link-select', 'link', 'select'],
   },
   Date: {
     kind: 'field',

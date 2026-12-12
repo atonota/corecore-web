@@ -1,3 +1,4 @@
+import { clearChangedDynamicLinks, lockedLinkFields } from './conditions';
 import './RecordView.css';
 
 import {
@@ -25,6 +26,7 @@ import { RecordApiError } from './adapter';
 import { CatalogField } from './catalog';
 import { CATALOG_VERSION } from './catalogRegistry';
 import { buildFormLayout, isLayoutBreakFieldType, type LayoutSection } from './layout';
+import { useRecordOverrides } from './overrides';
 import { formatRecordMessage } from './messages';
 import { applyNewRecordContext, formatLeaveBalance, prefillSourceNote } from './prefill';
 import { RecordErrorBoundary } from './RecordErrorBoundary';
@@ -221,7 +223,7 @@ function RecordSectionCard(props: {
   collapsed: boolean;
   onToggleCollapse: () => void;
   effectiveDoc: Readonly<Record<string, unknown>>;
-  baseRecord: Readonly<Record<string, unknown>>;
+  savedRecord: Readonly<Record<string, unknown>> | undefined;
   prefillSources: Readonly<Record<string, PrefillSource>> | undefined;
   draftEdits: Readonly<Record<string, unknown>>;
   doctype: string;
@@ -229,7 +231,6 @@ function RecordSectionCard(props: {
   adapter: RecordDataAdapter;
   locale: RecordLocale;
   formatting?: SiteFormatting | undefined;
-  isExistingRecord: boolean;
   isRecordReadOnly: boolean;
   dirtySet: ReadonlySet<string>;
   fieldErrors: Readonly<Record<string, string>>;
@@ -243,7 +244,7 @@ function RecordSectionCard(props: {
     collapsed,
     onToggleCollapse,
     effectiveDoc,
-    baseRecord,
+    savedRecord,
     prefillSources,
     draftEdits,
     doctype,
@@ -251,7 +252,6 @@ function RecordSectionCard(props: {
     adapter,
     locale,
     formatting,
-    isExistingRecord,
     isRecordReadOnly,
     dirtySet,
     fieldErrors,
@@ -261,13 +261,15 @@ function RecordSectionCard(props: {
     onAssistField,
   } = props;
 
+  const locked = lockedLinkFields(meta.schema.fields, savedRecord, { doc: effectiveDoc });
+  const renderSection = useRecordOverrides().renderer(doctype, 'sections', section.key);
   const headingId = useId();
   const sectionLabel = section.label?.trim();
   const gridStyle = {
     '--rv-section-cols': String(section.effectiveColumnCount),
   } as CSSProperties;
 
-  return (
+  const children = (
     <section className="rv-section-card" aria-labelledby={sectionLabel ? headingId : undefined}>
       {sectionLabel ? (
         <div className="rv-section-header">
@@ -304,7 +306,7 @@ function RecordSectionCard(props: {
                   field={field}
                   value={effectiveDoc[field.fieldname]}
                   readOnlyDisplayValue={
-                    !isExistingRecord &&
+                    !savedRecord &&
                     doctype === 'Leave Application' &&
                     field.fieldname === 'leave_balance'
                       ? formatLeaveBalance(effectiveDoc[field.fieldname], locale)
@@ -317,9 +319,8 @@ function RecordSectionCard(props: {
                   locale={locale}
                   formatting={formatting}
                   catalogVersion={meta.catalog_version}
-                  isExistingRecord={isExistingRecord}
-                  baseValue={baseRecord[field.fieldname]}
-                  parentReadOnly={isRecordReadOnly}
+                  baseValue={savedRecord?.[field.fieldname]}
+                  parentReadOnly={isRecordReadOnly || locked.has(field.fieldname)}
                   isDirty={dirtySet.has(field.fieldname)}
                   isSubmitting={isSaving}
                   error={fieldErrors[field.fieldname]}
@@ -339,6 +340,7 @@ function RecordSectionCard(props: {
       ) : null}
     </section>
   );
+  return renderSection ? renderSection({ section, children }) : children;
 }
 
 interface RecordViewBodyProps extends RecordViewProps {
@@ -556,20 +558,6 @@ function RecordViewBody(props: RecordViewBodyProps) {
     setReloadNonce((n) => n + 1);
   }, [createMode, name]);
 
-  const handleFieldChange = useCallback((fieldname: string, nextValue: unknown) => {
-    setDraftEdits((prev) => ({
-      ...prev,
-      [fieldname]: nextValue,
-    }));
-    setFieldErrors((prev) => {
-      if (!(fieldname in prev)) {
-        return prev;
-      }
-      const { [fieldname]: _removed, ...rest } = prev;
-      return rest;
-    });
-  }, []);
-
   const handleDiscard = useCallback(() => {
     setDraftEdits({});
     setFieldErrors({});
@@ -579,6 +567,31 @@ function RecordViewBody(props: RecordViewBodyProps) {
 
   const readyMeta = screenState.status === 'ready' ? screenState.meta : undefined;
   const baseRecord = screenState.status === 'ready' ? screenState.record : undefined;
+
+  const savedRecord = baseRecord?.name ? baseRecord : undefined;
+  const handleFieldChange = useCallback(
+    (fieldname: string, nextValue: unknown) => {
+      if (!readyMeta || savingLockRef.current) return;
+      setDraftEdits((previous) => {
+        const changes = { [fieldname]: nextValue };
+        clearChangedDynamicLinks(
+          readyMeta.schema.fields,
+          { ...baseRecord, ...previous },
+          changes,
+          savedRecord,
+        );
+        return { ...previous, ...changes };
+      });
+      setFieldErrors((prev) => {
+        if (!(fieldname in prev)) {
+          return prev;
+        }
+        const { [fieldname]: _removed, ...rest } = prev;
+        return rest;
+      });
+    },
+    [baseRecord, readyMeta, savedRecord],
+  );
 
   const effectiveDoc = useMemo<Readonly<Record<string, unknown>>>(() => {
     if (!baseRecord) {
@@ -909,7 +922,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
           }))
         }
         effectiveDoc={effectiveDoc}
-        baseRecord={record}
+        savedRecord={savedRecord}
         prefillSources={screenState.prefillSources}
         draftEdits={draftEdits}
         doctype={doctype}
@@ -917,7 +930,6 @@ function RecordViewBody(props: RecordViewBodyProps) {
         adapter={adapter}
         locale={locale}
         formatting={formatting}
-        isExistingRecord={!isNewRecord}
         isRecordReadOnly={isRecordReadOnly}
         dirtySet={dirtySet}
         fieldErrors={fieldErrors}

@@ -78,6 +78,7 @@
   border-end-end-radius: 0;
 }
 
+.rv-root[data-rv-kbd='true'] .ant-picker.ant-picker-outlined:focus-within,
 .rv-root[data-rv-kbd='true'] .ant-input.ant-input-outlined:focus,
 .rv-root[data-rv-kbd='true'] .ant-input-affix-wrapper.ant-input-outlined:focus-within,
 .rv-root[data-rv-kbd='true'] .ant-input-textarea-affix-wrapper.ant-input-outlined:focus-within,
@@ -97,6 +98,7 @@
 }
 
 .rv-root[data-rv-kbd='true'] .ant-input-affix-wrapper .ant-input.ant-input-outlined:focus,
+.rv-root[data-rv-kbd='true'] .ant-picker input:focus-visible,
 .rv-root[data-rv-kbd='true'] .ant-input-affix-wrapper :focus-visible,
 .rv-root[data-rv-kbd='true'] .ant-input-number-affix-wrapper :focus-visible,
 .rv-root[data-rv-kbd='true'] .ant-input-number :focus-visible,
@@ -104,48 +106,6 @@
 .rv-root[data-rv-kbd='true'] .ant-checkbox-wrapper :focus-visible,
 .rv-root[data-rv-kbd='true'] .ant-segmented-item :focus-visible {
   box-shadow: none;
-}
-
-/*
- * WebKit draws its own rounded focus ring around the active date segment (month, day, year).
- * Chromium fills the active segment with the system highlight blue. Both are removed.
- * The wrapper underline above stays the single focus indicator.
- * The active segment keeps a flat brand tint so the user sees the edited part.
- * WebKit matches the segment with :focus. Chromium matches it only with :focus-within.
- * The two rules stay separate, so one engine cannot drop the other's rule.
- */
-.rv-root input[type='date']::-webkit-datetime-edit-month-field:focus,
-.rv-root input[type='date']::-webkit-datetime-edit-day-field:focus,
-.rv-root input[type='date']::-webkit-datetime-edit-year-field:focus,
-.rv-root input[type='datetime-local']::-webkit-datetime-edit-month-field:focus,
-.rv-root input[type='datetime-local']::-webkit-datetime-edit-day-field:focus,
-.rv-root input[type='datetime-local']::-webkit-datetime-edit-year-field:focus,
-.rv-root input[type='datetime-local']::-webkit-datetime-edit-hour-field:focus,
-.rv-root input[type='datetime-local']::-webkit-datetime-edit-minute-field:focus,
-.rv-root input[type='datetime-local']::-webkit-datetime-edit-second-field:focus,
-.rv-root input[type='time']::-webkit-datetime-edit-hour-field:focus,
-.rv-root input[type='time']::-webkit-datetime-edit-minute-field:focus,
-.rv-root input[type='time']::-webkit-datetime-edit-second-field:focus {
-  outline: none;
-  background-color: var(--rv-date-segment-bg);
-  color: var(--rv-color-text);
-}
-
-.rv-root input[type='date']::-webkit-datetime-edit-month-field:focus-within,
-.rv-root input[type='date']::-webkit-datetime-edit-day-field:focus-within,
-.rv-root input[type='date']::-webkit-datetime-edit-year-field:focus-within,
-.rv-root input[type='datetime-local']::-webkit-datetime-edit-month-field:focus-within,
-.rv-root input[type='datetime-local']::-webkit-datetime-edit-day-field:focus-within,
-.rv-root input[type='datetime-local']::-webkit-datetime-edit-year-field:focus-within,
-.rv-root input[type='datetime-local']::-webkit-datetime-edit-hour-field:focus-within,
-.rv-root input[type='datetime-local']::-webkit-datetime-edit-minute-field:focus-within,
-.rv-root input[type='datetime-local']::-webkit-datetime-edit-second-field:focus-within,
-.rv-root input[type='time']::-webkit-datetime-edit-hour-field:focus-within,
-.rv-root input[type='time']::-webkit-datetime-edit-minute-field:focus-within,
-.rv-root input[type='time']::-webkit-datetime-edit-second-field:focus-within {
-  outline: none;
-  background-color: var(--rv-date-segment-bg);
-  color: var(--rv-color-text);
 }
 
 @media (forced-colors: active) {
@@ -725,11 +685,25 @@
 }
 
 /* The visible controls retain their central size tokens; touch surfaces need room. */
-.rv-root[data-rv-viewport='phone'] :is(.ant-btn, .ant-input, .ant-select, .ant-select-selector) {
+.rv-root[data-rv-viewport='phone']
+  :is(.ant-btn, .ant-input, .ant-select, .ant-select-selector, .ant-picker) {
   min-height: var(--rv-hit-target);
 }
 @media (any-pointer: coarse) {
-  .rv-root :is(.ant-btn, .ant-input, .ant-select, .ant-select-selector) {
+  .rv-root :is(.ant-btn, .ant-input, .ant-select, .ant-select-selector, .ant-picker) {
     min-height: var(--rv-hit-target);
   }
+}
+
+.rv-picker-popup .ant-picker-panel-layout {
+  max-inline-size: calc(100vw - var(--rv-space-xl) * 2);
+  overflow-x: auto;
+}
+
+.rv-picker-popup .ant-picker-date-panel {
+  max-inline-size: calc(100vw - var(--rv-space-xl) * 2);
+}
+
+.rv-picker-popup .ant-picker-content {
+  max-inline-size: 100%;
 }

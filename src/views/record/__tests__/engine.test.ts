@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApiClient, createCsrfStore, readApiConfig } from '@/api';
 
 import { createDocumentRecordAdapter, type RecordApiError, stripHtmlTagsSafe } from '../adapter';
-import { evaluateFieldState } from '../conditions';
+import { clearChangedDynamicLinks, evaluateFieldState, lockedLinkFields } from '../conditions';
 import { buildFormLayout } from '../layout';
 import { formatRecordMessage, RECORD_MESSAGES } from '../messages';
 import {
@@ -532,6 +532,24 @@ describe('Frappe HTTP adapter (SZ-5, SZ-7, SZ-8, SZ-11, Review 1 Findings 2, 3 &
     document.head.querySelectorAll('meta[name="csrf-token"]').forEach((meta) => meta.remove());
   });
 
+  it.each([undefined, { disabled: 0 }])(
+    'passes available search filters to the original Frappe endpoint',
+    async (filters) => {
+      const { fetchMock, adapter, requestAt } = setup();
+      fetchMock.mockResolvedValueOnce(Response.json({ message: [] }));
+      await adapter.searchLink({
+        doctype: 'Project',
+        txt: '',
+        referenceDoctype: 'Task',
+        linkFieldname: 'project',
+        filters,
+      });
+      const url = new URL(requestAt(0).url);
+      expect(url.pathname).toBe('/api/method/frappe.desk.search.search_link');
+      expect(url.searchParams.get('filters')).toBe(filters ? JSON.stringify(filters) : null);
+    },
+  );
+
   it('preserves "<" comparisons and decodes HTML entities when stripping HTML tags (Review 1 Minor 1)', () => {
     expect(stripHtmlTagsSafe('Tutar: a < b &amp; <b>önemli</b>')).toBe('Tutar: a < b & önemli');
   });
@@ -762,5 +780,194 @@ describe('Frappe HTTP adapter (SZ-5, SZ-7, SZ-8, SZ-11, Review 1 Findings 2, 3 &
       code: 'validation',
       message: 'Başlık zorunlu',
     } satisfies Partial<RecordApiError>);
+  });
+});
+
+describe('effective field permissions and one-time assignment', () => {
+  it.each([true, false])('uses the effective write grant at a nonzero permlevel', (readOnly) => {
+    const field: DocField = {
+      fieldname: 'count',
+      fieldtype: 'Int',
+      read_only: readOnly,
+      component: 'int',
+      sensitivity: 'standard',
+      permlevel: 2,
+    };
+    expect(evaluateFieldState(field, { doc: {} })).toMatchObject({ visible: true, readOnly });
+  });
+  it.each([0, false])('preserves an assigned %s on an existing record', (baseValue) => {
+    const field: DocField = {
+      fieldname: 'once',
+      fieldtype: 'Int',
+      read_only: false,
+      component: 'int',
+      sensitivity: 'standard',
+      set_only_once: true,
+    };
+    expect(evaluateFieldState(field, { doc: {}, baseValue, isExistingRecord: true }).readOnly).toBe(
+      true,
+    );
+  });
+});
+
+describe('clearChangedDynamicLinks', () => {
+  const fields: DocField[] = [
+    {
+      fieldname: 'kind',
+      fieldtype: 'Data',
+      component: 'input',
+      read_only: false,
+      sensitivity: 'standard',
+    },
+    {
+      fieldname: 'constructor',
+      read_only: false,
+      fieldtype: 'Dynamic Link',
+      component: 'dynamic-link',
+      options: 'kind',
+      sensitivity: 'standard',
+    },
+  ];
+
+  it('clears a dynamic link named constructor when its target type changes', () => {
+    const changes: Record<string, unknown> = { kind: 'Supplier' };
+    clearChangedDynamicLinks(fields, { kind: 'Customer', constructor: 'C1' }, changes, undefined);
+    expect(changes).toEqual({ kind: 'Supplier', constructor: null });
+  });
+
+  it('locks the controller of a saved read-only dynamic link without set_only_once', () => {
+    const readOnlyFields = fields.map((field) =>
+      field.fieldname === 'constructor' ? { ...field, read_only: true } : field,
+    );
+    const saved = { name: 'R1', kind: 'Customer', constructor: 'C1' };
+    expect(lockedLinkFields(readOnlyFields, saved).has('kind')).toBe(true);
+    const changes: Record<string, unknown> = { kind: 'Supplier' };
+    clearChangedDynamicLinks(readOnlyFields, saved, changes, saved);
+    expect({ ...saved, ...changes }).toEqual(saved);
+  });
+
+  it('keeps the controller editable when the read-only dynamic link is empty', () => {
+    const readOnlyFields = fields.map((field) =>
+      field.fieldname === 'constructor' ? { ...field, read_only: true } : field,
+    );
+    const saved = { name: 'R1', kind: 'Customer', constructor: '' };
+    expect(lockedLinkFields(readOnlyFields, saved).has('kind')).toBe(false);
+  });
+
+  it('locks the controller when a record condition makes the dynamic link read-only', () => {
+    const conditional = fields.map((field) =>
+      field.fieldname === 'constructor'
+        ? {
+            ...field,
+            read_only_depends_on: {
+              scope: 'doc' as const,
+              field: 'status',
+              op: 'eq' as const,
+              value: 'Closed',
+            },
+          }
+        : field,
+    );
+    const saved = { name: 'R1', status: 'Closed', kind: 'Customer', constructor: 'C1' };
+    expect(lockedLinkFields(conditional, saved, { doc: saved }).has('kind')).toBe(true);
+    const changes: Record<string, unknown> = { kind: 'Supplier' };
+    clearChangedDynamicLinks(conditional, saved, changes, saved);
+    expect({ ...saved, ...changes }).toEqual(saved);
+
+    const open = { ...saved, status: 'Open' };
+    expect(lockedLinkFields(conditional, saved, { doc: open }).has('kind')).toBe(false);
+  });
+
+  it('locks the controller when a parent condition makes a child dynamic link read-only', () => {
+    const conditional = fields.map((field) =>
+      field.fieldname === 'constructor'
+        ? {
+            ...field,
+            read_only_depends_on: {
+              scope: 'parent' as const,
+              field: 'docstatus',
+              op: 'eq' as const,
+              value: 1,
+            },
+          }
+        : field,
+    );
+    const row = { name: 'row-1', kind: 'Customer', constructor: 'C1' };
+    const parent = { name: 'P1', docstatus: 1 };
+    expect(lockedLinkFields(conditional, row, { doc: row, parent }).has('kind')).toBe(true);
+    const changes: Record<string, unknown> = { kind: 'Supplier' };
+    clearChangedDynamicLinks(conditional, row, changes, row, parent);
+    expect({ ...row, ...changes }).toEqual(row);
+
+    const draftParent = { name: 'P1', docstatus: 0 };
+    expect(lockedLinkFields(conditional, row, { doc: row, parent: draftParent }).has('kind')).toBe(
+      false,
+    );
+  });
+
+  describe.each(['record', 'child row'] as const)(
+    'uses the current linked value for a conditional lock (%s)',
+    (target) => {
+      const conditional = fields.map((field) =>
+        field.fieldname === 'constructor'
+          ? {
+              ...field,
+              read_only_depends_on: {
+                scope: target === 'record' ? ('doc' as const) : ('parent' as const),
+                field: 'status',
+                op: 'eq' as const,
+                value: 'Closed',
+              },
+            }
+          : field,
+      );
+      const parent = target === 'child row' ? { status: 'Closed' } : undefined;
+      const record = { name: 'R1', kind: 'Customer', ...(parent ? {} : { status: 'Closed' }) };
+
+      it(`locks the controller on a new ${target} when its condition applies`, () => {
+        const draft = { kind: 'Customer', constructor: 'C1', status: parent ? 'Open' : 'Closed' };
+        expect(lockedLinkFields(conditional, undefined, { doc: draft, parent }).has('kind')).toBe(
+          true,
+        );
+        const changes: Record<string, unknown> = { kind: 'Supplier' };
+        clearChangedDynamicLinks(conditional, draft, changes, undefined, parent);
+        expect({ ...draft, ...changes }).toEqual(draft);
+      });
+
+      it.each([
+        { from: '', to: 'C1', locked: true },
+        { from: 'C1', to: '', locked: false },
+      ])('sets the controller lock to $locked on "$from" → "$to"', ({ from, to, locked }) => {
+        const saved = { ...record, constructor: from };
+        const draft = { ...record, constructor: to };
+        expect(lockedLinkFields(conditional, saved, { doc: draft, parent }).has('kind')).toBe(
+          locked,
+        );
+        const changes: Record<string, unknown> = { kind: 'Supplier' };
+        clearChangedDynamicLinks(conditional, draft, changes, saved, parent);
+        expect({ ...draft, ...changes }).toEqual(
+          locked ? draft : { ...draft, kind: 'Supplier', constructor: null },
+        );
+      });
+
+      it('treats an absent linked value as empty', () => {
+        const saved = { ...record, constructor: 'C1' };
+        expect(lockedLinkFields(conditional, saved, { doc: record, parent }).has('kind')).toBe(
+          false,
+        );
+      });
+    },
+  );
+
+  it('keeps set_only_once tied to the saved value', () => {
+    const once = fields.map((field) =>
+      field.fieldname === 'constructor' ? { ...field, set_only_once: true } : field,
+    );
+    const saved = { name: 'R1', kind: 'Customer', constructor: 'C1' };
+    expect(lockedLinkFields(once, saved, { doc: { ...saved, constructor: '' } })).toEqual(
+      new Set(['constructor', 'kind']),
+    );
+    const empty = { ...saved, constructor: '' };
+    expect(lockedLinkFields(once, empty, { doc: { ...empty, constructor: 'C1' } }).size).toBe(0);
   });
 });

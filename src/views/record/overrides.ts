@@ -1,6 +1,8 @@
 import { createContext, useContext } from 'react';
 import type { ReactNode } from 'react';
 
+import type { CollectionField, CollectionRow } from '../collection/types';
+import type { LayoutSection } from './layout';
 import type { FieldControlA11yProps } from './fields/FieldShell';
 import type { DocField, RecordLocale } from './types';
 
@@ -25,10 +27,27 @@ export type RecordFieldOverride = (props: RecordFieldOverrideProps) => ReactNode
 
 export interface RecordOverride {
   doctype: string;
+  sections?: Readonly<
+    Record<string, (props: { section: LayoutSection; children: ReactNode }) => ReactNode>
+  >;
+  actions?: Readonly<
+    Record<string, (props: { field: DocField; disabled: boolean; run: () => void }) => ReactNode>
+  >;
+  columns?: Readonly<
+    Record<
+      string,
+      (props: { field: CollectionField; row: CollectionRow; children: ReactNode }) => ReactNode
+    >
+  >;
   fields?: Readonly<Record<string, RecordFieldOverride>> | undefined;
 }
 
 export interface RecordOverrideRegistry {
+  renderer<K extends 'sections' | 'actions' | 'columns'>(
+    doctype: string,
+    kind: K,
+    name: string,
+  ): NonNullable<RecordOverride[K]>[string] | undefined;
   fieldRenderer(doctype: string, fieldname: string): RecordFieldOverride | undefined;
 }
 
@@ -43,6 +62,12 @@ export function createRecordOverrideRegistry(
     byDoctype.set(override.doctype, override);
   }
   return {
+    renderer<K extends 'sections' | 'actions' | 'columns'>(doctype: string, kind: K, name: string) {
+      const entries = byDoctype.get(doctype)?.[kind] as NonNullable<RecordOverride[K]> | undefined;
+      return entries && Object.hasOwn(entries, name)
+        ? (entries[name] as NonNullable<RecordOverride[K]>[string])
+        : undefined;
+    },
     fieldRenderer(doctype, fieldname) {
       const fields = byDoctype.get(doctype)?.fields;
       return fields && Object.hasOwn(fields, fieldname) ? fields[fieldname] : undefined;

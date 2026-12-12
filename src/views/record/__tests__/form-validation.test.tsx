@@ -1,7 +1,15 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+  type RenderOptions,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { RecordView } from '../RecordView';
+import { createRecordOverrideRegistry, RecordOverrideProvider } from '../overrides';
 import { LEAVE_META } from '../harness/leaveFixture';
 import { CHECKBOX_META } from '../harness/checkboxFixture';
 import type { DocTypeMeta, RecordDataAdapter } from '../types';
@@ -136,7 +144,9 @@ describe('record sections and field validation', () => {
     await user.click(save);
     expect(live.firstElementChild).not.toBe(firstAnnouncement);
     const start = screen.getByLabelText(/Başlangıç tarihi/);
-    fireEvent.change(start, { target: { value: '2026-11-27' } });
+    await userEvent.click(start);
+    fireEvent.change(start, { target: { value: '27.11.2026' } });
+    await userEvent.keyboard('{Enter}');
     expect(start).not.toHaveAttribute('aria-invalid', 'true');
     expect(start.closest('.rv-field')?.querySelector('.rv-field-error')).toBeNull();
     expect(screen.getByLabelText(/Bitiş tarihi/)).toHaveAttribute('aria-invalid', 'true');
@@ -188,4 +198,123 @@ describe('record sections and field validation', () => {
     await waitFor(() => expect(screen.getByRole('combobox', { name: /İzin türü/ })).toHaveFocus());
     expect(screen.getByRole('tab', { name: 'Talep' })).toHaveAttribute('aria-selected', 'true');
   });
+});
+
+describe.each([false, true])('linked fields in a child row: %s', (child) => {
+  const project = { ...LEAVE_META, schema: { ...LEAVE_META.schema, name: 'Task' } };
+  const source: DocTypeMeta['schema']['fields'][number] = {
+    fieldname: 'party',
+    fieldtype: 'Dynamic Link',
+    component: 'dynamic-link',
+    read_only: false,
+    sensitivity: 'standard',
+  };
+  const title = { ...source, fieldname: 'kind', fieldtype: 'Data', component: 'input' };
+  const status = { ...title, fieldname: 'status' };
+  const table = {
+    ...source,
+    fieldname: 'lines',
+    fieldtype: 'Table',
+    component: 'table',
+    options: 'Line',
+  };
+  function mount(
+    fields: DocTypeMeta['schema']['fields'],
+    values: Record<string, unknown>,
+    options?: RenderOptions,
+  ) {
+    const row = { ...values, name: 'R1' };
+    const meta = {
+      ...project,
+      schema: { ...project.schema, fields: child ? [status, table] : [status, ...fields] },
+      child_tables: { Line: { ...project.schema, name: 'Line', fields } },
+    };
+    const adapter: RecordDataAdapter = {
+      getDocTypeMeta: vi.fn(async () => meta),
+      getRecord: vi.fn(async () => ({
+        status: 'Open',
+        ...(child ? { lines: [row] } : values),
+        name: 'T1',
+      })),
+      searchLink: vi.fn(async () => [{ value: 'P2', label: 'İkinci proje' }]),
+      saveRecord: vi.fn(async () => ({ name: 'T1' })),
+    };
+    render(<RecordView doctype="Task" name="T1" adapter={adapter} />, options);
+    return adapter;
+  }
+  it('preserves the controller and linked value when the draft activates the lock', async () => {
+    mount(
+      [
+        title,
+        {
+          ...source,
+          options: 'kind',
+          read_only_depends_on: {
+            scope: child ? 'parent' : 'doc',
+            field: 'status',
+            op: 'eq',
+            value: 'Closed',
+          },
+        },
+      ],
+      { kind: 'Customer', party: 'C1' },
+    );
+    const controller = await screen.findByDisplayValue('Customer');
+    expect(controller).not.toHaveAttribute('readonly');
+    fireEvent.change(screen.getByDisplayValue('Open'), { target: { value: 'Closed' } });
+    expect(controller).toHaveAttribute('readonly');
+    fireEvent.change(controller, { target: { value: 'Supplier' } });
+    expect(controller).toHaveValue('Customer');
+    expect(screen.getByText('C1')).toBeVisible();
+  });
+
+  it.each([false, true])(
+    'locks the saved dynamic link controller (override: %s)',
+    async (override) => {
+      const registry = createRecordOverrideRegistry([
+        {
+          doctype: child ? 'Line' : 'Task',
+          fields: {
+            kind: ({ value, readOnly, onChange }) => (
+              <input
+                aria-label="Özel tür"
+                readOnly={readOnly}
+                value={String(value)}
+                onChange={(event) => onChange(event.target.value)}
+              />
+            ),
+          },
+        },
+      ]);
+      const adapter = mount(
+        [
+          title,
+          {
+            ...source,
+            fieldname: 'party',
+            fieldtype: 'Dynamic Link',
+            component: 'dynamic-link',
+            options: 'kind',
+            set_only_once: true,
+          },
+        ],
+        { kind: 'Customer', party: 'A' },
+        override
+          ? {
+              wrapper: ({ children }) => (
+                <RecordOverrideProvider value={registry}>{children}</RecordOverrideProvider>
+              ),
+            }
+          : undefined,
+      );
+      const controller = await screen.findByDisplayValue('Customer');
+      if (override) expect(controller).toHaveAccessibleName('Özel tür');
+      expect(controller).toHaveAttribute('readonly');
+      fireEvent.change(controller, {
+        target: { value: 'Supplier' },
+      });
+      expect(controller).toHaveValue('Customer');
+      expect(adapter.getRecord).toHaveBeenCalledTimes(1);
+    },
+  );
 });

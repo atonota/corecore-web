@@ -250,6 +250,7 @@ describe('LinkField & Dynamic Link server search (Goal 4, RE-7, Review 2 Finding
 
     const disabledCombo = screen.getByRole('combobox', { name: /Bağlı Kayıt/ });
     expect(disabledCombo).toBeDisabled();
+    expect(screen.getByText('Önce bağlı belge türünü seçin')).toBeVisible();
 
     rerender(
       <CatalogField
@@ -266,6 +267,7 @@ describe('LinkField & Dynamic Link server search (Goal 4, RE-7, Review 2 Finding
 
     const enabledCombo = screen.getByRole('combobox', { name: /Bağlı Kayıt/ });
     expect(enabledCombo).not.toBeDisabled();
+    expect(screen.queryByText('Önce bağlı belge türünü seçin')).toBeNull();
     await user.click(enabledCombo);
 
     await waitFor(() => {

@@ -95,3 +95,7 @@ export function useFormat(): Formatter {
 export function useLocaleBundle(): LocaleBundle {
   return localeBundle(useLocale());
 }
+
+export function useSiteFormatting() {
+  return useLanguageState().formatting;
+}

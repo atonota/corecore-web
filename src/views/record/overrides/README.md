@@ -15,3 +15,10 @@ Form, görünürlük, zorunluluk ve salt okunur kurallarını yine kendisi uygul
 
 Aynı doctype iki dosyada yazılırsa uygulama açılmaz.
 Tipler `src/views/record/overrides.ts` dosyasındadır.
+
+`sections` çizicisi, Section Break alanının adıyla seçilir. `children` varsayılan bölümü içerir.
+`actions` çizicisi, Button alanının adıyla seçilir. Düğme `disabled` durumunu kullanır ve kullanıcı tıklayınca `run()` çağırır.
+`columns` çizicisi, liste sütununun adıyla seçilir. Tablo ve telefon kartı aynı çiziciyi kullanır.
+
+`DocumentFor<'Leave Application'>` çekirdek alan tiplerini OpenAPI çıktısından alır.
+Siteye eklenen alanların değerleri çalışma zamanı meta verisiyle doğrulanır.

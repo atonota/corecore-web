@@ -1,10 +1,8 @@
 import { Checkbox } from 'antd';
 import { Link } from 'react-router-dom';
 
-import { useFormat } from '@/app/locale';
-
 import { useCollectionText } from './messages';
-import { displayCell } from './presentation';
+import { useCollectionCell } from './useCollectionCell';
 import { isNumeric } from './model';
 import type { ViewProps } from './types';
 export function TableView({
@@ -23,7 +21,7 @@ export function TableView({
   recordHref?: ((name: string) => string) | undefined;
 }) {
   const text = useCollectionText();
-  const format = useFormat();
+  const renderCell = useCollectionCell(definition.doctype);
   return (
     <div
       className="collection-scroll"
@@ -88,10 +86,10 @@ export function TableView({
                 >
                   {recordHref && field.fieldname === 'name' ? (
                     <Link className="collection-record-link" to={recordHref(row.name)}>
-                      {displayCell(row, field, format)}
+                      {renderCell(row, field)}
                     </Link>
                   ) : (
-                    displayCell(row, field, format)
+                    renderCell(row, field)
                   )}
                 </td>
               ))}

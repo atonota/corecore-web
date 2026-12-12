@@ -1,8 +1,10 @@
-import { render } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
+
+import { AppProviders } from '@/app/AppProviders';
 
 import { CatalogField } from '../catalog';
-import type { DocField, DocTypeMeta, RecordDataAdapter } from '../types';
+import type { DocField, DocTypeMeta, DocumentFor, RecordDataAdapter } from '../types';
 
 /**
  * G-69: every Frappe field type maps to one AntD component. One row per field type.
@@ -23,11 +25,9 @@ const FIELD_MAPPING: readonly {
   { fieldtype: 'Currency', component: 'currency', selector: '.ant-input-number' },
   { fieldtype: 'Percent', component: 'percent', selector: '.ant-input-number' },
   { fieldtype: 'Duration', component: 'duration', selector: '.ant-input-number' },
-  // G-69 asks for DatePicker/TimePicker. The form uses the browser's own date box today.
-  // The deviation is listed in AJA-6863; these rows lock the current mapping until it is decided.
-  { fieldtype: 'Date', component: 'date', selector: 'input[type="date"]' },
-  { fieldtype: 'Datetime', component: 'datetime', selector: 'input[type="datetime-local"]' },
-  { fieldtype: 'Time', component: 'time', selector: 'input[type="time"]' },
+  { fieldtype: 'Date', component: 'date', selector: '.ant-picker input' },
+  { fieldtype: 'Datetime', component: 'datetime', selector: '.ant-picker input' },
+  { fieldtype: 'Time', component: 'time', selector: '.ant-picker input' },
   { fieldtype: 'Select', component: 'select', selector: '.ant-select' },
   { fieldtype: 'Link', component: 'link-select', selector: '.ant-select', options: 'User' },
   { fieldtype: 'Dynamic Link', component: 'dynamic-link', selector: '.ant-select' },
@@ -98,6 +98,35 @@ function stubAdapter(): RecordDataAdapter {
   };
 }
 
+it.each([
+  undefined,
+  { currency: 'USD', time_zone: 'UTC', number_format: '#,###.##', rounding_method: '' },
+])('uses the field currency when the site currency differs (formatting=%j)', (formatting) => {
+  render(
+    <AppProviders engines={false} initialFormatting={{ currency: 'USD' }}>
+      <CatalogField
+        field={{
+          fieldname: 'amount',
+          fieldtype: 'Currency',
+          component: 'currency',
+          options: 'EUR',
+          read_only: false,
+          sensitivity: 'standard',
+        }}
+        formatting={formatting}
+        value={10}
+        doc={{ amount: 10 }}
+        doctype={META.schema.name}
+        meta={META}
+        adapter={stubAdapter()}
+        locale="tr"
+        onChange={vi.fn()}
+      />
+    </AppProviders>,
+  );
+  expect(screen.getByText('EUR')).toBeInTheDocument();
+});
+
 describe('G-69 alan tipi → AntD bileşeni eşlemesi', () => {
   it.each(FIELD_MAPPING)('$fieldtype alanı $selector olarak çizilir', (row) => {
     const field: DocField = {
@@ -134,4 +163,245 @@ describe('G-69 alan tipi → AntD bileşeni eşlemesi', () => {
       `${row.fieldtype} → ${row.selector}`,
     ).not.toBeNull();
   });
+});
+
+it('keeps generated core types and runtime custom properties', () => {
+  type Core = DocumentFor<'Leave Application'>;
+  expectTypeOf<Core['employee']>().toEqualTypeOf<string | null | undefined>();
+  expectTypeOf<Core['custom_note']>().toBeUnknown();
+  expectTypeOf<DocumentFor<'Custom Doc'>['custom_note']>().toBeUnknown();
+});
+
+afterEach(() => vi.unstubAllEnvs());
+
+it.each([
+  ['Date', 'date', '2026-02-31', ''],
+  ['Datetime', 'datetime', '2026-02-31 12:30:00.123456', ''],
+  ['Datetime', 'datetime', '2026-02-31T12:30:00+02:00', ''],
+  ['Datetime', 'datetime', '2024-02-29 23:30:00.123456', '29.02.2024 23:30:00'],
+  ['Datetime', 'datetime', '2024-02-29T23:30:00.123Z', '01.03.2024 02:30:00'],
+  ['Datetime', 'datetime', '2026-03-08 02:30:00', '08.03.2026 02:30:00'],
+  ['Datetime', 'datetime', '2026-12-12 16:35:09', '12.12.2026 16:35:09'],
+  ['Datetime', 'datetime', '2026-11-27T06:05:00Z', '27.11.2026 09:05:00'],
+  ['Datetime', 'datetime', '2026-11-27T08:05:00+02:00', '27.11.2026 09:05:00'],
+  ['Datetime', 'datetime', '2026-11-27T06:05:00Z', '27.11.2026 01:05:00', ''],
+  ['Datetime', 'datetime', '2026-11-27 25:15:00', ''],
+  ['Datetime', 'datetime', '2026-11-27T24:00:00+02:00', ''],
+  ['Time', 'time', '25:15:00', ''],
+  ['Time', 'time', '23:60:00', ''],
+  ['Time', 'time', '23:59:60', ''],
+  ['Time', 'time', '23:59:59.123456', '23:59:59'],
+  ['Time', 'time', '23:59', '23:59:00'],
+  ['Datetime', 'datetime', '2026-11-27T23:59+02:00', '28.11.2026 00:59:00'],
+  ['Time', 'time', '16:35:09'],
+])(
+  'restores %s without changing the stored wall time',
+  (fieldtype, component, value, expected?: string, zone?: string) => {
+    vi.stubEnv('TZ', 'America/New_York');
+    expect(new Date(2026, 2, 8, 2, 30).getHours()).toBe(3);
+    const field: DocField = {
+      fieldname: 'stamp',
+      fieldtype,
+      component,
+      read_only: false,
+      sensitivity: 'standard',
+    };
+    const change = vi.fn();
+    render(
+      <CatalogField
+        field={field}
+        value={value}
+        doc={{ stamp: value }}
+        formatting={{
+          time_zone: zone ?? 'Europe/Istanbul',
+          currency: null,
+          number_format: '#,###.##',
+          rounding_method: '',
+        }}
+        doctype={META.schema.name}
+        meta={META}
+        adapter={stubAdapter()}
+        locale="tr"
+        onChange={change}
+      />,
+    );
+    expect(screen.getByRole('textbox')).toHaveValue(expected ?? value);
+    expect(change).not.toHaveBeenCalled();
+  },
+);
+
+it.each([
+  ['Date', 'date', 'Bugün', '2026-12-13', 'Europe/Istanbul'],
+  ['Datetime', 'datetime', 'Şimdi', '2026-12-13 01:30:00', 'Europe/Istanbul'],
+  ['Time', 'time', 'Şimdi', '01:30:00', 'Europe/Istanbul'],
+  ['Time', 'time', 'Şimdi', '22:30:00', ''],
+])(
+  'uses the effective clock for %s (%s, %s → %s, zone "%s")',
+  async (fieldtype, component, shortcut, expected, zone) => {
+    vi.stubEnv('TZ', 'UTC');
+    vi.setSystemTime(new Date('2026-12-12T22:30:00Z'));
+    const change = vi.fn();
+    try {
+      render(
+        <CatalogField
+          field={{
+            fieldname: 'stamp',
+            fieldtype,
+            component,
+            read_only: false,
+            sensitivity: 'standard',
+          }}
+          value={null}
+          doc={{}}
+          formatting={{
+            time_zone: zone,
+            currency: null,
+            number_format: '',
+            rounding_method: '',
+          }}
+          doctype={META.schema.name}
+          meta={META}
+          adapter={stubAdapter()}
+          locale="tr"
+          onChange={change}
+        />,
+      );
+      fireEvent.click(screen.getByRole('textbox'));
+      fireEvent.click(await screen.findByText(shortcut));
+      expect(change).toHaveBeenCalledWith('stamp', expected);
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);
+
+it('passes the child Link filter to a Table MultiSelect lookup', async () => {
+  const child = META.child_tables['Expense Tag Link']!;
+  const meta = {
+    ...META,
+    child_tables: {
+      [child.name]: {
+        ...child,
+        fields: child.fields.map((field) => ({
+          ...field,
+          link_filters: { company: 'parent.company' },
+        })),
+      },
+    },
+  };
+  const field: DocField = {
+    fieldname: 'tags',
+    fieldtype: 'Table MultiSelect',
+    options: child.name,
+    component: 'table-multiselect',
+    read_only: false,
+    sensitivity: 'standard',
+  };
+  const adapter = stubAdapter();
+  render(
+    <CatalogField
+      field={field}
+      value={[]}
+      doc={{ company: 'C1' }}
+      doctype={META.schema.name}
+      meta={meta}
+      adapter={adapter}
+      locale="tr"
+      onChange={vi.fn()}
+    />,
+  );
+  fireEvent.mouseDown(screen.getByRole('combobox'));
+  await waitFor(() =>
+    expect(adapter.searchLink).toHaveBeenCalledWith(
+      expect.objectContaining({ doctype: 'Tag', filters: { company: 'C1' } }),
+    ),
+  );
+});
+
+function renderTurkishDate(value: string, fieldtype = 'Date') {
+  const onChange = vi.fn();
+  render(
+    <CatalogField
+      field={{
+        fieldname: 'stamp',
+        fieldtype,
+        component: fieldtype === 'Date' ? 'date' : 'datetime',
+        read_only: false,
+        sensitivity: 'standard',
+      }}
+      value={value}
+      doc={{ stamp: value }}
+      doctype={META.schema.name}
+      meta={META}
+      adapter={stubAdapter()}
+      locale="tr"
+      onChange={onChange}
+    />,
+  );
+  return onChange;
+}
+
+it('displays a stored date in the Turkish input format', () => {
+  renderTurkishDate('2026-12-17');
+  expect(screen.getByRole('textbox')).toHaveValue('17.12.2026');
+});
+
+it('saves a typed Turkish date in the server format', async () => {
+  const onChange = renderTurkishDate('');
+  const input = screen.getByRole('textbox');
+  fireEvent.click(input);
+  fireEvent.change(input, { target: { value: '18.12.2026' } });
+  fireEvent.keyDown(input, { key: 'Enter', keyCode: 13 });
+  await waitFor(() => expect(onChange).toHaveBeenCalledWith('stamp', '2026-12-18'));
+});
+
+it('displays a stored datetime in the Turkish input format', () => {
+  renderTurkishDate('2026-12-17 09:05:00', 'Datetime');
+  expect(screen.getByRole('textbox')).toHaveValue('17.12.2026 09:05:00');
+});
+
+it('saves a typed Turkish datetime in the server format', async () => {
+  const onChange = renderTurkishDate('', 'Datetime');
+  const input = screen.getByRole('textbox');
+  fireEvent.click(input);
+  fireEvent.change(input, { target: { value: '18.12.2026 14:30:15' } });
+  fireEvent.keyDown(input, { key: 'Enter', keyCode: 13 });
+  await waitFor(() => expect(onChange).toHaveBeenCalledWith('stamp', '2026-12-18 14:30:15'));
+});
+
+describe.each([
+  ['Link', 'link-select', 'Employee', 'Employee'],
+  ['Dynamic Link', 'dynamic-link', 'target_type', 'Customer'],
+])('%s search', (fieldtype, component, options, target) => {
+  it.each([true, false])(
+    'passes the target and metadata filters (filtered=%s)',
+    async (filtered) => {
+      const adapter = stubAdapter();
+      render(
+        <CatalogField
+          field={{
+            fieldname: 'reference',
+            fieldtype,
+            component,
+            options,
+            read_only: false,
+            sensitivity: 'standard',
+            ...(filtered && { link_filters: { company: 'doc.company' } }),
+          }}
+          value={null}
+          doc={{ target_type: 'Customer', company: 'C1' }}
+          doctype={META.schema.name}
+          meta={META}
+          adapter={adapter}
+          locale="tr"
+          onChange={vi.fn()}
+        />,
+      );
+      fireEvent.mouseDown(screen.getByRole('combobox'));
+      await waitFor(() => expect(adapter.searchLink).toHaveBeenCalled());
+      const [request] = vi.mocked(adapter.searchLink).mock.calls[0]!;
+      expect(request.doctype).toBe(target);
+      expect(request.filters).toEqual(filtered ? { company: 'C1' } : undefined);
+    },
+  );
 });

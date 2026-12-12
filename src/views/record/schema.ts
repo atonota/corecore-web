@@ -45,6 +45,7 @@ const ALLOWED_DOCTYPE_KEYS = new Set([
 
 const ALLOWED_FIELD_KEYS = new Set([
   'fieldname',
+  'link_filters',
   'fieldtype',
   'read_only',
   'label',
@@ -84,6 +85,20 @@ const UNSUPPORTED_CONDITIONS = new Set<UnsupportedConditionKind>([
   'read_only_depends_on',
   'collapsible_depends_on',
 ]);
+
+function parseLinkFilters(raw: unknown, path: string): DocField['link_filters'] {
+  if (raw == null || raw === '') return undefined;
+  let value: unknown = raw;
+  if (typeof raw === 'string') {
+    try {
+      value = JSON.parse(raw) as unknown;
+    } catch {
+      throw new SchemaValidationError('Invalid link filters', path);
+    }
+  }
+  if (isPlainObject(value) || (Array.isArray(value) && value.every(Array.isArray))) return value;
+  throw new SchemaValidationError('Invalid link filters', path);
+}
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
@@ -299,6 +314,7 @@ function validateDocField(input: unknown, path: string): DocField {
 
   return {
     fieldname,
+    link_filters: parseLinkFilters(input['link_filters'], `${path}.link_filters`),
     fieldtype,
     read_only: readOnly,
     component,

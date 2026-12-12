@@ -1,10 +1,8 @@
 import { Checkbox } from 'antd';
 import { Link } from 'react-router-dom';
 
-import { useFormat } from '@/app/locale';
-
 import { useCollectionText } from './messages';
-import { displayCell } from './presentation';
+import { useCollectionCell } from './useCollectionCell';
 import type { ViewProps } from './types';
 
 /**
@@ -25,9 +23,10 @@ export function CardView({
   onSelect: (names: string[]) => void;
   recordHref?: ((name: string) => string) | undefined;
 }) {
-  const format = useFormat();
+  const renderCell = useCollectionCell(definition.doctype);
   const text = useCollectionText();
   const fields = definition.columns.filter((field) => field.fieldname !== 'name');
+  const nameField = definition.columns.find((field) => field.fieldname === 'name');
   const [lead, ...rest] = fields;
   return (
     <ul
@@ -56,15 +55,13 @@ export function CardView({
             />
           )}
           <div className="collection-card-body">
-            {lead && (
-              <strong className="collection-card-lead">{displayCell(row, lead, format)}</strong>
-            )}
+            {lead && <strong className="collection-card-lead">{renderCell(row, lead)}</strong>}
             {rest.length > 0 && (
               <dl className="collection-card-fields">
                 {rest.map((field) => (
                   <div key={field.fieldname}>
                     <dt>{field.label}</dt>
-                    <dd>{displayCell(row, field, format)}</dd>
+                    <dd>{renderCell(row, field)}</dd>
                   </div>
                 ))}
               </dl>
@@ -72,8 +69,10 @@ export function CardView({
             <p className="collection-card-name">
               {recordHref ? (
                 <Link className="collection-record-link" to={recordHref(row.name)}>
-                  {row.name}
+                  {nameField ? renderCell(row, nameField) : row.name}
                 </Link>
+              ) : nameField ? (
+                renderCell(row, nameField)
               ) : (
                 row.name
               )}
