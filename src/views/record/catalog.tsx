@@ -277,7 +277,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             required: state.required,
             locale,
             onChange: (nextValue) => {
-              if (!state.readOnly && !isSubmitting) onChange(field.fieldname, nextValue);
+              if (!state.readOnly) onChange(field.fieldname, nextValue);
             },
           })
         }

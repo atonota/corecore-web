@@ -571,7 +571,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
   const savedRecord = baseRecord?.name ? baseRecord : undefined;
   const handleFieldChange = useCallback(
     (fieldname: string, nextValue: unknown) => {
-      if (!readyMeta || savingLockRef.current) return;
+      if (!readyMeta) return;
       setDraftEdits((previous) => {
         const changes = { [fieldname]: nextValue };
         clearChangedDynamicLinks(
