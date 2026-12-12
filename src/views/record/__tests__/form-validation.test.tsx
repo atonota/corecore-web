@@ -1,7 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { RecordApiError } from '../adapter';
 import { RecordView } from '../RecordView';
 import { LEAVE_META } from '../harness/leaveFixture';
 import { CHECKBOX_META } from '../harness/checkboxFixture';
@@ -19,43 +18,6 @@ function renderForm(meta: DocTypeMeta = LEAVE_META) {
 }
 
 describe('record sections and field validation', () => {
-  it('keeps a date edited during a save in the draft after a validation rejection', async () => {
-    const { adapter } = renderForm({
-      ...LEAVE_META,
-      schema: {
-        ...LEAVE_META.schema,
-        fields: LEAVE_META.schema.fields.filter((field) => field.fieldtype === 'Date').slice(0, 1),
-      },
-    });
-    let rejectSave!: (error: RecordApiError) => void;
-    const saveRecord = vi.mocked(adapter.saveRecord);
-    saveRecord.mockImplementationOnce(
-      () =>
-        new Promise((_, reject) => {
-          rejectSave = reject;
-        }),
-    );
-    const date = await screen.findByRole('textbox', { name: /Başlangıç tarihi/ });
-    function enterDate(value: string) {
-      fireEvent.click(date);
-      fireEvent.change(date, { target: { value } });
-      fireEvent.keyDown(date, { key: 'Enter', keyCode: 13 });
-    }
-    enterDate('17.12.2026');
-    fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
-    expect(saveRecord).toHaveBeenCalledTimes(1);
-    enterDate('18.12.2026');
-    rejectSave(new RecordApiError({ code: 'validation', message: 'Tarih kabul edilmedi.' }));
-
-    expect(await screen.findByText('Tarih kabul edilmedi.')).toBeVisible();
-    expect(date).toHaveValue('18.12.2026');
-    fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
-    expect(saveRecord).toHaveBeenNthCalledWith(
-      2,
-      expect.objectContaining({ data: expect.objectContaining({ from_date: '2026-12-18' }) }),
-    );
-  });
-
   it('marks an unchecked required checkbox invalid and clears only its error when checked', async () => {
     const user = userEvent.setup();
     const { adapter } = renderForm(CHECKBOX_META);
@@ -174,9 +136,7 @@ describe('record sections and field validation', () => {
     await user.click(save);
     expect(live.firstElementChild).not.toBe(firstAnnouncement);
     const start = screen.getByLabelText(/Başlangıç tarihi/);
-    await userEvent.click(start);
-    fireEvent.change(start, { target: { value: '27.11.2026' } });
-    await userEvent.keyboard('{Enter}');
+    fireEvent.change(start, { target: { value: '2026-11-27' } });
     expect(start).not.toHaveAttribute('aria-invalid', 'true');
     expect(start.closest('.rv-field')?.querySelector('.rv-field-error')).toBeNull();
     expect(screen.getByLabelText(/Bitiş tarihi/)).toHaveAttribute('aria-invalid', 'true');

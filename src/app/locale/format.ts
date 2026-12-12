@@ -95,7 +95,7 @@ function calendarDay(value: string): Date | undefined {
 }
 
 /** Returns the name if `Intl` recognises the time zone. Otherwise yields no result. Example: `Mars/Base`. */
-export function validTimeZone(timeZone: string | null | undefined): string | undefined {
+function validTimeZone(timeZone: string | null | undefined): string | undefined {
   if (!timeZone) return undefined;
   try {
     new Intl.DateTimeFormat(undefined, { timeZone });
@@ -124,7 +124,6 @@ function offsetFormat(timeZone: string): Intl.DateTimeFormat {
   if (!format) {
     format = new Intl.DateTimeFormat(undefined, {
       timeZone,
-      calendar: 'gregory',
       hourCycle: 'h23',
       numberingSystem: 'latn',
       year: 'numeric',
@@ -140,7 +139,7 @@ function offsetFormat(timeZone: string): Intl.DateTimeFormat {
 }
 
 /** The time zone's offset at a given instant, in milliseconds. Example: +3 hours for Istanbul. */
-export function zoneOffset(instant: number, timeZone: string): number {
+function zoneOffset(instant: number, timeZone: string): number {
   const parts = offsetFormat(timeZone).formatToParts(new Date(instant));
   const get = (type: Intl.DateTimeFormatPartTypes) =>
     Number(parts.find((part) => part.type === type)?.value ?? 0);
@@ -178,7 +177,7 @@ function isRepeatedWallTime(instant: number, timeZone: string): boolean {
  * Tells whether the value states an offset.
  * Example: `2026-10-25T01:30:00+01:00` or a value ending in `Z`.
  */
-export function hasZoneOffset(value: string): boolean {
+function hasZoneOffset(value: string): boolean {
   return ZONED_DATETIME.test(value.trim());
 }
 

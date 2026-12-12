@@ -1,17 +1,9 @@
 import { CalendarBlank, Clock, Sparkle, WarningCircle } from '@phosphor-icons/react';
-import dayjs from 'dayjs';
-import localeData from 'dayjs/plugin/localeData';
-import utc from 'dayjs/plugin/utc';
-import generateSinglePicker from 'antd/es/date-picker/generatePicker/generateSinglePicker';
-import type { GenerateConfig } from 'rc-picker/es/generate';
-import weekOfYear from 'dayjs/plugin/weekOfYear';
 import { Button, Checkbox, InputNumber, Select } from 'antd';
 import { PlainInput as Input } from '@/components/controls';
 import type { ReactNode } from 'react';
 
-import { localeBundle, resolveLocale, textMatches, useSiteFormatting } from '@/app/locale';
-
-import { validTimeZone, zoneOffset } from '@/app/locale/format';
+import { localeBundle, textMatches } from '@/app/locale';
 
 import { CATALOG_VERSION, resolveCatalogEntry } from './catalogRegistry';
 import { evaluateFieldState, isDocumentTruthy, linkTargetDoctype } from './conditions';
@@ -39,82 +31,6 @@ import type {
   RecordLocale,
   SiteFormatting,
 } from './types';
-
-dayjs.extend(utc);
-dayjs.extend(localeData);
-dayjs.extend(weekOfYear);
-
-// The picker carries calendar components on UTC. Stored values have no offset.
-const localWallTime = (instant = Date.now()) => dayjs(instant).utc(true);
-const localized = (locale: string, value = dayjs.utc()) =>
-  value.locale(localeBundle(resolveLocale(locale)).dayjs);
-const pickerConfig: GenerateConfig<dayjs.Dayjs> = {
-  getNow: localWallTime,
-  getFixedDate: dayjs.utc,
-  getEndDate: (value) => value.endOf('month'),
-  getWeekDay: (value) => value.day(),
-  getYear: (value) => value.year(),
-  getMonth: (value) => value.month(),
-  getDate: (value) => value.date(),
-  getHour: (value) => value.hour(),
-  getMinute: (value) => value.minute(),
-  getSecond: (value) => value.second(),
-  getMillisecond: (value) => value.millisecond(),
-  addYear: (value, diff) => value.add(diff, 'year'),
-  addMonth: (value, diff) => value.add(diff, 'month'),
-  addDate: (value, diff) => value.add(diff, 'day'),
-  setYear: (value, year) => value.year(year),
-  setMonth: (value, month) => value.month(month),
-  setDate: (value, date) => value.date(date),
-  setHour: (value, hour) => value.hour(hour),
-  setMinute: (value, minute) => value.minute(minute),
-  setSecond: (value, second) => value.second(second),
-  setMillisecond: (value, ms) => value.millisecond(ms),
-  isAfter: (left, right) => left.isAfter(right),
-  isValidate: (value) => value.isValid(),
-  locale: {
-    getWeekFirstDay: (locale) => localized(locale).startOf('week').day(),
-    getWeekFirstDate: (locale, value) => localized(locale, value).startOf('week'),
-    getWeek: (locale, value) => localized(locale, value).week(),
-    getShortWeekDays: (locale) =>
-      Array.from({ length: 7 }, (_, day) => localized(locale).day(day).format('dd')),
-    getShortMonths: (locale) =>
-      Array.from({ length: 12 }, (_, month) => localized(locale).month(month).format('MMM')),
-    format: (locale, value, format) => localized(locale, value).format(format),
-    parse: (locale, text, formats) => {
-      const format = formats[0] ?? '';
-      let wallText = text;
-      if (format.startsWith('DD')) {
-        const [date, time] = text.split(' ');
-        const [day, month, year] = (date ?? '').split(format.charAt(2));
-        wallText = `${year}-${month}-${day}${time ? ' ' + time : ''}`;
-      }
-      const value = localized(
-        locale,
-        dayjs.utc(/^\d\d:/.test(text) ? `2000-01-01 ${text}` : wallText),
-      );
-      return value.isValid() && formats.some((candidate) => value.format(candidate) === text)
-        ? value
-        : null;
-    },
-  },
-};
-function createPickers(zone: string) {
-  const wallTime = validTimeZone(zone)
-    ? (instant = Date.now()) => dayjs.utc(instant + zoneOffset(instant, zone))
-    : localWallTime;
-  return { ...generateSinglePicker({ ...pickerConfig, getNow: wallTime }), wallTime };
-}
-const zonedPickers = new Map<string, ReturnType<typeof createPickers>>();
-
-function pickersForZone(zone: string) {
-  let pickers = zonedPickers.get(zone);
-  if (!pickers) {
-    pickers = createPickers(zone);
-    zonedPickers.set(zone, pickers);
-  }
-  return pickers;
-}
 
 function resolveLinkFilters(
   config: DocField['link_filters'],
@@ -150,6 +66,23 @@ function parsePrecision(
   }
   const parsed = Number.parseInt(precision, 10);
   return Number.isInteger(parsed) && parsed >= 0 && parsed <= 9 ? parsed : fallback;
+}
+
+function toDatetimeLocalInput(frappeValue: unknown): string {
+  if (typeof frappeValue !== 'string' || frappeValue.trim().length === 0) {
+    return '';
+  }
+  const withoutMicros = frappeValue.trim().split('.')[0] ?? '';
+  return withoutMicros.replace(' ', 'T');
+}
+
+function fromDatetimeLocalInput(localValue: string): string {
+  const trimmed = localValue.trim();
+  if (!trimmed) {
+    return '';
+  }
+  const withSpace = trimmed.replace('T', ' ');
+  return withSpace.length === 16 ? `${withSpace}:00` : withSpace;
 }
 
 function deriveSelectChoices(field: DocField): { value: string; label: string }[] {
@@ -241,7 +174,6 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
     onAssistField,
   } = props;
 
-  const site = useSiteFormatting();
   const fieldOverride = useRecordOverrides().fieldRenderer(doctype, field.fieldname);
   const state = evaluateFieldState(field, {
     doc,
@@ -364,19 +296,18 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
   }
 
   const renderControl = (a11y: FieldControlA11yProps): ReactNode => {
-    const renderReadOnlyInput = (displayValue: string) => (
-      <Input
-        id={a11y.controlId}
-        aria-labelledby={a11y.labelId}
-        aria-describedby={a11y.ariaDescribedBy}
-        aria-invalid={a11y.ariaInvalid}
-        size={compactCell ? 'small' : 'middle'}
-        readOnly
-        value={displayValue}
-      />
-    );
     if (state.readOnly && readOnlyDisplayValue !== undefined) {
-      return renderReadOnlyInput(readOnlyDisplayValue);
+      return (
+        <Input
+          id={a11y.controlId}
+          aria-labelledby={a11y.labelId}
+          aria-describedby={a11y.ariaDescribedBy}
+          aria-invalid={a11y.ariaInvalid}
+          size={compactCell ? 'small' : 'middle'}
+          readOnly
+          value={readOnlyDisplayValue}
+        />
+      );
     }
     const strVal =
       typeof value === 'string'
@@ -585,64 +516,54 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
       }
 
       case 'Date':
-      case 'Datetime':
-      case 'Time': {
-        const { DatePicker, TimePicker, wallTime } = pickersForZone(
-          formatting?.time_zone ?? site.time_zone ?? '',
-        );
-        const timeOnly = entry.canonicalType === 'Time';
-        const withTime = entry.canonicalType === 'Datetime';
-        const storageFormat = timeOnly
-          ? 'HH:mm:ss'
-          : withTime
-            ? 'YYYY-MM-DD HH:mm:ss'
-            : 'YYYY-MM-DD';
-        const formats = localized(locale).localeData();
-        const dateFormat = formats.longDateFormat('L');
-        const displayFormat = withTime
-          ? `${dateFormat} ${formats.longDateFormat('LTS')}`
-          : timeOnly
-            ? storageFormat
-            : dateFormat;
-        const pickerLocale = localeBundle(locale).antd.DatePicker;
-        const text = strVal.trim();
-        const offset = withTime && /(?:Z|[+-]\d\d:\d\d)$/.exec(text);
-        const wall = offset ? text.slice(0, offset.index) : text;
-        const clockText = wall.replace(/(:\d\d:\d\d)\.\d+$/, '$1').replace('T', ' ');
-        let parsed = pickerConfig.locale.parse(locale, clockText, [
-          storageFormat,
-          storageFormat.replace(':ss', ''),
-        ]);
-        if (parsed && offset) {
-          const instant = Date.parse(text.replace(' ', 'T'));
-          parsed = Number.isFinite(instant) ? localized(locale, wallTime(instant)) : null;
-        }
-        if (state.readOnly) {
-          return renderReadOnlyInput(parsed?.format(displayFormat) ?? '');
-        }
-        const Picker = timeOnly ? TimePicker : DatePicker;
-        const Icon = timeOnly ? Clock : CalendarBlank;
         return (
-          <Picker
+          <Input
             id={a11y.controlId}
             aria-labelledby={a11y.labelId}
             aria-describedby={a11y.ariaDescribedBy}
             aria-invalid={a11y.ariaInvalid}
-            value={parsed}
-            disabled={state.readOnly}
             size={compactCell ? 'small' : 'middle'}
-            {...(pickerLocale && { locale: pickerLocale })}
-            classNames={{ popup: { root: 'rv-picker-popup' } }}
-            getPopupContainer={(trigger) =>
-              trigger.closest<HTMLElement>('.rv-root') ?? document.body
-            }
-            format={displayFormat}
-            onChange={(next) => onChange(field.fieldname, next?.format(storageFormat) ?? '')}
-            showTime={withTime}
-            suffixIcon={<Icon weight="regular" />}
+            type="date"
+            suffix={<CalendarBlank weight="regular" />}
+            readOnly={state.readOnly}
+            value={strVal}
+            onChange={(e) => onChange(field.fieldname, e.target.value)}
           />
         );
-      }
+
+      case 'Datetime':
+        return (
+          <Input
+            id={a11y.controlId}
+            aria-labelledby={a11y.labelId}
+            aria-describedby={a11y.ariaDescribedBy}
+            aria-invalid={a11y.ariaInvalid}
+            size={compactCell ? 'small' : 'middle'}
+            type="datetime-local"
+            step={1}
+            suffix={<CalendarBlank weight="regular" />}
+            readOnly={state.readOnly}
+            value={toDatetimeLocalInput(value)}
+            onChange={(e) => onChange(field.fieldname, fromDatetimeLocalInput(e.target.value))}
+          />
+        );
+
+      case 'Time':
+        return (
+          <Input
+            id={a11y.controlId}
+            aria-labelledby={a11y.labelId}
+            aria-describedby={a11y.ariaDescribedBy}
+            aria-invalid={a11y.ariaInvalid}
+            size={compactCell ? 'small' : 'middle'}
+            type="time"
+            step={1}
+            suffix={<Clock weight="regular" />}
+            readOnly={state.readOnly}
+            value={strVal}
+            onChange={(e) => onChange(field.fieldname, e.target.value)}
+          />
+        );
 
       case 'Small Text':
       case 'Text':
