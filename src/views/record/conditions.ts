@@ -132,8 +132,9 @@ export function linkTargetDoctype(field: DocField, doc: FieldValues): string {
 }
 
 /**
- * Fields whose saved value must not change, plus the controllers of locked
- * dynamic links. A dynamic link counts as locked when its effective read-only
+ * Fields whose value must not change, plus the controllers of locked dynamic
+ * links. `set_only_once` fields lock on their saved value. A dynamic link
+ * locks when its value in `context.doc` is filled and its effective read-only
  * state (including `read_only_depends_on`) is true for the given context.
  * Display and change handling must both use this helper.
  */
@@ -145,13 +146,14 @@ export function lockedLinkFields(
   const locked = new Set<string>();
   if (!base?.name) return locked;
   for (const field of fields) {
-    if (!Object.hasOwn(base, field.fieldname)) continue;
-    const value = base[field.fieldname];
-    if (!hasValue(value)) continue;
+    const name = field.fieldname;
+    const saved = Object.hasOwn(base, name) ? base[name] : undefined;
     const readOnlyLink =
       field.fieldtype === 'Dynamic Link' &&
-      evaluateFieldState(field, { ...context, isExistingRecord: true, baseValue: value }).readOnly;
-    if (field.set_only_once || readOnlyLink) locked.add(field.fieldname);
+      Object.hasOwn(context.doc, name) &&
+      hasValue(context.doc[name]) &&
+      evaluateFieldState(field, { ...context, isExistingRecord: true, baseValue: saved }).readOnly;
+    if ((field.set_only_once && hasValue(saved)) || readOnlyLink) locked.add(name);
   }
   for (const name of locked) {
     const controller = fields.find(

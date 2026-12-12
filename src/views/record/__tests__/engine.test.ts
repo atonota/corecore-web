@@ -904,4 +904,60 @@ describe('clearChangedDynamicLinks', () => {
       false,
     );
   });
+
+  describe.each(['record', 'child row'] as const)(
+    'uses the current linked value for a conditional lock (%s)',
+    (target) => {
+      const conditional = fields.map((field) =>
+        field.fieldname === 'constructor'
+          ? {
+              ...field,
+              read_only_depends_on: {
+                scope: target === 'record' ? ('doc' as const) : ('parent' as const),
+                field: 'status',
+                op: 'eq' as const,
+                value: 'Closed',
+              },
+            }
+          : field,
+      );
+      const parent = target === 'child row' ? { status: 'Closed' } : undefined;
+      const record = { name: 'R1', kind: 'Customer', ...(parent ? {} : { status: 'Closed' }) };
+
+      it.each([
+        { from: '', to: 'C1', locked: true },
+        { from: 'C1', to: '', locked: false },
+      ])('sets the controller lock to $locked on "$from" → "$to"', ({ from, to, locked }) => {
+        const saved = { ...record, constructor: from };
+        const draft = { ...record, constructor: to };
+        expect(lockedLinkFields(conditional, saved, { doc: draft, parent }).has('kind')).toBe(
+          locked,
+        );
+        const changes: Record<string, unknown> = { kind: 'Supplier' };
+        clearChangedDynamicLinks(conditional, draft, changes, saved, parent);
+        expect({ ...draft, ...changes }).toEqual(
+          locked ? draft : { ...draft, kind: 'Supplier', constructor: null },
+        );
+      });
+
+      it('treats an absent linked value as empty', () => {
+        const saved = { ...record, constructor: 'C1' };
+        expect(lockedLinkFields(conditional, saved, { doc: record, parent }).has('kind')).toBe(
+          false,
+        );
+      });
+    },
+  );
+
+  it('keeps set_only_once tied to the saved value', () => {
+    const once = fields.map((field) =>
+      field.fieldname === 'constructor' ? { ...field, set_only_once: true } : field,
+    );
+    const saved = { name: 'R1', kind: 'Customer', constructor: 'C1' };
+    expect(lockedLinkFields(once, saved, { doc: { ...saved, constructor: '' } })).toEqual(
+      new Set(['constructor', 'kind']),
+    );
+    const empty = { ...saved, constructor: '' };
+    expect(lockedLinkFields(once, empty, { doc: { ...empty, constructor: 'C1' } }).size).toBe(0);
+  });
 });
