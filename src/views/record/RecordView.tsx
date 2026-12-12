@@ -626,7 +626,12 @@ function RecordViewBody(props: RecordViewBodyProps) {
   }, [cancelFetches, createMode, name, setDraftEdits]);
 
   const handleFieldChange = useCallback(
-    (fieldname: string, nextValue: unknown, renderedValue: unknown, retry?: LookupSelection) => {
+    (
+      fieldname: string,
+      nextValue: unknown,
+      renderedValue: unknown,
+      retry?: LookupSelection,
+    ): void => {
       if (savingLockRef.current) return;
       const requests = fetches.current;
       const fields = readyMeta?.schema.fields ?? [];
@@ -661,28 +666,28 @@ function RecordViewBody(props: RecordViewBodyProps) {
         previous: Values,
         changes: Values,
         ancestors: readonly string[] = [],
-        retrySource?: string,
+        retrySelection?: LookupSelection,
       ) => {
         const { schema, base, read, write, path } = scope;
-        if (!retrySource) {
+        if (!retrySelection) {
           clearChangedDynamicLinks(schema, previous, changes, base);
           write(changes);
         }
         const sources = new Map<string, boolean>();
-        if (retrySource) sources.set(retrySource, retry?.optionalOnly ?? false);
+        if (retrySelection) sources.set(retrySelection.source, retrySelection.optionalOnly);
         for (const [name, value] of Object.entries(changes)) {
           if (previous[name] === value || read()?.[name] !== value) continue;
           sources.set(name, false);
           const field = schema.find((item) => item.fieldname === name);
           const link = field?.fetch_if_empty && field.fetch_from?.split('.')[0];
-          if (
-            !ancestors.length &&
-            link &&
-            !sources.has(link) &&
-            (value == null || value === '') &&
-            !requests.has(JSON.stringify([...path, link]))
-          )
-            sources.set(link, true);
+          if (!ancestors.length && link && !sources.has(link) && (value == null || value === '')) {
+            const pending = requests.get(JSON.stringify([...path, link]));
+            if (!pending) sources.set(link, true);
+            else if (pending.error) {
+              const selection = pending.selection;
+              applyChanges(scope, previous, {}, selection.ancestors, selection);
+            }
+          }
         }
         for (const [name, optionalOnly] of sources) {
           const key = JSON.stringify([...path, name]);
@@ -816,7 +821,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
             old ? (read() ?? old) : {},
             retry ? {} : changes,
             retry?.ancestors,
-            retry?.source,
+            retry,
           );
         }
       } else {
@@ -825,7 +830,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
           previous,
           retry ? {} : { [fieldname]: nextValue },
           retry?.ancestors,
-          retry?.source,
+          retry,
         );
       }
       refreshPending();
@@ -850,13 +855,32 @@ function RecordViewBody(props: RecordViewBodyProps) {
     }
   }, [adapter, readyMeta, isSaving, handleFieldChange]);
 
+  const initializeLookups = useCallback(() => {
+    if (!baseRecord || baseRecord.name || !readyMeta || loadedAdapter.current !== adapter) return;
+    const current = { ...baseRecord, ...editsRef.current };
+    for (const field of readyMeta.schema.fields) {
+      const source = field.fieldname;
+      if (!current[source] || !['Link', 'Dynamic Link'].includes(field.fieldtype)) continue;
+      if (fetches.current.has(JSON.stringify([source]))) continue;
+      handleFieldChange(source, undefined, undefined, {
+        fieldname: source,
+        source,
+        rowKey: undefined,
+        ancestors: [],
+        optionalOnly: false,
+      });
+    }
+  }, [adapter, baseRecord, readyMeta, handleFieldChange]);
+  useLayoutEffect(initializeLookups, [initializeLookups]);
+
   const handleDiscard = useCallback(() => {
     cancelFetches();
     setDraftEdits({});
     setFieldErrors({});
     setActionError(null);
     setConflict(null);
-  }, [cancelFetches, setDraftEdits]);
+    initializeLookups();
+  }, [cancelFetches, setDraftEdits, initializeLookups]);
 
   const dirtyFields = useMemo(() => {
     if (!readyMeta || !baseRecord) {
@@ -1377,6 +1401,22 @@ function RecordViewBody(props: RecordViewBodyProps) {
           {actionError || Object.keys(fetchErrors).length > 0 ? (
             <div className="rv-banner rv-banner--error" role="alert">
               <span>{actionError ?? Object.values(fetchErrors)[0]}</span>
+              {Object.keys(fetchErrors).length > 0 && (
+                <Button
+                  htmlType="button"
+                  disabled={isSaving}
+                  onClick={() => {
+                    for (const key of Object.keys(fetchErrors)) {
+                      const request = fetches.current.get(key);
+                      if (!request?.error || !request.needed()) continue;
+                      const selection = request.selection;
+                      handleFieldChange(selection.fieldname, undefined, undefined, selection);
+                    }
+                  }}
+                >
+                  {formatRecordMessage(locale, 'retryAction')}
+                </Button>
+              )}
             </div>
           ) : null}
 

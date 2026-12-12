@@ -10,6 +10,8 @@ import type { ReactNode } from 'react';
 
 import { localeBundle, resolveLocale, textMatches, useSiteFormatting } from '@/app/locale';
 
+import { hasZoneOffset, validTimeZone, zoneOffset } from '@/app/locale/format';
+
 import { CATALOG_VERSION, resolveCatalogEntry } from './catalogRegistry';
 import { evaluateFieldState, isDocumentTruthy } from './conditions';
 import { ChildTableField, TableMultiSelectField } from './fields/ChildTableField';
@@ -42,10 +44,10 @@ dayjs.extend(utc);
 dayjs.extend(weekOfYear);
 
 // The picker carries calendar components on UTC. Stored values have no offset.
-const wallClockNow = () => dayjs().utc(true);
+const localWallTime = (instant = Date.now()) => dayjs(instant).utc(true);
 const pickerLocale = (locale: string) => localeBundle(resolveLocale(locale)).dayjs;
 const pickerConfig: GenerateConfig<dayjs.Dayjs> = {
-  getNow: wallClockNow,
+  getNow: localWallTime,
   getFixedDate: (value) => dayjs.utc(value),
   getEndDate: (value) => value.endOf('month'),
   getWeekDay: (value) => value.day(),
@@ -92,41 +94,22 @@ const pickerConfig: GenerateConfig<dayjs.Dayjs> = {
     },
   },
 };
-const localPickers = generateSinglePicker(pickerConfig);
+const localPickers = {
+  ...generateSinglePicker(pickerConfig),
+  wallTime: localWallTime,
+};
 const zonedPickers = new Map<string, typeof localPickers>();
 
 function pickersForZone(zone: string | null | undefined) {
   if (!zone) return localPickers;
   const cached = zonedPickers.get(zone);
   if (cached) return cached;
-  let clock: Intl.DateTimeFormat;
-  try {
-    clock = new Intl.DateTimeFormat(undefined, {
-      calendar: 'gregory',
-      numberingSystem: 'latn',
-      timeZone: zone,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hourCycle: 'h23',
-    });
-  } catch {
-    return localPickers;
-  }
-  const pickers = generateSinglePicker({
-    ...pickerConfig,
-    getNow: () => {
-      const parts = Object.fromEntries(
-        clock.formatToParts(new Date()).map(({ type, value }) => [type, value]),
-      );
-      return dayjs.utc(
-        `${parts['year']}-${parts['month']}-${parts['day']}T${parts['hour']}:${parts['minute']}:${parts['second']}`,
-      );
-    },
-  });
+  if (!validTimeZone(zone)) return localPickers;
+  const wallTime = (instant = Date.now()) => dayjs.utc(instant + zoneOffset(instant, zone));
+  const pickers = {
+    ...generateSinglePicker({ ...pickerConfig, getNow: wallTime }),
+    wallTime,
+  };
   zonedPickers.set(zone, pickers);
   return pickers;
 }
@@ -570,14 +553,19 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
       case 'Date':
       case 'Datetime':
       case 'Time': {
-        const { DatePicker, TimePicker } = pickersForZone(formatting?.time_zone ?? site.time_zone);
+        const { DatePicker, TimePicker, wallTime } = pickersForZone(
+          formatting?.time_zone ?? site.time_zone,
+        );
         const timeOnly = entry.canonicalType === 'Time';
         const withTime = entry.canonicalType === 'Datetime';
         const format = timeOnly ? 'HH:mm:ss' : withTime ? 'YYYY-MM-DD HH:mm:ss' : 'YYYY-MM-DD';
         const bundle = localeBundle(locale);
-        const parsed = strVal
-          ? dayjs.utc(timeOnly ? `2000-01-01 ${strVal}` : strVal).locale(bundle.dayjs)
-          : null;
+        const instant = withTime && hasZoneOffset(strVal) ? Date.parse(strVal) : NaN;
+        const parsed = Number.isFinite(instant)
+          ? wallTime(instant).locale(bundle.dayjs)
+          : strVal
+            ? dayjs.utc(timeOnly ? `2000-01-01 ${strVal}` : strVal).locale(bundle.dayjs)
+            : null;
         const common = {
           id: a11y.controlId,
           'aria-labelledby': a11y.labelId,

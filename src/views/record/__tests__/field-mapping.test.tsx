@@ -146,39 +146,45 @@ afterEach(() => vi.unstubAllEnvs());
 it.each([
   ['Datetime', 'datetime', '2026-03-08 02:30:00'],
   ['Datetime', 'datetime', '2026-12-12 16:35:09'],
+  ['Datetime', 'datetime', '2026-11-27T06:05:00Z', '2026-11-27 09:05:00'],
+  ['Datetime', 'datetime', '2026-11-27T08:05:00+02:00', '2026-11-27 09:05:00'],
+  ['Datetime', 'datetime', '2026-11-27T06:05:00Z', '2026-11-27 01:05:00', ''],
   ['Time', 'time', '16:35:09'],
-])('restores %s without changing the stored wall time', (fieldtype, component, value) => {
-  vi.stubEnv('TZ', 'America/New_York');
-  expect(new Date(2026, 2, 8, 2, 30).getHours()).toBe(3);
-  const field: DocField = {
-    fieldname: 'stamp',
-    fieldtype,
-    component,
-    read_only: false,
-    sensitivity: 'standard',
-  };
-  const change = vi.fn();
-  render(
-    <CatalogField
-      field={field}
-      value={value}
-      doc={{ stamp: value }}
-      formatting={{
-        time_zone: 'Europe/Istanbul',
-        currency: null,
-        number_format: '#,###.##',
-        rounding_method: '',
-      }}
-      doctype={META.schema.name}
-      meta={META}
-      adapter={stubAdapter()}
-      locale="tr"
-      onChange={change}
-    />,
-  );
-  expect(screen.getByRole('textbox')).toHaveValue(value);
-  expect(change).not.toHaveBeenCalled();
-});
+])(
+  'restores %s without changing the stored wall time',
+  (fieldtype, component, value, expected?: string, zone?: string) => {
+    vi.stubEnv('TZ', 'America/New_York');
+    expect(new Date(2026, 2, 8, 2, 30).getHours()).toBe(3);
+    const field: DocField = {
+      fieldname: 'stamp',
+      fieldtype,
+      component,
+      read_only: false,
+      sensitivity: 'standard',
+    };
+    const change = vi.fn();
+    render(
+      <CatalogField
+        field={field}
+        value={value}
+        doc={{ stamp: value }}
+        formatting={{
+          time_zone: zone ?? 'Europe/Istanbul',
+          currency: null,
+          number_format: '#,###.##',
+          rounding_method: '',
+        }}
+        doctype={META.schema.name}
+        meta={META}
+        adapter={stubAdapter()}
+        locale="tr"
+        onChange={change}
+      />,
+    );
+    expect(screen.getByRole('textbox')).toHaveValue(expected ?? value);
+    expect(change).not.toHaveBeenCalled();
+  },
+);
 
 it.each([
   ['Date', 'date', 'Bugün', '2026-12-13', 'Europe/Istanbul'],

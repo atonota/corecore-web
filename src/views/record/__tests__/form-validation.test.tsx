@@ -239,6 +239,18 @@ function projectMeta(required: boolean) {
   });
 }
 
+it('loads required destinations of default links before saving', async () => {
+  const meta = projectMeta(true);
+  const fields = meta.schema.fields.map((field) =>
+    field.fieldname === 'project' ? { ...field, default: 'P1' } : field,
+  );
+  const { adapter } = renderForm({ ...meta, schema: { ...meta.schema, fields } });
+  vi.mocked(adapter.getRecord).mockResolvedValue({ name: 'P1', title: 'Başlangıç', code: 'A' });
+  await screen.findByDisplayValue('Başlangıç');
+  await userEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
+  expect(adapter.saveRecord).toHaveBeenCalled();
+});
+
 it('revalidates fetched fields and preserves populated fetch_if_empty destinations', async () => {
   const { adapter } = renderForm(projectMeta(true));
   vi.mocked(adapter.getRecord).mockResolvedValue({
@@ -564,10 +576,34 @@ describe.each([false, true])('linked fields in a child row: %s', (child) => {
     expect(save).toBeDisabled();
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Yerel' } });
     expect(save).toBeEnabled();
+    vi.mocked(adapter.getRecord).mockRejectedValueOnce(new Error('offline again'));
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '' } });
     expect(save).toBeDisabled();
     fireEvent.submit(save.closest('form')!);
     expect(adapter.saveRecord).not.toHaveBeenCalled();
+    expect(adapter.getRecord).toHaveBeenCalledTimes(3);
+    vi.mocked(adapter.getRecord).mockResolvedValueOnce({ name: 'P2', note: 'Kaynak' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Yeniden dene' }));
+    await screen.findByDisplayValue('Kaynak');
+    expect(save).toBeEnabled();
+  });
+  it('retries the selected link without losing local edits', async () => {
+    const adapter = mount([source!, title!, note!], { project: 'P1', title: 'Eski' });
+    await screen.findByDisplayValue('Eski');
+    vi.mocked(adapter.getRecord).mockRejectedValueOnce(new Error('offline'));
+    await selectProject();
+    const noteInput = screen.getAllByRole('textbox')[1]!;
+    fireEvent.change(noteInput, { target: { value: 'Yerel' } });
+    vi.mocked(adapter.getRecord).mockResolvedValueOnce({
+      name: 'P2',
+      title: 'Yeni',
+      note: 'Kaynak',
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Yeniden dene' }));
+    await screen.findByDisplayValue('Yeni');
+    expect(noteInput).toHaveValue('Yerel');
+    expect(adapter.getRecord).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'P2' }));
+    expect(screen.getByRole('button', { name: 'Kaydet' })).toBeEnabled();
   });
   it('skips a read when all destinations retain their values', async () => {
     const adapter = mount([source!, note!, { ...title!, set_only_once: true }], {
