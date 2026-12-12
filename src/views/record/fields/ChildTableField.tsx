@@ -1,14 +1,7 @@
 import { ArrowClockwise, Plus, Trash } from '@phosphor-icons/react';
 import { Button, Select, Table, type TableProps } from 'antd';
-import type { ReactNode } from 'react';
+import { type ReactNode, useCallback, useMemo, useRef } from 'react';
 
-import {
-  lockedLinkFields,
-  clearChangedDynamicLinks,
-  childRows,
-  childRowKey,
-  editChildRow,
-} from '../conditions';
 import { isLayoutBreakFieldType } from '../layout';
 import { formatRecordMessage } from '../messages';
 import type { DocField, DocTypeMeta, RecordDataAdapter, RecordLocale } from '../types';
@@ -47,7 +40,6 @@ export interface RenderChildCellParams {
 export interface ChildTableFieldProps {
   field: DocField;
   value: unknown;
-  baseValue?: unknown;
   parentDoc: Readonly<Record<string, unknown>>;
   meta: DocTypeMeta;
   readOnly: boolean;
@@ -57,10 +49,34 @@ export interface ChildTableFieldProps {
 }
 
 export function ChildTableField(props: ChildTableFieldProps) {
-  const { field, value, parentDoc, meta, readOnly, locale, renderCell, onChange } = props;
+  const { field, value, meta, readOnly, locale, renderCell, onChange } = props;
   const childSchema = field.options ? meta.child_tables[field.options] : undefined;
 
-  const rows = childRows(value);
+  const rowKeyMapRef = useRef(new WeakMap<object, string>());
+  const keySeqRef = useRef(0);
+
+  const getStableRowKey = useCallback((row: Record<string, unknown>): string => {
+    if (typeof row['name'] === 'string' && row['name'].length > 0) {
+      return row['name'];
+    }
+    const existing = rowKeyMapRef.current.get(row);
+    if (existing) {
+      return existing;
+    }
+    keySeqRef.current += 1;
+    const generated = `client-row-${keySeqRef.current}`;
+    rowKeyMapRef.current.set(row, generated);
+    return generated;
+  }, []);
+
+  const rows: Record<string, unknown>[] = useMemo(() => {
+    if (!Array.isArray(value)) {
+      return [];
+    }
+    return value.filter(
+      (item): item is Record<string, unknown> => typeof item === 'object' && item !== null,
+    );
+  }, [value]);
 
   if (!childSchema) {
     return (
@@ -76,18 +92,18 @@ export function ChildTableField(props: ChildTableFieldProps) {
   const listViewFields = dataFields.filter((f) => f.in_list_view === true);
   const visibleFields = listViewFields.length > 0 ? listViewFields : dataFields.slice(0, 5);
 
-  const savedRows = childRows(props.baseValue);
-  const savedRow = (row: Record<string, unknown>) =>
-    row.name ? savedRows.find((saved) => saved.name === row.name) : undefined;
-
   const handleCellUpdate = (rowIndex: number, colFieldname: string, nextVal: unknown) => {
     const updated = rows.map((row, idx) => {
       if (idx !== rowIndex) {
         return row;
       }
-      const changes = { [colFieldname]: nextVal };
-      clearChangedDynamicLinks(childSchema.fields, row, changes, savedRow(row), parentDoc);
-      return editChildRow(row, changes);
+      const prevKey = getStableRowKey(row);
+      const nextRow: Record<string, unknown> = {
+        ...row,
+        [colFieldname]: nextVal,
+      };
+      rowKeyMapRef.current.set(nextRow, prevKey);
+      return nextRow;
     });
     onChange(updated);
   };
@@ -99,6 +115,7 @@ export function ChildTableField(props: ChildTableFieldProps) {
         newRow[childField.fieldname] = childField.default;
       }
     }
+    getStableRowKey(newRow);
     onChange([...rows, newRow]);
   };
 
@@ -120,13 +137,7 @@ export function ChildTableField(props: ChildTableFieldProps) {
               value: row[colField.fieldname],
               row,
               rowIndex,
-              readOnly:
-                readOnly ||
-                colField.read_only ||
-                lockedLinkFields(childSchema.fields, savedRow(row), {
-                  doc: row,
-                  parent: parentDoc,
-                }).has(colField.fieldname),
+              readOnly: readOnly || colField.read_only,
               onCellChange: (nextVal) => handleCellUpdate(rowIndex, colField.fieldname, nextVal),
             })}
           </div>
@@ -160,7 +171,7 @@ export function ChildTableField(props: ChildTableFieldProps) {
         <Table<Record<string, unknown>>
           size="small"
           pagination={false}
-          rowKey={childRowKey}
+          rowKey={getStableRowKey}
           columns={columns}
           dataSource={rows}
           locale={{ emptyText: formatRecordMessage(locale, 'tableEmpty') }}

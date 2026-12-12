@@ -227,7 +227,9 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
     locale,
     formatting,
     catalogVersion = CATALOG_VERSION,
+    isExistingRecord,
     baseValue,
+    parentReadOnly,
     isDirty,
     isSubmitting = false,
     error,
@@ -242,8 +244,11 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
   const site = useSiteFormatting();
   const fieldOverride = useRecordOverrides().fieldRenderer(doctype, field.fieldname);
   const state = evaluateFieldState(field, {
-    ...props,
+    doc,
     parent: parentDoc,
+    isExistingRecord,
+    baseValue,
+    parentReadOnly,
   });
 
   if (!state.visible) {
@@ -698,7 +703,6 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
       case 'Table':
         return (
           <ChildTableField
-            baseValue={baseValue}
             field={field}
             value={value}
             parentDoc={doc}
