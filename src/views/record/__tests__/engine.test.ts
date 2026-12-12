@@ -962,6 +962,20 @@ describe('clearChangedDynamicLinks', () => {
         expect({ ...draft, ...changes }).toEqual(draft);
       });
 
+      it(`accepts the first value of an empty controller on a new ${target}`, () => {
+        const draft = { kind: '', constructor: 'C1', status: parent ? 'Open' : 'Closed' };
+        expect(lockedLinkFields(conditional, undefined, { doc: draft, parent }).has('kind')).toBe(
+          false,
+        );
+        const changes: Record<string, unknown> = { kind: 'Customer' };
+        clearChangedDynamicLinks(conditional, draft, changes, undefined, parent);
+        const next = { ...draft, ...changes };
+        expect(next).toEqual({ ...draft, kind: 'Customer', constructor: 'C1' });
+        expect(lockedLinkFields(conditional, undefined, { doc: next, parent }).has('kind')).toBe(
+          true,
+        );
+      });
+
       it.each([
         { from: '', to: 'C1', locked: true },
         { from: 'C1', to: '', locked: false },

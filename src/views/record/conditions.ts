@@ -139,6 +139,7 @@ export function linkTargetDoctype(field: DocField, doc: FieldValues): string {
  * links. `set_only_once` fields lock on their saved value. A dynamic link
  * locks when its value in `context.doc` is filled and its effective read-only
  * state (including `read_only_depends_on`) is true for the given context.
+ * A controller locks only while its value in `context.doc` is filled.
  * Display and change handling must both use this helper.
  */
 export function lockedLinkFields(
@@ -166,7 +167,7 @@ export function lockedLinkFields(
     const controller = fields.find(
       (field) => field.fieldname === name && field.fieldtype === 'Dynamic Link',
     )?.options;
-    if (controller) locked.add(controller);
+    if (controller && hasValue(context.doc[controller])) locked.add(controller);
   }
   return locked;
 }
@@ -179,7 +180,8 @@ export function clearChangedDynamicLinks(
   parent?: FieldValues,
 ) {
   const pending = new Set(Object.keys(changes));
-  for (const key of lockedLinkFields(fields, base, { doc: previous, parent })) {
+  const locked = lockedLinkFields(fields, base, { doc: previous, parent });
+  for (const key of locked) {
     if (pending.delete(key)) changes[key] = previous[key];
   }
   const current = { ...previous, ...changes };
@@ -190,7 +192,8 @@ export function clearChangedDynamicLinks(
   for (const key of pending) {
     for (const field of fields) {
       const name = field.fieldname;
-      if (field.fieldtype !== 'Dynamic Link') continue;
+      // A locked link keeps its value even when its empty controller gets a first value.
+      if (field.fieldtype !== 'Dynamic Link' || locked.has(name)) continue;
       const target = linkTargetDoctype(field, current);
       const supplied = Object.hasOwn(changes, name) ? changes[name] : undefined;
       const retargeted = key === field.options && target !== linkTargetDoctype(field, previous);
