@@ -591,23 +591,26 @@ function RecordViewBody(props: RecordViewBodyProps) {
   const fetches = useRef(
     new Map<
       string,
-      {
-        selection: LookupSelection;
+      LookupSelection & {
         controller: AbortController;
         exists: () => boolean;
         needed: () => boolean;
-        error?: string;
+        error: string;
       }
     >(),
   );
-  const [fetchErrors, setFetchErrors] = useState<Record<string, string>>({});
-  const [fetchCount, setFetchCount] = useState(0);
-  const cancelFetches = useCallback(() => {
+  const [{ error: fetchError, count: fetchCount }, setFetchStatus] = useState({
+    error: '',
+    count: 0,
+  });
+  const resetDraft = useCallback(() => {
     for (const pending of fetches.current.values()) pending.controller.abort();
     fetches.current.clear();
-    setFetchCount(0);
-    setFetchErrors({});
-  }, []);
+    setFetchStatus({ error: '', count: 0 });
+    setDraftEdits({});
+    setFieldErrors({});
+    setConflict(null);
+  }, [setDraftEdits]);
   useLayoutEffect(() => {
     const requests = fetches.current;
     return () => {
@@ -617,51 +620,39 @@ function RecordViewBody(props: RecordViewBodyProps) {
   }, [adapter]);
 
   const handleRetry = useCallback(() => {
-    cancelFetches();
-    setDraftEdits({});
-    setFieldErrors({});
+    resetDraft();
     setActionError(null);
-    setConflict(null);
     setScreenState(
       !name && !createMode ? { status: 'empty', reason: 'no_record' } : { status: 'loading' },
     );
     setReloadNonce((n) => n + 1);
-  }, [cancelFetches, createMode, name, setDraftEdits]);
-
-  const childSchemaFor = useCallback(
-    (field?: DocField) =>
-      field?.options && ['Table', 'Table MultiSelect'].includes(field.fieldtype)
-        ? readyMeta?.child_tables[field.options]
-        : undefined,
-    [readyMeta],
-  );
+  }, [resetDraft, createMode, name]);
 
   const handleFieldChange = useCallback(
-    (
-      fieldname: string,
-      nextValue: unknown,
-      renderedValue: unknown,
-      retry?: LookupSelection,
-    ): void => {
-      if (savingLockRef.current) return;
+    (change?: string | LookupSelection, nextValue?: unknown, renderedValue?: unknown): void => {
+      const retry = typeof change === 'object' ? change : undefined;
+      const fieldname = typeof change === 'object' ? change.fieldname : change;
+      if (savingLockRef.current || !readyMeta) return;
+      const childSchemaFor = (field?: DocField) =>
+        field && ['Table', 'Table MultiSelect'].includes(field.fieldtype)
+          ? readyMeta.child_tables[field.options ?? '']
+          : undefined;
       const requests = fetches.current;
-      const fields = readyMeta?.schema.fields ?? [];
+      const fields = readyMeta.schema.fields;
       const cancel = (name: string) => {
         requests.get(name)?.controller.abort();
         requests.delete(name);
       };
       const refreshPending = () => {
-        let count = 0;
-        const errors: Record<string, string> = {};
+        const status = { count: 0, error: '' };
         for (const [key, request] of requests) {
           if (!request.exists()) cancel(key);
           else if (request.needed()) {
-            count++;
-            if (request.error) errors[key] = request.error;
+            status.count++;
+            status.error ||= request.error;
           }
         }
-        setFetchErrors(errors);
-        setFetchCount(count);
+        setFetchStatus(status);
       };
       const currentDoc = () => ({ ...baseRecord, ...editsRef.current });
       type Values = Record<string, unknown>;
@@ -675,79 +666,112 @@ function RecordViewBody(props: RecordViewBodyProps) {
       const applyChanges = (
         scope: Scope,
         previous: Values,
-        changes: Values,
-        ancestors: readonly string[] = [],
+        changes: Values | undefined,
         retrySelection?: LookupSelection,
+        ancestors: readonly string[] = retrySelection?.ancestors ?? [],
       ) => {
         const { schema, base, read, write, path } = scope;
-        if (!retrySelection) {
+        if (!retrySelection && changes) {
           clearChangedDynamicLinks(schema, previous, changes, base);
           write(changes);
         }
+        const keyFor = (name: string) => JSON.stringify([...path, name]);
         const sources = new Map<string, boolean>();
         if (retrySelection) sources.set(retrySelection.source, retrySelection.optionalOnly);
-        for (const [name, value] of Object.entries(changes)) {
-          const field = schema.find((item) => item.fieldname === name);
+        const findField = (name: string) => schema.find((field) => field.fieldname === name);
+        for (const [name, value] of Object.entries(changes ?? previous)) {
+          const field = findField(name);
+          const child = !path.length && childSchemaFor(field);
+          if (child && Array.isArray(value) && (!changes || previous[name] !== value)) {
+            // The fetched array already owns these rows, including reused server names.
+            if (changes) {
+              for (const [key, request] of requests) {
+                if (request.fieldname === name) cancel(key);
+              }
+            }
+            reconcileRows(name, child);
+          }
+          if (!changes) {
+            if (value) sources.set(name, false);
+            continue;
+          }
           const current = read();
           const targetChanged =
             field?.fieldtype === 'Dynamic Link' &&
             current &&
             linkTargetDoctype(field, current) !== linkTargetDoctype(field, previous);
-          if ((!targetChanged && previous[name] === value) || current?.[name] !== value) continue;
+          if (
+            (!ancestors.length && !targetChanged && previous[name] === value) ||
+            current?.[name] !== value
+          )
+            continue;
           sources.set(name, false);
           const link = field?.fetch_if_empty && field.fetch_from?.split('.')[0];
           if (!ancestors.length && link && !sources.has(link) && (value == null || value === '')) {
-            const pending = requests.get(JSON.stringify([...path, link]));
+            const pending = requests.get(keyFor(link));
             if (!pending) sources.set(link, true);
             else if (pending.error) {
-              const selection = pending.selection;
-              applyChanges(scope, previous, {}, selection.ancestors, selection);
+              applyChanges(scope, previous, {}, pending);
+            }
+          }
+        }
+        const linkField = (name: string) =>
+          schema.find(
+            (field) =>
+              field.fieldname === name && ['Link', 'Dynamic Link'].includes(field.fieldtype),
+          );
+        // Let upstream reads assign dependent selections before resolving their defaults.
+        if (sources.size > 1) {
+          const values = read() ?? previous;
+          for (const source of sources.keys()) {
+            const visited = new Set([source]);
+            for (const name of visited) {
+              const link = linkField(name);
+              if (!link || (values[name] && !linkTargetDoctype(link, values))) continue;
+              for (const { field } of fetchDestinations(schema, name, values, base)) {
+                if (visited.has(field.fieldname)) continue;
+                visited.add(field.fieldname);
+                if (sources.delete(field.fieldname)) cancel(keyFor(field.fieldname));
+              }
             }
           }
         }
         for (const [name, optionalOnly] of sources) {
-          const key = JSON.stringify([...path, name]);
-          const value = read()?.[name];
+          const source = linkField(name);
+          if (!source) continue;
+          const key = keyFor(name);
+          if (!changes && requests.has(key)) continue;
           cancel(key);
-          const source = schema.find((field) => field.fieldname === name);
-          if (!source || !['Link', 'Dynamic Link'].includes(source.fieldtype)) continue;
           const doc = read();
+          const value = doc?.[name];
           const visited = [...ancestors, name];
-          const eligible = (field: DocField) =>
-            !visited.includes(field.fieldname) && (!optionalOnly || field.fetch_if_empty);
+          const destinations = (current: Values) =>
+            fetchDestinations(schema, name, current, base).filter(
+              ({ field }) =>
+                !visited.includes(field.fieldname) && (!optionalOnly || field.fetch_if_empty),
+            );
           const needed = () => {
             const current = read();
-            return (
-              !!current &&
-              fetchDestinations(schema, name, current, base).some(({ field }) => eligible(field))
-            );
+            return !!current && destinations(current).length > 0;
           };
           if (!doc || !needed()) continue;
           const doctype = linkTargetDoctype(source, doc);
           const applyLinked = (linked: Values, current: Values) => {
-            const updates = fetchedFieldChanges(
-              fetchDestinations(schema, name, current, base).filter(({ field }) => eligible(field)),
-              linked,
-            );
-            applyChanges(scope, current, updates, visited);
-            if (readyMeta) {
-              const errors = validateRecordDraft(readyMeta, currentDoc(), locale, {
-                isExistingRecord: Boolean(baseRecord?.name),
-                baseRecord,
-              });
-              setFieldErrors((before) => {
-                const changed = path.length ? [fieldname] : Object.keys(updates);
-                return Object.fromEntries(
-                  Object.entries(before).flatMap(([key, message]) =>
-                    !changed.includes(key)
-                      ? [[key, message]]
-                      : errors[key]
-                        ? [[key, errors[key]]]
-                        : [],
-                  ),
-                );
-              });
-            }
+            const updates = fetchedFieldChanges(destinations(current), linked);
+            applyChanges(scope, current, updates, undefined, visited);
+            const errors = validateRecordDraft(readyMeta, currentDoc(), locale, {
+              isExistingRecord: Boolean(baseRecord?.name),
+              baseRecord,
+            });
+            setFieldErrors((before) => {
+              const next: Record<string, string> = {};
+              for (const [key, message] of Object.entries(before)) {
+                const changed = path.length ? key === path[0] : Object.hasOwn(updates, key);
+                const error = changed ? errors[key] : message;
+                if (error) next[key] = error;
+              }
+              return next;
+            });
           };
           if (!value) {
             applyLinked({}, doc);
@@ -756,15 +780,18 @@ function RecordViewBody(props: RecordViewBodyProps) {
           if (!doctype || typeof value !== 'string') continue;
           const controller = new AbortController();
           const request = {
-            selection: { fieldname, rowKey: path[1], source: name, ancestors, optionalOnly },
+            fieldname: path[0] ?? name,
+            rowKey: path[1],
+            source: name,
+            ancestors,
+            optionalOnly,
             controller,
-            exists: () => !!read(),
+            exists: () => read()?.[name] === value,
             needed,
             error: '',
           };
           requests.set(key, request);
-          const ownsRequest = () =>
-            !controller.signal.aborted && requests.get(key)?.controller === controller;
+          const ownsRequest = () => !controller.signal.aborted && requests.get(key) === request;
           void adapter
             .getRecord({ doctype, name: value, signal: controller.signal })
             .then((linked) => {
@@ -778,11 +805,10 @@ function RecordViewBody(props: RecordViewBodyProps) {
                 (linked.doctype != null && linked.doctype !== doctype)
               ) {
                 request.error = formatRecordMessage(locale, 'invalidServerResponse');
-                refreshPending();
-                return;
+              } else {
+                if (needed()) applyLinked(linked, current);
+                if (ownsRequest()) requests.delete(key);
               }
-              if (needed()) applyLinked(linked, current);
-              if (ownsRequest()) requests.delete(key);
               refreshPending();
             })
             .catch(() => {
@@ -792,18 +818,23 @@ function RecordViewBody(props: RecordViewBodyProps) {
             });
         }
       };
-      const previous = currentDoc();
-      const table = fields.find((field) => field.fieldname === fieldname);
-      const child = childSchemaFor(table);
+      const child = childSchemaFor(fields.find((field) => field.fieldname === fieldname));
       const write = (changes: Values) => setDraftEdits({ ...editsRef.current, ...changes });
-      if (child && (retry || Array.isArray(nextValue))) {
+      function reconcileRows(
+        fieldname: string,
+        child: NonNullable<ReturnType<typeof childSchemaFor>>,
+        nextValue?: unknown,
+        renderedValue?: unknown,
+        retry?: LookupSelection,
+      ) {
         const indexRows = (value: unknown) =>
           new Map(childRows(value).map((row) => [childRowKey(row), row]));
-        const oldRows = indexRows(previous[fieldname]);
-        const nextRows = childRows(retry ? previous[fieldname] : nextValue);
+        const rows = () => childRows(currentDoc()[fieldname]);
+        const oldRows = indexRows(rows());
+        const nextRows = childRows(nextValue ?? currentDoc()[fieldname]);
         const savedRows = indexRows(baseRecord?.[fieldname]);
         const renderedRows = indexRows(renderedValue);
-        if (!retry)
+        if (nextValue !== undefined)
           write({
             [fieldname]: nextRows.map((row) => oldRows.get(childRowKey(row)) ?? row),
           });
@@ -812,7 +843,6 @@ function RecordViewBody(props: RecordViewBodyProps) {
           const old = renderedRows.get(id);
           if (retry ? retry.rowKey !== id : old === row) continue;
           const saved = savedRows.get(id);
-          const rows = () => childRows(currentDoc()[fieldname]);
           const read = () => rows().find((item) => childRowKey(item) === id);
           const writeRow = (changes: Values) =>
             write({
@@ -825,87 +855,58 @@ function RecordViewBody(props: RecordViewBodyProps) {
           );
           applyChanges(
             { schema: child.fields, base: saved, read, write: writeRow, path: [fieldname, id] },
-            old ? (read() ?? old) : {},
-            retry ? {} : changes,
-            retry?.ancestors,
+            !nextValue ? row : old ? (read() ?? old) : {},
+            retry ? {} : nextValue ? changes : undefined,
             retry,
           );
         }
+      }
+      if (child && fieldname && (retry || Array.isArray(nextValue))) {
+        reconcileRows(fieldname, child, nextValue, renderedValue, retry);
       } else {
         applyChanges(
           { schema: fields, base: baseRecord, read: currentDoc, write, path: [] },
-          previous,
-          retry ? {} : { [fieldname]: nextValue },
-          retry?.ancestors,
+          currentDoc(),
+          retry ? {} : fieldname ? { [fieldname]: nextValue } : undefined,
           retry,
         );
       }
       refreshPending();
-      if (retry) return;
+      if (retry || !fieldname) return;
       setFieldErrors((prev) => {
-        if (!(fieldname in prev)) {
-          return prev;
-        }
         const { [fieldname]: _removed, ...rest } = prev;
         return rest;
       });
     },
-    [adapter, baseRecord, locale, readyMeta, setDraftEdits, childSchemaFor],
+    [adapter, baseRecord, locale, readyMeta, setDraftEdits],
   );
 
+  const retryLookups = useCallback(
+    (aborted: boolean) => {
+      for (const [key, request] of [...fetches.current]) {
+        if (fetches.current.get(key) !== request) continue;
+        if (aborted ? request.controller.signal.aborted : request.error && request.needed()) {
+          handleFieldChange(request);
+        }
+      }
+    },
+    [handleFieldChange],
+  );
   useLayoutEffect(() => {
-    if (isSaving || !readyMeta || loadedAdapter.current !== adapter) return;
-    for (const [key, request] of Array.from(fetches.current)) {
-      if (!request.controller.signal.aborted || fetches.current.get(key) !== request) continue;
-      fetches.current.delete(key);
-      handleFieldChange(request.selection.fieldname, undefined, undefined, request.selection);
-    }
-  }, [adapter, readyMeta, isSaving, handleFieldChange]);
+    if (!isSaving && readyMeta && loadedAdapter.current === adapter) retryLookups(true);
+  }, [adapter, readyMeta, isSaving, retryLookups]);
 
   const initializeLookups = useCallback(() => {
-    if (!baseRecord || baseRecord.name || !readyMeta || loadedAdapter.current !== adapter) return;
-    const current = { ...baseRecord, ...editsRef.current };
-    const initialize = (
-      field: DocField,
-      values: Record<string, unknown>,
-      table?: string,
-      rowKey?: string,
-    ) => {
-      const source = field.fieldname;
-      if (!values[source] || !['Link', 'Dynamic Link'].includes(field.fieldtype)) return;
-      const key = table ? [table, rowKey, source] : [source];
-      if (fetches.current.has(JSON.stringify(key))) return;
-      const fieldname = table ?? source;
-      handleFieldChange(fieldname, undefined, undefined, {
-        fieldname,
-        source,
-        rowKey,
-        ancestors: [],
-        optionalOnly: false,
-      });
-    };
-    for (const field of readyMeta.schema.fields) {
-      const child = childSchemaFor(field);
-      if (child) {
-        for (const row of childRows(current[field.fieldname])) {
-          for (const column of child.fields)
-            initialize(column, row, field.fieldname, childRowKey(row));
-        }
-      } else {
-        initialize(field, current);
-      }
-    }
-  }, [adapter, baseRecord, readyMeta, handleFieldChange, childSchemaFor]);
+    if (baseRecord?.name !== '' || loadedAdapter.current !== adapter) return;
+    handleFieldChange();
+  }, [adapter, baseRecord, handleFieldChange]);
   useLayoutEffect(initializeLookups, [initializeLookups]);
 
   const handleDiscard = useCallback(() => {
-    cancelFetches();
-    setDraftEdits({});
-    setFieldErrors({});
+    resetDraft();
     setActionError(null);
-    setConflict(null);
     initializeLookups();
-  }, [cancelFetches, setDraftEdits, initializeLookups]);
+  }, [resetDraft, initializeLookups]);
 
   const dirtyFields = useMemo(() => {
     if (!readyMeta || !baseRecord) {
@@ -1033,10 +1034,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
         meta,
         record: saved,
       });
-      cancelFetches();
-      setDraftEdits({});
-      setFieldErrors({});
-      setConflict(null);
+      resetDraft();
       onSaved?.(saved);
     } catch (err) {
       if (err instanceof RecordApiError) {
@@ -1096,7 +1094,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
     }
   }, [
     adapter,
-    cancelFetches,
+    resetDraft,
     dirtyFields,
     draftEdits,
     doctype,
@@ -1105,7 +1103,6 @@ function RecordViewBody(props: RecordViewBodyProps) {
     onSaved,
     screenState,
     showValidationErrors,
-    setDraftEdits,
   ]);
 
   const handleFieldAction = useCallback(
@@ -1400,10 +1397,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
                           record: conflict.latestRecord,
                         });
                       }
-                      cancelFetches();
-                      setDraftEdits({});
-                      setFieldErrors({});
-                      setConflict(null);
+                      resetDraft();
                     }}
                   >
                     {formatRecordMessage(locale, 'conflictReloadServer')}
@@ -1423,22 +1417,11 @@ function RecordViewBody(props: RecordViewBodyProps) {
             ) : null}
           </div>
 
-          {actionError || Object.keys(fetchErrors).length > 0 ? (
+          {actionError || fetchError ? (
             <div className="rv-banner rv-banner--error" role="alert">
-              <span>{actionError ?? Object.values(fetchErrors)[0]}</span>
-              {Object.keys(fetchErrors).length > 0 && (
-                <Button
-                  htmlType="button"
-                  disabled={isSaving}
-                  onClick={() => {
-                    for (const key of Object.keys(fetchErrors)) {
-                      const request = fetches.current.get(key);
-                      if (!request?.error || !request.needed()) continue;
-                      const selection = request.selection;
-                      handleFieldChange(selection.fieldname, undefined, undefined, selection);
-                    }
-                  }}
-                >
+              <span>{actionError ?? fetchError}</span>
+              {fetchError && (
+                <Button htmlType="button" disabled={isSaving} onClick={() => retryLookups(false)}>
                   {formatRecordMessage(locale, 'retryAction')}
                 </Button>
               )}

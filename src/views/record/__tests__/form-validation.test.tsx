@@ -569,7 +569,133 @@ describe.each([false, true])('linked fields in a child row: %s', (child) => {
     expect(screen.getByRole('textbox')).toHaveValue('');
     expect(adapter.getRecord).toHaveBeenCalledTimes(3);
   });
+  it.each([
+    ['A', true, 'empty'],
+    ['B', true, 'empty'],
+    ['B', false, 'empty'],
+    ['B', true, 'prefilled'],
+    ['B', false, 'edited'],
+  ] as const)(
+    'initializes the effective customer %s with early default response %s and %s title',
+    async (customer, early, titleState) => {
+      const initialTitle = titleState === 'prefilled' ? 'Yerel' : '';
+      const defaults = { project: 'P1', customer: 'A', title: initialTitle };
+      const fields = [
+        {
+          ...source!,
+          fieldname: 'customer',
+          options: 'Customer',
+          fetch_from: 'project.customer',
+          default: 'A',
+        },
+        { ...source!, default: 'P1' },
+        { ...title!, fetch_from: 'customer.title', fetch_if_empty: true, default: initialTitle },
+      ];
+      const { adapter } = renderForm({
+        ...project,
+        schema: {
+          ...project.schema,
+          fields: child ? [{ ...table, default: [defaults] as unknown as string }] : fields,
+        },
+        child_tables: { Line: { ...project.schema, name: 'Line', fields } },
+      });
+      let finish!: () => void;
+      let releaseDefault!: () => void;
+      const delayed = new Promise<void>((resolve) => {
+        releaseDefault = resolve;
+      });
+      vi.mocked(adapter.getRecord).mockImplementation(async ({ name }) => {
+        if (name === 'P1') {
+          await new Promise<void>((resolve) => {
+            finish = resolve;
+          });
+          return { name, customer };
+        }
+        if (name === 'A' && !early) await delayed;
+        return { name, title: name + '-title' };
+      });
+      const save = await screen.findByRole('button', { name: 'Kaydet' });
+      expect(save).toBeDisabled();
+      expect(vi.mocked(adapter.getRecord).mock.calls.map(([request]) => request.name)).toEqual([
+        'P1',
+      ]);
+      if (titleState === 'edited') {
+        fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Yerel' } });
+      }
+      await act(async () => finish());
+      await act(async () => releaseDefault());
+      await userEvent.click(save);
+      const saved = expect.objectContaining({
+        customer,
+        title: titleState === 'empty' ? customer + '-title' : 'Yerel',
+      });
+      expect(adapter.saveRecord).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: child ? expect.objectContaining({ lines: [saved] }) : saved,
+        }),
+      );
+    },
+  );
   if (child) {
+    it.each(['Table', 'Table MultiSelect'])(
+      'waits for link lookups in a fetched %s',
+      async (fieldtype) => {
+        const { adapter } = renderForm({
+          ...project,
+          schema: {
+            ...project.schema,
+            fields: [
+              { ...source!, default: 'P1' },
+              {
+                ...table,
+                fieldtype,
+                component: fieldtype === 'Table' ? 'table' : 'table-multiselect',
+                fetch_from: 'project.lines',
+                default: [{ name: 'Line-1', project: 'Old' }] as unknown as string,
+              },
+            ],
+          },
+          child_tables: { Line: { ...project.schema, name: 'Line', fields: [source!, title!] } },
+        });
+        let finishOld!: () => void;
+        let failFirst = true;
+        let finish!: () => void;
+        vi.mocked(adapter.getRecord).mockImplementation(async ({ name }) => {
+          if (name === 'Old') {
+            await new Promise<void>((resolve) => {
+              finishOld = resolve;
+            });
+            return { name, title: 'Old' };
+          }
+          if (name === 'P1') return { name, lines: [{ name: 'Line-1', project: 'P2' }] };
+          if (failFirst) {
+            failFirst = false;
+            throw new Error('offline');
+          }
+          await new Promise<void>((resolve) => {
+            finish = resolve;
+          });
+          return { name, title: 'Fetched' };
+        });
+        const save = await screen.findByRole('button', { name: 'Kaydet' });
+        await waitFor(() =>
+          expect(adapter.getRecord).toHaveBeenCalledWith(expect.objectContaining({ name: 'P2' })),
+        );
+        expect(save).toBeDisabled();
+        await userEvent.click(await screen.findByRole('button', { name: 'Yeniden dene' }));
+        await act(async () => finishOld());
+        expect(save).toBeDisabled();
+        await act(async () => finish());
+        await userEvent.click(save);
+        expect(adapter.saveRecord).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({
+              lines: [{ name: 'Line-1', project: 'P2', title: 'Fetched' }],
+            }),
+          }),
+        );
+      },
+    );
     it.each(['Table', 'Table MultiSelect'])(
       'initializes prefilled %s rows again after discard',
       async (fieldtype) => {
