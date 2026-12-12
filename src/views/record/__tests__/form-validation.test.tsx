@@ -569,6 +569,41 @@ describe.each([false, true])('linked fields in a child row: %s', (child) => {
     expect(screen.getByRole('textbox')).toHaveValue('');
     expect(adapter.getRecord).toHaveBeenCalledTimes(3);
   });
+  it('defers a party selected while its controller lookup is pending', async () => {
+    const adapter = mount(
+      [
+        source!,
+        { ...note!, fieldname: 'kind', fetch_from: 'project.kind', fetch_if_empty: false },
+        {
+          ...source!,
+          fieldname: 'party',
+          fieldtype: 'Dynamic Link',
+          component: 'dynamic-link',
+          options: 'kind',
+        },
+        { ...title!, fetch_from: 'party.title', fetch_if_empty: true },
+      ],
+      { kind: 'Customer' },
+    );
+    const combos = await screen.findAllByRole('combobox');
+    let finishProject!: () => void;
+    vi.mocked(adapter.getRecord)
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finishProject = () => resolve({ name: 'P2', kind: 'Supplier' });
+          }),
+      )
+      .mockResolvedValue({ name: 'C1', title: 'Stale' });
+    await selectProject();
+    vi.mocked(adapter.searchLink).mockResolvedValue([{ value: 'C1', label: 'Kayıt seçimi' }]);
+    await userEvent.click(combos[1]!);
+    await userEvent.click(await screen.findByText('Kayıt seçimi'));
+    expect(adapter.getRecord).toHaveBeenCalledTimes(2);
+    await act(async () => finishProject());
+    expect(screen.queryByDisplayValue('Stale')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Kaydet' })).toBeEnabled();
+  });
   it.each(['Customer', 'Supplier'])(
     'waits for the replacement dynamic controller %s',
     async (kind) => {
@@ -754,7 +789,203 @@ describe.each([false, true])('linked fields in a child row: %s', (child) => {
       );
     },
   );
+  it.each([
+    ['Customer', 'project first'],
+    ['Customer', 'party first'],
+    ['Supplier', 'project first'],
+    ['Supplier', 'party first'],
+  ] as const)(
+    'defers a default Dynamic Link read until its fetched controller %s resolves (%s)',
+    async (kind, order) => {
+      const defaults = { project: 'P1', kind: 'Customer', party: 'C1', title: '' };
+      const fields = [
+        { ...source!, default: 'P1' },
+        {
+          ...note!,
+          fieldname: 'kind',
+          fetch_from: 'project.kind',
+          fetch_if_empty: false,
+          default: 'Customer',
+        },
+        {
+          ...source!,
+          fieldname: 'party',
+          fieldtype: 'Dynamic Link',
+          component: 'dynamic-link',
+          options: 'kind',
+          default: 'C1',
+        },
+        { ...title!, fetch_from: 'party.title', fetch_if_empty: true },
+      ];
+      if (order === 'party first') fields.reverse();
+      const { adapter } = renderForm({
+        ...project,
+        schema: {
+          ...project.schema,
+          fields: child ? [{ ...table, default: [defaults] as unknown as string }] : fields,
+        },
+        child_tables: { Line: { ...project.schema, name: 'Line', fields } },
+      });
+      let finishParty!: () => void;
+      const party = new Promise<{ name: string; title: string }>((resolve) => {
+        finishParty = () => resolve({ name: 'C1', title: 'Customer/C1' });
+      });
+      let finishProject!: () => void;
+      const projectReply = new Promise<{ name: string; kind: string }>((resolve) => {
+        finishProject = () => resolve({ name: 'P1', kind });
+      });
+      const reads: string[] = [];
+      vi.mocked(adapter.getRecord).mockImplementation(({ doctype, name }) => {
+        reads.push(doctype + '/' + name);
+        return name === 'P1' ? projectReply : party;
+      });
+      const save = await screen.findByRole('button', { name: 'Kaydet' });
+      expect(reads).toEqual(['Project/P1']);
+      expect(save).toBeDisabled();
+      if (order === 'party first') {
+        await act(async () => finishParty());
+        expect(save).toBeDisabled();
+      }
+      await act(async () => finishProject());
+      if (kind === 'Customer') {
+        expect(reads).toEqual(['Project/P1', 'Customer/C1']);
+        if (order === 'project first') {
+          expect(save).toBeDisabled();
+          await act(async () => finishParty());
+        }
+      } else {
+        expect(reads).toEqual(['Project/P1']);
+      }
+      await waitFor(() => expect(save).toBeEnabled());
+      await userEvent.click(save);
+      const saved = expect.objectContaining(
+        kind === 'Customer'
+          ? { kind, party: 'C1', title: 'Customer/C1' }
+          : { kind, party: null, title: null },
+      );
+      expect(adapter.saveRecord).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: child ? expect.objectContaining({ lines: [saved] }) : saved,
+        }),
+      );
+    },
+  );
   if (child) {
+    it.each(['Table', 'Table MultiSelect'])(
+      'fetches an empty fetch_if_empty %s from its default link',
+      async (fieldtype) => {
+        const fields = [source!, title!];
+        const { adapter } = renderForm({
+          ...project,
+          schema: {
+            ...project.schema,
+            fields: [
+              { ...source!, default: 'P1' },
+              {
+                ...table,
+                fieldtype,
+                component: fieldtype === 'Table' ? 'table' : 'table-multiselect',
+                fetch_from: 'project.lines',
+                fetch_if_empty: true,
+              },
+            ],
+          },
+          child_tables: { Line: { ...project.schema, name: 'Line', fields } },
+        });
+        vi.mocked(adapter.getRecord).mockImplementation(async ({ name }) =>
+          name === 'P1'
+            ? { name, lines: [{ name: 'Line-1', project: 'P2', title: 'Kaynak' }] }
+            : { name, title: 'Kaynak' },
+        );
+        const save = await screen.findByRole('button', { name: 'Kaydet' });
+        expect(adapter.getRecord).toHaveBeenCalledWith(
+          expect.objectContaining({ doctype: 'Project', name: 'P1' }),
+        );
+        await waitFor(() => expect(save).toBeEnabled());
+        await userEvent.click(save);
+        expect(adapter.saveRecord).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({
+              lines: [expect.objectContaining({ name: 'Line-1', project: 'P2' })],
+            }),
+          }),
+        );
+      },
+    );
+    it.each(['Table', 'Table MultiSelect'])(
+      'keeps a populated fetch_if_empty %s',
+      async (fieldtype) => {
+        const fields = [source!, title!];
+        const { adapter } = renderForm({
+          ...project,
+          schema: {
+            ...project.schema,
+            fields: [
+              { ...source!, default: 'P1' },
+              {
+                ...table,
+                fieldtype,
+                component: fieldtype === 'Table' ? 'table' : 'table-multiselect',
+                fetch_from: 'project.lines',
+                fetch_if_empty: true,
+                default: [{ name: 'Local', title: 'Yerel' }] as unknown as string,
+              },
+            ],
+          },
+          child_tables: { Line: { ...project.schema, name: 'Line', fields } },
+        });
+        const save = await screen.findByRole('button', { name: 'Kaydet' });
+        await userEvent.click(save);
+        expect(adapter.getRecord).not.toHaveBeenCalled();
+        expect(adapter.saveRecord).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({ lines: [{ name: 'Local', title: 'Yerel' }] }),
+          }),
+        );
+      },
+    );
+    it.each(['Table', 'Table MultiSelect'])(
+      'refetches %s after removing its last row',
+      async (fieldtype) => {
+        const { adapter } = renderForm({
+          ...project,
+          schema: {
+            ...project.schema,
+            fields: [
+              { ...source!, default: 'P1' },
+              {
+                ...table,
+                fieldtype,
+                component: fieldtype === 'Table' ? 'table' : 'table-multiselect',
+                fetch_from: 'project.lines',
+                fetch_if_empty: true,
+                default: [{ title: 'Yerel', project: 'P2' }] as unknown as string,
+              },
+            ],
+          },
+          child_tables: {
+            Line: {
+              ...project.schema,
+              name: 'Line',
+              fields: [source!, { ...title!, fetch_from: null }],
+            },
+          },
+        });
+        await screen.findByRole('button', { name: 'Kaydet' });
+        vi.mocked(adapter.getRecord).mockResolvedValue({
+          name: 'P1',
+          lines: [{ title: 'Kaynak', project: 'P3' }],
+        });
+        if (fieldtype === 'Table') {
+          await userEvent.click(screen.getByRole('button', { name: /kaldır|sil/i }));
+          await screen.findByDisplayValue('Kaynak');
+        } else {
+          const selection = screen.getByText('P2').closest('.ant-select-selection-item')!;
+          await userEvent.click(selection.querySelector('.ant-select-selection-item-remove')!);
+          await screen.findByText('P3');
+        }
+      },
+    );
     it.each(['Table', 'Table MultiSelect'])(
       'preserves saved assignments in a fetched %s',
       async (fieldtype) => {

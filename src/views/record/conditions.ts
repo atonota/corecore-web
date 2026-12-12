@@ -12,14 +12,19 @@ export interface EvaluatedFieldState {
   collapsible: boolean;
 }
 
+export function isTable(
+  field: DocField | undefined,
+): field is DocField & { fieldtype: 'Table' | 'Table MultiSelect' } {
+  return field?.fieldtype === 'Table' || field?.fieldtype === 'Table MultiSelect';
+}
+
+export function hasAssignedValue(value: unknown, field?: DocField) {
+  return isTable(field) && Array.isArray(value) ? value.length > 0 : value != null && value !== '';
+}
+
 export function isDocumentTruthy(value: unknown): boolean {
-  if (value === null || value === undefined || value === false || value === 0 || value === '') {
-    return false;
-  }
-  if (Array.isArray(value)) {
-    return value.length > 0;
-  }
-  return true;
+  if (Array.isArray(value)) return value.length > 0;
+  return hasAssignedValue(value) && value !== false && value !== 0;
 }
 
 export function evaluateCondition(condition: FieldCondition, context: ConditionContext): boolean {
@@ -76,10 +81,6 @@ export interface EvaluateFieldStateOptions extends ConditionContext {
   parentReadOnly?: boolean | undefined;
 }
 
-export function hasAssignedValue(value: unknown) {
-  return value != null && value !== '';
-}
-
 function savedOnce(field: DocField, value: unknown) {
   return field.set_only_once === true && hasAssignedValue(value);
 }
@@ -126,8 +127,12 @@ export function evaluateFieldState(
 
 type FieldValues = Readonly<Record<string, unknown>>;
 
-export function dynamicController(field: DocField) {
-  return field.fieldtype === 'Dynamic Link' ? field.options : undefined;
+export function fieldNamed(fields: readonly DocField[], name?: string) {
+  return fields.find((field) => field.fieldname === name);
+}
+
+export function dynamicController(field?: DocField) {
+  return field?.fieldtype === 'Dynamic Link' ? field.options : undefined;
 }
 
 /** Doctype searched, fetched and checked for a Link or Dynamic Link value. */
@@ -144,8 +149,7 @@ export function lockedLinkFields(fields: readonly DocField[], base: FieldValues 
     if (savedOnce(field, base[field.fieldname])) locked.add(field.fieldname);
   }
   for (const name of locked) {
-    const field = fields.find((field) => field.fieldname === name);
-    const controller = field && dynamicController(field);
+    const controller = dynamicController(fieldNamed(fields, name));
     if (controller) locked.add(controller);
   }
   return locked;
@@ -153,24 +157,31 @@ export function lockedLinkFields(fields: readonly DocField[], base: FieldValues 
 
 export function fetchDestinations(
   fields: readonly DocField[],
-  source: string,
+  linkField: DocField,
   current: FieldValues,
   base: FieldValues | undefined,
   ancestors: readonly string[] = [],
   optionalOnly = false,
 ) {
+  const source = linkField.fieldname;
+  if (
+    !['Link', 'Dynamic Link'].includes(linkField.fieldtype) ||
+    (current[source] && !linkTargetDoctype(linkField, current))
+  )
+    return [];
   const locked = lockedLinkFields(fields, base);
   return fields.flatMap((field) => {
-    const value = current[field.fieldname];
-    if (
-      ancestors.includes(field.fieldname) ||
-      (optionalOnly && !field.fetch_if_empty) ||
-      locked.has(field.fieldname) ||
-      (field.fetch_if_empty && hasAssignedValue(value))
-    )
-      return [];
     const [link, key, extra] = field.fetch_from?.split('.') ?? [];
-    return link === source && key && extra === undefined ? [{ field, key }] : [];
+    const name = field.fieldname;
+    return link === source &&
+      key &&
+      extra === undefined &&
+      name !== source &&
+      !ancestors.includes(name) &&
+      !locked.has(name) &&
+      (field.fetch_if_empty ? !hasAssignedValue(current[name], field) : !optionalOnly)
+      ? [{ field, key }]
+      : [];
   });
 }
 
@@ -199,8 +210,8 @@ export function clearChangedDynamicLinks(
       if (!retargeted && !(key === name && supplied)) continue;
       if (supplied && target) continue;
       clear(name);
-      for (const { field } of fetchDestinations(fields, name, current, base)) {
-        clear(field.fieldname);
+      for (const target of fetchDestinations(fields, field, current, base)) {
+        clear(target.field.fieldname);
       }
     }
   }

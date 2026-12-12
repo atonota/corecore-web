@@ -1,11 +1,13 @@
 import {
   hasAssignedValue,
+  isTable,
   dynamicController,
   childRows,
   childRowKey,
   editChildRow,
   clearChangedDynamicLinks,
   fetchDestinations,
+  fieldNamed,
   linkTargetDoctype,
   lockedLinkFields,
 } from './conditions';
@@ -182,12 +184,6 @@ function validateDraft(
     baseRecord: savedRecord,
     isExistingRecord: !!savedRecord,
   });
-}
-
-function isTable(
-  field: DocField | undefined,
-): field is DocField & { fieldtype: 'Table' | 'Table MultiSelect' } {
-  return field?.fieldtype === 'Table' || field?.fieldtype === 'Table MultiSelect';
 }
 
 function buildInitialNewRecord(meta: DocTypeMeta): RecordDocument {
@@ -457,7 +453,6 @@ function RecordViewBody(props: RecordViewBodyProps) {
   const [isSaving, setIsSaving] = useState(false);
 
   const loadedAdapter = useRef<RecordDataAdapter>();
-  const requestSeqRef = useRef(0);
   const savingLockRef = useRef(false);
 
   useEffect(() => {
@@ -466,21 +461,33 @@ function RecordViewBody(props: RecordViewBodyProps) {
     }
 
     const controller = new AbortController();
-    requestSeqRef.current += 1;
-    const currentSeq = requestSeqRef.current;
-
+    const signal = controller.signal;
+    const acceptMeta = (meta: DocTypeMeta) => {
+      if (signal.aborted) return false;
+      if (!meta.truncated) return true;
+      setScreenState({
+        status: 'error',
+        code: 'truncated_meta',
+        message: formatRecordMessage(locale, 'errorTruncatedMeta'),
+      });
+      return false;
+    };
+    const showReady = (data: { meta: DocTypeMeta; record: RecordDocument }) => {
+      loadedAdapter.current = adapter;
+      setScreenState({ status: 'ready', ...data });
+    };
     const load = async () => {
       try {
         const metaPromise = adapter.getDocTypeMeta({
           doctype,
           language: locale,
-          signal: controller.signal,
+          signal,
         });
 
         if (createMode || !name) {
           const loadContext = async () => {
             try {
-              return await adapter.getNewRecordContext?.({ doctype, signal: controller.signal });
+              return await adapter.getNewRecordContext?.({ doctype, signal });
             } catch (err) {
               // Context is optional. Invalid responses and expired sessions keep their error flow.
               if (
@@ -494,66 +501,30 @@ function RecordViewBody(props: RecordViewBodyProps) {
             }
           };
           const [meta, context] = await Promise.all([metaPromise, loadContext()]);
-          if (controller.signal.aborted || currentSeq !== requestSeqRef.current) {
-            return;
-          }
-          if (meta.truncated) {
-            setScreenState({
-              status: 'error',
-              code: 'truncated_meta',
-              message: formatRecordMessage(locale, 'errorTruncatedMeta'),
-            });
-            return;
-          }
-          loadedAdapter.current = adapter;
-          setScreenState({
-            status: 'ready',
-            ...applyNewRecordContext(meta, buildInitialNewRecord(meta), context),
-          });
+          if (!acceptMeta(meta)) return;
+          showReady(applyNewRecordContext(meta, buildInitialNewRecord(meta), context));
           return;
         }
 
         const [meta, record] = await Promise.all([
           metaPromise,
-          adapter.getRecord({ doctype, name, signal: controller.signal }),
+          adapter.getRecord({ doctype, name, signal }),
         ]);
 
-        if (controller.signal.aborted || currentSeq !== requestSeqRef.current) {
-          return;
-        }
+        if (!acceptMeta(meta)) return;
 
-        if (meta.truncated) {
+        try {
+          showReady({ meta, record: validateRecordAgainstMeta(record, meta) });
+        } catch (err) {
+          if (!(err instanceof SchemaValidationError)) throw err;
           setScreenState({
             status: 'error',
-            code: 'truncated_meta',
-            message: formatRecordMessage(locale, 'errorTruncatedMeta'),
+            code: 'invalid_response',
+            message: formatRecordMessage(locale, 'invalidServerResponse'),
           });
-          return;
         }
-
-        let validatedRecord: RecordDocument;
-        try {
-          validatedRecord = validateRecordAgainstMeta(record, meta);
-        } catch (err) {
-          if (err instanceof SchemaValidationError) {
-            setScreenState({
-              status: 'error',
-              code: 'invalid_response',
-              message: formatRecordMessage(locale, 'invalidServerResponse'),
-            });
-            return;
-          }
-          throw err;
-        }
-
-        loadedAdapter.current = adapter;
-        setScreenState({
-          status: 'ready',
-          meta,
-          record: validatedRecord,
-        });
       } catch (err) {
-        if (controller.signal.aborted || currentSeq !== requestSeqRef.current) {
+        if (signal.aborted) {
           return;
         }
         if (err instanceof RecordApiError) {
@@ -586,9 +557,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
 
     void load();
 
-    return () => {
-      controller.abort();
-    };
+    return () => controller.abort();
   }, [adapter, createMode, doctype, locale, name, reloadNonce]);
 
   const { meta: readyMeta, record: baseRecord } = screenState.status === 'ready' ? screenState : {};
@@ -601,18 +570,18 @@ function RecordViewBody(props: RecordViewBodyProps) {
     () =>
       new Map<
         string,
-        LookupSelection & {
-          controller: AbortController;
-          waitingFor?: string;
-          needed: () => boolean | undefined;
-          error: string;
-        }
+        LookupSelection &
+          AbortController & {
+            waitingFor?: string | undefined;
+            needed: () => boolean | undefined;
+            error: string;
+          }
       >(),
   );
   // Null means no needed reads. A pending read has an empty string or its retry error.
   const [fetchError, setFetchError] = useState<string | null>(null);
   const abortLookups = useCallback(() => {
-    for (const request of requests.values()) request.controller.abort();
+    for (const request of requests.values()) request.abort();
   }, [requests]);
   // If the draft is kept, an aborted read does not lift the save block.
   useLayoutEffect(() => abortLookups, [adapter, abortLookups]);
@@ -642,13 +611,14 @@ function RecordViewBody(props: RecordViewBodyProps) {
       retry?: LookupSelection,
     ): void => {
       if (savingLockRef.current || !readyMeta) return;
+      if (!fieldname && (savedRecord || loadedAdapter.current !== adapter)) return;
       const childSchemaFor = (field?: DocField) =>
         isTable(field) ? readyMeta.child_tables[field.options ?? ''] : undefined;
       const fields = readyMeta.schema.fields;
       const cancel = (key: string, waitingFor?: string) => {
         const request = requests.get(key);
         if (!request) return;
-        request.controller.abort();
+        request.abort();
         if (waitingFor) {
           request.waitingFor = waitingFor;
           request.error = '';
@@ -700,13 +670,12 @@ function RecordViewBody(props: RecordViewBodyProps) {
         const keyFor = (name: string) => JSON.stringify([...path, name]);
         const sources = new Map<string, boolean>();
         if (retrySelection) sources.set(retrySelection.source, retrySelection.optionalOnly);
-        const findField = (name: string) => schema.find((field) => field.fieldname === name);
         for (const [name, value] of Object.entries(changes ?? previous)) {
           for (const request of requests.values()) {
             if (request.waitingFor === keyFor(name) && !sources.has(request.source))
               sources.set(request.source, request.optionalOnly);
           }
-          const field = findField(name);
+          const field = fieldNamed(schema, name);
           const child = !path.length && childSchemaFor(field);
           if (child && Array.isArray(value) && (!changes || previous[name] !== value)) {
             // The fetched array already owns these rows, including reused server names.
@@ -730,7 +699,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
             continue;
           sources.set(name, false);
           const link = field?.fetch_if_empty && field.fetch_from?.split('.')[0];
-          if (!ancestors.length && link && !sources.has(link) && !hasAssignedValue(value)) {
+          if (!ancestors.length && link && !sources.has(link) && !hasAssignedValue(value, field)) {
             const pending = requests.get(keyFor(link));
             if (!pending) sources.set(link, true);
             else if (pending.error) {
@@ -738,124 +707,114 @@ function RecordViewBody(props: RecordViewBodyProps) {
             }
           }
         }
-        const destinations = (
-          field: DocField | undefined,
-          values: Values,
-          optionalOnly: boolean,
-        ) => {
-          if (!field || !['Link', 'Dynamic Link'].includes(field.fieldtype)) return [];
-          const name = field.fieldname;
-          if (values[name] && !linkTargetDoctype(field, values)) return [];
-          return fetchDestinations(schema, name, values, base, [...ancestors, name], optionalOnly);
-        };
-        // Fetching a link assigns it again. Fetching only its controller may leave
-        // the link untouched, so retain that interrupted read until the controller arrives.
-        for (const [source, optionalOnly] of sources) {
-          const seen = new Set(ancestors);
-          const visit = (name: string, controller?: string) => {
-            if (seen.has(name)) return;
-            seen.add(name);
-            if (source !== name) {
-              const key = keyFor(name);
-              if (!controller || requests.has(key)) sources.delete(name);
-              cancel(key, controller && keyFor(controller));
-              for (const field of schema) {
-                if (dynamicController(field) === name) visit(field.fieldname, controller ?? name);
-              }
-            }
-            for (const { field } of destinations(
-              findField(name),
-              values,
-              name === source && optionalOnly,
-            ))
-              visit(field.fieldname, controller);
-          };
-          visit(source);
-        }
+        const destinations = (field: DocField, current: Values, optionalOnly: boolean) =>
+          fetchDestinations(schema, field, current, base, ancestors, optionalOnly);
+        const starts: (() => void)[] = [];
         for (const [name, optionalOnly] of sources) {
           const key = keyFor(name);
           if (!changes && requests.has(key)) continue;
           cancel(key);
-          const doc = read();
-          const value = doc?.[name];
-          const source = findField(name);
+          const value = values[name];
+          const source = fieldNamed(schema, name);
+          if (!source) continue;
+          const recordName = value || '';
           const targets = (current: Values) => destinations(source, current, optionalOnly);
-          if (!source || !doc || !targets(doc).length) continue;
-          const doctype = linkTargetDoctype(source, doc);
-          const applyLinked = (linked: Values, current: Values) => {
-            const fields = targets(current);
-            if (!fields.length) return;
-            const updates: Values = {};
-            for (const { field, key } of fields) {
-              let value = Object.hasOwn(linked, key) ? linked[key] : null;
-              const child = childSchemaFor(field);
-              if (base && child && Array.isArray(value)) {
-                const saved = indexRows(base[field.fieldname]);
-                value = value.map((row) => {
-                  const original = row?.name && saved.get(childRowKey(row));
-                  if (!original) return row;
-                  const next = { ...row };
-                  for (const key of lockedLinkFields(child.fields, original))
-                    next[key] = original[key];
-                  return next;
-                });
-              }
-              updates[field.fieldname] = value;
-            }
-            applyChanges(scope, current, updates, undefined, [...ancestors, name]);
-            updateErrors(
-              path[0] ? [path[0]] : Object.keys(updates),
-              validateDraft(readyMeta, currentDoc(), locale, savedRecord),
-            );
-          };
-          if (!value) {
-            applyLinked({}, doc);
-            continue;
-          }
-          if (typeof value !== 'string') continue;
-          const controller = new AbortController();
-          const request = {
+          if (!targets(values).length || typeof recordName !== 'string') continue;
+          const doctype = linkTargetDoctype(source, values);
+          const request = Object.assign(new AbortController(), {
             path,
             source: name,
             ancestors,
             optionalOnly,
-            controller,
             needed: () => {
               const current = read();
               if (current && current[name] === value) return targets(current).length > 0;
             },
             error: '',
-          };
+          });
           requests.set(key, request);
-          // All replacements abort the previous owner before reusing its key.
-          const { signal } = controller;
-          void adapter
-            .getRecord({ doctype, name: value, signal })
-            .then((linked) => {
+          starts.push(async () => {
+            const signal = request.signal;
+            if (signal.aborted) return;
+            try {
+              const linked: Values = recordName
+                ? await adapter.getRecord({ doctype, name: recordName, signal })
+                : {};
               if (signal.aborted) return;
               const current = read();
               if (
                 !current ||
                 current[name] !== value ||
                 linkTargetDoctype(source, current) !== doctype ||
-                linked.name !== value ||
-                (linked.doctype != null && linked.doctype !== doctype)
+                (value &&
+                  (linked.name !== value || (linked.doctype != null && linked.doctype !== doctype)))
               ) {
                 request.error = formatRecordMessage(locale, 'invalidServerResponse');
               } else {
-                applyLinked(linked, current);
+                const fields = targets(current);
+                if (fields.length) {
+                  const updates: Values = {};
+                  for (const { field, key } of fields) {
+                    let value = Object.hasOwn(linked, key) ? linked[key] : null;
+                    const child = childSchemaFor(field);
+                    if (base && child && Array.isArray(value)) {
+                      const saved = indexRows(base[field.fieldname]);
+                      value = value.map((row) => {
+                        const original = row?.name && saved.get(childRowKey(row));
+                        if (!original) return row;
+                        const next = { ...row };
+                        for (const key of lockedLinkFields(child.fields, original))
+                          next[key] = original[key];
+                        return next;
+                      });
+                    }
+                    updates[field.fieldname] = value;
+                  }
+                  applyChanges(scope, current, updates, undefined, [...ancestors, name]);
+                  updateErrors(
+                    path[0] ? [path[0]] : Object.keys(updates),
+                    validateDraft(readyMeta, currentDoc(), locale, savedRecord),
+                  );
+                }
                 if (!signal.aborted) requests.delete(key);
               }
-              refreshPending();
-            })
-            .catch(() => {
+            } catch {
               if (signal.aborted) return;
               request.error = formatRecordMessage(locale, 'networkError');
-              refreshPending();
-            });
+            }
+            refreshPending();
+          });
         }
+        // Reserve all reads before ordering them, including reads discovered in this pass.
+        for (const sourceField of schema) {
+          const source = sourceField.fieldname;
+          const request = requests.get(keyFor(source));
+          if (!request || request.waitingFor) continue;
+          const seen = new Set([...ancestors, ...request.ancestors]);
+
+          const visit = (field: DocField, waitingFor?: string) => {
+            const name = field.fieldname;
+            if (seen.has(name)) return;
+            seen.add(name);
+            if (source !== name) {
+              const key = keyFor(name);
+              if (sources.has(source) || (waitingFor && sources.has(name))) cancel(key, waitingFor);
+              for (const field of schema) {
+                if (dynamicController(field) === name) visit(field, waitingFor ?? key);
+              }
+            }
+            for (const { field: target } of destinations(
+              field,
+              values,
+              name === source && request.optionalOnly,
+            ))
+              visit(target, waitingFor);
+          };
+          visit(sourceField);
+        }
+        for (const start of starts) start();
       };
-      const child = childSchemaFor(fields.find((field) => field.fieldname === fieldname));
+      const child = childSchemaFor(fieldNamed(fields, fieldname));
       const write = (changes: Values) => setDraftEdits({ ...editsRef.current, ...changes });
       function reconcileRows(
         fieldname: string,
@@ -899,7 +858,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
           );
         }
       }
-      if (child && fieldname && (retry || Array.isArray(nextValue))) {
+      if (child && fieldname && (retry || (Array.isArray(nextValue) && nextValue.length > 0))) {
         reconcileRows(fieldname, child, nextValue, renderedValue, retry);
       } else {
         applyChanges(
@@ -921,7 +880,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
         if (requests.get(key) !== request) continue;
         if (
           !request.waitingFor &&
-          (aborted ? request.controller.signal.aborted : request.error && request.needed())
+          (aborted ? request.signal.aborted : request.error && request.needed())
         ) {
           handleFieldChange(request.path[0] ?? request.source, undefined, undefined, request);
         }
@@ -933,16 +892,12 @@ function RecordViewBody(props: RecordViewBodyProps) {
     if (!isSaving && loadedAdapter.current === adapter) retryLookups(true);
   }, [adapter, isSaving, retryLookups]);
 
-  const initializeLookups = useCallback(() => {
-    if (!isNewRecord || loadedAdapter.current !== adapter) return;
-    handleFieldChange();
-  }, [adapter, isNewRecord, handleFieldChange]);
-  useLayoutEffect(initializeLookups, [initializeLookups]);
+  useLayoutEffect(() => handleFieldChange(), [handleFieldChange]);
 
   function handleDiscard() {
     resetDraft();
     setActionError(null);
-    initializeLookups();
+    handleFieldChange();
   }
 
   const dirtySet = useMemo(
