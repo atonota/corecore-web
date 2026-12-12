@@ -244,6 +244,44 @@ it.each([
   },
 );
 
+it.each([false, true])(
+  'resolves constructor fields in Link filters (explicitly assigned=%s)',
+  async (assigned) => {
+    const doc: Record<string, unknown> = assigned ? { constructor: 'child value' } : {};
+    const parentDoc: Record<string, unknown> = assigned ? { constructor: 'parent value' } : {};
+    const current = assigned ? 'child value' : null;
+    const parent = assigned ? 'parent value' : null;
+    const adapter = stubAdapter();
+    render(
+      <CatalogField
+        field={{
+          fieldname: 'employee',
+          fieldtype: 'Link',
+          component: 'link-select',
+          options: 'Employee',
+          read_only: false,
+          sensitivity: 'standard',
+          link_filters: { current: 'doc.constructor', parent: 'parent.constructor' },
+        }}
+        value={null}
+        doc={doc}
+        parentDoc={parentDoc}
+        doctype={META.schema.name}
+        meta={META}
+        adapter={adapter}
+        locale="tr"
+        onChange={vi.fn()}
+      />,
+    );
+    fireEvent.mouseDown(screen.getByRole('combobox'));
+    await waitFor(() =>
+      expect(adapter.searchLink).toHaveBeenCalledWith(
+        expect.objectContaining({ filters: { current, parent } }),
+      ),
+    );
+  },
+);
+
 it('passes the child Link filter to a Table MultiSelect lookup', async () => {
   const child = META.child_tables['Expense Tag Link']!;
   const meta = {

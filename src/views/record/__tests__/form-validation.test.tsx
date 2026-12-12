@@ -1,16 +1,8 @@
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-  type RenderOptions,
-} from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { RecordApiError } from '../adapter';
 import { RecordView } from '../RecordView';
-import { createRecordOverrideRegistry, RecordOverrideProvider } from '../overrides';
 import { LEAVE_META } from '../harness/leaveFixture';
 import { CHECKBOX_META } from '../harness/checkboxFixture';
 import type { DocTypeMeta, RecordDataAdapter } from '../types';
@@ -256,11 +248,7 @@ describe.each([false, true])('linked fields in a child row: %s', (child) => {
     component: 'table',
     options: 'Line',
   };
-  function mount(
-    fields: DocTypeMeta['schema']['fields'],
-    values: Record<string, unknown>,
-    options?: RenderOptions,
-  ) {
+  function mount(fields: DocTypeMeta['schema']['fields'], values: Record<string, unknown>) {
     const row = { ...values, name: 'R1' };
     const meta = {
       ...project,
@@ -277,7 +265,7 @@ describe.each([false, true])('linked fields in a child row: %s', (child) => {
       searchLink: vi.fn(async () => [{ value: 'P2', label: 'İkinci proje' }]),
       saveRecord: vi.fn(async () => ({ name: 'T1' })),
     };
-    render(<RecordView doctype="Task" name="T1" adapter={adapter} />, options);
+    render(<RecordView doctype="Task" name="T1" adapter={adapter} />);
     return adapter;
   }
   it('preserves the controller and linked value when the draft activates the lock', async () => {
@@ -306,53 +294,27 @@ describe.each([false, true])('linked fields in a child row: %s', (child) => {
     expect(screen.getByText('C1')).toBeVisible();
   });
 
-  it.each([false, true])(
-    'locks the saved dynamic link controller (override: %s)',
-    async (override) => {
-      const registry = createRecordOverrideRegistry([
+  it('locks the saved dynamic link controller', async () => {
+    const adapter = mount(
+      [
+        title,
         {
-          doctype: child ? 'Line' : 'Task',
-          fields: {
-            kind: ({ value, readOnly, onChange }) => (
-              <input
-                aria-label="Özel tür"
-                readOnly={readOnly}
-                value={String(value)}
-                onChange={(event) => onChange(event.target.value)}
-              />
-            ),
-          },
+          ...source,
+          fieldname: 'party',
+          fieldtype: 'Dynamic Link',
+          component: 'dynamic-link',
+          options: 'kind',
+          set_only_once: true,
         },
-      ]);
-      const adapter = mount(
-        [
-          title,
-          {
-            ...source,
-            fieldname: 'party',
-            fieldtype: 'Dynamic Link',
-            component: 'dynamic-link',
-            options: 'kind',
-            set_only_once: true,
-          },
-        ],
-        { kind: 'Customer', party: 'A' },
-        override
-          ? {
-              wrapper: ({ children }) => (
-                <RecordOverrideProvider value={registry}>{children}</RecordOverrideProvider>
-              ),
-            }
-          : undefined,
-      );
-      const controller = await screen.findByDisplayValue('Customer');
-      if (override) expect(controller).toHaveAccessibleName('Özel tür');
-      expect(controller).toHaveAttribute('readonly');
-      fireEvent.change(controller, {
-        target: { value: 'Supplier' },
-      });
-      expect(controller).toHaveValue('Customer');
-      expect(adapter.getRecord).toHaveBeenCalledTimes(1);
-    },
-  );
+      ],
+      { kind: 'Customer', party: 'A' },
+    );
+    const controller = await screen.findByDisplayValue('Customer');
+    expect(controller).toHaveAttribute('readonly');
+    fireEvent.change(controller, {
+      target: { value: 'Supplier' },
+    });
+    expect(controller).toHaveValue('Customer');
+    expect(adapter.getRecord).toHaveBeenCalledTimes(1);
+  });
 });

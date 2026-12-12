@@ -30,7 +30,6 @@ import {
   SignatureField,
 } from './fields/SpecializedFields';
 import { formatRecordMessage } from './messages';
-import { useRecordOverrides } from './overrides';
 import type {
   RecordAssistRequest,
   DocField,
@@ -127,7 +126,8 @@ function resolveLinkFilters(
     const reference = /^(?:eval:\s*)?(doc|parent)\.(\w+)$/.exec(value);
     if (reference?.[2]) {
       const document = reference[1] === 'parent' ? parentDoc : doc;
-      return document?.[reference[2]] ?? null;
+      const fieldname = reference[2];
+      return document && Object.hasOwn(document, fieldname) ? (document[fieldname] ?? null) : null;
     }
     return value;
   };
@@ -239,8 +239,6 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
   } = props;
 
   const site = useSiteFormatting();
-  const overrides = useRecordOverrides();
-  const fieldOverride = overrides.fieldRenderer(doctype, field.fieldname);
   const state = evaluateFieldState(field, {
     ...props,
     parent: parentDoc,
@@ -254,35 +252,6 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
 
   if (entry.kind === 'layout') {
     return null;
-  }
-
-  if (fieldOverride) {
-    return (
-      <FieldShell
-        field={field}
-        locale={locale}
-        required={state.required}
-        isDirty={isDirty}
-        error={error}
-        sourceNote={sourceNote}
-        hideLabel={compactCell}
-      >
-        {(a11y) =>
-          fieldOverride({
-            a11y,
-            field,
-            value,
-            doc,
-            readOnly: state.readOnly,
-            required: state.required,
-            locale,
-            onChange: (nextValue) => {
-              if (!state.readOnly) onChange(field.fieldname, nextValue);
-            },
-          })
-        }
-      </FieldShell>
-    );
   }
 
   if (!entry.supported) {
@@ -322,16 +291,6 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
   }
 
   if (entry.canonicalType === 'Button') {
-    const renderAction = overrides.renderer(doctype, 'actions', field.fieldname);
-    const disabled = Boolean(state.readOnly || isSubmitting || !onFieldAction);
-    if (renderAction)
-      return renderAction({
-        field,
-        disabled,
-        run: () => {
-          if (!disabled) onFieldAction?.(field);
-        },
-      });
     return (
       <ButtonField
         field={field}

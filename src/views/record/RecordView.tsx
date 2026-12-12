@@ -26,7 +26,6 @@ import { RecordApiError } from './adapter';
 import { CatalogField } from './catalog';
 import { CATALOG_VERSION } from './catalogRegistry';
 import { buildFormLayout, isLayoutBreakFieldType, type LayoutSection } from './layout';
-import { useRecordOverrides } from './overrides';
 import { formatRecordMessage } from './messages';
 import { applyNewRecordContext, formatLeaveBalance, prefillSourceNote } from './prefill';
 import { RecordErrorBoundary } from './RecordErrorBoundary';
@@ -236,7 +235,7 @@ function RecordSectionCard(props: {
   fieldErrors: Readonly<Record<string, string>>;
   isSaving: boolean;
   onFieldChange: (fieldname: string, nextValue: unknown) => void;
-  onFieldAction?: ((field: DocField) => void) | undefined;
+  onFieldAction: (field: DocField) => void;
   onAssistField?: ((request: RecordAssistRequest) => void) | undefined;
 }) {
   const {
@@ -262,14 +261,13 @@ function RecordSectionCard(props: {
   } = props;
 
   const locked = lockedLinkFields(meta.schema.fields, savedRecord, { doc: effectiveDoc });
-  const renderSection = useRecordOverrides().renderer(doctype, 'sections', section.key);
   const headingId = useId();
   const sectionLabel = section.label?.trim();
   const gridStyle = {
     '--rv-section-cols': String(section.effectiveColumnCount),
   } as CSSProperties;
 
-  const children = (
+  return (
     <section className="rv-section-card" aria-labelledby={sectionLabel ? headingId : undefined}>
       {sectionLabel ? (
         <div className="rv-section-header">
@@ -340,7 +338,6 @@ function RecordSectionCard(props: {
       ) : null}
     </section>
   );
-  return renderSection ? renderSection({ section, children }) : children;
 }
 
 interface RecordViewBodyProps extends RecordViewProps {
@@ -795,24 +792,28 @@ function RecordViewBody(props: RecordViewBodyProps) {
     showValidationErrors,
   ]);
 
-  const { runDocAction } = adapter;
-  const modified = baseRecord?.modified;
-  const canRunAction =
-    screenState.status === 'ready' && !!runDocAction && !!screenState.record.name && !!modified;
   const handleFieldAction = useCallback(
     async (field: DocField) => {
-      if (!canRunAction || savingLockRef.current) return;
+      if (
+        screenState.status !== 'ready' ||
+        savingLockRef.current ||
+        !adapter.runDocAction ||
+        !screenState.record.name ||
+        !screenState.record.modified
+      ) {
+        return;
+      }
       savingLockRef.current = true;
       setIsSaving(true);
       setActionError(null);
       try {
         const actionName =
           field.options && field.options.trim().length > 0 ? field.options.trim() : field.fieldname;
-        const updated = await runDocAction.call(adapter, {
+        const updated = await adapter.runDocAction({
           doctype,
           name: screenState.record.name,
           action: actionName,
-          modified,
+          modified: screenState.record.modified,
         });
         if (updated) {
           const validatedUpdated = validateRecordAgainstMeta(updated, screenState.meta);
@@ -841,7 +842,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
         setIsSaving(false);
       }
     },
-    [adapter, canRunAction, doctype, locale, modified, runDocAction, screenState],
+    [adapter, doctype, locale, screenState],
   );
 
   if (screenState.status === 'loading') {
@@ -931,7 +932,9 @@ function RecordViewBody(props: RecordViewBodyProps) {
         fieldErrors={fieldErrors}
         isSaving={isSaving}
         onFieldChange={handleFieldChange}
-        onFieldAction={canRunAction ? handleFieldAction : undefined}
+        onFieldAction={(f) => {
+          void handleFieldAction(f);
+        }}
         onAssistField={onAssistField}
       />
     ));
