@@ -236,7 +236,7 @@ function RecordSectionCard(props: {
   fieldErrors: Readonly<Record<string, string>>;
   isSaving: boolean;
   onFieldChange: (fieldname: string, nextValue: unknown) => void;
-  onFieldAction: (field: DocField) => void;
+  onFieldAction?: ((field: DocField) => void) | undefined;
   onAssistField?: ((request: RecordAssistRequest) => void) | undefined;
 }) {
   const {
@@ -795,28 +795,24 @@ function RecordViewBody(props: RecordViewBodyProps) {
     showValidationErrors,
   ]);
 
+  const { runDocAction } = adapter;
+  const modified = baseRecord?.modified;
+  const canRunAction =
+    screenState.status === 'ready' && !!runDocAction && !!screenState.record.name && !!modified;
   const handleFieldAction = useCallback(
     async (field: DocField) => {
-      if (
-        screenState.status !== 'ready' ||
-        savingLockRef.current ||
-        !adapter.runDocAction ||
-        !screenState.record.name ||
-        !screenState.record.modified
-      ) {
-        return;
-      }
+      if (!canRunAction || savingLockRef.current) return;
       savingLockRef.current = true;
       setIsSaving(true);
       setActionError(null);
       try {
         const actionName =
           field.options && field.options.trim().length > 0 ? field.options.trim() : field.fieldname;
-        const updated = await adapter.runDocAction({
+        const updated = await runDocAction.call(adapter, {
           doctype,
           name: screenState.record.name,
           action: actionName,
-          modified: screenState.record.modified,
+          modified,
         });
         if (updated) {
           const validatedUpdated = validateRecordAgainstMeta(updated, screenState.meta);
@@ -845,7 +841,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
         setIsSaving(false);
       }
     },
-    [adapter, doctype, locale, screenState],
+    [adapter, canRunAction, doctype, locale, modified, runDocAction, screenState],
   );
 
   if (screenState.status === 'loading') {
@@ -935,9 +931,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
         fieldErrors={fieldErrors}
         isSaving={isSaving}
         onFieldChange={handleFieldChange}
-        onFieldAction={(f) => {
-          void handleFieldAction(f);
-        }}
+        onFieldAction={canRunAction ? handleFieldAction : undefined}
         onAssistField={onAssistField}
       />
     ));

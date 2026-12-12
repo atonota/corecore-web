@@ -168,7 +168,6 @@ it('resolves each named section, action and list column only for its doctype', (
 });
 
 it('uses registered renderers in the record section, button and collection cells', async () => {
-  const user = userEvent.setup();
   const { RecordView } = await import('../RecordView');
   const { TableView } = await import('../../collection/TableView');
   const { CardView } = await import('../../collection/CardView');
@@ -183,17 +182,12 @@ it('uses registered renderers in the record section, button and collection cells
       ],
     },
   });
-  const run = vi.fn();
   const registry = createRecordOverrideRegistry([
     {
       doctype: META.schema.name,
       sections: { details: ({ children }) => <aside aria-label="Ayrıntılar">{children}</aside> },
       actions: {
-        approve: ({ disabled }) => (
-          <button disabled={disabled} onClick={run}>
-            İncele
-          </button>
-        ),
+        approve: ({ disabled }) => <button disabled={disabled}>İncele</button>,
       },
       columns: {
         name: ({ children }) => <span>Kayıt ({children})</span>,
@@ -246,11 +240,68 @@ it('uses registered renderers in the record section, button and collection cells
   );
   const button = await screen.findByRole('button', { name: 'İncele' });
   expect(screen.getByRole('complementary', { name: 'Ayrıntılar' })).toContainElement(button);
-  await user.click(button);
-  expect(run).toHaveBeenCalledOnce();
+  expect(button).toBeDisabled();
   const links = screen.getAllByRole('link', { name: 'Kayıt (K1)' });
   expect(links).toHaveLength(2);
   for (const link of links) expect(link).toHaveAttribute('href', '/record/K1');
   expect(screen.getAllByText('Kayıt (K1)')).toHaveLength(4);
   expect(screen.getAllByText('Başlık (Örnek)')).toHaveLength(4);
+});
+
+async function renderActionOverride(createMode: boolean) {
+  const { RecordView } = await import('../RecordView');
+  const record = { name: 'K1', modified: '2026-12-12 10:00:00' };
+  const runDocAction = vi.fn(async () => undefined);
+  const adapter = { ...stubAdapter(), runDocAction };
+  vi.mocked(adapter.getDocTypeMeta).mockResolvedValue({
+    ...META,
+    schema: {
+      ...META.schema,
+      fields: [field({ fieldname: 'approve', fieldtype: 'Button', component: 'button' })],
+    },
+  });
+  vi.mocked(adapter.getRecord).mockResolvedValue(record);
+  const registry = createRecordOverrideRegistry([
+    {
+      doctype: META.schema.name,
+      actions: {
+        approve: ({ disabled, run }) => (
+          <button aria-disabled={disabled} onClick={run}>
+            Onayla
+          </button>
+        ),
+      },
+    },
+  ]);
+  render(
+    <RecordOverrideProvider value={registry}>
+      <RecordView
+        doctype={META.schema.name}
+        name={createMode ? undefined : record.name}
+        createMode={createMode}
+        adapter={adapter}
+      />
+    </RecordOverrideProvider>,
+  );
+  return { button: await screen.findByRole('button', { name: 'Onayla' }), runDocAction };
+}
+
+it('reports a new record action as unavailable and ignores run', async () => {
+  const { button, runDocAction } = await renderActionOverride(true);
+  expect(button).toHaveAttribute('aria-disabled', 'true');
+  await userEvent.click(button);
+  expect(runDocAction).not.toHaveBeenCalled();
+});
+
+it('enables the saved record action and calls the adapter once', async () => {
+  const { button, runDocAction } = await renderActionOverride(false);
+  expect(button).toHaveAttribute('aria-disabled', 'false');
+  await userEvent.click(button);
+  expect(runDocAction).toHaveBeenCalledOnce();
+  expect(runDocAction).toHaveBeenCalledWith({
+    doctype: META.schema.name,
+    name: 'K1',
+    action: 'approve',
+    modified: '2026-12-12 10:00:00',
+  });
 });

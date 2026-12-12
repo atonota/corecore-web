@@ -323,7 +323,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
 
   if (entry.canonicalType === 'Button') {
     const renderAction = overrides.renderer(doctype, 'actions', field.fieldname);
-    const disabled = Boolean(state.readOnly || isSubmitting);
+    const disabled = Boolean(state.readOnly || isSubmitting || !onFieldAction);
     if (renderAction)
       return renderAction({
         field,
@@ -633,6 +633,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             aria-invalid={a11y.ariaInvalid}
             value={parsed}
             disabled={state.readOnly}
+            size={compactCell ? 'small' : 'middle'}
             {...(pickerLocale && { locale: pickerLocale })}
             classNames={{ popup: { root: 'rv-picker-popup' } }}
             getPopupContainer={(trigger) =>
