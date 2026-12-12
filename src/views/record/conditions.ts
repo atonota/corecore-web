@@ -76,7 +76,10 @@ export interface EvaluateFieldStateOptions extends ConditionContext {
   parentReadOnly?: boolean | undefined;
 }
 
-function hasValue(value: unknown) {
+function hasValue(value: unknown, fieldtype?: DocField['fieldtype']) {
+  if ((fieldtype === 'Table' || fieldtype === 'Table MultiSelect') && Array.isArray(value)) {
+    return value.length > 0;
+  }
   return value != null && value !== '';
 }
 
@@ -106,7 +109,7 @@ export function evaluateFieldState(
     unsupported.has('read_only_depends_on') ||
     (options.isExistingRecord === true &&
       field.set_only_once === true &&
-      hasValue(options.baseValue)) ||
+      hasValue(options.baseValue, field.fieldtype)) ||
     Boolean(field.read_only_depends_on && evaluateCondition(field.read_only_depends_on, options));
 
   let collapsible = field.collapsible === true;
@@ -157,7 +160,7 @@ export function lockedLinkFields(
         isExistingRecord: Boolean(savedRecord),
         baseValue: saved,
       }).readOnly;
-    if ((field.set_only_once && hasValue(saved)) || readOnlyLink) locked.add(name);
+    if ((field.set_only_once && hasValue(saved, field.fieldtype)) || readOnlyLink) locked.add(name);
   }
   for (const name of locked) {
     const controller = fields.find(

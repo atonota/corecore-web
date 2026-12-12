@@ -808,6 +808,34 @@ describe('effective field permissions and one-time assignment', () => {
       true,
     );
   });
+  it.each([
+    ['Table', 'table', [{ item: 'A' }]],
+    ['Table MultiSelect', 'table-multiselect', [{ tag: 'T1' }]],
+  ] as const)(
+    'accepts the first entry in an empty %s field on an existing record',
+    (fieldtype, component, value) => {
+      const field: DocField = {
+        fieldname: 'rows',
+        fieldtype,
+        read_only: false,
+        component,
+        sensitivity: 'standard',
+        set_only_once: true,
+      };
+      const saved = { name: 'R1', rows: [] };
+      const state = evaluateFieldState(field, {
+        doc: saved,
+        baseValue: saved.rows,
+        isExistingRecord: true,
+      });
+      expect(state.readOnly).toBe(false);
+      const changes: Record<string, unknown> = { rows: value };
+      clearChangedDynamicLinks([field], saved, changes, saved);
+      expect(changes).toEqual({ rows: value });
+      const filled = { name: 'R1', rows: value };
+      expect(lockedLinkFields([field], filled).has('rows')).toBe(true);
+    },
+  );
 });
 
 describe('clearChangedDynamicLinks', () => {
