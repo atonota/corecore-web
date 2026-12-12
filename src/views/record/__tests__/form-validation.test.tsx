@@ -394,8 +394,12 @@ describe.each([false, true])('linked fields in a child row: %s', (child) => {
       searchLink: vi.fn(async () => [{ value: 'P2', label: 'İkinci proje' }]),
       saveRecord: vi.fn(async () => ({ name: 'T1' })),
     };
-    render(<RecordView doctype="Task" name="T1" adapter={adapter} />);
-    return adapter;
+    const view = render(<RecordView doctype="Task" name="T1" adapter={adapter} />);
+    return Object.assign(adapter, {
+      replace(next: RecordDataAdapter) {
+        view.rerender(<RecordView doctype="Task" name="T1" adapter={next} />);
+      },
+    });
   }
   async function selectProject() {
     await userEvent.click((await screen.findAllByRole('combobox'))[0]!);
@@ -495,6 +499,61 @@ describe.each([false, true])('linked fields in a child row: %s', (child) => {
     });
     expect(screen.getByRole('textbox')).toHaveValue('Customer');
     expect(adapter.getRecord).toHaveBeenCalledTimes(1);
+  });
+  it('fills an optional destination cleared after a successful read', async () => {
+    const adapter = mount([source!, note!], { project: 'P1' });
+    await screen.findByRole('combobox');
+    let finish!: () => void;
+    const linked = { name: 'P2', note: 'Kaynak' };
+    vi.mocked(adapter.getRecord)
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = () => resolve(linked);
+          }),
+      )
+      .mockResolvedValue(linked);
+    await selectProject();
+    const input = screen.getByRole('textbox');
+    fireEvent.change(input, { target: { value: 'Yerel' } });
+    await act(async () => finish());
+    expect(input).toHaveValue('Yerel');
+    fireEvent.change(input, { target: { value: '' } });
+    await screen.findByDisplayValue('Kaynak');
+  });
+
+  it('transfers an outstanding lookup to the replacement adapter', async () => {
+    const adapter = mount([source!, title!], { project: 'P1', title: 'Eski' });
+    await screen.findByDisplayValue('Eski');
+    let stale!: () => void;
+    vi.mocked(adapter.getRecord).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          stale = () => resolve({ name: 'P2', title: 'Eski yanıt' });
+        }),
+    );
+    await selectProject();
+    let finish!: () => void;
+    const next = {
+      ...adapter,
+      getRecord: vi.fn<RecordDataAdapter['getRecord']>((args) =>
+        args.doctype === 'Task'
+          ? adapter.getRecord(args)
+          : new Promise((resolve) => {
+              finish = () => resolve({ name: 'P2', title: 'Yeni yanıt' });
+            }),
+      ),
+    };
+    adapter.replace(next);
+    await act(async () => stale());
+    expect(screen.getByDisplayValue('Eski')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Kaydet' })).toBeDisabled();
+    await waitFor(() =>
+      expect(next.getRecord).toHaveBeenCalledWith(expect.objectContaining({ name: 'P2' })),
+    );
+    await act(async () => finish());
+    await screen.findByDisplayValue('Yeni yanıt');
+    expect(screen.getByRole('button', { name: 'Kaydet' })).toBeEnabled();
   });
   it('blocks a failed read only while its destination needs the value', async () => {
     const adapter = mount([source!, note!], { project: 'P1' });

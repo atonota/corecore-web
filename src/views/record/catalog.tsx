@@ -41,7 +41,7 @@ import type {
 dayjs.extend(utc);
 dayjs.extend(weekOfYear);
 
-// The picker carries calendar components on UTC. Today and Now show the local wall-clock time.
+// The picker carries calendar components on UTC. Stored values have no offset.
 const wallClockNow = () => dayjs().utc(true);
 const pickerLocale = (locale: string) => localeBundle(resolveLocale(locale)).dayjs;
 const pickerConfig: GenerateConfig<dayjs.Dayjs> = {
@@ -92,7 +92,44 @@ const pickerConfig: GenerateConfig<dayjs.Dayjs> = {
     },
   },
 };
-const { DatePicker, TimePicker } = generateSinglePicker(pickerConfig);
+const localPickers = generateSinglePicker(pickerConfig);
+const zonedPickers = new Map<string, typeof localPickers>();
+
+function pickersForZone(zone: string | null | undefined) {
+  if (!zone) return localPickers;
+  const cached = zonedPickers.get(zone);
+  if (cached) return cached;
+  let clock: Intl.DateTimeFormat;
+  try {
+    clock = new Intl.DateTimeFormat(undefined, {
+      calendar: 'gregory',
+      numberingSystem: 'latn',
+      timeZone: zone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23',
+    });
+  } catch {
+    return localPickers;
+  }
+  const pickers = generateSinglePicker({
+    ...pickerConfig,
+    getNow: () => {
+      const parts = Object.fromEntries(
+        clock.formatToParts(new Date()).map(({ type, value }) => [type, value]),
+      );
+      return dayjs.utc(
+        `${parts['year']}-${parts['month']}-${parts['day']}T${parts['hour']}:${parts['minute']}:${parts['second']}`,
+      );
+    },
+  });
+  zonedPickers.set(zone, pickers);
+  return pickers;
+}
 
 function resolveLinkFilters(
   config: DocField['link_filters'],
@@ -533,6 +570,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
       case 'Date':
       case 'Datetime':
       case 'Time': {
+        const { DatePicker, TimePicker } = pickersForZone(formatting?.time_zone ?? site.time_zone);
         const timeOnly = entry.canonicalType === 'Time';
         const withTime = entry.canonicalType === 'Datetime';
         const format = timeOnly ? 'HH:mm:ss' : withTime ? 'YYYY-MM-DD HH:mm:ss' : 'YYYY-MM-DD';

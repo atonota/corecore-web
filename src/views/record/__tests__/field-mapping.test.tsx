@@ -180,6 +180,51 @@ it.each([
   expect(change).not.toHaveBeenCalled();
 });
 
+it.each([
+  ['Date', 'date', 'Bugün', '2026-12-13', 'Europe/Istanbul'],
+  ['Datetime', 'datetime', 'Şimdi', '2026-12-13 01:30:00', 'Europe/Istanbul'],
+  ['Time', 'time', 'Şimdi', '01:30:00', 'Europe/Istanbul'],
+  ['Time', 'time', 'Şimdi', '22:30:00', ''],
+])(
+  'uses the effective clock for %s (%s, %s → %s, zone "%s")',
+  async (fieldtype, component, shortcut, expected, zone) => {
+    vi.stubEnv('TZ', 'UTC');
+    vi.setSystemTime(new Date('2026-12-12T22:30:00Z'));
+    const change = vi.fn();
+    try {
+      render(
+        <CatalogField
+          field={{
+            fieldname: 'stamp',
+            fieldtype,
+            component,
+            read_only: false,
+            sensitivity: 'standard',
+          }}
+          value={null}
+          doc={{}}
+          formatting={{
+            time_zone: zone,
+            currency: null,
+            number_format: '',
+            rounding_method: '',
+          }}
+          doctype={META.schema.name}
+          meta={META}
+          adapter={stubAdapter()}
+          locale="tr"
+          onChange={change}
+        />,
+      );
+      fireEvent.click(screen.getByRole('textbox'));
+      fireEvent.click(await screen.findByText(shortcut));
+      expect(change).toHaveBeenCalledWith('stamp', expected);
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);
+
 it('clears a child row Dynamic Link and its fetched field when the row target changes', async () => {
   const field: DocField = {
     fieldname: 'rows',
