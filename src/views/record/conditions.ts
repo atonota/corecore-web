@@ -126,6 +126,13 @@ export function evaluateFieldState(
 
 type FieldValues = Readonly<Record<string, unknown>>;
 
+/** Doctype searched, fetched and checked for a Link or Dynamic Link value. */
+export function linkTargetDoctype(field: DocField, doc: FieldValues): string {
+  const { fieldtype, options } = field;
+  const raw = fieldtype === 'Dynamic Link' && options ? doc[options] : options;
+  return typeof raw === 'string' ? raw.trim() : '';
+}
+
 export function savedOnce(field: DocField, base: FieldValues | undefined) {
   const saved = base?.[field.fieldname];
   return field.set_only_once && base?.['name'] && saved != null && saved !== '';
@@ -185,13 +192,14 @@ export function clearChangedDynamicLinks(
     pending.add(name);
   };
   for (const key of pending) {
-    for (const { fieldtype, fieldname: name, options: control } of fields) {
+    for (const field of fields) {
+      const { fieldtype, fieldname: name, options: control } = field;
       if (fieldtype !== 'Dynamic Link') continue;
-      const target = control && current[control];
+      const target = linkTargetDoctype(field, current);
       const supplied = changes[name];
-      const retargeted = key === control && target !== previous[key];
+      const retargeted = key === control && target !== linkTargetDoctype(field, previous);
       if (!retargeted && !(key === name && supplied)) continue;
-      if (supplied && typeof target === 'string' && target.trim()) continue;
+      if (supplied && target) continue;
       clear(name);
       for (const { field } of fetchDestinations(fields, name, current, base)) {
         clear(field.fieldname);

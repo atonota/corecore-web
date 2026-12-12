@@ -144,6 +144,11 @@ it('keeps generated core types and runtime custom properties', () => {
 afterEach(() => vi.unstubAllEnvs());
 
 it.each([
+  ['Date', 'date', '2026-02-31', ''],
+  ['Datetime', 'datetime', '2026-02-31 12:30:00.123456', ''],
+  ['Datetime', 'datetime', '2026-02-31T12:30:00+02:00', ''],
+  ['Datetime', 'datetime', '2024-02-29 23:30:00.123456', '2024-02-29 23:30:00'],
+  ['Datetime', 'datetime', '2024-02-29T23:30:00.123Z', '2024-03-01 02:30:00'],
   ['Datetime', 'datetime', '2026-03-08 02:30:00'],
   ['Datetime', 'datetime', '2026-12-12 16:35:09'],
   ['Datetime', 'datetime', '2026-11-27T06:05:00Z', '2026-11-27 09:05:00'],

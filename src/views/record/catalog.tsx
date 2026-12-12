@@ -13,7 +13,7 @@ import { localeBundle, resolveLocale, textMatches, useSiteFormatting } from '@/a
 import { hasZoneOffset, validTimeZone, zoneOffset } from '@/app/locale/format';
 
 import { CATALOG_VERSION, resolveCatalogEntry } from './catalogRegistry';
-import { evaluateFieldState, isDocumentTruthy } from './conditions';
+import { evaluateFieldState, isDocumentTruthy, linkTargetDoctype } from './conditions';
 import { ChildTableField, TableMultiSelectField } from './fields/ChildTableField';
 import { type FieldControlA11yProps, FieldShell } from './fields/FieldShell';
 import { LinkField } from './fields/LinkField';
@@ -523,8 +523,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
       case 'Link':
       case 'Dynamic Link': {
         const dynamic = entry.canonicalType === 'Dynamic Link';
-        const rawTarget = dynamic && field.options ? doc[field.options] : field.options;
-        const target = typeof rawTarget === 'string' ? rawTarget.trim() : '';
+        const target = linkTargetDoctype(field, doc);
         const filters = resolveLinkFilters(field.link_filters, doc, parentDoc);
         const selectedValue = typeof value === 'string' ? value : null;
         if (state.readOnly && !dynamic) {
@@ -560,18 +559,21 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
         const withTime = entry.canonicalType === 'Datetime';
         const format = timeOnly ? 'HH:mm:ss' : withTime ? 'YYYY-MM-DD HH:mm:ss' : 'YYYY-MM-DD';
         const bundle = localeBundle(locale);
+        const date = strVal.trim().slice(0, 10);
+        const valid = timeOnly || pickerConfig.locale.parse(locale, date, ['YYYY-MM-DD']);
         const instant = withTime && hasZoneOffset(strVal) ? Date.parse(strVal) : NaN;
-        const parsed = Number.isFinite(instant)
-          ? wallTime(instant).locale(bundle.dayjs)
-          : strVal
-            ? dayjs.utc(timeOnly ? `2000-01-01 ${strVal}` : strVal).locale(bundle.dayjs)
-            : null;
+        const parsed =
+          !strVal || !valid
+            ? null
+            : Number.isFinite(instant)
+              ? wallTime(instant)
+              : dayjs.utc(timeOnly ? `2000-01-01 ${strVal}` : strVal);
         const common = {
           id: a11y.controlId,
           'aria-labelledby': a11y.labelId,
           'aria-describedby': a11y.ariaDescribedBy,
           'aria-invalid': a11y.ariaInvalid,
-          value: parsed?.isValid() ? parsed : null,
+          value: parsed?.isValid() ? parsed.locale(bundle.dayjs) : null,
           disabled: state.readOnly,
           ...(bundle.antd.DatePicker ? { locale: bundle.antd.DatePicker } : {}),
           classNames: { popup: { root: 'rv-picker-popup' } },

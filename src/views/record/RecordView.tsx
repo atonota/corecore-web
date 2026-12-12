@@ -5,6 +5,7 @@ import {
   clearChangedDynamicLinks,
   fetchDestinations,
   fetchedFieldChanges,
+  linkTargetDoctype,
 } from './conditions';
 import './RecordView.css';
 
@@ -686,9 +687,11 @@ function RecordViewBody(props: RecordViewBodyProps) {
         if (retrySelection) sources.set(retrySelection.source, retrySelection.optionalOnly);
         for (const [name, value] of Object.entries(changes)) {
           const field = schema.find((item) => item.fieldname === name);
-          const controller = field?.fieldtype === 'Dynamic Link' && field.options;
           const current = read();
-          const targetChanged = controller && current?.[controller] !== previous[controller];
+          const targetChanged =
+            field?.fieldtype === 'Dynamic Link' &&
+            current &&
+            linkTargetDoctype(field, current) !== linkTargetDoctype(field, previous);
           if ((!targetChanged && previous[name] === value) || current?.[name] !== value) continue;
           sources.set(name, false);
           const link = field?.fetch_if_empty && field.fetch_from?.split('.')[0];
@@ -719,9 +722,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
             );
           };
           if (!doc || !needed()) continue;
-          const target = (current: Values) =>
-            source.fieldtype === 'Link' ? source.options : current[source.options ?? ''];
-          const doctype = target(doc);
+          const doctype = linkTargetDoctype(source, doc);
           const applyLinked = (linked: Values, current: Values) => {
             const updates = fetchedFieldChanges(
               fetchDestinations(schema, name, current, base).filter(({ field }) => eligible(field)),
@@ -751,7 +752,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
             applyLinked({}, doc);
             continue;
           }
-          if (typeof doctype !== 'string' || typeof value !== 'string') continue;
+          if (!doctype || typeof value !== 'string') continue;
           const controller = new AbortController();
           const request = {
             selection: { fieldname, rowKey: path[1], source: name, ancestors, optionalOnly },
@@ -771,7 +772,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
               if (
                 !current ||
                 current[name] !== value ||
-                target(current) !== doctype ||
+                linkTargetDoctype(source, current) !== doctype ||
                 linked.name !== value ||
                 (linked.doctype != null && linked.doctype !== doctype)
               ) {

@@ -239,6 +239,7 @@ it('uses registered renderers in the record section, button and collection cells
       <TableView {...list} />
       <CardView {...list} />
       <MemoryRouter>
+        <TableView {...list} recordHref={(name) => '/record/' + name} />
         <CardView {...list} recordHref={(name) => '/record/' + name} />
       </MemoryRouter>
     </RecordOverrideProvider>,
@@ -247,7 +248,9 @@ it('uses registered renderers in the record section, button and collection cells
   expect(screen.getByRole('complementary', { name: 'Ayrıntılar' })).toContainElement(button);
   await user.click(button);
   expect(run).toHaveBeenCalledOnce();
-  expect(screen.getByRole('link', { name: 'Kayıt (K1)' })).toHaveAttribute('href', '/record/K1');
-  expect(screen.getAllByText('Kayıt (K1)')).toHaveLength(3);
-  expect(screen.getAllByText('Başlık (Örnek)')).toHaveLength(3);
+  const links = screen.getAllByRole('link', { name: 'Kayıt (K1)' });
+  expect(links).toHaveLength(2);
+  for (const link of links) expect(link).toHaveAttribute('href', '/record/K1');
+  expect(screen.getAllByText('Kayıt (K1)')).toHaveLength(4);
+  expect(screen.getAllByText('Başlık (Örnek)')).toHaveLength(4);
 });

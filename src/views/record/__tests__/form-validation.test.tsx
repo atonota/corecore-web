@@ -417,6 +417,42 @@ describe.each([false, true])('linked fields in a child row: %s', (child) => {
     await userEvent.click((await screen.findAllByRole('combobox'))[0]!);
     await userEvent.click(await screen.findByText('İkinci proje'));
   }
+  it('searches, fetches and saves a Dynamic Link with a padded controller', async () => {
+    const adapter = mount(
+      [
+        { ...source!, fieldtype: 'Dynamic Link', options: 'kind', component: 'dynamic-link' },
+        title!,
+        { ...note!, fieldname: 'kind', fetch_from: null },
+      ],
+      { kind: ' Project ', title: 'Eski' },
+    );
+    await screen.findByDisplayValue('Eski');
+    let finish!: () => void;
+    vi.mocked(adapter.getRecord).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve({ doctype: 'Project', name: 'P2', title: 'Yeni' });
+        }),
+    );
+    await selectProject();
+    expect(adapter.searchLink).toHaveBeenCalledWith(
+      expect.objectContaining({ doctype: 'Project' }),
+    );
+    expect(adapter.getRecord).toHaveBeenCalledWith(
+      expect.objectContaining({ doctype: 'Project', name: 'P2' }),
+    );
+    fireEvent.change(screen.getByDisplayValue('Project'), { target: { value: 'Project' } });
+    expect(screen.getByRole('button', { name: 'Kaydet' })).toBeDisabled();
+    await act(async () => finish());
+    await screen.findByDisplayValue('Yeni');
+    await userEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
+    const saved = expect.objectContaining({ project: 'P2', title: 'Yeni' });
+    expect(adapter.saveRecord).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: child ? expect.objectContaining({ lines: [saved] }) : saved,
+      }),
+    );
+  });
   it.each(['C1', 'S1'])(
     'fetches the replacement dynamic pair with record name %s',
     async (party) => {
