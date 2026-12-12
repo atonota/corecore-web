@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 
+import { AppProviders } from '@/app/AppProviders';
+
 import { CatalogField } from '../catalog';
 import type { DocField, DocTypeMeta, DocumentFor, RecordDataAdapter } from '../types';
 
@@ -95,6 +97,31 @@ function stubAdapter(): RecordDataAdapter {
     searchLink: vi.fn(async () => []),
   };
 }
+
+it('uses the field currency when the site currency differs', () => {
+  render(
+    <AppProviders engines={false} initialFormatting={{ currency: 'USD' }}>
+      <CatalogField
+        field={{
+          fieldname: 'amount',
+          fieldtype: 'Currency',
+          component: 'currency',
+          options: 'EUR',
+          read_only: false,
+          sensitivity: 'standard',
+        }}
+        value={10}
+        doc={{ amount: 10 }}
+        doctype={META.schema.name}
+        meta={META}
+        adapter={stubAdapter()}
+        locale="tr"
+        onChange={vi.fn()}
+      />
+    </AppProviders>,
+  );
+  expect(screen.getByText('EUR')).toBeInTheDocument();
+});
 
 describe('G-69 alan tipi → AntD bileşeni eşlemesi', () => {
   it.each(FIELD_MAPPING)('$fieldtype alanı $selector olarak çizilir', (row) => {

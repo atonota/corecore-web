@@ -464,8 +464,9 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
               : Number(value);
         const currencyCode =
           formatting?.currency ??
+          (field.options && field.options.length <= 5 ? field.options : undefined) ??
           site.currency ??
-          (field.options && field.options.length <= 5 ? field.options : 'TRY');
+          'TRY';
         const kind = entry.canonicalType;
         const precision =
           kind === 'Duration' || kind === 'Int'

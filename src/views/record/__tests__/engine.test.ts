@@ -924,6 +924,16 @@ describe('clearChangedDynamicLinks', () => {
       const parent = target === 'child row' ? { status: 'Closed' } : undefined;
       const record = { name: 'R1', kind: 'Customer', ...(parent ? {} : { status: 'Closed' }) };
 
+      it(`locks the controller on a new ${target} when its condition applies`, () => {
+        const draft = { kind: 'Customer', constructor: 'C1', status: parent ? 'Open' : 'Closed' };
+        expect(lockedLinkFields(conditional, undefined, { doc: draft, parent }).has('kind')).toBe(
+          true,
+        );
+        const changes: Record<string, unknown> = { kind: 'Supplier' };
+        clearChangedDynamicLinks(conditional, draft, changes, undefined, parent);
+        expect({ ...draft, ...changes }).toEqual(draft);
+      });
+
       it.each([
         { from: '', to: 'C1', locked: true },
         { from: 'C1', to: '', locked: false },

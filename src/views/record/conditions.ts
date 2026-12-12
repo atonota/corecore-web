@@ -144,15 +144,19 @@ export function lockedLinkFields(
   context: ConditionContext = { doc: base ?? {} },
 ) {
   const locked = new Set<string>();
-  if (!base?.name) return locked;
+  const savedRecord = base?.name ? base : undefined;
   for (const field of fields) {
     const name = field.fieldname;
-    const saved = Object.hasOwn(base, name) ? base[name] : undefined;
+    const saved = savedRecord && Object.hasOwn(savedRecord, name) ? savedRecord[name] : undefined;
     const readOnlyLink =
       field.fieldtype === 'Dynamic Link' &&
       Object.hasOwn(context.doc, name) &&
       hasValue(context.doc[name]) &&
-      evaluateFieldState(field, { ...context, isExistingRecord: true, baseValue: saved }).readOnly;
+      evaluateFieldState(field, {
+        ...context,
+        isExistingRecord: Boolean(savedRecord),
+        baseValue: saved,
+      }).readOnly;
     if ((field.set_only_once && hasValue(saved)) || readOnlyLink) locked.add(name);
   }
   for (const name of locked) {
