@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApiClient, createCsrfStore, readApiConfig } from '@/api';
 
 import { createDocumentRecordAdapter, type RecordApiError, stripHtmlTagsSafe } from '../adapter';
-import { clearChangedDynamicLinks, evaluateFieldState } from '../conditions';
+import { clearChangedDynamicLinks, evaluateFieldState, lockedLinkFields } from '../conditions';
 import { buildFormLayout } from '../layout';
 import { formatRecordMessage, RECORD_MESSAGES } from '../messages';
 import {
@@ -833,5 +833,24 @@ describe('clearChangedDynamicLinks', () => {
     const changes: Record<string, unknown> = { kind: 'Supplier' };
     clearChangedDynamicLinks(fields, { kind: 'Customer', constructor: 'C1' }, changes, undefined);
     expect(changes).toEqual({ kind: 'Supplier', constructor: null });
+  });
+
+  it('locks the controller of a saved read-only dynamic link without set_only_once', () => {
+    const readOnlyFields = fields.map((field) =>
+      field.fieldname === 'constructor' ? { ...field, read_only: true } : field,
+    );
+    const saved = { name: 'R1', kind: 'Customer', constructor: 'C1' };
+    expect(lockedLinkFields(readOnlyFields, saved).has('kind')).toBe(true);
+    const changes: Record<string, unknown> = { kind: 'Supplier' };
+    clearChangedDynamicLinks(readOnlyFields, saved, changes, saved);
+    expect({ ...saved, ...changes }).toEqual(saved);
+  });
+
+  it('keeps the controller editable when the read-only dynamic link is empty', () => {
+    const readOnlyFields = fields.map((field) =>
+      field.fieldname === 'constructor' ? { ...field, read_only: true } : field,
+    );
+    const saved = { name: 'R1', kind: 'Customer', constructor: '' };
+    expect(lockedLinkFields(readOnlyFields, saved).has('kind')).toBe(false);
   });
 });

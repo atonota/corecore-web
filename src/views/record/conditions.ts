@@ -76,8 +76,8 @@ export interface EvaluateFieldStateOptions extends ConditionContext {
   parentReadOnly?: boolean | undefined;
 }
 
-function savedOnce(field: DocField, value: unknown) {
-  return field.set_only_once === true && value != null && value !== '';
+function hasValue(value: unknown) {
+  return value != null && value !== '';
 }
 
 export function evaluateFieldState(
@@ -104,7 +104,9 @@ export function evaluateFieldState(
     field.fieldtype === 'Read Only' ||
     options.parentReadOnly === true ||
     unsupported.has('read_only_depends_on') ||
-    (options.isExistingRecord === true && savedOnce(field, options.baseValue)) ||
+    (options.isExistingRecord === true &&
+      field.set_only_once === true &&
+      hasValue(options.baseValue)) ||
     Boolean(field.read_only_depends_on && evaluateCondition(field.read_only_depends_on, options));
 
   let collapsible = field.collapsible === true;
@@ -133,7 +135,12 @@ export function lockedLinkFields(fields: readonly DocField[], base: FieldValues 
   const locked = new Set<string>();
   if (!base?.name) return locked;
   for (const field of fields) {
-    if (savedOnce(field, base[field.fieldname])) locked.add(field.fieldname);
+    if (!Object.hasOwn(base, field.fieldname)) continue;
+    const value = base[field.fieldname];
+    const readOnlyLink = field.fieldtype === 'Dynamic Link' && field.read_only;
+    if ((field.set_only_once || readOnlyLink) && hasValue(value)) {
+      locked.add(field.fieldname);
+    }
   }
   for (const name of locked) {
     const controller = fields.find(
