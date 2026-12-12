@@ -1,5 +1,5 @@
 // Billing form, tax number status and terms acceptance (AJA-1785, AJA-1733).
-// Contract: metafrappe/backend `contracts/billing_identity.schema.json` and
+// Contract: atonota/corecore `contracts/billing_identity.schema.json` and
 // `contracts/terms_acceptance.schema.json` (AJA-1776).
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
