@@ -147,13 +147,13 @@ it.each([
   ['Date', 'date', '2026-02-31', ''],
   ['Datetime', 'datetime', '2026-02-31 12:30:00.123456', ''],
   ['Datetime', 'datetime', '2026-02-31T12:30:00+02:00', ''],
-  ['Datetime', 'datetime', '2024-02-29 23:30:00.123456', '2024-02-29 23:30:00'],
-  ['Datetime', 'datetime', '2024-02-29T23:30:00.123Z', '2024-03-01 02:30:00'],
-  ['Datetime', 'datetime', '2026-03-08 02:30:00'],
-  ['Datetime', 'datetime', '2026-12-12 16:35:09'],
-  ['Datetime', 'datetime', '2026-11-27T06:05:00Z', '2026-11-27 09:05:00'],
-  ['Datetime', 'datetime', '2026-11-27T08:05:00+02:00', '2026-11-27 09:05:00'],
-  ['Datetime', 'datetime', '2026-11-27T06:05:00Z', '2026-11-27 01:05:00', ''],
+  ['Datetime', 'datetime', '2024-02-29 23:30:00.123456', '29.02.2024 23:30:00'],
+  ['Datetime', 'datetime', '2024-02-29T23:30:00.123Z', '01.03.2024 02:30:00'],
+  ['Datetime', 'datetime', '2026-03-08 02:30:00', '08.03.2026 02:30:00'],
+  ['Datetime', 'datetime', '2026-12-12 16:35:09', '12.12.2026 16:35:09'],
+  ['Datetime', 'datetime', '2026-11-27T06:05:00Z', '27.11.2026 09:05:00'],
+  ['Datetime', 'datetime', '2026-11-27T08:05:00+02:00', '27.11.2026 09:05:00'],
+  ['Datetime', 'datetime', '2026-11-27T06:05:00Z', '27.11.2026 01:05:00', ''],
   ['Datetime', 'datetime', '2026-11-27 25:15:00', ''],
   ['Datetime', 'datetime', '2026-11-27T24:00:00+02:00', ''],
   ['Time', 'time', '25:15:00', ''],
@@ -161,7 +161,7 @@ it.each([
   ['Time', 'time', '23:59:60', ''],
   ['Time', 'time', '23:59:59.123456', '23:59:59'],
   ['Time', 'time', '23:59', '23:59:00'],
-  ['Datetime', 'datetime', '2026-11-27T23:59+02:00', '2026-11-28 00:59:00'],
+  ['Datetime', 'datetime', '2026-11-27T23:59+02:00', '28.11.2026 00:59:00'],
   ['Time', 'time', '16:35:09'],
 ])(
   'restores %s without changing the stored wall time',
@@ -287,14 +287,14 @@ it('passes the child Link filter to a Table MultiSelect lookup', async () => {
   );
 });
 
-function renderTurkishDate(value: string) {
+function renderTurkishDate(value: string, fieldtype = 'Date') {
   const onChange = vi.fn();
   render(
     <CatalogField
       field={{
         fieldname: 'stamp',
-        fieldtype: 'Date',
-        component: 'date',
+        fieldtype,
+        component: fieldtype === 'Date' ? 'date' : 'datetime',
         read_only: false,
         sensitivity: 'standard',
       }}
@@ -322,6 +322,20 @@ it('saves a typed Turkish date in the server format', async () => {
   fireEvent.change(input, { target: { value: '18.12.2026' } });
   fireEvent.keyDown(input, { key: 'Enter', keyCode: 13 });
   await waitFor(() => expect(onChange).toHaveBeenCalledWith('stamp', '2026-12-18'));
+});
+
+it('displays a stored datetime in the Turkish input format', () => {
+  renderTurkishDate('2026-12-17 09:05:00', 'Datetime');
+  expect(screen.getByRole('textbox')).toHaveValue('17.12.2026 09:05:00');
+});
+
+it('saves a typed Turkish datetime in the server format', async () => {
+  const onChange = renderTurkishDate('', 'Datetime');
+  const input = screen.getByRole('textbox');
+  fireEvent.click(input);
+  fireEvent.change(input, { target: { value: '18.12.2026 14:30:15' } });
+  fireEvent.keyDown(input, { key: 'Enter', keyCode: 13 });
+  await waitFor(() => expect(onChange).toHaveBeenCalledWith('stamp', '2026-12-18 14:30:15'));
 });
 
 describe.each([

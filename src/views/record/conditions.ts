@@ -164,7 +164,7 @@ export function clearChangedDynamicLinks(
       const name = field.fieldname;
       if (field.fieldtype !== 'Dynamic Link') continue;
       const target = linkTargetDoctype(field, current);
-      const supplied = changes[name];
+      const supplied = Object.hasOwn(changes, name) ? changes[name] : undefined;
       const retargeted = key === field.options && target !== linkTargetDoctype(field, previous);
       if (!retargeted && !(key === name && supplied)) continue;
       if (supplied && target) continue;

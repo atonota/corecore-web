@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApiClient, createCsrfStore, readApiConfig } from '@/api';
 
 import { createDocumentRecordAdapter, type RecordApiError, stripHtmlTagsSafe } from '../adapter';
-import { evaluateFieldState } from '../conditions';
+import { clearChangedDynamicLinks, evaluateFieldState } from '../conditions';
 import { buildFormLayout } from '../layout';
 import { formatRecordMessage, RECORD_MESSAGES } from '../messages';
 import {
@@ -807,5 +807,31 @@ describe('effective field permissions and one-time assignment', () => {
     expect(evaluateFieldState(field, { doc: {}, baseValue, isExistingRecord: true }).readOnly).toBe(
       true,
     );
+  });
+});
+
+describe('clearChangedDynamicLinks', () => {
+  const fields: DocField[] = [
+    {
+      fieldname: 'kind',
+      fieldtype: 'Data',
+      component: 'input',
+      read_only: false,
+      sensitivity: 'standard',
+    },
+    {
+      fieldname: 'constructor',
+      read_only: false,
+      fieldtype: 'Dynamic Link',
+      component: 'dynamic-link',
+      options: 'kind',
+      sensitivity: 'standard',
+    },
+  ];
+
+  it('clears a dynamic link named constructor when its target type changes', () => {
+    const changes: Record<string, unknown> = { kind: 'Supplier' };
+    clearChangedDynamicLinks(fields, { kind: 'Customer', constructor: 'C1' }, changes, undefined);
+    expect(changes).toEqual({ kind: 'Supplier', constructor: null });
   });
 });

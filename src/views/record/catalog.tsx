@@ -86,8 +86,9 @@ const pickerConfig: GenerateConfig<dayjs.Dayjs> = {
       const format = formats[0] ?? '';
       let wallText = text;
       if (format.startsWith('DD')) {
-        const [day, month, year] = text.split(format.charAt(2));
-        wallText = `${year}-${month}-${day}`;
+        const [date, time] = text.split(' ');
+        const [day, month, year] = (date ?? '').split(format.charAt(2));
+        wallText = `${year}-${month}-${day}${time ? ' ' + time : ''}`;
       }
       const value = localized(
         locale,
@@ -559,10 +560,13 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
           : withTime
             ? 'YYYY-MM-DD HH:mm:ss'
             : 'YYYY-MM-DD';
-        const displayFormat =
-          entry.canonicalType === 'Date'
-            ? localized(locale).localeData().longDateFormat('L')
-            : storageFormat;
+        const formats = localized(locale).localeData();
+        const dateFormat = formats.longDateFormat('L');
+        const displayFormat = withTime
+          ? `${dateFormat} ${formats.longDateFormat('LTS')}`
+          : timeOnly
+            ? storageFormat
+            : dateFormat;
         const pickerLocale = localeBundle(locale).antd.DatePicker;
         const text = strVal.trim();
         const offset = withTime && /(?:Z|[+-]\d\d:\d\d)$/.exec(text);
