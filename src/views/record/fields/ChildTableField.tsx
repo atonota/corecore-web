@@ -57,7 +57,7 @@ export interface ChildTableFieldProps {
 }
 
 export function ChildTableField(props: ChildTableFieldProps) {
-  const { field, value, meta, readOnly, locale, renderCell, onChange } = props;
+  const { field, value, parentDoc, meta, readOnly, locale, renderCell, onChange } = props;
   const childSchema = field.options ? meta.child_tables[field.options] : undefined;
 
   const rows = childRows(value);
@@ -86,7 +86,7 @@ export function ChildTableField(props: ChildTableFieldProps) {
         return row;
       }
       const changes = { [colFieldname]: nextVal };
-      clearChangedDynamicLinks(childSchema.fields, row, changes, savedRow(row));
+      clearChangedDynamicLinks(childSchema.fields, row, changes, savedRow(row), parentDoc);
       return editChildRow(row, changes);
     });
     onChange(updated);
@@ -123,7 +123,10 @@ export function ChildTableField(props: ChildTableFieldProps) {
               readOnly:
                 readOnly ||
                 colField.read_only ||
-                lockedLinkFields(childSchema.fields, savedRow(row)).has(colField.fieldname),
+                lockedLinkFields(childSchema.fields, savedRow(row), {
+                  doc: row,
+                  parent: parentDoc,
+                }).has(colField.fieldname),
               onCellChange: (nextVal) => handleCellUpdate(rowIndex, colField.fieldname, nextVal),
             })}
           </div>

@@ -853,4 +853,55 @@ describe('clearChangedDynamicLinks', () => {
     const saved = { name: 'R1', kind: 'Customer', constructor: '' };
     expect(lockedLinkFields(readOnlyFields, saved).has('kind')).toBe(false);
   });
+
+  it('locks the controller when a record condition makes the dynamic link read-only', () => {
+    const conditional = fields.map((field) =>
+      field.fieldname === 'constructor'
+        ? {
+            ...field,
+            read_only_depends_on: {
+              scope: 'doc' as const,
+              field: 'status',
+              op: 'eq' as const,
+              value: 'Closed',
+            },
+          }
+        : field,
+    );
+    const saved = { name: 'R1', status: 'Closed', kind: 'Customer', constructor: 'C1' };
+    expect(lockedLinkFields(conditional, saved, { doc: saved }).has('kind')).toBe(true);
+    const changes: Record<string, unknown> = { kind: 'Supplier' };
+    clearChangedDynamicLinks(conditional, saved, changes, saved);
+    expect({ ...saved, ...changes }).toEqual(saved);
+
+    const open = { ...saved, status: 'Open' };
+    expect(lockedLinkFields(conditional, saved, { doc: open }).has('kind')).toBe(false);
+  });
+
+  it('locks the controller when a parent condition makes a child dynamic link read-only', () => {
+    const conditional = fields.map((field) =>
+      field.fieldname === 'constructor'
+        ? {
+            ...field,
+            read_only_depends_on: {
+              scope: 'parent' as const,
+              field: 'docstatus',
+              op: 'eq' as const,
+              value: 1,
+            },
+          }
+        : field,
+    );
+    const row = { name: 'row-1', kind: 'Customer', constructor: 'C1' };
+    const parent = { name: 'P1', docstatus: 1 };
+    expect(lockedLinkFields(conditional, row, { doc: row, parent }).has('kind')).toBe(true);
+    const changes: Record<string, unknown> = { kind: 'Supplier' };
+    clearChangedDynamicLinks(conditional, row, changes, row, parent);
+    expect({ ...row, ...changes }).toEqual(row);
+
+    const draftParent = { name: 'P1', docstatus: 0 };
+    expect(lockedLinkFields(conditional, row, { doc: row, parent: draftParent }).has('kind')).toBe(
+      false,
+    );
+  });
 });

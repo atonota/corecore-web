@@ -261,7 +261,7 @@ function RecordSectionCard(props: {
     onAssistField,
   } = props;
 
-  const locked = lockedLinkFields(meta.schema.fields, savedRecord);
+  const locked = lockedLinkFields(meta.schema.fields, savedRecord, { doc: effectiveDoc });
   const renderSection = useRecordOverrides().renderer(doctype, 'sections', section.key);
   const headingId = useId();
   const sectionLabel = section.label?.trim();

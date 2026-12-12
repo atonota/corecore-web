@@ -210,6 +210,7 @@ describe.each([false, true])('linked fields in a child row: %s', (child) => {
     sensitivity: 'standard',
   };
   const title = { ...source, fieldname: 'kind', fieldtype: 'Data', component: 'input' };
+  const status = { ...title, fieldname: 'status' };
   const table = {
     ...source,
     fieldname: 'lines',
@@ -225,18 +226,48 @@ describe.each([false, true])('linked fields in a child row: %s', (child) => {
     const row = { ...values, name: 'R1' };
     const meta = {
       ...project,
-      schema: { ...project.schema, fields: child ? [table] : fields },
+      schema: { ...project.schema, fields: child ? [status, table] : [status, ...fields] },
       child_tables: { Line: { ...project.schema, name: 'Line', fields } },
     };
     const adapter: RecordDataAdapter = {
       getDocTypeMeta: vi.fn(async () => meta),
-      getRecord: vi.fn(async () => ({ ...(child ? { lines: [row] } : values), name: 'T1' })),
+      getRecord: vi.fn(async () => ({
+        status: 'Open',
+        ...(child ? { lines: [row] } : values),
+        name: 'T1',
+      })),
       searchLink: vi.fn(async () => [{ value: 'P2', label: 'İkinci proje' }]),
       saveRecord: vi.fn(async () => ({ name: 'T1' })),
     };
     render(<RecordView doctype="Task" name="T1" adapter={adapter} />, options);
     return adapter;
   }
+  it('preserves the controller and linked value when the draft activates the lock', async () => {
+    mount(
+      [
+        title,
+        {
+          ...source,
+          options: 'kind',
+          read_only_depends_on: {
+            scope: child ? 'parent' : 'doc',
+            field: 'status',
+            op: 'eq',
+            value: 'Closed',
+          },
+        },
+      ],
+      { kind: 'Customer', party: 'C1' },
+    );
+    const controller = await screen.findByDisplayValue('Customer');
+    expect(controller).not.toHaveAttribute('readonly');
+    fireEvent.change(screen.getByDisplayValue('Open'), { target: { value: 'Closed' } });
+    expect(controller).toHaveAttribute('readonly');
+    fireEvent.change(controller, { target: { value: 'Supplier' } });
+    expect(controller).toHaveValue('Customer');
+    expect(screen.getByText('C1')).toBeVisible();
+  });
+
   it.each([false, true])(
     'locks the saved dynamic link controller (override: %s)',
     async (override) => {
@@ -282,7 +313,7 @@ describe.each([false, true])('linked fields in a child row: %s', (child) => {
       fireEvent.change(controller, {
         target: { value: 'Supplier' },
       });
-      expect(screen.getByRole('textbox')).toHaveValue('Customer');
+      expect(controller).toHaveValue('Customer');
       expect(adapter.getRecord).toHaveBeenCalledTimes(1);
     },
   );

@@ -131,16 +131,27 @@ export function linkTargetDoctype(field: DocField, doc: FieldValues): string {
   return typeof raw === 'string' ? raw.trim() : '';
 }
 
-export function lockedLinkFields(fields: readonly DocField[], base: FieldValues | undefined) {
+/**
+ * Fields whose saved value must not change, plus the controllers of locked
+ * dynamic links. A dynamic link counts as locked when its effective read-only
+ * state (including `read_only_depends_on`) is true for the given context.
+ * Display and change handling must both use this helper.
+ */
+export function lockedLinkFields(
+  fields: readonly DocField[],
+  base: FieldValues | undefined,
+  context: ConditionContext = { doc: base ?? {} },
+) {
   const locked = new Set<string>();
   if (!base?.name) return locked;
   for (const field of fields) {
     if (!Object.hasOwn(base, field.fieldname)) continue;
     const value = base[field.fieldname];
-    const readOnlyLink = field.fieldtype === 'Dynamic Link' && field.read_only;
-    if ((field.set_only_once || readOnlyLink) && hasValue(value)) {
-      locked.add(field.fieldname);
-    }
+    if (!hasValue(value)) continue;
+    const readOnlyLink =
+      field.fieldtype === 'Dynamic Link' &&
+      evaluateFieldState(field, { ...context, isExistingRecord: true, baseValue: value }).readOnly;
+    if (field.set_only_once || readOnlyLink) locked.add(field.fieldname);
   }
   for (const name of locked) {
     const controller = fields.find(
@@ -156,9 +167,10 @@ export function clearChangedDynamicLinks(
   previous: FieldValues,
   changes: Record<string, unknown>,
   base: FieldValues | undefined,
+  parent?: FieldValues,
 ) {
   const pending = new Set(Object.keys(changes));
-  for (const key of lockedLinkFields(fields, base)) {
+  for (const key of lockedLinkFields(fields, base, { doc: previous, parent })) {
     if (pending.delete(key)) changes[key] = previous[key];
   }
   const current = { ...previous, ...changes };
