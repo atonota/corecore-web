@@ -145,7 +145,7 @@ describe('record sections and field validation', () => {
     expect(live.firstElementChild).not.toBe(firstAnnouncement);
     const start = screen.getByLabelText(/Başlangıç tarihi/);
     await userEvent.click(start);
-    fireEvent.change(start, { target: { value: '2026-11-27' } });
+    fireEvent.change(start, { target: { value: '27.11.2026' } });
     await userEvent.keyboard('{Enter}');
     expect(start).not.toHaveAttribute('aria-invalid', 'true');
     expect(start.closest('.rv-field')?.querySelector('.rv-field-error')).toBeNull();

@@ -131,11 +131,11 @@ describe('new record prefill', () => {
     expect(type).not.toHaveAccessibleDescription();
     await userEvent.click(screen.getByLabelText(/Başlangıç tarihi/));
     fireEvent.change(screen.getByLabelText(/Başlangıç tarihi/), {
-      target: { value: '2026-11-27' },
+      target: { value: '27.11.2026' },
     });
     await userEvent.keyboard('{Enter}');
     await userEvent.click(screen.getByLabelText(/Bitiş tarihi/));
-    fireEvent.change(screen.getByLabelText(/Bitiş tarihi/), { target: { value: '2026-11-28' } });
+    fireEvent.change(screen.getByLabelText(/Bitiş tarihi/), { target: { value: '28.11.2026' } });
     await userEvent.keyboard('{Enter}');
     await userEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
     expect(adapter.saveRecord).toHaveBeenCalledWith(
@@ -332,11 +332,11 @@ describe('new record prefill', () => {
     await screen.findByLabelText('Ad');
     await userEvent.click(screen.getByLabelText(/Başlangıç tarihi/));
     fireEvent.change(screen.getByLabelText(/Başlangıç tarihi/), {
-      target: { value: '2026-11-27' },
+      target: { value: '27.11.2026' },
     });
     await userEvent.keyboard('{Enter}');
     await userEvent.click(screen.getByLabelText(/Bitiş tarihi/));
-    fireEvent.change(screen.getByLabelText(/Bitiş tarihi/), { target: { value: '2026-11-28' } });
+    fireEvent.change(screen.getByLabelText(/Bitiş tarihi/), { target: { value: '28.11.2026' } });
     await userEvent.keyboard('{Enter}');
     await userEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
     expect(adapter.saveRecord).toHaveBeenCalledWith(

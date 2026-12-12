@@ -286,3 +286,77 @@ it('passes the child Link filter to a Table MultiSelect lookup', async () => {
     ),
   );
 });
+
+function renderTurkishDate(value: string) {
+  const onChange = vi.fn();
+  render(
+    <CatalogField
+      field={{
+        fieldname: 'stamp',
+        fieldtype: 'Date',
+        component: 'date',
+        read_only: false,
+        sensitivity: 'standard',
+      }}
+      value={value}
+      doc={{ stamp: value }}
+      doctype={META.schema.name}
+      meta={META}
+      adapter={stubAdapter()}
+      locale="tr"
+      onChange={onChange}
+    />,
+  );
+  return onChange;
+}
+
+it('displays a stored date in the Turkish input format', () => {
+  renderTurkishDate('2026-12-17');
+  expect(screen.getByRole('textbox')).toHaveValue('17.12.2026');
+});
+
+it('saves a typed Turkish date in the server format', async () => {
+  const onChange = renderTurkishDate('');
+  const input = screen.getByRole('textbox');
+  fireEvent.click(input);
+  fireEvent.change(input, { target: { value: '18.12.2026' } });
+  fireEvent.keyDown(input, { key: 'Enter', keyCode: 13 });
+  await waitFor(() => expect(onChange).toHaveBeenCalledWith('stamp', '2026-12-18'));
+});
+
+describe.each([
+  ['Link', 'link-select', 'Employee', 'Employee'],
+  ['Dynamic Link', 'dynamic-link', 'target_type', 'Customer'],
+])('%s search', (fieldtype, component, options, target) => {
+  it.each([true, false])(
+    'passes the target and metadata filters (filtered=%s)',
+    async (filtered) => {
+      const adapter = stubAdapter();
+      render(
+        <CatalogField
+          field={{
+            fieldname: 'reference',
+            fieldtype,
+            component,
+            options,
+            read_only: false,
+            sensitivity: 'standard',
+            ...(filtered && { link_filters: { company: 'doc.company' } }),
+          }}
+          value={null}
+          doc={{ target_type: 'Customer', company: 'C1' }}
+          doctype={META.schema.name}
+          meta={META}
+          adapter={adapter}
+          locale="tr"
+          onChange={vi.fn()}
+        />,
+      );
+      fireEvent.mouseDown(screen.getByRole('combobox'));
+      await waitFor(() => expect(adapter.searchLink).toHaveBeenCalled());
+      const [request] = vi.mocked(adapter.searchLink).mock.calls[0]!;
+      expect(request.doctype).toBe(target);
+      expect(request.filters).toEqual(filtered ? { company: 'C1' } : undefined);
+    },
+  );
+});

@@ -188,7 +188,7 @@ test('form with focused date is readable, accessible and does not overflow', asy
   }
 });
 
-test('Turkish calendar fits the viewport and commits a Frappe date', async ({ page }) => {
+test('Turkish calendar fits the viewport and displays the selected date', async ({ page }) => {
   await page.goto(FORM);
   const start = page.getByLabel(/Başlangıç tarihi/);
   await start.click();
@@ -200,5 +200,5 @@ test('Turkish calendar fits the viewport and commits a Frappe date', async ({ pa
   const bounds = await day.boundingBox();
   expect(bounds?.x).toBeGreaterThanOrEqual(0);
   await day.click();
-  await expect(start).toHaveValue(expected ?? '');
+  await expect(start).toHaveValue((expected ?? '').split('-').reverse().join('.'));
 });

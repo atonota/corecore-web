@@ -1,5 +1,6 @@
 import { CalendarBlank, Clock, Sparkle, WarningCircle } from '@phosphor-icons/react';
 import dayjs from 'dayjs';
+import localeData from 'dayjs/plugin/localeData';
 import utc from 'dayjs/plugin/utc';
 import generateSinglePicker from 'antd/es/date-picker/generatePicker/generateSinglePicker';
 import type { GenerateConfig } from 'rc-picker/es/generate';
@@ -41,6 +42,7 @@ import type {
 } from './types';
 
 dayjs.extend(utc);
+dayjs.extend(localeData);
 dayjs.extend(weekOfYear);
 
 // The picker carries calendar components on UTC. Stored values have no offset.
@@ -81,8 +83,17 @@ const pickerConfig: GenerateConfig<dayjs.Dayjs> = {
       Array.from({ length: 12 }, (_, month) => localized(locale).month(month).format('MMM')),
     format: (locale, value, format) => localized(locale, value).format(format),
     parse: (locale, text, formats) => {
-      const value = localized(locale, dayjs.utc(/^\d\d:/.test(text) ? `2000-01-01 ${text}` : text));
-      return value.isValid() && formats.some((format) => value.format(format) === text)
+      const format = formats[0] ?? '';
+      let wallText = text;
+      if (format.startsWith('DD')) {
+        const [day, month, year] = text.split(format.charAt(2));
+        wallText = `${year}-${month}-${day}`;
+      }
+      const value = localized(
+        locale,
+        dayjs.utc(/^\d\d:/.test(text) ? `2000-01-01 ${text}` : wallText),
+      );
+      return value.isValid() && formats.some((candidate) => value.format(candidate) === text)
         ? value
         : null;
     },
@@ -543,15 +554,23 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
         );
         const timeOnly = entry.canonicalType === 'Time';
         const withTime = entry.canonicalType === 'Datetime';
-        const format = timeOnly ? 'HH:mm:ss' : withTime ? 'YYYY-MM-DD HH:mm:ss' : 'YYYY-MM-DD';
+        const storageFormat = timeOnly
+          ? 'HH:mm:ss'
+          : withTime
+            ? 'YYYY-MM-DD HH:mm:ss'
+            : 'YYYY-MM-DD';
+        const displayFormat =
+          entry.canonicalType === 'Date'
+            ? localized(locale).localeData().longDateFormat('L')
+            : storageFormat;
         const pickerLocale = localeBundle(locale).antd.DatePicker;
         const text = strVal.trim();
         const offset = withTime && /(?:Z|[+-]\d\d:\d\d)$/.exec(text);
         const wall = offset ? text.slice(0, offset.index) : text;
         const clockText = wall.replace(/(:\d\d:\d\d)\.\d+$/, '$1').replace('T', ' ');
         let parsed = pickerConfig.locale.parse(locale, clockText, [
-          format,
-          format.replace(':ss', ''),
+          storageFormat,
+          storageFormat.replace(':ss', ''),
         ]);
         if (parsed && offset) {
           const instant = Date.parse(text.replace(' ', 'T'));
@@ -572,8 +591,8 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             getPopupContainer={(trigger) =>
               trigger.closest<HTMLElement>('.rv-root') ?? document.body
             }
-            format={format}
-            onChange={(next) => onChange(field.fieldname, next?.format(format) ?? '')}
+            format={displayFormat}
+            onChange={(next) => onChange(field.fieldname, next?.format(storageFormat) ?? '')}
             showTime={withTime}
             suffixIcon={<Icon weight="regular" />}
           />
