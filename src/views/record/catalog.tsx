@@ -262,10 +262,6 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
   }
 
   if (fieldOverride) {
-    const linkField = entry.canonicalType === 'Link' || entry.canonicalType === 'Dynamic Link';
-    const disabled =
-      (entry.canonicalType === 'Button' && isSubmitting) ||
-      (linkField && !linkTargetDoctype(field, doc));
     return (
       <FieldShell
         field={field}
@@ -282,7 +278,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             field,
             value,
             doc,
-            readOnly: state.readOnly || disabled,
+            readOnly: state.readOnly,
             required: state.required,
             locale,
             onChange: (nextValue) => onChange(field.fieldname, nextValue),
@@ -735,7 +731,9 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
         const link = child?.fields.find(
           (candidate) => candidate.fieldtype === 'Link' && candidate.options,
         );
-        const filters = resolveLinkFilters(link?.link_filters, {}, doc);
+        const filters = field.link_filters
+          ? resolveLinkFilters(field.link_filters, doc, parentDoc)
+          : resolveLinkFilters(link?.link_filters, {}, doc);
         return (
           <TableMultiSelectField
             key={JSON.stringify([link?.options, filters])}

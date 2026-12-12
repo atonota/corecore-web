@@ -326,6 +326,50 @@ it('passes the child Link filter to a Table MultiSelect lookup', async () => {
   );
 });
 
+it('prefers the Table MultiSelect link_filters over the child Link filter', async () => {
+  const child = META.child_tables['Expense Tag Link']!;
+  const meta = {
+    ...META,
+    child_tables: {
+      [child.name]: {
+        ...child,
+        fields: child.fields.map((field) => ({
+          ...field,
+          link_filters: { company: 'parent.other_company' },
+        })),
+      },
+    },
+  };
+  const field: DocField = {
+    fieldname: 'tags',
+    fieldtype: 'Table MultiSelect',
+    options: child.name,
+    component: 'table-multiselect',
+    read_only: false,
+    sensitivity: 'standard',
+    link_filters: { company: 'doc.company' },
+  };
+  const adapter = stubAdapter();
+  render(
+    <CatalogField
+      field={field}
+      value={[]}
+      doc={{ company: 'C1', other_company: 'C2' }}
+      doctype={META.schema.name}
+      meta={meta}
+      adapter={adapter}
+      locale="tr"
+      onChange={vi.fn()}
+    />,
+  );
+  fireEvent.mouseDown(screen.getByRole('combobox'));
+  await waitFor(() =>
+    expect(adapter.searchLink).toHaveBeenCalledWith(
+      expect.objectContaining({ doctype: 'Tag', filters: { company: 'C1' } }),
+    ),
+  );
+});
+
 function renderTurkishDate(value: string, fieldtype = 'Date') {
   const onChange = vi.fn();
   render(
