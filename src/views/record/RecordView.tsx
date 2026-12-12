@@ -4,6 +4,7 @@ import {
   editChildRow,
   clearChangedDynamicLinks,
   fetchDestinations,
+  fetchedFieldChanges,
 } from './conditions';
 import './RecordView.css';
 
@@ -625,6 +626,14 @@ function RecordViewBody(props: RecordViewBodyProps) {
     setReloadNonce((n) => n + 1);
   }, [cancelFetches, createMode, name, setDraftEdits]);
 
+  const childSchemaFor = useCallback(
+    (field?: DocField) =>
+      field?.options && ['Table', 'Table MultiSelect'].includes(field.fieldtype)
+        ? readyMeta?.child_tables[field.options]
+        : undefined,
+    [readyMeta],
+  );
+
   const handleFieldChange = useCallback(
     (
       fieldname: string,
@@ -676,9 +685,12 @@ function RecordViewBody(props: RecordViewBodyProps) {
         const sources = new Map<string, boolean>();
         if (retrySelection) sources.set(retrySelection.source, retrySelection.optionalOnly);
         for (const [name, value] of Object.entries(changes)) {
-          if (previous[name] === value || read()?.[name] !== value) continue;
-          sources.set(name, false);
           const field = schema.find((item) => item.fieldname === name);
+          const controller = field?.fieldtype === 'Dynamic Link' && field.options;
+          const current = read();
+          const targetChanged = controller && current?.[controller] !== previous[controller];
+          if ((!targetChanged && previous[name] === value) || current?.[name] !== value) continue;
+          sources.set(name, false);
           const link = field?.fetch_if_empty && field.fetch_from?.split('.')[0];
           if (!ancestors.length && link && !sources.has(link) && (value == null || value === '')) {
             const pending = requests.get(JSON.stringify([...path, link]));
@@ -711,13 +723,9 @@ function RecordViewBody(props: RecordViewBodyProps) {
             source.fieldtype === 'Link' ? source.options : current[source.options ?? ''];
           const doctype = target(doc);
           const applyLinked = (linked: Values, current: Values) => {
-            const updates = Object.fromEntries(
-              fetchDestinations(schema, name, current, base)
-                .filter(({ field }) => eligible(field))
-                .map(({ field, key }) => [
-                  field.fieldname,
-                  Object.hasOwn(linked, key) ? linked[key] : null,
-                ]),
+            const updates = fetchedFieldChanges(
+              fetchDestinations(schema, name, current, base).filter(({ field }) => eligible(field)),
+              linked,
             );
             applyChanges(scope, current, updates, visited);
             if (readyMeta) {
@@ -784,10 +792,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
       };
       const previous = currentDoc();
       const table = fields.find((field) => field.fieldname === fieldname);
-      const child =
-        table?.options && ['Table', 'Table MultiSelect'].includes(table.fieldtype)
-          ? readyMeta?.child_tables[table.options]
-          : undefined;
+      const child = childSchemaFor(table);
       const write = (changes: Values) => setDraftEdits({ ...editsRef.current, ...changes });
       if (child && (retry || Array.isArray(nextValue))) {
         const indexRows = (value: unknown) =>
@@ -843,7 +848,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
         return rest;
       });
     },
-    [adapter, baseRecord, locale, readyMeta, setDraftEdits],
+    [adapter, baseRecord, locale, readyMeta, setDraftEdits, childSchemaFor],
   );
 
   useLayoutEffect(() => {
@@ -858,19 +863,37 @@ function RecordViewBody(props: RecordViewBodyProps) {
   const initializeLookups = useCallback(() => {
     if (!baseRecord || baseRecord.name || !readyMeta || loadedAdapter.current !== adapter) return;
     const current = { ...baseRecord, ...editsRef.current };
-    for (const field of readyMeta.schema.fields) {
+    const initialize = (
+      field: DocField,
+      values: Record<string, unknown>,
+      table?: string,
+      rowKey?: string,
+    ) => {
       const source = field.fieldname;
-      if (!current[source] || !['Link', 'Dynamic Link'].includes(field.fieldtype)) continue;
-      if (fetches.current.has(JSON.stringify([source]))) continue;
-      handleFieldChange(source, undefined, undefined, {
-        fieldname: source,
+      if (!values[source] || !['Link', 'Dynamic Link'].includes(field.fieldtype)) return;
+      const key = table ? [table, rowKey, source] : [source];
+      if (fetches.current.has(JSON.stringify(key))) return;
+      const fieldname = table ?? source;
+      handleFieldChange(fieldname, undefined, undefined, {
+        fieldname,
         source,
-        rowKey: undefined,
+        rowKey,
         ancestors: [],
         optionalOnly: false,
       });
+    };
+    for (const field of readyMeta.schema.fields) {
+      const child = childSchemaFor(field);
+      if (child) {
+        for (const row of childRows(current[field.fieldname])) {
+          for (const column of child.fields)
+            initialize(column, row, field.fieldname, childRowKey(row));
+        }
+      } else {
+        initialize(field, current);
+      }
     }
-  }, [adapter, baseRecord, readyMeta, handleFieldChange]);
+  }, [adapter, baseRecord, readyMeta, handleFieldChange, childSchemaFor]);
   useLayoutEffect(initializeLookups, [initializeLookups]);
 
   const handleDiscard = useCallback(() => {

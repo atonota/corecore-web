@@ -159,14 +159,11 @@ export function fetchDestinations(
 }
 
 export function fetchedFieldChanges(
-  fields: readonly DocField[],
-  source: string,
+  destinations: ReturnType<typeof fetchDestinations>,
   linked: FieldValues,
-  current: FieldValues,
-  base: FieldValues | undefined,
 ) {
   const changes: Record<string, unknown> = {};
-  for (const { field, key } of fetchDestinations(fields, source, current, base)) {
+  for (const { field, key } of destinations) {
     changes[field.fieldname] = Object.hasOwn(linked, key) ? linked[key] : null;
   }
   return changes;
@@ -189,9 +186,13 @@ export function clearChangedDynamicLinks(
     for (const field of fields) {
       if (field.fieldtype !== 'Dynamic Link' || field.options !== control) continue;
       const name = field.fieldname;
+      if (changes[control] && Object.hasOwn(changes, name) && changes[name]) continue;
       changes[name] = null;
       pending.add(name);
-      const cleared = fetchedFieldChanges(fields, name, {}, { ...previous, ...changes }, base);
+      const cleared = fetchedFieldChanges(
+        fetchDestinations(fields, name, { ...previous, ...changes }, base),
+        {},
+      );
       Object.assign(changes, cleared);
       for (const key of Object.keys(cleared)) pending.add(key);
     }

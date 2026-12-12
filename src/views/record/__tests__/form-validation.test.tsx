@@ -417,6 +417,66 @@ describe.each([false, true])('linked fields in a child row: %s', (child) => {
     await userEvent.click((await screen.findAllByRole('combobox'))[0]!);
     await userEvent.click(await screen.findByText('İkinci proje'));
   }
+  it.each(['C1', 'S1'])(
+    'fetches the replacement dynamic pair with record name %s',
+    async (party) => {
+      const adapter = mount(
+        [
+          source!,
+          { ...title!, fieldname: 'kind', fetch_from: 'project.kind' },
+          {
+            ...source!,
+            fieldname: 'party',
+            fieldtype: 'Dynamic Link',
+            component: 'dynamic-link',
+            options: 'kind',
+            fetch_from: 'project.party',
+          },
+          { ...title!, fetch_from: 'party.title' },
+        ],
+        { project: 'P1', kind: 'Customer', party: 'C1', title: 'Eski' },
+      );
+      await screen.findByDisplayValue('Eski');
+      vi.mocked(adapter.getRecord)
+        .mockResolvedValueOnce({ name: 'P2', kind: 'Supplier', party })
+        .mockResolvedValueOnce({ name: party, title: 'Yeni' });
+      await selectProject();
+      await screen.findByDisplayValue('Yeni');
+      expect(adapter.getRecord).toHaveBeenLastCalledWith(
+        expect.objectContaining({ doctype: 'Supplier', name: party }),
+      );
+    },
+  );
+  it('clears a fetched dynamic name when the response omits its target', async () => {
+    const adapter = mount(
+      [
+        source!,
+        { ...title!, fieldname: 'kind', fetch_from: 'project.kind' },
+        {
+          ...source!,
+          fieldname: 'party',
+          fieldtype: 'Dynamic Link',
+          component: 'dynamic-link',
+          options: 'kind',
+          fetch_from: 'project.party',
+        },
+        { ...title!, fetch_from: 'party.title' },
+      ],
+      { project: 'P1', kind: 'Customer', party: 'C1', title: 'Eski' },
+    );
+    await screen.findByDisplayValue('Eski');
+    vi.mocked(adapter.getRecord).mockResolvedValueOnce({ name: 'P2', party: 'S1' });
+    await selectProject();
+    await userEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
+    const values = { project: 'P2', kind: null, party: null, title: null };
+    expect(adapter.saveRecord).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining(
+          child ? { lines: [expect.objectContaining(values)] } : values,
+        ),
+      }),
+    );
+  });
   it('follows fetched links and blocks submit until the last response', async () => {
     const adapter = mount(
       [
@@ -455,6 +515,57 @@ describe.each([false, true])('linked fields in a child row: %s', (child) => {
     expect(adapter.getRecord).toHaveBeenCalledTimes(3);
   });
   if (child) {
+    it.each(['Table', 'Table MultiSelect'])(
+      'initializes prefilled %s rows again after discard',
+      async (fieldtype) => {
+        const fields = [source!, title!];
+        const meta = {
+          ...project,
+          schema: {
+            ...project.schema,
+            fields: [
+              {
+                ...table,
+                fieldtype,
+                component: fieldtype === 'Table' ? 'table' : 'table-multiselect',
+                // Supply initial row data at the adapter boundary.
+                default: [{ project: 'P1' }, { project: 'P2' }] as unknown as string,
+              },
+            ],
+          },
+          child_tables: { Line: { ...project.schema, name: 'Line', fields } },
+        };
+        const { adapter } = renderForm(meta);
+        const replies: (() => void)[] = [];
+        vi.mocked(adapter.getRecord).mockImplementation(
+          ({ name }) =>
+            new Promise((resolve) => replies.push(() => resolve({ name, title: name }))),
+        );
+        const save = await screen.findByRole('button', { name: 'Kaydet' });
+        expect(replies).toHaveLength(2);
+        expect(save).toBeDisabled();
+        await act(async () => replies[0]!());
+        await userEvent.click(screen.getByRole('button', { name: 'Vazgeç' }));
+        expect(replies).toHaveLength(4);
+        await act(async () => {
+          replies[1]!();
+          replies[2]!();
+        });
+        expect(save).toBeDisabled();
+        await act(async () => replies[3]!());
+        await userEvent.click(save);
+        expect(adapter.saveRecord).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({
+              lines: [
+                { project: 'P1', title: 'P1' },
+                { project: 'P2', title: 'P2' },
+              ],
+            }),
+          }),
+        );
+      },
+    );
     it('ignores a removed row response while another row still owes a lookup', async () => {
       const adapter = mount(
         [
