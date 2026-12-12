@@ -30,6 +30,7 @@ import {
   SignatureField,
 } from './fields/SpecializedFields';
 import { formatRecordMessage } from './messages';
+import { useRecordOverrides } from './overrides';
 import type {
   RecordAssistRequest,
   DocField,
@@ -239,6 +240,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
   } = props;
 
   const site = useSiteFormatting();
+  const fieldOverride = useRecordOverrides().fieldRenderer(doctype, field.fieldname);
   const state = evaluateFieldState(field, {
     ...props,
     parent: parentDoc,
@@ -252,6 +254,37 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
 
   if (entry.kind === 'layout') {
     return null;
+  }
+
+  if (fieldOverride) {
+    const linkField = entry.canonicalType === 'Link' || entry.canonicalType === 'Dynamic Link';
+    const disabled =
+      (entry.canonicalType === 'Button' && isSubmitting) ||
+      (linkField && !linkTargetDoctype(field, doc));
+    return (
+      <FieldShell
+        field={field}
+        locale={locale}
+        required={state.required}
+        isDirty={isDirty}
+        error={error}
+        sourceNote={sourceNote}
+        hideLabel={compactCell}
+      >
+        {(a11y) =>
+          fieldOverride({
+            a11y,
+            field,
+            value,
+            doc,
+            readOnly: state.readOnly || disabled,
+            required: state.required,
+            locale,
+            onChange: (nextValue) => onChange(field.fieldname, nextValue),
+          })
+        }
+      </FieldShell>
+    );
   }
 
   if (!entry.supported) {
