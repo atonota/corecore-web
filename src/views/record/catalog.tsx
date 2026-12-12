@@ -1,12 +1,14 @@
 import { CalendarBlank, Clock, Sparkle, WarningCircle } from '@phosphor-icons/react';
 import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
 import generateSinglePicker from 'antd/es/date-picker/generatePicker/generateSinglePicker';
-import dayjsConfig from 'rc-picker/es/generate/dayjs';
+import type { GenerateConfig } from 'rc-picker/es/generate';
+import weekOfYear from 'dayjs/plugin/weekOfYear';
 import { Button, Checkbox, InputNumber, Select } from 'antd';
 import { PlainInput as Input } from '@/components/controls';
 import type { ReactNode } from 'react';
 
-import { localeBundle, textMatches, useSiteFormatting } from '@/app/locale';
+import { localeBundle, resolveLocale, textMatches, useSiteFormatting } from '@/app/locale';
 
 import { CATALOG_VERSION, resolveCatalogEntry } from './catalogRegistry';
 import { evaluateFieldState, isDocumentTruthy } from './conditions';
@@ -36,7 +38,85 @@ import type {
   SiteFormatting,
 } from './types';
 
-const { DatePicker, TimePicker } = generateSinglePicker(dayjsConfig);
+dayjs.extend(utc);
+dayjs.extend(weekOfYear);
+
+// Seçici takvim bileşenlerini UTC üzerinde taşır. Bugün ve Şimdi yerel saati gösterir.
+const wallClockNow = () => dayjs().utc(true);
+const pickerLocale = (locale: string) => localeBundle(resolveLocale(locale)).dayjs;
+const pickerConfig: GenerateConfig<dayjs.Dayjs> = {
+  getNow: wallClockNow,
+  getFixedDate: (value) => dayjs.utc(value),
+  getEndDate: (value) => value.endOf('month'),
+  getWeekDay: (value) => value.day(),
+  getYear: (value) => value.year(),
+  getMonth: (value) => value.month(),
+  getDate: (value) => value.date(),
+  getHour: (value) => value.hour(),
+  getMinute: (value) => value.minute(),
+  getSecond: (value) => value.second(),
+  getMillisecond: (value) => value.millisecond(),
+  addYear: (value, diff) => value.add(diff, 'year'),
+  addMonth: (value, diff) => value.add(diff, 'month'),
+  addDate: (value, diff) => value.add(diff, 'day'),
+  setYear: (value, year) => value.year(year),
+  setMonth: (value, month) => value.month(month),
+  setDate: (value, date) => value.date(date),
+  setHour: (value, hour) => value.hour(hour),
+  setMinute: (value, minute) => value.minute(minute),
+  setSecond: (value, second) => value.second(second),
+  setMillisecond: (value, ms) => value.millisecond(ms),
+  isAfter: (left, right) => left.isAfter(right),
+  isValidate: (value) => value.isValid(),
+  locale: {
+    getWeekFirstDay: (locale) => dayjs.utc().locale(pickerLocale(locale)).startOf('week').day(),
+    getWeekFirstDate: (locale, value) => value.locale(pickerLocale(locale)).startOf('week'),
+    getWeek: (locale, value) => value.locale(pickerLocale(locale)).week(),
+    getShortWeekDays: (locale) =>
+      Array.from({ length: 7 }, (_, day) =>
+        dayjs.utc().locale(pickerLocale(locale)).day(day).format('dd'),
+      ),
+    getShortMonths: (locale) =>
+      Array.from({ length: 12 }, (_, month) =>
+        dayjs.utc().locale(pickerLocale(locale)).month(month).format('MMM'),
+      ),
+    format: (locale, value, format) => value.locale(pickerLocale(locale)).format(format),
+    parse: (locale, text, formats) => {
+      for (const format of formats) {
+        const value = dayjs
+          .utc(format === 'HH:mm:ss' ? `2000-01-01 ${text}` : text)
+          .locale(pickerLocale(locale));
+        if (value.isValid() && value.format(format) === text) return value;
+      }
+      return null;
+    },
+  },
+};
+const { DatePicker, TimePicker } = generateSinglePicker(pickerConfig);
+
+function resolveLinkFilters(
+  config: DocField['link_filters'],
+  doc: Readonly<Record<string, unknown>>,
+  parentDoc?: Readonly<Record<string, unknown>>,
+) {
+  const resolve = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(resolve);
+    if (typeof value !== 'string') return value;
+    const reference = /^(?:eval:\s*)?(doc|parent)\.(\w+)$/.exec(value);
+    if (reference?.[2]) {
+      const document = reference[1] === 'parent' ? parentDoc : doc;
+      return document?.[reference[2]] ?? null;
+    }
+    return value;
+  };
+
+  return Array.isArray(config)
+    ? config.map((tuple: readonly unknown[]) =>
+        tuple.map((value, index) => (index === tuple.length - 1 ? resolve(value) : value)),
+      )
+    : config &&
+        Object.fromEntries(Object.entries(config).map(([key, value]) => [key, resolve(value)]));
+}
 
 function parsePrecision(
   precision: string | null | undefined,
@@ -425,6 +505,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
         const dynamic = entry.canonicalType === 'Dynamic Link';
         const rawTarget = dynamic && field.options ? doc[field.options] : field.options;
         const target = typeof rawTarget === 'string' ? rawTarget.trim() : '';
+        const filters = resolveLinkFilters(field.link_filters, doc, parentDoc);
         const selectedValue = typeof value === 'string' ? value : null;
         if (state.readOnly && !dynamic) {
           return (
@@ -433,7 +514,8 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
         }
         return (
           <LinkField
-            key={target}
+            key={JSON.stringify([target, filters])}
+            filters={filters}
             field={field}
             targetDoctype={target}
             referenceDoctype={doctype}
@@ -456,7 +538,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
         const format = timeOnly ? 'HH:mm:ss' : withTime ? 'YYYY-MM-DD HH:mm:ss' : 'YYYY-MM-DD';
         const bundle = localeBundle(locale);
         const parsed = strVal
-          ? dayjs(timeOnly ? `2000-01-01 ${strVal}` : strVal).locale(bundle.dayjs)
+          ? dayjs.utc(timeOnly ? `2000-01-01 ${strVal}` : strVal).locale(bundle.dayjs)
           : null;
         const common = {
           id: a11y.controlId,
@@ -539,6 +621,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
       case 'Table':
         return (
           <ChildTableField
+            baseValue={baseValue}
             field={field}
             value={value}
             parentDoc={doc}
@@ -566,13 +649,20 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
           />
         );
 
-      case 'Table MultiSelect':
+      case 'Table MultiSelect': {
+        const child = field.options ? meta.child_tables[field.options] : undefined;
+        const link = child?.fields.find(
+          (candidate) => candidate.fieldtype === 'Link' && candidate.options,
+        );
+        const filters = resolveLinkFilters(link?.link_filters, {}, doc);
         return (
           <TableMultiSelectField
+            key={JSON.stringify([link?.options, filters])}
+            linkChildField={link}
+            filters={filters}
             field={field}
             value={value}
             referenceDoctype={doctype}
-            meta={meta}
             readOnly={state.readOnly}
             locale={locale}
             adapter={adapter}
@@ -580,6 +670,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             onChange={(nextRows) => onChange(field.fieldname, nextRows)}
           />
         );
+      }
 
       case 'Rating':
         return (

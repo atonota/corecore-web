@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -194,7 +195,10 @@ it('uses registered renderers in the record section, button and collection cells
           </button>
         ),
       },
-      columns: { title: ({ children }) => <strong>Başlık ({children})</strong> },
+      columns: {
+        name: ({ children }) => <span>Kayıt ({children})</span>,
+        title: ({ children }) => <strong>Başlık ({children})</strong>,
+      },
     },
   ]);
   const list = {
@@ -204,6 +208,15 @@ it('uses registered renderers in the record section, button and collection cells
       sensitivity: 'standard' as const,
       titleField: 'title',
       columns: [
+        {
+          sensitivity: 'standard' as const,
+          fieldname: 'name',
+          fieldtype: 'Data',
+          label: 'Ad',
+          component: 'input',
+          choices: [],
+          filterable: false,
+        },
         {
           sensitivity: 'standard' as const,
           fieldname: 'title',
@@ -225,11 +238,16 @@ it('uses registered renderers in the record section, button and collection cells
       <RecordView doctype={META.schema.name} adapter={adapter} createMode />
       <TableView {...list} />
       <CardView {...list} />
+      <MemoryRouter>
+        <CardView {...list} recordHref={(name) => '/record/' + name} />
+      </MemoryRouter>
     </RecordOverrideProvider>,
   );
   const button = await screen.findByRole('button', { name: 'İncele' });
   expect(screen.getByRole('complementary', { name: 'Ayrıntılar' })).toContainElement(button);
   await user.click(button);
   expect(run).toHaveBeenCalledOnce();
-  expect(screen.getAllByText('Başlık (Örnek)')).toHaveLength(2);
+  expect(screen.getByRole('link', { name: 'Kayıt (K1)' })).toHaveAttribute('href', '/record/K1');
+  expect(screen.getAllByText('Kayıt (K1)')).toHaveLength(3);
+  expect(screen.getAllByText('Başlık (Örnek)')).toHaveLength(3);
 });

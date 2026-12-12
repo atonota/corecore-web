@@ -57,6 +57,7 @@ const ALLOWED_FIELD_KEYS = new Set([
   'depends_on',
   'mandatory_depends_on',
   'read_only_depends_on',
+  'link_filters',
   'fetch_from',
   'fetch_if_empty',
   'set_only_once',
@@ -84,6 +85,20 @@ const UNSUPPORTED_CONDITIONS = new Set<UnsupportedConditionKind>([
   'read_only_depends_on',
   'collapsible_depends_on',
 ]);
+
+function parseLinkFilters(raw: unknown, path: string): DocField['link_filters'] {
+  if (raw == null || raw === '') return undefined;
+  let value: unknown = raw;
+  if (typeof raw === 'string') {
+    try {
+      value = JSON.parse(raw) as unknown;
+    } catch {
+      throw new SchemaValidationError('Invalid link filters', path);
+    }
+  }
+  if (isPlainObject(value) || (Array.isArray(value) && value.every(Array.isArray))) return value;
+  throw new SchemaValidationError('Invalid link filters', path);
+}
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
@@ -322,6 +337,7 @@ function validateDocField(input: unknown, path: string): DocField {
       input['read_only_depends_on'] !== undefined
         ? validateCondition(input['read_only_depends_on'], `${path}.read_only_depends_on`)
         : undefined,
+    link_filters: parseLinkFilters(input['link_filters'], `${path}.link_filters`),
     fetch_from: assertOptionalNullableString(input['fetch_from'], `${path}.fetch_from`),
     fetch_if_empty: assertOptionalBoolean(input['fetch_if_empty'], `${path}.fetch_if_empty`),
     set_only_once: assertOptionalBoolean(input['set_only_once'], `${path}.set_only_once`),

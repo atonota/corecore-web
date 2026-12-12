@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/react';
-import { describe, expect, expectTypeOf, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 
 import { CatalogField } from '../catalog';
 import type { DocField, DocTypeMeta, DocumentFor, RecordDataAdapter } from '../types';
@@ -141,10 +141,15 @@ it('keeps generated core types and runtime custom properties', () => {
   expectTypeOf<DocumentFor<'Custom Doc'>['custom_note']>().toBeUnknown();
 });
 
+afterEach(() => vi.unstubAllEnvs());
+
 it.each([
+  ['Datetime', 'datetime', '2026-03-08 02:30:00'],
   ['Datetime', 'datetime', '2026-12-12 16:35:09'],
   ['Time', 'time', '16:35:09'],
 ])('restores %s without changing the stored wall time', (fieldtype, component, value) => {
+  vi.stubEnv('TZ', 'America/New_York');
+  expect(new Date(2026, 2, 8, 2, 30).getHours()).toBe(3);
   const field: DocField = {
     fieldname: 'stamp',
     fieldtype,
@@ -158,6 +163,12 @@ it.each([
       field={field}
       value={value}
       doc={{ stamp: value }}
+      formatting={{
+        time_zone: 'Europe/Istanbul',
+        currency: null,
+        number_format: '#,###.##',
+        rounding_method: '',
+      }}
       doctype={META.schema.name}
       meta={META}
       adapter={stubAdapter()}
@@ -167,4 +178,103 @@ it.each([
   );
   expect(screen.getByRole('textbox')).toHaveValue(value);
   expect(change).not.toHaveBeenCalled();
+});
+
+it('clears a child row Dynamic Link and its fetched field when the row target changes', async () => {
+  const field: DocField = {
+    fieldname: 'rows',
+    fieldtype: 'Table',
+    options: 'Lines',
+    component: 'table',
+    read_only: false,
+    sensitivity: 'standard',
+  };
+  const row = { name: 'R1', kind: 'Customer', party: 'C1', title: 'Örnek başlık' };
+  const change = vi.fn();
+  const meta = {
+    ...META,
+    child_tables: {
+      Lines: {
+        ...META.schema,
+        name: 'Lines',
+        fields: [
+          { ...field, fieldname: 'kind', fieldtype: 'Data', component: 'input', label: 'Tür' },
+          {
+            ...field,
+            fieldname: 'party',
+            fieldtype: 'Dynamic Link',
+            component: 'dynamic-link',
+            options: 'kind',
+          },
+          {
+            ...field,
+            fieldname: 'title',
+            fieldtype: 'Data',
+            component: 'input',
+            fetch_from: 'party.title',
+          },
+        ],
+      },
+    },
+  };
+  render(
+    <CatalogField
+      field={field}
+      value={[row]}
+      baseValue={[row]}
+      doc={{ rows: [row] }}
+      doctype={META.schema.name}
+      meta={meta}
+      adapter={stubAdapter()}
+      locale="tr"
+      onChange={change}
+    />,
+  );
+  fireEvent.change(screen.getByDisplayValue('Customer'), { target: { value: 'Supplier' } });
+  expect(change).toHaveBeenCalledWith('rows', [
+    { ...row, kind: 'Supplier', party: null, title: null },
+  ]);
+});
+
+it('passes the child Link filter to a Table MultiSelect lookup', async () => {
+  const child = META.child_tables['Expense Tag Link']!;
+  const meta = {
+    ...META,
+    child_tables: {
+      [child.name]: {
+        ...child,
+        fields: child.fields.map((field) => ({
+          ...field,
+          link_filters: { company: 'parent.company' },
+        })),
+      },
+    },
+  };
+  const field: DocField = {
+    fieldname: 'tags',
+    fieldtype: 'Table MultiSelect',
+    options: child.name,
+    component: 'table-multiselect',
+    read_only: false,
+    sensitivity: 'standard',
+  };
+  const adapter = stubAdapter();
+  render(
+    <CatalogField
+      field={field}
+      value={[]}
+      doc={{ company: 'C1' }}
+      doctype={META.schema.name}
+      meta={meta}
+      adapter={adapter}
+      locale="tr"
+      onChange={vi.fn()}
+    />,
+  );
+  fireEvent.mouseDown(screen.getByRole('combobox'));
+  await waitFor(() =>
+    expect(adapter.searchLink).toHaveBeenCalledWith(
+      expect.objectContaining({ doctype: 'Tag', filters: { company: 'C1' } }),
+    ),
+  );
 });

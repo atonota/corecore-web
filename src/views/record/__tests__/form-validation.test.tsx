@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { validateDocTypeMeta } from '../schema';
 import { RecordView } from '../RecordView';
 import { LEAVE_META } from '../harness/leaveFixture';
 import { CHECKBOX_META } from '../harness/checkboxFixture';
@@ -192,7 +193,7 @@ describe('record sections and field validation', () => {
   });
 });
 
-it('reads fetch_from values from the chosen link and preserves a populated fetch_if_empty field', async () => {
+function projectMeta(required: boolean) {
   const common = { read_only: false, sensitivity: 'standard' } as const;
   const fields = [
     {
@@ -202,6 +203,7 @@ it('reads fetch_from values from the chosen link and preserves a populated fetch
       fieldtype: 'Link',
       component: 'link-select',
       options: 'Project',
+      link_filters: JSON.stringify({ disabled: 0, note: 'doc.note' }),
     },
     {
       ...common,
@@ -210,6 +212,7 @@ it('reads fetch_from values from the chosen link and preserves a populated fetch
       fieldtype: 'Data',
       component: 'input',
       fetch_from: 'project.title',
+      reqd: required,
     },
     {
       ...common,
@@ -220,11 +223,24 @@ it('reads fetch_from values from the chosen link and preserves a populated fetch
       fetch_from: 'project.note',
       fetch_if_empty: true,
     },
+    {
+      ...common,
+      fieldname: 'code',
+      label: 'Kod',
+      fieldtype: 'Data',
+      component: 'input',
+      fetch_from: 'project.code',
+      reqd: required,
+    },
   ];
-  const { adapter } = renderForm({
+  return validateDocTypeMeta({
     ...LEAVE_META,
     schema: { ...LEAVE_META.schema, name: 'Task', fields },
   });
+}
+
+it('revalidates fetched fields and preserves populated fetch_if_empty destinations', async () => {
+  const { adapter } = renderForm(projectMeta(true));
   vi.mocked(adapter.getRecord).mockResolvedValue({
     name: 'P1',
     title: 'Proje başlığı',
@@ -232,8 +248,125 @@ it('reads fetch_from values from the chosen link and preserves a populated fetch
   });
   vi.mocked(adapter.searchLink).mockResolvedValue([{ value: 'P1', label: 'Örnek proje' }]);
   await userEvent.type(await screen.findByLabelText('Not'), 'Yerel not');
+  await userEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
+  expect(screen.getByRole('textbox', { name: /Başlık/ })).toHaveAttribute('aria-invalid', 'true');
   await userEvent.click(screen.getByRole('combobox', { name: 'Proje' }));
   await userEvent.click(await screen.findByText('Örnek proje'));
-  await waitFor(() => expect(screen.getByLabelText('Başlık')).toHaveValue('Proje başlığı'));
+  await waitFor(() =>
+    expect(screen.getByRole('textbox', { name: /Başlık/ })).toHaveValue('Proje başlığı'),
+  );
+  expect(screen.getByRole('textbox', { name: /Başlık/ })).not.toHaveAttribute(
+    'aria-invalid',
+    'true',
+  );
+  expect(adapter.searchLink).toHaveBeenCalledWith(
+    expect.objectContaining({ filters: { disabled: 0, note: 'Yerel not' } }),
+  );
   expect(screen.getByLabelText('Not')).toHaveValue('Yerel not');
+  expect(screen.getByRole('textbox', { name: /Kod/ })).toHaveAttribute('aria-invalid', 'true');
+});
+
+it.each(['offline', 'wrong record'])(
+  'blocks an unresolved optional replacement after %s',
+  async (failure) => {
+    const meta = projectMeta(false);
+    const adapter: RecordDataAdapter = {
+      getDocTypeMeta: vi.fn(async () => meta),
+      getRecord: vi.fn(async () => ({ name: 'T1', project: 'P1', title: 'Proje başlığı' })),
+      searchLink: vi.fn(async () => [{ value: 'P2', label: 'İkinci proje' }]),
+      saveRecord: vi.fn(async () => ({ name: 'T1' })),
+    };
+    render(<RecordView doctype="Task" name="T1" adapter={adapter} />);
+    await screen.findByRole('combobox', { name: 'Proje' });
+    if (failure === 'offline')
+      vi.mocked(adapter.getRecord).mockRejectedValueOnce(new Error('offline'));
+    else vi.mocked(adapter.getRecord).mockResolvedValueOnce({ name: 'P3', title: 'Yanlış kayıt' });
+    await userEvent.click(screen.getByRole('combobox', { name: 'Proje' }));
+    await userEvent.click(await screen.findByText('İkinci proje'));
+    await waitFor(() => expect(adapter.getRecord).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole('textbox', { name: /Başlık/ })).toHaveValue('Proje başlığı');
+    const save = screen.getByRole('button', { name: 'Kaydet' });
+    expect(save).toBeDisabled();
+    fireEvent.submit(save.closest('form')!);
+    expect(adapter.saveRecord).not.toHaveBeenCalled();
+    const project = screen.getByRole('combobox', { name: 'Proje' });
+    await userEvent.click(project.closest('.ant-select')!.querySelector('.ant-select-clear')!);
+    expect(screen.getByRole('textbox', { name: /Başlık/ })).toHaveValue('');
+    expect(save).toBeEnabled();
+    await userEvent.click(save);
+    expect(adapter.saveRecord).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { project: null, title: null } }),
+    );
+  },
+);
+
+it('clears the Dynamic Link and fetched value when its target changes during a replacement', async () => {
+  const common = { read_only: false, sensitivity: 'standard' } as const;
+  const fields = [
+    {
+      ...common,
+      fieldname: 'kind',
+      label: 'Tür',
+      fieldtype: 'Select',
+      component: 'select',
+      choices: [
+        { value: 'Customer', label: 'Customer' },
+        { value: 'Supplier', label: 'Supplier' },
+      ],
+    },
+    {
+      ...common,
+      fieldname: 'party',
+      label: 'Kayıt',
+      fieldtype: 'Dynamic Link',
+      component: 'dynamic-link',
+      options: 'kind',
+      link_filters: [['Customer', 'kind', '=', 'eval:doc.kind']],
+    },
+    {
+      ...common,
+      fieldname: 'title',
+      label: 'Başlık',
+      fieldtype: 'Data',
+      component: 'input',
+      fetch_from: 'party.title',
+    },
+  ];
+  const { adapter } = renderForm({ ...LEAVE_META, schema: { ...LEAVE_META.schema, fields } });
+  await userEvent.click(await screen.findByRole('combobox', { name: 'Tür' }));
+  await userEvent.click(
+    await screen.findByText('Customer', { selector: '.ant-select-item-option-content' }),
+  );
+  vi.mocked(adapter.searchLink).mockResolvedValue([{ value: 'C1' }, { value: 'C2' }]);
+  vi.mocked(adapter.getRecord).mockResolvedValueOnce({ name: 'C1', title: 'İlk kayıt' });
+  await userEvent.click(screen.getByRole('combobox', { name: 'Kayıt' }));
+  await userEvent.click(await screen.findByText('C1', { selector: '.rv-link-option span' }));
+  expect(screen.getByLabelText('Başlık')).toHaveValue('İlk kayıt');
+  expect(adapter.searchLink).toHaveBeenCalledWith(
+    expect.objectContaining({
+      doctype: 'Customer',
+      filters: [['Customer', 'kind', '=', 'Customer']],
+    }),
+  );
+  let finish!: () => void;
+  vi.mocked(adapter.getRecord).mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = () => resolve({ name: 'C2', title: 'Geciken kayıt' });
+      }),
+  );
+  await userEvent.click(screen.getByRole('combobox', { name: 'Kayıt' }));
+  await userEvent.click(await screen.findByText('C2', { selector: '.rv-link-option span' }));
+  await userEvent.click(screen.getByRole('combobox', { name: 'Tür' }));
+  await userEvent.click(
+    await screen.findByText('Supplier', { selector: '.ant-select-item-option-content' }),
+  );
+  await act(async () => finish());
+  expect(screen.getByLabelText('Başlık')).toHaveValue('');
+  await userEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
+  expect(adapter.saveRecord).toHaveBeenCalledWith(
+    expect.objectContaining({
+      data: expect.objectContaining({ kind: 'Supplier', party: null, title: null }),
+    }),
+  );
 });

@@ -2,6 +2,7 @@ import { ArrowClockwise, Plus, Trash } from '@phosphor-icons/react';
 import { Button, Select, Table, type TableProps } from 'antd';
 import { type ReactNode, useCallback, useMemo, useRef } from 'react';
 
+import { clearChangedDynamicLinks } from '../conditions';
 import { isLayoutBreakFieldType } from '../layout';
 import { formatRecordMessage } from '../messages';
 import type { DocField, DocTypeMeta, RecordDataAdapter, RecordLocale } from '../types';
@@ -40,6 +41,7 @@ export interface RenderChildCellParams {
 export interface ChildTableFieldProps {
   field: DocField;
   value: unknown;
+  baseValue?: unknown;
   parentDoc: Readonly<Record<string, unknown>>;
   meta: DocTypeMeta;
   readOnly: boolean;
@@ -98,10 +100,15 @@ export function ChildTableField(props: ChildTableFieldProps) {
         return row;
       }
       const prevKey = getStableRowKey(row);
-      const nextRow: Record<string, unknown> = {
-        ...row,
-        [colFieldname]: nextVal,
-      };
+      const changes = { [colFieldname]: nextVal };
+      const savedRow: Record<string, unknown> | undefined =
+        typeof row['name'] === 'string' && Array.isArray(props.baseValue)
+          ? props.baseValue.find(
+              (saved: Record<string, unknown>) => saved?.['name'] === row['name'],
+            )
+          : undefined;
+      clearChangedDynamicLinks(childSchema.fields, row, changes, savedRow);
+      const nextRow = { ...row, ...changes };
       rowKeyMapRef.current.set(nextRow, prevKey);
       return nextRow;
     });
@@ -197,7 +204,8 @@ export interface TableMultiSelectFieldProps {
   field: DocField;
   value: unknown;
   referenceDoctype: string;
-  meta: DocTypeMeta;
+  linkChildField: DocField | undefined;
+  filters: DocField['link_filters'];
   readOnly: boolean;
   locale: RecordLocale;
   adapter: RecordDataAdapter;
@@ -206,13 +214,23 @@ export interface TableMultiSelectFieldProps {
 }
 
 export function TableMultiSelectField(props: TableMultiSelectFieldProps) {
-  const { field, value, referenceDoctype, meta, readOnly, locale, adapter, a11y, onChange } = props;
-  const childSchema = field.options ? meta.child_tables[field.options] : undefined;
-  const linkChildField = childSchema?.fields.find((f) => f.fieldtype === 'Link' && f.options);
+  const {
+    field,
+    value,
+    referenceDoctype,
+    linkChildField,
+    filters,
+    readOnly,
+    locale,
+    adapter,
+    a11y,
+    onChange,
+  } = props;
   const targetDoctype = linkChildField?.options ?? '';
   const linkKey = linkChildField?.fieldname ?? 'value';
 
   const search = useLinkSearch({
+    filters,
     targetDoctype,
     referenceDoctype,
     linkFieldname: field.fieldname,

@@ -55,6 +55,7 @@ export interface DocField {
   depends_on?: FieldCondition | undefined;
   mandatory_depends_on?: FieldCondition | undefined;
   read_only_depends_on?: FieldCondition | undefined;
+  link_filters?: LinkSearchParams['filters'];
   fetch_from?: string | null | undefined;
   fetch_if_empty?: boolean | undefined;
   set_only_once?: boolean | undefined;
@@ -145,7 +146,7 @@ export interface LinkSearchParams {
   pageLength?: number | undefined;
   referenceDoctype?: string | undefined;
   linkFieldname?: string | undefined;
-  filters?: Readonly<Record<string, unknown>> | undefined;
+  filters?: Readonly<Record<string, unknown>> | readonly (readonly unknown[])[] | undefined;
   signal?: AbortSignal | undefined;
 }
 

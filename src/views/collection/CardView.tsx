@@ -36,6 +36,7 @@ export function CardView({
   }
   const text = useCollectionText();
   const fields = definition.columns.filter((field) => field.fieldname !== 'name');
+  const nameField = definition.columns.find((field) => field.fieldname === 'name');
   const [lead, ...rest] = fields;
   return (
     <ul
@@ -78,8 +79,10 @@ export function CardView({
             <p className="collection-card-name">
               {recordHref ? (
                 <Link className="collection-record-link" to={recordHref(row.name)}>
-                  {row.name}
+                  {nameField ? renderCell(row, nameField) : row.name}
                 </Link>
+              ) : nameField ? (
+                renderCell(row, nameField)
               ) : (
                 row.name
               )}
