@@ -30,7 +30,6 @@ import {
   SignatureField,
 } from './fields/SpecializedFields';
 import { formatRecordMessage } from './messages';
-import { numberInputFormat } from './number-format';
 import { useRecordOverrides } from './overrides';
 import type {
   RecordAssistRequest,
@@ -240,7 +239,6 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
   } = props;
 
   const site = useSiteFormatting();
-  const numericFormat = numberInputFormat(formatting?.number_format ?? site.number_format);
   const overrides = useRecordOverrides();
   const fieldOverride = overrides.fieldRenderer(doctype, field.fieldname);
   const state = evaluateFieldState(field, {
@@ -452,9 +450,58 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
         );
 
       case 'Int':
-      case 'Duration':
+      case 'Duration': {
+        const numVal =
+          typeof value === 'number'
+            ? value
+            : value === '' || value === null || value === undefined
+              ? null
+              : Number(value);
+        return (
+          <InputNumber<number>
+            id={a11y.controlId}
+            aria-labelledby={a11y.labelId}
+            aria-describedby={a11y.ariaDescribedBy}
+            aria-invalid={a11y.ariaInvalid}
+            size={compactCell ? 'small' : 'middle'}
+            style={{ width: '100%', fontVariantNumeric: 'tabular-nums' }}
+            precision={0}
+            step={1}
+            {...(field.non_negative === true ? { min: 0 } : {})}
+            readOnly={state.readOnly}
+            value={numVal !== null && Number.isFinite(numVal) ? numVal : null}
+            onChange={(next) => onChange(field.fieldname, next)}
+          />
+        );
+      }
+
       case 'Float':
-      case 'Percent':
+      case 'Percent': {
+        const numVal =
+          typeof value === 'number'
+            ? value
+            : value === '' || value === null || value === undefined
+              ? null
+              : Number(value);
+        const prec = parsePrecision(field.precision);
+        return (
+          <InputNumber<number>
+            id={a11y.controlId}
+            aria-labelledby={a11y.labelId}
+            aria-describedby={a11y.ariaDescribedBy}
+            aria-invalid={a11y.ariaInvalid}
+            size={compactCell ? 'small' : 'middle'}
+            style={{ width: '100%', fontVariantNumeric: 'tabular-nums' }}
+            {...(prec !== undefined ? { precision: prec } : {})}
+            {...(field.non_negative === true ? { min: 0 } : {})}
+            {...(entry.canonicalType === 'Percent' ? { addonAfter: '%' } : {})}
+            readOnly={state.readOnly}
+            value={numVal !== null && Number.isFinite(numVal) ? numVal : null}
+            onChange={(next) => onChange(field.fieldname, next)}
+          />
+        );
+      }
+
       case 'Currency': {
         const numVal =
           typeof value === 'number'
@@ -463,31 +510,23 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
               ? null
               : Number(value);
         const currencyCode =
-          (field.options && field.options.length <= 5 ? field.options : undefined) ??
           formatting?.currency ??
-          site.currency ??
-          'TRY';
-        const kind = entry.canonicalType;
-        const precision =
-          kind === 'Duration' || kind === 'Int'
-            ? 0
-            : parsePrecision(field.precision, kind === 'Currency' ? 2 : undefined);
+          (field.options && field.options.length <= 5 ? field.options : 'TRY');
+        const currencyPrecision = parsePrecision(field.precision, 2) ?? 2;
         return (
-          <InputNumber<number | string>
-            {...numericFormat}
+          <InputNumber<number>
             id={a11y.controlId}
             aria-labelledby={a11y.labelId}
             aria-describedby={a11y.ariaDescribedBy}
             aria-invalid={a11y.ariaInvalid}
             size={compactCell ? 'small' : 'middle'}
             style={{ width: '100%', fontVariantNumeric: 'tabular-nums' }}
-            {...(precision !== undefined ? { precision } : {})}
+            precision={currencyPrecision}
             {...(field.non_negative === true ? { min: 0 } : {})}
-            prefix={kind === 'Currency' ? currencyCode : undefined}
-            addonAfter={kind === 'Percent' ? '%' : undefined}
+            prefix={currencyCode}
             readOnly={state.readOnly}
             value={numVal !== null && Number.isFinite(numVal) ? numVal : null}
-            onChange={(next) => onChange(field.fieldname, next === null ? null : Number(next))}
+            onChange={(next) => onChange(field.fieldname, next)}
           />
         );
       }
