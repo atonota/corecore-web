@@ -98,7 +98,10 @@ function stubAdapter(): RecordDataAdapter {
   };
 }
 
-it('uses the field currency when the site currency differs', () => {
+it.each([
+  undefined,
+  { currency: 'USD', time_zone: 'UTC', number_format: '#,###.##', rounding_method: '' },
+])('uses the field currency when the site currency differs (formatting=%j)', (formatting) => {
   render(
     <AppProviders engines={false} initialFormatting={{ currency: 'USD' }}>
       <CatalogField
@@ -110,6 +113,7 @@ it('uses the field currency when the site currency differs', () => {
           read_only: false,
           sensitivity: 'standard',
         }}
+        formatting={formatting}
         value={10}
         doc={{ amount: 10 }}
         doctype={META.schema.name}

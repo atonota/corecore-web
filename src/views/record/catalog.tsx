@@ -463,8 +463,8 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
               ? null
               : Number(value);
         const currencyCode =
-          formatting?.currency ??
           (field.options && field.options.length <= 5 ? field.options : undefined) ??
+          formatting?.currency ??
           site.currency ??
           'TRY';
         const kind = entry.canonicalType;
@@ -536,6 +536,9 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             filters={filters}
             field={field}
             targetDoctype={target}
+            placeholderOverride={
+              dynamic && !target ? formatRecordMessage(locale, 'linkSelectTargetFirst') : undefined
+            }
             referenceDoctype={doctype}
             value={selectedValue}
             readOnly={state.readOnly}
