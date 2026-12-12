@@ -569,6 +569,124 @@ describe.each([false, true])('linked fields in a child row: %s', (child) => {
     expect(screen.getByRole('textbox')).toHaveValue('');
     expect(adapter.getRecord).toHaveBeenCalledTimes(3);
   });
+  it.each(['Customer', 'Supplier'])(
+    'waits for the replacement dynamic controller %s',
+    async (kind) => {
+      const adapter = mount(
+        [
+          source!,
+          { ...note!, fieldname: 'kind', fetch_from: 'project.kind', fetch_if_empty: false },
+          {
+            ...source!,
+            fieldname: 'party',
+            fieldtype: 'Dynamic Link',
+            component: 'dynamic-link',
+            options: 'kind',
+          },
+          { ...title!, fetch_from: 'party.title', fetch_if_empty: true },
+        ],
+        { kind: 'Customer' },
+      );
+      const combos = await screen.findAllByRole('combobox');
+      let finishOld!: () => void;
+      let finishProject!: () => void;
+      vi.mocked(adapter.getRecord)
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              finishOld = () => resolve({ name: 'P2', title: 'Stale' });
+            }),
+        )
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              finishProject = () => resolve({ name: 'P2', kind });
+            }),
+        )
+        .mockResolvedValueOnce({ name: 'P2', title: 'Effective' });
+      await userEvent.click(combos[1]!);
+      await userEvent.click(await screen.findByText('İkinci proje'));
+      vi.mocked(adapter.searchLink).mockResolvedValue([{ value: 'P2', label: 'Proje seçimi' }]);
+      await userEvent.click(combos[0]!);
+      await userEvent.click(await screen.findByText('Proje seçimi'));
+      await act(async () => finishOld());
+      expect(screen.queryByDisplayValue('Stale')).toBeNull();
+      await act(async () => finishProject());
+      await userEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
+      expect(vi.mocked(adapter.saveRecord).mock.calls).toHaveLength(1);
+      const patch = vi.mocked(adapter.saveRecord).mock.calls[0]![0].data;
+      const result = child ? (patch.lines as Record<string, unknown>[])[0]! : patch;
+      expect(result.title ?? null).toBe(kind === 'Customer' ? 'Effective' : null);
+      expect(result.kind ?? 'Customer').toBe(kind);
+    },
+  );
+  it.each([
+    ['A', ''],
+    ['B', ''],
+    ['B', 'Yerel'],
+  ])(
+    'resumes the effective customer %s after replacing a project with local title "%s"',
+    async (customer, localTitle) => {
+      const adapter = mount(
+        [
+          source!,
+          {
+            ...source!,
+            fieldname: 'customer',
+            options: 'Customer',
+            fetch_from: 'project.customer',
+          },
+          { ...title!, fetch_from: 'customer.title', fetch_if_empty: true },
+        ],
+        {},
+      );
+      await screen.findAllByRole('combobox');
+      let finishOld!: () => void;
+      let finishProject!: () => void;
+      vi.mocked(adapter.getRecord)
+        .mockResolvedValueOnce({ name: 'P2', customer: 'A' })
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              finishOld = () => resolve({ name: 'A', title: 'Stale' });
+            }),
+        )
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              finishProject = () => resolve({ name: 'P3', customer });
+            }),
+        )
+        .mockResolvedValueOnce({ name: customer, title: 'Effective' });
+      await selectProject();
+      vi.mocked(adapter.searchLink).mockResolvedValue([{ value: 'P3', label: 'Üçüncü proje' }]);
+      const combo = screen.getAllByRole('combobox')[0]!;
+      await userEvent.click(combo);
+      await userEvent.type(combo, 'P3');
+      await userEvent.click(await screen.findByText('Üçüncü proje'));
+      const save = screen.getByRole('button', { name: 'Kaydet' });
+      const titleInput = screen.getByRole('textbox');
+      if (localTitle) fireEvent.change(titleInput, { target: { value: localTitle } });
+      await act(async () => finishOld());
+      expect(save).toBeDisabled();
+      fireEvent.submit(save.closest('form')!);
+      expect(adapter.saveRecord).not.toHaveBeenCalled();
+      expect(titleInput).toHaveValue(localTitle);
+      await act(async () => finishProject());
+      expect(titleInput).toHaveValue(localTitle || 'Effective');
+      await userEvent.click(save);
+      const saved = expect.objectContaining({
+        project: 'P3',
+        customer,
+        title: localTitle || 'Effective',
+      });
+      expect(adapter.saveRecord).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: child ? expect.objectContaining({ lines: [saved] }) : saved,
+        }),
+      );
+    },
+  );
   it.each([
     ['A', true, 'empty'],
     ['B', true, 'empty'],
@@ -638,6 +756,74 @@ describe.each([false, true])('linked fields in a child row: %s', (child) => {
   );
   if (child) {
     it.each(['Table', 'Table MultiSelect'])(
+      'preserves saved assignments in a fetched %s',
+      async (fieldtype) => {
+        const fields = [
+          {
+            ...source!,
+            fieldtype: 'Dynamic Link',
+            fieldname: 'party',
+            options: 'kind',
+            component: 'dynamic-link',
+            set_only_once: true,
+          },
+          { ...note!, fieldname: 'kind', fetch_from: null },
+          { ...title!, fetch_from: 'party.title' },
+          {
+            ...note!,
+            fieldname: 'code',
+            fieldtype: 'Int',
+            component: 'input-number',
+            fetch_from: null,
+            set_only_once: true,
+          },
+        ];
+        const meta = {
+          ...project,
+          schema: {
+            ...project.schema,
+            fields: [
+              source!,
+              {
+                ...table,
+                fieldtype,
+                component: fieldtype === 'Table' ? 'table' : 'table-multiselect',
+                fetch_from: 'project.lines',
+              },
+            ],
+          },
+          child_tables: { Line: { ...project.schema, name: 'Line', fields } },
+        };
+        const saved = { name: 'R1', code: 0, party: 'A', kind: 'Customer' };
+        const added = { name: 'R2', code: 9 };
+        const adapter: RecordDataAdapter = {
+          getDocTypeMeta: vi.fn(async () => meta),
+          getRecord: vi.fn(async ({ name }) => {
+            if (name === 'T1') return { name, lines: [saved] };
+            if (name === 'P2')
+              return {
+                name,
+                lines: [added, { name: 'R1', code: 9, party: 'B', kind: 'Supplier' }],
+              };
+            return { name, title: name };
+          }),
+          searchLink: vi.fn(async () => [{ value: 'P2', label: 'İkinci proje' }]),
+          saveRecord: vi.fn(async () => ({ name: 'T1' })),
+        };
+        render(<RecordView doctype="Task" name="T1" adapter={adapter} />);
+        await selectProject();
+        expect(adapter.getRecord).toHaveBeenCalledWith(
+          expect.objectContaining({ name: 'A', doctype: 'Customer' }),
+        );
+        await userEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
+        expect(adapter.saveRecord).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({ lines: [added, { ...saved, title: 'A' }] }),
+          }),
+        );
+      },
+    );
+    it.each(['Table', 'Table MultiSelect'])(
       'waits for link lookups in a fetched %s',
       async (fieldtype) => {
         const { adapter } = renderForm({
@@ -655,7 +841,13 @@ describe.each([false, true])('linked fields in a child row: %s', (child) => {
               },
             ],
           },
-          child_tables: { Line: { ...project.schema, name: 'Line', fields: [source!, title!] } },
+          child_tables: {
+            Line: {
+              ...project.schema,
+              name: 'Line',
+              fields: [{ ...source!, set_only_once: true }, title!],
+            },
+          },
         });
         let finishOld!: () => void;
         let failFirst = true;

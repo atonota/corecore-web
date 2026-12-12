@@ -76,8 +76,12 @@ export interface EvaluateFieldStateOptions extends ConditionContext {
   parentReadOnly?: boolean | undefined;
 }
 
+export function hasAssignedValue(value: unknown) {
+  return value != null && value !== '';
+}
+
 function savedOnce(field: DocField, value: unknown) {
-  return field.set_only_once === true && value != null && value !== '';
+  return field.set_only_once === true && hasAssignedValue(value);
 }
 
 export function evaluateFieldState(
@@ -122,10 +126,14 @@ export function evaluateFieldState(
 
 type FieldValues = Readonly<Record<string, unknown>>;
 
+export function dynamicController(field: DocField) {
+  return field.fieldtype === 'Dynamic Link' ? field.options : undefined;
+}
+
 /** Doctype searched, fetched and checked for a Link or Dynamic Link value. */
 export function linkTargetDoctype(field: DocField, doc: FieldValues): string {
-  const { fieldtype, options } = field;
-  const raw = fieldtype === 'Dynamic Link' && options ? doc[options] : options;
+  const controller = dynamicController(field);
+  const raw = controller ? doc[controller] : field.options;
   return typeof raw === 'string' ? raw.trim() : '';
 }
 
@@ -136,9 +144,8 @@ export function lockedLinkFields(fields: readonly DocField[], base: FieldValues 
     if (savedOnce(field, base[field.fieldname])) locked.add(field.fieldname);
   }
   for (const name of locked) {
-    const controller = fields.find(
-      (field) => field.fieldname === name && field.fieldtype === 'Dynamic Link',
-    )?.options;
+    const field = fields.find((field) => field.fieldname === name);
+    const controller = field && dynamicController(field);
     if (controller) locked.add(controller);
   }
   return locked;
@@ -149,26 +156,22 @@ export function fetchDestinations(
   source: string,
   current: FieldValues,
   base: FieldValues | undefined,
+  ancestors: readonly string[] = [],
+  optionalOnly = false,
 ) {
   const locked = lockedLinkFields(fields, base);
   return fields.flatMap((field) => {
     const value = current[field.fieldname];
-    if (locked.has(field.fieldname) || (field.fetch_if_empty && value != null && value !== ''))
+    if (
+      ancestors.includes(field.fieldname) ||
+      (optionalOnly && !field.fetch_if_empty) ||
+      locked.has(field.fieldname) ||
+      (field.fetch_if_empty && hasAssignedValue(value))
+    )
       return [];
     const [link, key, extra] = field.fetch_from?.split('.') ?? [];
     return link === source && key && extra === undefined ? [{ field, key }] : [];
   });
-}
-
-export function fetchedFieldChanges(
-  destinations: ReturnType<typeof fetchDestinations>,
-  linked: FieldValues,
-) {
-  const changes: Record<string, unknown> = {};
-  for (const { field, key } of destinations) {
-    changes[field.fieldname] = Object.hasOwn(linked, key) ? linked[key] : null;
-  }
-  return changes;
 }
 
 export function clearChangedDynamicLinks(
@@ -188,11 +191,11 @@ export function clearChangedDynamicLinks(
   };
   for (const key of pending) {
     for (const field of fields) {
-      const { fieldtype, fieldname: name, options: control } = field;
-      if (fieldtype !== 'Dynamic Link') continue;
+      const name = field.fieldname;
+      if (field.fieldtype !== 'Dynamic Link') continue;
       const target = linkTargetDoctype(field, current);
       const supplied = changes[name];
-      const retargeted = key === control && target !== linkTargetDoctype(field, previous);
+      const retargeted = key === field.options && target !== linkTargetDoctype(field, previous);
       if (!retargeted && !(key === name && supplied)) continue;
       if (supplied && target) continue;
       clear(name);
