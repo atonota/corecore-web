@@ -3,7 +3,7 @@ import { Button, Select, Table, type TableProps } from 'antd';
 import type { ReactNode } from 'react';
 
 import {
-  savedOnce,
+  lockedLinkFields,
   clearChangedDynamicLinks,
   childRows,
   childRowKey,
@@ -121,7 +121,9 @@ export function ChildTableField(props: ChildTableFieldProps) {
               row,
               rowIndex,
               readOnly:
-                readOnly || colField.read_only || Boolean(savedOnce(colField, savedRow(row))),
+                readOnly ||
+                colField.read_only ||
+                lockedLinkFields(childSchema.fields, savedRow(row)).has(colField.fieldname),
               onCellChange: (nextVal) => handleCellUpdate(rowIndex, colField.fieldname, nextVal),
             })}
           </div>

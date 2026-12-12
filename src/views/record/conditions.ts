@@ -76,6 +76,10 @@ export interface EvaluateFieldStateOptions extends ConditionContext {
   parentReadOnly?: boolean | undefined;
 }
 
+function savedOnce(field: DocField, value: unknown) {
+  return field.set_only_once === true && value != null && value !== '';
+}
+
 export function evaluateFieldState(
   field: DocField,
   options: EvaluateFieldStateOptions,
@@ -95,21 +99,13 @@ export function evaluateFieldState(
     required = false;
   }
 
-  let readOnly =
+  const readOnly =
     field.read_only ||
     field.fieldtype === 'Read Only' ||
     options.parentReadOnly === true ||
-    unsupported.has('read_only_depends_on');
-
-  if (!readOnly && field.set_only_once === true && options.isExistingRecord === true) {
-    if (options.baseValue != null && options.baseValue !== '') {
-      readOnly = true;
-    }
-  }
-
-  if (!readOnly && field.read_only_depends_on) {
-    readOnly = evaluateCondition(field.read_only_depends_on, options);
-  }
+    unsupported.has('read_only_depends_on') ||
+    (options.isExistingRecord === true && savedOnce(field, options.baseValue)) ||
+    Boolean(field.read_only_depends_on && evaluateCondition(field.read_only_depends_on, options));
 
   let collapsible = field.collapsible === true;
   if (collapsible && field.collapsible_depends_on && !unsupported.has('collapsible_depends_on')) {
@@ -133,18 +129,17 @@ export function linkTargetDoctype(field: DocField, doc: FieldValues): string {
   return typeof raw === 'string' ? raw.trim() : '';
 }
 
-export function savedOnce(field: DocField, base: FieldValues | undefined) {
-  const saved = base?.[field.fieldname];
-  return field.set_only_once && base?.['name'] && saved != null && saved !== '';
-}
-
-function lockedLinkFields(fields: readonly DocField[], base: FieldValues | undefined) {
-  const locked = new Set(
-    fields.filter((field) => savedOnce(field, base)).map((field) => field.fieldname),
-  );
+export function lockedLinkFields(fields: readonly DocField[], base: FieldValues | undefined) {
+  const locked = new Set<string>();
+  if (!base?.name) return locked;
+  for (const field of fields) {
+    if (savedOnce(field, base[field.fieldname])) locked.add(field.fieldname);
+  }
   for (const name of locked) {
-    const field = fields.find((candidate) => candidate.fieldname === name);
-    if (field?.fieldtype === 'Dynamic Link' && field.options) locked.add(field.options);
+    const controller = fields.find(
+      (field) => field.fieldname === name && field.fieldtype === 'Dynamic Link',
+    )?.options;
+    if (controller) locked.add(controller);
   }
   return locked;
 }

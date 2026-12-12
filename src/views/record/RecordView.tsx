@@ -6,6 +6,7 @@ import {
   fetchDestinations,
   fetchedFieldChanges,
   linkTargetDoctype,
+  lockedLinkFields,
 } from './conditions';
 import './RecordView.css';
 
@@ -272,6 +273,7 @@ function RecordSectionCard(props: {
     onAssistField,
   } = props;
 
+  const locked = lockedLinkFields(meta.schema.fields, baseRecord);
   const renderSection = useRecordOverrides().renderer(doctype, 'sections', section.key);
   const headingId = useId();
   const sectionLabel = section.label?.trim();
@@ -329,9 +331,8 @@ function RecordSectionCard(props: {
                   locale={locale}
                   formatting={formatting}
                   catalogVersion={meta.catalog_version}
-                  isExistingRecord={isExistingRecord}
                   baseValue={baseRecord[field.fieldname]}
-                  parentReadOnly={isRecordReadOnly}
+                  parentReadOnly={isRecordReadOnly || locked.has(field.fieldname)}
                   isDirty={dirtySet.has(field.fieldname)}
                   isSubmitting={isSaving}
                   error={fieldErrors[field.fieldname]}
