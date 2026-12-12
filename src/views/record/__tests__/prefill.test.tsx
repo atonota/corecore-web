@@ -129,10 +129,14 @@ describe('new record prefill', () => {
     await userEvent.click(await screen.findByText('Mazeret izni'));
     expect(typeField.getByTitle('Mazeret izni')).toBeVisible();
     expect(type).not.toHaveAccessibleDescription();
+    await userEvent.click(screen.getByLabelText(/Başlangıç tarihi/));
     fireEvent.change(screen.getByLabelText(/Başlangıç tarihi/), {
       target: { value: '2026-11-27' },
     });
+    await userEvent.keyboard('{Enter}');
+    await userEvent.click(screen.getByLabelText(/Bitiş tarihi/));
     fireEvent.change(screen.getByLabelText(/Bitiş tarihi/), { target: { value: '2026-11-28' } });
+    await userEvent.keyboard('{Enter}');
     await userEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
     expect(adapter.saveRecord).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ leave_type: 'Casual Leave' }) }),
@@ -326,10 +330,14 @@ describe('new record prefill', () => {
     const { adapter } = setup();
     mount(adapter);
     await screen.findByLabelText('Ad');
+    await userEvent.click(screen.getByLabelText(/Başlangıç tarihi/));
     fireEvent.change(screen.getByLabelText(/Başlangıç tarihi/), {
       target: { value: '2026-11-27' },
     });
+    await userEvent.keyboard('{Enter}');
+    await userEvent.click(screen.getByLabelText(/Bitiş tarihi/));
     fireEvent.change(screen.getByLabelText(/Bitiş tarihi/), { target: { value: '2026-11-28' } });
+    await userEvent.keyboard('{Enter}');
     await userEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
     expect(adapter.saveRecord).toHaveBeenCalledWith(
       expect.objectContaining({

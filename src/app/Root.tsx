@@ -99,6 +99,7 @@ function UserLanguage({
       setFormatting({
         time_zone: locale.time_zone,
         currency: locale.currency,
+        number_format: locale.number_format,
         region: locale.region,
         measurement_system: locale.measurement_system,
       });

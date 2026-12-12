@@ -1,6 +1,8 @@
 import { Checkbox } from 'antd';
 import { Link } from 'react-router-dom';
 
+import { useRecordOverrides } from '../record/overrides';
+import type { CollectionField, CollectionRow } from './types';
 import { useFormat } from '@/app/locale';
 
 import { useCollectionText } from './messages';
@@ -26,6 +28,12 @@ export function CardView({
   recordHref?: ((name: string) => string) | undefined;
 }) {
   const format = useFormat();
+  const overrides = useRecordOverrides();
+  function renderCell(row: CollectionRow, field: CollectionField) {
+    const renderer = overrides.renderer(definition.doctype, 'columns', field.fieldname);
+    const children = displayCell(row, field, format);
+    return renderer ? renderer({ row, field, children }) : children;
+  }
   const text = useCollectionText();
   const fields = definition.columns.filter((field) => field.fieldname !== 'name');
   const [lead, ...rest] = fields;
@@ -56,15 +64,13 @@ export function CardView({
             />
           )}
           <div className="collection-card-body">
-            {lead && (
-              <strong className="collection-card-lead">{displayCell(row, lead, format)}</strong>
-            )}
+            {lead && <strong className="collection-card-lead">{renderCell(row, lead)}</strong>}
             {rest.length > 0 && (
               <dl className="collection-card-fields">
                 {rest.map((field) => (
                   <div key={field.fieldname}>
                     <dt>{field.label}</dt>
-                    <dd>{displayCell(row, field, format)}</dd>
+                    <dd>{renderCell(row, field)}</dd>
                   </div>
                 ))}
               </dl>

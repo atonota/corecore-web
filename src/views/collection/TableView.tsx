@@ -1,6 +1,8 @@
 import { Checkbox } from 'antd';
 import { Link } from 'react-router-dom';
 
+import { useRecordOverrides } from '../record/overrides';
+import type { CollectionField, CollectionRow } from './types';
 import { useFormat } from '@/app/locale';
 
 import { useCollectionText } from './messages';
@@ -24,6 +26,12 @@ export function TableView({
 }) {
   const text = useCollectionText();
   const format = useFormat();
+  const overrides = useRecordOverrides();
+  function renderCell(row: CollectionRow, field: CollectionField) {
+    const renderer = overrides.renderer(definition.doctype, 'columns', field.fieldname);
+    const children = displayCell(row, field, format);
+    return renderer ? renderer({ row, field, children }) : children;
+  }
   return (
     <div
       className="collection-scroll"
@@ -88,10 +96,10 @@ export function TableView({
                 >
                   {recordHref && field.fieldname === 'name' ? (
                     <Link className="collection-record-link" to={recordHref(row.name)}>
-                      {displayCell(row, field, format)}
+                      {renderCell(row, field)}
                     </Link>
                   ) : (
-                    displayCell(row, field, format)
+                    renderCell(row, field)
                   )}
                 </td>
               ))}

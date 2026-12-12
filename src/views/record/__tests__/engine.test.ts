@@ -532,6 +532,24 @@ describe('Frappe HTTP adapter (SZ-5, SZ-7, SZ-8, SZ-11, Review 1 Findings 2, 3 &
     document.head.querySelectorAll('meta[name="csrf-token"]').forEach((meta) => meta.remove());
   });
 
+  it.each([undefined, { disabled: 0 }])(
+    'passes available search filters to the original Frappe endpoint',
+    async (filters) => {
+      const { fetchMock, adapter, requestAt } = setup();
+      fetchMock.mockResolvedValueOnce(Response.json({ message: [] }));
+      await adapter.searchLink({
+        doctype: 'Project',
+        txt: '',
+        referenceDoctype: 'Task',
+        linkFieldname: 'project',
+        filters,
+      });
+      const url = new URL(requestAt(0).url);
+      expect(url.pathname).toBe('/api/method/frappe.desk.search.search_link');
+      expect(url.searchParams.get('filters')).toBe(filters ? JSON.stringify(filters) : null);
+    },
+  );
+
   it('preserves "<" comparisons and decodes HTML entities when stripping HTML tags (Review 1 Minor 1)', () => {
     expect(stripHtmlTagsSafe('Tutar: a < b &amp; <b>önemli</b>')).toBe('Tutar: a < b & önemli');
   });
@@ -762,5 +780,32 @@ describe('Frappe HTTP adapter (SZ-5, SZ-7, SZ-8, SZ-11, Review 1 Findings 2, 3 &
       code: 'validation',
       message: 'Başlık zorunlu',
     } satisfies Partial<RecordApiError>);
+  });
+});
+
+describe('effective field permissions and one-time assignment', () => {
+  it.each([true, false])('uses the effective write grant at a nonzero permlevel', (readOnly) => {
+    const field: DocField = {
+      fieldname: 'count',
+      fieldtype: 'Int',
+      read_only: readOnly,
+      component: 'int',
+      sensitivity: 'standard',
+      permlevel: 2,
+    };
+    expect(evaluateFieldState(field, { doc: {} })).toMatchObject({ visible: true, readOnly });
+  });
+  it.each([0, false])('preserves an assigned %s on an existing record', (baseValue) => {
+    const field: DocField = {
+      fieldname: 'once',
+      fieldtype: 'Int',
+      read_only: false,
+      component: 'int',
+      sensitivity: 'standard',
+      set_only_once: true,
+    };
+    expect(evaluateFieldState(field, { doc: {}, baseValue, isExistingRecord: true }).readOnly).toBe(
+      true,
+    );
   });
 });

@@ -3,9 +3,9 @@
  * Components get the language from the `useLanguage` and `useLocaleBundle` hooks (IC-12).
  * When a new language is added, only this file and `language.ts` change.
  */
-import deDE from 'antd/locale/de_DE';
-import enGB from 'antd/locale/en_GB';
-import trTR from 'antd/locale/tr_TR';
+import deDE from 'antd/es/locale/de_DE';
+import enGB from 'antd/es/locale/en_GB';
+import trTR from 'antd/es/locale/tr_TR';
 import type { Locale as AntdLocale } from 'antd/es/locale';
 import 'dayjs/locale/de';
 import 'dayjs/locale/en-gb';

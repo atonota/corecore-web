@@ -136,7 +136,9 @@ describe('record sections and field validation', () => {
     await user.click(save);
     expect(live.firstElementChild).not.toBe(firstAnnouncement);
     const start = screen.getByLabelText(/Başlangıç tarihi/);
+    await userEvent.click(start);
     fireEvent.change(start, { target: { value: '2026-11-27' } });
+    await userEvent.keyboard('{Enter}');
     expect(start).not.toHaveAttribute('aria-invalid', 'true');
     expect(start.closest('.rv-field')?.querySelector('.rv-field-error')).toBeNull();
     expect(screen.getByLabelText(/Bitiş tarihi/)).toHaveAttribute('aria-invalid', 'true');
@@ -188,4 +190,50 @@ describe('record sections and field validation', () => {
     await waitFor(() => expect(screen.getByRole('combobox', { name: /İzin türü/ })).toHaveFocus());
     expect(screen.getByRole('tab', { name: 'Talep' })).toHaveAttribute('aria-selected', 'true');
   });
+});
+
+it('reads fetch_from values from the chosen link and preserves a populated fetch_if_empty field', async () => {
+  const common = { read_only: false, sensitivity: 'standard' } as const;
+  const fields = [
+    {
+      ...common,
+      fieldname: 'project',
+      label: 'Proje',
+      fieldtype: 'Link',
+      component: 'link-select',
+      options: 'Project',
+    },
+    {
+      ...common,
+      fieldname: 'title',
+      label: 'Başlık',
+      fieldtype: 'Data',
+      component: 'input',
+      fetch_from: 'project.title',
+    },
+    {
+      ...common,
+      fieldname: 'note',
+      label: 'Not',
+      fieldtype: 'Data',
+      component: 'input',
+      fetch_from: 'project.note',
+      fetch_if_empty: true,
+    },
+  ];
+  const { adapter } = renderForm({
+    ...LEAVE_META,
+    schema: { ...LEAVE_META.schema, name: 'Task', fields },
+  });
+  vi.mocked(adapter.getRecord).mockResolvedValue({
+    name: 'P1',
+    title: 'Proje başlığı',
+    note: 'Kaynak not',
+  });
+  vi.mocked(adapter.searchLink).mockResolvedValue([{ value: 'P1', label: 'Örnek proje' }]);
+  await userEvent.type(await screen.findByLabelText('Not'), 'Yerel not');
+  await userEvent.click(screen.getByRole('combobox', { name: 'Proje' }));
+  await userEvent.click(await screen.findByText('Örnek proje'));
+  await waitFor(() => expect(screen.getByLabelText('Başlık')).toHaveValue('Proje başlığı'));
+  expect(screen.getByLabelText('Not')).toHaveValue('Yerel not');
 });

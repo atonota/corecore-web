@@ -9,6 +9,7 @@ import { distanceUnit, type DistanceUnit, type MeasurementSystem } from './marke
 
 /** The boot data format fields that the UI uses. */
 export interface SiteFormatting {
+  number_format?: string | undefined;
   /** The site's IANA time zone. Example: `Europe/Istanbul`. If absent, the browser's time zone is used. */
   time_zone?: string | null | undefined;
   /** The site's default currency. Example: `TRY`. If absent, the amount is written as a plain number. */

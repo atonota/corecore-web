@@ -1,8 +1,8 @@
-import { render } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 
 import { CatalogField } from '../catalog';
-import type { DocField, DocTypeMeta, RecordDataAdapter } from '../types';
+import type { DocField, DocTypeMeta, DocumentFor, RecordDataAdapter } from '../types';
 
 /**
  * G-69: every Frappe field type maps to one AntD component. One row per field type.
@@ -23,11 +23,9 @@ const FIELD_MAPPING: readonly {
   { fieldtype: 'Currency', component: 'currency', selector: '.ant-input-number' },
   { fieldtype: 'Percent', component: 'percent', selector: '.ant-input-number' },
   { fieldtype: 'Duration', component: 'duration', selector: '.ant-input-number' },
-  // G-69 asks for DatePicker/TimePicker. The form uses the browser's own date box today.
-  // The deviation is listed in AJA-6863; these rows lock the current mapping until it is decided.
-  { fieldtype: 'Date', component: 'date', selector: 'input[type="date"]' },
-  { fieldtype: 'Datetime', component: 'datetime', selector: 'input[type="datetime-local"]' },
-  { fieldtype: 'Time', component: 'time', selector: 'input[type="time"]' },
+  { fieldtype: 'Date', component: 'date', selector: '.ant-picker input' },
+  { fieldtype: 'Datetime', component: 'datetime', selector: '.ant-picker input' },
+  { fieldtype: 'Time', component: 'time', selector: '.ant-picker input' },
   { fieldtype: 'Select', component: 'select', selector: '.ant-select' },
   { fieldtype: 'Link', component: 'link-select', selector: '.ant-select', options: 'User' },
   { fieldtype: 'Dynamic Link', component: 'dynamic-link', selector: '.ant-select' },
@@ -134,4 +132,39 @@ describe('G-69 alan tipi → AntD bileşeni eşlemesi', () => {
       `${row.fieldtype} → ${row.selector}`,
     ).not.toBeNull();
   });
+});
+
+it('keeps generated core types and runtime custom properties', () => {
+  type Core = DocumentFor<'Leave Application'>;
+  expectTypeOf<Core['employee']>().toEqualTypeOf<string | null | undefined>();
+  expectTypeOf<Core['custom_note']>().toBeUnknown();
+  expectTypeOf<DocumentFor<'Custom Doc'>['custom_note']>().toBeUnknown();
+});
+
+it.each([
+  ['Datetime', 'datetime', '2026-12-12 16:35:09'],
+  ['Time', 'time', '16:35:09'],
+])('restores %s without changing the stored wall time', (fieldtype, component, value) => {
+  const field: DocField = {
+    fieldname: 'stamp',
+    fieldtype,
+    component,
+    read_only: false,
+    sensitivity: 'standard',
+  };
+  const change = vi.fn();
+  render(
+    <CatalogField
+      field={field}
+      value={value}
+      doc={{ stamp: value }}
+      doctype={META.schema.name}
+      meta={META}
+      adapter={stubAdapter()}
+      locale="tr"
+      onChange={change}
+    />,
+  );
+  expect(screen.getByRole('textbox')).toHaveValue(value);
+  expect(change).not.toHaveBeenCalled();
 });

@@ -25,6 +25,7 @@ import { RecordApiError } from './adapter';
 import { CatalogField } from './catalog';
 import { CATALOG_VERSION } from './catalogRegistry';
 import { buildFormLayout, isLayoutBreakFieldType, type LayoutSection } from './layout';
+import { useRecordOverrides } from './overrides';
 import { formatRecordMessage } from './messages';
 import { applyNewRecordContext, formatLeaveBalance, prefillSourceNote } from './prefill';
 import { RecordErrorBoundary } from './RecordErrorBoundary';
@@ -261,13 +262,14 @@ function RecordSectionCard(props: {
     onAssistField,
   } = props;
 
+  const renderSection = useRecordOverrides().renderer(doctype, 'sections', section.key);
   const headingId = useId();
   const sectionLabel = section.label?.trim();
   const gridStyle = {
     '--rv-section-cols': String(section.effectiveColumnCount),
   } as CSSProperties;
 
-  return (
+  const children = (
     <section className="rv-section-card" aria-labelledby={sectionLabel ? headingId : undefined}>
       {sectionLabel ? (
         <div className="rv-section-header">
@@ -339,6 +341,7 @@ function RecordSectionCard(props: {
       ) : null}
     </section>
   );
+  return renderSection ? renderSection({ section, children }) : children;
 }
 
 interface RecordViewBodyProps extends RecordViewProps {
@@ -556,27 +559,6 @@ function RecordViewBody(props: RecordViewBodyProps) {
     setReloadNonce((n) => n + 1);
   }, [createMode, name]);
 
-  const handleFieldChange = useCallback((fieldname: string, nextValue: unknown) => {
-    setDraftEdits((prev) => ({
-      ...prev,
-      [fieldname]: nextValue,
-    }));
-    setFieldErrors((prev) => {
-      if (!(fieldname in prev)) {
-        return prev;
-      }
-      const { [fieldname]: _removed, ...rest } = prev;
-      return rest;
-    });
-  }, []);
-
-  const handleDiscard = useCallback(() => {
-    setDraftEdits({});
-    setFieldErrors({});
-    setActionError(null);
-    setConflict(null);
-  }, []);
-
   const readyMeta = screenState.status === 'ready' ? screenState.meta : undefined;
   const baseRecord = screenState.status === 'ready' ? screenState.record : undefined;
 
@@ -589,6 +571,104 @@ function RecordViewBody(props: RecordViewBodyProps) {
       ...draftEdits,
     };
   }, [baseRecord, draftEdits]);
+
+  const fetches = useRef(new Map<string, AbortController>());
+  const [fetchCount, setFetchCount] = useState(0);
+  const cancelFetches = useCallback(() => {
+    for (const pending of fetches.current.values()) pending.abort();
+    fetches.current.clear();
+    setFetchCount(0);
+  }, []);
+  useEffect(() => cancelFetches, [adapter, doctype, name, reloadNonce, cancelFetches]);
+
+  const handleFieldChange = useCallback(
+    (fieldname: string, nextValue: unknown) => {
+      const requests = fetches.current;
+      requests.get(fieldname)?.abort();
+      requests.delete(fieldname);
+      for (const field of readyMeta?.schema.fields ?? []) {
+        if (field.fieldtype === 'Dynamic Link' && field.options === fieldname) {
+          requests.get(field.fieldname)?.abort();
+          requests.delete(field.fieldname);
+        }
+      }
+      const source = readyMeta?.schema.fields.find((field) => field.fieldname === fieldname);
+      const targets =
+        readyMeta?.schema.fields.filter((field) => {
+          const path = field.fetch_from?.split('.');
+          return path?.length === 2 && path[0] === fieldname && path[1];
+        }) ?? [];
+      const targetType =
+        source?.fieldtype === 'Link'
+          ? source.options
+          : source?.fieldtype === 'Dynamic Link' && source.options
+            ? effectiveDoc[source.options]
+            : null;
+      const applyFetched = (linked: Readonly<Record<string, unknown>>) => {
+        setDraftEdits((prev) => {
+          const next = { ...prev };
+          for (const field of targets) {
+            const key = field.fetch_from?.split('.')[1];
+            if (!key) continue;
+            if (
+              field.set_only_once &&
+              baseRecord?.name &&
+              baseRecord[field.fieldname] != null &&
+              baseRecord[field.fieldname] !== ''
+            )
+              continue;
+            const current = Object.hasOwn(next, field.fieldname)
+              ? next[field.fieldname]
+              : baseRecord?.[field.fieldname];
+            if (field.fetch_if_empty && current != null && current !== '') continue;
+            next[field.fieldname] = Object.hasOwn(linked, key) ? linked[key] : null;
+          }
+          return next;
+        });
+      };
+      if (targets.length && typeof targetType === 'string') {
+        if (typeof nextValue === 'string' && nextValue) {
+          applyFetched({});
+          const controller = new AbortController();
+          requests.set(fieldname, controller);
+          void adapter
+            .getRecord({ doctype: targetType, name: nextValue, signal: controller.signal })
+            .then((linked) => {
+              if (!controller.signal.aborted) applyFetched(linked);
+            })
+            .catch(() => {
+              if (!controller.signal.aborted)
+                setActionError(formatRecordMessage(locale, 'networkError'));
+            })
+            .finally(() => {
+              if (requests.get(fieldname) === controller) requests.delete(fieldname);
+              if (!controller.signal.aborted) setFetchCount(requests.size);
+            });
+        } else applyFetched({});
+      }
+      setFetchCount(requests.size);
+      setDraftEdits((prev) => ({
+        ...prev,
+        [fieldname]: nextValue,
+      }));
+      setFieldErrors((prev) => {
+        if (!(fieldname in prev)) {
+          return prev;
+        }
+        const { [fieldname]: _removed, ...rest } = prev;
+        return rest;
+      });
+    },
+    [adapter, baseRecord, effectiveDoc, locale, readyMeta],
+  );
+
+  const handleDiscard = useCallback(() => {
+    cancelFetches();
+    setDraftEdits({});
+    setFieldErrors({});
+    setActionError(null);
+    setConflict(null);
+  }, [cancelFetches]);
 
   const dirtyFields = useMemo(() => {
     if (!readyMeta || !baseRecord) {
@@ -634,7 +714,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
     [layout],
   );
   const handleSave = useCallback(async () => {
-    if (screenState.status !== 'ready' || savingLockRef.current) {
+    if (screenState.status !== 'ready' || savingLockRef.current || fetches.current.size > 0) {
       return;
     }
     const { meta, record } = screenState;
@@ -993,7 +1073,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
                 htmlType="submit"
                 icon={<FloppyDisk weight="regular" />}
                 loading={isSaving}
-                disabled={isSaving || (!isDirty && !isNewRecord)}
+                disabled={isSaving || fetchCount > 0 || (!isDirty && !isNewRecord)}
               >
                 {isSaving
                   ? formatRecordMessage(locale, 'savingAction')

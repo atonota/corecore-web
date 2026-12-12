@@ -124,6 +124,9 @@ export function buildRecordAntdTheme(mode: RecordThemeMode): ThemeConfig {
               }
             : {}),
         },
+        DatePicker: {
+          activeBorderColor: isDark ? darkPalette.border : BASE_ANTD_TOKENS.colorBorder,
+        },
         InputNumber: {
           activeBorderColor: isDark ? darkPalette.border : BASE_ANTD_TOKENS.colorBorder,
           controlHeight: sizes.md.input.height,

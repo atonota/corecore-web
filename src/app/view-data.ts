@@ -356,6 +356,7 @@ export async function saveUserLanguage(
 
 /** The user's language, time zone, currency, region and measurement system from the boot data. */
 export interface UserLocale {
+  number_format?: string;
   /** Raw language. The language context resolves it. */
   language: string;
   profileLanguageCode: string;
@@ -386,6 +387,7 @@ export async function loadUserLocale(
       return {
         language: locale.language_tag ?? bootstrap.user.language,
         profileLanguageCode: bootstrap.user.language,
+        number_format: bootstrap.formatting.number_format,
         languageCodes: openLanguageCodes(bootstrap),
         time_zone: locale.time_zone ?? bootstrap.formatting.time_zone,
         currency: locale.transaction_currency ?? bootstrap.formatting.currency,

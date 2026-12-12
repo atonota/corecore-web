@@ -32,7 +32,7 @@ async function focusStyle(control: Locator) {
   return control.evaluate(async (el) => {
     const root = el.closest('.rv-root');
     if (!root) throw new Error('Missing record root');
-    const surface = el.closest('.ant-input-affix-wrapper') ?? el;
+    const surface = el.closest('.ant-picker') ?? el;
     surface.getBoundingClientRect();
     await Promise.all(surface.getAnimations().map((animation) => animation.finished));
     const style = getComputedStyle(surface);
@@ -90,7 +90,9 @@ test('date field shows one underline on Tab focus and no surrounding ring', asyn
   expect(added[0]).toContain(probe);
   // WebKit draws a native rounded ring around the focused date segment. The pixel probe counts
   // the system accent blue that this ring uses; tokens never produce it.
-  const wrapper = date.locator('xpath=ancestor::*[contains(@class,"ant-input-affix-wrapper")][1]');
+  const wrapper = date.locator(
+    'xpath=ancestor::*[contains(concat(" ",normalize-space(@class)," ")," ant-picker ")][1]',
+  );
   const png = (await wrapper.screenshot({ animations: 'disabled' })).toString('base64');
   const nativeRing = await page.evaluate(async (data) => {
     const img = new Image();
@@ -184,4 +186,19 @@ test('form with focused date is readable, accessible and does not overflow', asy
     const path = shotDir ? join(shotDir, name) : testInfo.outputPath(name);
     await page.screenshot({ path, fullPage: true });
   }
+});
+
+test('Turkish calendar fits the viewport and commits a Frappe date', async ({ page }) => {
+  await page.goto(FORM);
+  const start = page.getByLabel(/Başlangıç tarihi/);
+  await start.click();
+  const popup = page.locator('.rv-picker-popup:visible');
+  await expect(popup.getByText('Bugün', { exact: true })).toBeVisible();
+  const day = popup.locator('td.ant-picker-cell-in-view[title]').first();
+  const expected = await day.getAttribute('title');
+  expect(expected).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  const bounds = await day.boundingBox();
+  expect(bounds?.x).toBeGreaterThanOrEqual(0);
+  await day.click();
+  await expect(start).toHaveValue(expected ?? '');
 });

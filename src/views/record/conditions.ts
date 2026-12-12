@@ -102,7 +102,7 @@ export function evaluateFieldState(
     unsupported.has('read_only_depends_on');
 
   if (!readOnly && field.set_only_once === true && options.isExistingRecord === true) {
-    if (isDocumentTruthy(options.baseValue)) {
+    if (options.baseValue != null && options.baseValue !== '') {
       readOnly = true;
     }
   }

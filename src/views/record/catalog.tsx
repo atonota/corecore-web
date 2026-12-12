@@ -1,9 +1,12 @@
 import { CalendarBlank, Clock, Sparkle, WarningCircle } from '@phosphor-icons/react';
+import dayjs from 'dayjs';
+import generateSinglePicker from 'antd/es/date-picker/generatePicker/generateSinglePicker';
+import dayjsConfig from 'rc-picker/es/generate/dayjs';
 import { Button, Checkbox, InputNumber, Select } from 'antd';
 import { PlainInput as Input } from '@/components/controls';
 import type { ReactNode } from 'react';
 
-import { localeBundle, textMatches } from '@/app/locale';
+import { localeBundle, textMatches, useSiteFormatting } from '@/app/locale';
 
 import { CATALOG_VERSION, resolveCatalogEntry } from './catalogRegistry';
 import { evaluateFieldState, isDocumentTruthy } from './conditions';
@@ -22,6 +25,7 @@ import {
   SignatureField,
 } from './fields/SpecializedFields';
 import { formatRecordMessage } from './messages';
+import { numberInputFormat } from './number-format';
 import { useRecordOverrides } from './overrides';
 import type {
   RecordAssistRequest,
@@ -32,6 +36,8 @@ import type {
   SiteFormatting,
 } from './types';
 
+const { DatePicker, TimePicker } = generateSinglePicker(dayjsConfig);
+
 function parsePrecision(
   precision: string | null | undefined,
   fallback?: number,
@@ -41,23 +47,6 @@ function parsePrecision(
   }
   const parsed = Number.parseInt(precision, 10);
   return Number.isInteger(parsed) && parsed >= 0 && parsed <= 9 ? parsed : fallback;
-}
-
-function toDatetimeLocalInput(frappeValue: unknown): string {
-  if (typeof frappeValue !== 'string' || frappeValue.trim().length === 0) {
-    return '';
-  }
-  const withoutMicros = frappeValue.trim().split('.')[0] ?? '';
-  return withoutMicros.replace(' ', 'T');
-}
-
-function fromDatetimeLocalInput(localValue: string): string {
-  const trimmed = localValue.trim();
-  if (!trimmed) {
-    return '';
-  }
-  const withSpace = trimmed.replace('T', ' ');
-  return withSpace.length === 16 ? `${withSpace}:00` : withSpace;
 }
 
 function deriveSelectChoices(field: DocField): { value: string; label: string }[] {
@@ -149,7 +138,10 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
     onAssistField,
   } = props;
 
-  const fieldOverride = useRecordOverrides().fieldRenderer(doctype, field.fieldname);
+  const site = useSiteFormatting();
+  const numericFormat = numberInputFormat(formatting?.number_format ?? site.number_format);
+  const overrides = useRecordOverrides();
+  const fieldOverride = overrides.fieldRenderer(doctype, field.fieldname);
   const state = evaluateFieldState(field, {
     doc,
     parent: parentDoc,
@@ -188,7 +180,9 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             readOnly: state.readOnly,
             required: state.required,
             locale,
-            onChange: (nextValue) => onChange(field.fieldname, nextValue),
+            onChange: (nextValue) => {
+              if (!state.readOnly && !isSubmitting) onChange(field.fieldname, nextValue);
+            },
           })
         }
       </FieldShell>
@@ -232,6 +226,16 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
   }
 
   if (entry.canonicalType === 'Button') {
+    const renderAction = overrides.renderer(doctype, 'actions', field.fieldname);
+    const disabled = Boolean(state.readOnly || isSubmitting);
+    if (renderAction)
+      return renderAction({
+        field,
+        disabled,
+        run: () => {
+          if (!disabled) onFieldAction?.(field);
+        },
+      });
     return (
       <ButtonField
         field={field}
@@ -350,58 +354,9 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
         );
 
       case 'Int':
-      case 'Duration': {
-        const numVal =
-          typeof value === 'number'
-            ? value
-            : value === '' || value === null || value === undefined
-              ? null
-              : Number(value);
-        return (
-          <InputNumber<number>
-            id={a11y.controlId}
-            aria-labelledby={a11y.labelId}
-            aria-describedby={a11y.ariaDescribedBy}
-            aria-invalid={a11y.ariaInvalid}
-            size={compactCell ? 'small' : 'middle'}
-            style={{ width: '100%', fontVariantNumeric: 'tabular-nums' }}
-            precision={0}
-            step={1}
-            {...(field.non_negative === true ? { min: 0 } : {})}
-            readOnly={state.readOnly}
-            value={numVal !== null && Number.isFinite(numVal) ? numVal : null}
-            onChange={(next) => onChange(field.fieldname, next)}
-          />
-        );
-      }
-
+      case 'Duration':
       case 'Float':
-      case 'Percent': {
-        const numVal =
-          typeof value === 'number'
-            ? value
-            : value === '' || value === null || value === undefined
-              ? null
-              : Number(value);
-        const prec = parsePrecision(field.precision);
-        return (
-          <InputNumber<number>
-            id={a11y.controlId}
-            aria-labelledby={a11y.labelId}
-            aria-describedby={a11y.ariaDescribedBy}
-            aria-invalid={a11y.ariaInvalid}
-            size={compactCell ? 'small' : 'middle'}
-            style={{ width: '100%', fontVariantNumeric: 'tabular-nums' }}
-            {...(prec !== undefined ? { precision: prec } : {})}
-            {...(field.non_negative === true ? { min: 0 } : {})}
-            {...(entry.canonicalType === 'Percent' ? { addonAfter: '%' } : {})}
-            readOnly={state.readOnly}
-            value={numVal !== null && Number.isFinite(numVal) ? numVal : null}
-            onChange={(next) => onChange(field.fieldname, next)}
-          />
-        );
-      }
-
+      case 'Percent':
       case 'Currency': {
         const numVal =
           typeof value === 'number'
@@ -411,22 +366,29 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
               : Number(value);
         const currencyCode =
           formatting?.currency ??
+          site.currency ??
           (field.options && field.options.length <= 5 ? field.options : 'TRY');
-        const currencyPrecision = parsePrecision(field.precision, 2) ?? 2;
+        const kind = entry.canonicalType;
+        const precision =
+          kind === 'Duration' || kind === 'Int'
+            ? 0
+            : parsePrecision(field.precision, kind === 'Currency' ? 2 : undefined);
         return (
-          <InputNumber<number>
+          <InputNumber<number | string>
+            {...numericFormat}
             id={a11y.controlId}
             aria-labelledby={a11y.labelId}
             aria-describedby={a11y.ariaDescribedBy}
             aria-invalid={a11y.ariaInvalid}
             size={compactCell ? 'small' : 'middle'}
             style={{ width: '100%', fontVariantNumeric: 'tabular-nums' }}
-            precision={currencyPrecision}
+            {...(precision !== undefined ? { precision } : {})}
             {...(field.non_negative === true ? { min: 0 } : {})}
-            prefix={currencyCode}
+            prefix={kind === 'Currency' ? currencyCode : undefined}
+            addonAfter={kind === 'Percent' ? '%' : undefined}
             readOnly={state.readOnly}
             value={numVal !== null && Number.isFinite(numVal) ? numVal : null}
-            onChange={(next) => onChange(field.fieldname, next)}
+            onChange={(next) => onChange(field.fieldname, next === null ? null : Number(next))}
           />
         );
       }
@@ -459,106 +421,68 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
       }
 
       case 'Link':
-        if (state.readOnly) {
+      case 'Dynamic Link': {
+        const dynamic = entry.canonicalType === 'Dynamic Link';
+        const rawTarget = dynamic && field.options ? doc[field.options] : field.options;
+        const target = typeof rawTarget === 'string' ? rawTarget.trim() : '';
+        const selectedValue = typeof value === 'string' ? value : null;
+        if (state.readOnly && !dynamic) {
           return (
-            <LinkValue
-              targetDoctype={field.options ?? ''}
-              value={typeof value === 'string' ? value : null}
-              locale={locale}
-              a11y={a11y}
-            />
+            <LinkValue targetDoctype={target} value={selectedValue} locale={locale} a11y={a11y} />
           );
         }
         return (
           <LinkField
+            key={target}
             field={field}
-            targetDoctype={field.options ?? ''}
+            targetDoctype={target}
             referenceDoctype={doctype}
-            value={typeof value === 'string' ? value : null}
+            value={selectedValue}
             readOnly={state.readOnly}
             required={state.required}
             locale={locale}
             adapter={adapter}
             a11y={a11y}
-            onChange={(next) => onChange(field.fieldname, next)}
-          />
-        );
-
-      case 'Dynamic Link': {
-        const targetField = field.options;
-        const rawTarget =
-          typeof targetField === 'string' && targetField.length > 0 ? doc[targetField] : undefined;
-        const resolvedDoctype = typeof rawTarget === 'string' ? rawTarget.trim() : '';
-        return (
-          <LinkField
-            field={field}
-            targetDoctype={resolvedDoctype}
-            referenceDoctype={doctype}
-            value={typeof value === 'string' ? value : null}
-            readOnly={state.readOnly}
-            required={state.required}
-            locale={locale}
-            adapter={adapter}
-            a11y={a11y}
-            placeholderOverride={
-              resolvedDoctype.length === 0
-                ? formatRecordMessage(locale, 'linkSelectTargetFirst')
-                : undefined
-            }
             onChange={(next) => onChange(field.fieldname, next)}
           />
         );
       }
 
       case 'Date':
-        return (
-          <Input
-            id={a11y.controlId}
-            aria-labelledby={a11y.labelId}
-            aria-describedby={a11y.ariaDescribedBy}
-            aria-invalid={a11y.ariaInvalid}
-            size={compactCell ? 'small' : 'middle'}
-            type="date"
-            suffix={<CalendarBlank weight="regular" />}
-            readOnly={state.readOnly}
-            value={strVal}
-            onChange={(e) => onChange(field.fieldname, e.target.value)}
-          />
-        );
-
       case 'Datetime':
-        return (
-          <Input
-            id={a11y.controlId}
-            aria-labelledby={a11y.labelId}
-            aria-describedby={a11y.ariaDescribedBy}
-            aria-invalid={a11y.ariaInvalid}
-            size={compactCell ? 'small' : 'middle'}
-            type="datetime-local"
-            step={1}
-            suffix={<CalendarBlank weight="regular" />}
-            readOnly={state.readOnly}
-            value={toDatetimeLocalInput(value)}
-            onChange={(e) => onChange(field.fieldname, fromDatetimeLocalInput(e.target.value))}
+      case 'Time': {
+        const timeOnly = entry.canonicalType === 'Time';
+        const withTime = entry.canonicalType === 'Datetime';
+        const format = timeOnly ? 'HH:mm:ss' : withTime ? 'YYYY-MM-DD HH:mm:ss' : 'YYYY-MM-DD';
+        const bundle = localeBundle(locale);
+        const parsed = strVal
+          ? dayjs(timeOnly ? `2000-01-01 ${strVal}` : strVal).locale(bundle.dayjs)
+          : null;
+        const common = {
+          id: a11y.controlId,
+          'aria-labelledby': a11y.labelId,
+          'aria-describedby': a11y.ariaDescribedBy,
+          'aria-invalid': a11y.ariaInvalid,
+          value: parsed?.isValid() ? parsed : null,
+          disabled: state.readOnly,
+          ...(bundle.antd.DatePicker ? { locale: bundle.antd.DatePicker } : {}),
+          classNames: { popup: { root: 'rv-picker-popup' } },
+          getPopupContainer: (trigger: HTMLElement) =>
+            trigger.closest<HTMLElement>('.rv-root') ?? document.body,
+          format,
+          onChange: (next: dayjs.Dayjs | null) =>
+            onChange(field.fieldname, next?.format(format) ?? ''),
+        };
+        return timeOnly ? (
+          <TimePicker {...common} suffixIcon={<Clock weight="regular" />} />
+        ) : (
+          <DatePicker
+            {...common}
+            showTime={withTime}
+            suffixIcon={<CalendarBlank weight="regular" />}
           />
         );
-
-      case 'Time':
-        return (
-          <Input
-            id={a11y.controlId}
-            aria-labelledby={a11y.labelId}
-            aria-describedby={a11y.ariaDescribedBy}
-            aria-invalid={a11y.ariaInvalid}
-            size={compactCell ? 'small' : 'middle'}
-            type="time"
-            step={1}
-            suffix={<Clock weight="regular" />}
-            readOnly={state.readOnly}
-            value={strVal}
-            onChange={(e) => onChange(field.fieldname, e.target.value)}
-          />
-        );
+      }
 
       case 'Small Text':
       case 'Text':

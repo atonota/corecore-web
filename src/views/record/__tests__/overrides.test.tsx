@@ -148,3 +148,88 @@ describe('G-69 doctype başına özelleştirme kaydı', () => {
     expect(() => overridesFromModules({ './overrides/bos.tsx': {} })).toThrow(/bos\.tsx/);
   });
 });
+
+it('resolves each named section, action and list column only for its doctype', () => {
+  const renderSlot = vi.fn(() => null);
+  const registry = createRecordOverrideRegistry([
+    {
+      doctype: 'Expense Claim',
+      sections: { details: renderSlot },
+      actions: { details: renderSlot },
+      columns: { details: renderSlot },
+    },
+  ]);
+  for (const slot of ['sections', 'actions', 'columns'] as const) {
+    expect(registry.renderer('Expense Claim', slot, 'details')).toBe(renderSlot);
+    expect(registry.renderer('Expense Claim', slot, 'constructor')).toBeUndefined();
+    expect(registry.renderer('Employee', slot, 'details')).toBeUndefined();
+  }
+});
+
+it('uses registered renderers in the record section, button and collection cells', async () => {
+  const user = userEvent.setup();
+  const { RecordView } = await import('../RecordView');
+  const { TableView } = await import('../../collection/TableView');
+  const { CardView } = await import('../../collection/CardView');
+  const adapter = stubAdapter();
+  vi.mocked(adapter.getDocTypeMeta).mockResolvedValue({
+    ...META,
+    schema: {
+      ...META.schema,
+      fields: [
+        field({ fieldname: 'details', fieldtype: 'Section Break', component: 'section' }),
+        field({ fieldname: 'approve', fieldtype: 'Button', component: 'button' }),
+      ],
+    },
+  });
+  const run = vi.fn();
+  const registry = createRecordOverrideRegistry([
+    {
+      doctype: META.schema.name,
+      sections: { details: ({ children }) => <aside aria-label="Ayrıntılar">{children}</aside> },
+      actions: {
+        approve: ({ disabled }) => (
+          <button disabled={disabled} onClick={run}>
+            İncele
+          </button>
+        ),
+      },
+      columns: { title: ({ children }) => <strong>Başlık ({children})</strong> },
+    },
+  ]);
+  const list = {
+    definition: {
+      doctype: META.schema.name,
+      label: 'Liste',
+      sensitivity: 'standard' as const,
+      titleField: 'title',
+      columns: [
+        {
+          sensitivity: 'standard' as const,
+          fieldname: 'title',
+          fieldtype: 'Data',
+          label: 'Başlık',
+          component: 'input',
+          choices: [],
+          filterable: false,
+        },
+      ],
+    },
+    rows: [{ name: 'K1', title: 'Örnek' }],
+    selected: [],
+    selecting: false,
+    onSelect: vi.fn(),
+  };
+  render(
+    <RecordOverrideProvider value={registry}>
+      <RecordView doctype={META.schema.name} adapter={adapter} createMode />
+      <TableView {...list} />
+      <CardView {...list} />
+    </RecordOverrideProvider>,
+  );
+  const button = await screen.findByRole('button', { name: 'İncele' });
+  expect(screen.getByRole('complementary', { name: 'Ayrıntılar' })).toContainElement(button);
+  await user.click(button);
+  expect(run).toHaveBeenCalledOnce();
+  expect(screen.getAllByText('Başlık (Örnek)')).toHaveLength(2);
+});
