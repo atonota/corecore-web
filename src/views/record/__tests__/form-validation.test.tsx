@@ -447,36 +447,42 @@ describe.each([false, true])('linked fields in a child row: %s', (child) => {
       );
     },
   );
-  it('clears a fetched dynamic name when the response omits its target', async () => {
-    const adapter = mount(
-      [
-        source!,
-        { ...title!, fieldname: 'kind', fetch_from: 'project.kind' },
-        {
-          ...source!,
-          fieldname: 'party',
-          fieldtype: 'Dynamic Link',
-          component: 'dynamic-link',
-          options: 'kind',
-          fetch_from: 'project.party',
-        },
-        { ...title!, fetch_from: 'party.title' },
-      ],
-      { project: 'P1', kind: 'Customer', party: 'C1', title: 'Eski' },
-    );
-    await screen.findByDisplayValue('Eski');
-    vi.mocked(adapter.getRecord).mockResolvedValueOnce({ name: 'P2', party: 'S1' });
-    await selectProject();
-    await userEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
-    const values = { project: 'P2', kind: null, party: null, title: null };
-    expect(adapter.saveRecord).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining(
-          child ? { lines: [expect.objectContaining(values)] } : values,
-        ),
-      }),
-    );
-  });
+  it.each([
+    { kind: 'Customer', fetchTarget: true },
+    { kind: null, fetchTarget: true },
+    { kind: null, fetchTarget: false },
+    { kind: ' ', fetchTarget: false },
+  ])(
+    'clears a fetched dynamic name without a target (from $kind, fetch target: $fetchTarget)',
+    async ({ kind, fetchTarget }) => {
+      const initial = { project: 'P1', kind, party: kind?.trim() ? 'C1' : null, title: 'Eski' };
+      const adapter = mount(
+        [
+          source!,
+          { ...title!, fieldname: 'kind', ...(fetchTarget && { fetch_from: 'project.kind' }) },
+          {
+            ...source!,
+            fieldname: 'party',
+            fieldtype: 'Dynamic Link',
+            component: 'dynamic-link',
+            options: 'kind',
+            fetch_from: 'project.party',
+          },
+          { ...title!, fetch_from: 'party.title' },
+        ],
+        initial,
+      );
+      await screen.findByDisplayValue('Eski');
+      vi.mocked(adapter.getRecord).mockResolvedValueOnce({ name: 'P2', party: 'S1' });
+      await selectProject();
+      await userEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
+      const values = { project: 'P2', kind: null, party: null, title: null };
+      expect(adapter.saveRecord).toHaveBeenCalledTimes(1);
+      const patch = vi.mocked(adapter.saveRecord).mock.calls[0]![0].data;
+      if (child) expect(patch.lines).toEqual([expect.objectContaining(values)]);
+      else expect({ ...initial, ...patch }).toMatchObject(values);
+    },
+  );
   it('follows fetched links and blocks submit until the last response', async () => {
     const adapter = mount(
       [

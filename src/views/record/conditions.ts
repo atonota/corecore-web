@@ -175,26 +175,27 @@ export function clearChangedDynamicLinks(
   changes: Record<string, unknown>,
   base: FieldValues | undefined,
 ) {
-  const locked = lockedLinkFields(fields, base);
   const pending = new Set(Object.keys(changes));
-  for (const control of pending) {
-    if (changes[control] === previous[control]) continue;
-    if (locked.has(control)) {
-      changes[control] = previous[control];
-      continue;
-    }
-    for (const field of fields) {
-      if (field.fieldtype !== 'Dynamic Link' || field.options !== control) continue;
-      const name = field.fieldname;
-      if (changes[control] && Object.hasOwn(changes, name) && changes[name]) continue;
-      changes[name] = null;
-      pending.add(name);
-      const cleared = fetchedFieldChanges(
-        fetchDestinations(fields, name, { ...previous, ...changes }, base),
-        {},
-      );
-      Object.assign(changes, cleared);
-      for (const key of Object.keys(cleared)) pending.add(key);
+  for (const key of lockedLinkFields(fields, base)) {
+    if (pending.delete(key)) changes[key] = previous[key];
+  }
+  const current = { ...previous, ...changes };
+  const clear = (name: string) => {
+    current[name] = changes[name] = null;
+    pending.add(name);
+  };
+  for (const key of pending) {
+    for (const { fieldtype, fieldname: name, options: control } of fields) {
+      if (fieldtype !== 'Dynamic Link') continue;
+      const target = control && current[control];
+      const supplied = changes[name];
+      const retargeted = key === control && target !== previous[key];
+      if (!retargeted && !(key === name && supplied)) continue;
+      if (supplied && typeof target === 'string' && target.trim()) continue;
+      clear(name);
+      for (const { field } of fetchDestinations(fields, name, current, base)) {
+        clear(field.fieldname);
+      }
     }
   }
 }

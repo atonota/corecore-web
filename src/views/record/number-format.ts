@@ -1,27 +1,22 @@
-/** Frappe uses the final separator before ## for decimals, including Indian grouping. */
+/**
+ * Frappe uses the final separator before ## for decimals, including Indian grouping.
+ * Patterns such as `#,###` and `#.###` only group digits and have no decimal part.
+ */
 export function numberInputFormat(pattern: string | undefined) {
-  const match = pattern?.match(/^([#,.' ]+)([.,])#+$/);
-  if (!match) return {};
-  const integer = match[1] ?? '';
-  const decimal = match[2] ?? '.';
-  const group = integer.match(/[^#]/)?.[0];
-  const indian = group && integer.split(group).at(-2)?.length === 2;
+  const parts = pattern?.match(/^#+(?:([,.' ])(?:(###?)\1)*###)?(?:([.,])#+)?$/);
+  if (!parts) return {};
+  const [, group = '', secondaryGroup, decimal = group === '.' ? ',' : '.'] = parts;
+  const boundaries = secondaryGroup === '##' ? /\B(?=(\d{2})*\d{3}$)/g : /\B(?=(\d{3})+$)/g;
   return {
     decimalSeparator: decimal,
     formatter(value: string | number | undefined, info: { userTyping: boolean; input: string }) {
       if (info.userTyping) return info.input;
-      const [whole = '', fraction] = String(value ?? '').split('.');
-      const digits = group ? whole.replace(/\B(?=(\d{3})+(?!\d))/g, group) : whole;
-      const grouped =
-        indian && group && /\d{4}$/.test(whole)
-          ? whole.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, group) + group + whole.slice(-3)
-          : digits;
-      return fraction === undefined ? grouped : grouped + decimal + fraction;
+      return String(value ?? '')
+        .replace('.', decimal)
+        .replace(/^-?\d+/, (integer) => integer.replace(boundaries, group));
     },
     parser(value: string | undefined) {
-      const raw = value ?? '';
-      const normalized = (group ? raw.split(group).join('') : raw).replace(decimal, '.');
-      return normalized;
+      return (value ?? '').replaceAll(group, '').replace(decimal, '.');
     },
   };
 }
