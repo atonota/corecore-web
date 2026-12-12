@@ -188,7 +188,35 @@ test('form with focused date is readable, accessible and does not overflow', asy
   }
 });
 
-test('Turkish calendar fits the viewport and displays the selected date', async ({ page }) => {
+test('Turkish calendar fits the viewport', async ({ page }) => {
+  await page.goto(FORM);
+  await page.getByLabel(/Başlangıç tarihi/).click();
+  const popup = page.locator('.rv-picker-popup:visible');
+  await expect(popup.getByText('Bugün', { exact: true })).toBeVisible();
+  const calendar = popup.locator('.ant-picker-panel-container');
+  const viewportWidth = await page.evaluate(() =>
+    Math.min(window.innerWidth, document.documentElement.clientWidth),
+  );
+  await expect
+    .poll(async () => {
+      const box = await calendar.boundingBox();
+      if (!box || box.width === 0) return null;
+      const left = box.x;
+      const right = box.x + box.width;
+      return { left, right, fits: left >= 0 && right <= viewportWidth };
+    })
+    .toMatchObject({ fits: true });
+  const bounds = await calendar.boundingBox();
+  if (!bounds) throw new Error('Missing calendar bounds');
+  expect(bounds.x).toBeGreaterThanOrEqual(0);
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewportWidth);
+  const innerOverflow = await popup
+    .locator('.ant-picker-panel-layout')
+    .evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(innerOverflow).toBeLessThanOrEqual(0);
+});
+
+test('Turkish calendar displays the selected date', async ({ page }) => {
   await page.goto(FORM);
   const start = page.getByLabel(/Başlangıç tarihi/);
   await start.click();
@@ -197,8 +225,6 @@ test('Turkish calendar fits the viewport and displays the selected date', async 
   const day = popup.locator('td.ant-picker-cell-in-view[title]').first();
   const expected = await day.getAttribute('title');
   expect(expected).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-  const bounds = await day.boundingBox();
-  expect(bounds?.x).toBeGreaterThanOrEqual(0);
   await day.click();
   await expect(start).toHaveValue((expected ?? '').split('-').reverse().join('.'));
 });

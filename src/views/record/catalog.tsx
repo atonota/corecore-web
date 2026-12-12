@@ -363,18 +363,19 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
   }
 
   const renderControl = (a11y: FieldControlA11yProps): ReactNode => {
+    const renderReadOnlyInput = (displayValue: string) => (
+      <Input
+        id={a11y.controlId}
+        aria-labelledby={a11y.labelId}
+        aria-describedby={a11y.ariaDescribedBy}
+        aria-invalid={a11y.ariaInvalid}
+        size={compactCell ? 'small' : 'middle'}
+        readOnly
+        value={displayValue}
+      />
+    );
     if (state.readOnly && readOnlyDisplayValue !== undefined) {
-      return (
-        <Input
-          id={a11y.controlId}
-          aria-labelledby={a11y.labelId}
-          aria-describedby={a11y.ariaDescribedBy}
-          aria-invalid={a11y.ariaInvalid}
-          size={compactCell ? 'small' : 'middle'}
-          readOnly
-          value={readOnlyDisplayValue}
-        />
-      );
+      return renderReadOnlyInput(readOnlyDisplayValue);
     }
     const strVal =
       typeof value === 'string'
@@ -614,6 +615,9 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
         if (parsed && offset) {
           const instant = Date.parse(text.replace(' ', 'T'));
           parsed = Number.isFinite(instant) ? localized(locale, wallTime(instant)) : null;
+        }
+        if (state.readOnly) {
+          return renderReadOnlyInput(parsed?.format(displayFormat) ?? '');
         }
         const Picker = timeOnly ? TimePicker : DatePicker;
         const Icon = timeOnly ? Clock : CalendarBlank;

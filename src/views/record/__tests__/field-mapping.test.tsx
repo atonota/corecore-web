@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 
 import { CatalogField } from '../catalog';
@@ -412,3 +413,53 @@ describe.each([
     },
   );
 });
+
+it.each([
+  ['Date', 'date', 'Başlangıç tarihi', '2026-12-17', '17.12.2026', '18.12.2026'],
+  [
+    'Datetime',
+    'datetime',
+    'İşlem zamanı',
+    '2026-12-17 09:05:00',
+    '17.12.2026 09:05:00',
+    '18.12.2026 14:30:15',
+  ],
+  ['Time', 'time', 'Başlangıç saati', '16:35:09', '16:35:09', '18:45:00'],
+])(
+  'focuses a locked %s field with Tab, shows the localized value, and rejects typing',
+  async (fieldtype, component, label, stored, displayed, typed) => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const { container } = render(
+      <CatalogField
+        field={{
+          fieldname: 'stamp',
+          fieldtype,
+          label,
+          component,
+          read_only: true,
+          sensitivity: 'standard',
+        }}
+        value={stored}
+        doc={{ stamp: stored }}
+        doctype={META.schema.name}
+        meta={META}
+        adapter={stubAdapter()}
+        locale="tr"
+        onChange={onChange}
+      />,
+    );
+    const input = screen.getByRole('textbox', { name: label });
+    expect(input).toHaveValue(displayed);
+    expect(input).toHaveAttribute('readonly');
+    expect(container.querySelector('.ant-picker')).toBeNull();
+
+    await user.tab();
+    expect(input).toHaveFocus();
+
+    await user.keyboard(`{Backspace}${typed}{Enter}`);
+    await user.type(input, typed);
+    expect(input).toHaveValue(displayed);
+    expect(onChange).not.toHaveBeenCalled();
+  },
+);

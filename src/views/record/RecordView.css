@@ -704,6 +704,10 @@
   max-inline-size: calc(100vw - var(--rv-space-xl) * 2);
 }
 
+.rv-picker-popup .ant-picker-date-panel .ant-picker-body {
+  padding-inline: var(--rv-space-xs);
+}
+
 .rv-picker-popup .ant-picker-content {
   max-inline-size: 100%;
 }
