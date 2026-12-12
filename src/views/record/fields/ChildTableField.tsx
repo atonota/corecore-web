@@ -1,8 +1,14 @@
 import { ArrowClockwise, Plus, Trash } from '@phosphor-icons/react';
 import { Button, Select, Table, type TableProps } from 'antd';
-import { type ReactNode, useCallback, useMemo, useRef } from 'react';
+import type { ReactNode } from 'react';
 
-import { clearChangedDynamicLinks } from '../conditions';
+import {
+  savedOnce,
+  clearChangedDynamicLinks,
+  childRows,
+  childRowKey,
+  editChildRow,
+} from '../conditions';
 import { isLayoutBreakFieldType } from '../layout';
 import { formatRecordMessage } from '../messages';
 import type { DocField, DocTypeMeta, RecordDataAdapter, RecordLocale } from '../types';
@@ -54,31 +60,7 @@ export function ChildTableField(props: ChildTableFieldProps) {
   const { field, value, meta, readOnly, locale, renderCell, onChange } = props;
   const childSchema = field.options ? meta.child_tables[field.options] : undefined;
 
-  const rowKeyMapRef = useRef(new WeakMap<object, string>());
-  const keySeqRef = useRef(0);
-
-  const getStableRowKey = useCallback((row: Record<string, unknown>): string => {
-    if (typeof row['name'] === 'string' && row['name'].length > 0) {
-      return row['name'];
-    }
-    const existing = rowKeyMapRef.current.get(row);
-    if (existing) {
-      return existing;
-    }
-    keySeqRef.current += 1;
-    const generated = `client-row-${keySeqRef.current}`;
-    rowKeyMapRef.current.set(row, generated);
-    return generated;
-  }, []);
-
-  const rows: Record<string, unknown>[] = useMemo(() => {
-    if (!Array.isArray(value)) {
-      return [];
-    }
-    return value.filter(
-      (item): item is Record<string, unknown> => typeof item === 'object' && item !== null,
-    );
-  }, [value]);
+  const rows = childRows(value);
 
   if (!childSchema) {
     return (
@@ -94,23 +76,18 @@ export function ChildTableField(props: ChildTableFieldProps) {
   const listViewFields = dataFields.filter((f) => f.in_list_view === true);
   const visibleFields = listViewFields.length > 0 ? listViewFields : dataFields.slice(0, 5);
 
+  const savedRows = childRows(props.baseValue);
+  const savedRow = (row: Record<string, unknown>) =>
+    row.name ? savedRows.find((saved) => saved.name === row.name) : undefined;
+
   const handleCellUpdate = (rowIndex: number, colFieldname: string, nextVal: unknown) => {
     const updated = rows.map((row, idx) => {
       if (idx !== rowIndex) {
         return row;
       }
-      const prevKey = getStableRowKey(row);
       const changes = { [colFieldname]: nextVal };
-      const savedRow: Record<string, unknown> | undefined =
-        typeof row['name'] === 'string' && Array.isArray(props.baseValue)
-          ? props.baseValue.find(
-              (saved: Record<string, unknown>) => saved?.['name'] === row['name'],
-            )
-          : undefined;
-      clearChangedDynamicLinks(childSchema.fields, row, changes, savedRow);
-      const nextRow = { ...row, ...changes };
-      rowKeyMapRef.current.set(nextRow, prevKey);
-      return nextRow;
+      clearChangedDynamicLinks(childSchema.fields, row, changes, savedRow(row));
+      return editChildRow(row, changes);
     });
     onChange(updated);
   };
@@ -122,7 +99,6 @@ export function ChildTableField(props: ChildTableFieldProps) {
         newRow[childField.fieldname] = childField.default;
       }
     }
-    getStableRowKey(newRow);
     onChange([...rows, newRow]);
   };
 
@@ -144,7 +120,8 @@ export function ChildTableField(props: ChildTableFieldProps) {
               value: row[colField.fieldname],
               row,
               rowIndex,
-              readOnly: readOnly || colField.read_only,
+              readOnly:
+                readOnly || colField.read_only || Boolean(savedOnce(colField, savedRow(row))),
               onCellChange: (nextVal) => handleCellUpdate(rowIndex, colField.fieldname, nextVal),
             })}
           </div>
@@ -178,7 +155,7 @@ export function ChildTableField(props: ChildTableFieldProps) {
         <Table<Record<string, unknown>>
           size="small"
           pagination={false}
-          rowKey={getStableRowKey}
+          rowKey={childRowKey}
           columns={columns}
           dataSource={rows}
           locale={{ emptyText: formatRecordMessage(locale, 'tableEmpty') }}
@@ -299,7 +276,7 @@ export function TableMultiSelectField(props: TableMultiSelectFieldProps) {
         onChange={(nextSelected) => {
           const nextRows = nextSelected.map((val) => {
             const existing = rows.find((r) => r[linkKey] === val);
-            return existing ? { ...existing } : { [linkKey]: val };
+            return existing ?? { [linkKey]: val };
           });
           onChange(nextRows);
         }}

@@ -370,3 +370,154 @@ it('clears the Dynamic Link and fetched value when its target changes during a r
     }),
   );
 });
+
+describe.each([false, true])('linked fields in a child row: %s', (child) => {
+  const project = projectMeta(false);
+  const [source, title, note] = project.schema.fields;
+  const table = {
+    ...source!,
+    fieldname: 'lines',
+    fieldtype: 'Table',
+    component: 'table',
+    options: 'Line',
+  };
+  function mount(fields: DocTypeMeta['schema']['fields'], values: Record<string, unknown>) {
+    const row = { ...values, name: 'R1' };
+    const meta = {
+      ...project,
+      schema: { ...project.schema, fields: child ? [table] : fields },
+      child_tables: { Line: { ...project.schema, name: 'Line', fields } },
+    };
+    const adapter: RecordDataAdapter = {
+      getDocTypeMeta: vi.fn(async () => meta),
+      getRecord: vi.fn(async () => ({ ...(child ? { lines: [row] } : values), name: 'T1' })),
+      searchLink: vi.fn(async () => [{ value: 'P2', label: 'İkinci proje' }]),
+      saveRecord: vi.fn(async () => ({ name: 'T1' })),
+    };
+    render(<RecordView doctype="Task" name="T1" adapter={adapter} />);
+    return adapter;
+  }
+  async function selectProject() {
+    await userEvent.click((await screen.findAllByRole('combobox'))[0]!);
+    await userEvent.click(await screen.findByText('İkinci proje'));
+  }
+  it('follows fetched links and blocks submit until the last response', async () => {
+    const adapter = mount(
+      [
+        { ...source!, fetch_from: 'customer.project' },
+        { ...source!, fieldname: 'customer', options: 'Customer', fetch_from: 'project.customer' },
+        { ...title!, fetch_from: 'customer.title' },
+      ],
+      { project: 'P1', customer: 'A', title: 'Eski' },
+    );
+    await screen.findByDisplayValue('Eski');
+    let finish!: () => void;
+    vi.mocked(adapter.getRecord)
+      .mockResolvedValueOnce({ name: 'P2', customer: 'B' })
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = () => resolve({ name: 'B', title: 'Yeni', project: 'P3' });
+          }),
+      );
+    await selectProject();
+    await waitFor(() =>
+      expect(adapter.getRecord).toHaveBeenCalledWith(
+        expect.objectContaining({ doctype: 'Customer', name: 'B' }),
+      ),
+    );
+    const save = screen.getByRole('button', { name: 'Kaydet' });
+    expect(save).toBeDisabled();
+    fireEvent.submit(save.closest('form')!);
+    expect(adapter.saveRecord).not.toHaveBeenCalled();
+    await act(async () => finish());
+    await screen.findByDisplayValue('Yeni');
+    expect(save).toBeEnabled();
+    const projectSelect = screen.getAllByRole('combobox')[0]!.closest('.ant-select')!;
+    await userEvent.click(projectSelect.querySelector('.ant-select-clear')!);
+    expect(screen.getByRole('textbox')).toHaveValue('');
+    expect(adapter.getRecord).toHaveBeenCalledTimes(3);
+  });
+  if (child) {
+    it('ignores a removed row response while another row still owes a lookup', async () => {
+      const adapter = mount(
+        [
+          { ...source!, fieldtype: 'Dynamic Link', options: 'kind', component: 'dynamic-link' },
+          { ...title! },
+          { ...note!, fieldname: 'kind', default: 'Project', fetch_from: null },
+        ],
+        { kind: 'Project', title: 'Eski' },
+      );
+      await screen.findByDisplayValue('Eski');
+      const replies: ((title: string) => void)[] = [];
+      vi.mocked(adapter.getRecord).mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            replies.push((title) => resolve({ name: 'P2', title }));
+          }),
+      );
+      await selectProject();
+      await userEvent.click(screen.getByRole('button', { name: /satır ekle/i }));
+      vi.mocked(adapter.searchLink).mockResolvedValue([
+        { value: 'P2', label: 'Yeni satır projesi' },
+      ]);
+      await userEvent.click(screen.getAllByRole('combobox')[1]!);
+      await userEvent.click(
+        await screen.findByText('Yeni satır projesi', { selector: '.rv-link-option span' }),
+      );
+      expect(replies).toHaveLength(2);
+      await userEvent.click(screen.getAllByRole('button', { name: /kaldır|sil/i })[0]!);
+      await act(async () => replies[0]!('Silinen'));
+      expect(screen.queryByDisplayValue('Silinen')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Kaydet' })).toBeDisabled();
+      await act(async () => replies[1]!('Yeni'));
+      await screen.findByDisplayValue('Yeni');
+      expect(screen.getByRole('button', { name: 'Kaydet' })).toBeEnabled();
+    });
+  }
+  it('preserves the target of a saved one-time dynamic link', async () => {
+    const adapter = mount(
+      [
+        { ...title!, fieldname: 'kind', fetch_from: null },
+        {
+          ...source!,
+          fieldname: 'party',
+          fieldtype: 'Dynamic Link',
+          component: 'dynamic-link',
+          options: 'kind',
+          set_only_once: true,
+        },
+      ],
+      { kind: 'Customer', party: 'A' },
+    );
+    fireEvent.change(await screen.findByDisplayValue('Customer'), {
+      target: { value: 'Supplier' },
+    });
+    expect(screen.getByRole('textbox')).toHaveValue('Customer');
+    expect(adapter.getRecord).toHaveBeenCalledTimes(1);
+  });
+  it('blocks a failed read only while its destination needs the value', async () => {
+    const adapter = mount([source!, note!], { project: 'P1' });
+    await screen.findByRole('combobox');
+    vi.mocked(adapter.getRecord).mockRejectedValueOnce(new Error('offline'));
+    await selectProject();
+    const save = screen.getByRole('button', { name: 'Kaydet' });
+    expect(save).toBeDisabled();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Yerel' } });
+    expect(save).toBeEnabled();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '' } });
+    expect(save).toBeDisabled();
+    fireEvent.submit(save.closest('form')!);
+    expect(adapter.saveRecord).not.toHaveBeenCalled();
+  });
+  it('skips a read when all destinations retain their values', async () => {
+    const adapter = mount([source!, note!, { ...title!, set_only_once: true }], {
+      project: 'P1',
+      note: 'Yerel',
+      title: 'Sabit',
+    });
+    await selectProject();
+    expect(adapter.getRecord).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Kaydet' })).toBeEnabled();
+  });
+});
