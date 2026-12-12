@@ -579,7 +579,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
   useEffect(() => {
     const requests = fetches.current;
     return () => {
-      // Taslak korunuyorsa iptal edilmiş okuma kayıt engelini kaldırmaz.
+      // If the draft is kept, an aborted read does not lift the save block.
       for (const pending of requests.values()) pending.abort();
     };
   }, [adapter]);
@@ -670,7 +670,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
               setFetchCount(requests.size);
             })
             .catch(() => {
-              // Başarısız seçim değiştirilene veya taslak atılana kadar kayıt kapalı kalır.
+              // Saving stays disabled until the failed selection changes or the draft is discarded.
               if (!controller.signal.aborted && requests.get(fieldname) === controller)
                 setFetchErrors((prev) => ({
                   ...prev,

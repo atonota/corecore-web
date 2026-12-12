@@ -41,7 +41,7 @@ import type {
 dayjs.extend(utc);
 dayjs.extend(weekOfYear);
 
-// Seçici takvim bileşenlerini UTC üzerinde taşır. Bugün ve Şimdi yerel saati gösterir.
+// The picker carries calendar components on UTC. Today and Now show the local wall-clock time.
 const wallClockNow = () => dayjs().utc(true);
 const pickerLocale = (locale: string) => localeBundle(resolveLocale(locale)).dayjs;
 const pickerConfig: GenerateConfig<dayjs.Dayjs> = {
