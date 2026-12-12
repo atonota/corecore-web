@@ -45,6 +45,7 @@ const ALLOWED_DOCTYPE_KEYS = new Set([
 
 const ALLOWED_FIELD_KEYS = new Set([
   'fieldname',
+  'link_filters',
   'fieldtype',
   'read_only',
   'label',
@@ -57,7 +58,6 @@ const ALLOWED_FIELD_KEYS = new Set([
   'depends_on',
   'mandatory_depends_on',
   'read_only_depends_on',
-  'link_filters',
   'fetch_from',
   'fetch_if_empty',
   'set_only_once',
@@ -314,6 +314,7 @@ function validateDocField(input: unknown, path: string): DocField {
 
   return {
     fieldname,
+    link_filters: parseLinkFilters(input['link_filters'], `${path}.link_filters`),
     fieldtype,
     read_only: readOnly,
     component,
@@ -337,7 +338,6 @@ function validateDocField(input: unknown, path: string): DocField {
       input['read_only_depends_on'] !== undefined
         ? validateCondition(input['read_only_depends_on'], `${path}.read_only_depends_on`)
         : undefined,
-    link_filters: parseLinkFilters(input['link_filters'], `${path}.link_filters`),
     fetch_from: assertOptionalNullableString(input['fetch_from'], `${path}.fetch_from`),
     fetch_if_empty: assertOptionalBoolean(input['fetch_if_empty'], `${path}.fetch_if_empty`),
     set_only_once: assertOptionalBoolean(input['set_only_once'], `${path}.set_only_once`),

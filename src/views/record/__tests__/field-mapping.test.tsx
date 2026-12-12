@@ -244,62 +244,6 @@ it.each([
   },
 );
 
-it('clears a child row Dynamic Link and its fetched field when the row target changes', async () => {
-  const field: DocField = {
-    fieldname: 'rows',
-    fieldtype: 'Table',
-    options: 'Lines',
-    component: 'table',
-    read_only: false,
-    sensitivity: 'standard',
-  };
-  const row = { name: 'R1', kind: 'Customer', party: 'C1', title: 'Örnek başlık' };
-  const change = vi.fn();
-  const meta = {
-    ...META,
-    child_tables: {
-      Lines: {
-        ...META.schema,
-        name: 'Lines',
-        fields: [
-          { ...field, fieldname: 'kind', fieldtype: 'Data', component: 'input', label: 'Tür' },
-          {
-            ...field,
-            fieldname: 'party',
-            fieldtype: 'Dynamic Link',
-            component: 'dynamic-link',
-            options: 'kind',
-          },
-          {
-            ...field,
-            fieldname: 'title',
-            fieldtype: 'Data',
-            component: 'input',
-            fetch_from: 'party.title',
-          },
-        ],
-      },
-    },
-  };
-  render(
-    <CatalogField
-      field={field}
-      value={[row]}
-      baseValue={[row]}
-      doc={{ rows: [row] }}
-      doctype={META.schema.name}
-      meta={meta}
-      adapter={stubAdapter()}
-      locale="tr"
-      onChange={change}
-    />,
-  );
-  fireEvent.change(screen.getByDisplayValue('Customer'), { target: { value: 'Supplier' } });
-  expect(change).toHaveBeenCalledWith('rows', [
-    { ...row, kind: 'Supplier', party: null, title: null },
-  ]);
-});
-
 it('passes the child Link filter to a Table MultiSelect lookup', async () => {
   const child = META.child_tables['Expense Tag Link']!;
   const meta = {

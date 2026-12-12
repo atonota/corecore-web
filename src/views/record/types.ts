@@ -41,6 +41,7 @@ export interface SelectChoice {
 
 export interface DocField {
   fieldname: string;
+  link_filters?: LinkSearchParams['filters'];
   fieldtype: string;
   read_only: boolean;
   component: string | null;
@@ -55,7 +56,6 @@ export interface DocField {
   depends_on?: FieldCondition | undefined;
   mandatory_depends_on?: FieldCondition | undefined;
   read_only_depends_on?: FieldCondition | undefined;
-  link_filters?: LinkSearchParams['filters'];
   fetch_from?: string | null | undefined;
   fetch_if_empty?: boolean | undefined;
   set_only_once?: boolean | undefined;
