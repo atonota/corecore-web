@@ -1,4 +1,6 @@
-import { Alert, Button, Modal, Select } from 'antd';
+import { Alert, Button, Select } from 'antd';
+
+import { ActionDialog } from '@/components/dialog';
 import { PlainInput as Input } from '@/components/controls';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { InviteInput, InvitePreview, UserAdminClient, UserRecord } from '../runtime';
@@ -431,12 +433,11 @@ function RoleProfileDialog({
   const assign = useMutation();
   const before = user.roles;
   return (
-    <Modal
+    <ActionDialog
       open
       title={text.roleProfileChange}
       onCancel={close}
-      footer={null}
-      destroyOnClose
+      destroyOnHidden
       width="min(100%, 40rem)"
     >
       <div className="module-stack">
@@ -501,6 +502,6 @@ function RoleProfileDialog({
           {text.roleProfileAssign}
         </Button>
       </div>
-    </Modal>
+    </ActionDialog>
   );
 }
