@@ -126,3 +126,29 @@ Tarayıcı kapsamı Chromium ve WebKit olur. Firefox çalıştırılmaz.
 WebKit sonucu, gerçek Safari sonucu sayılmaz.
 
 Gerçek okurla denenmedi.
+
+## Belge yaşam döngüsü (G-71)
+
+Bazı kayıt türleri onaylanır. Sunucu bunu `is_submittable` alanıyla bildirir.
+Alan gelmezse form onay düğmelerini göstermez.
+
+1. Kaydedilmiş ve değişmemiş taslakta "Onayla" düğmesi görünür.
+2. Taslakta değişiklik varsa önce "Kaydet" görünür.
+3. Onaylı kayıtta "İptal et" düğmesi görünür.
+4. İptal edilen kayıtta "Değiştir" düğmesi görünür.
+
+"Onayla" ve "İptal et" önce bir onay penceresi açar.
+Kullanıcı "Vazgeç" derse kayıt değişmez.
+Onay isteği `frappe.client.submit` yöntemine gider. İstek kaydın `modified` değerini taşır.
+İptal isteği `frappe.client.cancel` yöntemine gider.
+"Değiştir" iptal edilen kaydın kopyasını yeni taslak olarak kaydeder.
+Yeni taslak `amended_from` alanıyla eski kayda bağlanır.
+
+## Sunucu alan hatası
+
+Sunucu bir değeri reddedebilir. Hata metni ilgili alanın altında görünür.
+
+- `MandatoryError` alan adlarını taşırsa form bu alanları işaretler.
+- Sunucu mesajı bir alanın etiketini içerirse mesaj o alanın altına gelir.
+- İki alan aynı etiketi taşırsa mesaj genel hata alanında kalır.
+- Alan bulunmazsa mesaj yalnız genel hata alanında görünür.
