@@ -107,6 +107,10 @@ export interface CopiedChanges {
  * read again for that link field, but a read that still runs for it answers for the older
  * link. A copied value wins over the emptying of the same field. The emptying also stops at
  * that field: what depends on it is emptied only when the copied value changes it.
+ *
+ * An emptied link field empties what it copied exactly once, whichever way the emptying
+ * reaches it, so the order of the fields does not change the result. A dynamic link points to
+ * a document type and a name. Its running read is out of date when either one changes.
  */
 export function copiedChanges(
   fields: readonly DocField[],
@@ -117,10 +121,33 @@ export function copiedChanges(
   // The object has no prototype, so a target such as `__proto__` becomes an own entry.
   const values = Object.create(null) as Record<string, unknown>;
   const staleLinks = new Set<string>();
+  const copiedFields = new Set(Object.keys(fetched));
+  const resetLinks = new Set<string>();
+  const linksWithEmptiedCopies = new Set<string>();
   const pending = Object.entries(fetched);
   for (const [fieldName, copied] of pending) {
     values[fieldName] = copied;
   }
+  // An emptied target can be a link field with copy rules of its own. Its copies are emptied
+  // too. A link field is handled once, so copy rules that lead back to their start end.
+  const emptyCopiesOf = (linkFieldName: string): void => {
+    const rules = plan.get(linkFieldName);
+    if (!rules || linksWithEmptiedCopies.has(linkFieldName)) {
+      return;
+    }
+    linksWithEmptiedCopies.add(linkFieldName);
+    staleLinks.add(linkFieldName);
+    for (const [target, emptied] of Object.entries(fetchedValues(rules, undefined))) {
+      if (copiedFields.has(target)) {
+        continue;
+      }
+      if (!Object.hasOwn(values, target)) {
+        values[target] = emptied;
+        pending.push([target, emptied]);
+      }
+      emptyCopiesOf(target);
+    }
+  };
   for (const [fieldName, nextValue] of pending) {
     if (normalizeDynamicLinkTarget(doc[fieldName]) === normalizeDynamicLinkTarget(nextValue)) {
       continue;
@@ -128,27 +155,34 @@ export function copiedChanges(
     if (plan.has(fieldName)) {
       staleLinks.add(fieldName);
     }
-    // A field that already has a new value is passed over. So a copied value stays, and a
-    // chain of dynamic links that leads back to its start ends.
+    // A copied value stays. A dynamic link is emptied once, so a chain of dynamic links that
+    // leads back to its start ends. A copy rule may have emptied the link before with another
+    // empty value: the link still gets `null` here and its own copies are still emptied.
     const typeFields = [fieldName];
     for (const typeField of typeFields) {
       for (const emptiedLink of dynamicLinksOf(fields, typeField)) {
-        if (Object.hasOwn(values, emptiedLink)) {
+        if (copiedFields.has(emptiedLink) || resetLinks.has(emptiedLink)) {
           continue;
         }
+        resetLinks.add(emptiedLink);
         values[emptiedLink] = null;
         typeFields.push(emptiedLink);
-        const rules = plan.get(emptiedLink);
-        if (!rules) {
-          continue;
-        }
-        staleLinks.add(emptiedLink);
-        for (const [target, emptied] of Object.entries(fetchedValues(rules, undefined))) {
-          if (!Object.hasOwn(values, target)) {
-            values[target] = emptied;
-            pending.push([target, emptied]);
-          }
-        }
+        emptyCopiesOf(emptiedLink);
+      }
+    }
+  }
+  // A copied document type can come together with the name that the dynamic link already has.
+  // The name is the same then and the record is another one.
+  const valueAfter = (fieldName: string): unknown =>
+    Object.hasOwn(values, fieldName) ? values[fieldName] : doc[fieldName];
+  for (const field of fields) {
+    if (field.fieldtype !== 'Dynamic Link' || !plan.has(field.fieldname)) {
+      continue;
+    }
+    const typeFieldName = normalizeDynamicLinkTarget(field.options);
+    for (const part of [typeFieldName, field.fieldname]) {
+      if (normalizeDynamicLinkTarget(doc[part]) !== normalizeDynamicLinkTarget(valueAfter(part))) {
+        staleLinks.add(field.fieldname);
       }
     }
   }

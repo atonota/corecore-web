@@ -421,6 +421,42 @@ describe('useFetchFrom', () => {
     ]);
   });
 
+  it('stops the read of a dynamic link when a copied document type comes with the same name', async () => {
+    const partyFields: DocField[] = [
+      docField('order', 'Link', { options: 'Order' }),
+      docField('party_type', 'Data', { fetch_from: 'order.party_type' }),
+      docField('party', 'Dynamic Link', {
+        options: 'party_type',
+        read_only: true,
+        fetch_from: 'order.party',
+      }),
+      docField('party_name', 'Data', { fetch_from: 'party.title' }),
+    ];
+    const formDoc = { order: 'SO-1', party_type: 'Customer', party: 'X', party_name: 'Old' };
+    const { reads, adapter, onFetched, result, changeDoc } = mountHook(partyFields, formDoc);
+
+    act(() => result.current.requestFetch('party', formDoc));
+    act(() => result.current.requestFetch('order', formDoc));
+    readAt(reads, 1).resolve({ name: 'SO-1', party_type: 'Supplier', party: 'X' });
+    await settle();
+    expect(readAt(reads, 0).signal?.aborted).toBe(true);
+    changeDoc({ party_type: 'Supplier', party: 'X' });
+
+    // The next order brings the first document type back, with the same name.
+    act(() => result.current.requestFetch('order', { order: 'SO-2' }));
+    readAt(reads, 2).resolve({ name: 'SO-2', party_type: 'Customer', party: 'X' });
+    await settle();
+    changeDoc({ party_type: 'Customer', party: 'X' });
+
+    readAt(reads, 0).resolve({ name: 'X', title: 'Title of the first read' });
+    await settle();
+    expect(onFetched.mock.calls).toEqual([
+      ['order', { party_type: 'Supplier', party: 'X' }],
+      ['order', { party_type: 'Customer', party: 'X' }],
+    ]);
+    expect(adapter.getRecord).toHaveBeenCalledTimes(3);
+  });
+
   it('drops the answer when the link field points to another record by then', async () => {
     const changedDocs: FormDoc[] = [{ party_type: 'Supplier' }, { party: 'C-2' }, { party: '' }];
     for (const changed of changedDocs) {

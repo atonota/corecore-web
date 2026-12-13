@@ -193,6 +193,113 @@ describe('copiedChanges', () => {
     });
   });
 
+  it('names a dynamic link whose copied document type is another one and whose name stays', () => {
+    expect(changesOf({ party_type: 'Supplier', party: 'PRJ-1' })).toEqual({
+      values: { party_type: 'Supplier', party: 'PRJ-1', remark: null },
+      staleLinks: ['party'],
+    });
+  });
+
+  describe('with two dynamic links of one document type, where one copies into the other', () => {
+    const copySource = docField('copy_source', 'Dynamic Link', { options: 'kind' });
+    const copyTarget = docField('copy_target', 'Dynamic Link', {
+      options: 'kind',
+      read_only: true,
+      fetch_from: 'copy_source.related',
+    });
+    const otherFields = [
+      docField('source', 'Link', { options: 'Source' }),
+      docField('kind', 'Data', { fetch_from: 'source.kind' }),
+      docField('target_title', 'Data', { fetch_from: 'copy_target.title' }),
+    ];
+    const overlapDoc = {
+      kind: 'Project',
+      copy_source: 'PRJ-1',
+      copy_target: 'PRJ-2',
+      target_title: 'Old title',
+    };
+
+    it.each([
+      ['the copying link comes first', [copySource, copyTarget]],
+      ['the copying link comes last', [copyTarget, copySource]],
+    ])('empties what the second link copied when %s', (_order, dynamicLinks) => {
+      const overlapFields = [...otherFields, ...dynamicLinks];
+      const { values, staleLinks } = copiedChanges(
+        overlapFields,
+        buildFetchPlan(overlapFields),
+        overlapDoc,
+        { kind: 'Task' },
+      );
+      expect({ ...values }).toEqual({
+        kind: 'Task',
+        copy_source: null,
+        copy_target: null,
+        target_title: '',
+      });
+      expect([...staleLinks].sort()).toEqual(['copy_source', 'copy_target']);
+    });
+  });
+
+  const ruleFields = [
+    docField('kind', 'Data'),
+    docField('owner_record', 'Dynamic Link', { options: 'kind' }),
+    docField('city', 'Link', { options: 'City', fetch_from: 'owner_record.city' }),
+    docField('city_name', 'Data', { fetch_from: 'city.title' }),
+    docField('first_street', 'Link', { options: 'Street', fetch_from: 'city.first_street' }),
+    docField('street_name', 'Data', { fetch_from: 'first_street.title' }),
+  ];
+  const ruleDoc = {
+    kind: 'Project',
+    owner_record: 'PRJ-1',
+    city: 'Ankara',
+    city_name: 'Ankara',
+    first_street: 'ST-1',
+    street_name: 'Old street',
+  };
+
+  it('empties what a link field copied when a copy rule empties that link field', () => {
+    const { values, staleLinks } = copiedChanges(ruleFields, buildFetchPlan(ruleFields), ruleDoc, {
+      kind: 'Task',
+    });
+    expect({ ...values }).toEqual({
+      kind: 'Task',
+      owner_record: null,
+      city: '',
+      city_name: '',
+      first_street: '',
+      street_name: '',
+    });
+    expect(staleLinks).toEqual(['owner_record', 'city', 'first_street']);
+  });
+
+  it('keeps a copied link field and what it copied when a copy rule would empty that field', () => {
+    const { values, staleLinks } = copiedChanges(ruleFields, buildFetchPlan(ruleFields), ruleDoc, {
+      kind: 'Task',
+      city: 'Izmir',
+    });
+    expect({ ...values }).toEqual({ kind: 'Task', owner_record: null, city: 'Izmir' });
+    expect([...staleLinks].sort()).toEqual(['city', 'owner_record']);
+  });
+
+  it('ends when the copy rules of emptied link fields lead back to their start', () => {
+    const loopFields = [
+      docField('kind', 'Data'),
+      docField('loop_first', 'Dynamic Link', {
+        options: 'kind',
+        read_only: true,
+        fetch_from: 'loop_second.other',
+      }),
+      docField('loop_second', 'Link', { options: 'Side', fetch_from: 'loop_first.other' }),
+    ];
+    const { values } = copiedChanges(
+      loopFields,
+      buildFetchPlan(loopFields),
+      { kind: 'Project', loop_first: 'SIDE-1', loop_second: 'SIDE-2' },
+      { kind: 'Task' },
+    );
+    expect({ ...values }).toEqual({ kind: 'Task', loop_first: null, loop_second: '' });
+  });
+
   describe('with a dynamic link that names the document type of another dynamic link', () => {
     const chainFields = [
       docField('source', 'Link', { options: 'Source' }),
