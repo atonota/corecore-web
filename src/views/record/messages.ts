@@ -62,6 +62,7 @@ export const RECORD_MESSAGES = {
     validationUrl: '{label} must be a valid URL.',
     validationSelectOption: '{label} must be one of the listed options.',
     validationChildRowRequired: 'Row {row}: {label} is required.',
+    validationChildRowSelectOption: 'Row {row}: {label} must be one of the listed options.',
     linkSearchPlaceholder: 'Search {doctype}...',
     linkSelectTargetFirst: 'Select linked document type first',
     linkSearching: 'Searching on server...',
@@ -175,6 +176,8 @@ export const RECORD_MESSAGES = {
     validationUrl: '{label} alanı geçerli bir bağlantı adresi olmalıdır.',
     validationSelectOption: '{label} alanında listedeki seçeneklerden birini seçin.',
     validationChildRowRequired: 'Satır {row}: {label} alanı zorunludur.',
+    validationChildRowSelectOption:
+      'Satır {row}: {label} alanında listedeki seçeneklerden birini seçin.',
     linkSearchPlaceholder: '{doctype} ara...',
     linkSelectTargetFirst: 'Önce bağlı belge türünü seçin',
     linkSearching: 'Sunucuda aranıyor...',

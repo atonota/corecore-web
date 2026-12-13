@@ -246,6 +246,22 @@ export function validateRecordDraft(
                 break;
               }
             }
+            // The server checks the select fields of every row with the same rule.
+            if (
+              childState.visible &&
+              !childState.readOnly &&
+              isUnknownSelectValue(childField, rowRecord[childField.fieldname])
+            ) {
+              errors[field.fieldname] = formatRecordMessage(
+                locale,
+                'validationChildRowSelectOption',
+                {
+                  row: rowIndex + 1,
+                  label: childField.label ?? childField.fieldname,
+                },
+              );
+              break;
+            }
           }
           if (errors[field.fieldname]) {
             break;
