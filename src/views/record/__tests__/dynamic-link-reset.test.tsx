@@ -102,6 +102,23 @@ describe('dynamic link reset when target doctype field changes (G-69)', () => {
     expect(dynamicLinkDependents(fields, '')).toEqual([]);
   });
 
+  it('follows chained Dynamic Link dependents and stops on mutually bound fields', () => {
+    const chainFields: readonly DocField[] = [
+      makeField({ fieldname: 'kind', fieldtype: 'Data', component: 'input' }),
+      makeField({ fieldname: 'target_type', fieldtype: 'Dynamic Link', options: 'kind' }),
+      makeField({ fieldname: 'target_record', fieldtype: 'Dynamic Link', options: 'target_type' }),
+    ];
+
+    expect(dynamicLinkDependents(chainFields, 'kind')).toEqual(['target_type', 'target_record']);
+
+    const cyclicFields: readonly DocField[] = [
+      makeField({ fieldname: 'first_link', fieldtype: 'Dynamic Link', options: 'second_link' }),
+      makeField({ fieldname: 'second_link', fieldtype: 'Dynamic Link', options: 'first_link' }),
+    ];
+
+    expect(dynamicLinkDependents(cyclicFields, 'first_link')).toEqual(['second_link']);
+  });
+
   it('clears the Dynamic Link value in RecordView when the user changes the target type field', async () => {
     const user = userEvent.setup();
     const adapter = createAdapter();
