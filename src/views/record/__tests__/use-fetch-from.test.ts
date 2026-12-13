@@ -53,15 +53,38 @@ function pendingAdapter() {
   return { reads, adapter: { getRecord: vi.fn(getRecord) } };
 }
 
-function mountHook(fields: DocField[] = FIELDS) {
+const readEmptyDoc = () => ({});
+
+type FormDoc = Readonly<Record<string, unknown>>;
+
+/**
+ * The hook reads the record of the form when an answer arrives. Here that record is `doc`,
+ * with the values of every request on top. `changeDoc` puts other values on top later.
+ */
+function mountHook(fields: DocField[] = FIELDS, doc: FormDoc = {}) {
   const { reads, adapter } = pendingAdapter();
   const onFetched = vi.fn();
+  let formDoc = doc;
+  const changeDoc = (changed: FormDoc) => {
+    formDoc = { ...formDoc, ...changed };
+  };
   const mounted = renderHook(
-    (props: { fields: DocField[]; onFetched: typeof onFetched }) =>
-      useFetchFrom({ adapter, fields: props.fields, onFetched: props.onFetched }),
+    (props: { fields: DocField[]; onFetched: typeof onFetched }) => {
+      const controls = useFetchFrom({
+        adapter,
+        fields: props.fields,
+        readDoc: () => formDoc,
+        onFetched: props.onFetched,
+      });
+      const requestFetch: FetchFromControls['requestFetch'] = (linkFieldName, requestDoc) => {
+        changeDoc(requestDoc);
+        controls.requestFetch(linkFieldName, requestDoc);
+      };
+      return { ...controls, requestFetch };
+    },
     { initialProps: { fields, onFetched } },
   );
-  return { reads, adapter, onFetched, ...mounted };
+  return { reads, adapter, onFetched, changeDoc, ...mounted };
 }
 
 /** Lets the answered reads reach the hook. */
@@ -308,9 +331,17 @@ describe('useFetchFrom', () => {
     const earlier = pendingAdapter();
     const later = pendingAdapter();
     const onFetched = vi.fn();
+    // The form still points to the record of the first read when that read answers. So only
+    // the change of the adapter keeps the answer out.
+    let employee = 'EMP-1';
     const { result, rerender } = renderHook(
       (props: { adapter: typeof earlier.adapter }) =>
-        useFetchFrom({ adapter: props.adapter, fields: FIELDS, onFetched }),
+        useFetchFrom({
+          adapter: props.adapter,
+          fields: FIELDS,
+          readDoc: () => ({ employee }),
+          onFetched,
+        }),
       { initialProps: { adapter: earlier.adapter } },
     );
 
@@ -322,6 +353,7 @@ describe('useFetchFrom', () => {
     await settle();
     expect(onFetched).not.toHaveBeenCalled();
 
+    employee = 'EMP-2';
     act(() => result.current.requestFetch('employee', { employee: 'EMP-2' }));
     readAt(later.reads, 0).resolve({ name: 'EMP-2', full_name: 'Grace', department: 'Ops' });
     await settle();
@@ -331,13 +363,165 @@ describe('useFetchFrom', () => {
     expect(earlier.adapter.getRecord).toHaveBeenCalledTimes(1);
   });
 
+  const ORDER_FIELDS: DocField[] = [
+    docField('order', 'Link', { options: 'Order' }),
+    docField('customer', 'Link', { options: 'Customer', fetch_from: 'order.customer' }),
+    docField('customer_name', 'Data', { fetch_from: 'customer.customer_name' }),
+  ];
+
+  it('stops the running read of a link field that a copied value changed', async () => {
+    const formDoc = { order: 'SO-1', customer: 'CUST-A' };
+    const { reads, adapter, onFetched, result } = mountHook(ORDER_FIELDS, formDoc);
+
+    act(() => result.current.requestFetch('customer', formDoc));
+    act(() => result.current.requestFetch('order', formDoc));
+    readAt(reads, 1).resolve({ name: 'SO-1', customer: 'CUST-B' });
+    await settle();
+    expect(readAt(reads, 0).signal?.aborted).toBe(true);
+
+    readAt(reads, 0).resolve({ name: 'CUST-A', customer_name: 'Ada' });
+    await settle();
+    expect(onFetched.mock.calls).toEqual([['order', { customer: 'CUST-B' }]]);
+    // The copied link starts no read of its own.
+    expect(adapter.getRecord).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the running read of a link field that a copied value left as it was', async () => {
+    const formDoc = { order: 'SO-1', customer: 'CUST-A' };
+    const { reads, onFetched, result } = mountHook(ORDER_FIELDS, formDoc);
+
+    act(() => result.current.requestFetch('customer', formDoc));
+    act(() => result.current.requestFetch('order', formDoc));
+    readAt(reads, 1).resolve({ name: 'SO-1', customer: 'CUST-A' });
+    await settle();
+    expect(readAt(reads, 0).signal?.aborted).toBe(false);
+
+    readAt(reads, 0).resolve({ name: 'CUST-A', customer_name: 'Ada' });
+    await settle();
+    expect(onFetched.mock.calls).toEqual([
+      ['order', { customer: 'CUST-A' }],
+      ['customer', { customer_name: 'Ada' }],
+    ]);
+  });
+
+  it('reports a dynamic link as emptied when a copied value changes its document type', async () => {
+    const typeFields: DocField[] = [
+      docField('employee', 'Link', { options: 'Employee' }),
+      docField('party_type', 'Data', { fetch_from: 'employee.party_type' }),
+      docField('party', 'Dynamic Link', { options: 'party_type' }),
+      docField('party_name', 'Data', { fetch_from: 'party.title' }),
+    ];
+    const formDoc = { employee: 'EMP-1', party_type: 'Customer', party: 'C-1', party_name: 'Old' };
+    const { reads, onFetched, result } = mountHook(typeFields, formDoc);
+
+    act(() => result.current.requestFetch('party', formDoc));
+    act(() => result.current.requestFetch('employee', formDoc));
+    readAt(reads, 1).resolve({ name: 'EMP-1', party_type: 'Supplier' });
+    await settle();
+
+    expect(readAt(reads, 0).signal?.aborted).toBe(true);
+    expect(onFetched.mock.calls).toEqual([
+      ['employee', { party_type: 'Supplier', party: null, party_name: '' }],
+    ]);
+  });
+
+  it('stops the read of a dynamic link when a copied document type comes with the same name', async () => {
+    const partyFields: DocField[] = [
+      docField('order', 'Link', { options: 'Order' }),
+      docField('party_type', 'Data', { fetch_from: 'order.party_type' }),
+      docField('party', 'Dynamic Link', {
+        options: 'party_type',
+        read_only: true,
+        fetch_from: 'order.party',
+      }),
+      docField('party_name', 'Data', { fetch_from: 'party.title' }),
+    ];
+    const formDoc = { order: 'SO-1', party_type: 'Customer', party: 'X', party_name: 'Old' };
+    const { reads, adapter, onFetched, result, changeDoc } = mountHook(partyFields, formDoc);
+
+    act(() => result.current.requestFetch('party', formDoc));
+    act(() => result.current.requestFetch('order', formDoc));
+    readAt(reads, 1).resolve({ name: 'SO-1', party_type: 'Supplier', party: 'X' });
+    await settle();
+    expect(readAt(reads, 0).signal?.aborted).toBe(true);
+    changeDoc({ party_type: 'Supplier', party: 'X' });
+
+    // The next order brings the first document type back, with the same name.
+    act(() => result.current.requestFetch('order', { order: 'SO-2' }));
+    readAt(reads, 2).resolve({ name: 'SO-2', party_type: 'Customer', party: 'X' });
+    await settle();
+    changeDoc({ party_type: 'Customer', party: 'X' });
+
+    readAt(reads, 0).resolve({ name: 'X', title: 'Title of the first read' });
+    await settle();
+    expect(onFetched.mock.calls).toEqual([
+      ['order', { party_type: 'Supplier', party: 'X' }],
+      ['order', { party_type: 'Customer', party: 'X' }],
+    ]);
+    expect(adapter.getRecord).toHaveBeenCalledTimes(3);
+  });
+
+  it('drops the answer when the link field points to another record by then', async () => {
+    const changedDocs: FormDoc[] = [{ party_type: 'Supplier' }, { party: 'C-2' }, { party: '' }];
+    for (const changed of changedDocs) {
+      const { reads, onFetched, result, changeDoc } = mountHook();
+
+      act(() => result.current.requestFetch('party', { party_type: 'Customer', party: 'C-1' }));
+      changeDoc(changed);
+      readAt(reads, 0).resolve({ name: 'C-1', title: 'Acme' });
+      await settle();
+      expect(onFetched).not.toHaveBeenCalled();
+
+      // The next read of the same link field is reported again.
+      act(() => result.current.requestFetch('party', { party_type: 'Customer', party: 'C-1' }));
+      readAt(reads, 1).resolve({ name: 'C-1', title: 'Acme' });
+      await settle();
+      expect(onFetched.mock.calls).toEqual([['party', { party_name: 'Acme' }]]);
+    }
+  });
+
+  it('reports the answer when the link field still points to the record that was read', async () => {
+    const { reads, onFetched, result, changeDoc } = mountHook();
+
+    act(() => result.current.requestFetch('party', { party_type: 'Customer', party: 'C-1' }));
+    changeDoc({ party_type: ' Customer ', party: 'C-1 ', project: 'PRJ-2', party_name: 'Old' });
+    readAt(reads, 0).resolve({ name: 'C-1', title: 'Acme' });
+    await settle();
+
+    expect(onFetched.mock.calls).toEqual([['party', { party_name: 'Acme' }]]);
+  });
+
+  it('leaves the link field that answered alone when its copies lead back to it', async () => {
+    const backFields = [
+      docField('kind', 'Data', { fetch_from: 'origin.kind' }),
+      docField('holder', 'Dynamic Link', { options: 'kind' }),
+      docField('origin', 'Link', { options: 'Origin', fetch_from: 'holder.origin' }),
+      docField('origin_title', 'Data', { fetch_from: 'origin.title' }),
+    ];
+    const formDoc = { kind: 'Project', holder: 'PRJ-1', origin: 'ORG-1', origin_title: 'Old' };
+    const { reads, onFetched, result } = mountHook(backFields, formDoc);
+
+    act(() => result.current.requestFetch('origin', formDoc));
+    readAt(reads, 0).resolve({ name: 'ORG-1', kind: 'Task', title: 'Title of ORG-1' });
+    await settle();
+
+    expect(onFetched.mock.calls).toEqual([
+      ['origin', { kind: 'Task', origin_title: 'Title of ORG-1', holder: null }],
+    ]);
+  });
+
   it('stops the running reads inside the commit that removes the form', () => {
     const { reads, adapter } = pendingAdapter();
     const stoppedInCommit: (boolean | undefined)[] = [];
     const probe: { requestFetch?: FetchFromControls['requestFetch'] } = {};
 
     function Probe() {
-      const controls = useFetchFrom({ adapter, fields: FIELDS, onFetched: vi.fn() });
+      const controls = useFetchFrom({
+        adapter,
+        fields: FIELDS,
+        readDoc: readEmptyDoc,
+        onFetched: vi.fn(),
+      });
       probe.requestFetch = controls.requestFetch;
       // The cleanup of this effect runs in the same commit, after the cleanup of the hook.
       useLayoutEffect(
