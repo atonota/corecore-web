@@ -1,3 +1,4 @@
+import type { CustomizationClient } from './customization/client';
 import { Fragment, type ReactNode } from 'react';
 import type {
   AiConnectionListing,
@@ -102,6 +103,11 @@ export interface ModuleClient {
    * The client code is not in the initial load; it downloads only when "Administration" calls it.
    */
   userAdmin?: () => Promise<UserAdminClient>;
+  /**
+   * Loads the customization client for adding and hiding fields, naming, and sidebar changes (G-97 part 2).
+   * The customization page loads this client on demand.
+   */
+  customization?: () => Promise<CustomizationClient>;
   /**
    * Loads the data transfer client (G-97 part 3): import, export and KVKK request.
    * The client code is not in the first load; it downloads only when the data transfer page calls it.

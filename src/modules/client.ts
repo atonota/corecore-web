@@ -143,6 +143,9 @@ export function createModuleClient(api: ApiClient): ModuleClient {
     // The user admin client is a separate chunk. It loads only when the "Administration" page opens.
     userAdmin: () =>
       import('./administration/users-client').then((m) => m.createUserAdminClient(api)),
+    // Load the customization client only when the customization page opens.
+    customization: () =>
+      import('./customization/client').then((m) => m.createCustomizationClient(api)),
     // The data transfer client is a separate chunk. It loads only when the data transfer page opens.
     dataTransfer: () =>
       import('./data-transfer/client').then((m) => m.createDataTransferClient(api)),

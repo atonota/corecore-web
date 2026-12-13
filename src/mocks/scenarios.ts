@@ -4,6 +4,7 @@
 //   await page.addInitScript(() => sessionStorage.setItem('atonota.mock-senaryo', 'cikis-hatasi'));
 // The mock server reads this name on start. This file is bundled only with the mock server.
 import { adminMockState } from './admin';
+import { customizationMockState } from './customization';
 import { PANEL_ROLE_PROFILES, SAMPLE_LONG_LEAVE_TYPE, sampleSecondOpenLeave } from './fixtures';
 import { type LogoutOutcome, mockState } from './handlers';
 
@@ -73,6 +74,21 @@ const SCENARIOS: Record<string, () => void> = {
    */
   'rol-matrisi-eksik-tur': () => {
     adminMockState.missingDoctypes.add('Reseller Customer Link');
+  },
+  /**
+   * In developer mode, the server rejects sidebar writes with HTTP 403 (AJA-2534).
+   */
+  'ozellestirme-gelistirici-kipi': () => {
+    customizationMockState.setDeveloperMode(true);
+  },
+  /** Delay name and menu saves so the user can open another form while a save is pending. */
+  'ozellestirme-yavas-kayit': () => {
+    customizationMockState.setSlowWrites(true);
+  },
+  /** Delay saves and hold field writes until the test releases them. */
+  'ozellestirme-bekleyen-alan-kaydi': () => {
+    customizationMockState.setSlowWrites(true);
+    customizationMockState.setHoldFieldWrites(true);
   },
   /** The sample user has three unread notifications (G-93). */
   'uc-okunmamis-bildirim': () => {

@@ -18,6 +18,7 @@ describeRole({
   menu: ['Hesap', 'Site ve plan', 'Müşteriler'],
   pagesOpen: ['Hesap', 'Site ve plan', 'Müşteriler'],
   pagesClosed: [
+    'Özelleştirme',
     'Yönetim',
     'Yapay zekâ sağlayıcıları',
     'İzin talepleri',

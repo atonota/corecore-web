@@ -43,6 +43,35 @@ Sayfa `/administration/ai-providers` adresindedir. Sayfa Yönetim bölümünün 
 - Sağlayıcı uçları `src/api/provider-client.ts` dosyasındadır. Bu dosya ilk yüke girmez. Modül istemcisi onu `aiProviders()` çağrısında yükler.
 - Ekran metinleri `ai-providers/messages.ts` dosyasındadır.
 
+## Özelleştirme
+
+Sayfa `/administration/customization` adresindedir. Sayfa Yönetim bölümünün alt sayfasıdır.
+
+Kurallar AJA-2516 ve AJA-2633 kararlarındadır. Ön uç işi AJA-2534 işidir.
+
+- Kiracı yöneticisi bir belge türü seçer. Sayfa o türün alanlarını listeler.
+- "Alan ekle" düğmesi `Custom Field` formunu açar. Belge türü formda kilitlidir.
+- Alan adı `custom_` önekiyle gider. Ad boşsa adı sunucu kurar.
+- "Yeniden adlandır" ve "Gizle" düğmeleri sunucu uçlarını çağırır.
+- Uçlar `set_field_property` ve `list_field_properties` uçlarıdır.
+- Ekran `Property Setter` kayıt yoluna yazmaz.
+- Hangi alanın değişeceğini sunucu söyler. Ekran sunucunun kararını izler.
+- Sunucunun listesinde olmayan alan değiştirilemez.
+- Uygulamanın kurduğu alan sistem alanıdır. Bu alanda `is_system_generated` değeri 1 olur.
+- Kenar menüsü `list_workspaces` ucundan okunur.
+- Menü formunda yalnız iki alan vardır: "Menüde gizle" ve "Sıra".
+- Menü kaydı `set_workspace_layout` ucuna gider. Ekran `Workspace` kayıt yoluna yazmaz.
+- "Uygulamanın ayarına dön" düğmesi `reset_workspace_layout` ucunu çağırır.
+- Operatörün kurduğu sayfa kilitlidir. Bu sayfada düğme yoktur.
+- Sunucu bir yazmayı 403 ile reddederse ekran anlaşılır bir hata gösterir.
+- Ekran gizlemenin güvenlik ayarı olmadığını yazar.
+- Sayfa `Custom Field` ve `Workspace` türlerini okuyabilen kişiye açılır.
+- Kapı `Property Setter` okuma iznine bakmaz. Sunucu bu izni yöneticiye vermez.
+- Yetkiyi sunucu her istekte yine denetler.
+- İstemci `customization/client.ts` dosyasındadır. Bu dosya ilk yüke girmez.
+- Uçların sözleşmesi arka uç deposundadır: `contracts/platform_core-customization.openapi.yaml`.
+- Bu sözleşme ön uç kopyasına henüz eşitlenmedi. Tipler istemci dosyasında yazılıdır.
+
 ## Veri aktarımı
 
 Sayfa `/data-transfer` adresindedir. Sayfa G-97 kaleminin 3. parçasıdır (AJA-2493).
