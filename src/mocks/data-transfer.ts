@@ -1,5 +1,6 @@
 // G-97 part 3: mock endpoints for the data transfer page (AJA-2493).
-// The shapes follow Frappe's `Data Import`, `File` and `Personal Data Download Request` doctypes.
+// The shapes follow Frappe's `Data Import` and `File` doctypes.
+// Personal data requests go through the `platform_core.api.privacy.request_personal_data` endpoint.
 // The preview reads the first row of the uploaded CSV file.
 // A row with an empty header goes to the error report.
 import { http, HttpResponse, type JsonBodyType } from 'msw';
@@ -158,15 +159,15 @@ export function dataTransferHandlers(guard: Guard, message: Message, apiError: A
       );
     }),
 
+    // Sunucu ucu kişiyi oturumdan alır. Gövdede alan varsa 400 döner ve kayıt açmaz.
     http.post(
-      `*/api/resource/${encodeURIComponent('Personal Data Download Request')}`,
+      '*/api/method/platform_core.api.privacy.request_personal_data',
       async ({ request }) => {
         const denied = guard(request, { write: true });
         if (denied) return denied;
         const values = await body(request);
-        if (typeof values.user !== 'string' || !values.user)
-          return apiError(417, 'ValidationError');
-        return data({ name: 'PDR-0001', user: values.user });
+        if (Object.keys(values).length > 0) return apiError(400, 'ValidationError');
+        return message({ name: 'PDR-0001' });
       },
     ),
   ];

@@ -4,7 +4,7 @@
 // 1. Import: template, file upload, column mapping, starting the import and the error report.
 //    The work is done with Frappe's `Data Import` document.
 // 2. Export: the list downloads as CSV. Only fields the server marks as readable are written.
-// 3. My personal data: KVKK personal data download request (`Personal Data Download Request`).
+// 3. My personal data: KVKK personal data download request (`platform_core.api.privacy.request_personal_data`).
 //
 // There is no fake progress. The import result is read only when the user asks to show the result.
 import { Alert, Button, Select } from 'antd';
@@ -443,7 +443,7 @@ function PersonalDataSection() {
           disabled={done}
           loading={spinner(pending)}
           onClick={() =>
-            void run(async (signal) => (await client()).requestPersonalData(env.user, { signal }))
+            void run(async (signal) => (await client()).requestPersonalData({ signal }))
           }
         >
           {pending ? t.personalSending : t.personalButton}
