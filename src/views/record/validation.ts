@@ -1,6 +1,7 @@
 import { evaluateFieldState, isDocumentTruthy } from './conditions';
 import { isLayoutBreakFieldType } from './layout';
 import { formatRecordMessage } from './messages';
+import { deriveSelectChoices } from './selectChoices';
 import type { DocField, DocTypeMeta, RecordLocale } from './types';
 
 const NON_DATA_FIELDTYPES = new Set([
@@ -92,6 +93,23 @@ function parseNumericDraftValue(rawValue: unknown): number {
   return Number.NaN;
 }
 
+/**
+ * The server refuses a select value that is not one of the options. It skips the naming series
+ * field, an empty value and a field without options. The form applies the same rule to the
+ * choices it shows.
+ */
+function isUnknownSelectValue(field: DocField, rawValue: unknown): boolean {
+  if (field.fieldtype !== 'Select' || field.fieldname === 'naming_series') {
+    return false;
+  }
+  const selected = String(rawValue).trim();
+  const choices = deriveSelectChoices(field);
+  if (selected === '' || choices.length === 0) {
+    return false;
+  }
+  return !choices.some((choice) => choice.value === selected);
+}
+
 export interface ValidateDraftOptions {
   isExistingRecord?: boolean | undefined;
   baseRecord?: Readonly<Record<string, unknown>> | undefined;
@@ -158,6 +176,11 @@ export function validateRecordDraft(
         errors[field.fieldname] = formatRecordMessage(locale, 'validationNonNegative', { label });
         continue;
       }
+    }
+
+    if (isUnknownSelectValue(field, rawValue)) {
+      errors[field.fieldname] = formatRecordMessage(locale, 'validationSelectOption', { label });
+      continue;
     }
 
     if (typeof rawValue === 'string') {
