@@ -1,11 +1,12 @@
 export { buildAntdTheme, type BuildThemeOptions } from './antd-theme';
-export { hexToRgba } from './color';
+export { hexToRgba, readableTextOn } from './color';
 export {
   DESIGN_STYLE_ID,
   buildDesignCss,
   darkVariables,
   ensureDesignStyles,
   rootVariables,
+  type DesignCssOptions,
 } from './css-variables';
 export {
   dropdownAnimation,

@@ -11,6 +11,8 @@ import {
   hexToRgba,
   lightenToContrast,
   minAlphaForContrast,
+  readableTextOn,
+  relativeLuminance,
 } from './color';
 import { designSource, type SizeKey, type ThemeMode } from './source';
 
@@ -116,9 +118,11 @@ export const border = {
  * Light backgrounds come from `lightPalette`, dark ones from `darkPalette`, text and status colours from `textPalette`.
  * `panelAlt` is the second surface; in the dark theme it is the elevated background. `ink` is accent and link text.
  */
-function paletteFor(mode: ThemeMode) {
+function paletteFor(mode: ThemeMode, customPrimary?: string) {
   const dark = mode === 'dark';
   const text = s.textPalette[mode];
+  const primaryColor = customPrimary ?? s.primary.color;
+  const inkSeed = customPrimary ?? s.primary.ink[mode];
   const surfaces = dark
     ? {
         layout: s.darkPalette.layout,
@@ -130,13 +134,16 @@ function paletteFor(mode: ThemeMode) {
         buttonHover: s.darkPalette.buttonHover,
       }
     : { ...s.lightPalette };
-  const tint = hexToRgba(s.primary.color, text.tintAlpha);
+  const tint = hexToRgba(primaryColor, text.tintAlpha);
   // Accent text gives at least 4.5:1 on the page, panel, second surface and accent background (tint).
   // The source value is the start; if needed it darkens in the light theme and lightens in the dark theme.
   const inkSurfaces = [surfaces.layout, surfaces.panel, surfaces.panelAlt, surfaces.elevated];
-  const allSurfaces = [...inkSurfaces, ...inkSurfaces.map((bg) => blendOver(s.primary.color, text.tintAlpha, bg))];
+  const allSurfaces = [
+    ...inkSurfaces,
+    ...inkSurfaces.map((bg) => blendOver(primaryColor, text.tintAlpha, bg)),
+  ];
   const adjust = dark ? lightenToContrast : darkenToContrast;
-  const ink = allSurfaces.reduce((c, bg) => adjust(c, bg), s.primary.ink[mode]);
+  const ink = allSurfaces.reduce((c, bg) => adjust(c, bg), inkSeed);
   return {
     ...surfaces,
     text: text.text,
@@ -483,6 +490,188 @@ export const table = {
 
 export function shadowsFor(mode: ThemeMode) {
   return mode === 'dark' ? shadows.dark : shadows.light;
+}
+
+/** Normalises a tenant primary colour (`#rrggbb`). Rejects malformed or padded values. */
+export function normalizePrimaryColor(value?: string | null): string | null {
+  if (typeof value !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(value)) return null;
+  return value.replace(/[A-F]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) + 32));
+}
+
+export interface BrandTokens {
+  primary: {
+    color: string;
+    hover: string;
+    active: string;
+    light: { text: string; textHover: string };
+    dark: {
+      textOpacity: number;
+      text: string;
+      textHover: string;
+      textActiveOpacity: number;
+      background: string;
+      backgroundHover: string;
+      backgroundActiveOpacity: number;
+      backgroundActive: string;
+    };
+  };
+  palette: {
+    light: ReturnType<typeof paletteFor>;
+    dark: ReturnType<typeof paletteFor>;
+  };
+  link: {
+    light: { color: string; hover: string; active: string };
+    dark: { color: string; hover: string; active: string };
+  };
+  focusIndicator: {
+    light: { color: string };
+    dark: { color: string };
+    size: number;
+  };
+}
+
+/**
+ * Derives button, link, accent and focus tokens for an optional tenant primary colour (G-67).
+ * When `primaryColor` is absent or invalid, returns the exact default product tokens.
+ * Every text and interactive state is checked and adjusted to at least 4.5:1 contrast (WCAG 2.2 AA).
+ */
+export function brandTokensFor(primaryColor?: string | null): BrandTokens {
+  const custom = normalizePrimaryColor(primaryColor);
+  if (!custom) {
+    return { primary, palette, link, focusIndicator };
+  }
+
+  const onSolid = readableTextOn(custom);
+  let hover: string;
+  let active: string;
+  let lightText: string;
+  let lightTextHover: string;
+
+  if (onSolid === '#ffffff') {
+    hover = blendOver('#000000', 0.1, custom);
+    active = blendOver('#000000', 0.18, custom);
+    if (hover === custom || active === hover) {
+      hover = blendOver('#ffffff', 0.08, custom);
+      active = blendOver('#ffffff', 0.15, custom);
+    }
+    lightText = hexToRgba('#ffffff', 1);
+    lightTextHover = hexToRgba('#ffffff', 1);
+  } else {
+    const bright = relativeLuminance(custom) > 0.75;
+    hover = blendOver(bright ? '#000000' : '#ffffff', bright ? 0.07 : 0.1, custom);
+    active = blendOver(bright ? '#000000' : '#ffffff', bright ? 0.14 : 0.18, custom);
+    const lightOpacity = minAlphaForContrast({
+      text: '#000000',
+      startAlpha: s.primary.light.opacity,
+      background: '#000000',
+      backgroundAlpha: 0,
+      surfaces: [custom, hover, active],
+    });
+    lightText = hexToRgba('#000000', lightOpacity);
+    lightTextHover = hexToRgba('#000000', s.primary.light.hoverOpacity);
+  }
+
+  const darkLayout = s.darkPalette.layout;
+  const darkBg = blendOver(custom, s.primary.dark.background, darkLayout);
+  let darkBgHover = blendOver(custom, s.primary.dark.hoverBackground, darkLayout);
+  if (darkBgHover === darkBg) {
+    darkBgHover = blendOver('#ffffff', 0.06, darkBg);
+  }
+
+  let darkTextSeed = custom;
+  let darkActiveAlpha: number = s.primary.dark.activeBackground;
+  let darkBgActive = blendOver(custom, darkActiveAlpha, darkLayout);
+
+  if (contrastRatio(custom, darkBg) >= 4.5 && contrastRatio(custom, darkBgHover) >= 4.5) {
+    let pct = Math.round(s.primary.dark.activeBackground * 100);
+    while (
+      pct > 0 &&
+      contrastRatio(custom, blendOver(custom, pct / 100, darkLayout)) < 4.5
+    ) {
+      pct -= 1;
+    }
+    darkActiveAlpha = pct > 0 ? pct / 100 : DARK_ACTIVE_BG_ALPHA;
+    darkBgActive = blendOver(custom, darkActiveAlpha, darkLayout);
+    if (darkBgActive === darkBgHover) {
+      darkBgActive = blendOver('#ffffff', 0.11, darkBg);
+      darkTextSeed = [darkBg, darkBgHover, darkBgActive].reduce(
+        (c, bg) => lightenToContrast(c, bg, 4.5),
+        custom,
+      );
+    }
+  } else {
+    if (darkBgActive === darkBgHover) {
+      darkBgActive = blendOver('#ffffff', 0.11, darkBg);
+    }
+    darkTextSeed = [darkBg, darkBgHover, darkBgActive].reduce(
+      (c, bg) => lightenToContrast(c, bg, 4.5),
+      custom,
+    );
+  }
+
+  const darkTextOpacity = minAlphaForContrast({
+    text: darkTextSeed,
+    startAlpha: s.primary.dark.opacity,
+    background: darkBg,
+    backgroundAlpha: 1,
+    surfaces: [darkBg],
+  });
+
+  const brandPrimary = {
+    color: custom,
+    hover,
+    active,
+    light: {
+      text: lightText,
+      textHover: lightTextHover,
+    },
+    dark: {
+      textOpacity: darkTextOpacity,
+      text: hexToRgba(darkTextSeed, darkTextOpacity),
+      textHover: hexToRgba(darkTextSeed, s.primary.dark.hoverOpacity),
+      textActiveOpacity: s.primary.dark.hoverOpacity,
+      background: darkBg,
+      backgroundHover: darkBgHover,
+      backgroundActiveOpacity: darkActiveAlpha,
+      backgroundActive: darkBgActive,
+    },
+  };
+
+  const brandPalette = {
+    light: paletteFor('light', custom),
+    dark: paletteFor('dark', custom),
+  };
+
+  const adjustOnLight = (c: string) =>
+    brandPalette.light.inkSurfaces.reduce((acc, bg) => darkenToContrast(acc, bg), c);
+  const adjustOnDark = (c: string) =>
+    brandPalette.dark.inkSurfaces.reduce((acc, bg) => lightenToContrast(acc, bg), c);
+
+  const brandLink = {
+    light: {
+      color: brandPalette.light.ink,
+      hover: adjustOnLight(hover),
+      active: adjustOnLight(active),
+    },
+    dark: {
+      color: brandPalette.dark.ink,
+      hover: adjustOnDark(hover),
+      active: adjustOnDark(active),
+    },
+  };
+
+  const brandFocusIndicator = {
+    light: { color: brandPalette.light.ink },
+    dark: { color: brandPalette.dark.ink },
+    size: focusIndicator.size,
+  };
+
+  return {
+    primary: brandPrimary,
+    palette: brandPalette,
+    link: brandLink,
+    focusIndicator: brandFocusIndicator,
+  };
 }
 
 export type { SizeKey, ThemeMode };

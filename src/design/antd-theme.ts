@@ -9,14 +9,12 @@ import { radiusGlobalTokens, withRadius } from './radius';
 import { designSource, type ThemeMode } from './source';
 import {
   border,
+  brandTokensFor,
   danger,
   darkPalette,
   fontFamily,
   fontWeight,
-  link,
-  palette,
   placeholder,
-  primary,
   radius,
   shadowsFor,
   sizes,
@@ -27,6 +25,8 @@ import {
 export interface BuildThemeOptions {
   /** antd motion turns off while `prefers-reduced-motion: reduce` is on. */
   reducedMotion?: boolean;
+  /** Tenant primary colour (`#rrggbb`) from bootstrap data (G-67). */
+  primaryColor?: string | null | undefined;
 }
 
 const derivedButton = designSource.derived.antdTheme.components.Button;
@@ -39,6 +39,7 @@ export function buildAntdTheme(mode: ThemeMode, options: BuildThemeOptions = {})
   const dark = mode === 'dark';
   const shadow = shadowsFor(mode);
   const { button, input } = sizes;
+  const { primary, palette, link } = brandTokensFor(options.primaryColor);
 
   const token: NonNullable<ThemeConfig['token']> = {
     colorPrimary: primary.color,
