@@ -9,7 +9,14 @@ import {
 } from '@phosphor-icons/react';
 import { Button, ColorPicker, InputNumber, Rate, Segmented, Upload } from 'antd';
 import { PlainInput as Input } from '@/components/controls';
-import { type PointerEvent, useCallback, useEffect, useRef, useState } from 'react';
+import {
+  type PointerEvent,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import { formatRecordMessage } from '../messages';
 import type { DocField, RecordLocale } from '../types';
@@ -37,14 +44,36 @@ export interface AttachFieldProps {
   readOnly: boolean;
   locale: RecordLocale;
   a11y: FieldControlA11yProps;
+  upload?: ((file: File) => Promise<string>) | undefined;
   onChange: (nextValue: string | null) => void;
 }
 
 export function AttachField(props: AttachFieldProps) {
-  const { value, isImage, readOnly, locale, a11y, onChange } = props;
+  const { value, isImage, readOnly, locale, a11y, upload, onChange } = props;
+  const [uploading, setUploading] = useState(false);
+  const [uploadFailed, setUploadFailed] = useState(false);
+  const mountedRef = useRef(true);
+  const uploadSequenceRef = useRef(0);
   const filePath = typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
   const safeUrl = filePath ? isSafeAttachmentUrl(filePath) : false;
   const actionTextId = `${a11y.controlId}-action-text`;
+
+  if (readOnly && uploading) {
+    setUploading(false);
+  }
+
+  useLayoutEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    if (readOnly) {
+      uploadSequenceRef.current += 1;
+    }
+  }, [readOnly]);
 
   return (
     <div className="rv-signature-pad">
@@ -53,9 +82,30 @@ export function AttachField(props: AttachFieldProps) {
           <Upload
             {...(isImage ? { accept: 'image/*' } : {})}
             showUploadList={false}
+            disabled={uploading}
             beforeUpload={(file) => {
-              const sanitizedName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-              onChange(`/files/${sanitizedName}`);
+              setUploadFailed(false);
+              if (!upload) {
+                const sanitizedName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+                onChange(`/files/${sanitizedName}`);
+                return false;
+              }
+              const sequence = ++uploadSequenceRef.current;
+              setUploading(true);
+              void Promise.resolve()
+                .then(() => upload(file))
+                .then(
+                  (uploadedUrl) => {
+                    if (!mountedRef.current || uploadSequenceRef.current !== sequence) return;
+                    setUploading(false);
+                    onChange(uploadedUrl);
+                  },
+                  () => {
+                    if (!mountedRef.current || uploadSequenceRef.current !== sequence) return;
+                    setUploading(false);
+                    setUploadFailed(true);
+                  },
+                );
               return false;
             }}
           >
@@ -64,6 +114,7 @@ export function AttachField(props: AttachFieldProps) {
               aria-labelledby={`${a11y.labelId} ${actionTextId}`}
               aria-describedby={a11y.ariaDescribedBy}
               size="middle"
+              loading={uploading}
               icon={isImage ? <ImageSquare weight="regular" /> : <UploadSimple weight="regular" />}
             >
               <span id={actionTextId}>
@@ -94,10 +145,21 @@ export function AttachField(props: AttachFieldProps) {
             danger
             icon={<Trash weight="regular" />}
             aria-label={formatRecordMessage(locale, 'attachClearFile')}
-            onClick={() => onChange(null)}
+            onClick={() => {
+              uploadSequenceRef.current += 1;
+              setUploading(false);
+              setUploadFailed(false);
+              onChange(null);
+            }}
           />
         ) : null}
       </div>
+
+      {uploadFailed ? (
+        <p className="rv-field-error" role="alert">
+          {formatRecordMessage(locale, 'attachUploadFailed')}
+        </p>
+      ) : null}
 
       {isImage && filePath && safeUrl ? (
         <img src={filePath} alt="" className="rv-attach-preview" />

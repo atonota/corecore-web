@@ -615,7 +615,8 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
         );
 
       case 'Attach':
-      case 'Attach Image':
+      case 'Attach Image': {
+        const uploadFile = adapter.uploadFile;
         return (
           <AttachField
             value={typeof value === 'string' ? value : null}
@@ -623,9 +624,20 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             readOnly={state.readOnly}
             locale={locale}
             a11y={a11y}
+            upload={
+              uploadFile
+                ? (file) =>
+                    uploadFile.call(adapter, {
+                      file,
+                      doctype,
+                      fieldname: field.fieldname,
+                    })
+                : undefined
+            }
             onChange={(next) => onChange(field.fieldname, next)}
           />
         );
+      }
 
       case 'Table': {
         const baseRows = indexBaseRows(baseValue);
