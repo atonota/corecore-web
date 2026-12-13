@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 
 import { scopedKey } from '@/api/request-order';
-import type { CollectionDefinition } from '@/views/collection';
+import type { CollectionDefinition, SavedView } from '@/views/collection';
 import { CollectionView } from '@/views/collection';
 
 import { isDarkColor } from '../focus-dim/isDarkColor';
@@ -44,6 +44,22 @@ export default function CollectionRoute() {
     );
     return () => ctrl.abort();
   }, [data, module, doctype, key]);
+
+  // Saved views are read after the definition. A failure leaves only the "Tümü" view (G-70).
+  const ready = loaded?.key === key && loaded.status === 'ready' ? loaded.definition : null;
+  const loadSavedViews = data?.loadSavedViews;
+  const [views, setViews] = useState<{ key: string; list: readonly SavedView[] } | null>(null);
+  useEffect(() => {
+    if (!ready || !loadSavedViews) return undefined;
+    const ctrl = new AbortController();
+    loadSavedViews(ready.doctype, ctrl.signal).then(
+      (list) => {
+        if (!ctrl.signal.aborted) setViews({ key, list });
+      },
+      () => undefined,
+    );
+    return () => ctrl.abort();
+  }, [ready, loadSavedViews, key]);
 
   if (!data) {
     return (
@@ -100,6 +116,7 @@ export default function CollectionRoute() {
           source={data.source}
           mode={isDarkColor(token.colorBgLayout) ? 'dark' : 'light'}
           recordHref={(name) => routes.record(module, doctype, name)}
+          savedViews={views?.key === key ? views.list : undefined}
           workspace={workspace}
         />
       </div>

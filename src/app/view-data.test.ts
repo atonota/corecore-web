@@ -109,6 +109,32 @@ describe('createShellViewData', () => {
   });
 });
 
+describe('kayıtlı görünüm (G-70)', () => {
+  it('kişinin görünümlerini sunucudan okur', async () => {
+    const requestDocument = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      body: {
+        message: {
+          views: [{ id: 'v1', label: 'Açıklar', query: { filter: 'status', value: 'Open' } }],
+        },
+      },
+    });
+    const data = createShellViewData({ requestDocument } as never);
+    const signal = new AbortController().signal;
+    const views = await data.collection?.loadSavedViews?.('ToDo', signal);
+    expect(requestDocument).toHaveBeenCalledWith({
+      method: 'GET',
+      path: '/api/method/platform_core.api.list_view.get_saved_views',
+      query: { doctype: 'ToDo' },
+      signal,
+    });
+    expect(views).toEqual([
+      { id: 'v1', label: 'Açıklar', query: { filter: 'status', value: 'Open' } },
+    ]);
+  });
+});
+
 describe('menü verisi (navigation)', () => {
   const sidebar = (name: string, data: Record<string, unknown>) => ({ name, data });
 

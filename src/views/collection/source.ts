@@ -5,11 +5,13 @@
  */
 export { createApiSource, toCollectionError } from './api-source';
 export { createDefinition, parsePage } from './model';
+export { loadSavedViews } from './saved-views';
 export type {
   CollectionDefinition,
   CollectionPage,
   CollectionRow,
   CollectionSource,
   ListRequest,
+  SavedView,
   ViewRoles,
 } from './types';

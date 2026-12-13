@@ -180,6 +180,11 @@ export function createShellViewData(
         // The list title is the DocType's display name. The contract has no separate display name; the name is it.
         return module.createDefinition(result.meta, { label: result.meta.schema.name });
       },
+      // Saved views come from the server per user (G-70). The parser is in the list chunk.
+      async loadSavedViews(doctype, signal) {
+        const module = await loadCollectionSource();
+        return module.loadSavedViews(api, doctype, signal);
+      },
       source,
       title: ({ doctype }) => doctypeFromSlug(doctype),
     },
