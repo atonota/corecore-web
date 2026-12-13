@@ -37,14 +37,25 @@ export interface AttachFieldProps {
   readOnly: boolean;
   locale: RecordLocale;
   a11y: FieldControlA11yProps;
+  upload?: ((file: File) => Promise<string>) | undefined;
   onChange: (nextValue: string | null) => void;
 }
 
 export function AttachField(props: AttachFieldProps) {
-  const { value, isImage, readOnly, locale, a11y, onChange } = props;
+  const { value, isImage, readOnly, locale, a11y, upload, onChange } = props;
+  const [uploading, setUploading] = useState(false);
+  const [uploadFailed, setUploadFailed] = useState(false);
+  const mountedRef = useRef(true);
   const filePath = typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
   const safeUrl = filePath ? isSafeAttachmentUrl(filePath) : false;
   const actionTextId = `${a11y.controlId}-action-text`;
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   return (
     <div className="rv-signature-pad">
@@ -53,9 +64,31 @@ export function AttachField(props: AttachFieldProps) {
           <Upload
             {...(isImage ? { accept: 'image/*' } : {})}
             showUploadList={false}
+            disabled={uploading}
             beforeUpload={(file) => {
-              const sanitizedName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-              onChange(`/files/${sanitizedName}`);
+              setUploadFailed(false);
+              if (!upload) {
+                const sanitizedName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+                onChange(`/files/${sanitizedName}`);
+                return false;
+              }
+              setUploading(true);
+              void upload(file).then(
+                (uploadedUrl) => {
+                  if (!mountedRef.current) {
+                    return;
+                  }
+                  setUploading(false);
+                  onChange(uploadedUrl);
+                },
+                () => {
+                  if (!mountedRef.current) {
+                    return;
+                  }
+                  setUploading(false);
+                  setUploadFailed(true);
+                },
+              );
               return false;
             }}
           >
@@ -64,6 +97,7 @@ export function AttachField(props: AttachFieldProps) {
               aria-labelledby={`${a11y.labelId} ${actionTextId}`}
               aria-describedby={a11y.ariaDescribedBy}
               size="middle"
+              loading={uploading}
               icon={isImage ? <ImageSquare weight="regular" /> : <UploadSimple weight="regular" />}
             >
               <span id={actionTextId}>
@@ -94,10 +128,19 @@ export function AttachField(props: AttachFieldProps) {
             danger
             icon={<Trash weight="regular" />}
             aria-label={formatRecordMessage(locale, 'attachClearFile')}
-            onClick={() => onChange(null)}
+            onClick={() => {
+              setUploadFailed(false);
+              onChange(null);
+            }}
           />
         ) : null}
       </div>
+
+      {uploadFailed ? (
+        <p className="rv-field-error" role="alert">
+          {formatRecordMessage(locale, 'attachUploadFailed')}
+        </p>
+      ) : null}
 
       {isImage && filePath && safeUrl ? (
         <img src={filePath} alt="" className="rv-attach-preview" />

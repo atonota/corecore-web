@@ -235,4 +235,6 @@ export interface RecordDataAdapter {
   saveRecord: (params: SaveRecordParams) => Promise<RecordDocument>;
   searchLink: (params: LinkSearchParams) => Promise<readonly LinkOption[]>;
   runDocAction?: ((params: RunDocActionParams) => Promise<RecordDocument | undefined>) | undefined;
+  uploadFile?:
+    ((params: { file: File; doctype: string; fieldname: string }) => Promise<string>) | undefined;
 }
