@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { localeBundle, textMatches } from '@/app/locale';
 
 import { CATALOG_VERSION, resolveCatalogEntry } from './catalogRegistry';
+import { indexBaseRows } from './childBase';
 import { evaluateFieldState, isDocumentTruthy } from './conditions';
 import { normalizeDynamicLinkTarget } from './dynamicLink';
 import { ChildTableField, TableMultiSelectField } from './fields/ChildTableField';
@@ -623,7 +624,8 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
           />
         );
 
-      case 'Table':
+      case 'Table': {
+        const baseRows = indexBaseRows(baseValue);
         return (
           <ChildTableField
             field={field}
@@ -632,26 +634,33 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             meta={meta}
             readOnly={state.readOnly}
             locale={locale}
-            renderCell={(cellParams) => (
-              <CatalogField
-                field={cellParams.field}
-                value={cellParams.value}
-                doc={cellParams.row}
-                parentDoc={doc}
-                doctype={field.options ?? doctype}
-                meta={meta}
-                adapter={adapter}
-                locale={locale}
-                formatting={formatting}
-                catalogVersion={catalogVersion}
-                parentReadOnly={cellParams.readOnly}
-                compactCell
-                onChange={(_fname, nextCellVal) => cellParams.onCellChange(nextCellVal)}
-              />
-            )}
+            renderCell={(cellParams) => {
+              const rowName = cellParams.row['name'];
+              const baseRow = typeof rowName === 'string' ? baseRows.get(rowName) : undefined;
+              return (
+                <CatalogField
+                  field={cellParams.field}
+                  value={cellParams.value}
+                  doc={cellParams.row}
+                  parentDoc={doc}
+                  doctype={field.options ?? doctype}
+                  meta={meta}
+                  adapter={adapter}
+                  locale={locale}
+                  formatting={formatting}
+                  catalogVersion={catalogVersion}
+                  isExistingRecord={isExistingRecord === true && baseRow !== undefined}
+                  baseValue={baseRow?.[cellParams.field.fieldname]}
+                  parentReadOnly={cellParams.readOnly}
+                  compactCell
+                  onChange={(_fname, nextCellVal) => cellParams.onCellChange(nextCellVal)}
+                />
+              );
+            }}
             onChange={(nextRows) => onChange(field.fieldname, nextRows)}
           />
         );
+      }
 
       case 'Table MultiSelect': {
         const child = field.options ? meta.child_tables[field.options] : undefined;
