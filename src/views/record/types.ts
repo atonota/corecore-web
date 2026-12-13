@@ -1,4 +1,4 @@
-import type { components } from '@/api/generated/hrms_tr';
+import type { components, paths } from '@/api/generated/hrms_tr';
 
 export type RecordLocale = 'tr' | 'en';
 export type NewRecordContext = components['schemas']['LeaveRequestContextResponse']['message'];
@@ -115,6 +115,25 @@ export interface RecordDocument {
   docstatus?: 0 | 1 | 2 | undefined;
   [key: string]: unknown;
 }
+
+type DecodeSpaces<S extends string> = S extends `${infer Left}%20${infer Right}`
+  ? `${Left} ${DecodeSpaces<Right>}`
+  : S;
+
+type CoreDocuments = {
+  [
+    P in keyof paths as P extends `/resource/${infer Name}/{name}` ? DecodeSpaces<Name> : never
+  ]: paths[P] extends {
+    get: { responses: { 200: { content: { 'application/json': { data: infer Data } } } } };
+  }
+    ? Data
+    : unknown;
+};
+
+/** Contract-backed records keep site-specific properties supplied by runtime metadata. */
+export type DocumentFor<D extends string> = D extends keyof CoreDocuments
+  ? RecordDocument & CoreDocuments[D]
+  : RecordDocument;
 
 export interface LinkOption {
   value: string;
