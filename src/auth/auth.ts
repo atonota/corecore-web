@@ -9,6 +9,7 @@ import type { ApiConfig } from '@/api/config';
 import type { CsrfStore } from '@/api/csrf';
 import { ApiError } from '@/api/errors';
 import { isProviderAlias } from '@/api/guards';
+import { sharedSchemaCache } from '@/api/schema-cache';
 
 /**
  * Short note on the sign-in screen.
@@ -155,8 +156,9 @@ export function createAuth({ api, config, csrf, navigate, currentPath }: AuthDep
       } catch (error) {
         throw asApiError(error);
       }
-      // The Frappe session is closed. The CSRF token in memory is cleared too.
+      // The Frappe session is closed. The CSRF token and the schema cache in memory are cleared too (G-63).
       csrf.clear();
+      sharedSchemaCache.clear();
       if (!isSafeLogoutUrl(target.logout_url, config.idpUrl)) {
         setState({ status: 'signed_out', notice: 'idp_session_may_remain' });
         return;
@@ -172,6 +174,7 @@ export function createAuth({ api, config, csrf, navigate, currentPath }: AuthDep
      */
     handleSessionExpired(): void {
       csrf.clear();
+      sharedSchemaCache.clear();
       if (state.status === 'signed_in') signIn();
       else if (state.status !== 'redirecting') setState({ status: 'signed_out' });
     },
