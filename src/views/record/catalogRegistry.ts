@@ -97,7 +97,7 @@ const CATALOG_DEFINITIONS: Readonly<Record<string, Omit<CatalogEntry, 'supported
     kind: 'field',
     canonicalType: 'Datetime',
     minCatalogVersion: 1,
-    allowedComponents: ['datetime', 'datetime-picker', 'input'],
+    allowedComponents: ['datetime', 'datetime-picker', 'input', 'date-time-picker'],
   },
   Time: {
     kind: 'field',
@@ -153,13 +153,13 @@ const CATALOG_DEFINITIONS: Readonly<Record<string, Omit<CatalogEntry, 'supported
     kind: 'field',
     canonicalType: 'Code',
     minCatalogVersion: 1,
-    allowedComponents: ['code', 'textarea'],
+    allowedComponents: ['code', 'textarea', 'code-editor'],
   },
   JSON: {
     kind: 'field',
     canonicalType: 'JSON',
     minCatalogVersion: 1,
-    allowedComponents: ['json', 'code', 'textarea'],
+    allowedComponents: ['json', 'code', 'textarea', 'code-editor'],
   },
   Attach: {
     kind: 'field',
@@ -183,7 +183,7 @@ const CATALOG_DEFINITIONS: Readonly<Record<string, Omit<CatalogEntry, 'supported
     kind: 'field',
     canonicalType: 'Table MultiSelect',
     minCatalogVersion: 2,
-    allowedComponents: ['table-multiselect', 'multiselect', 'select'],
+    allowedComponents: ['table-multiselect', 'multiselect', 'select', 'multi-select'],
   },
   Rating: {
     kind: 'field',
@@ -225,7 +225,7 @@ const CATALOG_DEFINITIONS: Readonly<Record<string, Omit<CatalogEntry, 'supported
     kind: 'field',
     canonicalType: 'Read Only',
     minCatalogVersion: 1,
-    allowedComponents: ['read-only', 'readonly', 'display', 'input'],
+    allowedComponents: ['read-only', 'readonly', 'display', 'input', 'text'],
   },
   Heading: {
     kind: 'standalone',
