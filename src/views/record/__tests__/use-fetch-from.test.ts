@@ -1,9 +1,10 @@
-import { act, renderHook } from '@testing-library/react';
+import { act, render, renderHook } from '@testing-library/react';
+import { createElement, useLayoutEffect } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { RecordApiError } from '../adapter';
 import type { DocField, RecordDataAdapter, RecordDocument } from '../types';
-import { useFetchFrom } from '../useFetchFrom';
+import { useFetchFrom, type FetchFromControls } from '../useFetchFrom';
 
 function docField(fieldname: string, fieldtype: string, extra: Partial<DocField> = {}): DocField {
   return {
@@ -288,5 +289,43 @@ describe('useFetchFrom', () => {
     readAt(reads, 0).resolve({ name: 'EMP-1', grade: 'A' });
     await settle();
     expect(onFetched.mock.calls).toEqual([['employee', { grade: 'A' }]]);
+  });
+
+  it('drops a read that started before the fields changed', async () => {
+    const { reads, onFetched, result, rerender } = mountHook();
+    const laterFields = [docField('employee', 'Link', { options: 'Employee' })];
+
+    act(() => result.current.requestFetch('employee', { employee: 'EMP-1' }));
+    rerender({ fields: laterFields, onFetched });
+    expect(readAt(reads, 0).signal?.aborted).toBe(true);
+
+    readAt(reads, 0).resolve({ name: 'EMP-1', full_name: 'Ada', department: 'Sales' });
+    await settle();
+    expect(onFetched).not.toHaveBeenCalled();
+  });
+
+  it('stops the running reads inside the commit that removes the form', () => {
+    const { reads, adapter } = pendingAdapter();
+    const stoppedInCommit: (boolean | undefined)[] = [];
+    const probe: { requestFetch?: FetchFromControls['requestFetch'] } = {};
+
+    function Probe() {
+      const controls = useFetchFrom({ adapter, fields: FIELDS, onFetched: vi.fn() });
+      probe.requestFetch = controls.requestFetch;
+      // The cleanup of this effect runs in the same commit, after the cleanup of the hook.
+      useLayoutEffect(
+        () => () => {
+          stoppedInCommit.push(readAt(reads, 0).signal?.aborted);
+        },
+        [],
+      );
+      return null;
+    }
+
+    const { unmount } = render(createElement(Probe));
+    act(() => probe.requestFetch?.('employee', { employee: 'EMP-1' }));
+    unmount();
+
+    expect(stoppedInCommit).toEqual([true]);
   });
 });

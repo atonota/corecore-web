@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 
 import { normalizeDynamicLinkTarget } from './dynamicLink';
 import { buildFetchPlan, loadFetchedValues } from './fetchFrom';
@@ -38,6 +38,9 @@ function linkedDoctype(field: DocField, doc: Readonly<Record<string, unknown>>):
  * Each link field has at most one running read. A new read of the same link field stops the
  * older one, so a late answer cannot overwrite the newer values. When a read fails, the form
  * keeps the values it has. The server copies the values again when the record is saved.
+ *
+ * The listener and the stopping of reads change inside the commit (layout effects). An answer
+ * that arrives right after a commit meets the new listener, and a stopped read stays silent.
  */
 export function useFetchFrom({
   adapter,
@@ -48,7 +51,7 @@ export function useFetchFrom({
   const runningReads = useRef(new Map<string, AbortController>());
   const listener = useRef(onFetched);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     listener.current = onFetched;
   }, [onFetched]);
 
@@ -59,7 +62,9 @@ export function useFetchFrom({
     runningReads.current.clear();
   }, []);
 
-  useEffect(() => cancelFetches, [cancelFetches]);
+  // A read that started under older fields must not supply values. The same cleanup stops
+  // the reads when the form goes away.
+  useLayoutEffect(() => cancelFetches, [cancelFetches, fields]);
 
   const requestFetch = useCallback(
     (linkFieldName: string, doc: Readonly<Record<string, unknown>>) => {
