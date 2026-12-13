@@ -262,6 +262,31 @@ describe('record form copies values from a linked record (G-69)', () => {
     expect(screen.getByLabelText('Müşteri adı')).toHaveValue('');
   });
 
+  it('applies the answer of a read that was running when the save failed', async () => {
+    const user = userEvent.setup();
+    const slowRead = pendingRead();
+    const adapter = createAdapter((params) =>
+      params.name === 'CUST-2' ? slowRead.promise : readCustomer(params),
+    );
+    vi.mocked(adapter.saveRecord).mockRejectedValue(new Error('the network is down'));
+    await renderForm(adapter);
+
+    await chooseCustomer(user, 'Birinci müşteri');
+    await waitFor(() => expect(screen.getByLabelText('Müşteri adı')).toHaveValue('Birinci Ltd'));
+    await chooseCustomer(user, 'İkinci müşteri');
+    await user.click(screen.getByRole('button', { name: 'Kaydet' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Kaydet' })).toBeEnabled());
+    expect(adapter.saveRecord).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText('Müşteri adı')).toHaveValue('Birinci Ltd');
+    await act(async () => {
+      slowRead.answer(CUSTOMERS['CUST-2'] as RecordDocument);
+      await slowRead.promise;
+    });
+
+    await waitFor(() => expect(screen.getByLabelText('Müşteri adı')).toHaveValue('İkinci AŞ'));
+    expect(screen.getByLabelText('Müşteri grubu')).toHaveValue('Perakende');
+  });
+
   it('ignores the answer of a read that was running when the user loaded the server version', async () => {
     const user = userEvent.setup();
     const slowRead = pendingRead();
@@ -328,14 +353,19 @@ describe('record form copies values from a linked record (G-69)', () => {
 
   it('empties the targets when the user may not read the linked record', async () => {
     const user = userEvent.setup();
-    const adapter = createAdapter(async () => {
-      throw new RecordApiError({ code: 'unauthorized', message: 'no permission' });
+    const adapter = createAdapter(async (params) => {
+      if (params.name === 'CUST-2') {
+        throw new RecordApiError({ code: 'unauthorized', message: 'no permission' });
+      }
+      return readCustomer(params);
     });
     await renderForm(adapter);
 
-    await user.type(screen.getByLabelText('Müşteri adı'), 'Elle yazılan ad');
     await chooseCustomer(user, 'Birinci müşteri');
+    await waitFor(() => expect(screen.getByLabelText('Müşteri grubu')).toHaveValue('Toptan'));
+    await chooseCustomer(user, 'İkinci müşteri');
 
     await waitFor(() => expect(screen.getByLabelText('Müşteri adı')).toHaveValue(''));
+    expect(screen.getByLabelText('Müşteri grubu')).toHaveValue('');
   });
 });

@@ -713,9 +713,6 @@ function RecordViewBody(props: RecordViewBodyProps) {
       return;
     }
 
-    // A late answer must not change the draft after the save. The server copies the values
-    // again when it saves the record.
-    cancelFetches();
     savingLockRef.current = true;
     setIsSaving(true);
     setActionError(null);
@@ -759,6 +756,9 @@ function RecordViewBody(props: RecordViewBodyProps) {
         throw validationErr;
       }
 
+      // A late answer must not change the saved record: the server copied the values again
+      // when it saved. A failed save keeps the draft, so its running read stays alive.
+      cancelFetches();
       setScreenState({
         status: 'ready',
         meta,
