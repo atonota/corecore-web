@@ -1,3 +1,4 @@
+import { indexBaseRows } from './childBase';
 import { evaluateFieldState, isDocumentTruthy } from './conditions';
 import { isLayoutBreakFieldType } from './layout';
 import { formatRecordMessage } from './messages';
@@ -216,12 +217,16 @@ export function validateRecordDraft(
     if (field.fieldtype === 'Table' && field.options && Array.isArray(rawValue)) {
       const childSchema = meta.child_tables[field.options];
       if (childSchema) {
+        // The form finds the saved row by its name. A row without a saved row is a new row.
+        const baseRows = indexBaseRows(options?.baseRecord?.[field.fieldname]);
         for (let rowIndex = 0; rowIndex < rawValue.length; rowIndex += 1) {
           const rowItem: unknown = rawValue[rowIndex];
           const rowRecord =
             typeof rowItem === 'object' && rowItem !== null
               ? (rowItem as Record<string, unknown>)
               : {};
+          const rowName = rowRecord['name'];
+          const baseRow = typeof rowName === 'string' ? baseRows.get(rowName) : undefined;
           for (const childField of childSchema.fields) {
             if (
               isLayoutBreakFieldType(childField.fieldtype) ||
@@ -232,6 +237,8 @@ export function validateRecordDraft(
             const childState = evaluateFieldState(childField, {
               doc: rowRecord,
               parent: draftValues,
+              isExistingRecord: options?.isExistingRecord === true && baseRow !== undefined,
+              baseValue: baseRow?.[childField.fieldname],
             });
             if (childState.visible && !childState.readOnly && childState.required) {
               if (!isDocumentTruthy(rowRecord[childField.fieldname])) {
@@ -245,6 +252,22 @@ export function validateRecordDraft(
                 );
                 break;
               }
+            }
+            // The server checks the select fields of every row with the same rule.
+            if (
+              childState.visible &&
+              !childState.readOnly &&
+              isUnknownSelectValue(childField, rowRecord[childField.fieldname])
+            ) {
+              errors[field.fieldname] = formatRecordMessage(
+                locale,
+                'validationChildRowSelectOption',
+                {
+                  row: rowIndex + 1,
+                  label: childField.label ?? childField.fieldname,
+                },
+              );
+              break;
             }
           }
           if (errors[field.fieldname]) {
