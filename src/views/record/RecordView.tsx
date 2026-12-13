@@ -24,6 +24,7 @@ import { HelpDoctype, HelpMarker } from '@/shell/help';
 import { RecordApiError } from './adapter';
 import { CatalogField } from './catalog';
 import { CATALOG_VERSION } from './catalogRegistry';
+import { dynamicLinkDependents } from './dynamicLink';
 import { buildFormLayout, isLayoutBreakFieldType, type LayoutSection } from './layout';
 import { formatRecordMessage } from './messages';
 import { applyNewRecordContext, formatLeaveBalance, prefillSourceNote } from './prefill';
@@ -556,19 +557,28 @@ function RecordViewBody(props: RecordViewBodyProps) {
     setReloadNonce((n) => n + 1);
   }, [createMode, name]);
 
-  const handleFieldChange = useCallback((fieldname: string, nextValue: unknown) => {
-    setDraftEdits((prev) => ({
-      ...prev,
-      [fieldname]: nextValue,
-    }));
-    setFieldErrors((prev) => {
-      if (!(fieldname in prev)) {
-        return prev;
-      }
-      const { [fieldname]: _removed, ...rest } = prev;
-      return rest;
-    });
-  }, []);
+  const handleFieldChange = useCallback(
+    (fieldname: string, nextValue: unknown) => {
+      const baseVal = screenState.status === 'ready' ? screenState.record[fieldname] : undefined;
+      const prevVal = Object.hasOwn(draftEdits, fieldname) ? draftEdits[fieldname] : baseVal;
+      const reset =
+        screenState.status === 'ready' && !Object.is(prevVal, nextValue)
+          ? dynamicLinkDependents(screenState.meta.schema.fields, fieldname)
+          : [];
+      const cleared = [fieldname, ...reset];
+      setDraftEdits((prev) => ({
+        ...prev,
+        [fieldname]: nextValue,
+        ...Object.fromEntries(reset.map((dep) => [dep, null])),
+      }));
+      setFieldErrors((prev) =>
+        cleared.some((key) => Object.hasOwn(prev, key))
+          ? Object.fromEntries(Object.entries(prev).filter(([key]) => !cleared.includes(key)))
+          : prev,
+      );
+    },
+    [draftEdits, screenState],
+  );
 
   const handleDiscard = useCallback(() => {
     setDraftEdits({});
