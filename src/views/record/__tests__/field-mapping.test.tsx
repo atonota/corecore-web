@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 
 import { CatalogField } from '../catalog';
+import type { DocumentFor } from '../index';
 import type { DocField, DocTypeMeta, RecordDataAdapter } from '../types';
 
 /**
@@ -134,6 +135,13 @@ describe('G-69 alan tipi → AntD bileşeni eşlemesi', () => {
       `${row.fieldtype} → ${row.selector}`,
     ).not.toBeNull();
   });
+});
+
+it('keeps generated core types and runtime custom properties', () => {
+  type Core = DocumentFor<'Leave Application'>;
+  expectTypeOf<Core['employee']>().toEqualTypeOf<string | null | undefined>();
+  expectTypeOf<Core['custom_note']>().toBeUnknown();
+  expectTypeOf<DocumentFor<'Custom Doc'>['custom_note']>().toBeUnknown();
 });
 
 it('passes the resolved doc.<field> value in Link search filters', async () => {
