@@ -1,0 +1,292 @@
+import { act, renderHook } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+
+import { RecordApiError } from '../adapter';
+import type { DocField, RecordDataAdapter, RecordDocument } from '../types';
+import { useFetchFrom } from '../useFetchFrom';
+
+function docField(fieldname: string, fieldtype: string, extra: Partial<DocField> = {}): DocField {
+  return {
+    fieldname,
+    fieldtype,
+    read_only: false,
+    component: null,
+    sensitivity: 'standard',
+    ...extra,
+  };
+}
+
+const FIELDS: DocField[] = [
+  docField('employee', 'Link', { options: 'Employee' }),
+  docField('employee_name', 'Data', { fetch_from: 'employee.full_name' }),
+  docField('department', 'Data', { fetch_from: 'employee.department' }),
+  docField('company', 'Link', { options: 'Company' }),
+  docField('company_city', 'Data', { fetch_from: 'company.city' }),
+  docField('party_type', 'Link', { options: 'DocType' }),
+  docField('party', 'Dynamic Link', { options: 'party_type' }),
+  docField('party_name', 'Data', { fetch_from: 'party.title' }),
+  docField('project', 'Link', { options: 'Project' }),
+];
+
+interface PendingRead {
+  doctype: string;
+  name: string;
+  signal: AbortSignal | undefined;
+  resolve: (linked: RecordDocument) => void;
+  reject: (reason: unknown) => void;
+}
+
+/** A stand-in adapter. Each read waits until the test answers it. */
+function pendingAdapter() {
+  const reads: PendingRead[] = [];
+  const getRecord: RecordDataAdapter['getRecord'] = (params) =>
+    new Promise<RecordDocument>((resolve, reject) => {
+      reads.push({
+        doctype: params.doctype,
+        name: params.name,
+        signal: params.signal,
+        resolve,
+        reject,
+      });
+    });
+  return { reads, adapter: { getRecord: vi.fn(getRecord) } };
+}
+
+function mountHook(fields: DocField[] = FIELDS) {
+  const { reads, adapter } = pendingAdapter();
+  const onFetched = vi.fn();
+  const mounted = renderHook(
+    (props: { fields: DocField[]; onFetched: typeof onFetched }) =>
+      useFetchFrom({ adapter, fields: props.fields, onFetched: props.onFetched }),
+    { initialProps: { fields, onFetched } },
+  );
+  return { reads, adapter, onFetched, ...mounted };
+}
+
+/** Lets the answered reads reach the hook. */
+async function settle() {
+  await act(async () => {
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+}
+
+function readAt(reads: PendingRead[], index: number): PendingRead {
+  const read = reads[index];
+  if (!read) {
+    throw new Error(`read ${index} was not started`);
+  }
+  return read;
+}
+
+describe('useFetchFrom', () => {
+  it('reads the linked record and reports the value of every copy target', async () => {
+    const { reads, onFetched, result } = mountHook();
+
+    act(() => result.current.requestFetch('employee', { employee: 'EMP-1' }));
+    expect(reads.map((read) => [read.doctype, read.name])).toEqual([['Employee', 'EMP-1']]);
+    expect(onFetched).not.toHaveBeenCalled();
+
+    readAt(reads, 0).resolve({ name: 'EMP-1', full_name: 'Ada', department: 'Sales' });
+    await settle();
+    expect(onFetched.mock.calls).toEqual([
+      ['employee', { employee_name: 'Ada', department: 'Sales' }],
+    ]);
+  });
+
+  it('starts no read for a link field without a copy rule', async () => {
+    const { adapter, onFetched, result } = mountHook();
+
+    act(() => result.current.requestFetch('project', { project: 'PRJ-1' }));
+    act(() => result.current.requestFetch('employee_name', { employee_name: 'Ada' }));
+    act(() => result.current.requestFetch('missing', { missing: 'X' }));
+    await settle();
+    expect(adapter.getRecord).not.toHaveBeenCalled();
+    expect(onFetched).not.toHaveBeenCalled();
+  });
+
+  it('empties the copy targets without a read when the link field is empty', async () => {
+    const { adapter, onFetched, result } = mountHook();
+
+    for (const emptyLink of ['', '   ', null, undefined]) {
+      act(() => result.current.requestFetch('employee', { employee: emptyLink }));
+      await settle();
+    }
+    expect(adapter.getRecord).not.toHaveBeenCalled();
+    expect(onFetched.mock.calls).toEqual(
+      Array.from({ length: 4 }, () => ['employee', { employee_name: '', department: '' }]),
+    );
+  });
+
+  it('reads the document type of a dynamic link from the field it points to', async () => {
+    const { reads, adapter, onFetched, result } = mountHook();
+
+    act(() => result.current.requestFetch('party', { party_type: 'Customer', party: 'CUST-1' }));
+    expect(reads.map((read) => [read.doctype, read.name])).toEqual([['Customer', 'CUST-1']]);
+    readAt(reads, 0).resolve({ name: 'CUST-1', title: 'Acme' });
+    await settle();
+    expect(onFetched.mock.calls).toEqual([['party', { party_name: 'Acme' }]]);
+
+    act(() => result.current.requestFetch('party', { party_type: '', party: 'CUST-1' }));
+    await settle();
+    expect(adapter.getRecord).toHaveBeenCalledTimes(1);
+    expect(onFetched.mock.calls[1]).toEqual(['party', { party_name: '' }]);
+  });
+
+  it('stops the older read of the same link field and reports only the newer one', async () => {
+    const { reads, onFetched, result } = mountHook();
+
+    act(() => result.current.requestFetch('employee', { employee: 'EMP-1' }));
+    act(() => result.current.requestFetch('employee', { employee: 'EMP-2' }));
+    expect(readAt(reads, 0).signal?.aborted).toBe(true);
+    expect(readAt(reads, 1).signal?.aborted).toBe(false);
+
+    readAt(reads, 1).resolve({ name: 'EMP-2', full_name: 'Bea', department: 'Ops' });
+    await settle();
+    readAt(reads, 0).resolve({ name: 'EMP-1', full_name: 'Ada', department: 'Sales' });
+    await settle();
+    expect(onFetched.mock.calls).toEqual([
+      ['employee', { employee_name: 'Bea', department: 'Ops' }],
+    ]);
+  });
+
+  it('ignores the older read when its answer comes first', async () => {
+    const { reads, onFetched, result } = mountHook();
+
+    act(() => result.current.requestFetch('employee', { employee: 'EMP-1' }));
+    act(() => result.current.requestFetch('employee', { employee: 'EMP-2' }));
+    readAt(reads, 0).resolve({ name: 'EMP-1', full_name: 'Ada', department: 'Sales' });
+    await settle();
+    expect(onFetched).not.toHaveBeenCalled();
+
+    readAt(reads, 1).resolve({ name: 'EMP-2', full_name: 'Bea', department: 'Ops' });
+    await settle();
+    expect(onFetched.mock.calls).toEqual([
+      ['employee', { employee_name: 'Bea', department: 'Ops' }],
+    ]);
+  });
+
+  it('keeps the reads of different link fields apart', async () => {
+    const { reads, onFetched, result } = mountHook();
+
+    act(() => result.current.requestFetch('employee', { employee: 'EMP-1' }));
+    act(() => result.current.requestFetch('company', { company: 'COMP-1' }));
+    expect(reads.map((read) => read.signal?.aborted)).toEqual([false, false]);
+
+    readAt(reads, 1).resolve({ name: 'COMP-1', city: 'Izmir' });
+    readAt(reads, 0).resolve({ name: 'EMP-1', full_name: 'Ada', department: 'Sales' });
+    await settle();
+    expect(onFetched.mock.calls).toEqual([
+      ['company', { company_city: 'Izmir' }],
+      ['employee', { employee_name: 'Ada', department: 'Sales' }],
+    ]);
+  });
+
+  it('reports nothing after the reads are cancelled', async () => {
+    const { reads, onFetched, result } = mountHook();
+
+    act(() => result.current.requestFetch('employee', { employee: 'EMP-1' }));
+    act(() => result.current.requestFetch('company', { company: 'COMP-1' }));
+    act(() => result.current.cancelFetches());
+    expect(reads.map((read) => read.signal?.aborted)).toEqual([true, true]);
+
+    readAt(reads, 0).resolve({ name: 'EMP-1', full_name: 'Ada', department: 'Sales' });
+    readAt(reads, 1).resolve({ name: 'COMP-1', city: 'Izmir' });
+    await settle();
+    expect(onFetched).not.toHaveBeenCalled();
+  });
+
+  it('reads again after a cancel', async () => {
+    const { reads, onFetched, result } = mountHook();
+
+    act(() => result.current.requestFetch('employee', { employee: 'EMP-1' }));
+    act(() => result.current.cancelFetches());
+    act(() => result.current.requestFetch('employee', { employee: 'EMP-2' }));
+    readAt(reads, 1).resolve({ name: 'EMP-2', full_name: 'Bea', department: 'Ops' });
+    await settle();
+    expect(onFetched.mock.calls).toEqual([
+      ['employee', { employee_name: 'Bea', department: 'Ops' }],
+    ]);
+  });
+
+  it('stops the running reads when the form goes away', async () => {
+    const { reads, onFetched, result, unmount } = mountHook();
+
+    act(() => result.current.requestFetch('employee', { employee: 'EMP-1' }));
+    unmount();
+    expect(readAt(reads, 0).signal?.aborted).toBe(true);
+
+    readAt(reads, 0).resolve({ name: 'EMP-1', full_name: 'Ada', department: 'Sales' });
+    await settle();
+    expect(onFetched).not.toHaveBeenCalled();
+  });
+
+  it('keeps the values of the form when a read fails, and reads again later', async () => {
+    const { reads, onFetched, result } = mountHook();
+
+    act(() => result.current.requestFetch('employee', { employee: 'EMP-1' }));
+    readAt(reads, 0).reject(new RecordApiError({ code: 'network', status: 0, message: 'offline' }));
+    await settle();
+    expect(onFetched).not.toHaveBeenCalled();
+
+    act(() => result.current.requestFetch('employee', { employee: 'EMP-1' }));
+    readAt(reads, 1).resolve({ name: 'EMP-1', full_name: 'Ada', department: 'Sales' });
+    await settle();
+    expect(onFetched.mock.calls).toEqual([
+      ['employee', { employee_name: 'Ada', department: 'Sales' }],
+    ]);
+  });
+
+  it('does not let a failed older read end the newer read', async () => {
+    const { reads, onFetched, result } = mountHook();
+
+    act(() => result.current.requestFetch('employee', { employee: 'EMP-1' }));
+    act(() => result.current.requestFetch('employee', { employee: 'EMP-2' }));
+    readAt(reads, 0).reject(new DOMException('stopped', 'AbortError'));
+    await settle();
+    act(() => result.current.cancelFetches());
+    expect(readAt(reads, 1).signal?.aborted).toBe(true);
+    expect(onFetched).not.toHaveBeenCalled();
+  });
+
+  it('empties the copy targets when the user may not read the linked record', async () => {
+    const { reads, onFetched, result } = mountHook();
+
+    act(() => result.current.requestFetch('employee', { employee: 'EMP-9' }));
+    readAt(reads, 0).reject(
+      new RecordApiError({ code: 'unauthorized', status: 403, message: 'denied' }),
+    );
+    await settle();
+    expect(onFetched.mock.calls).toEqual([['employee', { employee_name: '', department: '' }]]);
+  });
+
+  it('calls the listener of the latest render', async () => {
+    const { reads, onFetched, result, rerender } = mountHook();
+    const laterListener = vi.fn();
+
+    act(() => result.current.requestFetch('employee', { employee: 'EMP-1' }));
+    rerender({ fields: FIELDS, onFetched: laterListener });
+    readAt(reads, 0).resolve({ name: 'EMP-1', full_name: 'Ada', department: 'Sales' });
+    await settle();
+    expect(onFetched).not.toHaveBeenCalled();
+    expect(laterListener.mock.calls).toEqual([
+      ['employee', { employee_name: 'Ada', department: 'Sales' }],
+    ]);
+  });
+
+  it('follows the copy rules of the latest fields', async () => {
+    const { reads, onFetched, result, rerender } = mountHook();
+    const laterFields = [
+      docField('employee', 'Link', { options: 'Employee' }),
+      docField('grade', 'Data', { fetch_from: 'employee.grade' }),
+    ];
+
+    rerender({ fields: laterFields, onFetched });
+    act(() => result.current.requestFetch('company', { company: 'COMP-1' }));
+    act(() => result.current.requestFetch('employee', { employee: 'EMP-1' }));
+    expect(reads.map((read) => read.doctype)).toEqual(['Employee']);
+    readAt(reads, 0).resolve({ name: 'EMP-1', grade: 'A' });
+    await settle();
+    expect(onFetched.mock.calls).toEqual([['employee', { grade: 'A' }]]);
+  });
+});
