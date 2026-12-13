@@ -14,6 +14,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -551,11 +552,18 @@ function RecordViewBody(props: RecordViewBodyProps) {
     };
   }, [adapter, createMode, doctype, locale, name, reloadNonce]);
 
-  // G-69: The values that a link field copies from its linked record go into the draft.
+  // G-69: The record with the draft, as the latest commit or the latest copy left it. Two
+  // answers can arrive before the next render. The second one must see what the first wrote.
+  const currentDoc = useRef<Readonly<Record<string, unknown>>>({});
+  const readCurrentDoc = useCallback(() => currentDoc.current, []);
+
+  // G-69: The values that a link field copies from its linked record go into the draft. So do
+  // the fields that these values empty, for example a dynamic link whose document type changed.
   const applyFetchedValues = useCallback(
-    (_linkFieldName: string, fetched: Readonly<Record<string, unknown>>) => {
-      const targets = Object.keys(fetched);
-      setDraftEdits((prev) => ({ ...prev, ...fetched }));
+    (_linkFieldName: string, changes: Readonly<Record<string, unknown>>) => {
+      const targets = Object.keys(changes);
+      currentDoc.current = { ...currentDoc.current, ...changes };
+      setDraftEdits((prev) => ({ ...prev, ...changes }));
       setFieldErrors((prev) =>
         targets.some((key) => Object.hasOwn(prev, key))
           ? Object.fromEntries(Object.entries(prev).filter(([key]) => !targets.includes(key)))
@@ -567,6 +575,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
   const { requestFetch, cancelFetches } = useFetchFrom({
     adapter,
     fields: screenState.status === 'ready' ? screenState.meta.schema.fields : NO_FIELDS,
+    readDoc: readCurrentDoc,
     onFetched: applyFetchedValues,
   });
 
@@ -639,6 +648,9 @@ function RecordViewBody(props: RecordViewBodyProps) {
       ...draftEdits,
     };
   }, [baseRecord, draftEdits]);
+  useLayoutEffect(() => {
+    currentDoc.current = effectiveDoc;
+  }, [effectiveDoc]);
 
   const dirtyFields = useMemo(() => {
     if (!readyMeta || !baseRecord) {

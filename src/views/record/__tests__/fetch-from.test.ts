@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { RecordApiError } from '../adapter';
-import { buildFetchPlan, fetchedValues, loadFetchedValues } from '../fetchFrom';
+import { buildFetchPlan, copiedChanges, fetchedValues, loadFetchedValues } from '../fetchFrom';
 import type { DocField, RecordDocument, RecordErrorCode } from '../types';
 
 function docField(fieldname: string, fieldtype: string, extra: Partial<DocField> = {}): DocField {
@@ -111,6 +111,92 @@ describe('fetchedValues', () => {
     expect(Object.entries(fetchedValues(internalRules, { name: 'A', title: 'Acme' }))).toEqual([
       ['__proto__', 'Acme'],
     ]);
+  });
+});
+
+describe('copiedChanges', () => {
+  const fields = [
+    docField('order', 'Link', { options: 'Order' }),
+    docField('customer', 'Link', { options: 'Customer', fetch_from: 'order.customer' }),
+    docField('customer_name', 'Data', { fetch_from: 'customer.customer_name' }),
+    docField('party_type', 'Data', { fetch_from: 'customer.party_type' }),
+    docField('party', 'Dynamic Link', { options: 'party_type', fetch_from: 'customer.party' }),
+    docField('party_name', 'Data', { fetch_from: 'party.title' }),
+    docField('note_type', 'Data', { fetch_from: 'party.note_type' }),
+    docField('note', 'Dynamic Link', { options: 'note_type' }),
+    docField('remark', 'Dynamic Link', { options: 'party_type' }),
+  ];
+  const plan = buildFetchPlan(fields);
+  const formDoc = {
+    order: 'SO-1',
+    customer: 'CUST-A',
+    customer_name: 'Ada',
+    party_type: 'Project',
+    party: 'PRJ-1',
+    party_name: 'Old title',
+    note_type: 'Task',
+    note: 'TASK-1',
+    remark: 'PRJ-9',
+  };
+
+  function changesOf(fetched: Record<string, unknown>) {
+    const { values, staleLinks } = copiedChanges(fields, plan, formDoc, fetched);
+    return { values: { ...values }, staleLinks };
+  }
+
+  it('returns only the copied values when they change no link and no document type', () => {
+    expect(changesOf({ customer_name: 'Grace' })).toEqual({
+      values: { customer_name: 'Grace' },
+      staleLinks: [],
+    });
+  });
+
+  it('names a link field that a copied value changed, and keeps the values of that link', () => {
+    expect(changesOf({ customer: 'CUST-B' })).toEqual({
+      values: { customer: 'CUST-B' },
+      staleLinks: ['customer'],
+    });
+  });
+
+  it('does not name a link field whose copied value is the same link', () => {
+    expect(changesOf({ customer: ' CUST-A ' })).toEqual({
+      values: { customer: ' CUST-A ' },
+      staleLinks: [],
+    });
+  });
+
+  it('empties each dynamic link of a changed document type, and what the link copied', () => {
+    expect(changesOf({ party_type: 'Supplier' })).toEqual({
+      values: {
+        party_type: 'Supplier',
+        party: null,
+        party_name: '',
+        note_type: '',
+        note: null,
+        remark: null,
+      },
+      staleLinks: ['party'],
+    });
+  });
+
+  it('keeps the dynamic link when the copied document type is the one it has', () => {
+    expect(changesOf({ party_type: 'Project', customer_name: 'Grace' })).toEqual({
+      values: { party_type: 'Project', customer_name: 'Grace' },
+      staleLinks: [],
+    });
+  });
+
+  it('lets a copied value win over the emptying of the same field', () => {
+    expect(changesOf({ party_type: 'Supplier', party: 'SUP-1' })).toEqual({
+      values: { party_type: 'Supplier', party: 'SUP-1', remark: null },
+      staleLinks: ['party'],
+    });
+  });
+
+  it('returns an own entry for a field that has the name of an object internal', () => {
+    const { values } = copiedChanges(fields, plan, formDoc, { ['__proto__']: 'x' });
+    expect(Object.hasOwn(values, '__proto__')).toBe(true);
+    expect(Object.getPrototypeOf(values)).toBeNull();
   });
 });
 

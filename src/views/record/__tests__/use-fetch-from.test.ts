@@ -53,12 +53,16 @@ function pendingAdapter() {
   return { reads, adapter: { getRecord: vi.fn(getRecord) } };
 }
 
-function mountHook(fields: DocField[] = FIELDS) {
+const readEmptyDoc = () => ({});
+
+/** `doc` is the record that the hook sees when an answer arrives. */
+function mountHook(fields: DocField[] = FIELDS, doc: Readonly<Record<string, unknown>> = {}) {
   const { reads, adapter } = pendingAdapter();
   const onFetched = vi.fn();
+  const readDoc = () => doc;
   const mounted = renderHook(
     (props: { fields: DocField[]; onFetched: typeof onFetched }) =>
-      useFetchFrom({ adapter, fields: props.fields, onFetched: props.onFetched }),
+      useFetchFrom({ adapter, fields: props.fields, readDoc, onFetched: props.onFetched }),
     { initialProps: { fields, onFetched } },
   );
   return { reads, adapter, onFetched, ...mounted };
@@ -310,7 +314,7 @@ describe('useFetchFrom', () => {
     const onFetched = vi.fn();
     const { result, rerender } = renderHook(
       (props: { adapter: typeof earlier.adapter }) =>
-        useFetchFrom({ adapter: props.adapter, fields: FIELDS, onFetched }),
+        useFetchFrom({ adapter: props.adapter, fields: FIELDS, readDoc: readEmptyDoc, onFetched }),
       { initialProps: { adapter: earlier.adapter } },
     );
 
@@ -331,13 +335,80 @@ describe('useFetchFrom', () => {
     expect(earlier.adapter.getRecord).toHaveBeenCalledTimes(1);
   });
 
+  const ORDER_FIELDS: DocField[] = [
+    docField('order', 'Link', { options: 'Order' }),
+    docField('customer', 'Link', { options: 'Customer', fetch_from: 'order.customer' }),
+    docField('customer_name', 'Data', { fetch_from: 'customer.customer_name' }),
+  ];
+
+  it('stops the running read of a link field that a copied value changed', async () => {
+    const formDoc = { order: 'SO-1', customer: 'CUST-A' };
+    const { reads, adapter, onFetched, result } = mountHook(ORDER_FIELDS, formDoc);
+
+    act(() => result.current.requestFetch('customer', formDoc));
+    act(() => result.current.requestFetch('order', formDoc));
+    readAt(reads, 1).resolve({ name: 'SO-1', customer: 'CUST-B' });
+    await settle();
+    expect(readAt(reads, 0).signal?.aborted).toBe(true);
+
+    readAt(reads, 0).resolve({ name: 'CUST-A', customer_name: 'Ada' });
+    await settle();
+    expect(onFetched.mock.calls).toEqual([['order', { customer: 'CUST-B' }]]);
+    // The copied link starts no read of its own.
+    expect(adapter.getRecord).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the running read of a link field that a copied value left as it was', async () => {
+    const formDoc = { order: 'SO-1', customer: 'CUST-A' };
+    const { reads, onFetched, result } = mountHook(ORDER_FIELDS, formDoc);
+
+    act(() => result.current.requestFetch('customer', formDoc));
+    act(() => result.current.requestFetch('order', formDoc));
+    readAt(reads, 1).resolve({ name: 'SO-1', customer: 'CUST-A' });
+    await settle();
+    expect(readAt(reads, 0).signal?.aborted).toBe(false);
+
+    readAt(reads, 0).resolve({ name: 'CUST-A', customer_name: 'Ada' });
+    await settle();
+    expect(onFetched.mock.calls).toEqual([
+      ['order', { customer: 'CUST-A' }],
+      ['customer', { customer_name: 'Ada' }],
+    ]);
+  });
+
+  it('reports a dynamic link as emptied when a copied value changes its document type', async () => {
+    const typeFields: DocField[] = [
+      docField('employee', 'Link', { options: 'Employee' }),
+      docField('party_type', 'Data', { fetch_from: 'employee.party_type' }),
+      docField('party', 'Dynamic Link', { options: 'party_type' }),
+      docField('party_name', 'Data', { fetch_from: 'party.title' }),
+    ];
+    const formDoc = { employee: 'EMP-1', party_type: 'Customer', party: 'C-1', party_name: 'Old' };
+    const { reads, onFetched, result } = mountHook(typeFields, formDoc);
+
+    act(() => result.current.requestFetch('party', formDoc));
+    act(() => result.current.requestFetch('employee', formDoc));
+    readAt(reads, 1).resolve({ name: 'EMP-1', party_type: 'Supplier' });
+    await settle();
+
+    expect(readAt(reads, 0).signal?.aborted).toBe(true);
+    expect(onFetched.mock.calls).toEqual([
+      ['employee', { party_type: 'Supplier', party: null, party_name: '' }],
+    ]);
+  });
+
   it('stops the running reads inside the commit that removes the form', () => {
     const { reads, adapter } = pendingAdapter();
     const stoppedInCommit: (boolean | undefined)[] = [];
     const probe: { requestFetch?: FetchFromControls['requestFetch'] } = {};
 
     function Probe() {
-      const controls = useFetchFrom({ adapter, fields: FIELDS, onFetched: vi.fn() });
+      const controls = useFetchFrom({
+        adapter,
+        fields: FIELDS,
+        readDoc: readEmptyDoc,
+        onFetched: vi.fn(),
+      });
       probe.requestFetch = controls.requestFetch;
       // The cleanup of this effect runs in the same commit, after the cleanup of the hook.
       useLayoutEffect(

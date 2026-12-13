@@ -1,4 +1,5 @@
 import { RecordApiError } from './adapter';
+import { dynamicLinkDependents, normalizeDynamicLinkTarget } from './dynamicLink';
 import type { DocField, RecordDataAdapter, RecordErrorCode } from './types';
 
 /** One value that a link field copies from the linked record into a field of this record. */
@@ -80,6 +81,64 @@ export function fetchedValues(
       hasLinkedRecord && Object.hasOwn(linked, rule.source) ? linked[rule.source] : '';
   }
   return changes;
+}
+
+/** What copied values change in a record. */
+export interface CopiedChanges {
+  /** Every value to write: the copied values and the fields that they empty. */
+  values: Record<string, unknown>;
+  /** Link fields whose value changed. A read that still runs for one of them is out of date. */
+  staleLinks: string[];
+}
+
+/**
+ * Follows copied values through the form. `doc` is the record before the copy.
+ *
+ * A copied value can change the field that names the document type of a dynamic link. The
+ * dynamic link is emptied then, and so is every value that it copied: its record name belongs
+ * to the older document type. A copied value can also change a link field itself. Nothing is
+ * read again for that link field, but a read that still runs for it answers for the older
+ * link. A copied value wins over the emptying of the same field.
+ */
+export function copiedChanges(
+  fields: readonly DocField[],
+  plan: FetchPlan,
+  doc: Readonly<Record<string, unknown>>,
+  fetched: Readonly<Record<string, unknown>>,
+): CopiedChanges {
+  // The object has no prototype, so a target such as `__proto__` becomes an own entry.
+  const values = Object.create(null) as Record<string, unknown>;
+  const staleLinks = new Set<string>();
+  const pending = Object.entries(fetched);
+  for (const [fieldName, copied] of pending) {
+    values[fieldName] = copied;
+  }
+  for (const [fieldName, nextValue] of pending) {
+    if (normalizeDynamicLinkTarget(doc[fieldName]) === normalizeDynamicLinkTarget(nextValue)) {
+      continue;
+    }
+    if (plan.has(fieldName)) {
+      staleLinks.add(fieldName);
+    }
+    for (const emptiedLink of dynamicLinkDependents(fields, fieldName)) {
+      if (Object.hasOwn(values, emptiedLink)) {
+        continue;
+      }
+      values[emptiedLink] = null;
+      const rules = plan.get(emptiedLink);
+      if (!rules) {
+        continue;
+      }
+      staleLinks.add(emptiedLink);
+      for (const [target, emptied] of Object.entries(fetchedValues(rules, undefined))) {
+        if (!Object.hasOwn(values, target)) {
+          values[target] = emptied;
+          pending.push([target, emptied]);
+        }
+      }
+    }
+  }
+  return { values, staleLinks: [...staleLinks] };
 }
 
 /** What `loadFetchedValues` needs to read the record that a link field points to. */

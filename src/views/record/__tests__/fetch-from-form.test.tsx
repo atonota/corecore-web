@@ -155,6 +155,18 @@ async function chooseCustomer(user: ReturnType<typeof userEvent.setup>, optionLa
   await user.click(await screen.findByText(optionLabel));
 }
 
+/** The form of the tests, with other settings for some of its fields and with more fields. */
+function formMetaWith(
+  settings: Readonly<Record<string, Partial<DocField>>>,
+  moreFields: readonly DocField[] = [],
+): DocTypeMeta {
+  const fields = FORM_FIELDS.map((field) => ({ ...field, ...settings[field.fieldname] }));
+  return { ...FORM_META, schema: { ...FORM_META.schema, fields: [...moreFields, ...fields] } };
+}
+
+// A customer names the document type of the target field.
+const TYPE_FROM_CUSTOMER = formMetaWith({ hedef_turu: { fetch_from: 'musteri.target_type' } });
+
 describe('record form copies values from a linked record (G-69)', () => {
   it('fills an editable target and a read-only target when the user selects a link', async () => {
     const user = userEvent.setup();
@@ -334,6 +346,103 @@ describe('record form copies values from a linked record (G-69)', () => {
     await waitFor(() => expect(screen.getByLabelText(/Müşteri adı/)).toHaveValue('Birinci Ltd'));
     expect(screen.getByLabelText(/Müşteri adı/)).not.toHaveAttribute('aria-invalid', 'true');
     expect(adapter.saveRecord).not.toHaveBeenCalled();
+  });
+
+  it('ignores the late answer of a link that another copy changed meanwhile', async () => {
+    const user = userEvent.setup();
+    const orderField = makeField({
+      fieldname: 'siparis',
+      fieldtype: 'Link',
+      label: 'Sipariş',
+      options: 'Sales Order',
+      component: 'link-select',
+    });
+    const customerFromOrder = formMetaWith(
+      { musteri: { fetch_from: 'siparis.customer' }, aciklama: { fetch_from: 'siparis.note' } },
+      [orderField],
+    );
+    const olderRead = pendingRead();
+    const adapter = createAdapter(
+      async (params) =>
+        params.doctype === 'Sales Order'
+          ? { name: params.name, customer: 'CUST-2', note: 'Sipariş notu' }
+          : olderRead.promise,
+      customerFromOrder,
+    );
+    vi.mocked(adapter.searchLink).mockImplementation(async (params) =>
+      params.doctype === 'Sales Order'
+        ? [{ value: 'SO-1', label: 'Birinci sipariş' }]
+        : CUSTOMER_OPTIONS,
+    );
+    await renderForm(adapter);
+
+    await chooseCustomer(user, 'Birinci müşteri');
+    await user.click(screen.getByRole('combobox', { name: /Sipariş/ }));
+    await user.click(await screen.findByText('Birinci sipariş'));
+    // The answer of the order is in the form now. It changed the customer.
+    await waitFor(() => expect(screen.getByLabelText('Açıklama')).toHaveValue('Sipariş notu'));
+    await act(async () => {
+      olderRead.answer(CUSTOMERS['CUST-1'] as RecordDocument);
+      await olderRead.promise;
+    });
+    expect(screen.getByLabelText('Müşteri adı')).toHaveValue('');
+    await user.click(screen.getByRole('button', { name: 'Kaydet' }));
+
+    await waitFor(() => expect(adapter.saveRecord).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(adapter.saveRecord).mock.calls[0]?.[0].data).toEqual({
+      siparis: 'SO-1',
+      musteri: 'CUST-2',
+      aciklama: 'Sipariş notu',
+    });
+    // The copied customer starts no read of its own.
+    expect(linkedReads(adapter)).toEqual([
+      expect.objectContaining({ doctype: 'Customer', name: 'CUST-1' }),
+      expect.objectContaining({ doctype: 'Sales Order', name: 'SO-1' }),
+    ]);
+  });
+
+  it('empties a dynamic link and its copied value when a copy changes the document type', async () => {
+    const user = userEvent.setup();
+    const adapter = createAdapter(
+      async (params) => ({ ...(await readCustomer(params)), target_type: 'Görev' }),
+      TYPE_FROM_CUSTOMER,
+    );
+    await renderForm(adapter);
+
+    await chooseCustomer(user, 'Birinci müşteri');
+    await waitFor(() => expect(screen.getByLabelText('Hedef türü')).toHaveValue('Görev'));
+    expect(screen.getByLabelText('Hedef başlığı')).toHaveValue('');
+    await user.click(screen.getByRole('button', { name: 'Kaydet' }));
+
+    await waitFor(() => expect(adapter.saveRecord).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(adapter.saveRecord).mock.calls[0]?.[0].data).toEqual({
+      musteri: 'CUST-1',
+      musteri_adi: 'Birinci Ltd',
+      hedef_turu: 'Görev',
+      hedef: null,
+      hedef_basligi: '',
+    });
+    expect(linkedReads(adapter)).toHaveLength(1);
+  });
+
+  it('keeps a dynamic link when a copy brings the document type that the form has', async () => {
+    const user = userEvent.setup();
+    const adapter = createAdapter(
+      async (params) => ({ ...(await readCustomer(params)), target_type: 'Proje' }),
+      TYPE_FROM_CUSTOMER,
+    );
+    await renderForm(adapter);
+
+    await chooseCustomer(user, 'Birinci müşteri');
+    await waitFor(() => expect(screen.getByLabelText('Müşteri adı')).toHaveValue('Birinci Ltd'));
+    expect(screen.getByLabelText('Hedef başlığı')).toHaveValue('Eski başlık');
+    await user.click(screen.getByRole('button', { name: 'Kaydet' }));
+
+    await waitFor(() => expect(adapter.saveRecord).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(adapter.saveRecord).mock.calls[0]?.[0].data).toEqual({
+      musteri: 'CUST-1',
+      musteri_adi: 'Birinci Ltd',
+    });
   });
 
   it('keeps the values of the form when the read fails', async () => {

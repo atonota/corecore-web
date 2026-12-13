@@ -1,18 +1,23 @@
 import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 
 import { normalizeDynamicLinkTarget } from './dynamicLink';
-import { buildFetchPlan, loadFetchedValues } from './fetchFrom';
+import { buildFetchPlan, copiedChanges, loadFetchedValues } from './fetchFrom';
 import type { DocField, RecordDataAdapter } from './types';
 
-/** Receives the new values of the copy targets of one link field. */
+/**
+ * Receives the values that the answer of one link field changes: the new values of its copy
+ * targets, and the fields that these values empty.
+ */
 export type FetchedValuesListener = (
   linkFieldName: string,
-  fetched: Readonly<Record<string, unknown>>,
+  changes: Readonly<Record<string, unknown>>,
 ) => void;
 
 export interface UseFetchFromParams {
   adapter: Pick<RecordDataAdapter, 'getRecord'>;
   fields: readonly DocField[];
+  /** Returns the record with the draft, as it is when an answer arrives. */
+  readDoc: () => Readonly<Record<string, unknown>>;
   onFetched: FetchedValuesListener;
 }
 
@@ -39,21 +44,28 @@ function linkedDoctype(field: DocField, doc: Readonly<Record<string, unknown>>):
  * older one, so a late answer cannot overwrite the newer values. When a read fails, the form
  * keeps the values it has. The server copies the values again when the record is saved.
  *
+ * A copied value can change another link field, or the document type of a dynamic link. The
+ * hook starts no read for the changed field. It stops the read that still runs for it, and it
+ * reports the dynamic link and the values of that link as emptied (`copiedChanges`).
+ *
  * The listener and the stopping of reads change inside the commit (layout effects). An answer
  * that arrives right after a commit meets the new listener, and a stopped read stays silent.
  */
 export function useFetchFrom({
   adapter,
   fields,
+  readDoc,
   onFetched,
 }: UseFetchFromParams): FetchFromControls {
   const plan = useMemo(() => buildFetchPlan(fields), [fields]);
   const runningReads = useRef(new Map<string, AbortController>());
   const listener = useRef(onFetched);
+  const docReader = useRef(readDoc);
 
   useLayoutEffect(() => {
     listener.current = onFetched;
-  }, [onFetched]);
+    docReader.current = readDoc;
+  }, [onFetched, readDoc]);
 
   const cancelFetches = useCallback(() => {
     for (const controller of runningReads.current.values()) {
@@ -85,10 +97,16 @@ export function useFetchFrom({
         signal: controller.signal,
       }).then(
         (fetched) => {
-          if (isCurrentRead()) {
-            runningReads.current.delete(linkFieldName);
-            listener.current(linkFieldName, fetched);
+          if (!isCurrentRead()) {
+            return;
           }
+          runningReads.current.delete(linkFieldName);
+          const changes = copiedChanges(fields, plan, docReader.current(), fetched);
+          for (const staleLink of changes.staleLinks) {
+            runningReads.current.get(staleLink)?.abort();
+            runningReads.current.delete(staleLink);
+          }
+          listener.current(linkFieldName, changes.values);
         },
         () => {
           if (isCurrentRead()) {
