@@ -49,7 +49,8 @@ export class RecordApiError extends Error {
  * finding B3).
  */
 export interface DocumentRecordAdapterConfig {
-  api: Pick<ApiClient, 'requestDocument'>;
+  /** `uploadFile` is optional. Without it the record adapter offers no file upload. */
+  api: Pick<ApiClient, 'requestDocument'> & Partial<Pick<ApiClient, 'uploadFile'>>;
   locale?: RecordLocale | undefined;
 }
 
@@ -173,6 +174,12 @@ function toRecordError(error: ApiError, rawBody: unknown, locale: RecordLocale):
   }
 }
 
+function hasFileUpload(
+  api: DocumentRecordAdapterConfig['api'],
+): api is Pick<ApiClient, 'requestDocument' | 'uploadFile'> {
+  return typeof api.uploadFile === 'function';
+}
+
 export function createDocumentRecordAdapter(
   config: DocumentRecordAdapterConfig,
 ): RecordDataAdapter {
@@ -218,7 +225,22 @@ export function createDocumentRecordAdapter(
     return { notModified: false, etag: result.etag, body: result.body };
   }
 
+  // The record may not be saved yet, so the file is not bound to a record here. The server
+  // binds the file to the record when the record is saved with this address.
+  const uploadFile: RecordDataAdapter['uploadFile'] = hasFileUpload(api)
+    ? async (params) => {
+        try {
+          const uploaded = await api.uploadFile({ file: params.file });
+          return uploaded.file_url;
+        } catch (err) {
+          if (!(err instanceof ApiError)) throw err;
+          throw toRecordError(err, undefined, locale);
+        }
+      }
+    : undefined;
+
   return {
+    uploadFile,
     async getNewRecordContext(params) {
       if (params.doctype !== 'Leave Application') return undefined;
       const result = await requestJsonWithMeta(
