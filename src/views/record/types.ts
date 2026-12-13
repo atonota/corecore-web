@@ -41,6 +41,7 @@ export interface SelectChoice {
 
 export interface DocField {
   fieldname: string;
+  link_filters?: LinkSearchParams['filters'];
   fieldtype: string;
   read_only: boolean;
   component: string | null;
@@ -127,7 +128,7 @@ export interface LinkSearchParams {
   pageLength?: number | undefined;
   referenceDoctype?: string | undefined;
   linkFieldname?: string | undefined;
-  filters?: Readonly<Record<string, unknown>> | undefined;
+  filters?: Readonly<Record<string, unknown>> | readonly (readonly unknown[])[] | undefined;
   signal?: AbortSignal | undefined;
 }
 

@@ -32,6 +32,31 @@ import type {
   SiteFormatting,
 } from './types';
 
+function resolveLinkFilters(
+  config: DocField['link_filters'],
+  doc: Readonly<Record<string, unknown>>,
+  parentDoc?: Readonly<Record<string, unknown>>,
+) {
+  const resolve = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(resolve);
+    if (typeof value !== 'string') return value;
+    const reference = /^(?:eval:\s*)?(doc|parent)\.([\p{L}\p{N}_]+)$/u.exec(value);
+    if (reference?.[2]) {
+      const document = reference[1] === 'parent' ? parentDoc : doc;
+      const fieldname = reference[2];
+      return document && Object.hasOwn(document, fieldname) ? (document[fieldname] ?? null) : null;
+    }
+    return value;
+  };
+
+  return Array.isArray(config)
+    ? config.map((tuple: readonly unknown[]) =>
+        tuple.map((value, index) => (index === tuple.length - 1 ? resolve(value) : value)),
+      )
+    : config &&
+        Object.fromEntries(Object.entries(config).map(([key, value]) => [key, resolve(value)]));
+}
+
 function parsePrecision(
   precision: string | null | undefined,
   fallback?: number,
@@ -459,52 +484,37 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
       }
 
       case 'Link':
-        if (state.readOnly) {
+      case 'Dynamic Link': {
+        const dynamic = entry.canonicalType === 'Dynamic Link';
+        const rawTarget = dynamic
+          ? field.options && Object.hasOwn(doc, field.options)
+            ? doc[field.options]
+            : undefined
+          : field.options;
+        const target = typeof rawTarget === 'string' ? rawTarget.trim() : '';
+        const filters = resolveLinkFilters(field.link_filters, doc, parentDoc);
+        const selectedValue = typeof value === 'string' ? value : null;
+        if (state.readOnly && !dynamic) {
           return (
-            <LinkValue
-              targetDoctype={field.options ?? ''}
-              value={typeof value === 'string' ? value : null}
-              locale={locale}
-              a11y={a11y}
-            />
+            <LinkValue targetDoctype={target} value={selectedValue} locale={locale} a11y={a11y} />
           );
         }
         return (
           <LinkField
+            key={JSON.stringify([target, filters])}
+            filters={filters}
             field={field}
-            targetDoctype={field.options ?? ''}
-            referenceDoctype={doctype}
-            value={typeof value === 'string' ? value : null}
-            readOnly={state.readOnly}
-            required={state.required}
-            locale={locale}
-            adapter={adapter}
-            a11y={a11y}
-            onChange={(next) => onChange(field.fieldname, next)}
-          />
-        );
-
-      case 'Dynamic Link': {
-        const targetField = field.options;
-        const rawTarget =
-          typeof targetField === 'string' && targetField.length > 0 ? doc[targetField] : undefined;
-        const resolvedDoctype = typeof rawTarget === 'string' ? rawTarget.trim() : '';
-        return (
-          <LinkField
-            field={field}
-            targetDoctype={resolvedDoctype}
-            referenceDoctype={doctype}
-            value={typeof value === 'string' ? value : null}
-            readOnly={state.readOnly}
-            required={state.required}
-            locale={locale}
-            adapter={adapter}
-            a11y={a11y}
+            targetDoctype={target}
             placeholderOverride={
-              resolvedDoctype.length === 0
-                ? formatRecordMessage(locale, 'linkSelectTargetFirst')
-                : undefined
+              dynamic && !target ? formatRecordMessage(locale, 'linkSelectTargetFirst') : undefined
             }
+            referenceDoctype={doctype}
+            value={selectedValue}
+            readOnly={state.readOnly}
+            required={state.required}
+            locale={locale}
+            adapter={adapter}
+            a11y={a11y}
             onChange={(next) => onChange(field.fieldname, next)}
           />
         );
@@ -642,13 +652,22 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
           />
         );
 
-      case 'Table MultiSelect':
+      case 'Table MultiSelect': {
+        const child = field.options ? meta.child_tables[field.options] : undefined;
+        const link = child?.fields.find(
+          (candidate) => candidate.fieldtype === 'Link' && candidate.options,
+        );
+        const filters = field.link_filters
+          ? resolveLinkFilters(field.link_filters, doc, parentDoc)
+          : resolveLinkFilters(link?.link_filters, {}, doc);
         return (
           <TableMultiSelectField
+            key={JSON.stringify([link?.options, filters])}
+            linkChildField={link}
+            filters={filters}
             field={field}
             value={value}
             referenceDoctype={doctype}
-            meta={meta}
             readOnly={state.readOnly}
             locale={locale}
             adapter={adapter}
@@ -656,6 +675,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             onChange={(nextRows) => onChange(field.fieldname, nextRows)}
           />
         );
+      }
 
       case 'Rating':
         return (
