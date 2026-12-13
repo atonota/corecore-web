@@ -1,7 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { RecordApiError } from '../adapter';
-import { buildFetchPlan, copiedChanges, fetchedValues, loadFetchedValues } from '../fetchFrom';
+import {
+  buildFetchPlan,
+  copiedChanges,
+  draftWithoutStaleCopies,
+  fetchedValues,
+  linkedRecordKey,
+  loadFetchedValues,
+} from '../fetchFrom';
 import type { DocField, RecordDocument, RecordErrorCode } from '../types';
 
 function docField(fieldname: string, fieldtype: string, extra: Partial<DocField> = {}): DocField {
@@ -143,6 +150,54 @@ describe('copiedChanges', () => {
     const { values, staleLinks } = copiedChanges(fields, plan, formDoc, fetched);
     return { values: { ...values }, staleLinks };
   }
+
+  it('returns nothing when no value was copied', () => {
+    expect(changesOf({})).toEqual({ values: {}, staleLinks: [] });
+  });
+
+  it('empties each dynamic link when the copied document type is empty', () => {
+    expect(changesOf({ party_type: null })).toEqual({
+      values: {
+        party_type: null,
+        party: null,
+        party_name: '',
+        note_type: '',
+        note: null,
+        remark: null,
+      },
+      staleLinks: ['party'],
+    });
+  });
+
+  it('empties what a dynamic link copied when the copied name of that link is empty', () => {
+    expect(changesOf({ party_type: 'Supplier', party: '' })).toEqual({
+      values: {
+        party_type: 'Supplier',
+        party: '',
+        party_name: '',
+        note_type: '',
+        note: null,
+        remark: null,
+      },
+      staleLinks: ['party'],
+    });
+  });
+
+  it('empties what a link field copied when the copied value of that link is empty', () => {
+    expect(changesOf({ customer: '' })).toEqual({
+      values: {
+        customer: '',
+        customer_name: '',
+        party_type: '',
+        party: null,
+        party_name: '',
+        note_type: '',
+        note: null,
+        remark: null,
+      },
+      staleLinks: ['customer', 'party'],
+    });
+  });
 
   it('returns only the copied values when they change no link and no document type', () => {
     expect(changesOf({ customer_name: 'Grace' })).toEqual({
@@ -300,6 +355,46 @@ describe('copiedChanges', () => {
     expect({ ...values }).toEqual({ kind: 'Task', loop_first: null, loop_second: '' });
   });
 
+  it('leaves the link field that answered alone when copy rules lead back to it', () => {
+    const backFields = [
+      docField('kind', 'Data', { fetch_from: 'origin.kind' }),
+      docField('holder', 'Dynamic Link', { options: 'kind' }),
+      docField('origin', 'Link', { options: 'Origin', fetch_from: 'holder.origin' }),
+      docField('origin_title', 'Data', { fetch_from: 'origin.title' }),
+    ];
+    const backDoc = { kind: 'Project', holder: 'PRJ-1', origin: 'ORG-1', origin_title: 'Old' };
+    const answer = { kind: 'Task', origin_title: 'Title of ORG-1' };
+    const backPlan = buildFetchPlan(backFields);
+
+    const answered = copiedChanges(backFields, backPlan, backDoc, answer, 'origin');
+    expect({ ...answered.values }).toEqual({ ...answer, holder: null });
+    expect(answered.staleLinks).toEqual(['holder']);
+
+    // Without the name of the link field that answered, the same rules empty that field.
+    const unnamed = copiedChanges(backFields, backPlan, backDoc, answer);
+    expect({ ...unnamed.values }).toEqual({ ...answer, holder: null, origin: '' });
+  });
+
+  it('ends when an emptied copy leads into dynamic links that name each other', () => {
+    const ringFields = [
+      docField('lead', 'Link', { options: 'Lead' }),
+      docField('client', 'Link', { options: 'Client', fetch_from: 'lead.client' }),
+      docField('ring_a', 'Dynamic Link', {
+        options: 'ring_b',
+        read_only: true,
+        fetch_from: 'client.ring',
+      }),
+      docField('ring_b', 'Dynamic Link', { options: 'ring_a' }),
+    ];
+    const { values } = copiedChanges(
+      ringFields,
+      buildFetchPlan(ringFields),
+      { lead: 'LEAD-1', client: 'CL-1', ring_a: 'A', ring_b: 'B' },
+      { client: '' },
+    );
+    expect({ ...values }).toEqual({ client: '', ring_a: null, ring_b: null });
+  });
+
   describe('with a dynamic link that names the document type of another dynamic link', () => {
     const chainFields = [
       docField('source', 'Link', { options: 'Source' }),
@@ -376,6 +471,68 @@ describe('copiedChanges', () => {
     const { values } = copiedChanges(fields, plan, formDoc, { ['__proto__']: 'x' });
     expect(Object.hasOwn(values, '__proto__')).toBe(true);
     expect(Object.getPrototypeOf(values)).toBeNull();
+  });
+});
+
+describe('draftWithoutStaleCopies', () => {
+  const fields = [
+    docField('party_type', 'Data'),
+    docField('party', 'Dynamic Link', { options: 'party_type' }),
+    docField('party_name', 'Data', { fetch_from: 'party.title' }),
+    docField('city', 'Link', { options: 'City', fetch_from: 'party.city' }),
+    docField('city_name', 'Data', { fetch_from: 'city.title' }),
+    docField('remark', 'Data'),
+  ];
+  const partyField = fields[1];
+  const cityField = fields[3];
+  if (!partyField || !cityField) {
+    throw new Error('the link fields of the test are missing');
+  }
+  const draft = { party: 'X', party_name: 'Title of X', city: 'Izmir', city_name: 'Izmir' };
+  const olderRecord = { party_type: 'Customer', party: 'OLD', remark: 'r' };
+  const copiedDoc = { ...olderRecord, ...draft };
+  const sources = new Map([
+    ['party_name', { linkFieldName: 'party', record: linkedRecordKey(partyField, copiedDoc) }],
+    ['city', { linkFieldName: 'party', record: linkedRecordKey(partyField, copiedDoc) }],
+    ['city_name', { linkFieldName: 'city', record: linkedRecordKey(cityField, copiedDoc) }],
+  ]);
+
+  it('keeps every copied value when the newer record leaves the link fields as they were', () => {
+    const newer = { ...olderRecord, remark: 'another remark' };
+    expect(draftWithoutStaleCopies(fields, sources, newer, draft)).toEqual({ draft, removed: [] });
+  });
+
+  it('removes what a dynamic link copied when the newer record has another document type', () => {
+    const newer = { ...olderRecord, party_type: 'Supplier', city: 'Ankara' };
+    expect(draftWithoutStaleCopies(fields, sources, newer, draft)).toEqual({
+      draft: { party: 'X' },
+      removed: ['party_name', 'city', 'city_name'],
+    });
+  });
+
+  it('keeps a value of the draft that has no copy source', () => {
+    const written = { ...draft, party_name: 'Written by the user' };
+    const copied = new Map([...sources].filter(([target]) => target !== 'party_name'));
+    const newer = { ...olderRecord, party_type: 'Supplier', city: 'Ankara' };
+    expect(draftWithoutStaleCopies(fields, copied, newer, written).draft).toEqual({
+      party: 'X',
+      party_name: 'Written by the user',
+    });
+  });
+
+  it('passes over a copy source whose value is no longer in the draft', () => {
+    const newer = { ...olderRecord, party_type: 'Supplier' };
+    expect(draftWithoutStaleCopies(fields, sources, newer, { party: 'X' })).toEqual({
+      draft: { party: 'X' },
+      removed: [],
+    });
+  });
+
+  it('keeps a draft value that has the name of an object internal', () => {
+    const { draft: kept } = draftWithoutStaleCopies(fields, sources, olderRecord, {
+      ['__proto__']: 'x',
+    });
+    expect(Object.hasOwn(kept, '__proto__')).toBe(true);
   });
 });
 

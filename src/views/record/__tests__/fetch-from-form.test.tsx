@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -129,6 +129,23 @@ const readCustomer: LinkedRead = async (params) => {
   return customer;
 };
 
+/** The form record is `first` at the first read and `later` at every read after that. */
+function serveFormRecords(
+  adapter: RecordDataAdapter,
+  readLinked: LinkedRead,
+  first: RecordDocument,
+  later: RecordDocument,
+) {
+  let formReads = 0;
+  vi.mocked(adapter.getRecord).mockImplementation(async (params: GetRecordParams) => {
+    if (params.doctype !== FORM_DOCTYPE) {
+      return readLinked(params);
+    }
+    formReads += 1;
+    return formReads === 1 ? first : later;
+  });
+}
+
 /** A read whose answer the test gives later. */
 function pendingRead() {
   let answer: (linked: RecordDocument) => void = () => undefined;
@@ -242,9 +259,20 @@ describe('record form copies values from a linked record (G-69)', () => {
   it('ignores the answer of a read that was running when the user discarded the changes', async () => {
     const user = userEvent.setup();
     const slowRead = pendingRead();
-    const adapter = createAdapter(() => slowRead.promise);
+    const adapter = createAdapter(readCustomer);
+    // The record on the server points to the customer whose read runs. So the form still
+    // points to that customer after the discard, and only the cancelled read keeps the answer out.
+    const withCustomer = { ...FORM_RECORD, musteri: 'CUST-1', musteri_adi: 'Sunucudaki ad' };
+    serveFormRecords(
+      adapter,
+      (params) => (params.name === 'CUST-1' ? slowRead.promise : readCustomer(params)),
+      withCustomer,
+      withCustomer,
+    );
     await renderForm(adapter);
 
+    await chooseCustomer(user, 'İkinci müşteri');
+    await waitFor(() => expect(screen.getByLabelText('Müşteri adı')).toHaveValue('İkinci AŞ'));
     await chooseCustomer(user, 'Birinci müşteri');
     await user.click(screen.getByRole('button', { name: 'Vazgeç' }));
     await act(async () => {
@@ -252,7 +280,7 @@ describe('record form copies values from a linked record (G-69)', () => {
       await slowRead.promise;
     });
 
-    expect(screen.getByLabelText('Müşteri adı')).toHaveValue('');
+    expect(screen.getByLabelText('Müşteri adı')).toHaveValue('Sunucudaki ad');
     expect(screen.queryByRole('button', { name: 'Vazgeç' })).toBeNull();
   });
 
@@ -260,18 +288,29 @@ describe('record form copies values from a linked record (G-69)', () => {
     const user = userEvent.setup();
     const slowRead = pendingRead();
     const adapter = createAdapter(() => slowRead.promise);
+    // The saved record points to the customer whose read runs. So only the cancelled read
+    // keeps the late answer out of the saved record.
+    vi.mocked(adapter.saveRecord).mockResolvedValue({
+      ...FORM_RECORD,
+      modified: '2026-11-22 10:00:00.000001',
+      musteri: 'CUST-1',
+      musteri_adi: 'Sunucunun yazdığı ad',
+    });
     await renderForm(adapter);
 
     await chooseCustomer(user, 'Birinci müşteri');
     await user.click(screen.getByRole('button', { name: 'Kaydet' }));
-    await waitFor(() => expect(adapter.saveRecord).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Müşteri adı')).toHaveValue('Sunucunun yazdığı ad'),
+    );
     await act(async () => {
       slowRead.answer(CUSTOMERS['CUST-1'] as RecordDocument);
       await slowRead.promise;
     });
 
     expect(vi.mocked(adapter.saveRecord).mock.calls[0]?.[0].data).toEqual({ musteri: 'CUST-1' });
-    expect(screen.getByLabelText('Müşteri adı')).toHaveValue('');
+    expect(screen.getByLabelText('Müşteri adı')).toHaveValue('Sunucunun yazdığı ad');
+    expect(screen.queryByRole('button', { name: 'Vazgeç' })).toBeNull();
   });
 
   it('applies the answer of a read that was running when the save failed', async () => {
@@ -308,6 +347,19 @@ describe('record form copies values from a linked record (G-69)', () => {
     vi.mocked(adapter.saveRecord).mockRejectedValue(
       new RecordApiError({ code: 'conflict', message: 'someone else saved the record' }),
     );
+    // The server version points to the customer whose read runs. So only the cancelled read
+    // keeps the late answer out of the loaded record.
+    serveFormRecords(
+      adapter,
+      (params) => (params.name === 'CUST-2' ? slowRead.promise : readCustomer(params)),
+      FORM_RECORD,
+      {
+        ...FORM_RECORD,
+        modified: '2026-11-22 10:00:00.000001',
+        musteri: 'CUST-2',
+        musteri_adi: 'Sunucudaki ad',
+      },
+    );
     await renderForm(adapter);
 
     await chooseCustomer(user, 'Birinci müşteri');
@@ -321,7 +373,8 @@ describe('record form copies values from a linked record (G-69)', () => {
       await slowRead.promise;
     });
 
-    expect(screen.getByLabelText('Müşteri adı')).toHaveValue('');
+    expect(screen.getByLabelText('Müşteri adı')).toHaveValue('Sunucudaki ad');
+    expect(screen.queryByRole('button', { name: 'Vazgeç' })).toBeNull();
   });
 
   it('removes the error of a target that receives a copied value', async () => {
@@ -448,19 +501,28 @@ describe('record form copies values from a linked record (G-69)', () => {
   /**
    * The user picks a target and saves while its read runs. The save meets a newer record on
    * the server, and the user keeps the draft over that record. Then the read answers.
+   *
+   * With `answerFirst` the read answers while the form shows the conflict, and the user keeps
+   * the draft after that. `beforeKeep` runs in between, with the answer `title` in the form.
    */
-  async function keepDraftOverNewerRecord(newerRecord: RecordDocument) {
+  async function keepDraftOverNewerRecord(
+    newerRecord: RecordDocument,
+    order: {
+      answerFirst?: boolean;
+      title?: string;
+      beforeKeep?: (user: ReturnType<typeof userEvent.setup>) => Promise<void>;
+      readOfTask?: LinkedRead;
+    } = {},
+  ) {
+    const title = order.title ?? 'Okunan başlık';
     const user = userEvent.setup();
     const slowRead = pendingRead();
-    const adapter = createAdapter(() => slowRead.promise);
-    let formReads = 0;
-    vi.mocked(adapter.getRecord).mockImplementation(async (params: GetRecordParams) => {
-      if (params.doctype !== FORM_DOCTYPE) {
-        return slowRead.promise;
-      }
-      formReads += 1;
-      return formReads === 1 ? FORM_RECORD : newerRecord;
-    });
+    // A record of the document type `Görev` gives no answer, unless the test passes a read.
+    const readOfTask = order.readOfTask ?? (() => pendingRead().promise);
+    const readLinked: LinkedRead = (params) =>
+      params.doctype === 'Görev' ? readOfTask(params) : slowRead.promise;
+    const adapter = createAdapter(readLinked);
+    serveFormRecords(adapter, readLinked, FORM_RECORD, newerRecord);
     vi.mocked(adapter.saveRecord).mockRejectedValue(
       new RecordApiError({ code: 'conflict', message: 'someone else saved the record' }),
     );
@@ -469,34 +531,274 @@ describe('record form copies values from a linked record (G-69)', () => {
     await user.click(screen.getByRole('combobox', { name: /Hedef/ }));
     await user.click(await screen.findByText('Birinci müşteri'));
     await user.click(screen.getByRole('button', { name: 'Kaydet' }));
-    await user.click(await screen.findByRole('button', { name: 'Taslağımı koru' }));
-    await act(async () => {
-      slowRead.answer({ name: 'CUST-1', title: 'Okunan başlık' });
-      await slowRead.promise;
-    });
+    const keepDraft = await screen.findByRole('button', { name: 'Taslağımı koru' });
+    const answer = async () => {
+      await act(async () => {
+        slowRead.answer({ name: 'CUST-1', title });
+        await slowRead.promise;
+      });
+    };
+    if (order.answerFirst) {
+      await answer();
+      await waitFor(() => expect(screen.getByLabelText('Hedef başlığı')).toHaveValue(title));
+      await order.beforeKeep?.(user);
+      await user.click(keepDraft);
+    } else {
+      await user.click(keepDraft);
+      await answer();
+    }
     return adapter;
   }
 
-  it('ignores the answer when the kept draft lies over another document type by then', async () => {
-    const adapter = await keepDraftOverNewerRecord({
-      ...FORM_RECORD,
-      modified: '2026-11-22 10:00:00.000001',
-      hedef_turu: 'Görev',
+  const NEWER_TYPE: RecordDocument = {
+    ...FORM_RECORD,
+    modified: '2026-11-22 10:00:00.000001',
+    hedef_turu: 'Görev',
+  };
+
+  const SAME_TYPE: RecordDocument = {
+    ...FORM_RECORD,
+    modified: '2026-11-22 10:00:00.000001',
+    aciklama: 'Başkasının açıklaması',
+  };
+  const readTaskTitle: LinkedRead = async (params) => ({
+    name: params.name,
+    title: 'Görevin başlığı',
+  });
+
+  it('removes a copied title when the draft is kept over another document type', async () => {
+    const adapter = await keepDraftOverNewerRecord(NEWER_TYPE, { answerFirst: true });
+
+    expect(screen.getByLabelText('Hedef türü')).toHaveValue('Görev');
+    await waitFor(() => expect(screen.getByLabelText('Hedef başlığı')).toHaveValue('Eski başlık'));
+    expect(linkedReads(adapter)).toEqual([
+      expect.objectContaining({ doctype: 'Proje', name: 'CUST-1' }),
+      expect.objectContaining({ doctype: 'Görev', name: 'CUST-1' }),
+    ]);
+  });
+
+  it('copies the title of the record that the kept link points to now', async () => {
+    await keepDraftOverNewerRecord(NEWER_TYPE, { answerFirst: true, readOfTask: readTaskTitle });
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('Hedef başlığı')).toHaveValue('Görevin başlığı'),
+    );
+  });
+
+  it('reads no record when the kept link points to the record that it pointed to', async () => {
+    const adapter = await keepDraftOverNewerRecord(SAME_TYPE, { answerFirst: true });
+
+    expect(screen.getByLabelText('Hedef başlığı')).toHaveValue('Okunan başlık');
+    expect(linkedReads(adapter)).toHaveLength(1);
+  });
+
+  it('keeps a dynamic link that the user emptied, when the draft loses the copies beside it', async () => {
+    const user = userEvent.setup();
+    const meta = formMetaWith({}, [
+      makeField({
+        fieldname: 'alt_turu',
+        fieldtype: 'Data',
+        label: 'Alt türü',
+        length: 40,
+        fetch_from: 'hedef.alt_turu',
+      }),
+      makeField({
+        fieldname: 'alt',
+        fieldtype: 'Dynamic Link',
+        label: 'Alt kayıt',
+        options: 'alt_turu',
+        component: 'link-select',
+        read_only: true,
+        fetch_from: 'hedef.alt',
+      }),
+    ]);
+    const older = { ...FORM_RECORD, alt_turu: 'Depo', alt: 'DEPO-1' };
+    const newer = { ...older, modified: '2026-11-22 10:00:00.000001', hedef_turu: 'Görev' };
+    const readLinked: LinkedRead = (params) =>
+      params.doctype === 'Görev'
+        ? pendingRead().promise
+        : Promise.resolve({
+            name: params.name,
+            title: 'Okunan başlık',
+            alt_turu: 'Depo',
+            alt: 'DEPO-7',
+          });
+    const adapter = createAdapter(readLinked, meta);
+    serveFormRecords(adapter, readLinked, older, newer);
+    vi.mocked(adapter.saveRecord).mockRejectedValue(
+      new RecordApiError({ code: 'conflict', message: 'someone else saved the record' }),
+    );
+    // The value that the read-only link field shows.
+    const shownLink = () =>
+      screen
+        .getByRole('combobox', { name: 'Alt kayıt' })
+        .closest('.ant-select')
+        ?.querySelector('[title]')?.textContent ?? '';
+    await renderForm(adapter);
+
+    await user.click(screen.getByRole('combobox', { name: /Hedef/ }));
+    await user.click(await screen.findByText('Birinci müşteri'));
+    await waitFor(() => expect(shownLink()).toBe('DEPO-7'));
+    // The user changes the document type of the copied dynamic link. That empties the link.
+    await user.type(screen.getByLabelText('Alt türü'), 'x');
+    expect(shownLink()).toBe('');
+    await user.click(screen.getByRole('button', { name: 'Kaydet' }));
+    await user.click(await screen.findByRole('button', { name: 'Taslağımı koru' }));
+
+    await waitFor(() => expect(screen.getByLabelText('Hedef türü')).toHaveValue('Görev'));
+    expect(screen.getByLabelText('Hedef başlığı')).toHaveValue('Eski başlık');
+    expect(screen.getByLabelText('Alt türü')).toHaveValue('Depox');
+    expect(shownLink()).toBe('');
+  });
+
+  it('reads no record for a link that only the newer record changed', async () => {
+    const user = userEvent.setup();
+    const adapter = createAdapter(async (params) => ({
+      name: params.name,
+      title: 'Okunan başlık',
+    }));
+    serveFormRecords(
+      adapter,
+      async (params) => ({ name: params.name, title: 'Okunan başlık' }),
+      FORM_RECORD,
+      {
+        ...SAME_TYPE,
+        hedef: 'PRJ-2',
+        hedef_basligi: 'Sunucudaki başlık',
+      },
+    );
+    vi.mocked(adapter.saveRecord).mockRejectedValue(
+      new RecordApiError({ code: 'conflict', message: 'someone else saved the record' }),
+    );
+    await renderForm(adapter);
+
+    await user.type(screen.getByLabelText('Hedef başlığı'), ' ek');
+    await user.click(screen.getByRole('button', { name: 'Kaydet' }));
+    await user.click(await screen.findByRole('button', { name: 'Taslağımı koru' }));
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('Açıklama')).toHaveValue('Başkasının açıklaması'),
+    );
+    expect(screen.getByLabelText('Hedef başlığı')).toHaveValue('Eski başlık ek');
+    expect(linkedReads(adapter)).toEqual([]);
+  });
+
+  it('keeps a copy that arrives between the last render and the kept draft', async () => {
+    const user = userEvent.setup();
+    const slowRead = pendingRead();
+    const adapter = createAdapter(() => slowRead.promise);
+    serveFormRecords(adapter, () => slowRead.promise, FORM_RECORD, SAME_TYPE);
+    vi.mocked(adapter.saveRecord).mockRejectedValue(
+      new RecordApiError({ code: 'conflict', message: 'someone else saved the record' }),
+    );
+    await renderForm(adapter);
+    await user.click(screen.getByRole('combobox', { name: /Hedef/ }));
+    await user.click(await screen.findByText('Birinci müşteri'));
+    await user.click(screen.getByRole('button', { name: 'Kaydet' }));
+    const keepDraft = await screen.findByRole('button', { name: 'Taslağımı koru' });
+
+    // Inside one `act` the form does not render between the answer and the click.
+    await act(async () => {
+      slowRead.answer({ name: 'CUST-1', title: 'Okunan başlık' });
+      for (let turn = 0; turn < 20; turn += 1) {
+        await Promise.resolve();
+      }
+      fireEvent.click(keepDraft);
     });
+
+    expect(screen.getByLabelText('Açıklama')).toHaveValue('Başkasının açıklaması');
+    expect(screen.getByLabelText('Hedef başlığı')).toHaveValue('Okunan başlık');
+  });
+
+  it('keeps a copied title when the draft is kept over the same document type', async () => {
+    await keepDraftOverNewerRecord(SAME_TYPE, { answerFirst: true });
+
+    expect(screen.getByLabelText('Açıklama')).toHaveValue('Başkasının açıklaması');
+    expect(screen.getByLabelText('Hedef başlığı')).toHaveValue('Okunan başlık');
+  });
+
+  it('keeps a title that the user wrote until the record of the kept link answers', async () => {
+    const taskRead = pendingRead();
+    await keepDraftOverNewerRecord(NEWER_TYPE, {
+      answerFirst: true,
+      readOfTask: () => taskRead.promise,
+      beforeKeep: async (user) => {
+        await user.clear(screen.getByLabelText('Hedef başlığı'));
+        await user.type(screen.getByLabelText('Hedef başlığı'), 'Elle yazılan');
+      },
+    });
+
+    expect(screen.getByLabelText('Hedef türü')).toHaveValue('Görev');
+    expect(screen.getByLabelText('Hedef başlığı')).toHaveValue('Elle yazılan');
+    await act(async () => {
+      taskRead.answer({ name: 'CUST-1', title: 'Görevin başlığı' });
+      await taskRead.promise;
+    });
+    await waitFor(() =>
+      expect(screen.getByLabelText('Hedef başlığı')).toHaveValue('Görevin başlığı'),
+    );
+  });
+
+  it('removes the error of a copied title that the kept draft loses', async () => {
+    const tooLong = 'Kırk karakteri aşan çok uzun bir başlık metni burada';
+    await keepDraftOverNewerRecord(NEWER_TYPE, {
+      answerFirst: true,
+      title: tooLong,
+      beforeKeep: async (user) => {
+        await user.click(screen.getByRole('button', { name: 'Kaydet' }));
+        expect(screen.getByLabelText('Hedef başlığı')).toHaveAttribute('aria-invalid', 'true');
+      },
+    });
+
+    await waitFor(() => expect(screen.getByLabelText('Hedef başlığı')).toHaveValue('Eski başlık'));
+    expect(screen.getByLabelText('Hedef başlığı')).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('removes a copied title when a field action returns another document type', async () => {
+    const user = userEvent.setup();
+    const actionMeta = formMetaWith({}, [
+      makeField({ fieldname: 'onayla', fieldtype: 'Button', label: 'Onayla', component: 'button' }),
+    ]);
+    const adapter = createAdapter(
+      async (params) =>
+        params.doctype === 'Görev'
+          ? readTaskTitle(params)
+          : { name: 'CUST-1', title: 'Okunan başlık' },
+      actionMeta,
+    );
+    adapter.runDocAction = vi.fn(async () => NEWER_TYPE);
+    await renderForm(adapter);
+
+    await user.click(screen.getByRole('combobox', { name: /Hedef/ }));
+    await user.click(await screen.findByText('Birinci müşteri'));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Hedef başlığı')).toHaveValue('Okunan başlık'),
+    );
+    await user.click(screen.getByRole('button', { name: 'Onayla' }));
+
+    await waitFor(() => expect(screen.getByLabelText('Hedef türü')).toHaveValue('Görev'));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Hedef başlığı')).toHaveValue('Görevin başlığı'),
+    );
+    expect(linkedReads(adapter)).toEqual([
+      expect.objectContaining({ doctype: 'Proje', name: 'CUST-1' }),
+      expect.objectContaining({ doctype: 'Görev', name: 'CUST-1' }),
+    ]);
+  });
+
+  it('ignores the answer when the kept draft lies over another document type by then', async () => {
+    const adapter = await keepDraftOverNewerRecord(NEWER_TYPE);
 
     expect(screen.getByLabelText('Hedef türü')).toHaveValue('Görev');
     expect(screen.getByLabelText('Hedef başlığı')).toHaveValue('Eski başlık');
     expect(linkedReads(adapter)).toEqual([
       expect.objectContaining({ doctype: 'Proje', name: 'CUST-1' }),
+      expect.objectContaining({ doctype: 'Görev', name: 'CUST-1' }),
     ]);
   });
 
   it('applies the answer when the kept draft still points to the record that was read', async () => {
-    await keepDraftOverNewerRecord({
-      ...FORM_RECORD,
-      modified: '2026-11-22 10:00:00.000001',
-      aciklama: 'Başkasının açıklaması',
-    });
+    await keepDraftOverNewerRecord(SAME_TYPE);
 
     expect(screen.getByLabelText('Açıklama')).toHaveValue('Başkasının açıklaması');
     await waitFor(() =>

@@ -83,6 +83,20 @@ export function fetchedValues(
   return changes;
 }
 
+/** The document type that a link field points to. A dynamic link reads it from another field. */
+export function linkedDoctype(field: DocField, doc: Readonly<Record<string, unknown>>): string {
+  const options = normalizeDynamicLinkTarget(field.options);
+  return field.fieldtype === 'Dynamic Link' ? normalizeDynamicLinkTarget(doc[options]) : options;
+}
+
+/** The record that a link field points to in `doc`, as one text: document type and name. */
+export function linkedRecordKey(field: DocField, doc: Readonly<Record<string, unknown>>): string {
+  return JSON.stringify([
+    linkedDoctype(field, doc),
+    normalizeDynamicLinkTarget(doc[field.fieldname]),
+  ]);
+}
+
 /** The dynamic links whose document type the field `typeFieldName` names. */
 function dynamicLinksOf(fields: readonly DocField[], typeFieldName: string): string[] {
   return fields
@@ -111,12 +125,19 @@ export interface CopiedChanges {
  * An emptied link field empties what it copied exactly once, whichever way the emptying
  * reaches it, so the order of the fields does not change the result. A dynamic link points to
  * a document type and a name. Its running read is out of date when either one changes.
+ *
+ * A copied value can also empty a link field. An empty link field points to no record, so
+ * what it copied is emptied too, and no read is needed for that.
+ *
+ * `answeredLink` is the link field whose record was read. Copy rules can lead back to it. The
+ * emptying then leaves it alone: the values of its own record were just copied.
  */
 export function copiedChanges(
   fields: readonly DocField[],
   plan: FetchPlan,
   doc: Readonly<Record<string, unknown>>,
   fetched: Readonly<Record<string, unknown>>,
+  answeredLink = '',
 ): CopiedChanges {
   // The object has no prototype, so a target such as `__proto__` becomes an own entry.
   const values = Object.create(null) as Record<string, unknown>;
@@ -138,7 +159,7 @@ export function copiedChanges(
     linksWithEmptiedCopies.add(linkFieldName);
     staleLinks.add(linkFieldName);
     for (const [target, emptied] of Object.entries(fetchedValues(rules, undefined))) {
-      if (copiedFields.has(target)) {
+      if (copiedFields.has(target) || target === answeredLink) {
         continue;
       }
       if (!Object.hasOwn(values, target)) {
@@ -154,6 +175,9 @@ export function copiedChanges(
     }
     if (plan.has(fieldName)) {
       staleLinks.add(fieldName);
+      if (normalizeDynamicLinkTarget(nextValue) === '') {
+        emptyCopiesOf(fieldName);
+      }
     }
     // A copied value stays. A dynamic link is emptied once, so a chain of dynamic links that
     // leads back to its start ends. A copy rule may have emptied the link before with another
@@ -180,13 +204,66 @@ export function copiedChanges(
       continue;
     }
     const typeFieldName = normalizeDynamicLinkTarget(field.options);
-    for (const part of [typeFieldName, field.fieldname]) {
-      if (normalizeDynamicLinkTarget(doc[part]) !== normalizeDynamicLinkTarget(valueAfter(part))) {
-        staleLinks.add(field.fieldname);
-      }
+    const typeBefore = normalizeDynamicLinkTarget(doc[typeFieldName]);
+    if (typeBefore !== normalizeDynamicLinkTarget(valueAfter(typeFieldName))) {
+      staleLinks.add(field.fieldname);
     }
   }
   return { values, staleLinks: [...staleLinks] };
+}
+
+/** Where a copied value in a draft came from. */
+export interface CopySource {
+  linkFieldName: string;
+  /** `linkedRecordKey` of the link field when the value was copied. */
+  record: string;
+}
+
+/** A draft after `draftWithoutStaleCopies`, and the names of the values that it lost. */
+export interface KeptDraft {
+  draft: Record<string, unknown>;
+  removed: string[];
+}
+
+/**
+ * Removes the copied values that no longer belong to their link field.
+ *
+ * `record` is a newer record that the draft is kept over, for example after a save conflict.
+ * The newer record can change the document type or the name that a link field points to. A
+ * value copied from the older record is removed from the draft then, so the form shows the
+ * value of `record`. `sources` lists only copied values: a value that the user wrote stays.
+ *
+ * A removed value can itself be a link field or a document type. So the check runs again
+ * until it removes nothing more.
+ */
+export function draftWithoutStaleCopies(
+  fields: readonly DocField[],
+  sources: ReadonlyMap<string, CopySource>,
+  record: Readonly<Record<string, unknown>>,
+  draft: Readonly<Record<string, unknown>>,
+): KeptDraft {
+  const removed = new Set<string>();
+  let kept = Object.fromEntries(Object.entries(draft));
+  // Each round removes at least one copied value, so one round for each of them is enough.
+  for (let round = 0; round < sources.size; round += 1) {
+    const doc = { ...record, ...kept };
+    const stale = [...sources].filter(([target, source]) => {
+      const linkField = fields.find((field) => field.fieldname === source.linkFieldName);
+      return (
+        Object.hasOwn(kept, target) &&
+        linkField !== undefined &&
+        linkedRecordKey(linkField, doc) !== source.record
+      );
+    });
+    if (stale.length === 0) {
+      break;
+    }
+    for (const [target] of stale) {
+      removed.add(target);
+    }
+    kept = Object.fromEntries(Object.entries(draft).filter(([name]) => !removed.has(name)));
+  }
+  return { draft: kept, removed: [...removed] };
 }
 
 /** What `loadFetchedValues` needs to read the record that a link field points to. */

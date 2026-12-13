@@ -1,7 +1,13 @@
 import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 
 import { normalizeDynamicLinkTarget } from './dynamicLink';
-import { buildFetchPlan, copiedChanges, loadFetchedValues } from './fetchFrom';
+import {
+  buildFetchPlan,
+  copiedChanges,
+  linkedDoctype,
+  linkedRecordKey,
+  loadFetchedValues,
+} from './fetchFrom';
 import type { DocField, RecordDataAdapter } from './types';
 
 /**
@@ -29,20 +35,6 @@ export interface FetchFromControls {
   requestFetch: (linkFieldName: string, doc: Readonly<Record<string, unknown>>) => void;
   /** Stops every running read. A stopped read does not call `onFetched`. */
   cancelFetches: () => void;
-}
-
-/** The document type that a link field points to. A dynamic link reads it from another field. */
-function linkedDoctype(field: DocField, doc: Readonly<Record<string, unknown>>): string {
-  const options = normalizeDynamicLinkTarget(field.options);
-  return field.fieldtype === 'Dynamic Link' ? normalizeDynamicLinkTarget(doc[options]) : options;
-}
-
-/** The record that a link field points to in `doc`, as one text: document type and name. */
-function linkedRecordKey(field: DocField, doc: Readonly<Record<string, unknown>>): string {
-  return JSON.stringify([
-    linkedDoctype(field, doc),
-    normalizeDynamicLinkTarget(doc[field.fieldname]),
-  ]);
 }
 
 /**
@@ -117,7 +109,7 @@ export function useFetchFrom({
           if (linkedRecordKey(linkField, formDoc) !== requestedRecord) {
             return;
           }
-          const changes = copiedChanges(fields, plan, formDoc, fetched);
+          const changes = copiedChanges(fields, plan, formDoc, fetched, linkFieldName);
           for (const staleLink of changes.staleLinks) {
             runningReads.current.get(staleLink)?.abort();
             runningReads.current.delete(staleLink);

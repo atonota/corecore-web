@@ -331,12 +331,15 @@ describe('useFetchFrom', () => {
     const earlier = pendingAdapter();
     const later = pendingAdapter();
     const onFetched = vi.fn();
+    // The form still points to the record of the first read when that read answers. So only
+    // the change of the adapter keeps the answer out.
+    let employee = 'EMP-1';
     const { result, rerender } = renderHook(
       (props: { adapter: typeof earlier.adapter }) =>
         useFetchFrom({
           adapter: props.adapter,
           fields: FIELDS,
-          readDoc: () => ({ employee: 'EMP-2' }),
+          readDoc: () => ({ employee }),
           onFetched,
         }),
       { initialProps: { adapter: earlier.adapter } },
@@ -350,6 +353,7 @@ describe('useFetchFrom', () => {
     await settle();
     expect(onFetched).not.toHaveBeenCalled();
 
+    employee = 'EMP-2';
     act(() => result.current.requestFetch('employee', { employee: 'EMP-2' }));
     readAt(later.reads, 0).resolve({ name: 'EMP-2', full_name: 'Grace', department: 'Ops' });
     await settle();
@@ -485,6 +489,25 @@ describe('useFetchFrom', () => {
     await settle();
 
     expect(onFetched.mock.calls).toEqual([['party', { party_name: 'Acme' }]]);
+  });
+
+  it('leaves the link field that answered alone when its copies lead back to it', async () => {
+    const backFields = [
+      docField('kind', 'Data', { fetch_from: 'origin.kind' }),
+      docField('holder', 'Dynamic Link', { options: 'kind' }),
+      docField('origin', 'Link', { options: 'Origin', fetch_from: 'holder.origin' }),
+      docField('origin_title', 'Data', { fetch_from: 'origin.title' }),
+    ];
+    const formDoc = { kind: 'Project', holder: 'PRJ-1', origin: 'ORG-1', origin_title: 'Old' };
+    const { reads, onFetched, result } = mountHook(backFields, formDoc);
+
+    act(() => result.current.requestFetch('origin', formDoc));
+    readAt(reads, 0).resolve({ name: 'ORG-1', kind: 'Task', title: 'Title of ORG-1' });
+    await settle();
+
+    expect(onFetched.mock.calls).toEqual([
+      ['origin', { kind: 'Task', origin_title: 'Title of ORG-1', holder: null }],
+    ]);
   });
 
   it('stops the running reads inside the commit that removes the form', () => {
