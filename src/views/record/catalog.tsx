@@ -26,6 +26,7 @@ import {
 import { formatRecordMessage } from './messages';
 import { decimalSeparatorOf } from './numberFormat';
 import { useRecordOverrides } from './overrides';
+import { deriveSelectChoices } from './selectChoices';
 import type {
   RecordAssistRequest,
   DocField,
@@ -86,20 +87,6 @@ function fromDatetimeLocalInput(localValue: string): string {
   }
   const withSpace = trimmed.replace('T', ' ');
   return withSpace.length === 16 ? `${withSpace}:00` : withSpace;
-}
-
-function deriveSelectChoices(field: DocField): { value: string; label: string }[] {
-  if (field.choices && field.choices.length > 0) {
-    return field.choices.map((c) => ({ value: c.value, label: c.label }));
-  }
-  if (typeof field.options === 'string' && field.options.length > 0) {
-    return field.options
-      .split('\n')
-      .map((line) => line.trim())
-      .filter((line) => line.length > 0)
-      .map((line) => ({ value: line, label: line }));
-  }
-  return [];
 }
 
 function formatScalarReadOnly(value: unknown, locale: RecordLocale): string {
