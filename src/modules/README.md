@@ -105,6 +105,22 @@ Bu durum tamamlanmış silme anlamına gelmez.
 `siteManagerOrigin` verilirse ortak Press adres denetimi çalışır.
 `accountSecurityUrl` verilirse adresin kimlik sunucusuna ait olduğu denetlenir.
 
+## Özellik bayrağı (G-106)
+
+Modül kaydı `feature` alanıyla bir özellik bayrağı taşır. Örnek: izin sayfaları `hrms_tr` uygulamasının `leave` özelliğine bağlıdır.
+
+- Sayfa açılırken kapı, sunucudaki `platform_core.subscription.feature_decision` ucunu çağırır.
+- Sunucu işlemleri ve kayıt olayları aynı kararı kullanır. Ekran ayrı bir karar vermez.
+- Uygulama salt okunursa sayfa açılır ve yükseltme çağrısı görünür. Yazma düğmeleri görünmez.
+- Uygulama üç durumda salt okunur olur: deneme biter, plan düşer ya da abonelik askıya alınır.
+- Özellik planda yoksa sayfa açılmaz. Ekran yalnız yükseltme çağrısını gösterir.
+- Yalnız yazan sayfa `operation: 'write'` taşır. Örnek: yeni izin talebi formu salt okunur uygulamada açılmaz.
+- Yükseltme çağrısı "Site ve plan" sayfasına gider.
+- Sunucu karar vermezse sayfa olağan biçimde açılır. Örneğin abonelik ayarı olmayan site 403 döner. Sunucu her isteği yine denetler.
+- Kapı kodu `feature-gate.tsx` dosyasındadır. Kod ilk yüke girmez. Sayfayla birlikte iner.
+- Sunucu yanıtını `feature-flag.ts` dosyası okur.
+- Sayfa, salt okunur durumu `useFeatureReadOnly()` ile okur.
+
 ## Doğrulama
 
 Çalışma dizini depo köküdür.

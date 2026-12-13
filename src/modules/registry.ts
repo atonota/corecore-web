@@ -6,6 +6,18 @@ import {
   TENANT_SETTINGS_DOCTYPE,
 } from './settings/doctypes';
 
+/**
+ * Feature flag of a module (G-106). The server gate decides with the site's subscription.
+ * `operation: 'write'` marks a page that only writes. Example: the new leave request form.
+ */
+export interface FeatureFlag {
+  app: string;
+  feature: string;
+  operation?: 'write';
+}
+/** The leave pages belong to the `leave` feature of the HR app. */
+const LEAVE_FEATURE = { app: 'hrms_tr', feature: 'leave' } as const;
+
 export interface ModuleRegistration {
   id: string;
   path: string;
@@ -22,6 +34,11 @@ export interface ModuleRegistration {
    * The server decides via the reseller customer list endpoint (AJA-945). No role names in code.
    */
   excludes?: readonly string[];
+  /**
+   * The page opens by the server's decision for this flag. A read-only application shows the upgrade call.
+   * The gate code downloads with the page, not in the first load.
+   */
+  feature?: FeatureFlag;
   /** The shell only calls load after navigation. Importing this registry loads no screen. */
   load: () => Promise<{ default: ComponentType }>;
 }
@@ -40,7 +57,7 @@ export const LEAVE_PATHS = { list: '/hr', create: '/hr/new' } as const;
 /** Tenant pages are hidden for a reseller account. */
 const TENANT_ONLY = [RESELLER_LINK_DOCTYPE] as const;
 
-export const moduleRegistrations: readonly ModuleRegistration[] = [
+const registrations: readonly ModuleRegistration[] = [
   {
     id: 'account',
     path: '/account',
@@ -70,6 +87,7 @@ export const moduleRegistrations: readonly ModuleRegistration[] = [
     label: { en: 'Leave requests', tr: 'İzin talepleri' },
     requires: ['Leave Application'],
     excludes: TENANT_ONLY,
+    feature: LEAVE_FEATURE,
     load: () => import('./hr/Page'),
   },
   {
@@ -79,6 +97,7 @@ export const moduleRegistrations: readonly ModuleRegistration[] = [
     label: { en: 'New leave request', tr: 'Yeni izin talebi' },
     requires: ['Leave Application'],
     excludes: TENANT_ONLY,
+    feature: { ...LEAVE_FEATURE, operation: 'write' },
     load: () => import('./hr/NewLeavePage'),
   },
   {
@@ -141,3 +160,16 @@ export const moduleRegistrations: readonly ModuleRegistration[] = [
     load: () => import('./customers/Page'),
   },
 ];
+
+/** A page with a flag loads inside its gate. Pages without a flag load as they are. */
+export const moduleRegistrations: readonly ModuleRegistration[] = registrations.map((entry) => {
+  const { feature, load } = entry;
+  if (!feature) return entry;
+  return {
+    ...entry,
+    load: async () => {
+      const [gate, page] = await Promise.all([import('./feature-page'), load()]);
+      return { default: gate.withFeatureGate(feature, page.default) };
+    },
+  };
+});

@@ -17,6 +17,12 @@ const en = {
   requestSent: 'Your request was sent. A platform operator will review it. Request ID:',
   requestNote: 'A platform operator approves the request. The customer site opens after approval.',
   readOnlySection: 'You can only read this section. Ask your administrator for changes.',
+  featureTrialEnded:
+    'Your trial has ended. You can read your records. Upgrade your plan to make changes.',
+  featurePlan: 'Your plan only allows reading. Upgrade your plan to make changes.',
+  featureSuspended: 'Your subscription is suspended. Renew your subscription to continue.',
+  featureClosed: 'This page is not in your plan. Upgrade your plan to open it.',
+  featureUpgrade: 'Upgrade plan',
   usersOnly:
     'On this page you see only the users section. Ask your administrator for role changes.',
   changeDetails: 'Change details',
@@ -297,6 +303,12 @@ const tr: Record<keyof typeof en, string> = {
   requestSent: 'İsteğiniz gönderildi. Platform görevlisi isteği inceleyecek. İstek kimliği:',
   requestNote: 'İsteği platform görevlisi onaylar. Müşteri sitesi onaydan sonra açılır.',
   readOnlySection: 'Bu bölümü yalnız okuyabilirsiniz. Değişiklik için yöneticinize başvurun.',
+  featureTrialEnded:
+    'Deneme süreniz bitti. Kayıtlarınızı okuyabilirsiniz. Değişiklik için planınızı yükseltin.',
+  featurePlan: 'Planınız yalnız okumaya izin verir. Değişiklik için planınızı yükseltin.',
+  featureSuspended: 'Aboneliğiniz askıya alındı. Devam etmek için aboneliğinizi yenileyin.',
+  featureClosed: 'Bu sayfa planınızda yok. Sayfayı açmak için planınızı yükseltin.',
+  featureUpgrade: 'Planı yükselt',
   usersOnly:
     'Bu sayfada yalnız kullanıcılar bölümünü görürsünüz. Rol değişikliği için yöneticinize başvurun.',
   changeDetails: 'Değişiklik farkı',
