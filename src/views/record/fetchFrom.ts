@@ -1,4 +1,5 @@
-import type { DocField } from './types';
+import { RecordApiError } from './adapter';
+import type { DocField, RecordDataAdapter, RecordErrorCode } from './types';
 
 /** One value that a link field copies from the linked record into a field of this record. */
 export interface FetchRule {
@@ -79,4 +80,49 @@ export function fetchedValues(
       hasLinkedRecord && Object.hasOwn(linked, rule.source) ? linked[rule.source] : '';
   }
   return changes;
+}
+
+/** What `loadFetchedValues` needs to read the record that a link field points to. */
+export interface LoadFetchedValuesParams {
+  /** Document type of the linked record. */
+  doctype: string;
+  /** Name of the linked record. An empty name means that the link field is empty. */
+  name: string;
+  rules: readonly FetchRule[];
+  signal?: AbortSignal | undefined;
+}
+
+// With these errors the linked record cannot be read, so the targets are emptied.
+const UNREADABLE_RECORD_CODES: ReadonlySet<RecordErrorCode> = new Set([
+  'unauthorized',
+  'not_found',
+]);
+
+/**
+ * Reads the linked record and returns the new value of every copy target.
+ *
+ * No request is sent when the link field is empty or has no copy rule. When the user may not
+ * read the linked record, or the record does not exist, every target is emptied. Any other
+ * error is thrown again, so the caller keeps the values it has.
+ */
+export async function loadFetchedValues(
+  adapter: Pick<RecordDataAdapter, 'getRecord'>,
+  params: LoadFetchedValuesParams,
+): Promise<Record<string, unknown>> {
+  if (params.rules.length === 0 || params.doctype === '' || params.name === '') {
+    return fetchedValues(params.rules, undefined);
+  }
+  try {
+    const linkedRecord = await adapter.getRecord({
+      doctype: params.doctype,
+      name: params.name,
+      signal: params.signal,
+    });
+    return fetchedValues(params.rules, linkedRecord);
+  } catch (error) {
+    if (error instanceof RecordApiError && UNREADABLE_RECORD_CODES.has(error.code)) {
+      return fetchedValues(params.rules, undefined);
+    }
+    throw error;
+  }
 }

@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { buildFetchPlan, fetchedValues } from '../fetchFrom';
-import type { DocField } from '../types';
+import { RecordApiError } from '../adapter';
+import { buildFetchPlan, fetchedValues, loadFetchedValues } from '../fetchFrom';
+import type { DocField, RecordDocument, RecordErrorCode } from '../types';
 
 function docField(fieldname: string, fieldtype: string, extra: Partial<DocField> = {}): DocField {
   return {
@@ -110,5 +111,103 @@ describe('fetchedValues', () => {
     expect(Object.entries(fetchedValues(internalRules, { name: 'A', title: 'Acme' }))).toEqual([
       ['__proto__', 'Acme'],
     ]);
+  });
+});
+
+describe('loadFetchedValues', () => {
+  const rules = [
+    { target: 'customer_name', source: 'customer_name' },
+    { target: 'territory', source: 'territory' },
+  ];
+  const emptied = { customer_name: '', territory: '' };
+
+  function adapterThatReturns(linkedRecord: RecordDocument) {
+    return { getRecord: vi.fn().mockResolvedValue(linkedRecord) };
+  }
+
+  function adapterThatFails(error: unknown) {
+    return { getRecord: vi.fn().mockRejectedValue(error) };
+  }
+
+  it('reads the linked record once and copies its values', async () => {
+    const adapter = adapterThatReturns({
+      name: 'CUST-0001',
+      customer_name: 'Acme',
+      territory: 'TR',
+    });
+    const signal = new AbortController().signal;
+
+    const changes = await loadFetchedValues(adapter, {
+      doctype: 'Customer',
+      name: 'CUST-0001',
+      rules,
+      signal,
+    });
+
+    expect(changes).toEqual({ customer_name: 'Acme', territory: 'TR' });
+    expect(adapter.getRecord.mock.calls).toEqual([
+      [{ doctype: 'Customer', name: 'CUST-0001', signal }],
+    ]);
+  });
+
+  it('sends no request for an empty link field and empties the targets', async () => {
+    const adapter = adapterThatReturns({ name: 'CUST-0001', customer_name: 'Acme' });
+
+    expect(await loadFetchedValues(adapter, { doctype: 'Customer', name: '', rules })).toEqual(
+      emptied,
+    );
+    expect(await loadFetchedValues(adapter, { doctype: '', name: 'CUST-0001', rules })).toEqual(
+      emptied,
+    );
+    expect(adapter.getRecord).not.toHaveBeenCalled();
+  });
+
+  it('sends no request when the link field has no copy rule', async () => {
+    const adapter = adapterThatReturns({ name: 'CUST-0001' });
+
+    expect(
+      Object.keys(
+        await loadFetchedValues(adapter, { doctype: 'Customer', name: 'CUST-0001', rules: [] }),
+      ),
+    ).toEqual([]);
+    expect(adapter.getRecord).not.toHaveBeenCalled();
+  });
+
+  it.each<RecordErrorCode>(['unauthorized', 'not_found'])(
+    'empties the targets when the linked record cannot be read (%s)',
+    async (code) => {
+      const adapter = adapterThatFails(new RecordApiError({ code, message: 'refused' }));
+
+      expect(
+        await loadFetchedValues(adapter, { doctype: 'Customer', name: 'CUST-0001', rules }),
+      ).toEqual(emptied);
+    },
+  );
+
+  it.each<RecordErrorCode>(['network', 'session_expired', 'server_error'])(
+    'throws the error again when the read fails for another reason (%s)',
+    async (code) => {
+      const failure = new RecordApiError({ code, message: 'failed' });
+
+      await expect(
+        loadFetchedValues(adapterThatFails(failure), {
+          doctype: 'Customer',
+          name: 'CUST-0001',
+          rules,
+        }),
+      ).rejects.toBe(failure);
+    },
+  );
+
+  it('throws again an error that is not a record error', async () => {
+    const aborted = new DOMException('aborted', 'AbortError');
+
+    await expect(
+      loadFetchedValues(adapterThatFails(aborted), {
+        doctype: 'Customer',
+        name: 'CUST-0001',
+        rules,
+      }),
+    ).rejects.toBe(aborted);
   });
 });
