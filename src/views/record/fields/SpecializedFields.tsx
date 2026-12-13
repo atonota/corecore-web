@@ -9,7 +9,14 @@ import {
 } from '@phosphor-icons/react';
 import { Button, ColorPicker, InputNumber, Rate, Segmented, Upload } from 'antd';
 import { PlainInput as Input } from '@/components/controls';
-import { type PointerEvent, useCallback, useEffect, useRef, useState } from 'react';
+import {
+  type PointerEvent,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import { formatRecordMessage } from '../messages';
 import type { DocField, RecordLocale } from '../types';
@@ -55,14 +62,14 @@ export function AttachField(props: AttachFieldProps) {
     setUploading(false);
   }
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
     };
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (readOnly) {
       uploadSequenceRef.current += 1;
     }
