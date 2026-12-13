@@ -56,6 +56,7 @@ import type {
   RecordScreenState,
   SiteFormatting,
 } from './types';
+import { useFetchFrom } from './useFetchFrom';
 import { computeDirtyFields, validateRecordDraft } from './validation';
 
 /**
@@ -159,6 +160,10 @@ function useKeyboardFocusModality(): boolean {
 
   return isKeyboard;
 }
+
+// One list for every render without a loaded form. A new list in each render would stop
+// the reads of `useFetchFrom` in each render.
+const NO_FIELDS: readonly DocField[] = [];
 
 function buildInitialNewRecord(meta: DocTypeMeta): RecordDocument {
   const initial: RecordDocument = { name: '' };
@@ -546,6 +551,25 @@ function RecordViewBody(props: RecordViewBodyProps) {
     };
   }, [adapter, createMode, doctype, locale, name, reloadNonce]);
 
+  // G-69: The values that a link field copies from its linked record go into the draft.
+  const applyFetchedValues = useCallback(
+    (_linkFieldName: string, fetched: Readonly<Record<string, unknown>>) => {
+      const targets = Object.keys(fetched);
+      setDraftEdits((prev) => ({ ...prev, ...fetched }));
+      setFieldErrors((prev) =>
+        targets.some((key) => Object.hasOwn(prev, key))
+          ? Object.fromEntries(Object.entries(prev).filter(([key]) => !targets.includes(key)))
+          : prev,
+      );
+    },
+    [],
+  );
+  const { requestFetch, cancelFetches } = useFetchFrom({
+    adapter,
+    fields: screenState.status === 'ready' ? screenState.meta.schema.fields : NO_FIELDS,
+    onFetched: applyFetchedValues,
+  });
+
   const handleRetry = useCallback(() => {
     setDraftEdits({});
     setFieldErrors({});
@@ -561,32 +585,47 @@ function RecordViewBody(props: RecordViewBodyProps) {
     (fieldname: string, nextValue: unknown) => {
       const baseVal = screenState.status === 'ready' ? screenState.record[fieldname] : undefined;
       const prevVal = Object.hasOwn(draftEdits, fieldname) ? draftEdits[fieldname] : baseVal;
-      const reset =
+      const targetChanged =
         screenState.status === 'ready' &&
-        normalizeDynamicLinkTarget(prevVal) !== normalizeDynamicLinkTarget(nextValue)
-          ? dynamicLinkDependents(screenState.meta.schema.fields, fieldname)
-          : [];
+        normalizeDynamicLinkTarget(prevVal) !== normalizeDynamicLinkTarget(nextValue);
+      const reset = targetChanged
+        ? dynamicLinkDependents(screenState.meta.schema.fields, fieldname)
+        : [];
       const cleared = [fieldname, ...reset];
+      const emptiedLinks = Object.fromEntries(reset.map((dep) => [dep, null]));
       setDraftEdits((prev) => ({
         ...prev,
         [fieldname]: nextValue,
-        ...Object.fromEntries(reset.map((dep) => [dep, null])),
+        ...emptiedLinks,
       }));
+      if (targetChanged) {
+        // G-69: The changed field and each link field that it emptied copy their values again.
+        const nextDoc = {
+          ...screenState.record,
+          ...draftEdits,
+          [fieldname]: nextValue,
+          ...emptiedLinks,
+        };
+        for (const changedFieldName of cleared) {
+          requestFetch(changedFieldName, nextDoc);
+        }
+      }
       setFieldErrors((prev) =>
         cleared.some((key) => Object.hasOwn(prev, key))
           ? Object.fromEntries(Object.entries(prev).filter(([key]) => !cleared.includes(key)))
           : prev,
       );
     },
-    [draftEdits, screenState],
+    [draftEdits, requestFetch, screenState],
   );
 
   const handleDiscard = useCallback(() => {
+    cancelFetches();
     setDraftEdits({});
     setFieldErrors({});
     setActionError(null);
     setConflict(null);
-  }, []);
+  }, [cancelFetches]);
 
   const readyMeta = screenState.status === 'ready' ? screenState.meta : undefined;
   const baseRecord = screenState.status === 'ready' ? screenState.record : undefined;
@@ -674,6 +713,9 @@ function RecordViewBody(props: RecordViewBodyProps) {
       return;
     }
 
+    // A late answer must not change the draft after the save. The server copies the values
+    // again when it saves the record.
+    cancelFetches();
     savingLockRef.current = true;
     setIsSaving(true);
     setActionError(null);
@@ -784,6 +826,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
     }
   }, [
     adapter,
+    cancelFetches,
     dirtyFields,
     doctype,
     effectiveDoc,
@@ -1078,6 +1121,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
                   <Button
                     size="small"
                     onClick={() => {
+                      cancelFetches();
                       if (conflict.latestRecord) {
                         setScreenState({
                           status: 'ready',
