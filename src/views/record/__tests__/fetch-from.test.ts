@@ -102,4 +102,13 @@ describe('fetchedValues', () => {
     expect(fetchedValues(rules, { customer_name: 'Acme' })).toEqual(emptied);
     expect(fetchedValues(rules, { name: '', customer_name: 'Acme' })).toEqual(emptied);
   });
+
+  it('returns an own entry for a target that has the name of an object internal', () => {
+    const internalRules = [{ target: '__proto__', source: 'title' }];
+
+    expect(Object.entries(fetchedValues(internalRules, undefined))).toEqual([['__proto__', '']]);
+    expect(Object.entries(fetchedValues(internalRules, { name: 'A', title: 'Acme' }))).toEqual([
+      ['__proto__', 'Acme'],
+    ]);
+  });
 });

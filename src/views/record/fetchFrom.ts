@@ -72,7 +72,8 @@ export function fetchedValues(
   linked: Readonly<Record<string, unknown>> | undefined,
 ): Record<string, unknown> {
   const hasLinkedRecord = typeof linked?.['name'] === 'string' && linked['name'].length > 0;
-  const changes: Record<string, unknown> = {};
+  // The object has no prototype, so a target such as `__proto__` becomes an own entry.
+  const changes = Object.create(null) as Record<string, unknown>;
   for (const rule of rules) {
     changes[rule.target] =
       hasLinkedRecord && Object.hasOwn(linked, rule.source) ? linked[rule.source] : '';
