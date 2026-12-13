@@ -7,6 +7,7 @@ import { localeBundle, textMatches } from '@/app/locale';
 
 import { CATALOG_VERSION, resolveCatalogEntry } from './catalogRegistry';
 import { evaluateFieldState, isDocumentTruthy } from './conditions';
+import { normalizeDynamicLinkTarget } from './dynamicLink';
 import { ChildTableField, TableMultiSelectField } from './fields/ChildTableField';
 import { type FieldControlA11yProps, FieldShell } from './fields/FieldShell';
 import { LinkField } from './fields/LinkField';
@@ -491,7 +492,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             ? doc[field.options]
             : undefined
           : field.options;
-        const target = typeof rawTarget === 'string' ? rawTarget.trim() : '';
+        const target = normalizeDynamicLinkTarget(rawTarget);
         const filters = resolveLinkFilters(field.link_filters, doc, parentDoc);
         const selectedValue = typeof value === 'string' ? value : null;
         if (state.readOnly && !dynamic) {
