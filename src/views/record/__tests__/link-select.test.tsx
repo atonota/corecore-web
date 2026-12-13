@@ -58,9 +58,32 @@ describe('bağlantı alanı: arka ucun link-select bileşen adı', () => {
     expect(entry.canonicalType).toBe('Link');
   });
 
-  it('Dynamic Link bu işte desteklenmez; link-select adıyla da desteklenmeyen alan kalır', () => {
+  it('Dynamic Link alanı link-select adıyla desteklenir', () => {
     const entry = resolveCatalogEntry({ fieldtype: 'Dynamic Link', component: 'link-select' });
-    expect(entry.supported).toBe(false);
+    expect(entry.supported).toBe(true);
+    expect(entry.canonicalType).toBe('Dynamic Link');
+  });
+
+  it('hedef türü boşken Dynamic Link alanında "Önce bağlı belge türünü seçin" metni görünür', () => {
+    render(
+      <CatalogField
+        field={linkField({
+          fieldtype: 'Dynamic Link',
+          component: 'link-select',
+          options: 'hedef_turu',
+        })}
+        value=""
+        doc={{ hedef_turu: '', ilgili_kayit: '' }}
+        doctype="Örnek Kayıt"
+        meta={META}
+        adapter={adapterWith(vi.fn())}
+        locale="tr"
+        onChange={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByText(/Desteklenmeyen alan/)).toBeNull();
+    expect(screen.getByText('Önce bağlı belge türünü seçin')).toBeInTheDocument();
   });
 
   it('düzenlemede "Desteklenmeyen alan" yerine arayan seçim alanı çizilir', async () => {
