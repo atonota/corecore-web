@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { deriveSelectChoices } from '../selectChoices';
-import type { DocField, DocTypeMeta } from '../types';
+import type { DocField, DocTypeMeta, DocTypeSchema } from '../types';
 import { validateRecordDraft } from '../validation';
 
 function docField(fieldname: string, fieldtype: string, extra: Partial<DocField> = {}): DocField {
@@ -16,20 +16,27 @@ function docField(fieldname: string, fieldtype: string, extra: Partial<DocField>
   };
 }
 
-function metaWith(fields: DocField[]): DocTypeMeta {
+function schemaWith(name: string, fields: DocField[]): DocTypeSchema {
   return {
-    schema: {
-      name: 'Sample',
-      module: 'Sample',
-      fields,
-      title_field: null,
-      search_fields: '',
-      sort_field: null,
-      sensitivity: 'standard',
-    },
+    name,
+    module: 'Sample',
+    fields,
+    title_field: null,
+    search_fields: '',
+    sort_field: null,
+    sensitivity: 'standard',
+  };
+}
+
+function metaWith(
+  fields: DocField[],
+  childTables: Record<string, DocTypeSchema> = {},
+): DocTypeMeta {
+  return {
+    schema: schemaWith('Sample', fields),
     meta_hash: 'hash',
     perm_version: 'version',
-    child_tables: {},
+    child_tables: childTables,
     catalog_version: 1,
     mobile_cache_allowed: false,
   };
@@ -138,5 +145,131 @@ describe('select option validation', () => {
     const field = docField('status', 'Select', { options: 'Open\nClosed', read_only: true });
 
     expect(statusErrors(field, 'Archived')).toEqual({});
+  });
+});
+
+describe('select option validation in table rows', () => {
+  const ROW_MESSAGE = 'Row 2: state must be one of the listed options.';
+  const tableField = docField('tasks', 'Table', { options: 'Sample Task' });
+
+  function rowErrors(stateField: DocField, rows: unknown[]): Record<string, string> {
+    const childTables = { 'Sample Task': schemaWith('Sample Task', [stateField]) };
+    return validateRecordDraft(metaWith([tableField], childTables), { tasks: rows }, 'en');
+  }
+
+  const stateField = docField('state', 'Select', { options: 'Open\nClosed' });
+
+  it('accepts rows whose values are options', () => {
+    expect(rowErrors(stateField, [{ state: 'Open' }, { state: ' Closed ' }])).toEqual({});
+  });
+
+  it('names the row and the field of a value that is not an option', () => {
+    const rows = [{ state: 'Open' }, { state: 'Archived' }, { state: 'Lost' }];
+
+    expect(rowErrors(stateField, rows)).toEqual({ tasks: ROW_MESSAGE });
+  });
+
+  it('writes the row message in the language of the form', () => {
+    const childTables = { 'Sample Task': schemaWith('Sample Task', [stateField]) };
+    const draft = { tasks: [{ state: 'Archived' }] };
+
+    expect(validateRecordDraft(metaWith([tableField], childTables), draft, 'tr')).toEqual({
+      tasks: 'Satır 1: state alanında listedeki seçeneklerden birini seçin.',
+    });
+  });
+
+  it('accepts a row with an empty value or without the field', () => {
+    expect(rowErrors(stateField, [{ state: '' }, {}, { state: null }])).toEqual({});
+  });
+
+  it('does not check a row field that has no options or takes free text', () => {
+    const rows = [{ state: 'Open' }, { state: 'Archived' }];
+
+    expect(rowErrors(docField('state', 'Select'), rows)).toEqual({});
+    expect(rowErrors(docField('state', 'Autocomplete', { options: 'Open\nClosed' }), rows)).toEqual(
+      {},
+    );
+  });
+
+  it('does not check a row field that the user cannot change or see', () => {
+    const rows = [{ state: 'Open' }, { state: 'Archived' }];
+    const options = 'Open\nClosed';
+
+    expect(rowErrors(docField('state', 'Select', { options, read_only: true }), rows)).toEqual({});
+    expect(rowErrors(docField('state', 'Select', { options, hidden: true }), rows)).toEqual({});
+  });
+
+  describe('a field that is written only once', () => {
+    const onceField = docField('state', 'Select', { options: 'Open\nClosed', set_only_once: true });
+    const childTables = { 'Sample Task': schemaWith('Sample Task', [onceField]) };
+    const savedRows = [
+      { name: 'row-1', state: 'Archived' },
+      { name: 'row-2', state: '' },
+    ];
+
+    function savedRecordErrors(rows: unknown[], isExistingRecord = true): Record<string, string> {
+      return validateRecordDraft(metaWith([tableField], childTables), { tasks: rows }, 'en', {
+        isExistingRecord,
+        baseRecord: { tasks: savedRows },
+      });
+    }
+
+    it('does not check the saved value of a saved row', () => {
+      expect(savedRecordErrors([{ name: 'row-1', state: 'Archived' }])).toEqual({});
+    });
+
+    it('checks a saved row whose saved value is empty', () => {
+      const rows = [
+        { name: 'row-1', state: 'Archived' },
+        { name: 'row-2', state: 'Lost' },
+      ];
+
+      expect(savedRecordErrors(rows)).toEqual({ tasks: ROW_MESSAGE });
+    });
+
+    it('checks a new row of a saved record', () => {
+      const withoutName = [{ name: 'row-1', state: 'Archived' }, { state: 'Lost' }];
+      const withNewName = [
+        { name: 'row-1', state: 'Archived' },
+        { name: 'new-row', state: 'Lost' },
+      ];
+
+      expect(savedRecordErrors(withoutName)).toEqual({ tasks: ROW_MESSAGE });
+      expect(savedRecordErrors(withNewName)).toEqual({ tasks: ROW_MESSAGE });
+    });
+
+    it('finds the saved row by its name, not by its place', () => {
+      const rows = [
+        { name: 'row-2', state: 'Lost' },
+        { name: 'row-1', state: 'Archived' },
+      ];
+
+      expect(savedRecordErrors(rows)).toEqual({
+        tasks: 'Row 1: state must be one of the listed options.',
+      });
+      expect(savedRecordErrors([rows[1], { name: 'row-2', state: 'Open' }])).toEqual({});
+    });
+
+    it('checks every row of a record that is not saved yet', () => {
+      const rows = [{ name: 'row-1', state: 'Archived' }];
+
+      expect(savedRecordErrors(rows, false)).toEqual({
+        tasks: 'Row 1: state must be one of the listed options.',
+      });
+    });
+  });
+
+  it('reports only the first problem of a row, in the order of the fields', () => {
+    const titleField = docField('title', 'Data', { reqd: true });
+    const draft = { tasks: [{ title: 'First', state: 'Open' }, { state: 'Archived' }] };
+    const titleFirst = { 'Sample Task': schemaWith('Sample Task', [titleField, stateField]) };
+    const stateFirst = { 'Sample Task': schemaWith('Sample Task', [stateField, titleField]) };
+
+    expect(validateRecordDraft(metaWith([tableField], titleFirst), draft, 'en')).toEqual({
+      tasks: 'Row 2: title is required.',
+    });
+    expect(validateRecordDraft(metaWith([tableField], stateFirst), draft, 'en')).toEqual({
+      tasks: ROW_MESSAGE,
+    });
   });
 });
