@@ -8,7 +8,7 @@ import { useCopy } from './messages';
 
 /**
  * The button and the outcome of an action with a lasting effect.
- * Contract: `contracts/idempotency.md` in the `metafrappe/backend` repository (AJA-1749, AJA-1754).
+ * Contract: `contracts/idempotency.md` in the `atonota/corecore` repository (AJA-1749, AJA-1754).
  *
  * - Two presses send one request. The button says "Processing" while a request is in flight.
  * - After a lost response the action is retried with the same idempotency key.

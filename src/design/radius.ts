@@ -1,5 +1,5 @@
 /**
- * Corner steps (Karar 45, `docs/standards/radius.md` in the `metafrappe/backend` repo).
+ * Corner steps (Karar 45, `docs/standards/radius.md` in the `atonota/corecore` repo).
  *
  * A corner value comes only from the step list. Capsule elements are outside the list.
  * A capsule element takes half of its short side. Example: round button, avatar and pill.

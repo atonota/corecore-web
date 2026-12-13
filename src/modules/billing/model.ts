@@ -1,7 +1,7 @@
 /**
  * Billing party, address and tax number check, and terms acceptance (AJA-1785, AJA-1733).
  *
- * Source contracts are in the `metafrappe/backend` repository (AJA-1776):
+ * Source contracts are in the `atonota/corecore` repository (AJA-1776):
  * - `contracts/billing_identity.schema.json`: the billing country selects the address format.
  *   The screen language never selects it.
  * - `contracts/terms_acceptance.schema.json`: an acceptance is a new record. It keeps the version
