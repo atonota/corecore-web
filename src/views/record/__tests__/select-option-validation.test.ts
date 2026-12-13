@@ -75,6 +75,12 @@ describe('select option validation', () => {
     expect(statusErrors(statusField, 7)).toEqual({ status: UNKNOWN_OPTION_MESSAGE });
   });
 
+  it('refuses a list or an object, even when its text form is an option', () => {
+    for (const collection of [['Open'], [], { value: 'Open' }]) {
+      expect(statusErrors(statusField, collection)).toEqual({ status: UNKNOWN_OPTION_MESSAGE });
+    }
+  });
+
   it('writes the message in the language of the form', () => {
     expect(validateRecordDraft(metaWith([statusField]), { status: 'Archived' }, 'tr')).toEqual({
       status: 'status alanında listedeki seçeneklerden birini seçin.',
@@ -88,6 +94,19 @@ describe('select option validation', () => {
     });
 
     expect(statusErrors(field, 'open')).toEqual({});
+    expect(statusErrors(field, 'Open')).toEqual({ status: UNKNOWN_OPTION_MESSAGE });
+  });
+
+  it('accepts a shown choice whose stored value has spaces around it', () => {
+    const field = docField('status', 'Select', {
+      choices: [
+        { value: ' Open ', label: 'Open' },
+        { value: 'Closed', label: 'Closed' },
+      ],
+    });
+
+    expect(statusErrors(field, ' Open ')).toEqual({});
+    expect(statusErrors(field, ' Closed ')).toEqual({});
     expect(statusErrors(field, 'Open')).toEqual({ status: UNKNOWN_OPTION_MESSAGE });
   });
 
