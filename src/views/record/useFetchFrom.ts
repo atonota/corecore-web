@@ -62,9 +62,9 @@ export function useFetchFrom({
     runningReads.current.clear();
   }, []);
 
-  // A read that started under older fields must not supply values. The same cleanup stops
-  // the reads when the form goes away.
-  useLayoutEffect(() => cancelFetches, [cancelFetches, fields]);
+  // A read that started under older fields or another adapter must not supply values. The
+  // same cleanup stops the reads when the form goes away.
+  useLayoutEffect(() => cancelFetches, [adapter, cancelFetches, fields]);
 
   const requestFetch = useCallback(
     (linkFieldName: string, doc: Readonly<Record<string, unknown>>) => {

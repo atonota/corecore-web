@@ -304,6 +304,33 @@ describe('useFetchFrom', () => {
     expect(onFetched).not.toHaveBeenCalled();
   });
 
+  it('drops a read that started under another adapter', async () => {
+    const earlier = pendingAdapter();
+    const later = pendingAdapter();
+    const onFetched = vi.fn();
+    const { result, rerender } = renderHook(
+      (props: { adapter: typeof earlier.adapter }) =>
+        useFetchFrom({ adapter: props.adapter, fields: FIELDS, onFetched }),
+      { initialProps: { adapter: earlier.adapter } },
+    );
+
+    act(() => result.current.requestFetch('employee', { employee: 'EMP-1' }));
+    rerender({ adapter: later.adapter });
+    expect(readAt(earlier.reads, 0).signal?.aborted).toBe(true);
+
+    readAt(earlier.reads, 0).resolve({ name: 'EMP-1', full_name: 'Ada', department: 'Sales' });
+    await settle();
+    expect(onFetched).not.toHaveBeenCalled();
+
+    act(() => result.current.requestFetch('employee', { employee: 'EMP-2' }));
+    readAt(later.reads, 0).resolve({ name: 'EMP-2', full_name: 'Grace', department: 'Ops' });
+    await settle();
+    expect(onFetched.mock.calls).toEqual([
+      ['employee', { employee_name: 'Grace', department: 'Ops' }],
+    ]);
+    expect(earlier.adapter.getRecord).toHaveBeenCalledTimes(1);
+  });
+
   it('stops the running reads inside the commit that removes the form', () => {
     const { reads, adapter } = pendingAdapter();
     const stoppedInCommit: (boolean | undefined)[] = [];
