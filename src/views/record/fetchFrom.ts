@@ -1,5 +1,5 @@
 import { RecordApiError } from './adapter';
-import { dynamicLinkDependents, normalizeDynamicLinkTarget } from './dynamicLink';
+import { normalizeDynamicLinkTarget } from './dynamicLink';
 import type { DocField, RecordDataAdapter, RecordErrorCode } from './types';
 
 /** One value that a link field copies from the linked record into a field of this record. */
@@ -83,6 +83,13 @@ export function fetchedValues(
   return changes;
 }
 
+/** The dynamic links whose document type the field `typeFieldName` names. */
+function dynamicLinksOf(fields: readonly DocField[], typeFieldName: string): string[] {
+  return fields
+    .filter((field) => field.fieldtype === 'Dynamic Link' && field.options === typeFieldName)
+    .map((field) => field.fieldname);
+}
+
 /** What copied values change in a record. */
 export interface CopiedChanges {
   /** Every value to write: the copied values and the fields that they empty. */
@@ -98,7 +105,8 @@ export interface CopiedChanges {
  * dynamic link is emptied then, and so is every value that it copied: its record name belongs
  * to the older document type. A copied value can also change a link field itself. Nothing is
  * read again for that link field, but a read that still runs for it answers for the older
- * link. A copied value wins over the emptying of the same field.
+ * link. A copied value wins over the emptying of the same field. The emptying also stops at
+ * that field: what depends on it is emptied only when the copied value changes it.
  */
 export function copiedChanges(
   fields: readonly DocField[],
@@ -120,20 +128,26 @@ export function copiedChanges(
     if (plan.has(fieldName)) {
       staleLinks.add(fieldName);
     }
-    for (const emptiedLink of dynamicLinkDependents(fields, fieldName)) {
-      if (Object.hasOwn(values, emptiedLink)) {
-        continue;
-      }
-      values[emptiedLink] = null;
-      const rules = plan.get(emptiedLink);
-      if (!rules) {
-        continue;
-      }
-      staleLinks.add(emptiedLink);
-      for (const [target, emptied] of Object.entries(fetchedValues(rules, undefined))) {
-        if (!Object.hasOwn(values, target)) {
-          values[target] = emptied;
-          pending.push([target, emptied]);
+    // A field that already has a new value is passed over. So a copied value stays, and a
+    // chain of dynamic links that leads back to its start ends.
+    const typeFields = [fieldName];
+    for (const typeField of typeFields) {
+      for (const emptiedLink of dynamicLinksOf(fields, typeField)) {
+        if (Object.hasOwn(values, emptiedLink)) {
+          continue;
+        }
+        values[emptiedLink] = null;
+        typeFields.push(emptiedLink);
+        const rules = plan.get(emptiedLink);
+        if (!rules) {
+          continue;
+        }
+        staleLinks.add(emptiedLink);
+        for (const [target, emptied] of Object.entries(fetchedValues(rules, undefined))) {
+          if (!Object.hasOwn(values, target)) {
+            values[target] = emptied;
+            pending.push([target, emptied]);
+          }
         }
       }
     }

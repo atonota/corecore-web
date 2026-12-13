@@ -193,6 +193,78 @@ describe('copiedChanges', () => {
     });
   });
 
+  describe('with a dynamic link that names the document type of another dynamic link', () => {
+    const chainFields = [
+      docField('source', 'Link', { options: 'Source' }),
+      docField('kind', 'Data', { fetch_from: 'source.kind' }),
+      docField('target_type', 'Dynamic Link', {
+        options: 'kind',
+        read_only: true,
+        fetch_from: 'source.target_type',
+      }),
+      docField('target_record', 'Dynamic Link', { options: 'target_type' }),
+      docField('record_title', 'Data', { fetch_from: 'target_record.title' }),
+      docField('side_record', 'Dynamic Link', { options: 'kind' }),
+      docField('side_note', 'Dynamic Link', { options: 'side_record' }),
+    ];
+    const chainPlan = buildFetchPlan(chainFields);
+    const chainDoc = {
+      kind: 'DocType',
+      target_type: 'Project',
+      target_record: 'PRJ-1',
+      record_title: 'Old title',
+    };
+
+    function chainChangesOf(fetched: Record<string, unknown>) {
+      const { values, staleLinks } = copiedChanges(chainFields, chainPlan, chainDoc, fetched);
+      return { values: { ...values }, staleLinks };
+    }
+
+    it('keeps what depends on a field whose copied value is the value it has', () => {
+      expect(chainChangesOf({ kind: 'Other', target_type: 'Project' })).toEqual({
+        values: { kind: 'Other', target_type: 'Project', side_record: null, side_note: null },
+        staleLinks: [],
+      });
+    });
+
+    it('empties what depends on a field whose copied value is another value', () => {
+      expect(chainChangesOf({ kind: 'Other', target_type: 'Task' })).toEqual({
+        values: {
+          kind: 'Other',
+          target_type: 'Task',
+          target_record: null,
+          record_title: '',
+          side_record: null,
+          side_note: null,
+        },
+        staleLinks: ['target_record'],
+      });
+    });
+
+    it('empties the whole chain when no value is copied into it', () => {
+      expect(chainChangesOf({ kind: 'Other' })).toEqual({
+        values: {
+          kind: 'Other',
+          target_type: null,
+          target_record: null,
+          record_title: '',
+          side_record: null,
+          side_note: null,
+        },
+        staleLinks: ['target_record'],
+      });
+    });
+
+    it('ends when dynamic links name each other', () => {
+      const loopFields = [
+        docField('loop_a', 'Dynamic Link', { options: 'loop_b', read_only: true }),
+        docField('loop_b', 'Dynamic Link', { options: 'loop_a' }),
+      ];
+      const { values } = copiedChanges(loopFields, buildFetchPlan(loopFields), {}, { loop_a: 'X' });
+      expect({ ...values }).toEqual({ loop_a: 'X', loop_b: null });
+    });
+  });
+
   it('returns an own entry for a field that has the name of an object internal', () => {
     const { values } = copiedChanges(fields, plan, formDoc, { ['__proto__']: 'x' });
     expect(Object.hasOwn(values, '__proto__')).toBe(true);

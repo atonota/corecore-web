@@ -445,6 +445,65 @@ describe('record form copies values from a linked record (G-69)', () => {
     });
   });
 
+  /**
+   * The user picks a target and saves while its read runs. The save meets a newer record on
+   * the server, and the user keeps the draft over that record. Then the read answers.
+   */
+  async function keepDraftOverNewerRecord(newerRecord: RecordDocument) {
+    const user = userEvent.setup();
+    const slowRead = pendingRead();
+    const adapter = createAdapter(() => slowRead.promise);
+    let formReads = 0;
+    vi.mocked(adapter.getRecord).mockImplementation(async (params: GetRecordParams) => {
+      if (params.doctype !== FORM_DOCTYPE) {
+        return slowRead.promise;
+      }
+      formReads += 1;
+      return formReads === 1 ? FORM_RECORD : newerRecord;
+    });
+    vi.mocked(adapter.saveRecord).mockRejectedValue(
+      new RecordApiError({ code: 'conflict', message: 'someone else saved the record' }),
+    );
+    await renderForm(adapter);
+
+    await user.click(screen.getByRole('combobox', { name: /Hedef/ }));
+    await user.click(await screen.findByText('Birinci müşteri'));
+    await user.click(screen.getByRole('button', { name: 'Kaydet' }));
+    await user.click(await screen.findByRole('button', { name: 'Taslağımı koru' }));
+    await act(async () => {
+      slowRead.answer({ name: 'CUST-1', title: 'Okunan başlık' });
+      await slowRead.promise;
+    });
+    return adapter;
+  }
+
+  it('ignores the answer when the kept draft lies over another document type by then', async () => {
+    const adapter = await keepDraftOverNewerRecord({
+      ...FORM_RECORD,
+      modified: '2026-11-22 10:00:00.000001',
+      hedef_turu: 'Görev',
+    });
+
+    expect(screen.getByLabelText('Hedef türü')).toHaveValue('Görev');
+    expect(screen.getByLabelText('Hedef başlığı')).toHaveValue('Eski başlık');
+    expect(linkedReads(adapter)).toEqual([
+      expect.objectContaining({ doctype: 'Proje', name: 'CUST-1' }),
+    ]);
+  });
+
+  it('applies the answer when the kept draft still points to the record that was read', async () => {
+    await keepDraftOverNewerRecord({
+      ...FORM_RECORD,
+      modified: '2026-11-22 10:00:00.000001',
+      aciklama: 'Başkasının açıklaması',
+    });
+
+    expect(screen.getByLabelText('Açıklama')).toHaveValue('Başkasının açıklaması');
+    await waitFor(() =>
+      expect(screen.getByLabelText('Hedef başlığı')).toHaveValue('Okunan başlık'),
+    );
+  });
+
   it('keeps the values of the form when the read fails', async () => {
     const user = userEvent.setup();
     const adapter = createAdapter(async () => {
