@@ -1,5 +1,9 @@
 import type { DocField } from './types';
 
+export function normalizeDynamicLinkTarget(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
 export function dynamicLinkDependents(
   fields: readonly Pick<DocField, 'fieldname' | 'fieldtype' | 'options'>[],
   changedFieldname: string,

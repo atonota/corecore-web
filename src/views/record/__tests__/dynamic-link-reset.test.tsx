@@ -148,4 +148,31 @@ describe('dynamic link reset when target doctype field changes (G-69)', () => {
     expect(targetInput).toHaveValue('Customer');
     expect(screen.getByText('ACME')).toBeInTheDocument();
   });
+
+  it('preserves the Dynamic Link value in RecordView when the user appends trailing whitespace to the target type', async () => {
+    const user = userEvent.setup();
+    const widerMeta: DocTypeMeta = {
+      ...DYNAMIC_LINK_META,
+      schema: {
+        ...DYNAMIC_LINK_META.schema,
+        fields: DYNAMIC_LINK_META.schema.fields.map((field) =>
+          field.fieldname === 'hedef_turu' ? { ...field, length: 16 } : field,
+        ),
+      },
+    };
+    const adapter = createAdapter({
+      getDocTypeMeta: vi.fn(async () => widerMeta),
+    });
+
+    render(<RecordView doctype="Örnek Kayıt" name="ORNEK-0001" adapter={adapter} />);
+
+    const targetInput = await screen.findByLabelText('Hedef Türü');
+    expect(targetInput).toHaveValue('Customer');
+    expect(screen.getByText('ACME')).toBeInTheDocument();
+
+    await user.type(targetInput, ' ');
+
+    expect(targetInput).toHaveValue('Customer ');
+    expect(screen.getByText('ACME')).toBeInTheDocument();
+  });
 });

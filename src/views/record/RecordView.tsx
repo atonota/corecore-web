@@ -24,7 +24,7 @@ import { HelpDoctype, HelpMarker } from '@/shell/help';
 import { RecordApiError } from './adapter';
 import { CatalogField } from './catalog';
 import { CATALOG_VERSION } from './catalogRegistry';
-import { dynamicLinkDependents } from './dynamicLink';
+import { dynamicLinkDependents, normalizeDynamicLinkTarget } from './dynamicLink';
 import { buildFormLayout, isLayoutBreakFieldType, type LayoutSection } from './layout';
 import { formatRecordMessage } from './messages';
 import { applyNewRecordContext, formatLeaveBalance, prefillSourceNote } from './prefill';
@@ -562,7 +562,8 @@ function RecordViewBody(props: RecordViewBodyProps) {
       const baseVal = screenState.status === 'ready' ? screenState.record[fieldname] : undefined;
       const prevVal = Object.hasOwn(draftEdits, fieldname) ? draftEdits[fieldname] : baseVal;
       const reset =
-        screenState.status === 'ready' && !Object.is(prevVal, nextValue)
+        screenState.status === 'ready' &&
+        normalizeDynamicLinkTarget(prevVal) !== normalizeDynamicLinkTarget(nextValue)
           ? dynamicLinkDependents(screenState.meta.schema.fields, fieldname)
           : [];
       const cleared = [fieldname, ...reset];
