@@ -1,8 +1,9 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { CatalogField } from '../catalog';
+import { AttachField } from '../fields/SpecializedFields';
 import type { DocField, DocTypeMeta, RecordDataAdapter } from '../types';
 
 const META: DocTypeMeta = {
@@ -166,5 +167,130 @@ describe('AttachField adapter upload (G-69)', () => {
     await selectAttachmentFile(container, file);
 
     expect(onChange).toHaveBeenCalledWith('receipt', '/files/makbuz.pdf');
+  });
+
+  it('ignores in-flight upload completion after the user clears the field', async () => {
+    const user = userEvent.setup();
+    let resolveUpload!: (uploadedUrl: string) => void;
+    const uploadFile = vi.fn(
+      () =>
+        new Promise<string>((resolve) => {
+          resolveUpload = resolve;
+        }),
+    );
+    const onChange = vi.fn();
+    const file = new File(['ornek'], 'yeni-makbuz.pdf', { type: 'application/pdf' });
+
+    const { container } = render(
+      <CatalogField
+        field={ATTACH_FIELD}
+        value="/files/mevcut-makbuz.pdf"
+        doc={{ receipt: '/files/mevcut-makbuz.pdf' }}
+        doctype="Expense Claim"
+        meta={META}
+        adapter={createStubAdapter(uploadFile)}
+        locale="tr"
+        onChange={onChange}
+      />,
+    );
+
+    await selectAttachmentFile(container, file);
+    await waitFor(() => {
+      expect(uploadFile).toHaveBeenCalledTimes(1);
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Eki kaldır' }));
+    expect(onChange).toHaveBeenCalledWith('receipt', null);
+
+    await act(async () => {
+      resolveUpload('/files/yuklenen-yeni-makbuz.pdf');
+    });
+
+    expect(onChange).not.toHaveBeenCalledWith('receipt', '/files/yuklenen-yeni-makbuz.pdf');
+    expect(onChange).toHaveBeenLastCalledWith('receipt', null);
+  });
+
+  it('ignores in-flight upload completion after AttachField becomes readOnly', async () => {
+    let resolveUpload!: (uploadedUrl: string) => void;
+    const upload = vi.fn(
+      () =>
+        new Promise<string>((resolve) => {
+          resolveUpload = resolve;
+        }),
+    );
+    const onChange = vi.fn();
+    const file = new File(['ornek'], 'makbuz.pdf', { type: 'application/pdf' });
+    const a11y = {
+      controlId: 'rv-fld-receipt',
+      labelId: 'rv-fld-receipt-label',
+      ariaDescribedBy: undefined,
+      ariaInvalid: false,
+    };
+
+    const { container, rerender } = render(
+      <AttachField
+        value={null}
+        isImage={false}
+        readOnly={false}
+        locale="tr"
+        a11y={a11y}
+        upload={upload}
+        onChange={onChange}
+      />,
+    );
+
+    await selectAttachmentFile(container, file);
+    await waitFor(() => {
+      expect(upload).toHaveBeenCalledTimes(1);
+    });
+
+    rerender(
+      <AttachField
+        value={null}
+        isImage={false}
+        readOnly={true}
+        locale="tr"
+        a11y={a11y}
+        upload={upload}
+        onChange={onChange}
+      />,
+    );
+
+    await act(async () => {
+      resolveUpload('/files/yuklenen-makbuz.pdf');
+    });
+
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('shows an alert and keeps the select button enabled when uploadFile throws synchronously', async () => {
+    const uploadFile = vi.fn((): Promise<string> => {
+      throw new Error('sync failure');
+    });
+    const onChange = vi.fn();
+    const file = new File(['ornek'], 'makbuz.pdf', { type: 'application/pdf' });
+
+    const { container } = render(
+      <CatalogField
+        field={ATTACH_FIELD}
+        value={null}
+        doc={{}}
+        doctype="Expense Claim"
+        meta={META}
+        adapter={createStubAdapter(uploadFile)}
+        locale="tr"
+        onChange={onChange}
+      />,
+    );
+
+    await selectAttachmentFile(container, file);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Dosya yüklenemedi. Yeniden deneyin.');
+    const uploadButton = screen.getByRole('button', { name: /Dosya seç/ });
+    expect(uploadButton).not.toBeDisabled();
+    expect(uploadButton).not.toHaveClass('ant-btn-loading');
+    expect(container.querySelector('input[type="file"]')).not.toBeDisabled();
+    expect(onChange).not.toHaveBeenCalled();
   });
 });

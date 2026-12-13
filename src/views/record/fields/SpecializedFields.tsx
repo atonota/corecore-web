@@ -46,9 +46,14 @@ export function AttachField(props: AttachFieldProps) {
   const [uploading, setUploading] = useState(false);
   const [uploadFailed, setUploadFailed] = useState(false);
   const mountedRef = useRef(true);
+  const uploadSequenceRef = useRef(0);
   const filePath = typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
   const safeUrl = filePath ? isSafeAttachmentUrl(filePath) : false;
   const actionTextId = `${a11y.controlId}-action-text`;
+
+  if (readOnly && uploading) {
+    setUploading(false);
+  }
 
   useEffect(() => {
     mountedRef.current = true;
@@ -56,6 +61,12 @@ export function AttachField(props: AttachFieldProps) {
       mountedRef.current = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (readOnly) {
+      uploadSequenceRef.current += 1;
+    }
+  }, [readOnly]);
 
   return (
     <div className="rv-signature-pad">
@@ -72,23 +83,22 @@ export function AttachField(props: AttachFieldProps) {
                 onChange(`/files/${sanitizedName}`);
                 return false;
               }
+              const sequence = ++uploadSequenceRef.current;
               setUploading(true);
-              void upload(file).then(
-                (uploadedUrl) => {
-                  if (!mountedRef.current) {
-                    return;
-                  }
-                  setUploading(false);
-                  onChange(uploadedUrl);
-                },
-                () => {
-                  if (!mountedRef.current) {
-                    return;
-                  }
-                  setUploading(false);
-                  setUploadFailed(true);
-                },
-              );
+              void Promise.resolve()
+                .then(() => upload(file))
+                .then(
+                  (uploadedUrl) => {
+                    if (!mountedRef.current || uploadSequenceRef.current !== sequence) return;
+                    setUploading(false);
+                    onChange(uploadedUrl);
+                  },
+                  () => {
+                    if (!mountedRef.current || uploadSequenceRef.current !== sequence) return;
+                    setUploading(false);
+                    setUploadFailed(true);
+                  },
+                );
               return false;
             }}
           >
@@ -129,6 +139,8 @@ export function AttachField(props: AttachFieldProps) {
             icon={<Trash weight="regular" />}
             aria-label={formatRecordMessage(locale, 'attachClearFile')}
             onClick={() => {
+              uploadSequenceRef.current += 1;
+              setUploading(false);
               setUploadFailed(false);
               onChange(null);
             }}
