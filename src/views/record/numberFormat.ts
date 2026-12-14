@@ -77,18 +77,40 @@ export function groupedNumberText(plain: string, marks: NumberMarks, precision?:
   return signed + groupedDigits(whole, marks) + (shown === '' ? '' : marks.decimal + shown);
 }
 
+// What a person writes around a number is a blank, a currency sign or a percent sign. This
+// is the text from its first to its last sign that is none of them.
+const NUMBER_PART = /[^\s\p{Sc}%](?:.*[^\s\p{Sc}%])?/su;
+const AFTER_THE_MINUS = /^-[\s\p{Sc}%]+/u;
+// A blank that does not break the line. In a format with a blank as its group mark, people
+// and programs write this blank too. In another format it stays a blank, so it is no number.
+const NO_BREAK_BLANKS = /[\u00a0\u202f]/g;
+// A plain number text: digits, one decimal point and an exponent with a small e.
+const PLAIN_NUMBER = /^-?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:e[+-]?[0-9]+)?$/;
+
+/** The text that the field takes for no number. The field writes nothing to the record for it. */
+export const NO_NUMBER = 'NaN';
+
 /**
  * Reads a text that the user typed with the marks of a number format back as a plain number
- * text. The groups are optional. A blank and a currency sign are dropped. Letters stay, as
- * in the field without a format: the field reads 1e3 as a thousand and takes no other text
- * with letters. Without its letter 1e3 would read as 13.
+ * text. The groups are optional. What a person writes around a number is dropped: a blank, a
+ * currency sign and a percent sign. The same sign in the middle of the text is not dropped:
+ * 1 2 is not twelve.
+ *
+ * A text that is not a plain number after that gives `NO_NUMBER`. The field alone would read
+ * a number out of some of these texts: 0xe as fourteen. A dot is the decimal mark only in a
+ * format that says so. A text of blanks is an empty field.
  */
 export function plainNumberText(typed: string, marks: NumberMarks): string {
-  const withoutGroups = typed.split(marks.group).join('');
-  return withoutGroups
-    .split(marks.decimal)
-    .join('.')
-    .replace(/[^\w.-]+/g, '');
+  if (typed.trim() === '') {
+    return '';
+  }
+  const number = (NUMBER_PART.exec(typed)?.[0] ?? '').replace(AFTER_THE_MINUS, '-');
+  const withoutGroups = number.replace(NO_BREAK_BLANKS, ' ').split(marks.group).join('');
+  if (marks.decimal !== '.' && withoutGroups.includes('.')) {
+    return NO_NUMBER;
+  }
+  const plain = withoutGroups.split(marks.decimal).join('.');
+  return PLAIN_NUMBER.test(plain) ? plain : NO_NUMBER;
 }
 
 /** What a number field needs to show and to read the groups of digits. */

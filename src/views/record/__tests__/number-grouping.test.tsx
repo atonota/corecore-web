@@ -4,7 +4,13 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { CatalogField } from '../catalog';
-import { groupedNumberText, numberGrouping, numberMarksOf, plainNumberText } from '../numberFormat';
+import {
+  groupedNumberText,
+  NO_NUMBER,
+  numberGrouping,
+  numberMarksOf,
+  plainNumberText,
+} from '../numberFormat';
 import type { NumberMarks } from '../numberFormat';
 import type { DocField, DocTypeMeta, RecordDataAdapter, SiteFormatting } from '../types';
 
@@ -179,19 +185,66 @@ describe('digit groups of a number format (G-69)', () => {
     expect(groupedNumberText('1.2.3', marks)).toBe('1.2.3');
   });
 
-  it('reads a typed text without groups, and keeps the letters for the field to judge', () => {
+  it('reads a typed number without groups, and takes no other text for a number', () => {
     const marks = marksOf('#.###,##');
     expect(plainNumberText('7,25', marks)).toBe('7.25');
     expect(plainNumberText('-1.234,5', marks)).toBe('-1234.5');
-    expect(plainNumberText('₺ 1 234,5', marks)).toBe('1234.5');
+    expect(plainNumberText(',5', marks)).toBe('.5');
+    expect(plainNumberText('5,', marks)).toBe('5.');
     expect(plainNumberText('', marks)).toBe('');
-    expect(plainNumberText('-', marks)).toBe('-');
-    // A power of ten keeps its letter: without it 1e3 would read as 13.
+    expect(plainNumberText(' ', marks)).toBe('');
+    // What a person writes around a number is dropped: a blank, a currency sign, a percent sign.
+    expect(plainNumberText('₺ 1.234,5', marks)).toBe('1234.5');
+    expect(plainNumberText('1.234,5 ₺', marks)).toBe('1234.5');
+    expect(plainNumberText('-₺5', marks)).toBe('-5');
+    expect(plainNumberText('₺-5', marks)).toBe('-5');
+    expect(plainNumberText('50 %', marks)).toBe('50');
+    // The field reads 1e3 as a thousand.
     expect(plainNumberText('1e3', marks)).toBe('1e3');
-    expect(plainNumberText('1,5E3', marks)).toBe('1.5E3');
     expect(plainNumberText('1e3', marksOf('#,###.##'))).toBe('1e3');
-    // A text with other letters is no number. The field does not take it.
-    expect(plainNumberText('1 234,5 TL', marks)).toBe('1234.5TL');
+    expect(plainNumberText('1e+3', marks)).toBe('1e+3');
+    expect(plainNumberText('1,5e-3', marks)).toBe('1.5e-3');
+    // Every other text is no number, also when the field would read a number out of it.
+    const noNumbers = [
+      '-',
+      '+5',
+      '1e',
+      '1,5E3',
+      '1.234,5 TL',
+      '12ş3',
+      '(1.234,5)',
+      '12/3',
+      '1,2,3',
+      '0xe',
+      '0x1e',
+      '₺',
+      '%',
+      // A sign in the middle of a number is not around it: 1 2 is not twelve.
+      '1 2',
+      '12\t34',
+      '5%5',
+      '1₺2',
+      '1€50',
+      '1e-₺3',
+      // A no-break space is no group mark of this format.
+      '1\xa0234,5',
+    ];
+    for (const typed of noNumbers) {
+      expect(plainNumberText(typed, marks), typed).toBe(NO_NUMBER);
+    }
+    // In a format with a blank as the group mark, a no-break space is that blank.
+    const blankGroups = marksOf('# ###,##');
+    expect(plainNumberText('1 234,5', blankGroups)).toBe('1234.5');
+    expect(plainNumberText('1\xa0234,5', blankGroups)).toBe('1234.5');
+    expect(plainNumberText('1\u202f234,5 €', blankGroups)).toBe('1234.5');
+    expect(plainNumberText('1,\xa0234.5', marksOf('#, ###.##'))).toBe('1234.5');
+    expect(plainNumberText('12\t34', blankGroups)).toBe(NO_NUMBER);
+    expect(plainNumberText('1€50', blankGroups)).toBe(NO_NUMBER);
+    // A dot is no mark of this format, so a text with a dot is no number in it.
+    expect(plainNumberText('1.5', blankGroups)).toBe(NO_NUMBER);
+    expect(plainNumberText('1.234,5', blankGroups)).toBe(NO_NUMBER);
+    expect(plainNumberText('₺ - 5', marks)).toBe('-5');
+    expect(plainNumberText('1\n2', marks)).toBe(NO_NUMBER);
   });
 
   it.each(['#.###', '#,###', 'unknown', '', 'constructor'])(
@@ -307,6 +360,23 @@ describe('number field with digit groups (G-69)', () => {
     onChange.mockClear();
     await user.paste('12abc');
     expect(onChange).not.toHaveBeenCalled();
+    // A letter outside the English alphabet is a letter too: 12ş3 must not read as 123.
+    for (const pasted of ['12ş3', '(12)', '12/3', '0xe', '1 2', '5%5', '1₺2', '₺']) {
+      await user.clear(input);
+      onChange.mockClear();
+      await user.paste(pasted);
+      expect(onChange).not.toHaveBeenCalled();
+    }
+    // A text that is no number leaves the number of the record as it is.
+    await user.clear(input);
+    await user.type(input, '7');
+    expect(onChange).toHaveBeenLastCalledWith('quantity', 7);
+    for (const pasted of ['0xe', '₺', '1 2']) {
+      onChange.mockClear();
+      (input as HTMLInputElement).select();
+      await user.paste(pasted);
+      expect(onChange).not.toHaveBeenCalled();
+    }
   });
 
   it('reads an edit of a grouped value', async () => {
