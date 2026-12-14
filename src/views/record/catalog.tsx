@@ -24,7 +24,7 @@ import {
   SignatureField,
 } from './fields/SpecializedFields';
 import { formatRecordMessage } from './messages';
-import { decimalSeparatorOf } from './numberFormat';
+import { decimalSeparatorOf, numberGrouping } from './numberFormat';
 import { useRecordOverrides } from './overrides';
 import { deriveSelectChoices } from './selectChoices';
 import type {
@@ -408,6 +408,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             size={compactCell ? 'small' : 'middle'}
             style={{ width: '100%', fontVariantNumeric: 'tabular-nums' }}
             decimalSeparator={decimalSeparatorOf(formatting?.number_format)}
+            {...numberGrouping(formatting?.number_format, prec)}
             {...(prec !== undefined ? { precision: prec } : {})}
             {...(field.non_negative === true ? { min: 0 } : {})}
             {...(entry.canonicalType === 'Percent' ? { addonAfter: '%' } : {})}
@@ -438,6 +439,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             size={compactCell ? 'small' : 'middle'}
             style={{ width: '100%', fontVariantNumeric: 'tabular-nums' }}
             decimalSeparator={decimalSeparatorOf(formatting?.number_format)}
+            {...numberGrouping(formatting?.number_format, currencyPrecision)}
             precision={currencyPrecision}
             {...(field.non_negative === true ? { min: 0 } : {})}
             prefix={currencyCode}
