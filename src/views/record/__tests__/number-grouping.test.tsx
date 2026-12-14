@@ -179,13 +179,19 @@ describe('digit groups of a number format (G-69)', () => {
     expect(groupedNumberText('1.2.3', marks)).toBe('1.2.3');
   });
 
-  it('reads a typed text without groups, and drops what is not part of a number', () => {
+  it('reads a typed text without groups, and keeps the letters for the field to judge', () => {
     const marks = marksOf('#.###,##');
     expect(plainNumberText('7,25', marks)).toBe('7.25');
     expect(plainNumberText('-1.234,5', marks)).toBe('-1234.5');
-    expect(plainNumberText('1 234,5 TL', marks)).toBe('1234.5');
+    expect(plainNumberText('₺ 1 234,5', marks)).toBe('1234.5');
     expect(plainNumberText('', marks)).toBe('');
     expect(plainNumberText('-', marks)).toBe('-');
+    // A power of ten keeps its letter: without it 1e3 would read as 13.
+    expect(plainNumberText('1e3', marks)).toBe('1e3');
+    expect(plainNumberText('1,5E3', marks)).toBe('1.5E3');
+    expect(plainNumberText('1e3', marksOf('#,###.##'))).toBe('1e3');
+    // A text with other letters is no number. The field does not take it.
+    expect(plainNumberText('1 234,5 TL', marks)).toBe('1234.5TL');
   });
 
   it.each(['#.###', '#,###', 'unknown', '', 'constructor'])(
@@ -288,9 +294,19 @@ describe('number field with digit groups (G-69)', () => {
       <FieldHarness field={FLOAT_FIELD} numberFormat="#.###,##" first={null} onChange={onChange} />,
     );
 
-    await user.type(screen.getByRole('spinbutton', { name: /Quantity/ }), '1.234,5');
+    const input = screen.getByRole('spinbutton', { name: /Quantity/ });
+    await user.type(input, '1.234,5');
 
     expect(onChange).toHaveBeenLastCalledWith('quantity', 1234.5);
+
+    // A pasted power of ten keeps its size. A text with other letters does not reach the record.
+    await user.clear(input);
+    await user.paste('1e3');
+    expect(onChange).toHaveBeenLastCalledWith('quantity', 1000);
+    await user.clear(input);
+    onChange.mockClear();
+    await user.paste('12abc');
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it('reads an edit of a grouped value', async () => {

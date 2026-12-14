@@ -79,15 +79,16 @@ export function groupedNumberText(plain: string, marks: NumberMarks, precision?:
 
 /**
  * Reads a text that the user typed with the marks of a number format back as a plain number
- * text. The groups are optional. What is not part of a number is dropped, for example a
- * currency code.
+ * text. The groups are optional. A blank and a currency sign are dropped. Letters stay, as
+ * in the field without a format: the field reads 1e3 as a thousand and takes no other text
+ * with letters. Without its letter 1e3 would read as 13.
  */
 export function plainNumberText(typed: string, marks: NumberMarks): string {
   const withoutGroups = typed.split(marks.group).join('');
   return withoutGroups
     .split(marks.decimal)
     .join('.')
-    .replace(/[^0-9.-]/g, '');
+    .replace(/[^\w.-]+/g, '');
 }
 
 /** What a number field needs to show and to read the groups of digits. */
