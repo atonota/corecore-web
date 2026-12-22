@@ -16,3 +16,5 @@ blob-report/
 all-blob-reports/
 __pycache__/
 *.pyc
+# Browser brand files are written at deployment (npm run brand:write), never kept here (AJA-4625).
+brand/brand.json

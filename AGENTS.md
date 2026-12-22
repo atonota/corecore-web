@@ -72,10 +72,31 @@ Her iş yalnız kendi klasörünü değiştirir. Ortak dosya gerekiyorsa raporda
 - **Birim testleri.** `src/**/*.test.{ts,tsx}` dosyalarının hepsi `npm test` ile koşar.
 - **CSS değişkenleri.** Liste ve kullanım kuralı `src/design/README.md` dosyasındadır. Yatay kayan tablo `data-scroll-x` kapsayıcısına alınır.
 
+## Marka klasörü
+
+Bu kural arka uç deposundaki 0024 numaralı karardan gelir (AJA-4625). Kod hiçbir marka adını, alan adını ve marka rengini bilmez.
+
+- Marka değerleri `brand/` klasöründedir. Başka bir klasör `BRAND_DIR` ayarıyla seçilir.
+- `brand/brand.env` dosyası adları ve alan adlarını taşır. Bu dosyaya gizli bilgi yazılmaz.
+- `brand/tokens.json` dosyası ana rengi, vurgu rengini ve yazı tipini taşır.
+- Logo, koyu tema logosu ve sekme simgesi isteğe bağlıdır. Dosyalar `logo.svg`, `logo-dark.svg` ve `favicon.svg` adını taşır.
+- `examples/brand/` klasörü örnek markadır. Testler başka markayla çalışmayı bu klasörle dener.
+- Arayüz paketi marka taşımaz. Panel markayı açılışta `<base>brand/brand.json` adresinden okur.
+- Geliştirme ve önizleme sunucusu bu dosyaları marka klasöründen verir. Kod `vite/brand-plugin.ts` dosyasındadır.
+- Dağıtımda `npm run brand:write -- <klasör>` komutu tarayıcı dosyalarını yazar. Web sunucusu bu klasörü `<base>brand/` adresinde verir.
+- Sunucu `brand.env` ve `tokens.json` dosyalarını tarayıcıya vermez.
+- Okuyucu SVG içindeki betiği ve dış bağlantıyı reddeder. Düğme yazısıyla 4.5:1 vermeyen ana rengi de reddeder.
+- Metinde marka adı yazılmaz. Metin `{brand}` boşluğunu kullanır. Örnek: "{brand} ile oturum aç".
+- Markayı okuyan kod `@/brand/ready` modülünü içe aktarır. Bu modül markayı okumadan önce bekler.
+- Marka testi `npm run check:brand-values` komutudur. Komut `npm run lint` içinde de çalışır.
+- Bugünkü eski bulgular `scripts/brand-baseline.json` dosyasındadır. Bu liste yalnız küçülür.
+- Bulgu azalınca listeyi `npm run check:brand-values -- --shrink` komutuyla küçültün.
+- Taramanın dışında kalan yollar `brand-exclusions.txt` dosyasındadır. Her yolun bir nedeni yazılıdır.
+
 ## Tasarım tokenları
 
-- Tek kaynak `design/source/control-size-config.json` dosyasıdır.
-- `src/design/` bu dosyadan antd teması ve CSS değişkenleri üretir.
+- Tek kaynak `design/source/control-size-config.json` dosyasıdır. Marka renkleri bu kuralın dışındadır. Ana renk ve vurgu rengi `brand/tokens.json` dosyasından gelir.
+- `src/design/` bu iki dosyadan antd teması ve CSS değişkenleri üretir.
 - Bileşen içinde sabit renk, ölçü, gölge ya da süre yazılmaz. Değerler tokenlardan gelir.
 - Açık ve koyu tema aynı tokenlardan üretilir.
 

@@ -1156,6 +1156,27 @@ html:has(.shell[data-layout='compact']) {
   font-weight: 700;
 }
 
+.shell-logo-image {
+  overflow: hidden;
+  background: none;
+}
+
+.shell-logo-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.shell-logo-image .shell-logo-dark,
+[data-theme='dark'] .shell-logo-image .shell-logo-light[data-has-dark] {
+  display: none;
+}
+
+[data-theme='dark'] .shell-logo-image .shell-logo-dark {
+  display: block;
+}
+
 .shell-ws-t {
   display: flex;
   flex-direction: column;

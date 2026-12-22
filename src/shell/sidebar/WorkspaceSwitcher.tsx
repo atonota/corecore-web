@@ -4,6 +4,7 @@ import { Dropdown } from 'antd';
 import type { KeyboardEvent } from 'react';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
+import { BrandMark } from '../header/BrandMark';
 import { t } from '../messages';
 import type { ShellWorkspace, ShellWorkspaceData } from '../view-data';
 
@@ -75,9 +76,7 @@ export function WorkspaceSwitcher({ rail, data }: WorkspaceSwitcherProps) {
   const ws = items[0];
   return (
     <div className="shell-ws" data-static="true">
-      <span className="shell-logo" aria-hidden="true" translate="no">
-        A
-      </span>
+      <BrandMark />
       {ws &&
         (rail ? (
           <span className="shell-vh">{t.workspace.label(ws.name)}</span>
@@ -295,9 +294,7 @@ function WorkspaceMenu({ rail, data }: { rail: boolean; data: ShellWorkspaceData
         onKeyDown={onButtonKeyDown}
         {...(rail ? { 'aria-label': t.workspace.label(ws.name) } : {})}
       >
-        <span className="shell-logo" aria-hidden="true" translate="no">
-          A
-        </span>
+        <BrandMark />
         {!rail && (
           <>
             <WorkspaceLabel ws={ws} />

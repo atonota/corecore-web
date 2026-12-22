@@ -1,7 +1,7 @@
 {
   "en": {
-    "title": "idp pass",
-    "lead": "idp pass is a sign-in product for applications.",
+    "title": "{brand}",
+    "lead": "{brand} is a sign-in product for applications.",
     "lead_more": "The goal of the product: a person will use one account to enter many applications.",
     "ready_title": "What is available today?",
     "soon_title": "Coming soon",
@@ -10,12 +10,12 @@
     "pricing_body": "The price has not been announced yet.",
     "pricing_more": "This section will be updated after the plan and price decision.",
     "license_title": "License",
-    "license_product": "The code of idp pass uses the MIT license.",
+    "license_product": "The code of {brand} uses the MIT license.",
     "cta": "Sign in to the panel",
     "values": {
       "single_door": {
-        "title": "Sign in with idp pass",
-        "body": "The panel has a “Sign in with idp pass” button."
+        "title": "Sign in with {brand}",
+        "body": "The panel has a “Sign in with {brand}” button."
       },
       "one_account": {
         "title": "One sign-in gate",
@@ -31,7 +31,7 @@
       },
       "open_source": {
         "title": "Open source base",
-        "body": "The code of idp pass is open source. The product uses an open-source sign-in server."
+        "body": "The code of {brand} is open source. The product uses an open-source sign-in server."
       },
       "data_location": {
         "title": "Platform data in Germany",
@@ -57,8 +57,8 @@
     "license_components": "The product uses open-source components under their own licenses, including Apache-2.0. The full list is available on request."
   },
   "tr": {
-    "title": "idp pass",
-    "lead": "idp pass, uygulamalar için bir giriş ürünüdür.",
+    "title": "{brand}",
+    "lead": "{brand}, uygulamalar için bir giriş ürünüdür.",
     "lead_more": "Ürünün amacı şudur: kullanıcı tek hesapla birçok uygulamaya girecek.",
     "ready_title": "Bugün neler var?",
     "soon_title": "Yakında",
@@ -67,12 +67,12 @@
     "pricing_body": "Fiyat henüz açıklanmadı.",
     "pricing_more": "Plan ve fiyat kararı verilince bu bölüm güncellenecek.",
     "license_title": "Lisans",
-    "license_product": "idp pass ürününün kodu MIT lisanslıdır.",
+    "license_product": "{brand} ürününün kodu MIT lisanslıdır.",
     "cta": "Panelde oturum açın",
     "values": {
       "single_door": {
-        "title": "idp pass ile giriş",
-        "body": "Panelde “idp pass ile oturum aç” düğmesi var."
+        "title": "{brand} ile giriş",
+        "body": "Panelde “{brand} ile oturum aç” düğmesi var."
       },
       "one_account": {
         "title": "Tek giriş kapısı",
@@ -88,7 +88,7 @@
       },
       "open_source": {
         "title": "Açık kaynak temel",
-        "body": "idp pass ürününün kodu açık kaynaktır. Ürün açık kaynak bir giriş sunucusu kullanır."
+        "body": "{brand} ürününün kodu açık kaynaktır. Ürün açık kaynak bir giriş sunucusu kullanır."
       },
       "data_location": {
         "title": "Platform verisi Almanya’da",

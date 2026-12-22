@@ -79,7 +79,7 @@ describe('idp pass giriş adresi', () => {
   it('sahte sunucunun giriş yönlendirmesi api.login.atonota.net köküne gider', () => {
     expect(SAMPLE_IDP_URL).toBe('https://api.login.atonota.net');
     expect(new URL(sampleLoginUrl.login_url).origin).toBe('https://api.login.atonota.net');
-    expect(sampleLoginUrl.brand_name).toBe('idp pass');
+    expect(sampleLoginUrl.brand_name).toBe('Ornek Giris');
   });
 });
 
