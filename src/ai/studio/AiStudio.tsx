@@ -42,6 +42,7 @@ import { slashCommands, welcomePrompts } from './content';
 import { useFlow } from './useFlow';
 import { actionToMessage, decisionsOf, useStudioChat } from './useStudioChat';
 import { useStudioStrings } from './strings';
+import { brandText, getBrand } from '@/brand/ready';
 import { Workspace } from './Workspace';
 
 /**
@@ -425,7 +426,7 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
             <div className="ai-welcome">
               <Welcome
                 variant="borderless"
-                title={t.welcomeTitle}
+                title={brandText(t.welcomeTitle, getBrand().appName)}
                 description={t.welcomeDescription}
               />
               <Prompts

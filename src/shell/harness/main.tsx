@@ -8,11 +8,12 @@
 import '@fontsource-variable/outfit';
 import '@fontsource/jetbrains-mono/400.css';
 
-import config from '@design-source/control-size-config.json';
+import rawConfig from '@design-source/control-size-config.json';
 import { App as AntApp, ConfigProvider, theme } from 'antd';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
+import { designSource as config } from '@/design/source';
 import { createApiClient, createCsrfStore, readApiConfig } from '@/api';
 import { FALLBACK_LANGUAGE, localeBundle } from '@/app/locale';
 import { SAMPLE_CSRF_TOKEN } from '@/mocks/fixtures';
@@ -25,23 +26,33 @@ import { hexToRgba } from '../tokens';
 import { createShellHomeData } from '../view-data/home-client';
 
 const light = new URLSearchParams(window.location.search).get('tema') === 'acik';
-const base = config.derived.antdTheme;
+const pr = config.primary;
+// The colours come from the brand (AJA-4625); the sizes come from the source snapshot.
+const brandColours = {
+  colorPrimary: pr.color,
+  colorPrimaryHover: pr.hover,
+  colorPrimaryActive: pr.active,
+};
+const base = rawConfig.derived.antdTheme;
 const token = light
   ? {
-      colorPrimary: base.token.colorPrimary,
-      colorPrimaryHover: base.token.colorPrimaryHover,
-      colorPrimaryActive: base.token.colorPrimaryActive,
+      ...brandColours,
       fontSize: base.token.fontSize,
       controlHeight: base.token.controlHeight,
       controlHeightSM: base.token.controlHeightSM,
       controlHeightLG: base.token.controlHeightLG,
       borderRadius: base.token.borderRadius,
     }
-  : base.token;
+  : {
+      ...base.token,
+      ...brandColours,
+      colorLinkHover: pr.hover,
+      colorLinkActive: pr.active,
+      colorInfo: pr.color,
+    };
 
 // Source decision D06: in the light theme, primary text is black at 85%.
 // In the dark theme, text is the primary colour at 85% and the background the primary colour at 14%.
-const pr = config.primary;
 const buttonTokens = light
   ? { primaryColor: hexToRgba(pr.light.text, pr.light.opacity) }
   : {

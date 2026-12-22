@@ -7,6 +7,7 @@ import { defineConfig } from 'vitest/config';
 
 import { resolveBase } from './vite/base-path.ts';
 import { devBackendPlugin, devBackendProxy, readDevBackend } from './vite/dev-backend.ts';
+import { brandPlugin } from './vite/brand-plugin.ts';
 import { e2eEnvPlugin } from './vite/e2e-env.ts';
 import { mockWorkerPlugin } from './vite/mock-worker-plugin.ts';
 import { runtimeDesignSource } from './vite/runtime-design-source.ts';
@@ -55,6 +56,8 @@ export default defineConfig(({ mode }) => {
       mockWorkerPlugin(),
       e2eEnvPlugin(),
       devBackendPlugin(backend, env['VITE_CSRF_META_NAME'] || undefined),
+      // Brand folder (AJA-4625): `BRAND_DIR`, default `brand/`. Served at `<base>brand/`, never bundled.
+      brandPlugin(fileURLToPath(new URL('.', import.meta.url)), process.env),
     ],
     define: {
       ...(mode !== 'e2e' && env['VITE_IDP_URL'] === undefined && legacyIdpUrl !== undefined

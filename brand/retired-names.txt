@@ -1,0 +1,3 @@
+# Terk edilen eski adlar. Marka testi bu adları da arar.
+# Her satırda bir ad bulunur.
+atonota

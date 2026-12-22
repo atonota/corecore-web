@@ -1,9 +1,10 @@
-import designSource from '@design-source/control-size-config.json';
+import rawSource from '@design-source/control-size-config.json';
 import { theme as antdThemeApi } from 'antd';
 import { describe, expect, it } from 'vitest';
 
 import { buildAntdTheme } from './antd-theme';
-import { blendOver, contrastRatio, darkenToContrast } from './color';
+import { blendOver, contrastRatio, darkenToContrast, hexToRgba } from './color';
+import { designSource } from './source';
 import { danger, palette, primary, textDescription } from './tokens';
 
 /** `rgba(r,g,b,a)` -> colour and opacity for blendOver. */
@@ -14,7 +15,7 @@ function parseRgba(value: string): [string, number] {
   return [`#${hex}`, Number(m[4])];
 }
 
-const derived = designSource.derived.antdTheme;
+const derived = rawSource.derived.antdTheme;
 
 describe('buildAntdTheme', () => {
   it('kontrol yükseklikleri kaynak dosyayla aynıdır', () => {
@@ -87,7 +88,7 @@ describe('buildAntdTheme', () => {
     );
     expect(dark.backgroundActive).toBe(blendOver(designSource.primary.color, dark.backgroundActiveOpacity, layout));
     expect(dark.backgroundActiveOpacity).toBeLessThanOrEqual(designSource.primary.dark.activeBackground);
-    expect(dark.textHover).toBe('rgba(0,170,204,1)');
+    expect(dark.textHover).toBe(hexToRgba(designSource.primary.color, 1));
     expect(dark.textOpacity).toBeGreaterThanOrEqual(designSource.primary.dark.opacity);
     expect(buildAntdTheme('dark').components?.Button?.primaryColor).toBe(primary.dark.text);
   });

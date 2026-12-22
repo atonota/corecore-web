@@ -8,6 +8,7 @@ import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { computeBuildMetrics, readBuildSizes } from '../../scripts/size-budget.mjs';
+import { readBrand } from '../../scripts/brand.mjs';
 import { E2E_ENV } from '../../vite/e2e-env.ts';
 import { DEFAULT_IDP_URL } from '../api/config';
 
@@ -98,9 +99,41 @@ afterAll(() => {
 });
 
 describe('üretim derlemesi (vite build)', () => {
+  it('paket marka taşımaz: ad, renk ve logo derleme çıktısında yoktur (AJA-4625)', () => {
+    const brand = readBrand(join(import.meta.dirname, '..', '..', 'brand'));
+    expect(existsSync(join(outDir, 'brand'))).toBe(false);
+    const c = brand.tokens.color;
+    const colours = [c.primary, c.primaryHover, c.primaryActive, c.accent.light, c.accent.dark];
+    const files = [
+      'index.html',
+      ...assetFiles(outDir, '.js').map((f) => `assets/${f}`),
+      ...assetFiles(outDir, '.css').map((f) => `assets/${f}`),
+    ];
+    for (const file of files) {
+      const text = readFileSync(join(outDir, file), 'utf8').toLowerCase();
+      for (const value of [brand.env.APP_NAME, brand.env.PRODUCT_NAME, ...colours]) {
+        expect(text.includes(value.toLowerCase()), `${file}: ${value}`).toBe(false);
+      }
+    }
+    for (const name of ['logo.svg', 'logo-dark.svg', 'favicon.svg']) {
+      expect(existsSync(join(outDir, name)), name).toBe(false);
+    }
+  });
+
+  it('marka dosyası sayfa açılırken önceden istenir (AJA-4625)', () => {
+    // src/brand/ready.ts reads brand.json; index.html starts the same request at once.
+    const html = readFileSync(join(outDir, 'index.html'), 'utf8');
+    expect(html).toContain(
+      '<link rel="preload" href="/panel/brand/brand.json" as="fetch" crossorigin',
+    );
+  });
+
   it('varlıklar /panel/ yolundan yüklenir (canlı panel yolu)', () => {
     const html = readFileSync(join(outDir, 'index.html'), 'utf8');
-    const refs = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]!);
+    // The brand file is not an asset; the server serves it from the brand folder (AJA-4625).
+    const refs = [...html.matchAll(/(?:src|href)="([^"]+)"/g)]
+      .map((m) => m[1]!)
+      .filter((ref) => ref !== '/panel/brand/brand.json');
     expect(refs.length).toBeGreaterThan(0);
     for (const ref of refs) expect(ref, ref).toMatch(/^\/panel\/assets\//);
     expect(initialAssets(outDir).length).toBe(refs.length);

@@ -344,7 +344,7 @@ describe('versioned field catalog (RE-11, AX-4, Goal 1)', () => {
       await user.click(screen.getByRole('button', { name: 'Sunucuda Hesapla' }));
       expect(onFieldAction).toHaveBeenCalledWith(buttonField);
 
-      // Review 2 Finding 6: empty Color field must stay empty (not display #00aacc as value)
+      // Review 2 Finding 6: empty Color field must stay empty (not display the placeholder as value)
       const colorInput = screen.getByLabelText('Marka Rengi');
       expect(colorInput).toHaveValue('');
 
