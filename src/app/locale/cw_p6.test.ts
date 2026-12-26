@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { DatePicker } from 'antd';
 import dayjs from 'dayjs';
+import localeData from 'dayjs/plugin/localeData';
+import weekday from 'dayjs/plugin/weekday';
 import { createElement } from 'react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
@@ -17,7 +19,7 @@ import {
   localeBundle,
   resolveLocale,
 } from './index';
-import { registerDayjsLocaleFn } from './locale-map';
+import { preloadAllLocaleBundles, registerDayjsLocaleFn } from './locale-map';
 import { CATALOGS } from './messages';
 import { createTranslator } from './messages/format-message';
 
@@ -49,7 +51,10 @@ async function chooseDemoLocale(optionName: string) {
   fireEvent.click(matches[matches.length - 1]!);
 }
 
-beforeAll(() => {
+beforeAll(async () => {
+  dayjs.extend(localeData);
+  dayjs.extend(weekday);
+  await preloadAllLocaleBundles();
   // Sync Vitest's pre-bundled `antd` internal Day.js locale registry with the app's Day.js registry.
   const probeView = render(
     createElement(DatePicker, {

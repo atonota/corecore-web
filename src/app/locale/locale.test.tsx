@@ -13,6 +13,7 @@ import { AppProviders } from '../AppProviders';
 import { Root } from '../Root';
 
 import { FALLBACK_LANGUAGE, localeBundle, resolveLanguage, useFormat, useLanguage } from './index';
+import { preloadAllLocaleBundles } from './locale-map';
 import { LocalizedXProvider } from './LocalizedXProvider';
 
 /** Visible text. The SVG `title` element inside the image is not counted. */
@@ -35,6 +36,10 @@ function LanguageProbe() {
     </>
   );
 }
+
+beforeAll(async () => {
+  await preloadAllLocaleBundles();
+});
 
 describe('resolveLanguage: açılış verisindeki dil', () => {
   it('yedek dil İngiliz İngilizcesidir: dil en, biçim en-GB', () => {

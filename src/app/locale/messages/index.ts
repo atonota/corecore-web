@@ -57,6 +57,8 @@ const frCA: Catalog<MessageKey> = {
   'localeDemo.due': 'Date d’échéance',
 };
 
+const emptyCatalog: Catalog<MessageKey> = {};
+
 /**
  * Product catalogues for the 10 root languages and regional variant overrides.
  * Untranslated keys fall back in order: full tag, root language, `en-GB`.
@@ -65,16 +67,16 @@ export const CATALOGS: Readonly<Record<string, Catalog<MessageKey>>> = {
   [SOURCE_CATALOG]: enGB,
   en: enGB,
   tr,
-  ru: {},
+  ru: emptyCatalog,
   de,
   [SWISS_GERMAN_LOCALE]: deCH,
   fr,
   [CANADIAN_FRENCH_LOCALE]: frCA,
-  it: {},
-  sv: {},
-  nb: {},
-  fi: {},
-  es: {},
+  it: emptyCatalog,
+  sv: emptyCatalog,
+  nb: emptyCatalog,
+  fi: emptyCatalog,
+  es: emptyCatalog,
 };
 
 /**

@@ -5,7 +5,7 @@
  */
 import type { AppLanguage, LocaleTag } from './language';
 import { localeBundle } from './locale-map';
-import { distanceUnit, type DistanceUnit, type MeasurementSystem } from './market';
+import { distanceUnit, knownTimeZone, type DistanceUnit, type MeasurementSystem } from './market';
 
 /** The boot data format fields that the UI uses. */
 export interface SiteFormatting {
@@ -96,13 +96,7 @@ function calendarDay(value: string): Date | undefined {
 
 /** Returns the name if `Intl` recognises the time zone. Otherwise yields no result. Example: `Mars/Base`. */
 function validTimeZone(timeZone: string | null | undefined): string | undefined {
-  if (!timeZone) return undefined;
-  try {
-    new Intl.DateTimeFormat(undefined, { timeZone });
-    return timeZone;
-  } catch {
-    return undefined;
-  }
+  return timeZone && knownTimeZone(timeZone) ? timeZone : undefined;
 }
 
 /** Returns the code if `Intl` recognises the currency code. Otherwise returns `null`. Example: `XX`. */

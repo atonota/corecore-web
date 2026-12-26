@@ -1,12 +1,9 @@
 export {
-  CANADIAN_FRENCH_LOCALE,
   FALLBACK_LANGUAGE,
   FALLBACK_LOCALE,
   SUPPORTED_LANGUAGES,
-  SWISS_GERMAN_LOCALE,
   UI_LOCALES,
   catalogLanguage,
-  defaultLocaleOf,
   matchLocale,
   openLanguageCodes,
   resolveLanguage,
@@ -14,15 +11,7 @@ export {
   type AppLanguage,
   type LocaleTag,
 } from './language';
-export {
-  applyDayjsLocale,
-  isLocaleBundleLoaded,
-  loadLocaleBundle,
-  localeBundle,
-  type LocaleBundle,
-  type LocaleBundleOptions,
-  type XLocale,
-} from './locale-map';
+export { localeBundle, type LocaleBundle, type XLocale } from './locale-map';
 export {
   createFormatter,
   parseDocumentDatetime,
@@ -33,7 +22,6 @@ export {
 export { LanguageProvider } from './LanguageProvider';
 export {
   applyDocumentLanguage,
-  documentLanguageFromLocale,
   resolveDocumentLanguage,
   type DocumentLanguage,
   type ResolveOptions,
@@ -52,10 +40,8 @@ export {
 export { capitalizeCode, codeMatches, foldCode } from './code';
 export { compareText, foldText, textMatches } from './text';
 export {
-  createTranslator,
   formatMessage,
   MessageFormatError,
-  swissGermanCatalog,
   translate,
   useMessage,
   type MessageKey,
@@ -63,11 +49,7 @@ export {
 } from './messages';
 export { useLanguageChoice, type LanguageChoice, type SaveLanguage } from './useLanguageChoice';
 export {
-  PRINT_PAGE_STYLE_ID,
-  applyPrintPageSize,
   distanceUnit,
-  firstDayOfWeek,
-  printPageSize,
   readBootLocale,
   type BootLocale,
   type DistanceUnit,

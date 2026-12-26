@@ -144,7 +144,7 @@ const text = (value: unknown): string | undefined =>
   typeof value === 'string' && value.trim() ? value.trim() : undefined;
 
 /** `true` if `Intl` recognises the time zone. Example: `Mars/Base` is not recognised. */
-function knownTimeZone(timeZone: string): boolean {
+export function knownTimeZone(timeZone: string): boolean {
   try {
     new Intl.DateTimeFormat(undefined, { timeZone });
     return true;

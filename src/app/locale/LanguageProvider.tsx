@@ -144,11 +144,14 @@ export function LanguageProvider({
       return;
     }
     let active = true;
-    void loadLocaleBundle(locale, { region: formatting.region }).then(() => {
-      if (!active) return;
-      syncGlobalDocumentAndDayjs();
-      setBundleRevision((n) => n + 1);
-    });
+    void loadLocaleBundle(locale, { region: formatting.region }).then(
+      () => {
+        if (!active) return;
+        syncGlobalDocumentAndDayjs();
+        setBundleRevision((n) => n + 1);
+      },
+      () => undefined,
+    );
     return () => {
       active = false;
     };

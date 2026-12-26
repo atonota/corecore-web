@@ -156,8 +156,10 @@ function buildBundle(
   weekStart: WeekStartDay,
 ): LocaleBundle {
   const dayjsName = dayjsNameOf(tag);
-  const patchPicker = <T extends { lang: { locale: string } }>(picker: T | undefined) =>
-    picker ? { ...picker, lang: { ...picker.lang, locale: dayjsName } } : undefined;
+  const patchPicker = <T extends object>(picker: T): T => ({
+    ...picker,
+    lang: { ...(picker as { lang?: object }).lang, locale: dayjsName },
+  });
   const antd: AntdLocale = baseAntd
     ? {
         ...baseAntd,
@@ -192,16 +194,19 @@ export async function loadLocaleBundle(
   if (!loadedAntd.has(tag)) {
     let pending = inFlight.get(tag);
     if (!pending) {
-      pending = LOADERS[tag]().then((pair) => {
-        loadedAntd.set(tag, pair.antd);
-        loadedDayjs.set(dayjsName, pair.dayjsLocale);
-        setDayjsLocale(pair.dayjsLocale, undefined, true);
-        inFlight.delete(tag);
-        for (const key of [...bundleCache.keys()]) {
-          if (key.startsWith(`${tag}:`)) bundleCache.delete(key);
-        }
-        return pair;
-      });
+      pending = LOADERS[tag]().then(
+        (pair) => {
+          loadedAntd.set(tag, pair.antd);
+          loadedDayjs.set(dayjsName, pair.dayjsLocale);
+          setDayjsLocale(pair.dayjsLocale, undefined, true);
+          inFlight.delete(tag);
+          return pair;
+        },
+        (err: unknown) => {
+          inFlight.delete(tag);
+          throw err;
+        },
+      );
       inFlight.set(tag, pending);
     }
     await pending;
