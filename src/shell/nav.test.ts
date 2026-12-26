@@ -202,9 +202,9 @@ describe('bayi menüsü ve "Müşteriler" sayfası (G-169, G-170)', () => {
       'Hesap',
       'Yönetim',
       'Yapay zekâ sağlayıcıları',
-      'Genel ayarlar',
       'Site ve plan',
       'Yapay zekâ işlemleri',
+      'Genel ayarlar',
       'Veri aktarımı',
     ]);
   });
