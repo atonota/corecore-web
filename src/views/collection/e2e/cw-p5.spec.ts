@@ -12,7 +12,7 @@ const preview = '/src/views/collection/preview/';
 
 /**
  * Record data is not screen text. It stays unchanged in the pseudo language.
- * Example: the record title "Örnek veri 1" and the field label "Durum".
+ * Example: the record title and the field labels of the sample list.
  */
 const DATA = new Set<string>([
   sampleDefinition.label,

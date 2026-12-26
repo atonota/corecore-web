@@ -96,7 +96,7 @@ describe('CW-P5-A: the en-GB language shows the list views in English', () => {
     expect(screen.getByRole('button', { name: 'Next page' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Record table horizontal scroll' })).toBeVisible();
     expect(screen.getByText('Sample records')).toBeInTheDocument();
-    // The data ("Açık", field labels) stays as it is. The Turkish catalogue text must not appear.
+    // Record data and field labels stay as they are. The Turkish catalogue text must not appear.
     for (const turkish of ['Kayıtlar', 'Önceki sayfa', 'Sonraki sayfa', '1. sayfa.', 'Seç'])
       expect(screen.queryByText(turkish)).toBeNull();
   });
