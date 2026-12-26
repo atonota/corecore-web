@@ -1,5 +1,6 @@
 import { TrendDown, TrendUp } from '@phosphor-icons/react';
 import { useMessage } from '@/app/locale';
+import { rtlIconProps } from '@/design/icon-direction';
 
 import type { KpisBlock } from '../types';
 
@@ -18,7 +19,11 @@ export function KpisView({ block }: { block: KpisBlock }) {
             <strong className="genui-kpi-value">{item.value}</strong>
             {hasDelta && (
               <span className={`genui-delta ${good ? 'is-good' : 'is-bad'}`}>
-                {up ? <TrendUp aria-hidden /> : <TrendDown aria-hidden />}
+                {up ? (
+                  <TrendUp aria-hidden {...rtlIconProps('TrendUp')} />
+                ) : (
+                  <TrendDown aria-hidden {...rtlIconProps('TrendDown')} />
+                )}
                 {`${sign}${item.delta}${item.unit ?? ''}`}
               </span>
             )}

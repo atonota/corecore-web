@@ -3,6 +3,7 @@ import { forwardRef, useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { Switch } from '@/components/controls/Switch';
+import { rtlIconProps } from '@/design/icon-direction';
 
 import { t } from '../messages';
 import type { QuickAction } from '../nav';
@@ -189,7 +190,7 @@ export const HelpPanel = forwardRef<HTMLElement, HelpPanelProps>(function HelpPa
             {text && <p className="shell-muted">{text}</p>}
             {canRequest && (
               <button type="button" className="shell-item" onClick={onRequestHelp}>
-                <ChatCircleText aria-hidden="true" />
+                <ChatCircleText aria-hidden="true" {...rtlIconProps('ChatCircleText')} />
                 <span>{t.help.requestHelp}</span>
               </button>
             )}
@@ -221,7 +222,7 @@ export const HelpPanel = forwardRef<HTMLElement, HelpPanelProps>(function HelpPa
                     aria-describedby={`${titleId}-newtab`}
                   >
                     <span>{t.help[link.key]}</span>
-                    <ArrowSquareOut aria-hidden="true" />
+                    <ArrowSquareOut aria-hidden="true" {...rtlIconProps('ArrowSquareOut')} />
                   </a>
                 </li>
               ))}

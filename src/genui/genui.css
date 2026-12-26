@@ -42,7 +42,7 @@
 }
 
 .genui-muted {
-  margin-left: auto;
+  margin-inline-start: auto;
   color: var(--ai-text-3);
   font-size: var(--font-min);
 }
@@ -194,7 +194,7 @@
 .genui-changes th,
 .genui-changes td {
   padding: var(--ai-gap-xs) var(--ai-gap-sm);
-  text-align: left;
+  text-align: start;
   vertical-align: top;
   white-space: normal;
   word-break: normal;
@@ -297,7 +297,7 @@
 }
 
 .genui-done .genui-undo {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 .genui-warn {
@@ -346,7 +346,7 @@
 }
 
 .genui-tag {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 .genui-done {

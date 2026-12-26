@@ -4,9 +4,9 @@
   min-width: var(--table-col-min-action);
 }
 .admin-matrix-table th:first-child {
-  /* The "Record type" column stays fixed on the left during horizontal scrolling. */
+  /* The "Record type" column stays fixed at the inline start during horizontal scrolling. */
   position: sticky;
-  left: 0;
+  inset-inline-start: 0;
   z-index: 1;
   min-width: var(--table-col-min-text);
   background: var(--module-surface);

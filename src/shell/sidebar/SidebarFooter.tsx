@@ -3,6 +3,7 @@ import { Button, message } from 'antd';
 import { useRef, useState } from 'react';
 
 import { useFormat, useLanguageChoice, type Formatter, type SaveLanguage } from '@/app/locale';
+import { rtlIconProps } from '@/design/icon-direction';
 
 import { t } from '../messages';
 import { sampleUser } from '../sampleData';
@@ -193,7 +194,7 @@ function SignOutButton({ rail, signOut }: { rail: boolean; signOut: () => Promis
       <Button
         type="text"
         block={!rail}
-        icon={<SignOut aria-hidden="true" />}
+        icon={<SignOut aria-hidden="true" {...rtlIconProps('SignOut')} />}
         loading={phase === 'pending'}
         onClick={run}
         // Text colour comes from the footer card's surface.

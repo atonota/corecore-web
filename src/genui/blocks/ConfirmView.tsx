@@ -1,6 +1,7 @@
 import { ArrowCounterClockwise, CheckCircle, Warning, XCircle } from '@phosphor-icons/react';
 import { Alert, Button, Checkbox } from 'antd';
 import { PlainInput as Input } from '@/components/controls';
+import { rtlIconProps } from '@/design/icon-direction';
 import { useEffect, useId, useState } from 'react';
 
 import type { ConfirmBlock, GenUIActionHandler, GenUIDecision } from '../types';
@@ -85,7 +86,7 @@ export function ConfirmView({
         {decision === 'approved' && block.undoProposal === true && (
           <Button
             className="genui-undo"
-            icon={<ArrowCounterClockwise aria-hidden />}
+            icon={<ArrowCounterClockwise aria-hidden {...rtlIconProps('ArrowCounterClockwise')} />}
             disabled={busy}
             onClick={() =>
               onAction({

@@ -98,6 +98,7 @@
   --bar-height: 64px;
   --rail-width: 88px;
   --icon-size: 20px;
+  --icon-rtl-scale: -1 1;
   --table-col-min-action: 84px;
   --table-col-min-number: 96px;
   --table-col-min-date: 126px;
@@ -182,6 +183,8 @@ body { margin: 0; font-family: var(--font-ui); font-size: var(--font-body); line
 code, kbd, pre, samp { font-family: var(--font-code); }
 *, *::before, *::after { box-sizing: border-box; }
 img, svg, video { max-width: 100%; height: auto; }
+/* Directional icons mirror horizontally in right-to-left layouts via the central token. */
+[dir="rtl"] [data-rtl-icon="mirror"] { scale: var(--icon-rtl-scale); }
 /* Text links are underlined, so colour is not the only cue (WCAG 1.4.1). */
 /* Specificity (0,3,1) beats the antd `a { text-decoration: none }` rule. If `:where()` resets it, antd wins. */
 a:not(.ant-btn):not(.ant-menu-item):not(.ant-tabs-tab):not([data-nav-link]) { text-decoration: underline; text-underline-offset: 0.15em; }

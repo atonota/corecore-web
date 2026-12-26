@@ -85,9 +85,9 @@ describe('yön kapısı', () => {
     expect(isDirectionExempt('src/shell/shell.css')).toBe(false);
   });
 
-  it('bugünkü depoda izin listesi dışında ihlal yoktur', () => {
+  it('bugünkü depoda izin listesi boştur ve fiziksel yön ihlali yoktur', () => {
     expect(scanProject(process.cwd()).violations).toEqual([]);
-    expect(readAllowList().size).toBeGreaterThan(0);
+    expect(readAllowList().size).toBe(0);
   });
 
   it('izinli dosyaya eklenen yeni fiziksel kural yine hata verir', () => {
