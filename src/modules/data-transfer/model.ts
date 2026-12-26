@@ -60,19 +60,34 @@ export function templateColumns(meta: DocTypeMeta): DataColumn[] {
 /** Prefixes that a spreadsheet program may run as a formula. */
 const FORMULA_START = /^[=+\-@\t\r]/;
 
-function cell(value: unknown): string {
+export type CsvSeparator = ',' | ';';
+
+export function csvSeparator(locale: string): CsvSeparator {
+  const decimal = new Intl.NumberFormat(locale)
+    .formatToParts(1.1)
+    .find((part) => part.type === 'decimal');
+  return decimal?.value === ',' ? ';' : ',';
+}
+
+function cell(value: unknown, separator: CsvSeparator): string {
   if (value === null || value === undefined) return '';
   if (typeof value === 'number' || typeof value === 'boolean') return String(value);
   let text = typeof value === 'string' ? value : JSON.stringify(value);
   if (FORMULA_START.test(text)) text = `'${text}`;
-  return /[",\r\n]/.test(text) || text !== text.trim() ? `"${text.replace(/"/g, '""')}"` : text;
+  return text.includes(separator) || /["\r\n]/.test(text) || text !== text.trim()
+    ? `"${text.replace(/"/g, '""')}"`
+    : text;
 }
 
 /** Builds the CSV text. Only the given columns are read from a row. Line endings are CRLF. */
-export function toCsv(columns: readonly DataColumn[], rows: readonly Record<string, unknown>[]) {
-  const lines = [columns.map((column) => cell(column.label)).join(',')];
+export function toCsv(
+  columns: readonly DataColumn[],
+  rows: readonly Record<string, unknown>[],
+  separator: CsvSeparator = ',',
+) {
+  const lines = [columns.map((column) => cell(column.label, separator)).join(separator)];
   for (const row of rows)
-    lines.push(columns.map((column) => cell(row[column.fieldname])).join(','));
+    lines.push(columns.map((column) => cell(row[column.fieldname], separator)).join(separator));
   return lines.join('\r\n');
 }
 
