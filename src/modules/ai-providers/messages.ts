@@ -1,120 +1,78 @@
 /**
- * All screen text of the "AI providers" page (GILT decision).
- * There is no shared catalogue mechanism yet, so the texts live in one file.
- * Provider, category and field labels are not in this file. The server catalogue supplies them.
+ * Screen text of the "AI providers" page (GILT decision, CW-P4).
+ * The text lives in the shared catalogue under the `providers.` prefix.
+ * Provider, category and field labels are not in the catalogue. The server catalogue supplies them.
  */
+import { useMemo } from 'react';
+
+import { translate, type AppLanguage, type MessageKey } from '@/app/locale';
+
 import { useModule } from '../context';
 
-const en = {
-  title: 'AI providers',
-  intro: 'Connect provider accounts here. Keys stay on the server.',
-  connections: 'Connections',
-  noConnections: 'No connection has been added yet.',
-  add: 'Add API',
-  closeForm: 'Close form',
-  formTitle: 'New connection',
-  category: 'Category',
-  categoryPlaceholder: 'Choose a category',
-  provider: 'Provider',
-  providerPlaceholder: 'Choose a provider',
-  account: 'Account',
-  newAccount: 'New account',
-  existingAccountNote: 'Account fields stay unchanged for an existing account.',
-  required: 'Required',
-  optional: 'Optional',
-  secretNote: 'The key is hidden. It never appears on the screen again after saving.',
-  save: 'Save',
-  saving: 'Saving',
-  saved: 'The connection was saved. It has not been checked yet.',
-  check: 'Check connection',
-  checking: 'Checking',
-  resultLabel: 'Check result',
-  fieldInvalid: 'Check this field.',
-  formInvalid: 'The server did not save the connection. Check the marked fields.',
-  status: 'Status',
-  checkedAt: 'Last check',
-  neverChecked: 'Not checked yet',
-  providerColumn: 'Provider',
-  accountColumn: 'Account',
-  unknownProvider: 'Unknown provider',
-  catalogForbidden: 'Only the "AI Manager" and "System Manager" roles can add a connection.',
-  not_checked: 'Not checked',
-  connected: 'Connected',
-  connectedNote: 'The key is valid. This check does not show the remaining quota.',
-  invalid_credentials: 'Invalid key',
-  permission_denied: 'The key has no permission for this work.',
-  quota_exceeded: 'Quota is full',
-  network_error: 'Network error',
-  provider_error: 'The provider gave an unexpected answer.',
-  endpoint_not_approved: 'This address is not approved.',
-  configuration_error: 'The record is incomplete.',
-  tooFrequent: 'Checked too often. Wait a minute, then try again.',
-  checkFailed: 'The check could not be completed. Try again.',
-  saveTooFrequent: 'Saved too often. Wait a minute, then try again.',
-  saveUncertain:
-    'The outcome is unknown. The connection may have been saved. We read the list again. Find the connection in the list before you save again.',
-  saveRejected: 'The server did not save the connection. Check the provider and the account.',
-  saveConflict: 'The server could not save the connection now. Wait a little, then try again.',
-  loadFailed: 'The page part could not be loaded. Reload the page.',
-};
+/** Copy field to catalogue key. A status field is named after the status itself. */
+const KEYS = {
+  title: 'providers.title',
+  intro: 'providers.intro',
+  connections: 'providers.connections',
+  noConnections: 'providers.noConnections',
+  add: 'providers.add',
+  closeForm: 'providers.closeForm',
+  formTitle: 'providers.formTitle',
+  category: 'providers.category',
+  categoryPlaceholder: 'providers.categoryPlaceholder',
+  provider: 'providers.provider',
+  providerPlaceholder: 'providers.providerPlaceholder',
+  account: 'providers.account',
+  newAccount: 'providers.newAccount',
+  existingAccountNote: 'providers.existingAccountNote',
+  required: 'providers.required',
+  optional: 'providers.optional',
+  secretNote: 'providers.secretNote',
+  save: 'providers.save',
+  saving: 'providers.saving',
+  saved: 'providers.saved',
+  check: 'providers.check',
+  checking: 'providers.checking',
+  resultLabel: 'providers.resultLabel',
+  fieldInvalid: 'providers.fieldInvalid',
+  formInvalid: 'providers.formInvalid',
+  status: 'providers.status',
+  checkedAt: 'providers.checkedAt',
+  neverChecked: 'providers.neverChecked',
+  providerColumn: 'providers.providerColumn',
+  accountColumn: 'providers.accountColumn',
+  unknownProvider: 'providers.unknownProvider',
+  catalogForbidden: 'providers.catalogForbidden',
+  not_checked: 'providers.notChecked',
+  connected: 'providers.connected',
+  connectedNote: 'providers.connectedNote',
+  invalid_credentials: 'providers.invalidCredentials',
+  permission_denied: 'providers.permissionDenied',
+  quota_exceeded: 'providers.quotaExceeded',
+  network_error: 'providers.networkError',
+  provider_error: 'providers.providerError',
+  endpoint_not_approved: 'providers.endpointNotApproved',
+  configuration_error: 'providers.configurationError',
+  tooFrequent: 'providers.tooFrequent',
+  checkFailed: 'providers.checkFailed',
+  saveTooFrequent: 'providers.saveTooFrequent',
+  saveUncertain: 'providers.saveUncertain',
+  saveRejected: 'providers.saveRejected',
+  saveConflict: 'providers.saveConflict',
+  loadFailed: 'providers.loadFailed',
+} as const satisfies Record<string, MessageKey>;
 
-const tr: typeof en = {
-  title: 'Yapay zekâ sağlayıcıları',
-  intro: 'Sağlayıcı hesaplarını buradan bağlayın. Anahtarlar sunucuda kalır.',
-  connections: 'Bağlantılar',
-  noConnections: 'Henüz bağlantı eklenmedi.',
-  add: 'API ekle',
-  closeForm: 'Formu kapat',
-  formTitle: 'Yeni bağlantı',
-  category: 'Kategori',
-  categoryPlaceholder: 'Kategori seçin',
-  provider: 'Sağlayıcı',
-  providerPlaceholder: 'Sağlayıcı seçin',
-  account: 'Hesap',
-  newAccount: 'Yeni hesap',
-  existingAccountNote: 'Var olan hesapta hesap alanları değişmez.',
-  required: 'Zorunlu',
-  optional: 'İsteğe bağlı',
-  secretNote: 'Anahtar gizli yazılır. Kaydettikten sonra ekrana bir daha gelmez.',
-  save: 'Kaydet',
-  saving: 'Kaydediliyor',
-  saved: 'Bağlantı kaydedildi. Bağlantı henüz denenmedi.',
-  check: 'Bağlantıyı dene',
-  checking: 'Deneniyor',
-  resultLabel: 'Deneme sonucu',
-  fieldInvalid: 'Bu alanı denetleyin.',
-  formInvalid: 'Sunucu bağlantıyı kaydetmedi. İşaretli alanları denetleyin.',
-  status: 'Durum',
-  checkedAt: 'Son deneme',
-  neverChecked: 'Henüz denenmedi',
-  providerColumn: 'Sağlayıcı',
-  accountColumn: 'Hesap',
-  unknownProvider: 'Bilinmeyen sağlayıcı',
-  catalogForbidden: 'Bağlantıyı yalnız “AI Manager” ve “System Manager” rolleri ekler.',
-  not_checked: 'Denenmedi',
-  connected: 'Bağlandı',
-  connectedNote: 'Anahtar geçerli. Kalan kota bu denemede görünmez.',
-  invalid_credentials: 'Anahtar geçersiz',
-  permission_denied: 'Anahtarın bu işe izni yok.',
-  quota_exceeded: 'Kota doldu',
-  network_error: 'Ağ hatası',
-  provider_error: 'Sağlayıcı beklenmeyen bir yanıt verdi.',
-  endpoint_not_approved: 'Bu adres onaylı değil.',
-  configuration_error: 'Kayıt eksik.',
-  tooFrequent: 'Çok sık denendi. Bir dakika bekleyin, sonra yeniden deneyin.',
-  checkFailed: 'Deneme tamamlanamadı. Yeniden deneyin.',
-  saveTooFrequent: 'Çok sık kaydedildi. Bir dakika bekleyin, sonra yeniden deneyin.',
-  saveUncertain:
-    'İşlem sonucu bilinmiyor. Bağlantı kaydedilmiş olabilir. Listeyi yeniden okuduk. Yeniden kaydetmeden önce bağlantıyı listede arayın.',
-  saveRejected: 'Sunucu bağlantıyı kaydetmedi. Sağlayıcıyı ve hesabı denetleyin.',
-  saveConflict: 'Sunucu bağlantıyı şu an kaydedemedi. Biraz bekleyin, sonra yeniden deneyin.',
-  loadFailed: 'Sayfanın bir parçası yüklenemedi. Sayfayı yenileyin.',
-};
+export type ProviderCopyKey = keyof typeof KEYS;
+export type ProviderCopy = Record<ProviderCopyKey, string>;
 
-export const providerMessages = { en, tr };
-export type ProviderCopy = typeof en;
-export type ProviderCopyKey = keyof ProviderCopy;
+/** The page texts in a language. */
+export function providerCopy(language: AppLanguage): ProviderCopy {
+  return Object.fromEntries(
+    Object.entries(KEYS).map(([field, key]) => [field, translate(language, key)]),
+  ) as ProviderCopy;
+}
 
 export function useProviderCopy(): ProviderCopy {
-  return providerMessages[useModule()?.locale ?? 'tr'];
+  const language = useModule()?.locale ?? 'tr';
+  return useMemo(() => providerCopy(language), [language]);
 }
