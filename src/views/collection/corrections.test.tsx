@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { render } from './test-support/render';
 import { Link, MemoryRouter } from 'react-router-dom';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CollectionView } from './CollectionView';
@@ -8,6 +9,7 @@ import { sampleDefinition as exampleDefinition } from './sample';
 import { LAZY_VIEW, sampleSource } from './test-support/api';
 import { createFormatter } from '@/app/locale';
 import { displayCell } from './presentation';
+import { formatCollectionMessage } from './messages';
 import { CollectionError } from './types';
 
 beforeAll(() => {
@@ -159,6 +161,7 @@ describe('review corrections', () => {
           sensitivity: 'standard',
         },
         createFormatter({ language: 'tr' }),
+        (key, values) => formatCollectionMessage('tr', key, values),
       ),
     ).toBe('<b>Örnek</b>');
   });

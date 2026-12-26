@@ -1,13 +1,15 @@
 import { useFormat } from '@/app/locale';
 
+import { useCollectionText } from '../messages';
 import { dateValue, displayCell } from '../presentation';
 import type { ViewProps } from '../types';
 export default function GanttView({ definition, rows }: ViewProps) {
   const format = useFormat();
+  const text = useCollectionText();
   const startField = definition.columns.find((item) => item.fieldname === definition.startField);
   const endField = definition.columns.find((item) => item.fieldname === definition.endField);
   if (!startField || !endField)
-    return <p data-view="gantt">Bu görünüm için başlangıç ve bitiş alanları tanımlanmamış.</p>;
+    return <p data-view="gantt">{text('collection.gantt.missingFields')}</p>;
   const valid = rows.flatMap((row) => {
     const start = dateValue(row[startField.fieldname]);
     const end = dateValue(row[endField.fieldname]);
@@ -19,22 +21,22 @@ export default function GanttView({ definition, rows }: ViewProps) {
   const range = max - min + day;
   return (
     <section data-view="gantt">
-      <p>Zaman çizelgesi yalnız bu sayfadaki kayıtları kapsar.</p>
+      <p>{text('collection.gantt.intro')}</p>
       {valid.length !== rows.length && (
-        <p>{rows.length - valid.length} kaydın tarih aralığı eksik veya geçersiz.</p>
+        <p>{text('collection.gantt.invalid', { count: rows.length - valid.length })}</p>
       )}
       <div
         className="collection-scroll"
         tabIndex={0}
         role="region"
-        aria-label="Zaman çizelgesi yatay kaydırma"
+        aria-label={text('collection.gantt.scrollLabel')}
       >
         <table className="collection-table collection-timeline">
-          <caption className="collection-sr-only">İşlerin başlangıç ve bitiş tarihleri</caption>
+          <caption className="collection-sr-only">{text('collection.gantt.caption')}</caption>
           <thead>
             <tr>
-              <th scope="col">İş</th>
-              <th scope="col">Tarih aralığı</th>
+              <th scope="col">{text('collection.views.taskColumn')}</th>
+              <th scope="col">{text('collection.gantt.rangeColumn')}</th>
             </tr>
           </thead>
           <tbody>
@@ -43,8 +45,10 @@ export default function GanttView({ definition, rows }: ViewProps) {
                 <th scope="row">{String(row[definition.titleField] ?? row.name)}</th>
                 <td>
                   <p>
-                    {displayCell(row, startField, format)} ile {displayCell(row, endField, format)}{' '}
-                    arasında.
+                    {text('collection.gantt.range', {
+                      start: displayCell(row, startField, format, text),
+                      end: displayCell(row, endField, format, text),
+                    })}
                   </p>
                   <div className="collection-track" aria-hidden="true">
                     <span

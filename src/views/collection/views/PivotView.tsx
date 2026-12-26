@@ -1,30 +1,34 @@
+import { useCollectionText } from '../messages';
 import { groupCounts, summaryNotice } from '../presentation';
 import type { ViewProps } from '../types';
 export default function PivotView({ definition, rows, summary }: ViewProps) {
+  const text = useCollectionText();
   const field = definition.columns.find((item) => item.fieldname === definition.groupField);
-  if (!field) return <p data-view="pivot">Bu görünüm için gruplama alanı tanımlanmamış.</p>;
-  const counts = groupCounts(rows, field, summary);
-  const notice = summaryNotice(summary);
+  if (!field) return <p data-view="pivot">{text('collection.views.missingGroupField')}</p>;
+  const counts = groupCounts(rows, field, summary, text('collection.cell.empty'));
+  const notice = summaryNotice(summary, text);
   return (
     <section data-view="pivot">
       <p>
         {counts.scope === 'all'
-          ? 'Özet bütün uygun kayıtları kapsar. Toplam ' + counts.total + ' kayıt.'
-          : 'Özet tablo yalnız bu sayfadaki kayıtları kapsar.'}
+          ? text('collection.summary.allScope', { count: counts.total })
+          : text('collection.pivot.pageScope')}
       </p>
       {notice && <p role="status">{notice}</p>}
       <div
         className="collection-scroll"
         tabIndex={0}
         role="region"
-        aria-label="Özet tablo yatay kaydırma"
+        aria-label={text('collection.pivot.scrollLabel')}
       >
         <table className="collection-table">
-          <caption className="collection-sr-only">{field.label} alanına göre kayıt sayısı</caption>
+          <caption className="collection-sr-only">
+            {text('collection.pivot.caption', { label: field.label })}
+          </caption>
           <thead>
             <tr>
               <th scope="col">{field.label}</th>
-              <th scope="col">Kayıt sayısı</th>
+              <th scope="col">{text('collection.pivot.countColumn')}</th>
             </tr>
           </thead>
           <tbody>
@@ -37,7 +41,11 @@ export default function PivotView({ definition, rows, summary }: ViewProps) {
           </tbody>
           <tfoot>
             <tr>
-              <th scope="row">{counts.scope === 'all' ? 'Toplam' : 'Sayfa toplamı'}</th>
+              <th scope="row">
+                {text(
+                  counts.scope === 'all' ? 'collection.pivot.total' : 'collection.pivot.pageTotal',
+                )}
+              </th>
               <td>{counts.total}</td>
             </tr>
           </tfoot>

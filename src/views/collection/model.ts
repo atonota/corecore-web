@@ -148,8 +148,9 @@ export function parsePage(input: unknown): CollectionPage {
   });
   return { data, hasNextPage: page['hasNextPage'] };
 }
-export function cellText(row: CollectionRow, field: CollectionField): string {
+/** `emptyText` is shown for a missing value. It comes from the catalogue (`collection.cell.empty`). */
+export function cellText(row: CollectionRow, field: CollectionField, emptyText: string): string {
   const value = row[field.fieldname];
-  if (value === null || value === undefined) return 'Bilgi yok';
+  if (value === null || value === undefined) return emptyText;
   return field.choices.find((choice) => choice.value === String(value))?.label ?? String(value);
 }
