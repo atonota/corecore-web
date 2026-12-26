@@ -8,6 +8,8 @@ import { expect, test } from '../../../tests/setup/playwright-fixtures';
  */
 const DEMO = '/_demo/idempotency';
 const LANGUAGE = /^(Dil|Language|Sprache)$/;
+/** The mock server reads the saved profile language from this key (`src/mocks`). */
+const STORED_LANGUAGE_KEY = 'atonota.mock-dil';
 
 const isCompact = (page: Page) => {
   const v = page.viewportSize();
@@ -33,7 +35,19 @@ async function choose(page: Page, name: string) {
   }
 }
 
-test('module texts follow the chosen language and fall back to English (CW-P3)', async ({
+/** Checks the language shown in the language box. On a phone the box is in the menu drawer. */
+async function expectChosen(page: Page, name: string) {
+  const drawer = page.getByRole('dialog', { name: /^(Menü|Menu)$/ });
+  if (isCompact(page))
+    await page.getByRole('button', { name: /^(Menüyü aç|Open the menu)$/ }).click();
+  await expect(page.locator('.shell-lang .ant-select-selection-item')).toHaveText(name);
+  if (isCompact(page)) {
+    await page.keyboard.press('Escape');
+    await expect(drawer).toBeHidden();
+  }
+}
+
+test('English (UK) from the language button shows module texts in English (CW-P3-A)', async ({
   page,
 }) => {
   await page.goto(DEMO);
@@ -45,12 +59,26 @@ test('module texts follow the chosen language and fall back to English (CW-P3)',
   await expect(main.getByText('Example data', { exact: true })).toBeVisible();
   await expect(main.getByRole('button', { name: 'Open ticket' })).toBeVisible();
   await expect(main.getByText('Örnek veri', { exact: true })).toHaveCount(0);
+});
 
-  await choose(page, 'Deutsch');
-  await expect(page.locator('html')).toHaveAttribute('lang', 'de-DE');
-  await expect(main.getByText('Example data', { exact: true })).toBeVisible();
-  await expect(main.getByText('Örnek veri', { exact: true })).toHaveCount(0);
+test.describe('a language without a catalogue', () => {
+  test.use({ locale: 'tr-TR' });
 
-  await main.getByRole('button', { name: 'Open ticket' }).click();
-  await expect(main.getByText('Done.', { exact: true })).toBeVisible();
+  test('de-DE falls back to English, not Turkish (CW-P3-B)', async ({ page }) => {
+    // The mock site enables only `en` and `tr`, so the button does not offer German.
+    // The saved profile language is German. The mock server reads it from session storage.
+    await page.addInitScript(({ key, value }) => sessionStorage.setItem(key, value), {
+      key: STORED_LANGUAGE_KEY,
+      value: 'de-DE',
+    });
+    await page.goto(DEMO);
+    const main = page.getByRole('main');
+    await expectChosen(page, 'Deutsch');
+    await expect(main.getByText('Example data', { exact: true })).toBeVisible();
+    await expect(main.getByText('Örnek veri', { exact: true })).toHaveCount(0);
+
+    await main.getByRole('button', { name: 'Open ticket' }).click();
+    await expect(main.getByText('Done.', { exact: true })).toBeVisible();
+    await expect(page.getByTestId('request-count')).toHaveText('Requests sent: 1');
+  });
 });
