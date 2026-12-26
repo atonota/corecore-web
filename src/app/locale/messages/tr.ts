@@ -26,6 +26,7 @@ export const tr: Catalog<MessageKey> = {
   'genui.kpis.label': 'Göstergeler',
   'genui.source.title': 'Kaynak',
   'genui.table.rowCount': '{count, plural, other {# satır}}',
+  'languageDemo.spelling': 'İngilizce yazım seçilen dile uyar. Örnek: colour, centre, organise.',
   'localeDemo.amount': 'Tutar',
   'localeDemo.closes': 'Kapanış',
   'localeDemo.distance': 'Yol uzaklığı',

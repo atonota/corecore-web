@@ -1,5 +1,6 @@
 import { useId } from 'react';
 
+import { useMessage } from '@/app/locale';
 import { Input } from '@/components/controls';
 
 import { PageHeader } from '../header/PageHeader';
@@ -13,10 +14,12 @@ const noop = () => undefined;
  * The page has a half-filled form, a draft and an open filter.
  * The values live only in the page's own state. They are lost if the page reloads or remounts.
  * The browser test changes the language and checks that the values remain.
+ * The spelling line comes from the message catalogue. It shows the English variant (CW-P49).
  */
 export default function LanguageDemoPage() {
   const id = useId();
   const text = t.languageDemo;
+  const m = useMessage();
   return (
     <div className="shell-page">
       <PageHeader
@@ -28,6 +31,7 @@ export default function LanguageDemoPage() {
       />
       <div className="shell-body">
         <p>{text.intro}</p>
+        <p data-testid="language-demo-spelling">{m('languageDemo.spelling')}</p>
         <div className="shell-demo-field">
           <label htmlFor={`${id}-filter`}>{text.filter}</label>
           <Input id={`${id}-filter`} type="search" />

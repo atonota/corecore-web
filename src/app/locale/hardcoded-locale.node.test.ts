@@ -21,6 +21,8 @@ const LOCALE_LIST = 'app/locale/language.ts';
  */
 /** Pseudo locale tags for the test build are defined only here (IC-15). They are not format locales. */
 const PSEUDO_LOCALES = 'app/locale/messages/pseudo.ts';
+/** Variant catalogue names are written only here (CW-P49). They name catalogues, not format locales. */
+const VARIANT_LIST = 'app/locale/messages/variants.ts';
 
 /** Hard-coded locale object import. Example: `antd/locale/tr_TR`, `antd/es/locale/en_US`, `dayjs/locale/tr`. */
 const HARDCODED_LOCALE =
@@ -104,7 +106,7 @@ describe('sabit dil yalnız eşleme dosyasındadır', () => {
   it('tarih, sayı ve harf dönüşümünde dil sabit yazılmaz (IC-13)', () => {
     const offenders = sourceFiles(SRC)
       .map((path) => relative(SRC, path))
-      .filter((path) => ![LOCALE_MAP, LOCALE_LIST, PSEUDO_LOCALES].includes(path))
+      .filter((path) => ![LOCALE_MAP, LOCALE_LIST, PSEUDO_LOCALES, VARIANT_LIST].includes(path))
       .filter((path) => !SAMPLE_DATA.some((dir) => path.startsWith(dir)))
       .filter((path) => HARDCODED_FORMAT_LOCALE.test(readFileSync(join(SRC, path), 'utf8')));
     expect(offenders).toEqual([]);

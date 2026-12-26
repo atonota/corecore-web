@@ -84,6 +84,9 @@ export const sampleBootstrap: Bootstrap = {
   // The profile save accepts only codes enabled on this site.
   languages: [
     { code: 'en', name: 'English' },
+    { code: 'en-US', name: 'English (US)' },
+    { code: 'en-CA', name: 'English (Canada)' },
+    { code: 'en-AU', name: 'English (Australia)' },
     { code: 'tr', name: 'Türkçe' },
   ],
   meta_hash: 'b'.repeat(64),

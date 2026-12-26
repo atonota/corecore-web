@@ -5,9 +5,12 @@
  */
 import deDE from 'antd/locale/de_DE';
 import enGB from 'antd/locale/en_GB';
+import enUS from 'antd/locale/en_US';
 import trTR from 'antd/locale/tr_TR';
 import type { Locale as AntdLocale } from 'antd/es/locale';
 import 'dayjs/locale/de';
+import 'dayjs/locale/en-au';
+import 'dayjs/locale/en-ca';
 import 'dayjs/locale/en-gb';
 import 'dayjs/locale/tr';
 
@@ -31,17 +34,43 @@ export interface LocaleBundle {
 }
 
 /** Ant Design X's own locale fields. Empty in this release. */
-const X_FIELDS: Record<LocaleTag, Partial<XLocale>> = { 'en-GB': {}, 'tr-TR': {}, 'de-DE': {} };
+const X_FIELDS: Record<LocaleTag, Partial<XLocale>> = {
+  'en-GB': {},
+  'en-US': {},
+  'en-CA': {},
+  'en-AU': {},
+  'tr-TR': {},
+  'de-DE': {},
+};
 
 /**
  * The UI's English is British English (AJA-1407).
  * So the `en-GB` language uses the `en-GB` packages.
  * Example: the week starts on Monday, the date is written `27/11/2026`, the clock is 24-hour.
  */
-const ANTD: Record<LocaleTag, AntdLocale> = { 'en-GB': enGB, 'tr-TR': trTR, 'de-DE': deDE };
+/**
+ * antd has no Canadian or Australian package. These variants use the British package.
+ * Dates and numbers do not come from antd: they come from `Intl` with the locale tag (IC-13).
+ */
+const ANTD: Record<LocaleTag, AntdLocale> = {
+  'en-GB': enGB,
+  'en-US': enUS,
+  'en-CA': enGB,
+  'en-AU': enGB,
+  'tr-TR': trTR,
+  'de-DE': deDE,
+};
 
 /** Day.js locale names. All locales are loaded above. */
-const DAYJS: Record<LocaleTag, string> = { 'en-GB': 'en-gb', 'tr-TR': 'tr', 'de-DE': 'de' };
+const DAYJS: Record<LocaleTag, string> = {
+  'en-GB': 'en-gb',
+  // `en` is Day.js's built-in locale: American English.
+  'en-US': 'en',
+  'en-CA': 'en-ca',
+  'en-AU': 'en-au',
+  'tr-TR': 'tr',
+  'de-DE': 'de',
+};
 
 const BUNDLES = Object.fromEntries(
   UI_LOCALES.map(({ tag }) => [

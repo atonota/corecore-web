@@ -2,6 +2,28 @@
 
 Bu klasör ekran metinlerini tutar. Kaynak katalog `en-GB.ts` dosyasıdır. Varsayılan dil `en-GB` dilidir.
 
+## İngilizce varyantlar
+
+Varyant, bir dilin bölgeye göre farklı yazılan biçimidir. Örneğin `en-US` dili `colour` yerine `color` yazar.
+
+Üç varyant vardır: `en-US`, `en-CA` ve `en-AU`. Kök dilleri `en-GB` dilidir. Dosyalar `en-US.ts`, `en-CA.ts` ve `en-AU.ts` adını taşır.
+
+Varyant kataloğu yalnız kök dilden farklı satırları tutar. Varyantta olmayan metin `en-GB` kataloğundan gelir.
+
+Varyanta satır eklerken şu kurallara uyun:
+
+1. Yalnız gerçekten farklı yazılan satırı ekleyin.
+2. Yer tutucuları kaynakla aynı tutun. Örneğin `{count}` aynen kalır.
+3. Çevrilmeyecek adları değiştirmeyin. Örneğin `AI Studio` aynen kalır.
+
+Kökle aynı satır testi düşürür. Kökte olmayan anahtar ve farklı yer tutucu da testi düşürür. Denetimi `variant.ts` dosyasındaki `variantProblems` işlevi yapar.
+
+Bugünkü varyantların hepsi taslaktır. Her varyantın durumu `machine-draft` olur. Not “makine taslağı, insan incelemesi bekler” olur. Bu işaret kritik iletileri de kapsar. `reviewOf` işlevi bir metnin taslak olup olmadığını söyler.
+
+Tarih ve sayı biçimi katalogdan gelmez. Biçimleri `Intl` dil etiketine göre üretir.
+
+Testler `cw_p49.test.ts` ve `../e2e/cw_p49.spec.ts` dosyalarındadır.
+
 ## Sahte dil
 
 Sahte dil, çevrilmemiş metni bulmak için kullanılan yapay bir dildir. Sahte dil metni uzatır ve harfleri değiştirir. Sahte dil her iletinin başına `⟦`, sonuna `⟧` işareti koyar.

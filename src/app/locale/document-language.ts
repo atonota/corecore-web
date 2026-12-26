@@ -12,6 +12,7 @@ import {
   type LocaleTag,
 } from './language';
 import { matchPseudoLocale } from './messages/pseudo-runtime';
+import { VARIANT_CATALOGS } from './messages/variants';
 
 export type TextDirection = 'ltr' | 'rtl';
 
@@ -34,13 +35,17 @@ export interface ResolveOptions {
   allowPseudo?: boolean | undefined;
 }
 
-/** Maps a chosen `LocaleTag` to its `DocumentLanguage`. */
+/**
+ * Maps a chosen `LocaleTag` to its `DocumentLanguage`.
+ * A variant locale has its own text catalogue (CW-P49). So its `lang` is the variant tag.
+ * Example: `en-US` gives `en-US`, `de-DE` gives `en-GB` until a German catalogue exists.
+ */
 export function documentLanguageFromLocale(locale: LocaleTag): DocumentLanguage {
   const language = catalogLanguage(locale);
   return {
     locale,
     language,
-    lang: defaultLocaleOf(language),
+    lang: locale in VARIANT_CATALOGS ? locale : defaultLocaleOf(language),
     dir: DIRECTION[language],
   };
 }

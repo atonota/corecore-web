@@ -38,6 +38,10 @@ export function resolveLanguage(raw: string | null | undefined): AppLanguage {
  */
 export const UI_LOCALES = [
   { tag: 'en-GB', name: 'English (UK)', language: 'en' },
+  // English variants (CW-P49). Their catalogues hold only the rows that differ from `en-GB`.
+  { tag: 'en-US', name: 'English (US)', language: 'en' },
+  { tag: 'en-CA', name: 'English (Canada)', language: 'en' },
+  { tag: 'en-AU', name: 'English (Australia)', language: 'en' },
   { tag: 'tr-TR', name: 'Türkçe', language: 'tr' },
   { tag: 'de-DE', name: 'Deutsch', language: 'en' },
 ] as const satisfies readonly { tag: string; name: string; language: AppLanguage }[];
@@ -49,7 +53,8 @@ export const FALLBACK_LOCALE: LocaleTag = 'en-GB';
 
 /**
  * Maps a raw language value to a supported locale tag. Case does not matter.
- * Example: `de` gives `de-DE`, `en-US` gives `en-GB`. An unsupported language returns `undefined`.
+ * Example: `de` gives `de-DE`, `en-US` gives `en-US`, `en-NZ` gives `en-GB`.
+ * An unsupported language returns `undefined`.
  */
 export function matchLocale(raw: string | null | undefined): LocaleTag | undefined {
   const code = (raw ?? '').trim().replace('_', '-').toLowerCase();

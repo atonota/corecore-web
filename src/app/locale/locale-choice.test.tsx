@@ -45,7 +45,10 @@ describe('resolveLocale: profil, sonra kiracı, sonra en-GB (AJA-1772)', () => {
     ['de', '', 'de-DE'],
     ['tr', '', 'tr-TR'],
     ['en', '', 'en-GB'],
-    ['en-US', '', 'en-GB'],
+    // An English variant has its own tag (CW-P49). An unoffered variant falls back to en-GB.
+    ['en-US', '', 'en-US'],
+    ['en-ca', '', 'en-CA'],
+    ['en-NZ', '', 'en-GB'],
     // An unoffered language is skipped.
     ['fr-FR', 'de-DE', 'de-DE'],
     ['fr-FR', '', 'en-GB'],
@@ -58,6 +61,9 @@ describe('dil seçenekleri kendi dilindeki adıyla görünür', () => {
   it('her seçeneğin adı kendi dilindedir', () => {
     expect(UI_LOCALES.map(({ tag, name }) => [tag, name])).toEqual([
       ['en-GB', 'English (UK)'],
+      ['en-US', 'English (US)'],
+      ['en-CA', 'English (Canada)'],
+      ['en-AU', 'English (Australia)'],
       ['tr-TR', 'Türkçe'],
       ['de-DE', 'Deutsch'],
     ]);

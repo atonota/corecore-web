@@ -215,11 +215,19 @@ export type Catalog<K extends string> = Readonly<Partial<Record<K, string>>>;
 export function createTranslator<K extends string>(options: {
   source: string;
   catalogs: Readonly<Record<string, Catalog<K>>>;
+  /**
+   * Root catalogue of a variant (CW-P49). Example: `en-US` -> `en-GB`.
+   * A variant holds only its different rows. A missing row comes from the root, then the source.
+   */
+  roots?: Readonly<Record<string, string>>;
 }): (locale: string, key: K, values?: MessageValues) => string {
-  const { source, catalogs } = options;
+  const { source, catalogs, roots = {} } = options;
   return (locale, key, values = {}) => {
+    const root = roots[locale];
+    // The variant's text is formatted with the variant's own locale. Plural rules stay correct.
     const candidates: [string, unknown][] = [
       [locale, catalogs[locale]?.[key]],
+      ...(root === undefined ? [] : [[locale, catalogs[root]?.[key]] as [string, unknown]]),
       [source, catalogs[source]?.[key]],
     ];
     for (const [language, message] of candidates) {
