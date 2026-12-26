@@ -30,10 +30,12 @@ export {
 } from './document-language';
 export {
   useApplyLocale,
+  useContentLang,
   useFormat,
   useLanguage,
   useLocale,
   useLocaleBundle,
+  useSetContentLanguage,
   useSetFormatting,
   useSetLanguage,
   useTextDirection,
@@ -56,3 +58,12 @@ export {
   type DistanceUnit,
   type MeasurementSystem,
 } from './market';
+export {
+  contentLangAttribute,
+  readContentLanguage,
+  readFormatPreferences,
+  type FormatPreferences,
+  type HourCycle,
+  type WeekDay,
+} from './preferences';
+export { ContentText } from './ContentText';

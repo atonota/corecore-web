@@ -2,6 +2,7 @@ import { Button, Flex, Input, Typography } from 'antd';
 import { useId, useState } from 'react';
 
 import {
+  ContentText,
   LanguageProvider,
   useFormat,
   useLanguage,
@@ -17,6 +18,8 @@ import './LocaleDemoPage.css';
  * Locale demo page (AJA-1770). Opens at `/_demo/locale` only in the e2e build.
  * The query string stands in for the boot data's `locale` fields:
  * `region`, `currency` (`transaction_currency`), `tz` (`time_zone`) and `measurement` (`measurement_system`).
+ * `tag` is the full language tag with `-u-` keywords (`language_tag`, CW-P9). Example: `en-GB-u-hc-h12`.
+ * `content` is the content language of the record text (CW-P9). Example: `de`.
  * Without a query the page behaves like an old server: no new fields, fallback language `en-GB`.
  * The page has its own language context, so the session's boot data does not overwrite the query values.
  * The page text comes from the message catalogue (`localeDemo.*`, AJA-4105).
@@ -26,6 +29,10 @@ const AMOUNT = 1234567.89;
 const ROAD_KM = 42.195;
 const CLOSES_AT = '2026-11-27T22:30:00Z';
 const DUE_DAY = '2026-11-27';
+/** Monday 23 November 2026. The week day names are counted from this day. */
+const MONDAY = Date.UTC(2026, 10, 23);
+/** A customer note written in German. It is record content, not UI text. */
+const NOTE = 'Lieferung bis Freitag, Rückfragen bitte telefonisch.';
 
 /** Reads the demo boot data from the query string. Unknown values are left out. */
 function formattingFromQuery(search: string): SiteFormatting {
@@ -50,6 +57,37 @@ function Row({ label, value }: { label: string; value: string }) {
         <output aria-labelledby={id}>{value}</output>
       </dd>
     </div>
+  );
+}
+
+/** The language tag field. Applying the tag sets the language and the `-u-` preferences together. */
+function LanguageTag({ initial }: { initial: string }) {
+  const setLanguage = useSetLanguage();
+  const m = useMessage();
+  const [tag, setTag] = useState(initial);
+  const tagId = useId();
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        setLanguage(tag);
+      }}
+    >
+      <Typography.Text strong>
+        <label htmlFor={tagId}>{m('localeDemo.tag')}</label>
+      </Typography.Text>
+      <Flex gap="small" wrap style={{ marginTop: 'var(--space-xs)' }}>
+        <Input
+          id={tagId}
+          value={tag}
+          onChange={(event) => setTag(event.target.value)}
+          autoComplete="off"
+          spellCheck={false}
+          style={{ flex: '1 1 12em', minWidth: 0 }}
+        />
+        <Button htmlType="submit">{m('localeDemo.tagApply')}</Button>
+      </Flex>
+    </form>
   );
 }
 
@@ -87,9 +125,13 @@ function LanguageButtons() {
   );
 }
 
-function Summary() {
+function Summary({ tag }: { tag: string }) {
   const m = useMessage();
   const format = useFormat();
+  const weekStart = new Intl.DateTimeFormat(format.intl, {
+    weekday: 'long',
+    timeZone: 'UTC',
+  }).format(MONDAY + (format.firstDayOfWeek - 1) * 24 * 60 * 60 * 1000);
   const [draft, setDraft] = useState('');
   const draftId = useId();
   return (
@@ -99,13 +141,22 @@ function Summary() {
       </Typography.Title>
       <Typography.Paragraph style={{ margin: 0 }}>{m('localeDemo.intro')}</Typography.Paragraph>
       <LanguageButtons />
+      <LanguageTag initial={tag} />
       <dl className="locale-demo-list">
         <Row label={m('localeDemo.amount')} value={format.currency(AMOUNT)} />
         <Row label={m('localeDemo.distance')} value={format.distance(ROAD_KM)} />
         <Row label={m('localeDemo.closes')} value={format.documentDateTime(CLOSES_AT)} />
+        <Row label={m('localeDemo.time')} value={format.time(new Date(CLOSES_AT))} />
         <Row label={m('localeDemo.due')} value={format.date(DUE_DAY)} />
+        <Row label={m('localeDemo.weekStart')} value={weekStart} />
         <Row label={m('localeDemo.intl')} value={format.intl} />
       </dl>
+      <figure className="locale-demo-note">
+        <figcaption>
+          <Typography.Text strong>{m('localeDemo.note')}</Typography.Text>
+        </figcaption>
+        <ContentText as="p">{NOTE}</ContentText>
+      </figure>
       <div>
         <Typography.Text strong>
           <label htmlFor={draftId}>{m('localeDemo.draft')}</label>
@@ -123,9 +174,10 @@ function Summary() {
 }
 
 export default function LocaleDemoPage() {
-  const [formatting] = useState(() =>
-    formattingFromQuery(typeof window === 'undefined' ? '' : window.location.search),
-  );
+  const search = typeof window === 'undefined' ? '' : window.location.search;
+  const [formatting] = useState(() => formattingFromQuery(search));
+  const [query] = useState(() => new URLSearchParams(search));
+  const tag = query.get('tag') ?? '';
   return (
     <main
       style={{
@@ -134,8 +186,12 @@ export default function LocaleDemoPage() {
         marginInline: 'auto',
       }}
     >
-      <LanguageProvider initialFormatting={formatting}>
-        <Summary />
+      <LanguageProvider
+        initialLanguage={tag || undefined}
+        initialFormatting={formatting}
+        initialContentLanguage={query.get('content')}
+      >
+        <Summary tag={tag} />
       </LanguageProvider>
     </main>
   );
