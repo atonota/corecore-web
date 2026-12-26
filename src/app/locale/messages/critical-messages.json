@@ -1,4 +1,18 @@
 {
   "areas": ["auth", "error", "payment"],
-  "keys": ["genui.json.unknownBlock"]
+  "keys": [
+    "genui.json.unknownBlock",
+    "billing.error.acceptFailed",
+    "billing.error.city",
+    "billing.error.country",
+    "billing.error.district",
+    "billing.error.line1",
+    "billing.error.name",
+    "billing.error.postalCode",
+    "billing.error.province",
+    "billing.error.region",
+    "billing.error.saveFailed",
+    "billing.error.taxInvalid",
+    "billing.error.termsFailed"
+  ]
 }

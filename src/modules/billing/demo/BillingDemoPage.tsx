@@ -80,7 +80,7 @@ export default function BillingDemoPage() {
         </Button>
         <Button aria-pressed={locale === 'en'} onClick={() => setLocale('en')} lang="en">
           {/* ui-text-gate: allow sahip=AJA-5185 neden=A language name is written in its own language in every UI language */}
-          English
+          English (UK)
         </Button>
       </div>
       <ModuleProvider

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '@/api/errors';
 import { CONNECTION_STATUSES, type ProviderDefinition } from '@/api/provider-client';
-import { providerMessages } from './messages';
+import { providerCopy } from './messages';
 import {
   NEW_ACCOUNT,
   accountsFor,
@@ -79,19 +79,19 @@ describe('messages', () => {
   it('has a message for every connection status in both languages', () => {
     for (const status of [...CONNECTION_STATUSES, 'not_checked' as const]) {
       const key = statusKey(status);
-      expect(providerMessages.tr[key]).toBeTruthy();
-      expect(providerMessages.en[key]).toBeTruthy();
+      expect(providerCopy('tr')[key]).toBeTruthy();
+      expect(providerCopy('en')[key]).toBeTruthy();
     }
-    expect(providerMessages.tr[statusKey('connected')]).toBe('Bağlandı');
-    expect(providerMessages.tr[statusKey('invalid_credentials')]).toBe('Anahtar geçersiz');
-    expect(providerMessages.tr[statusKey('network_error')]).toBe('Ağ hatası');
-    expect(providerMessages.tr[statusKey('quota_exceeded')]).toBe('Kota doldu');
+    expect(providerCopy('tr')[statusKey('connected')]).toBe('Bağlandı');
+    expect(providerCopy('tr')[statusKey('invalid_credentials')]).toBe('Anahtar geçersiz');
+    expect(providerCopy('tr')[statusKey('network_error')]).toBe('Ağ hatası');
+    expect(providerCopy('tr')[statusKey('quota_exceeded')]).toBe('Kota doldu');
   });
 
   it('maps the gateway rate limit to "too often"', () => {
     const busy = new ApiError({ kind: 'rate_limited', status: 429, code: 'gateway_busy' });
     expect(checkFailureKey(busy)).toBe('tooFrequent');
-    expect(providerMessages.tr.tooFrequent).toMatch(/^Çok sık denendi\./);
+    expect(providerCopy('tr').tooFrequent).toMatch(/^Çok sık denendi\./);
     expect(checkFailureKey(new ApiError({ kind: 'forbidden', status: 403 }))).toBe('forbidden');
     expect(checkFailureKey(new Error('x'))).toBe('checkFailed');
   });
@@ -114,8 +114,8 @@ describe('saveFailureKey', () => {
     expect(saveFailureKey(new ApiError({ kind: 'rate_limited', status: 429 }))).toBe(
       'saveTooFrequent',
     );
-    expect(providerMessages.tr.saveTooFrequent).toMatch(/^Çok sık kaydedildi\./);
-    expect(providerMessages.tr.saveUncertain).toMatch(/^İşlem sonucu bilinmiyor\./);
+    expect(providerCopy('tr').saveTooFrequent).toMatch(/^Çok sık kaydedildi\./);
+    expect(providerCopy('tr').saveUncertain).toMatch(/^İşlem sonucu bilinmiyor\./);
     expect(
       saveFailureKey(
         new ApiError({ kind: 'invalid_request', status: 400, code: 'unknown_provider' }),
