@@ -72,9 +72,3 @@ test('marka sayfası logo ve renk tokenlarını kayıt formuyla açar', async ({
   await expect(page.getByRole('textbox', { name: 'Vurgu rengi' })).toHaveValue('#B35C1E');
   await noPageOverflow(page);
 });
-
-test('uygulama ayar türü aynı form katmanıyla açılır', async ({ page }) => {
-  await open(page, '/settings/hr', 'İK ayarları');
-  await expect(page.getByRole('checkbox', { name: 'İzin onayında bildirim gönder' })).toBeChecked();
-  await noPageOverflow(page);
-});

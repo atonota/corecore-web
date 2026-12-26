@@ -80,7 +80,7 @@ describe('role matrix and closed record types (AJA-3608)', () => {
     renderMatrix(fakeAdmin(new Set([CLOSED])));
     await chooseRole();
     const matrix = await screen.findByRole('region', { name: `Rol matrisi: ${ROLE}` });
-    expect(within(matrix).getByRole('rowheader', { name: 'Leave Application' })).toBeVisible();
+    expect(within(matrix).getByRole('rowheader', { name: 'Tenant Settings' })).toBeVisible();
     expect(within(matrix).queryByRole('rowheader', { name: CLOSED })).toBeNull();
     expect(screen.queryByText('Bu işlem için yetkiniz yok.')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
@@ -92,13 +92,13 @@ describe('role matrix and closed record types (AJA-3608)', () => {
     await chooseRole();
     const matrix = await screen.findByRole('region', { name: `Rol matrisi: ${ROLE}` });
     fireEvent.click(
-      within(matrix).getByRole('checkbox', { name: 'Leave Application, düzey 0, Silme' }),
+      within(matrix).getByRole('checkbox', { name: 'Tenant Settings, düzey 0, Silme' }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Değişiklikleri kaydet' }));
     expect(await screen.findByText('Değişiklikler kaydedildi.')).toBeVisible();
     expect(admin.setRolePermission).toHaveBeenCalledWith(
-      { role: ROLE, doctype: 'Leave Application', permlevel: 0, permissions: { delete: true } },
+      { role: ROLE, doctype: 'Tenant Settings', permlevel: 0, permissions: { delete: true } },
       {},
     );
   });
@@ -135,7 +135,7 @@ describe('role matrix and closed record types (AJA-3608)', () => {
     renderMatrix(fakeAdmin(new Set(), {}, new Set([CLOSED])));
     await chooseRole();
     const matrix = await screen.findByRole('region', { name: `Rol matrisi: ${ROLE}` });
-    expect(within(matrix).getByRole('rowheader', { name: 'Leave Application' })).toBeVisible();
+    expect(within(matrix).getByRole('rowheader', { name: 'Tenant Settings' })).toBeVisible();
     expect(within(matrix).queryByRole('rowheader', { name: CLOSED })).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
     // No note for a missing type from the starting list.
@@ -152,7 +152,7 @@ describe('role matrix and closed record types (AJA-3608)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ekle' }));
     expect(await screen.findByText('Bu kayıt türü bulunamadı: Olmayan Tür.')).toBeVisible();
     const matrix = screen.getByRole('region', { name: `Rol matrisi: ${ROLE}` });
-    expect(within(matrix).getByRole('rowheader', { name: 'Leave Application' })).toBeVisible();
+    expect(within(matrix).getByRole('rowheader', { name: 'Tenant Settings' })).toBeVisible();
     expect(within(matrix).queryByRole('rowheader', { name: 'Olmayan Tür' })).toBeNull();
   });
 
@@ -167,7 +167,7 @@ describe('role matrix and closed record types (AJA-3608)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ekle' }));
     expect(await screen.findByText(`Bu kayıt türü bulunamadı: ${CLOSED}.`)).toBeVisible();
     expect(input.value).toBe('');
-    expect(within(matrix).getByRole('rowheader', { name: 'Leave Application' })).toBeVisible();
+    expect(within(matrix).getByRole('rowheader', { name: 'Tenant Settings' })).toBeVisible();
     expect(within(matrix).queryByRole('rowheader', { name: CLOSED })).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
     // When the same name is added a second time, the note is written once.
@@ -181,14 +181,14 @@ describe('role matrix and closed record types (AJA-3608)', () => {
     await chooseRole();
     const matrix = await screen.findByRole('region', { name: `Rol matrisi: ${ROLE}` });
     fireEvent.change(screen.getByLabelText('Kayıt türü ekle'), {
-      target: { value: 'Leave Application' },
+      target: { value: 'Tenant Settings' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Ekle' }));
     await waitFor(() =>
       expect(screen.getByLabelText<HTMLInputElement>('Kayıt türü ekle').value).toBe(''),
     );
     expect(screen.queryByRole('status')).toBeNull();
-    expect(within(matrix).getAllByRole('rowheader', { name: 'Leave Application' })).toHaveLength(1);
+    expect(within(matrix).getAllByRole('rowheader', { name: 'Tenant Settings' })).toHaveLength(1);
   });
 
   it('adding a hidden starting type that is closed still shows no note (AJA-3947)', async () => {

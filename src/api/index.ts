@@ -54,23 +54,10 @@ export type { McpResult } from './client';
 export type {
   ExplainPermissionQuery,
   FieldHelpQuery,
-  LeaveListQuery,
   PermissionLogQuery,
   RolePermissionChange,
 } from './client';
-export type {
-  AccessScope,
-  AccessSummary,
-  HomeCounts,
-  HomeProblem,
-  HomeSummary,
-  LeaveApplication,
-  LeaveName,
-  PermissionExplanation,
-  PendingApproval,
-  PermissionType,
-  RecentChange,
-} from './guards';
+export type { AccessScope, AccessSummary, PermissionExplanation, PermissionType } from './guards';
 export { pressAccountDeletionUrl, readSiteManagerConfig } from './press';
 export type { SiteManagerConfig, SiteManagerEnv } from './press';
 export type { Installation, InstallationPage, Revoked } from './guards';

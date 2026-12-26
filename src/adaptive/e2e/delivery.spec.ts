@@ -17,12 +17,7 @@ import type { Browser, BrowserContextOptions, Page, TestInfo } from '@playwright
 import { build, type PreviewServer, preview } from 'vite';
 
 import { devices, expect, test } from '../../../tests/setup/playwright-fixtures';
-import {
-  MENU_READABLE_DOCTYPES,
-  sampleBootstrap,
-  sampleDocTypeMeta,
-  sampleLeaveRequestContext,
-} from '../../mocks/fixtures';
+import { MENU_READABLE_DOCTYPES, sampleBootstrap, sampleDocTypeMeta } from '../../mocks/fixtures';
 import {
   classifyWideChunk,
   evaluateDelivery,
@@ -35,9 +30,8 @@ const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const PROJECTS = ['chromium-desktop', 'webkit-desktop', 'iphone-13'];
 const COMMAND_PLACEHOLDER = 'Bir şey sorun ya da / yazın';
 const TYPED = 'Örnek metin korunur';
-/** The new leave request form. The address is `LEAVE_PATHS.create` in `src/modules/registry.ts`. */
-const LEAVE_FORM_PATH = 'hr/new';
-const LEAVE_NOTE_LABEL = 'Açıklama';
+const ACCESS_FORM_PATH = 'administration';
+const RECORD_LABEL = 'Kayıt';
 /** Hints Chromium sends without being asked. */
 const CHROMIUM_DEFAULT_HINTS = ['sec-ch-ua', 'sec-ch-ua-mobile', 'sec-ch-ua-platform'];
 /** A closed port. Every request that does not bypass the proxy fails. */
@@ -57,7 +51,7 @@ let chunk: WideChunkClassification;
 const hits: ServerHit[] = [];
 
 /**
- * The API answers the shell and the leave form need to open. Other API calls get an empty answer.
+ * The API answers the shell and the access form need to open. Other API calls get an empty answer.
  * The account is a tenant account, as in the mock server (`src/mocks/handlers.ts`):
  * the customer list answers 403, and only the menu types are readable.
  */
@@ -85,9 +79,7 @@ function fakeApi(req: IncomingMessage, res: ServerResponse, next: () => void) {
       ? sampleBootstrap
       : schemaCall
         ? { ...sampleDocTypeMeta, schema: { ...sampleDocTypeMeta.schema, name: doctype } }
-        : path.endsWith('hrms_tr.api.get_leave_request_context')
-          ? sampleLeaveRequestContext
-          : {};
+        : {};
   res.end(JSON.stringify({ message }));
 }
 
@@ -243,8 +235,10 @@ async function expectTypedKept(page: Page) {
  * A field of the page content. Both shells show it, so it must survive a shell change.
  * The command box does not fit here: the wide sidebar has no command field (mock-up AJA-880).
  */
-async function typeInLeaveNote(page: Page) {
-  const field = page.getByRole('textbox', { name: LEAVE_NOTE_LABEL });
+async function typeInRecord(page: Page) {
+  const field = page
+    .getByRole('region', { name: 'Erişimi açıkla' })
+    .getByLabel(RECORD_LABEL, { exact: true });
   await field.click();
   await field.fill(TYPED);
   await expect(field).toBeFocused();
@@ -252,8 +246,10 @@ async function typeInLeaveNote(page: Page) {
   await field.evaluate((el) => el.setAttribute('data-kept', 'yes'));
 }
 
-async function expectLeaveNoteKept(page: Page) {
-  const field = page.getByRole('textbox', { name: LEAVE_NOTE_LABEL });
+async function expectRecordKept(page: Page) {
+  const field = page
+    .getByRole('region', { name: 'Erişimi açıkla' })
+    .getByLabel(RECORD_LABEL, { exact: true });
   await expect(field).toHaveValue(TYPED);
   await expect(field).toBeFocused();
   await expect(field).toHaveAttribute('data-kept', 'yes');
@@ -388,9 +384,9 @@ test.describe('geniş parçanın gerçek ağ yalıtımı', () => {
     try {
       const from = hits.length;
       // The form is page content. It stays on screen in both shells.
-      await s.page.goto(new URL(LEAVE_FORM_PATH, baseUrl).href);
+      await s.page.goto(new URL(ACCESS_FORM_PATH, baseUrl).href);
       await expectLayout(s.page, 'compact');
-      await typeInLeaveNote(s.page);
+      await typeInRecord(s.page);
       await s.page.waitForLoadState('networkidle');
       expect(s.requested.filter((a) => chunk.wideFiles.includes(a))).toEqual([]);
       expect([...wideHits(from)]).toEqual([]);
@@ -398,7 +394,7 @@ test.describe('geniş parçanın gerçek ağ yalıtımı', () => {
       await s.page.setViewportSize({ width: 1280, height: 800 });
       await expectLayout(s.page, 'wide');
       await expect(s.page.getByRole('button', { name: 'Dar görünüme geç' })).toBeVisible();
-      await expectLeaveNoteKept(s.page);
+      await expectRecordKept(s.page);
 
       const audit = evaluateDelivery(chunk, 'wide', { requested: s.requested, preloaded: [] });
       expect(audit.violations).toEqual([]);
