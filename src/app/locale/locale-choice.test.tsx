@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import dayjs from 'dayjs';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import {
   FALLBACK_LOCALE,
@@ -10,6 +10,7 @@ import {
   useFormat,
   useLocale,
 } from './index';
+import { preloadAllLocaleBundles } from './locale-map';
 
 /** 27 November 2026 is a Friday. */
 const FRIDAY = '2026-11-27';
@@ -26,6 +27,10 @@ function LocaleProbe() {
     </>
   );
 }
+
+beforeAll(async () => {
+  await preloadAllLocaleBundles();
+});
 
 describe('resolveLocale: profil, sonra kiracı, sonra en-GB (AJA-1772)', () => {
   it('yedek yerel ayar en-GB olur (Karar 44)', () => {
