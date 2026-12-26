@@ -1,0 +1,253 @@
+import type { Locator, Page } from '../setup/playwright-fixtures';
+import { inputs } from '../../scripts/journey-matrix';
+import { SAMPLE_IDP_URL, sampleLoginUrl } from '../../src/mocks/fixtures';
+import { isBottomBarOnly, splitShadows, tokenColor } from '../setup/odak-gostergesi';
+
+import { expect, test } from '../setup/playwright-fixtures';
+
+test('safe-area', async ({ page }) => {
+  await page.goto('/');
+  const identity = page.locator('.shell-identity');
+  await expect(identity).toBeVisible();
+  await page.locator('.shell').evaluate((el) => {
+    el.style.setProperty('--shell-safe-left', '42px');
+    el.style.setProperty('--shell-safe-right', '36px');
+  });
+  for (const dir of ['ltr', 'rtl']) {
+    await page.locator('html').evaluate((el, d) => el.setAttribute('dir', d), dir);
+    await expect(identity).toHaveCSS('padding-left', '42px');
+    await expect(identity).toHaveCSS('padding-right', '36px');
+  }
+});
+
+async function visibleFocus(target: Locator) {
+  const color = await tokenColor(target.page(), '--focus-indicator-color');
+  await expect(target).toBeFocused();
+  await expect
+    .poll(
+      async () => {
+        const { line, shadow } = await target.evaluate((el) => {
+          const after = getComputedStyle(el, '::after');
+          return {
+            line:
+              after.content !== 'none' &&
+              after.display !== 'none' &&
+              after.visibility === 'visible' &&
+              Number(after.opacity) > 0 &&
+              parseFloat(after.height) > 0 &&
+              after.backgroundColor !== 'rgba(0, 0, 0, 0)',
+            shadow: getComputedStyle(el).boxShadow,
+          };
+        });
+        return line || splitShadows(shadow).some((s) => isBottomBarOnly(s, color));
+      },
+      { message: 'Visible keyboard focus' },
+    )
+    .toBe(true);
+}
+
+async function tabTo(target: Locator) {
+  const page = target.page();
+  await expect(target).toBeVisible();
+  const key = page.context().browser()?.browserType().name() === 'webkit' ? 'Alt+Tab' : 'Tab';
+  for (let i = 0; i < 60; i++) {
+    if (await target.evaluate((el) => el === document.activeElement)) break;
+    await page.keyboard.press(key);
+  }
+  await visibleFocus(target);
+}
+
+async function customers(page: Page) {
+  await page.addInitScript(() =>
+    sessionStorage.setItem('atonota.mock-senaryo', 'rol-reseller-admin'),
+  );
+  await page.goto('/customers');
+  return page.getByRole('button', { name: 'Yeni müşteri isteği', exact: true });
+}
+
+for (const input of inputs) {
+  test.describe(input, () => {
+    test.use({ hasTouch: input === 'touch' });
+    async function activate(target: Locator) {
+      if (input === 'touch') return target.tap();
+      if (input === 'mouse') return target.click();
+      await tabTo(target);
+      await target.page().keyboard.press('Enter');
+    }
+
+    test('login / ' + input, async ({ page }) => {
+      await page.route(SAMPLE_IDP_URL + '/**', (route) =>
+        route.fulfill({ contentType: 'text/html', body: '<title>idp pass</title>' }),
+      );
+      await page.addInitScript(() =>
+        sessionStorage.setItem('atonota.mock-senaryo', 'oturum-kapali'),
+      );
+      await page.goto('/panel');
+      const login = page.getByRole('button', { name: 'idp pass ile oturum aç' });
+      await expect(login).toBeVisible();
+      if (input === 'keyboard') {
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('Shift+Tab');
+      }
+      await activate(login);
+      await expect(page).toHaveURL(sampleLoginUrl.login_url);
+      await expect(page).toHaveTitle('idp pass');
+    });
+
+    test('sidebar / ' + input, async ({ page }) => {
+      await page.goto('/_demo/shell');
+      const shell = page.locator('.shell');
+      await expect(shell).toBeVisible();
+      const compact = (await shell.getAttribute('data-layout')) === 'compact';
+      const menu = page.getByRole('button', { name: 'Menüyü aç' });
+      if (compact) {
+        await activate(menu);
+        if (input === 'keyboard') {
+          await page.keyboard.press('Escape');
+          await expect(menu).toBeFocused();
+          await activate(menu);
+        }
+      } else await expect(page.locator('.shell-sb')).toHaveAttribute('data-wide', 'ready');
+      const sales = page.getByRole('button', { name: 'Satış', exact: true });
+      const orders = page.getByRole('link', { name: 'Siparişler' });
+      if (input === 'keyboard') {
+        await tabTo(sales);
+        await page.keyboard.press('ArrowRight');
+        await page.keyboard.press('ArrowDown');
+        await expect(orders).toBeFocused();
+        await page.keyboard.press('Escape');
+        await expect(sales).toBeFocused();
+        await page.keyboard.press('ArrowRight');
+        await page.keyboard.press('ArrowDown');
+      } else await activate(sales);
+      await activate(orders);
+      await expect(page).toHaveURL(/\/satis\/siparis$/);
+    });
+
+    test('list / ' + input, async ({ page }) => {
+      await page.goto('/hr');
+      const row = page.getByRole('row').filter({ hasText: 'ORNEK-IZIN-0001' });
+      await activate(row.getByRole('button', { name: 'İncele', exact: true }));
+      await expect(
+        page.getByRole('heading', { name: 'ORNEK-IZIN-0001', level: 2, exact: true }),
+      ).toBeVisible();
+    });
+
+    test('form / ' + input, async ({ page }) => {
+      await activate(await customers(page));
+      for (const [name, value] of [
+        ['Müşteri adı', 'Example'],
+        ['İletişim adresi', 'example@example.test'],
+      ] as const) {
+        const field = page.getByLabel(name);
+        if (input === 'keyboard') await tabTo(field);
+        else await activate(field);
+        await page.keyboard.insertText(value);
+      }
+      await activate(page.getByRole('button', { name: 'İsteği gönder' }));
+      await expect(page.getByText(/İsteğiniz gönderildi.*RCR-0001/)).toBeVisible();
+    });
+
+    test.fixme('module-activation / ' + input, async () => {
+      throw new Error('Module activation screen is unavailable');
+    });
+    test.fixme('payment / ' + input, async () => {
+      throw new Error('Payment screen is unavailable');
+    });
+  });
+}
+
+async function layout(page: Page, width: number, height: number) {
+  await page.setViewportSize({ width, height });
+  await expect(page.locator('.shell')).toHaveAttribute(
+    'data-layout',
+    width < 768 || height < 500 ? 'compact' : 'wide',
+  );
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth))
+    .toBeLessThanOrEqual(0);
+}
+
+test('orientation', async ({ page }) => {
+  const { width, height } = page.viewportSize()!;
+  await (await customers(page)).click();
+  const field = page.getByLabel('Müşteri adı');
+  await field.fill('Example');
+  await layout(page, height, width);
+  await expect(field).toHaveValue('Example');
+  await expect(field).toBeFocused();
+  await layout(page, width, height);
+  await expect(field).toHaveValue('Example');
+});
+
+test('virtual-keyboard', async ({ page }) => {
+  const { width, height } = page.viewportSize()!;
+  await (await customers(page)).click();
+  const field = page.getByLabel('İletişim adresi');
+  await field.fill('example@example.test');
+  await page.setViewportSize({ width, height: Math.floor(height * 0.6) });
+  await expect(field).toBeFocused();
+  await field.scrollIntoViewIfNeeded();
+  await expect(field).toBeInViewport();
+  await page.setViewportSize({ width, height });
+  await expect(field).toHaveValue('example@example.test');
+});
+
+test('zoom-200', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1024 });
+  await page.goto('/');
+  await expect(page.locator('.shell-home')).toBeVisible();
+  await page.evaluate(() => (document.documentElement.style.zoom = '2'));
+  await expect(page.locator('html')).toHaveCSS('zoom', '2');
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth))
+    .toBeLessThanOrEqual(0);
+  await expect(page.getByRole('heading', { name: 'Bekleyenler', level: 1 })).toBeInViewport();
+});
+
+test('reduced-motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/_demo/shell');
+  const control = page.locator('.shell .shell-iconbtn:visible').first();
+  await expect(control).toBeVisible();
+  await control.hover();
+  await expect(control).toHaveCSS('transition-duration', '0s');
+  await expect(control).toHaveCSS('animation-name', 'none');
+});
+
+async function columns(container: Locator, selector: string, point: number, before: number) {
+  const grid = container.locator(selector).first();
+  await expect(grid).toBeVisible();
+  for (const width of [point - 1, point, point + 1]) {
+    const count = await container.evaluate(
+      (el, { width, selector }) => {
+        Object.assign(el.style, {
+          boxSizing: 'content-box',
+          inlineSize: width + 'px',
+          minInlineSize: width + 'px',
+          maxInlineSize: width + 'px',
+        });
+        return getComputedStyle(el.querySelector(selector)!).gridTemplateColumns.split(' ').length;
+      },
+      { width, selector },
+    );
+    expect(count, selector + ' at ' + width).toBe(before + Number(width >= point));
+  }
+}
+
+test('breakpoints', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.shell-home')).toBeVisible();
+  for (const width of [767, 768, 769]) await layout(page, width, 800);
+  for (const height of [499, 500, 501]) await layout(page, 844, height);
+  await layout(page, 1440, 900);
+  const home = page.locator('.shell-home');
+  await columns(home, '.shell-home-item', 600, 1);
+  await columns(home, '.shell-home-pair', 900, 1);
+  await page.goto('/hr/new');
+  const leave = page.locator('.leave-form');
+  await columns(leave, '.leave-grid[data-columns="3"]', 640, 1);
+  await columns(leave, '.leave-grid[data-columns="3"]', 896, 2);
+  await page.goto('/_demo/plan-detail');
+  await columns(page.locator('.plan-card').first(), '.plan-card__grid', 576, 1);
+});

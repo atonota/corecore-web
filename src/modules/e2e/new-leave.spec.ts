@@ -22,6 +22,19 @@ const popup = (page: Page) =>
 const typeBox = (page: Page) =>
   page.locator('.leave-field', { has: page.getByRole('combobox', { name: 'İzin türü' }) });
 
+// The browser's Turkish locale chooses the space between the number and the unit.
+function dayLabel(page: Page, days: number) {
+  return page.evaluate(
+    (value) =>
+      new Intl.NumberFormat('tr-TR', {
+        style: 'unit',
+        unit: 'day',
+        unitDisplay: 'long',
+      }).format(value),
+    days,
+  );
+}
+
 async function coarse(page: Page) {
   return page.evaluate(() => matchMedia('(any-pointer: coarse)').matches);
 }
@@ -99,7 +112,9 @@ test('form klavyeyle doldurulur ve gönderilir', async ({ page }) => {
   await page.goto(FORM_PATH);
   await expect(page.getByText('Personel kaydından geldi.')).toBeVisible();
   // No type is chosen yet. The balance label names no leave type.
-  await expect(page.getByLabel('Kalan izin', { exact: true })).toHaveValue('14 gün');
+  await expect(page.getByLabel('Kalan izin', { exact: true })).toHaveValue(
+    await dayLabel(page, 14),
+  );
   const type = page.getByRole('combobox', { name: 'İzin türü' });
   await type.focus();
   await page.keyboard.press('ArrowDown');
@@ -112,7 +127,9 @@ test('form klavyeyle doldurulur ve gönderilir', async ({ page }) => {
   await expect(type).toHaveAttribute('aria-expanded', 'false');
   await expect(typeBox(page).locator('.ant-select-selector')).toHaveText('Örnek Mazeret İzni');
   // The balance and its label follow the chosen leave type.
-  await expect(page.getByLabel('Kalan örnek mazeret izni', { exact: true })).toHaveValue('3 gün');
+  await expect(page.getByLabel('Kalan örnek mazeret izni', { exact: true })).toHaveValue(
+    await dayLabel(page, 3),
+  );
   await expect(page.getByLabel('Kalan yıllık izin')).toHaveCount(0);
   await page.getByLabel('Başlangıç tarihi').fill('2026-12-10');
   await page.getByLabel('Bitiş tarihi').fill('2026-12-11');
@@ -132,7 +149,9 @@ test('form fare ya da dokunmayla doldurulur ve gönderilir', async ({ page }) =>
     popup(page).locator('.ant-select-item-option', { hasText: 'Örnek Yıllık İzin' }),
   );
   await expect(typeBox(page).locator('.ant-select-selector')).toHaveText('Örnek Yıllık İzin');
-  await expect(page.getByLabel('Kalan örnek yıllık izin', { exact: true })).toHaveValue('14 gün');
+  await expect(page.getByLabel('Kalan örnek yıllık izin', { exact: true })).toHaveValue(
+    await dayLabel(page, 14),
+  );
   // The long label does not push the page wider than the screen.
   const widths = await page.evaluate(() => [
     document.documentElement.scrollWidth,
@@ -171,7 +190,7 @@ test('boşluksuz uzun tür adı etiketi sarar ve sayfayı yana taşırmaz', asyn
   await press(page, popup(page).locator('.ant-select-item-option', { hasText: LONG_TYPE }));
   await expect(popup(page)).toBeHidden();
   const balance = page.getByLabel(`Kalan ${LONG_TYPE.toLocaleLowerCase('tr')}`, { exact: true });
-  await expect(balance).toHaveValue('5 gün');
+  await expect(balance).toHaveValue(await dayLabel(page, 5));
   const widths = await balance.evaluate((input) => {
     const label = (input as HTMLInputElement).labels?.[0];
     const field = label?.closest('.leave-field');
