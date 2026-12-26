@@ -54,3 +54,22 @@ Açık dil listesi henüz açılış verisinde yoktur. Test şimdilik `en-GB` ve
 - Tanınmayan yazımda `en-GB` metni görünür.
 - Metin olmayan değerde `en-GB` metni görünür.
 - Anahtar `en-GB` kataloğunda da yoksa anahtarın kendisi görünür.
+
+## Eksik çeviri sayımı
+
+Bir dilde çeviri yoksa ekranda `en-GB` metni görünür. Bu duruma yedeğe düşme denir. Arayüz yedeğe düşen her anahtarı dil etiketiyle sayar.
+
+- Sayım `missing-keys.ts` dosyasındadır.
+- Kayıtta yalnız anahtar, dil ve sayı bulunur. İletiye giren değerler kayda yazılmaz.
+- Sayfa kapanırken arayüz bütün sayıları tek istekle gönderir. İstek `navigator.sendBeacon` ile gider.
+- Sunucu ucu `platform_core.api.locale.record_missing_keys` adresidir. Ucu CC-P317 işi yazar.
+
+Deneme derlemesinde `fi-FI` adlı bir deneme kataloğu vardır. Bu katalogda 3 anahtar eksiktir. Liste `e2e-catalogs.ts` dosyasındadır. Ürün derlemesinde bu katalog yoktur.
+
+## Çeviri hatası bildirimi
+
+Kullanıcı yardım panelinde “Çeviri hatasını bildir” düğmesine basar. Sonra hatalı metni seçer ve isterse kısa not yazar.
+
+Bildirim şu bilgileri taşır: anahtar, dil, sayfa yolu, katalog sürümü ve not. Sayfa yolunda adres sorgusu yoktur.
+
+Katalog sürümü kataloğun içeriğinden hesaplanır. Metin değişince sürüm de değişir. Sunucu ucu `platform_core.api.locale.report_translation_issue` adresidir. Ucu CC-P312 işi yazar.

@@ -74,6 +74,18 @@ const SCENARIOS: Record<string, () => void> = {
   'rol-matrisi-eksik-tur': () => {
     adminMockState.missingDoctypes.add('Reseller Customer Link');
   },
+  /**
+   * The site enables Finnish and the sample user's profile language is Finnish (CW-P20).
+   * The e2e build has a `fi-FI` test catalogue that misses three keys.
+   */
+  'fince-dil': () => {
+    mockState.languages.push({ code: 'fi', name: 'Suomi' });
+    mockState.userLanguage = 'fi';
+  },
+  /** The site enables Finnish. The profile language stays as it is (CW-P20). */
+  'fince-acik': () => {
+    mockState.languages.push({ code: 'fi', name: 'Suomi' });
+  },
   /** The sample user has three unread notifications (G-93). */
   'uc-okunmamis-bildirim': () => {
     mockState.unreadNotifications = 3;

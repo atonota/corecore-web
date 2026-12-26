@@ -10,6 +10,7 @@ import type { ShellHelpAnswer, ShellHelpData } from '../view-data/context';
 import { useViewData } from '../view-data/useViewData';
 import type { HelpTarget } from './context';
 import { helpLinks } from './links';
+import { TranslationReport } from './TranslationReport';
 
 import './help-panel.css';
 
@@ -154,6 +155,7 @@ export const HelpPanel = forwardRef<HTMLElement, HelpPanelProps>(function HelpPa
   const text = target.kind === 'page' ? null : targetText(target, server);
   const related = server.answer ? helpLinks(server.answer) : [];
   const canRequest = target.kind === 'field' && !!server.answer?.requestHelp && !!onRequestHelp;
+  const reportTranslation = useViewData()?.help?.reportTranslation;
 
   return (
     <aside
@@ -238,6 +240,9 @@ export const HelpPanel = forwardRef<HTMLElement, HelpPanelProps>(function HelpPa
           </h3>
           <p className="shell-muted">{t.help.pageEmpty}</p>
         </section>
+
+        {/* CW-P20: the report form mounts only while the panel is open. It lists texts shown on this page. */}
+        {reportTranslation && open && <TranslationReport send={reportTranslation} />}
 
         <section className="shell-help-sec" aria-labelledby={`${titleId}-tasks`}>
           <h3 id={`${titleId}-tasks`} className="shell-help-h">

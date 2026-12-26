@@ -22,6 +22,13 @@ import { openLanguageCodes } from './locale/language';
 const loadCollectionSource = () => import('@/views/collection/source');
 
 /**
+ * Wrong translation report endpoint (CW-P20). The server side is the CC-P312 task.
+ * The endpoint is not in the OpenAPI contract copy yet, so the request uses `requestDocument`.
+ */
+export const TRANSLATION_REPORT_PATH =
+  '/api/method/platform_core.api.locale.report_translation_issue';
+
+/**
  * Converts a URL segment to a Frappe DocType name.
  * Example: `sales-invoice` -> `Sales Invoice`.
  */
@@ -308,6 +315,16 @@ export function createShellViewData(
       async loadComponent(componentId, signal) {
         const reply = await api.getComponentHelp(componentId, { signal });
         return reply ? toHelpAnswer(reply) : null;
+      },
+      // CW-P20: the report has only the key, locale, page path, catalogue version and the user's note.
+      async reportTranslation(report, signal) {
+        const response = await api.requestDocument({
+          method: 'POST',
+          path: TRANSLATION_REPORT_PATH,
+          body: report,
+          signal,
+        });
+        if (!response.ok) throw response.error;
       },
     },
   };

@@ -40,6 +40,8 @@ export const UI_LOCALES = [
   { tag: 'en-GB', name: 'English (UK)', language: 'en' },
   { tag: 'tr-TR', name: 'Türkçe', language: 'tr' },
   { tag: 'de-DE', name: 'Deutsch', language: 'en' },
+  // Finnish has no catalogue yet. Its text falls back to English and each fallback is counted (CW-P20).
+  { tag: 'fi-FI', name: 'Suomi', language: 'en' },
 ] as const satisfies readonly { tag: string; name: string; language: AppLanguage }[];
 
 export type LocaleTag = (typeof UI_LOCALES)[number]['tag'];

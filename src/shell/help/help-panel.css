@@ -79,3 +79,39 @@
 .shell-help-sec p {
   overflow-wrap: break-word;
 }
+
+/* CW-P20: wrong translation report. The form stacks in one column, so it fits at 320 px. */
+.shell-help-report {
+  display: flex;
+  flex-direction: column;
+  gap: var(--shell-space-lg);
+}
+
+.shell-help-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--shell-space-xs);
+  min-width: 0;
+}
+
+.shell-help-label {
+  font-size: var(--shell-fs);
+  font-weight: var(--shell-hd-title-fw);
+}
+
+.shell-help-invalid {
+  margin: 0;
+  color: var(--shell-err-ink);
+  font-size: var(--shell-fs);
+}
+
+.shell-help-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--shell-space-md);
+}
+
+/* The character counter sits below the note box. The space keeps it off the hint text. */
+.shell-help-field .ant-input-textarea-show-count {
+  margin-block-end: var(--shell-space-2xl);
+}

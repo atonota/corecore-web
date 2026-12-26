@@ -8,6 +8,7 @@ import { AppContent } from './App';
 import { appPathname } from './base-path';
 import { AppProviders } from './AppProviders';
 import { useLanguage, useSetFormatting, useSetLanguage, type SaveLanguage } from './locale';
+import { MISSING_KEYS_PATH, startMissingKeyReporter } from './locale/messages';
 import { usableModuleEnvironment, type ModuleEnvironmentKey } from './module-environment';
 import type { ThemeModeChoice } from './theme-mode';
 import {
@@ -84,6 +85,12 @@ function UserLanguage({
       );
     },
     [session, user],
+  );
+  // CW-P20: keys that fell back to `en-GB` are counted. The counts go to the server
+  // in one beacon request when the page closes. Only the key, locale tag and count are sent.
+  useEffect(
+    () => startMissingKeyReporter(`${session.config.siteUrl}${MISSING_KEYS_PATH}`),
+    [session],
   );
   useEffect(() => {
     const ctrl = new AbortController();

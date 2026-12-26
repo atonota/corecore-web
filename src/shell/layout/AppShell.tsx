@@ -17,6 +17,8 @@ import { useLocation } from 'react-router-dom';
 import { isDemoEnabled, isDemoPath } from '@/app/demo-mode';
 import { useFormat, useLanguage } from '@/app/locale';
 import { ThemeModeContext } from '@/app/theme-mode';
+import { setShownPage } from '@/app/locale/messages';
+import { danger } from '@/design';
 import { RESELLER_LINK_DOCTYPE } from '@/modules';
 
 import { type ShellAccess, ShellAccessContext } from '../access';
@@ -122,6 +124,8 @@ function useThemeVars(): CSSProperties {
     '--shell-warn': token.colorWarning,
     '--shell-err': token.colorError,
     '--shell-err-bg': token.colorErrorBg,
+    // Error text on the panel. antd's raw error colour gives about 3.3:1; this one gives 4.5:1 (CW-P20).
+    '--shell-err-ink': danger[dark ? 'dark' : 'light'].color,
     '--shell-test-bg': token.colorWarningBg,
     '--shell-live-bg': token.colorSuccessBg,
     '--shell-mono': token.fontFamilyCode,
@@ -381,6 +385,8 @@ export function AppShell({ children, assistant }: AppShellProps) {
   const format = useFormat();
   const text = workspaceMessages[language];
   const { pathname: currentPath } = useLocation();
+  // CW-P20: texts rendered below are tied to this page. The report form lists only them.
+  setShownPage(currentPath);
   const pending = usePendingCount(currentPath === routes.home());
   // The home link carries the pending count. With no pending work the badge is hidden.
   const nav = useMemo(() => {
