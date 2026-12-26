@@ -9,10 +9,9 @@
 // There is no fake progress. The import result is read only when the user asks to show the result.
 import { Alert, Button, Select } from 'antd';
 import { useId, useMemo, useState } from 'react';
-import { localeBundle, textMatches } from '@/app/locale';
+import { localeBundle, textMatches, useMessage } from '@/app/locale';
 import { useModule } from '../context';
 import { failureKind, useMutation, useRead, type FailureKind } from '../data';
-import { useCopy } from '../messages';
 import type { DataTransferClient } from '../runtime';
 import { ModuleFrame, ResourceView, Section } from '../shared';
 import { fileName, saveTextFile } from './download';
@@ -59,8 +58,8 @@ function useDoctypes(purpose: 'import' | 'export') {
 }
 
 function Failure({ error }: { error: FailureKind }) {
-  const copy = useCopy();
-  return <Alert role="alert" type="error" message={copy[error]} />;
+  const m = useMessage();
+  return <Alert role="alert" type="error" message={m(`modules.common.${error}`)} />;
 }
 
 function DoctypeSelect({
@@ -427,7 +426,7 @@ function ExportSection() {
 
 function PersonalDataSection() {
   const t = useDataTransferCopy();
-  const copy = useCopy();
+  const m = useMessage();
   const env = useModule();
   const client = useClient();
   const { state, run } = useMutation();
@@ -454,7 +453,9 @@ function PersonalDataSection() {
           <Alert type="success" message={t.personalDone} />
         </div>
       )}
-      {state.status === 'error' && <Alert role="alert" type="error" message={copy[state.error]} />}
+      {state.status === 'error' && (
+        <Alert role="alert" type="error" message={m(`modules.common.${state.error}`)} />
+      )}
     </Section>
   );
 }

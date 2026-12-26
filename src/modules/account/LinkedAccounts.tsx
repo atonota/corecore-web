@@ -8,11 +8,12 @@
 import { Alert, Button } from 'antd';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
+import { useMessage } from '@/app/locale';
+
 import type { LinkedAccounts as Accounts, LinkedProvider } from '../../api';
 import { startLinkUrl } from '../../api/login-client';
 import { useModule } from '../context';
 import { failureKind, useRead, type FailureKind } from '../data';
-import { useCopy as useModuleCopy } from '../messages';
 import linkedMessages from './messages.json';
 import type { LinkedAccountsClient } from '../runtime';
 import { ResourceView, Section } from '../shared';
@@ -22,11 +23,11 @@ const ACCOUNT_PATH = '/account';
 
 /**
  * The section's texts. The catalogue goes only into the account page's chunk (initial load budget).
- * Shared error texts come from the module catalogue.
+ * Shared error texts come from the shared message catalogue (`useMessage`).
  */
-function useCopy() {
+function useLinkedCopy() {
   const env = useModule();
-  return { ...useModuleCopy(), ...linkedMessages[env?.locale ?? 'tr'] };
+  return linkedMessages[env?.locale ?? 'tr'];
 }
 
 function fill(template: string, name: string): string {
@@ -68,7 +69,7 @@ function ProviderRow({
   onConfirm,
 }: RowProps) {
   const env = useModule();
-  const copy = useCopy();
+  const copy = useLinkedCopy();
   const cancelRef = useRef<HTMLButtonElement>(null);
   const askRef = useRef<HTMLButtonElement>(null);
   const linkRef = useRef<HTMLAnchorElement>(null);
@@ -128,7 +129,8 @@ function ProviderRow({
 
 export function LinkedAccounts() {
   const env = useModule();
-  const copy = useCopy();
+  const copy = useLinkedCopy();
+  const m = useMessage();
   const loadClient = env?.client?.linkedAccounts;
   // The client loads once. Reading and unlinking use the same client.
   const getClient = useMemo(() => {
@@ -207,7 +209,9 @@ export function LinkedAccounts() {
                   role="alert"
                   type="error"
                   message={
-                    outcome.kind === 'last_method' ? copy.linkedLastMethod : copy[outcome.error]
+                    outcome.kind === 'last_method'
+                      ? copy.linkedLastMethod
+                      : m(`modules.common.${outcome.error}`)
                   }
                 />
               ) : null}

@@ -8,10 +8,9 @@
 import { Alert } from 'antd';
 import { useId, useState } from 'react';
 
-import { useFormat } from '@/app/locale';
+import { useFormat, useMessage } from '@/app/locale';
 import { Button } from '@/components/controls';
 
-import { useCopy } from '../messages';
 import type { PlanDetailData, PlanFeatureValue } from './plan-types';
 import './plan-detail.css';
 
@@ -77,7 +76,7 @@ export interface PlanDetailProps {
 }
 
 export function PlanDetail({ plan, selected, onSelect, error }: PlanDetailProps) {
-  const copy = useCopy();
+  const m = useMessage();
   const format = useFormat();
   const id = useId();
   const titleId = `${id}-title`;
@@ -90,10 +89,10 @@ export function PlanDetail({ plan, selected, onSelect, error }: PlanDetailProps)
   const features = expanded ? plan.features : plan.features.slice(0, VISIBLE_FEATURES);
   const tax =
     plan.tax === 'included'
-      ? copy.planTaxIncluded
+      ? m('modules.plan.taxIncluded')
       : plan.tax === 'excluded'
-        ? copy.planTaxExcluded
-        : copy.planTaxUnknown;
+        ? m('modules.plan.taxExcluded')
+        : m('modules.plan.taxUnknown');
 
   return (
     <article
@@ -114,8 +113,8 @@ export function PlanDetail({ plan, selected, onSelect, error }: PlanDetailProps)
           </h3>
           {(selected || plan.sample) && (
             <p className="plan-card__tags">
-              {selected && <span className="plan-card__tag">{copy.planSelected}</span>}
-              {plan.sample && <span className="plan-card__tag">{copy.planSample}</span>}
+              {selected && <span className="plan-card__tag">{m('modules.plan.selected')}</span>}
+              {plan.sample && <span className="plan-card__tag">{m('modules.plan.sample')}</span>}
             </p>
           )}
         </header>
@@ -125,7 +124,11 @@ export function PlanDetail({ plan, selected, onSelect, error }: PlanDetailProps)
             <span className="plan-card__amount">
               {format.currency(plan.price.amount, plan.price.currency)}
             </span>{' '}
-            <span>{plan.price.period === 'year' ? copy.planPerYear : copy.planPerMonth}</span>
+            <span>
+              {plan.price.period === 'year'
+                ? m('modules.plan.perYear')
+                : m('modules.plan.perMonth')}
+            </span>
           </p>
           <p className="plan-card__tax">{tax}</p>
           <Button
@@ -136,13 +139,13 @@ export function PlanDetail({ plan, selected, onSelect, error }: PlanDetailProps)
             aria-describedby={error ? errorId : undefined}
             onClick={() => onSelect(plan.id)}
           >
-            <span id={selectId}>{copy.planSelect}</span>
+            <span id={selectId}>{m('modules.plan.select')}</span>
           </Button>
           {error && (
             <Alert id={errorId} className="plan-card__error" type="error" message={error} />
           )}
         </div>
-        <section className="plan-card__features" aria-label={copy.planFeatures}>
+        <section className="plan-card__features" aria-label={m('modules.plan.features')}>
           <dl id={listId} className="plan-card__list">
             {features.map((feature) => (
               <div key={feature.key} className="plan-feature">
@@ -160,7 +163,7 @@ export function PlanDetail({ plan, selected, onSelect, error }: PlanDetailProps)
               aria-controls={listId}
               onClick={() => setExpanded((open) => !open)}
             >
-              {expanded ? copy.planShowFewerFeatures : copy.planShowAllFeatures}
+              {expanded ? m('modules.plan.showFewerFeatures') : m('modules.plan.showAllFeatures')}
             </Button>
           )}
         </section>
@@ -201,8 +204,8 @@ export function PlanComparison({ plans, selectedId, onSelect, errors }: PlanComp
  * today's "not available" text. Test data is never shown here.
  */
 export function PlanSlot({ plans }: { plans: readonly PlanDetailData[] | undefined }) {
-  const copy = useCopy();
+  const m = useMessage();
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  if (!plans?.length) return <p>{copy.plansUnavailable}</p>;
+  if (!plans?.length) return <p>{m('modules.common.plansUnavailable')}</p>;
   return <PlanComparison plans={plans} selectedId={selectedId} onSelect={setSelectedId} />;
 }

@@ -1,3 +1,4 @@
+import { LanguageProvider } from '@/app/locale';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api';
@@ -44,9 +45,11 @@ function fakeClient(overrides: Partial<UserAdminClient> = {}): UserAdminClient {
 function renderPage(admin: UserAdminClient | undefined) {
   const client: ModuleClient = admin ? { userAdmin: () => Promise.resolve(admin) } : {};
   return render(
-    <ModuleProvider value={{ tenant: 'example-site', user: SELF, mode: 'example', client }}>
-      <AdministrationPage />
-    </ModuleProvider>,
+    <LanguageProvider initialLanguage="tr">
+      <ModuleProvider value={{ tenant: 'example-site', user: SELF, mode: 'example', client }}>
+        <AdministrationPage />
+      </ModuleProvider>
+    </LanguageProvider>,
   );
 }
 

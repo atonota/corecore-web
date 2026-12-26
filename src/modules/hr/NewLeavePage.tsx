@@ -26,11 +26,10 @@ import {
 } from '@/views/record/prefill';
 import type { NewRecordContext } from '@/views/record/types';
 
-import { fill } from '../administration/format';
 import { object, text } from '../contracts';
 import { useModule } from '../context';
 import { failureKind, type FailureKind, useRead } from '../data';
-import { useCopy } from '../messages';
+import { useMessage } from '@/app/locale';
 import { LEAVE_PATHS } from '../registry';
 import { ModuleFrame } from '../shared';
 import './new-leave.css';
@@ -178,7 +177,7 @@ const describedBy = (...ids: (string | false | undefined)[]) => ids.filter(Boole
  */
 export default function NewLeavePage() {
   const env = useModule();
-  const copy = useCopy();
+  const m = useMessage();
   const locale = env?.locale ?? 'tr';
   const navigate = useNavigate();
   const location = useLocation();
@@ -265,11 +264,11 @@ export default function NewLeavePage() {
 
   function validate(): Errors {
     const found: Errors = {};
-    if (!context?.employee) found.employee = copy.noEmployee;
-    if (!chosenType) found.leave_type = copy.typeRequired;
-    if (!fromDate) found.from_date = copy.fromRequired;
-    if (!toDate) found.to_date = copy.toRequired;
-    else if (fromDate && toDate < fromDate) found.to_date = copy.toBeforeFrom;
+    if (!context?.employee) found.employee = m('modules.common.noEmployee');
+    if (!chosenType) found.leave_type = m('modules.common.typeRequired');
+    if (!fromDate) found.from_date = m('modules.common.fromRequired');
+    if (!toDate) found.to_date = m('modules.common.toRequired');
+    else if (fromDate && toDate < fromDate) found.to_date = m('modules.common.toBeforeFrom');
     return found;
   }
 
@@ -334,15 +333,16 @@ export default function NewLeavePage() {
     status: string = contextRead.state.status,
   ): string => {
     const source = from?.sources[field];
-    if (value != null && source) return prefillSourceNote(source, locale) ?? copy.sourceMissing;
-    return status === 'loading' ? copy.loading : copy.sourceMissing;
+    if (value != null && source)
+      return prefillSourceNote(source, locale) ?? m('modules.common.sourceMissing');
+    return status === 'loading' ? m('modules.common.loading') : m('modules.common.sourceMissing');
   };
 
   const balance = formatLeaveBalance(balanceContext?.leave_balance, locale);
   // The balance belongs to the chosen leave type, so its label names that type.
   const balanceLabel = chosenType?.trim()
-    ? fill(copy.leaveBalanceOf, { type: typeInSentence(chosenType, locale) })
-    : copy.leaveBalance;
+    ? m('modules.leave.balanceOf', { type: typeInSentence(chosenType, locale) })
+    : m('modules.leave.balance');
   const sending = send.status === 'pending';
   const done = send.status === 'done';
   // Sent values must match the screen. The fields stay locked during and after sending.
@@ -352,7 +352,7 @@ export default function NewLeavePage() {
   const errorCount = Object.values(errors).filter(Boolean).length;
 
   return (
-    <ModuleFrame title={copy.newLeave}>
+    <ModuleFrame title={m('modules.common.newLeave')}>
       <form
         className="leave-form module-stack"
         style={formStyle}
@@ -360,23 +360,23 @@ export default function NewLeavePage() {
         onSubmit={(e) => void submit(e)}
       >
         {(errors.employee || (context && !context.employee)) && (
-          <Alert type="warning" role="alert" message={copy.noEmployee} />
+          <Alert type="warning" role="alert" message={m('modules.common.noEmployee')} />
         )}
         {contextRead.state.status === 'error' && (
-          <Alert type="error" message={copy[contextRead.state.error]} />
+          <Alert type="error" message={m(`modules.common.${contextRead.state.error}`)} />
         )}
         {typesRead.state.status === 'error' && (
-          <Alert type="error" message={copy[typesRead.state.error]} />
+          <Alert type="error" message={m(`modules.common.${typesRead.state.error}`)} />
         )}
         {pickedType && balanceRead.state.status === 'error' && (
-          <Alert type="error" message={copy[balanceRead.state.error]} />
+          <Alert type="error" message={m(`modules.common.${balanceRead.state.error}`)} />
         )}
 
         <section className="leave-section" aria-labelledby={ids.person}>
-          <h2 id={ids.person}>{copy.personSection}</h2>
+          <h2 id={ids.person}>{m('modules.common.personSection')}</h2>
           <div className="leave-grid">
             <FormField
-              label={copy.personName}
+              label={m('modules.common.personName')}
               htmlFor={ids.name}
               labelId={`${ids.name}-label`}
               errorId={err(ids.name)}
@@ -416,21 +416,23 @@ export default function NewLeavePage() {
         </section>
 
         <section className="leave-section" aria-labelledby={ids.leave}>
-          <h2 id={ids.leave}>{copy.leaveSection}</h2>
+          <h2 id={ids.leave}>{m('modules.leave.section')}</h2>
           <div className="leave-grid" data-columns="3">
             <FormField
-              label={copy.leaveType}
+              label={m('modules.leave.type')}
               htmlFor={ids.type}
               labelId={`${ids.type}-label`}
               error={errors.leave_type}
               errorId={err(ids.type)}
-              note={typeFromServer ? note('leave_type', chosenType) : copy.sourceUser}
+              note={
+                typeFromServer ? note('leave_type', chosenType) : m('modules.common.sourceUser')
+              }
               noteId={src(ids.type)}
             >
               <Select<string | null>
                 id={ids.type}
                 className="leave-control"
-                placeholder={copy.chooseType}
+                placeholder={m('modules.common.chooseType')}
                 options={typeOptions}
                 value={chosenType ?? null}
                 disabled={locked}
@@ -445,12 +447,12 @@ export default function NewLeavePage() {
               />
             </FormField>
             <FormField
-              label={copy.from}
+              label={m('modules.common.from')}
               htmlFor={ids.from}
               labelId={`${ids.from}-label`}
               error={errors.from_date}
               errorId={err(ids.from)}
-              note={copy.sourceUser}
+              note={m('modules.common.sourceUser')}
               noteId={src(ids.from)}
             >
               <Input
@@ -469,12 +471,12 @@ export default function NewLeavePage() {
               />
             </FormField>
             <FormField
-              label={copy.to}
+              label={m('modules.common.to')}
               htmlFor={ids.to}
               labelId={`${ids.to}-label`}
               error={errors.to_date}
               errorId={err(ids.to)}
-              note={copy.sourceUser}
+              note={m('modules.common.sourceUser')}
               noteId={src(ids.to)}
             >
               <Input
@@ -494,11 +496,11 @@ export default function NewLeavePage() {
               />
             </FormField>
             <FormField
-              label={copy.description}
+              label={m('modules.common.description')}
               htmlFor={ids.desc}
               labelId={`${ids.desc}-label`}
               errorId={err(ids.desc)}
-              note={copy.sourceUser}
+              note={m('modules.common.sourceUser')}
               noteId={src(ids.desc)}
               wide
             >
@@ -514,7 +516,7 @@ export default function NewLeavePage() {
               />
               <div className="leave-desc-row">
                 <p className="leave-hint" id={`${ids.desc}-hint`}>
-                  {copy.descriptionHint}
+                  {m('modules.common.descriptionHint')}
                 </p>
                 <Button
                   type="text"
@@ -524,7 +526,7 @@ export default function NewLeavePage() {
                     if (assist && !assist.open) assist.toggle(e.currentTarget);
                   }}
                 >
-                  {copy.writeWithAssistant}
+                  {m('modules.common.writeWithAssistant')}
                 </Button>
               </div>
             </FormField>
@@ -532,16 +534,18 @@ export default function NewLeavePage() {
         </section>
 
         <p className="leave-live" role="status" aria-live="polite">
-          {sending && copy.sending}
-          {done && `${copy.leaveSent} ${send.name}`}
-          {!sending && !done && errorCount > 0 && copy.formErrors}
+          {sending && m('modules.common.sending')}
+          {done && m('modules.leave.sent', { name: send.name })}
+          {!sending && !done && errorCount > 0 && m('modules.common.formErrors')}
         </p>
-        {send.status === 'error' && <Alert role="alert" type="error" message={copy[send.error]} />}
+        {send.status === 'error' && (
+          <Alert role="alert" type="error" message={m(`modules.common.${send.error}`)} />
+        )}
 
         <div className="leave-actions">
-          <Button onClick={cancel}>{copy.cancelForm}</Button>
+          <Button onClick={cancel}>{m('modules.common.cancelForm')}</Button>
           <Button type="primary" htmlType="submit" loading={sending} disabled={done}>
-            {copy.submitLeave}
+            {m('modules.common.submitLeave')}
           </Button>
         </div>
       </form>

@@ -1,3 +1,4 @@
+import { LanguageProvider } from '@/app/locale';
 // Tenant settings and branding screen (G-97 part 1, AJA-2491).
 // Settings forms are not hand-written. The record layer (`RecordView`) draws the form from the type's schema.
 import { cleanup, render, screen } from '@testing-library/react';
@@ -33,11 +34,13 @@ async function openPage(path: string, client: ModuleClient, locale: 'tr' | 'en' 
   if (!registration) throw new Error(`kayıt yok: ${path}`);
   const { default: Page } = await registration.load();
   render(
-    <ModuleProvider
-      value={{ tenant: SITE, user: 'admin@kiraci.test', mode: 'live', locale, client }}
-    >
-      <Page />
-    </ModuleProvider>,
+    <LanguageProvider initialLanguage={locale}>
+      <ModuleProvider
+        value={{ tenant: SITE, user: 'admin@kiraci.test', mode: 'live', locale, client }}
+      >
+        <Page />
+      </ModuleProvider>
+    </LanguageProvider>,
   );
 }
 

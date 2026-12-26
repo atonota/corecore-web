@@ -1,3 +1,4 @@
+import { LanguageProvider } from '@/app/locale';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { useCallback } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -20,14 +21,18 @@ it('cancels the previous account request and ignores a response arriving after a
   });
   const second = vi.fn().mockResolvedValue('new account record');
   const { rerender } = render(
-    <ModuleProvider value={{ tenant: 'site-a', user: 'user-a', mode: 'example' }}>
-      <Probe request={first} />
-    </ModuleProvider>,
+    <LanguageProvider initialLanguage="tr">
+      <ModuleProvider value={{ tenant: 'site-a', user: 'user-a', mode: 'example' }}>
+        <Probe request={first} />
+      </ModuleProvider>
+    </LanguageProvider>,
   );
   rerender(
-    <ModuleProvider value={{ tenant: 'site-b', user: 'user-b', mode: 'example' }}>
-      <Probe request={second} />
-    </ModuleProvider>,
+    <LanguageProvider initialLanguage="tr">
+      <ModuleProvider value={{ tenant: 'site-b', user: 'user-b', mode: 'example' }}>
+        <Probe request={second} />
+      </ModuleProvider>
+    </LanguageProvider>,
   );
   expect(signal?.aborted).toBe(true);
   expect(await screen.findByText('new account record')).toBeVisible();

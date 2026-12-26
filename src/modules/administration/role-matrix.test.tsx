@@ -1,3 +1,4 @@
+import { LanguageProvider } from '@/app/locale';
 // AJA-3608: a 403 for a single record type does not fail the whole role matrix.
 // AJA-3762: a 404 for a type missing on the server does not fail the whole matrix either.
 // AJA-3947: a note appears when a starting type hidden by a 404 is added by hand.
@@ -47,9 +48,11 @@ function fakeAdmin(
 
 function renderMatrix(admin: AdminClient) {
   return render(
-    <ModuleProvider value={{ tenant: 'example-site', user: 'yonetici', mode: 'example' }}>
-      <RoleMatrix admin={admin} />
-    </ModuleProvider>,
+    <LanguageProvider initialLanguage="tr">
+      <ModuleProvider value={{ tenant: 'example-site', user: 'yonetici', mode: 'example' }}>
+        <RoleMatrix admin={admin} />
+      </ModuleProvider>
+    </LanguageProvider>,
   );
 }
 

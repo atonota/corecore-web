@@ -1,14 +1,23 @@
 // Plan detail component (AJA-1744). The tests were written before the code.
 // The user tells two similar plans apart and picks the right one.
 // The selection stores the stable plan identity, never the display name.
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render as renderPlain, screen, within } from '@testing-library/react';
+import type { ReactElement, ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { LanguageProvider } from '@/app/locale';
 
 import { PlanComparison, PlanDetail } from '../site-plan/PlanDetail';
 import { LONG_ERROR, SHARED_PREFIX, TEST_PLANS } from '../site-plan/plan-fixture';
 import SitePlanPage from '../site-plan/Page';
 
 const [planA, planB] = TEST_PLANS as [(typeof TEST_PLANS)[number], (typeof TEST_PLANS)[number]];
+
+/** The texts and formats are Turkish. The language comes from the language context. */
+function Turkish({ children }: { children: ReactNode }) {
+  return <LanguageProvider initialLanguage="tr">{children}</LanguageProvider>;
+}
+const render = (ui: ReactElement) => renderPlain(ui, { wrapper: Turkish });
 
 afterEach(cleanup);
 
@@ -76,7 +85,7 @@ describe('Plan ayrıntısı', () => {
   it('fiyat Intl ile biçimlenir ve dönemi yazar', () => {
     render(<PlanDetail plan={planA} selected={false} onSelect={() => undefined} />);
     const price = screen.getByTestId('plan-price');
-    const amount = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'EUR' }).format(
+    const amount = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'EUR' }).format(
       100,
     );
     expect(price).toHaveTextContent(amount);
@@ -87,7 +96,7 @@ describe('Plan ayrıntısı', () => {
     render(<PlanDetail plan={planA} selected={false} onSelect={() => undefined} />);
     const card = screen.getByRole('article', { name: planA.name });
     expect(within(card).getByText('Vergi durumu bilinmiyor.')).toBeVisible();
-    // The price itself has decimals ("€100.00"). No tax amount is written next to it.
+    // The price itself has decimals ("€100,00"). No tax amount is written next to it.
     expect(card).not.toHaveTextContent(/vergi[^.]*\d/i);
     expect(within(card).getByTestId('plan-price')).not.toHaveTextContent(/vergi|tax/i);
   });

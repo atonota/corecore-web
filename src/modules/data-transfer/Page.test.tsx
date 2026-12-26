@@ -1,3 +1,4 @@
+import { LanguageProvider } from '@/app/locale';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/api/errors';
@@ -63,16 +64,18 @@ function fake(overrides: Partial<DataTransferClient> = {}): DataTransferClient {
 function renderPage(client: DataTransferClient | undefined) {
   const moduleClient: ModuleClient = client ? { dataTransfer: () => Promise.resolve(client) } : {};
   return render(
-    <ModuleProvider
-      value={{
-        tenant: 'example-site',
-        user: 'user@example.invalid',
-        mode: 'example',
-        client: moduleClient,
-      }}
-    >
-      <DataTransferPage />
-    </ModuleProvider>,
+    <LanguageProvider initialLanguage="tr">
+      <ModuleProvider
+        value={{
+          tenant: 'example-site',
+          user: 'user@example.invalid',
+          mode: 'example',
+          client: moduleClient,
+        }}
+      >
+        <DataTransferPage />
+      </ModuleProvider>
+    </LanguageProvider>,
   );
 }
 

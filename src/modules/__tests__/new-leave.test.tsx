@@ -1,3 +1,4 @@
+import { LanguageProvider } from '@/app/locale';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
@@ -42,22 +43,24 @@ function Where() {
 function mount(node: ReactNode, api: ModuleClient, toggle = vi.fn(), locale?: 'tr' | 'en') {
   render(
     <AssistPanelContext.Provider value={{ open: false, toggle, close: vi.fn() }}>
-      <ModuleProvider
-        value={{
-          tenant: 'example-site',
-          user: 'example-user',
-          mode: 'example',
-          client: api,
-          ...(locale ? { locale } : {}),
-        }}
-      >
-        <MemoryRouter initialEntries={['/', LEAVE_PATHS.create]} initialIndex={1}>
-          <Routes>
-            <Route path="*" element={node} />
-          </Routes>
-          <Where />
-        </MemoryRouter>
-      </ModuleProvider>
+      <LanguageProvider initialLanguage={locale ?? 'tr'}>
+        <ModuleProvider
+          value={{
+            tenant: 'example-site',
+            user: 'example-user',
+            mode: 'example',
+            client: api,
+            ...(locale ? { locale } : {}),
+          }}
+        >
+          <MemoryRouter initialEntries={['/', LEAVE_PATHS.create]} initialIndex={1}>
+            <Routes>
+              <Route path="*" element={node} />
+            </Routes>
+            <Where />
+          </MemoryRouter>
+        </ModuleProvider>
+      </LanguageProvider>
     </AssistPanelContext.Provider>,
   );
   return { toggle };

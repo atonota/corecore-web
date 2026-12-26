@@ -1,3 +1,4 @@
+import { LanguageProvider } from '@/app/locale';
 // The "Customers" page (G-169, G-170, AJA-834). The test was written before the code.
 // The page shows the reseller's linked customers and their site statuses.
 // "Reseller Admin" sends a new customer request. "Reseller Assistant" only reads.
@@ -38,16 +39,18 @@ function client(roles: string[], reseller = resellerClient()): ModuleClient {
 
 function show(node: React.ReactNode, moduleClient: ModuleClient) {
   return render(
-    <ModuleProvider
-      value={{
-        tenant: 'bayi.example.test',
-        user: 'bayi@example.test',
-        mode: 'example',
-        client: moduleClient,
-      }}
-    >
-      {node}
-    </ModuleProvider>,
+    <LanguageProvider initialLanguage="tr">
+      <ModuleProvider
+        value={{
+          tenant: 'bayi.example.test',
+          user: 'bayi@example.test',
+          mode: 'example',
+          client: moduleClient,
+        }}
+      >
+        {node}
+      </ModuleProvider>
+    </LanguageProvider>,
   );
 }
 

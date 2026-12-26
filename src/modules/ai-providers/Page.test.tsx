@@ -1,3 +1,4 @@
+import { LanguageProvider } from '@/app/locale';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/api/errors';
@@ -59,16 +60,18 @@ function client(overrides: Partial<AiProviderClient> = {}): ModuleClient & {
 
 function renderPage(moduleClient: ModuleClient) {
   return render(
-    <ModuleProvider
-      value={{
-        tenant: 'example-site',
-        user: 'example-user',
-        mode: 'example',
-        client: moduleClient,
-      }}
-    >
-      <ProvidersPage />
-    </ModuleProvider>,
+    <LanguageProvider initialLanguage="tr">
+      <ModuleProvider
+        value={{
+          tenant: 'example-site',
+          user: 'example-user',
+          mode: 'example',
+          client: moduleClient,
+        }}
+      >
+        <ProvidersPage />
+      </ModuleProvider>
+    </LanguageProvider>,
   );
 }
 
@@ -358,11 +361,13 @@ describe('AI providers page', () => {
 describe('SavedPanel focus', () => {
   function renderPanel(canCheck: boolean) {
     return render(
-      <ModuleProvider
-        value={{ tenant: 'example-site', user: 'example-user', mode: 'example', client: {} }}
-      >
-        <SavedPanel label="Birincil" state={undefined} onCheck={vi.fn()} canCheck={canCheck} />
-      </ModuleProvider>,
+      <LanguageProvider initialLanguage="tr">
+        <ModuleProvider
+          value={{ tenant: 'example-site', user: 'example-user', mode: 'example', client: {} }}
+        >
+          <SavedPanel label="Birincil" state={undefined} onCheck={vi.fn()} canCheck={canCheck} />
+        </ModuleProvider>
+      </LanguageProvider>,
     );
   }
 

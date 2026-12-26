@@ -1,3 +1,4 @@
+import { LanguageProvider } from '@/app/locale';
 // Billing form, tax number status and terms acceptance (AJA-1785, AJA-1733).
 // Contract: metafrappe/backend `contracts/billing_identity.schema.json` and
 // `contracts/terms_acceptance.schema.json` (AJA-1776).
@@ -54,17 +55,21 @@ function env(billing: BillingClient, locale: 'en' | 'tr'): ModuleEnvironment {
 
 function renderPage(billing: BillingClient, locale: 'en' | 'tr' = 'tr') {
   const view = render(
-    <ModuleProvider value={env(billing, locale)}>
-      <BillingPage />
-    </ModuleProvider>,
+    <LanguageProvider initialLanguage={locale}>
+      <ModuleProvider value={env(billing, locale)}>
+        <BillingPage />
+      </ModuleProvider>
+    </LanguageProvider>,
   );
   return {
     ...view,
     setLocale: (next: 'en' | 'tr') =>
       view.rerender(
-        <ModuleProvider value={env(billing, next)}>
-          <BillingPage />
-        </ModuleProvider>,
+        <LanguageProvider initialLanguage={locale}>
+          <ModuleProvider value={env(billing, next)}>
+            <BillingPage />
+          </ModuleProvider>
+        </LanguageProvider>,
       ),
   };
 }
