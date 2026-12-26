@@ -3,10 +3,9 @@ import { PlainInput as Input } from '@/components/controls';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { InviteInput, InvitePreview, UserAdminClient, UserRecord } from '../runtime';
 import { failureKind, useMutation, useRead, type FailureKind } from '../data';
-import { useCopy } from '../messages';
+import { useMessage } from '@/app/locale';
 import { useModule } from '../context';
 import { DateValue, Pager, ResourceView, Section } from '../shared';
-import { useUserCopy } from './users-messages';
 import './users.css';
 import { foldCode } from '@/app/locale/code';
 
@@ -40,15 +39,15 @@ function useUserAdmin(): UserAdminClient | null | undefined {
 }
 
 export function UsersSection() {
-  const copy = useCopy();
+  const m = useMessage();
   const admin = useUserAdmin();
   const [view, setView] = useState<View>({ kind: 'list' });
   return (
-    <Section title={copy.users}>
+    <Section title={m('modules.common.users')}>
       {admin === undefined ? (
-        <p role="status">{copy.loading}</p>
+        <p role="status">{m('modules.common.loading')}</p>
       ) : admin === null ? (
-        <Alert type="info" message={copy.unavailable} />
+        <Alert type="info" message={m('modules.common.unavailable')} />
       ) : view.kind === 'invite' ? (
         <InviteForm admin={admin} close={() => setView({ kind: 'list' })} />
       ) : view.kind === 'record' ? (
@@ -65,10 +64,10 @@ export function UsersSection() {
 }
 
 function Status({ enabled }: { enabled: boolean }) {
-  const text = useUserCopy();
+  const m = useMessage();
   return (
     <span className="users-status" data-enabled={enabled}>
-      {enabled ? text.statusActive : text.statusDisabled}
+      {enabled ? m('modules.users.statusActive') : m('modules.users.statusDisabled')}
     </span>
   );
 }
@@ -82,7 +81,7 @@ function UserList({
   invite: () => void;
   open: (name: string) => void;
 }) {
-  const text = useUserCopy();
+  const m = useMessage();
   const [start, setStart] = useState(0);
   const load = useCallback(
     (signal: AbortSignal) => admin.listUsers({ start }, { signal }),
@@ -92,15 +91,15 @@ function UserList({
   return (
     <div className="module-stack">
       <Button type="primary" className="users-primary" onClick={invite}>
-        {text.invite}
+        {m('modules.users.invite')}
       </Button>
       <ResourceView state={read.state} retry={read.refresh}>
         {({ users, hasNext }) =>
           users.length === 0 && start === 0 ? (
-            <p>{text.noUsers}</p>
+            <p>{m('modules.users.noUsers')}</p>
           ) : (
             <>
-              <ul className="module-records" aria-label={text.userList}>
+              <ul className="module-records" aria-label={m('modules.users.userList')}>
                 {users.map((user) => (
                   <li key={user.name}>
                     <button type="button" className="users-row" onClick={() => open(user.name)}>
@@ -112,7 +111,12 @@ function UserList({
                 ))}
               </ul>
               {(hasNext || start > 0) && (
-                <Pager label={text.userList} start={start} hasNext={hasNext} change={setStart} />
+                <Pager
+                  label={m('modules.users.userList')}
+                  start={start}
+                  hasNext={hasNext}
+                  change={setStart}
+                />
               )}
             </>
           )
@@ -148,8 +152,7 @@ function useRequest() {
 }
 
 function InviteForm({ admin, close }: { admin: UserAdminClient; close: () => void }) {
-  const copy = useCopy();
-  const text = useUserCopy();
+  const m = useMessage();
   const id = useId();
   const [input, setInput] = useState<InviteInput>({ email: '', firstName: '', lastName: '' });
   const [emailError, setEmailError] = useState<string>();
@@ -163,7 +166,7 @@ function InviteForm({ admin, close }: { admin: UserAdminClient; close: () => voi
     // An email address is an identifier. Its case does not depend on the user's language.
     const email = foldCode(input.email);
     if (!EMAIL.test(email)) {
-      setEmailError(text.emailInvalid);
+      setEmailError(m('modules.users.emailInvalid'));
       return;
     }
     setEmailError(undefined);
@@ -173,7 +176,7 @@ function InviteForm({ admin, close }: { admin: UserAdminClient; close: () => voi
     if (result.ok) setPreview({ input: clean, value: result.value });
     else if (result.error !== undefined) {
       const kind = failureKind(result.error);
-      if (kind === 'requestRejected') setEmailError(text.emailInvalid);
+      if (kind === 'requestRejected') setEmailError(m('modules.users.emailInvalid'));
       // The server has no invitation service (503, AJA-3611). Reading again does not help.
       else if (isServiceDown(result.error)) setPreviewError('serviceDown');
       else setPreviewError(kind);
@@ -188,10 +191,10 @@ function InviteForm({ admin, close }: { admin: UserAdminClient; close: () => voi
   if (send.state.status === 'success')
     return (
       <div className="module-stack">
-        <Alert type="success" role="status" message={text.inviteSent} />
-        <p>{text.inviteAfter}</p>
+        <Alert type="success" role="status" message={m('modules.users.inviteSent')} />
+        <p>{m('modules.users.inviteAfter')}</p>
         <Button className="users-primary" onClick={close}>
-          {text.backToList}
+          {m('modules.users.backToList')}
         </Button>
       </div>
     );
@@ -199,10 +202,10 @@ function InviteForm({ admin, close }: { admin: UserAdminClient; close: () => voi
   return (
     <div className="module-stack">
       <Button type="text" className="users-back" onClick={close}>
-        ‹ {text.inviteCancel}
+        ‹ {m('modules.users.inviteCancel')}
       </Button>
-      <h3 className="users-title">{text.inviteTitle}</h3>
-      <p>{text.inviteNote}</p>
+      <h3 className="users-title">{m('modules.users.inviteTitle')}</h3>
+      <p>{m('modules.users.inviteNote')}</p>
       <form
         className="module-stack module-form"
         noValidate
@@ -211,7 +214,7 @@ function InviteForm({ admin, close }: { admin: UserAdminClient; close: () => voi
           void submit();
         }}
       >
-        <label htmlFor={`${id}-email`}>{text.email}</label>
+        <label htmlFor={`${id}-email`}>{m('modules.users.email')}</label>
         <Input
           id={`${id}-email`}
           type="email"
@@ -228,14 +231,14 @@ function InviteForm({ admin, close }: { admin: UserAdminClient; close: () => voi
             {emailError}
           </p>
         )}
-        <label htmlFor={`${id}-first`}>{text.firstName}</label>
+        <label htmlFor={`${id}-first`}>{m('modules.users.firstName')}</label>
         <Input
           id={`${id}-first`}
           maxLength={150}
           value={input.firstName}
           onChange={change('firstName')}
         />
-        <label htmlFor={`${id}-last`}>{text.lastName}</label>
+        <label htmlFor={`${id}-last`}>{m('modules.users.lastName')}</label>
         <Input
           id={`${id}-last`}
           maxLength={150}
@@ -248,10 +251,10 @@ function InviteForm({ admin, close }: { admin: UserAdminClient; close: () => voi
             role="alert"
             message={
               previewError === 'serviceDown'
-                ? text.inviteUnavailable
+                ? m('modules.users.inviteUnavailable')
                 : previewError === 'conflict'
-                  ? text.userExists
-                  : copy[previewError]
+                  ? m('modules.users.userExists')
+                  : m(`modules.common.${previewError}`)
             }
           />
         )}
@@ -262,13 +265,13 @@ function InviteForm({ admin, close }: { admin: UserAdminClient; close: () => voi
             className="users-primary"
             loading={request.pending}
           >
-            {text.inviteSend}
+            {m('modules.users.inviteSend')}
           </Button>
         )}
       </form>
       {preview && (
         <div className="module-stack module-review">
-          <p>{text.invitePreview}</p>
+          <p>{m('modules.users.invitePreview')}</p>
           <ul>
             {preview.value.operations.map((item, index) => (
               <li key={`${item.operation}-${index}`}>
@@ -284,10 +287,10 @@ function InviteForm({ admin, close }: { admin: UserAdminClient; close: () => voi
               message={
                 // The preview passed, then identity-sync stopped (503, AJA-3680).
                 send.state.code === SERVICE_DOWN
-                  ? text.inviteUnavailable
+                  ? m('modules.users.inviteUnavailable')
                   : send.state.error === 'conflict'
-                    ? text.inviteChanged
-                    : copy[send.state.error]
+                    ? m('modules.users.inviteChanged')
+                    : m(`modules.common.${send.state.error}`)
               }
             />
           )}
@@ -302,7 +305,7 @@ function InviteForm({ admin, close }: { admin: UserAdminClient; close: () => voi
                 )
               }
             >
-              {text.inviteConfirm}
+              {m('modules.users.inviteConfirm')}
             </Button>
           )}
         </div>
@@ -312,8 +315,8 @@ function InviteForm({ admin, close }: { admin: UserAdminClient; close: () => voi
 }
 
 function RoleList({ roles }: { roles: readonly string[] }) {
-  const copy = useCopy();
-  if (roles.length === 0) return <p>{copy.empty}</p>;
+  const m = useMessage();
+  if (roles.length === 0) return <p>{m('modules.common.empty')}</p>;
   return (
     <ul className="users-roles">
       {roles.map((role) => (
@@ -333,7 +336,7 @@ function UserRecordView({
   back: () => void;
 }) {
   const env = useModule();
-  const text = useUserCopy();
+  const m = useMessage();
   const load = useCallback((signal: AbortSignal) => admin.getUser(name, { signal }), [admin, name]);
   const read = useRead(load, name);
   // The answer of the assignment. The record read may hide the profile (permission level 1).
@@ -343,7 +346,7 @@ function UserRecordView({
   return (
     <div className="module-stack">
       <Button type="text" className="users-back" onClick={back}>
-        ‹ {text.backToUsers}
+        ‹ {m('modules.users.backToUsers')}
       </Button>
       <ResourceView state={read.state} retry={read.refresh}>
         {(loaded) => {
@@ -355,18 +358,24 @@ function UserRecordView({
               <Status enabled={record.enabled} />
               {record.lastLogin && (
                 <p>
-                  {text.lastLogin}: <DateValue value={record.lastLogin} />
+                  {m('modules.users.lastLogin')}: <DateValue value={record.lastLogin} />
                 </p>
               )}
               {assigned && (
-                <Alert type="success" role="status" message={text.roleProfileAssigned} />
+                <Alert
+                  type="success"
+                  role="status"
+                  message={m('modules.users.roleProfileAssigned')}
+                />
               )}
-              <h4 className="users-subtitle">{text.roleProfile}</h4>
+              <h4 className="users-subtitle">{m('modules.users.roleProfile')}</h4>
               {record.roleProfiles === undefined ? (
-                <p>{text.roleProfileHidden}</p>
+                <p>{m('modules.users.roleProfileHidden')}</p>
               ) : (
                 <p>
-                  {record.roleProfiles.length ? record.roleProfiles.join(', ') : text.noRoleProfile}
+                  {record.roleProfiles.length
+                    ? record.roleProfiles.join(', ')
+                    : m('modules.users.noRoleProfile')}
                 </p>
               )}
               <Button
@@ -375,12 +384,12 @@ function UserRecordView({
                 aria-describedby={self ? `${name}-self` : undefined}
                 onClick={() => setChanging(true)}
               >
-                {text.roleProfileChange}
+                {m('modules.users.roleProfileChange')}
               </Button>
-              {self && <p id={`${name}-self`}>{text.roleProfileSelf}</p>}
+              {self && <p id={`${name}-self`}>{m('modules.users.roleProfileSelf')}</p>}
               {record.roles && (
                 <>
-                  <h4 className="users-subtitle">{text.profileRoles}</h4>
+                  <h4 className="users-subtitle">{m('modules.users.profileRoles')}</h4>
                   <RoleList roles={record.roles} />
                 </>
               )}
@@ -414,8 +423,7 @@ function RoleProfileDialog({
   close: () => void;
   done: (result: { roleProfiles: string[]; roles: string[] }) => void;
 }) {
-  const copy = useCopy();
-  const text = useUserCopy();
+  const m = useMessage();
   const id = useId();
   const [selected, setSelected] = useState<string>();
   const loadProfiles = useCallback(
@@ -433,7 +441,7 @@ function RoleProfileDialog({
   return (
     <Modal
       open
-      title={text.roleProfileChange}
+      title={m('modules.users.roleProfileChange')}
       onCancel={close}
       footer={null}
       destroyOnClose
@@ -443,10 +451,10 @@ function RoleProfileDialog({
         <ResourceView state={profiles.state} retry={profiles.refresh}>
           {(names) => (
             <div className="module-stack">
-              <label htmlFor={`${id}-profile`}>{text.roleProfile}</label>
+              <label htmlFor={`${id}-profile`}>{m('modules.users.roleProfile')}</label>
               <Select<string>
                 id={`${id}-profile`}
-                placeholder={text.roleProfileSelect}
+                placeholder={m('modules.users.roleProfileSelect')}
                 value={selected ?? null}
                 onChange={setSelected}
                 options={names.map((value) => ({ value, label: value }))}
@@ -459,23 +467,25 @@ function RoleProfileDialog({
             {(profile) => (
               <div className="users-compare">
                 <div className="module-stack">
-                  <h4 className="users-subtitle">{text.before}</h4>
-                  {before ? <RoleList roles={before} /> : <p>{text.unknownRoles}</p>}
+                  <h4 className="users-subtitle">{m('modules.users.before')}</h4>
+                  {before ? <RoleList roles={before} /> : <p>{m('modules.users.unknownRoles')}</p>}
                 </div>
                 <div className="module-stack">
-                  <h4 className="users-subtitle">{text.after}</h4>
+                  <h4 className="users-subtitle">{m('modules.users.after')}</h4>
                   <ul className="users-roles">
                     {profile.roles.map((role) => (
                       <li key={role}>
                         <span>{role}</span>
-                        {before && !before.includes(role) && <span> {text.added}</span>}
+                        {before && !before.includes(role) && (
+                          <span> {m('modules.users.added')}</span>
+                        )}
                       </li>
                     ))}
                   </ul>
                   {before
                     ?.filter((role) => !profile.roles.includes(role))
                     .map((role) => (
-                      <p key={role}>{text.removed.replace('{role}', role)}</p>
+                      <p key={role}>{m('modules.users.removed', { role })}</p>
                     ))}
                 </div>
               </div>
@@ -483,7 +493,7 @@ function RoleProfileDialog({
           </ResourceView>
         )}
         {assign.state.status === 'error' && (
-          <Alert type="error" role="alert" message={copy[assign.state.error]} />
+          <Alert type="error" role="alert" message={m(`modules.common.${assign.state.error}`)} />
         )}
         <Button
           type="primary"
@@ -498,7 +508,7 @@ function RoleProfileDialog({
             if (result) done(result);
           }}
         >
-          {text.roleProfileAssign}
+          {m('modules.users.roleProfileAssign')}
         </Button>
       </div>
     </Modal>

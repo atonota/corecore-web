@@ -10,7 +10,7 @@ import {
   type Proposal,
 } from '../contracts';
 import { useMutation, useRead } from '../data';
-import { useCopy } from '../messages';
+import { useMessage, type MessageKey } from '@/app/locale';
 import { useModule } from '../context';
 import { DateValue, ModuleFrame, Pager, ResourceView, Section } from '../shared';
 
@@ -24,7 +24,7 @@ function ProposalReview({
   close: () => void;
 }) {
   const env = useModule();
-  const copy = useCopy();
+  const m = useMessage();
   const get = env?.client?.getProposal;
   const load = useCallback(
     async (signal: AbortSignal) => {
@@ -36,8 +36,8 @@ function ProposalReview({
   );
   const read = useRead(get ? load : null, id);
   return (
-    <section className="module-stack module-review" aria-label={copy.inspect}>
-      <Button onClick={close}>{copy.close}</Button>
+    <section className="module-stack module-review" aria-label={m('modules.common.inspect')}>
+      <Button onClick={close}>{m('modules.common.close')}</Button>
       <ResourceView state={read.state} retry={read.refresh}>
         {(proposal) => (
           <ProposalDecision
@@ -50,35 +50,39 @@ function ProposalReview({
     </section>
   );
 }
-function approvalMessage({ executed, proposal, deny_reason }: ReturnType<typeof parseApproval>) {
-  if (proposal.result === 'unknown') return 'proposalUnknown';
-  if (executed && proposal.result === 'succeeded') return 'proposalSuccess';
-  if (executed && proposal.result === 'failed') return 'proposalRunFailed';
+function approvalMessage({
+  executed,
+  proposal,
+  deny_reason,
+}: ReturnType<typeof parseApproval>): MessageKey {
+  if (proposal.result === 'unknown') return 'modules.proposal.unknown';
+  if (executed && proposal.result === 'succeeded') return 'modules.proposal.success';
+  if (executed && proposal.result === 'failed') return 'modules.proposal.runFailed';
 
   switch (deny_reason) {
     case 'document_changed':
-      return 'documentChanged';
+      return 'modules.common.documentChanged';
     case 'expired':
-      return 'approvalExpired';
+      return 'modules.approval.expired';
     case 'not_pending':
-      return 'approvalNotPending';
+      return 'modules.approval.notPending';
     case 'digest_mismatch':
-      return 'approvalChanged';
+      return 'modules.approval.changed';
     case 'permission':
-      return 'forbidden';
+      return 'modules.common.forbidden';
     case 'execution_failed':
-      return 'approvalFailed';
+      return 'modules.approval.failed';
     default:
-      return 'proposalDenied';
+      return 'modules.proposal.denied';
   }
 }
 
 function ProposalDecision({ proposal, changed }: { proposal: Proposal; changed: () => void }) {
   const env = useModule();
-  const copy = useCopy();
+  const m = useMessage();
   const action = useMutation();
   const [consent, setConsent] = useState(false);
-  const [outcome, setOutcome] = useState<ReturnType<typeof approvalMessage> | 'rejected'>();
+  const [outcome, setOutcome] = useState<MessageKey>();
   const runnable = proposalCanRun(proposal);
   async function approve() {
     const method = env?.client?.approveProposal;
@@ -104,7 +108,9 @@ function ProposalDecision({ proposal, changed }: { proposal: Proposal; changed: 
       return response;
     });
     if (result) {
-      setOutcome(result.status === 'rejected' ? 'rejected' : 'proposalDenied');
+      setOutcome(
+        result.status === 'rejected' ? 'modules.common.rejected' : 'modules.proposal.denied',
+      );
       changed();
     }
   }
@@ -112,33 +118,38 @@ function ProposalDecision({ proposal, changed }: { proposal: Proposal; changed: 
     <div className="module-stack">
       <h2>{proposal.preview.summary}</h2>
       <dl>
-        <dt>{copy.doctype}</dt>
-        <dd>{proposal.target_doctype ?? copy.notProvided}</dd>
-        <dt>{copy.record}</dt>
-        <dd>{proposal.target_name ?? copy.notProvided}</dd>
-        <dt>{copy.proposalId}</dt>
+        <dt>{m('modules.common.doctype')}</dt>
+        <dd>{proposal.target_doctype ?? m('modules.common.notProvided')}</dd>
+        <dt>{m('modules.common.record')}</dt>
+        <dd>{proposal.target_name ?? m('modules.common.notProvided')}</dd>
+        <dt>{m('modules.proposal.id')}</dt>
         <dd>{proposal.proposal_id}</dd>
-        <dt>{copy.operation}</dt>
+        <dt>{m('modules.common.operation')}</dt>
         <dd>{proposal.tool}</dd>
-        <dt>{copy.created}</dt>
+        <dt>{m('modules.common.created')}</dt>
         <dd>
           <DateValue value={proposal.created_at} />
         </dd>
-        <dt>{copy.expires}</dt>
+        <dt>{m('modules.common.expires')}</dt>
         <dd>
           <DateValue value={proposal.expires_at} />
         </dd>
       </dl>
-      {proposal.destructive && <Alert type="warning" message={copy.destructive} />}
-      {proposal.billable && <Alert type="warning" message={copy.billable} />}
+      {proposal.destructive && <Alert type="warning" message={m('modules.common.destructive')} />}
+      {proposal.billable && <Alert type="warning" message={m('modules.common.billable')} />}
       {proposal.preview.changes.length > 0 && (
-        <div className="module-scroll" tabIndex={0} role="region" aria-label={copy.changeDetails}>
+        <div
+          className="module-scroll"
+          tabIndex={0}
+          role="region"
+          aria-label={m('modules.common.changeDetails')}
+        >
           <table className="module-table">
             <thead>
               <tr>
-                <th scope="col">{copy.field}</th>
-                <th scope="col">{copy.before}</th>
-                <th scope="col">{copy.after}</th>
+                <th scope="col">{m('modules.common.field')}</th>
+                <th scope="col">{m('modules.common.before')}</th>
+                <th scope="col">{m('modules.common.after')}</th>
               </tr>
             </thead>
             <tbody>
@@ -147,20 +158,20 @@ function ProposalDecision({ proposal, changed }: { proposal: Proposal; changed: 
                   <th scope="row">{change.label}</th>
                   <td className="module-value">
                     {change.old === undefined
-                      ? copy.notProvided
+                      ? m('modules.common.notProvided')
                       : change.old === null
-                        ? copy.nullValue
+                        ? m('modules.common.nullValue')
                         : change.old === ''
-                          ? copy.emptyValue
+                          ? m('modules.common.emptyValue')
                           : displayValue(change.old)}
                   </td>
                   <td className="module-value">
                     {change.new === undefined
-                      ? copy.notProvided
+                      ? m('modules.common.notProvided')
                       : change.new === null
-                        ? copy.nullValue
+                        ? m('modules.common.nullValue')
                         : change.new === ''
-                          ? copy.emptyValue
+                          ? m('modules.common.emptyValue')
                           : displayValue(change.new)}
                   </td>
                 </tr>
@@ -170,16 +181,16 @@ function ProposalDecision({ proposal, changed }: { proposal: Proposal; changed: 
         </div>
       )}
       {proposal.preview.details && (
-        <Section title={copy.details}>
+        <Section title={m('modules.common.details')}>
           <pre className="module-scroll module-value" tabIndex={0}>
             {displayValue(proposal.preview.details)}
           </pre>
         </Section>
       )}
       {proposal.result === 'unknown' ? (
-        <Alert type="warning" message={copy.proposalUnknown} />
+        <Alert type="warning" message={m('modules.proposal.unknown')} />
       ) : (
-        !runnable && <Alert type="info" message={copy.proposalExpired} />
+        !runnable && <Alert type="info" message={m('modules.proposal.expired')} />
       )}
       {runnable && (
         <>
@@ -188,7 +199,7 @@ function ProposalDecision({ proposal, changed }: { proposal: Proposal; changed: 
             disabled={action.state.status !== 'idle'}
             onChange={(event) => setConsent(event.target.checked)}
           >
-            {copy.proposalConsent}
+            {m('modules.proposal.consent')}
           </Checkbox>
           <div className="module-actions">
             <Button
@@ -196,28 +207,28 @@ function ProposalDecision({ proposal, changed }: { proposal: Proposal; changed: 
               disabled={!consent || !env?.client?.approveProposal || action.state.status !== 'idle'}
               onClick={() => void approve()}
             >
-              {copy.approve}
+              {m('modules.common.approve')}
             </Button>
             <Button
               disabled={!env?.client?.rejectProposal || action.state.status !== 'idle'}
               onClick={() => void reject()}
             >
-              {copy.reject}
+              {m('modules.common.reject')}
             </Button>
           </div>
         </>
       )}
-      {action.state.status === 'pending' && <p role="status">{copy.loading}</p>}
+      {action.state.status === 'pending' && <p role="status">{m('modules.common.loading')}</p>}
       {action.state.status === 'error' && (
-        <Alert role="alert" type="error" message={copy[action.state.error]} />
+        <Alert role="alert" type="error" message={m(`modules.common.${action.state.error}`)} />
       )}
-      {outcome && <p role="status">{copy[outcome]}</p>}
+      {outcome && <p role="status">{m(outcome)}</p>}
     </div>
   );
 }
 export default function AiOperationsPage() {
   const env = useModule();
-  const copy = useCopy();
+  const m = useMessage();
   const [start, setStart] = useState(0);
   const [selected, setSelected] = useState<string>();
   const list = env?.client?.listProposals;
@@ -228,17 +239,17 @@ export default function AiOperationsPage() {
   );
   const read = useRead(list ? load : null, String(start));
   return (
-    <ModuleFrame title={copy.ai}>
-      <Section title={copy.log}>
-        <p>{copy.logNote}</p>
+    <ModuleFrame title={m('modules.common.ai')}>
+      <Section title={m('modules.common.log')}>
+        <p>{m('modules.common.logNote')}</p>
       </Section>
-      <Section title={copy.proposals}>
-        <Button onClick={read.refresh}>{copy.refresh}</Button>
+      <Section title={m('modules.common.proposals')}>
+        <Button onClick={read.refresh}>{m('modules.common.refresh')}</Button>
         <ResourceView state={read.state} retry={read.refresh}>
           {(page) => (
             <>
               {page.proposals.length === 0 ? (
-                <p>{copy.empty}</p>
+                <p>{m('modules.common.empty')}</p>
               ) : (
                 <ol className="module-records">
                   {page.proposals.map((proposal) => (
@@ -247,22 +258,22 @@ export default function AiOperationsPage() {
                         <p>{proposal.preview.summary}</p>
                         <p>
                           {proposal.result
-                            ? copy[proposal.result]
+                            ? m(`modules.common.${proposal.result}`)
                             : proposalExpired(proposal)
-                              ? copy.proposalExpiredLabel
-                              : copy[proposal.status]}
+                              ? m('modules.proposal.expiredLabel')
+                              : m(`modules.common.${proposal.status}`)}
                         </p>
                         <DateValue value={proposal.created_at} />
                       </div>
                       <Button onClick={() => setSelected(proposal.proposal_id)}>
-                        {copy.inspect}
+                        {m('modules.common.inspect')}
                       </Button>
                     </li>
                   ))}
                 </ol>
               )}
               <Pager
-                label={copy.proposals}
+                label={m('modules.common.proposals')}
                 start={start}
                 hasNext={page.has_next_page && start < 10000}
                 change={(value) => {

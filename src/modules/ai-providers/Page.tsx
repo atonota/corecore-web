@@ -11,7 +11,7 @@ import type {
 } from '@/api/provider-client';
 import { useModule } from '../context';
 import { useRead, type Resource } from '../data';
-import { useCopy } from '../messages';
+import { useMessage } from '@/app/locale';
 import type { AiConnectionListing } from '../runtime';
 import { DateValue, ModuleFrame, ResourceView, Section } from '../shared';
 import { useProviderCopy } from './messages';
@@ -90,12 +90,14 @@ function CheckButton({
 /** Plain message for a check result. A quota note sits next to "Connected". */
 function CheckResult({ state }: { state: CheckState | undefined }) {
   const p = useProviderCopy();
-  const copy = useCopy();
+  const m = useMessage();
   if (!state || state.phase === 'pending') return null;
   let body: ReactNode;
   if (state.phase === 'error') {
     const message =
-      state.key === 'tooFrequent' || state.key === 'checkFailed' ? p[state.key] : copy[state.key];
+      state.key === 'tooFrequent' || state.key === 'checkFailed'
+        ? p[state.key]
+        : m(`modules.common.${state.key}`);
     body = <Alert type="warning" message={message} />;
   } else if (state.status === 'connected') {
     body = <Alert type="success" message={p.connected} description={p.connectedNote} />;
@@ -233,7 +235,7 @@ interface FormProps {
 function ConnectionForm({ catalog, listing, onSaved, onUncertain }: FormProps) {
   const env = useModule();
   const p = useProviderCopy();
-  const copy = useCopy();
+  const m = useMessage();
   const id = useId();
   const [category, setCategory] = useState<string>();
   const [providerId, setProviderId] = useState<string>();
@@ -312,7 +314,7 @@ function ConnectionForm({ catalog, listing, onSaved, onUncertain }: FormProps) {
         setFailure(p.formInvalid);
       } else {
         const key = saveFailureKey(error);
-        setFailure(isSaveCopyKey(key) ? p[key] : copy[key]);
+        setFailure(isSaveCopyKey(key) ? p[key] : m(`modules.common.${key}`));
         // If the result is unknown, the record may have been written. The secret leaves the form.
         // The secret field is required. No second save request goes out until the admin re-enters
         // the secret.

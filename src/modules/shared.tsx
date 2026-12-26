@@ -1,10 +1,9 @@
 import { Alert, Button, theme } from 'antd';
 import type { CSSProperties, ReactNode } from 'react';
 
-import { useFormat } from '@/app/locale';
+import { useFormat, useMessage } from '@/app/locale';
 
 import type { Resource } from './data';
-import { useCopy } from './messages';
 import { useModule } from './context';
 import './modules.css';
 
@@ -22,7 +21,7 @@ export function ModuleFrame({
 }) {
   const { token } = theme.useToken();
   const env = useModule();
-  const copy = useCopy();
+  const m = useMessage();
   const style: Variables = {
     '--module-gap': `${token.margin}px`,
     '--module-padding': `${token.padding}px`,
@@ -47,21 +46,23 @@ export function ModuleFrame({
         {env && showContext && (
           <dl className="module-context">
             <div>
-              <dt>{copy.tenant}</dt>
+              <dt>{m('modules.common.tenant')}</dt>
               <dd>{env.tenant}</dd>
             </div>
             <div>
-              <dt>{copy.user}</dt>
+              <dt>{m('modules.common.user')}</dt>
               <dd>{env.user}</dd>
             </div>
             <div>
-              <dt>{copy.mode}</dt>
-              <dd>{env.mode === 'example' ? copy.example : copy.live}</dd>
+              <dt>{m('modules.common.mode')}</dt>
+              <dd>
+                {env.mode === 'example' ? m('modules.common.example') : m('modules.common.live')}
+              </dd>
             </div>
           </dl>
         )}
       </header>
-      {!env ? <Alert type="info" message={copy.unavailable} /> : children}
+      {!env ? <Alert type="info" message={m('modules.common.unavailable')} /> : children}
     </section>
   );
 }
@@ -82,14 +83,15 @@ export function ResourceView<T>({
   retry: () => void;
   children: (data: T) => ReactNode;
 }) {
-  const copy = useCopy();
+  const m = useMessage();
   if (state.status === 'ready') return children(state.data);
-  if (state.status === 'loading') return <p role="status">{copy.loading}</p>;
-  if (state.status === 'unavailable') return <Alert type="info" message={copy.unavailable} />;
+  if (state.status === 'loading') return <p role="status">{m('modules.common.loading')}</p>;
+  if (state.status === 'unavailable')
+    return <Alert type="info" message={m('modules.common.unavailable')} />;
   return (
     <div className="module-stack">
-      <Alert role="alert" type="error" message={copy[state.error]} />
-      <Button onClick={retry}>{copy.retry}</Button>
+      <Alert role="alert" type="error" message={m(`modules.common.${state.error}`)} />
+      <Button onClick={retry}>{m('modules.common.retry')}</Button>
     </div>
   );
 }
@@ -104,25 +106,25 @@ export function Pager({
   hasNext: boolean;
   change: (start: number) => void;
 }) {
-  const copy = useCopy();
+  const m = useMessage();
   return (
     <nav className="module-actions" aria-label={label}>
       <Button disabled={start === 0} onClick={() => change(Math.max(0, start - 20))}>
-        {copy.previous}
+        {m('modules.common.previous')}
       </Button>
       <Button disabled={!hasNext} onClick={() => change(start + 20)}>
-        {copy.next}
+        {m('modules.common.next')}
       </Button>
     </nav>
   );
 }
 export function DateValue({ value }: { value: string | null | undefined }) {
   const format = useFormat();
-  const copy = useCopy();
-  if (!value) return <>{copy.notProvided}</>;
+  const m = useMessage();
+  if (!value) return <>{m('modules.common.notProvided')}</>;
   // A calendar date is written without a time zone. A datetime uses the site's time zone (IC-13).
   const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
   const label = dateOnly ? format.date(value) : format.documentDateTime(value);
-  if (label === value) return <>{copy.notProvided}</>;
+  if (label === value) return <>{m('modules.common.notProvided')}</>;
   return <time dateTime={value}>{label}</time>;
 }

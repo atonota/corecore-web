@@ -1,3 +1,4 @@
+import { LanguageProvider } from '@/app/locale';
 import { fireEvent, render, screen, waitFor, cleanup } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -25,11 +26,13 @@ const proposal = {
 function wrap(node: React.ReactNode, client: ModuleClient) {
   return (
     <MemoryRouter>
-      <ModuleProvider
-        value={{ tenant: 'example-site', user: 'example-user', mode: 'example', client }}
-      >
-        {node}
-      </ModuleProvider>
+      <LanguageProvider initialLanguage="tr">
+        <ModuleProvider
+          value={{ tenant: 'example-site', user: 'example-user', mode: 'example', client }}
+        >
+          {node}
+        </ModuleProvider>
+      </LanguageProvider>
     </MemoryRouter>
   );
 }
@@ -180,17 +183,19 @@ describe('explicit approval', () => {
   });
   it('shows a server-confirmed pending deletion without offering another request', () => {
     render(
-      <ModuleProvider
-        value={{
-          tenant: 'site',
-          user: 'user',
-          mode: 'example',
-          siteManagerOrigin: 'https://press.example.test',
-          accountDeletionStatus: { pending: true },
-        }}
-      >
-        <AccountPage />
-      </ModuleProvider>,
+      <LanguageProvider initialLanguage="tr">
+        <ModuleProvider
+          value={{
+            tenant: 'site',
+            user: 'user',
+            mode: 'example',
+            siteManagerOrigin: 'https://press.example.test',
+            accountDeletionStatus: { pending: true },
+          }}
+        >
+          <AccountPage />
+        </ModuleProvider>
+      </LanguageProvider>,
     );
     expect(screen.getByText('Silme sürüyor. Sonuç henüz doğrulanmadı.')).toBeVisible();
     expect(screen.queryByRole('link', { name: 'Hesap silmeye git' })).not.toBeInTheDocument();
@@ -238,16 +243,18 @@ describe('explicit approval', () => {
   });
   it('hands account deletion to the configured Press page without a cross-origin write', () => {
     render(
-      <ModuleProvider
-        value={{
-          tenant: 'example-site',
-          user: 'example-user',
-          mode: 'example',
-          siteManagerOrigin: 'https://press.example.test',
-        }}
-      >
-        <AccountPage />
-      </ModuleProvider>,
+      <LanguageProvider initialLanguage="tr">
+        <ModuleProvider
+          value={{
+            tenant: 'example-site',
+            user: 'example-user',
+            mode: 'example',
+            siteManagerOrigin: 'https://press.example.test',
+          }}
+        >
+          <AccountPage />
+        </ModuleProvider>
+      </LanguageProvider>,
     );
     expect(screen.getByRole('link', { name: 'Hesap silmeye git' })).toHaveAttribute(
       'href',

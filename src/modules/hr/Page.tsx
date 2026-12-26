@@ -1,14 +1,13 @@
 import { Alert, Button, Checkbox, ConfigProvider, Tabs, theme } from 'antd';
 import { Link } from 'react-router-dom';
 import { Checkbox as ChoiceCheckbox, Select, Tag } from '@/components/controls';
-import { useFormat } from '@/app/locale';
+import { useFormat, useMessage, type MessageKey } from '@/app/locale';
 import { collectionVariables } from '@/views/collection/collection-tokens';
 import '@/views/collection/collection.css';
 import './leave.css';
 import { useCallback, useId, useState } from 'react';
 import { leaveCommand, object, parseLeave, parseLeaveList, text, type Leave } from '../contracts';
 import { useMutation, useRead } from '../data';
-import { useCopy } from '../messages';
 import { useModule } from '../context';
 import { LEAVE_PATHS } from '../registry';
 import { DateValue, ModuleFrame, Pager, ResourceView } from '../shared';
@@ -22,7 +21,7 @@ function LeaveReview({
   close: () => void;
 }) {
   const env = useModule();
-  const copy = useCopy();
+  const m = useMessage();
   const get = env?.client?.getLeaveApplication;
   const load = useCallback(
     async (signal: AbortSignal) => {
@@ -34,8 +33,8 @@ function LeaveReview({
   );
   const read = useRead(get ? load : null, name);
   return (
-    <section className="module-stack module-review" aria-label={copy.inspect}>
-      <Button onClick={close}>{copy.close}</Button>
+    <section className="module-stack module-review" aria-label={m('modules.common.inspect')}>
+      <Button onClick={close}>{m('modules.common.close')}</Button>
       <ResourceView state={read.state} retry={read.refresh}>
         {(leave) => (
           <LeaveDecision key={`${leave.name}:${leave.modified}`} leave={leave} changed={changed} />
@@ -46,7 +45,7 @@ function LeaveReview({
 }
 function LeaveDecision({ leave, changed }: { leave: Leave; changed: () => void }) {
   const env = useModule();
-  const copy = useCopy();
+  const m = useMessage();
   const action = useMutation();
   const [consent, setConsent] = useState(false);
   const kind = leave.docstatus === 1 ? 'cancel' : 'approve';
@@ -74,22 +73,24 @@ function LeaveDecision({ leave, changed }: { leave: Leave; changed: () => void }
     <div className="module-stack">
       <h2 className="module-identifier">{leave.name}</h2>
       <dl>
-        <dt>{copy.employee}</dt>
-        <dd>{leave.employee_name ?? copy.notProvided}</dd>
-        <dt>{copy.leaveType}</dt>
-        <dd>{leave.leave_type ?? copy.notProvided}</dd>
-        <dt>{copy.from}</dt>
+        <dt>{m('modules.common.employee')}</dt>
+        <dd>{leave.employee_name ?? m('modules.common.notProvided')}</dd>
+        <dt>{m('modules.leave.type')}</dt>
+        <dd>{leave.leave_type ?? m('modules.common.notProvided')}</dd>
+        <dt>{m('modules.common.from')}</dt>
         <dd>
           <DateValue value={leave.from_date} />
         </dd>
-        <dt>{copy.to}</dt>
+        <dt>{m('modules.common.to')}</dt>
         <dd>
           <DateValue value={leave.to_date} />
         </dd>
-        <dt>{copy.days}</dt>
-        <dd>{leave.total_leave_days ?? copy.notProvided}</dd>
+        <dt>{m('modules.common.days')}</dt>
+        <dd>{leave.total_leave_days ?? m('modules.common.notProvided')}</dd>
       </dl>
-      {!canAct && needsVersion && <Alert type="warning" message={copy.versionMissing} />}
+      {!canAct && needsVersion && (
+        <Alert type="warning" message={m('modules.common.versionMissing')} />
+      )}
       {canAct && (
         <>
           <Checkbox
@@ -97,7 +98,7 @@ function LeaveDecision({ leave, changed }: { leave: Leave; changed: () => void }
             disabled={action.state.status !== 'idle'}
             onChange={(event) => setConsent(event.target.checked)}
           >
-            {kind === 'approve' ? copy.leaveConsent : copy.leaveCancelConsent}
+            {kind === 'approve' ? m('modules.leave.consent') : m('modules.leave.cancelConsent')}
           </Checkbox>
           <Button
             type="primary"
@@ -105,14 +106,14 @@ function LeaveDecision({ leave, changed }: { leave: Leave; changed: () => void }
             disabled={!consent || !method || action.state.status !== 'idle'}
             onClick={() => void submit()}
           >
-            {kind === 'approve' ? copy.leaveApprove : copy.leaveCancel}
+            {kind === 'approve' ? m('modules.leave.approve') : m('modules.leave.cancel')}
           </Button>
         </>
       )}
-      {action.state.status === 'pending' && <p role="status">{copy.loading}</p>}
-      {action.state.status === 'success' && <p role="status">{copy.leaveSuccess}</p>}
+      {action.state.status === 'pending' && <p role="status">{m('modules.common.loading')}</p>}
+      {action.state.status === 'success' && <p role="status">{m('modules.leave.success')}</p>}
       {action.state.status === 'error' && (
-        <Alert role="alert" type="error" message={copy[action.state.error]} />
+        <Alert role="alert" type="error" message={m(`modules.common.${action.state.error}`)} />
       )}
     </div>
   );
@@ -124,6 +125,13 @@ type View = (typeof views)[number];
 type Status = NonNullable<Leave['status']>;
 type Sort = 'modified desc, name asc' | 'name asc';
 const statuses: Status[] = ['Open', 'Approved', 'Rejected', 'Cancelled'];
+/** The leave status and its message. The list shows "Pending" for an open request. */
+const LEAVE_STATUS: Record<Status, MessageKey> = {
+  Open: 'modules.leave.status.open',
+  Approved: 'modules.leave.status.approved',
+  Rejected: 'modules.leave.status.rejected',
+  Cancelled: 'modules.leave.status.cancelled',
+};
 
 function monthBounds(intl: string, timeZone: string | undefined) {
   const parts = new Intl.DateTimeFormat(intl, {
@@ -140,18 +148,18 @@ function monthBounds(intl: string, timeZone: string | undefined) {
 }
 
 function LeaveTable({ records, inspect }: { records: Leave[]; inspect: (name: string) => void }) {
-  const copy = useCopy();
+  const m = useMessage();
   const { token } = theme.useToken();
   const [selected, setSelected] = useState<string[]>([]);
   const format = useFormat();
   const columns = [
-    copy.leavePerson,
-    copy.leaveColumnType,
-    copy.leaveStartColumn,
-    copy.leaveEndColumn,
-    copy.leaveDaysColumn,
-    copy.leaveStatusColumn,
-    copy.leaveDescription,
+    m('modules.leave.person'),
+    m('modules.leave.columnType'),
+    m('modules.leave.startColumn'),
+    m('modules.leave.endColumn'),
+    m('modules.leave.daysColumn'),
+    m('modules.leave.statusColumn'),
+    m('modules.leave.description'),
   ];
   const selectedRows = selected.filter((name) => records.some((leave) => leave.name === name));
   const colors = {
@@ -167,16 +175,16 @@ function LeaveTable({ records, inspect }: { records: Leave[]; inspect: (name: st
         data-scroll-x
         tabIndex={0}
         role="region"
-        aria-label={copy.leaveScroll}
+        aria-label={m('modules.leave.scroll')}
       >
         <table className="collection-table">
-          <caption className="collection-sr-only">{copy.hr}</caption>
+          <caption className="collection-sr-only">{m('modules.common.hr')}</caption>
           <thead>
             <tr>
               <th className="collection-selection" scope="col">
                 <ChoiceCheckbox
                   className="collection-checkbox collection-hit"
-                  aria-label={copy.leaveSelectAll}
+                  aria-label={m('modules.leave.selectAll')}
                   disabled={records.length === 0}
                   checked={records.length > 0 && selectedRows.length === records.length}
                   indeterminate={selectedRows.length > 0 && selectedRows.length < records.length}
@@ -195,7 +203,7 @@ function LeaveTable({ records, inspect }: { records: Leave[]; inspect: (name: st
           <tbody>
             {records.length === 0 && (
               <tr>
-                <td colSpan={columns.length + 1}>{copy.empty}</td>
+                <td colSpan={columns.length + 1}>{m('modules.common.empty')}</td>
               </tr>
             )}
             {records.map((leave) => (
@@ -203,7 +211,7 @@ function LeaveTable({ records, inspect }: { records: Leave[]; inspect: (name: st
                 <td className="collection-selection">
                   <ChoiceCheckbox
                     className="collection-checkbox collection-hit"
-                    aria-label={copy.leaveSelectRow.replace('{name}', () => leave.name)}
+                    aria-label={m('modules.leave.selectRow', { name: leave.name })}
                     checked={selectedRows.includes(leave.name)}
                     onChange={(event) =>
                       setSelected(
@@ -216,12 +224,14 @@ function LeaveTable({ records, inspect }: { records: Leave[]; inspect: (name: st
                 </td>
                 <td>
                   <div className="leave-person">
-                    <strong>{leave.employee_name ?? copy.notProvided}</strong>
+                    <strong>{leave.employee_name ?? m('modules.common.notProvided')}</strong>
                     <span>{leave.name}</span>
-                    <Button onClick={() => inspect(leave.name)}>{copy.inspect}</Button>
+                    <Button onClick={() => inspect(leave.name)}>
+                      {m('modules.common.inspect')}
+                    </Button>
                   </div>
                 </td>
-                <td>{leave.leave_type ?? copy.notProvided}</td>
+                <td>{leave.leave_type ?? m('modules.common.notProvided')}</td>
                 <td>
                   <DateValue value={leave.from_date} />
                 </td>
@@ -230,7 +240,7 @@ function LeaveTable({ records, inspect }: { records: Leave[]; inspect: (name: st
                 </td>
                 <td className="collection-number">
                   {leave.total_leave_days == null
-                    ? copy.notProvided
+                    ? m('modules.common.notProvided')
                     : format.number(leave.total_leave_days)}
                 </td>
                 <td>
@@ -243,13 +253,15 @@ function LeaveTable({ records, inspect }: { records: Leave[]; inspect: (name: st
                         color: token.colorText,
                       }}
                     >
-                      {leave.status === 'Open' ? copy.leaveWaiting : copy[leave.status]}
+                      {leave.status === 'Open'
+                        ? m('modules.leave.waiting')
+                        : m(LEAVE_STATUS[leave.status])}
                     </Tag>
                   ) : (
-                    copy.notProvided
+                    m('modules.common.notProvided')
                   )}
                 </td>
-                <td>{leave.description || copy.notProvided}</td>
+                <td>{leave.description || m('modules.common.notProvided')}</td>
               </tr>
             ))}
           </tbody>
@@ -261,7 +273,7 @@ function LeaveTable({ records, inspect }: { records: Leave[]; inspect: (name: st
 
 export default function LeavePage() {
   const env = useModule();
-  const copy = useCopy();
+  const m = useMessage();
   const tabsId = useId();
   const { intl, timeZone } = useFormat();
   const { token } = theme.useToken();
@@ -324,7 +336,7 @@ export default function LeavePage() {
   const panel = (
     <div className="module-stack">
       <div className="module-actions leave-tools">
-        <div role="group" aria-label={copy.leaveFilters} className="module-actions">
+        <div role="group" aria-label={m('modules.leave.filters')} className="module-actions">
           {statuses.map((option) => (
             <Button
               key={option}
@@ -336,30 +348,30 @@ export default function LeavePage() {
                 resetPage();
               }}
             >
-              {option === 'Open' ? copy.leaveWaiting : copy[option]}
+              {option === 'Open' ? m('modules.leave.waiting') : m(LEAVE_STATUS[option])}
             </Button>
           ))}
         </div>
         <Select<Sort>
-          aria-label={copy.leaveSort}
+          aria-label={m('modules.leave.sort')}
           value={sort}
           options={[
-            { value: 'modified desc, name asc', label: `${copy.leaveSort}: ${copy.leaveNewest}` },
-            { value: 'name asc', label: `${copy.leaveSort}: ${copy.leaveNameSort}` },
+            { value: 'modified desc, name asc', label: m('modules.leave.sortNewest') },
+            { value: 'name asc', label: m('modules.leave.sortByName') },
           ]}
           onChange={(value) => {
             setSort(value);
             resetPage();
           }}
         />
-        <Button onClick={read.refresh}>{copy.refresh}</Button>
+        <Button onClick={read.refresh}>{m('modules.common.refresh')}</Button>
       </div>
       <ResourceView state={read.state} retry={read.refresh}>
         {({ records, hasNext }) => (
           <>
             <LeaveTable key={query} records={records} inspect={setInspected} />
             <Pager
-              label={copy.hr}
+              label={m('modules.common.hr')}
               start={start}
               hasNext={hasNext}
               change={(value) => {
@@ -372,14 +384,18 @@ export default function LeavePage() {
       </ResourceView>
     </div>
   );
-  const labels = { pending: copy.leavePending, month: copy.leaveMonth, all: copy.leaveAll };
+  const labels = {
+    pending: m('modules.leave.pending'),
+    month: m('modules.leave.month'),
+    all: m('modules.leave.all'),
+  };
   return (
     <ModuleFrame
-      title={copy.hr}
+      title={m('modules.common.hr')}
       showContext={false}
       headerAction={
         <Link className="ant-btn leave-new" data-hit-target to={LEAVE_PATHS.create}>
-          {copy.leaveNew}
+          {m('modules.leave.new')}
         </Link>
       }
     >

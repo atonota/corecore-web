@@ -2,7 +2,7 @@ import { Alert } from 'antd';
 import { useCallback } from 'react';
 import { pressAccountDeletionUrl, readSiteManagerConfig } from '../../api';
 import { deletionState, parseProfile, safeIdentityUrl } from '../contracts';
-import { useCopy } from '../messages';
+import { useMessage } from '@/app/locale';
 import { useModule } from '../context';
 import { useRead } from '../data';
 import { ModuleFrame, ResourceView, Section } from '../shared';
@@ -10,7 +10,7 @@ import { LinkedAccounts } from './LinkedAccounts';
 
 function DeletionHandoff() {
   const env = useModule();
-  const copy = useCopy();
+  const m = useMessage();
   let url: string | undefined;
   let status: 'pending' | 'submitted' | 'reauthenticate' | undefined;
   if (env?.siteManagerOrigin) {
@@ -29,25 +29,25 @@ function DeletionHandoff() {
     }
   }
   return (
-    <Section title={copy.deleteTitle}>
-      <Alert type="warning" message={copy.deleteWarning} />
+    <Section title={m('modules.delete.title')}>
+      <Alert type="warning" message={m('modules.delete.warning')} />
       {status === 'pending' ? (
-        <p role="status">{copy.deletePending}</p>
+        <p role="status">{m('modules.delete.pending')}</p>
       ) : status === 'submitted' ? (
-        <p role="status">{copy.deleteSubmitted}</p>
+        <p role="status">{m('modules.delete.submitted')}</p>
       ) : url ? (
         <a className="tlink" href={url}>
-          {copy.deleteHandoff}
+          {m('modules.delete.handoff')}
         </a>
       ) : (
-        <p>{copy.unavailable}</p>
+        <p>{m('modules.common.unavailable')}</p>
       )}
     </Section>
   );
 }
 function AccountProfile() {
   const env = useModule();
-  const copy = useCopy();
+  const m = useMessage();
   const get = env?.client?.getProfile;
   const load = useCallback(
     async (signal: AbortSignal) => {
@@ -64,16 +64,18 @@ function AccountProfile() {
     truncated?: boolean;
   }) => (
     <dl>
-      <dt>{copy.user}</dt>
+      <dt>{m('modules.common.user')}</dt>
       <dd>{profile.fullName}</dd>
-      <dt>{copy.roles}</dt>
+      <dt>{m('modules.common.roles')}</dt>
       <dd>
-        {profile.truncated ? copy.rolesTruncated : profile.roles.join(', ') || copy.notProvided}
+        {profile.truncated
+          ? m('modules.common.rolesTruncated')
+          : profile.roles.join(', ') || m('modules.common.notProvided')}
       </dd>
     </dl>
   );
   return (
-    <Section title={copy.profile}>
+    <Section title={m('modules.common.profile')}>
       {env?.profile ? (
         renderProfile(env.profile)
       ) : (
@@ -86,7 +88,7 @@ function AccountProfile() {
 }
 export default function AccountPage() {
   const env = useModule();
-  const copy = useCopy();
+  const m = useMessage();
   let securityUrl: string | undefined;
   if (env?.accountSecurityUrl && env.identityRealmUrl) {
     try {
@@ -96,19 +98,19 @@ export default function AccountPage() {
     }
   }
   return (
-    <ModuleFrame title={copy.account}>
+    <ModuleFrame title={m('modules.common.account')}>
       <AccountProfile />
       <LinkedAccounts />
-      <Section title={copy.sessions}>
-        <p>{copy.sessionsUnavailable}</p>
+      <Section title={m('modules.common.sessions')}>
+        <p>{m('modules.common.sessionsUnavailable')}</p>
       </Section>
-      <Section title={copy.security}>
+      <Section title={m('modules.common.security')}>
         {securityUrl ? (
           <a className="tlink" href={securityUrl}>
-            {copy.openSecurity}
+            {m('modules.common.openSecurity')}
           </a>
         ) : (
-          <p>{copy.securityUnavailable}</p>
+          <p>{m('modules.common.securityUnavailable')}</p>
         )}
       </Section>
       <DeletionHandoff />
