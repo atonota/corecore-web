@@ -220,8 +220,11 @@ const TR: GenuiTranslation = {
 /** The fallback language's complete table. */
 export const GENUI_FALLBACK_STRINGS: GenuiStrings = EN;
 
-/** Raw table of every language. A test checks that each table is complete. */
-export const GENUI_TRANSLATIONS: Record<AppLanguage, GenuiTranslation> = { tr: TR, en: EN };
+/** Raw table of every translated language. Missing languages fall back to British English. */
+export const GENUI_TRANSLATIONS: Partial<Record<AppLanguage, GenuiTranslation>> & {
+  tr: GenuiTranslation;
+  en: GenuiTranslation;
+} = { tr: TR, en: EN };
 
 function present(value: unknown): boolean {
   return typeof value === 'function' || (typeof value === 'string' && value.trim() !== '');
@@ -257,9 +260,9 @@ const RESOLVED = Object.fromEntries(
     language,
     resolveGenuiStrings(table),
   ]),
-) as Record<AppLanguage, GenuiStrings>;
+) as Partial<Record<AppLanguage, GenuiStrings>>;
 
 /** Texts for a language. Missing texts are already filled from the fallback language. */
 export function genuiStrings(language: AppLanguage): GenuiStrings {
-  return RESOLVED[language];
+  return RESOLVED[language] ?? GENUI_FALLBACK_STRINGS;
 }

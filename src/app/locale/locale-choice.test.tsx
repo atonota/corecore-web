@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import dayjs from 'dayjs';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import {
   FALLBACK_LOCALE,
@@ -10,6 +10,7 @@ import {
   useFormat,
   useLocale,
 } from './index';
+import { preloadAllLocaleBundles } from './locale-map';
 
 /** 27 November 2026 is a Friday. */
 const FRIDAY = '2026-11-27';
@@ -26,6 +27,10 @@ function LocaleProbe() {
     </>
   );
 }
+
+beforeAll(async () => {
+  await preloadAllLocaleBundles();
+});
 
 describe('resolveLocale: profil, sonra kiracı, sonra en-GB (AJA-1772)', () => {
   it('yedek yerel ayar en-GB olur (Karar 44)', () => {
@@ -45,10 +50,11 @@ describe('resolveLocale: profil, sonra kiracı, sonra en-GB (AJA-1772)', () => {
     ['de', '', 'de-DE'],
     ['tr', '', 'tr-TR'],
     ['en', '', 'en-GB'],
-    ['en-US', '', 'en-GB'],
+    ['en-US', '', 'en-US'],
+    ['en-NZ', '', 'en-GB'],
     // An unoffered language is skipped.
-    ['fr-FR', 'de-DE', 'de-DE'],
-    ['fr-FR', '', 'en-GB'],
+    ['pl-PL', 'de-DE', 'de-DE'],
+    ['pl-PL', '', 'en-GB'],
   ])('profil %j, kiracı %j ise %s olur', (profile, tenant, expected) => {
     expect(resolveLocale(profile, tenant)).toBe(expected);
   });
@@ -57,9 +63,22 @@ describe('resolveLocale: profil, sonra kiracı, sonra en-GB (AJA-1772)', () => {
 describe('dil seçenekleri kendi dilindeki adıyla görünür', () => {
   it('her seçeneğin adı kendi dilindedir', () => {
     expect(UI_LOCALES.map(({ tag, name }) => [tag, name])).toEqual([
-      ['en-GB', 'English (UK)'],
       ['tr-TR', 'Türkçe'],
+      ['ru-RU', 'Русский'],
+      ['en-GB', 'English (UK)'],
+      ['en-US', 'English (US)'],
+      ['en-CA', 'English (Canada)'],
+      ['fr-CA', 'Français (Canada)'],
+      ['de-CH', 'Deutsch (Schweiz)'],
+      ['fr-CH', 'Français (Suisse)'],
+      ['it-CH', 'Italiano (Svizzera)'],
+      ['sv-SE', 'Svenska'],
+      ['nb-NO', 'Norsk bokmål'],
+      ['fi-FI', 'Suomi'],
+      ['fr-FR', 'Français'],
       ['de-DE', 'Deutsch'],
+      ['es-ES', 'Español'],
+      ['en-AU', 'English (Australia)'],
     ]);
   });
 });
@@ -82,7 +101,7 @@ describe('tarayıcı dili kayıtlı seçimi ezmez', () => {
     expect(screen.getByRole('status', { name: 'Gün' })).toHaveTextContent('Freitag');
     expect(screen.getByRole('status', { name: 'Biçim dili' })).toHaveTextContent('de-DE');
     expect(screen.getByRole('status', { name: 'Sayı' })).toHaveTextContent('1.234,5');
-    expect(document.documentElement.lang).toBe('en-GB');
+    expect(document.documentElement.lang).toBe('de-DE');
     expect(document.documentElement.dir).toBe('ltr');
   });
 

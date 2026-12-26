@@ -15,6 +15,15 @@ async function noHorizontalOverflow(page: Page) {
   expect(overflow).toBeLessThanOrEqual(0);
 }
 
+async function chooseDemoLanguage(page: Page, optionName: string) {
+  const select = page.locator('.ant-select').first();
+  await select.scrollIntoViewIfNeeded();
+  await select.click();
+  await expect(page.locator('.ant-select-dropdown')).toBeVisible();
+  await page.locator('.ant-select-item-option', { hasText: optionName }).click();
+  await expect(page.locator('.ant-select-dropdown')).toBeHidden();
+}
+
 test.describe('locale market demo', () => {
   test.beforeEach(async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -30,11 +39,8 @@ test.describe('locale market demo', () => {
     const draft = page.getByRole('textbox', { name: /Draft|Taslak/ });
     await draft.fill(DRAFT);
 
-    await page.getByRole('button', { name: 'Türkçe' }).click();
-    await expect(page.getByRole('button', { name: 'Türkçe' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    await chooseDemoLanguage(page, 'Türkçe');
+    await expect(page.locator('.ant-select-selection-item')).toHaveText('Türkçe');
     await expect(amount).toContainText('€');
     await expect(amount).toContainText('1.234.567,89');
     await expect(amount).not.toContainText('₺');
@@ -53,7 +59,7 @@ test.describe('locale market demo', () => {
       contentType: 'image/png',
     });
 
-    await page.getByRole('button', { name: 'English' }).click();
+    await chooseDemoLanguage(page, 'English (UK)');
     await expect(amount).toContainText('1,234,567.89');
     await expect(draft).toHaveValue(DRAFT);
   });

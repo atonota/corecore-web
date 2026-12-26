@@ -7,6 +7,7 @@ import type { ModuleEnvironment } from '@/modules';
 import { AppContent } from './App';
 import { appPathname } from './base-path';
 import { AppProviders } from './AppProviders';
+import { DEMO_PATH_PREFIX } from './demo-mode';
 import { useLanguage, useSetFormatting, useSetLanguage, type SaveLanguage } from './locale';
 import { usableModuleEnvironment, type ModuleEnvironmentKey } from './module-environment';
 import type { ThemeModeChoice } from './theme-mode';
@@ -86,6 +87,13 @@ function UserLanguage({
     [session, user],
   );
   useEffect(() => {
+    if (
+      import.meta.env.MODE === 'e2e' &&
+      typeof window !== 'undefined' &&
+      appPathname(window.location.pathname) === `${DEMO_PATH_PREFIX}locale`
+    ) {
+      return;
+    }
     const ctrl = new AbortController();
     void loadUserLocale(session.api, user, ctrl.signal).then((locale) => {
       if (ctrl.signal.aborted || locale === undefined) return;
@@ -135,7 +143,8 @@ function SignedIn({
   languageCodes: readonly string[] | undefined;
   profileLanguageCode: string | undefined;
 }) {
-  const locale = useLanguage();
+  const language = useLanguage();
+  const locale = language === 'tr' ? 'tr' : 'en';
   const [fullName, setFullName] = useState<string | undefined>(undefined);
   useEffect(() => {
     const ctrl = new AbortController();

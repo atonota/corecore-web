@@ -25,7 +25,7 @@ export interface NavLeaf {
   id: string;
   label: string;
   /** The label in each language. Without it, `label` is shown in every language (AJA-3611). */
-  labels?: Readonly<Record<AppLanguage, string>>;
+  labels?: Readonly<Partial<Record<AppLanguage, string>>>;
   to: string;
   icon: Icon;
   badge?: number;

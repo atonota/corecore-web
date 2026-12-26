@@ -1,3 +1,21 @@
+.locale-demo-page {
+  padding-block: var(--space-lg);
+  padding-inline: var(--space-md);
+  max-inline-size: var(--content-max-width);
+  margin-inline: auto;
+}
+
+.locale-demo-field {
+  display: grid;
+  gap: var(--space-xs);
+}
+
+.locale-demo-select,
+.locale-demo-picker {
+  inline-size: 100%;
+  max-inline-size: var(--form-max-width);
+}
+
 .locale-demo-list {
   display: grid;
   gap: var(--space-sm);
@@ -11,7 +29,7 @@
 }
 
 .locale-demo-row dt {
-  font-weight: 600;
+  font-weight: var(--font-weight-lg);
 }
 
 .locale-demo-row dd {

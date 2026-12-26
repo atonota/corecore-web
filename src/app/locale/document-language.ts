@@ -1,12 +1,11 @@
 /**
- * `<html lang>` and `<html dir>` values for the UI language (IC-14, AJA-1364).
+ * `<html lang>` and `<html dir>` values for the UI language (IC-14, AJA-1364, CW-P6).
  * Screen readers read the text in this language. The browser breaks and hyphenates lines by its rules.
  */
 import {
   FALLBACK_LANGUAGE,
   FALLBACK_LOCALE,
   catalogLanguage,
-  defaultLocaleOf,
   resolveLocale,
   type AppLanguage,
   type LocaleTag,
@@ -16,38 +15,34 @@ import { matchPseudoLocale } from './messages/pseudo-runtime';
 export type TextDirection = 'ltr' | 'rtl';
 
 export interface DocumentLanguage {
-  /** Full locale tag for formatting and Ant Design. Example: `de-DE`. */
+  /** Full locale tag for formatting and Ant Design. Example: `de-DE`, `fr-CA`. */
   locale: LocaleTag;
-  /** Text catalogue language of the locale. Example: `en`. */
+  /** Root text catalogue language of the locale. Example: `de`, `fr`. */
   language: AppLanguage;
-  /** Value of `<html lang>`. Never empty. Example: `en-GB`. */
+  /** Value of `<html lang>`. Never empty. Example: `en-GB`, `fr-CA`. */
   lang: string;
   /** Value of `<html dir>`. */
   dir: TextDirection;
 }
-
-/** Text direction of each UI language. Turkish and English run left to right. */
-const DIRECTION: Record<AppLanguage, TextDirection> = { tr: 'ltr', en: 'ltr' };
 
 export interface ResolveOptions {
   /** Accepts the pseudo language. True only in the e2e build or explicit unit tests. */
   allowPseudo?: boolean | undefined;
 }
 
-/** Maps a chosen `LocaleTag` to its `DocumentLanguage`. */
+/** Maps a chosen `LocaleTag` to its `DocumentLanguage`. All 10 target market languages run left to right. */
 export function documentLanguageFromLocale(locale: LocaleTag): DocumentLanguage {
-  const language = catalogLanguage(locale);
   return {
     locale,
-    language,
-    lang: defaultLocaleOf(language),
-    dir: DIRECTION[language],
+    language: catalogLanguage(locale),
+    lang: locale,
+    dir: 'ltr',
   };
 }
 
 /**
  * Maps the raw profile or tenant language from the boot data to the `<html>` values.
- * `lang` follows the text catalogue's default tag (`en` -> `en-GB`, `tr` -> `tr-TR`, `de-DE` -> `en-GB`).
+ * `lang` follows the resolved locale tag (`en` -> `en-GB`, `tr` -> `tr-TR`, `de` -> `de-DE`, `fr-CA` -> `fr-CA`).
  * An empty or unsupported language gives `en-GB` and `ltr` (Decision 44).
  */
 export function resolveDocumentLanguage(

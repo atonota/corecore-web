@@ -22,7 +22,6 @@ export {
 export { LanguageProvider } from './LanguageProvider';
 export {
   applyDocumentLanguage,
-  documentLanguageFromLocale,
   resolveDocumentLanguage,
   type DocumentLanguage,
   type ResolveOptions,
@@ -55,4 +54,6 @@ export {
   type BootLocale,
   type DistanceUnit,
   type MeasurementSystem,
+  type PrintPageSize,
+  type WeekStartDay,
 } from './market';

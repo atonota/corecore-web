@@ -182,6 +182,7 @@ describe('test 5: release gate for critical messages', () => {
 
   it('every open language of the boot data maps to a catalogue', () => {
     for (const locale of OPEN_LOCALES) expect(catalogNameFor(locale), locale).toBeDefined();
-    expect(catalogNameFor('de')).toBeUndefined();
+    expect(catalogNameFor('de')).toBe('de');
+    expect(catalogNameFor('pl')).toBeUndefined();
   });
 });

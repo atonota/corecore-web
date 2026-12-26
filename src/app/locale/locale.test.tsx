@@ -13,6 +13,7 @@ import { AppProviders } from '../AppProviders';
 import { Root } from '../Root';
 
 import { FALLBACK_LANGUAGE, localeBundle, resolveLanguage, useFormat, useLanguage } from './index';
+import { preloadAllLocaleBundles } from './locale-map';
 import { LocalizedXProvider } from './LocalizedXProvider';
 
 /** Visible text. The SVG `title` element inside the image is not counted. */
@@ -36,6 +37,10 @@ function LanguageProbe() {
   );
 }
 
+beforeAll(async () => {
+  await preloadAllLocaleBundles();
+});
+
 describe('resolveLanguage: açılış verisindeki dil', () => {
   it('yedek dil İngiliz İngilizcesidir: dil en, biçim en-GB', () => {
     expect(FALLBACK_LANGUAGE).toBe('en');
@@ -55,7 +60,8 @@ describe('resolveLanguage: açılış verisindeki dil', () => {
     ['   ', 'en'],
     [undefined, 'en'],
     [null, 'en'],
-    ['de', 'en'],
+    ['de', 'de'],
+    ['pl', 'en'],
   ])('%j dili %s olur', (raw, expected) => {
     expect(resolveLanguage(raw)).toBe(expected);
   });
@@ -76,7 +82,7 @@ describe('AppProviders: Ant Design ve Day.js aynı dili kullanır', () => {
 
   it.each([
     ['boşsa', ''],
-    ['desteklenmiyorsa', 'fr'],
+    ['desteklenmiyorsa', 'pl'],
   ])('dil %s yedek dil en-GB olur', (_case, raw) => {
     render(
       <AppProviders engines={false} initialLanguage={raw}>
