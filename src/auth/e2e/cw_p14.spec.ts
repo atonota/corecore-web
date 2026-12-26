@@ -24,6 +24,7 @@ test('CW-P14-A/B keeps the Turkish URL and remembers dismissal in this tab', asy
   await page.getByRole('combobox').press('Enter');
   await page.locator('.ant-select-item-option').filter({ hasText: 'English (UK)' }).click();
   await expect(page).toHaveURL(/\/en-gb\/$/);
+  await page.locator('.product-body').waitFor();
   await expect(page.getByText(messages.en.lead, { exact: true })).toBeVisible();
 });
 
@@ -48,5 +49,18 @@ test.describe('crawler', () => {
     await expect(page.getByText(messages.tr.lead, { exact: true })).toBeVisible();
     await expect(page.getByRole('complementary')).toHaveCount(0);
     await expect(page).toHaveURL(/\/tr\/$/);
+  });
+});
+
+test.describe('Russian browser', () => {
+  test.use({ locale: 'ru-RU' });
+
+  test('offers Russian on the original product page without redirecting', async ({ page }) => {
+    await page.goto('/atonota-login');
+    await page.locator('.product-body').waitFor();
+    const suggestion = page.getByRole('complementary').getByRole('link');
+    await expect(suggestion).toHaveAttribute('href', '/ru/');
+    await expect(page).toHaveURL(/\/atonota-login$/);
+    await expect(page.getByText(messages.tr.lead, { exact: true })).toBeVisible();
   });
 });

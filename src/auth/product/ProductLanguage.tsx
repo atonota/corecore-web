@@ -2,6 +2,7 @@ import { Button, Select } from 'antd';
 import { useEffect, useState } from 'react';
 
 import { translate } from '@/app/locale/messages';
+import { foldCode } from '@/app/locale/code';
 import { PRODUCT_TAGS, UI_LOCALES, FALLBACK_LANGUAGE } from '@/app/locale/language';
 import { localeBundle } from '@/app/locale/locale-map';
 import { productUrl, type ProductTag } from './path';
@@ -23,7 +24,7 @@ function suggestion(tag: ProductTag) {
   } catch {
     /* Storage may be blocked. */
   }
-  const base = navigator.language.toLowerCase().split('-')[0];
+  const base = foldCode(navigator.language).split('-')[0];
   return options.find((item) => item.value !== tag && item.value.split('-')[0] === base);
 }
 
