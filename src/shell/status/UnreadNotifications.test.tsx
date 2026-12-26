@@ -1,10 +1,9 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ViewDataProvider, type ShellViewData } from '../view-data';
 import { UnreadNotifications } from './UnreadNotifications';
-import { renderInTurkish as render } from '@/shell/testing/renderInTurkish';
 
 function withData(data: ShellViewData, children: ReactNode) {
   return <ViewDataProvider value={data}>{children}</ViewDataProvider>;
