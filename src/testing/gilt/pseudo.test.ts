@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { GERMAN_COMPOUND, isCode, pseudoLong, pseudoRtl } from './pseudo';
+import { GERMAN_COMPOUND, LOCALE_FACTOR, isCode, pseudoLong, pseudoRtl } from './pseudo';
 
 const length = (text: string) => [...text].length;
 
@@ -22,6 +22,24 @@ describe('pseudoLong', () => {
     expect(length(pseudoLong('Settings', { factor: 3 }))).toBe(24);
     expect(() => pseudoLong('Settings', { factor: 1.5 })).toThrow(RangeError);
     expect(() => pseudoLong('Settings', { factor: 3.5 })).toThrow(RangeError);
+  });
+
+  it('CW-P22: the locale factor makes a label 35% to 45% longer', () => {
+    expect(LOCALE_FACTOR).toEqual({ min: 1.35, max: 1.45, default: 1.4 });
+    for (const label of [
+      'Save changes',
+      'Open the menu',
+      'Accept the terms',
+      'Clear all filters',
+    ]) {
+      for (const factor of [LOCALE_FACTOR.min, LOCALE_FACTOR.default, LOCALE_FACTOR.max]) {
+        const growth = length(pseudoLong(label, { factor })) / length(label) - 1;
+        expect(growth, `${label} ${factor}`).toBeGreaterThanOrEqual(0.35);
+        expect(growth, `${label} ${factor}`).toBeLessThanOrEqual(0.45 + 1 / length(label));
+      }
+    }
+    expect(() => pseudoLong('Settings', { factor: 1.3 })).toThrow(RangeError);
+    expect(() => pseudoLong('Settings', { factor: 1.7 })).toThrow(RangeError);
   });
 
   it('changes the letters so an untranslated label is easy to spot', () => {

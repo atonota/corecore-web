@@ -31,15 +31,21 @@ export function resolveLanguage(raw: string | null | undefined): AppLanguage {
  * Each language's name is written in that language.
  * `tag` is the full locale tag used for formats.
  * `language` is the text catalogue language; its default tag (`defaultLocaleOf`) is written to `<html lang>` (IC-14).
- * There is no German catalogue yet.
- * Until the translation work adds one, choosing German makes dates, numbers
- * and Ant Design text German.
+ * There is no German, Russian, Finnish or French catalogue yet.
+ * Until the translation work adds one, choosing such a language makes dates, numbers
+ * and Ant Design text follow that language.
  * The app's own text comes from the English catalogue (IC-16).
+ * Russian, Finnish and Canadian French are target languages of the visual check (CW-P22).
+ * US English is not a separate entry: it keeps the British format locale (Decision 44, AJA-1407).
+ * Order matters: a bare code takes the first entry of its language. Example: `en` gives `en-GB`.
  */
 export const UI_LOCALES = [
   { tag: 'en-GB', name: 'English (UK)', language: 'en' },
   { tag: 'tr-TR', name: 'Türkçe', language: 'tr' },
   { tag: 'de-DE', name: 'Deutsch', language: 'en' },
+  { tag: 'ru-RU', name: 'Русский', language: 'en' },
+  { tag: 'fi-FI', name: 'Suomi', language: 'en' },
+  { tag: 'fr-CA', name: 'Français (Canada)', language: 'en' },
 ] as const satisfies readonly { tag: string; name: string; language: AppLanguage }[];
 
 export type LocaleTag = (typeof UI_LOCALES)[number]['tag'];

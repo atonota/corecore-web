@@ -45,10 +45,18 @@ describe('resolveLocale: profil, sonra kiracı, sonra en-GB (AJA-1772)', () => {
     ['de', '', 'de-DE'],
     ['tr', '', 'tr-TR'],
     ['en', '', 'en-GB'],
+    // CW-P22: US English keeps the British format locale (Decision 44, AJA-1407).
     ['en-US', '', 'en-GB'],
+    // CW-P22: Russian, Finnish and Canadian French are format locales.
+    ['ru-RU', '', 'ru-RU'],
+    ['ru', '', 'ru-RU'],
+    ['fi-FI', '', 'fi-FI'],
+    ['fi', '', 'fi-FI'],
+    ['fr-CA', '', 'fr-CA'],
+    ['fr_CA', '', 'fr-CA'],
     // An unoffered language is skipped.
-    ['fr-FR', 'de-DE', 'de-DE'],
-    ['fr-FR', '', 'en-GB'],
+    ['es-ES', 'de-DE', 'de-DE'],
+    ['es-ES', '', 'en-GB'],
   ])('profil %j, kiracı %j ise %s olur', (profile, tenant, expected) => {
     expect(resolveLocale(profile, tenant)).toBe(expected);
   });
@@ -60,6 +68,9 @@ describe('dil seçenekleri kendi dilindeki adıyla görünür', () => {
       ['en-GB', 'English (UK)'],
       ['tr-TR', 'Türkçe'],
       ['de-DE', 'Deutsch'],
+      ['ru-RU', 'Русский'],
+      ['fi-FI', 'Suomi'],
+      ['fr-CA', 'Français (Canada)'],
     ]);
   });
 });

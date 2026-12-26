@@ -11,7 +11,7 @@
  */
 import type { Page, TestInfo } from '@playwright/test';
 
-import { GERMAN_COMPOUND, isCode, pseudoLong, pseudoRtl } from './pseudo';
+import { GERMAN_COMPOUND, LOCALE_FACTOR, isCode, pseudoLong, pseudoRtl } from './pseudo';
 
 /** Text nodes and attributes found by the first step of `applyPseudoLocale`. */
 interface GiltStore {
@@ -46,7 +46,11 @@ export const BUTTON_SELECTOR = [
   'a[data-nav-link]',
 ].join(', ');
 
-export type PseudoMode = 'long' | 'rtl' | 'german';
+/**
+ * `long`: 2–3 times longer. `locale`: 35–45 per cent longer, like a real translation (CW-P22).
+ * `rtl`: right to left. `german`: the German compound noun before every label.
+ */
+export type PseudoMode = 'long' | 'locale' | 'rtl' | 'german';
 
 export interface CheckOptions {
   /** Only buttons inside this selector are checked. Default: the whole page. */
@@ -83,6 +87,7 @@ function transform(mode: PseudoMode, text: string): string {
   if (text.split(/\s+/).every((word) => word === '' || isCode(word))) return text;
   if (mode === 'rtl') return pseudoRtl(text, { factor: 2 });
   if (mode === 'german') return `${GERMAN_COMPOUND} ${pseudoLong(text, { factor: 2 })}`;
+  if (mode === 'locale') return pseudoLong(text, { factor: LOCALE_FACTOR.default });
   return pseudoLong(text);
 }
 

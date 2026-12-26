@@ -9,7 +9,8 @@ import '@fontsource/jetbrains-mono/400.css';
 
 import { StrictMode, useState } from 'react';
 
-import { resolveLanguage, textMatches } from '@/app/locale';
+import { AppProviders } from '@/app/AppProviders';
+import { resolveLanguage, textMatches, useLanguage, type AppLanguage } from '@/app/locale';
 import { sampleBootstrap } from '@/mocks/fixtures';
 
 import { createRoot } from 'react-dom/client';
@@ -245,7 +246,27 @@ const HARNESS_RECORD: RecordDocument = {
   ],
 };
 
-export function HarnessApp() {
+/**
+ * `?locale=<tag>` opens the page in a profile language (CW-P22). Example: `?locale=ru-RU`.
+ * The page then runs inside the app providers: language, Ant Design locale, design CSS and the
+ * touch target engine. Without the parameter the page stays as it was, in the sample user's language.
+ */
+const LOCALE_PARAM = new URLSearchParams(window.location.search).get('locale');
+
+function LocalizedHarness() {
+  return <HarnessApp language={useLanguage()} />;
+}
+
+function HarnessRoot() {
+  if (!LOCALE_PARAM) return <HarnessApp language={HARNESS_LANGUAGE} />;
+  return (
+    <AppProviders initialLanguage={LOCALE_PARAM} initialThemeChoice="light">
+      <LocalizedHarness />
+    </AppProviders>
+  );
+}
+
+export function HarnessApp({ language = HARNESS_LANGUAGE }: { language?: AppLanguage }) {
   const params = new URLSearchParams(window.location.search);
   const themeMode = params.get('theme') === 'dark' ? 'dark' : 'light';
   const scenario = params.get('scenario') ?? 'ready';
@@ -345,7 +366,7 @@ export function HarnessApp() {
           createMode
           adapter={adapter}
           themeMode={themeMode}
-          locale={HARNESS_LANGUAGE}
+          locale={language}
           breadcrumbs={[]}
         />
       ) : isLeave ? (
@@ -356,7 +377,7 @@ export function HarnessApp() {
           createMode
           adapter={adapter}
           themeMode={themeMode}
-          locale={HARNESS_LANGUAGE}
+          locale={language}
           breadcrumbs={[]}
           {...(params.get('assist') === '1'
             ? { onAssistField: () => setAssistCalls((count) => count + 1) }
@@ -365,10 +386,14 @@ export function HarnessApp() {
       ) : (
         <RecordView
           doctype="Expense Claim"
-          {...(scenario === 'empty' ? {} : { name: `HR-EXP-000${currentIndex}` })}
+          {...(scenario === 'empty' || scenario === 'new'
+            ? {}
+            : { name: `HR-EXP-000${currentIndex}` })}
+          // `?scenario=new` opens an empty form for adding a record (CW-P22).
+          {...(scenario === 'new' ? { createMode: true } : {})}
           adapter={adapter}
           themeMode={themeMode}
-          locale={HARNESS_LANGUAGE}
+          locale={language}
           navigator={{
             currentIndex,
             totalCount: 1284,
@@ -387,6 +412,6 @@ if (!root) {
 
 createRoot(root).render(
   <StrictMode>
-    <HarnessApp />
+    <HarnessRoot />
   </StrictMode>,
 );

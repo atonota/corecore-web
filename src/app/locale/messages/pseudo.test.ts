@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { enGB } from './en-GB';
 import { formatMessage, messageArguments } from './format-message';
 import {
+  PSEUDO_EXPANSION,
   PSEUDO_LOCALES,
   PSEUDO_PARAM,
   PSEUDO_STORAGE_KEY,
@@ -44,6 +45,47 @@ describe('pseudo catalogue is generated from the en-GB catalogue', () => {
     const text = pseudoMessage('Search the menu', 'ltr');
     expect(text).not.toContain('Search');
     expect(text.length).toBeGreaterThanOrEqual(Math.ceil('Search the menu'.length * 1.3));
+  });
+
+  it('CW-P22: makes a plain text 35% to 45% longer', () => {
+    const visible = (text: string) =>
+      text.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/[⟦⟧]/g, '');
+    const texts = [
+      'Search the menu',
+      'Save the record',
+      'Accept the terms',
+      'You use the service under these terms.',
+      'The language did not change. Try again.',
+      'Open',
+      'Save changes',
+    ];
+    for (const kind of ['ltr', 'rtl'] as const) {
+      for (const text of texts) {
+        const result = visible(pseudoMessage(text, kind));
+        const growth = result.length / text.length - 1;
+        if (text.length >= 10) {
+          expect(growth, `${kind} ${result}`).toBeGreaterThanOrEqual(PSEUDO_EXPANSION.min);
+          expect(growth, `${kind} ${result}`).toBeLessThanOrEqual(PSEUDO_EXPANSION.max);
+        } else {
+          // A short text cannot hit the band in whole letters. It still grows by a space and a letter.
+          expect(result.length - text.length, result).toBeGreaterThanOrEqual(2);
+        }
+        expect(result.endsWith(' '), result).toBe(false);
+      }
+    }
+  });
+
+  it('CW-P22: every plain catalogue message of 10 or more letters grows 35% to 45%', () => {
+    let checked = 0;
+    for (const [key, message] of Object.entries<string>(source)) {
+      if (/[{}#]/.test(message) || message.length < 10) continue;
+      const result = pseudoMessage(message, 'ltr').replace(/[⟦⟧]/g, '');
+      const growth = result.length / message.length - 1;
+      expect(growth, key).toBeGreaterThanOrEqual(PSEUDO_EXPANSION.min);
+      expect(growth, key).toBeLessThanOrEqual(PSEUDO_EXPANSION.max);
+      checked += 1;
+    }
+    expect(checked).toBeGreaterThan(20);
   });
 
   it('keeps the plural syntax and the number sign', () => {

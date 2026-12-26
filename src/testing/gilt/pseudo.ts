@@ -3,6 +3,7 @@
  *
  * A pseudo language is not a translation. It only changes the shape of a label:
  * - `pseudoLong` swaps letters for accented ones and makes the label 2–3 times longer.
+ *   With `LOCALE_FACTOR` it makes the label 35–45 per cent longer, like a real translation (CW-P22).
  * - `pseudoRtl` swaps Latin letters for Hebrew letters so the text runs right to left.
  * Both keep codes byte for byte. Example: `AB-120/XL` stays `AB-120/XL`.
  * Use these only in tests. Never ship pseudo text as a real translation.
@@ -14,9 +15,15 @@ export const GERMAN_COMPOUND = 'Betriebsumgebungstemperatur';
 export const MIN_FACTOR = 2;
 export const MAX_FACTOR = 3;
 export const DEFAULT_FACTOR = 2.5;
+/**
+ * Locale factor (CW-P22). Real translations are often 35 to 45 per cent longer than English.
+ * `pseudoLong(text, { factor: LOCALE_FACTOR.default })` makes a label 40 per cent longer.
+ * Only this band and the stress band (2 to 3) are accepted.
+ */
+export const LOCALE_FACTOR = { min: 1.35, max: 1.45, default: 1.4 } as const;
 
 export interface PseudoOptions {
-  /** How many times longer the label becomes. Between 2 and 3. */
+  /** How many times longer the label becomes. Between 2 and 3, or between 1.35 and 1.45. */
   factor?: number;
   /** Adds the extra length as one word with no break point. */
   unbreakable?: boolean;
@@ -59,8 +66,12 @@ function hebrew(char: string): string {
 }
 
 function checkFactor(factor: number): number {
-  if (!(factor >= MIN_FACTOR && factor <= MAX_FACTOR)) {
-    throw new RangeError(`Factor must be between ${MIN_FACTOR} and ${MAX_FACTOR}: ${factor}`);
+  const stress = factor >= MIN_FACTOR && factor <= MAX_FACTOR;
+  const locale = factor >= LOCALE_FACTOR.min && factor <= LOCALE_FACTOR.max;
+  if (!stress && !locale) {
+    throw new RangeError(
+      `Factor must be between ${LOCALE_FACTOR.min} and ${LOCALE_FACTOR.max}, or between ${MIN_FACTOR} and ${MAX_FACTOR}: ${factor}`,
+    );
   }
   return factor;
 }
