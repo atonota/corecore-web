@@ -74,16 +74,28 @@ export interface ShownMessage {
   key: MessageKey;
   locale: string;
   text: string;
+  /** In-app path of the page that last showed the text. Empty outside the shell. */
+  page: string;
+}
+
+let shownPage = '';
+
+/**
+ * Sets the page that shows the texts rendered from now on. The shell calls it on every render,
+ * before its children render. So a text is tied to the page where the user saw it.
+ */
+export function setShownPage(path: string) {
+  shownPage = path;
 }
 
 /** How many recently shown texts are kept. Older texts drop out first. */
 const RECENT_LIMIT = 200;
 const recent = new Map<string, ShownMessage>();
 
-function remember(shown: ShownMessage) {
+function remember(shown: Omit<ShownMessage, 'page'>) {
   const id = `${shown.locale}\u0000${shown.key}`;
   recent.delete(id);
-  recent.set(id, shown);
+  recent.set(id, { ...shown, page: shownPage });
   if (recent.size > RECENT_LIMIT) {
     const oldest = recent.keys().next().value;
     if (oldest !== undefined) recent.delete(oldest);
@@ -92,10 +104,16 @@ function remember(shown: ShownMessage) {
 
 /**
  * Texts recently shown on screen, newest first. With `locale`, only texts of that language.
+ * With `page`, only texts shown on that page, so a report never carries another page's path.
  * The report form lists them, so the user picks the wrong text and the report knows its key.
  */
-export function recentMessages(locale?: string): ShownMessage[] {
-  return [...recent.values()].reverse().filter((shown) => !locale || shown.locale === locale);
+export function recentMessages(locale?: string, page?: string): ShownMessage[] {
+  return [...recent.values()]
+    .reverse()
+    .filter(
+      (shown) =>
+        (!locale || shown.locale === locale) && (page === undefined || shown.page === page),
+    );
 }
 
 const versions = new Map<string, string>();

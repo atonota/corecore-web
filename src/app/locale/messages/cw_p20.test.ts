@@ -19,6 +19,7 @@ import {
   catalogVersion,
   createMissingKeyLog,
   recentMessages,
+  setShownPage,
   startMissingKeyReporter,
   useMessage,
 } from './index';
@@ -169,10 +170,20 @@ describe('CW-P20-B: bildirim için katalog sürümü ve görünen metinler', () 
   it('ekranda gösterilen metin anahtarı ve diliyle bilinir', () => {
     const { result } = renderHook(() => useMessage(), { wrapper: withLanguage('tr') });
     const text = result.current('controls.switch.status.on');
-    expect(recentMessages()).toContainEqual({
-      key: 'controls.switch.status.on',
-      locale: 'tr-TR',
-      text,
-    });
+    expect(recentMessages()).toContainEqual(
+      expect.objectContaining({ key: 'controls.switch.status.on', locale: 'tr-TR', text }),
+    );
+  });
+
+  it('metin gösterildiği sayfayla bilinir; başka sayfanın metni listelenmez', () => {
+    setShownPage('/a');
+    const { result } = renderHook(() => useMessage(), { wrapper: withLanguage('tr') });
+    result.current('genui.source.title');
+    setShownPage('/b');
+    result.current('genui.kpis.label');
+    const onB = recentMessages('tr-TR', '/b').map(({ key }) => key);
+    expect(onB).toContain('genui.kpis.label');
+    expect(onB).not.toContain('genui.source.title');
+    setShownPage('');
   });
 });

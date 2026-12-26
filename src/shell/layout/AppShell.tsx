@@ -17,6 +17,7 @@ import { useLocation } from 'react-router-dom';
 import { isDemoEnabled, isDemoPath } from '@/app/demo-mode';
 import { useFormat, useLanguage } from '@/app/locale';
 import { ThemeModeContext } from '@/app/theme-mode';
+import { setShownPage } from '@/app/locale/messages';
 import { danger } from '@/design';
 import { RESELLER_LINK_DOCTYPE } from '@/modules';
 
@@ -384,6 +385,8 @@ export function AppShell({ children, assistant }: AppShellProps) {
   const format = useFormat();
   const text = workspaceMessages[language];
   const { pathname: currentPath } = useLocation();
+  // CW-P20: texts rendered below are tied to this page. The report form lists only them.
+  setShownPage(currentPath);
   const pending = usePendingCount(currentPath === routes.home());
   // The home link carries the pending count. With no pending work the badge is hidden.
   const nav = useMemo(() => {

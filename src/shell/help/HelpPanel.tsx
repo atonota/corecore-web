@@ -241,7 +241,7 @@ export const HelpPanel = forwardRef<HTMLElement, HelpPanelProps>(function HelpPa
           <p className="shell-muted">{t.help.pageEmpty}</p>
         </section>
 
-        {/* CW-P20: the report form mounts only while the panel is open, so it lists this page's texts. */}
+        {/* CW-P20: the report form mounts only while the panel is open. It lists texts shown on this page. */}
         {reportTranslation && open && <TranslationReport send={reportTranslation} />}
 
         <section className="shell-help-sec" aria-labelledby={`${titleId}-tasks`}>

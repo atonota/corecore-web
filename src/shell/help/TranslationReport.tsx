@@ -15,15 +15,22 @@ type Status = 'idle' | 'sending' | 'sent' | 'failed';
 
 /**
  * List options. Two keys can show the same text, for example two "Off" labels.
- * The key is then added to the text, so the user can tell the two options apart.
+ * Each repeat then gets an order number, so the user can tell the options apart.
+ * The technical key is never shown.
  */
-function optionsOf(shown: readonly ShownMessage[]) {
-  const seen = new Map<string, number>();
-  for (const item of shown) seen.set(item.text, (seen.get(item.text) ?? 0) + 1);
-  return shown.map((item) => ({
-    value: item.key,
-    label: (seen.get(item.text) ?? 0) > 1 ? `${item.text} (${item.key})` : item.text,
-  }));
+function optionsOf(
+  shown: readonly ShownMessage[],
+  repeat: (text: string, index: number) => string,
+) {
+  const total = new Map<string, number>();
+  for (const item of shown) total.set(item.text, (total.get(item.text) ?? 0) + 1);
+  const index = new Map<string, number>();
+  return shown.map((item) => {
+    if ((total.get(item.text) ?? 0) < 2) return { value: item.key, label: item.text };
+    const n = (index.get(item.text) ?? 0) + 1;
+    index.set(item.text, n);
+    return { value: item.key, label: repeat(item.text, n) };
+  });
 }
 
 /** The text the user selected on the page, if any. Read before the button takes focus. */
@@ -61,6 +68,8 @@ export function TranslationReport({
   const [note, setNote] = useState('');
   const [status, setStatus] = useState<Status>('idle');
   const [invalid, setInvalid] = useState(false);
+  // The user selected a text on the page, but it has no catalogue key in the list.
+  const [unmatched, setUnmatched] = useState(false);
   const selection = useRef('');
   const toggle = useRef<HTMLButtonElement | null>(null);
   const pending = useRef<AbortController | null>(null);
@@ -68,7 +77,7 @@ export function TranslationReport({
   useEffect(() => () => pending.current?.abort(), []);
 
   function start() {
-    const shown = recentMessages(locale);
+    const shown = recentMessages(locale, pathname);
     const picked = selection.current || selectedText();
     selection.current = '';
     setOptions(shown);
@@ -78,6 +87,7 @@ export function TranslationReport({
         shown.find((item) => item.text.includes(picked)))
       : undefined;
     setKey(match?.key);
+    setUnmatched(!!picked && !match);
     setNote('');
     setInvalid(false);
     setStatus('idle');
@@ -126,7 +136,7 @@ export function TranslationReport({
   }
 
   return (
-    <section className="shell-help-sec" aria-label={m('help.translationReport.action')}>
+    <section className="shell-help-sec">
       <button
         ref={toggle}
         type="button"
@@ -185,11 +195,17 @@ export function TranslationReport({
                 onChange={(value) => {
                   setKey(value);
                   setInvalid(false);
+                  setUnmatched(false);
                 }}
-                options={optionsOf(options)}
+                options={optionsOf(options, (text, index) =>
+                  m('help.translationReport.repeat', { text, index }),
+                )}
               />
             ) : (
               <p className="shell-muted">{m('help.translationReport.empty')}</p>
+            )}
+            {unmatched && options.length > 0 && (
+              <p className="shell-muted">{m('help.translationReport.noMatch')}</p>
             )}
             {invalid && (
               <p id={errorId} className="shell-help-invalid" role="alert">

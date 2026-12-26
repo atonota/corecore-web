@@ -112,6 +112,33 @@ describe('CW-P20-B: çeviri hatasını bildir', { timeout: 15_000 }, () => {
     expect(help.reportTranslation).not.toHaveBeenCalled();
   });
 
+  it('sayfada seçilen metin listede yoksa kullanıcıya söylenir', async () => {
+    renderShell(fakeHelp());
+    const panel = await openPanel();
+    const spy = vi
+      .spyOn(window, 'getSelection')
+      .mockReturnValue({ toString: () => 'Listede olmayan metin' } as Selection);
+    await userEvent.click(panel.getByRole('button', { name: 'Çeviri hatasını bildir' }));
+    spy.mockRestore();
+    expect(
+      panel.getByText('Seçtiğiniz metin bu listede yok. Listeden en yakın metni seçin.'),
+    ).toBeInTheDocument();
+  });
+
+  it('sayfada seçilen metin listede varsa seçili gelir', async () => {
+    renderShell(fakeHelp());
+    const panel = await openPanel();
+    const spy = vi
+      .spyOn(window, 'getSelection')
+      .mockReturnValue({ toString: () => SWITCH_TEXT } as Selection);
+    await userEvent.click(panel.getByRole('button', { name: 'Çeviri hatasını bildir' }));
+    spy.mockRestore();
+    const form = within(panel.getByRole('form', { name: 'Çeviri hatasını bildir' }));
+    expect(
+      form.getByText(SWITCH_TEXT, { selector: '.ant-select-selection-item' }),
+    ).toBeInTheDocument();
+  });
+
   it('form kapanınca odak bildirim düğmesine döner', async () => {
     renderShell(fakeHelp());
     const panel = await openPanel();

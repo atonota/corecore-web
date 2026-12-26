@@ -32,9 +32,12 @@ export const tr: Catalog<MessageKey> = {
   'help.translationReport.empty': 'Bu sayfada henüz bildirilecek metin yok.',
   'help.translationReport.failed': 'Bildirim gönderilemedi. Yeniden deneyin.',
   'help.translationReport.intro': 'Hatalı metni seçin. Sonra isterseniz kısa bir not yazın.',
+  'help.translationReport.noMatch':
+    'Seçtiğiniz metin bu listede yok. Listeden en yakın metni seçin.',
   'help.translationReport.note': 'Kısa not',
   'help.translationReport.noteHint': 'Notu boş bırakabilirsiniz. Nota kişisel bilgi yazmayın.',
   'help.translationReport.placeholder': 'Bir metin seçin',
+  'help.translationReport.repeat': '{text} ({index})',
   'help.translationReport.send': 'Gönder',
   'help.translationReport.sent': 'Bildiriminiz gönderildi. Teşekkürler.',
   'help.translationReport.text': 'Hatalı metin',
