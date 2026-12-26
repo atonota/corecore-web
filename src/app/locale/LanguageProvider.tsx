@@ -89,6 +89,11 @@ export function LanguageProvider({
   useLayoutEffect(() => {
     applyDocumentLanguage({ lang, dir });
   }, [lang, dir]);
+  // The format locale (CW-P22). `lang` follows the text catalogue, so Russian still writes English.
+  // This attribute tells the format locale apart, for browser tests and support.
+  useLayoutEffect(() => {
+    document.documentElement.dataset['locale'] = locale;
+  }, [locale]);
   // The Day.js locale is a global setting. It is set before children render,
   // so the date picker gets the right language on first render.
   // Repeating the call with the same language changes nothing.

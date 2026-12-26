@@ -2,9 +2,11 @@
  * Billing demo page (AJA-1785). Opens at `/_demo/billing` in the e2e build only.
  * The fake client writes its requests to the `window.__billingRequests` list. The test reads this list.
  * `?tax=unavailable` shows the state where the tax service is down.
+ * The page opens in the app language. Example: the profile language `en-GB` opens the English terms.
  */
 import { useMemo, useState } from 'react';
 
+import { useLanguage } from '@/app/locale';
 import { Button } from '@/components/controls';
 
 import { ModuleProvider } from '../../runtime';
@@ -64,30 +66,35 @@ function fakeClient(tax: TaxIdResult): BillingClient {
 }
 
 export default function BillingDemoPage() {
-  const [locale, setLocale] = useState<TermsLocale>('tr');
+  // The page opens in the app language (CW-P22). The buttons still switch the terms language.
+  const appLanguage = useLanguage();
+  const [locale, setLocale] = useState<TermsLocale>(appLanguage);
   const client = useMemo(() => {
     const tax = new URLSearchParams(window.location.search).get('tax');
     const result: TaxIdResult = tax === 'invalid' || tax === 'unavailable' ? tax : 'valid';
     const billing = fakeClient(result);
     return { billing: () => Promise.resolve(billing) };
   }, []);
+  // The shell page frame scrolls the body on wide screens. Without it the lower part was cut (CW-P22).
   return (
-    <div lang={locale}>
-      <div className="module-actions" style={{ padding: 'var(--space-md)' }}>
-        <Button aria-pressed={locale === 'tr'} onClick={() => setLocale('tr')} lang="tr">
-          {/* ui-text-gate: allow sahip=AJA-5185 neden=A language name is written in its own language in every UI language */}
-          Türkçe
-        </Button>
-        <Button aria-pressed={locale === 'en'} onClick={() => setLocale('en')} lang="en">
-          {/* ui-text-gate: allow sahip=AJA-5185 neden=A language name is written in its own language in every UI language */}
-          English
-        </Button>
+    <div className="shell-page" lang={locale}>
+      <div className="shell-body">
+        <div className="module-actions" style={{ padding: 'var(--space-md)' }}>
+          <Button aria-pressed={locale === 'tr'} onClick={() => setLocale('tr')} lang="tr">
+            {/* ui-text-gate: allow sahip=AJA-5185 neden=A language name is written in its own language in every UI language */}
+            Türkçe
+          </Button>
+          <Button aria-pressed={locale === 'en'} onClick={() => setLocale('en')} lang="en">
+            {/* ui-text-gate: allow sahip=AJA-5185 neden=A language name is written in its own language in every UI language */}
+            English
+          </Button>
+        </div>
+        <ModuleProvider
+          value={{ tenant: 'example-site', user: 'example-user', mode: 'example', locale, client }}
+        >
+          <BillingPage />
+        </ModuleProvider>
       </div>
-      <ModuleProvider
-        value={{ tenant: 'example-site', user: 'example-user', mode: 'example', locale, client }}
-      >
-        <BillingPage />
-      </ModuleProvider>
     </div>
   );
 }

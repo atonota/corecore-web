@@ -20,6 +20,7 @@ const html = () => document.documentElement;
 afterEach(() => {
   html().removeAttribute('lang');
   html().removeAttribute('dir');
+  html().removeAttribute('data-locale');
 });
 
 describe('resolveDocumentLanguage: dilden lang ve dir', () => {
@@ -50,7 +51,7 @@ describe('resolveDocumentLanguage: dilden lang ve dir', () => {
     });
   });
 
-  it.each([[undefined], [null], [''], ['   '], ['fr']])(
+  it.each([[undefined], [null], [''], ['   '], ['es']])(
     'dil verisi %j olunca lang en-GB ve dir ltr olur; lang boş kalmaz',
     (raw) => {
       expect(resolveDocumentLanguage(raw)).toEqual({
@@ -107,6 +108,22 @@ describe('LanguageProvider: <html> öğesi dili izler', () => {
     );
     expect(html().getAttribute('lang')).toBe('en-GB');
     expect(html().getAttribute('dir')).toBe('ltr');
+  });
+
+  it.each([
+    ['ru-RU', 'ru-RU', 'en-GB'],
+    ['fi-FI', 'fi-FI', 'en-GB'],
+    ['fr-CA', 'fr-CA', 'en-GB'],
+    ['en-US', 'en-GB', 'en-GB'],
+    ['tr-TR', 'tr-TR', 'tr-TR'],
+  ])('CW-P22: profil %s iken data-locale %s, lang %s olur', (raw, locale, lang) => {
+    render(
+      <LanguageProvider initialLanguage={raw}>
+        <p>içerik</p>
+      </LanguageProvider>,
+    );
+    expect(html().dataset['locale']).toBe(locale);
+    expect(html().getAttribute('lang')).toBe(lang);
   });
 
   it('dil değişince lang ve dir değişir, formdaki yazılmış metin silinmez', async () => {

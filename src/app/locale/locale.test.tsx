@@ -13,6 +13,7 @@ import { AppProviders } from '../AppProviders';
 import { Root } from '../Root';
 
 import { FALLBACK_LANGUAGE, localeBundle, resolveLanguage, useFormat, useLanguage } from './index';
+import { catalogLanguage } from './language';
 import { LocalizedXProvider } from './LocalizedXProvider';
 
 /** Visible text. The SVG `title` element inside the image is not counted. */
@@ -61,6 +62,28 @@ describe('resolveLanguage: açılış verisindeki dil', () => {
   });
 });
 
+describe('CW-P22: hedef dillerin biçim paketleri', () => {
+  it.each([
+    ['ru-RU', 'ru', 'ru', 'ru-RU'],
+    ['fi-FI', 'fi', 'fi', 'fi-FI'],
+    ['fr-CA', 'fr', 'fr-ca', 'fr-CA'],
+    ['de-DE', 'de', 'de', 'de-DE'],
+    ['tr-TR', 'tr', 'tr', 'tr-TR'],
+  ] as const)('%s antd %s, Day.js %s ve Intl %s kullanır', (tag, antd, day, intl) => {
+    const bundle = localeBundle(tag);
+    expect(bundle.antd.locale).toBe(antd);
+    expect(bundle.x.locale).toBe(antd);
+    expect(bundle.dayjs).toBe(day);
+    expect(bundle.intl).toBe(intl);
+  });
+
+  it('metin kataloğu olmayan dil İngilizce metin gösterir', () => {
+    for (const tag of ['ru-RU', 'fi-FI', 'fr-CA'] as const) {
+      expect(catalogLanguage(tag)).toBe('en');
+    }
+  });
+});
+
 describe('AppProviders: Ant Design ve Day.js aynı dili kullanır', () => {
   it('dil en olunca Ant Design ve Day.js İngilizce çalışır', () => {
     render(
@@ -76,7 +99,7 @@ describe('AppProviders: Ant Design ve Day.js aynı dili kullanır', () => {
 
   it.each([
     ['boşsa', ''],
-    ['desteklenmiyorsa', 'fr'],
+    ['desteklenmiyorsa', 'es'],
   ])('dil %s yedek dil en-GB olur', (_case, raw) => {
     render(
       <AppProviders engines={false} initialLanguage={raw}>

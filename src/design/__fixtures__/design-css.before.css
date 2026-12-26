@@ -198,6 +198,17 @@ a:not(.ant-btn):not(.ant-menu-item):not(.ant-tabs-tab):not([data-nav-link]) { te
 .ant-btn.ant-btn-sm { font-size: 14px; line-height: 22px; }
 .ant-btn.ant-btn-lg { font-size: 18px; line-height: 26px; }
 .ant-btn:not(:disabled):active, .ant-btn.ant-dropdown-open { box-shadow: none; }
+/* A text button wraps a long translation between words instead of cutting it (CW-P22). */
+/* A single word wider than the button breaks only as the last resort (`break-word`, not `anywhere`). */
+.ant-btn:not(.ant-btn-icon-only) { white-space: normal; overflow-wrap: break-word; text-align: center; height: auto; }
+/* The label is a flex item. Without `min-width: 0` a long word keeps it wider than the button. */
+/* Only the plain label span: a badge or an icon inside the button keeps its own width. */
+.ant-btn:not(.ant-btn-icon-only) > span:not([class]) { min-width: 0; }
+/* The system height stays the minimum, so a one-line button keeps its size. */
+/* One class of weight only: a screen rule for touch height (for example the record form) still wins. */
+:where(.ant-btn):not(.ant-btn-icon-only) { min-height: 42px; }
+:where(.ant-btn-sm):not(.ant-btn-icon-only) { min-height: 36px; }
+:where(.ant-btn-lg):not(.ant-btn-icon-only) { min-height: 48px; }
 /* An open Select without search does not fade the selected text. There is no typing, so the value stays readable (AA). */
 .ant-select-single:not(.ant-select-show-search).ant-select-open .ant-select-selection-item { color: inherit; }
 /* Muted text (Typography type="secondary") gives 4.5:1 outside the theme wrapper too (AJA-1007). */
