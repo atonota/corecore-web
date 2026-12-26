@@ -1,5 +1,5 @@
 import { Alert, Drawer, Modal } from 'antd';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Button, Input } from '@/components/controls';
 import { useCompactLayout } from '@/shell/layout/useMedia';
 import { useModule } from '../context';
@@ -119,6 +119,7 @@ async function loadPayments(client: PaymentClient): Promise<PaymentSummary> {
 
 export function Payments({ client }: { client: PaymentClient }) {
   const copy = usePaymentCopy();
+  const budgetId = useId();
   const billingCopy = useBillingCopy();
   const locale = useModule()?.locale ?? 'en';
   const [data, setData] = useState<PaymentSummary>();
@@ -274,9 +275,10 @@ export function Payments({ client }: { client: PaymentClient }) {
               void run(() => client.saveBudget(limit, warning), true);
             }}
           >
-            <label>
-              {copy.limit}
+            <div className="module-stack billing-field">
+              <label htmlFor={budgetId + '-limit'}>{copy.limit}</label>
               <Input
+                id={budgetId + '-limit'}
                 name="limit"
                 type="number"
                 required
@@ -285,10 +287,11 @@ export function Payments({ client }: { client: PaymentClient }) {
                 defaultValue={data.limitTry}
                 disabled={busy}
               />
-            </label>
-            <label>
-              {copy.warning}
+            </div>
+            <div className="module-stack billing-field">
+              <label htmlFor={budgetId + '-warning'}>{copy.warning}</label>
               <Input
+                id={budgetId + '-warning'}
                 name="warning"
                 type="number"
                 required
@@ -297,7 +300,7 @@ export function Payments({ client }: { client: PaymentClient }) {
                 defaultValue={data.warningTry}
                 disabled={busy}
               />
-            </label>
+            </div>
             <Button htmlType="submit" disabled={busy}>
               {copy.save}
             </Button>
