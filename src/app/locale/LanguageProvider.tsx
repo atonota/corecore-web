@@ -1,5 +1,13 @@
 import dayjs from 'dayjs';
-import { useCallback, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 
 import {
   applyDocumentLanguage,
@@ -11,10 +19,30 @@ import type { SiteFormatting } from './format';
 import type { LocaleTag } from './language';
 import { LanguageContext, type LanguageState } from './language-context';
 import { localeBundle } from './locale-map';
-import { activePseudoLocale } from './messages';
+import {
+  activePseudoLocale,
+  loadBundledCatalog,
+  setActiveCatalogSiteUrl,
+  setActiveTenantTerms,
+  syncServerCatalog,
+  type CatalogRemoteSource,
+  type TenantTerms,
+} from './messages';
+import { CATALOG_BROADCAST_CHANNEL, CATALOG_REVALIDATE_EVENT } from './messages/remote-catalog';
 
 /** The pseudo language is accepted only in the e2e build. The condition is constant at build time. */
 const PSEUDO_ALLOWED = import.meta.env.MODE === 'e2e';
+const BCP47_TAG = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})+$/;
+
+function normalizeRequestedTag(raw: string | null | undefined, fallback: LocaleTag): string {
+  const cleaned = (raw ?? '').trim().replace(/_/g, '-');
+  if (BCP47_TAG.test(cleaned)) {
+    const [lang = '', ...rest] = cleaned.split('-');
+    const formattedRest = rest.map((part) => (part.length === 2 ? part.toUpperCase() : part));
+    return [lang.toLowerCase(), ...formattedRest].join('-');
+  }
+  return fallback;
+}
 
 /**
  * The app's single language context. The language comes from the user language in the boot data.
@@ -25,24 +53,54 @@ const PSEUDO_ALLOWED = import.meta.env.MODE === 'e2e';
 export function LanguageProvider({
   initialLanguage,
   initialFormatting,
+  initialTerms = null,
+  catalogSource: propCatalogSource,
+  deferCatalogLoad = false,
   allowPseudo = PSEUDO_ALLOWED,
   children,
 }: {
   initialLanguage?: string | null | undefined;
   /** Initial time zone and currency. Tests pass them in here. */
   initialFormatting?: SiteFormatting | undefined;
+  /** Initial tenant terminology overrides. */
+  initialTerms?: TenantTerms | null | undefined;
+  /** Remote source for versioned message catalogues. Inherits from parent context when omitted. */
+  catalogSource?: CatalogRemoteSource | null | undefined;
+  /** Defers loading the bundled language chunk until session language discovery completes. */
+  deferCatalogLoad?: boolean | undefined;
   /** Accepts the right-to-left pseudo language. Defaults to true only in the e2e build. */
   allowPseudo?: boolean | undefined;
   children: ReactNode;
 }) {
+  const parentContext = useContext(LanguageContext);
   const [resolved, setResolved] = useState<DocumentLanguage>(() =>
     resolveDocumentLanguage(initialLanguage, { allowPseudo }),
+  );
+  const [requestedTag, setRequestedTag] = useState<string>(() =>
+    normalizeRequestedTag(
+      initialLanguage,
+      resolveDocumentLanguage(initialLanguage, { allowPseudo }).locale,
+    ),
   );
   const urlPseudo = import.meta.env.MODE === 'e2e' ? activePseudoLocale : null;
   const { locale, language } = resolved;
   const lang = urlPseudo ? urlPseudo.tag : resolved.lang;
   const dir = urlPseudo ? urlPseudo.dir : resolved.dir;
   const [formatting, setFormattingState] = useState<SiteFormatting>(() => initialFormatting ?? {});
+  const [terms, setTermsState] = useState<TenantTerms | null>(() => initialTerms ?? null);
+  const [dynamicCatalogSource, setDynamicCatalogSource] = useState<
+    CatalogRemoteSource | null | undefined
+  >(undefined);
+
+  const effectiveCatalogSource =
+    propCatalogSource !== undefined
+      ? propCatalogSource
+      : dynamicCatalogSource !== undefined
+        ? dynamicCatalogSource
+        : parentContext.catalogSource;
+
+  const effectiveTerms = terms ?? parentContext.terms;
+
   // The functions stay stable. Boot data is not re-requested when the language changes.
   const setLanguage = useCallback<LanguageState['setLanguage']>(
     (raw, tenant) => {
@@ -55,6 +113,7 @@ export function LanguageProvider({
           ? prev
           : next,
       );
+      setRequestedTag(normalizeRequestedTag(raw ?? tenant, next.locale));
     },
     [allowPseudo],
   );
@@ -68,6 +127,7 @@ export function LanguageProvider({
         ? prev
         : next,
     );
+    setRequestedTag(next.locale);
   }, []);
   const setFormatting = useCallback<LanguageState['setFormatting']>(
     (next) =>
@@ -81,9 +141,112 @@ export function LanguageProvider({
       ),
     [],
   );
+  const setTerms = useCallback<LanguageState['setTerms']>((next) => {
+    setTermsState((prev) => {
+      if (prev === next) return prev;
+      if (
+        prev !== null &&
+        next !== null &&
+        prev.version === next.version &&
+        prev.language === next.language &&
+        prev.overrides.length === next.overrides.length
+      ) {
+        return prev;
+      }
+      return next;
+    });
+  }, []);
+  const setCatalogSource = useCallback<LanguageState['setCatalogSource']>((next) => {
+    setDynamicCatalogSource((prev) =>
+      prev?.siteUrl === next?.siteUrl && prev?.credentials === next?.credentials ? prev : next,
+    );
+  }, []);
+
+  // Sync active tenant terms and site URL to the module-level store for non-hook callers.
+  useEffect(() => {
+    setActiveTenantTerms(effectiveTerms);
+  }, [effectiveTerms]);
+
+  useEffect(() => {
+    setActiveCatalogSiteUrl(effectiveCatalogSource?.siteUrl);
+  }, [effectiveCatalogSource]);
+
+  // Load only the selected language's bundled chunk once session language discovery settles.
+  const activeCatalogName = localeBundle(language).intl;
+  useEffect(() => {
+    if (deferCatalogLoad) return;
+    void loadBundledCatalog(activeCatalogName);
+  }, [activeCatalogName, deferCatalogLoad]);
+
+  // Fetch and revalidate the server's versioned catalogue bundle (with ETag / If-None-Match).
+  const syncTargetLocale = requestedTag || activeCatalogName;
+  useEffect(() => {
+    if (deferCatalogLoad || !effectiveCatalogSource) return undefined;
+    const ctrl = new AbortController();
+    const revalidate = () => {
+      if (ctrl.signal.aborted) return;
+      void syncServerCatalog(effectiveCatalogSource, syncTargetLocale, { signal: ctrl.signal });
+    };
+    revalidate();
+
+    const onVisibility = () => {
+      if (document.visibilityState !== 'hidden') revalidate();
+    };
+    const onFocusOrEvent = () => revalidate();
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('focus', onFocusOrEvent);
+    window.addEventListener('online', onFocusOrEvent);
+    window.addEventListener(CATALOG_REVALIDATE_EVENT, onFocusOrEvent);
+
+    let channel: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel === 'function') {
+      try {
+        channel = new BroadcastChannel(CATALOG_BROADCAST_CHANNEL);
+        channel.onmessage = () => revalidate();
+      } catch {
+        channel = null;
+      }
+    }
+
+    return () => {
+      ctrl.abort();
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('focus', onFocusOrEvent);
+      window.removeEventListener('online', onFocusOrEvent);
+      window.removeEventListener(CATALOG_REVALIDATE_EVENT, onFocusOrEvent);
+      channel?.close();
+    };
+  }, [deferCatalogLoad, effectiveCatalogSource, syncTargetLocale]);
+
   const value = useMemo<LanguageState>(
-    () => ({ locale, language, dir, setLanguage, applyLocale, formatting, setFormatting }),
-    [locale, language, dir, setLanguage, applyLocale, formatting, setFormatting],
+    () => ({
+      locale,
+      requestedTag,
+      language,
+      dir,
+      setLanguage,
+      applyLocale,
+      formatting,
+      setFormatting,
+      terms: effectiveTerms,
+      setTerms,
+      catalogSource: effectiveCatalogSource,
+      setCatalogSource,
+    }),
+    [
+      locale,
+      requestedTag,
+      language,
+      dir,
+      setLanguage,
+      applyLocale,
+      formatting,
+      setFormatting,
+      effectiveTerms,
+      setTerms,
+      effectiveCatalogSource,
+      setCatalogSource,
+    ],
   );
   // Written before paint, so the screen reader never meets the old language.
   useLayoutEffect(() => {

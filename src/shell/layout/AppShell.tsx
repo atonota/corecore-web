@@ -15,7 +15,7 @@ import {
 import { useLocation } from 'react-router-dom';
 
 import { isDemoEnabled, isDemoPath } from '@/app/demo-mode';
-import { useFormat, useLanguage } from '@/app/locale';
+import { useFormat, useLanguage, useTenantTerms } from '@/app/locale';
 import { ThemeModeContext } from '@/app/theme-mode';
 import { RESELLER_LINK_DOCTYPE } from '@/modules';
 
@@ -150,6 +150,8 @@ function useShellNav(): {
   demo: boolean;
 } {
   const navigation = useViewData()?.navigation;
+  const language = useLanguage();
+  const terms = useTenantTerms();
   const { pathname } = useLocation();
   const demo = DEMO_ENABLED && isDemoPath(pathname);
   const [groups, setGroups] = useState<NavGroup[]>([]);
@@ -237,8 +239,8 @@ function useShellNav(): {
   );
   // Quick actions pass the same filter as the menu. Sample requests appear only in the demo.
   const quickActions = useMemo(
-    () => (demo ? samplePrompts : quickActionsFrom(permittedGroups)),
-    [demo, permittedGroups],
+    () => (demo ? samplePrompts : quickActionsFrom(permittedGroups, undefined, language, terms)),
+    [demo, permittedGroups, language, terms],
   );
   const access = useMemo(
     () => ({

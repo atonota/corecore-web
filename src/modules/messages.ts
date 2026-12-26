@@ -1,3 +1,7 @@
+import { useMemo } from 'react';
+
+import { applyTermsToRecord, localeBundle, useTenantTerms } from '@/app/locale';
+
 import { useModule } from './context';
 const en = {
   customers: 'Customers',
@@ -563,5 +567,11 @@ const tr: Record<keyof typeof en, string> = {
 export const moduleMessages = { en, tr };
 export function useCopy() {
   const environment = useModule();
-  return moduleMessages[environment?.locale ?? 'tr'];
+  const locale = environment?.locale ?? 'tr';
+  const terms = useTenantTerms();
+  const intl = localeBundle(locale).intl;
+  return useMemo(
+    () => applyTermsToRecord(moduleMessages[locale], moduleMessages.en, terms, intl, 'modules'),
+    [locale, terms, intl],
+  );
 }

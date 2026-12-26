@@ -1,4 +1,4 @@
-import { formatMessage, type MessageValues } from './format-message';
+import { formatMessage, type Catalog, type MessageValues } from './format-message';
 import {
   applyPseudoDocument,
   PSEUDO_LOCALES,
@@ -24,11 +24,14 @@ export function matchPseudoLocale(raw: string | null | undefined): PseudoLocale 
  * `messages/index.ts` calls this only in the test build. The call sits behind a build-time constant,
  * so the production bundle has neither this file nor `pseudo.ts`. Test: `pseudo-build.node.test.ts`.
  *
- * Messages are formatted with the source locale's rules: the plural forms are the source's forms.
+ * The source catalogue is loaded via `loadSource` only when a pseudo locale is actually active, so
+ * `en-GB` stays in its own lazy chunk on normal screens.
  */
 export function startPseudoLocale<K extends string>(options: {
   mode: string | undefined;
-  source: Readonly<Record<K, string>>;
+  source?: Readonly<Record<K, string>> | undefined;
+  loadSource?: (() => Promise<Catalog<K>>) | undefined;
+  onReady?: (() => void) | undefined;
   sourceLocale: string;
 }): ActivePseudo<K> | null {
   if (typeof window === 'undefined') return null;
@@ -39,9 +42,22 @@ export function startPseudoLocale<K extends string>(options: {
   });
   if (!locale) return null;
   applyPseudoDocument(document, locale);
-  const catalog = pseudoCatalog(options.source, locale.kind);
+  let catalog: Record<string, string> | null = options.source
+    ? pseudoCatalog(options.source, locale.kind)
+    : null;
+  if (!catalog && options.loadSource) {
+    void options.loadSource().then((loaded) => {
+      const full: Record<string, string> = {};
+      for (const [k, v] of Object.entries(loaded)) {
+        if (typeof v === 'string') full[k] = v;
+      }
+      catalog = pseudoCatalog(full as Record<K, string>, locale.kind);
+      options.onReady?.();
+    });
+  }
   return {
     locale,
-    translate: (key, values) => formatMessage(options.sourceLocale, catalog[key] ?? key, values),
+    translate: (key, values) =>
+      catalog ? formatMessage(options.sourceLocale, catalog[key] ?? key, values) : key,
   };
 }

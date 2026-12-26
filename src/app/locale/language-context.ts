@@ -4,10 +4,14 @@ import type { TextDirection } from './document-language';
 import { createFormatter, type Formatter, type SiteFormatting } from './format';
 import { FALLBACK_LOCALE, catalogLanguage, type AppLanguage, type LocaleTag } from './language';
 import { localeBundle, type LocaleBundle } from './locale-map';
+import type { CatalogRemoteSource } from './messages/remote-catalog';
+import type { TenantTerms } from './messages/terms';
 
 export interface LanguageState {
   /** Full locale tag. Example: `de-DE`. Formats and Ant Design use it. */
   locale: LocaleTag;
+  /** Requested BCP 47 tag before collapsing to `UI_LOCALES`, used for regional variant inheritance. */
+  requestedTag: string;
   /** Text catalogue language of the locale. */
   language: AppLanguage;
   /** Text direction of the language. `<html dir>` and antd use it (IC-14). */
@@ -23,6 +27,14 @@ export interface LanguageState {
   formatting: SiteFormatting;
   /** Stores the time zone and currency when the boot data arrives. */
   setFormatting: (formatting: SiteFormatting) => void;
+  /** Active tenant terminology overrides from the boot data (CC-P304). */
+  terms: TenantTerms | null;
+  /** Updates the active tenant terminology overrides when boot data arrives or changes. */
+  setTerms: (terms: TenantTerms | null) => void;
+  /** Remote server source for versioned message catalogues (CC-P286). */
+  catalogSource: CatalogRemoteSource | null | undefined;
+  /** Connects or disconnects the remote versioned message catalogue source. */
+  setCatalogSource: (source: CatalogRemoteSource | null | undefined) => void;
 }
 
 /**
@@ -31,12 +43,17 @@ export interface LanguageState {
  */
 export const LanguageContext = createContext<LanguageState>({
   locale: FALLBACK_LOCALE,
+  requestedTag: FALLBACK_LOCALE,
   language: catalogLanguage(FALLBACK_LOCALE),
   dir: 'ltr',
   setLanguage: () => undefined,
   applyLocale: () => undefined,
   formatting: {},
   setFormatting: () => undefined,
+  terms: null,
+  setTerms: () => undefined,
+  catalogSource: undefined,
+  setCatalogSource: () => undefined,
 });
 
 function useLanguageState(): LanguageState {
@@ -46,6 +63,11 @@ function useLanguageState(): LanguageState {
 /** The current full locale tag. Example: `de-DE`. */
 export function useLocale(): LocaleTag {
   return useLanguageState().locale;
+}
+
+/** The requested BCP 47 tag, preserving regional variants for catalogue inheritance. */
+export function useRequestedLocaleTag(): string {
+  return useLanguageState().requestedTag;
 }
 
 /** The function that applies the language the user chose. */
@@ -71,6 +93,26 @@ export function useSetLanguage(): LanguageState['setLanguage'] {
 /** The function that stores the time zone and currency when the boot data arrives. */
 export function useSetFormatting(): LanguageState['setFormatting'] {
   return useLanguageState().setFormatting;
+}
+
+/** Active tenant terminology overrides (CC-P304). */
+export function useTenantTerms(): TenantTerms | null {
+  return useLanguageState().terms;
+}
+
+/** Setter for tenant terminology overrides. */
+export function useSetTenantTerms(): LanguageState['setTerms'] {
+  return useLanguageState().setTerms;
+}
+
+/** Active site URL for versioned message catalogue lookups. */
+export function useCatalogSiteUrl(): string | undefined {
+  return useLanguageState().catalogSource?.siteUrl;
+}
+
+/** Setter for the remote versioned message catalogue source. */
+export function useSetCatalogSource(): LanguageState['setCatalogSource'] {
+  return useLanguageState().setCatalogSource;
 }
 
 /**
