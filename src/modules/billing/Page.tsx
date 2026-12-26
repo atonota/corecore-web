@@ -26,6 +26,7 @@ import {
   type TermsAcceptance,
   type TermsText,
 } from './model';
+import { Payments } from './Payments';
 import './billing.css';
 
 const EMPTY_DRAFT: BillingDraft = { kind: 'person', name: '', taxId: '', country: '', address: {} };
@@ -378,9 +379,15 @@ function TermsPanel({ client }: { client: BillingClient }) {
 export default function BillingPage() {
   const copy = useBillingCopy();
   const client = useBillingClient();
+  const env = useModule();
+  const payments =
+    env?.mode === 'example' || import.meta.env['VITE_BILLING_PAYMENTS'] === 'on'
+      ? env?.client?.payments
+      : undefined;
   return (
     <ModuleFrame title={copy.title}>
       <div className="module-stack billing-page">
+        {payments && <Payments key={JSON.stringify([env?.tenant, env?.user])} client={payments} />}
         <p>{copy.intro}</p>
         {client === undefined && <p role="status">{copy.termsLoading}</p>}
         {client && (

@@ -13,7 +13,7 @@ import type {
   SavedConnection,
 } from '../api';
 import type { DocTypeMeta } from '../api';
-import type { BillingClient } from './billing/model';
+import type { BillingClient, PaymentClient } from './billing/model';
 import { ModuleContext } from './context';
 import type { ImportFailure, ImportPreview, ImportStatus } from './data-transfer/model';
 
@@ -112,6 +112,7 @@ export interface ModuleClient {
    * it downloads only when the billing details page calls it.
    */
   billing?: () => Promise<BillingClient>;
+  payments?: PaymentClient;
 }
 /**
  * Data transfer endpoints (G-97 part 3). The server checks permission on every request.

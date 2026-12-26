@@ -159,3 +159,24 @@ export function acceptanceInput(shown: TermsText): TermsAcceptanceInput {
     shown_locale: shown.locale,
   };
 }
+
+export interface PaymentSummary {
+  suspended: boolean;
+  cards: { id: string; last4: string; isDefault: boolean }[];
+  credit: number;
+  currency: string;
+  transfer: { bank: string; beneficiary: string; iban: string; reference: `PRS-${string}` };
+  limitTry: number;
+  warningTry: number;
+  consents: { kind: 'terms' | 'privacy'; version: string; acceptedAt: string }[];
+}
+
+// The host supplies an authenticated adapter. Site credentials never enter the panel.
+export interface PaymentClient {
+  get_payment_methods(): Promise<PaymentSummary['cards']>;
+  loadBillingSummary(): Promise<Omit<PaymentSummary, 'cards'>>;
+  set_as_default(id: string): Promise<void>;
+  remove_payment_method(id: string): Promise<void>;
+  saveBudget(limitTry: number, warningTry: number): Promise<void>;
+  startCardRegistration(): Promise<string>;
+}

@@ -8,7 +8,14 @@ import { useMemo, useState } from 'react';
 import { Button } from '@/components/controls';
 
 import { ModuleProvider } from '../../runtime';
-import type { BillingClient, TaxIdResult, TermsLocale, TermsText } from '../model';
+import type {
+  PaymentClient,
+  PaymentSummary,
+  BillingClient,
+  TaxIdResult,
+  TermsLocale,
+  TermsText,
+} from '../model';
 import BillingPage from '../Page';
 
 /** Sample terms. The version is the same in both languages. */
@@ -69,7 +76,48 @@ export default function BillingDemoPage() {
     const tax = new URLSearchParams(window.location.search).get('tax');
     const result: TaxIdResult = tax === 'invalid' || tax === 'unavailable' ? tax : 'valid';
     const billing = fakeClient(result);
-    return { billing: () => Promise.resolve(billing) };
+    const data: PaymentSummary = {
+      suspended: new URLSearchParams(window.location.search).has('suspended'),
+      cards: [
+        { id: 'card-a', last4: '4242', isDefault: true },
+        { id: 'card-b', last4: '5678', isDefault: false },
+      ],
+      credit: 1250,
+      currency: 'TRY',
+      limitTry: 5000,
+      warningTry: 4000,
+      transfer: {
+        bank: 'Example Bank',
+        beneficiary: 'Example',
+        iban: 'DEMO',
+        reference: 'PRS-4821',
+      },
+      consents: [
+        { kind: 'terms', version: '1', acceptedAt: '2026-11-27T09:30:00Z' },
+        { kind: 'privacy', version: '2', acceptedAt: '2026-11-27T09:30:00Z' },
+      ],
+    };
+    const payments: PaymentClient = {
+      get_payment_methods: async () => data.cards,
+      loadBillingSummary: async () => ({ ...data }),
+      remove_payment_method: async (id) => {
+        record('remove_payment_method', id);
+        data.cards = data.cards.filter((card) => card.id !== id);
+      },
+      set_as_default: async (id) => {
+        record('set_as_default', id);
+        data.cards = data.cards.map((card) => ({ ...card, isDefault: card.id === id }));
+      },
+      saveBudget: async (limitTry, warningTry) => {
+        record('saveBudget', { limitTry, warningTry });
+        Object.assign(data, { limitTry, warningTry });
+      },
+      startCardRegistration: async () => {
+        record('startCardRegistration', null);
+        throw new Error('Offline demo');
+      },
+    };
+    return { payments, billing: () => Promise.resolve(billing) };
   }, []);
   return (
     <div lang={locale}>
