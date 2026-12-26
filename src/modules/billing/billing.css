@@ -15,7 +15,6 @@
 .billing-error,
 .billing-muted,
 .billing-summary dd,
-.billing-terms h3,
 .billing-terms-body {
   /* Long words wrap only when they do not fit a line. Short words are never split. */
   overflow-wrap: break-word;
@@ -49,10 +48,6 @@
 }
 .billing-summary dd {
   margin: 0;
-}
-.billing-terms h3 {
-  margin: 0;
-  font-size: var(--module-font);
 }
 .billing-terms-body {
   margin: 0;

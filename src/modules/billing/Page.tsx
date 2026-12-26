@@ -5,17 +5,20 @@
 import { Alert } from 'antd';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 
+import { useLocale } from '@/app/locale';
 import { Button, Checkbox, Input, Radio, Select } from '@/components/controls';
 
 import { useModule } from '../context';
 import { ModuleFrame, Section } from '../shared';
-import { useBillingCopy } from './messages';
+import { languageName, useBillingCopy } from './messages';
 import {
   BILLING_COUNTRIES,
   TERMS_ID,
   acceptanceInput,
   addressFormat,
   buildBillingInput,
+  shownInOtherLanguage,
+  textSha256,
   validateDraft,
   type AddressField,
   type BillingClient,
@@ -106,7 +109,13 @@ type SaveState =
   | { phase: 'saved'; result: SavedBilling; name: string }
   | { phase: 'failed' };
 
-function BillingForm({ client }: { client: BillingClient }) {
+function BillingForm({
+  client,
+  onCountryChange,
+}: {
+  client: BillingClient;
+  onCountryChange: (country: string) => void;
+}) {
   const copy = useBillingCopy();
   const id = useId();
   const [draft, setDraft] = useState<BillingDraft>(EMPTY_DRAFT);
@@ -201,6 +210,8 @@ function BillingForm({ client }: { client: BillingClient }) {
               : {})}
             onChange={(country) => {
               setDraft((current) => ({ ...current, country }));
+              // The terms follow the billing country (CW-P16).
+              onCountryChange(country);
               // Errors of the old format no longer apply.
               setErrors((current) => (current.name ? { name: current.name } : {}));
             }}
@@ -266,51 +277,95 @@ type AcceptState =
   | { phase: 'idle' }
   | { phase: 'sending' }
   | { phase: 'done'; record: TermsAcceptance }
+  | { phase: 'mismatch' }
   | { phase: 'failed' };
 
-function TermsPanel({ client }: { client: BillingClient }) {
+/** One shown text: country, language, version and the server digest. A new text has a new key. */
+function textKey(text: TermsText): string {
+  return [text.jurisdiction, text.locale, text.terms_version, text.text_sha256].join(':');
+}
+
+/**
+ * Terms of the billing country in the UI language (CW-P16). The server picks the text. If the
+ * country has no text in the UI language, the screen says which language it shows.
+ * The acceptance carries the SHA-256 digest of the text drawn on the screen.
+ */
+function TermsPanel({ client, country }: { client: BillingClient; country: string }) {
   const copy = useBillingCopy();
-  const locale = useModule()?.locale ?? 'en';
+  const env = useModule();
+  const appLocale = useLocale();
+  const screenLanguage = env?.locale ?? 'en';
+  const asked = env?.languageTag ?? appLocale;
   const id = useId();
   const [attempt, setAttempt] = useState(0);
-  const request = `${locale}:${attempt}`;
-  // The loaded text belongs to one language. A new language hides the old text at once,
-  // so the old text can no longer be accepted.
+  const request = `${country}:${asked}:${attempt}`;
+  // The loaded text belongs to one country and one language. A new request hides the old text at
+  // once, so the old text can no longer be accepted.
   const [loaded, setLoaded] = useState<{ request: string; state: TermsState }>({
     request: '',
     state: { phase: 'loading' },
   });
   const terms: TermsState = loaded.request === request ? loaded.state : { phase: 'loading' };
-  // The tick belongs to the text it was given for. A new text needs a new tick.
+  const shownKey = terms.phase === 'ready' ? textKey(terms.text) : null;
+  // The tick and the acceptance belong to the text they were given for. A new text needs both again.
   const [agreedTo, setAgreedTo] = useState<string | null>(null);
-  const shownKey =
-    terms.phase === 'ready' ? `${terms.text.locale}:${terms.text.terms_version}` : null;
   const agreed = shownKey !== null && agreedTo === shownKey;
-  const [accept, setAccept] = useState<AcceptState>({ phase: 'idle' });
+  const [acceptFor, setAcceptFor] = useState<{ key: string | null; state: AcceptState }>({
+    key: null,
+    state: { phase: 'idle' },
+  });
+  const accept: AcceptState = acceptFor.key === shownKey ? acceptFor.state : { phase: 'idle' };
+  const body = useRef<HTMLParagraphElement | null>(null);
+  // The key of the text on the screen. A pending acceptance checks it before it changes state.
+  const current = useRef<string | null>(null);
+  useEffect(() => {
+    current.current = shownKey;
+  }, [shownKey]);
 
   useEffect(() => {
+    if (!country) return;
     const controller = new AbortController();
-    client.getTerms(TERMS_ID, locale, { signal: controller.signal }).then(
+    client.getTerms(TERMS_ID, { country, locale: asked }, { signal: controller.signal }).then(
       (text) =>
         !controller.signal.aborted && setLoaded({ request, state: { phase: 'ready', text } }),
       () => !controller.signal.aborted && setLoaded({ request, state: { phase: 'failed' } }),
     );
     return () => controller.abort();
-  }, [client, locale, request]);
+  }, [client, country, asked, request]);
 
   const send = useCallback(
     async (shown: TermsText) => {
-      setAccept({ phase: 'sending' });
+      const key = textKey(shown);
+      const set = (state: AcceptState) => {
+        // A result for an old text is dropped. The new text is on the screen.
+        if (current.current === key) setAcceptFor({ key, state });
+      };
+      set({ phase: 'sending' });
       try {
-        const record = await client.acceptTerms(acceptanceInput(shown), {});
-        setAccept({ phase: 'done', record });
+        // The digest comes from the drawn text, not from the server answer.
+        const drawn = body.current?.textContent ?? '';
+        const digest = await textSha256(drawn);
+        if (digest !== shown.text_sha256) {
+          set({ phase: 'mismatch' });
+          return;
+        }
+        if (current.current !== key) return;
+        const record = await client.acceptTerms(acceptanceInput(shown, digest), {});
+        set({ phase: 'done', record });
       } catch {
-        setAccept({ phase: 'failed' });
+        set({ phase: 'failed' });
       }
     },
     [client],
   );
 
+  if (!country) {
+    return (
+      <Section title={copy.termsSection}>
+        <p role="status">{copy.termsNeedCountry}</p>
+      </Section>
+    );
+  }
   return (
     <Section title={copy.termsSection}>
       {terms.phase === 'loading' && <p role="status">{copy.termsLoading}</p>}
@@ -323,8 +378,17 @@ function TermsPanel({ client }: { client: BillingClient }) {
         </div>
       )}
       {terms.phase === 'ready' && (
-        <div className="module-stack billing-terms" lang={terms.text.locale}>
-          <h3>{terms.text.title}</h3>
+        <div className="module-stack billing-terms">
+          {shownInOtherLanguage(asked, terms.text.locale) && (
+            <Alert
+              role="status"
+              type="info"
+              message={copy.otherLanguage(
+                languageName(asked, screenLanguage),
+                languageName(terms.text.locale, screenLanguage),
+              )}
+            />
+          )}
           <dl className="billing-summary">
             <div>
               <dt>{copy.version}</dt>
@@ -332,19 +396,28 @@ function TermsPanel({ client }: { client: BillingClient }) {
             </div>
             <div>
               <dt>{copy.language}</dt>
-              <dd>{copy.languages[terms.text.locale]}</dd>
+              <dd>{languageName(terms.text.locale, screenLanguage)}</dd>
             </div>
           </dl>
-          <p className="billing-terms-body">{terms.text.body}</p>
+          <p ref={body} className="billing-terms-body" lang={terms.text.locale}>
+            {terms.text.text}
+          </p>
           {accept.phase === 'done' ? (
             <Alert
               role="status"
               type="success"
               message={copy.accepted(
                 accept.record.terms_version,
-                copy.languages[accept.record.shown_locale === 'tr' ? 'tr' : 'en'],
+                languageName(accept.record.shown_locale, screenLanguage),
               )}
             />
+          ) : accept.phase === 'mismatch' ? (
+            <div className="module-stack">
+              <Alert role="alert" type="error" message={copy.digestMismatch} />
+              <div className="module-actions">
+                <Button onClick={() => setAttempt((count) => count + 1)}>{copy.reload}</Button>
+              </div>
+            </div>
           ) : (
             <>
               <Checkbox
@@ -378,6 +451,7 @@ function TermsPanel({ client }: { client: BillingClient }) {
 export default function BillingPage() {
   const copy = useBillingCopy();
   const client = useBillingClient();
+  const [country, setCountry] = useState('');
   return (
     <ModuleFrame title={copy.title}>
       <div className="module-stack billing-page">
@@ -385,8 +459,8 @@ export default function BillingPage() {
         {client === undefined && <p role="status">{copy.termsLoading}</p>}
         {client && (
           <>
-            <BillingForm client={client} />
-            <TermsPanel client={client} />
+            <BillingForm client={client} onCountryChange={setCountry} />
+            <TermsPanel client={client} country={country} />
           </>
         )}
       </div>

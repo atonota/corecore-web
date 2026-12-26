@@ -5,6 +5,8 @@ import {
   acceptanceInput,
   addressFormat,
   buildBillingInput,
+  shownInOtherLanguage,
+  textSha256,
   validateDraft,
 } from './model';
 import css from './billing.css?raw';
@@ -38,16 +40,42 @@ describe('billing model', () => {
     expect(input.billing_address).not.toHaveProperty('province');
   });
 
-  it('builds the acceptance from the shown text', () => {
+  it('builds the acceptance from the shown text and the drawn digest', () => {
     expect(
-      acceptanceInput({
-        terms_id: 'terms-of-use',
-        terms_version: '2026-11-01',
-        locale: 'tr',
-        title: 'x',
-        body: 'y',
-      }),
-    ).toEqual({ terms_id: 'terms-of-use', terms_version: '2026-11-01', shown_locale: 'tr' });
+      acceptanceInput(
+        {
+          terms_id: 'terms-of-use',
+          terms_version: '2026-11-01',
+          jurisdiction: 'TR',
+          locale: 'tr',
+          document_type: 'terms_of_use',
+          text: 'y',
+          text_sha256: 'server',
+        },
+        'drawn',
+      ),
+    ).toEqual({
+      terms_id: 'terms-of-use',
+      terms_version: '2026-11-01',
+      jurisdiction: 'TR',
+      shown_locale: 'tr',
+      text_sha256: 'drawn',
+    });
+  });
+
+  it('computes the SHA-256 of the UTF-8 bytes like the server', async () => {
+    // sha256("abc") and sha256("ş"), both lowercase hex.
+    expect(await textSha256('abc')).toBe(
+      'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+    );
+    expect(await textSha256('ş')).toBe(
+      'ef6e788bf4e810d939be09c13bd226c4e98be8045356acfaf28db8bac285917b',
+    );
+  });
+
+  it('a regional tag of the asked language is not another language', () => {
+    expect(shownInOtherLanguage('de-DE', 'de')).toBe(false);
+    expect(shownInOtherLanguage('fi-FI', 'en-GB')).toBe(true);
   });
 
   it('does not use overflow-wrap: anywhere', () => {

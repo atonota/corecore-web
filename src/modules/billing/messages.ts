@@ -33,7 +33,11 @@ interface BillingCopy {
   retry: string;
   version: string;
   language: string;
-  languages: Record<'en' | 'tr', string>;
+  termsNeedCountry: string;
+  /** The country has no text in the asked language. Names come from `Intl.DisplayNames`. */
+  otherLanguage: (asked: string, shown: string) => string;
+  digestMismatch: string;
+  reload: string;
   agree: string;
   accept: string;
   accepting: string;
@@ -52,7 +56,13 @@ const en: BillingCopy = {
   taxId: 'Tax number (optional)',
   country: 'Billing country',
   countryPlaceholder: 'Choose a country',
-  countries: { TR: 'Türkiye', GB: 'United Kingdom', DE: 'Germany', US: 'United States' },
+  countries: {
+    TR: 'Türkiye',
+    GB: 'United Kingdom',
+    DE: 'Germany',
+    CH: 'Switzerland',
+    US: 'United States',
+  },
   fields: {
     line1: 'Street address',
     line2: 'Address line 2 (optional)',
@@ -90,7 +100,12 @@ const en: BillingCopy = {
   retry: 'Try again',
   version: 'Version',
   language: 'Language',
-  languages: { en: 'English', tr: 'Turkish' },
+  termsNeedCountry: 'Choose the billing country to see the terms.',
+  otherLanguage: (asked, shown) =>
+    `The terms are not available in ${asked}. The text below is in ${shown}.`,
+  digestMismatch:
+    'The text on the screen does not match the published text. Nothing was recorded. Load the terms again.',
+  reload: 'Load the terms again',
   agree: 'I have read the terms and I accept them.',
   accept: 'Accept the terms',
   accepting: 'Accepting',
@@ -114,6 +129,7 @@ const tr: BillingCopy = {
     TR: 'Türkiye',
     GB: 'Birleşik Krallık',
     DE: 'Almanya',
+    CH: 'İsviçre',
     US: 'Amerika Birleşik Devletleri',
   },
   fields: {
@@ -153,7 +169,11 @@ const tr: BillingCopy = {
   retry: 'Yeniden dene',
   version: 'Sürüm',
   language: 'Dil',
-  languages: { en: 'İngilizce', tr: 'Türkçe' },
+  termsNeedCountry: 'Koşulları görmek için fatura ülkesini seçin.',
+  otherLanguage: (asked, shown) => `Koşulların ${asked} metni yok. Aşağıdaki metin ${shown}.`,
+  digestMismatch:
+    'Ekrandaki metin yayımlanan metinle aynı değil. Kabul kaydedilmedi. Koşulları yeniden yükleyin.',
+  reload: 'Koşulları yeniden yükle',
   agree: 'Koşulları okudum ve kabul ediyorum.',
   accept: 'Koşulları kabul et',
   accepting: 'Kabul ediliyor',
@@ -167,4 +187,17 @@ export const billingMessages = { en, tr };
 /** The default language is English (Karar 44). */
 export function useBillingCopy(): BillingCopy {
   return billingMessages[useModule()?.locale ?? 'en'];
+}
+
+/**
+ * Name of the base language of a tag in the screen language. Example: `en-GB` gives "English"
+ * on an English screen and "İngilizce" on a Turkish screen. An unknown tag stays as it is.
+ */
+export function languageName(tag: string, screenLanguage: string): string {
+  const base = tag.split(/[-_]/)[0] ?? tag;
+  try {
+    return new Intl.DisplayNames(screenLanguage, { type: 'language' }).of(base) ?? tag;
+  } catch {
+    return tag;
+  }
 }

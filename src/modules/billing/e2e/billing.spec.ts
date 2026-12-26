@@ -1,6 +1,8 @@
 // Billing form in the browser (AJA-1785, AJA-1733).
 // At 320 px a long company title and a long error message do not cover their neighbours.
 // The page sends the shown terms version and language.
+import { createHash } from 'node:crypto';
+
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from '../../../../tests/setup/playwright-fixtures';
@@ -107,18 +109,28 @@ test('320 pikselde uzun şirket unvanı ve uzun hata iletisi komşusuna binmez',
 
 test('dil değişince kabul isteği gösterilen metnin dilini ve sürümünü taşır', async ({ page }) => {
   await page.goto('/_demo/billing');
+  // The terms follow the billing country (CW-P16).
+  await choose(page, 'Fatura ülkesi', 'Türkiye');
   await expect(page.getByText('Hizmeti bu koşullarla kullanırsınız.')).toBeVisible();
   await page.getByRole('button', { name: 'English' }).click();
   await expect(page.getByText('You use the service under these terms.')).toBeVisible();
   await page.getByRole('checkbox', { name: /I have read the terms/ }).check({ force: true });
   await page.getByRole('button', { name: 'Accept the terms' }).click();
-  await expect(page.getByText(/You accepted version 2026-11-01/)).toBeVisible();
+  await expect(page.getByText(/You accepted version 2026-12-01/)).toBeVisible();
   const requests = await page.evaluate(
     () => (window as unknown as { __billingRequests: unknown[] }).__billingRequests,
   );
   expect(requests).toContainEqual({
     method: 'acceptTerms',
-    body: { terms_id: 'terms-of-use', terms_version: '2026-11-01', shown_locale: 'en' },
+    body: {
+      terms_id: 'terms-of-use',
+      terms_version: '2026-12-01',
+      jurisdiction: 'TR',
+      shown_locale: 'en-GB',
+      text_sha256: createHash('sha256')
+        .update('You use the service under these terms.', 'utf8')
+        .digest('hex'),
+    },
   });
   await expectReadable(page);
 });

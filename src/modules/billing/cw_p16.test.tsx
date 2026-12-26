@@ -1,0 +1,183 @@
+// CW-P16: the terms follow the billing country and the UI language. The acceptance carries the
+// SHA-256 digest of the text drawn on the screen (backend task CC-P294,
+// `contracts/terms_acceptance.schema.json` 0.2.0 in atonota/corecore).
+import { createHash } from 'node:crypto';
+
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { ModuleProvider, type ModuleEnvironment } from '../runtime';
+import type { BillingClient, TermsQuery, TermsText } from './model';
+import BillingPage from './Page';
+
+afterEach(cleanup);
+
+const sha256 = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex');
+
+function published(jurisdiction: string, locale: string, text: string, version = '2026-12-01') {
+  return {
+    terms_id: 'terms-of-use',
+    terms_version: version,
+    jurisdiction,
+    locale,
+    document_type: 'terms_of_use',
+    text,
+    text_sha256: sha256(text),
+  } satisfies TermsText;
+}
+
+const DE_TEXT = 'Sie nutzen den Dienst zu diesen Bedingungen.\nZweiter Absatz: Ä Ö Ü ß.';
+const GB_TEXT = 'You use the service under these terms.';
+
+function fakeClient(getTerms: BillingClient['getTerms']): BillingClient {
+  return {
+    saveBillingDraft: vi.fn().mockResolvedValue({ tax_id_check: null }),
+    getTerms: vi.fn(getTerms),
+    acceptTerms: vi.fn().mockImplementation((body) =>
+      Promise.resolve({
+        acceptance_id: 'acc-0001',
+        ...body,
+        user: 'example-sub',
+        accepted_at: '2026-12-26T09:30:00Z',
+      }),
+    ),
+  };
+}
+
+function env(billing: BillingClient, languageTag: string): ModuleEnvironment {
+  return {
+    tenant: 'example-site',
+    user: 'example-user',
+    mode: 'example',
+    locale: 'en',
+    languageTag,
+    client: { billing: () => Promise.resolve(billing) },
+  };
+}
+
+function renderPage(billing: BillingClient, languageTag: string) {
+  return render(
+    <ModuleProvider value={env(billing, languageTag)}>
+      <BillingPage />
+    </ModuleProvider>,
+  );
+}
+
+async function chooseCountry(option: string) {
+  fireEvent.mouseDown(await screen.findByLabelText('Billing country'));
+  const items = await screen.findAllByText(option, {
+    selector: '.ant-select-item-option-content',
+  });
+  fireEvent.click(items[items.length - 1]!);
+}
+
+async function acceptShownText() {
+  fireEvent.click(screen.getByRole('checkbox', { name: /I have read the terms/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Accept the terms' }));
+}
+
+describe('CW-P16 terms by billing country and UI language', () => {
+  it('CW-P16-A: the request carries country=DE and locale=de-DE', async () => {
+    const billing = fakeClient(async () => published('DE', 'de-DE', DE_TEXT));
+    renderPage(billing, 'de-DE');
+    await chooseCountry('Germany');
+    await waitFor(() =>
+      expect(billing.getTerms).toHaveBeenLastCalledWith(
+        'terms-of-use',
+        { country: 'DE', locale: 'de-DE' } satisfies TermsQuery,
+        expect.anything(),
+      ),
+    );
+    expect(await screen.findByText(/Sie nutzen den Dienst/)).toBeInTheDocument();
+    // Same language as asked: no notice about another language.
+    expect(screen.queryByText(/not available in/)).not.toBeInTheDocument();
+  });
+
+  it('CW-P16-B: the acceptance carries the digest of the shown text, equal to the server digest', async () => {
+    const billing = fakeClient(async () => published('DE', 'de-DE', DE_TEXT));
+    renderPage(billing, 'de-DE');
+    await chooseCountry('Germany');
+    await screen.findByText(/Sie nutzen den Dienst/);
+    await acceptShownText();
+    await waitFor(() => expect(billing.acceptTerms).toHaveBeenCalledTimes(1));
+    expect(billing.acceptTerms).toHaveBeenCalledWith(
+      {
+        terms_id: 'terms-of-use',
+        terms_version: '2026-12-01',
+        jurisdiction: 'DE',
+        shown_locale: 'de-DE',
+        text_sha256: sha256(DE_TEXT),
+      },
+      expect.anything(),
+    );
+    expect(await screen.findByText(/You accepted version 2026-12-01/)).toBeInTheDocument();
+  });
+
+  it('CW-P16-B: a shown text that does not match the server digest is not accepted', async () => {
+    const wrong = { ...published('DE', 'de-DE', DE_TEXT), text_sha256: sha256('other text') };
+    const billing = fakeClient(async () => wrong);
+    renderPage(billing, 'de-DE');
+    await chooseCountry('Germany');
+    await screen.findByText(/Sie nutzen den Dienst/);
+    await acceptShownText();
+    expect(await screen.findByText(/does not match the published text/)).toBeInTheDocument();
+    expect(billing.acceptTerms).not.toHaveBeenCalled();
+  });
+
+  it('CW-P16-C: no fi-FI text, the server returns en-GB, the screen says the text is in English', async () => {
+    const billing = fakeClient(async () => published('GB', 'en-GB', GB_TEXT));
+    renderPage(billing, 'fi-FI');
+    await chooseCountry('United Kingdom');
+    expect(await screen.findByText(GB_TEXT)).toBeInTheDocument();
+    expect(billing.getTerms).toHaveBeenLastCalledWith(
+      'terms-of-use',
+      { country: 'GB', locale: 'fi-FI' },
+      expect.anything(),
+    );
+    expect(
+      screen.getByText('The terms are not available in Finnish. The text below is in English.'),
+    ).toBeInTheDocument();
+    await acceptShownText();
+    await waitFor(() => expect(billing.acceptTerms).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(billing.acceptTerms).mock.calls[0]![0]).toMatchObject({
+      jurisdiction: 'GB',
+      shown_locale: 'en-GB',
+      text_sha256: sha256(GB_TEXT),
+    });
+  });
+
+  it('a new text resets the old tick: the old accept button does not send', async () => {
+    let next: (text: TermsText) => void = () => undefined;
+    const billing = fakeClient(async (_id, query) =>
+      query.country === 'DE'
+        ? published('DE', 'de-DE', DE_TEXT)
+        : new Promise<TermsText>((resolve) => {
+            next = resolve;
+          }),
+    );
+    renderPage(billing, 'de-DE');
+    await chooseCountry('Germany');
+    await screen.findByText(/Sie nutzen den Dienst/);
+    fireEvent.click(screen.getByRole('checkbox', { name: /I have read the terms/ }));
+    expect(screen.getByRole('button', { name: 'Accept the terms' })).toBeEnabled();
+
+    await chooseCountry('United Kingdom');
+    // The German text and its button are gone at once.
+    expect(screen.queryByText(/Sie nutzen den Dienst/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Accept the terms' })).not.toBeInTheDocument();
+    await act(async () => next(published('GB', 'en-GB', GB_TEXT)));
+    expect(await screen.findByText(GB_TEXT)).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: /I have read the terms/ })).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Accept the terms' })).toBeDisabled();
+    expect(billing.acceptTerms).not.toHaveBeenCalled();
+  });
+
+  it('asks for the billing country before it loads the terms', async () => {
+    const billing = fakeClient(async () => published('DE', 'de-DE', DE_TEXT));
+    renderPage(billing, 'de-DE');
+    expect(
+      await screen.findByText('Choose the billing country to see the terms.'),
+    ).toBeInTheDocument();
+    expect(billing.getTerms).not.toHaveBeenCalled();
+  });
+});

@@ -256,6 +256,11 @@ export interface ModuleEnvironment {
   user: string;
   mode: 'example' | 'live';
   locale?: 'en' | 'tr';
+  /**
+   * Full UI language tag. Example: `de-DE`. Without it the page uses the app's locale tag.
+   * `locale` above is only the text catalogue of the module.
+   */
+  languageTag?: string;
   client?: ModuleClient;
   profile?: { fullName: string; roles: readonly string[]; truncated?: boolean };
   /** Realm URL comes from validated auth configuration, never from an arbitrary query string. */

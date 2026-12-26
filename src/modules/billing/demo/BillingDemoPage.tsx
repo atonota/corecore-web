@@ -1,25 +1,69 @@
 /**
- * Billing demo page (AJA-1785). Opens at `/_demo/billing` in the e2e build only.
+ * Billing demo page (AJA-1785, CW-P16). Opens at `/_demo/billing` in the e2e build only.
  * The fake client writes its requests to the `window.__billingRequests` list. The test reads this list.
  * `?tax=unavailable` shows the state where the tax service is down.
+ * `?lang=<tag>` sets the full UI language tag. Example: `?lang=fr-CH`. The buttons set it too.
+ *
+ * The fake server picks the terms like the backend (CC-P294): the asked language, then its base
+ * language, then the fallback text in British English. Sample texts are not legal texts.
  */
 import { useMemo, useState } from 'react';
 
+import { FALLBACK_LOCALE, UI_LOCALES } from '@/app/locale';
 import { Button } from '@/components/controls';
 
 import { ModuleProvider } from '../../runtime';
-import type { BillingClient, TaxIdResult, TermsLocale, TermsText } from '../model';
+import {
+  baseLanguage,
+  textSha256,
+  type BillingClient,
+  type TaxIdResult,
+  type TermsQuery,
+  type TermsText,
+} from '../model';
 import BillingPage from '../Page';
 
-/** Sample terms. The version is the same in both languages. */
-function sampleTerms(shown: TermsLocale, title: string, body: string): TermsText {
-  return { terms_id: 'terms-of-use', terms_version: '2026-11-01', locale: shown, title, body };
+const tagOf = (base: string) =>
+  UI_LOCALES.find((entry) => baseLanguage(entry.tag) === base)?.tag ?? FALLBACK_LOCALE;
+const GERMAN = tagOf('de');
+const TURKISH = tagOf('tr');
+
+/** Published sample texts: country, language and text. */
+const SAMPLES: readonly (readonly [string, string, string])[] = [
+  ['TR', baseLanguage(TURKISH), 'Hizmeti bu koşullarla kullanırsınız.'],
+  ['TR', FALLBACK_LOCALE, 'You use the service under these terms.'],
+  ['DE', GERMAN, 'Sie nutzen den Dienst zu diesen Bedingungen.'],
+  ['DE', FALLBACK_LOCALE, 'You use the service under these terms in Germany.'],
+  ['GB', FALLBACK_LOCALE, 'You use the service under these terms in the United Kingdom.'],
+  ['CH', FALLBACK_LOCALE, 'You use the service under these terms in Switzerland.'],
+  ['US', FALLBACK_LOCALE, 'You use the service under these terms in the United States.'],
+];
+
+async function publish(
+  jurisdiction: string,
+  shown: string,
+  text: string,
+  version: string,
+): Promise<TermsText> {
+  return {
+    terms_id: 'terms-of-use',
+    terms_version: version,
+    jurisdiction,
+    locale: shown,
+    document_type: 'terms_of_use',
+    text,
+    text_sha256: await textSha256(text),
+  };
 }
 
-const TERMS: Record<TermsLocale, TermsText> = {
-  en: sampleTerms('en', 'Terms of use', 'You use the service under these terms.'),
-  tr: sampleTerms('tr', 'Kullanım koşulları', 'Hizmeti bu koşullarla kullanırsınız.'),
-};
+function pick(query: TermsQuery): readonly [string, string, string] | undefined {
+  const tries = [query.locale, baseLanguage(query.locale), FALLBACK_LOCALE];
+  for (const tag of tries) {
+    const found = SAMPLES.find(([country, shown]) => country === query.country && shown === tag);
+    if (found) return found;
+  }
+  return undefined;
+}
 
 interface Recorded {
   method: string;
@@ -37,6 +81,7 @@ function record(method: string, body: unknown) {
 }
 
 function fakeClient(tax: TaxIdResult): BillingClient {
+  const served = new Map<string, TermsText>();
   return {
     saveBillingDraft: async (input) => {
       record('saveBillingDraft', input);
@@ -50,41 +95,65 @@ function fakeClient(tax: TaxIdResult): BillingClient {
           : null,
       };
     },
-    getTerms: async (_id, locale) => TERMS[locale],
+    getTerms: async (_id, query) => {
+      record('getTerms', query);
+      const found = pick(query);
+      if (!found) throw new Error('No terms are published for this country.');
+      const [country, shown, text] = found;
+      const answer = await publish(country, shown, text, '2026-12-01');
+      served.set(`${answer.jurisdiction}:${answer.locale}:${answer.terms_version}`, answer);
+      return answer;
+    },
     acceptTerms: async (input) => {
       record('acceptTerms', input);
+      // Like the server: only a published text with the same digest is accepted.
+      const text = served.get(`${input.jurisdiction}:${input.shown_locale}:${input.terms_version}`);
+      if (!text || text.text_sha256 !== input.text_sha256) throw new Error('422');
       return {
         acceptance_id: 'acc-0001',
         ...input,
         user: 'example-sub',
-        accepted_at: '2026-11-27T09:30:00Z',
+        accepted_at: '2026-12-26T09:30:00Z',
       };
     },
   };
 }
 
 export default function BillingDemoPage() {
-  const [locale, setLocale] = useState<TermsLocale>('tr');
+  const params = useMemo(() => new URLSearchParams(window.location.search), []);
+  const [tag, setTag] = useState<string>(params.get('lang') || TURKISH);
+  const locale = baseLanguage(tag) === 'tr' ? 'tr' : 'en';
   const client = useMemo(() => {
-    const tax = new URLSearchParams(window.location.search).get('tax');
+    const tax = params.get('tax');
     const result: TaxIdResult = tax === 'invalid' || tax === 'unavailable' ? tax : 'valid';
     const billing = fakeClient(result);
     return { billing: () => Promise.resolve(billing) };
-  }, []);
+  }, [params]);
   return (
-    <div lang={locale}>
+    <div lang={tag}>
       <div className="module-actions" style={{ padding: 'var(--space-md)' }}>
-        <Button aria-pressed={locale === 'tr'} onClick={() => setLocale('tr')} lang="tr">
+        <Button aria-pressed={tag === TURKISH} onClick={() => setTag(TURKISH)} lang="tr">
           {/* ui-text-gate: allow sahip=AJA-5185 neden=A language name is written in its own language in every UI language */}
           Türkçe
         </Button>
-        <Button aria-pressed={locale === 'en'} onClick={() => setLocale('en')} lang="en">
+        <Button
+          aria-pressed={tag === FALLBACK_LOCALE}
+          onClick={() => setTag(FALLBACK_LOCALE)}
+          lang="en"
+        >
           {/* ui-text-gate: allow sahip=AJA-5185 neden=A language name is written in its own language in every UI language */}
           English
         </Button>
       </div>
       <ModuleProvider
-        value={{ tenant: 'example-site', user: 'example-user', mode: 'example', locale, client }}
+        value={{
+          tenant: 'example-site',
+          user: 'example-user',
+          mode: 'example',
+          locale,
+          languageTag: tag,
+          client,
+        }}
       >
         <BillingPage />
       </ModuleProvider>
