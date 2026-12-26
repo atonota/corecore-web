@@ -1,10 +1,11 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AppShell } from '../layout/AppShell';
 import { HelpMarker, SELF_HELP_KEY } from './index';
+import { renderInTurkish as render } from '@/shell/testing/renderInTurkish';
 
 const original = window.matchMedia;
 

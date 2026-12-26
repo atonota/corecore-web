@@ -7,41 +7,6 @@
       "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
     },
     {
-      "dosya": "src/app/FoundationPage.tsx",
-      "sahip": "app-FoundationPage.tsx",
-      "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
-    },
-    {
-      "dosya": "src/app/ThemeModeSwitch.tsx",
-      "sahip": "app-ThemeModeSwitch.tsx",
-      "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
-    },
-    {
-      "dosya": "src/components/controls/demo/ControlsDemoPage.tsx",
-      "sahip": "components-controls",
-      "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
-    },
-    {
-      "dosya": "src/shell/header/WorkspaceIdentity.tsx",
-      "sahip": "shell-header",
-      "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
-    },
-    {
-      "dosya": "src/shell/pages/DemoPage.tsx",
-      "sahip": "shell-pages",
-      "neden": "Kapı dosya düzeyindeki nesneyi taramaya başlayınca bulundu (AJA-4033). Karar Team A PO'da."
-    },
-    {
-      "dosya": "src/shell/pages/RecordPage.tsx",
-      "sahip": "shell-pages",
-      "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
-    },
-    {
-      "dosya": "src/shell/sidebar/WorkspaceSwitcher.tsx",
-      "sahip": "shell-sidebar",
-      "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
-    },
-    {
       "dosya": "src/views/collection/CollectionState.tsx",
       "sahip": "views-collection",
       "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."

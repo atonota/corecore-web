@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Sparkle } from '@phosphor-icons/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
@@ -11,6 +11,7 @@ import { reloadPage } from './pages/reloadPage';
 import type { RouteEntry } from './routes';
 import { aiStudioRoute, collectionRoutes, lazyRoutes, shellFeatures } from './routes';
 import { buildShellRoutes } from './shellRoutes';
+import { renderInTurkish as render } from '@/shell/testing/renderInTurkish';
 
 function page(text: string) {
   return () => Promise.resolve({ default: () => <p>{text}</p> });

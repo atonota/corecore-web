@@ -15,7 +15,7 @@ import {
 import { useLocation } from 'react-router-dom';
 
 import { isDemoEnabled, isDemoPath } from '@/app/demo-mode';
-import { useFormat, useLanguage } from '@/app/locale';
+import { useFormat, useMessage } from '@/app/locale';
 import { ThemeModeContext } from '@/app/theme-mode';
 import { RESELLER_LINK_DOCTYPE } from '@/modules';
 
@@ -34,7 +34,6 @@ import { HelpBoundary } from '../help/HelpBoundary';
 import { HelpMarker } from '../help/HelpMarker';
 import { isDarkColor } from '../focus-dim/isDarkColor';
 import { WorkspaceIdentity } from '../header/WorkspaceIdentity';
-import { t } from '../messages';
 import type { QuickAction } from '../nav';
 import {
   buildShellNav,
@@ -62,7 +61,6 @@ import { assistDockMinWidth, helpDockQuery, shellCssVars } from '../tokens';
 import type { AccountKind, ShellCredit, ShellWorkspaceData } from '../view-data';
 import { useViewData } from '../view-data';
 import { homeDataForModules } from '../view-data/home-data';
-import { workspaceMessages, workspaceText } from '../workspaceMessages';
 import { BottomBar } from './BottomBar';
 import { type FocusSnapshot, restoreFocus, snapshotFocus } from './focusContinuity';
 import { useCompactLayout, useMedia } from './useMedia';
@@ -363,6 +361,7 @@ interface AppShellProps {
  * On phones the sidebar becomes a drawer. This keeps state and focus across orientation changes.
  */
 export function AppShell({ children, assistant }: AppShellProps) {
+  const m = useMessage();
   const compact = useShellLayout();
   const [variant, setVariant] = useState<SidebarVariant>(readVariant);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -377,9 +376,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
   const topRef = useRef<HTMLElement>(null);
   const vars = useThemeVars();
   const { access, accountKindFailed, nav: menu, agents, quickActions, demo } = useShellNav();
-  const language = useLanguage();
   const format = useFormat();
-  const text = workspaceMessages[language];
   const { pathname: currentPath } = useLocation();
   const pending = usePendingCount(currentPath === routes.home());
   // The home link carries the pending count. With no pending work the badge is hidden.
@@ -389,10 +386,10 @@ export function AppShell({ children, assistant }: AppShellProps) {
     const shown = format.number(count);
     return menu.map((e) =>
       e.kind === 'link' && e.to === routes.home()
-        ? { ...e, badge: count, badgeLabel: text.pendingBadge(shown) }
+        ? { ...e, badge: count, badgeLabel: m('shell.workspace.pendingBadge', { n: shown }) }
         : e,
     );
-  }, [menu, pending.count, format, text]);
+  }, [menu, pending.count, format, m]);
   const liveWorkspaces = useViewData()?.workspaces;
   const moduleEnvironment = useViewData()?.modules?.mode;
   const workspaces = demo ? DEMO_WORKSPACES : liveWorkspaces;
@@ -741,13 +738,17 @@ export function AppShell({ children, assistant }: AppShellProps) {
             data-assist-mode={assistMode}
             data-help={helpOpen ? helpMode : 'closed'}
           >
-            <header ref={topRef} className="shell-identity" aria-label={workspaceText.identity}>
+            <header
+              ref={topRef}
+              className="shell-identity"
+              aria-label={m('shell.workspace.identity')}
+            >
               {isDrawer && (
                 <button
                   ref={menuBtn}
                   type="button"
                   className="shell-iconbtn"
-                  aria-label={t.nav.openMenu}
+                  aria-label={m('shell.nav.openMenu')}
                   aria-expanded={drawerOpen && opener === 'header'}
                   aria-controls="shell-drawer"
                   onClick={(e) => openDrawer('header', e.currentTarget)}
@@ -766,14 +767,14 @@ export function AppShell({ children, assistant }: AppShellProps) {
                 ref={assistBtn}
                 type="button"
                 className="shell-iconbtn shell-assist-btn"
-                aria-label={t.assist.open}
+                aria-label={m('shell.assist.open')}
                 aria-expanded={assistOpen}
                 aria-controls={ASSIST_PANEL_ID}
                 onClick={(e) => toggleAssist(e.currentTarget)}
               >
                 <Sparkle aria-hidden="true" />
               </button>
-              <ThemeButton label={text.darkTheme} />
+              <ThemeButton label={m('shell.workspace.darkTheme')} />
             </header>
             {isDrawer && (
               <div
@@ -789,7 +790,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
               className="shell-aside"
               data-open={isDrawer ? (drawerOpen ? 'true' : 'false') : undefined}
               {...(isDrawer
-                ? { role: 'dialog', 'aria-modal': drawerOpen, 'aria-label': t.nav.drawer }
+                ? { role: 'dialog', 'aria-modal': drawerOpen, 'aria-label': m('shell.nav.drawer') }
                 : { role: 'complementary' })}
             >
               {isDrawer && (
@@ -797,7 +798,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
                   type="button"
                   className="shell-iconbtn shell-drawer-close"
                   data-drawer-close=""
-                  aria-label={t.nav.closeMenu}
+                  aria-label={m('shell.nav.closeMenu')}
                   onClick={closeDrawer}
                 >
                   <X aria-hidden="true" />
@@ -823,13 +824,13 @@ export function AppShell({ children, assistant }: AppShellProps) {
               {accountKindFailed && (
                 <div className="shell-hd-err" role="alert">
                   <WarningCircle aria-hidden="true" />
-                  <span>{t.pages.accountKindError}</span>
+                  <span>{m('shell.pages.accountKindError')}</span>
                 </div>
               )}
               {helpFailed && (
                 <div className="shell-hd-err" role="alert">
                   <WarningCircle aria-hidden="true" />
-                  <span>{t.help.loadFailed}</span>
+                  <span>{m('shell.help.loadFailed')}</span>
                 </div>
               )}
               {selfHelp && (
@@ -888,7 +889,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
               }}
             >
               <Question aria-hidden="true" />
-              <span className="shell-help-tab-t">{t.help.tab}</span>
+              <span className="shell-help-tab-t">{m('shell.help.tab')}</span>
             </button>
             {isDrawer && (
               <BottomBar

@@ -23,10 +23,11 @@ const GATE = join(ROOT, 'scripts', 'ui-text-gate.mjs');
  * AI Studio files moved to their own text table and the list got shorter.
  * The gate then started scanning three new places and found text on three demo pages (AJA-4033).
  * So the list became 27 files. Nine more genui files left the list (AJA-5871) and two demo pages
- * moved to the catalogue (AJA-4105), leaving 16 files.
+ * moved to the catalogue (AJA-4105), leaving 16 files. The shell, theme and demo pages moved to the
+ * catalogue (CW-P2), leaving 9 files.
  * The limit matches the current file count and only goes down.
  */
-const ALLOW_LIST_MAX = 16;
+const ALLOW_LIST_MAX = 9;
 
 /**
  * The gate loads the TypeScript parser in a child process.

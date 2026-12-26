@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { ApiClient } from '@/api';
@@ -8,6 +8,7 @@ import { useModule } from '@/modules/context';
 import { lazyRoutes, menuEntries, modulePage, moduleRoutes, routeRegistry } from './routes';
 import type { ShellViewData } from './view-data';
 import { createShellModuleEnvironment, ViewDataProvider } from './view-data';
+import { renderInTurkish as render } from '@/shell/testing/renderInTurkish';
 
 function EnvProbe() {
   const env = useModule();

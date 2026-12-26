@@ -3,7 +3,8 @@ import type { MouseEvent } from 'react';
 import { forwardRef, useLayoutEffect, useRef } from 'react';
 import { NavLink } from 'react-router-dom';
 
-import { t } from '../messages';
+import { useMessage } from '@/app/locale';
+
 import { routes } from '../paths';
 import { LANDSCAPE_PHONE_QUERY } from './useMedia';
 import { useVirtualKeyboard } from './useVirtualKeyboard';
@@ -27,7 +28,7 @@ export const BottomBar = forwardRef<HTMLElement, BottomBarProps>(function Bottom
   ref,
 ) {
   const keyboard = useVirtualKeyboard();
-  const b = t.bottomBar;
+  const m = useMessage();
   const own = useRef<HTMLElement | null>(null);
   // The bar's real size is measured. Content keeps clear of the bar by this offset.
   // With enlarged text the bar grows, and so does the offset. A hidden bar's offset is zero.
@@ -76,12 +77,12 @@ export const BottomBar = forwardRef<HTMLElement, BottomBarProps>(function Bottom
     <nav
       ref={setRef}
       className="shell-bar"
-      aria-label={b.label}
+      aria-label={m('shell.bottomBar.label')}
       data-keyboard={keyboard ? 'open' : undefined}
     >
       <NavLink to={routes.home()} end className="shell-bar-item" data-nav-link="">
         <Tray aria-hidden="true" />
-        <span>{b.pending}</span>
+        <span>{m('shell.bottomBar.pending')}</span>
       </NavLink>
       <button
         type="button"
@@ -92,11 +93,11 @@ export const BottomBar = forwardRef<HTMLElement, BottomBarProps>(function Bottom
         onClick={onSearch}
       >
         <MagnifyingGlass aria-hidden="true" />
-        <span>{b.search}</span>
+        <span>{m('shell.bottomBar.search')}</span>
       </button>
       <NavLink to={routes.assistant()} className="shell-bar-item" data-nav-link="">
         <Sparkle aria-hidden="true" />
-        <span>{b.assistant}</span>
+        <span>{m('shell.bottomBar.assistant')}</span>
       </NavLink>
       <button
         type="button"
@@ -107,7 +108,7 @@ export const BottomBar = forwardRef<HTMLElement, BottomBarProps>(function Bottom
         onClick={onMenu}
       >
         <List aria-hidden="true" />
-        <span>{b.menu}</span>
+        <span>{m('shell.bottomBar.menu')}</span>
       </button>
     </nav>
   );

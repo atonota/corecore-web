@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { LanguageProvider, type SaveLanguage } from '@/app/locale';
@@ -6,6 +6,7 @@ import { LanguageProvider, type SaveLanguage } from '@/app/locale';
 import { sampleUser } from '../sampleData';
 import { ViewDataProvider } from '../view-data';
 import { SidebarFooter } from './SidebarFooter';
+import { renderInTurkish as render } from '@/shell/testing/renderInTurkish';
 
 describe('SidebarFooter kullanıcı kartı', () => {
   it('oturumdaki kişiyi gösterir, örnek kişiyi göstermez', () => {

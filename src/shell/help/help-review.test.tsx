@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link, MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,6 +7,7 @@ import { AppShell } from '../layout/AppShell';
 import type { ShellHelpAnswer, ShellHelpData, ShellViewData } from '../view-data';
 import { ViewDataProvider } from '../view-data';
 import { HelpMarker, SELF_HELP_KEY } from './index';
+import { renderInTurkish as render } from '@/shell/testing/renderInTurkish';
 
 /**
  * Findings of the PR #40 review (AJA-2668).

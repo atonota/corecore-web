@@ -19,10 +19,19 @@ const isCompact = (page: Page) => {
 
 /** The label follows the UI language: Turkish "Dil", English "Language". */
 const LANGUAGE = /^(Dil|Language)$/;
+/** The shell text follows the UI language too (CW-P2). */
+const MENU = /^(Menü|Menu)$/;
+const OPEN_MENU = /^(Menüyü aç|Open the menu)$/;
+
+/** Form labels of the language demo page in each language. */
+const FORM = {
+  tr: { subject: 'Konu', draft: 'Taslak', filter: 'Süzgeç' },
+  en: { subject: 'Subject', draft: 'Draft', filter: 'Filter' },
+} as const;
 
 async function languageSelect(page: Page) {
-  if (isCompact(page) && !(await page.getByRole('dialog', { name: 'Menü' }).isVisible())) {
-    await page.getByRole('button', { name: 'Menüyü aç' }).click();
+  if (isCompact(page) && !(await page.getByRole('dialog', { name: MENU }).isVisible())) {
+    await page.getByRole('button', { name: OPEN_MENU }).click();
   }
   const select = page.getByRole('combobox', { name: LANGUAGE });
   await expect(select).toBeVisible();
@@ -42,7 +51,7 @@ async function choose(page: Page, name: string) {
 
 async function closeMenu(page: Page) {
   if (!isCompact(page)) return;
-  const drawer = page.getByRole('dialog', { name: 'Menü' });
+  const drawer = page.getByRole('dialog', { name: MENU });
   if (await drawer.isVisible()) {
     await page.keyboard.press('Escape');
     await expect(drawer).toBeHidden();
@@ -55,10 +64,11 @@ async function fillPage(page: Page) {
   await page.getByRole('searchbox', { name: 'Süzgeç' }).fill('vida');
 }
 
-async function expectPageKept(page: Page) {
-  await expect(page.getByRole('textbox', { name: 'Konu' })).toHaveValue('Yarım kalan talep');
-  await expect(page.getByRole('textbox', { name: 'Taslak' })).toHaveValue('İlk satır');
-  await expect(page.getByRole('searchbox', { name: 'Süzgeç' })).toHaveValue('vida');
+async function expectPageKept(page: Page, language: keyof typeof FORM) {
+  const form = FORM[language];
+  await expect(page.getByRole('textbox', { name: form.subject })).toHaveValue('Yarım kalan talep');
+  await expect(page.getByRole('textbox', { name: form.draft })).toHaveValue('İlk satır');
+  await expect(page.getByRole('searchbox', { name: form.filter })).toHaveValue('vida');
 }
 
 /** Marks the page. A reload clears the mark. */
@@ -86,7 +96,9 @@ test.describe('dil seçimi (AJA-1772)', () => {
     expect(page.url()).toBe(address);
     expect(await pageMark(page)).toBe(1);
     await closeMenu(page);
-    await expectPageKept(page);
+    await expectPageKept(page, 'en');
+    // CW-P2-A: the shell and the page take their text from the English catalogue.
+    await expect(page.getByRole('heading', { level: 1, name: 'Language demo' })).toBeVisible();
 
     // The choice is in the profile. A reopened page comes up in the same language.
     await page.reload();
@@ -128,7 +140,9 @@ test.describe('dil seçimi (AJA-1772)', () => {
     await expect(page.locator('.shell-foot .ant-select-selection-item')).toHaveText('Türkçe');
     expect(await pageMark(page)).toBe(1);
     await closeMenu(page);
-    await expectPageKept(page);
+    await expectPageKept(page, 'tr');
+    // CW-P2-B: the Turkish text stays as before.
+    await expect(page.getByRole('heading', { level: 1, name: 'Dil denemesi' })).toBeVisible();
   });
 });
 

@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
+import { useMessage, type MessageKey } from '@/app/locale';
+
 import { PageHeader } from '../header/PageHeader';
-import { t } from '../messages';
 import { routes } from '../paths';
 import type { ViewType } from '../tokens';
 
@@ -10,14 +11,14 @@ const noop = () => undefined;
 
 /**
  * Sample data for the long filter row (AJA-1746). Used when the page opens with `?filters=long`.
- * These labels are not real records. They are not translations either.
+ * These labels are not real records. The text comes from the catalogue.
  */
-const DEMO_LONG_FILTERS: readonly { key: string; label: string }[] = [
-  { key: 'region', label: 'Bölge: Kuzey İrlanda, İskoçya ve Galler sınır bölgeleri' },
-  { key: 'owner', label: 'Sorumlu: Muhasebe ve finansal raporlama ekibinin yöneticileri' },
-  { key: 'status', label: 'Durum: Onay bekleyen ve yeniden gönderilen başvurular' },
-  { key: 'period', label: 'Dönem: Geçen mali yılın son çeyreği ve bu yılın ilk ayı' },
-  { key: 'code', label: 'Ürün kodu: AB-120/XL' },
+const DEMO_LONG_FILTERS: readonly { key: string; labelKey: MessageKey }[] = [
+  { key: 'region', labelKey: 'shell.demo.filter.region' },
+  { key: 'owner', labelKey: 'shell.demo.filter.owner' },
+  { key: 'status', labelKey: 'shell.demo.filter.status' },
+  { key: 'period', labelKey: 'shell.demo.filter.period' },
+  { key: 'code', labelKey: 'shell.demo.filter.code' },
 ];
 
 /**
@@ -27,6 +28,7 @@ const DEMO_LONG_FILTERS: readonly { key: string; label: string }[] = [
  * With `?filters=long` the header shows five long active filters.
  */
 export default function DemoPage() {
+  const m = useMessage();
   const [params] = useSearchParams();
   const longFilters = params.get('filters') === 'long';
   const [filters, setFilters] = useState(longFilters ? [...DEMO_LONG_FILTERS] : []);
@@ -36,8 +38,11 @@ export default function DemoPage() {
   return (
     <div className="shell-page">
       <PageHeader
-        title={t.demo.title}
-        crumbs={[{ label: t.pages.home, to: routes.home() }, { label: t.demo.title }]}
+        title={m('shell.demo.title')}
+        crumbs={[
+          { label: m('shell.pages.home'), to: routes.home() },
+          { label: m('shell.demo.title') },
+        ]}
         view={view}
         onViewChange={longFilters ? setView : noop}
         state={{ kind: 'normal', syncedAt: '10:42' }}
@@ -45,16 +50,17 @@ export default function DemoPage() {
           ? {
               search,
               onSearchChange: setSearch,
-              filters,
+              filters: filters.map((f) => ({ key: f.key, label: m(f.labelKey) })),
               onRemoveFilter: (key: string) => setFilters((f) => f.filter((x) => x.key !== key)),
               onClearFilters: () => setFilters([]),
             }
           : {})}
       />
       <div className="shell-body">
-        <p className="shell-muted">{t.pages.sample}</p>
+        <p className="shell-muted">{m('shell.pages.sample')}</p>
         <p>
-          {t.demo.linkBefore} <Link to={routes.assistant()}>{t.demo.link}</Link> {t.demo.linkAfter}
+          {m('shell.demo.linkBefore')} <Link to={routes.assistant()}>{m('shell.demo.link')}</Link>{' '}
+          {m('shell.demo.linkAfter')}
         </p>
       </div>
     </div>

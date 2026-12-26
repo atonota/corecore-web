@@ -1,4 +1,4 @@
-import { t } from '../messages';
+import { useMessage } from '@/app/locale';
 
 interface RailToggleProps {
   rail: boolean;
@@ -7,7 +7,8 @@ interface RailToggleProps {
 
 /** RT2–RT3: 2D SVG toggle in the header. The divider slides, the arrow rotates. */
 export function RailToggle({ rail, onToggle }: RailToggleProps) {
-  const label = rail ? t.nav.toSolid : t.nav.toRail;
+  const m = useMessage();
+  const label = rail ? m('shell.nav.toSolid') : m('shell.nav.toRail');
   return (
     <button
       type="button"

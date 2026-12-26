@@ -2,9 +2,14 @@ import { SignOut, XCircle } from '@phosphor-icons/react';
 import { Button, message } from 'antd';
 import { useRef, useState } from 'react';
 
-import { useFormat, useLanguageChoice, type Formatter, type SaveLanguage } from '@/app/locale';
+import {
+  type Formatter,
+  type SaveLanguage,
+  useFormat,
+  useLanguageChoice,
+  useMessage,
+} from '@/app/locale';
 
-import { t } from '../messages';
 import { sampleUser } from '../sampleData';
 import type { ShellAccount, ShellCredit } from '../view-data';
 import { useViewData } from '../view-data';
@@ -52,6 +57,7 @@ function validCredit(credit: ShellCredit | null): credit is ShellCredit {
 
 /** AI credit ring. The numbers come from the server. */
 function CreditRing({ rail, credit }: { rail: boolean; credit: ShellCredit }) {
+  const m = useMessage();
   const format = useFormat();
   const percent = Math.min(100, Math.round((credit.used / credit.total) * 100));
   const r = 15;
@@ -63,7 +69,7 @@ function CreditRing({ rail, credit }: { rail: boolean; credit: ShellCredit }) {
         height="36"
         viewBox="0 0 36 36"
         role="img"
-        aria-label={t.footer.creditRing(percent)}
+        aria-label={m('shell.footer.creditRing', { percent })}
       >
         <circle cx="18" cy="18" r={r} fill="none" strokeWidth="3" className="shell-ring-track" />
         <circle
@@ -80,9 +86,12 @@ function CreditRing({ rail, credit }: { rail: boolean; credit: ShellCredit }) {
       </svg>
       {!rail && (
         <span className="shell-ws-t">
-          <b>{t.footer.credit}</b>
+          <b>{m('shell.footer.credit')}</b>
           <small>
-            {t.footer.creditValue(format.number(credit.used), format.number(credit.total))}
+            {m('shell.footer.creditValue', {
+              used: format.number(credit.used),
+              total: format.number(credit.total),
+            })}
           </small>
         </span>
       )}
@@ -152,6 +161,7 @@ type SignOutPhase = 'idle' | 'pending' | 'failed';
  * In both modes the screen reader hears the text once, from the `alert` region next to the button.
  */
 function SignOutButton({ rail, signOut }: { rail: boolean; signOut: () => Promise<void> }) {
+  const m = useMessage();
   const [phase, setPhase] = useState<SignOutPhase>('idle');
   const busy = useRef(false);
   // Uses its own holder, so the toast appears even without the antd `App` wrapper.
@@ -180,7 +190,7 @@ function SignOutButton({ rail, signOut }: { rail: boolean; signOut: () => Promis
                 <XCircle />
               </span>
             ),
-            content: <span aria-hidden="true">{t.footer.signOutError}</span>,
+            content: <span aria-hidden="true">{m('shell.footer.signOutError')}</span>,
           });
         }
       },
@@ -198,16 +208,16 @@ function SignOutButton({ rail, signOut }: { rail: boolean; signOut: () => Promis
         onClick={run}
         // Text colour comes from the footer card's surface.
         style={{ color: 'inherit', justifyContent: rail ? 'center' : 'flex-start' }}
-        {...(rail ? { 'aria-label': t.footer.signOut } : {})}
+        {...(rail ? { 'aria-label': m('shell.footer.signOut') } : {})}
       >
-        {rail ? null : t.footer.signOut}
+        {rail ? null : m('shell.footer.signOut')}
       </Button>
       <span className="shell-vh" role="status">
-        {phase === 'pending' ? t.footer.signingOut : ''}
+        {phase === 'pending' ? m('shell.footer.signingOut') : ''}
       </span>
       {phase === 'failed' ? (
         <p role="alert" className={rail ? 'shell-vh' : undefined} style={{ margin: 0 }}>
-          {t.footer.signOutError}
+          {m('shell.footer.signOutError')}
         </p>
       ) : null}
     </div>

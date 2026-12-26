@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '../../../../tests/setup/playwright-fixtures';
+import { expect, test, type Locator, type Page } from '../../../../tests/setup/playwright-fixtures';
 
 import { MOCK_SCENARIO_KEY } from '../../../mocks/scenarios';
 import { PSEUDO_LOCALES, PSEUDO_MARKERS, PSEUDO_PARAM, findEmbeddedText } from '../messages/pseudo';
@@ -16,7 +16,10 @@ const RTL = PSEUDO_LOCALES.rtl;
 const withPseudo = (path: string, tag: string, extra = '') =>
   `${path}${path.includes('?') ? '&' : '?'}${PSEUDO_PARAM}=${tag}${extra}`;
 
-/** Visible text of the page: text nodes and the attributes a reader sees or hears. */
+/**
+ * Visible text of the page: text nodes and the attributes a reader sees or hears.
+ * Text inside `translate="no"` is not a message: it is the product name or a logo letter.
+ */
 async function visibleTexts(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const out: string[] = [];
@@ -24,11 +27,11 @@ async function visibleTexts(page: Page): Promise<string[]> {
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const parent = node.parentElement;
-      if (!parent || parent.closest('script, style, noscript')) continue;
+      if (!parent || parent.closest('script, style, noscript, [translate="no"]')) continue;
       if (shown(parent)) out.push(node.textContent ?? '');
     }
     for (const el of Array.from(document.body.querySelectorAll('*'))) {
-      if (!shown(el)) continue;
+      if (!shown(el) || el.closest('[translate="no"]')) continue;
       for (const name of ['aria-label', 'placeholder', 'title', 'alt']) {
         const value = el.getAttribute(name);
         if (value) out.push(value);
@@ -117,33 +120,55 @@ test.describe('pseudo locale harness', () => {
 });
 
 /**
- * Main screens in the pseudo locale. Most of their text is not in the catalogue yet
- * (`scripts/ui-text-gate.allow.json`). That text stays unchanged and stands out; it is reported, not failed.
- * The screens must open, follow the direction and not overflow sideways.
+ * Main screens in the pseudo locale. The screens must open, follow the direction and not overflow sideways.
+ * - `catalogText: true`: every text comes from the catalogue. An embedded text fails the test (CW-P2).
+ * - `catalogText: false`: some text is not in the catalogue yet (`scripts/ui-text-gate.allow.json`).
+ *   That text stays unchanged and stands out; it is reported, not failed.
+ * - `pseudoText`: at least one pseudo text must be visible.
  */
-const SCREENS = [
+interface Screen {
+  name: string;
+  path: string;
+  scenario: string | null;
+  ready: (page: Page) => Locator;
+  catalogText: boolean;
+  pseudoText: boolean;
+}
+
+const SCREENS: readonly Screen[] = [
   {
     name: 'sign-in',
     path: '/panel',
     scenario: 'oturum-kapali',
-    ready: { role: 'heading', name: 'Oturum açın' },
+    ready: (page) => page.getByRole('heading', { name: 'Oturum açın' }),
     catalogText: false,
+    pseudoText: false,
+  },
+  {
+    name: 'shell',
+    path: '/_demo/shell',
+    scenario: null,
+    ready: (page) => page.getByRole('heading', { level: 1 }),
+    catalogText: true,
+    pseudoText: true,
   },
   {
     name: 'controls',
     path: '/_demo/controls',
     scenario: null,
-    ready: { role: 'button', name: 'İşlemler' },
+    ready: (page) => page.getByTestId('checkbox'),
     catalogText: true,
+    pseudoText: true,
   },
   {
     name: 'generated surfaces',
     path: '/_demo/genui',
     scenario: null,
-    ready: { role: 'heading', name: 'Yapay zekâ yüzeyleri' },
-    catalogText: true,
+    ready: (page) => page.getByRole('heading', { name: 'Yapay zekâ yüzeyleri' }),
+    catalogText: false,
+    pseudoText: true,
   },
-] as const;
+];
 
 test.describe('main screens in the pseudo locale', () => {
   for (const screen of SCREENS) {
@@ -158,18 +183,18 @@ test.describe('main screens in the pseudo locale', () => {
             screen.scenario,
           ] as const);
         await page.goto(withPseudo(screen.path, locale.tag));
-        await expect(
-          page.getByRole(screen.ready.role, { name: screen.ready.name }).first(),
-        ).toBeVisible();
+        await expect(screen.ready(page).first()).toBeVisible();
         await expect(page.locator('html')).toHaveAttribute('dir', locale.dir);
         expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
 
         const texts = await visibleTexts(page);
         const pseudo = texts.filter((text) => text.includes(PSEUDO_MARKERS.open));
-        if (screen.catalogText) expect(pseudo.length).toBeGreaterThan(0);
+        const embedded = findEmbeddedText(texts);
+        if (screen.pseudoText) expect(pseudo.length).toBeGreaterThan(0);
+        if (screen.catalogText) expect(embedded).toEqual([]);
         testInfo.annotations.push({
           type: 'embedded text',
-          description: `${findEmbeddedText(texts).length} text(s) not from the catalogue, ${pseudo.length} pseudo text(s)`,
+          description: `${embedded.length} text(s) not from the catalogue, ${pseudo.length} pseudo text(s)`,
         });
       });
     }

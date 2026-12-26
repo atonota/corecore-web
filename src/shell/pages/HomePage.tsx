@@ -4,25 +4,30 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import type { HomeSummary, PendingApproval } from '@/api';
-import { useFormat } from '@/app/locale';
+import { useFormat, useMessage } from '@/app/locale';
 
 import type { HeaderState } from '../header/PageHeader';
 import { PageHeader } from '../header/PageHeader';
-import { t } from '../messages';
 import { routes } from '../paths';
 import { useReportPendingCount } from '../pendingCount';
 import type { ShellHomeData } from '../view-data/home-data';
 import { HomeDataError, homeDataForModules } from '../view-data/home-data';
 import { useViewData } from '../view-data/useViewData';
-import { formatMoment, pendingMeta, pendingWho, problemText, recentText } from './homeFormat';
+import {
+  formatMoment,
+  pendingMeta,
+  pendingWho,
+  problemText,
+  recentText,
+  type Translate,
+} from './homeFormat';
 
-const m = t.home;
 const noop = () => undefined;
 
 type Load =
   | { kind: 'unconnected' }
   | { kind: 'loading' }
-  | { kind: 'error'; message: string }
+  | { kind: 'error'; error: unknown }
   | { kind: 'ready'; data: HomeSummary; at: Date };
 
 type Decision =
@@ -30,8 +35,8 @@ type Decision =
   | { kind: 'done'; action: 'approve' | 'reject' }
   | { kind: 'failed'; message: string };
 
-function messageOf(error: unknown): string {
-  return error instanceof HomeDataError ? error.message : m.loadFailed;
+function messageOf(error: unknown, m: Translate): string {
+  return error instanceof HomeDataError ? error.message : m('shell.home.loadFailed');
 }
 
 /** The home page's data connection. The explicit field comes first, then the module environment's connection. */
@@ -49,6 +54,7 @@ function useHomeData(): { data: ShellHomeData | undefined; waiting: boolean } {
  * Loading shows no fake progress, percentage or made-up time.
  */
 export default function HomePage() {
+  const m = useMessage();
   const navigate = useNavigate();
   const { data: home, waiting } = useHomeData();
   const [attempt, setAttempt] = useState(0);
@@ -76,7 +82,7 @@ export default function HomePage() {
       },
       (error: unknown) => {
         if (ctrl.signal.aborted) return;
-        setResult({ home, attempt, load: { kind: 'error', message: messageOf(error) } });
+        setResult({ home, attempt, load: { kind: 'error', error } });
       },
     );
     return () => ctrl.abort();
@@ -95,7 +101,7 @@ export default function HomePage() {
       state = { kind: 'normal', syncedAt: format.time(load.at) };
       break;
     case 'error':
-      state = { kind: 'error', message: load.message, onRetry: retry };
+      state = { kind: 'error', message: messageOf(load.error, m), onRetry: retry };
       break;
     case 'loading':
       state = { kind: 'loading' };
@@ -107,18 +113,23 @@ export default function HomePage() {
   return (
     <div className="shell-page shell-home">
       <PageHeader
-        title={m.title}
-        crumbs={[{ label: m.title }]}
+        title={m('shell.home.title')}
+        crumbs={[{ label: m('shell.home.title') }]}
         view="report"
         onViewChange={noop}
         state={state}
         tools={false}
-        primaryAction={{ label: m.newLeave, onClick: () => navigate(routes.newLeave()) }}
+        primaryAction={{
+          label: m('shell.home.newLeave'),
+          onClick: () => navigate(routes.newLeave()),
+        }}
       />
       <div className="shell-body">
-        {load.kind === 'unconnected' && <p className="shell-muted">{m.notConnected}</p>}
-        {load.kind === 'loading' && <p className="shell-muted">{m.loading}</p>}
-        {load.kind === 'error' && <p className="shell-muted">{m.loadFailed}</p>}
+        {load.kind === 'unconnected' && (
+          <p className="shell-muted">{m('shell.home.notConnected')}</p>
+        )}
+        {load.kind === 'loading' && <p className="shell-muted">{m('shell.home.loading')}</p>}
+        {load.kind === 'error' && <p className="shell-muted">{m('shell.home.loadFailed')}</p>}
         {load.kind === 'ready' && home && <HomeSections data={load.data} home={home} />}
       </div>
     </div>
@@ -126,6 +137,7 @@ export default function HomePage() {
 }
 
 function HomeSections({ data, home }: { data: HomeSummary; home: ShellHomeData }) {
+  const m = useMessage();
   const [decisions, setDecisions] = useState<Record<string, Decision>>({});
   const [announce, setAnnounce] = useState('');
   const pendingId = useId();
@@ -145,28 +157,32 @@ function HomeSections({ data, home }: { data: HomeSummary; home: ShellHomeData }
   const decide = useCallback(
     (item: PendingApproval, action: 'approve' | 'reject') => {
       setDecisions((d) => ({ ...d, [item.name]: { kind: 'working', action } }));
-      setAnnounce(m.working);
-      const who = pendingWho(item);
+      setAnnounce(m('shell.home.working'));
+      const who = pendingWho(item, m);
       const target = { name: item.name, version: item.version };
       (action === 'approve' ? home.approve(target) : home.reject(target)).then(
         () => {
           setDecisions((d) => ({ ...d, [item.name]: { kind: 'done', action } }));
-          setAnnounce(action === 'approve' ? m.resultApproved(who) : m.resultRejected(who));
+          setAnnounce(
+            action === 'approve'
+              ? m('shell.home.resultApproved', { who })
+              : m('shell.home.resultRejected', { who }),
+          );
         },
         (error: unknown) => {
-          const message = messageOf(error);
+          const message = messageOf(error, m);
           setDecisions((d) => ({ ...d, [item.name]: { kind: 'failed', message } }));
           setAnnounce(message);
         },
       );
     },
-    [home],
+    [home, m],
   );
 
   let pendingTitle: string;
-  if (left > 0) pendingTitle = m.pendingTitle(format.number(left));
-  else if (items.length > 0) pendingTitle = m.pendingCleared;
-  else pendingTitle = m.pendingNone;
+  if (left > 0) pendingTitle = m('shell.home.pendingTitle', { n: format.number(left) });
+  else if (items.length > 0) pendingTitle = m('shell.home.pendingCleared');
+  else pendingTitle = m('shell.home.pendingNone');
 
   return (
     <>
@@ -186,8 +202,13 @@ function HomeSections({ data, home }: { data: HomeSummary; home: ShellHomeData }
             ))}
           </ul>
         )}
-        {left === 0 && <p className="shell-muted">{m.pendingEmpty}</p>}
-        <p className="shell-vh" role="status" aria-live="polite" aria-label={m.resultRegion}>
+        {left === 0 && <p className="shell-muted">{m('shell.home.pendingEmpty')}</p>}
+        <p
+          className="shell-vh"
+          role="status"
+          aria-live="polite"
+          aria-label={m('shell.home.resultRegion')}
+        >
           {announce}
         </p>
       </section>
@@ -196,12 +217,12 @@ function HomeSections({ data, home }: { data: HomeSummary; home: ShellHomeData }
         <section className="shell-home-sec" aria-labelledby={problemsId}>
           <h2 id={problemsId} className="shell-home-h">
             <Warning className="shell-home-ic" data-tone="warn" aria-hidden="true" />
-            {m.problemsTitle}
+            {m('shell.home.problemsTitle')}
           </h2>
           {data.problems.length > 0 ? (
             <ul className="shell-home-list">
               {data.problems.map((problem) => {
-                const { tag, text } = problemText(problem);
+                const { tag, text } = problemText(problem, m);
                 const key =
                   problem.kind === 'overlap'
                     ? problem.leaves.map((l) => l.name).join('+')
@@ -217,13 +238,13 @@ function HomeSections({ data, home }: { data: HomeSummary; home: ShellHomeData }
               })}
             </ul>
           ) : (
-            <p className="shell-muted">{m.problemsEmpty}</p>
+            <p className="shell-muted">{m('shell.home.problemsEmpty')}</p>
           )}
         </section>
 
         <section className="shell-home-sec" aria-labelledby={recentId}>
           <h2 id={recentId} className="shell-home-h">
-            {m.recentTitle}
+            {m('shell.home.recentTitle')}
           </h2>
           {data.recent_changes.length > 0 ? (
             <ul className="shell-home-list">
@@ -231,34 +252,34 @@ function HomeSections({ data, home }: { data: HomeSummary; home: ShellHomeData }
                 <li key={`${change.name}-${change.at}`} className="shell-home-recent">
                   <Clock className="shell-home-ic" aria-hidden="true" />
                   <span className="shell-home-recent-text">
-                    <span>{recentText(change)}</span>
-                    <small className="shell-home-meta">{formatMoment(change.at, format)}</small>
+                    <span>{recentText(change, m)}</span>
+                    <small className="shell-home-meta">{formatMoment(change.at, format, m)}</small>
                   </span>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="shell-muted">{m.recentEmpty}</p>
+            <p className="shell-muted">{m('shell.home.recentEmpty')}</p>
           )}
         </section>
       </div>
 
       <section className="shell-home-sec" aria-labelledby={countsId}>
         <h2 id={countsId} className="shell-home-h">
-          {m.countsTitle}
+          {m('shell.home.countsTitle')}
         </h2>
         <ul className="shell-home-kpis" aria-labelledby={countsId}>
           {(
             [
-              ['pending_approvals', pendingCount],
-              ['on_leave_today', data.counts.on_leave_today],
-              ['opened_this_month', data.counts.opened_this_month],
+              ['pendingApprovals', pendingCount],
+              ['onLeaveToday', data.counts.on_leave_today],
+              ['openedThisMonth', data.counts.opened_this_month],
               ['problems', data.counts.problems],
             ] as const
           ).map(([key, value]) => (
             <li key={key}>
               <strong className="shell-num">{format.number(value)}</strong>
-              <span className="shell-home-meta">{m.counts[key]}</span>
+              <span className="shell-home-meta">{m(`shell.home.counts.${key}`)}</span>
             </li>
           ))}
         </ul>
@@ -276,10 +297,11 @@ function PendingRow({
   decision: Decision | undefined;
   onDecide: (item: PendingApproval, action: 'approve' | 'reject') => void;
 }) {
+  const m = useMessage();
   const whoId = useId();
   const format = useFormat();
   const noteRef = useRef<HTMLParagraphElement>(null);
-  const who = pendingWho(item);
+  const who = pendingWho(item, m);
   const done = decision?.kind === 'done';
   const working = decision?.kind === 'working';
 
@@ -295,7 +317,7 @@ function PendingRow({
       <li className="shell-home-item">
         <p className="shell-home-done" ref={noteRef} tabIndex={-1}>
           <span className="shell-home-tag" data-tone={approved ? 'ok' : 'err'}>
-            {approved ? m.approved : m.rejected}
+            {approved ? m('shell.home.approved') : m('shell.home.rejected')}
           </span>
           <span>{who}</span>
         </p>
@@ -313,7 +335,7 @@ function PendingRow({
         <p className="shell-home-who" id={whoId}>
           {who}
         </p>
-        <p className="shell-home-meta">{pendingMeta(item, format)}</p>
+        <p className="shell-home-meta">{pendingMeta(item, format, m)}</p>
       </div>
       <div className="shell-home-act">
         <Button
@@ -323,7 +345,7 @@ function PendingRow({
           aria-disabled={working}
           onClick={act('approve')}
         >
-          {m.approve}
+          {m('shell.home.approve')}
         </Button>
         <Button
           danger
@@ -332,7 +354,7 @@ function PendingRow({
           aria-disabled={working}
           onClick={act('reject')}
         >
-          {m.reject}
+          {m('shell.home.reject')}
         </Button>
       </div>
       {decision?.kind === 'failed' && (

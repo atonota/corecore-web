@@ -1,6 +1,6 @@
 // AJA-3667, acceptance 3: before the wide chunk arrives, the submenu opens with click and keyboard.
 // The wide chunk never resolves in this file. The sidebar is drawn solid, in the same DOM place.
-import { act, render, screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
@@ -12,6 +12,7 @@ import { FocusDimProvider } from '../focus-dim';
 import { routeNav } from '../nav';
 import { sampleAgents, sampleNav, sampleWorkspaces } from '../sampleData';
 import { Sidebar } from './Sidebar';
+import { renderInTurkish as render } from '@/shell/testing/renderInTurkish';
 
 function setup(variant: 'solid' | 'rail' = 'solid') {
   const user = userEvent.setup();

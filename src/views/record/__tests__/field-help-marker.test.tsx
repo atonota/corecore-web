@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -6,6 +6,7 @@ import { HelpContext } from '@/shell/help';
 
 import { CatalogField } from '../catalog';
 import type { DocField, DocTypeMeta, RecordDataAdapter } from '../types';
+import { renderInTurkish as render } from '@/shell/testing/renderInTurkish';
 
 /**
  * PR #40 review, minor note 7 (AJA-2668).

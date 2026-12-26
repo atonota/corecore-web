@@ -1,9 +1,9 @@
 import type { ComponentType } from 'react';
 
+import { useMessage } from '@/app/locale';
 import { ModuleProvider } from '@/modules';
 
 import { useShellAccess } from '../access';
-import { t } from '../messages';
 import { moduleAllowed } from '../nav';
 import { useViewData } from '../view-data';
 
@@ -25,12 +25,13 @@ function Note({ text }: { text: string }) {
  * The gate only shapes the screen. The server still checks permission on every request.
  */
 export function ModuleBoundary({ page: Page, path }: { page: ComponentType; path?: string }) {
+  const m = useMessage();
   const env = useViewData()?.modules;
   const access = useShellAccess();
-  if (!env) return <Note text={t.pages.noModuleEnvironment} />;
-  if (access && !access.ready) return <Note text={t.pages.checkingAccess} />;
+  if (!env) return <Note text={m('shell.pages.noModuleEnvironment')} />;
+  if (access && !access.ready) return <Note text={m('shell.pages.checkingAccess')} />;
   if (access && path !== undefined && !moduleAllowed(path, access.readable))
-    return <Note text={t.pages.denied} />;
+    return <Note text={m('shell.pages.denied')} />;
   return (
     <ModuleProvider value={env}>
       <Page />

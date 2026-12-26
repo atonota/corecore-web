@@ -1,12 +1,12 @@
 import { Minus, Plus } from '@phosphor-icons/react';
 import { Button, Form, InputNumber, Space } from 'antd';
+import { useMessage } from '@/app/locale';
 import { PlainInput as Input } from '@/components/controls';
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import { PageHeader } from '../header/PageHeader';
 import type { HeaderState } from '../header/PageHeader';
-import { t } from '../messages';
 import { routes } from '../paths';
 import type { SampleRow } from '../sampleData';
 import { findGroup, findLeaf, sampleRows } from '../sampleData';
@@ -15,6 +15,7 @@ import { useViewData } from '../view-data';
 type Draft = Pick<SampleRow, 'title' | 'party' | 'amount'>;
 
 export default function RecordPage() {
+  const m = useMessage();
   const { module = '', doctype = '', name = '' } = useParams();
   const navigate = useNavigate();
   const rows = useMemo(() => sampleRows(doctype), [doctype]);
@@ -41,7 +42,7 @@ export default function RecordPage() {
     return (
       <div className="shell-page">
         <div className="shell-body">
-          <h1>{t.pages.notFound}</h1>
+          <h1>{m('shell.pages.notFound')}</h1>
         </div>
       </div>
     );
@@ -77,6 +78,7 @@ interface RecordFormProps {
 }
 
 function RecordForm({ row, index, total, crumbs, onGo, onViewChange }: RecordFormProps) {
+  const m = useMessage();
   const initial: Draft = { title: row.title, party: row.party, amount: row.amount };
   const [saved, setSaved] = useState<Draft>(initial);
   const [draft, setDraft] = useState<Draft>(initial);
@@ -110,23 +112,23 @@ function RecordForm({ row, index, total, crumbs, onGo, onViewChange }: RecordFor
         }}
       />
       <div className="shell-body">
-        <p className="shell-muted">{t.pages.sample}</p>
+        <p className="shell-muted">{m('shell.pages.sample')}</p>
         <Form layout="vertical" className="shell-form">
-          <Form.Item label="Başlık" htmlFor="rec-title">
+          <Form.Item label={m('shell.record.field.title')} htmlFor="rec-title">
             <Input
               id="rec-title"
               value={draft.title}
               onChange={(e) => setDraft({ ...draft, title: e.target.value })}
             />
           </Form.Item>
-          <Form.Item label="Kişi" htmlFor="rec-party">
+          <Form.Item label={m('shell.record.field.party')} htmlFor="rec-party">
             <Input
               id="rec-party"
               value={draft.party}
               onChange={(e) => setDraft({ ...draft, party: e.target.value })}
             />
           </Form.Item>
-          <Form.Item label="Tutar" htmlFor="rec-amount">
+          <Form.Item label={m('shell.record.field.amount')} htmlFor="rec-amount">
             {/* antd's own arrows have English names and are small. Buttons with Turkish names are used (K4). */}
             <Space.Compact block>
               <InputNumber<number>
@@ -138,13 +140,13 @@ function RecordForm({ row, index, total, crumbs, onGo, onViewChange }: RecordFor
                 onChange={(v) => setDraft({ ...draft, amount: v ?? 0 })}
               />
               <Button
-                aria-label={t.pages.decrease}
+                aria-label={m('shell.pages.decrease')}
                 icon={<Minus aria-hidden="true" />}
                 disabled={draft.amount <= 0}
                 onClick={() => setDraft({ ...draft, amount: Math.max(0, draft.amount - 1) })}
               />
               <Button
-                aria-label={t.pages.increase}
+                aria-label={m('shell.pages.increase')}
                 icon={<Plus aria-hidden="true" />}
                 onClick={() => setDraft({ ...draft, amount: draft.amount + 1 })}
               />

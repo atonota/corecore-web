@@ -11,8 +11,11 @@ import { computeBuildMetrics, readBuildSizes } from '../../scripts/size-budget.m
 import { E2E_ENV } from '../../vite/e2e-env.ts';
 import { DEFAULT_IDP_URL } from '../api/config';
 
-/** Text that appears only on the demo page. It must not be in the production bundle. */
-const DEMO_PAGE_MARKER = 'Arayüz temeli hazır';
+/**
+ * A class name that appears only in the demo page's code. It must not be in the production bundle.
+ * The page's words live in the shared message catalogue (CW-P2), so a word is not a marker.
+ */
+const DEMO_PAGE_MARKER = 'foundation-small-button';
 
 /** Traces of the MSW library in a bundle: registration call, log prefix and worker file name. */
 const MSW_MARKERS = ['setupWorker', '[MSW]', 'mockServiceWorker'];

@@ -3,12 +3,12 @@ import { Button, theme } from 'antd';
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 
+import { useMessage } from '@/app/locale';
 import { scopedKey } from '@/api/request-order';
 import type { CollectionDefinition } from '@/views/collection';
 import { CollectionView } from '@/views/collection';
 
 import { isDarkColor } from '../focus-dim/isDarkColor';
-import { t } from '../messages';
 import { routes } from '../paths';
 import { useViewData } from '../view-data';
 
@@ -21,6 +21,7 @@ type Loaded =
  * renders the collection. The shell only fetches the definition and provides the page header.
  */
 export default function CollectionRoute() {
+  const m = useMessage();
   const { module = '', doctype = '' } = useParams();
   const viewData = useViewData();
   const data = viewData?.collection;
@@ -49,7 +50,7 @@ export default function CollectionRoute() {
     return (
       <div className="shell-page">
         <div className="shell-body">
-          <p role="status">{t.pages.noDataSource}</p>
+          <p role="status">{m('shell.pages.noDataSource')}</p>
         </div>
       </div>
     );
@@ -58,14 +59,14 @@ export default function CollectionRoute() {
   // If the response is not for this address, the definition counts as loading. A stale response does not overwrite the new page.
   const current = loaded?.key === key ? loaded : null;
   // Before the definition arrives, the page header is the type name from the address. Without a name the generic title is used.
-  const title = data.title?.({ module, doctype }) || t.pages.records;
+  const title = data.title?.({ module, doctype }) || m('shell.pages.records');
 
   if (!current) {
     return (
       <div className="shell-page" aria-busy="true">
         <div className="shell-body">
           <h1 className="shell-vh">{title}</h1>
-          <p role="status">{t.header.state.loading}</p>
+          <p role="status">{m('shell.header.state.loading')}</p>
         </div>
       </div>
     );
@@ -77,12 +78,12 @@ export default function CollectionRoute() {
         <div className="shell-body">
           <h1 className="shell-h1">{title}</h1>
           <div className="shell-hd-err" role="alert">
-            <span>{t.pages.definitionError}</span>
+            <span>{m('shell.pages.definitionError')}</span>
             <Button
               icon={<ArrowClockwise aria-hidden="true" />}
               onClick={() => setAttempt((n) => n + 1)}
             >
-              {t.header.state.retry}
+              {m('shell.header.state.retry')}
             </Button>
           </div>
         </div>

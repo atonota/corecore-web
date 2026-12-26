@@ -2,7 +2,8 @@ import { ArrowClockwise } from '@phosphor-icons/react';
 import { Button, Result } from 'antd';
 import { isRouteErrorResponse, useRouteError } from 'react-router-dom';
 
-import { t } from '../messages';
+import { useMessage } from '@/app/locale';
+
 import NotFoundPage from './NotFoundPage';
 import { reloadPage } from './reloadPage';
 
@@ -13,17 +14,18 @@ import { reloadPage } from './reloadPage';
  * In that case the "Yeniden dene" (try again) button reloads the page.
  */
 export function RouteErrorPage() {
+  const m = useMessage();
   const error = useRouteError();
   if (isRouteErrorResponse(error) && error.status === 404) return <NotFoundPage />;
   return (
     <div className="shell-page">
       <Result
         status="warning"
-        title={<h1 className="shell-h1">{t.pages.loadError}</h1>}
-        subTitle={t.pages.loadErrorText}
+        title={<h1 className="shell-h1">{m('shell.pages.loadError')}</h1>}
+        subTitle={m('shell.pages.loadErrorText')}
         extra={
           <Button type="primary" icon={<ArrowClockwise aria-hidden="true" />} onClick={reloadPage}>
-            {t.header.state.retry}
+            {m('shell.header.state.retry')}
           </Button>
         }
       />
