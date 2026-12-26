@@ -1,9 +1,9 @@
 /**
  * Downloads the text as a file. The file is built in the browser; no second request goes to the server.
- * A UTF-8 mark (BOM) is added at the start. So spreadsheet programs open Turkish letters correctly.
+ * A UTF-8 mark (BOM) helps spreadsheet programs recognize UTF-8 by default.
  */
-export function saveTextFile(name: string, content: string) {
-  const blob = new Blob(['\uFEFF', content], { type: 'text/csv;charset=utf-8' });
+export function saveTextFile(name: string, content: string, bom = true) {
+  const blob = new Blob(bom ? ['\uFEFF', content] : [content], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;

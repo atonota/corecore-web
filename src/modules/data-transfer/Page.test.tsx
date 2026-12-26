@@ -1,3 +1,4 @@
+import { LanguageProvider } from '@/app/locale';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/api/errors';
@@ -60,19 +61,21 @@ function fake(overrides: Partial<DataTransferClient> = {}): DataTransferClient {
   };
 }
 
-function renderPage(client: DataTransferClient | undefined) {
+function renderPage(client: DataTransferClient | undefined, locale = 'en-GB') {
   const moduleClient: ModuleClient = client ? { dataTransfer: () => Promise.resolve(client) } : {};
   return render(
-    <ModuleProvider
-      value={{
-        tenant: 'example-site',
-        user: 'user@example.invalid',
-        mode: 'example',
-        client: moduleClient,
-      }}
-    >
-      <DataTransferPage />
-    </ModuleProvider>,
+    <LanguageProvider initialLanguage={locale}>
+      <ModuleProvider
+        value={{
+          tenant: 'example-site',
+          user: 'user@example.invalid',
+          mode: 'example',
+          client: moduleClient,
+        }}
+      >
+        <DataTransferPage />
+      </ModuleProvider>
+    </LanguageProvider>,
   );
 }
 
@@ -131,7 +134,7 @@ describe('Veri aktarımı sayfası', () => {
   it('dışa aktarımda yalnız okunabilir alanları dosyaya yazar', async () => {
     const save = vi.spyOn(download, 'saveTextFile').mockImplementation(() => undefined);
     const client = fake();
-    renderPage(client);
+    renderPage(client, 'de-DE');
     const section = await screen.findByRole('region', { name: 'Dışa aktar' });
     await choose('Dışa aktarılacak kayıt türü', 'Employee');
     fireEvent.click(within(section).getByRole('button', { name: 'CSV indir' }));
@@ -143,7 +146,7 @@ describe('Veri aktarımı sayfası', () => {
     );
     const [name, content] = save.mock.calls[0]!;
     expect(name).toBe('Employee.csv');
-    expect(content).toBe('ID,Full name\r\nE-1,Örnek Kişi');
+    expect(content).toBe('ID;Full name\r\nE-1;Örnek Kişi');
     expect(content).not.toContain('99000');
     expect(within(section).getByText('1 kayıt indirildi.')).toBeTruthy();
   });

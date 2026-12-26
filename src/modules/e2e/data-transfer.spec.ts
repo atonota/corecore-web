@@ -79,10 +79,21 @@ test('dışa aktarım yalnız okunabilir alanları yazar', async ({ page }) => {
   const download = page.waitForEvent('download');
   await section.getByRole('button', { name: 'CSV indir' }).click();
   const file = await download;
-  const csv = (await readFile(await file.path(), 'utf8')).replace(/^\uFEFF/, '');
+  const bytes = await readFile(await file.path());
+  expect([...bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+  const csv = bytes.subarray(3).toString('utf8');
   const [header = ''] = csv.split('\r\n');
   // The columns are only the readable fields the definition endpoint gives. The first column is the record ID.
-  expect(header).toBe(READABLE_HEADER);
+  expect(header).toBe(READABLE_HEADER.replaceAll(',', ';'));
+  await expectReadableLayout(page);
+  await section.getByLabel('Sütun ayırıcı').press('ArrowDown');
+  await page.locator('.ant-select-item-option').getByText('Virgül', { exact: true }).click();
+  await section.getByRole('checkbox', { name: /BOM/ }).uncheck();
+  const next = page.waitForEvent('download');
+  await section.getByRole('button', { name: 'CSV indir' }).click();
+  const plain = await readFile(await (await next).path());
+  expect([...plain.subarray(0, 3)]).not.toEqual([0xef, 0xbb, 0xbf]);
+  expect(plain.toString('utf8').split('\r\n')[0]).toBe(READABLE_HEADER);
   await expect(section.getByText(/kayıt indirildi\./)).toBeVisible();
   await expectReadableLayout(page);
 });
