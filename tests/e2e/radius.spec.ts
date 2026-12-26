@@ -89,7 +89,7 @@ test('kontrol her boyutta 5 px kalır, bitişik Select kutusu da 5 px alır', as
 
 // Keyboard focus is a straight line on the bottom edge. The line would curve if it followed a rounded corner.
 // So the bottom corners the line touches become 0 px on focus. The top corners stay 5 px.
-test('kullanıcı satırında klavye odağı düz bir alt çizgidir', async ({ page }) => {
+test('kullanıcı satırında klavye odağı düz bir alt çizgidir', async ({ page, browserName }) => {
   await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' });
   await page.goto('/administration');
   const row = userRows(page).first();
@@ -112,7 +112,7 @@ test('kullanıcı satırında klavye odağı düz bir alt çizgidir', async ({ p
   });
 
   for (let step = 0; step < 40; step += 1) {
-    await page.keyboard.press('Tab');
+    await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
     if (await row.evaluate((el) => el === document.activeElement)) break;
   }
   await expect(row).toBeFocused();
