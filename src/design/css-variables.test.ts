@@ -34,7 +34,7 @@ describe('CSS değişkenleri', () => {
     expect(rule).toContain('overflow-wrap: break-word;');
     expect(rule).not.toContain('anywhere');
     expect(rule).toContain('height: auto;');
-    expect(lines).toContain('.ant-btn:not(.ant-btn-icon-only) > span { min-width: 0; }');
+    expect(lines).toContain('.ant-btn:not(.ant-btn-icon-only) > span:not([class]) { min-width: 0; }');
     // The minimum height has the weight of one class, so a screen's touch height rule wins.
     expect(lines).toContain(
       `:where(.ant-btn):not(.ant-btn-icon-only) { min-height: ${designSource.sizes.md.button.height}px; }`,
