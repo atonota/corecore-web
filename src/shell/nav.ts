@@ -7,7 +7,7 @@
  *
  * Sample groups (`sampleNav`) appear only on the test page. The live menu has no made-up counts.
  */
-import { FileText, Plus, Rows } from '@phosphor-icons/react';
+import { FileText, Rows } from '@phosphor-icons/react';
 
 import type { AppLanguage } from '@/app/locale';
 
@@ -75,7 +75,6 @@ export function moduleAllowed(path: string, readable: ReadonlySet<string>): bool
  * The menu's permission filter (G-94). A link stays only if all the DocTypes it requires are readable.
  * If one of the excluding types is readable, the link is dropped (G-169). Example: a reseller does not see tenant pages.
  * A group with no links left is dropped. A link that needs no permission always stays.
- * Example: if `readable` lacks `Leave Application`, the Leave requests item is hidden.
  */
 export function permittedNav(
   entries: readonly NavEntry[],
@@ -131,7 +130,7 @@ export function buildShellNav(
 }
 
 export interface NavigationSection {
-  id: 'review' | 'people' | 'management';
+  id: 'review' | 'management';
   label: string;
   children: NavLeaf[];
 }
@@ -162,43 +161,16 @@ export function groupNavigation(
   );
   const sections: NavigationSection[] = [
     { id: 'review', label: text.review, children: [] },
-    { id: 'people', label: text.people, children: [] },
     { id: 'management', label: text.management, children: [] },
   ];
   const seen = new Set<string>();
-  const hasLeavePage = leaves.some((leaf) => leaf.to === '/hr');
   const reviewPaths = new Set(['/', '/asistan', '/panel/ai', '/ai-operations']);
   for (const leaf of leaves) {
-    // The dedicated leave screen and its generic collection represent the same work.
-    if (
-      hasLeavePage &&
-      leaf.to.split('/').at(-1) === encodeURIComponent('Leave Application') &&
-      leaf.requires?.length === 1 &&
-      leaf.requires[0] === 'Leave Application'
-    )
-      continue;
     const path = leaf.to.replace(/\/+$/, '') || '/';
-    // The form's route row gives way to the task link below. The menu shows the new leave request link once (AJA-4346).
-    if (hasLeavePage && path === routes.newLeave()) continue;
     if (seen.has(path)) continue;
     seen.add(path);
-    const sectionId = reviewPaths.has(path)
-      ? 'review'
-      : path === '/hr' || path.startsWith('/hr/')
-        ? 'people'
-        : 'management';
+    const sectionId = reviewPaths.has(path) ? 'review' : 'management';
     sections.find((section) => section.id === sectionId)?.children.push(leaf);
-  }
-  // Mock-up AJA-880: the new leave request link follows the leave page. It needs the same permission.
-  if (hasLeavePage) {
-    sections[1]?.children.push({
-      kind: 'link',
-      id: 'new-leave',
-      label: text.newLeave,
-      to: routes.newLeave(),
-      icon: Plus,
-      action: true,
-    });
   }
   return sections.filter((section) => section.children.length > 0);
 }
