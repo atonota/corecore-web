@@ -191,7 +191,7 @@ export function useBillingCopy(): BillingCopy {
 
 /**
  * Name of the base language of a tag in the screen language. Example: `en-GB` gives "English"
- * on an English screen and "İngilizce" on a Turkish screen. An unknown tag stays as it is.
+ * on an English screen and the Turkish name on a Turkish screen. An unknown tag stays as it is.
  */
 export function languageName(tag: string, screenLanguage: string): string {
   const base = tag.split(/[-_]/)[0] ?? tag;

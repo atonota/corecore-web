@@ -64,7 +64,7 @@ describe('billing model', () => {
   });
 
   it('computes the SHA-256 of the UTF-8 bytes like the server', async () => {
-    // sha256("abc") and sha256("ş"), both lowercase hex.
+    // An ASCII text and a two-byte UTF-8 letter, both as lowercase hex.
     expect(await textSha256('abc')).toBe(
       'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
     );
