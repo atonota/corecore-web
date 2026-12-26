@@ -5,7 +5,8 @@
  */
 import { useMemo } from 'react';
 
-import { translate, type AppLanguage, type MessageKey } from '@/app/locale';
+import type { AppLanguage } from '@/app/locale/language';
+import { translate, type MessageKey } from '@/app/locale/messages';
 
 import { useModule } from '../context';
 
