@@ -71,3 +71,23 @@
   gap: var(--space-xs);
   min-width: 0;
 }
+
+.product-body,
+.product-language {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl);
+  min-inline-size: 0;
+}
+
+.product-language {
+  gap: var(--space-sm);
+}
+
+.product-suggestion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
