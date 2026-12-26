@@ -45,6 +45,9 @@ export function collectionVariables(
     '--collection-dropdown-duration': 'var(--motion-duration-dropdown)',
     '--collection-dropdown-ease': 'var(--motion-easing-dropdown)',
     '--collection-shadow': 'var(--shadow-dropdown)',
+    // Phone bottom sheet (CW-P1): the dimmed page behind it and the top corners of the sheet.
+    '--collection-mask': token.colorBgMask,
+    '--collection-sheet-radius': 'var(--r-surface-lg)',
   } as CSSProperties;
 }
 export const collectionViewOptions = source.header.viewTypes

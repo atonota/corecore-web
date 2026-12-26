@@ -1,12 +1,11 @@
 import { expect, test } from '../../../../tests/setup/playwright-fixtures';
-import { showTable } from './phone-helpers';
+import { isPhone } from './phone-helpers';
 
 test('shared keyboard mode shows one underline without an internal checkbox ring', async ({
   page,
 }, testInfo) => {
   await page.goto('/src/views/collection/preview/');
   await expect(page.getByText('ORNEK-0001', { exact: true })).toBeVisible();
-  await showTable(page);
   await page.keyboard.press('Tab');
   await page.getByRole('button', { name: 'Seç', exact: true }).click();
   await page.keyboard.press('Tab');
@@ -29,6 +28,8 @@ test('shared keyboard mode shows one underline without an internal checkbox ring
   });
   expect(indicators.filter((item) => item.outline !== 'none' && item.width > 0)).toEqual([]);
   expect(indicators[0]?.shadow).not.toBe('none');
+  // A phone has no sideways scrolling table (CW-P1). So the scroll box is checked on a wide screen.
+  if (isPhone(page)) return;
   const scroller = page.getByRole('region', { name: 'Kayıt tablosu yatay kaydırma' });
   await scroller.focus();
   const scrollFocus = await scroller.evaluate((element) => ({

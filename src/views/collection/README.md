@@ -240,18 +240,25 @@ Uzun metin satırı büyütür. Sözcük harf arasından bölünmez.
 
 Koleksiyon kendi genişliği 48rem altına inince telefon düzenine geçer.
 Ölçü pencereye değil koleksiyon kutusuna bakar.
-Telefonda kayıtlar kart olarak görünür.
-Kartın başında ilk alan kalın yazılır. Öteki alanlar ad ve değer olarak sıralanır.
+Telefonda kayıtlar liste olarak görünür. Her tablo satırı bir liste öğesidir.
+Telefonda yatay kaydırma gerektiren tablo yoktur. Bu, 25 Aralık 2026 Cuma günkü proje sahibi kararıdır (CW-P1).
+Öğenin başında ilk alan kalın yazılır. Öteki alanlar ad ve değer olarak sıralanır.
 
-"Liste araçları" satırında dört düğme vardır:
+Kullanıcı bir öğeye dokunursa alttan bir pencere açılır.
+Pencere ekran yüksekliğinin yüzde 80'ini kaplar.
+Pencere satırın bütün alanlarını gösterir.
+Klavyede öğenin düğmesine gelip Enter tuşuna basın. Pencere yine açılır.
+Escape tuşu, "Kapat" düğmesi ve karartılmış alana dokunmak pencereyi kapatır.
+Pencere kapanınca odak öğeye döner.
+
+"Liste araçları" satırında üç düğme vardır:
 
 1. "Süzgeç" arama ve süzgeç alanını açar. Etkin süzgeç sayısı düğmede yazılır.
 2. "Sırala" sıralama alanını açar.
-3. "Seç" seçim kipini açar.
-4. "Tablo" kart ile tablo arasında geçiş yapar.
+3. "Seç" seçim kipini açar. Listenin üstünde "Bu sayfadaki tüm kayıtları seç" kutusu görünür.
 
-Dört düğme 320 px'te tek satıra sığar. Her düğmenin dokunma alanı en az 48 px'tir.
-Tablo kendi kutusunda yatay kayar. Sayfa yatay kaymaz.
+Üç düğme 320 px'te tek satıra sığar. Her düğmenin dokunma alanı en az 48 px'tir.
+Sayfa yatay kaymaz.
 Ekran daralınca odak süzgeç alanındaysa o alan açık kalır.
 Tek seçenekli "Görünüm" listesi telefonda gösterilmez.
 
@@ -286,7 +293,7 @@ Dokunmatik kaydırmadan sonra tarayıcı hareketsiz bir `mousemove` olayı üret
 Bu olay klavyeyle seçilen Select seçeneğini sıfırlamaz.
 Gerçek fare hareketi seçeneği yine değiştirir.
 Klavye odağı normal temada tek alt çizgiyle görünür.
-Tablo kendi içinde yatay kayar. Sayfa yatay taşmaz.
+Geniş ekranda tablo kendi içinde yatay kayar. Telefonda tablo yoktur. Sayfa yatay taşmaz.
 Görünür metinler bu teslimde en az 14 CSS px değerindedir.
 
 ## Kontroller
