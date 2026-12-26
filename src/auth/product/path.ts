@@ -1,10 +1,25 @@
-// Product page path. This file is small and goes into the main bundle.
-// The page itself is a separate chunk (`ProductPage.tsx`). The chunk loads only at this path.
+import { PRODUCT_TAGS } from '@/app/locale/language';
+import { APP_BASE } from '@/app/base-path';
 
-/** Path of the AtonotA Login product page. The page needs no session (G-165). */
 export const PRODUCT_PATH = '/atonota-login';
+export type ProductTag = (typeof PRODUCT_TAGS)[number];
 
-/** Does the path belong to a page that needs no session? A single trailing `/` is accepted. */
+function prefix(tag: ProductTag) {
+  return tag === PRODUCT_TAGS.en ? tag.toLowerCase() : tag.split('-')[0];
+}
+
+export function productUrl(tag: ProductTag) {
+  return APP_BASE + prefix(tag) + '/';
+}
+
+export function productTag(pathname: string): ProductTag | undefined {
+  const path = pathname.replace(/\/$/, '');
+  if (path === PRODUCT_PATH) return PRODUCT_TAGS.tr;
+  const match = /^\/([a-z-]+)(?:\/atonota-login)?$/.exec(path);
+  if (!match) return;
+  return Object.values(PRODUCT_TAGS).find((tag) => prefix(tag) === match[1]);
+}
+
 export function isPublicPath(pathname: string): boolean {
-  return pathname === PRODUCT_PATH || pathname === `${PRODUCT_PATH}/`;
+  return productTag(pathname) !== undefined;
 }

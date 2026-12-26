@@ -99,3 +99,23 @@ export function openLanguageCodes(bootstrap: unknown): string[] {
     return typeof code === 'string' ? [code] : [];
   });
 }
+
+/** Public product routes are independent of authenticated tenant settings. */
+export const PRODUCT_TAGS = {
+  tr: 'tr-TR',
+  en: 'en-GB',
+  de: 'de-DE',
+  ru: 'ru-RU',
+  fr: 'fr-FR',
+  es: 'es-ES',
+  it: 'it-IT',
+  pt: 'pt-BR',
+  nl: 'nl-NL',
+  pl: 'pl-PL',
+  uk: 'uk-UA',
+  ar: 'ar-SA',
+  ja: 'ja-JP',
+  ko: 'ko-KR',
+  zh: 'zh-CN',
+  hi: 'hi-IN',
+} as const;
