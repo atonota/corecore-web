@@ -1,4 +1,5 @@
 export const REPOSITORY: 'atonota/corecore';
+export const GLOSSARY_FILE: 'glossary.json';
 
 export interface CommitInfo {
   commit: string;

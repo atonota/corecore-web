@@ -156,6 +156,24 @@ export function messageArguments(message: string): string[] {
 }
 
 /**
+ * Length of the longest text a message can show, in characters (code points).
+ * Each plural form is measured and the longest wins. Variables and `#` are not counted,
+ * because their length is known only at run time. The character limit check uses this (`limits.ts`).
+ */
+export function longestTextLength(message: string): number {
+  const measure = (parts: Part[]): number => {
+    let length = 0;
+    for (const part of parts) {
+      if (part.kind === 'text') length += [...part.text].length;
+      else if (part.kind === 'plural')
+        length += Math.max(0, ...[...part.forms.values()].map(measure));
+    }
+    return length;
+  };
+  return measure(parseCached(message));
+}
+
+/**
  * Reads the value only from the object's own property. A prototype property is not read.
  * For example, if `{constructor}` is not given, function source text is not shown on screen.
  */
