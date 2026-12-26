@@ -4,7 +4,8 @@ import { Dropdown } from 'antd';
 import type { KeyboardEvent } from 'react';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
-import { t } from '../messages';
+import { useMessage } from '@/app/locale';
+
 import type { ShellWorkspace, ShellWorkspaceData } from '../view-data';
 
 interface WorkspaceSwitcherProps {
@@ -70,17 +71,19 @@ function focusMenuItem(menuId: string, target: FocusTarget): boolean {
  * With more than one workspace it becomes a dropdown.
  */
 export function WorkspaceSwitcher({ rail, data }: WorkspaceSwitcherProps) {
+  const m = useMessage();
   const items = data?.items ?? [];
   if (items.length > 1 && data) return <WorkspaceMenu rail={rail} data={data} />;
   const ws = items[0];
   return (
     <div className="shell-ws" data-static="true">
       <span className="shell-logo" aria-hidden="true" translate="no">
+        {/* ui-text-gate: allow sahip=CW-P2 neden=The logo letter is a picture, not a word to translate */}
         A
       </span>
       {ws &&
         (rail ? (
-          <span className="shell-vh">{t.workspace.label(ws.name)}</span>
+          <span className="shell-vh">{m('shell.workspace.label', { name: ws.name })}</span>
         ) : (
           <WorkspaceLabel ws={ws} />
         ))}
@@ -90,9 +93,10 @@ export function WorkspaceSwitcher({ rail, data }: WorkspaceSwitcherProps) {
 
 /** Name and short note in the switcher. Without a note, the note line is not rendered. */
 function WorkspaceLabel({ ws }: { ws: ShellWorkspace }) {
+  const m = useMessage();
   return (
     <span className="shell-ws-t">
-      <span className="shell-vh">{t.workspace.prefix}</span>
+      <span className="shell-vh">{m('shell.workspace.prefix')}</span>
       <b>{ws.name}</b>
       {ws.note ? <small>{ws.note}</small> : null}
     </span>
@@ -108,6 +112,7 @@ function WorkspaceLabel({ ws }: { ws: ShellWorkspace }) {
  * If the list was opened with the mouse, Down goes to the first item, Up to the last.
  */
 function WorkspaceMenu({ rail, data }: { rail: boolean; data: ShellWorkspaceData }) {
+  const m = useMessage();
   const workspaces = data.items;
   const [current, setCurrent] = useState(data.current);
   const [open, setOpen] = useState(false);
@@ -252,7 +257,7 @@ function WorkspaceMenu({ rail, data }: { rail: boolean; data: ShellWorkspaceData
           const focusInMenu = surface?.contains(document.activeElement) ?? false;
           close(byKeyboard || focusInMenu);
         },
-        'aria-label': t.workspace.menu,
+        'aria-label': m('shell.workspace.menu'),
       }}
       popupRender={(node) => (
         <div
@@ -293,9 +298,10 @@ function WorkspaceMenu({ rail, data }: { rail: boolean; data: ShellWorkspaceData
         aria-controls={open ? menuId : undefined}
         data-raised={open ? 'true' : undefined}
         onKeyDown={onButtonKeyDown}
-        {...(rail ? { 'aria-label': t.workspace.label(ws.name) } : {})}
+        {...(rail ? { 'aria-label': m('shell.workspace.label', { name: ws.name }) } : {})}
       >
         <span className="shell-logo" aria-hidden="true" translate="no">
+          {/* ui-text-gate: allow sahip=CW-P2 neden=The logo letter is a picture, not a word to translate */}
           A
         </span>
         {!rail && (

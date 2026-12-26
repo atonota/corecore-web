@@ -1,8 +1,9 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { sampleWorkspaces } from '../sampleData';
 import { WorkspaceSwitcher } from './WorkspaceSwitcher';
+import { renderInTurkish as render } from '@/shell/testing/renderInTurkish';
 
 /** Sample workspaces of the demo page. More than one workspace builds a dropdown. */
 const data = { items: sampleWorkspaces, current: 'a' };

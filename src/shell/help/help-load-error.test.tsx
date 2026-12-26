@@ -1,9 +1,10 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AppShell } from '../layout/AppShell';
+import { renderInTurkish as render } from '@/shell/testing/renderInTurkish';
 
 /**
  * PR #40 review, finding 2 (AJA-2668): if the panel chunk fails, the shell does not crash.

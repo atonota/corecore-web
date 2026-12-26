@@ -1,6 +1,6 @@
-import { t } from '../messages';
+import { useMessage } from '@/app/locale';
+
 import type { CommandMode } from '../sidebar/CommandBox';
-import { workspaceText } from '../workspaceMessages';
 
 interface WorkspaceIdentityProps {
   tenant?: string | undefined;
@@ -9,26 +9,29 @@ interface WorkspaceIdentityProps {
 }
 
 export function WorkspaceIdentity({ tenant, environment, mode }: WorkspaceIdentityProps) {
+  const m = useMessage();
   return (
     <>
       <span className="shell-brand">
         <span className="shell-logo" aria-hidden="true" translate="no">
+          {/* ui-text-gate: allow sahip=CW-P2 neden=The logo letter is a picture, not a word to translate */}
           c
         </span>
-        <span>corecore</span>
+        {/* ui-text-gate: allow sahip=CW-P2 neden=The product name is the same in every language */}
+        <span translate="no">corecore</span>
       </span>
       <dl className="shell-identity-fields">
         <div>
-          <dt>{workspaceText.tenant}</dt>
-          <dd>{tenant || workspaceText.unknownTenant}</dd>
+          <dt>{m('shell.workspace.tenant')}</dt>
+          <dd>{tenant || m('shell.workspace.unknownTenant')}</dd>
         </div>
         <div className="shell-environment" data-environment={environment ?? 'pending'}>
-          <dt>{workspaceText.environment}</dt>
-          <dd>{workspaceText[environment ?? 'pending']}</dd>
+          <dt>{m('shell.workspace.environment')}</dt>
+          <dd>{m(`shell.workspace.${environment ?? 'pending'}`)}</dd>
         </div>
         <div>
-          <dt>{workspaceText.mode}</dt>
-          <dd>{t.command.modes[mode]}</dd>
+          <dt>{m('shell.workspace.mode')}</dt>
+          <dd>{m(`shell.command.modes.${mode}`)}</dd>
         </div>
       </dl>
     </>

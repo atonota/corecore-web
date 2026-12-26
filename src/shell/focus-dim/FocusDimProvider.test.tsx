@@ -1,8 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { FocusDimProvider } from './FocusDimProvider';
 import { useFocusDim } from './useFocusDim';
+import { renderInTurkish as render } from '@/shell/testing/renderInTurkish';
 
 function Dialog({ open }: { open: boolean }) {
   useFocusDim(open);

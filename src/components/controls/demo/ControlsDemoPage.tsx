@@ -4,7 +4,7 @@
  */
 import { useState } from 'react';
 
-import { LanguageProvider } from '@/app/locale';
+import { LanguageProvider, useMessage, type MessageKey } from '@/app/locale';
 
 import {
   Button,
@@ -27,21 +27,54 @@ import './demo.css';
 
 const sizes = ['small', 'middle', 'large'] as const;
 const styles: DropdownStyle[] = ['classic', 'shortcut', 'described', 'selectable', 'searchable'];
-const items: DropdownItem[] = [
-  { key: 'edit', label: 'Düzenle', group: 'Kayıt', description: 'Kaydı aç', shortcut: 'Enter' },
-  { key: 'copy', label: 'Kopyala', group: 'Kayıt', description: 'Kaydı kopyala', shortcut: 'C' },
-  { key: 'locked', label: 'Taşı', disabled: true, group: 'Kayıt' },
+/** Menu items. A shortcut is a key name, so it is not translated. */
+type ItemSource = Omit<DropdownItem, 'label' | 'group' | 'description'> & {
+  labelKey: MessageKey;
+  groupKey?: MessageKey;
+  descriptionKey?: MessageKey;
+};
+
+const itemSources: readonly ItemSource[] = [
   {
-    key: 'history',
-    label: 'Bu kaydın daha önce yapılan tüm değişikliklerini görüntüle',
-    group: 'Geçmiş',
+    key: 'edit',
+    labelKey: 'controlsDemo.item.edit',
+    groupKey: 'controlsDemo.group.record',
+    descriptionKey: 'controlsDemo.item.editHint',
+    shortcut: 'Enter',
   },
-  { key: 'delete', label: 'Sil', danger: true },
+  {
+    key: 'copy',
+    labelKey: 'controlsDemo.item.copy',
+    groupKey: 'controlsDemo.group.record',
+    descriptionKey: 'controlsDemo.item.copyHint',
+    shortcut: 'C',
+  },
+  {
+    key: 'locked',
+    labelKey: 'controlsDemo.item.move',
+    disabled: true,
+    groupKey: 'controlsDemo.group.record',
+  },
+  { key: 'history', labelKey: 'controlsDemo.item.history', groupKey: 'controlsDemo.group.history' },
+  { key: 'delete', labelKey: 'controlsDemo.item.delete', danger: true },
 ];
+
+/** The menu items in the current language. */
+function useItems(): DropdownItem[] {
+  const m = useMessage();
+  return itemSources.map(({ labelKey, groupKey, descriptionKey, ...item }) => ({
+    ...item,
+    label: m(labelKey),
+    ...(groupKey ? { group: m(groupKey) } : {}),
+    ...(descriptionKey ? { description: m(descriptionKey) } : {}),
+  }));
+}
 
 function ControlsDemo() {
   const [action, setAction] = useState('');
   const [submits, setSubmits] = useState(0);
+  const m = useMessage();
+  const items = useItems();
 
   return (
     <div className="controls-demo">
@@ -49,20 +82,20 @@ function ControlsDemo() {
         {styles.map((style) => (
           <Dropdown
             key={style}
-            label={style === 'classic' ? 'İşlemler' : style}
+            label={m(`controlsDemo.dropdown.${style}`)}
             style={style}
             items={items}
             selectedKey="copy"
             onSelect={setAction}
           />
         ))}
-        <Checkbox data-testid="checkbox">Seç</Checkbox>
+        <Checkbox data-testid="checkbox">{m('controlsDemo.select')}</Checkbox>
         <output data-testid="action">{action}</output>
       </section>
       <section className="controls-demo-row controls-demo-isolated">
         <SplitDropdown
-          label="Dışa aktar"
-          menuLabel="Dışa aktarma seçenekleri"
+          label={m('controlsDemo.export.label')}
+          menuLabel={m('controlsDemo.export.menu')}
           items={items}
           onAction={() => setAction('export')}
           onSelect={setAction}
@@ -71,49 +104,64 @@ function ControlsDemo() {
       {sizes.map((size) => (
         <section className="controls-demo-row" key={size} data-testid={`row-${size}`}>
           <Button size={size} data-testid={`button-${size}`}>
-            Kaydet
+            {m('controlsDemo.save')}
           </Button>
-          <Input aria-label="Ad" size={size} data-testid={`input-${size}`} />
+          <Input aria-label={m('controlsDemo.name')} size={size} data-testid={`input-${size}`} />
           <Select
-            aria-label="Durum"
+            aria-label={m('controlsDemo.status.label')}
             size={size}
             options={[
-              { value: 'open', label: 'Açık' },
-              { value: 'closed', label: 'Kapalı' },
+              { value: 'open', label: m('controlsDemo.status.open') },
+              { value: 'closed', label: m('controlsDemo.status.closed') },
             ]}
             defaultValue="open"
           />
-          <InputNumber aria-label="Adet" size={size} data-testid={`number-${size}`} />
+          <InputNumber
+            aria-label={m('controlsDemo.quantity')}
+            size={size}
+            data-testid={`number-${size}`}
+          />
           <Link href="#example" size={size} data-testid={`link-${size}`}>
-            Kartı gör
+            {m('controlsDemo.seeCard')}
           </Link>
         </section>
       ))}
       <section className="controls-demo-row">
-        <Radio.Group aria-label="Görünüm" defaultValue="first" data-testid="radio-buttons">
+        <Radio.Group
+          aria-label={m('controlsDemo.view.label')}
+          defaultValue="first"
+          data-testid="radio-buttons"
+        >
           <Radio.Button value="first" data-testid="radio">
-            Birinci
+            {m('controlsDemo.view.first')}
           </Radio.Button>
-          <Radio.Button value="second">İkinci</Radio.Button>
+          <Radio.Button value="second">{m('controlsDemo.view.second')}</Radio.Button>
         </Radio.Group>
-        <Switch aria-label="Etkin" data-testid="switch" />
-        <Tabs options={['Gün', 'Ay']} data-testid="tabs" />
-        <Tag data-testid="tag">Açık</Tag>
+        <Switch aria-label={m('controlsDemo.enabled')} data-testid="switch" />
+        <Tabs
+          options={[m('controlsDemo.tab.day'), m('controlsDemo.tab.month')]}
+          data-testid="tabs"
+        />
+        <Tag data-testid="tag">{m('controlsDemo.tag')}</Tag>
         <Card id="example" data-testid="card">
-          Örnek kart
+          {m('controlsDemo.card')}
         </Card>
       </section>
       <section className="controls-demo-row">
-        <Radio.Group aria-label="Sıklık" defaultValue="week" data-testid="radio-cards">
-          <Radio value="week">Haftalık</Radio>
-          <Radio value="month">Aylık</Radio>
+        <Radio.Group
+          aria-label={m('controlsDemo.frequency.label')}
+          defaultValue="week"
+          data-testid="radio-cards"
+        >
+          <Radio value="week">{m('controlsDemo.frequency.weekly')}</Radio>
+          <Radio value="month">{m('controlsDemo.frequency.monthly')}</Radio>
         </Radio.Group>
         <Checkbox.Group<string>
-          aria-label="Bildirimler"
+          aria-label={m('controlsDemo.notifications.label')}
           defaultValue={['mail']}
           options={[
-            { value: 'mail', label: 'E-posta' },
-            { value: 'sms', label: 'Kısa mesaj' },
+            { value: 'mail', label: m('controlsDemo.notifications.mail') },
+            { value: 'sms', label: m('controlsDemo.notifications.sms') },
           ]}
         />
       </section>
@@ -125,7 +173,12 @@ function ControlsDemo() {
             setSubmits((count) => count + 1);
           }}
         >
-          <Input aria-label="Kısa not" maxLength={10} showCount data-testid="limited" />
+          <Input
+            aria-label={m('controlsDemo.shortNote')}
+            maxLength={10}
+            showCount
+            data-testid="limited"
+          />
           <span data-testid="submit-count">{submits}</span>
         </form>
       </section>

@@ -9,7 +9,7 @@
  */
 import { FileText, Plus, Rows } from '@phosphor-icons/react';
 
-import type { AppLanguage } from '@/app/locale';
+import { translate, type AppLanguage } from '@/app/locale';
 
 import { moduleRegistrations, RESELLER_LINK_DOCTYPE } from '@/modules';
 
@@ -17,7 +17,6 @@ import { routes } from './paths';
 import { isReservedSegment, menuEntries, routeRegistry } from './routes';
 import type { NavEntry, NavGroup, NavLeaf } from './sampleData';
 import type { ShellSidebar } from './view-data';
-import { workspaceMessages } from './workspaceMessages';
 
 /** Menu links from the route registry. `menuEntries` removes the test pages. */
 /** Module path and the DocType names that need read permission. Source: `src/modules/registry.ts`. */
@@ -156,14 +155,13 @@ export function groupNavigation(
   entries: readonly NavEntry[],
   language: AppLanguage = 'tr',
 ): NavigationSection[] {
-  const text = workspaceMessages[language];
   const leaves = localizeNav(entries, language).flatMap((entry) =>
     entry.kind === 'link' ? [entry] : entry.children,
   );
   const sections: NavigationSection[] = [
-    { id: 'review', label: text.review, children: [] },
-    { id: 'people', label: text.people, children: [] },
-    { id: 'management', label: text.management, children: [] },
+    { id: 'review', label: translate(language, 'shell.workspace.review'), children: [] },
+    { id: 'people', label: translate(language, 'shell.workspace.people'), children: [] },
+    { id: 'management', label: translate(language, 'shell.workspace.management'), children: [] },
   ];
   const seen = new Set<string>();
   const hasLeavePage = leaves.some((leaf) => leaf.to === '/hr');
@@ -194,7 +192,7 @@ export function groupNavigation(
     sections[1]?.children.push({
       kind: 'link',
       id: 'new-leave',
-      label: text.newLeave,
+      label: translate(language, 'shell.workspace.newLeave'),
       to: routes.newLeave(),
       icon: Plus,
       action: true,

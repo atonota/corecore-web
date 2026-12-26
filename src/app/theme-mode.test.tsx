@@ -43,7 +43,7 @@ describe('tema modu', () => {
     mockMatchMedia(false);
     const user = userEvent.setup();
     render(
-      <AppProviders engines={false}>
+      <AppProviders engines={false} initialLanguage="tr">
         <ThemeModeSwitch />
       </AppProviders>,
     );

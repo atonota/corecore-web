@@ -2,9 +2,10 @@ import { X } from '@phosphor-icons/react';
 import type { KeyboardEvent, ReactNode, Ref, RefObject } from 'react';
 import { useId, useLayoutEffect } from 'react';
 
+import { useMessage } from '@/app/locale';
+
 import { useReducedMotion } from '../layout/useMedia';
 import { usePresence } from '../layout/usePresence';
-import { t } from '../messages';
 import { shellTokens } from '../tokens';
 import { AssistSample } from './AssistSample';
 
@@ -43,6 +44,7 @@ export function AssistPanel({
   closeRef,
   children,
 }: AssistPanelProps) {
+  const m = useMessage();
   const titleId = useId();
   // On a tablet the panel slides out when it closes (AJA-5235). During the motion it stays drawn,
   // but it is out of the accessibility tree and takes no input. Other modes hide it at once.
@@ -80,13 +82,13 @@ export function AssistPanel({
     >
       <div className="shell-assist-head">
         <h2 id={titleId} className="shell-assist-title">
-          {t.assist.title}
+          {m('shell.assist.title')}
         </h2>
         <button
           ref={closeRef}
           type="button"
           className="shell-iconbtn"
-          aria-label={t.assist.close}
+          aria-label={m('shell.assist.close')}
           onClick={onClose}
         >
           <X aria-hidden="true" />

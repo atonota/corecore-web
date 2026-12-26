@@ -10,9 +10,9 @@
 import { Button } from 'antd';
 import { useEffect, useId, type KeyboardEvent } from 'react';
 
+import { useMessage } from '@/app/locale';
 import { usePrefersReducedMotion } from '@/app/use-reduced-motion';
 
-import { tourText } from './messages';
 import { resolveTarget } from './model';
 import type { TourController } from './useTour';
 import './tour.css';
@@ -64,6 +64,7 @@ function useOutsideEscape(tour: TourController) {
 
 export function TourPanel({ tour }: { tour: TourController }) {
   const reduced = usePrefersReducedMotion();
+  const m = useMessage();
   const titleId = useId();
   const bodyId = useId();
   useTargetHighlight(tour, reduced);
@@ -72,7 +73,9 @@ export function TourPanel({ tour }: { tour: TourController }) {
   const { step, steps, index, open, definition, next, back, snooze, skip, bindPanel } = tour;
   const total = steps.length;
   const last = index === total - 1;
-  const announcement = step ? tourText.announce(index + 1, total, step.title) : '';
+  const announcement = step
+    ? m('shell.tour.announce', { current: index + 1, total, title: step.title })
+    : '';
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key === 'Escape') {
@@ -101,11 +104,11 @@ export function TourPanel({ tour }: { tour: TourController }) {
           className="tour-panel"
           role="dialog"
           aria-modal="false"
-          aria-label={tourText.label(definition.label)}
+          aria-label={m('shell.tour.label', { name: definition.label })}
           aria-describedby={bodyId}
           onKeyDown={onKeyDown}
         >
-          <p className="tour-progress">{tourText.progress(index + 1, total)}</p>
+          <p className="tour-progress">{m('shell.tour.progress', { current: index + 1, total })}</p>
           <h2 id={titleId} className="tour-title">
             {step.title}
           </h2>
@@ -114,18 +117,18 @@ export function TourPanel({ tour }: { tour: TourController }) {
           </p>
           <div className="tour-actions">
             <Button onClick={back} disabled={index === 0}>
-              {tourText.back}
+              {m('shell.tour.back')}
             </Button>
             <Button type="primary" onClick={next}>
-              {last ? tourText.finish : tourText.next}
+              {last ? m('shell.tour.finish') : m('shell.tour.next')}
             </Button>
           </div>
           <div className="tour-actions tour-actions-quiet">
             <Button type="text" onClick={snooze}>
-              {tourText.snooze}
+              {m('shell.tour.snooze')}
             </Button>
             <Button type="text" onClick={skip}>
-              {tourText.skip}
+              {m('shell.tour.skip')}
             </Button>
           </div>
         </section>
@@ -137,9 +140,10 @@ export function TourPanel({ tour }: { tour: TourController }) {
 /** Button that restarts the tour. The page shows it in its own header or help area. */
 export function TourRestartButton({ tour }: { tour: TourController }) {
   const { restart, bindRestart } = tour;
+  const m = useMessage();
   return (
     <Button ref={bindRestart} onClick={restart}>
-      {tourText.restart}
+      {m('shell.tour.restart')}
     </Button>
   );
 }

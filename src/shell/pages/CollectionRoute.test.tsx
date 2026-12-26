@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -8,6 +8,7 @@ import { sampleDefinition } from '@/views/collection/sample';
 import type { ShellViewData } from '../view-data';
 import { ViewDataProvider } from '../view-data';
 import CollectionRoute from './CollectionRoute';
+import { renderInTurkish as render } from '@/shell/testing/renderInTurkish';
 
 /** Local source that does not call the mock server. Returns a single sample row. */
 const sampleSource: CollectionSource = {

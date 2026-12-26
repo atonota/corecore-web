@@ -1,10 +1,11 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ViewDataProvider } from '../view-data';
 import { AppShell } from './AppShell';
+import { renderInTurkish as render } from '@/shell/testing/renderInTurkish';
 
 const original = window.matchMedia;
 const originalViewport = Object.getOwnPropertyDescriptor(window, 'visualViewport');

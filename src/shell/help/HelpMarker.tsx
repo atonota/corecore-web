@@ -1,6 +1,7 @@
 import { Question } from '@phosphor-icons/react';
 
-import { t } from '../messages';
+import { useMessage } from '@/app/locale';
+
 import type { HelpTarget } from './context';
 import { useHelp, useHelpDoctype } from './context';
 
@@ -10,6 +11,7 @@ import { useHelp, useHelpDoctype } from './context';
  * A component marker is announced with the component name. Example: "Help for the Record form component".
  */
 export function HelpMarker({ target }: { target: HelpTarget }) {
+  const m = useMessage();
   const help = useHelp();
   const doctype = useHelpDoctype();
   if (!help?.selfHelp) return null;
@@ -24,7 +26,7 @@ export function HelpMarker({ target }: { target: HelpTarget }) {
         onClick={(e) => help.open(target, e.currentTarget)}
       >
         <Question aria-hidden="true" />
-        {t.help.pageMarker}
+        {m('shell.help.pageMarker')}
       </button>
     );
   }
@@ -34,8 +36,8 @@ export function HelpMarker({ target }: { target: HelpTarget }) {
       className="shell-iconbtn shell-help-mark"
       aria-label={
         subject.kind === 'field'
-          ? t.help.fieldMarker(target.label)
-          : t.help.componentMarker(target.label)
+          ? m('shell.help.fieldMarker', { label: target.label })
+          : m('shell.help.componentMarker', { label: target.label })
       }
       onClick={(e) => help.open(subject, e.currentTarget)}
     >

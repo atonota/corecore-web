@@ -1,6 +1,6 @@
 // AJA-3667, acceptance 4: if the wide chunk fails to load, the shell keeps working.
 // No warning is shown. The error log holds no personal data.
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
@@ -14,6 +14,7 @@ import { FocusDimProvider } from '../focus-dim';
 import { routeNav } from '../nav';
 import { sampleAgents, sampleNav, sampleWorkspaces } from '../sampleData';
 import { Sidebar } from './Sidebar';
+import { renderInTurkish as render } from '@/shell/testing/renderInTurkish';
 
 describe('geniş parça yüklenemezse', () => {
   it('kabuk çalışır, uyarı yoktur, kayıtta kişisel veri yoktur', async () => {
