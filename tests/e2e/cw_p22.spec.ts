@@ -183,7 +183,7 @@ async function open(
   );
   await page.goto(address(j, locale, extra));
   // The e2e build starts the mock server first. Under a full parallel run this can take a while.
-  await expect(page.locator(j.main).getByRole('heading').first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(j.main).getByRole('heading').first()).toBeVisible({ timeout: 45_000 });
   if (locale) {
     const expected = j.followsProfile ? EXPECTED_LOCALE[locale] : 'en-GB';
     await expect(page.locator('html')).toHaveAttribute('data-locale', expected);
