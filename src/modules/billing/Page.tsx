@@ -3,9 +3,9 @@
  * status and the terms acceptance. Rules are in `model.ts`. Texts are in `messages.ts`.
  */
 import { Alert } from 'antd';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
-import { useLocale } from '@/app/locale';
+import { FALLBACK_LANGUAGE, useLocale } from '@/app/locale';
 import { Button, Checkbox, Input, Radio, Select } from '@/components/controls';
 
 import { useModule } from '../context';
@@ -294,20 +294,24 @@ function TermsPanel({ client, country }: { client: BillingClient; country: strin
   const copy = useBillingCopy();
   const env = useModule();
   const appLocale = useLocale();
-  const screenLanguage = env?.locale ?? 'en';
+  const screenLanguage = env?.locale ?? FALLBACK_LANGUAGE;
   const asked = env?.languageTag ?? appLocale;
   const id = useId();
   const [attempt, setAttempt] = useState(0);
   const request = `${country}:${asked}:${attempt}`;
   // The loaded text belongs to one country and one language. A new request hides the old text at
   // once, so the old text can no longer be accepted.
-  const [loaded, setLoaded] = useState<{ request: string; state: TermsState }>({
+  // `load` counts the answers. Every answer is a new showing, even with the same text.
+  const [loaded, setLoaded] = useState<{ request: string; load: number; state: TermsState }>({
     request: '',
+    load: 0,
     state: { phase: 'loading' },
   });
+  const loads = useRef(0);
   const terms: TermsState = loaded.request === request ? loaded.state : { phase: 'loading' };
-  const shownKey = terms.phase === 'ready' ? textKey(terms.text) : null;
-  // The tick and the acceptance belong to the text they were given for. A new text needs both again.
+  const shownKey = terms.phase === 'ready' ? `${loaded.load}|${textKey(terms.text)}` : null;
+  // The tick and the acceptance belong to one showing of one text. A new showing needs both
+  // again. Example: the user goes from DE to GB and back to DE. The DE tick does not come back.
   const [agreedTo, setAgreedTo] = useState<string | null>(null);
   const agreed = shownKey !== null && agreedTo === shownKey;
   const [acceptFor, setAcceptFor] = useState<{ key: string | null; state: AcceptState }>({
@@ -316,26 +320,36 @@ function TermsPanel({ client, country }: { client: BillingClient; country: strin
   });
   const accept: AcceptState = acceptFor.key === shownKey ? acceptFor.state : { phase: 'idle' };
   const body = useRef<HTMLParagraphElement | null>(null);
-  // The key of the text on the screen. A pending acceptance checks it before it changes state.
+  // The key of the showing on the screen. A pending acceptance checks it before it changes state.
+  // A new showing cancels the pending acceptance request of the old one.
   const current = useRef<string | null>(null);
-  useEffect(() => {
+  const pending = useRef<AbortController | null>(null);
+  useLayoutEffect(() => {
     current.current = shownKey;
+    return () => {
+      pending.current?.abort();
+      pending.current = null;
+    };
   }, [shownKey]);
 
   useEffect(() => {
     if (!country) return;
     const controller = new AbortController();
     client.getTerms(TERMS_ID, { country, locale: asked }, { signal: controller.signal }).then(
-      (text) =>
-        !controller.signal.aborted && setLoaded({ request, state: { phase: 'ready', text } }),
-      () => !controller.signal.aborted && setLoaded({ request, state: { phase: 'failed' } }),
+      (text) => {
+        if (controller.signal.aborted) return;
+        loads.current += 1;
+        setLoaded({ request, load: loads.current, state: { phase: 'ready', text } });
+      },
+      () =>
+        !controller.signal.aborted &&
+        setLoaded({ request, load: loads.current, state: { phase: 'failed' } }),
     );
     return () => controller.abort();
   }, [client, country, asked, request]);
 
   const send = useCallback(
-    async (shown: TermsText) => {
-      const key = textKey(shown);
+    async (shown: TermsText, key: string) => {
       const set = (state: AcceptState) => {
         // A result for an old text is dropped. The new text is on the screen.
         if (current.current === key) setAcceptFor({ key, state });
@@ -350,8 +364,12 @@ function TermsPanel({ client, country }: { client: BillingClient; country: strin
           return;
         }
         if (current.current !== key) return;
-        const record = await client.acceptTerms(acceptanceInput(shown, digest), {});
-        set({ phase: 'done', record });
+        const controller = new AbortController();
+        pending.current = controller;
+        const record = await client.acceptTerms(acceptanceInput(shown, digest), {
+          signal: controller.signal,
+        });
+        if (!controller.signal.aborted) set({ phase: 'done', record });
       } catch {
         set({ phase: 'failed' });
       }
@@ -432,7 +450,11 @@ function TermsPanel({ client, country }: { client: BillingClient; country: strin
                   type="primary"
                   disabled={!agreed}
                   loading={accept.phase === 'sending'}
-                  onClick={accept.phase === 'sending' ? undefined : () => void send(terms.text)}
+                  onClick={
+                    accept.phase === 'sending'
+                      ? undefined
+                      : () => shownKey && void send(terms.text, shownKey)
+                  }
                 >
                   {accept.phase === 'sending' ? copy.accepting : copy.accept}
                 </Button>

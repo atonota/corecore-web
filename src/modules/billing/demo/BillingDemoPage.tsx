@@ -9,7 +9,7 @@
  */
 import { useMemo, useState } from 'react';
 
-import { FALLBACK_LOCALE, UI_LOCALES } from '@/app/locale';
+import { FALLBACK_LOCALE, UI_LOCALES, resolveLanguage } from '@/app/locale';
 import { Button } from '@/components/controls';
 
 import { ModuleProvider } from '../../runtime';
@@ -122,7 +122,7 @@ function fakeClient(tax: TaxIdResult): BillingClient {
 export default function BillingDemoPage() {
   const params = useMemo(() => new URLSearchParams(window.location.search), []);
   const [tag, setTag] = useState<string>(params.get('lang') || TURKISH);
-  const locale = baseLanguage(tag) === 'tr' ? 'tr' : 'en';
+  const locale = resolveLanguage(tag);
   const client = useMemo(() => {
     const tax = params.get('tax');
     const result: TaxIdResult = tax === 'invalid' || tax === 'unavailable' ? tax : 'valid';

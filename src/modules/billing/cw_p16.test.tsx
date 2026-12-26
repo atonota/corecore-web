@@ -172,6 +172,62 @@ describe('CW-P16 terms by billing country and UI language', () => {
     expect(billing.acceptTerms).not.toHaveBeenCalled();
   });
 
+  it('a tick does not come back when the user returns to an earlier text', async () => {
+    const billing = fakeClient(async (_id, query) =>
+      query.country === 'DE'
+        ? published('DE', 'de-DE', DE_TEXT)
+        : published('GB', 'en-GB', GB_TEXT),
+    );
+    renderPage(billing, 'de-DE');
+    await chooseCountry('Germany');
+    await screen.findByText(/Sie nutzen den Dienst/);
+    fireEvent.click(screen.getByRole('checkbox', { name: /I have read the terms/ }));
+    await chooseCountry('United Kingdom');
+    await screen.findByText(GB_TEXT);
+    await chooseCountry('Germany');
+    await screen.findByText(/Sie nutzen den Dienst/);
+    expect(screen.getByRole('checkbox', { name: /I have read the terms/ })).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Accept the terms' })).toBeDisabled();
+  });
+
+  it('after a digest mismatch, loading the same text again gives a new tick and button', async () => {
+    // The server sends the same text twice. The reload must still give the user a new try.
+    const wrong = { ...published('DE', 'de-DE', DE_TEXT), text_sha256: sha256('other text') };
+    const billing = fakeClient(async () => wrong);
+    renderPage(billing, 'de-DE');
+    await chooseCountry('Germany');
+    await screen.findByText(/Sie nutzen den Dienst/);
+    await acceptShownText();
+    fireEvent.click(await screen.findByRole('button', { name: 'Load the terms again' }));
+    expect(
+      await screen.findByRole('checkbox', { name: /I have read the terms/ }),
+    ).not.toBeChecked();
+    expect(billing.getTerms).toHaveBeenCalledTimes(2);
+    expect(billing.acceptTerms).not.toHaveBeenCalled();
+  });
+
+  it('a pending acceptance is cancelled when the text changes', async () => {
+    const signals: AbortSignal[] = [];
+    const billing = fakeClient(async (_id, query) =>
+      query.country === 'DE'
+        ? published('DE', 'de-DE', DE_TEXT)
+        : published('GB', 'en-GB', GB_TEXT),
+    );
+    billing.acceptTerms = vi.fn((_body, options) => {
+      if (options.signal) signals.push(options.signal);
+      return new Promise<never>(() => undefined);
+    });
+    renderPage(billing, 'de-DE');
+    await chooseCountry('Germany');
+    await screen.findByText(/Sie nutzen den Dienst/);
+    await acceptShownText();
+    await waitFor(() => expect(billing.acceptTerms).toHaveBeenCalledTimes(1));
+    await chooseCountry('United Kingdom');
+    await screen.findByText(GB_TEXT);
+    expect(signals).toHaveLength(1);
+    expect(signals[0]!.aborted).toBe(true);
+  });
+
   it('asks for the billing country before it loads the terms', async () => {
     const billing = fakeClient(async () => published('DE', 'de-DE', DE_TEXT));
     renderPage(billing, 'de-DE');
