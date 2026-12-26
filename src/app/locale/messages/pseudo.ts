@@ -108,6 +108,7 @@ function mapText(message: string, map: (text: string) => string): { out: string;
 /**
  * Turns a source message into a pseudo message. Variables, plural forms and `#` stay as they are.
  * Example: `Save` becomes `⟦Šàṽé ö⟧` and `Search the menu` becomes `⟦Šéàŕçĥ ţĥé ḿéñû öñé ţ⟧`.
+ * lang-ok: accented pseudo text sample, not Turkish.
  */
 export function pseudoMessage(message: string, kind: PseudoKind): string {
   const wrap = (text: string) => {
