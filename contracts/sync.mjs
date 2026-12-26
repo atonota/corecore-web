@@ -7,6 +7,8 @@
 //   2. ATONOTA_BACKEND_DIR environment variable
 // The source is a local copy of the atonota/corecore repository.
 // The source folder must contain `contracts/` and `docs/contracts.md`.
+// The backend glossary `contracts/glossary.json` is copied too when the source has it (CW-P23).
+// The catalogue test reads the do-not-translate names from that copy.
 // If the source is a git repository, the commit ID is read with git.
 // Otherwise the `SOURCE_COMMIT` file in the source folder is read.
 //
@@ -35,6 +37,9 @@ const here = dirname(fileURLToPath(import.meta.url));
 export const REPOSITORY = 'atonota/corecore';
 
 export const CONTRACT_PATTERN = /\.openapi\.(ya?ml|json)$/;
+
+/** Backend glossary (CC-P297). Optional in the source; copied to `glossary.json`. */
+export const GLOSSARY_FILE = 'glossary.json';
 
 function sha256(buffer) {
   return createHash('sha256').update(buffer).digest('hex');
@@ -102,6 +107,8 @@ export function collectSource(source) {
     }));
   if (files.length === 0) throw new Error(`Sözleşme dosyası yok: ${contractsDir}`);
   files.push({ target: 'docs/contracts.md', content: readFileSync(docFile) });
+  const glossary = join(contractsDir, GLOSSARY_FILE);
+  if (existsSync(glossary)) files.push({ target: GLOSSARY_FILE, content: readFileSync(glossary) });
   return files;
 }
 
@@ -135,6 +142,9 @@ export function diffTarget(target, files, manifest) {
       if (!expected.has(`openapi/${name}`)) problems.push(`fazla: openapi/${name}`);
     }
   }
+  const glossaryExpected = files.some((file) => file.target === GLOSSARY_FILE);
+  if (!glossaryExpected && existsSync(join(target, GLOSSARY_FILE)))
+    problems.push(`fazla: ${GLOSSARY_FILE}`);
   const manifestPath = join(target, 'SOURCE.json');
   if (!existsSync(manifestPath)) {
     problems.push('eksik: SOURCE.json');
@@ -158,6 +168,7 @@ export function diffTarget(target, files, manifest) {
 export function writeTarget(target, files, manifest) {
   rmSync(join(target, 'openapi'), { recursive: true, force: true });
   rmSync(join(target, 'docs'), { recursive: true, force: true });
+  rmSync(join(target, GLOSSARY_FILE), { force: true });
   for (const file of files) {
     const path = join(target, file.target);
     mkdirSync(dirname(path), { recursive: true });

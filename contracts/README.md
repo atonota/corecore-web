@@ -4,6 +4,7 @@ Bu klasör arka uç sözleşmelerinin bir kopyasını tutar. Kopyadaki dosyalar�
 
 - `openapi/` klasöründe OpenAPI dosyaları durur.
 - `docs/contracts.md` dosyası ortak adları tutar.
+- `glossary.json` dosyası sunucunun terim sözlüğüdür. Kaynakta varsa kopyalanır. Katalog testi çevrilmeyecek adları bu dosyadan okur.
 - `SOURCE.json` dosyası kaynak depo adını, commit kimliğini ve dosya özetlerini tutar.
 
 ## Kopyayı yenileme
