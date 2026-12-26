@@ -3,6 +3,8 @@ import { CaretRight, Sparkle } from '@phosphor-icons/react';
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
+import { rtlIconProps } from '@/design/icon-direction';
+
 import { useReducedMotion } from '../layout/useMedia';
 import { usePresence } from '../layout/usePresence';
 import type { WideKit } from '../layout/wideKit';
@@ -247,7 +249,7 @@ export function FlyoutItem(p: FlyoutItemProps) {
           </span>
         )}
         <span className="shell-chev" aria-hidden="true">
-          <CaretRight />
+          <CaretRight {...rtlIconProps('CaretRight')} />
         </span>
       </button>
 

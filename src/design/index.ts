@@ -7,6 +7,7 @@ export {
   ensureDesignStyles,
   rootVariables,
 } from './css-variables';
+export * from './icon-direction';
 export {
   dropdownAnimation,
   duration,

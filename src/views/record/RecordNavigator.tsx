@@ -2,6 +2,8 @@ import { CaretLeft, CaretRight } from '@phosphor-icons/react';
 import { Button } from 'antd';
 import { useState } from 'react';
 
+import { rtlIconProps } from '@/design/icon-direction';
+
 import { formatRecordInteger, formatRecordMessage } from './messages';
 import type { RecordNavigatorProps } from './types';
 
@@ -49,7 +51,7 @@ export function RecordNavigator(props: InternalRecordNavigatorProps) {
         <Button
           size="middle"
           type="default"
-          icon={<CaretLeft weight="regular" />}
+          icon={<CaretLeft weight="regular" {...rtlIconProps('CaretLeft')} />}
           aria-label={formatRecordMessage(locale, 'previousRecord')}
           disabled={!canPrev}
           onClick={() => triggerNavigation(safeCurrent - 1)}
@@ -58,7 +60,7 @@ export function RecordNavigator(props: InternalRecordNavigatorProps) {
         <Button
           size="middle"
           type="default"
-          icon={<CaretRight weight="regular" />}
+          icon={<CaretRight weight="regular" {...rtlIconProps('CaretRight')} />}
           aria-label={formatRecordMessage(locale, 'nextRecord')}
           disabled={!canNext}
           onClick={() => triggerNavigation(safeCurrent + 1)}

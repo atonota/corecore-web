@@ -141,6 +141,7 @@ export const PANEL_ONLY_NAMES: readonly string[] = [
   'color-text-secondary',
   'color-draft-bg',
   'color-draft-text',
+  'icon-rtl-scale',
 ];
 
 export interface SharedTokens {

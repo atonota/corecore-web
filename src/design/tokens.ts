@@ -481,6 +481,14 @@ export const table = {
   },
 } as const;
 
+/**
+ * Horizontal mirroring scale for directional icons in right-to-left layouts (`[dir="rtl"]`).
+ * Non-directional icons (clocks, media controls, checkmarks, question marks, brand logos) keep `none`.
+ */
+export const iconDirection = {
+  rtlMirrorScale: '-1 1',
+} as const;
+
 export function shadowsFor(mode: ThemeMode) {
   return mode === 'dark' ? shadows.dark : shadows.light;
 }

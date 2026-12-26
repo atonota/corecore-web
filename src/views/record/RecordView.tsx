@@ -19,6 +19,7 @@ import {
   useState,
 } from 'react';
 
+import { rtlIconProps } from '@/design/icon-direction';
 import { HelpDoctype, HelpMarker } from '@/shell/help';
 
 import { RecordApiError } from './adapter';
@@ -279,7 +280,13 @@ function RecordSectionCard(props: {
             <Button
               size="small"
               type="text"
-              icon={collapsed ? <CaretRight weight="regular" /> : <CaretDown weight="regular" />}
+              icon={
+                collapsed ? (
+                  <CaretRight weight="regular" {...rtlIconProps('CaretRight')} />
+                ) : (
+                  <CaretDown weight="regular" />
+                )
+              }
               aria-expanded={!collapsed}
               aria-label={formatRecordMessage(locale, 'sectionCollapseToggle', {
                 label: sectionLabel,

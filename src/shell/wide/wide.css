@@ -27,7 +27,7 @@
 
 .shell-sb[data-variant='rail'] .shell-list > li > .shell-item[aria-current='page']::before,
 .shell-sb[data-variant='rail'] .shell-list > li > .shell-item[data-active='true']::before {
-  left: calc(-1 * var(--shell-space-ml));
+  inset-inline-start: calc(-1 * var(--shell-space-ml));
 }
 
 /* Rail: icons only. Names remain as accessible names. */
@@ -90,8 +90,7 @@
 }
 
 .shell-tg::after {
-  left: var(--shell-space-md);
-  right: var(--shell-space-md);
+  inset-inline: var(--shell-space-md);
 }
 
 /* The toggle stays 36 px. Its touch layer is the central token (44 px, 48 px on touch). */
@@ -157,7 +156,7 @@
 
 .shell-fly-caret {
   position: absolute;
-  left: calc(-1 * var(--shell-caret) / 2);
+  inset-inline-start: calc(-1 * var(--shell-caret) / 2);
   width: var(--shell-caret);
   height: var(--shell-caret);
   margin-top: calc(-1 * var(--shell-caret) / 2);
@@ -186,8 +185,7 @@
 .shell-glide {
   position: absolute;
   top: 0;
-  left: 0;
-  right: 0;
+  inset-inline: 0;
   height: var(--shell-glide-h);
   border-radius: var(--shell-radius);
   background: var(--shell-ghost);

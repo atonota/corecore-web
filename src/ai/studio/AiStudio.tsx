@@ -18,6 +18,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react';
 
 import { useLanguage } from '@/app/locale';
+import { rtlIconProps } from '@/design/icon-direction';
 
 import type { GenUIAction, GenUIActionResult } from '@/genui';
 import { useGenuiVars } from '@/genui/useGenuiVars';
@@ -392,7 +393,7 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
           {!wide && (
             <Button
               type="text"
-              icon={<ChatCircle aria-hidden />}
+              icon={<ChatCircle aria-hidden {...rtlIconProps('ChatCircle')} />}
               ref={leftTrigger}
               aria-label={t.openConversations}
               onClick={() => setLeftOpen(true)}
@@ -408,7 +409,7 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
             <Button
               type="text"
               className="ai-head-end"
-              icon={<SidebarSimple aria-hidden />}
+              icon={<SidebarSimple aria-hidden {...rtlIconProps('SidebarSimple')} />}
               ref={rightTrigger}
               aria-label={t.openWorkspace}
               onClick={() => setRightOpen(true)}

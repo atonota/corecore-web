@@ -18,7 +18,14 @@ export function RailToggle({ rail, onToggle }: RailToggleProps) {
       title={label}
       onClick={onToggle}
     >
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <svg
+        width="20"
+        height="20"
+        viewBox="0 0 24 24"
+        fill="none"
+        aria-hidden="true"
+        data-rtl-icon="mirror"
+      >
         <rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" strokeWidth="1.5" />
         <g className="shell-tg-div">
           <line x1="9" y1="4" x2="9" y2="20" stroke="currentColor" strokeWidth="1.5" />

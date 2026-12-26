@@ -21,6 +21,7 @@ import {
 import type { ErrorInfo, ReactNode, RefObject } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { scopedKey } from '@/api/request-order';
+import { rtlIconProps } from '@/design/icon-direction';
 import { BulkActions } from './BulkActions';
 import { useCollectionText } from './messages';
 import { CardView } from './CardView';
@@ -400,7 +401,7 @@ export function CollectionView({
             )}
             {narrow && (
               <Button
-                icon={<SortAscending aria-hidden />}
+                icon={<SortAscending aria-hidden {...rtlIconProps('SortAscending')} />}
                 aria-expanded={sortOpen}
                 aria-controls={sortFieldsId}
                 onClick={() => {
