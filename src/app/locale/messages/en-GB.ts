@@ -26,7 +26,8 @@ export const enGB = {
   'genui.kpis.label': 'Indicators',
   'genui.source.title': 'Source',
   'genui.table.rowCount': '{count, plural, one {# row} other {# rows}}',
-  'languageDemo.spelling': 'Spelling follows your English. Example: colour, centre, organise.',
+  'languageDemo.spelling':
+    'Spelling follows the English you chose. Example: colour, centre, organise.',
   'localeDemo.amount': 'Amount',
   'localeDemo.closes': 'Closes',
   'localeDemo.distance': 'Road distance',

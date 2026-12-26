@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { documentLanguageFromLocale } from '../document-language';
+import { createFormatter } from '../format';
 import { UI_LOCALES } from '../language';
 import { criticalKeys, CRITICAL_MESSAGES, missingCriticalMessages } from './critical';
 import { enGB } from './en-GB';
@@ -134,5 +135,29 @@ describe('CW-P49 sayfa dili varyantı izler', () => {
     ['de-DE', 'en-GB'],
   ] as const)('%s seçilince <html lang> %s olur', (locale, lang) => {
     expect(documentLanguageFromLocale(locale).lang).toBe(lang);
+  });
+});
+
+describe('CW-P49 tarih ve sayı biçimi katalogdan değil Intl ile gelir', () => {
+  it.each(['en-GB', 'en-US', 'en-CA', 'en-AU'] as const)(
+    '%s biçimi Intl çıktısıyla aynıdır',
+    (locale) => {
+      const format = createFormatter({ language: 'en', locale, timeZone: 'UTC' });
+      const day = new Intl.DateTimeFormat(locale, {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'UTC',
+      });
+      expect(format.date('2026-11-27')).toBe(day.format(new Date(Date.UTC(2026, 10, 27))));
+      expect(format.number(1234.5)).toBe(new Intl.NumberFormat(locale).format(1234.5));
+    },
+  );
+
+  it('varyant katalogları tarih ya da sayı biçimi tutmaz', () => {
+    for (const [tag, variant] of Object.entries(VARIANT_CATALOGS))
+      for (const message of Object.values(variant.messages))
+        expect(message, tag).not.toMatch(/\b(?:date|number|time)\b\s*,|\d{1,2}\/\d{1,2}\/\d{2,4}/);
   });
 });

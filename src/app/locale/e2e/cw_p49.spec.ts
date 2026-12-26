@@ -49,25 +49,25 @@ test.describe('CW-P49 İngilizce varyantlar', () => {
 
     await choose(page, 'English (UK)', 'en-GB');
     await expect(spelling(page)).toHaveText(
-      'Spelling follows your English. Example: colour, centre, organise.',
+      'Spelling follows the English you chose. Example: colour, centre, organise.',
     );
 
     // CW-P49-A: en-US writes color instead of colour.
     await choose(page, 'English (US)', 'en-US');
     await expect(spelling(page)).toHaveText(
-      'Spelling follows your English. Example: color, center, organize.',
+      'Spelling follows the English you chose. Example: color, center, organize.',
     );
     await expect(spelling(page)).not.toContainText('colour');
 
     await choose(page, 'English (Canada)', 'en-CA');
     await expect(spelling(page)).toHaveText(
-      'Spelling follows your English. Example: colour, centre, organize.',
+      'Spelling follows the English you chose. Example: colour, centre, organize.',
     );
 
     // CW-P49-C: en-AU has no row for this key. The text comes from en-GB.
     await choose(page, 'English (Australia)', 'en-AU');
     await expect(spelling(page)).toHaveText(
-      'Spelling follows your English. Example: colour, centre, organise.',
+      'Spelling follows the English you chose. Example: colour, centre, organise.',
     );
   });
 });

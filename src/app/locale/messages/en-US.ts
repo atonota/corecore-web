@@ -12,6 +12,7 @@ export const enUS: VariantCatalog<MessageKey> = {
   review: MACHINE_DRAFT,
   messages: {
     'genui.json.unknownBlock': 'This block was not recognized. Showing the raw data.',
-    'languageDemo.spelling': 'Spelling follows your English. Example: color, center, organize.',
+    'languageDemo.spelling':
+      'Spelling follows the English you chose. Example: color, center, organize.',
   },
 };
