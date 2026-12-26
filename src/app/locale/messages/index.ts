@@ -1,45 +1,97 @@
 import { useCallback } from 'react';
 
-import { FALLBACK_LANGUAGE, SUPPORTED_LANGUAGES, type AppLanguage } from '../language';
-import { useLanguage } from '../language-context';
-import { localeBundle } from '../locale-map';
+import {
+  CANADIAN_FRENCH_LOCALE,
+  FALLBACK_LOCALE,
+  SUPPORTED_LANGUAGES,
+  SWISS_GERMAN_LOCALE,
+  type AppLanguage,
+  type LocaleTag,
+} from '../language';
+import { useLocale } from '../language-context';
 
 import { enGB, type MessageKey } from './en-GB';
-import { createTranslator, type Catalog, type MessageValues } from './format-message';
+import {
+  createTranslator,
+  swissGermanCatalog,
+  type Catalog,
+  type MessageValues,
+} from './format-message';
 import { startPseudoLocale } from './pseudo-runtime';
 import { tr } from './tr';
 
-export { formatMessage, messageArguments, MessageFormatError } from './format-message';
+export {
+  createTranslator,
+  fallbackCatalogChain,
+  formatMessage,
+  messageArguments,
+  MessageFormatError,
+  swissGermanCatalog,
+} from './format-message';
 export type { MessageKey } from './en-GB';
 export type { MessageValues } from './format-message';
 
 /**
- * A catalogue's name is the language's `Intl` tag. The tag is written in `locale-map.ts`.
- * The `en` language is British English, so its catalogue is `en-GB`. The `tr` catalogue is `tr-TR`.
+ * Source catalogue: the fallback locale's catalogue (`en-GB`).
+ * Its text is shown when a translation is missing across the fallback chain.
  */
-const catalogOf = (language: AppLanguage) => localeBundle(language).intl;
+export const SOURCE_CATALOG: string = FALLBACK_LOCALE;
 
-/**
- * Source catalogue: the fallback language's catalogue (`en-GB`).
- * Its text is shown when a translation is missing.
- */
-export const SOURCE_CATALOG = catalogOf(FALLBACK_LANGUAGE);
+/** Minimal root German demo entries demonstrating `de-CH` variant inheritance (`ß` -> `ss`). */
+const de: Catalog<MessageKey> = {
+  'localeDemo.closes': 'Schließt',
+  'localeDemo.language': 'Sprache',
+};
 
-/** Product catalogues. The key is the catalogue name. */
-export const CATALOGS: Readonly<Record<string, Catalog<MessageKey>>> = {
-  [SOURCE_CATALOG]: enGB,
-  [catalogOf('tr')]: tr,
+/** `de-CH` variant catalogue: holds only the lines where `ß` is rewritten as `ss`. */
+const deCH: Catalog<MessageKey> = swissGermanCatalog(de);
+
+/** Minimal root French demo entries demonstrating `fr-CA` -> `fr` -> `en-GB` fallback. */
+const fr: Catalog<MessageKey> = {
+  'localeDemo.amount': 'Montant',
+  'localeDemo.language': 'Langue',
+};
+
+/** `fr-CA` variant catalogue: holds only variant differences; missing keys fall back to `fr`, then `en-GB`. */
+const frCA: Catalog<MessageKey> = {
+  'localeDemo.due': 'Date d’échéance',
 };
 
 /**
- * Catalogue name of an open language. Example: `tr` gives `tr-TR`, `en-GB` gives `en-GB`.
+ * Product catalogues for the 10 root languages and regional variant overrides.
+ * Untranslated keys fall back in order: full tag, root language, `en-GB`.
+ */
+export const CATALOGS: Readonly<Record<string, Catalog<MessageKey>>> = {
+  [SOURCE_CATALOG]: enGB,
+  en: enGB,
+  tr,
+  ru: {},
+  de,
+  [SWISS_GERMAN_LOCALE]: deCH,
+  fr,
+  [CANADIAN_FRENCH_LOCALE]: frCA,
+  it: {},
+  sv: {},
+  nb: {},
+  fi: {},
+  es: {},
+};
+
+/**
+ * Catalogue name of an open language. Example: `tr` gives `tr`, `en` or `en-GB` gives `en-GB`.
  * A language the UI does not support has no catalogue. The release gate uses this (`critical.ts`).
  */
 export function catalogNameFor(locale: string): string | undefined {
-  if (locale in CATALOGS) return locale;
-  const base = locale.trim().toLowerCase().split(/[-_]/)[0] ?? '';
+  const cleaned = locale.trim().replace(/_/g, '-');
+  if (!cleaned) return undefined;
+  if (cleaned.toLowerCase() === 'en' || cleaned.toLowerCase() === FALLBACK_LOCALE.toLowerCase()) {
+    return SOURCE_CATALOG;
+  }
+  if (cleaned in CATALOGS) return cleaned;
+  const base = cleaned.toLowerCase().split('-')[0] ?? '';
   const language = SUPPORTED_LANGUAGES.find((supported) => supported === base);
-  return language ? catalogOf(language) : undefined;
+  if (!language) return undefined;
+  return language === 'en' ? SOURCE_CATALOG : language;
 }
 
 const translator = createTranslator<MessageKey>({ source: SOURCE_CATALOG, catalogs: CATALOGS });
@@ -61,18 +113,22 @@ const pseudo =
 export const activePseudoLocale = pseudo?.locale ?? null;
 export const hasPseudoLocale = pseudo !== null;
 
-/** Translates and formats a message in a language. Components use `useMessage()` instead. */
-export function translate(language: AppLanguage, key: MessageKey, values?: MessageValues): string {
+/** Translates and formats a message in a language or full locale tag. Components use `useMessage()` instead. */
+export function translate(
+  locale: AppLanguage | LocaleTag,
+  key: MessageKey,
+  values?: MessageValues,
+): string {
   if (pseudo) return pseudo.translate(key, values);
-  return translator(catalogOf(language), key, values);
+  return translator(locale, key, values);
 }
 
 /**
- * The translator for the current language.
+ * The translator for the current locale.
  * Example: `const m = useMessage(); m('genui.table.rowCount', { count })`.
- * The language comes from the language context (IC-12).
+ * Uses the full locale tag so variant catalogues fall back through root language to `en-GB`.
  */
 export function useMessage(): (key: MessageKey, values?: MessageValues) => string {
-  const language = useLanguage();
-  return useCallback((key, values) => translate(language, key, values), [language]);
+  const locale = useLocale();
+  return useCallback((key, values) => translate(locale, key, values), [locale]);
 }

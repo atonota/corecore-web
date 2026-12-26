@@ -12,7 +12,8 @@ import { useOnline } from './useOnline';
  */
 export function OfflineNotice() {
   const online = useOnline();
-  const text = statusMessages[useLanguage()];
+  const language = useLanguage();
+  const text = language === 'tr' ? statusMessages.tr : statusMessages.en;
   if (online) return null;
   return (
     <div className="shell-hd-err shell-offline" role="status">

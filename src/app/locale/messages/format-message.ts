@@ -202,14 +202,42 @@ export function formatMessage(locale: string, message: string, values: MessageVa
 export type Catalog<K extends string> = Readonly<Partial<Record<K, string>>>;
 
 /**
+ * Builds the `de-CH` variant catalogue from a `de` root catalogue:
+ * only entries containing `ß` are stored, rewritten with `ss`.
+ */
+export function swissGermanCatalog<K extends string>(base: Catalog<K>): Catalog<K> {
+  const diff: Partial<Record<K, string>> = {};
+  for (const [key, value] of Object.entries(base)) {
+    if (typeof value === 'string' && value.includes('ß')) {
+      diff[key as K] = value.replaceAll('ß', 'ss');
+    }
+  }
+  return diff;
+}
+
+/**
+ * Ordered catalogue lookup chain: full locale tag, root language, then source (`en-GB`).
+ * Example: `fr-CA` -> [`fr-CA`, `fr`, `en-GB`].
+ */
+export function fallbackCatalogChain(locale: string, source: string): string[] {
+  const trimmed = locale.trim().replace(/_/g, '-');
+  if (!trimmed) return [source];
+  const [rawRoot = '', ...rest] = trimmed.split('-').filter(Boolean);
+  const root = rawRoot.toLowerCase();
+  const canonical = rest.length
+    ? `${root}-${rest.map((part) => (part.length === 2 ? part.toUpperCase() : part)).join('-')}`
+    : root;
+  return canonical === source ? [source] : [...new Set([trimmed, canonical, root, source])];
+}
+
+/**
  * Builds a translator from a set of catalogues.
- * A message is looked up first in the requested language.
- * If the translation is missing, the source catalogue text is shown.
- * If the key is missing, the key itself is shown.
+ * A message is looked up in order: full locale tag, root language, then source catalogue (`en-GB`).
+ * If the key is missing everywhere, the key itself is shown.
  *
  * A broken message does not crash the screen. If the translation cannot be parsed,
- * the source text is shown. If the source text cannot be parsed either, the key is shown.
- * The catalogue test catches broken messages before the build (catalog.test.ts).
+ * the next catalogue in the fallback chain is tried. If the source text cannot be parsed either,
+ * the key is shown. The catalogue test catches broken messages before the build (catalog.test.ts).
  * `formatMessage` itself still throws.
  */
 export function createTranslator<K extends string>(options: {
@@ -217,16 +245,17 @@ export function createTranslator<K extends string>(options: {
   catalogs: Readonly<Record<string, Catalog<K>>>;
 }): (locale: string, key: K, values?: MessageValues) => string {
   const { source, catalogs } = options;
+  const sourceRoot = (source.split(/[-_]/)[0] ?? '').toLowerCase();
   return (locale, key, values = {}) => {
-    const candidates: [string, unknown][] = [
-      [locale, catalogs[locale]?.[key]],
-      [source, catalogs[source]?.[key]],
-    ];
-    for (const [language, message] of candidates) {
+    const chain = fallbackCatalogChain(locale, source);
+    const localeRoot = (locale.trim().split(/[-_]/)[0] ?? '').toLowerCase();
+    for (const candidate of chain) {
+      const message: unknown = catalogs[candidate]?.[key];
       // A newer catalogue may carry a value shape this client does not know. Only text is a message.
       if (typeof message !== 'string') continue;
+      const formatTag = candidate === source && localeRoot !== sourceRoot ? source : candidate;
       try {
-        return formatMessage(language, message, values);
+        return formatMessage(formatTag, message, values);
       } catch (error) {
         if (!(error instanceof MessageFormatError)) throw error;
       }

@@ -73,7 +73,10 @@ export interface StudioStrings {
   slash: { report: string; orders: string; automation: string };
 }
 
-const STRINGS: Record<AppLanguage, StudioStrings> = {
+const STRINGS: Partial<Record<AppLanguage, StudioStrings>> & {
+  tr: StudioStrings;
+  en: StudioStrings;
+} = {
   tr: {
     newConversation: 'Yeni sohbet',
     today: 'Bugün',
@@ -246,9 +249,9 @@ const STRINGS: Record<AppLanguage, StudioStrings> = {
   },
 };
 
-/** Texts for a language. */
+/** Texts for a language. Untranslated languages fall back to British English. */
 export function studioStrings(language: AppLanguage): StudioStrings {
-  return STRINGS[language];
+  return STRINGS[language] ?? STRINGS.en;
 }
 
 /** Texts for the current UI language. */

@@ -82,8 +82,12 @@ export interface RecordRouteProps extends RecordAddress {
  * itself. The target page requests the record from the server; permission is checked there.
  */
 export default function RecordRoute({ api, module, doctype, name }: RecordRouteProps) {
-  const locale = useLanguage();
-  const adapter = useMemo(() => createDocumentRecordAdapter({ api, locale }), [api, locale]);
+  const activeLanguage = useLanguage();
+  const recordLocale = activeLanguage === 'tr' ? 'tr' : 'en';
+  const adapter = useMemo(
+    () => createDocumentRecordAdapter({ api, locale: recordLocale }),
+    [api, recordLocale],
+  );
   const pageDoctype = doctypeFromSlug(doctype);
   const renderRecordLink = useCallback(
     (target: RecordLinkTarget, children: ReactNode) => {
@@ -107,7 +111,7 @@ export default function RecordRoute({ api, module, doctype, name }: RecordRouteP
     <RecordView
       doctype={pageDoctype}
       name={decode(name)}
-      locale={locale}
+      locale={recordLocale}
       adapter={adapter}
       renderRecordLink={renderRecordLink}
     />

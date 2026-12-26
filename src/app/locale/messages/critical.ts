@@ -1,3 +1,5 @@
+import { defaultLocaleOf, type AppLanguage } from '../language';
+
 import critical from './critical-messages.json';
 import type { Catalog } from './format-message';
 
@@ -43,7 +45,10 @@ export function missingCriticalMessages(input: {
   const gaps: CriticalGap[] = [];
   for (const locale of input.openLocales) {
     const name = input.catalogFor(locale);
-    const catalog = name === undefined ? undefined : input.catalogs[name];
+    const catalog =
+      name === undefined
+        ? undefined
+        : (input.catalogs[name] ?? input.catalogs[defaultLocaleOf(name as AppLanguage)]);
     for (const key of keys) {
       const message: unknown = catalog?.[key];
       if (typeof message !== 'string' || !message.trim()) gaps.push({ locale, key });

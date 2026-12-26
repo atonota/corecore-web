@@ -55,7 +55,8 @@ describe('resolveLanguage: açılış verisindeki dil', () => {
     ['   ', 'en'],
     [undefined, 'en'],
     [null, 'en'],
-    ['de', 'en'],
+    ['de', 'de'],
+    ['pl', 'en'],
   ])('%j dili %s olur', (raw, expected) => {
     expect(resolveLanguage(raw)).toBe(expected);
   });
@@ -76,7 +77,7 @@ describe('AppProviders: Ant Design ve Day.js aynı dili kullanır', () => {
 
   it.each([
     ['boşsa', ''],
-    ['desteklenmiyorsa', 'fr'],
+    ['desteklenmiyorsa', 'pl'],
   ])('dil %s yedek dil en-GB olur', (_case, raw) => {
     render(
       <AppProviders engines={false} initialLanguage={raw}>

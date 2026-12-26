@@ -23,6 +23,10 @@ export interface LanguageState {
   formatting: SiteFormatting;
   /** Stores the time zone and currency when the boot data arrives. */
   setFormatting: (formatting: SiteFormatting) => void;
+  /** Active antd, Ant Design X and Day.js locale bundle, updated once the lazy chunk resolves. */
+  bundle?: LocaleBundle | undefined;
+  /** Nesting depth of `LanguageProvider` so an isolated demo provider is not overwritten by an outer one. */
+  depth?: number | undefined;
 }
 
 /**
@@ -91,7 +95,8 @@ export function useFormat(): Formatter {
   );
 }
 
-/** The antd, Ant Design X and Day.js objects of the current language. */
+/** The antd, Ant Design X and Day.js objects of the current language and region. */
 export function useLocaleBundle(): LocaleBundle {
-  return localeBundle(useLocale());
+  const state = useLanguageState();
+  return state.bundle ?? localeBundle(state.locale, { region: state.formatting.region });
 }
