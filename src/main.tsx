@@ -1,4 +1,5 @@
 import '@fontsource-variable/outfit';
+import '@/design/cyrillic-font.css';
 import '@fontsource/jetbrains-mono/400.css';
 
 import { StrictMode } from 'react';

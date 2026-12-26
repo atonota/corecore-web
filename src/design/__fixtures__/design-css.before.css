@@ -1,5 +1,15 @@
 :root {
-  --font-ui: 'Outfit Variable', Outfit, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-ui: 'Outfit Variable', Outfit, 'Onest Variable', Onest, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-ui-greek: 'Outfit Variable', Outfit, 'Onest Variable', Onest, system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Helvetica Neue', 'DejaVu Sans', sans-serif;
+  --font-ui-arabic: 'Outfit Variable', Outfit, 'Onest Variable', Onest, system-ui, -apple-system, 'SF Arabic', 'Geeza Pro', 'Segoe UI', Tahoma, 'Noto Sans Arabic', sans-serif;
+  --font-ui-hebrew: 'Outfit Variable', Outfit, 'Onest Variable', Onest, system-ui, -apple-system, 'SF Hebrew', 'Arial Hebrew', 'Segoe UI', 'Noto Sans Hebrew', sans-serif;
+  --font-ui-devanagari: 'Outfit Variable', Outfit, 'Onest Variable', Onest, system-ui, -apple-system, 'Kohinoor Devanagari', 'Nirmala UI', 'Noto Sans Devanagari', Mangal, sans-serif;
+  --font-ui-thai: 'Outfit Variable', Outfit, 'Onest Variable', Onest, system-ui, -apple-system, 'Sukhumvit Set', Thonburi, 'Leelawadee UI', 'Noto Sans Thai', Tahoma, sans-serif;
+  --font-ui-ja: 'Outfit Variable', Outfit, 'Onest Variable', Onest, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Yu Gothic', Meiryo, 'Noto Sans CJK JP', 'Noto Sans JP', sans-serif;
+  --font-ui-zh-hans: 'Outfit Variable', Outfit, 'Onest Variable', Onest, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans SC', sans-serif;
+  --font-ui-zh-hant: 'Outfit Variable', Outfit, 'Onest Variable', Onest, 'PingFang TC', 'PingFang HK', 'Microsoft JhengHei UI', 'Microsoft JhengHei', 'Noto Sans CJK TC', 'Noto Sans TC', sans-serif;
+  --font-ui-ko: 'Outfit Variable', Outfit, 'Onest Variable', Onest, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans CJK KR', 'Noto Sans KR', sans-serif;
+  --letter-spacing-cursive: 0;
   --font-code: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --font-min: 14px;
   --font-default: 16px;
@@ -185,6 +195,20 @@ img, svg, video { max-width: 100%; height: auto; }
 /* Text links are underlined, so colour is not the only cue (WCAG 1.4.1). */
 /* Specificity (0,3,1) beats the antd `a { text-decoration: none }` rule. If `:where()` resets it, antd wins. */
 a:not(.ant-btn):not(.ant-menu-item):not(.ant-tabs-tab):not([data-nav-link]) { text-decoration: underline; text-underline-offset: 0.15em; }
+
+/* Multi-script system font stacks and cursive letter-spacing lock (CW-P7). */
+[lang]:not(code, kbd, pre, samp) { font-family: var(--font-ui); }
+:is(:root, :root *):is(:lang(el)) { --font-ui: var(--font-ui-greek); --ant-font-family: var(--font-ui-greek); }
+:is(:root, :root *):is(:lang(ar), :lang(fa), :lang(ur), :lang(ps), :lang(ug), :lang(sd), :lang(ckb)) { --font-ui: var(--font-ui-arabic); --ant-font-family: var(--font-ui-arabic); }
+:is(:root, :root *):is(:lang(he), :lang(iw), :lang(yi)) { --font-ui: var(--font-ui-hebrew); --ant-font-family: var(--font-ui-hebrew); }
+:is(:root, :root *):is(:lang(hi), :lang(mr), :lang(ne), :lang(sa)) { --font-ui: var(--font-ui-devanagari); --ant-font-family: var(--font-ui-devanagari); }
+:is(:root, :root *):is(:lang(th)) { --font-ui: var(--font-ui-thai); --ant-font-family: var(--font-ui-thai); }
+:is(:root, :root *):is(:lang(ja)) { --font-ui: var(--font-ui-ja); --ant-font-family: var(--font-ui-ja); }
+:is(:root, :root *):is(:lang(zh), :lang(zh-Hans), :lang(zh-CN), :lang(zh-SG)) { --font-ui: var(--font-ui-zh-hans); --ant-font-family: var(--font-ui-zh-hans); }
+:is(:root, :root *):is(:lang(zh-Hant), :lang(zh-TW), :lang(zh-HK), :lang(zh-MO)) { --font-ui: var(--font-ui-zh-hant); --ant-font-family: var(--font-ui-zh-hant); }
+:is(:root, :root *):is(:lang(ko)) { --font-ui: var(--font-ui-ko); --ant-font-family: var(--font-ui-ko); }
+/* Cursive scripts connect adjacent letters; non-zero letter-spacing breaks shaping and is forbidden. */
+:is(:root, :root *):is(:lang(ar), :lang(fa), :lang(ur), :lang(ps), :lang(ug), :lang(sd), :lang(ckb), :lang(syr), :lang(nqo)) { letter-spacing: var(--letter-spacing-cursive) !important; }
 
 /* Input line box = fontSize + 8. Height is fixed to the system size. */
 .ant-input, .ant-input-affix-wrapper, .ant-input-affix-wrapper > input.ant-input { line-height: 24px; }
