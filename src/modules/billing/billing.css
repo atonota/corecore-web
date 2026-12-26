@@ -1,4 +1,5 @@
 /* Billing details page (AJA-1785). Values come from shared tokens. */
+.payment-budget,
 .billing-form {
   max-width: var(--form-max-width);
   min-width: 0;
@@ -57,4 +58,25 @@
 .billing-terms-body {
   margin: 0;
   white-space: pre-line;
+}
+
+.payment-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.payment-transfer {
+  overflow-wrap: break-word;
+}
+.payment-transfer summary {
+  cursor: pointer;
+  padding-block: var(--space-sm);
+}
+.payment-sheet .ant-drawer-content-wrapper {
+  transition: transform var(--motion-duration-mid) var(--motion-easing-standard);
+}
+@media (prefers-reduced-motion: reduce) {
+  .payment-sheet .ant-drawer-content-wrapper {
+    transition: none;
+  }
 }
