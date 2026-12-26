@@ -169,8 +169,25 @@ export const mockState: {
   languageSaveRejected: boolean;
   /** Unread `Notification Log` count of the sample user (G-93). */
   unreadNotifications: number;
+  /** Versioned message catalogue bundles per locale (CC-P286, CW-P19). */
+  messageCatalogs: Map<
+    string,
+    { version: number; messages: Record<string, string>; corrupt?: 'json' | 'entries' | false }
+  >;
+  /** Tenant terminology overrides (CC-P304, CW-P19). */
+  termOverrides: {
+    language: string;
+    source_text: string;
+    context: string | null;
+    translated_text: string;
+  }[];
+  /** Monotonic version counter for tenant terminology overrides. */
+  termsVersion: number;
 } = {
   unreadNotifications: 0,
+  messageCatalogs: new Map(),
+  termOverrides: [],
+  termsVersion: 1,
   userLanguage: storedUserLanguage(),
   languageSaveRejected: false,
   roles: [...sampleBootstrap.user.roles],
@@ -305,6 +322,9 @@ export function resetMockState(): void {
   mockState.userLanguage = sampleBootstrap.user.language;
   mockState.languageSaveRejected = false;
   mockState.unreadNotifications = 0;
+  mockState.messageCatalogs.clear();
+  mockState.termOverrides = [];
+  mockState.termsVersion = 1;
   resetAdminMockState();
   resetUserAdminState();
   resetSettingsState();
@@ -946,14 +966,152 @@ export const handlers = [
   }),
 
   http.get('*/api/method/platform_core.api.shell.get_bootstrap', ({ request }) => {
-    return (
-      guard(request, { write: false }) ??
-      message({
-        ...sampleBootstrap,
-        user: { ...sampleBootstrap.user, roles: mockState.roles, language: mockState.userLanguage },
-      })
+    const denied = guard(request, { write: false });
+    if (denied) return denied;
+    const langBase = (mockState.userLanguage || 'en').split(/[-_]/)[0]?.toLowerCase() ?? 'en';
+    const matchingTerms = mockState.termOverrides.filter(
+      (item) => (item.language.split(/[-_]/)[0]?.toLowerCase() ?? '') === langBase,
+    );
+    const termsPatch =
+      matchingTerms.length > 0
+        ? {
+            terms: {
+              language: mockState.userLanguage || 'en',
+              version: String(mockState.termsVersion).padStart(64, '0'),
+              overrides: matchingTerms.map(({ source_text, context, translated_text }) => ({
+                source_text,
+                context,
+                translated_text,
+              })),
+            },
+          }
+        : {};
+    return message({
+      ...sampleBootstrap,
+      user: { ...sampleBootstrap.user, roles: mockState.roles, language: mockState.userLanguage },
+      ...termsPatch,
+    });
+  }),
+
+  // Versioned message catalogue bundle (CC-P286, CW-P19) with ETag / If-None-Match comparison.
+  http.get('*/api/method/platform_core.api.shell.get_message_catalog', ({ request }) => {
+    const denied = guard(request, { write: false });
+    if (denied) return denied;
+    const locale = new URL(request.url).searchParams.get('locale')?.trim() || 'en-GB';
+    const entry = mockState.messageCatalogs.get(locale) ?? {
+      version: 1,
+      messages: {},
+      corrupt: false,
+    };
+    const etag = `"catalog-${locale}-v${entry.version}"`;
+    if (entry.corrupt === 'json') {
+      return new HttpResponse('{corrupt-catalog-json', {
+        status: 200,
+        headers: { 'Content-Type': 'application/json', ETag: etag },
+      });
+    }
+    if (entry.corrupt === 'entries') {
+      return HttpResponse.json(
+        {
+          message: {
+            locale,
+            version: String(entry.version),
+            messages: { 'localeDemo.title': 'Broken { brace', 'localeDemo.amount': '   ' },
+          },
+        },
+        { headers: { ETag: etag, 'Cache-Control': 'private, no-cache' } },
+      );
+    }
+    if (request.headers.get('If-None-Match') === etag) {
+      return new HttpResponse(null, {
+        status: 304,
+        headers: { ETag: etag, 'Cache-Control': 'private, no-cache' },
+      });
+    }
+    return HttpResponse.json(
+      {
+        message: {
+          locale,
+          version: String(entry.version),
+          messages: entry.messages,
+        },
+      },
+      { headers: { ETag: etag, 'Cache-Control': 'private, no-cache' } },
     );
   }),
+
+  // Mock-only control endpoint for bumping the server catalogue version in e2e and dev:e2e runs.
+  http.post('*/api/method/platform_core.api.shell.set_mock_catalog', async ({ request }) => {
+    const body = (await request.json().catch(() => null)) as {
+      locale?: unknown;
+      messages?: unknown;
+      corrupt?: unknown;
+      version?: unknown;
+    } | null;
+    const locale =
+      typeof body?.locale === 'string' && body.locale.trim() ? body.locale.trim() : 'tr-TR';
+    const current = mockState.messageCatalogs.get(locale) ?? {
+      version: 1,
+      messages: {},
+      corrupt: false as const,
+    };
+    const nextVersion =
+      typeof body?.version === 'number' && Number.isInteger(body.version) && body.version > 0
+        ? body.version
+        : current.version + 1;
+    const nextMessages =
+      body?.messages && typeof body.messages === 'object' && !Array.isArray(body.messages)
+        ? (body.messages as Record<string, string>)
+        : current.messages;
+    const nextCorrupt =
+      body?.corrupt === 'json' || body?.corrupt === 'entries' ? body.corrupt : false;
+    mockState.messageCatalogs.set(locale, {
+      version: nextVersion,
+      messages: nextMessages,
+      corrupt: nextCorrupt,
+    });
+    return message({ locale, version: String(nextVersion) });
+  }),
+
+  // Tenant terminology customization endpoints (CC-P304, CW-P19).
+  http.post(
+    '*/api/method/platform_core.api.customization.set_term_override',
+    async ({ request }) => {
+      const denied = guard(request, { write: true });
+      if (denied) return denied;
+      const body = (await request.json().catch(() => null)) as {
+        language?: unknown;
+        source_text?: unknown;
+        translated_text?: unknown;
+        context?: unknown;
+      } | null;
+      const language =
+        typeof body?.language === 'string' && body.language.trim()
+          ? body.language.trim()
+          : mockState.userLanguage || 'en';
+      const source_text = typeof body?.source_text === 'string' ? body.source_text.trim() : '';
+      const translated_text =
+        typeof body?.translated_text === 'string' ? body.translated_text.trim() : '';
+      const context =
+        typeof body?.context === 'string' && body.context.trim() ? body.context.trim() : null;
+      if (!source_text || !translated_text || /[<>]/.test(translated_text)) {
+        return apiError(417, 'ValidationError');
+      }
+      mockState.termOverrides = [
+        ...mockState.termOverrides.filter(
+          (item) =>
+            !(
+              item.language === language &&
+              item.source_text === source_text &&
+              item.context === context
+            ),
+        ),
+        { language, source_text, context, translated_text },
+      ];
+      mockState.termsVersion += 1;
+      return message({ language, source_text, context, translated_text });
+    },
+  ),
 
   // Profile language save (AJA-1772). Only the signed-in user's `language` field is written.
   // The request is a target state: if the same value arrives twice, the profile stays the same.

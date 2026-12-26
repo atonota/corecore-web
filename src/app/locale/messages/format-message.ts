@@ -163,10 +163,16 @@ function ownValue(values: MessageValues, name: string): string | number | undefi
   return Object.hasOwn(values, name) ? values[name] : undefined;
 }
 
-function render(locale: string, parts: Part[], values: MessageValues, count?: number): string {
+function render(
+  locale: string,
+  parts: Part[],
+  values: MessageValues,
+  count?: number,
+  transformText?: (text: string) => string,
+): string {
   let out = '';
   for (const part of parts) {
-    if (part.kind === 'text') out += part.text;
+    if (part.kind === 'text') out += transformText ? transformText(part.text) : part.text;
     else if (part.kind === 'pound')
       out += count === undefined ? '#' : new Intl.NumberFormat(locale).format(count);
     else if (part.kind === 'arg') {
@@ -185,18 +191,37 @@ function render(locale: string, parts: Part[], values: MessageValues, count?: nu
         part.forms.get(new Intl.PluralRules(locale).select(value)) ??
         part.forms.get('other') ??
         [];
-      out += render(locale, form, values, value);
+      out += render(locale, form, values, value, transformText);
     }
   }
   return out;
 }
 
 /**
+ * Checks whether a candidate message string is non-empty and parses as valid ICU MessageFormat.
+ */
+export function validateMessageSyntax(message: string): boolean {
+  if (typeof message !== 'string' || message.trim() === '') return false;
+  try {
+    parseCached(message);
+    return true;
+  } catch (error) {
+    if (error instanceof MessageFormatError) return false;
+    throw error;
+  }
+}
+
+/**
  * Formats a message. `locale` is an `Intl` locale tag. Example: `en-GB`, `tr-TR`, `pl`.
  * A variable without a value stays as `{name}`, so the missing value is visible on screen.
  */
-export function formatMessage(locale: string, message: string, values: MessageValues = {}): string {
-  return render(locale, parseCached(message), values);
+export function formatMessage(
+  locale: string,
+  message: string,
+  values: MessageValues = {},
+  transformText?: (text: string) => string,
+): string {
+  return render(locale, parseCached(message), values, undefined, transformText);
 }
 
 export type Catalog<K extends string> = Readonly<Partial<Record<K, string>>>;
@@ -223,8 +248,8 @@ export function createTranslator<K extends string>(options: {
       [source, catalogs[source]?.[key]],
     ];
     for (const [language, message] of candidates) {
-      // A newer catalogue may carry a value shape this client does not know. Only text is a message.
-      if (typeof message !== 'string') continue;
+      // A newer catalogue may carry a value shape this client does not know. Only non-empty text is a message.
+      if (typeof message !== 'string' || message.trim() === '') continue;
       try {
         return formatMessage(language, message, values);
       } catch (error) {

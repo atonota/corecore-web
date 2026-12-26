@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 
 import { scopedKey } from '@/api/request-order';
+import { applyTenantTerms, localeBundle, useLanguage, useTenantTerms } from '@/app/locale';
 import type { CollectionDefinition } from '@/views/collection';
 import { CollectionView } from '@/views/collection';
 
@@ -23,6 +24,9 @@ type Loaded =
 export default function CollectionRoute() {
   const { module = '', doctype = '' } = useParams();
   const viewData = useViewData();
+  const language = useLanguage();
+  const terms = useTenantTerms();
+  const intl = localeBundle(language).intl;
   const data = viewData?.collection;
   const workspace = viewData?.workspaces?.current;
   const { token } = theme.useToken();
@@ -58,7 +62,8 @@ export default function CollectionRoute() {
   // If the response is not for this address, the definition counts as loading. A stale response does not overwrite the new page.
   const current = loaded?.key === key ? loaded : null;
   // Before the definition arrives, the page header is the type name from the address. Without a name the generic title is used.
-  const title = data.title?.({ module, doctype }) || t.pages.records;
+  const rawTitle = data.title?.({ module, doctype }) || t.pages.records;
+  const title = applyTenantTerms(rawTitle, { terms, intl, context: 'shell' });
 
   if (!current) {
     return (
@@ -90,13 +95,23 @@ export default function CollectionRoute() {
     );
   }
 
+  const localizedLabel = applyTenantTerms(current.definition.label, {
+    terms,
+    intl,
+    context: 'shell',
+  });
+  const localizedDefinition =
+    localizedLabel === current.definition.label
+      ? current.definition
+      : { ...current.definition, label: localizedLabel };
+
   return (
     <div className="shell-page">
       <div className="shell-body">
         {/* The CollectionView heading is at h2 level. The shell provides the page's h1. */}
-        <h1 className="shell-vh">{current.definition.label}</h1>
+        <h1 className="shell-vh">{localizedDefinition.label}</h1>
         <CollectionView
-          definition={current.definition}
+          definition={localizedDefinition}
           source={data.source}
           mode={isDarkColor(token.colorBgLayout) ? 'dark' : 'light'}
           recordHref={(name) => routes.record(module, doctype, name)}

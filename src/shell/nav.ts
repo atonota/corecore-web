@@ -9,7 +9,15 @@
  */
 import { FileText, Plus, Rows } from '@phosphor-icons/react';
 
-import type { AppLanguage } from '@/app/locale';
+import {
+  applyTenantTerms,
+  applyTermsToRecord,
+  deriveBilingualGlossary,
+  getActiveTenantTerms,
+  localeBundle,
+  type AppLanguage,
+  type TenantTerms,
+} from '@/app/locale';
 
 import { moduleRegistrations, RESELLER_LINK_DOCTYPE } from '@/modules';
 
@@ -136,28 +144,76 @@ export interface NavigationSection {
   children: NavLeaf[];
 }
 
-/** The label of a link in this language. A link without its own labels keeps its label. */
-export function localizeLeaf(leaf: NavLeaf, language: AppLanguage): NavLeaf {
-  const label = leaf.labels?.[language];
-  return label && label !== leaf.label ? { ...leaf, label } : leaf;
+const ROUTE_EN_LABELS: Record<string, string> = Object.fromEntries(
+  routeRegistry.flatMap((entry) => (entry.labels ? [[entry.path, entry.labels.en]] : [])),
+);
+const ROUTE_TR_LABELS: Record<string, string> = Object.fromEntries(
+  routeRegistry.flatMap((entry) => (entry.labels ? [[entry.path, entry.labels.tr]] : [])),
+);
+
+function navGlossary(language: AppLanguage, intl: string): ReadonlyMap<string, string> {
+  return language === 'tr'
+    ? deriveBilingualGlossary(ROUTE_EN_LABELS, ROUTE_TR_LABELS, intl)
+    : new Map();
+}
+
+/** The label of a link in this language, with active tenant terminology applied. */
+export function localizeLeaf(
+  leaf: NavLeaf,
+  language: AppLanguage,
+  terms: TenantTerms | null | undefined = getActiveTenantTerms(),
+): NavLeaf {
+  const baseLabel = leaf.labels?.[language] ?? leaf.label;
+  const intl = localeBundle(language).intl;
+  const label = applyTenantTerms(baseLabel, {
+    terms,
+    intl,
+    context: 'shell',
+    sourceText: leaf.labels?.en,
+    glossary: navGlossary(language, intl),
+  });
+  return label !== leaf.label ? { ...leaf, label } : leaf;
 }
 
 /** The menu in this language (AJA-3611). Server groups arrive already in the user's language. */
-export function localizeNav(entries: readonly NavEntry[], language: AppLanguage): NavEntry[] {
-  return entries.map((entry) =>
-    entry.kind === 'link'
-      ? localizeLeaf(entry, language)
-      : { ...entry, children: entry.children.map((leaf) => localizeLeaf(leaf, language)) },
-  );
+export function localizeNav(
+  entries: readonly NavEntry[],
+  language: AppLanguage,
+  terms: TenantTerms | null | undefined = getActiveTenantTerms(),
+): NavEntry[] {
+  const intl = localeBundle(language).intl;
+  const glossary = navGlossary(language, intl);
+  return entries.map((entry) => {
+    if (entry.kind === 'link') return localizeLeaf(entry, language, terms);
+    const groupLabel = applyTenantTerms(entry.label, {
+      terms,
+      intl,
+      context: 'shell',
+      glossary,
+    });
+    return {
+      ...entry,
+      label: groupLabel,
+      children: entry.children.map((leaf) => localizeLeaf(leaf, language, terms)),
+    };
+  });
 }
 
 /** Presentation only: callers supply the result of the existing permission filter. */
 export function groupNavigation(
   entries: readonly NavEntry[],
   language: AppLanguage = 'tr',
+  terms: TenantTerms | null | undefined = getActiveTenantTerms(),
 ): NavigationSection[] {
-  const text = workspaceMessages[language];
-  const leaves = localizeNav(entries, language).flatMap((entry) =>
+  const intl = localeBundle(language).intl;
+  const text = applyTermsToRecord(
+    workspaceMessages[language],
+    workspaceMessages.en,
+    terms,
+    intl,
+    'shell',
+  );
+  const leaves = localizeNav(entries, language, terms).flatMap((entry) =>
     entry.kind === 'link' ? [entry] : entry.children,
   );
   const sections: NavigationSection[] = [
@@ -219,9 +275,20 @@ export const QUICK_ACTION_LIMIT = 3;
  * The shell first passes the groups through the `permittedNav` filter. The menu and quick actions use the same filter.
  * So a page the user cannot open never becomes a quick action. Without data the list is empty.
  */
-export function quickActionsFrom(groups: readonly NavGroup[], limit = QUICK_ACTION_LIMIT) {
+export function quickActionsFrom(
+  groups: readonly NavGroup[],
+  limit = QUICK_ACTION_LIMIT,
+  language: AppLanguage = 'tr',
+  terms: TenantTerms | null | undefined = getActiveTenantTerms(),
+) {
+  const intl = localeBundle(language).intl;
+  const glossary = navGlossary(language, intl);
   return groups
     .flatMap((g) => g.children)
     .slice(0, limit)
-    .map((l): QuickAction => ({ key: l.id, label: l.label, to: l.to }));
+    .map((l): QuickAction => ({
+      key: l.id,
+      label: applyTenantTerms(l.label, { terms, intl, context: 'shell', glossary }),
+      to: l.to,
+    }));
 }

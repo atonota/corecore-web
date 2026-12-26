@@ -3,6 +3,12 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { afterEach } from 'vitest';
 
+import { preloadBundledCatalogs, resetRuntimeCatalogOverrides } from '@/app/locale/messages';
+
+// Pre-warm bundled catalogues in Vitest so synchronous unit tests render translated text immediately,
+// while browser builds keep each language catalogue in its own dynamic chunk.
+await preloadBundledCatalogs();
+
 // antd components need matchMedia in jsdom.
 if (typeof window !== 'undefined' && typeof window.matchMedia !== 'function') {
   window.matchMedia = (query: string): MediaQueryList => ({
@@ -19,4 +25,5 @@ if (typeof window !== 'undefined' && typeof window.matchMedia !== 'function') {
 
 afterEach(() => {
   cleanup();
+  resetRuntimeCatalogOverrides();
 });

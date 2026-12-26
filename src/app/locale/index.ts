@@ -30,23 +30,41 @@ export {
 } from './document-language';
 export {
   useApplyLocale,
+  useCatalogSiteUrl,
   useFormat,
   useLanguage,
   useLocale,
   useLocaleBundle,
+  useRequestedLocaleTag,
+  useSetCatalogSource,
   useSetFormatting,
   useSetLanguage,
+  useSetTenantTerms,
+  useTenantTerms,
   useTextDirection,
 } from './language-context';
 export { capitalizeCode, codeMatches, foldCode } from './code';
 export { compareText, foldText, textMatches } from './text';
 export {
+  applyTenantTerms,
+  applyTermsToRecord,
+  clearCatalogErrors,
+  deriveBilingualGlossary,
   formatMessage,
+  getActiveTenantTerms,
+  getCatalogErrors,
+  loadBundledCatalog,
   MessageFormatError,
+  readBootTerms,
+  syncServerCatalog,
   translate,
   useMessage,
+  type CatalogErrorRecord,
+  type CatalogRemoteSource,
   type MessageKey,
   type MessageValues,
+  type TenantTerms,
+  type TermOverride,
 } from './messages';
 export { useLanguageChoice, type LanguageChoice, type SaveLanguage } from './useLanguageChoice';
 export {

@@ -8,7 +8,14 @@ import { FocusDimOverlay } from '@/engines/focus-dim';
 import { startFocusMode } from '@/engines/focus-mode';
 import { startHitAreaEngine } from '@/engines/hit-area';
 
-import { LanguageProvider, useLocaleBundle, useTextDirection, type SiteFormatting } from './locale';
+import {
+  LanguageProvider,
+  useLocaleBundle,
+  useTextDirection,
+  type CatalogRemoteSource,
+  type SiteFormatting,
+  type TenantTerms,
+} from './locale';
 import { ThemeModeProvider } from './ThemeModeProvider';
 import { useThemeMode, type ThemeModeChoice } from './theme-mode';
 import { usePrefersReducedMotion } from './use-reduced-motion';
@@ -67,6 +74,12 @@ export interface AppProvidersProps {
   initialLanguage?: string;
   /** Initial time zone and currency. Once the session opens, they come from the bootstrap data. Tests supply them here. */
   initialFormatting?: SiteFormatting;
+  /** Initial tenant terminology overrides (CC-P304). */
+  initialTerms?: TenantTerms | null;
+  /** Remote source for versioned message catalogues (CC-P286). */
+  catalogSource?: CatalogRemoteSource | null;
+  /** Defers loading the bundled language chunk until session language discovery settles. */
+  deferCatalogLoad?: boolean;
   /** For turning the engines off in tests. Enabled by default. */
   engines?: boolean;
 }
@@ -80,6 +93,9 @@ export function AppProviders({
   initialThemeChoice,
   initialLanguage,
   initialFormatting,
+  initialTerms,
+  catalogSource,
+  deferCatalogLoad,
   engines = true,
 }: AppProvidersProps) {
   useEffect(() => {
@@ -97,7 +113,13 @@ export function AppProviders({
   }, [engines]);
 
   return (
-    <LanguageProvider initialLanguage={initialLanguage} initialFormatting={initialFormatting}>
+    <LanguageProvider
+      initialLanguage={initialLanguage}
+      initialFormatting={initialFormatting}
+      {...(initialTerms !== undefined ? { initialTerms } : {})}
+      {...(catalogSource !== undefined ? { catalogSource } : {})}
+      {...(deferCatalogLoad !== undefined ? { deferCatalogLoad } : {})}
+    >
       <ThemeModeProvider {...(initialThemeChoice ? { initialChoice: initialThemeChoice } : {})}>
         <ThemedProviders>{children}</ThemedProviders>
       </ThemeModeProvider>
