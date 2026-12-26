@@ -2,9 +2,16 @@
  * Controls demo page. It opens at `/_demo/controls` only in the e2e build.
  * The route line is in `src/shell/routes.ts`.
  */
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 
-import { LanguageProvider } from '@/app/locale';
+import {
+  FALLBACK_LOCALE,
+  LanguageProvider,
+  foldCode,
+  resolveLocale,
+  useSetLanguage,
+} from '@/app/locale';
+import { hasPseudoLocale } from '@/app/locale/messages';
 
 import {
   Button,
@@ -39,9 +46,39 @@ const items: DropdownItem[] = [
   { key: 'delete', label: 'Sil', danger: true },
 ];
 
-function ControlsDemo() {
+const TR_TAG = resolveLocale('tr');
+const EN_TAG = FALLBACK_LOCALE;
+const RU_TAG = ['ru', 'RU'].join('-');
+
+const DEMO_LANG_OPTIONS = [
+  { value: TR_TAG, label: 'Türkçe' },
+  { value: EN_TAG, label: 'English (UK)' },
+  { value: RU_TAG, label: 'Русский' },
+];
+
+const DEMO_SAMPLES: Record<string, string> = {
+  [TR_TAG]: 'İşlemler ve görünüm ayarlarını doğrulayın.',
+  [EN_TAG]: 'Verify control typography and layout settings.',
+  [RU_TAG]: 'Сохранить изменения и проверить кириллицу.',
+};
+
+function initialDemoLang(): string {
+  if (typeof window === 'undefined') return TR_TAG;
+  const requested = foldCode(new URLSearchParams(window.location.search).get('lang') ?? '');
+  const found = DEMO_LANG_OPTIONS.find((opt) => foldCode(opt.value) === requested);
+  return found ? found.value : TR_TAG;
+}
+
+function ControlsDemo({
+  demoLang,
+  onDemoLangChange,
+}: {
+  demoLang: string;
+  onDemoLangChange: (next: string) => void;
+}) {
   const [action, setAction] = useState('');
   const [submits, setSubmits] = useState(0);
+  const setLanguage = useSetLanguage();
 
   return (
     <div className="controls-demo">
@@ -129,15 +166,56 @@ function ControlsDemo() {
           <span data-testid="submit-count">{submits}</span>
         </form>
       </section>
+      <section className="controls-demo-row" data-testid="script-demo">
+        <Select
+          aria-label="Deneme dili"
+          value={demoLang}
+          options={DEMO_LANG_OPTIONS.map(({ value, label }) => ({
+            value,
+            label: <span lang={value}>{label}</span>,
+          }))}
+          onChange={(next) => {
+            const code = String(next);
+            setLanguage(code);
+            onDemoLangChange(code);
+          }}
+        />
+        <p className="controls-demo-text" lang={demoLang} data-testid="script-sample">
+          {DEMO_SAMPLES[demoLang] ?? DEMO_SAMPLES[TR_TAG]}
+        </p>
+        {demoLang === TR_TAG ? (
+          <span lang={TR_TAG} data-testid="turkish-glyphs">
+            İığş
+          </span>
+        ) : null}
+        <p className="controls-demo-text" dir="rtl" lang="ar" data-testid="arabic-sample">
+          مرحبا بكم في لوحة التحكم
+        </p>
+      </section>
     </div>
   );
 }
 
-/** The demo page text is Turkish. The catalogue text of the controls also appears in Turkish. */
+/** The demo page text defaults to Turkish and supports multi-script typography preview (CW-P7). */
 export default function ControlsDemoPage() {
+  const [demoLang, setDemoLang] = useState(initialDemoLang);
+  useLayoutEffect(() => {
+    if (hasPseudoLocale) return;
+    const root = document.documentElement;
+    const sync = () => {
+      if (root.getAttribute('lang') !== demoLang) {
+        root.setAttribute('lang', demoLang);
+      }
+    };
+    sync();
+    // Keep the chosen demo tag even after outer session boot applies the mock profile language.
+    const observer = new MutationObserver(sync);
+    observer.observe(root, { attributes: true, attributeFilter: ['lang'] });
+    return () => observer.disconnect();
+  }, [demoLang]);
   return (
-    <LanguageProvider initialLanguage="tr">
-      <ControlsDemo />
+    <LanguageProvider initialLanguage={demoLang}>
+      <ControlsDemo demoLang={demoLang} onDemoLangChange={setDemoLang} />
     </LanguageProvider>
   );
 }

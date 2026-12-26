@@ -13,10 +13,12 @@ import {
 } from './radius';
 import type { ThemeMode } from './source';
 import {
+  cursiveTypography,
   danger,
   darkPalette,
   layer,
   layout,
+  scriptLanguageRules,
   space,
   table,
   focusDim,
@@ -88,6 +90,8 @@ export function rootVariables(): Record<string, string> {
   const { button, input } = sizes;
   return {
     '--font-ui': fontFamily.ui,
+    ...Object.fromEntries(scriptLanguageRules.map(({ varName, stack }) => [varName, stack])),
+    '--letter-spacing-cursive': cursiveTypography.letterSpacing,
     '--font-code': fontFamily.code,
     '--font-min': px(typography.min),
     '--font-default': px(typography.default),
@@ -372,6 +376,20 @@ function baseCss(): string {
   ].join('\n');
 }
 
+function scriptTypographyCss(): string {
+  const scriptRules = scriptLanguageRules.map(
+    ({ selector, varName }) =>
+      `:is(:root, :root *):is(${selector}) { --font-ui: var(${varName}); --ant-font-family: var(${varName}); }`,
+  );
+  return [
+    '/* Multi-script system font stacks and cursive letter-spacing lock (CW-P7). */',
+    '[lang]:not(code, kbd, pre, samp) { font-family: var(--font-ui); }',
+    ...scriptRules,
+    '/* Cursive scripts connect adjacent letters; non-zero letter-spacing breaks shaping and is forbidden. */',
+    `:is(:root, :root *):is(${cursiveTypography.selector}) { letter-spacing: var(--letter-spacing-cursive) !important; }`,
+  ].join('\n');
+}
+
 export const DESIGN_STYLE_ID = 'atonota-design';
 
 /** All design CSS: variables, base rules, focus, touch area, motion. */
@@ -380,6 +398,7 @@ export function buildDesignCss(): string {
     block(':root', rootVariables()),
     block('[data-theme="dark"]', darkVariables()),
     baseCss(),
+    scriptTypographyCss(),
     controlFixCss(),
     primaryButtonCss(),
     focusCss(),

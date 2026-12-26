@@ -18,10 +18,115 @@ const s = designSource;
 
 export const SIZE_KEYS: readonly SizeKey[] = ['sm', 'md', 'lg'];
 
+const BASE_LEAD_FONTS = "'Outfit Variable', Outfit, 'Onest Variable', Onest";
+
+/**
+ * Locally hosted open-licensed Cyrillic fallback font (CW-P7).
+ * Registered only for Cyrillic unicode-range subsets so Latin pages never download it.
+ */
+export const cyrillicFallbackFont = {
+  family: 'Onest Variable',
+  alias: 'Onest',
+  packageName: '@fontsource-variable/onest',
+  license: 'OFL-1.1',
+  subsets: {
+    cyrillic: 'U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116',
+    cyrillicExt: 'U+0460-052F, U+1C80-1C8A, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F',
+  },
+} as const;
+
 export const fontFamily = {
-  /** Outfit is a standing decision. The variable font file comes with the name "Outfit Variable". */
-  ui: "'Outfit Variable', Outfit, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
+  /** Outfit is a standing decision and stays first; Onest Variable covers Cyrillic right after Outfit. */
+  ui: `${BASE_LEAD_FONTS}, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif`,
   code: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+} as const;
+
+/**
+ * Multi-script system font stacks (CW-P7). Outfit stays first so embedded Latin text keeps the brand font.
+ * CJK stacks are separated by language (`ja`, `zh-Hans`, `zh-Hant`, `ko`) due to Han unification.
+ */
+export const scriptFontStacks = {
+  greek: `${BASE_LEAD_FONTS}, system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Helvetica Neue', 'DejaVu Sans', sans-serif`,
+  arabic: `${BASE_LEAD_FONTS}, system-ui, -apple-system, 'SF Arabic', 'Geeza Pro', 'Segoe UI', Tahoma, 'Noto Sans Arabic', sans-serif`,
+  hebrew: `${BASE_LEAD_FONTS}, system-ui, -apple-system, 'SF Hebrew', 'Arial Hebrew', 'Segoe UI', 'Noto Sans Hebrew', sans-serif`,
+  devanagari: `${BASE_LEAD_FONTS}, system-ui, -apple-system, 'Kohinoor Devanagari', 'Nirmala UI', 'Noto Sans Devanagari', Mangal, sans-serif`,
+  thai: `${BASE_LEAD_FONTS}, system-ui, -apple-system, 'Sukhumvit Set', Thonburi, 'Leelawadee UI', 'Noto Sans Thai', Tahoma, sans-serif`,
+  ja: `${BASE_LEAD_FONTS}, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Yu Gothic', Meiryo, 'Noto Sans CJK JP', 'Noto Sans JP', sans-serif`,
+  zhHans: `${BASE_LEAD_FONTS}, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans SC', sans-serif`,
+  zhHant: `${BASE_LEAD_FONTS}, 'PingFang TC', 'PingFang HK', 'Microsoft JhengHei UI', 'Microsoft JhengHei', 'Noto Sans CJK TC', 'Noto Sans TC', sans-serif`,
+  ko: `${BASE_LEAD_FONTS}, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans CJK KR', 'Noto Sans KR', sans-serif`,
+} as const;
+
+/**
+ * Language-to-font-stack rules for `:lang()` selectors.
+ * Traditional Chinese (`zhHant`) follows Simplified Chinese (`zhHans`, which includes `:lang(zh)`)
+ * so `:lang(zh-Hant)` and regional Traditional tags override bare `:lang(zh)`.
+ */
+export const scriptLanguageRules = [
+  {
+    key: 'greek',
+    varName: '--font-ui-greek',
+    selector: ':lang(el)',
+    stack: scriptFontStacks.greek,
+  },
+  {
+    key: 'arabic',
+    varName: '--font-ui-arabic',
+    selector: ':lang(ar), :lang(fa), :lang(ur), :lang(ps), :lang(ug), :lang(sd), :lang(ckb)',
+    stack: scriptFontStacks.arabic,
+  },
+  {
+    key: 'hebrew',
+    varName: '--font-ui-hebrew',
+    selector: ':lang(he), :lang(iw), :lang(yi)',
+    stack: scriptFontStacks.hebrew,
+  },
+  {
+    key: 'devanagari',
+    varName: '--font-ui-devanagari',
+    selector: ':lang(hi), :lang(mr), :lang(ne), :lang(sa)',
+    stack: scriptFontStacks.devanagari,
+  },
+  {
+    key: 'thai',
+    varName: '--font-ui-thai',
+    selector: ':lang(th)',
+    stack: scriptFontStacks.thai,
+  },
+  {
+    key: 'ja',
+    varName: '--font-ui-ja',
+    selector: ':lang(ja)',
+    stack: scriptFontStacks.ja,
+  },
+  {
+    key: 'zhHans',
+    varName: '--font-ui-zh-hans',
+    selector: ':lang(zh), :lang(zh-Hans), :lang(zh-CN), :lang(zh-SG)',
+    stack: scriptFontStacks.zhHans,
+  },
+  {
+    key: 'zhHant',
+    varName: '--font-ui-zh-hant',
+    selector: ':lang(zh-Hant), :lang(zh-TW), :lang(zh-HK), :lang(zh-MO)',
+    stack: scriptFontStacks.zhHant,
+  },
+  {
+    key: 'ko',
+    varName: '--font-ui-ko',
+    selector: ':lang(ko)',
+    stack: scriptFontStacks.ko,
+  },
+] as const;
+
+/**
+ * Cursive / connected scripts where non-zero letter-spacing breaks glyph joining and is forbidden (CW-P7).
+ */
+export const cursiveTypography = {
+  languages: ['ar', 'fa', 'ur', 'ps', 'ug', 'sd', 'ckb', 'syr', 'nqo'],
+  selector:
+    ':lang(ar), :lang(fa), :lang(ur), :lang(ps), :lang(ug), :lang(sd), :lang(ckb), :lang(syr), :lang(nqo)',
+  letterSpacing: '0',
 } as const;
 
 /**

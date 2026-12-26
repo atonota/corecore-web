@@ -15,3 +15,7 @@
 .controls-demo-isolated {
   padding-block: var(--radius);
 }
+
+.controls-demo-text {
+  margin: 0;
+}
