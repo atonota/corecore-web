@@ -168,14 +168,14 @@ export interface paths {
      *     A write tool opens a proposal and returns the `approval_required` status.
      *     A tool error is not an HTTP error. A tool error is a result that carries `isError: true`.
      *     Every call and every denial is written to an "AI Action Log" record.
-     *     Planned (G-88), not implemented yet: the server does not read _meta today.
-     *     tools/call accepts optional params._meta.page_context. The context is an untrusted
+     *     G-88: tools/call accepts optional params._meta.page_context. The context is an untrusted
      *     page hint, never an authorization grant or an implicit tool argument. The server
      *     validates every referenced record before running the tool or opening a proposal.
      *     A denied context denies the entire call and is logged. Successful results acknowledge
      *     the validated hint in _meta.page_context. Context carries identifiers only, not record
      *     contents, filters or approval flags. It is not stored in the proposal or action log.
      *     Each write still requires its own preview, digest and separate human approval.
+     *     G-89: Every tool result carries _meta.content_role set to data.
      */
     post: operations['callMcp'];
     delete?: never;
@@ -363,6 +363,7 @@ export interface components {
      */
     DenyReason:
       | 'invalid_arguments'
+      | 'suspicious_instruction'
       | 'unknown_doctype'
       | 'permission'
       | 'field_not_permitted'
@@ -380,13 +381,18 @@ export interface components {
       | 'report_gate_unavailable'
       | 'invalid_preview'
       | 'origin_not_allowed'
+      | 'ai_disabled'
       | 'protocol_error'
+      | 'unexpected_tool_call'
+      | 'placeholder_mismatch'
       | 'desk_role_for_end_user'
       | 'report_too_large'
       | 'transaction_active'
       | 'token_call_limit'
       | 'token_call_state_lost'
       | 'token_expired'
+      | 'user_disabled'
+      | 'wrong_audience'
       | 'unknown_tool'
       | 'preview_required'
       | 'purge_failed'
@@ -402,7 +408,8 @@ export interface components {
       | 'internal_error'
       | 'not_applied'
       | 'not_revertable'
-      | 'record_changed';
+      | 'record_changed'
+      | 'source_not_verified';
     JsonRpcRequest: {
       /** @description Not present in a notification. */
       id?: string | number;
@@ -431,7 +438,7 @@ export interface components {
       id?: string | number | null;
       /** @constant */
       jsonrpc: '2.0';
-      /** @description ToolResult for `tools/call`, tool definitions for `tools/list`. */
+      /** @description ToolResult for `tools/call`, ToolDefinition items under `tools` for `tools/list`. */
       result?: Record<string, unknown>;
     };
     McpResourceMetadata: {
@@ -443,7 +450,7 @@ export interface components {
       /** @constant */
       scopes_supported: ['mcp'];
     };
-    /** @description Planned (G-88), not implemented yet. A list page names its DocType. A record page also names its saved document. selected_names contains at most 200 unique document names in the same DocType. Every record needs read permission. Unknown or forbidden references reject the call. The client must refresh this hint when the page or selection changes. Omitting page_context preserves the existing call behavior; explicit null is invalid. */
+    /** @description A list page names its DocType. A record page also names its saved document. selected_names contains at most 200 unique document names in the same DocType. Every record needs read permission. Unknown or forbidden references reject the call. The client must refresh this hint when the page or selection changes. Omitting page_context preserves the existing call behavior; explicit null is invalid. */
     PageContext: {
       doctype: string;
       name?: string;
@@ -458,6 +465,14 @@ export interface components {
         label?: string | null;
         new: unknown;
         old?: unknown;
+        /** @description Verified records the proposed value is based on (CC-118). The server builds each label and link. A model never supplies a link. */
+        sources?: {
+          doctype: string;
+          label: string;
+          /** @description Desk address on the current site, for example /app/sales-invoice/SINV-0001. */
+          link: string;
+          name: string;
+        }[];
       }[];
       /** @description Extra data from the preview function of the application tool. */
       details?: Record<string, unknown>;
@@ -534,6 +549,30 @@ export interface components {
       proposals: number;
       /** @description Number of PLT AI Action Proposal records past their period when the run started. */
       proposals_waiting: number;
+      /** @description Conversation references this run clears (decision AJA-5650). Conversation content is never stored. The conversation metadata is the `session_id` reference of PLT AI Action Log and PLT AI Usage Log records. The reference is emptied after a fixed 90 days. The records stay until their own period is over. Records this run deletes are not counted here. A preview shows these numbers, and its digest covers the chosen names. */
+      sessions: {
+        /** @description Number of PLT AI Action Log records whose digest this run clears. At most 500, oldest first. */
+        logs: number;
+        /** @description Number of PLT AI Action Log digests this run cleared. Zero in the counting mode. */
+        logs_cleared: number;
+        /** @description Number of PLT AI Action Log records with a digest past 90 days when the run started. */
+        logs_waiting: number;
+        /** @description Days a conversation digest is kept. Fixed at 90. A caller cannot change it. */
+        session_days: number;
+        /** @description The gateway clears its own usage records with its shared function `platform_core.model_gateway.api.clear_usage_sessions(*, dry_run, names)`. The counting call returns the names. The clear call gets exactly them back and clears all of them or none. */
+        usage_logs: {
+          /** @description With `ok`: number of usage digests this run cleared. Zero in the counting mode. */
+          cleared?: number;
+          /** @description With `ok`: number of usage records with a digest past 90 days that wait. */
+          eligible?: number;
+          /** @description With `not_run`: `gateway_clear_unavailable`. With `error`: the type of the error, never its text. */
+          reason?: string;
+          /** @enum {string} */
+          status: 'ok' | 'not_run' | 'error';
+          /** @description With `ok`: number of usage digests this run clears, at most 500. */
+          to_clear?: number;
+        };
+      };
       /** @description What happened to the AI Usage Log. The model gateway owns that log and cleans it with its shared function `platform_core.model_gateway.api.purge_usage_logs(*, dry_run, names)`. The counting call returns the names it would delete. This layer binds those names to the confirmation or the approval and hands exactly them back at the delete. The gateway deletes all of them or none. This field is never null. */
       usage_logs: {
         /** @description With `ok`: number of records this run deleted. Zero in the counting mode. */
@@ -567,6 +606,21 @@ export interface components {
      * @enum {string}
      */
     RiskLevel: 'R0' | 'R1' | 'R2' | 'R3';
+    /** @description One tool in the `tools/list` result. The list holds only the tools the user may see. */
+    ToolDefinition: {
+      /** @description G-84: whether the tool is billable and which roles may use it. */
+      _meta: {
+        /** @description True if a call to the tool is billed. */
+        billable: boolean;
+        /** @description Sorted role names. The user needs one of them. Empty means no role is needed. */
+        required_roles: string[];
+      };
+      annotations: Record<string, unknown>;
+      description: string;
+      inputSchema: Record<string, unknown>;
+      name: string;
+      outputSchema?: Record<string, unknown>;
+    };
     /** @description Content of `structuredContent` on denial or error. */
     ToolError: {
       error: {
@@ -576,8 +630,10 @@ export interface components {
     };
     /** @description MCP tool result. */
     ToolResult: {
-      /** @description Planned (G-88). Present only when a successful call supplied page_context. */
-      _meta?: {
+      /** @description Marks the tool output as data and acknowledges validated page context on success. */
+      _meta: {
+        /** @constant */
+        content_role: 'data';
         page_context?: components['schemas']['PageContext'];
       };
       content: {
@@ -721,7 +777,7 @@ export interface operations {
         };
         content?: never;
       };
-      /** @description The request did not come from a human session. */
+      /** @description AI is disabled on this site or the request did not come from a human session. */
       403: {
         headers: {
           [name: string]: unknown;
@@ -821,7 +877,7 @@ export interface operations {
     parameters: {
       query?: never;
       header?: {
-        /** @description The client's conversation id. The log stores its SHA-256 in the `session_id` field, never the id itself. The client's own name and version are never stored. The log stores a fixed name for a client the layer knows and `other` for every other client. */
+        /** @description The client's conversation id. The agent database indexes a separate audit reference by the id's SHA-256 for 90 days. The client's own name and version are never stored. The log stores a fixed name for a client the layer knows and `other` for every other client. */
         'Mcp-Conversation-Id'?: string;
         /** @description Required in version 2026-07-28. It must be the same as `method` in the body. */
         'Mcp-Method'?: string;
@@ -871,7 +927,7 @@ export interface operations {
         };
         content?: never;
       };
-      /** @description The origin or identity type is refused, a cookie came together with a token, or the guest called a site with OAuth disabled. */
+      /** @description AI is disabled for tools/call, the origin or identity type is refused, a cookie came together with a token, or the guest called a site with OAuth disabled. */
       403: {
         headers: {
           [name: string]: unknown;

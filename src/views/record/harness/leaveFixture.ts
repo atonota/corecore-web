@@ -1,24 +1,26 @@
 import type { DocField, DocTypeMeta, NewRecordContext } from '../types';
 
+/** Sample host-supplied defaults. The record view does not fetch them from any endpoint. */
 export const LEAVE_CONTEXT: NewRecordContext = {
-  employee: 'HR-EMP-TEST-01',
-  employee_name: 'Örnek Kişi 1',
-  leave_type: 'Allocated Leave',
-  leave_balance: 8.5,
+  values: {
+    employee: 'HR-EMP-TEST-01',
+    employee_name: 'Örnek Kişi 1',
+    leave_type: 'Allocated Leave',
+    leave_balance: 8.5,
+  },
   sources: {
     employee: 'Employee',
     employee_name: 'Employee',
     leave_type: 'Leave Allocation',
     leave_balance: 'Leave Ledger Entry',
   },
+  readOnly: ['leave_balance'],
 };
 
 export const EMPTY_LEAVE_CONTEXT: NewRecordContext = {
-  employee: null,
-  employee_name: null,
-  leave_type: null,
-  leave_balance: null,
+  values: { employee: null, employee_name: null, leave_type: null, leave_balance: null },
   sources: { employee: null, employee_name: null, leave_type: null, leave_balance: null },
+  readOnly: ['leave_balance'],
 };
 
 const field = (

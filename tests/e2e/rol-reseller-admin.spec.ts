@@ -18,11 +18,9 @@ describeRole({
   pagesClosed: [
     'Yönetim',
     'Yapay zekâ sağlayıcıları',
-    'İzin talepleri',
     'Yapay zekâ işlemleri',
     'Genel ayarlar',
     'Marka',
-    'İK ayarları',
   ],
   readOnly: [],
   buttons: [{ page: 'Müşteriler', shown: ['Yeni müşteri isteği'], hidden: [] }],

@@ -1,0 +1,204 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Platform Core subscription API",
+    "version": "0.3.0"
+  },
+  "security": [{"session": []}],
+  "paths": {
+    "/api/method/platform_core.subscription.renew_subscription": {
+      "post": {
+        "operationId": "renewSubscription",
+        "summary": "Verify a renewal period with Press for an installed application",
+        "description": "Only a System Manager with write permission on the app's configured record type can report a period. The site's period_ends_at setting supplies the initial expiry in Unix seconds. Press must return the same period_id, a period_start matching the current expiry and a later period_end in Unix seconds. Verified renewals refresh the site's workspace visibility for the application from its active plan capabilities. The server ignores unverified or repeated events.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["app", "period_id"],
+                "properties": {
+                  "app": {"type": "string"},
+                  "period_id": {"type": "string", "minLength": 1, "maxLength": 140}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {"description": "Event processed. This does not guarantee that the subscription was extended."},
+          "403": {"description": "The app is not configured for renewals or the caller lacks permission."}
+        }
+      }
+    },
+    "/api/method/platform_core.subscription.feature_decision": {
+      "get": {
+        "operationId": "featureDecision",
+        "summary": "Check access to an application feature on the current site",
+        "description": "Requires an authenticated user with read permission on the app's configured record type. The response uses the same subscription decision as the server guards on API methods and record events, including calendar billing-period quota limits configured under `platform_subscriptions.<app>.plans.<plan>.quotas` (CC-167). `operations` carries the decision for every operation, so one call tells the UI whether to show the feature, make it read-only and show the upgrade call.",
+        "parameters": [
+          {"name": "app", "in": "query", "required": true, "schema": {"type": "string"}},
+          {"name": "feature", "in": "query", "required": true, "schema": {"type": "string"}},
+          {
+            "name": "operation",
+            "in": "query",
+            "schema": {"type": "string", "enum": ["read", "write", "export"], "default": "write"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Application state and feature decision.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["message"],
+                  "properties": {
+                    "message": {
+                      "type": "object",
+                      "required": ["allowed", "operations", "read_only_reason", "plan", "rollout", "state"],
+                      "properties": {
+                        "allowed": {"type": "boolean"},
+                        "operations": {
+                          "type": "object",
+                          "required": ["read", "write", "export"],
+                          "properties": {
+                            "read": {"type": "boolean"},
+                            "write": {"type": "boolean"},
+                            "export": {"type": "boolean"}
+                          }
+                        },
+                        "read_only_reason": {
+                          "type": ["string", "null"],
+                          "enum": ["trial_ended", "plan", "suspended", null],
+                          "description": "Why writing is closed for the whole application. Null when the application is writable or unmanaged."
+                        },
+                        "plan": {"type": ["string", "null"]},
+                        "rollout": {
+                          "type": "boolean",
+                          "description": "Whether the feature is open for this company. Each company has its own site. The feature opens only for the sites in `platform_rollouts.<app>.<feature>.companies` while `enabled` is true. A feature without a rollout entry is open. Unclear rollout settings close the feature."
+                        },
+                        "state": {
+                          "type": "object",
+                          "required": ["installed", "subscribed", "enabled", "suspended", "read_only"],
+                          "properties": {
+                            "installed": {"type": "boolean"},
+                            "subscribed": {"type": "boolean"},
+                            "enabled": {"type": "boolean"},
+                            "suspended": {"type": "boolean"},
+                            "read_only": {"type": "boolean"}
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {"description": "The user's session or access to this application is missing."}
+        }
+      }
+    },
+    "/api/method/platform_core.subscription.select_plan": {
+      "post": {
+        "operationId": "selectPlan",
+        "summary": "Accept a move to another plan when the company's active members fit its member limit",
+        "description": "CC-39. Requires the System Manager or Tenant Admin role on the company's own site. `platform_subscriptions.<app>.plans.<plan>.max_members` holds the plan's member limit; a plan without it has no limit. Active members are the active `PLT Organization Membership` records of the site's company. Over the limit the call is refused with 417 and the message names how many memberships to end. No membership is ended automatically. The price difference is not calculated here.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["app", "plan"],
+                "properties": {
+                  "app": {"type": "string", "description": "App name in `platform_subscriptions`."},
+                  "plan": {"type": "string", "description": "Target plan name of the app."}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The active members fit the plan. The plan change is accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["message"],
+                  "properties": {
+                    "message": {
+                      "type": "object",
+                      "required": ["accepted", "plan", "member_limit", "active_members", "members_to_remove"],
+                      "properties": {
+                        "accepted": {"type": "boolean", "description": "Always true in a 200 answer."},
+                        "plan": {"type": "string"},
+                        "member_limit": {"type": ["integer", "null"], "description": "Null when the plan has no member limit."},
+                        "active_members": {"type": "integer"},
+                        "members_to_remove": {"type": "integer", "description": "Always 0 in a 200 answer."}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {"description": "The user is a guest or has neither the System Manager nor the Tenant Admin role."},
+          "417": {"description": "The plan is unknown, its member limit is not valid, the site names no company, or the active members exceed the limit. The message names the memberships to end."}
+        }
+      }
+    },
+    "/api/method/platform_core.subscription.payment_notice": {
+      "post": {
+        "operationId": "paymentNotice",
+        "summary": "Receive one payment notice from Press for an app of this site",
+        "description": "Press calls this address without a session. The notice body proves nothing by itself. The site asks Press through `press.api.developer.marketplace.get_subscription_info` with the app key in the site configuration. The notice is accepted only when Press reports the same plan and enabled state. Then the site drops its cached plan snapshot and updates the module's workspace visibility on the server from the confirmed plan capabilities (CC-P253): an active plan with capabilities makes the workspace visible, and an ended subscription hides it while module endpoints refuse independently on the server. Any other notice changes nothing. The limit is 300 requests per 60 seconds for each address.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["app", "enabled"],
+                "properties": {
+                  "app": {"type": "string", "description": "An app under `platform_subscriptions` that is installed on this site."},
+                  "plan": {"type": ["string", "null"], "minLength": 1, "description": "The plan the notice reports. Null when Press reports no plan."},
+                  "enabled": {"type": "integer", "enum": [0, 1], "description": "1 when the notice reports an enabled subscription."}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Press confirmed the notice. The subscription got one verified event.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["message"],
+                  "properties": {
+                    "message": {
+                      "type": "object",
+                      "required": ["accepted"],
+                      "properties": {"accepted": {"type": "boolean", "const": true}}
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {"description": "The notice is not valid, or Press did not confirm it. The plan state does not change."},
+          "429": {"description": "Too many notices from this address."}
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {"session": {"type": "apiKey", "in": "cookie", "name": "sid"}}
+  }
+}

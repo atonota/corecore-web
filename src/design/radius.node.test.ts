@@ -99,11 +99,9 @@ describe('stil dosyalarında köşe (Karar 45, radius.md)', () => {
     ['genui/genui.css', '.genui-source', 'var(--radius)'],
     ['modules/administration/users.css', '.users-row', 'var(--radius)'],
     // A read-only field looks like an input box: 5.
-    ['modules/hr/new-leave.css', '.leave-readonly', 'var(--radius)'],
     // Container with 16 px padding and a button in its corner: 5 + 16 = 21.
     ['modules/administration/admin.css', '.admin-bar', 'var(--r-panel)'],
     ['modules/modules.css', '.module-review', 'var(--r-panel)'],
-    ['modules/hr/new-leave.css', '.leave-section', 'var(--r-panel)'],
     // The tour panel is a container with 16 px padding. It has buttons in its bottom corner: 21.
     ['shell/tour/tour.css', '.tour-panel', 'var(--r-panel)'],
   ])('%s içinde %s köşesi %s olur', (file, selector, expected) => {

@@ -28,7 +28,7 @@ test('identity stays readable with no page overflow', async ({ page }) => {
   expect(Math.min(...measurements.sizes)).toBeGreaterThanOrEqual(14);
   expect(measurements.overflow).toBeLessThanOrEqual(0);
   await expect(
-    page.getByRole('link', { name: 'İzin talepleri', includeHidden: true }),
+    page.locator('#shell-drawer').getByRole('link', { name: 'Genel ayarlar', includeHidden: true }),
   ).toBeAttached();
   await settle(page);
   expect((await new AxeBuilder({ page }).include('.shell').analyze()).violations).toEqual([]);
@@ -40,7 +40,7 @@ test('grouped navigation supports forward and reverse keyboard travel', async ({
   const menu = page.getByRole('button', { name: 'Menüyü aç' });
   if (await menu.isVisible()) await menu.click();
   const nav = page.getByRole('navigation', { name: 'Ana gezinme' });
-  for (const name of ['Bakmak ve onaylamak', 'İnsan kaynakları', 'Yönetim']) {
+  for (const name of ['Bakmak ve onaylamak', 'Yönetim']) {
     await expect(nav.getByRole('heading', { name })).toBeVisible();
   }
   const links = nav.getByRole('link');

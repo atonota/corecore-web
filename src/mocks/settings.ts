@@ -4,11 +4,7 @@
 import { http, type JsonBodyType } from 'msw';
 
 import type { components as ShellComponents } from '@/api/generated/platform_core-shell';
-import {
-  HR_SETTINGS_DOCTYPE,
-  TENANT_BRANDING_DOCTYPE,
-  TENANT_SETTINGS_DOCTYPE,
-} from '@/modules/settings/doctypes';
+import { TENANT_BRANDING_DOCTYPE, TENANT_SETTINGS_DOCTYPE } from '@/modules/settings/doctypes';
 
 type Meta = ShellComponents['schemas']['Meta'];
 type DocField = Meta['schema']['fields'][number];
@@ -109,17 +105,9 @@ export const tenantBrandingMeta = meta(TENANT_BRANDING_DOCTYPE, 'Platform Core',
   field('accent_color', 'Color', 'Vurgu rengi', 'color'),
 ]);
 
-/** Example app settings doctype. */
-export const hrSettingsMeta = meta(HR_SETTINGS_DOCTYPE, 'HR', [
-  field('leave_section', 'Section Break', 'İzin', 'section'),
-  field('leave_approval_notification', 'Check', 'İzin onayında bildirim gönder', 'check'),
-  field('send_birthday_reminders', 'Check', 'Doğum günü hatırlatması gönder', 'check'),
-]);
-
 const METAS: ReadonlyMap<string, Meta> = new Map([
   [TENANT_SETTINGS_DOCTYPE, tenantSettingsMeta],
   [TENANT_BRANDING_DOCTYPE, tenantBrandingMeta],
-  [HR_SETTINGS_DOCTYPE, hrSettingsMeta],
 ]);
 
 const INITIAL: Readonly<Record<string, Record<string, unknown>>> = {
@@ -134,7 +122,6 @@ const INITIAL: Readonly<Record<string, Record<string, unknown>>> = {
     email_account: 'bildirim@kiraci.example.test',
   },
   [TENANT_BRANDING_DOCTYPE]: { logo: null, primary_color: '#1F6F5C', accent_color: '#B35C1E' },
-  [HR_SETTINGS_DOCTYPE]: { leave_approval_notification: 1, send_birthday_reminders: 0 },
 };
 
 const settingsState = new Map<string, Record<string, unknown>>();

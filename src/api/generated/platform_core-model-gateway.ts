@@ -57,7 +57,7 @@ export interface paths {
     put?: never;
     /**
      * Generate a model response
-     * @description Selects an eligible API for the active tenant and route. Checks permissions, quota, and the route data policy before dispatch. External dispatch masks content when the route permits it. Attempts may incur provider charges. Tool calls are returned as data for the caller to authorize and execute. Selection and provider attempts share a 60-second deadline.
+     * @description Returns 403 when AI is disabled on this site. Selects an eligible API for the active tenant and route. Checks permissions, quota, company spending limit, and the route data policy before dispatch. External dispatch masks content when the route permits it. Attempts may incur provider charges. Tool calls are returned as data for the caller to authorize and execute. Selection and provider attempts share a 60-second deadline. Returns 400 unsupported_capability when no provider of the route supports the tools, the schema, or the images of the request. Such a provider is never started. A request with an image goes only to a model whose capabilities include vision. When template_id is provided, the gateway pins a published prompt template version for the entire operation, returns template_id and template_version in the response, and rejects unpublished drafts with 400 template_not_published before dispatch. When the site config key ai_data_regions lists the regions the company chose, a request goes only to an endpoint whose model_gateway_endpoints entry declares one of those regions. An endpoint without a region is not used. Returns 503 region_unavailable when no endpoint of the route is in a chosen region. The request never falls back to another region. Returns 503 region_policy_invalid when ai_data_regions is not a non-empty list of region codes.
      */
     post: operations['completeModelRequest'];
     delete?: never;
@@ -77,7 +77,7 @@ export interface paths {
     put?: never;
     /**
      * Record a large PDF job
-     * @description Requires a signed-in session, access to the route and read access to the File record. Records the job and queues the page text step. No provider is called and nothing is charged. Read the chunk count and the cost estimate with file_job_status before the start (G-156).
+     * @description Returns 403 when AI is disabled on this site. Requires a signed-in session, access to the route and read access to the File record. Records the job and queues the page text step. No provider is called and nothing is charged. Read the chunk count and the cost estimate with file_job_status before the start (G-156).
      */
     post: operations['createFileJob'];
     delete?: never;
@@ -100,6 +100,26 @@ export interface paths {
      * @description Only the job owner, an AI Manager or a System Manager can read the job. After the text step the job is planned. The chunk count and the cost estimate are then known before any provider call. The estimate is null when a route price is unknown or the target currencies differ.
      */
     post: operations['fileJobStatus'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/method/platform_core.api.model.plan_quota_status': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Read the plan-based monthly AI quota
+     * @description G-92. Requires an AI Manager or System Manager cookie session. Reads this tenant site's plan quota and its use from the start of the current month through the request timestamp. The limits come from the plan settings of the site. Each model call that a provider may have billed counts as one message. A settled call adds its reported tokens and an open call adds its reserved tokens. When the quota is spent, completion returns 429 quota_exceeded. When the plan cannot pay for AI use, completion returns 403. Does not return prompts, costs or credentials.
+     */
+    post: operations['readPlanQuota'];
     delete?: never;
     options?: never;
     head?: never;
@@ -266,6 +286,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/method/platform_core.api.model.usage_summary': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Read current-month usage totals
+     * @description Requires an AI Manager or System Manager cookie session. Reads only this tenant's readable usage logs from the start of the current month through the request timestamp. Team means the records visible to this manager in the current tenant site, not multiple Press sites. Groups by user, provider account and currency. Does not return prompts or credentials.
+     */
+    post: operations['readUsageSummary'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -278,7 +318,24 @@ export interface components {
        */
       limit: number;
       messages: {
-        content: string;
+        /** @description Text, or a list of text and image parts. Only a user message may carry an image. An image request goes only to a model whose capabilities include vision. An image cannot be masked, so a masked route never sends it to an external provider. */
+        content:
+          | string
+          | (
+              | {
+                  text: string;
+                  /** @enum {unknown} */
+                  type: 'text';
+                }
+              | {
+                  /** @description Base64 image bytes */
+                  data: string;
+                  /** @enum {unknown} */
+                  media_type: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif';
+                  /** @enum {unknown} */
+                  type: 'image';
+                }
+            )[];
         /** @enum {unknown} */
         role: 'system' | 'user' | 'assistant';
       }[];
@@ -286,6 +343,14 @@ export interface components {
       route: string;
       /** @description Optional JSON Schema for structured output */
       schema?: Record<string, unknown>;
+      /** @description Optional prompt template identifier. Resolves and pins a published template version for this operation. */
+      template_id?: string;
+      /** @description Variable bindings substituted into braced placeholders of the pinned prompt template. */
+      template_variables?: {
+        [key: string]: string;
+      };
+      /** @description Optional explicit published version of template_id. Unpublished draft versions are rejected. */
+      template_version?: number;
       tools?: {
         description?: string;
         name: string;
@@ -344,6 +409,7 @@ export interface components {
               | 'invalid_currency'
               | 'currency_mismatch'
               | 'invalid_note'
+              | 'turn_output_limit_exceeded'
               | 'output_limit_exceeds_deadline'
               | 'authentication_required'
               | 'data_policy_denied'
@@ -364,9 +430,15 @@ export interface components {
               | 'unsupported_file'
               | 'job_not_planned'
               | 'chunk_not_found'
-              | 'chunk_not_failed';
+              | 'chunk_not_failed'
+              | 'unsupported_capability'
+              | 'region_unavailable'
+              | 'region_policy_invalid'
+              | 'template_not_published';
             /** @description Names of the connection fields that failed validation */
             fields?: string[];
+            /** @description Seconds until a provider cooldown or a stopped model circuit ends. With both, the later end counts. Present only when no target may be tried right now. */
+            retry_after?: number;
           };
         }
       | {
@@ -435,6 +507,10 @@ export interface components {
     Result: {
       api: string;
       model: string;
+      /** @description Prompt template identifier pinned for this completion when a template was used. */
+      template_id?: string;
+      /** @description Published prompt template version pinned and executed for this completion. */
+      template_version?: number;
       text: string;
       tool_calls: {
         arguments: Record<string, unknown>;
@@ -455,6 +531,20 @@ export interface components {
       connection_status: 'not_checked';
       /** @description AI Provider document name */
       provider: string;
+    };
+    UsageTotal: {
+      /** @description Verified charges as exact decimal text */
+      cost: string;
+      /** @description Potentially billed attempts whose final charge is not known */
+      cost_unknown: number;
+      /** @description Currency of this group. Different currencies are never added together. */
+      currency: string;
+      input_tokens: number;
+      output_tokens: number;
+      requests: number;
+      /** @description Known reservations still awaiting settlement, separate from verified cost */
+      reserved_cost: string;
+      usage_unknown: number;
     };
   };
   responses: {
@@ -593,6 +683,8 @@ export interface components {
     /** @description Gateway or provider unavailable */
     Unavailable: {
       headers: {
+        /** @description Seconds until a provider cooldown or a stopped model circuit ends. With both, the later end counts. Sent only when no target may be tried right now. */
+        'Retry-After'?: number;
         [name: string]: unknown;
       };
       content: {
@@ -723,7 +815,10 @@ export interface operations {
   completeModelRequest: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /** @description The client's conversation id. Optional. The usage log stores an opaque reference. The agent database indexes each reference by the id's SHA-256 for 90 days to link costs and actions. Without the header the field stays empty. The id grants no access. */
+        'Mcp-Conversation-Id'?: string;
+      };
       path?: never;
       cookie?: never;
     };
@@ -867,6 +962,62 @@ export interface operations {
         };
       };
       400: components['responses']['BadRequest'];
+      401: components['responses']['AuthenticationError'];
+      403: components['responses']['PermissionError'];
+    };
+  };
+  readPlanQuota: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: {
+      content: {
+        /** @example {} */
+        'application/json': Record<string, unknown>;
+      };
+    };
+    responses: {
+      /** @description The plan quota and the site's use this month */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              /** @description False when the quota applies but the plan cannot pay for AI use */
+              active: boolean;
+              /** @description True when the site configuration names the app whose plan pays for AI use */
+              applies: boolean;
+              /** @description Site-local query time as an ISO datetime without timezone */
+              as_of: string;
+              /** @description True when the message or token quota is spent */
+              exceeded: boolean;
+              /** @description Monthly message limit of the plan, null without an active quota */
+              monthly_messages: number | null;
+              /** @description Monthly token limit of the plan, null without an active quota */
+              monthly_tokens: number | null;
+              /** @description Site-local month start as an ISO datetime without timezone */
+              period_start: string;
+              /** @description Current plan name of the paying app, null when unknown */
+              plan: string | null;
+              /** @description Messages left this month, null without an active quota */
+              remaining_messages: number | null;
+              /** @description Tokens left this month, null without an active quota */
+              remaining_tokens: number | null;
+              /** @description Calls with neither reported nor reserved tokens */
+              usage_unknown: number;
+              /** @description Model calls this month that a provider may have billed */
+              used_messages: number;
+              /** @description Reported tokens of settled calls plus reserved tokens of open calls */
+              used_tokens: number;
+            };
+          };
+        };
+      };
       401: components['responses']['AuthenticationError'];
       403: components['responses']['PermissionError'];
     };
@@ -1283,6 +1434,58 @@ export interface operations {
       409: components['responses']['Conflict'];
       429: components['responses']['QuotaError'];
       503: components['responses']['Unavailable'];
+    };
+  };
+  readUsageSummary: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: {
+      content: {
+        /** @example {} */
+        'application/json': Record<string, unknown>;
+      };
+    };
+    responses: {
+      /** @description Exact local totals, separated by currency */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "message": {
+           *         "period_start": "2026-11-01T00:00:00",
+           *         "as_of": "2026-11-23T00:00:00",
+           *         "team": [],
+           *         "users": [],
+           *         "accounts": []
+           *       }
+           *     }
+           */
+          'application/json': {
+            message: {
+              accounts: (components['schemas']['UsageTotal'] & {
+                account: string;
+              })[];
+              /** @description Site-local query cutoff as an ISO datetime without timezone */
+              as_of: string;
+              /** @description Site-local month start as an ISO datetime without timezone */
+              period_start: string;
+              team: components['schemas']['UsageTotal'][];
+              users: (components['schemas']['UsageTotal'] & {
+                user: string;
+              })[];
+            };
+          };
+        };
+      };
+      401: components['responses']['AuthenticationError'];
+      403: components['responses']['PermissionError'];
     };
   };
 }

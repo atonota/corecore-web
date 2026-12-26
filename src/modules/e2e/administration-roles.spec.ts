@@ -60,7 +60,7 @@ test('the role matrix saves a change after a before and after review', async ({ 
   // AJA-3608: the fake server returns 403 for this type. Only this type is hidden and no warning appears.
   await expect(matrix.getByRole('rowheader', { name: 'Reseller Customer Link' })).toHaveCount(0);
   await expect(page.getByRole('alert')).toHaveCount(0);
-  const box = matrix.getByRole('checkbox', { name: 'Leave Application, düzey 0, Silme' });
+  const box = matrix.getByRole('checkbox', { name: 'Tenant Settings, düzey 0, Silme' });
   await expect(box).not.toBeChecked();
   await box.focus();
   await page.keyboard.press('Space');
@@ -73,7 +73,7 @@ test('the role matrix saves a change after a before and after review', async ({ 
   await save.focus();
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog');
-  await expect(dialog).toContainText('Leave Application, Silme: önce kapalı, sonra açık');
+  await expect(dialog).toContainText('Tenant Settings, Silme: önce kapalı, sonra açık');
   await waitForDialogFocus(page);
   // Escape closes the dialog and focus returns to the opening button. Nothing is sent.
   await page.keyboard.press('Escape');
@@ -99,7 +99,7 @@ test('a type that is not on the server does not break the matrix (AJA-3762)', as
   await page.getByRole('button', { name: 'Ekle', exact: true }).click();
   // The fake server returns 404 for this type. The matrix stays open and a short note appears.
   await expect(page.getByText('Bu kayıt türü bulunamadı: Olmayan Kayıt Türü.')).toBeVisible();
-  await expect(matrix.getByRole('rowheader', { name: 'Leave Application' }).first()).toBeVisible();
+  await expect(matrix.getByRole('rowheader', { name: 'Tenant Settings' }).first()).toBeVisible();
   await expect(matrix.getByRole('rowheader', { name: 'Olmayan Kayıt Türü' })).toHaveCount(0);
   await expect(page.getByRole('alert')).toHaveCount(0);
   const layout = await page.evaluate(() => ({
@@ -124,7 +124,7 @@ test('adding a hidden starting type that is not on the server shows a note (AJA-
   await page.getByRole('button', { name: 'Ekle', exact: true }).click();
   await expect(note).toBeVisible();
   await expect(page.getByLabel('Kayıt türü ekle', { exact: true })).toHaveValue('');
-  await expect(matrix.getByRole('rowheader', { name: 'Leave Application' }).first()).toBeVisible();
+  await expect(matrix.getByRole('rowheader', { name: 'Tenant Settings' }).first()).toBeVisible();
   await expect(matrix.getByRole('rowheader', { name: 'Reseller Customer Link' })).toHaveCount(0);
   await expect(page.getByRole('alert')).toHaveCount(0);
   // The note stays inside the screen, its text is at least 14 px and the page does not overflow sideways.
@@ -179,7 +179,7 @@ test('the role matrix scrolls in its own box and the page does not', async ({ pa
     expect(Math.abs(left - boxLeft)).toBeLessThanOrEqual(1);
   }
   // A record type name is not broken mid-word.
-  const cell = matrix.getByRole('rowheader', { name: 'Leave Application' }).first();
+  const cell = matrix.getByRole('rowheader', { name: 'Tenant Settings' }).first();
   const lines = await cell.evaluate((element) => {
     const range = document.createRange();
     range.selectNodeContents(element);
@@ -254,7 +254,7 @@ test('the account adds an access rule', async ({ page }) => {
   await expect(dialog).toBeVisible();
   await expect(dialog).not.toHaveClass(/ant-zoom-/);
   await dialog.getByLabel('Başlık', { exact: true }).fill('Satış ekibi izinleri');
-  await dialog.getByLabel('Kayıt türü', { exact: true }).fill('Leave Application');
+  await dialog.getByLabel('Kayıt türü', { exact: true }).fill('Tenant Settings');
   await chooseByKeyboard(page, 'Kuralın rolü', ROLE);
   await chooseByKeyboard(page, 'Kapsam', 'Ekibinin kayıtları');
   await dialog.getByRole('checkbox', { name: 'Okuma' }).check();

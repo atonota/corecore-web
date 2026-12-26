@@ -88,6 +88,159 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/platform_core.access.realtime.has_permission': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Room check of the realtime server behind the list rule.
+     * @description The engine puts this function in place of `frappe.realtime.has_permission`. The realtime
+     *     server keeps calling `/api/method/frappe.realtime.has_permission` before a socket joins a
+     *     room. The address and the inputs do not change.
+     *
+     *     With a record name the answer is Frappe's: the record hook of the engine decides. Without
+     *     a record name the socket asks for the list room. That room gets `list_update` for every
+     *     record with its name and its editor. On a governed document type the list room is open
+     *     only to a user whose read rules cover every record (scope `all`, no filter). Other users
+     *     get 403. Their list does not refresh by itself. The endpoint does not change any record.
+     *
+     *     Frappe's own endpoint lets a guest in, so this one does too. The check inside refuses a
+     *     guest: Frappe's room check returns 403 without a session.
+     */
+    get: operations['realtimeHasPermission'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.access.create_api_key': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Issue a service key for this site as a Tenant Admin or System Manager.
+     * @description Select record operations allowed by both the manager and the configured service_account_scopes entry.
+     *     Send Authorization with the value "ServiceKey <secret>" without a session cookie.
+     *     Invalid or revoked credentials return 401. Operations outside the key return 403.
+     *     REST lists return names visible to both users within an issuer page (limit 1 to 100,
+     *     default 20, offset start or limit_start). Only pagination parameters are accepted.
+     *     Read and write use a named record. Method calls, counts and linked expansions are denied.
+     */
+    post: operations['createApiKey'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.access.create_file_download_link': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Create a temporary download address for a private file (CC-189).
+     * @description The caller needs read permission on the private file and on the record the file is attached to. The address belongs to the caller, the file and that record. It works for 60 seconds. The server stores nothing. The site key signs the address.
+     */
+    post: operations['createFileDownloadLink'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.access.create_record_link': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Create a private record link.
+     * @description The caller needs read and share permission on the record. The link expires after seven days and grants no access.
+     *     When the client sends an `Idempotency-Key` header (lowercase UUID 4), the key is combined with the company site,
+     *     account and operation. An identical repeat returns the first successful link without creating a second link,
+     *     and reusing the same key with a different body returns 422 `IdempotencyKeyReusedError`.
+     */
+    post: operations['createRecordLink'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.access.deliver_audit_events': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Send up to ten chained audit history events in creation, type and name order (CC-187, CC-P227).
+     * @description A System Manager with read access across the site's audit history types calls this by hand
+     *     without parameters. No scheduled job invokes it. The site setting `audit_delivery_url`
+     *     selects the HTTPS receiver.
+     *
+     *     Events are collected across every audit document type declared by `platform_core.audit_history`
+     *     (`Activity Log`, `Access Log`, `Permission Log`, `Version`, `PLT Role Change`,
+     *     `PLT AI Action Log`, `PLT Terms Acceptance` and module-declared `audit_history_doctypes`)
+     *     in strict `(creation, doctype, name)` order. Sensitive personal and raw-content fields stay out.
+     *
+     *     Each POST carries `doctype`, `name`, `creation`, the allowlisted structural fields of that
+     *     audit type, a 1-based `sequence`, `previous_digest` (64 lowercase hex zeros for the first
+     *     event, or the SHA-256 `digest` of the preceding event) and `digest` (SHA-256 over the
+     *     canonical JSON of the event without `digest`). Only a 2xx response records the event in the
+     *     site's delivery chain and advances the checkpoint. Retry after an interruption to resume from
+     *     the first unconfirmed event without skipping records.
+     */
+    post: operations['deliverAuditEvents'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.access.download_file': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Read the file of a temporary download address (CC-189).
+     * @description Every read checks the signature, the end time, the member, the record of the file and the record permission again. At the end time and later the address cannot be used again. A changed address breaks the signature.
+     */
+    get: operations['downloadFile'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/platform_core.api.access.explain_permission': {
     parameters: {
       query?: never;
@@ -132,6 +285,37 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/platform_core.api.access.export_audit_records': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Returns the audit rows that match the filters as one CSV file (CC-P228).
+     * @description The file has the columns of `AuditRecordRow` in this order:
+     *     `record_type`, `name`, `created_at`, `user`, `reference_doctype`, `reference_name`,
+     *     `action`, `status`, `details`, `ip_address`. The first line holds the column names.
+     *     The rows are the newest first. The file is written by the invoice CSV writer
+     *     (`platform_core.invoice_export.rows_to_csv`). Text that starts like a formula gets a
+     *     leading apostrophe, so a spreadsheet does not run it.
+     *
+     *     The endpoint reads. It changes no record. At most 5000 rows leave in one file.
+     *     When more rows match, the endpoint gets 400 and the caller narrows the filters.
+     *
+     *     Same callers as `list_audit_records`. Every other caller gets 403.
+     *     The endpoint allows 20 calls a minute for each user.
+     */
+    get: operations['exportAuditRecords'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/platform_core.api.access.get_access_summary': {
     parameters: {
       query?: never;
@@ -159,6 +343,83 @@ export interface paths {
      *     It also returns 403 when the document type is empty or does not exist. This way the endpoint does not reveal that a type exists.
      */
     get: operations['getAccessSummary'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.access.list_ai_action_logs': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Returns a page of AI Action Log rows, the newest first (G-64).
+     * @description The AI access layer writes one “PLT AI Action Log” row for each step of an AI call
+     *     and for each denial. The endpoint reads these rows. It changes no record.
+     *
+     *     Only the “System Manager” and “Tenant Admin” roles call this endpoint.
+     *     The endpoint is on the shell's allow-list (`website_user_allowed_methods`).
+     *     Every other caller gets 403. The document route of the type stays closed
+     *     to the “Tenant Admin” role.
+     *     The page leaves out the conversation digest, the client text and the argument hash.
+     *     An unknown query field gets 400.
+     */
+    get: operations['listAiActionLogs'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.access.list_api_keys': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List up to 100 service keys for managers.
+     * @description Returns active and revoked keys on the current site, newest first, without credentials.
+     */
+    get: operations['listApiKeys'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.access.list_audit_records': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Returns a page of “Activity Log”, “Access Log” or “Version” rows, the newest first (CC-P228).
+     * @description Frappe writes these audit rows. The endpoint reads them. It changes no record.
+     *     Each row has the same columns, whatever its type.
+     *     A “Version” row names the changed fields only. The old and new values stay in the record.
+     *
+     *     Only the company administrator calls this endpoint: the “System Manager” and
+     *     “Tenant Admin” roles. The endpoint is on the shell's allow-list (`website_user_allowed_methods`).
+     *     Every other caller gets 403, before the query is checked. The document routes of the
+     *     three types stay closed to the “Tenant Admin” role.
+     *     An unknown query field, a missing or unknown `record_type`, a wrong date or
+     *     a number out of range gets 400.
+     */
+    get: operations['listAuditRecords'];
     put?: never;
     post?: never;
     delete?: never;
@@ -221,6 +482,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/platform_core.api.access.open_record_link': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Open a private record link.
+     * @description The recipient needs read permission on the target record. Send the token only in the request body. A later record that reuses the name of a deleted target is unavailable.
+     */
+    post: operations['openRecordLink'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/platform_core.api.access.remove_role_permission': {
     parameters: {
       query?: never;
@@ -239,6 +520,66 @@ export interface paths {
      *     The operation can be undone with `set_role_permission`.
      */
     post: operations['removeRolePermission'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.access.request_record_access': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Request access to a record.
+     * @description Use a token or a document type and record name. The same acknowledgement returns without revealing record details or granting access.
+     */
+    post: operations['requestRecordAccess'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.access.revoke_api_key': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Revoke a service key on this site as a manager.
+     * @description Records the revocation once. Further requests with the key return 401.
+     */
+    post: operations['revokeApiKey'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.access.revoke_record_link': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Revoke a private record link.
+     * @description The creator or a caller with current read and share permission can revoke the link.
+     */
+    post: operations['revokeRecordLink'];
     delete?: never;
     options?: never;
     head?: never;
@@ -346,6 +687,155 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/platform_core.api.access.verify_audit_chain': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Verify the SHA-256 hash chain of exported audit records by hand (CC-P227).
+     * @description A System Manager with read access across the site's audit history types calls this by hand.
+     *     No scheduled job invokes it; the same check is also available through the `verify-audit-chain`
+     *     bench command. The operation writes no record.
+     *
+     *     When `events` is omitted, the endpoint verifies the site's recorded exported audit chain
+     *     against the current audit history records in `(creation, doctype, name)` order. When `events`
+     *     is given, it verifies the SHA-256 chain links (`sequence`, `previous_digest` and `digest`) of
+     *     that exported list and cross-checks against the site's recorded delivery chain when present.
+     *     If any record was altered, deleted or inserted out of order, `valid` is `false` and
+     *     `broken_at` names the exact zero-based `index`, 1-based `sequence`, `doctype`, `name` and
+     *     failure `reason`. Unknown request fields get 400.
+     */
+    post: operations['verifyAuditChain'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.file_upload.complete_file_upload': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Assemble all received chunks in order and save the target File record.
+     * @description Verifies company site, user ownership and target record write permission again, checks that
+     *     no chunk is missing, concatenates all chunks in index order, verifies the assembled bytes
+     *     against the file type signature and size rules, writes the final `File` record and deletes
+     *     the temporary chunk directory.
+     */
+    post: operations['completeFileUpload'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.file_upload.get_file_upload_status': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List received and missing chunk indices for a resumable upload.
+     * @description Returns the ordered indices already received and the missing chunk indices that must be sent
+     *     again after an interrupted transfer. Only the owner of the upload on the same company site
+     *     who still holds permission on the target record can inspect the upload status.
+     */
+    get: operations['getFileUploadStatus'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.file_upload.purge_expired_file_uploads': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Remove expired resumable upload sessions and their chunks on the active company site.
+     * @description Every upload session ends 24 hours (86400 seconds) after `start_file_upload` opens it.
+     *     After the end time the server refuses new chunks, status checks and completion with 417.
+     *     A “System Manager” starts this cleanup by hand. No scheduled job runs it. The cleanup removes
+     *     every expired session of the active company site with all of its chunks and leaves sessions
+     *     that have not expired untouched. Uploads of other company sites are never read or removed.
+     *     Calling it again removes nothing more, so the call is safe to repeat without a key.
+     */
+    post: operations['purgeExpiredFileUploads'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.file_upload.start_file_upload': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Open a resumable chunked file upload bound to an upload identifier.
+     * @description Creates an upload session bound on the server to the active company site, the authenticated
+     *     session user and the optional target record (`attached_to_doctype` and `attached_to_name`).
+     *     Public uploads (`is_private=0`) are allowed only for the “System Manager” role.
+     *     When a target record is given, the caller must hold both read and write permission on that
+     *     record in the active company site. Returns the upload identifier and the missing chunk indices.
+     *     The session ends 24 hours (86400 seconds) after it opens. After the end time the server refuses
+     *     new chunks, and `purge_expired_file_uploads` removes the session and its chunks.
+     */
+    post: operations['startFileUpload'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.file_upload.upload_file_chunk': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Store one chunk bound to an active resumable upload identifier.
+     * @description Accepts one chunk for `upload_id` at `chunk_index` either as `multipart/form-data` (`file`)
+     *     or as base64 text in `content`. The server verifies on every chunk that the active company
+     *     site, the authenticated user and the target record write permission match the upload session.
+     *     A chunk from another company site or another user is refused and never added to the upload.
+     */
+    post: operations['uploadFileChunk'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -363,6 +853,123 @@ export interface components {
         submit: components['schemas']['Scope'][];
         write: components['schemas']['Scope'][];
       };
+    };
+    AIActionLogRow: {
+      /** @description The approval state of the proposal. */
+      approval_state: string | null;
+      /** @description The time of the step in the site's time zone. */
+      created_at: string;
+      /** @enum {string} */
+      decision: 'allowed' | 'denied' | 'error';
+      /** @description The reason code of a denial. */
+      deny_reason: string | null;
+      /** @description The IP address of the request. */
+      ip: string | null;
+      name: string;
+      /** @enum {string|null} */
+      result: 'unknown' | 'succeeded' | 'failed' | null;
+      /** @enum {string} */
+      stage: 'call' | 'preview' | 'approve' | 'reject' | 'execute' | 'resolve' | 'revert' | 'auth';
+      /** @description The document type the step is about. */
+      target_doctype: string | null;
+      /** @description The record the step is about. */
+      target_name: string | null;
+      /** @description The AI tool that was called. */
+      tool: string | null;
+      /** @enum {string|null} */
+      tool_class: 'definition' | 'read' | 'write' | 'flow' | 'admin' | 'app' | null;
+      /** @description The user the AI acted for. */
+      user: string | null;
+      /** @description The Version record of the change, when the step changed a record. */
+      version: string | null;
+    };
+    /** @description Location and cause of the first detected break in an exported audit hash chain. */
+    AuditChainBreakLocation: {
+      /** @description Observed SHA-256 digest at the broken step when present. */
+      actual_digest: string | null;
+      /** @description Audit document type at the broken position when readable. */
+      doctype: string | null;
+      /** @description Expected SHA-256 digest at the broken step when computable. */
+      expected_digest: string | null;
+      /** @description Zero-based position of the broken record in the verified sequence. */
+      index: number;
+      /** @description Record identifier at the broken position when readable. */
+      name: string | null;
+      /**
+       * @description Machine-readable code identifying why the chain broke.
+       * @enum {string}
+       */
+      reason:
+        | 'malformed_record'
+        | 'chain_truncated'
+        | 'sequence_mismatch'
+        | 'previous_digest_mismatch'
+        | 'digest_mismatch'
+        | 'record_missing'
+        | 'chain_order_mismatch'
+        | 'record_modified';
+      /** @description Expected 1-based sequence number at the broken position. */
+      sequence: number;
+    };
+    /** @description Verification summary of an exported audit hash chain (CC-P227). */
+    AuditChainVerificationReport: {
+      /** @description Details of the first broken link when `valid` is false, otherwise null. */
+      broken_at: components['schemas']['AuditChainBreakLocation'] | null;
+      /** @description Number of valid linked records verified before completion or the first break. */
+      checked: number;
+      /** @description SHA-256 digest of the last valid event, or 64 hex zeros when no event was checked. */
+      head_digest: string;
+      /** @description True when every verified link in the audit chain is intact. */
+      valid: boolean;
+    };
+    AuditRecordRow: {
+      /**
+       * @description “Activity Log”: the operation, for example `Login`. “Access Log”: the method or
+       *     the file type. “Version”: always `changed`.
+       */
+      action: string | null;
+      /** @description The time of the record in the site's time zone. */
+      created_at: string;
+      /**
+       * @description “Activity Log”: the subject. “Access Log”: the report name. The page content
+       *     and the filters of an “Access Log” row are left out, because they can carry report rows.
+       *     “Version”: the changed field names, separated by a comma. Values are left out.
+       */
+      details: string | null;
+      /** @description “Activity Log” only. The IP address of the request. */
+      ip_address: string | null;
+      /** @description The name of the audit record. */
+      name: string;
+      /** @enum {string} */
+      record_type: 'Activity Log' | 'Access Log' | 'Version';
+      /** @description The document type the record is about. */
+      reference_doctype: string | null;
+      /** @description The record the audit row is about. */
+      reference_name: string | null;
+      /** @description “Activity Log” only. For example `Success` or `Failed`. */
+      status: string | null;
+      /** @description The user the record is about. For a Version */
+      user: string | null;
+    };
+    CompletedResumableUpload: {
+      /** @description Target document type when attached to a record. */
+      attached_to_doctype?: string | null;
+      /** @description Target record name when attached to a record. */
+      attached_to_name?: string | null;
+      /** @description SHA-256 hex digest of the assembled file bytes. */
+      content_hash: string;
+      /** @description Name of the created `File` document. */
+      file_id: string;
+      /** @description Stored base name of the file. */
+      file_name: string;
+      /** @description Byte size of the assembled file. */
+      file_size: number;
+      /** @description Site-relative URL of the saved file. */
+      file_url: string;
+      /** @description Whether the saved file is private. */
+      is_private: boolean;
+      /** @description Completed upload identifier. */
+      upload_id: string;
     };
     Explanation: {
       /** @description Frappe's final decision. All layers go into this decision. */
@@ -414,6 +1021,23 @@ export interface components {
       }[];
       /** @description The user whose permission is asked. */
       user: string;
+    };
+    /** @description One exported audit history record linked into the site's SHA-256 hash chain (CC-P227). */
+    ExportedAuditEvent: {
+      /** @description Record creation timestamp as stored on the site. */
+      creation: string;
+      /** @description SHA-256 digest computed over the canonical JSON of the event excluding `digest`. */
+      digest: string;
+      /** @description Audit history document type of the record. */
+      doctype: string;
+      /** @description Record identifier within the document type. */
+      name: string;
+      /** @description SHA-256 digest of the preceding exported event, or 64 hex zeros for sequence 1. */
+      previous_digest: string;
+      /** @description Monotonic 1-based position of the record in the site's exported audit stream. */
+      sequence: number;
+    } & {
+      [key: string]: unknown;
     };
     PermissionLogRow: {
       /** @description The time of the change in the site's time zone. */
@@ -513,6 +1137,24 @@ export interface components {
       scope: components['schemas']['Scope'];
       /** @description Short name of the rule. */
       title: string;
+    };
+    PurgedResumableUploads: {
+      /** @description Number of stored chunk files removed with those sessions. */
+      removed_chunks: number;
+      /** @description Sorted identifiers of the expired upload sessions removed in this run. */
+      removed_uploads: string[];
+    };
+    ResumableUploadProgress: {
+      /** @description Total expected chunk count. */
+      chunk_count: number;
+      /** @description True when every expected chunk has been received. */
+      complete: boolean;
+      /** @description Sorted zero-based indices of chunks still missing and requested for retransmission. */
+      missing_chunks: number[];
+      /** @description Sorted zero-based indices of chunks already stored for this upload. */
+      received_chunks: number[];
+      /** @description Server-assigned upload identifier scoped to one company site and owner. */
+      upload_id: string;
     };
     /** @description A permission row. Each right is 0 or 1. */
     RolePermissionRow: {
@@ -748,6 +1390,300 @@ export interface operations {
       };
     };
   };
+  realtimeHasPermission: {
+    parameters: {
+      query: {
+        /** @description Document type of the room. */
+        doctype: string;
+        /** @description Name of the record. Empty for the list room of the document type. */
+        name: string;
+        /** @description Operation to check. Frappe's default is `read`. */
+        ptype?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The socket may join the room. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            /** @constant */
+            message: true;
+          };
+        };
+      };
+      401: components['responses']['SessionExpired'];
+      /**
+       * @description Guest request without permission, no permission on the record, or a list room on a
+       *     governed document type for a user whom a rule narrows.
+       */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description More than 600 requests in 60 seconds from one user. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  createApiKey: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /**
+           * @example [
+           *       "ToDo:read"
+           *     ]
+           */
+          operations: string[];
+          service_user: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The secret is shown only in this response. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              name: string;
+              secret: string;
+            };
+          };
+        };
+      };
+      401: components['responses']['SessionExpired'];
+      /** @description Manager or operation not authorized. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  createFileDownloadLink: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @description Name of the File document. The file must be private and attached to a record. */
+          file: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The temporary download address was created. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              /** @description End time as Unix seconds. At this second the address is closed. */
+              expires_at: number;
+              /**
+               * @description Lifetime of the address in seconds.
+               * @constant
+               */
+              expires_in: 60;
+              /** @description Relative address of `download_file` with the signed token in the query. */
+              path: string;
+            };
+          };
+        };
+      };
+      401: components['responses']['SessionExpired'];
+      /** @description Guest request, unknown file, public file, file without a record, or the caller may not read the record. The answer is the same in every case, so it does not show whether the file exists. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  createRecordLink: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Optional lowercase UUID 4 key to deduplicate repeated link creation requests. */
+        'Idempotency-Key'?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @description Target document type. */
+          doctype: string;
+          /** @description Target record name. */
+          name: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The private link was created or replayed from the first successful request. */
+      200: {
+        headers: {
+          /** @description `true` when the response is replayed from an earlier identical request. */
+          'Idempotent-Replayed'?: 'true';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              /** @description Link identifier used for revocation. */
+              id: string;
+              /** @description Relative link with the private token in the URL fragment. */
+              path: string;
+            };
+          };
+        };
+      };
+      /** @description The `Idempotency-Key` header is empty or is not a lowercase UUID 4 (`IdempotencyKeyMissingError`). */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components['responses']['SessionExpired'];
+      /** @description Guest request. The caller has no session. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The record is unavailable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              /** @constant */
+              status: 'unavailable';
+            };
+          };
+        };
+      };
+      /** @description An earlier request with the same `Idempotency-Key` is still running (`IdempotencyInProgressError`). */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The same `Idempotency-Key` was sent with a different body (`IdempotencyKeyReusedError`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  deliverAuditEvents: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description A missing receiver or the first unconfirmed event sets failed to true. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              delivered: number;
+              failed: boolean;
+            };
+          };
+        };
+      };
+      /** @description Session expired. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The caller cannot export audit history records. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  downloadFile: {
+    parameters: {
+      query: {
+        /** @description Signed token from the `path` of `create_file_download_link`. */
+        token: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The file content. The response carries `Cache-Control private, no-store` and `Referrer-Policy no-referrer`. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/octet-stream': string;
+        };
+      };
+      401: components['responses']['SessionExpired'];
+      /** @description The address is changed, expired, made for another member or another site, the file left its record, or the caller may no longer read the record. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
   explainPermission: {
     parameters: {
       query: {
@@ -810,6 +1746,71 @@ export interface operations {
       };
     };
   };
+  exportAuditRecords: {
+    parameters: {
+      query: {
+        /** @description `csv` uses a comma between columns. `csv_semicolon` uses a semicolon between columns. */
+        file_format?: 'csv' | 'csv_semicolon';
+        /** @description Only rows created on this day or later, in the site's time zone. For example `2026-12-01`. */
+        from_date?: string;
+        /** @description The audit record type to read. */
+        record_type: 'Activity Log' | 'Access Log' | 'Version';
+        /**
+         * @description Only rows about this document type. For example `ToDo`.
+         *     For “Activity Log” this is `reference_doctype`, for “Access Log” `export_from`
+         *     and for “Version” `ref_doctype`.
+         */
+        reference_doctype?: string;
+        /** @description Only rows created on this day or earlier. It must not be before `from_date`. */
+        to_date?: string;
+        /**
+         * @description Only rows of this user. For “Activity Log” and “Access Log” this is the `user` field.
+         *     For “Version” this is the user who made the change (`owner`).
+         */
+        user?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The CSV file, sent as an attachment named `audit-<type>.csv`. For example `audit-version.csv`. */
+      200: {
+        headers: {
+          'Cache-Control'?: 'private, no-store';
+          /** @description `attachment` with the file name. */
+          'Content-Disposition'?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          'text/csv': string;
+        };
+      };
+      /** @description A query field is unknown, a value is not allowed, or more than 5000 rows match. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components['responses']['SessionExpired'];
+      /** @description A guest request, or the caller is not the company administrator. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description More than 20 calls in a minute. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
   getAccessSummary: {
     parameters: {
       query: {
@@ -835,6 +1836,167 @@ export interface operations {
       };
       401: components['responses']['SessionExpired'];
       /** @description A guest request, no read permission on the document type, or the document type does not exist. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  listAiActionLogs: {
+    parameters: {
+      query?: {
+        /** @description Only rows with this decision. */
+        decision?: 'allowed' | 'denied' | 'error';
+        /** @description The number of rows in the page. */
+        page_length?: number;
+        /** @description The number of rows to skip. */
+        start?: number;
+        /** @description Only rows about this document type. For example `Leave Application`. */
+        target_doctype?: string;
+        /** @description Only rows about this record. */
+        target_name?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description A page of rows. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              /** @description True when a next page exists. */
+              has_more: boolean;
+              logs: components['schemas']['AIActionLogRow'][];
+              page_length: number;
+              start: number;
+            };
+          };
+        };
+      };
+      /** @description A query field is unknown, a value is not allowed, or a number is out of range. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components['responses']['SessionExpired'];
+      /** @description A guest request, or the caller has neither of the two manager roles. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  listApiKeys: {
+    parameters: {
+      query?: {
+        /** @description Number of keys to skip. */
+        start?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Key metadata without the secret or its hash. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              creation: string;
+              name: string;
+              operations: string[];
+              owner: string;
+              revoked_at: string | null;
+              service_user: string;
+            }[];
+          };
+        };
+      };
+      401: components['responses']['SessionExpired'];
+      /** @description Manager permission required. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  listAuditRecords: {
+    parameters: {
+      query: {
+        /** @description Only rows created on this day or later, in the site's time zone. For example `2026-12-01`. */
+        from_date?: string;
+        /** @description The number of rows in the page. */
+        page_length?: number;
+        /** @description The audit record type to read. */
+        record_type: 'Activity Log' | 'Access Log' | 'Version';
+        /**
+         * @description Only rows about this document type. For example `ToDo`.
+         *     For “Activity Log” this is `reference_doctype`, for “Access Log” `export_from`
+         *     and for “Version” `ref_doctype`.
+         */
+        reference_doctype?: string;
+        /** @description The number of rows to skip. */
+        start?: number;
+        /** @description Only rows created on this day or earlier. It must not be before `from_date`. */
+        to_date?: string;
+        /**
+         * @description Only rows of this user. For “Activity Log” and “Access Log” this is the `user` field.
+         *     For “Version” this is the user who made the change (`owner`).
+         */
+        user?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description A page of rows. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              /** @description True when a next page exists. */
+              has_more: boolean;
+              page_length: number;
+              /** @enum {string} */
+              record_type: 'Activity Log' | 'Access Log' | 'Version';
+              records: components['schemas']['AuditRecordRow'][];
+              start: number;
+            };
+          };
+        };
+      };
+      /** @description A query field is unknown, a value is not allowed, or a number is out of range. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components['responses']['SessionExpired'];
+      /** @description A guest request, or the caller is not the company administrator. */
       403: {
         headers: {
           [name: string]: unknown;
@@ -946,6 +2108,76 @@ export interface operations {
       };
     };
   };
+  openRecordLink: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @description Private token from the link fragment. */
+          token: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The caller can read the record. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              /** @description Target document type. */
+              doctype: string;
+              /** @description Target record name. */
+              name: string;
+            };
+          };
+        };
+      };
+      401: components['responses']['SessionExpired'];
+      /** @description Guest request. The caller has no session. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The record is unavailable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              /** @constant */
+              status: 'unavailable';
+            };
+          };
+        };
+      };
+      /** @description The link expired or was revoked. */
+      410: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              /** @constant */
+              status: 'gone';
+            };
+          };
+        };
+      };
+    };
+  };
   removeRolePermission: {
     parameters: {
       query?: never;
@@ -1006,6 +2238,159 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+    };
+  };
+  requestRecordAccess: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json':
+          | {
+              /** @description Target document type. */
+              doctype?: string;
+              /** @description Target record name. */
+              name?: string;
+              /** @description Private token from the link fragment. */
+              token?: string;
+            }
+          | unknown
+          | unknown;
+      };
+    };
+    responses: {
+      /** @description The request was acknowledged. */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              /** @constant */
+              status: 'received';
+            };
+          };
+        };
+      };
+      401: components['responses']['SessionExpired'];
+      /** @description Guest request. The caller has no session. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The caller exceeded ten requests per minute. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  revokeApiKey: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          key_id: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The key is revoked. Repeating the request adds no audit event. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              name: string;
+            };
+          };
+        };
+      };
+      401: components['responses']['SessionExpired'];
+      /** @description Manager permission required. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Unknown key on this site. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  revokeRecordLink: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @description Link identifier returned by link creation. */
+          link_id: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The link is revoked. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              /** @constant */
+              status: 'revoked';
+            };
+          };
+        };
+      };
+      401: components['responses']['SessionExpired'];
+      /** @description Guest request. The caller has no session. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The link is unavailable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              /** @constant */
+              status: 'unavailable';
+            };
+          };
+        };
       };
     };
   };
@@ -1199,6 +2584,281 @@ export interface operations {
         content?: never;
       };
       /** @description An unknown right, a level outside 0 to 9, a child table, or a row Frappe does not accept. */
+      417: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  verifyAuditChain: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: {
+      content: {
+        'application/json': {
+          /** @description Optional exported audit events to verify in sequence order. */
+          events?: components['schemas']['ExportedAuditEvent'][] | null;
+        };
+      };
+    };
+    responses: {
+      /** @description Verification outcome for the audit hash chain. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: components['schemas']['AuditChainVerificationReport'];
+          };
+        };
+      };
+      /** @description Unknown request field or malformed `events` list. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components['responses']['SessionExpired'];
+      /** @description A guest request, or the caller lacks System Manager and audit read permissions. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  completeFileUpload: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @description Upload identifier returned by `start_file_upload`. */
+          upload_id: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Assembled file verified and saved. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: components['schemas']['CompletedResumableUpload'];
+          };
+        };
+      };
+      401: components['responses']['SessionExpired'];
+      /** @description Guest request, upload belongs to another company site or user, or target record access was lost. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description One or more chunks are still missing, total byte length mismatches, content type check failed or the upload has expired. */
+      417: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  getFileUploadStatus: {
+    parameters: {
+      query: {
+        /** @description Upload identifier returned by `start_file_upload`. */
+        upload_id: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Current upload progress with received and missing chunk indices. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: components['schemas']['ResumableUploadProgress'];
+          };
+        };
+      };
+      401: components['responses']['SessionExpired'];
+      /** @description Guest request, unknown upload identifier, foreign company site or unauthorized user. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The upload has expired. */
+      417: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  purgeExpiredFileUploads: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Expired upload sessions removed. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: components['schemas']['PurgedResumableUploads'];
+          };
+        };
+      };
+      401: components['responses']['SessionExpired'];
+      /** @description Guest request, cross-site request or caller without the “System Manager” role. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  startFileUpload: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @description Optional target document type for attaching the assembled file. */
+          attached_to_doctype?: string | null;
+          /** @description Optional target record name for attaching the assembled file. */
+          attached_to_name?: string | null;
+          /** @description Total number of ordered chunks expected for this upload. */
+          chunk_count: number;
+          /** @description Base name of the file being uploaded. */
+          file_name: string;
+          /**
+           * @description Whether the assembled file is private (`1`) or public (`0`).
+           * @default 1
+           * @enum {integer}
+           */
+          is_private?: 0 | 1;
+          /** @description Exact byte size of the assembled file, within the site maximum file size. */
+          total_size: number;
+        };
+      };
+    };
+    responses: {
+      /** @description Upload session opened. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: components['schemas']['ResumableUploadProgress'];
+          };
+        };
+      };
+      401: components['responses']['SessionExpired'];
+      /** @description Guest request, cross-site request, unauthorized public upload or missing permission on the target record. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Invalid file name, chunk count or total byte size. */
+      417: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  uploadFileChunk: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @description Zero-based position of this chunk in the assembled file. */
+          chunk_index: number;
+          /** @description Base64-encoded bytes of this chunk when sent as JSON. */
+          content: string;
+          /** @description Upload identifier returned by `start_file_upload`. */
+          upload_id: string;
+        };
+        'multipart/form-data': {
+          /** @description Zero-based position of this chunk in the assembled file. */
+          chunk_index: number;
+          /**
+           * Format: binary
+           * @description Binary chunk bytes when sent as multipart form upload.
+           */
+          file: string;
+          /** @description Upload identifier returned by `start_file_upload`. */
+          upload_id: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Chunk stored and updated upload progress returned. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: components['schemas']['ResumableUploadProgress'];
+          };
+        };
+      };
+      401: components['responses']['SessionExpired'];
+      /** @description Guest request, upload belongs to another company site or user, or target record access was lost. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Invalid chunk index, malformed chunk payload, byte size overflow or the upload has expired. */
       417: {
         headers: {
           [name: string]: unknown;

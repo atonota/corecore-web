@@ -10,10 +10,7 @@ export const workspaceMessages = {
     pending: 'Checking',
     unknownTenant: 'Not available',
     review: 'Review and approve',
-    people: 'Human resources',
     management: 'Administration',
-    newLeave: 'New leave request',
-    pendingBadge: (n: string) => `${n} pending`,
     darkTheme: 'Dark theme',
   },
   tr: {
@@ -26,10 +23,7 @@ export const workspaceMessages = {
     pending: 'Doğrulanıyor',
     unknownTenant: 'Bilgi yok',
     review: 'Bakmak ve onaylamak',
-    people: 'İnsan kaynakları',
     management: 'Yönetim',
-    newLeave: 'Yeni izin talebi',
-    pendingBadge: (n: string) => `${n} bekleyen iş`,
     darkTheme: 'Koyu tema',
   },
 } as const;

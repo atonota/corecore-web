@@ -137,10 +137,10 @@ describe('G-69 alan tipi → AntD bileşeni eşlemesi', () => {
   });
 });
 
-it('keeps generated core types and runtime custom properties', () => {
-  type Core = DocumentFor<'Leave Application'>;
-  expectTypeOf<Core['employee']>().toEqualTypeOf<string | null | undefined>();
-  expectTypeOf<Core['custom_note']>().toBeUnknown();
+it('keeps runtime custom properties for every doctype', () => {
+  type Leave = DocumentFor<'Leave Application'>;
+  expectTypeOf<Leave['name']>().toEqualTypeOf<string>();
+  expectTypeOf<Leave['custom_note']>().toBeUnknown();
   expectTypeOf<DocumentFor<'Custom Doc'>['custom_note']>().toBeUnknown();
 });
 
