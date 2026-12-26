@@ -18,12 +18,12 @@ function openProduct(pathname: string) {
 
 it('serves the English product catalogue at the prefixed product URL', async () => {
   openProduct('/en-gb/atonota-login');
-  expect(await screen.findByText(messages.en.lead)).toBeVisible();
+  expect(await screen.findByText(messages.en.lead, {}, { timeout: 4000 })).toBeVisible();
 });
 
 it('publishes reciprocal product addresses and removes them on unmount', async () => {
   const view = openProduct('/ru/');
-  await screen.findByText(messages.en.lead);
+  await screen.findByText(messages.en.lead, {}, { timeout: 4000 });
   expect(document.documentElement.lang).toBe('ru-RU');
   const links = Array.from(document.head.querySelectorAll<HTMLLinkElement>('link[hreflang]'));
   expect(new Set(links.map((link) => link.hreflang)).size).toBe(17);

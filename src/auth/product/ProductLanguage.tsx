@@ -53,6 +53,7 @@ export function ProductLanguage({ tag }: { tag: ProductTag }) {
       { rel: 'alternate', hreflang: 'x-default', href: productUrl(PRODUCT_TAGS.en) },
     ].map((attrs) => {
       const link = Object.assign(document.createElement('link'), attrs);
+      link.href = new URL(attrs.href, window.location.origin).href;
       document.head.append(link);
       return link;
     });

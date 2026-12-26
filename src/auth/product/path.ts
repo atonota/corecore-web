@@ -2,7 +2,7 @@ import { PRODUCT_TAGS } from '@/app/locale/language';
 import { APP_BASE } from '@/app/base-path';
 
 export const PRODUCT_PATH = '/atonota-login';
-export type ProductTag = (typeof PRODUCT_TAGS)[number];
+export type ProductTag = (typeof PRODUCT_TAGS)[keyof typeof PRODUCT_TAGS];
 
 function prefix(tag: ProductTag) {
   return tag === PRODUCT_TAGS.en ? tag.toLowerCase() : tag.split('-')[0];
