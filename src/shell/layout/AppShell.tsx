@@ -17,6 +17,7 @@ import { useLocation } from 'react-router-dom';
 import { isDemoEnabled, isDemoPath } from '@/app/demo-mode';
 import { useFormat, useLanguage } from '@/app/locale';
 import { ThemeModeContext } from '@/app/theme-mode';
+import { danger } from '@/design';
 import { RESELLER_LINK_DOCTYPE } from '@/modules';
 
 import { type ShellAccess, ShellAccessContext } from '../access';
@@ -122,6 +123,8 @@ function useThemeVars(): CSSProperties {
     '--shell-warn': token.colorWarning,
     '--shell-err': token.colorError,
     '--shell-err-bg': token.colorErrorBg,
+    // Error text on the panel. antd's raw error colour gives about 3.3:1; this one gives 4.5:1 (CW-P20).
+    '--shell-err-ink': danger[dark ? 'dark' : 'light'].color,
     '--shell-test-bg': token.colorWarningBg,
     '--shell-live-bg': token.colorSuccessBg,
     '--shell-mono': token.fontFamilyCode,

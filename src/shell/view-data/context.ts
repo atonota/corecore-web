@@ -144,6 +144,22 @@ export interface ShellHelpAnswer {
   requestHelp?: boolean;
 }
 
+/**
+ * A wrong translation report (CW-P20). Field names match the server endpoint (CC-P312).
+ * `path` is the in-app path without the query string, so search text and record filters are not sent.
+ */
+export interface TranslationReport {
+  /** Catalogue key of the wrong text. Example: `controls.switch.status.off`. */
+  key: string;
+  /** Locale tag of the screen. Example: `fi-FI`. */
+  locale: string;
+  path: string;
+  /** Version of the catalogue the screen used. */
+  catalog_version: string;
+  /** The user's short note. It can be empty. */
+  note: string;
+}
+
 /** Server connection of the help panel. Without it the panel shows only the field description. */
 export interface ShellHelpData {
   /**
@@ -156,6 +172,11 @@ export interface ShellHelpData {
   ) => Promise<ShellHelpAnswer | null>;
   /** Reads component help. Returns `null` if the component has no help. */
   loadComponent: (componentId: string, signal: AbortSignal) => Promise<ShellHelpAnswer | null>;
+  /**
+   * Sends a wrong translation report (CW-P20). Rejects if the server refuses it.
+   * Without it the panel draws no report button.
+   */
+  reportTranslation?: (report: TranslationReport, signal: AbortSignal) => Promise<void>;
 }
 
 /** A global search hit (G-93). Fields come from Frappe's `global_search.search` endpoint. */

@@ -215,8 +215,13 @@ export type Catalog<K extends string> = Readonly<Partial<Record<K, string>>>;
 export function createTranslator<K extends string>(options: {
   source: string;
   catalogs: Readonly<Record<string, Catalog<K>>>;
+  /**
+   * Called when the requested language has no usable text and the source text or the key is shown
+   * (CW-P20). Only the language tag and the key are passed. Message values are never passed.
+   */
+  onFallback?: ((locale: string, key: K) => void) | undefined;
 }): (locale: string, key: K, values?: MessageValues) => string {
-  const { source, catalogs } = options;
+  const { source, catalogs, onFallback } = options;
   return (locale, key, values = {}) => {
     const candidates: [string, unknown][] = [
       [locale, catalogs[locale]?.[key]],
@@ -226,11 +231,14 @@ export function createTranslator<K extends string>(options: {
       // A newer catalogue may carry a value shape this client does not know. Only text is a message.
       if (typeof message !== 'string') continue;
       try {
-        return formatMessage(language, message, values);
+        const text = formatMessage(language, message, values);
+        if (language !== locale) onFallback?.(locale, key);
+        return text;
       } catch (error) {
         if (!(error instanceof MessageFormatError)) throw error;
       }
     }
+    if (locale !== source) onFallback?.(locale, key);
     return key;
   };
 }

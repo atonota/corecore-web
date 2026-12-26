@@ -10,6 +10,7 @@ export type {
   ShellCreditData,
   ShellCollectionData,
   ShellHelpAnswer,
+  TranslationReport,
   ShellHelpData,
   ShellNavigationData,
   ShellNotificationData,

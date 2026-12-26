@@ -60,6 +60,7 @@ describe('dil seçenekleri kendi dilindeki adıyla görünür', () => {
       ['en-GB', 'English (UK)'],
       ['tr-TR', 'Türkçe'],
       ['de-DE', 'Deutsch'],
+      ['fi-FI', 'Suomi'],
     ]);
   });
 });
