@@ -12,6 +12,7 @@ import type { LocaleTag } from './language';
 import { LanguageContext, type LanguageState } from './language-context';
 import { localeBundle } from './locale-map';
 import { activePseudoLocale } from './messages';
+import { readContentLanguage, readFormatPreferences, samePreferences } from './preferences';
 
 /** The pseudo language is accepted only in the e2e build. The condition is constant at build time. */
 const PSEUDO_ALLOWED = import.meta.env.MODE === 'e2e';
@@ -25,9 +26,12 @@ const PSEUDO_ALLOWED = import.meta.env.MODE === 'e2e';
 export function LanguageProvider({
   initialLanguage,
   initialFormatting,
+  initialContentLanguage,
   allowPseudo = PSEUDO_ALLOWED,
   children,
 }: {
+  /** Initial content language (CW-P9). Without it, record text uses the UI language. */
+  initialContentLanguage?: string | null | undefined;
   initialLanguage?: string | null | undefined;
   /** Initial time zone and currency. Tests pass them in here. */
   initialFormatting?: SiteFormatting | undefined;
@@ -43,9 +47,16 @@ export function LanguageProvider({
   const lang = urlPseudo ? urlPseudo.tag : resolved.lang;
   const dir = urlPseudo ? urlPseudo.dir : resolved.dir;
   const [formatting, setFormattingState] = useState<SiteFormatting>(() => initialFormatting ?? {});
+  // The `-u-` keywords are a separate axis. Example: `en-GB-u-hc-h12` keeps `en-GB` and adds `h12`.
+  const [preferences, setPreferences] = useState(() => readFormatPreferences(initialLanguage));
+  const [contentLanguage, setContentLanguageState] = useState(() =>
+    readContentLanguage(initialContentLanguage),
+  );
   // The functions stay stable. Boot data is not re-requested when the language changes.
   const setLanguage = useCallback<LanguageState['setLanguage']>(
     (raw, tenant) => {
+      const nextPreferences = readFormatPreferences(raw);
+      setPreferences((prev) => (samePreferences(prev, nextPreferences) ? prev : nextPreferences));
       const next = resolveDocumentLanguage(raw, { allowPseudo, tenant });
       setResolved((prev) =>
         prev.locale === next.locale &&
@@ -81,9 +92,35 @@ export function LanguageProvider({
       ),
     [],
   );
+  const setContentLanguage = useCallback<LanguageState['setContentLanguage']>(
+    (raw) => setContentLanguageState(readContentLanguage(raw)),
+    [],
+  );
   const value = useMemo<LanguageState>(
-    () => ({ locale, language, dir, setLanguage, applyLocale, formatting, setFormatting }),
-    [locale, language, dir, setLanguage, applyLocale, formatting, setFormatting],
+    () => ({
+      locale,
+      language,
+      dir,
+      setLanguage,
+      applyLocale,
+      formatting,
+      setFormatting,
+      preferences,
+      contentLanguage,
+      setContentLanguage,
+    }),
+    [
+      locale,
+      language,
+      dir,
+      setLanguage,
+      applyLocale,
+      formatting,
+      setFormatting,
+      preferences,
+      contentLanguage,
+      setContentLanguage,
+    ],
   );
   // Written before paint, so the screen reader never meets the old language.
   useLayoutEffect(() => {

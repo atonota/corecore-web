@@ -4,6 +4,7 @@ import type { TextDirection } from './document-language';
 import { createFormatter, type Formatter, type SiteFormatting } from './format';
 import { FALLBACK_LOCALE, catalogLanguage, type AppLanguage, type LocaleTag } from './language';
 import { localeBundle, type LocaleBundle } from './locale-map';
+import { contentLangAttribute, type FormatPreferences } from './preferences';
 
 export interface LanguageState {
   /** Full locale tag. Example: `de-DE`. Formats and Ant Design use it. */
@@ -23,6 +24,15 @@ export interface LanguageState {
   formatting: SiteFormatting;
   /** Stores the time zone and currency when the boot data arrives. */
   setFormatting: (formatting: SiteFormatting) => void;
+  /**
+   * Display preferences from the `-u-` keywords of the raw language tag (CW-P9).
+   * `setLanguage` reads them. Choosing another UI language keeps them.
+   */
+  preferences: FormatPreferences;
+  /** Language of the record text. `undefined` means the UI language (CW-P9). */
+  contentLanguage: string | undefined;
+  /** Sets the content language. `null` returns to the UI language. The UI language does not change. */
+  setContentLanguage: (raw: string | null | undefined) => void;
 }
 
 /**
@@ -37,6 +47,9 @@ export const LanguageContext = createContext<LanguageState>({
   applyLocale: () => undefined,
   formatting: {},
   setFormatting: () => undefined,
+  preferences: {},
+  contentLanguage: undefined,
+  setContentLanguage: () => undefined,
 });
 
 function useLanguageState(): LanguageState {
@@ -73,12 +86,26 @@ export function useSetFormatting(): LanguageState['setFormatting'] {
   return useLanguageState().setFormatting;
 }
 
+/** The function that sets the content language (CW-P9). */
+export function useSetContentLanguage(): LanguageState['setContentLanguage'] {
+  return useLanguageState().setContentLanguage;
+}
+
+/**
+ * The `lang` attribute for record text (CW-P9).
+ * It is set only when the content language differs from the UI language. Example: UI `en-GB`, content `de` gives `de`.
+ */
+export function useContentLang(): string | undefined {
+  const { locale, contentLanguage } = useLanguageState();
+  return contentLangAttribute(contentLanguage, locale);
+}
+
 /**
  * The formatter for the current language, time zone and currency (IC-13).
  * Example: `useFormat().date('2026-11-27')`.
  */
 export function useFormat(): Formatter {
-  const { locale, language, formatting } = useLanguageState();
+  const { locale, language, formatting, preferences } = useLanguageState();
   const {
     time_zone: timeZone,
     currency,
@@ -86,8 +113,17 @@ export function useFormat(): Formatter {
     measurement_system: measurementSystem,
   } = formatting;
   return useMemo(
-    () => createFormatter({ language, locale, timeZone, currency, region, measurementSystem }),
-    [language, locale, timeZone, currency, region, measurementSystem],
+    () =>
+      createFormatter({
+        language,
+        locale,
+        timeZone,
+        currency,
+        region,
+        measurementSystem,
+        preferences,
+      }),
+    [language, locale, timeZone, currency, region, measurementSystem, preferences],
   );
 }
 
