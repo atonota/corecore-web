@@ -8,6 +8,8 @@ import { resetMockState } from '@/mocks/handlers';
 import { mockServer } from '@/mocks/node';
 import { formatMoment, pendingMeta } from '@/shell/pages/homeFormat';
 import { displayCell } from '@/views/collection/presentation';
+import { translate, type MessageKey, type MessageValues } from './messages';
+
 import type { CollectionField } from '@/views/collection/types';
 
 import { AppProviders } from '../AppProviders';
@@ -15,6 +17,8 @@ import { Root } from '../Root';
 
 import { createFormatter } from './format';
 import { useFormat } from './index';
+
+const enText = (key: MessageKey, values?: MessageValues) => translate('en', key, values);
 
 /** 06:05 UTC. That is 09:05 in Istanbul and 01:05 in New York. */
 const INSTANT = new Date('2026-11-27T06:05:00Z');
@@ -137,10 +141,12 @@ describe('ekran biçimleri kullanıcının dilini kullanır', () => {
         label: 'V',
         choices: [],
       }) as never as CollectionField;
-    expect(displayCell({ name: 'A', v: '2026-11-27' }, field('Date', 'date'), en)).toContain(
-      'Friday, 27 November 2026',
+    expect(
+      displayCell({ name: 'A', v: '2026-11-27' }, field('Date', 'date'), en, enText),
+    ).toContain('Friday, 27 November 2026');
+    expect(displayCell({ name: 'A', v: 1234.5 }, field('Float', 'number'), en, enText)).toBe(
+      '1,234.5',
     );
-    expect(displayCell({ name: 'A', v: 1234.5 }, field('Float', 'number'), en)).toBe('1,234.5');
   });
 });
 
