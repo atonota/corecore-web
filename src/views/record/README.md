@@ -20,22 +20,21 @@ Salt okunur kayıt, form gönderimiyle kaydedilemez.
 
 ## Yeni kayıt bilgileri
 
-Form, yeni izin talebinde kişinin bilgilerini adaptörden alır.
-Adaptör, sunucudan gelen bilgiyi forma aktarır.
-Adaptör, ortak API istemcisini kullanır.
-API, uygulamanın sunucuyla konuştuğu yoldur.
-İstek yolu `GET /api/method/hrms_tr.api.get_leave_request_context` olur.
-İstekte başka bir kişi seçilmez.
-Sunucu, kişiye bugün ayrılan izin haklarına bakar.
-Tek izin türü varsa sunucu o türü seçer.
-Bu türün kaynağı `Leave Allocation` olur.
-İzin hakkı yoksa veya türler farklıysa tür ve bakiye boş kalır.
-Kullanıcı izin türünü kendisi seçebilir.
+Form, yeni kayıtta bazı alanları önceden doldurabilir.
+Bu bilgiyi formu kullanan uygulama verir.
+Uygulama, adaptörde `getNewRecordContext` yöntemini tanımlar.
+Yöntem her kayıt türü için çalışabilir.
 
-`getNewRecordContext` yöntemi yeni kayıt bilgisini getirir.
-Bu yöntem yalnız yeni izin talebinde veri döner.
-Diğer adaptörlerde bu yöntem bulunmayabilir.
-Bu durumda form, kişiye ait alanları boş bırakır.
+Yöntem şu üç bilgiyi döner:
+
+- `values`: alan adı ve değeri.
+- `sources`: değerin geldiği kayıt türü. Örneğin `Employee`.
+- `readOnly`: kullanıcının değiştiremeyeceği alanlar. Örneğin hesaplanan bakiye.
+
+Bu tip kayıt görünümüne aittir. Tip, hiçbir sunucu ucuna bağlı değildir.
+Ortak adaptör `createDocumentRecordAdapter` bu yöntemi tanımlamaz.
+Bu yüzden form sunucuya ön bilgi isteği göndermez.
+Yöntem yoksa form, alanları boş açar.
 
 Form, yalnız alan tanımında bulunan bilgileri doldurur.
 Kaynağı veya değeri eksik alan boş kalır.

@@ -1,33 +1,41 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import type { components } from '@/api/generated/hrms_tr';
-import type { DocumentRequest } from '@/api';
-import { createDocumentRecordAdapter, RecordApiError } from '../adapter';
+import { RecordApiError } from '../adapter';
 import { RecordView } from '../RecordView';
 import { LEAVE_META } from '../harness/leaveFixture';
-import type { DocTypeMeta, RecordDataAdapter, RecordErrorCode } from '../types';
+import type { DocTypeMeta, NewRecordContext, RecordDataAdapter, RecordErrorCode } from '../types';
 
-type Context = components['schemas']['LeaveRequestContextResponse']['message'];
-const context: Context = {
+type Values = Record<string, string | number | null>;
+type Sources = Record<string, string | null>;
+const values: Values = {
   employee: 'HR-EMP-TEST-01',
   employee_name: 'Örnek Kişi 1',
   leave_type: 'Allocated Leave',
   leave_balance: 8.5,
-  sources: {
-    employee: 'Employee',
-    employee_name: 'Employee',
-    leave_type: 'Leave Type',
-    leave_balance: 'Leave Ledger Entry',
-  },
 };
-const emptyContext: Context = {
+const sources: Sources = {
+  employee: 'Employee',
+  employee_name: 'Employee',
+  leave_type: 'Leave Type',
+  leave_balance: 'Leave Ledger Entry',
+};
+const emptyValues: Values = {
   employee: null,
   employee_name: null,
   leave_type: null,
   leave_balance: null,
-  sources: { employee: null, employee_name: null, leave_type: null, leave_balance: null },
 };
+const emptySources: Sources = {
+  employee: null,
+  employee_name: null,
+  leave_type: null,
+  leave_balance: null,
+};
+/** Host-supplied defaults. The balance is calculated, so the user cannot edit it. */
+function ctx(v: Values = values, src: Sources = sources): NewRecordContext {
+  return { values: v, sources: src, readOnly: ['leave_balance'] };
+}
 const meta: DocTypeMeta = {
   ...LEAVE_META,
   schema: {
@@ -44,16 +52,10 @@ const meta: DocTypeMeta = {
     })),
   },
 };
-function setup(body: unknown = { message: context }) {
-  const requestDocument = vi.fn(async (_request: DocumentRequest) => ({
-    ok: true as const,
-    status: 200,
-    body,
-    etag: undefined,
-  }));
-  const real = createDocumentRecordAdapter({ api: { requestDocument } });
+function setup(context: NewRecordContext = ctx()) {
+  const getNewRecordContext = vi.fn(async () => context);
   const adapter: RecordDataAdapter = {
-    ...real,
+    getNewRecordContext,
     getDocTypeMeta: vi.fn(async () => meta),
     getRecord: vi.fn(async () => ({
       name: 'SAMPLE-LEAVE-1',
@@ -63,7 +65,7 @@ function setup(body: unknown = { message: context }) {
     saveRecord: vi.fn(async (params) => ({ name: 'SAMPLE-LEAVE-1', ...params.data })),
     searchLink: vi.fn(async () => []),
   };
-  return { adapter, requestDocument };
+  return { adapter, getNewRecordContext };
 }
 function mount(adapter: RecordDataAdapter) {
   return render(<RecordView doctype="Leave Application" createMode adapter={adapter} />);
@@ -76,12 +78,7 @@ describe('new record prefill', () => {
   ] as const)(
     'fills the allocated leave type and explains its source (%s)',
     async (locale, note) => {
-      const { adapter } = setup({
-        message: {
-          ...context,
-          sources: { ...context.sources, leave_type: 'Leave Allocation' },
-        },
-      });
+      const { adapter } = setup(ctx(values, { ...sources, leave_type: 'Leave Allocation' }));
       render(
         <RecordView doctype="Leave Application" createMode locale={locale} adapter={adapter} />,
       );
@@ -97,14 +94,12 @@ describe('new record prefill', () => {
   );
 
   it('leaves a null type and balance empty and submits the user choice', async () => {
-    const { adapter } = setup({
-      message: {
-        ...context,
-        leave_type: null,
-        leave_balance: null,
-        sources: { ...context.sources, leave_type: null, leave_balance: null },
-      },
-    });
+    const { adapter } = setup(
+      ctx(
+        { ...values, leave_type: null, leave_balance: null },
+        { ...sources, leave_type: null, leave_balance: null },
+      ),
+    );
     mount({
       ...adapter,
       getDocTypeMeta: async () => ({
@@ -113,7 +108,7 @@ describe('new record prefill', () => {
           ...meta.schema,
           fields: meta.schema.fields.map((field) => ({
             ...field,
-            default: field.fieldname === 'leave_type' ? context.leave_type : field.default,
+            default: field.fieldname === 'leave_type' ? 'Allocated Leave' : field.default,
           })),
         },
       }),
@@ -142,8 +137,8 @@ describe('new record prefill', () => {
     );
   });
 
-  it('loads session defaults through the shared client and links both source notes', async () => {
-    const { adapter, requestDocument } = setup();
+  it('loads host defaults for a new record and links both source notes', async () => {
+    const { adapter, getNewRecordContext } = setup();
     mount(adapter);
     expect(await screen.findByLabelText('Ad')).toHaveValue('Örnek Kişi 1');
     expect(screen.getByLabelText('Ad')).toHaveAccessibleDescription('Personel kaydından geldi.');
@@ -155,14 +150,10 @@ describe('new record prefill', () => {
     expect(screen.getByRole('combobox', { name: /İzin türü/ })).toHaveAccessibleDescription(
       'İzin türü kaydından geldi.',
     );
-    expect(requestDocument).toHaveBeenCalledWith(
-      expect.objectContaining({
-        method: 'GET',
-        path: '/api/method/hrms_tr.api.get_leave_request_context',
-        signal: expect.any(AbortSignal),
-      }),
-    );
-    expect(requestDocument.mock.calls[0]?.[0]).not.toHaveProperty('query');
+    expect(getNewRecordContext).toHaveBeenCalledWith({
+      doctype: 'Leave Application',
+      signal: expect.any(AbortSignal),
+    });
     expect(adapter.getRecord).not.toHaveBeenCalled();
   });
 
@@ -181,16 +172,12 @@ describe('new record prefill', () => {
   });
 
   it.each([null, 0])('distinguishes a missing balance from zero (%s)', async (balance) => {
-    const { adapter } = setup({
-      message: {
-        ...emptyContext,
-        leave_balance: balance,
-        sources: {
-          ...emptyContext.sources,
-          leave_balance: balance === null ? null : 'Leave Ledger Entry',
-        },
-      },
-    });
+    const { adapter } = setup(
+      ctx(
+        { ...emptyValues, leave_balance: balance },
+        { ...emptySources, leave_balance: balance === null ? null : 'Leave Ledger Entry' },
+      ),
+    );
     mount(adapter);
     expect(await screen.findByLabelText('Ad')).toHaveValue('');
     expect(screen.queryByText('Personel kaydından geldi.')).not.toBeInTheDocument();
@@ -297,10 +284,10 @@ describe('new record prefill', () => {
   );
 
   it('does not prefill an existing record', async () => {
-    const { adapter, requestDocument } = setup();
+    const { adapter, getNewRecordContext } = setup();
     render(<RecordView doctype="Leave Application" name="SAMPLE-LEAVE-1" adapter={adapter} />);
     expect(await screen.findByLabelText('Ad')).toHaveValue('Örnek Kişi 2');
-    expect(requestDocument).not.toHaveBeenCalled();
+    expect(getNewRecordContext).not.toHaveBeenCalled();
     expect(screen.queryByText('Personel kaydından geldi.')).not.toBeInTheDocument();
   });
 
@@ -346,27 +333,23 @@ describe('new record prefill', () => {
   });
 });
 
-describe('prefill response validation', () => {
-  it.each([
-    {},
-    { message: { ...context, leave_balance: '8.5' } },
-    { message: { ...context, leave_balance: Number.NaN } },
-    { message: { ...context, sources: { ...context.sources, employee_name: 'Other' } } },
-    { message: { ...context, sources: { ...context.sources, leave_type: 'Other' } } },
-    { message: { ...context, sources: { ...context.sources, leave_balance: 'Leave Allocation' } } },
-  ])('rejects invalid context without inventing defaults', async (body) => {
-    const { adapter } = setup(body);
-    mount(adapter);
-    expect(await screen.findByText('Sunucu yanıtı beklenen sözleşmeyle uyuşmadı.')).toBeVisible();
-    expect(screen.queryByLabelText('Ad')).not.toBeInTheDocument();
-  });
-
+describe('prefill context rules', () => {
   it('does not fill a value whose source is null', async () => {
-    const { adapter } = setup({
-      message: { ...context, sources: { ...context.sources, employee_name: null } },
-    });
+    const { adapter } = setup(ctx(values, { ...sources, employee_name: null }));
     mount(adapter);
     expect(await screen.findByLabelText('Ad')).toHaveValue('');
     expect(screen.queryByText('Personel kaydından geldi.')).not.toBeInTheDocument();
+  });
+
+  it('shows the error flow when the host reports an invalid response', async () => {
+    const { adapter } = setup();
+    mount({
+      ...adapter,
+      getNewRecordContext: async () => {
+        throw new RecordApiError({ code: 'invalid_response', message: 'Invalid' });
+      },
+    });
+    expect(await screen.findByText('Invalid')).toBeVisible();
+    expect(screen.queryByLabelText('Ad')).not.toBeInTheDocument();
   });
 });

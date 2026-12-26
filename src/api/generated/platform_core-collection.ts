@@ -6,6 +6,52 @@
  */
 
 export interface paths {
+  '/platform_core.api.collection.export_list': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Export the readable list rows as a CSV file
+     * @description Returns a UTF-8 CSV file of the list rows the session user may read (G-70).
+     *     The server applies DocType rights, user permissions, record rules and the given
+     *     filters, exactly as in the panel list. A filter can only narrow the rows.
+     *     A DocType whose record check has no matching list condition answers 403.
+     *     When `platform_subscriptions.<app>.exports` names a capability code for the DocType,
+     *     the site plan must list that code in its features (CC-166). Otherwise, or when the
+     *     plan cannot be read, the request answers 403 before any row is read.
+     *     Columns are the record id, the title field and the in_list_view fields unless
+     *     `fields` names them. Hidden, password, masked, higher permission level fields
+     *     and fields whose field policy does not allow the `export` purpose are never
+     *     exported. Naming such a field in fields, filters or sort answers 403.
+     *     The record id is treated the same way when it is built from such a field.
+     *     Fields governed by `shell_field_sensitivity` are masked in exported cells so raw
+     *     identity numbers never enter the CSV file, and naming such a field in filters or
+     *     sort answers 403 (CC-164).
+     *     The first row holds the column labels. A text cell that starts with =, +, -, @,
+     *     tab or carriage return is prefixed with a single quote, so a spreadsheet does not
+     *     run it. Numbers stay numbers.
+     *     The file uses the same CSV writer as the invoice export (CC-P276). Text cells are
+     *     quoted and number cells are bare. `decimal_separator` defaults to the decimal mark
+     *     of the region in the user's language tag, such as a comma for tr-TR and a dot for
+     *     en-GB or a language without a region. `delimiter` defaults to a semicolon when the
+     *     decimal mark is a comma, otherwise to a comma. With `bom` the file starts with the
+     *     UTF-8 byte order mark EF BB BF, so a spreadsheet reads Turkish letters correctly.
+     *     The file holds at most `limit` rows and stops before 8 MiB of cell text. The
+     *     X-Export-Truncated header is 1 when more rows matched. The request accepts the
+     *     current browser session cookie.
+     */
+    get: operations['exportCollectionList'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/platform_core.api.collection.group_summary': {
     parameters: {
       query?: never;
@@ -17,13 +63,146 @@ export interface paths {
      * Count readable records by a single field
      * @description Returns groups ordered by the requested field in ascending order. The total
      *     counts all matching readable records, including those in omitted groups.
-     *     The server applies DocType, record and field permissions before aggregation.
+     *     The server applies DocType, record and field permissions and checks the
+     *     `display` read purpose of the field policy before aggregation.
      *     The aggregate and aggregate_field parameters must occur together.
      *     The request accepts the current browser session cookie.
      */
     get: operations['getCollectionGroupSummary'];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.collection.list_records': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Read one page of readable records or child table rows
+     * @description Returns one page of rows through the permission-aware Frappe list query.
+     *     A page holds at most 20 rows. A larger limit_page_length is cut to 20 (O-85).
+     *     A child table is read only inside one parent record. The filters must then
+     *     name parent, parenttype and parentfield with the = operator, and the parent
+     *     parameter must equal parenttype. The parent DocType, the parent record and the
+     *     table field must be readable. Every requested, filter and order field must be
+     *     readable and allowed for the `display` purpose by the field policy.
+     *     When `shell_field_sensitivity` marks a field as sensitive, restricted roles receive
+     *     only the permitted trailing digits in the returned rows and cannot filter or sort by
+     *     that field (CC-164).
+     *     The request accepts the current browser session cookie.
+     */
+    get: operations['listCollectionRecords'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.collection.organization_package': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Answer one archive with the records and attachments of the site's organization
+     * @description Each company has its own site. The `organization` value must equal the site's own
+     *     organization id (site setting `keycloak_organization_id`). Another value answers 403
+     *     and the message names no organization. Only a System Manager receives the package.
+     *     The archive holds every record of the DocTypes of the installed and enabled modules
+     *     and every stored File attached to these records. Files of another site are never read.
+     *     `manifest.json` lists the record and file counts per DocType, the totals and, for each
+     *     file, its package path, size and SHA-256 checksum. Records are in `records/<DocType>.json`
+     *     and files are in `files/<file id>/<file name>`. The archive is the reply itself: no
+     *     download link and no File record is created. Internal site backups and links to remote
+     *     files never enter the package.
+     *     A package is complete or it is not sent. Records and files are read with the caller's
+     *     rights, so the record rules apply. When the caller cannot read every record or
+     *     attachment, the reply is 403. Child table rows enter only with a parent record in the
+     *     package. A stored file that cannot be read, or attachments above 256 MiB in total,
+     *     answer 417 and nothing is sent.
+     *     The request accepts the current browser session cookie and its CSRF token.
+     */
+    post: operations['getOrganizationDeliveryPackage'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.collection.reorder_rows': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Change the order of a child table by row names
+     * @description Saves a new order for the rows of one child table of a record. Each saved row has a
+     *     permanent `name`; the form sends the new order as a list of these names, so the fields
+     *     of a row always move with it. The list must name every current row exactly once. A
+     *     repeated, missing or unknown name answers 400 and changes nothing. The form sends the
+     *     record's `modified` value as `version` (contracts/idempotency.md, section 7). The server
+     *     checks the table field write right, locks the record, checks its write right and
+     *     compares the versions. A stale version answers 409 with `VersionConflictError`.
+     *     The request accepts the current browser session cookie and its CSRF token.
+     */
+    post: operations['reorderCollectionRows'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.collection.save_record': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Save a form only at the latest record version
+     * @description Saves the changed fields of one record. The form sends the record's `modified`
+     *     value as `version`; the form read returns it with the record (contracts/idempotency.md,
+     *     section 7). The server locks the record, checks the write right and compares the
+     *     versions. When another member saved the record after the form was opened, nothing
+     *     changes. The reply is 409 with `VersionConflictError`, a message that tells the
+     *     member to open the latest version, and the `conflict` object. Changes are never
+     *     merged. Only plain fields that the member may write are accepted; child table,
+     *     layout and higher permission level fields answer 400 or 403. A role whose view of a
+     *     sensitive field is masked cannot overwrite that field, and masked display text is
+     *     rejected (CC-164).
+     *     The server resolves the writable field list for the member. A masked field
+     *     that the member cannot unmask is not on that list. When any request key is
+     *     outside the list, the reply is 403 and no field of the record changes (CC-83).
+     *     The form may also send `schema_version`, the value that getSharedSchema returned
+     *     when the form was built (CC-85). The server compares it with the current field
+     *     definition before any other check of the values. When the definition changed, nothing
+     *     is saved. The reply is 409 with `SchemaVersionConflict`, a message that asks the member
+     *     to refresh the form, and the `schema_conflict` object. That object returns the typed
+     *     values, so the refreshed form loses no field. Only a member who may read the DocType
+     *     gets the `schema_conflict` object; others get 403.
+     *     The request accepts the current browser session cookie and its CSRF token.
+     */
+    post: operations['saveCollectionRecord'];
     delete?: never;
     options?: never;
     head?: never;
@@ -37,11 +216,19 @@ export interface components {
     /** @description Native Frappe error envelope. Developer mode may add diagnostics. */
     Error: {
       _server_messages?: string;
+      error?: string | components['schemas']['UnifiedError'];
       exc_type?: string;
       /** @constant */
       session_expired?: 1;
     } & {
       [key: string]: unknown;
+    };
+    FieldError: {
+      /** @description Machine-readable validation error code mapped to the field. */
+      code: string;
+      field: components['schemas']['FieldName'];
+      /** @description Correction message for the user. */
+      message: string;
     };
     FieldName: string;
     Group: {
@@ -51,12 +238,51 @@ export interface components {
       /** @description Grouping field value. A database null forms its own group. */
       value: string | number | boolean | null;
     };
+    ReorderRequest: {
+      /** @description Exact DocType name of the parent record. Child DocTypes are refused. */
+      doctype: string;
+      /** @description Parent record name. */
+      name: string;
+      /** @description Every current row `name` of the table, once, in the new order. */
+      rows: string[];
+      table: components['schemas']['FieldName'];
+      /** @description The record's `modified` value read with the form. */
+      version: string;
+    };
+    SavedRecord: {
+      /** @description Record name. */
+      name: string;
+      /** @description The new `modified` value. The next save sends it as `version`. */
+      version: string;
+    };
+    SaveRequest: {
+      /** @description Exact DocType name. Child DocTypes are refused. */
+      doctype: string;
+      /** @description Record name. */
+      name: string;
+      /** @description The `schema_version` that getSharedSchema returned when the form was built. */
+      schema_version?: string;
+      /** @description Changed fields. Keys are field names; values are text, numbers, booleans or null. When a linked province field changes without a new district, the previous district is cleared; when the site district catalogue is active, the district must belong to the selected province (CC-161). Phone fields are stored in canonical E.164 format for the session region; incomplete phone numbers answer 400 without adding digits (CC-162). */
+      values: {
+        [key: string]: string | number | boolean | null;
+      };
+      /** @description The record's `modified` value read with the form. */
+      version: string;
+    };
     Summary: {
       groups: components['schemas']['Group'][];
       /** @description Number of readable matching records before the group limit. */
       total_count: number;
       /** @description Whether matching groups were omitted because of the limit. */
       truncated: boolean;
+    };
+    UnifiedError: {
+      /** @description Machine-readable error code. */
+      code: string;
+      field?: components['schemas']['FieldName'];
+      fields?: components['schemas']['FieldError'][];
+      /** @description User-facing error or correction message without internal traces. */
+      message: string;
     };
   };
   responses: never;
@@ -67,6 +293,148 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+  exportCollectionList: {
+    parameters: {
+      query: {
+        /**
+         * @description When true, the file starts with the UTF-8 byte order mark EF BB BF.
+         * @example true
+         */
+        bom?: boolean;
+        /**
+         * @description Decimal mark of number cells. When it is missing, it is the decimal mark of the
+         *     region in the user's language tag. A missing or unknown region gives a dot.
+         * @example ,
+         */
+        decimal_separator?: '.' | ',';
+        /**
+         * @description Column delimiter: a comma, a semicolon or a tab. When it is missing, the
+         *     delimiter follows the decimal separator: a semicolon for a comma, otherwise a
+         *     comma. It may not equal the decimal separator.
+         * @example ;
+         */
+        delimiter?: ',' | ';' | '\t';
+        /**
+         * @description Sort direction.
+         * @example desc
+         */
+        direction?: 'asc' | 'desc';
+        /**
+         * @description Exact DocType name. Child, single and virtual DocTypes are refused.
+         * @example ToDo
+         */
+        doctype: string;
+        /**
+         * @description URL-encoded JSON array of 1 to 50 exportable field names, in column order.
+         *     The standard columns name, creation and modified may also be named.
+         * @example ["name","status","description"]
+         */
+        fields?: string;
+        /**
+         * @description URL-encoded JSON in the same Frappe filter format as group_summary.
+         *     Filter fields must be exportable fields or standard columns.
+         * @example {"status":"Open"}
+         */
+        filters?: string;
+        /**
+         * @description Maximum number of exported rows.
+         * @example 1000
+         */
+        limit?: number;
+        /**
+         * @description Exportable field or standard column to sort by. Ties sort by name.
+         * @example modified
+         */
+        sort?: components['schemas']['FieldName'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description CSV file of the readable rows. */
+      200: {
+        headers: {
+          /**
+           * @description Always attachment, with a file name built from the DocType name.
+           * @example attachment; filename=ToDo.csv
+           */
+          'Content-Disposition'?: string;
+          /** @description 1 when more rows matched than the file holds, otherwise 0. */
+          'X-Export-Truncated'?: '0' | '1';
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example "ID";"Status";"Amount"
+           *     "a1b2c3";"Open";1234,5
+           */
+          'text/csv': string;
+        };
+      };
+      /** @description Invalid parameters, unknown fields, filters, unsupported DocType, or a delimiter equal to the decimal separator. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "exc_type": "InvalidSummaryQuery"
+           *     }
+           */
+          'application/json': components['schemas']['Error'];
+        };
+      };
+      /** @description The supplied session has expired or is invalid. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "exc_type": "SessionExpired",
+           *       "session_expired": 1
+           *     }
+           */
+          'application/json': components['schemas']['Error'];
+        };
+      };
+      /**
+       * @description Browser session required, the DocType is not readable, or a field in fields,
+       *     filters or sort may not be exported.
+       */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "exc_type": "PermissionError"
+           *     }
+           */
+          'application/json': components['schemas']['Error'];
+        };
+      };
+      /** @description The account exceeded 120 exports per 60 seconds. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "exc_type": "RateLimitExceededError"
+           *     }
+           */
+          'application/json': components['schemas']['Error'];
+        };
+      };
+    };
+  };
   getCollectionGroupSummary: {
     parameters: {
       query: {
@@ -203,6 +571,531 @@ export interface operations {
           /**
            * @example {
            *       "exc_type": "RateLimitExceededError"
+           *     }
+           */
+          'application/json': components['schemas']['Error'];
+        };
+      };
+    };
+  };
+  listCollectionRecords: {
+    parameters: {
+      query: {
+        /**
+         * @description Exact DocType name. Single and virtual DocTypes are refused.
+         * @example Kabuk Test Record
+         */
+        doctype: string;
+        /**
+         * @description URL-encoded JSON array of up to 100 readable field names. Defaults to name.
+         * @example ["title"]
+         */
+        fields?: string;
+        /**
+         * @description URL-encoded JSON in the same filter format as group_summary.
+         * @example {"title":["like","A%"]}
+         */
+        filters?: string;
+        /** @description Requested page size. The server returns at most 20 rows. */
+        limit_page_length?: number;
+        /** @description Number of rows to skip. A larger value is refused with 417. */
+        limit_start?: number;
+        /**
+         * @description Up to five comma-separated readable fields, each with an optional asc or desc.
+         *     Defaults to idx asc for a child table and creation desc otherwise.
+         *     The server adds name asc as the last term when name is not named, so pages do not overlap.
+         * @example title asc, name asc
+         */
+        order_by?: string;
+        /** @description Parent DocType. Required for a child table and refused otherwise. */
+        parent?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description One page of readable rows with the requested fields. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "message": [
+           *         {
+           *           "title": "A"
+           *         }
+           *       ]
+           *     }
+           */
+          'application/json': {
+            message: Record<string, unknown>[];
+          };
+        };
+      };
+      /** @description The supplied session has expired or is invalid. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "exc_type": "SessionExpired",
+           *       "session_expired": 1
+           *     }
+           */
+          'application/json': components['schemas']['Error'];
+        };
+      };
+      /**
+       * @description Permission denied for the DocType, the parent record or a field. A missing parent
+       *     record answers 403 too, so a record name cannot be probed. A DocType whose record
+       *     check has no matching list condition also answers 403.
+       */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "exc_type": "PermissionError"
+           *     }
+           */
+          'application/json': components['schemas']['Error'];
+        };
+      };
+      /** @description The requested DocType does not exist. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "exc_type": "DoesNotExistError"
+           *     }
+           */
+          'application/json': components['schemas']['Error'];
+        };
+      };
+      /** @description Invalid parameters, fields, filters, order or child table scope. */
+      417: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "exc_type": "InvalidListQuery"
+           *     }
+           */
+          'application/json': components['schemas']['Error'];
+        };
+      };
+      /** @description The account exceeded 120 requests per 60 seconds. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "exc_type": "RateLimitExceededError"
+           *     }
+           */
+          'application/json': components['schemas']['Error'];
+        };
+      };
+    };
+  };
+  getOrganizationDeliveryPackage: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        /**
+         * @example {
+         *       "organization": "org-a"
+         *     }
+         */
+        'application/json': {
+          /** @description Organization id of the requested package. */
+          organization: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The ZIP archive of the organization. */
+      200: {
+        headers: {
+          /**
+           * @description The archive is never stored on the way.
+           * @example private, no-store
+           */
+          'Cache-Control'?: string;
+          /**
+           * @description Attachment file name of the archive.
+           * @example attachment; filename=org-a-delivery.zip
+           */
+          'Content-Disposition'?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/octet-stream': string;
+        };
+      };
+      /** @description The supplied session has expired or is invalid. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "exc_type": "SessionExpired",
+           *       "session_expired": 1
+           *     }
+           */
+          'application/json': components['schemas']['Error'];
+        };
+      };
+      /** @description Not a System Manager, another organization, a site without an organization, no read right on a module DocType, or a record or attachment hidden by a record rule. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "exc_type": "PermissionError"
+           *     }
+           */
+          'application/json': components['schemas']['Error'];
+        };
+      };
+      /** @description A stored file cannot be read, or the attachments exceed 256 MiB in total. Nothing was sent. */
+      417: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "exc_type": "ValidationError"
+           *     }
+           */
+          'application/json': components['schemas']['Error'];
+        };
+      };
+      /** @description The account exceeded 5 packages per 3600 seconds. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "exc_type": "RateLimitExceededError"
+           *     }
+           */
+          'application/json': components['schemas']['Error'];
+        };
+      };
+    };
+  };
+  reorderCollectionRows: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        /**
+         * @example {
+         *       "doctype": "Shell Summary Test",
+         *       "name": "SST-0001",
+         *       "version": "2026-12-23 09:00:00.120000",
+         *       "table": "lines",
+         *       "rows": [
+         *         "d1b2c3e4f5",
+         *         "a1b2c3d4e5",
+         *         "b1c2d3e4f5"
+         *       ]
+         *     }
+         */
+        'application/json': components['schemas']['ReorderRequest'];
+      };
+    };
+    responses: {
+      /** @description The new order is saved. The reply holds the record's new version. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "message": {
+           *         "name": "SST-0001",
+           *         "version": "2026-12-23 09:00:07.120000"
+           *       }
+           *     }
+           */
+          'application/json': {
+            message: components['schemas']['SavedRecord'];
+          };
+        };
+      };
+      /** @description Invalid parameters, a field that is not a child table, or a row list that does not name every row exactly once. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "exc_type": "InvalidSaveRequest"
+           *     }
+           */
+          'application/json': components['schemas']['Error'];
+        };
+      };
+      /** @description The supplied session has expired or is invalid. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "exc_type": "SessionExpired",
+           *       "session_expired": 1
+           *     }
+           */
+          'application/json': components['schemas']['Error'];
+        };
+      };
+      /** @description Browser session required, or no write right on the record or the table field. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "exc_type": "PermissionError"
+           *     }
+           */
+          'application/json': components['schemas']['Error'];
+        };
+      };
+      /** @description The DocType or the record does not exist. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "exc_type": "DoesNotExistError"
+           *     }
+           */
+          'application/json': components['schemas']['Error'];
+        };
+      };
+      /** @description Another member saved the record after the form was opened. Nothing changed. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "exc_type": "VersionConflictError"
+           *     }
+           */
+          'application/json': components['schemas']['Error'];
+        };
+      };
+      /** @description The account exceeded 60 reorders per 60 seconds. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "exc_type": "RateLimitExceededError"
+           *     }
+           */
+          'application/json': components['schemas']['Error'];
+        };
+      };
+    };
+  };
+  saveCollectionRecord: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        /**
+         * @example {
+         *       "doctype": "Shell Summary Test",
+         *       "name": "SST-0001",
+         *       "version": "2026-12-23 09:00:00.120000",
+         *       "schema_version": "5f2c0e8a9b7d4c3e1a6f0b2d8e4c7a9f1b3d5e7c9a0b2c4d6e8f0a1b3c5d7e9f",
+         *       "values": {
+         *         "bucket": "B"
+         *       }
+         *     }
+         */
+        'application/json': components['schemas']['SaveRequest'];
+      };
+    };
+    responses: {
+      /** @description The record is saved. The reply holds its new version. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "message": {
+           *         "name": "SST-0001",
+           *         "version": "2026-12-23 09:00:07.120000"
+           *       }
+           *     }
+           */
+          'application/json': {
+            message: components['schemas']['SavedRecord'];
+          };
+        };
+      };
+      /** @description Invalid parameters, invalid field value (such as a malformed date) or a field that cannot be saved this way. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
+        };
+      };
+      /** @description The supplied session has expired or is invalid. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "exc_type": "SessionExpired",
+           *       "session_expired": 1
+           *     }
+           */
+          'application/json': components['schemas']['Error'];
+        };
+      };
+      /** @description Browser session required, or no write right on the record or a field. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "exc_type": "PermissionError"
+           *     }
+           */
+          'application/json': components['schemas']['Error'];
+        };
+      };
+      /** @description The DocType or the record does not exist. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "exc_type": "DoesNotExistError"
+           *     }
+           */
+          'application/json': components['schemas']['Error'];
+        };
+      };
+      /**
+       * @description Another member saved the record after the form was opened, or the field definition
+       *     changed after the form was built. Nothing changed.
+       */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
+        };
+      };
+      /**
+       * @description A number field value is outside the limits of its definition (`min_value` and
+       *     `max_value`), or it is not a valid number. The limits themselves are accepted.
+       *     Nothing changed. `checkNumberLimits` compares a value with the same limits.
+       */
+      417: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "exc_type": "NumberOutOfRange"
+           *     }
+           */
+          'application/json': components['schemas']['Error'];
+        };
+      };
+      /** @description The account exceeded 60 saves per 60 seconds. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "exc_type": "RateLimitExceededError"
+           *     }
+           */
+          'application/json': components['schemas']['Error'];
+        };
+      };
+      /** @description Unexpected server error without internal diagnostics or technical traces. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "exc_type": "InternalServerError",
+           *       "error": {
+           *         "code": "internal_error",
+           *         "message": "The server could not complete the request."
+           *       }
            *     }
            */
           'application/json': components['schemas']['Error'];

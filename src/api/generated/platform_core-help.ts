@@ -86,6 +86,33 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/platform_core.api.help.get_route_help': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Read the page help of one route on the current tenant site
+     * @description Requires a browser session on the current site. Reads only published Route topics
+     *     from that site's database. A topic applies when its route_pattern matches the route.
+     *     In a pattern, "*" and ":name" match exactly one path segment. Trailing slashes,
+     *     the query string and the fragment of the route are ignored. Ranking: tenant before
+     *     application, then the pattern with more literal segments, then the field-help
+     *     language, version and recency rules. Topic roles must match the current user.
+     *     Without a topic the answer has source none, the request_help action and the tenant
+     *     support link. Changes no record.
+     */
+    get: operations['getRouteHelp'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -158,6 +185,25 @@ export interface components {
     };
     /** @description Optional HTTPS URL or same-site relative path. Blank values are null. */
     HelpURL: string | null;
+    RouteHelp: {
+      /** @description request_help appears only for none. */
+      actions: 'request_help'[];
+      /** @description Plain text, never markup. Null for none. */
+      content: string | null;
+      doc_url: components['schemas']['HelpURL'];
+      /** @description Translated "No help is available for this page." text, only for none. */
+      message: string | null;
+      route: string;
+      /** @description Pattern of the selected topic. Null for none. */
+      route_pattern: string | null;
+      /** @enum {string} */
+      source: 'tenant' | 'app' | 'none';
+      /** @description The topic's link, or the tenant support link for none. */
+      support_url: components['schemas']['HelpURL'];
+      title: string | null;
+      topic: string | null;
+      tour_url: components['schemas']['HelpURL'];
+    };
   };
   responses: never;
   parameters: never;
@@ -404,6 +450,63 @@ export interface operations {
            */
           'application/json': components['schemas']['Error'];
         };
+      };
+    };
+  };
+  getRouteHelp: {
+    parameters: {
+      query: {
+        language?: string;
+        /**
+         * @description Path of the page, starting with a slash. No whitespace.
+         * @example /app/sales-invoice/SINV-0001
+         */
+        route: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The selected page help, or the generic answer. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: components['schemas']['RouteHelp'];
+          };
+        };
+      };
+      /** @description The supplied session has expired or is invalid. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description A browser session on the current site is required. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description A parameter is missing, invalid or not supported. */
+      417: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The account exceeded 240 requests per 60 seconds. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
     };
   };
