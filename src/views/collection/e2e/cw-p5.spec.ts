@@ -34,7 +34,11 @@ async function collectionTexts(page: Page): Promise<string[]> {
       const parent = node.parentElement;
       if (parent && shown(parent)) out.push(node.textContent ?? '');
     }
+    // Ant Design writes its own attributes: icon names ("down") and fixed control labels.
+    // They do not come from the app catalogue, so they are not checked here.
+    const library = '.anticon, .ant-input-number-handler, .ant-segmented';
     for (const el of Array.from(root.querySelectorAll('*'))) {
+      if (el.closest(library)) continue;
       if (!shown(el) && el.tagName !== 'CAPTION') continue;
       for (const name of ['aria-label', 'placeholder', 'title', 'alt']) {
         const value = el.getAttribute(name);
