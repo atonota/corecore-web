@@ -104,7 +104,7 @@ describe('CW-P2 catalogue', () => {
 
   it('CW-P2-A: every shell source text is English', () => {
     expect(shellKeys.length).toBeGreaterThan(200);
-    // Sample record codes such as `İZN-0041` are data, not Turkish words.
+    // Sample leave record codes are data, not Turkish words.
     for (const key of shellKeys)
       expect(source[key]?.replace(/İZN-\d+/g, ''), key).not.toMatch(TURKISH_LETTERS);
   });
