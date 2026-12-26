@@ -18,7 +18,7 @@ const NEW_CATALOGS = {
   'tr-TR': {
     // `home.title` is missing in this language.
     // A newer message syntax the old client cannot parse.
-    'home.rowCount': '{count, selectordinal, other {#. satır}}',
+    'home.rowCount': '{count, number, integer} satır',
     'billing.plan.upgrade': 'Planı yükselt',
     // A newer value shape: an object instead of text.
     'home.removed': { text: 'Kaldırıldı', note: 'for translators' },
