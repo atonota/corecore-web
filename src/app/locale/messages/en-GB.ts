@@ -33,7 +33,7 @@ export const enGB = {
   'help.translationReport.failed': 'The report was not sent. Try again.',
   'help.translationReport.intro': 'Choose the wrong text. Then write a short note if you like.',
   'help.translationReport.noMatch':
-    'The text you selected is not in this list. Choose the closest text from the list.',
+    'The text you selected is not in this list. This text cannot be reported yet.',
   'help.translationReport.note': 'Short note',
   'help.translationReport.noteHint':
     'You can leave the note empty. Do not write personal data in the note.',

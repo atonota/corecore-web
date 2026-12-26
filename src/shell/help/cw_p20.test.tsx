@@ -121,7 +121,7 @@ describe('CW-P20-B: çeviri hatasını bildir', { timeout: 15_000 }, () => {
     await userEvent.click(panel.getByRole('button', { name: 'Çeviri hatasını bildir' }));
     spy.mockRestore();
     expect(
-      panel.getByText('Seçtiğiniz metin bu listede yok. Listeden en yakın metni seçin.'),
+      panel.getByText('Seçtiğiniz metin bu listede yok. Bu metin henüz bildirilemiyor.'),
     ).toBeInTheDocument();
   });
 
