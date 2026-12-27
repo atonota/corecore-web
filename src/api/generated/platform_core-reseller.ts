@@ -69,6 +69,9 @@ export interface paths {
      *     An empty list means the reseller has no linked customer yet.
      *     The endpoint does not change records.
      *
+     *     The server pages the list (G-150). One response holds at most `page_length` customers.
+     *     A page shorter than `page_length` is the last page. To read the next page, add `page_length` to `start`.
+     *
      *     Only “Reseller Admin” and “Reseller Assistant” can call it. Every other role gets 403.
      */
     get: operations['listResellerCustomers'];
@@ -91,7 +94,7 @@ export interface paths {
     put?: never;
     /**
      * Opens a request for a new customer tenant.
-     * @description The endpoint opens a “Reseller Customer Request” record with the status `Pending`.
+     * @description The endpoint opens a “PLT Reseller Customer Request” record with the status `Pending`.
      *     The request belongs to the serving site. A `reseller_tenant` value in the body is ignored.
      *     The request does not create a site. A Platform Operator approves it later.
      *
@@ -117,7 +120,7 @@ export interface components {
       status: components['schemas']['SiteStatus'];
     };
     RequestState: {
-      /** @description Name of the “Reseller Customer Request” record. */
+      /** @description Name of the “PLT Reseller Customer Request” record. */
       name: string;
       /**
        * @description Status of the request.
@@ -168,7 +171,7 @@ export interface operations {
     requestBody: {
       content: {
         'application/json': {
-          /** @description Name of the “Reseller Customer Request” record. */
+          /** @description Name of the “PLT Reseller Customer Request” record. */
           request: string;
         };
       };
@@ -247,7 +250,12 @@ export interface operations {
   };
   listResellerCustomers: {
     parameters: {
-      query?: never;
+      query?: {
+        /** @description Largest number of customers in the response. */
+        page_length?: number;
+        /** @description Number of customers to skip. The first page starts at 0. */
+        start?: number;
+      };
       header?: never;
       path?: never;
       cookie?: never;
@@ -264,6 +272,13 @@ export interface operations {
             message: components['schemas']['Customer'][];
           };
         };
+      };
+      /** @description `start` or `page_length` is not a whole number in its range. No customer is returned. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       401: components['responses']['SessionExpired'];
       /** @description A guest request, or the caller holds no reseller role. */

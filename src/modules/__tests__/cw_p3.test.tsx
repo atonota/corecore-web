@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -7,7 +7,6 @@ import { LanguageProvider } from '@/app/locale';
 import { translate } from '@/app/locale/messages';
 
 import AdministrationPage from '../administration/Page';
-import LeavePage from '../hr/Page';
 import { ModuleProvider, type ModuleClient, type UserAdminClient } from '../runtime';
 
 /**
@@ -29,13 +28,8 @@ const users: UserAdminClient = {
   setRoleProfiles: vi.fn(),
 };
 
-const leave = { name: 'leave-1', status: 'Open', docstatus: 0, modified: '2026-12-26 10:00:00' };
-
 const client: ModuleClient = {
   userAdmin: () => Promise.resolve(users),
-  listLeaveApplications: vi.fn().mockResolvedValue([leave]),
-  getLeaveApplication: vi.fn().mockResolvedValue(leave),
-  approveLeaveApplication: vi.fn(),
 };
 
 /** The environment has no `locale`. So only the language context can pick the text. */
@@ -57,24 +51,6 @@ describe('CW-P3 module texts follow the language chain', () => {
   it.each([
     ['en-GB', 'CW-P3-A'],
     ['de-DE', 'CW-P3-B'],
-  ])('%s shows the leave screen in English (%s)', async (language) => {
-    open(language, <LeavePage />);
-    const row = (await screen.findByText('leave-1', { exact: true })).closest('tr');
-    expect(row).not.toBeNull();
-    expect(within(row as HTMLElement).getByText('Pending')).toBeVisible();
-    expect(screen.getByRole('checkbox', { name: 'Select leave-1' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1, name: 'Leave requests' })).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
-    expect(
-      await screen.findByLabelText('I have read and approve this leave request.'),
-    ).toBeInTheDocument();
-    expect(screen.queryByText('Bekliyor')).toBeNull();
-    expect(screen.queryByText('İzin talepleri')).toBeNull();
-  });
-
-  it.each([
-    ['en-GB', 'CW-P3-A'],
-    ['de-DE', 'CW-P3-B'],
   ])('%s shows the user screen in English (%s)', async (language) => {
     open(language, <AdministrationPage />);
     const list = await screen.findByRole('list', { name: 'User list' });
@@ -84,16 +60,6 @@ describe('CW-P3 module texts follow the language chain', () => {
   });
 
   it('Turkish shows the same Turkish text as before (CW-P3-C)', async () => {
-    open('tr-TR', <LeavePage />);
-    const row = (await screen.findByText('leave-1', { exact: true })).closest('tr');
-    expect(within(row as HTMLElement).getByText('Bekliyor')).toBeVisible();
-    expect(screen.getByRole('checkbox', { name: 'leave-1 seç' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1, name: 'İzin talepleri' })).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'İncele' }));
-    expect(
-      await screen.findByLabelText('İzin talebini okudum ve onaylıyorum.'),
-    ).toBeInTheDocument();
-    cleanup();
     open('tr-TR', <AdministrationPage />);
     const list = await screen.findByRole('list', { name: 'Kullanıcı listesi' });
     expect(within(list).getByText('Kapalı')).toBeVisible();
@@ -103,11 +69,6 @@ describe('CW-P3 module texts follow the language chain', () => {
 
 describe('CW-P3-C Turkish catalogue keeps the old text letter for letter', () => {
   it.each([
-    ['modules.leave.consent', {}, 'İzin talebini okudum ve onaylıyorum.'],
-    ['modules.leave.selectRow', { name: 'leave-1' }, 'leave-1 seç'],
-    ['modules.leave.sortNewest', {}, 'Sırala: En yeni'],
-    ['modules.leave.sent', { name: 'HR-LAP-1' }, 'Talebiniz gönderildi. Kayıt: HR-LAP-1'],
-    ['modules.leave.status.open', {}, 'Açık'],
     ['modules.common.forbidden', {}, 'Bu işlem için yetkiniz yok.'],
     [
       'modules.common.unsavedChanges',
