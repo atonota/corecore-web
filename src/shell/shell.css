@@ -2322,3 +2322,28 @@ span.shell-search-hit {
   color: var(--shell-tx2);
   font-size: var(--shell-fs-min);
 }
+
+.shell-push-open {
+  width: auto;
+  min-width: var(--shell-hd-btn-h);
+}
+
+.shell-push-dialog {
+  box-sizing: border-box;
+  width: min(var(--shell-assist-w), calc(100% - var(--shell-space-lg)));
+  padding: var(--shell-space-md);
+  background: var(--shell-bg);
+  color: var(--shell-tx);
+  font: inherit;
+  border: none;
+  border-radius: var(--shell-radius);
+}
+
+.shell-push-dialog header,
+.shell-push-dialog label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--shell-space-sm);
+  flex-wrap: wrap;
+}

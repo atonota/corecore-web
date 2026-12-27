@@ -5,6 +5,15 @@
  */
 export const statusMessages = {
   en: {
+    settings: 'Notification settings',
+    push: 'Push notifications',
+    title: 'New notification',
+    close: 'Close',
+    unavailable: 'The notification service is unavailable.',
+    denied: 'Notification permission was denied. Allow notifications in your browser settings.',
+    install: 'On iPhone or iPad, add this app to your Home Screen and open it there.',
+    unsupported: 'This browser does not support push notifications.',
+    failed: 'Could not update notifications. Try again.',
     offline:
       'You are offline. Saving and searching do not work. This notice goes away when the connection returns.',
     unread: (n: string, one: boolean) =>
@@ -15,6 +24,16 @@ export const statusMessages = {
     searchFailed: 'Could not search. Check the connection and try again.',
   },
   tr: {
+    settings: 'Bildirim ayarları',
+    push: 'Anlık bildirim',
+    title: 'Yeni bildirim',
+    close: 'Kapat',
+    unavailable: 'Anlık bildirim hizmeti henüz hazır değil.',
+    denied: 'Bildirim iznini reddettiniz. Tarayıcı ayarlarından bildirimlere izin verebilirsiniz.',
+    install:
+      'iPhone veya iPad’de uygulamayı ana ekrana ekleyin. Sonra uygulamayı ana ekrandan açın.',
+    unsupported: 'Bu tarayıcı anlık bildirimleri desteklemiyor.',
+    failed: 'Bildirim ayarı değiştirilemedi. Yeniden deneyin.',
     offline: 'Bağlantı yok. Kaydetme ve arama çalışmaz. Bağlantı gelince bu uyarı kalkar.',
     unread: (n: string) => `${n} okunmamış bildirim`,
     results: 'Arama sonuçları',

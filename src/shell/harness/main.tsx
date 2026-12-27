@@ -10,6 +10,7 @@ import '@fontsource/jetbrains-mono/400.css';
 
 import config from '@design-source/control-size-config.json';
 import { App as AntApp, ConfigProvider, theme } from 'antd';
+import type { PushService } from '../status/push';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
@@ -57,7 +58,9 @@ const harnessApi = createApiClient({
   config: readApiConfig({}, window.location.origin),
   csrf: createCsrfStore(mocks.active ? SAMPLE_CSRF_TOKEN : undefined),
 });
+const testPush = (window as Window & { testPush?: PushService }).testPush;
 const harnessViewData = {
+  ...(testPush ? { notifications: { loadUnreadCount: async () => 0, push: testPush } } : {}),
   collection: {
     loadDefinition: () => Promise.resolve(sampleDefinition),
     source: createApiSource(harnessApi),
