@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import { AuthGate, CheckingScreen, type PlatformSession } from '@/auth';
+import { AuthGate, CheckingScreen, TextGate, type PlatformSession } from '@/auth';
 import { productTag } from '@/auth/product/path';
 import { useAuthState } from '@/auth/useAuthState';
 import type { ModuleEnvironment } from '@/modules';
@@ -15,7 +15,6 @@ import {
   useSetFormatting,
   useSetLanguage,
   useSetTenantTerms,
-  useTextReady,
   type SaveLanguage,
 } from './locale';
 import { onCatalogRevalidate } from './locale/messages/remote-catalog';
@@ -83,7 +82,6 @@ function UserLanguage({
   const setFormatting = useSetFormatting();
   const setTerms = useSetTenantTerms();
   const setCatalogSource = useSetCatalogSource();
-  const textReady = useTextReady();
   const setDensityHint = useSetDensityHint();
   const [siteLanguages, setSiteLanguages] = useState<{
     session: PlatformSession;
@@ -163,18 +161,19 @@ function UserLanguage({
     onReady,
   ]);
   // The panel opens when the user's own language text is in memory.
-  if (!textReady) return <CheckingScreen />;
   return (
-    children ?? (
-      <SignedIn
-        session={session}
-        user={user}
-        dataMode={dataMode}
-        saveLanguage={saveLanguage}
-        languageCodes={activeLanguages?.codes}
-        profileLanguageCode={activeLanguages?.profileCode}
-      />
-    )
+    <TextGate waiting={<CheckingScreen />}>
+      {children ?? (
+        <SignedIn
+          session={session}
+          user={user}
+          dataMode={dataMode}
+          saveLanguage={saveLanguage}
+          languageCodes={activeLanguages?.codes}
+          profileLanguageCode={activeLanguages?.profileCode}
+        />
+      )}
+    </TextGate>
   );
 }
 

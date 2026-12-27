@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from 'react';
 import { readConsent, saveConsent, subscribeConsent, VENDOR_IDS } from '@/analytics/consent';
 import { readAnalyticsSettings, SETTINGS_KEYS } from '@/analytics/settings';
 
-import { useFormat, useLanguageChoice, type Formatter, type SaveLanguage } from '@/app/locale';
+import { useFormat, type Formatter, type SaveLanguage } from '@/app/locale';
+import { useLanguageChoice } from '@/app/locale/useLanguageChoice';
 import { rtlIconProps } from '@/design/icon-direction';
 
 import { t } from '../messages';

@@ -8,6 +8,7 @@ import type { ConfirmBlock, GenUIActionHandler, GenUIDecision } from '../types';
 import { useGenuiStrings } from '../useGenuiStrings';
 import { ChangeTable } from './ChangeTable';
 import { useDecision } from './useDecision';
+import { ServerText } from './ServerText';
 
 /** A browser timeout cannot exceed this number (about 24.8 days). */
 const MAX_TIMEOUT_MS = 2_147_483_647;
@@ -112,9 +113,13 @@ export function ConfirmView({
         <span className="genui-warn" aria-hidden>
           <Warning />
         </span>
-        <strong>{block.title}</strong>
+        <strong>
+          <ServerText>{block.title}</ServerText>
+        </strong>
       </header>
-      <p className="genui-summary">{block.summary}</p>
+      <p className="genui-summary">
+        <ServerText>{block.summary}</ServerText>
+      </p>
       <dl className="genui-facts">
         <dt>{text.riskLevel}</dt>
         <dd>
@@ -123,7 +128,9 @@ export function ConfirmView({
         {block.target && (
           <>
             <dt>{text.targetRecord}</dt>
-            <dd>{block.target.label}</dd>
+            <dd>
+              <ServerText>{block.target.label}</ServerText>
+            </dd>
           </>
         )}
       </dl>
