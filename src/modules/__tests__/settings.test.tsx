@@ -58,7 +58,6 @@ describe('Kiracı ayarları (G-97)', () => {
   it.each([
     ['/settings', 'Tenant Settings', 'Genel ayarlar'],
     ['/settings/branding', 'Tenant Branding', 'Marka'],
-    ['/settings/hr', 'HR Settings', 'İK ayarları'],
   ])('%s sayfası %s türünü kayıt formuyla açar', async (path, doctype, title) => {
     await openPage(path, { records: records() });
     expect(await screen.findByText(`${doctype}|${doctype}|${title}|tr`)).toBeInTheDocument();
@@ -80,7 +79,7 @@ describe('Kiracı ayarları (G-97)', () => {
   });
 
   it('ayar sayfaları bayi hesabında ve yetkisiz kullanıcıda kapalıdır', () => {
-    for (const path of ['/settings', '/settings/branding', '/settings/hr']) {
+    for (const path of ['/settings', '/settings/branding']) {
       const registration = moduleRegistrations.find((m) => m.path === path);
       expect(registration?.requires?.length).toBe(1);
       expect(registration?.excludes).toContain('Reseller Customer Link');

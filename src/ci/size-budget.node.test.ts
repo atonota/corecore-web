@@ -23,6 +23,9 @@ import {
   measureEngine,
   readBudgetFile,
   readBuildSizes,
+  reducedDataFontProblems,
+  TRANSFER_PROFILES,
+  transferKey,
   transferWidths,
 } from '../../scripts/size-budget.mjs';
 
@@ -599,5 +602,63 @@ describe('initial-load.mjs --check (static part)', () => {
     expect(result.stdout).toMatch(
       /engineJsGzipBytes: Yetenek profili motoru JS \(gzip\) \d+ bayt, sınır 1000 bayt/,
     );
+  });
+});
+
+// CW-P25: the reduced-data profile is measured on its own and keeps the same limit.
+describe('reduced-data profile (CW-P25)', () => {
+  const metrics = computeBuildMetrics(manifest, sizes);
+  const limits = {
+    initialJsGzipBytes: 60_000,
+    initialCssGzipBytes: 2_000,
+    initialAllGzipBytes: 100_000,
+    singleJsGzipBytes: 50_000,
+    singleCssGzipBytes: 2_000,
+    totalJsGzipBytes: 80_000,
+    totalAllGzipBytes: 120_000,
+    initialTransferBytes: 100_000,
+  };
+
+  it('measures a reduced-data profile at the phone width next to the normal profile', () => {
+    const reduced = TRANSFER_PROFILES.find((p) => p.id === 'reducedData');
+    expect(reduced).toBeDefined();
+    expect(reduced?.saveData).toBe(true);
+    expect(reduced?.widths).toEqual([360]);
+    expect(TRANSFER_PROFILES.find((p) => p.id === 'standard')?.saveData).toBe(false);
+  });
+
+  it('labels the reduced-data transfer on its own row', () => {
+    expect(transferKey('/', 360, 'standard')).toBe('/ @ 360 px');
+    expect(transferKey('/', 360, 'reducedData')).toBe('/ @ 360 px, düşük veri');
+  });
+
+  it('holds the reduced-data transfer to the same limit, not a raised one', () => {
+    const result = evaluateBudget(metrics, { '/ @ 360 px, düşük veri': 100_001 }, limits);
+    expect(result.ok).toBe(false);
+    expect(result.violations).toHaveLength(1);
+    expect(result.violations[0]).toContain('initialTransferBytes');
+    expect(result.violations[0]).toContain('düşük veri');
+  });
+
+  it('fails when the reduced-data profile transfers more than the normal profile', () => {
+    const result = evaluateBudget(
+      metrics,
+      { '/ @ 360 px': 80_000, '/ @ 360 px, düşük veri': 80_001 },
+      limits,
+    );
+    expect(result.ok).toBe(false);
+    expect(result.violations.join('\n')).toContain('düşük veri');
+  });
+
+  it('lists every font file other than Outfit requested in reduced-data mode', () => {
+    expect(
+      reducedDataFontProblems([
+        '/panel/assets/outfit-latin-wght-normal-AbC.woff2',
+        '/panel/assets/jetbrains-mono-cyrillic-400-normal-XyZ.woff2',
+        '/panel/assets/index-1.js',
+      ]),
+    ).toEqual([
+      'Düşük veri kipinde Outfit dışı yazı tipi indi: jetbrains-mono-cyrillic-400-normal-XyZ.woff2',
+    ]);
   });
 });

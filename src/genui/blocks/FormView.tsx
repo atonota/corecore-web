@@ -55,11 +55,11 @@ function FieldControl({
   const options = field.options ?? [];
   switch (field.kind) {
     case 'select':
-      return <Select {...control} size="small" options={options} disabled={disabled} />;
+      return <Select {...control} options={options} disabled={disabled} />;
     case 'checks':
       return <Checkbox.Group {...control} options={options} disabled={disabled} />;
     default:
-      return <Input {...control} size="small" disabled={disabled} />;
+      return <Input {...control} disabled={disabled} />;
   }
 }
 
@@ -166,24 +166,19 @@ export function FormView({
           </p>
         ) : pending ? (
           <div className="genui-actions">
-            <Button
-              size="small"
-              type="primary"
-              disabled={busy}
-              onClick={() => send('approved', pending)}
-            >
+            <Button type="primary" disabled={busy} onClick={() => send('approved', pending)}>
               {text.form.approveAndSend}
             </Button>
-            <Button size="small" disabled={false} onClick={() => setPending(null)}>
+            <Button disabled={false} onClick={() => setPending(null)}>
               {text.form.backToEdit}
             </Button>
           </div>
         ) : (
           <div className="genui-actions">
-            <Button size="small" type="primary" htmlType="submit" disabled={busy}>
+            <Button type="primary" htmlType="submit" disabled={busy}>
               {text.form.save}
             </Button>
-            <Button size="small" disabled={busy} onClick={() => send('rejected')}>
+            <Button disabled={busy} onClick={() => send('rejected')}>
               {text.reject}
             </Button>
           </div>

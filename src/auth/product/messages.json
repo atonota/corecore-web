@@ -54,7 +54,46 @@
         "body": "An outside provider will review identity documents. The data region will be known after the provider is chosen."
       }
     },
-    "license_components": "The product uses open-source components under their own licenses, including Apache-2.0. The full list is available on request."
+    "license_components": "The product uses open-source components under their own licenses, including Apache-2.0. The full list is available on request.",
+    "consent": {
+      "title": "Measurement consent",
+      "body": "We ask for your consent before measuring visits and advertising results.",
+      "body_more": "A service you do not allow never loads its code. Your choice also applies in the panel after you sign in.",
+      "legend": "Choose the measurement services you allow",
+      "save": "Save my choice",
+      "reject": "Reject all",
+      "saved_some": "Your choice is saved. To withdraw consent, clear the box. Then select “Save my choice”.",
+      "saved_none": "You have not allowed any measurement service.",
+      "unsaved": "You have not saved your choice yet. Select “Save my choice” to save it.",
+      "purposes": {
+        "analytics": {
+          "name": "Usage measurement",
+          "body": "Counts page visits and screen changes."
+        },
+        "marketing": {
+          "name": "Advertising measurement",
+          "body": "Measures advertising campaigns and purchase conversions. Selects the advertising measurement services below."
+        }
+      },
+      "vendors": {
+        "google-ads": {
+          "name": "Google Ads",
+          "body": "Measures visits and purchase conversions from Google ads."
+        },
+        "meta-pixel": {
+          "name": "Meta Pixel",
+          "body": "Measures visits and purchase conversions from Meta ads."
+        },
+        "criteo": {
+          "name": "Criteo",
+          "body": "Measures visits and purchase conversions from Criteo campaigns."
+        },
+        "adroll": {
+          "name": "AdRoll",
+          "body": "Measures visits and purchase conversions from AdRoll campaigns."
+        }
+      }
+    }
   },
   "tr": {
     "title": "idp pass",
@@ -111,6 +150,45 @@
         "body": "Dış bir sağlayıcı kimlik belgesini inceleyecek. Sağlayıcı seçilince verinin bölgesi belli olacak."
       }
     },
-    "license_components": "Ürün, kendi lisansları olan açık kaynak bileşenler kullanır. Bu lisanslardan biri Apache-2.0 lisansıdır. Tam listeyi isteyebilirsiniz."
+    "license_components": "Ürün, kendi lisansları olan açık kaynak bileşenler kullanır. Bu lisanslardan biri Apache-2.0 lisansıdır. Tam listeyi isteyebilirsiniz.",
+    "consent": {
+      "title": "Ölçüm izni",
+      "body": "Bu sayfanın ve reklamların etkisini ölçmek için izninizi istiyoruz.",
+      "body_more": "İzin vermediğiniz hizmetin kodu yüklenmez. Seçiminiz girişten sonra panelde de geçerlidir.",
+      "legend": "İzin verdiğiniz ölçüm seçimini yapın",
+      "save": "Seçimi kaydet",
+      "reject": "Hepsini reddet",
+      "saved_some": "Seçiminiz kaydedildi. İzni geri almak için kutunun işaretini kaldırın. Sonra “Seçimi kaydet” düğmesini seçin.",
+      "saved_none": "Hiçbir ölçüm hizmetine izin vermediniz.",
+      "unsaved": "Seçiminizi henüz kaydetmediniz. Kaydetmek için “Seçimi kaydet” düğmesini seçin.",
+      "purposes": {
+        "analytics": {
+          "name": "Kullanım ölçümü",
+          "body": "Sayfa ziyaretlerini ve ekran geçişlerini sayar."
+        },
+        "marketing": {
+          "name": "Reklam ölçümü",
+          "body": "Reklam kampanyalarının ve satın alma dönüşümlerinin başarısını ölçer. Aşağıdaki reklam ölçümü hizmetlerini birlikte seçer."
+        }
+      },
+      "vendors": {
+        "google-ads": {
+          "name": "Google Ads",
+          "body": "Google reklamlarından gelen ziyaretleri ve satın alma dönüşümlerini ölçer."
+        },
+        "meta-pixel": {
+          "name": "Meta Pixel",
+          "body": "Meta reklamlarından gelen ziyaretleri ve satın alma dönüşümlerini ölçer."
+        },
+        "criteo": {
+          "name": "Criteo",
+          "body": "Criteo reklam kampanyalarının ziyaret ve satın alma dönüşümlerini ölçer."
+        },
+        "adroll": {
+          "name": "AdRoll",
+          "body": "AdRoll reklam kampanyalarının ziyaret ve satın alma dönüşümlerini ölçer."
+        }
+      }
+    }
   }
 }

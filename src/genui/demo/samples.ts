@@ -99,3 +99,26 @@ export const SURFACE_STATES: RawBlock[] = [
   { type: 'result', outcome: 'failed', summary: 'Bildirim gönderilemedi. Örnek sonuçtur.' },
   { type: 'result', outcome: 'unknown', summary: 'Sunucu yanıt vermedi. Örnek sonuçtur.' },
 ];
+
+/**
+ * Chart and indicator samples (CW-P11). Numbers are raw, as from the server.
+ * The screen writes them in the user's language. Example: 1234.5 is "1.234,5" in `de-DE`.
+ */
+export const NUMBER_SAMPLES: RawBlock[] = [
+  {
+    type: 'kpis',
+    items: [
+      { label: 'Gelir', value: '482', delta: 3.2, unit: '%' },
+      { label: 'İade oranı', value: '12', delta: -1.4, unit: '%', goodWhen: 'down' },
+    ],
+  },
+  {
+    type: 'chart',
+    title: 'Aylık satış',
+    bars: [
+      { label: 'Ocak', value: 1234.5 },
+      { label: 'Şubat', value: 860 },
+      { label: 'Mart', value: 410 },
+    ],
+  },
+];

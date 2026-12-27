@@ -3,9 +3,6 @@ import type { EventsBlock, GenUIBlock, ToolEventStatus } from '@/genui';
 import { STEP_LABELS } from '../agent';
 import type { AgentStep, FlowStep } from '../agent';
 
-/** The mock server's tool events are examples. The screen says so clearly (AX-7). */
-export const SIMULATED_TOOLS_NOTE = 'Örnek adımlar. Gerçek araç çalışmadı.';
-
 const STATUS: Record<AgentStep['status'], ToolEventStatus> = {
   pending: 'running',
   success: 'done',

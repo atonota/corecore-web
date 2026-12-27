@@ -228,6 +228,12 @@ it('profilde kayıtlı Türkçeyi seçince ekran yeni kayıt isteği olmadan Tü
       measurement_system: 'metric' as const,
       selected_market: null,
       open_markets: [],
+      density_hint: 'comfortable' as const,
+      display_currency: null,
+      reporting_currency: null,
+      settlement_currency: null,
+      text_direction: 'ltr' as const,
+      trend_colors: { increase: 'green' as const, decrease: 'red' as const },
     },
   };
   vi.spyOn(platform.api, 'getBootstrap').mockResolvedValue(bootstrap);
