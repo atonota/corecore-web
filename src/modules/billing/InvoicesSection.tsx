@@ -140,7 +140,10 @@ function InvoiceList({ invoices, open }: { invoices: Invoice[]; open: Opener }) 
             onClick={(event) => open(invoice, event.currentTarget)}
           >
             <span className="billing-invoice-name">{invoice.name}</span>
-            <span className="billing-invoice-amount">{money(invoice, invoice.gross)}</span>
+            <span className="billing-invoice-amount">
+              {money(invoice, invoice.gross)}
+              <span className="billing-invoice-amount-label">{m('billing.invoice.gross')}</span>
+            </span>
             <span className="billing-muted">{date(invoice.dueDate)}</span>
             <span className="billing-muted">{status(invoice)}</span>
           </button>
@@ -169,7 +172,7 @@ function InvoiceTable({
       aria-label={m('billing.invoices.scroll')}
     >
       <table className="billing-table">
-        <caption className="billing-sr-only">{m('billing.invoices.title')}</caption>
+        <caption className="atonota-visually-hidden">{m('billing.invoices.title')}</caption>
         <thead>
           <tr>
             <th scope="col">{m('billing.invoice.number')}</th>
@@ -182,7 +185,7 @@ function InvoiceTable({
               {m('billing.invoice.gross')}
             </th>
             <th scope="col">
-              <span className="billing-sr-only">{m('billing.invoice.open.action')}</span>
+              <span className="atonota-visually-hidden">{m('billing.invoice.open.action')}</span>
             </th>
           </tr>
         </thead>
@@ -227,7 +230,7 @@ function Upcoming({ client }: { client: InvoiceClient }) {
   );
   return (
     <Section title={m('billing.upcoming.title')}>
-      {state.phase === 'loading' && <p role="status">{m('billing.invoices.loading')}</p>}
+      {state.phase === 'loading' && <p role="status">{m('billing.upcoming.loading')}</p>}
       {state.phase === 'failed' && (
         <Failed text={m('billing.upcoming.failed')} retry={() => setAttempt((n) => n + 1)} />
       )}

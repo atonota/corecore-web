@@ -35,22 +35,23 @@ import './billing.css';
 
 const EMPTY_DRAFT: BillingDraft = { kind: 'person', name: '', taxId: '', country: '', address: {} };
 
-/** Loads the billing client once. The client code is not part of the first load. */
-function useBillingClient(): BillingClient | null | undefined {
+/** Loads the billing client. `failed` means the client code did not download. */
+function useBillingClient(attempt: number): BillingClient | null | undefined | 'failed' {
   const load = useModule()?.client?.billing;
-  const [client, setClient] = useState<BillingClient | null | undefined>(load ? undefined : null);
+  const [loaded, setLoaded] = useState<{ attempt: number; client: BillingClient | 'failed' }>();
   useEffect(() => {
     if (!load) return;
     let live = true;
     load().then(
-      (loaded) => live && setClient(loaded),
-      () => live && setClient(null),
+      (client) => live && setLoaded({ attempt, client }),
+      () => live && setLoaded({ attempt, client: 'failed' }),
     );
     return () => {
       live = false;
     };
-  }, [load]);
-  return client;
+  }, [load, attempt]);
+  if (!load) return null;
+  return loaded?.attempt === attempt ? loaded.client : undefined;
 }
 
 interface TextFieldProps {
@@ -399,15 +400,27 @@ function invoicesOf(client: BillingClient): InvoiceClient | null {
 export default function BillingPage() {
   const copy = useBillingCopy();
   const m = useMessage();
-  const client = useBillingClient();
+  const [attempt, setAttempt] = useState(0);
+  const loaded = useBillingClient(attempt);
+  const client = loaded === 'failed' ? null : loaded;
   const details = useMemo(() => (client ? detailsOf(client) : null), [client]);
   const invoices = useMemo(() => (client ? invoicesOf(client) : null), [client]);
   return (
     <ModuleFrame title={copy.title}>
       <div className="module-stack billing-page">
-        {client === undefined && <p role="status">{copy.termsLoading}</p>}
+        {loaded === undefined && <p role="status">{m('billing.page.loading')}</p>}
         {/* CW-P34-D: without the live setting there is no client. No request goes to Press. */}
-        {client === null && <Alert role="status" type="info" message={m('billing.live.off')} />}
+        {loaded === null && <Alert role="status" type="info" message={m('billing.live.off')} />}
+        {loaded === 'failed' && (
+          <div className="module-stack">
+            <Alert role="alert" type="error" message={m('billing.client.failed')} />
+            <div className="module-actions">
+              <Button onClick={() => setAttempt((n) => n + 1)}>
+                {m('billing.invoices.retry.action')}
+              </Button>
+            </div>
+          </div>
+        )}
         {invoices && <InvoicesSection client={invoices} />}
         {details && (
           <>

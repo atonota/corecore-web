@@ -218,4 +218,28 @@ describe('CW-P34 fatura listesi', () => {
     expect(within(upcoming).getByText('INV-2026-0013')).toBeInTheDocument();
     expect(within(upcoming).getByText(/300\.00/)).toBeInTheDocument();
   });
+
+  it('telefon listesinde tutarın KDV dahil olduğu yazar', async () => {
+    const list = await openLivePage();
+    expect(
+      within(list).getByRole('button', { name: /INV-2026-0012.*Including VAT/ }),
+    ).toBeVisible();
+  });
+
+  it('istemci kodu inmezse hata ve yeniden deneme düğmesi görünür', async () => {
+    const billing = vi
+      .fn<() => Promise<BillingClient>>()
+      .mockRejectedValueOnce(new Error('chunk failed'))
+      .mockResolvedValue({});
+    renderPage({ ...env(undefined), client: { billing } });
+    expect(await screen.findByText('The billing service could not be loaded.')).toBeInTheDocument();
+    expect(screen.queryByText(/not connected yet/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(billing).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(
+        screen.queryByText('The billing service could not be loaded.'),
+      ).not.toBeInTheDocument(),
+    );
+  });
 });

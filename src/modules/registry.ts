@@ -143,7 +143,7 @@ export const moduleRegistrations: readonly ModuleRegistration[] = [
     // Only a person whose Press role allows billing sees the page.
     id: 'billing',
     path: '/billing',
-    label: { en: 'Billing', tr: 'Faturalar' },
+    label: { en: 'Invoices', tr: 'Faturalar' },
     requires: [BILLING_ACCESS],
     excludes: TENANT_ONLY,
     load: () => import('./billing/Page'),
