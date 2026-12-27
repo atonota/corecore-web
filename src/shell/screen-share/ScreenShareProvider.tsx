@@ -160,25 +160,23 @@ export function ScreenShareProvider({
   // The "ended" band stays until the user closes it. A new request shows the band again.
   const [seenStatus, setSeenStatus] = useState(status);
   const [dismissed, setDismissed] = useState(false);
+  // True once the user approved in this request. A declined request never shared anything.
+  const [wasLive, setWasLive] = useState(false);
   if (seenStatus !== status) {
     setSeenStatus(status);
     setDismissed(false);
+    if (status === 'approved') setWasLive(true);
+    if (status === 'pending') setWasLive(false);
   }
   const mode: BarMode | null =
     !enabled || status === 'idle' || (status === 'ended' && dismissed)
       ? null
       : status === 'approved'
         ? 'live'
-        : status;
-  const copy = t.screenShare;
-  const announcement =
-    mode === 'live'
-      ? copy.live
-      : mode === 'pending'
-        ? copy.pending
-        : mode === 'ended'
-          ? copy.ended
-          : '';
+        : status === 'ended' && !wasLive
+          ? 'declined'
+          : status;
+  const announcement = mode === null ? '' : barText(mode);
 
   return (
     <ShareContext.Provider value={enabled ? context : null}>
@@ -204,7 +202,14 @@ export function ScreenShareProvider({
   );
 }
 
-type BarMode = 'pending' | 'live' | 'ended';
+type BarMode = 'pending' | 'live' | 'ended' | 'declined';
+
+function barText(mode: BarMode): string {
+  const copy = t.screenShare;
+  return { pending: copy.pending, live: copy.live, ended: copy.ended, declined: copy.declined }[
+    mode
+  ];
+}
 
 /** After the band closes, focus goes to the main content, not to the page body. */
 function focusMain() {
@@ -256,9 +261,7 @@ function SupportShareBar({
 
   return (
     <section ref={barRef} className="share-bar" aria-label={copy.region} data-mode={mode}>
-      <p className="share-bar-text">
-        {mode === 'live' ? copy.live : mode === 'pending' ? copy.pending : copy.ended}
-      </p>
+      <p className="share-bar-text">{barText(mode)}</p>
       <div className="share-bar-actions">
         {mode === 'live' && (
           <Button ref={nextFocus} onClick={press(() => session.end())}>
@@ -273,7 +276,7 @@ function SupportShareBar({
             <Button onClick={press(() => session.end())}>{copy.decline}</Button>
           </>
         )}
-        {mode === 'ended' && (
+        {(mode === 'ended' || mode === 'declined') && (
           <Button ref={nextFocus} onClick={onDismiss}>
             {copy.dismiss}
           </Button>

@@ -338,6 +338,18 @@ describe('CW-P41 shared screen state', () => {
     expect(status).toHaveTextContent('');
   });
 
+  it('a declined request says that nothing was shared', async () => {
+    const { session, wrap } = setup('idle');
+    mountList(wrap, listSource());
+    await screen.findByText('HESAP-0001', undefined, SLOW);
+    act(() => session.request());
+    const band = screen.getByRole('region', { name: 'Destek oturumu' });
+    fireEvent.click(within(band).getByRole('button', { name: 'Reddet' }));
+    expect(band).toHaveTextContent('İsteği reddettiniz. Ekranınız paylaşılmadı.');
+    expect(document.querySelector('.share-vh')).toHaveTextContent('Ekranınız paylaşılmadı.');
+    await waitFor(() => expect(within(band).getByRole('button', { name: 'Tamam' })).toHaveFocus());
+  });
+
   it('shows the operator cursor and highlight on the customer screen', async () => {
     const { channel, wrap } = setup();
     mountList(wrap, listSource());

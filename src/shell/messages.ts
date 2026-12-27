@@ -276,6 +276,7 @@ export const t = {
     live: 'Ekranınız destek ekibine açık. Gizli alanların değeri gönderilmez.',
     end: 'Paylaşımı bitir',
     ended: 'Paylaşım bitti. Destek ekibi ekranınızı artık görmüyor.',
+    declined: 'İsteği reddettiniz. Ekranınız paylaşılmadı.',
     dismiss: 'Tamam',
     cursor: 'Destek görevlisinin imleci',
     cursorLabel: 'Destek',
