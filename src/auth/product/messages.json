@@ -62,7 +62,7 @@
       "legend": "Choose the services you allow",
       "save": "Save my choice",
       "reject": "Reject all",
-      "saved_some": "Your choice is saved. To withdraw consent, clear the service's box. Then press “Save my choice”.",
+      "saved_some": "Your choice is saved. To withdraw consent, clear the service's box. Then select “Save my choice”.",
       "saved_none": "You have not allowed any measurement service.",
       "vendors": {
         "yandex-metrica": {
@@ -78,7 +78,7 @@
           "body": "Adds other services that measure ads to this page. It runs only on this page."
         }
       },
-      "unsaved": "You have not saved your choice yet. Press “Save my choice” to save it."
+      "unsaved": "You have not saved your choice yet. Select “Save my choice” to save it."
     }
   },
   "tr": {
