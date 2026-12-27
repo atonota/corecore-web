@@ -9,6 +9,7 @@ import {
 } from '@phosphor-icons/react';
 import { Button, ColorPicker, InputNumber, Rate, Segmented, Upload } from 'antd';
 import { isReducedDataActive } from '@/adaptive/reduced-data';
+import { useNumberInput } from '@/app/locale/useNumberInput';
 import { PlainInput as Input } from '@/components/controls';
 import {
   type PointerEvent,
@@ -653,6 +654,8 @@ function formatGeoJsonPoint(lat: number | null, lng: number | null): string | nu
   });
 }
 
+const GEO_STEP = 0.0001;
+
 export interface GeolocationFieldProps {
   value: unknown;
   readOnly: boolean;
@@ -665,6 +668,8 @@ export function GeolocationField(props: GeolocationFieldProps) {
   const { value, readOnly, locale, a11y, onChange } = props;
   const { lat, lng } = parseGeoJsonPoint(value);
   const [geoError, setGeoError] = useState<string | null>(null);
+  // A coordinate has no thousands mark: a pasted 52.520 is 52.52, not 52520.
+  const numberInput = useNumberInput({ step: GEO_STEP, grouping: false });
   const latId = `${a11y.controlId}-lat`;
   const lngId = `${a11y.controlId}-lng`;
 
@@ -680,7 +685,8 @@ export function GeolocationField(props: GeolocationFieldProps) {
             style={{ width: '100%' }}
             min={-90}
             max={90}
-            step={0.0001}
+            step={GEO_STEP}
+            {...numberInput}
             disabled={readOnly}
             value={lat}
             onChange={(nextLat) => {
@@ -698,7 +704,8 @@ export function GeolocationField(props: GeolocationFieldProps) {
             style={{ width: '100%' }}
             min={-180}
             max={180}
-            step={0.0001}
+            step={GEO_STEP}
+            {...numberInput}
             disabled={readOnly}
             value={lng}
             onChange={(nextLng) => {

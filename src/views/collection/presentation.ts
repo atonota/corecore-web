@@ -1,3 +1,4 @@
+import { shortDate, shortDateTime } from '@/app/locale/short-date';
 import type { Formatter } from '@/app/locale';
 import { htmlToPlainText } from '@/components/safe-html/plain-text';
 
@@ -32,7 +33,7 @@ export function dateValue(value: unknown): number | undefined {
  * The shared function in the `safe-html` folder extracts the text (GV-2).
  */
 const richTextTypes = new Set(['Text Editor', 'HTML Editor']);
-/** The cell's visible text. Dates and numbers are written in the user's language (IC-13). */
+/** The cell's visible text. Dates and numbers are written in the format of the user's country (IC-13). */
 export function displayCell(
   row: CollectionRow,
   field: CollectionField,
@@ -43,10 +44,12 @@ export function displayCell(
   if (value === null || value === undefined) return text('collection.cell.empty');
   if (typeof value === 'string' && richTextTypes.has(field.fieldtype))
     return htmlToPlainText(value);
+  if (field.fieldtype === 'Datetime' && typeof value === 'string')
+    return shortDateTime(format, value);
   if (!field.component || !renderers.has(field.component)) return String(value);
   if (field.fieldtype === 'Date') {
     if (dateValue(value) === undefined) return text('collection.cell.invalidDate');
-    return text('collection.cell.date', { date: format.date(value as string) });
+    return text('collection.cell.date', { date: shortDate(format, value as string) });
   }
   if (typeof value === 'number') return format.number(value, { maximumFractionDigits: 4 });
   if (typeof value === 'boolean') return text(value ? 'collection.cell.yes' : 'collection.cell.no');

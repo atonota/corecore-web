@@ -4,6 +4,7 @@ import { PlainInput as Input } from '@/components/controls';
 import type { ReactNode } from 'react';
 
 import { localeBundle, textMatches } from '@/app/locale';
+import { useNumberInput } from '@/app/locale/useNumberInput';
 
 import { CATALOG_VERSION, resolveCatalogEntry } from './catalogRegistry';
 import { indexBaseRows } from './childBase';
@@ -164,6 +165,11 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
     onAssistField,
   } = props;
 
+  const currencyPrecision = parsePrecision(field.precision, 2) ?? 2;
+  const integerInput = useNumberInput({ precision: 0 });
+  // The country's format wins over the site's format in `formatting`.
+  const floatInput = useNumberInput({ precision: parsePrecision(field.precision) });
+  const currencyInput = useNumberInput({ precision: currencyPrecision });
   const fieldOverride = useRecordOverrides().fieldRenderer(doctype, field.fieldname);
   const state = evaluateFieldState(field, {
     doc,
@@ -378,6 +384,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             style={{ width: '100%', fontVariantNumeric: 'tabular-nums' }}
             precision={0}
             step={1}
+            {...integerInput}
             {...(field.non_negative === true ? { min: 0 } : {})}
             readOnly={state.readOnly}
             value={numVal !== null && Number.isFinite(numVal) ? numVal : null}
@@ -403,6 +410,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             aria-invalid={a11y.ariaInvalid}
             style={{ width: '100%', fontVariantNumeric: 'tabular-nums' }}
             decimalSeparator={decimalSeparatorOf(formatting?.number_format)}
+            {...floatInput}
             {...(prec !== undefined ? { precision: prec } : {})}
             {...(field.non_negative === true ? { min: 0 } : {})}
             {...(entry.canonicalType === 'Percent' ? { addonAfter: '%' } : {})}
@@ -423,7 +431,6 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
         const currencyCode =
           formatting?.currency ??
           (field.options && field.options.length <= 5 ? field.options : 'TRY');
-        const currencyPrecision = parsePrecision(field.precision, 2) ?? 2;
         return (
           <InputNumber<number>
             id={a11y.controlId}
@@ -432,6 +439,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             aria-invalid={a11y.ariaInvalid}
             style={{ width: '100%', fontVariantNumeric: 'tabular-nums' }}
             decimalSeparator={decimalSeparatorOf(formatting?.number_format)}
+            {...currencyInput}
             precision={currencyPrecision}
             {...(field.non_negative === true ? { min: 0 } : {})}
             prefix={currencyCode}

@@ -1,22 +1,28 @@
-import { Button, Flex, Input, Typography } from 'antd';
+import { Button, ConfigProvider, DatePicker, Flex, Input, InputNumber, Typography } from 'antd';
+import dayjs from 'dayjs';
 import { useId, useState } from 'react';
 
 import {
   LanguageProvider,
   useFormat,
   useLanguage,
+  useLocaleBundle,
   useMessage,
   useSetLanguage,
   type MeasurementSystem,
   type SiteFormatting,
 } from './locale';
+import { readCountry } from './locale/country-formats';
+import { shortDate } from './locale/short-date';
+import { useNumberInput } from './locale/useNumberInput';
 
 import './LocaleDemoPage.css';
 
 /**
  * Locale demo page (AJA-1770). Opens at `/_demo/locale` only in the e2e build.
  * The query string stands in for the boot data's `locale` fields:
- * `region`, `currency` (`transaction_currency`), `tz` (`time_zone`) and `measurement` (`measurement_system`).
+ * `region`, `currency` (`transaction_currency`), `tz` (`time_zone`), `measurement` (`measurement_system`)
+ * and `formats` (the country formats as JSON). With `formats` the page also shows a number field and a calendar.
  * Without a query the page behaves like an old server: no new fields, fallback language `en-GB`.
  * The page has its own language context, so the session's boot data does not overwrite the query values.
  * The page text comes from the message catalogue (`localeDemo.*`, AJA-4105).
@@ -33,7 +39,15 @@ function formattingFromQuery(search: string): SiteFormatting {
   const measurement = query.get('measurement');
   const system: MeasurementSystem | undefined =
     measurement === 'metric' || measurement === 'imperial' ? measurement : undefined;
+  let formats: unknown;
+  try {
+    formats = JSON.parse(query.get('formats') ?? 'null');
+  } catch {
+    formats = null;
+  }
   return {
+    // Without `formats` the page keeps the language's formats, so it can show an old server with a region.
+    country: formats ? readCountry(formats) : undefined,
     region: query.get('region'),
     currency: query.get('currency'),
     time_zone: query.get('tz'),
@@ -87,6 +101,40 @@ function LanguageButtons() {
   );
 }
 
+/** A number field and a calendar in the country's format. */
+function CountryFields() {
+  const m = useMessage();
+  const id = useId();
+  const [amount, setAmount] = useState<number | null>(1234.5);
+  return (
+    <>
+      <Flex vertical gap="small">
+        <Typography.Text strong>
+          <label htmlFor={`${id}-amount`}>{m('localeDemo.amount')}</label>
+        </Typography.Text>
+        <InputNumber<number>
+          id={`${id}-amount`}
+          value={amount}
+          precision={2}
+          {...useNumberInput({ precision: 2 })}
+          onChange={setAmount}
+          style={{ width: '100%' }}
+        />
+        <output data-testid="amount-value">{String(amount)}</output>
+      </Flex>
+      <Flex vertical gap="small">
+        <Typography.Text strong>
+          <label htmlFor={`${id}-due`}>{m('localeDemo.due')}</label>
+        </Typography.Text>
+        {/* The page has its own language context, so it also gives antd its own bundle, as `AppProviders` does. */}
+        <ConfigProvider locale={useLocaleBundle().antd}>
+          <DatePicker id={`${id}-due`} defaultValue={dayjs(DUE_DAY)} />
+        </ConfigProvider>
+      </Flex>
+    </>
+  );
+}
+
 function Summary() {
   const m = useMessage();
   const format = useFormat();
@@ -103,9 +151,10 @@ function Summary() {
         <Row label={m('localeDemo.amount')} value={format.currency(AMOUNT)} />
         <Row label={m('localeDemo.distance')} value={format.distance(ROAD_KM)} />
         <Row label={m('localeDemo.closes')} value={format.documentDateTime(CLOSES_AT)} />
-        <Row label={m('localeDemo.due')} value={format.date(DUE_DAY)} />
+        <Row label={m('localeDemo.due')} value={shortDate(format, DUE_DAY)} />
         <Row label={m('localeDemo.intl')} value={format.intl} />
       </dl>
+      {format.country && <CountryFields />}
       <div>
         <Typography.Text strong>
           <label htmlFor={draftId}>{m('localeDemo.draft')}</label>

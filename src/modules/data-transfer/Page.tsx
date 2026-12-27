@@ -9,7 +9,7 @@
 // There is no fake progress. The import result is read only when the user asks to show the result.
 import { Alert, Button, Checkbox, Select } from 'antd';
 import { useId, useMemo, useState } from 'react';
-import { localeBundle, textMatches, useLocale } from '@/app/locale';
+import { localeBundle, textMatches, useFormat } from '@/app/locale';
 import { useModule } from '../context';
 import { failureKind, useMutation, useRead, type FailureKind } from '../data';
 import { useCopy } from '../messages';
@@ -360,10 +360,10 @@ function ExportSection() {
   const t = useDataTransferCopy();
   const client = useClient();
   const { state, refresh } = useDoctypes('export');
-  const locale = useLocale();
+  const { intl, country } = useFormat();
   const separatorId = useId();
   const [override, setOverride] = useState<CsvSeparator>();
-  const separator = override ?? csvSeparator(locale);
+  const separator = override ?? csvSeparator(intl, country?.decimalMark);
   const [bom, setBom] = useState(true);
   const [doctype, setDoctype] = useState<string>();
   const [busy, setBusy] = useState(false);

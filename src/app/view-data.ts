@@ -14,6 +14,7 @@ import type { DensityProfile } from '@/design/density';
 import type { CollectionSource } from '@/views/collection/source';
 import { capitalizeCode, foldCode } from './locale/code';
 
+import type { CountryRules } from './locale/country-formats';
 import { readBootLocale, type MeasurementSystem, type TrendColors } from './locale/market';
 import { openLanguageCodes } from './locale/language';
 import { readBootTerms, type TenantTerms } from './locale/messages';
@@ -377,6 +378,8 @@ export interface UserLocale {
   terms?: TenantTerms | null;
   /** Screen density suggestion from the `locale` field (CC-P275). Absent on old servers. */
   density_hint?: DensityProfile;
+  /** Formats of the user's country. Absent if the server sends neither `formats` nor a region. */
+  country?: CountryRules;
 }
 
 /**
@@ -393,7 +396,16 @@ export async function loadUserLocale(
     if (bootstrap.user.name === user) {
       // The `locale` field is new (AJA-1766). The generated types do not carry it yet; it is read with checks.
       // Each new value wins over its old field. A missing value falls back to the old field.
-      const locale = readBootLocale((bootstrap as { locale?: unknown }).locale);
+      const raw = (bootstrap as { locale?: { formats?: unknown } | null }).locale;
+      const locale = readBootLocale(raw);
+      // The first page does not download the country's code. If it does not arrive, the UI language decides.
+      const country =
+        raw?.formats || locale.region
+          ? await import('./locale/country-formats').then(
+              ({ readCountry }) => readCountry(raw?.formats, locale.region),
+              () => undefined,
+            )
+          : undefined;
       const terms = readBootTerms(bootstrap, (reason) =>
         recordCatalogError({ locale: bootstrap.user.language || 'unknown', reason }),
       );
@@ -408,6 +420,7 @@ export async function loadUserLocale(
         ...(locale.trend_colors ? { trend_colors: locale.trend_colors } : {}),
         terms,
         ...(locale.density_hint ? { density_hint: locale.density_hint } : {}),
+        ...(country ? { country } : {}),
       };
     }
   } catch {

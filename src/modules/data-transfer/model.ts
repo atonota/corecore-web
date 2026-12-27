@@ -62,11 +62,12 @@ const FORMULA_START = /^[=+\-@\t\r]/;
 
 export type CsvSeparator = ',' | ';';
 
-export function csvSeparator(locale: string): CsvSeparator {
-  const decimal = new Intl.NumberFormat(locale)
-    .formatToParts(1.1)
-    .find((part) => part.type === 'decimal');
-  return decimal?.value === ',' ? ';' : ',';
+/** The country's number format decides. Without it the language does. */
+export function csvSeparator(locale: string, countryMark?: ',' | '.'): CsvSeparator {
+  const decimal =
+    countryMark ??
+    new Intl.NumberFormat(locale).formatToParts(1.1).find((part) => part.type === 'decimal')?.value;
+  return decimal === ',' ? ';' : ',';
 }
 
 function cell(value: unknown, separator: CsvSeparator): string {

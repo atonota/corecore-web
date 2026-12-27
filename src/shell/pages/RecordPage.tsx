@@ -1,5 +1,6 @@
 import { Minus, Plus } from '@phosphor-icons/react';
 import { Button, Form, InputNumber, Space } from 'antd';
+import { useNumberInput } from '@/app/locale/useNumberInput';
 import { PlainInput as Input } from '@/components/controls';
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -78,6 +79,7 @@ interface RecordFormProps {
 
 function RecordForm({ row, index, total, crumbs, onGo, onViewChange }: RecordFormProps) {
   const initial: Draft = { title: row.title, party: row.party, amount: row.amount };
+  const numberInput = useNumberInput();
   const [saved, setSaved] = useState<Draft>(initial);
   const [draft, setDraft] = useState<Draft>(initial);
   const changes = (Object.keys(draft) as (keyof Draft)[]).filter(
@@ -135,6 +137,7 @@ function RecordForm({ row, index, total, crumbs, onGo, onViewChange }: RecordFor
                 value={draft.amount}
                 min={0}
                 controls={false}
+                {...numberInput}
                 onChange={(v) => setDraft({ ...draft, amount: v ?? 0 })}
               />
               <Button
