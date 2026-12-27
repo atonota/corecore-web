@@ -136,6 +136,8 @@ function UserLanguage({
             measurement_system: locale.measurement_system,
             trend_colors: locale.trend_colors,
           });
+          // The server's regional density suggestion (CC-P275). The user's own choice still wins.
+          setDensityHint(locale.density_hint);
         }
         setCatalogSource({
           siteUrl: session.config.siteUrl,
@@ -168,7 +170,16 @@ function UserLanguage({
       setCatalogSource(null);
       setTerms(null);
     };
-  }, [session, user, setLanguage, setFormatting, setTerms, setCatalogSource, setDensityHint, onReady]);
+  }, [
+    session,
+    user,
+    setLanguage,
+    setFormatting,
+    setTerms,
+    setCatalogSource,
+    setDensityHint,
+    onReady,
+  ]);
   // The panel opens when the user's own language text is in memory.
   if (!textReady) return <CheckingScreen />;
   return (
