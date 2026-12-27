@@ -12,7 +12,7 @@ const COUNTRIES = {
 } as const;
 
 const EXPECTED = {
-  US: { amount: '1,234,567.89', day: '11/27/2026', clock: '5:30 pm', first: 'Su' },
+  US: { amount: '1,234,567.89', day: '11/27/2026', clock: '5:30 PM', first: 'Su' },
   DE: { amount: '1.234.567,89', day: '27.11.2026', clock: '23:30', first: 'Mo' },
   BR: { amount: '1.234.567,89', day: '27/11/2026', clock: '19:30', first: 'Su' },
   SA: { amount: '1,234,567.89', day: '27/11/2026', clock: '1:30 am', first: 'Su' },
@@ -153,9 +153,27 @@ async function signIn(page: Page, language: string, locale: Record<string, unkno
                   field('subject', 'Data', 'input', 'Subject'),
                   field('due', 'Date', 'date-picker', 'Due date'),
                   field('sent', 'Datetime', 'date-time-picker', 'Sent'),
+                  field('start', 'Time', 'time-picker', 'Start'),
+                  field('spent', 'Duration', 'duration', 'Spent'),
                   field('total', 'Float', 'number', 'Total'),
+                  { ...field('fee', 'Currency', 'number', 'Fee'), in_list_view: false },
                 ],
               },
+            },
+          });
+        // The longest text: two digits in every part, with seconds.
+        if (request.url.includes('/Invoice/INV-1'))
+          return json({
+            data: {
+              name: 'INV-1',
+              doctype: 'Invoice',
+              docstatus: 0,
+              modified: '2026-12-22 17:55:00.000001',
+              subject: 'Paper',
+              due: '2026-12-28',
+              sent: '2026-12-28 22:58:58',
+              start: '22:58:58',
+              total: 1234567.5,
             },
           });
         if (request.url.includes('/api/v2/document/Invoice'))
@@ -166,6 +184,8 @@ async function signIn(page: Page, language: string, locale: Record<string, unkno
                 subject: 'Paper',
                 due: '2026-12-27',
                 sent: '2026-12-27 14:30:00',
+                start: '14:30:00',
+                spent: 7654321,
                 total: 1234567.5,
               },
             ],
@@ -212,3 +232,114 @@ for (const [source, locale] of [
     await expect(page.getByText('Due date').first()).toBeVisible();
   });
 }
+
+for (const [region, time, seconds] of [
+  ['US', '2:30 PM', '7,654,321'],
+  ['DE', '14:30', '7.654.321'],
+] as const) {
+  test(`the list writes times and durations as in ${region}`, async ({ page }) => {
+    await signIn(page, 'en', { language_tag: 'en-GB', region });
+    await page.goto('/accounts/invoice');
+    const list = page.locator('main');
+    await expect(list).toContainText(seconds);
+    await expect(list.getByText(new RegExp(`^${time.replace(' ', '\\s')}$`)).first()).toBeVisible();
+    await expect(list).not.toContainText('14:30:00');
+  });
+}
+
+/** Measures a date or time box. The browser hides its inner text, so copies of the input show the needed size. */
+const measureBox = (input: HTMLInputElement) => {
+  const own = input.getBoundingClientRect();
+  const box = (input.closest('.ant-input-affix-wrapper') ?? input).getBoundingClientRect();
+  const copy = (width: string) => {
+    const probe = input.cloneNode() as HTMLInputElement;
+    probe.removeAttribute('id');
+    probe.style.cssText = `position:absolute;visibility:hidden;transition:none;flex:none;box-sizing:content-box;width:${width};min-width:0;height:auto;min-height:0;padding:0;border:0`;
+    input.after(probe);
+    const { width: w, height: h } = probe.getBoundingClientRect();
+    probe.remove();
+    return { w, h };
+  };
+  const style = getComputedStyle(input);
+  const room = own.height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+  const oneLine = copy('max-content');
+  const sameWidth = copy(`${own.width}px`);
+  return {
+    offCentre: Math.abs(own.y + own.height / 2 - (box.y + box.height / 2)),
+    outside: Math.max(box.y - own.y, own.bottom - box.bottom, own.right - box.right, 0),
+    // Text wider than the input must continue on a second line.
+    cutSide: oneLine.w > own.width + 1 && sameWidth.h <= oneLine.h + 1,
+    // The browser adds up to 4 px around the 24 px line for its own segment padding.
+    cutBelow: sameWidth.h > room + 4 || input.scrollWidth > input.clientWidth,
+    boxHeight: Math.round(box.height),
+    fontSize: parseFloat(style.fontSize),
+    touchHeight: Math.round(own.height),
+  };
+};
+
+for (const hasTouch of [true, false]) {
+  test.describe(`date boxes with ${hasTouch ? 'touch' : 'a mouse'}`, () => {
+    test.use({ hasTouch, locale: 'en-US' });
+    for (const width of [320, 375, 1280])
+      test(`the whole date and time is in the middle of its box at ${width} px`, async ({
+        page,
+      }, testInfo) => {
+        await page.setViewportSize({ width, height: 900 });
+        await signIn(page, 'en', { language_tag: 'en-GB', region: 'US' });
+        await page.goto('/accounts/invoice/INV-1');
+        for (const type of ['date', 'datetime-local', 'time']) {
+          const input = page.locator(`.rv-root input[type="${type}"]`);
+          await expect(input).toBeVisible();
+          const size = await input.evaluate(measureBox);
+          await testInfo.attach(type, { body: JSON.stringify(size) });
+          expect.soft(size.offCentre, type).toBeLessThanOrEqual(1);
+          expect.soft(size.outside, type).toBe(0);
+          expect.soft(size.cutSide, type).toBe(false);
+          expect.soft(size.cutBelow, type).toBe(false);
+          expect.soft(size.fontSize, type).toBe(16);
+          // A mouse on a wide screen keeps the height of the other fields.
+          if (hasTouch || width < 768)
+            expect.soft(size.touchHeight, type).toBeGreaterThanOrEqual(48);
+          else expect.soft(size.boxHeight, type).toBe(42);
+        }
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        );
+        expect(overflow).toBeLessThanOrEqual(0);
+      });
+  });
+}
+
+for (const name of ['Total', 'Fee'])
+  test(`${name}: a wrong number shows the same keyboard focus line as a right one`, async ({
+    page,
+  }) => {
+    await signIn(page, 'en', { language_tag: 'en-GB', region: 'US' });
+    await page.goto('/accounts/invoice/INV-1');
+    const input = page.getByRole('spinbutton', { name });
+    const shadow = () =>
+      input.evaluate((node) => {
+        const box =
+          node.closest('.ant-input-number-affix-wrapper') ?? node.closest('.ant-input-number');
+        return getComputedStyle(box as Element).boxShadow;
+      });
+    // One full-colour line at the bottom, after the transition.
+    const line = /rgb\([^)]+\) 0px -2px 0px 0px inset/;
+    const tabInto = async () => {
+      await page.getByRole('textbox', { name: 'Subject' }).focus();
+      for (let step = 0; step < 40; step += 1) {
+        if (await input.evaluate((node) => node === document.activeElement)) break;
+        await page.keyboard.press('Tab');
+      }
+      await expect(input).toBeFocused();
+    };
+    await tabInto();
+    await expect.poll(shadow).toMatch(line);
+    const right = await shadow();
+    await input.fill('1,2345');
+    await input.press('Tab');
+    await expect(input).toHaveAttribute('aria-invalid', 'true');
+    await expect.poll(shadow).not.toMatch(line);
+    await tabInto();
+    await expect.poll(shadow).toBe(right);
+  });
