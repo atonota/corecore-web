@@ -2,6 +2,8 @@ import { ArrowCounterClockwise, Check, FileText } from '@phosphor-icons/react';
 import { Button } from 'antd';
 import { useId, useState } from 'react';
 
+import { rtlIconProps } from '@/design/icon-direction';
+
 import { useMessage, type MessageKey } from '@/app/locale';
 
 type ModeKey = 'ask' | 'search' | 'draft' | 'act';
@@ -153,7 +155,15 @@ export function AssistSample() {
           <h3>{m('shell.assist.sample.steps.undo')}</h3>
           <p className="shell-muted">{m('shell.assist.sample.undoText')}</p>
           <div className="shell-assist-row">
-            <Button disabled icon={<ArrowCounterClockwise aria-hidden="true" />}>
+            <Button
+              disabled
+              icon={
+                <ArrowCounterClockwise
+                  aria-hidden="true"
+                  {...rtlIconProps('ArrowCounterClockwise')}
+                />
+              }
+            >
               {m('shell.assist.sample.undoButton')}
             </Button>
           </div>

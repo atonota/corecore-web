@@ -16,7 +16,7 @@ const DOCK_FROM = 1304;
 
 const SCREENS = [
   { name: 'ana sayfa', path: '/' },
-  { name: 'liste', path: '/hr' },
+  { name: 'yönetim', path: '/administration' },
   { name: 'kayıt formu', path: '/ornek/örnek-kayıt/ORNEK-0003' },
 ] as const;
 

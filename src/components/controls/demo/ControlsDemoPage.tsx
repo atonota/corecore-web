@@ -15,6 +15,7 @@ import {
   InputNumber,
   Link,
   Radio,
+  Ruby,
   Select,
   SplitDropdown,
   Switch,
@@ -181,6 +182,22 @@ function ControlsDemo() {
           />
           <span data-testid="submit-count">{submits}</span>
         </form>
+      </section>
+      <section className="controls-demo-row" translate="no">
+        {/* ui-text-gate: allow sahip=CW-P24 neden=East Asian script sample must stay in Japanese */}
+        <span lang="ja">日本語。</span>
+        <span lang="zh-Hant">
+          {/* ui-text-gate: allow sahip=CW-P24 neden=East Asian script sample must stay in Traditional Chinese */}
+          <em>強調</em>
+        </span>
+        <span lang="ko">
+          {/* ui-text-gate: allow sahip=CW-P24 neden=East Asian script sample must stay in Korean */}
+          <em>강조</em>
+        </span>
+        <Ruby lang="ja" className="vertical-rl" reading="にほん">
+          {/* ui-text-gate: allow sahip=CW-P24 neden=East Asian ruby sample must stay in Japanese */}
+          日本
+        </Ruby>
       </section>
     </div>
   );

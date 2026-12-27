@@ -1,5 +1,6 @@
 import { Prompts, Sender } from '@ant-design/x';
 import { useMessage } from '@/app/locale';
+import { useImeSearch } from '@/components/controls/useImeSearch';
 import { LocalizedXProvider } from '@/app/locale/LocalizedXProvider';
 import { Segmented } from 'antd';
 import { useEffect, useRef, useState } from 'react';
@@ -79,6 +80,10 @@ export function CommandBox({
     onSubmitted?.();
   };
 
+  const ime = useImeSearch((text) => {
+    if (searching) submit(text);
+  });
+
   // A page action opens the page. A request action sends the request to the assistant.
   const runAction = (action: QuickAction | undefined) => {
     if (!action) return;
@@ -93,9 +98,8 @@ export function CommandBox({
   return (
     <LocalizedXProvider>
       <section className="shell-cmd" aria-label={m('shell.command.label')}>
-        <div className="shell-cmd-box">
+        <div className="shell-cmd-box" {...ime.composition}>
           <Segmented<CommandMode>
-            size="small"
             block
             aria-label={m('shell.command.modeLabel')}
             value={mode}
@@ -110,7 +114,9 @@ export function CommandBox({
             className="shell-sender"
             value={value}
             onChange={(v) => setValue(v)}
-            onSubmit={submit}
+            onSubmit={(text) => {
+              if (!ime.composing.current) submit(text);
+            }}
             placeholder={m('shell.command.placeholder')}
           />
         </div>

@@ -1,8 +1,8 @@
 import { type ApiClient, ApiError, type DocumentRequest, type DocumentResponse } from '@/api';
+import type { SchemaCache, SchemaScope } from '@/api/schema-cache';
 import { stripHtmlTagsSafe } from '@/api/frappe-errors';
 
 import { formatRecordMessage } from './messages';
-import { validateNewRecordContext } from './prefill';
 import {
   SchemaValidationError,
   validateDocTypeMeta,
@@ -52,6 +52,22 @@ export interface DocumentRecordAdapterConfig {
   /** `uploadFile` is optional. Without it the record adapter offers no file upload. */
   api: Pick<ApiClient, 'requestDocument'> & Partial<Pick<ApiClient, 'uploadFile'>>;
   locale?: RecordLocale | undefined;
+  /**
+   * Schema cache keyed by tenant, user and bootstrap `meta_hash` (G-63).
+   * Used only together with `schemaScope`. Without them the adapter keeps its own in-memory map.
+   */
+  schemaCache?: SchemaCache<CachedSchema> | undefined;
+  /**
+   * Reads the current cache scope. If it returns `undefined` or fails, the schema is not cached.
+   * Every schema read still revalidates with the ETag. `meta_hash` only decides which entry may be used.
+   */
+  schemaScope?: ((signal?: AbortSignal) => Promise<SchemaScope | undefined>) | undefined;
+}
+
+/** A cached schema and the ETag it came with. */
+export interface CachedSchema {
+  etag: string | undefined;
+  meta: DocTypeMeta;
 }
 
 // The sanitiser lives in the shared API layer. It is re-exported here for existing callers.
@@ -185,7 +201,30 @@ export function createDocumentRecordAdapter(
 ): RecordDataAdapter {
   const { api } = config;
   const locale: RecordLocale = config.locale ?? 'tr';
-  const metaCache = new Map<string, { etag: string | undefined; meta: DocTypeMeta }>();
+  const localCache = new Map<string, CachedSchema>();
+
+  /** Returns the cache view for one read. Scope is read once, so get and set use the same scope. */
+  async function schemaStore(signal?: AbortSignal): Promise<{
+    get(key: string): CachedSchema | undefined;
+    set(key: string, value: CachedSchema): void;
+  }> {
+    const { schemaCache, schemaScope } = config;
+    if (!schemaCache || !schemaScope) {
+      return { get: (key) => localCache.get(key), set: (key, value) => localCache.set(key, value) };
+    }
+    let scope: SchemaScope | undefined;
+    try {
+      scope = await schemaScope(signal);
+    } catch {
+      scope = undefined;
+    }
+    if (!scope) return { get: () => undefined, set: () => undefined };
+    const current = scope;
+    return {
+      get: (key) => schemaCache.get(current, key),
+      set: (key, value) => schemaCache.set(current, key, value),
+    };
+  }
 
   async function requestJsonWithMeta(
     path: string,
@@ -241,29 +280,9 @@ export function createDocumentRecordAdapter(
 
   return {
     uploadFile,
-    async getNewRecordContext(params) {
-      if (params.doctype !== 'Leave Application') return undefined;
-      const result = await requestJsonWithMeta(
-        '/api/method/hrms_tr.api.get_leave_request_context',
-        {
-          method: 'GET',
-          externalSignal: params.signal,
-        },
-      );
-      try {
-        return validateNewRecordContext(result.body);
-      } catch (err) {
-        if (err instanceof SchemaValidationError) {
-          throw new RecordApiError({
-            code: 'invalid_response',
-            message: formatRecordMessage(locale, 'invalidServerResponse'),
-          });
-        }
-        throw err;
-      }
-    },
     async getDocTypeMeta(params: GetDocTypeMetaParams): Promise<DocTypeMeta> {
       const cacheKey = `${params.doctype}::${params.language ?? ''}`;
+      const metaCache = await schemaStore(params.signal);
       const cached = metaCache.get(cacheKey);
       const query: Record<string, string> = { doctype: params.doctype, surface: 'web' };
       if (params.language) {

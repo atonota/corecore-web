@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { createApiClient } from '@/api/client';
 import { type ApiConfig, DEFAULT_IDP_URL, readApiConfig } from '@/api/config';
 import { createCsrfStore } from '@/api/csrf';
+import { sharedSchemaCache } from '@/api/schema-cache';
 import { SAMPLE_CSRF_TOKEN, SAMPLE_IDP_URL, SAMPLE_USER, sampleLoginUrl } from '@/mocks/fixtures';
 import { mockState, resetMockState } from '@/mocks/handlers';
 import { mockServer } from '@/mocks/node';
@@ -175,6 +176,34 @@ describe('createAuth', () => {
       expect.stringMatching(/^https:\/\/api\.login\.atonota\.net\/realms\/platform\//),
     );
     expect(auth.getState()).toEqual({ status: 'redirecting' });
+  });
+
+  it('çıkışta şema önbelleğini siler (G-63)', async () => {
+    const { auth } = setup();
+    await auth.check();
+    sharedSchemaCache.set(
+      { tenant: 'https://kiraci.example.test', user: SAMPLE_USER, metaHash: 'a'.repeat(64) },
+      'Leave Application::tr',
+      { etag: '"v1"', meta: {} },
+    );
+
+    await auth.signOut();
+
+    expect(sharedSchemaCache.size()).toBe(0);
+  });
+
+  it('oturum süresi dolunca şema önbelleğini siler (G-63)', async () => {
+    const { auth } = setup();
+    await auth.check();
+    sharedSchemaCache.set(
+      { tenant: 'https://kiraci.example.test', user: SAMPLE_USER, metaHash: 'a'.repeat(64) },
+      'Leave Application::tr',
+      { etag: '"v1"', meta: {} },
+    );
+
+    auth.handleSessionExpired();
+
+    expect(sharedSchemaCache.size()).toBe(0);
   });
 
   it('çıkış isteği başarısız olursa oturum açık kalır ve hata döner', async () => {

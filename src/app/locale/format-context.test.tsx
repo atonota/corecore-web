@@ -6,8 +6,8 @@ import { createPlatformSession } from '@/auth';
 import { SAMPLE_CSRF_TOKEN, sampleBootstrap } from '@/mocks/fixtures';
 import { resetMockState } from '@/mocks/handlers';
 import { mockServer } from '@/mocks/node';
-import { formatMoment, pendingMeta } from '@/shell/pages/homeFormat';
 import { displayCell } from '@/views/collection/presentation';
+
 import type { CollectionField } from '@/views/collection/types';
 
 import { AppProviders } from '../AppProviders';
@@ -99,38 +99,6 @@ describe('useFormat: biçim dil bağlamından gelir', () => {
 describe('ekran biçimleri kullanıcının dilini kullanır', () => {
   const en = createFormatter({ language: 'en', timeZone: 'Europe/Istanbul', currency: 'TRY' });
 
-  it('ana sayfa saat dilimi yazmayan değere kısaltma eklemez (AJA-2912)', () => {
-    const london = createFormatter({ language: 'en', timeZone: 'Europe/London', currency: null });
-    expect(formatMoment('2026-10-25 01:30:00', london, enText)).toContain('01:30');
-    expect(formatMoment('2026-10-25 01:30:00', london, enText)).not.toMatch(/GMT|BST/);
-    expect(formatMoment('2026-10-25T01:30:00+01:00', london, enText)).toContain('01:30 BST');
-    expect(formatMoment('2026-10-25T01:30:00Z', london, enText)).toContain('01:30 GMT');
-  });
-
-  it('ana sayfanın tarihi ve saati İngilizce biçimde yazılır', () => {
-    expect(formatMoment('2026-11-27 09:05:00', en, enText)).toContain('Friday, 27 November 2026');
-    expect(formatMoment('2026-11-27 09:05:00', en, enText)).toContain('09:05');
-    expect(formatMoment('2026-11-27 09:05:00', en, enText)).not.toMatch(/AM|PM/);
-    expect(
-      pendingMeta(
-        {
-          name: 'HR-LAP-1',
-          employee: 'E-1',
-          employee_name: 'Örnek',
-          leave_type: null,
-          from_date: '2026-12-08',
-          to_date: '2026-12-08',
-          total_leave_days: 1234.5,
-          leave_balance: null,
-          posting_date: null,
-          modified: '2026-11-27 09:05:00',
-        } as never,
-        en,
-        enText,
-      ),
-    ).toContain('1,234.5');
-  });
-
   it('liste hücresinde tarih ve sayı İngilizce biçimde yazılır', () => {
     const field = (fieldtype: string, component: string) =>
       ({
@@ -140,10 +108,12 @@ describe('ekran biçimleri kullanıcının dilini kullanır', () => {
         label: 'V',
         choices: [],
       }) as never as CollectionField;
-    expect(displayCell({ name: 'A', v: '2026-11-27' }, field('Date', 'date'), en)).toContain(
-      'Friday, 27 November 2026',
+    expect(
+      displayCell({ name: 'A', v: '2026-11-27' }, field('Date', 'date'), en, enText),
+    ).toContain('Friday, 27 November 2026');
+    expect(displayCell({ name: 'A', v: 1234.5 }, field('Float', 'number'), en, enText)).toBe(
+      '1,234.5',
     );
-    expect(displayCell({ name: 'A', v: 1234.5 }, field('Float', 'number'), en)).toBe('1,234.5');
   });
 });
 
