@@ -5,7 +5,7 @@ import { createApiClient, createCsrfStore, readApiConfig } from '@/api';
 import { createDocumentRecordAdapter, type RecordApiError, stripHtmlTagsSafe } from '../adapter';
 import { evaluateFieldState } from '../conditions';
 import { buildFormLayout } from '../layout';
-import { formatRecordMessage, RECORD_MESSAGES } from '../messages';
+import { formatRecordMessage } from '../messages';
 import {
   SchemaValidationError,
   validateDocTypeMeta,
@@ -536,8 +536,7 @@ describe('dirty tracking & contract validation (RE-3, AD-10, Review 1 Minor 2 & 
 });
 
 describe('translation catalog parity (IC-1, IC-3)', () => {
-  it('keeps identical message keys across tr and en and interpolates placeholders', () => {
-    expect(Object.keys(RECORD_MESSAGES.tr).sort()).toEqual(Object.keys(RECORD_MESSAGES.en).sort());
+  it('interpolates placeholders from the shared catalogue', () => {
     expect(formatRecordMessage('tr', 'unsavedChangesCount', { count: 2 })).toBe(
       '2 kaydedilmemiş değişiklik',
     );

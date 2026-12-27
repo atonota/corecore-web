@@ -1,6 +1,7 @@
 import type { Formatter } from '@/app/locale';
 import { htmlToPlainText } from '@/components/safe-html/plain-text';
 
+import type { CollectionText } from './messages';
 import type { CollectionField, CollectionRow, SummaryState } from './types';
 import { cellText } from './model';
 const renderers = new Set([
@@ -32,26 +33,32 @@ export function dateValue(value: unknown): number | undefined {
  */
 const richTextTypes = new Set(['Text Editor', 'HTML Editor']);
 /** The cell's visible text. Dates and numbers are written in the user's language (IC-13). */
-export function displayCell(row: CollectionRow, field: CollectionField, format: Formatter): string {
+export function displayCell(
+  row: CollectionRow,
+  field: CollectionField,
+  format: Formatter,
+  text: CollectionText,
+): string {
   const value = row[field.fieldname];
-  if (value === null || value === undefined) return 'Bilgi yok';
+  if (value === null || value === undefined) return text('collection.cell.empty');
   if (typeof value === 'string' && richTextTypes.has(field.fieldtype))
     return htmlToPlainText(value);
   if (!field.component || !renderers.has(field.component)) return String(value);
   if (field.fieldtype === 'Date') {
-    if (dateValue(value) === undefined) return 'Geçersiz tarih';
-    return `${format.date(value as string)} günü`;
+    if (dateValue(value) === undefined) return text('collection.cell.invalidDate');
+    return text('collection.cell.date', { date: format.date(value as string) });
   }
   if (typeof value === 'number') return format.number(value, { maximumFractionDigits: 4 });
-  if (typeof value === 'boolean') return value ? 'Evet' : 'Hayır';
-  return cellText(row, field);
+  if (typeof value === 'boolean') return text(value ? 'collection.cell.yes' : 'collection.cell.no');
+  return cellText(row, field, text('collection.cell.empty'));
 }
-export function groupRows(rows: CollectionRow[], field: CollectionField) {
+/** `emptyLabel` names the group of records without a value. */
+export function groupRows(rows: CollectionRow[], field: CollectionField, emptyLabel: string) {
   const groups = new Map<string, { label: string; rows: CollectionRow[] }>();
   for (const choice of field.choices) groups.set(choice.value, { label: choice.label, rows: [] });
   for (const row of rows) {
     const key = String(row[field.fieldname] ?? '');
-    const group = groups.get(key) ?? { label: cellText(row, field), rows: [] };
+    const group = groups.get(key) ?? { label: cellText(row, field, emptyLabel), rows: [] };
     group.rows.push(row);
     groups.set(key, group);
   }
@@ -67,16 +74,17 @@ export interface GroupCount {
 export function groupCounts(
   rows: CollectionRow[],
   field: CollectionField,
-  summary: SummaryState = { status: 'off' },
+  summary: SummaryState | undefined,
+  emptyLabel: string,
 ): { scope: 'all' | 'page'; groups: GroupCount[]; total: number; truncated: boolean } {
-  if (summary.status === 'ready') {
+  if (summary?.status === 'ready') {
     return {
       scope: 'all',
       groups: summary.summary.groups.map((group) => ({
         key: String(group.value ?? ''),
         label:
           group.value === null
-            ? 'Bilgi yok'
+            ? emptyLabel
             : (field.choices.find((choice) => choice.value === String(group.value))?.label ??
               String(group.value)),
         count: group.count,
@@ -87,7 +95,7 @@ export function groupCounts(
   }
   return {
     scope: 'page',
-    groups: groupRows(rows, field).map((group) => ({
+    groups: groupRows(rows, field, emptyLabel).map((group) => ({
       key: group.key,
       label: group.label,
       count: group.rows.length,
@@ -97,12 +105,15 @@ export function groupCounts(
   };
 }
 /** A sentence describing the summary state. Empty while the page summary is in use. */
-export function summaryNotice(summary: SummaryState = { status: 'off' }): string | undefined {
-  if (summary.status === 'loading') return 'Sunucu özeti yükleniyor. Şimdilik bu sayfa özetlenir.';
-  if (summary.status === 'error') return 'Sunucu özeti alınamadı. Yalnız bu sayfa özetlenir.';
-  if (summary.status === 'unauthorized')
-    return 'Sunucu özetini görme yetkiniz yok. Yalnız bu sayfa özetlenir.';
+export function summaryNotice(
+  summary: SummaryState | undefined,
+  text: CollectionText,
+): string | undefined {
+  if (!summary) return undefined;
+  if (summary.status === 'loading') return text('collection.summary.loading');
+  if (summary.status === 'error') return text('collection.summary.error');
+  if (summary.status === 'unauthorized') return text('collection.summary.unauthorized');
   if (summary.status === 'ready' && summary.summary.truncated)
-    return 'Grup sayısı sınırı aşıldı. Bazı gruplar gösterilmiyor.';
+    return text('collection.summary.truncated');
   return undefined;
 }

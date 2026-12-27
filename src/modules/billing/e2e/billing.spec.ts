@@ -122,3 +122,19 @@ test('dil değişince kabul isteği gösterilen metnin dilini ve sürümünü ta
   });
   await expectReadable(page);
 });
+
+// CW-P4: the screen language changes the texts and the country names. The names come from `Intl`.
+test('dil değişince ekran metni ve ülke adı seçilen dilde görünür', async ({ page }) => {
+  await page.goto('/_demo/billing');
+  await expect(page.getByRole('heading', { level: 1, name: 'Fatura bilgileri' })).toBeVisible();
+  await page.getByLabel('Fatura ülkesi').click();
+  await expect(page.locator('.ant-select-item-option', { hasText: 'Almanya' })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: 'English (UK)' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Billing details' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save draft' })).toBeVisible();
+  await page.getByLabel('Billing country').click();
+  await expect(page.locator('.ant-select-item-option', { hasText: 'Germany' })).toBeVisible();
+  await expect(page.locator('.ant-select-item-option', { hasText: 'Almanya' })).toHaveCount(0);
+});
