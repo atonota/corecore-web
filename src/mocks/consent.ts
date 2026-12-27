@@ -1,5 +1,13 @@
 import { http, HttpResponse } from 'msw';
-import { closedPurposes, type Purposes } from '@/api/client';
+import type { Purposes } from '@/api/client';
+
+// Keep the Node test fixtures independent of the browser client.
+const closedPurposes: Purposes = {
+  performance: false,
+  product_analytics: false,
+  advertising_measurement: false,
+  personalization: false,
+};
 
 const path = '*/api/method/platform_core.identity.consent_preferences.';
 let saved: Purposes | undefined;
