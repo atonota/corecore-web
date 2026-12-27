@@ -185,13 +185,22 @@ describe('large images are not downloaded in reduced-data mode', () => {
     document.documentElement.setAttribute('data-reduced-data', '');
     const { container } = render(createElement(AttachField, props));
     expect(container.querySelector('img')).toBeNull();
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Görseli göster' }));
-    expect(container.querySelector('img')?.getAttribute('src')).toBe('/files/makbuz.png');
+    const label = document.createElement('span');
+    label.id = 'cw-p25-attach-label';
+    label.textContent = 'Makbuz';
+    document.body.append(label);
+    const button = screen.getByRole('button', { name: 'Görseli göster Makbuz' });
+    await userEvent.setup().click(button);
+    const image = container.querySelector('img');
+    expect(image?.getAttribute('src')).toBe('/files/makbuz.png');
+    // Focus stays on the field: it moves to the image, not to the page body.
+    expect(document.activeElement).toBe(image);
+    label.remove();
   });
 
   it('shows the image preview at once in normal mode', () => {
     const { container } = render(createElement(AttachField, props));
     expect(container.querySelector('img')?.getAttribute('src')).toBe('/files/makbuz.png');
-    expect(screen.queryByRole('button', { name: 'Görseli göster' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Görseli göster/ })).toBeNull();
   });
 });

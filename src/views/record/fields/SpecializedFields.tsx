@@ -61,6 +61,12 @@ export function AttachField(props: AttachFieldProps) {
   // Reduced-data mode (CW-P25): the image downloads only when the user asks for it.
   const [previewRequested, setPreviewRequested] = useState(false);
   const showPreview = previewRequested || !isReducedDataActive();
+  const showImageId = `${a11y.controlId}-show-image`;
+  const previewRef = useRef<HTMLImageElement>(null);
+  // The button disappears when pressed. Focus moves to the image, so it does not fall to the page.
+  useLayoutEffect(() => {
+    if (previewRequested) previewRef.current?.focus();
+  }, [previewRequested]);
 
   if (readOnly && uploading) {
     setUploading(false);
@@ -167,9 +173,20 @@ export function AttachField(props: AttachFieldProps) {
 
       {isImage && filePath && safeUrl ? (
         showPreview ? (
-          <img src={filePath} alt="" className="rv-attach-preview" />
+          <img
+            ref={previewRef}
+            src={filePath}
+            alt=""
+            className="rv-attach-preview"
+            tabIndex={previewRequested ? -1 : undefined}
+          />
         ) : (
-          <Button size="middle" onClick={() => setPreviewRequested(true)}>
+          <Button
+            id={showImageId}
+            size="middle"
+            aria-labelledby={`${showImageId} ${a11y.labelId}`}
+            onClick={() => setPreviewRequested(true)}
+          >
             {formatRecordMessage(locale, 'attachShowImage')}
           </Button>
         )
