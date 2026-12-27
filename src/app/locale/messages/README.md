@@ -54,3 +54,14 @@ Açık dil listesi henüz açılış verisinde yoktur. Test şimdilik `en-GB` ve
 - Tanınmayan yazımda `en-GB` metni görünür.
 - Metin olmayan değerde `en-GB` metni görünür.
 - Anahtar `en-GB` kataloğunda da yoksa anahtarın kendisi görünür.
+
+## Çevirmen metin düzenleme kipi
+
+Çevirmen metni sayfanın kendi yerinde görür ve düzenler (CW-P21).
+
+- Adrese `?translate=on` yazılınca istemci sunucudan çevirmen oturumunu denetler (`platform_core.api.translation.get_session`).
+- Yetkisi olmayan kullanıcıda sunucu `403` döner ve kip açılmaz.
+- Kip açılınca her katalog metnine `data-message-key` özniteliği eklenir.
+- Metne dokununca alttan açılan pencere katalog anahtarını, `en-GB` kaynak metnini, `metadata.ts` içindeki bağlam notunu ve karakter sınırını gösterir.
+- Taslak çeviri `platform_core.api.translation.save_draft` ucuna `status: "draft"` ile gider ve ekran yeni metni hemen gösterir.
+- Deneme sunucusunda (`npm run dev:e2e`) `sessionStorage.setItem('atonota.mock-senaryo', 'rol-translator')` yazılıp sayfa `?translate=on` ile açılarak denenir.

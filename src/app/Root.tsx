@@ -8,6 +8,7 @@ import { AppContent } from './App';
 import { appPathname } from './base-path';
 import { AppProviders } from './AppProviders';
 import { useLanguage, useSetFormatting, useSetLanguage, type SaveLanguage } from './locale';
+import { readTranslateChoice } from './locale/messages/translate-mode';
 import { usableModuleEnvironment, type ModuleEnvironmentKey } from './module-environment';
 import type { ThemeModeChoice } from './theme-mode';
 import {
@@ -46,6 +47,9 @@ const loadModuleEnvironment = () => import('@/shell/view-data/modules');
 
 /** The landing page is a separate chunk. The chunk loads only at this URL. */
 const ProductPage = lazy(() => import('@/auth/product/ProductPage'));
+
+/** The translator in-context editing runtime loads only when `?translate=on` is requested (CW-P21). */
+const TranslateModeRuntime = lazy(() => import('./locale/messages/TranslateModeRuntime'));
 
 /**
  * Once the session opens, takes the language from the user language in the bootstrap data (IC-12).
@@ -105,17 +109,27 @@ function UserLanguage({
     });
     return () => ctrl.abort();
   }, [session, user, setLanguage, setFormatting]);
+  const translateRequested =
+    typeof window !== 'undefined' &&
+    readTranslateChoice({ search: window.location.search, storage: window.sessionStorage });
   return (
-    children ?? (
-      <SignedIn
-        session={session}
-        user={user}
-        dataMode={dataMode}
-        saveLanguage={saveLanguage}
-        languageCodes={activeLanguages?.codes}
-        profileLanguageCode={activeLanguages?.profileCode}
-      />
-    )
+    <>
+      {translateRequested ? (
+        <Suspense fallback={null}>
+          <TranslateModeRuntime api={session.api} user={user} />
+        </Suspense>
+      ) : null}
+      {children ?? (
+        <SignedIn
+          session={session}
+          user={user}
+          dataMode={dataMode}
+          saveLanguage={saveLanguage}
+          languageCodes={activeLanguages?.codes}
+          profileLanguageCode={activeLanguages?.profileCode}
+        />
+      )}
+    </>
   );
 }
 

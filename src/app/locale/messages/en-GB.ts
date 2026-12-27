@@ -47,6 +47,21 @@ export const enGB = {
   'tourDemo.step.save.body': 'When you finish, select the save button.',
   'tourDemo.step.save.title': 'Save',
   'tourDemo.title': 'Tour demo',
+  'translateMode.action.cancel': 'Cancel',
+  'translateMode.action.close': 'Close translation editor',
+  'translateMode.action.save': 'Save draft',
+  'translateMode.error.empty': 'Write a translation before saving.',
+  'translateMode.error.invalidFormat': 'Keep the message placeholders unchanged.',
+  'translateMode.error.limitExceeded':
+    'Character limit exceeded ({current} / {max}). Shorten the text to save.',
+  'translateMode.error.saveFailed': 'The draft could not be saved. Try again.',
+  'translateMode.field.context': 'Context note',
+  'translateMode.field.key': 'Catalogue key',
+  'translateMode.field.limit': 'Character limit',
+  'translateMode.field.limitValue': '{current} / {max}',
+  'translateMode.field.source': 'Source text (en-GB)',
+  'translateMode.field.translation': 'Draft translation',
+  'translateMode.sheet.title': 'Edit interface text',
 } as const;
 
 export type MessageKey = keyof typeof enGB;

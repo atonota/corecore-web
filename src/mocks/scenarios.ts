@@ -34,6 +34,13 @@ const SCENARIOS: Record<string, () => void> = {
   'rol-tenant-admin-assistant': () => setRole('Tenant Admin Assistant'),
   'rol-reseller-admin': () => setRole('Reseller Admin'),
   'rol-reseller-assistant': () => setRole('Reseller Assistant'),
+  /** Translator role authorized to open in-context translation editing mode (CW-P21). */
+  'rol-translator': () => {
+    mockState.roles = ['Website User', 'Translator'];
+  },
+  cevirmen: () => {
+    mockState.roles = ['Website User', 'Translator'];
+  },
   // The home page has two pending leave requests.
   'ana-sayfa-iki-bekleyen': () => {
     mockState.leaves.set(sampleSecondOpenLeave.name, { ...sampleSecondOpenLeave });

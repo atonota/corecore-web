@@ -5,9 +5,20 @@ import { useLanguage } from '../language-context';
 import { localeBundle } from '../locale-map';
 
 import { enGB, type MessageKey } from './en-GB';
-import { createTranslator, type Catalog, type MessageValues } from './format-message';
+import {
+  createTranslator,
+  formatMessage,
+  MessageFormatError,
+  type Catalog,
+  type MessageValues,
+} from './format-message';
 import { startPseudoLocale } from './pseudo-runtime';
 import { tr } from './tr';
+import {
+  getTranslationDraft,
+  markMessageWithKey,
+  useTranslateModeSnapshot,
+} from './translate-mode';
 
 export { formatMessage, messageArguments, MessageFormatError } from './format-message';
 export type { MessageKey } from './en-GB';
@@ -64,7 +75,16 @@ export const hasPseudoLocale = pseudo !== null;
 /** Translates and formats a message in a language. Components use `useMessage()` instead. */
 export function translate(language: AppLanguage, key: MessageKey, values?: MessageValues): string {
   if (pseudo) return pseudo.translate(key, values);
-  return translator(catalogOf(language), key, values);
+  const catalog = catalogOf(language);
+  const draft = getTranslationDraft(catalog, key);
+  if (draft !== undefined) {
+    try {
+      return formatMessage(catalog, draft, values);
+    } catch (error) {
+      if (!(error instanceof MessageFormatError)) throw error;
+    }
+  }
+  return translator(catalog, key, values);
 }
 
 /**
@@ -74,5 +94,15 @@ export function translate(language: AppLanguage, key: MessageKey, values?: Messa
  */
 export function useMessage(): (key: MessageKey, values?: MessageValues) => string {
   const language = useLanguage();
-  return useCallback((key, values) => translate(language, key, values), [language]);
+  const { active, revision } = useTranslateModeSnapshot();
+  return useCallback(
+    (key, values) => {
+      void revision;
+      const formatted = translate(language, key, values);
+      return active && typeof document !== 'undefined'
+        ? markMessageWithKey(key, formatted)
+        : formatted;
+    },
+    [language, active, revision],
+  );
 }
