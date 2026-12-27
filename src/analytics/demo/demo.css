@@ -1,0 +1,50 @@
+/*
+ * Styles for the e2e-only measurement demo page (`/_demo/olcum`, CW-P44).
+ * Uses shared spacing and typography tokens with zero browser-default `<dd>` indent.
+ */
+.olcum-demo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+  max-inline-size: var(--content-max-width);
+}
+
+.olcum-demo-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.olcum-demo-header h1,
+.olcum-demo-header p,
+.olcum-demo-status {
+  margin: 0;
+}
+
+.olcum-demo-list {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.olcum-demo-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxs);
+}
+
+.olcum-demo-row dt {
+  color: var(--color-text-secondary);
+}
+
+.olcum-demo-row dd {
+  margin: 0;
+  font-weight: var(--font-weight-md);
+}
+
+.olcum-demo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}

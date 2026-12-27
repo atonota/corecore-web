@@ -32,7 +32,6 @@ export function TableView({ block }: { block: TableBlock }) {
       {/* The table scrolls horizontally in its own container. The page does not overflow. */}
       <div className="genui-table-scroll">
         <Table<Record<string, TableCell>>
-          size="small"
           pagination={false}
           rowKey={(row) => String(row[block.rowKey])}
           columns={columns}

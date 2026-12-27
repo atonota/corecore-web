@@ -293,7 +293,6 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
           aria-labelledby={a11y.labelId}
           aria-describedby={a11y.ariaDescribedBy}
           aria-invalid={a11y.ariaInvalid}
-          size={compactCell ? 'small' : 'middle'}
           readOnly
           value={readOnlyDisplayValue}
         />
@@ -337,7 +336,6 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             aria-labelledby={a11y.labelId}
             aria-describedby={a11y.ariaDescribedBy}
             aria-invalid={a11y.ariaInvalid}
-            size={compactCell ? 'small' : 'middle'}
             type={htmlInputType}
             readOnly={state.readOnly}
             {...(typeof field.length === 'number' && field.length > 0
@@ -356,7 +354,6 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             aria-labelledby={a11y.labelId}
             aria-describedby={a11y.ariaDescribedBy}
             aria-invalid={a11y.ariaInvalid}
-            size={compactCell ? 'small' : 'middle'}
             readOnly={state.readOnly}
             autoComplete="new-password"
             value={strVal}
@@ -378,7 +375,6 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             aria-labelledby={a11y.labelId}
             aria-describedby={a11y.ariaDescribedBy}
             aria-invalid={a11y.ariaInvalid}
-            size={compactCell ? 'small' : 'middle'}
             style={{ width: '100%', fontVariantNumeric: 'tabular-nums' }}
             precision={0}
             step={1}
@@ -405,7 +401,6 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             aria-labelledby={a11y.labelId}
             aria-describedby={a11y.ariaDescribedBy}
             aria-invalid={a11y.ariaInvalid}
-            size={compactCell ? 'small' : 'middle'}
             style={{ width: '100%', fontVariantNumeric: 'tabular-nums' }}
             decimalSeparator={decimalSeparatorOf(formatting?.number_format)}
             {...(prec !== undefined ? { precision: prec } : {})}
@@ -435,7 +430,6 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             aria-labelledby={a11y.labelId}
             aria-describedby={a11y.ariaDescribedBy}
             aria-invalid={a11y.ariaInvalid}
-            size={compactCell ? 'small' : 'middle'}
             style={{ width: '100%', fontVariantNumeric: 'tabular-nums' }}
             decimalSeparator={decimalSeparatorOf(formatting?.number_format)}
             precision={currencyPrecision}
@@ -458,7 +452,6 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             aria-labelledby={a11y.labelId}
             aria-describedby={a11y.ariaDescribedBy}
             aria-invalid={a11y.ariaInvalid}
-            size={compactCell ? 'small' : 'middle'}
             style={{ width: '100%' }}
             showSearch={entry.canonicalType === 'Autocomplete' || choices.length > 6}
             // The built-in antd filter ignores the user's language (GILT 10).
@@ -519,7 +512,6 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             aria-labelledby={a11y.labelId}
             aria-describedby={a11y.ariaDescribedBy}
             aria-invalid={a11y.ariaInvalid}
-            size={compactCell ? 'small' : 'middle'}
             type="date"
             suffix={<CalendarBlank weight="regular" />}
             readOnly={state.readOnly}
@@ -535,7 +527,6 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             aria-labelledby={a11y.labelId}
             aria-describedby={a11y.ariaDescribedBy}
             aria-invalid={a11y.ariaInvalid}
-            size={compactCell ? 'small' : 'middle'}
             type="datetime-local"
             step={1}
             suffix={<CalendarBlank weight="regular" />}
@@ -552,7 +543,6 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             aria-labelledby={a11y.labelId}
             aria-describedby={a11y.ariaDescribedBy}
             aria-invalid={a11y.ariaInvalid}
-            size={compactCell ? 'small' : 'middle'}
             type="time"
             step={1}
             suffix={<Clock weight="regular" />}
@@ -758,7 +748,6 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
     ? (labelId: string) => (
         <Button
           type="text"
-          size="small"
           htmlType="button"
           className="rv-field-assist"
           icon={<Sparkle weight="regular" aria-hidden="true" />}

@@ -18,6 +18,7 @@ import { Link } from 'react-router-dom';
 
 import { useFormat } from '@/app/locale';
 import { PlainInput as Input } from '@/components/controls';
+import { rtlIconProps } from '@/design/icon-direction';
 
 import { t } from '../messages';
 import type { ViewType } from '../tokens';
@@ -140,11 +141,7 @@ export function PageHeader(p: PageHeaderProps) {
           <div className="shell-hd-err" role="alert">
             <WarningCircle aria-hidden="true" />
             <span>{state.message}</span>
-            <Button
-              size="small"
-              icon={<ArrowClockwise aria-hidden="true" />}
-              onClick={state.onRetry}
-            >
+            <Button icon={<ArrowClockwise aria-hidden="true" />} onClick={state.onRetry}>
               {t.header.state.retry}
             </Button>
           </div>
@@ -290,7 +287,7 @@ function Toolbar(p: PageHeaderProps) {
           <div className="shell-hd-pager">
             <Button
               aria-label={t.header.prev}
-              icon={<CaretLeft aria-hidden="true" />}
+              icon={<CaretLeft aria-hidden="true" {...rtlIconProps('CaretLeft')} />}
               disabled={p.record.index <= 1}
               onClick={p.record.onPrev}
             />
@@ -299,7 +296,7 @@ function Toolbar(p: PageHeaderProps) {
             </span>
             <Button
               aria-label={t.header.next}
-              icon={<CaretRight aria-hidden="true" />}
+              icon={<CaretRight aria-hidden="true" {...rtlIconProps('CaretRight')} />}
               disabled={p.record.index >= p.record.total}
               onClick={p.record.onNext}
             />

@@ -33,6 +33,18 @@ async function submit(text: string) {
 }
 
 describe('Komut alanı global arama (G-93)', () => {
+  it('IME yazımı bittiğinde son metni bir kez arar', async () => {
+    const search = vi.fn<ShellSearchData['search']>().mockResolvedValue([]);
+    renderBox({ search });
+    const input = screen.getByRole('textbox');
+    fireEvent.compositionStart(input);
+    fireEvent.change(input, { target: { value: 'にほん' } });
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+    expect(search).not.toHaveBeenCalled();
+    fireEvent.compositionEnd(input, { data: 'にほん' });
+    await waitFor(() => expect(search).toHaveBeenCalledTimes(1));
+    expect(search).toHaveBeenCalledWith('にほん', expect.any(AbortSignal));
+  });
   it('"Ara" kipinde istek sunucu aramasına gider ve sonuçlar bağlantı olur', async () => {
     const search = vi.fn<ShellSearchData['search']>().mockResolvedValue([
       {
