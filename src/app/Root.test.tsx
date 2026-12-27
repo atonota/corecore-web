@@ -138,7 +138,7 @@ it('geç gelen açılış yanıtı gelene kadar profil seçimini bekletir', asyn
   fireEvent.click(
     await screen.findByText('English (UK)', { selector: '.ant-select-item-option-content span' }),
   );
-  await waitFor(() => expect(document.documentElement.lang).toBe('en'));
+  await waitFor(() => expect(document.documentElement.lang).toBe('en-GB'));
   expect(mockState.userLanguage).toBe('en');
 });
 
@@ -151,7 +151,7 @@ it('Türkçe seçimi profil kaydına sitenin tr kodunu gönderir', async () => {
   fireEvent.click(
     await screen.findByText('Türkçe', { selector: '.ant-select-item-option-content span' }),
   );
-  await waitFor(() => expect(document.documentElement.lang).toBe('tr'));
+  await waitFor(() => expect(document.documentElement.lang).toBe('tr-TR'));
   expect(mockState.userLanguage).toBe('tr');
 });
 
@@ -236,7 +236,7 @@ it('profilde kayıtlı Türkçeyi seçince ekran yeni kayıt isteği olmadan Tü
 
   const select = await screen.findByRole('combobox', { name: 'Language' });
   await waitFor(() => expect(select).toBeEnabled());
-  expect(document.documentElement.lang).toBe('en');
+  expect(document.documentElement.lang).toBe('en-GB');
   fireEvent.mouseDown(select);
   fireEvent.click(
     await screen.findByText('Türkçe', { selector: '.ant-select-item-option-content span' }),
@@ -244,6 +244,6 @@ it('profilde kayıtlı Türkçeyi seçince ekran yeni kayıt isteği olmadan Tü
 
   expect(save).not.toHaveBeenCalled();
   expect(await screen.findByRole('combobox', { name: 'Dil' })).toBeEnabled();
-  expect(document.documentElement.lang).toBe('tr');
+  expect(document.documentElement.lang).toBe('tr-TR');
   expect(save).not.toHaveBeenCalled();
 });

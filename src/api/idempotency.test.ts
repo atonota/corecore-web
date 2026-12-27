@@ -16,7 +16,7 @@ function createKeyStore(deps: KeyStoreDeps) {
   return createBrowserKeyStore({ withLock: async (_name, work) => work(), ...deps });
 }
 
-/** Bellekte duran sahte `localStorage`. İki sekme aynı nesneyi paylaşır. */
+/** A fake in-memory `localStorage`. Two tabs share the same object. */
 function memoryStorage(): Storage {
   const data = new Map<string, string>();
   return {
@@ -276,19 +276,19 @@ describe('idempotent runner', () => {
   it('does not open a second record when the session ends during a retry', async () => {
     const store = createKeyStore({ storage: memoryStorage(), uuid: sequentialUuid() });
     const runner = createIdempotentRunner({ store, sleep: noSleep });
-    // Sahte sunucu. Her yeni anahtar için bir kayıt açar. Aynı anahtarda ilk sonucu yeniden verir.
+    // A fake server. It creates one record for each new key. It returns the first result again for the same key.
     const records = new Map<string, string>();
     let call = 0;
     const send = (key: string) => {
       call += 1;
-      // 1. İlk istek: sunucu işi yapar ama yanıt kaybolur.
+      // 1. First request: the server does the work but the response is lost.
       if (call === 1) {
         records.set(key, `TICKET-${records.size + 1}`);
         return Promise.reject(new ApiError({ kind: 'network', status: 0 }));
       }
-      // 2. ve 3. Yeniden deneme: oturum bitmiştir. Sunucu anahtara bakmadan 401 verir.
+      // 2 and 3. Retry: the session has ended. The server returns 401 without reading the key.
       if (call === 2) return Promise.reject(new ApiError({ kind: 'session_expired', status: 401 }));
-      // 4. ve 5. Kullanıcı yeniden giriş yapmıştır ve düğmeye basar.
+      // 4 and 5. The user has signed in again and presses the button.
       if (!records.has(key)) records.set(key, `TICKET-${records.size + 1}`);
       return Promise.resolve({ name: records.get(key) });
     };
@@ -326,7 +326,7 @@ describe('idempotent runner', () => {
   );
 
   it('turns a storage failure into an outcome and sends nothing', async () => {
-    // Depo doluysa `setItem` hata fırlatır. Anahtar saklanamazsa istek gitmez.
+    // `setItem` throws when the storage is full. No request goes if the key cannot be stored.
     const storage = memoryStorage();
     storage.setItem = () => {
       throw new DOMException('quota', 'QuotaExceededError');
@@ -338,7 +338,7 @@ describe('idempotent runner', () => {
     const send = vi.fn(() => Promise.resolve('ok'));
     expect((await runner.run(name, send)).status).toBe('unstored');
     expect(send).not.toHaveBeenCalled();
-    // Süren istek kaydı da silinir. Sonraki basış yeniden dener.
+    // The in-flight entry is removed too. The next press tries again.
     expect((await runner.run(name, send)).status).toBe('unstored');
   });
 
@@ -364,7 +364,7 @@ describe('idempotent runner', () => {
       sleep: noSleep,
     });
     const keys: string[] = [];
-    // Oturum sorgusu sonuç vermedi. Oturum bitmiş olabilir.
+    // The session check gave no result. The session may have ended.
     const outcome = await runner.run(name, (key) => {
       keys.push(key);
       return Promise.reject(

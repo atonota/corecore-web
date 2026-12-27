@@ -10,6 +10,7 @@ import {
   lazy,
   Suspense,
   useCallback,
+  useEffect,
   useSyncExternalStore,
   useId,
   useLayoutEffect,
@@ -19,6 +20,7 @@ import {
 } from 'react';
 import type { ErrorInfo, ReactNode, RefObject } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { scopedKey } from '@/api/request-order';
 import { BulkActions } from './BulkActions';
 import { useCollectionText } from './messages';
 import { CardView } from './CardView';
@@ -120,6 +122,11 @@ export interface CollectionViewProps {
    */
   recordHref?: ((name: string) => string) | undefined;
   /**
+   * Open organisation (workspace) ID. A change discards every pending request and cached page
+   * of the old organisation. A late response or error of the old organisation is not shown.
+   */
+  workspace?: string | undefined;
+  /**
    * Saved views. Example: "Pending", "This month" and "All".
    * The selected view is kept in the `saved` field of the address.
    */
@@ -137,6 +144,7 @@ export function CollectionView({
   summarySource,
   enableExperimentalCollectionViews = false,
   recordHref,
+  workspace = '',
   savedViews: givenSavedViews,
   rowHeight = 'md',
 }: CollectionViewProps) {
@@ -183,8 +191,12 @@ export function CollectionView({
   });
   const search = draft.base === query.search ? draft.search : query.search;
   const request = useMemo(() => toListRequest(definition, query), [definition, query]);
-  const key = JSON.stringify(request);
-  const cache = useMemo(() => createCollectionCache({ source, definition }), [source, definition]);
+  const key = scopedKey(workspace, JSON.stringify(request));
+  const cache = useMemo(
+    () => createCollectionCache({ source, definition, workspace }),
+    [source, definition, workspace],
+  );
+  useEffect(() => () => cache.dispose(), [cache]);
   const subscribe = useCallback(
     (listener: () => void) => cache.subscribe(key, request, listener),
     [cache, key, request],
@@ -198,7 +210,7 @@ export function CollectionView({
         : undefined,
     [definition, query],
   );
-  const summary = useGroupSummary(summarySource, summaryRequest);
+  const summary = useGroupSummary(summarySource, summaryRequest, workspace);
   const [selection, setSelection] = useState<{
     key: string;
     names: string[];

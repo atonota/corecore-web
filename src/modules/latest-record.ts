@@ -3,8 +3,8 @@ import { useCallback, useState } from 'react';
 import { isNotOlder } from '@/api';
 
 /**
- * Ekrandaki kaydı tutar. Eski sürümlü yanıt gelirse ekrandaki yeni değer korunur.
- * Sözleşme 7. bölüm: "Ekrandaki değerden eski bir yanıtı ekrana yazmaz."
+ * Holds the record on screen. If a response with an older version arrives, the newer value on screen is kept.
+ * Contract section 7: the client does not write a response older than the value on screen.
  */
 export function useLatestRecord<T>(initial: T, versionOf: (value: T) => string) {
   const [record, setRecord] = useState(initial);

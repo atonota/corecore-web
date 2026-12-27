@@ -135,5 +135,5 @@ it('kayıt sürerken kenar çubuğu daralırsa dil kaydı tamamlanır', async ()
 
   await act(async () => finish());
   expect(signal.aborted).toBe(false);
-  expect(document.documentElement.lang).toBe('en');
+  expect(document.documentElement.lang).toBe('en-GB');
 });

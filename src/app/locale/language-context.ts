@@ -1,5 +1,6 @@
 import { createContext, useContext, useMemo } from 'react';
 
+import type { TextDirection } from './document-language';
 import { createFormatter, type Formatter, type SiteFormatting } from './format';
 import { FALLBACK_LOCALE, catalogLanguage, type AppLanguage, type LocaleTag } from './language';
 import { localeBundle, type LocaleBundle } from './locale-map';
@@ -9,6 +10,8 @@ export interface LanguageState {
   locale: LocaleTag;
   /** Text catalogue language of the locale. */
   language: AppLanguage;
+  /** Text direction of the language. `<html dir>` and antd use it (IC-14). */
+  dir: TextDirection;
   /**
    * Takes the raw profile language from the boot data and, if known, the tenant setting.
    * The order is: profile, tenant, fallback `en-GB`. The browser language is not used.
@@ -29,6 +32,7 @@ export interface LanguageState {
 export const LanguageContext = createContext<LanguageState>({
   locale: FALLBACK_LOCALE,
   language: catalogLanguage(FALLBACK_LOCALE),
+  dir: 'ltr',
   setLanguage: () => undefined,
   applyLocale: () => undefined,
   formatting: {},
@@ -52,6 +56,11 @@ export function useApplyLocale(): LanguageState['applyLocale'] {
 /** The UI's current language. */
 export function useLanguage(): AppLanguage {
   return useLanguageState().language;
+}
+
+/** Text direction of the current language: `ltr` or `rtl`. */
+export function useTextDirection(): TextDirection {
+  return useLanguageState().dir;
 }
 
 /** The function that changes the language when the boot data arrives. */

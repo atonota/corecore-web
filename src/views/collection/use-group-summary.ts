@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { scopedKey } from '@/api/request-order';
 import { toCollectionError } from './api-source';
 import { parseGroupSummary } from './summary';
 import { CollectionError } from './types';
@@ -8,12 +9,15 @@ import type { CollectionSummarySource, GroupSummaryRequest, SummaryState } from 
  * Reads the server summary. With no source or request, the state is `off`.
  * An old response does not change the new request's result. When the source changes, the old
  * summary is not shown. The request is aborted when the component unmounts.
+ * `workspace` is the open organisation. When it changes, a new request starts and the old
+ * organisation's late totals are not shown.
  */
 export function useGroupSummary(
   source: CollectionSummarySource | undefined,
   request: GroupSummaryRequest | undefined,
+  workspace = '',
 ): SummaryState {
-  const key = request ? JSON.stringify(request) : '';
+  const key = request ? scopedKey(workspace, JSON.stringify(request)) : '';
   const [result, setResult] = useState<{
     key: string;
     source: CollectionSummarySource;
@@ -22,7 +26,8 @@ export function useGroupSummary(
   useEffect(() => {
     if (!source || !key) return undefined;
     // The request is rebuilt from the key. A new object with equal content starts no new request.
-    const current = JSON.parse(key) as GroupSummaryRequest;
+    const [, body] = JSON.parse(key) as [string, string];
+    const current = JSON.parse(body) as GroupSummaryRequest;
     const controller = new AbortController();
     source
       .groupSummary(current, controller.signal)

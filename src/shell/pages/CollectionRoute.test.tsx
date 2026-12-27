@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -89,5 +89,46 @@ describe('CollectionRoute', () => {
     const r = mount({ collection: { loadDefinition, source: sampleSource } });
     r.unmount();
     await waitFor(() => expect(signals[0]?.aborted).toBe(true));
+  });
+
+  it('kurum değişince eski kurumun geç gelen tanımını göstermez (AJA-6153)', async () => {
+    let releaseA: (definition: typeof sampleDefinition) => void = () => undefined;
+    let calls = 0;
+    const loadDefinition = vi.fn(() => {
+      calls += 1;
+      if (calls === 1)
+        return new Promise<typeof sampleDefinition>((resolve) => {
+          releaseA = resolve;
+        });
+      return Promise.resolve({ ...sampleDefinition, label: 'Kurum B kayıtları' });
+    });
+    const collection = { loadDefinition, source: sampleSource };
+    const items = [
+      { id: 'kurum-a', name: 'Kurum A' },
+      { id: 'kurum-b', name: 'Kurum B' },
+    ];
+    const view = (current: string) => (
+      <MemoryRouter initialEntries={['/satis/teklif']}>
+        <ViewDataProvider value={{ collection, workspaces: { items, current } }}>
+          <Routes>
+            <Route path="/:module/:doctype" element={<CollectionRoute />} />
+          </Routes>
+        </ViewDataProvider>
+      </MemoryRouter>
+    );
+    const mounted = render(view('kurum-a'));
+    await waitFor(() => expect(loadDefinition).toHaveBeenCalledTimes(1));
+    mounted.rerender(view('kurum-b'));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Kurum B kayıtları' }),
+    ).toBeInTheDocument();
+    await act(async () => {
+      releaseA({ ...sampleDefinition, label: 'Kurum A kayıtları' });
+      await Promise.resolve();
+    });
+    expect(screen.queryByRole('heading', { name: 'Kurum A kayıtları' })).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Kurum B kayıtları' }),
+    ).toBeInTheDocument();
   });
 });

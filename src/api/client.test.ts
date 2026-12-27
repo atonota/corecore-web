@@ -130,7 +130,7 @@ describe('API istemcisi', () => {
     );
     const { api, onSessionExpired } = setup();
 
-    // Oturum bitmiş olabilir. Çağıran bu işarete bakar ve iş anahtarını saklar.
+    // The session may have ended. The caller reads this flag and keeps the idempotency key.
     await expect(api.getBootstrap()).rejects.toMatchObject({
       kind: 'forbidden',
       needsSessionCheck: true,

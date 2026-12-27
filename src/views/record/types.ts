@@ -1,4 +1,4 @@
-import type { components } from '@/api/generated/hrms_tr';
+import type { components, paths } from '@/api/generated/hrms_tr';
 
 export type RecordLocale = 'tr' | 'en';
 export type NewRecordContext = components['schemas']['LeaveRequestContextResponse']['message'];
@@ -41,6 +41,7 @@ export interface SelectChoice {
 
 export interface DocField {
   fieldname: string;
+  link_filters?: LinkSearchParams['filters'];
   fieldtype: string;
   read_only: boolean;
   component: string | null;
@@ -115,6 +116,25 @@ export interface RecordDocument {
   [key: string]: unknown;
 }
 
+type DecodeSpaces<S extends string> = S extends `${infer Left}%20${infer Right}`
+  ? `${Left} ${DecodeSpaces<Right>}`
+  : S;
+
+type CoreDocuments = {
+  [
+    P in keyof paths as P extends `/resource/${infer Name}/{name}` ? DecodeSpaces<Name> : never
+  ]: paths[P] extends {
+    get: { responses: { 200: { content: { 'application/json': { data: infer Data } } } } };
+  }
+    ? Data
+    : unknown;
+};
+
+/** Contract-backed records keep site-specific properties supplied by runtime metadata. */
+export type DocumentFor<D extends string> = D extends keyof CoreDocuments
+  ? RecordDocument & CoreDocuments[D]
+  : RecordDocument;
+
 export interface LinkOption {
   value: string;
   label?: string | undefined;
@@ -127,7 +147,7 @@ export interface LinkSearchParams {
   pageLength?: number | undefined;
   referenceDoctype?: string | undefined;
   linkFieldname?: string | undefined;
-  filters?: Readonly<Record<string, unknown>> | undefined;
+  filters?: Readonly<Record<string, unknown>> | readonly (readonly unknown[])[] | undefined;
   signal?: AbortSignal | undefined;
 }
 
@@ -215,4 +235,6 @@ export interface RecordDataAdapter {
   saveRecord: (params: SaveRecordParams) => Promise<RecordDocument>;
   searchLink: (params: LinkSearchParams) => Promise<readonly LinkOption[]>;
   runDocAction?: ((params: RunDocActionParams) => Promise<RecordDocument | undefined>) | undefined;
+  uploadFile?:
+    ((params: { file: File; doctype: string; fieldname: string }) => Promise<string>) | undefined;
 }

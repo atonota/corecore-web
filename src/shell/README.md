@@ -130,13 +130,15 @@ Gruplar açılış verisinden (`get_bootstrap`) gelir. Grupta yalnız DocType ba
 
 Menü, kullanıcının açamadığı sayfayı göstermez. Süzgeç `nav.ts` içindeki `permittedNav` işlevidir.
 
-1. Modül kaydı, sayfanın okuduğu DocType adlarını `requires` alanında yazar. Örneğin "İzin talepleri" sayfası `Leave Application` türünü okur.
+1. Modül kaydı, sayfanın okuduğu DocType adlarını `requires` alanında yazar. Örneğin "Genel ayarlar" sayfası `Tenant Settings` türünü okur.
 2. Kabuk bu türleri `viewData.navigation.loadReadable` ile sunucuya sorar.
 3. Uygulama girişi her tür için tanım ucunu (`get_doctype`) çağırır. Sunucu okuma yetkisi yoksa 403 verir.
 4. Sunucunun sidebar grupları Frappe'nin izin süzgecinden geçmiştir. Gruptaki türler okunabilir sayılır.
 5. Rota bağlantıları ve sunucu grupları aynı süzgeçten geçer. Hızlı eylemler de süzülmüş gruplardan gelir.
 
 Kodda rol adı yoktur. Yetki bilgisi gelmezse menü yetki isteyen sayfayı göstermez.
+
+Kullanıcı sekmeye dönünce kabuk menüyü ve yetkiyi yeniden çeker. İstek düşerse kabuk eski menüyü ve eski yetkiyi korur. Örneğin ağ kesikken sayfa içeriği kalkmaz. Sunucu 500 ya da 429 yanıtı verirse de sayfa içeriği kalkmaz. Kabuk yalnız sunucunun açık ret yanıtını yetki bilgisi sayar. Örneğin 403 yanıtı açık rettir. Kabuk, kullanıcı sekmeye yeniden dönünce bir kez daha dener.
 
 ### Bayi menüsü (G-169, G-170)
 
@@ -253,16 +255,12 @@ Bu uç OpenAPI sözleşmesinde yoktur. API istemcisi OpenAPI sözleşmesinden ü
 
 ### Ana sayfa (Bekleyenler)
 
-- Ana sayfanın adı "Bekleyenler" olur. Veri `get_home_summary` ucundan gelir.
-- Bölüm sırası şöyledir: bekleyen onaylar, sorunlu kayıtlar, son değişiklikler, özet sayılar.
-- Kullanıcı talebi bu ekranda onaylar ya da reddeder. Sonuç aynı satırda görünür.
-- Sonucu ekran okuyucu da duyurur. Duyuru alanının adı "Karar sonucu" olur.
-- Onay ya da ret hata verirse talep listede kalır. Hata satırda yazılır.
-- Yükleme sırasında yüzde, sahte çubuk ve uydurma saat gösterilmez.
-- Bağlantı `ShellHomeData` türündedir. `createShellModuleEnvironment` bağlantıyı da kurar.
-- Uygulama girişi isterse bağlantıyı `viewData.home` alanıyla da verebilir.
-- Bağlantı hiç yoksa sayfa bunu açıkça yazar. Örnek ajan gösterilmez.
-- Testler: `pages/HomePage.test.tsx`, `view-data/home-client.test.ts`, `e2e/home.spec.ts`.
+Ana sayfa “Bekleyen işiniz yok.” mesajını gösterir.
+Kullanıcı mesajın altında açabileceği modülleri görür.
+Menü ve ana sayfa aynı yetki kurallarını kullanır.
+Kenar çubuğu bekleyen iş sayısını göstermez.
+
+Testler `pages/HomePage.test.tsx`, `cw_p30.test.ts` ve `e2e/cw_p30.spec.ts` dosyalarındadır.
 
 ## Yardımcı panel
 
@@ -333,11 +331,10 @@ Kip, komut alanındaki seçimi gösterir.
 Dar menüye geçince kip korunur.
 
 Menü bağlantıları önce mevcut yetki süzgecinden geçer.
-`groupNavigation` sonucu üç iş grubuna ayırır.
-Gruplar “Bakmak ve onaylamak”, “İnsan kaynakları” ve “Yönetim” adlarını taşır.
+`groupNavigation` sonucu iki iş grubuna ayırır.
+Gruplar “Bakmak ve onaylamak” ve “Yönetim” adlarını taşır.
 Boş grup görünmez.
 Aynı sayfa yalnız bir kez görünür.
-İzin sayfası varsa genel izin listesi ayrıca gösterilmez.
 Başka bir işi yapan bağlantı korunur.
 Eski açılır menü örnekleri yalnız deneme sayfasında kalır.
 

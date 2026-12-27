@@ -190,8 +190,8 @@ describe('bileşen yardımı ve bağlantılar (G-137, G-138)', () => {
   });
 });
 
-// AJA-6426 (G-138): sunucu alan için yardım bulamazsa "yardım iste" işlemini döner.
-// Panel bu işlemi düğme olarak gösterir. Düğme asistan panelini açar.
+// AJA-6426 (G-138): the server returns the "request help" action when it finds no help for the field.
+// The panel shows this action as a button. The button opens the assistant panel.
 describe('alan yardımı yoksa "yardım iste" işlemi (G-138)', () => {
   const none = (): ShellHelpAnswer => ({
     title: null,
@@ -264,7 +264,7 @@ describe('alan yardımı yoksa "yardım iste" işlemi (G-138)', () => {
       expect(document.getElementById('shell-assist')).toHaveAttribute('data-open', 'true'),
     );
     expect(document.getElementById('shell-help')).toHaveAttribute('hidden');
-    // Odak asistan panelinin içindedir. Panel kapanınca odak alan işaretine döner.
+    // Focus is inside the assistant panel. When the panel closes, focus returns to the field marker.
     await waitFor(() =>
       expect(document.getElementById('shell-assist')).toContainElement(
         document.activeElement as HTMLElement,

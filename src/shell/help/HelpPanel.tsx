@@ -131,8 +131,8 @@ interface HelpPanelProps {
   /** Frequent tasks. Quick actions that passed the shell's permission filter. */
   tasks: QuickAction[];
   /**
-   * "Yardım iste" işlemi (G-138). Sunucu alan için yardım bulamazsa bu işlemi verir.
-   * Kabuk yardım panelini kapatır ve asistan panelini açar. Yoksa düğme çizilmez.
+   * The "request help" action (G-138). The server offers it when it finds no help for the field.
+   * The shell closes the help panel and opens the assistant panel. Without it no button is rendered.
    */
   onRequestHelp?: () => void;
 }

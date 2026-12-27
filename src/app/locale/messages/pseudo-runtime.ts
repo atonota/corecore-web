@@ -1,5 +1,23 @@
 import { formatMessage, type MessageValues } from './format-message';
-import { applyPseudoDocument, pseudoCatalog, readPseudoChoice } from './pseudo';
+import {
+  applyPseudoDocument,
+  PSEUDO_LOCALES,
+  pseudoCatalog,
+  readPseudoChoice,
+  type PseudoLocale,
+} from './pseudo';
+
+export interface ActivePseudo<K extends string> {
+  readonly locale: PseudoLocale;
+  translate(key: K, values?: MessageValues): string;
+}
+
+/** Matches a raw language value against the pseudo locales. Used only in test and e2e builds. */
+export function matchPseudoLocale(raw: string | null | undefined): PseudoLocale | null {
+  const code = (raw ?? '').trim().toLowerCase();
+  if (!code) return null;
+  return Object.values(PSEUDO_LOCALES).find((locale) => locale.tag.toLowerCase() === code) ?? null;
+}
 
 /**
  * Starts the pseudo locale in the browser (IC-15, AJA-4042). Returns `null` when it is not asked for.
@@ -12,7 +30,7 @@ export function startPseudoLocale<K extends string>(options: {
   mode: string | undefined;
   source: Readonly<Record<K, string>>;
   sourceLocale: string;
-}): ((key: K, values?: MessageValues) => string) | null {
+}): ActivePseudo<K> | null {
   if (typeof window === 'undefined') return null;
   const locale = readPseudoChoice({
     mode: options.mode,
@@ -22,5 +40,8 @@ export function startPseudoLocale<K extends string>(options: {
   if (!locale) return null;
   applyPseudoDocument(document, locale);
   const catalog = pseudoCatalog(options.source, locale.kind);
-  return (key, values) => formatMessage(options.sourceLocale, catalog[key] ?? key, values);
+  return {
+    locale,
+    translate: (key, values) => formatMessage(options.sourceLocale, catalog[key] ?? key, values),
+  };
 }

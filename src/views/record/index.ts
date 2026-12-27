@@ -62,6 +62,7 @@ export type {
   ConditionScope,
   DocField,
   DocTypeMeta,
+  DocumentFor,
   DocTypeSchema,
   FieldCondition,
   GetDocTypeMetaParams,

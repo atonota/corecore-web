@@ -75,14 +75,14 @@ async function pageMark(page: Page) {
 test.describe('dil seçimi (AJA-1772)', () => {
   test('dil değişince adres ve sayfa aynı kalır, seçim profile yazılır', async ({ page }) => {
     await page.goto(DEMO);
-    await expect(page.locator('html')).toHaveAttribute('lang', 'tr');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'tr-TR');
     await fillPage(page);
     const address = page.url();
     await markPage(page);
 
     await choose(page, 'English (UK)');
 
-    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en-GB');
     expect(page.url()).toBe(address);
     expect(await pageMark(page)).toBe(1);
     await closeMenu(page);
@@ -90,7 +90,7 @@ test.describe('dil seçimi (AJA-1772)', () => {
 
     // The choice is in the profile. A reopened page comes up in the same language.
     await page.reload();
-    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en-GB');
     await expect(await languageSelect(page)).toBeVisible();
     await expect(page.locator('.shell-foot .ant-select-selection-item')).toHaveText('English (UK)');
   });
@@ -102,7 +102,7 @@ test.describe('dil seçimi (AJA-1772)', () => {
     await page.getByLabel(/^E-posta/).fill('yeni.kisi@example.test');
 
     await choose(page, 'English (UK)');
-    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en-GB');
     await closeMenu(page);
 
     await expect(page.getByLabel('First name', { exact: true })).toHaveValue('Örnek');
@@ -115,7 +115,7 @@ test.describe('dil seçimi (AJA-1772)', () => {
       value: 'dil-kaydi-red',
     });
     await page.goto(DEMO);
-    await expect(page.locator('html')).toHaveAttribute('lang', 'tr');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'tr-TR');
     await fillPage(page);
     await markPage(page);
 
@@ -124,7 +124,7 @@ test.describe('dil seçimi (AJA-1772)', () => {
     await expect(page.getByRole('alert').filter({ hasText: 'Dil değişmedi.' })).toContainText(
       'Bu işlem için izniniz yok.',
     );
-    await expect(page.locator('html')).toHaveAttribute('lang', 'tr');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'tr-TR');
     await expect(page.locator('.shell-foot .ant-select-selection-item')).toHaveText('Türkçe');
     expect(await pageMark(page)).toBe(1);
     await closeMenu(page);
@@ -142,7 +142,7 @@ test.describe('tarayıcı dili kayıtlı seçimi ezmez', () => {
     });
     await page.goto(DEMO);
     expect(await page.evaluate(() => navigator.language)).toBe('tr-TR');
-    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en-GB');
     await languageSelect(page);
     await expect(page.locator('.shell-foot .ant-select-selection-item')).toHaveText('Deutsch');
   });

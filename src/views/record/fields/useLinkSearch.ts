@@ -4,12 +4,13 @@ import type { KeyboardEvent } from 'react';
 import { RecordApiError } from '../adapter';
 import { formatRecordMessage } from '../messages';
 import { RECORD_LINK_SEARCH_DEBOUNCE_MS } from '../tokens';
-import type { LinkOption, RecordDataAdapter, RecordLocale } from '../types';
+import type { LinkOption, LinkSearchParams, RecordDataAdapter, RecordLocale } from '../types';
 
 export interface UseLinkSearchParams {
   targetDoctype: string;
   referenceDoctype: string;
   linkFieldname: string;
+  filters?: LinkSearchParams['filters'];
   readOnly: boolean;
   locale: RecordLocale;
   adapter: RecordDataAdapter;
@@ -27,7 +28,8 @@ export interface UseLinkSearchResult {
 }
 
 export function useLinkSearch(params: UseLinkSearchParams): UseLinkSearchResult {
-  const { targetDoctype, referenceDoctype, linkFieldname, readOnly, locale, adapter } = params;
+  const { targetDoctype, referenceDoctype, linkFieldname, filters, readOnly, locale, adapter } =
+    params;
 
   const [options, setOptions] = useState<readonly LinkOption[]>([]);
   const [searching, setSearching] = useState(false);
@@ -77,6 +79,7 @@ export function useLinkSearch(params: UseLinkSearchParams): UseLinkSearchResult 
           txt: searchText,
           referenceDoctype,
           linkFieldname,
+          ...(filters ? { filters } : {}),
           signal: controller.signal,
         })
         .then((results) => {
@@ -100,7 +103,16 @@ export function useLinkSearch(params: UseLinkSearchParams): UseLinkSearchResult 
           setSearching(false);
         });
     },
-    [adapter, clearPendingTimer, linkFieldname, locale, readOnly, referenceDoctype, targetDoctype],
+    [
+      adapter,
+      clearPendingTimer,
+      filters,
+      linkFieldname,
+      locale,
+      readOnly,
+      referenceDoctype,
+      targetDoctype,
+    ],
   );
 
   const handleSearchInput = useCallback(

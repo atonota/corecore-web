@@ -600,8 +600,8 @@ test.describe('AJA-2947: ProPR bulguları', () => {
   });
 });
 
-// AJA-6426 (G-138): alan yardımı formda görünür. Yardım yoksa "yardım iste" işlemi görünür.
-// Sahte sunucu "Örnek başlık" alanına yardım metni verir. Öteki alanlara "yardım yok" yanıtı verir.
+// AJA-6426 (G-138): field help shows in the form. Without help the "request help" action shows.
+// The fake server returns help text for the `title` field. It answers "no help" for the other fields.
 test.describe('alan yardımı ve "yardım iste" işlemi', () => {
   const NOTE = 'Açıklama';
   const noteMarker = (page: Page) => page.getByRole('button', { name: `${NOTE} alanının yardımı` });
@@ -615,7 +615,7 @@ test.describe('alan yardımı ve "yardım iste" işlemi', () => {
     await expect(panel(page)).toBeHidden();
   }
 
-  /** Panel ve sayfa yatayda taşmaz. Paneldeki metin en az 14 CSS px'tir. */
+  /** The panel and the page do not overflow horizontally. Text in the panel is at least 14 CSS px. */
   async function fits(page: Page) {
     expect(await overflowX(page)).toBeLessThanOrEqual(0);
     expect(await panel(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(

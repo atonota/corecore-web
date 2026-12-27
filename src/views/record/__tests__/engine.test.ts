@@ -258,6 +258,52 @@ describe('schema validation (SZ-4, TS-5, RE-11)', () => {
       SchemaValidationError,
     );
   });
+
+  function validateMetaWithLinkFilters(linkFilters: unknown) {
+    return validateDocTypeMeta({
+      message: {
+        ...SAMPLE_META_ENVELOPE.message,
+        schema: {
+          ...SAMPLE_META_ENVELOPE.message.schema,
+          fields: [
+            {
+              fieldname: 'employee',
+              fieldtype: 'Link',
+              options: 'Employee',
+              read_only: false,
+              component: 'link-select',
+              sensitivity: 'standard',
+              link_filters: linkFilters,
+            },
+          ],
+        },
+      },
+    }).schema.fields[0]!;
+  }
+
+  it('parses a row list supplied as JSON text in link_filters', () => {
+    const field = validateMetaWithLinkFilters(
+      '[["Employee","company","=","doc.company"],["status","=","Active"]]',
+    );
+    expect(field.link_filters).toEqual([
+      ['Employee', 'company', '=', 'doc.company'],
+      ['status', '=', 'Active'],
+    ]);
+  });
+
+  it('accepts an empty outer link_filters list and rejects a list containing an empty row', () => {
+    expect(validateMetaWithLinkFilters('[]').link_filters).toEqual([]);
+    expect(() => validateMetaWithLinkFilters('[[]]')).toThrow(SchemaValidationError);
+    expect(() => validateMetaWithLinkFilters('[["status", "="]]')).toThrow(SchemaValidationError);
+    expect(() => validateMetaWithLinkFilters('[["", "=", "Active"]]')).toThrow(
+      SchemaValidationError,
+    );
+  });
+
+  it('rejects malformed link_filters JSON text with SchemaValidationError', () => {
+    expect(validateMetaWithLinkFilters('').link_filters).toBeUndefined();
+    expect(() => validateMetaWithLinkFilters('[["company", "="')).toThrow(SchemaValidationError);
+  });
 });
 
 describe('declarative conditions & unsupported_conditions', () => {

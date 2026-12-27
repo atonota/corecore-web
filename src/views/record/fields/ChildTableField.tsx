@@ -197,7 +197,8 @@ export interface TableMultiSelectFieldProps {
   field: DocField;
   value: unknown;
   referenceDoctype: string;
-  meta: DocTypeMeta;
+  linkChildField: DocField | undefined;
+  filters: DocField['link_filters'];
   readOnly: boolean;
   locale: RecordLocale;
   adapter: RecordDataAdapter;
@@ -206,13 +207,12 @@ export interface TableMultiSelectFieldProps {
 }
 
 export function TableMultiSelectField(props: TableMultiSelectFieldProps) {
-  const { field, value, referenceDoctype, meta, readOnly, locale, adapter, a11y, onChange } = props;
-  const childSchema = field.options ? meta.child_tables[field.options] : undefined;
-  const linkChildField = childSchema?.fields.find((f) => f.fieldtype === 'Link' && f.options);
-  const targetDoctype = linkChildField?.options ?? '';
-  const linkKey = linkChildField?.fieldname ?? 'value';
+  const { field, value, referenceDoctype, readOnly, locale, adapter, a11y, onChange } = props;
+  const targetDoctype = props.linkChildField?.options ?? '';
+  const linkKey = props.linkChildField?.fieldname ?? 'value';
 
   const search = useLinkSearch({
+    filters: props.filters,
     targetDoctype,
     referenceDoctype,
     linkFieldname: field.fieldname,

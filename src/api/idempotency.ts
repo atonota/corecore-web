@@ -3,20 +3,20 @@ import { foldCode } from '@/app/locale/code';
 import { ApiError } from './errors';
 
 /**
- * İş anahtarı. Sözleşme: `metafrappe/backend` deposunda `contracts/idempotency.md` (AJA-1749).
+ * Idempotency key. Contract: `contracts/idempotency.md` in the `metafrappe/backend` repository (AJA-1749).
  *
- * İstemci her kullanıcı niyeti için bir anahtar üretir. Anahtar `localStorage` içinde durur.
- * Böylece ikinci sekme aynı anahtarı gönderir. Ağ hatasında ve zaman aşımında aynı anahtar yeniden gider.
- * Kesin sonuç gelince anahtar silinir.
+ * The client creates one key for each user intent. The key lives in `localStorage`.
+ * So a second tab sends the same key. The same key goes again after a network error or a timeout.
+ * The key is removed once a definite result arrives.
  */
 export const IDEMPOTENCY_HEADER = 'Idempotency-Key';
 
-/** Bu yaştan eski anahtar kendiliğinden yeniden gönderilmez (sözleşme 1. bölüm, 8. kural). */
+/** A key older than this age is not resent automatically (contract section 1, rule 8). */
 export const KEY_MAX_AGE_MS = 23 * 60 * 60 * 1000;
 
 const KEY_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
-/** Depodaki ad kurumu, eylemi ve formu birlikte içerir. Ad kişisel bilgi taşımaz. */
+/** The stored name combines the team, the action and the form. The name carries no personal data. */
 export function idempotencyKeyName(team: string, action: string, form: string): string {
   return `idempotency-key:${team}:${action}:${form}`;
 }
@@ -27,7 +27,7 @@ export interface StoredKey {
 }
 
 export interface KeyStore {
-  /** Var olan anahtarı ya da yeni anahtarı verir. */
+  /** Returns the existing key or a new key. */
   obtain(name: string): Promise<StoredKey>;
   clear(name: string, key: string): Promise<void>;
   isStale(entry: StoredKey): boolean;
@@ -57,7 +57,7 @@ function readEntry(raw: string | null): StoredKey | undefined {
       return { key: value.key, createdAt: value.createdAt };
     }
   } catch {
-    // Bozuk kayıt yok sayılır. Yeni anahtar üretilir.
+    // A corrupt entry is ignored. A new key is created.
   }
   return undefined;
 }
@@ -90,16 +90,16 @@ export function createKeyStore({
 }
 
 /**
- * Eylemin sonucu.
- * - `done`: sunucu işi yaptı ya da ilk sonucu yeniden verdi.
- * - `conflict`: kayıt başkası tarafından değişti. `conflict` türündeki her yanıt buraya düşer.
- * - `reused`: aynı anahtar başka bilgilerle gitti (`IdempotencyKeyReusedError`).
- * - `uncertain`: yanıt gelmedi. Anahtar saklı kalır. Sonraki basış aynı anahtarı gönderir.
- * - `stale`: anahtar 23 saatten eski. Önce liste yeniden okunur.
- * - `unstored`: tarayıcı deposu anahtarı saklayamadı. İstek hiç gitmedi.
- * - `failed`: sunucu isteği reddetti. Kesin rette anahtar silinir.
- *   Oturum, CSRF ve hız sınırı reddinde anahtar saklı kalır. Sonraki basış aynı anahtarı gönderir.
- *   Oturum sorgusu sonuç vermeyen 403 yanıtında da anahtar saklı kalır.
+ * The outcome of the action.
+ * - `done`: the server did the work or returned the first result again.
+ * - `conflict`: someone else changed the record. Every response of kind `conflict` lands here.
+ * - `reused`: the same key went with different data (`IdempotencyKeyReusedError`).
+ * - `uncertain`: no response arrived. The key stays stored. The next press sends the same key.
+ * - `stale`: the key is older than 23 hours. The list is read again first.
+ * - `unstored`: the browser storage could not keep the key. The request was never sent.
+ * - `failed`: the server rejected the request. A definite rejection removes the key.
+ *   A session, CSRF or rate limit rejection keeps the key. The next press sends the same key.
+ *   A 403 response whose session check gave no result also keeps the key.
  */
 export type ActionOutcome<T> =
   | { status: 'done'; value: T }
@@ -113,18 +113,18 @@ export type ActionOutcome<T> =
 export interface RunnerDeps {
   store: KeyStore;
   sleep?: (ms: number) => Promise<void>;
-  /** Ağ hatası ya da zaman aşımında en çok bu kadar deneme yapılır. */
+  /** The maximum number of attempts after a network error or a timeout. */
   maxAttempts?: number;
-  /** Sunucu "işleniyor" dedikçe en çok bu kadar yeniden sorulur. */
+  /** The maximum number of polls while the server answers "in progress". */
   maxInProgressPolls?: number;
 }
 
 const IN_PROGRESS = 'IdempotencyInProgressError';
 const KEY_REUSED = 'IdempotencyKeyReusedError';
-/** Eski izin uçları düz `TimestampMismatchError` (417) verebilir. İkisi de çakışmadır (sözleşme 7. bölüm). */
+/** Older leave endpoints may return a plain `TimestampMismatchError` (417). Both are conflicts (contract section 7). */
 const VERSION_CONFLICT = new Set(['VersionConflictError', 'TimestampMismatchError']);
 
-/** Çakışma ekranını açan yanıt. Kodsuz 409 ve öteki çakışma kodları da `conflict` türündedir. */
+/** A response that opens the conflict screen. A 409 without a code and the other conflict codes are also of kind `conflict`. */
 function isConflict(error: ApiError): boolean {
   return (
     error.kind === 'conflict' || (error.code !== undefined && VERSION_CONFLICT.has(error.code))
@@ -132,9 +132,9 @@ function isConflict(error: ApiError): boolean {
 }
 
 /**
- * Sunucu bu retleri çoğunlukla iş anahtarı denetiminden önce verir.
- * Sunucu anahtarı hiç görmemiş olabilir. Önceki bir deneme işi yapmış da olabilir.
- * Bu yüzden anahtar saklı kalır. Yeni anahtar aynı kaydı ikinci kez açardı.
+ * The server mostly returns these rejections before it checks the idempotency key.
+ * The server may never have seen the key. An earlier attempt may also have done the work.
+ * So the key stays stored. A new key would create the same record a second time.
  */
 const KEY_KEEPING_REJECTIONS = new Set<ApiError['kind']>([
   'session_expired',
@@ -143,9 +143,9 @@ const KEY_KEEPING_REJECTIONS = new Set<ApiError['kind']>([
 ]);
 
 /**
- * Anahtarı saklı tutan ret mi?
- * Belirsiz 403 yanıtında istemci oturumu sorar. Sorgu sonuç vermezse `needsSessionCheck` doğru kalır.
- * Oturum bitmiş olabilir. Bu yüzden anahtar saklı kalır. Kesin 403 yanıtında anahtar silinir.
+ * Is this a rejection that keeps the key?
+ * On an ambiguous 403 response the client checks the session. If the check gives no result, `needsSessionCheck` stays true.
+ * The session may have ended. So the key stays stored. A definite 403 response removes the key.
  */
 function keepsKey(error: ApiError): boolean {
   return (
@@ -154,7 +154,7 @@ function keepsKey(error: ApiError): boolean {
   );
 }
 
-/** "İşleniyor" yanıtında en az bu kadar beklenir. `Retry-After: 0` art arda istek göndertmez. */
+/** The minimum wait after an "in progress" response. `Retry-After: 0` does not cause back-to-back requests. */
 export const MIN_IN_PROGRESS_WAIT_MS = 1000;
 const DEFAULT_IN_PROGRESS_WAIT_MS = 2000;
 
@@ -172,19 +172,19 @@ export function createIdempotentRunner({
     name: string,
     send: (key: string) => Promise<T>,
   ): Promise<ActionOutcome<T>> {
-    // Depo dolu ya da kapalı olabilir. Silme hatası sonucu değiştirmez.
+    // The storage may be full or disabled. A removal error does not change the outcome.
     const clear = async () => {
       try {
         await store.clear(name, entry.key);
       } catch {
-        // Anahtar depoda kalır. Sunucu aynı anahtarda ilk sonucu yeniden verir.
+        // The key stays in storage. The server returns the first result again for the same key.
       }
     };
     let entry: StoredKey;
     try {
       entry = await store.obtain(name);
     } catch (error) {
-      // Anahtar saklanamadı. Saklanmayan anahtarla istek gitmez, çünkü yeniden deneme aynı anahtarı bulamaz.
+      // The key could not be stored. No request goes with an unstored key, because a retry could not find the same key.
       return { status: 'unstored', error };
     }
     if (store.isStale(entry)) {
@@ -224,7 +224,7 @@ export function createIdempotentRunner({
           await clear();
           return { status: 'conflict', error };
         }
-        // Sunucu hatası ve bozuk yanıt kesin değildir. Anahtar saklı kalır.
+        // A server error and a malformed response are not definite. The key stays stored.
         if (
           error.kind === 'unavailable' ||
           error.kind === 'unknown' ||
@@ -240,8 +240,8 @@ export function createIdempotentRunner({
 
   return {
     /**
-     * Eylemi çalıştırır. Aynı ad için süren bir istek varsa yeni istek gitmez.
-     * İkinci basış ilk isteğin sonucunu bekler.
+     * Runs the action. If a request is already in flight for the same name, no new request goes.
+     * The second press waits for the result of the first request.
      */
     run<T>(name: string, send: (key: string) => Promise<T>): Promise<ActionOutcome<T>> {
       const pending = inFlight.get(name);
@@ -256,8 +256,8 @@ export function createIdempotentRunner({
 export type IdempotentRunner = ReturnType<typeof createIdempotentRunner>;
 
 /**
- * Geç gelen yanıt süzgeci. Sürüm kaydın `modified` değeridir.
- * Frappe bu değeri sabit biçimde yazar (`YYYY-MM-DD HH:MM:SS.ffffff`). Bu yüzden metin karşılaştırması sırayı verir.
+ * Filter for late responses. The version is the `modified` value of the record.
+ * Frappe writes this value in a fixed format (`YYYY-MM-DD HH:MM:SS.ffffff`). So a string comparison gives the order.
  */
 export function isNotOlder(candidate: string, current: string | undefined): boolean {
   return current === undefined || candidate >= current;

@@ -7,12 +7,12 @@ import { failureKind } from './data';
 import { useCopy } from './messages';
 
 /**
- * Kalıcı etkisi olan bir eylemin düğmesi ve sonucu.
- * Sözleşme: `metafrappe/backend` deposunda `contracts/idempotency.md` (AJA-1749, AJA-1754).
+ * The button and the outcome of an action with a lasting effect.
+ * Contract: `contracts/idempotency.md` in the `metafrappe/backend` repository (AJA-1749, AJA-1754).
  *
- * - İki basış tek istek gönderir. Süren istek varken düğme "Processing" der.
- * - Kayıp yanıtta aynı iş anahtarıyla yeniden denenir.
- * - Sürüm çakışmasında kullanıcı uyarıyı görür. Formdaki değerler silinmez.
+ * - Two presses send one request. The button says "Processing" while a request is in flight.
+ * - After a lost response the action is retried with the same idempotency key.
+ * - On a version conflict the user sees the warning. The form values are not cleared.
  */
 export function IdempotentAction<T>({
   name,
@@ -21,7 +21,7 @@ export function IdempotentAction<T>({
   send,
   onDone,
 }: {
-  /** Depo adı. `idempotencyKeyName(team, action, form)` ile üretilir. */
+  /** The storage name. `idempotencyKeyName(team, action, form)` builds it. */
   name: string;
   label: string;
   runner: IdempotentRunner;
@@ -48,7 +48,7 @@ export function IdempotentAction<T>({
       setPending(false);
       setOutcome(result);
     };
-    // Beklenmeyen ret de bekleme durumunu kapatır. İsteğin gidip gitmediği bilinmez.
+    // An unexpected rejection also ends the waiting state. It is unknown whether the request went out.
     void runner.run(name, send).then(
       (result) => {
         settle(result);
