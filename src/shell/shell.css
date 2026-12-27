@@ -2347,3 +2347,12 @@ span.shell-search-hit {
   gap: var(--shell-space-sm);
   flex-wrap: wrap;
 }
+
+.shell-push-retry {
+  width: auto;
+  min-height: var(--hit-target);
+  height: auto;
+  padding-inline: var(--shell-space-sm);
+  font-size: var(--shell-fs);
+  color: var(--shell-pri);
+}

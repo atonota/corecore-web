@@ -65,17 +65,47 @@ export async function enablePush(service: PushService, title: string): Promise<A
   }
 }
 
-export async function disablePush(
-  service: PushService,
-  { registration, subscription }: ActivePush,
-) {
-  try {
-    await service.remove(subscription);
-  } finally {
+type RemovalStep = 'server' | 'browser' | 'worker';
+interface Removal {
+  active: ActivePush;
+  remaining: Set<RemovalStep>;
+  running: Promise<void> | null;
+}
+
+// Keep retry details in memory for this service only, including across dialog reopenings.
+const removals = new WeakMap<PushService, Removal>();
+
+export function pendingRemoval(service: PushService) {
+  return removals.get(service);
+}
+
+export async function disablePush(service: PushService, active: ActivePush) {
+  const removal: Removal = removals.get(service) ?? {
+    active,
+    remaining: new Set(['server', 'browser', 'worker']),
+    running: null,
+  };
+  if (removal.running) return removal.running;
+  removals.set(service, removal);
+  removal.running = removeRemaining(service, removal);
+  await removal.running;
+  removal.running = null;
+  if (!removal.remaining.size) removals.delete(service);
+}
+
+async function removeRemaining(service: PushService, removal: Removal) {
+  const { subscription, registration } = removal.active;
+  const actions = {
+    server: () => service.remove(subscription),
+    browser: () => subscription.unsubscribe(),
+    worker: () => registration.unregister(),
+  };
+  for (const step of removal.remaining) {
     try {
-      await subscription.unsubscribe();
-    } finally {
-      await registration.unregister();
+      await actions[step]();
+      removal.remaining.delete(step);
+    } catch {
+      // Continue local cleanup even if the server is unavailable.
     }
   }
 }

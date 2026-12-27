@@ -49,63 +49,81 @@ test('notification settings stay off without a subscription service', async ({ p
   ).toBe(false);
 });
 
-test('opt-in and opt-out leave the mock server worker in place', async ({ page }) => {
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, 'standalone', { configurable: true, value: true });
-    const events: string[] = [];
-    const log = (value: string) => {
-      events.push(value);
-      document.documentElement.dataset.pushEvents = events.join(',');
-    };
-    Object.defineProperty(window, 'Notification', {
-      configurable: true,
-      value: {
-        permission: 'default',
-        requestPermission: async () => {
-          log('prompt');
-          return 'granted';
-        },
-      },
-    });
-    Object.defineProperty(window, 'PushManager', { configurable: true, value: Object });
-    Object.defineProperty(ServiceWorkerRegistration.prototype, 'pushManager', {
-      configurable: true,
-      value: {
-        subscribe: async () => ({
-          unsubscribe: async () => {
-            log('unsubscribe');
-            return true;
+for (const retry of [false, true]) {
+  test(`opt-in and opt-out preserve the mock worker (retry: ${retry})`, async ({ page }) => {
+    await page.addInitScript((failFirst) => {
+      Object.defineProperty(navigator, 'standalone', { configurable: true, value: true });
+      const events: string[] = [];
+      const log = (value: string) => {
+        events.push(value);
+        document.documentElement.dataset.pushEvents = events.join(',');
+      };
+      Object.defineProperty(window, 'Notification', {
+        configurable: true,
+        value: {
+          permission: 'default',
+          requestPermission: async () => {
+            log('prompt');
+            return 'granted';
           },
-        }),
-      },
-    });
-    Object.assign(window, {
-      testPush: {
-        applicationServerKey: 'test',
-        save: async () => log('save'),
-        remove: async () => log('remove'),
-      },
-    });
-  });
-  await page.goto('/src/shell/harness/?yol=/');
-  await page.getByRole('button', { name: /Notification settings|Bildirim ayarları/ }).click();
-  const toggle = page.getByRole('switch', { name: /Push notifications|Anlık bildirim/ });
-  const scopes = () =>
-    page.evaluate(async () =>
-      (await navigator.serviceWorker.getRegistrations())
-        .map((r) => new URL(r.scope).pathname)
-        .sort(),
+        },
+      });
+      Object.defineProperty(window, 'PushManager', { configurable: true, value: Object });
+      Object.defineProperty(ServiceWorkerRegistration.prototype, 'pushManager', {
+        configurable: true,
+        value: {
+          subscribe: async () => ({
+            unsubscribe: async () => {
+              log('unsubscribe');
+              return true;
+            },
+          }),
+        },
+      });
+      Object.assign(window, {
+        testPush: {
+          applicationServerKey: 'test',
+          save: async () => log('save'),
+          remove: async () => {
+            log('remove');
+            if (failFirst && events.filter((event) => event === 'remove').length === 1)
+              throw new Error('Offline');
+          },
+        },
+      });
+    }, retry);
+    await page.goto('/src/shell/harness/?yol=/');
+    await page.getByRole('button', { name: /Notification settings|Bildirim ayarları/ }).click();
+    const toggle = page.getByRole('switch', { name: /Push notifications|Anlık bildirim/ });
+    const scopes = () =>
+      page.evaluate(async () =>
+        (await navigator.serviceWorker.getRegistrations())
+          .map((r) => new URL(r.scope).pathname)
+          .sort(),
+      );
+    await expect(toggle).toBeEnabled();
+    expect(await scopes()).toEqual(['/']);
+    await toggle.click();
+    await expect(toggle).toBeChecked();
+    expect(await scopes()).toEqual(['/', '/panel-push/']);
+    await toggle.click();
+    await expect(toggle).not.toBeChecked();
+    await expect(page.locator('html')).toHaveAttribute(
+      'data-push-events',
+      'prompt,save,remove,unsubscribe',
     );
-  await expect(toggle).toBeEnabled();
-  expect(await scopes()).toEqual(['/']);
-  await toggle.click();
-  await expect(toggle).toBeChecked();
-  expect(await scopes()).toEqual(['/', '/panel-push/']);
-  await toggle.click();
-  await expect(toggle).not.toBeChecked();
-  await expect(page.locator('html')).toHaveAttribute(
-    'data-push-events',
-    'prompt,save,remove,unsubscribe',
-  );
-  await expect.poll(scopes).toEqual(['/']);
-});
+    await expect.poll(scopes).toEqual(['/']);
+    if (retry) {
+      await expect(toggle).toBeDisabled();
+      await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: /Notification settings|Bildirim ayarları/ }).click();
+      await page.getByRole('button', { name: /Retry removal|Silmeyi yeniden dene/ }).click();
+      await expect(toggle).toBeEnabled();
+      await expect(toggle).not.toBeChecked();
+      await expect(page.locator('html')).toHaveAttribute(
+        'data-push-events',
+        'prompt,save,remove,unsubscribe,remove',
+      );
+    }
+  });
+}

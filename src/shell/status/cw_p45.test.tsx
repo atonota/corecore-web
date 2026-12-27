@@ -83,3 +83,24 @@ it('rolls back the browser subscription if the service refuses it', async () => 
   expect(x.unregister).toHaveBeenCalledOnce();
   expect(x.toggle).toHaveAttribute('aria-checked', 'false');
 });
+
+it.each(['remove', 'unsubscribe', 'unregister'] as const)(
+  'retries only failed %s without subscribing again',
+  async (step) => {
+    const x = await open();
+    const actions = { remove: x.push.remove, unsubscribe: x.unsubscribe, unregister: x.unregister };
+    actions[step].mockRejectedValueOnce(new Error('Unavailable'));
+    fireEvent.click(x.toggle);
+    await waitFor(() => expect(x.toggle).toBeChecked());
+    fireEvent.click(x.toggle);
+    const retry = await screen.findByRole('button', { name: 'Retry removal' });
+    expect(x.toggle).toBeDisabled();
+    fireEvent.click(retry);
+    await waitFor(() => expect(retry).not.toBeInTheDocument());
+    expect(x.toggle).not.toBeChecked();
+    for (const [key, action] of Object.entries(actions))
+      expect(action).toHaveBeenCalledTimes(key === step ? 2 : 1);
+    expect(x.subscribe).toHaveBeenCalledOnce();
+    expect(x.push.save).toHaveBeenCalledOnce();
+  },
+);

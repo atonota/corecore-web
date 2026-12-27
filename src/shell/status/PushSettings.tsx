@@ -1,7 +1,14 @@
 import { X } from '@phosphor-icons/react';
 import { useEffect, useRef, useState } from 'react';
 import { Switch } from '@/components/controls/Switch';
-import { currentPush, disablePush, enablePush, type ActivePush, type PushService } from './push';
+import {
+  currentPush,
+  disablePush,
+  pendingRemoval,
+  enablePush,
+  type ActivePush,
+  type PushService,
+} from './push';
 import type { statusMessages } from './statusMessages';
 
 interface Props {
@@ -13,6 +20,7 @@ interface Props {
 export default function PushSettings({ service, text, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [active, setActive] = useState<ActivePush | null>(null);
+  const [remaining, setRemaining] = useState<string[]>([]);
   const [busy, setBusy] = useState(true);
   const [failed, setFailed] = useState(false);
   const [denied, setDenied] = useState(
@@ -30,7 +38,19 @@ export default function PushSettings({ service, text, onClose }: Props) {
   useEffect(() => {
     dialog.current?.showModal();
     if (!supported || !service) return;
+    const pending = pendingRemoval(service);
     let mounted = true;
+    if (pending) {
+      void Promise.resolve(pending.running).then(() => {
+        if (!mounted) return;
+        setActive(pending.remaining.size ? pending.active : null);
+        setRemaining([...pending.remaining]);
+        setBusy(false);
+      });
+      return () => {
+        mounted = false;
+      };
+    }
     currentPush()
       .then(
         (value) => {
@@ -54,11 +74,10 @@ export default function PushSettings({ service, text, onClose }: Props) {
     setFailed(false);
     try {
       if (active) {
-        try {
-          await disablePush(service, active);
-        } finally {
-          setActive(null);
-        }
+        await disablePush(service, active);
+        const pending = pendingRemoval(service);
+        setRemaining(pending ? [...pending.remaining] : []);
+        if (!pending) setActive(null);
         return;
       }
       const permission =
@@ -105,14 +124,32 @@ export default function PushSettings({ service, text, onClose }: Props) {
         <Switch
           aria-label={text.push}
           aria-describedby="push-status"
-          checked={!!active}
-          disabled={busy || (!active && !!reason)}
+          checked={!!active && (!remaining.length || remaining.includes('browser'))}
+          disabled={busy || remaining.length > 0 || (!active && !!reason)}
           onChange={change}
         />
       </label>
       <p role="status" id="push-status">
-        {failed ? text.failed : reason}
+        {remaining.length
+          ? [
+              remaining.includes('server') ? text.serverFailed : text.serverRemoved,
+              remaining.includes('browser') ? text.browserFailed : text.browserRemoved,
+              remaining.includes('worker') ? text.workerFailed : '',
+            ].join(' ')
+          : failed
+            ? text.failed
+            : reason}
       </p>
+      {remaining.length > 0 && (
+        <button
+          className="shell-iconbtn shell-push-retry"
+          type="button"
+          disabled={busy}
+          onClick={change}
+        >
+          {text.retry}
+        </button>
+      )}
     </dialog>
   );
 }

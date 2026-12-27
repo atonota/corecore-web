@@ -5,6 +5,12 @@
  */
 export const statusMessages = {
   en: {
+    retry: 'Retry removal',
+    serverFailed: 'The server could not remove the subscription.',
+    serverRemoved: 'The server removed the subscription.',
+    browserFailed: 'The browser could not cancel the subscription.',
+    browserRemoved: 'The browser cancelled the subscription.',
+    workerFailed: 'The browser could not remove the notification worker.',
     settings: 'Notification settings',
     push: 'Push notifications',
     title: 'New notification',
@@ -24,6 +30,12 @@ export const statusMessages = {
     searchFailed: 'Could not search. Check the connection and try again.',
   },
   tr: {
+    retry: 'Silmeyi yeniden dene',
+    serverFailed: 'Sunucu aboneliği silemedi.',
+    serverRemoved: 'Sunucu aboneliği sildi.',
+    browserFailed: 'Tarayıcı aboneliği iptal edemedi.',
+    browserRemoved: 'Tarayıcı aboneliği iptal etti.',
+    workerFailed: 'Tarayıcı bildirim çalışanını kaldıramadı.',
     settings: 'Bildirim ayarları',
     push: 'Anlık bildirim',
     title: 'Yeni bildirim',
