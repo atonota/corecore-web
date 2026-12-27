@@ -73,6 +73,10 @@ export default tseslint.config(
       'no-restricted-syntax': [
         'error',
         {
+          selector: `BinaryExpression[operator=/^(===?|!==?)$/]:has(> MemberExpression${memberNamed('', '/^code$/')}):has(> Literal[value=/^Key[A-Z]$/])`,
+          message: 'Harf kısayollarında event.key kullanın.',
+        },
+        {
           selector: 'JSXAttribute[name.name=/^(dangerouslySetInnerHTML|srcDoc)$/]',
           message: HTML_SINK_MESSAGE,
         },

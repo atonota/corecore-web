@@ -252,7 +252,7 @@ export function TableMultiSelectField(props: TableMultiSelectFieldProps) {
       : formatRecordMessage(locale, 'linkNoResults');
 
   return (
-    <div className="rv-signature-pad">
+    <div className="rv-signature-pad" {...search.composition}>
       <Select<string[]>
         id={a11y.controlId}
         aria-labelledby={a11y.labelId}

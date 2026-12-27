@@ -20,6 +20,7 @@ import {
 } from 'react';
 import type { ErrorInfo, ReactNode, RefObject } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { useImeSearch } from '@/components/controls/useImeSearch';
 import { scopedKey } from '@/api/request-order';
 import { BulkActions } from './BulkActions';
 import { useCollectionText } from './messages';
@@ -293,6 +294,7 @@ export function CollectionView({
     );
     navigate({ ...query, page: 1, ...(custom ? { saved: '' } : {}), ...patch });
   }
+  const ime = useImeSearch((value) => update({ search: value }));
   const HeavyView = query.view === 'table' ? undefined : heavyViews[query.view];
   const activeFilter = definition.columns.find((field) => field.fieldname === query.filter);
   const activeFilterValue =
@@ -475,10 +477,11 @@ export function CollectionView({
             </div>
             <form
               role="search"
+              {...ime.composition}
               className="collection-search"
               onSubmit={(event) => {
                 event.preventDefault();
-                update({ search });
+                if (!ime.composing.current) update({ search });
               }}
             >
               <label className="collection-grow">
