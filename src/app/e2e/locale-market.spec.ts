@@ -17,7 +17,7 @@ async function noHorizontalOverflow(page: Page) {
 
 async function chooseDemoLanguage(page: Page, optionName: string) {
   const select = page.locator('.ant-select').first();
-  await select.scrollIntoViewIfNeeded();
+  await select.evaluate((el) => el.scrollIntoView({ block: 'start' }));
   await select.click();
   await expect(page.locator('.ant-select-dropdown')).toBeVisible();
   await page.locator('.ant-select-item-option', { hasText: optionName }).click();

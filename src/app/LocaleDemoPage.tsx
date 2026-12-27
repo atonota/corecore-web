@@ -79,6 +79,7 @@ function LanguagePicker() {
       <Select<LocaleTag>
         id={selectId}
         className="locale-demo-select"
+        listHeight={180}
         virtual={false}
         value={locale}
         onSelect={applyLocale}
