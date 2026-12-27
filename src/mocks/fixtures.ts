@@ -80,6 +80,7 @@ export const sampleBootstrap: Bootstrap = {
     date_format: 'dd.mm.yyyy',
     time_format: 'HH:mm',
     first_day_of_the_week: 'Monday',
+    tzdb_version: null,
   },
   installed_apps: ['frappe', 'platform_core'],
   // The profile save accepts only codes enabled on this site.

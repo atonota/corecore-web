@@ -26,6 +26,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/method/platform_core.api.locale.suggest_locale': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Suggest a language and region to a guest
+     * @description CC-P272. Builds an optional language and region suggestion from the Accept-Language header and the visitor region of a GeoRegionProvider. The endpoint never redirects, never sets a language and never changes a language path prefix. The page shows the suggestion and the visitor decides. A search engine bot, or a request without a User-Agent, always gets the same empty reply. The language is the first open language in quality order, then the closest open relative of a requested language, then the language of the default locale. The region is the provider region, then the region of the chosen Accept-Language tag, then the region of the default locale. The product provider reads the country header named in the site setting geo_region_header, only from the addresses in geo_region_peers. A module can replace it with the geo_region_provider hook. A site may list its open languages in the open_languages setting; otherwise contracts/locales.json applies. This endpoint accepts guest requests and returns no site record and no session data.
+     */
+    get: operations['suggestLocale'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/method/platform_core.api.meta.calculate': {
     parameters: {
       query?: never;
@@ -126,6 +146,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/method/platform_core.api.meta.read_translation': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Read a field in the current user language
+     * @description Try the regional tag, then its base language. Return the source if neither exists. A stale translation is returned with stale set to true.
+     */
+    get: operations['readTranslation'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/method/platform_core.api.meta.validate_mobile_policy': {
     parameters: {
       query?: never;
@@ -166,6 +206,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/method/platform_core.api.meta.write_translation': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Save a translation for a writable source field
+     * @description Requires read and write access to the source record and field. Saves the translated text and a digest of the current source text for the selected language.
+     */
+    post: operations['writeTranslation'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/method/platform_core.api.shell.get_bootstrap': {
     parameters: {
       query?: never;
@@ -200,6 +260,26 @@ export interface paths {
     get: operations['recordPreviewImage'];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/method/platform_core.api.wall_clock.recalculate_wall_clock_events': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Recalculate future wall-time events under the server TZDB
+     * @description CC-P260. A PLT Wall Clock Event keeps the wall time the user chose, its IANA time zone and the UTC instant calculated from them. After a TZDB release changes the rules of a time zone, this endpoint calculates the UTC instant of every event at or after now again from its wall time. The wall time and the time zone never change. In preview mode, the default, the response lists only the events whose UTC instant would change and nothing is written. With apply set to 1 the endpoint writes the new UTC instant of those events only. A wall time that the new rules skip takes the offset before the change. A wall time that the new rules repeat takes the stored fold, or the first instant. A row that cannot be read, such as an unknown time zone, is listed in skipped and left alone. Only the System Manager may call it. The same work runs by hand with bench --site <site> recalculate-wall-clock-events [--apply]. No scheduled job runs it. Each signed-in account is limited to 10 requests per 60 seconds. The request accepts the current browser session cookie and its CSRF token.
+     */
+    post: operations['recalculateWallClockEvents'];
     delete?: never;
     options?: never;
     head?: never;
@@ -406,6 +486,7 @@ export interface components {
       time_format: string;
       /** @description IANA time zone configured for the site. */
       time_zone: string;
+      tzdb_version: components['schemas']['TzdbVersion'];
     };
     /** @description Moment in time as an ISO 8601 date-time with a time zone offset, such as 2026-11-27T09:30:00+03:00 or 2026-11-27T06:30:00Z. A value without an offset is invalid. */
     Instant: string;
@@ -423,6 +504,8 @@ export interface components {
        * @default null
        */
       billing_country: string | null;
+      /** @description User content language. Defaults to the interface language. */
+      content_language: string;
       /**
        * @description Suggested screen density. The user's own choice comes first. Then the default of the region: the user's country, then the region of language_tag. CN, JP and KR give compact. Every other region gives comfortable. The client may follow the hint. It never shrinks text below the minimum size.
        * @default comfortable
@@ -435,12 +518,34 @@ export interface components {
        */
       display_currency: string | null;
       /**
+       * @description Language tags to try for a translation, in order. The first item is language_tag. Then come its CLDR parent locales, then en-GB. For example de-AT gives ["de-AT", "de", "en-GB"]. Labels and notification emails use the same chain.
+       * @default [
+       *       "en-GB",
+       *       "en-001",
+       *       "en"
+       *     ]
+       */
+      fallback_chain: string[];
+      /** @description Unicode display preferences. User formatting_preferences JSON overrides individual tag keys. ca only changes display. Calendar days remain Gregorian YYYY-MM-DD. */
+      formatting_preferences: {
+        ca?: string;
+        /** @enum {string} */
+        fw?: 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+        /** @enum {string} */
+        hc?: 'h11' | 'h12' | 'h23' | 'h24';
+        /** @enum {string} */
+        ms?: 'metric' | 'ussystem' | 'uksystem';
+        nu?: string;
+      };
+      /** @description Legal jurisdiction selected by the user, independent of billing country. */
+      jurisdiction: string | null;
+      /**
        * @description ISO 639 language subtag of language_tag, such as en. The default is en.
        * @default en
        */
       language: string;
       /**
-       * @description Full BCP 47 language tag of the interface, such as en-GB or de-DE. Built from language and region. The default is en-GB when the user and the tenant have no setting.
+       * @description Full BCP 47 language tag of the interface, such as en-GB or de-DE. The first layer with a language wins, in this order: the session (`_lang` of the request), the user (User.language), the department (apps add it with the locale_layer_resolvers hook, the core leaves it empty), the tenant (System Settings.language), the system (default_language in the site configuration) and en-GB. The session layer counts only when its language is in open_languages of contracts/locales.json. A closed session language is skipped and the next layer is used. Accept-Language is never read for a signed-in user.
        * @default en-GB
        */
       language_tag: string;
@@ -495,6 +600,29 @@ export interface components {
          */
         increase: 'red' | 'green';
       };
+    };
+    /** @description CC-P272 suggestion. Both fields are null for a search engine bot. The reply has no redirect target. */
+    LocaleSuggestionReply: {
+      reason: {
+        /**
+         * @description Why this language was chosen.
+         * @enum {string}
+         */
+        language: 'accept_language' | 'closest_open_language' | 'default_language';
+        /**
+         * @description Why this region was chosen.
+         * @enum {string|null}
+         */
+        region: 'geo_region' | 'accept_language' | 'default_locale' | null;
+      } | null;
+      suggestion: {
+        /** @description An open language of the site. */
+        language: string;
+        /** @description BCP 47 tag of the suggested language and region, for example de-AT. */
+        locale: string;
+        /** @description A country listed in contracts/locales.json. */
+        region: string | null;
+      } | null;
     };
     /** @description Effective metadata. Keep permission tokens in memory. A verified mobile response may permit offline storage of its non-sensitive definitions. */
     Meta: {
@@ -605,6 +733,8 @@ export interface components {
       /** @description Same-origin path or URL whose hostname is in the site allowlist. HTTP is allowed only in developer mode. Unsafe values are removed from all row kinds. */
       url?: string | null;
     };
+    /** @description Release of the IANA time zone database (TZDB) that the server uses, such as 2026f. Null when the server cannot read the release name. */
+    TzdbVersion: string | null;
     /** @description Current authenticated user. Values come from the current site. */
     User: {
       /** @description Display name. */
@@ -616,6 +746,58 @@ export interface components {
       /** @description Effective roles. This list does not grant record access. */
       roles: string[];
     };
+    /** @description One event whose UTC instant changes under the server TZDB. */
+    WallClockChange: {
+      /** @description UTC instant under the server TZDB. */
+      at: components['schemas']['Instant'];
+      /** @description Name of the PLT Wall Clock Event record. */
+      event: string;
+      /** @description Stored UTC instant before the recalculation. */
+      previous_at: components['schemas']['Instant'];
+      /** @description IANA time zone of the event. It does not change. */
+      time_zone: string;
+      wall_time: components['schemas']['WallTime'];
+    };
+    /** @description One future event kept as wall time and IANA time zone (CC-P260). at is calculated from them. Each occurrence of a repeating event is calculated again from its own wall time, so a weekly 09:00 Europe/London meeting stays at 09:00 and its UTC instant moves by one hour when summer time ends. */
+    WallClockEvent: {
+      /** @description UTC instant calculated from wall_time and time_zone under the server TZDB. */
+      at: components['schemas']['Instant'];
+      /**
+       * @description When the clocks go back and the wall time happens twice: 0 is the first instant, 1 is the second. Null when the wall time happens once.
+       * @enum {integer|null}
+       */
+      fold: 0 | 1 | null;
+      /**
+       * @description Repeat rule. Null for a one-off event. weekly repeats on the same weekday at the same wall time.
+       * @enum {string|null}
+       */
+      repeat: 'weekly' | null;
+      /** @description IANA time zone of the wall time, such as Europe/London. */
+      time_zone: string;
+      wall_time: components['schemas']['WallTime'];
+    };
+    /** @description Result of one recalculation of future wall-time events (CC-P260). */
+    WallClockRecalculation: {
+      /** @description Events at or after now whose UTC instant changes, ordered by the stored UTC instant. Events whose instant stays are not listed. */
+      changes: components['schemas']['WallClockChange'][];
+      /**
+       * @description preview wrote nothing. apply wrote the changed events.
+       * @enum {string}
+       */
+      mode: 'preview' | 'apply';
+      /** @description Rows that could not be read and were left alone, such as a row with an unknown time zone. */
+      skipped: {
+        /** @description Name of the PLT Wall Clock Event record. */
+        event: string;
+        /** @description Why the row was skipped. */
+        reason: string;
+      }[];
+      tzdb_version: components['schemas']['TzdbVersion'];
+      /** @description Number of events written. Always 0 in preview mode. */
+      written: number;
+    };
+    /** @description Local date and time without a time zone offset, such as 2027-10-25T09:00:00. It is read in the time zone named next to it. */
+    WallTime: string;
     /** @description A visible Workspace, derived by Frappe's native permission checks. */
     Workspace: {
       /** @description Installed application derived by Frappe from the module. */
@@ -694,6 +876,42 @@ export interface operations {
            */
           'application/json': components['schemas']['Error'];
         };
+      };
+    };
+  };
+  suggestLocale: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Languages of the visitor in quality order (RFC 9110, section 12.5.4). */
+        'Accept-Language'?: string;
+        /** @description A search engine bot gets an empty suggestion. */
+        'User-Agent'?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The suggestion and its reason, or an empty suggestion for a bot. Never a redirect. */
+      200: {
+        headers: {
+          'Cache-Control'?: 'private, no-store';
+          Vary?: 'Accept-Language, User-Agent, Cookie';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: components['schemas']['LocaleSuggestionReply'];
+          };
+        };
+      };
+      /** @description The caller exceeded the suggestion request limit. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
     };
   };
@@ -1173,6 +1391,56 @@ export interface operations {
       };
     };
   };
+  readTranslation: {
+    parameters: {
+      query: {
+        doctype: string;
+        fieldname: string;
+        name: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Translated or original value. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              stale: boolean;
+              value: string | null;
+            };
+          };
+        };
+      };
+      /** @description Source access denied. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Invalid parameters. */
+      417: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Too many requests. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
   validateMobilePolicy: {
     parameters: {
       query?: never;
@@ -1332,6 +1600,55 @@ export interface operations {
       };
     };
   };
+  writeTranslation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          doctype: string;
+          fieldname: string;
+          language: string;
+          name: string;
+          translated_value: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Translation saved. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Source access denied. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Invalid parameters. */
+      417: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Too many requests. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
   getBootstrap: {
     parameters: {
       query?: {
@@ -1383,7 +1700,8 @@ export interface operations {
            *           "rounding_method": "Commercial Rounding",
            *           "date_format": "dd.mm.yyyy",
            *           "time_format": "HH:mm",
-           *           "first_day_of_the_week": "Monday"
+           *           "first_day_of_the_week": "Monday",
+           *           "tzdb_version": "2026f"
            *         },
            *         "languages": [
            *           {
@@ -1502,6 +1820,84 @@ export interface operations {
         };
       };
       /** @description The caller exceeded the preview request limit. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  recalculateWallClockEvents: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: {
+      content: {
+        /**
+         * @example {
+         *       "apply": 0
+         *     }
+         */
+        'application/json': {
+          /**
+           * @description 0 or false lists the changes and writes nothing. 1 or true writes the new UTC instants. Any other value is refused.
+           * @default 0
+           * @enum {boolean|integer|string}
+           */
+          apply?: false | true | 0 | 1 | '0' | '1' | 'false' | 'true';
+        };
+      };
+    };
+    responses: {
+      /** @description The changed events of the current site under the server TZDB. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "message": {
+           *         "mode": "preview",
+           *         "tzdb_version": "2026f",
+           *         "changes": [
+           *           {
+           *             "event": "a1b2c3d4e5",
+           *             "time_zone": "Europe/Istanbul",
+           *             "wall_time": "2027-09-06T10:00:00",
+           *             "previous_at": "2027-09-06T07:00:00+00:00",
+           *             "at": "2027-09-06T06:00:00+00:00"
+           *           }
+           *         ],
+           *         "skipped": [],
+           *         "written": 0
+           *       }
+           *     }
+           */
+          'application/json': {
+            message: components['schemas']['WallClockRecalculation'];
+          };
+        };
+      };
+      /** @description No session or the user is not a System Manager. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The apply value is not 0, 1, true or false. */
+      417: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Too many requests from this account. */
       429: {
         headers: {
           [name: string]: unknown;

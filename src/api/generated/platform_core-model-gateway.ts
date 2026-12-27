@@ -57,7 +57,7 @@ export interface paths {
     put?: never;
     /**
      * Generate a model response
-     * @description Returns 403 when AI is disabled on this site. Selects an eligible API for the active tenant and route. Checks permissions, quota, company spending limit, and the route data policy before dispatch. External dispatch masks content when the route permits it. Attempts may incur provider charges. Tool calls are returned as data for the caller to authorize and execute. Selection and provider attempts share a 60-second deadline. Returns 400 unsupported_capability when no provider of the route supports the tools, the schema, or the images of the request. Such a provider is never started. A request with an image goes only to a model whose capabilities include vision. When template_id is provided, the gateway pins a published prompt template version for the entire operation, returns template_id and template_version in the response, and rejects unpublished drafts with 400 template_not_published before dispatch. When the site config key ai_data_regions lists the regions the company chose, a request goes only to an endpoint whose model_gateway_endpoints entry declares one of those regions. An endpoint without a region is not used. Returns 503 region_unavailable when no endpoint of the route is in a chosen region. The request never falls back to another region. Returns 503 region_policy_invalid when ai_data_regions is not a non-empty list of region codes.
+     * @description Returns 403 when AI is disabled on this site. Selects an eligible API for the active tenant and route. Checks permissions, quota, company spending limit, and the route data policy before dispatch. External dispatch masks content when the route permits it. Attempts may incur provider charges. Tool calls are returned as data for the caller to authorize and execute. Selection and provider attempts share a 60-second deadline. Returns 400 unsupported_capability when no provider of the route supports the tools, the schema, or the images of the request. Such a provider is never started. A request with an image goes only to a model whose capabilities include vision. A request with an audio part goes only to a model whose capabilities include audio_input. A request with audio_output true goes only to a model whose capabilities include audio_output. A request with speech_locale goes only to a model whose speech_locales list that exact language and region, such as de-CH. Returns 400 unsupported_capability when no model of the route supports the audio or the speech locale. No provider is started. When template_id is provided, the gateway selects a published prompt template for the user's locale in exact-tag, language-root, and en-GB order, pins that version for the entire operation, returns template_id, template_version, and template_locale in the response, and rejects unpublished drafts with 400 template_not_published before dispatch. When task is translation, target_language is required, personal data and site-configured secret code names (model_gateway_secret_code_names) are masked before dispatch, only route models declaring translation are eligible, returned translations containing scripts, template expressions, or instructions are rejected with 400 unsafe_translation without writing a record, masks are reopened on clean translations, and a PLT AI Translation Job record is stored as Approved or left in Draft when quality_score falls below model_gateway_translation_quality_threshold. When the site config key ai_data_regions lists the regions the company chose, a request goes only to an endpoint whose model_gateway_endpoints entry declares one of those regions. An endpoint without a region is not used. Returns 503 region_unavailable when no endpoint of the route is in a chosen region. The request never falls back to another region. Returns 503 region_policy_invalid when ai_data_regions is not a non-empty list of region codes.
      */
     post: operations['completeModelRequest'];
     delete?: never;
@@ -297,7 +297,7 @@ export interface paths {
     put?: never;
     /**
      * Read current-month usage totals
-     * @description Requires an AI Manager or System Manager cookie session. Reads only this tenant's readable usage logs from the start of the current month through the request timestamp. Team means the records visible to this manager in the current tenant site, not multiple Press sites. Groups by user, provider account and currency. Does not return prompts or credentials.
+     * @description Requires an AI Manager or System Manager cookie session. Reads only this tenant's readable usage logs from the start of the current month through the request timestamp. Team means the records visible to this manager in the current tenant site, not multiple Press sites. Groups by user, provider account, locale and currency. Does not return prompts or credentials.
      */
     post: operations['readUsageSummary'];
     delete?: never;
@@ -313,12 +313,17 @@ export interface components {
     /** @description Messages, tools, and schema together may occupy at most 256 KiB when encoded as UTF-8 JSON. */
     Completion: {
       /**
+       * @description Ask for a spoken answer. Only a model with the audio_output capability is used.
+       * @default false
+       */
+      audio_output: boolean;
+      /**
        * @description Maximum output tokens. The gateway rejects limits that exceed the model speed and route deadline.
        * @default 1024
        */
       limit: number;
       messages: {
-        /** @description Text, or a list of text and image parts. Only a user message may carry an image. An image request goes only to a model whose capabilities include vision. An image cannot be masked, so a masked route never sends it to an external provider. */
+        /** @description Text, or a list of text, image and audio parts. Only a user message may carry an image or audio. An image request goes only to a model whose capabilities include vision. An audio request goes only to a model whose capabilities include audio_input. An image or audio cannot be masked, so a masked route never sends it to an external provider. */
         content:
           | string
           | (
@@ -335,6 +340,20 @@ export interface components {
                   /** @enum {unknown} */
                   type: 'image';
                 }
+              | {
+                  /** @description Base64 recorded speech bytes */
+                  data: string;
+                  /** @enum {unknown} */
+                  media_type:
+                    | 'audio/wav'
+                    | 'audio/mpeg'
+                    | 'audio/ogg'
+                    | 'audio/webm'
+                    | 'audio/flac'
+                    | 'audio/mp4';
+                  /** @enum {unknown} */
+                  type: 'audio';
+                }
             )[];
         /** @enum {unknown} */
         role: 'system' | 'user' | 'assistant';
@@ -343,7 +362,19 @@ export interface components {
       route: string;
       /** @description Optional JSON Schema for structured output */
       schema?: Record<string, unknown>;
-      /** @description Optional prompt template identifier. Resolves and pins a published template version for this operation. */
+      /** @description Optional BCP 47 language tag of the source text when task is translation. */
+      source_language?: string;
+      /** @description Language and region of the speech, such as de-CH or ar-SA. The gateway stores it as lower-case language and upper-case region. It needs an audio part or audio_output true. Otherwise the request is rejected with 400 invalid_request. */
+      speech_locale?: string;
+      /** @description Target BCP 47 language tag required when task is translation. */
+      target_language?: string;
+      /**
+       * @description Gateway task to run. Selecting translation requires target_language, masks personal data and secret code names before dispatch, and enforces output safety and the site quality threshold.
+       * @default completion
+       * @enum {string}
+       */
+      task: 'completion' | 'translation';
+      /** @description Optional prompt template identifier. Resolves a published template version for the user's locale (exact tag, language root, then en-GB) and pins it for this operation. */
       template_id?: string;
       /** @description Variable bindings substituted into braced placeholders of the pinned prompt template. */
       template_variables?: {
@@ -434,7 +465,9 @@ export interface components {
               | 'unsupported_capability'
               | 'region_unavailable'
               | 'region_policy_invalid'
-              | 'template_not_published';
+              | 'template_not_published'
+              | 'unsafe_translation'
+              | 'invalid_translation_response';
             /** @description Names of the connection fields that failed validation */
             fields?: string[];
             /** @description Seconds until a provider cooldown or a stopped model circuit ends. With both, the later end counts. Present only when no target may be tried right now. */
@@ -506,9 +539,40 @@ export interface components {
     };
     Result: {
       api: string;
+      /** @description Spoken answer of the model. Present only when the model returned speech. */
+      audio?: {
+        data: string;
+        /** @enum {unknown} */
+        media_type:
+          'audio/wav' | 'audio/mpeg' | 'audio/ogg' | 'audio/webm' | 'audio/flac' | 'audio/mp4';
+      };
+      /** @description PLT AI Translation Job document name persisted for a safe machine translation. */
+      job?: string;
       model: string;
+      /** @description Quality score between 0 and 1 reported for the machine translation. */
+      quality_score?: number;
+      /** @description Minimum quality score configured on this site to approve a translation automatically. */
+      quality_threshold?: number;
+      /** @description True when quality_score is below the site quality_threshold and awaits post-editing review. */
+      review_required?: boolean;
+      /** @description Source BCP 47 language tag supplied for a translation task, or null when omitted. */
+      source_language?: string | null;
+      /**
+       * @description Review state of the translation job; Draft when quality_score is below quality_threshold.
+       * @enum {string}
+       */
+      status?: 'Draft' | 'Approved';
+      /** @description Target BCP 47 language tag of a translation task. */
+      target_language?: string;
+      /**
+       * @description Present as translation when the gateway executed the masked machine translation task.
+       * @enum {string}
+       */
+      task?: 'translation';
       /** @description Prompt template identifier pinned for this completion when a template was used. */
       template_id?: string;
+      /** @description BCP 47 locale tag of the published prompt template pinned for this completion. */
+      template_locale?: string;
       /** @description Published prompt template version pinned and executed for this completion. */
       template_version?: number;
       text: string;
@@ -1463,7 +1527,8 @@ export interface operations {
            *         "as_of": "2026-11-23T00:00:00",
            *         "team": [],
            *         "users": [],
-           *         "accounts": []
+           *         "accounts": [],
+           *         "locales": []
            *       }
            *     }
            */
@@ -1474,6 +1539,10 @@ export interface operations {
               })[];
               /** @description Site-local query cutoff as an ISO datetime without timezone */
               as_of: string;
+              locales: (components['schemas']['UsageTotal'] & {
+                /** @description BCP 47 locale tag recorded for the attempts in this group. */
+                locale: string;
+              })[];
               /** @description Site-local month start as an ISO datetime without timezone */
               period_start: string;
               team: components['schemas']['UsageTotal'][];

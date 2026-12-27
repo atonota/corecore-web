@@ -111,6 +111,10 @@ describe('CW-P26 ürünün açılış yolu', { timeout: 30_000 }, () => {
       trend_colors: { increase: 'red' as const, decrease: 'green' as const },
       selected_market: null,
       open_markets: [],
+      content_language: 'tr',
+      fallback_chain: ['tr-TR', 'tr', 'en-GB'],
+      formatting_preferences: {},
+      jurisdiction: null,
       density_hint: hint,
     },
   });
