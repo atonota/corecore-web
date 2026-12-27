@@ -31,15 +31,18 @@ export function resolveLanguage(raw: string | null | undefined): AppLanguage {
  * Each language's name is written in that language.
  * `tag` is the full locale tag used for formats.
  * `language` is the text catalogue language; its default tag (`defaultLocaleOf`) is written to `<html lang>` (IC-14).
- * There is no German catalogue yet.
- * Until the translation work adds one, choosing German makes dates, numbers
- * and Ant Design text German.
- * The app's own text comes from the English catalogue (IC-16).
+ * German, French, Italian and Spanish have draft message catalogues (CW-P50): `messages/drafts.ts`.
+ * The message catalogue of these tags is the tag's own catalogue.
+ * Their `language` is still `en`: older text tables have only Turkish and English.
+ * Those tables show English text in these languages (IC-16).
  */
 export const UI_LOCALES = [
   { tag: 'en-GB', name: 'English (UK)', language: 'en' },
   { tag: 'tr-TR', name: 'Türkçe', language: 'tr' },
   { tag: 'de-DE', name: 'Deutsch', language: 'en' },
+  { tag: 'fr-FR', name: 'Français', language: 'en' },
+  { tag: 'it-IT', name: 'Italiano', language: 'en' },
+  { tag: 'es-ES', name: 'Español', language: 'en' },
 ] as const satisfies readonly { tag: string; name: string; language: AppLanguage }[];
 
 export type LocaleTag = (typeof UI_LOCALES)[number]['tag'];
@@ -72,7 +75,7 @@ export function resolveLocale(
   return matchLocale(profile) ?? matchLocale(tenant) ?? FALLBACK_LOCALE;
 }
 
-/** The text catalogue of a language. Example: `en` for `de-DE` until a German catalogue exists. */
+/** The catalogue language of older text tables. Example: `en` for `de-DE`. */
 export function catalogLanguage(tag: LocaleTag): AppLanguage {
   return UI_LOCALES.find((entry) => entry.tag === tag)?.language ?? FALLBACK_LANGUAGE;
 }

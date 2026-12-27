@@ -39,7 +39,8 @@ export const enGB = {
   'tourDemo.form.label': 'Leave form',
   'tourDemo.form.reason': 'Reason',
   'tourDemo.form.save': 'Save',
-  'tourDemo.step.intro.body': 'This short tour shows how to write a leave request.',
+  'tourDemo.step.intro.body':
+    'Do you want to write a leave request? This short tour shows you how.',
   'tourDemo.step.intro.title': 'Welcome',
   'tourDemo.step.reason.body':
     'Write the reason for your leave in this field. You can type while the tour is open.',

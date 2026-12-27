@@ -41,16 +41,16 @@ describe('resolveDocumentLanguage: dilden lang ve dir', () => {
     });
   });
 
-  it('Almanca yerel ayarda katalog İngilizce olduğundan lang en-GB olur (AJA-5773)', () => {
+  it('Almancanın taslak kataloğu olduğundan lang de-DE olur (CW-P50)', () => {
     expect(resolveDocumentLanguage('de-DE')).toEqual({
       locale: 'de-DE',
       language: 'en',
-      lang: 'en-GB',
+      lang: 'de-DE',
       dir: 'ltr',
     });
   });
 
-  it.each([[undefined], [null], [''], ['   '], ['fr']])(
+  it.each([[undefined], [null], [''], ['   '], ['pt']])(
     'dil verisi %j olunca lang en-GB ve dir ltr olur; lang boş kalmaz',
     (raw) => {
       expect(resolveDocumentLanguage(raw)).toEqual({

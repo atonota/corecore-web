@@ -155,13 +155,13 @@ it('Türkçe seçimi profil kaydına sitenin tr kodunu gönderir', async () => {
   expect(mockState.userLanguage).toBe('tr');
 });
 
-it('dil listesi sitenin açmadığı Almancayı göstermez', async () => {
+it('dil listesi sitenin açtığı taslak dilleri de gösterir (CW-P50)', async () => {
   render(<Root session={session()} engines={false} />);
   fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Dil' }));
   const selector = '.ant-select-item-option-content span';
   expect(await screen.findByText('English (UK)', { selector })).toBeVisible();
-  expect(screen.getByText('Türkçe', { selector })).toBeVisible();
-  expect(screen.queryByText('Deutsch', { selector })).toBeNull();
+  for (const name of ['Türkçe', 'Deutsch', 'Français', 'Italiano', 'Español'])
+    expect(screen.getByText(name, { selector })).toBeVisible();
 });
 
 it('örnek sunucu sitede açık olmayan dilin kaydını reddeder', async () => {

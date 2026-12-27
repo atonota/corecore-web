@@ -125,7 +125,7 @@ describe('test 5: release gate for critical messages', () => {
     const gaps = missingCriticalMessages({
       catalogs: SAMPLE,
       source: 'en-GB',
-      openLocales: openLanguageCodes(bootWith('de', 'Deutsch')).filter((code) => code === 'de'),
+      openLocales: openLanguageCodes(bootWith('pt', 'Português')).filter((code) => code === 'pt'),
       critical: SAMPLE_CRITICAL,
       catalogFor: catalogNameFor,
     });
@@ -172,16 +172,18 @@ describe('test 5: release gate for critical messages', () => {
     const gaps = missingCriticalMessages({
       catalogs: CATALOGS,
       source: SOURCE_CATALOG,
-      openLocales: openLanguageCodes(bootWith('de', 'Deutsch')),
+      openLocales: openLanguageCodes(bootWith('pt', 'Português')),
       critical: CRITICAL_MESSAGES,
       catalogFor: catalogNameFor,
     });
     expect(gaps.length).toBeGreaterThan(0);
-    expect(new Set(gaps.map((gap) => gap.locale))).toEqual(new Set(['de']));
+    expect(new Set(gaps.map((gap) => gap.locale))).toEqual(new Set(['pt']));
   });
 
   it('every open language of the boot data maps to a catalogue', () => {
     for (const locale of OPEN_LOCALES) expect(catalogNameFor(locale), locale).toBeDefined();
-    expect(catalogNameFor('de')).toBeUndefined();
+    expect(catalogNameFor('pt')).toBeUndefined();
+    // Draft catalogues (CW-P50) map a bare code to their tag.
+    expect(catalogNameFor('de')).toBe('de-DE');
   });
 });

@@ -47,8 +47,12 @@ describe('resolveLocale: profil, sonra kiracı, sonra en-GB (AJA-1772)', () => {
     ['en', '', 'en-GB'],
     ['en-US', '', 'en-GB'],
     // An unoffered language is skipped.
-    ['fr-FR', 'de-DE', 'de-DE'],
-    ['fr-FR', '', 'en-GB'],
+    ['pt-BR', 'de-DE', 'de-DE'],
+    ['pt-BR', '', 'en-GB'],
+    // Draft catalogue languages are offered (CW-P50).
+    ['fr', '', 'fr-FR'],
+    ['it-IT', '', 'it-IT'],
+    ['es', '', 'es-ES'],
   ])('profil %j, kiracı %j ise %s olur', (profile, tenant, expected) => {
     expect(resolveLocale(profile, tenant)).toBe(expected);
   });
@@ -60,6 +64,9 @@ describe('dil seçenekleri kendi dilindeki adıyla görünür', () => {
       ['en-GB', 'English (UK)'],
       ['tr-TR', 'Türkçe'],
       ['de-DE', 'Deutsch'],
+      ['fr-FR', 'Français'],
+      ['it-IT', 'Italiano'],
+      ['es-ES', 'Español'],
     ]);
   });
 });
@@ -82,7 +89,8 @@ describe('tarayıcı dili kayıtlı seçimi ezmez', () => {
     expect(screen.getByRole('status', { name: 'Gün' })).toHaveTextContent('Freitag');
     expect(screen.getByRole('status', { name: 'Biçim dili' })).toHaveTextContent('de-DE');
     expect(screen.getByRole('status', { name: 'Sayı' })).toHaveTextContent('1.234,5');
-    expect(document.documentElement.lang).toBe('en-GB');
+    // German has a draft catalogue (CW-P50), so the page language is German.
+    expect(document.documentElement.lang).toBe('de-DE');
     expect(document.documentElement.dir).toBe('ltr');
   });
 

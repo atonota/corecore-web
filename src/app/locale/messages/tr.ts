@@ -38,7 +38,8 @@ export const tr: Catalog<MessageKey> = {
   'tourDemo.form.label': 'İzin formu',
   'tourDemo.form.reason': 'Gerekçe',
   'tourDemo.form.save': 'Kaydet',
-  'tourDemo.step.intro.body': 'Bu kısa tur izin isteğini nasıl yazacağınızı gösterir.',
+  'tourDemo.step.intro.body':
+    'İzin isteği yazmak mı istiyorsunuz? Bu kısa tur nasıl yazacağınızı gösterir.',
   'tourDemo.step.intro.title': 'Hoş geldiniz',
   'tourDemo.step.reason.body': 'İzin gerekçesini bu alana yazın. Tur açıkken de yazabilirsiniz.',
   'tourDemo.step.reason.title': 'Gerekçe',

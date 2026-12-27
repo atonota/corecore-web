@@ -5,10 +5,16 @@
  */
 import deDE from 'antd/locale/de_DE';
 import enGB from 'antd/locale/en_GB';
+import esES from 'antd/locale/es_ES';
+import frFR from 'antd/locale/fr_FR';
+import itIT from 'antd/locale/it_IT';
 import trTR from 'antd/locale/tr_TR';
 import type { Locale as AntdLocale } from 'antd/es/locale';
 import 'dayjs/locale/de';
 import 'dayjs/locale/en-gb';
+import 'dayjs/locale/es';
+import 'dayjs/locale/fr';
+import 'dayjs/locale/it';
 import 'dayjs/locale/tr';
 
 import { UI_LOCALES, defaultLocaleOf, type AppLanguage, type LocaleTag } from './language';
@@ -31,17 +37,38 @@ export interface LocaleBundle {
 }
 
 /** Ant Design X's own locale fields. Empty in this release. */
-const X_FIELDS: Record<LocaleTag, Partial<XLocale>> = { 'en-GB': {}, 'tr-TR': {}, 'de-DE': {} };
+const X_FIELDS: Record<LocaleTag, Partial<XLocale>> = {
+  'en-GB': {},
+  'tr-TR': {},
+  'de-DE': {},
+  'fr-FR': {},
+  'it-IT': {},
+  'es-ES': {},
+};
 
 /**
  * The UI's English is British English (AJA-1407).
  * So the `en-GB` language uses the `en-GB` packages.
  * Example: the week starts on Monday, the date is written `27/11/2026`, the clock is 24-hour.
  */
-const ANTD: Record<LocaleTag, AntdLocale> = { 'en-GB': enGB, 'tr-TR': trTR, 'de-DE': deDE };
+const ANTD: Record<LocaleTag, AntdLocale> = {
+  'en-GB': enGB,
+  'tr-TR': trTR,
+  'de-DE': deDE,
+  'fr-FR': frFR,
+  'it-IT': itIT,
+  'es-ES': esES,
+};
 
 /** Day.js locale names. All locales are loaded above. */
-const DAYJS: Record<LocaleTag, string> = { 'en-GB': 'en-gb', 'tr-TR': 'tr', 'de-DE': 'de' };
+const DAYJS: Record<LocaleTag, string> = {
+  'en-GB': 'en-gb',
+  'tr-TR': 'tr',
+  'de-DE': 'de',
+  'fr-FR': 'fr',
+  'it-IT': 'it',
+  'es-ES': 'es',
+};
 
 const BUNDLES = Object.fromEntries(
   UI_LOCALES.map(({ tag }) => [

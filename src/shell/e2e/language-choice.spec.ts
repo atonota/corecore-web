@@ -142,7 +142,8 @@ test.describe('tarayıcı dili kayıtlı seçimi ezmez', () => {
     });
     await page.goto(DEMO);
     expect(await page.evaluate(() => navigator.language)).toBe('tr-TR');
-    await expect(page.locator('html')).toHaveAttribute('lang', 'en-GB');
+    // German has a draft catalogue (CW-P50), so the page language is German.
+    await expect(page.locator('html')).toHaveAttribute('lang', 'de-DE');
     await languageSelect(page);
     await expect(page.locator('.shell-foot .ant-select-selection-item')).toHaveText('Deutsch');
   });
@@ -152,10 +153,10 @@ test.describe('dil listesi telefonda', () => {
   test('liste markalıdır, yerel select yoktur ve sayfa yatay taşmaz', async ({ page }) => {
     await page.goto(DEMO);
     await openList(page);
-    for (const name of ['English (UK)', 'Türkçe']) {
+    // The sample site opens the four draft catalogue languages too (CW-P50).
+    for (const name of ['English (UK)', 'Türkçe', 'Deutsch', 'Français', 'Italiano', 'Español']) {
       await expect(page.locator('.ant-select-item-option', { hasText: name })).toBeVisible();
     }
-    await expect(page.locator('.ant-select-item-option', { hasText: 'Deutsch' })).toHaveCount(0);
     expect(await page.locator('select').count()).toBe(0);
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

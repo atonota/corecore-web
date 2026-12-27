@@ -91,7 +91,7 @@ describe('LanguageSelect: dil seçimi profile yazılır (AJA-1772)', () => {
     );
     expect(save).toHaveBeenCalledTimes(1);
     expect(save).toHaveBeenCalledWith('de-DE', expect.any(AbortSignal));
-    expect(document.documentElement.lang).toBe('en-GB');
+    expect(document.documentElement.lang).toBe('de-DE');
     expectPageKept();
   });
 

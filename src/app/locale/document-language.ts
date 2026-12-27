@@ -11,6 +11,7 @@ import {
   type AppLanguage,
   type LocaleTag,
 } from './language';
+import { hasDraftCatalog } from './messages/drafts';
 import { matchPseudoLocale } from './messages/pseudo-runtime';
 
 export type TextDirection = 'ltr' | 'rtl';
@@ -34,20 +35,24 @@ export interface ResolveOptions {
   allowPseudo?: boolean | undefined;
 }
 
-/** Maps a chosen `LocaleTag` to its `DocumentLanguage`. */
+/**
+ * Maps a chosen `LocaleTag` to its `DocumentLanguage`.
+ * A locale with its own draft catalogue (CW-P50) shows its own text. So its `lang` is its tag.
+ * Example: `de-DE` gives `de-DE`, `en-GB` gives `en-GB`.
+ */
 export function documentLanguageFromLocale(locale: LocaleTag): DocumentLanguage {
   const language = catalogLanguage(locale);
   return {
     locale,
     language,
-    lang: defaultLocaleOf(language),
+    lang: hasDraftCatalog(locale) ? locale : defaultLocaleOf(language),
     dir: DIRECTION[language],
   };
 }
 
 /**
  * Maps the raw profile or tenant language from the boot data to the `<html>` values.
- * `lang` follows the text catalogue's default tag (`en` -> `en-GB`, `tr` -> `tr-TR`, `de-DE` -> `en-GB`).
+ * `lang` follows the text catalogue's default tag (`en` -> `en-GB`, `tr` -> `tr-TR`, `de-DE` -> `de-DE`).
  * An empty or unsupported language gives `en-GB` and `ltr` (Decision 44).
  */
 export function resolveDocumentLanguage(

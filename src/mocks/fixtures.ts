@@ -85,6 +85,11 @@ export const sampleBootstrap: Bootstrap = {
   languages: [
     { code: 'en', name: 'English' },
     { code: 'tr', name: 'Türkçe' },
+    // Draft catalogue languages (CW-P50).
+    { code: 'de', name: 'Deutsch' },
+    { code: 'fr', name: 'Français' },
+    { code: 'it', name: 'Italiano' },
+    { code: 'es', name: 'Español' },
   ],
   meta_hash: 'b'.repeat(64),
   perm_version: 'c'.repeat(64),
