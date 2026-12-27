@@ -1,4 +1,5 @@
 export {
+  type CachedSchema,
   createDocumentRecordAdapter,
   type DocumentRecordAdapterConfig,
   RecordApiError,
