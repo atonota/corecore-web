@@ -5,9 +5,9 @@ import { useAnalytics, usePageView } from '@/analytics/react';
 import { panelRouteTemplate } from './panelRouteTemplate';
 
 /**
- * Panel measurement (CW-P43). Sends one `page_view` per route change, with the route template.
- * The address never leaves the browser. A re-render with the same address sends nothing.
- * The tenant's GTM container never runs here: its adapter allows only pages without a session.
+ * Panel measurement observer (CW-P43, CW-P44, G-135).
+ * Dispatches one `page_view` per route change with the route template; re-renders send nothing.
+ * The tenant's GTM container never runs here: its adapter allows only unauthenticated pages.
  */
 export function PanelMeasurement() {
   const { pathname } = useLocation();

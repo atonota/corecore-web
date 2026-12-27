@@ -49,6 +49,26 @@ afterAll(() => {
   mockServer.close();
 });
 describe('collection UI', () => {
+  it('IME yazımı sürerken formu göndermez ve bitince bir kez arar', async () => {
+    const list = vi.fn((request: ListRequest) =>
+      Promise.resolve({
+        data: [{ name: request.filters.length ? 'Sonuç' : 'İlk kayıt' }],
+        hasNextPage: false,
+      }),
+    );
+    mount({ list });
+    await screen.findByText('İlk kayıt');
+    list.mockClear();
+    const input = screen.getByRole('textbox', { name: 'Kayıt ara' });
+    fireEvent.compositionStart(input);
+    fireEvent.change(input, { target: { value: 'に' } });
+    fireEvent.submit(screen.getByRole('search'));
+    fireEvent.change(input, { target: { value: 'にほん' } });
+    fireEvent.compositionEnd(input, { data: 'にほん' });
+    await screen.findByText('Sonuç');
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(list.mock.calls[0]?.[0].filters).toContainEqual(['title', 'like', '%にほん%']);
+  });
   it('explains shared URL filters whose fields have no choices', async () => {
     const definition = {
       ...exampleDefinition,

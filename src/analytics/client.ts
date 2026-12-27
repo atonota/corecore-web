@@ -1,10 +1,8 @@
 /**
- * Measurement event bus (CW-P43). Screens send events here in one shape.
- * This file is small and has no vendor code. The runtime and the adapters are a separate chunk.
- * That chunk loads only when the visitor has consented to at least one configured vendor.
- *
- * Without a runtime, events are dropped. Only the current page view is kept, so a vendor
- * that gets consent later still learns the current page once.
+ * Lightweight measurement event bus (CW-P43, CW-P44, G-135).
+ * Holds zero vendor code; dynamically imports `./runtime` only after explicit consent to at least
+ * one configured vendor. Without a runtime, only the current page view is kept so a vendor that
+ * receives consent later still learns the current page once.
  */
 import { readConsent, subscribeConsent } from './consent';
 import {
@@ -32,8 +30,8 @@ function emit(event: AnalyticsEvent) {
 }
 
 /**
- * Sends one `page_view` for a route change. `pathKey` is the real path; it only detects the change
- * and never leaves the browser. A re-render with the same path sends nothing.
+ * Records one `page_view` per route change. `pathKey` detects real navigation and never leaves
+ * the browser; only the sanitized `template` is placed on the event.
  */
 export function trackPageView(template: string, pathKey: string): void {
   if (pathKey === lastPageKey) return;
@@ -42,13 +40,28 @@ export function trackPageView(template: string, pathKey: string): void {
   emit(currentPageView);
 }
 
-/** Sends a non-page event. Example: `track('sign_up', '/atonota-login', { method: 'google' })`. */
+/** Sends a non-page measurement event with a fresh random `event_id`. */
 export function track(
   name: Exclude<EventName, 'page_view'>,
   route: string,
   params?: EventParams,
 ): void {
   emit(createEvent(name, route, surface, params));
+}
+
+export interface PurchaseParams {
+  plan?: string;
+  value?: number;
+  currency?: string;
+}
+
+/** Sends a purchase conversion event using a random UUID conversion id (never a document name). */
+export function trackPurchase(route: string, params: PurchaseParams = {}): void {
+  const clean: EventParams = {};
+  if (params.plan !== undefined) clean.plan = params.plan;
+  if (params.value !== undefined) clean.value = params.value;
+  if (params.currency !== undefined) clean.currency = params.currency;
+  track('purchase', route, clean);
 }
 
 export interface AnalyticsHandle {
@@ -62,13 +75,13 @@ export interface StartOptions {
   settings?: AnalyticsSettings;
 }
 
-/** Starts measurement for the page. Only one start is active; a new start stops the old one. */
+/** Activates measurement for the current surface. Starting again stops the previous instance. */
 export function startAnalytics({
-  surface: s,
+  surface: nextSurface,
   settings = readAnalyticsSettings(),
 }: StartOptions): AnalyticsHandle {
   active?.();
-  surface = s;
+  surface = nextSurface;
   let stopped = false;
   let loading: Promise<void> | undefined;
   const configured = (Object.keys(SETTINGS_KEYS) as (keyof typeof SETTINGS_KEYS)[]).filter(
@@ -87,7 +100,7 @@ export function startAnalytics({
     pending = [];
     loading = import('./runtime').then(({ createRuntime }) => {
       if (stopped) return;
-      runtime = createRuntime(s, settings);
+      runtime = createRuntime(nextSurface, settings);
       runtime.sync();
       for (const event of pending ?? []) runtime.dispatch(event);
       pending = undefined;
@@ -112,7 +125,7 @@ export function startAnalytics({
   return stop;
 }
 
-/** Test helper: stops measurement and forgets the last page. */
+/** Test helper: stops active measurement and clears route deduplication state. */
 export function resetAnalyticsForTests(): void {
   active?.();
   lastPageKey = undefined;

@@ -1,4 +1,4 @@
-import { SignOut, XCircle } from '@phosphor-icons/react';
+import { CheckCircle, SignOut, XCircle } from '@phosphor-icons/react';
 import { Button, message } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 
@@ -6,6 +6,7 @@ import { readConsent, saveConsent, subscribeConsent, VENDOR_IDS } from '@/analyt
 import { readAnalyticsSettings, SETTINGS_KEYS } from '@/analytics/settings';
 
 import { useFormat, useLanguageChoice, type Formatter, type SaveLanguage } from '@/app/locale';
+import { rtlIconProps } from '@/design/icon-direction';
 
 import { t } from '../messages';
 import { sampleUser } from '../sampleData';
@@ -147,55 +148,130 @@ export function SidebarFooter({ rail, credit = null }: SidebarFooterProps) {
   );
 }
 
-/** Is any configured vendor allowed now? */
-function measuring(): boolean {
+function isMeasuring(): boolean {
   const settings = readAnalyticsSettings();
   const consent = readConsent();
   return VENDOR_IDS.some((id) => settings[SETTINGS_KEYS[id]] !== undefined && consent[id] === true);
 }
 
 /**
- * CW-P43: consent given on the product page also applies in the panel. So the panel offers the
- * withdrawal too. The button appears only while a vendor is allowed. Pressing it closes every
- * vendor connection at once, in this tab and in other tabs.
+ * Panel consent withdrawal action (CW-P43, CW-P44, G-135).
+ * Appears while at least one configured vendor has consent and closes all connections immediately.
+ * In compact rail mode a visual toast confirms withdrawal while the `status` region announces it once.
  */
+function focusSiblingControl(container: HTMLElement | null) {
+  const scope =
+    container?.closest('#shell-drawer, aside, nav, .shell-foot') ?? container?.parentElement;
+  if (!scope) return;
+  const candidates = Array.from(
+    scope.querySelectorAll<HTMLElement>(
+      'button:not(:disabled), a[href], [role="combobox"], input:not(:disabled), [tabindex]:not([tabindex="-1"])',
+    ),
+  ).filter((el) => {
+    if (el.closest('.shell-vh') || el.closest('[inert]') || el.closest('[hidden]')) return false;
+    const style = getComputedStyle(el);
+    return style.display !== 'none' && style.visibility !== 'hidden';
+  });
+  candidates[0]?.focus();
+}
+
 function ConsentWithdraw({ rail }: { rail: boolean }) {
-  const [active, setActive] = useState(measuring);
+  const [active, setActive] = useState(isMeasuring);
   const [done, setDone] = useState(false);
-  const note = useRef<HTMLSpanElement>(null);
-  useEffect(() => subscribeConsent(() => setActive(measuring())), []);
-  // The button disappears after the withdrawal. Focus moves to the result text, so it is not lost.
+  const rootRef = useRef<HTMLElement | null>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const moveFocus = useRef(false);
+  const [toast, toastHolder] = message.useMessage();
+
+  useEffect(
+    () =>
+      subscribeConsent(() => {
+        const next = isMeasuring();
+        setActive(next);
+        if (next) setDone(false);
+      }),
+    [],
+  );
+
   useEffect(() => {
-    if (done && !active) note.current?.focus();
+    if (done && !active && moveFocus.current) {
+      moveFocus.current = false;
+      focusSiblingControl(rootRef.current);
+    }
   }, [done, active]);
+
   const withdraw = () => {
+    const activeEl = document.activeElement;
+    moveFocus.current = Boolean(
+      buttonRef.current && (activeEl === buttonRef.current || buttonRef.current.contains(activeEl)),
+    );
     const none: Partial<Record<(typeof VENDOR_IDS)[number], boolean>> = {};
     for (const id of VENDOR_IDS) none[id] = false;
     saveConsent(none);
     setDone(true);
+    if (rail) {
+      void toast.open({
+        type: 'info',
+        icon: (
+          <span className="anticon" aria-hidden="true">
+            <CheckCircle />
+          </span>
+        ),
+        content: <span aria-hidden="true">{t.footer.consentWithdrawn}</span>,
+      });
+    }
   };
-  // Nothing to withdraw and nothing to report: the footer stays as it was.
+
   if (!active && !done) return null;
+  if (rail) {
+    return (
+      <>
+        {toastHolder}
+        {active ? (
+          <div className="shell-signout">
+            <Button
+              ref={buttonRef}
+              type="text"
+              icon={<XCircle aria-hidden="true" />}
+              onClick={withdraw}
+              style={{ color: 'inherit', justifyContent: 'center' }}
+              aria-label={t.footer.consentWithdraw}
+            />
+          </div>
+        ) : null}
+        <span
+          ref={(el) => {
+            rootRef.current = el;
+          }}
+          className="shell-vh"
+          role="status"
+        >
+          {done ? t.footer.consentWithdrawn : ''}
+        </span>
+      </>
+    );
+  }
   return (
-    <div className="shell-signout">
+    <div
+      ref={(el) => {
+        rootRef.current = el;
+      }}
+      className="shell-signout"
+    >
+      {toastHolder}
       {active ? (
         <Button
+          ref={buttonRef}
           type="text"
-          block={!rail}
+          block
           icon={<XCircle aria-hidden="true" />}
           onClick={withdraw}
-          style={{ color: 'inherit', justifyContent: rail ? 'center' : 'flex-start' }}
-          {...(rail ? { 'aria-label': t.footer.consentWithdraw } : {})}
+          style={{ color: 'inherit', justifyContent: 'flex-start' }}
         >
-          {rail ? null : t.footer.consentWithdraw}
+          {t.footer.consentWithdraw}
         </Button>
       ) : null}
-      <span
-        ref={note}
-        tabIndex={-1}
-        className={rail || !done ? 'shell-vh' : undefined}
-        role="status"
-      >
+      <span className={!done ? 'shell-vh' : undefined} role="status">
         {done ? t.footer.consentWithdrawn : ''}
       </span>
     </div>
@@ -252,7 +328,7 @@ function SignOutButton({ rail, signOut }: { rail: boolean; signOut: () => Promis
       <Button
         type="text"
         block={!rail}
-        icon={<SignOut aria-hidden="true" />}
+        icon={<SignOut aria-hidden="true" {...rtlIconProps('SignOut')} />}
         loading={phase === 'pending'}
         onClick={run}
         // Text colour comes from the footer card's surface.

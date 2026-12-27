@@ -15,6 +15,7 @@ import {
   InputNumber,
   Link,
   Radio,
+  Ruby,
   Select,
   SplitDropdown,
   Switch,
@@ -128,6 +129,18 @@ function ControlsDemo() {
           <Input aria-label="Kısa not" maxLength={10} showCount data-testid="limited" />
           <span data-testid="submit-count">{submits}</span>
         </form>
+      </section>
+      <section className="controls-demo-row">
+        <span lang="ja">日本語。</span>
+        <span lang="zh-Hant">
+          <em>強調</em>
+        </span>
+        <span lang="ko">
+          <em>강조</em>
+        </span>
+        <Ruby lang="ja" className="vertical-rl" reading="にほん">
+          日本
+        </Ruby>
       </section>
     </div>
   );

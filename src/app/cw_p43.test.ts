@@ -92,7 +92,15 @@ describe('olay şeması', () => {
 
 describe('bağdaştırıcı arayüzü', () => {
   it('her bağdaştırıcı ayar anahtarı, yüzey, rıza amacı, eşleme ve geri alma tanımlar', () => {
-    expect(vendorAdapters.map((a) => a.id)).toEqual(['yandex-metrica', 'ga4', 'gtm']);
+    expect(vendorAdapters.map((a) => a.id)).toEqual([
+      'yandex-metrica',
+      'ga4',
+      'gtm',
+      'google-ads',
+      'meta-pixel',
+      'criteo',
+      'adroll',
+    ]);
     for (const adapter of vendorAdapters) {
       expect(typeof adapter.settingsKey).toBe('string');
       expect(adapter.surfaces.length).toBeGreaterThan(0);

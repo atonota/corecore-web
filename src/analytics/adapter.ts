@@ -1,18 +1,17 @@
 /**
- * Vendor adapter contract (CW-P43). An adapter turns a screen event into one vendor's format.
- *
- * - `settingsKey`: where the vendor id lives in the settings (`settings.ts`).
- * - `surfaces`: the pages where the vendor may run.
- * - `purpose`: the consent purpose shown to the visitor.
- * - `map`: event mapping. It returns the vendor call for an event.
- * - `connect`: loads the vendor code. It runs only after consent.
- * - The returned connection's `revoke` withdraws consent: sending stops and the code is removed.
+ * Vendor adapter contract (CW-P43, CW-P44, G-135).
+ * Every measurement vendor implements this interface:
+ * - `settingsKey`: where the vendor id lives in `AnalyticsSettings`.
+ * - `surfaces`: pages where the vendor is permitted to run.
+ * - `purpose`: consent purpose shown to the visitor (`analytics` or `marketing`).
+ * - `map`: maps an internal screen event into the vendor's queue call.
+ * - `connect`: loads vendor code only after consent and returns `send` / `revoke` controls.
  */
-import type { VendorId } from './consent';
+import type { ConsentPurpose, VendorId } from './consent';
 import type { AnalyticsEvent, Surface } from './events';
 import type { SettingsKey, VendorSettings } from './settings';
 
-export type ConsentPurpose = 'analytics' | 'marketing';
+export type { ConsentPurpose };
 
 export interface ConnectContext {
   surface: Surface;
@@ -22,7 +21,7 @@ export interface ConnectContext {
 
 export interface VendorConnection {
   send(event: AnalyticsEvent): void;
-  /** Consent withdrawn: no further request, vendor script removed, vendor told to stop. */
+  /** Stops event delivery, signals opt-out, removes vendor scripts and clears vendor cookies. */
   revoke(): void;
 }
 
@@ -31,9 +30,9 @@ export interface VendorAdapter {
   settingsKey: SettingsKey;
   surfaces: readonly Surface[];
   purpose: ConsentPurpose;
-  /** Vendor script address. The real vendor address is the default. */
+  /** Script address; defaults to the real vendor URL unless `settings.scriptBase` is provided. */
   scriptUrl(settings: VendorSettings): string;
-  /** Vendor call for the event. */
+  /** Maps an internal event into the vendor queue arguments. */
   map(event: AnalyticsEvent, settings: VendorSettings, origin: string): readonly unknown[];
   connect(settings: VendorSettings, context: ConnectContext): VendorConnection;
 }

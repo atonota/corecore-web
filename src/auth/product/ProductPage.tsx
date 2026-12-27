@@ -1,12 +1,12 @@
 // AtonotA Login product page (G-165). The page needs no session and loads as a separate chunk.
 // Rules: existing capabilities go in the "What's available today?" section (`ready_title`). Unbuilt ones go in "Coming soon" (`soon_title`).
-// No prices are shown (G-166). No requests to external URLs (G-134).
-// Measurement (CW-P43): vendor code loads only after the visitor's consent, vendor by vendor.
+// No prices are shown (G-166). No requests to external URLs without consent (G-134, G-135).
+// Measurement (CW-P43, CW-P44): vendor code loads only after the visitor's consent.
 // Texts live in `messages.json`. Sizes come from the project's CSS variables.
 import { useState, type ReactNode } from 'react';
 
-import { readAnalyticsSettings } from '@/analytics';
 import { useAnalytics, usePageView } from '@/analytics/react';
+import { readAnalyticsSettings } from '@/analytics/settings';
 import { FALLBACK_LANGUAGE, PRODUCT_TAGS } from '@/app/locale/language';
 
 import { ConsentPanel } from './ConsentPanel';
@@ -62,7 +62,7 @@ export default function ProductPage({ tag = PRODUCT_TAGS.tr }: { tag?: ProductTa
           <p className="product-text">{text.lead}</p>
           <p className="product-text">{text.lead_more}</p>
         </header>
-        <ConsentPanel settings={settings} />
+        <ConsentPanel settings={settings} text={text.consent} />
         <Part id="product-ready" title={text.ready_title}>
           <ValueList text={text} items={ready} />
         </Part>

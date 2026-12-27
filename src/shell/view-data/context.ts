@@ -180,6 +180,11 @@ export interface ShellSearchData {
 
 /** Notification connection of the shell (G-93). */
 export interface ShellNotificationData {
+  push?: {
+    applicationServerKey: string;
+    save(subscription: PushSubscription): Promise<void>;
+    remove(subscription: PushSubscription): Promise<void>;
+  };
   /** Reads the user's unread notification count. Rejects if the request fails. */
   loadUnreadCount: (signal: AbortSignal) => Promise<number>;
 }

@@ -1,23 +1,21 @@
 /**
- * Measurement event schema (CW-P43, G-135). Every screen event has the same shape.
- * The event carries a route template, never the address. Example: `/:module/:doctype`.
- * So a document name or a query value never reaches a vendor.
+ * Measurement event schema (CW-P43, CW-P44, G-135). Every screen event uses the same shape.
+ * Routes are always templates such as `/:module/:doctype`, never raw document URLs.
+ * Every event receives a fresh random UUID v4 `event_id`; document names never become ids.
  */
-
-/** Example events. A new event is added here first. */
 export const EVENT_NAMES = ['page_view', 'sign_up', 'trial_started', 'purchase'] as const;
 export type EventName = (typeof EVENT_NAMES)[number];
 
-/** `public`: a page without a session. `authenticated`: a panel page with a session. */
+/** `public`: unauthenticated page. `authenticated`: signed-in panel page. */
 export type Surface = 'public' | 'authenticated';
 
-/** Allowed event fields. Other fields are dropped. No personal data is accepted. */
+/** Allowed event parameters. Unknown properties and personal data are dropped. */
 export interface EventParams {
-  /** `sign_up`: the sign-in method. Example: `google`. */
+  /** `sign_up`: sign-in method code (for example `google`). */
   method?: string;
   /** `trial_started` and `purchase`: plan code. */
   plan?: string;
-  /** `purchase`: amount. */
+  /** `purchase`: numeric amount. */
   value?: number;
   /** `purchase`: ISO 4217 currency code. */
   currency?: string;
@@ -25,12 +23,12 @@ export interface EventParams {
 
 export interface AnalyticsEvent {
   name: EventName;
-  /** Random id. Every vendor gets the same id for the same event. */
+  /** Random UUID v4 shared across adapters for the same event. */
   event_id: string;
-  /** Route template. Example: `/:module/:doctype`. */
+  /** Route template, for example `/:module/:doctype`. */
   route: string;
   surface: Surface;
-  /** Event time, milliseconds. */
+  /** Event timestamp in milliseconds. */
   at: number;
   params: EventParams;
 }
@@ -44,7 +42,7 @@ export function isRouteTemplate(route: string): boolean {
   return ROUTE_TEMPLATE.test(route);
 }
 
-/** Random event id. A document name is never used as the id. */
+/** Generates a random RFC 4122 v4 UUID. Document names are never used. */
 export function randomEventId(): string {
   const c = globalThis.crypto;
   if (typeof c.randomUUID === 'function') return c.randomUUID();
@@ -60,20 +58,21 @@ function cleanParams(params: EventParams): EventParams {
   if (params.method !== undefined && CODE.test(params.method)) out.method = params.method;
   if (params.plan !== undefined && CODE.test(params.plan)) out.plan = params.plan;
   if (typeof params.value === 'number' && Number.isFinite(params.value)) out.value = params.value;
-  if (params.currency !== undefined && CURRENCY.test(params.currency))
+  if (params.currency !== undefined && CURRENCY.test(params.currency)) {
     out.currency = params.currency;
+  }
   return out;
 }
 
-/** Builds an event. Throws if the route is not a template. */
+/** Builds a validated measurement event. Throws when the route is not a clean template. */
 export function createEvent(
   name: EventName,
   route: string,
   surface: Surface,
   params: EventParams = {},
 ): AnalyticsEvent {
-  if (!EVENT_NAMES.includes(name)) throw new Error(`Bilinmeyen ölçüm olayı: ${String(name)}`);
-  if (!isRouteTemplate(route)) throw new Error(`Rota şablonu değil: ${route}`);
+  if (!EVENT_NAMES.includes(name)) throw new Error(`Unknown analytics event: ${String(name)}`);
+  if (!isRouteTemplate(route)) throw new Error(`Invalid route template: ${route}`);
   return {
     name,
     event_id: randomEventId(),

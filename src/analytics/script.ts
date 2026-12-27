@@ -1,7 +1,7 @@
 /**
- * Loads and removes vendor scripts. A script is added only by an adapter after consent.
- * Trusted Types: the address passes the `atonota-olcum` policy. Only an `https://` address or a
- * same-origin path is accepted. The CSP nonce reaches the element through `installCspNonce`.
+ * Loads and cleans up vendor scripts after explicit consent (CW-P43, CW-P44, G-135).
+ * Uses Trusted Types policy `atonota-olcum` when supported by the browser; only `https://`
+ * addresses and same-origin paths are accepted.
  */
 import type { VendorId } from './consent';
 
@@ -10,6 +10,7 @@ export const VENDOR_SCRIPT_ATTR = 'data-olcum-saticisi';
 interface ScriptUrlPolicy {
   createScriptURL(input: string): unknown;
 }
+
 let policy: ScriptUrlPolicy | null | undefined;
 
 function allowed(url: string): boolean {
@@ -28,7 +29,7 @@ function scriptUrlPolicy(): ScriptUrlPolicy | null {
   policy = factory
     ? factory.createPolicy('atonota-olcum', {
         createScriptURL: (u) => {
-          if (!allowed(u)) throw new TypeError(`Ölçüm betiği adresi reddedildi: ${u}`);
+          if (!allowed(u)) throw new TypeError(`Measurement script URL rejected: ${u}`);
           return u;
         },
       })
@@ -37,7 +38,7 @@ function scriptUrlPolicy(): ScriptUrlPolicy | null {
 }
 
 export function loadVendorScript(doc: Document, vendor: VendorId, url: string): void {
-  if (!allowed(url)) throw new TypeError(`Ölçüm betiği adresi reddedildi: ${url}`);
+  if (!allowed(url)) throw new TypeError(`Measurement script URL rejected: ${url}`);
   const script = doc.createElement('script');
   script.async = true;
   script.setAttribute(VENDOR_SCRIPT_ATTR, vendor);
@@ -50,13 +51,14 @@ export function removeVendorScripts(doc: Document, vendor: VendorId): void {
   doc.head.querySelectorAll(`script[${VENDOR_SCRIPT_ATTR}="${vendor}"]`).forEach((s) => s.remove());
 }
 
-/** Deletes the vendor's first-party cookies. Example prefixes: `_ga`, `_ym`. */
+/** Expires first-party cookies matching any of the given vendor prefixes. */
 export function clearVendorCookies(doc: Document, prefixes: readonly string[]): void {
   const host = doc.location?.hostname ?? '';
   const parts = host.split('.');
   const domains = [''];
-  for (let i = 0; i < parts.length - 1; i += 1)
+  for (let i = 0; i < parts.length - 1; i += 1) {
     domains.push(`; domain=.${parts.slice(i).join('.')}`);
+  }
   for (const pair of doc.cookie.split(';')) {
     const name = pair.split('=')[0]?.trim() ?? '';
     if (!prefixes.some((p) => name.startsWith(p))) continue;

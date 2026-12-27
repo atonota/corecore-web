@@ -1,10 +1,31 @@
 /**
- * Consent store for measurement vendors (CW-P43). The visitor chooses each vendor separately.
- * The choice is kept in the browser. Without a stored `true` value, no vendor code loads.
- * Other tabs learn about a change through the `storage` event.
+ * Consent store for measurement vendors (CW-P43, CW-P44, G-135).
+ * Without an explicit stored `true` choice, no vendor script loads and no request is sent.
+ * Choices sync across tabs via the `storage` event.
  */
-export const VENDOR_IDS = ['yandex-metrica', 'ga4', 'gtm'] as const;
+export type ConsentPurpose = 'analytics' | 'marketing';
+
+export const VENDOR_IDS = [
+  'yandex-metrica',
+  'ga4',
+  'gtm',
+  'google-ads',
+  'meta-pixel',
+  'criteo',
+  'adroll',
+] as const;
 export type VendorId = (typeof VENDOR_IDS)[number];
+
+export const VENDOR_PURPOSES: Readonly<Record<VendorId, ConsentPurpose>> = {
+  'yandex-metrica': 'analytics',
+  ga4: 'analytics',
+  gtm: 'marketing',
+  'google-ads': 'marketing',
+  'meta-pixel': 'marketing',
+  criteo: 'marketing',
+  adroll: 'marketing',
+};
+
 export type ConsentChoices = Partial<Record<VendorId, boolean>>;
 
 export const CONSENT_STORAGE_KEY = 'atonota.olcum-rizasi';
@@ -20,12 +41,12 @@ function storage(): Storage | undefined {
   }
 }
 
-/** Has the visitor made a choice? */
+/** True when the visitor has saved an explicit consent decision. */
 export function hasConsentDecision(): boolean {
   return storage()?.getItem(CONSENT_STORAGE_KEY) != null;
 }
 
-/** Stored choices. Unknown keys and non-boolean values are dropped. */
+/** Reads stored boolean choices per vendor. Unknown or malformed entries are ignored. */
 export function readConsent(): ConsentChoices {
   const raw = storage()?.getItem(CONSENT_STORAGE_KEY);
   if (!raw) return {};
@@ -46,21 +67,41 @@ function notify() {
   for (const listener of [...listeners]) listener();
 }
 
-/** Saves the choices for each vendor. */
+/** Saves explicit vendor choices and notifies active runtime listeners. */
 export function saveConsent(choices: ConsentChoices): void {
   const vendors: ConsentChoices = {};
-  for (const id of VENDOR_IDS) if (typeof choices[id] === 'boolean') vendors[id] = choices[id];
+  for (const id of VENDOR_IDS) {
+    if (typeof choices[id] === 'boolean') vendors[id] = choices[id];
+  }
   storage()?.setItem(CONSENT_STORAGE_KEY, JSON.stringify({ v: 1, vendors, at: Date.now() }));
   notify();
 }
 
-/** Withdraws every consent. Open vendor connections close at once. */
+/** Builds updated choices for every vendor matching `purpose` while preserving other purposes. */
+export function choicesForPurpose(
+  purpose: ConsentPurpose,
+  allowed: boolean,
+  current: ConsentChoices = readConsent(),
+): ConsentChoices {
+  const next: ConsentChoices = { ...current };
+  for (const id of VENDOR_IDS) {
+    if (VENDOR_PURPOSES[id] === purpose) next[id] = allowed;
+  }
+  return next;
+}
+
+/** Saves consent for all vendors of a purpose (for example `analytics` or `marketing`). */
+export function savePurposeConsent(purpose: ConsentPurpose, allowed: boolean): void {
+  saveConsent(choicesForPurpose(purpose, allowed));
+}
+
+/** Withdraws all consent immediately across active connections. */
 export function withdrawConsent(): void {
   storage()?.removeItem(CONSENT_STORAGE_KEY);
   notify();
 }
 
-/** Calls `listener` after every change. Changes from other tabs are included. */
+/** Subscribes to local and cross-tab consent updates. */
 export function subscribeConsent(listener: Listener): () => void {
   listeners.add(listener);
   const onStorage = (event: StorageEvent) => {
