@@ -22,7 +22,6 @@ import { sampleDefinition } from '@/views/collection/sample';
 
 import { ShellApp } from '../ShellApp';
 import { hexToRgba } from '../tokens';
-import { createShellHomeData } from '../view-data/home-client';
 
 const light = new URLSearchParams(window.location.search).get('tema') === 'acik';
 const base = config.derived.antdTheme;
@@ -63,8 +62,6 @@ const harnessViewData = {
     loadDefinition: () => Promise.resolve(sampleDefinition),
     source: createApiSource(harnessApi),
   },
-  // The home page (the "Bekleyenler" (pending) page) connects to the same mock server.
-  home: createShellHomeData(harnessApi),
 };
 
 // The test page opens the shell at the requested address. Example: `?yol=/satis/teklif/TEK-0003`.

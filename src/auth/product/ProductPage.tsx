@@ -7,17 +7,16 @@ import { useState, type ReactNode } from 'react';
 
 import { readAnalyticsSettings } from '@/analytics';
 import { useAnalytics, usePageView } from '@/analytics/react';
+import { FALLBACK_LANGUAGE, PRODUCT_TAGS } from '@/app/locale/language';
 
 import { ConsentPanel } from './ConsentPanel';
-
 import { valueProps, type ValueProp } from './content';
 import messages from './messages.json';
-import { PRODUCT_PATH } from './path';
+import { PRODUCT_PATH, type ProductTag } from './path';
 import './product.css';
+import { ProductLanguage } from './ProductLanguage';
 
-const text = messages.tr;
-
-function ValueList({ items }: { items: readonly ValueProp[] }) {
+function ValueList({ items, text }: { text: typeof messages.tr; items: readonly ValueProp[] }) {
   return (
     <ul className="product-values">
       {items.map((item) => {
@@ -44,41 +43,46 @@ function Part({ id, title, children }: { id: string; title: string; children: Re
   );
 }
 
-export default function ProductPage() {
+export default function ProductPage({ tag = PRODUCT_TAGS.tr }: { tag?: ProductTag }) {
   const [settings] = useState(() => readAnalyticsSettings());
   useAnalytics('public');
   usePageView(PRODUCT_PATH, PRODUCT_PATH);
+  const catalog = tag === PRODUCT_TAGS.tr ? 'tr' : FALLBACK_LANGUAGE;
+  const text = messages[catalog];
   const ready = valueProps.filter((item) => item.status === 'ready');
   const soon = valueProps.filter((item) => item.status === 'soon');
   return (
-    <main className="product-page" aria-labelledby="product-title">
-      <header className="product-part">
-        <h1 id="product-title" className="product-heading">
-          {text.title}
-        </h1>
-        <p className="product-text">{text.lead}</p>
-        <p className="product-text">{text.lead_more}</p>
-      </header>
-      <ConsentPanel settings={settings} />
-      <Part id="product-ready" title={text.ready_title}>
-        <ValueList items={ready} />
-      </Part>
-      <Part id="product-soon" title={text.soon_title}>
-        <p className="product-text">{text.soon_intro}</p>
-        <ValueList items={soon} />
-      </Part>
-      <Part id="product-pricing" title={text.pricing_title}>
-        <p className="product-text">{text.pricing_body}</p>
-        <p className="product-text">{text.pricing_more}</p>
-      </Part>
-      <Part id="product-license" title={text.license_title}>
-        <p className="product-text">{text.license_product}</p>
-        <p className="product-text">{text.license_components}</p>
-      </Part>
-      <p className="product-text">
-        {/* Panel home page: `/panel/` in production, `/` locally. */}
-        <a href={import.meta.env.BASE_URL}>{text.cta}</a>
-      </p>
-    </main>
+    <div className="product-page">
+      <ProductLanguage key={tag} tag={tag} />
+      <main className="product-body" lang={catalog} aria-labelledby="product-title">
+        <header className="product-part">
+          <h1 id="product-title" className="product-heading">
+            {text.title}
+          </h1>
+          <p className="product-text">{text.lead}</p>
+          <p className="product-text">{text.lead_more}</p>
+        </header>
+        <ConsentPanel settings={settings} />
+        <Part id="product-ready" title={text.ready_title}>
+          <ValueList text={text} items={ready} />
+        </Part>
+        <Part id="product-soon" title={text.soon_title}>
+          <p className="product-text">{text.soon_intro}</p>
+          <ValueList text={text} items={soon} />
+        </Part>
+        <Part id="product-pricing" title={text.pricing_title}>
+          <p className="product-text">{text.pricing_body}</p>
+          <p className="product-text">{text.pricing_more}</p>
+        </Part>
+        <Part id="product-license" title={text.license_title}>
+          <p className="product-text">{text.license_product}</p>
+          <p className="product-text">{text.license_components}</p>
+        </Part>
+        <p className="product-text">
+          {/* Panel home page: `/panel/` in production, `/` locally. */}
+          <a href={import.meta.env.BASE_URL}>{text.cta}</a>
+        </p>
+      </main>
+    </div>
   );
 }

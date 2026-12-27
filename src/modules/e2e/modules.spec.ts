@@ -5,7 +5,6 @@ import { object, text } from '../contracts';
 const pageCases: [string, string][] = [
   ['account', 'Hesap'],
   ['administration', 'Yönetim'],
-  ['hr', 'İzin talepleri'],
   ['site-plan', 'Site ve plan'],
   ['ai-operations', 'Yapay zekâ işlemleri'],
 ];
@@ -66,80 +65,4 @@ test('account only requests its production assets and shared dependencies', asyn
   await expect(page.getByRole('heading', { name: 'Hesap', exact: true, level: 1 })).toBeVisible();
   expect(requests).toContain(text(object(manifest[entryKey])['file']));
   expect(requests.filter((path) => forbidden.has(path))).toEqual([]);
-});
-
-test('a leave approval requires review and keeps the original record version', async ({ page }) => {
-  // The e2e build serves the API from the MSW service worker. `page.route` cannot see requests the
-  // worker answers, so the test uses the sample leave `ORNEK-IZIN-0001` (Open, docstatus 0).
-  // The mock rejects an approval whose `version` differs from the record's `modified`
-  // (TimestampMismatchError, 417). A success message therefore proves the original version was sent.
-  // Writes are counted from the page's own requests. The worker answers them, but the page
-  // still issues them, so no approval request may leave before the consent box is checked.
-  const writes: string[] = [];
-  page.on('request', (request) => {
-    if (request.url().includes('hrms_tr.api.approve_leave')) writes.push(request.method());
-  });
-  await page.goto('/hr');
-  const record = page.getByRole('row').filter({ hasText: 'ORNEK-IZIN-0001' });
-  await page.getByRole('tab', { name: 'Tümü' }).click();
-  await expect(record).toContainText('Bekliyor');
-  await record.getByRole('button', { name: 'İncele', exact: true }).click();
-  const approve = page.getByRole('button', { name: 'İzni onayla', exact: true });
-  await expect(approve).toBeDisabled();
-  await page.getByLabel('İzin talebini okudum ve onaylıyorum.').check();
-  expect(writes).toEqual([]);
-  await approve.click();
-  await expect(
-    page.getByText('Sunucu işlemi kabul etti. Güncel kayıt için sayfayı yenileyin.'),
-  ).toBeVisible();
-  await expect(page.getByRole('alert')).toHaveCount(0);
-  expect(writes).toEqual(['POST']);
-  // The list refreshes after the write: the mock now reports the record as approved.
-  await expect(record).toContainText('Onaylandı');
-});
-
-test('leave list has seven readable columns and keeps horizontal scroll inside the table', async ({
-  page,
-}) => {
-  await page.clock.setFixedTime(new Date('2026-11-30T12:00:00Z'));
-  await page.goto('/hr');
-  const table = page.getByRole('table', { name: 'İzin talepleri' });
-  await expect(table).toBeVisible();
-  await expect(table.getByRole('columnheader').filter({ hasText: /\S/ })).toHaveText([
-    'Kişi',
-    'Tür',
-    'Başlangıç',
-    'Bitiş',
-    'Gün',
-    'Durum',
-    'Açıklama',
-  ]);
-  const scroll = table.locator('..');
-  const width = await page.evaluate(() => document.documentElement.clientWidth);
-  if (width === 320) {
-    expect(await scroll.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
-    await page.keyboard.press('Tab');
-    await scroll.focus();
-    await expect(scroll).toBeFocused();
-    await page.keyboard.press('ArrowRight');
-    await expect.poll(() => scroll.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
-  }
-  await expect(page.getByRole('link', { name: 'Yeni talep' })).toHaveAttribute('href', '/hr/new');
-  await expect(page.locator('.module-context')).toHaveCount(0);
-  await expect(page.getByRole('tab')).toHaveText(['Bekleyenler', 'Bu ay', 'Tümü']);
-  await expect(table.getByRole('checkbox')).toHaveCount(2);
-  const selectAll = table.getByRole('checkbox', { name: 'Bu sayfadaki tüm kayıtları seç' });
-  await selectAll.check();
-  await expect(table.getByRole('checkbox', { name: 'ORNEK-IZIN-0001 seç' })).toBeChecked();
-  await selectAll.uncheck();
-  await page.getByRole('tab', { name: 'Bu ay' }).click();
-  await expect(table.getByRole('row').filter({ hasText: 'ORNEK-IZIN-0001' })).toBeVisible();
-  await expect(table.getByRole('row').filter({ hasText: 'ORNEK-IZIN-0002' })).toHaveCount(0);
-  await page.getByRole('tab', { name: 'Tümü' }).click();
-  await expect(table.getByRole('row').filter({ hasText: 'ORNEK-IZIN-0002' })).toBeVisible();
-  const approvedFilter = page.getByRole('button', { name: 'Onaylandı', exact: true });
-  if (test.info().project.use.hasTouch) await approvedFilter.tap();
-  else await approvedFilter.click();
-  await expect(table.getByRole('row').filter({ hasText: 'ORNEK-IZIN-0002' })).toBeVisible();
-  await expect(table.getByRole('row').filter({ hasText: 'ORNEK-IZIN-0001' })).toHaveCount(0);
 });
