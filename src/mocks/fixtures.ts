@@ -1,6 +1,5 @@
 // Sample data for the mock server. All values are samples (SZ-12).
 // Types are generated from the contract. If the contract changes, type checking fails in this file.
-import type { components as HrmsComponents } from '@/api/generated/hrms_tr';
 import type { components as AccessComponents } from '@/api/generated/platform_core-access';
 import type { components as AiComponents } from '@/api/generated/platform_core-ai';
 import type { components as HelpComponents } from '@/api/generated/platform_core-help';
@@ -246,133 +245,7 @@ export function sampleCompletion(overrides: Partial<GatewayResult> = {}): Gatewa
   };
 }
 
-// HRMS leave applications. All values are samples.
-type LeaveApplication = HrmsComponents['schemas']['LeaveApplication'];
 type AccessSummary = AccessComponents['schemas']['AccessSummary'];
-
-export const sampleLeaves: LeaveApplication[] = [
-  {
-    name: 'ORNEK-IZIN-0001',
-    employee: 'ORNEK-CALISAN-01',
-    employee_name: 'Örnek Kişi',
-    leave_type: 'Örnek Yıllık İzin',
-    from_date: '2026-11-24',
-    to_date: '2026-11-25',
-    status: 'Open',
-    docstatus: 0,
-    modified: '2026-11-22 09:00:00.000001',
-    total_leave_days: 2,
-  },
-  {
-    name: 'ORNEK-IZIN-0002',
-    employee: 'ORNEK-CALISAN-02',
-    employee_name: 'Örnek Kişi 2',
-    leave_type: 'Örnek Yıllık İzin',
-    from_date: '2026-12-01',
-    to_date: '2026-12-01',
-    status: 'Approved',
-    docstatus: 1,
-    modified: '2026-11-22 09:05:00.000001',
-    total_leave_days: 1,
-  },
-];
-
-/**
- * Defaults of the new leave request form (`get_leave_request_context`). The person is the sample user.
- * There are two leave types, so the server does not choose a type.
- */
-export const sampleLeaveRequestContext = {
-  employee: 'ORNEK-CALISAN-01',
-  employee_name: 'Örnek Kişi',
-  leave_type: null,
-  leave_balance: 14,
-  sources: {
-    employee: 'Employee',
-    employee_name: 'Employee',
-    leave_type: null,
-    leave_balance: 'Leave Ledger Entry',
-  },
-} as const;
-
-/**
- * Balance of each leave type. The keys are the leave types the form lists.
- * The form asks again when the user picks a type.
- */
-export const sampleLeaveBalances: Readonly<Record<string, number>> = {
-  'Örnek Mazeret İzni': 3,
-  'Örnek Yıllık İzin': 14,
-};
-
-/**
- * A leave type name with one long word and no space, for the "izin-uzun-tur-adi" scenario.
- * An administrator types the name freely. The form must wrap the name at 320 CSS px (AJA-4833).
- */
-export const SAMPLE_LONG_LEAVE_TYPE = 'Örnekuzunveboşluksuzyazılmışizintürüadıdır';
-
-/**
- * The second open application of the "ana-sayfa-iki-bekleyen" scenario.
- * It is not in the default list, so the row count of other tests does not change.
- */
-export const sampleSecondOpenLeave: LeaveApplication = {
-  name: 'ORNEK-IZIN-0003',
-  employee: 'ORNEK-CALISAN-03',
-  employee_name: 'Örnek Kişi 3',
-  leave_type: 'Örnek Yıllık İzin',
-  from_date: '2026-12-08',
-  to_date: '2026-12-12',
-  status: 'Open',
-  docstatus: 0,
-  modified: '2026-11-22 09:10:00.000001',
-  total_leave_days: 5,
-};
-
-type HomeProblem = HrmsComponents['schemas']['HomeProblem'];
-type RecentChange = HrmsComponents['schemas']['RecentChange'];
-
-/** The home page's problem records. Conflicts come first, then employee records. */
-export const sampleHomeProblems: HomeProblem[] = [
-  {
-    kind: 'overlap',
-    department: 'Örnek Ekip A',
-    leaves: [
-      {
-        name: 'ORNEK-IZIN-0038',
-        employee_name: 'Örnek Kişi 4',
-        from_date: '2026-12-14',
-        to_date: '2026-12-15',
-      },
-      {
-        name: 'ORNEK-IZIN-0039',
-        employee_name: 'Örnek Kişi 5',
-        from_date: '2026-12-15',
-        to_date: '2026-12-16',
-      },
-    ],
-  },
-  { kind: 'missing_joining_date', employee: 'ORNEK-CALISAN-08', employee_name: 'Örnek Kişi 8' },
-];
-
-/** The home page's recent changes. Newest first. */
-export const sampleRecentChanges: RecentChange[] = [
-  {
-    name: 'ORNEK-IZIN-0002',
-    employee_name: 'Örnek Kişi 2',
-    actor: 'Örnek Kişi',
-    action: 'approved',
-    at: '2026-11-22 09:05:00.000001',
-  },
-  {
-    name: 'ORNEK-IZIN-0001',
-    employee_name: 'Örnek Kişi',
-    actor: 'Örnek Kişi',
-    action: 'created',
-    at: '2026-11-22 09:00:00.000001',
-  },
-];
-
-/** The home page's fixed counts. The pending and problem counts are computed in the mock server. */
-export const sampleHomeCounts = { on_leave_today: 1, opened_this_month: 3 };
-
 export const sampleAccessSummary: AccessSummary = {
   doctype: 'Örnek Kayıt',
   governed: true,
@@ -414,18 +287,16 @@ export const SAMPLE_COLLECTION_DOCTYPE = sampleDocTypeMeta.schema.name;
 export const RESTRICTED_SAMPLE_DOCTYPE = 'Gizli Örnek Kayıt';
 /**
  * Module types the sample user can read. The menu probes them with the definition endpoint (G-94).
- * The mock server already serves leave applications and AI connections.
+
  * The list matches the `requires` fields in `src/modules/registry.ts`. A test checks this.
  */
 export const MENU_READABLE_DOCTYPES: readonly string[] = [
   'PLT AI API',
   'PLT AI Account',
   'PLT AI Provider',
-  'Leave Application',
   // Settings pages (G-97). Only the tenant administrator can read them.
   'Tenant Settings',
   'Tenant Branding',
-  'HR Settings',
 ];
 
 /**
@@ -446,7 +317,7 @@ export const PANEL_ROLE_PROFILES: Record<string, { roles: string[]; readable: re
     // The assistant cannot see AI providers (G-168).
     'Tenant Admin Assistant': {
       roles: ['Website User', 'Tenant Admin Assistant'],
-      readable: ['Leave Application'],
+      readable: [],
     },
     'Reseller Admin': {
       roles: ['Website User', 'Reseller Admin'],
