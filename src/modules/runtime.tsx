@@ -222,6 +222,8 @@ export interface ModuleEnvironment {
   user: string;
   mode: 'example' | 'live';
   locale?: 'en' | 'tr';
+  /** Full BCP 47 language tag of the active UI language, such as `ru-RU`. */
+  languageTag?: string;
   client?: ModuleClient;
   profile?: { fullName: string; roles: readonly string[]; truncated?: boolean };
   /** Realm URL comes from validated auth configuration, never from an arbitrary query string. */
