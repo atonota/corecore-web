@@ -158,6 +158,7 @@ export const tr: Catalog<MessageKey> = {
   'record.attachChooseFile': 'Dosya seç',
   'record.attachChooseImage': 'Görsel seç',
   'record.attachClearFile': 'Eki kaldır',
+  'record.attachShowImage': 'Görseli göster',
   'record.attachUnsafeUrlBlocked': 'Dış bağlantı güvenlik kuralı gereği gizlendi.',
   'record.attachUploadFailed': 'Dosya yüklenemedi. Yeniden deneyin.',
   'record.barcodePlaceholder': 'Barkod değerini girin',

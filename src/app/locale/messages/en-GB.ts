@@ -167,6 +167,7 @@ export const enGB = {
   'record.attachChooseFile': 'Select file',
   'record.attachChooseImage': 'Select image',
   'record.attachClearFile': 'Remove attachment',
+  'record.attachShowImage': 'Show image',
   'record.attachUnsafeUrlBlocked': 'External link hidden by security policy.',
   'record.attachUploadFailed': 'The file could not be uploaded. Try again.',
   'record.barcodePlaceholder': 'Enter barcode value',

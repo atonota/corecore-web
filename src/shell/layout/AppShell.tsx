@@ -14,6 +14,7 @@ import {
 } from 'react';
 import { useLocation } from 'react-router-dom';
 
+import { isReducedDataActive } from '@/adaptive/reduced-data';
 import { isDemoEnabled, isDemoPath } from '@/app/demo-mode';
 import { useLanguage, useTenantTerms } from '@/app/locale';
 import { ThemeModeContext } from '@/app/theme-mode';
@@ -73,6 +74,8 @@ const loadHelpPanel = () => import('../help/HelpPanel');
 // `React.lazy` caches a failed download. So every new attempt builds a new component.
 const lazyHelpPanel = () => lazy(() => loadHelpPanel().then((m) => ({ default: m.HelpPanel })));
 const preloadHelpPanel = () => {
+  // Reduced-data mode (CW-P25): no early download; the code comes only when the tab opens.
+  if (isReducedDataActive()) return;
   // The preload may fail. The error is swallowed here; it is retried when the user presses the tab.
   loadHelpPanel().catch(() => undefined);
 };

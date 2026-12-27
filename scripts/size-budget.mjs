@@ -58,6 +58,38 @@ export const EXACT_LIMIT_KEYS = ['engineJsGzipBytes', 'wideJsGzipBytes', 'wideCs
 /** Real transfer is measured at a phone width and a desktop width (design section 7.6). */
 export const DEFAULT_TRANSFER_WIDTHS = [360, 1280];
 
+/**
+ * Transfer profiles (CW-P25). The reduced-data profile turns Save-Data on and is measured at the
+ * phone width on its own row. It keeps the same `initialTransferBytes` limit; it is never raised.
+ * `widths: null` means the widths given on the command line.
+ */
+export const TRANSFER_PROFILES = [
+  { id: 'standard', label: '', saveData: false, widths: null },
+  { id: 'reducedData', label: 'düşük veri', saveData: true, widths: [360] },
+];
+
+const REDUCED_SUFFIX = ', düşük veri';
+
+/**
+ * Row key of one real transfer measurement.
+ * @param {string} path @param {number} width @param {string} profileId
+ */
+export function transferKey(path, width, profileId) {
+  const key = `${path} @ ${width} px`;
+  return profileId === 'reducedData' ? `${key}${REDUCED_SUFFIX}` : key;
+}
+
+/**
+ * Font files other than Outfit requested in reduced-data mode. Only Outfit may download there.
+ * @param {readonly string[]} urls request URLs or paths
+ */
+export function reducedDataFontProblems(urls) {
+  return urls
+    .map((url) => url.split(/[?#]/)[0]?.split('/').pop() ?? '')
+    .filter((name) => /\.(woff2?|ttf|otf)$/i.test(name) && !/^outfit-/i.test(name))
+    .map((name) => `Düşük veri kipinde Outfit dışı yazı tipi indi: ${name}`);
+}
+
 /** @param {number} bytes */
 export function kb(bytes) {
   return `${(bytes / BYTES_PER_KB).toFixed(1)} KB`;
@@ -354,6 +386,16 @@ export function evaluateBudget(metrics, transfer, limits, before = null) {
         ? `${check.id}: sınır dosyada yok (${check.label})`
         : `${check.id}: ${check.label} ${amount(check, check.actualBytes)}, sınır ${amount(check, check.limitBytes)}`,
     );
+  // The reduced-data profile must not transfer more than the normal profile at the same width.
+  for (const [key, bytes] of Object.entries(transfer ?? {})) {
+    if (!key.endsWith(REDUCED_SUFFIX)) continue;
+    const normal = transfer?.[key.slice(0, -REDUCED_SUFFIX.length)];
+    if (typeof normal === 'number' && bytes > normal) {
+      violations.push(
+        `Gerçek aktarım, ${key} ${kb(bytes)}: normal profilden (${kb(normal)}) büyük olamaz`,
+      );
+    }
+  }
   return {
     ok: violations.length === 0,
     checks,
