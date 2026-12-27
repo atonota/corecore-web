@@ -14,6 +14,7 @@ import type {
 } from '../api';
 import type { DocTypeMeta } from '../api';
 import type { BillingClient } from './billing/model';
+import type { PlanMarketClient } from './site-plan/plan-market';
 import { ModuleContext } from './context';
 import type { ImportFailure, ImportPreview, ImportStatus } from './data-transfer/model';
 
@@ -112,6 +113,11 @@ export interface ModuleClient {
    * it downloads only when the billing details page calls it.
    */
   billing?: () => Promise<BillingClient>;
+  /**
+   * Loads the payment method client of a market (CW-P29). The client code is not in the first load;
+   * it downloads only when the plan screen calls it.
+   */
+  planMarket?: () => Promise<PlanMarketClient>;
 }
 /**
  * Data transfer endpoints (G-97 part 3). The server checks permission on every request.

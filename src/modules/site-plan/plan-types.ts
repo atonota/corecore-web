@@ -35,7 +35,20 @@ export interface PlanDetailData {
   variant: string;
   /** Distinguishing detail. Example: "10 users". */
   summary: string;
-  price: { amount: number; currency: string; period: 'month' | 'year' };
+  /**
+   * Price in the display currency (CW-P29, CC-P288 and CC-P289).
+   * The server rounds the amount. The screen writes it as it comes and never rounds it again.
+   */
+  price: {
+    amount: number;
+    currency: string;
+    period: 'month' | 'year';
+    /**
+     * Amount in the billing currency, if the server sends it. The screen never converts.
+     * It is shown on its own line only when its currency differs from the display currency.
+     */
+    billing?: { amount: number; currency: string } | undefined;
+  };
   tax: PlanTaxStatus;
   features: readonly PlanFeature[];
   /** True for test data. The screen marks it so it is not mistaken for real data. */

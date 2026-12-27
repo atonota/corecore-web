@@ -14,6 +14,7 @@ export {
 export { localeBundle, type LocaleBundle, type XLocale } from './locale-map';
 export {
   createFormatter,
+  formatMoney,
   parseDocumentDatetime,
   type FormatSettings,
   type Formatter,
