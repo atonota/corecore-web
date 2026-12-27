@@ -10,6 +10,30 @@ import { type LogoutOutcome, mockState } from './handlers';
 export const MOCK_SCENARIO_KEY = 'atonota.mock-senaryo';
 
 const SCENARIOS: Record<string, () => void> = {
+  'guardian-de': () => {
+    mockState.guardian = {
+      country: 'DE',
+      age: 14,
+      guardian_consent_required: true,
+      status: 'required',
+    };
+  },
+  'guardian-se': () => {
+    mockState.guardian = {
+      country: 'SE',
+      age: 14,
+      guardian_consent_required: false,
+      status: 'not_required',
+    };
+  },
+  'guardian-pending': () => {
+    mockState.guardian = {
+      country: 'DE',
+      age: 14,
+      guardian_consent_required: true,
+      status: 'pending',
+    };
+  },
   'cikis-hatasi': () => setLogout('failure'),
   'cikis-yabanci-adres': () => setLogout('foreign_url'),
   // Starts signed out. The sign-in screen, the "AtonotA Login" button and enabled platforms show.
