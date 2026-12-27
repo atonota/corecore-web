@@ -29,6 +29,19 @@ describe('taslak dilin bileşen metinleri dil seçilince yüklenir', () => {
     expect(localeBundle('fr-FR').antd.locale).toBe('fr');
   });
 
+  it('bileşen dosyası inmezse çeviri metni yine açılır', async () => {
+    vi.resetModules();
+    vi.doMock('antd/es/locale/it_IT', () => {
+      throw new Error('ağ hatası');
+    });
+    const { localeBundle } = await import('./locale-map');
+    const { isCatalogReady, loadBundledCatalog } = await import('./messages');
+    await loadBundledCatalog('it-IT');
+    vi.doUnmock('antd/es/locale/it_IT');
+    expect(isCatalogReady('it-IT')).toBe(true);
+    expect(localeBundle('it-IT').antd.locale).toBe('en-gb');
+  });
+
   it('kendi paketi olmayan dilde bir şey yüklenmez', async () => {
     const { loadLocalePack, localeBundle } = await import('./locale-map');
     await loadLocalePack('tr-TR');

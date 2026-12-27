@@ -124,24 +124,31 @@ test.describe('telefon alt çubuğu', () => {
     }
   });
 
-  test('Tab ile gelinen düğme alt çubuğun arkasında kalmaz', async ({ page }) => {
+  test('Tab ile gelinen düğme alt çubuğun arkasında kalmaz', async ({ page, browserName }) => {
     test.skip(!isCompact(page) || isLandscapePhone(page), 'çubuk yalnız dikey telefonda alttadır');
     await page.goto('/_demo/tour');
     await page.getByRole('button', { name: 'Turu atla' }).click();
     const target = page.locator('main button').last();
-    // Puts the button under the bar first, so every phone size starts from the covered state.
+    const bottom = () => target.evaluate((el) => el.getBoundingClientRect().bottom);
+    const barTop = await bar(page).evaluate((el) => el.getBoundingClientRect().top);
+    // Space above and below puts the button under the bar on every phone size.
     await target.evaluate((el) => {
-      const spacer = document.createElement('div');
-      document.querySelector('main')?.append(spacer);
-      spacer.style.height = '200vh';
+      const main = document.querySelector('main');
+      for (const place of ['prepend', 'append'] as const) {
+        const spacer = document.createElement('div');
+        spacer.style.height = '200vh';
+        main?.[place](spacer);
+      }
+      // The focus starts on the control before the button, so one Tab reaches the button.
+      const controls = [...document.querySelectorAll<HTMLElement>('main button, main input')];
+      controls[controls.indexOf(el as HTMLElement) - 1]?.focus({ preventScroll: true });
       window.scrollBy(0, el.getBoundingClientRect().bottom - window.innerHeight);
     });
-    await target.focus();
+    expect(await bottom()).toBeGreaterThan(barTop);
+    // Safari moves the focus to buttons with Alt+Tab unless the user changes a system setting.
+    await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
     await expect(target).toBeFocused();
-    const barTop = await bar(page).evaluate((el) => el.getBoundingClientRect().top);
-    await expect
-      .poll(() => target.evaluate((el) => el.getBoundingClientRect().bottom))
-      .toBeLessThanOrEqual(barTop);
+    await expect.poll(bottom).toBeLessThanOrEqual(barTop);
   });
 
   test('dikey telefonda sanal klavye açılınca gizlenir, kapanınca geri gelir', async ({ page }) => {

@@ -97,7 +97,8 @@ const BUNDLES = Object.fromEntries(
  */
 export async function loadLocalePack(tag: string): Promise<void> {
   if (!Object.hasOwn(LOCALE_PACKS, tag)) return;
-  const antd = await LOCALE_PACKS[tag as LocaleTag]?.();
+  // A pack that cannot load must not block the message text. The components stay in English then.
+  const antd = await LOCALE_PACKS[tag as LocaleTag]?.().catch(() => undefined);
   if (antd) BUNDLES[tag as LocaleTag] = bundleOf(tag as LocaleTag, antd);
 }
 
