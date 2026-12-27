@@ -1,16 +1,18 @@
+import { useCollectionText } from '../messages';
 import { groupRows } from '../presentation';
 import type { ViewProps } from '../types';
 export default function KanbanView({ definition, rows }: ViewProps) {
+  const text = useCollectionText();
   const field = definition.columns.find((item) => item.fieldname === definition.groupField);
-  if (!field) return <p data-view="kanban">Bu görünüm için gruplama alanı tanımlanmamış.</p>;
+  if (!field) return <p data-view="kanban">{text('collection.views.missingGroupField')}</p>;
   return (
     <section data-view="kanban">
-      <p>Bu sayfadaki kayıtlar durumlarına göre gruplanır.</p>
+      <p>{text('collection.kanban.intro')}</p>
       <div className="collection-board">
-        {groupRows(rows, field).map((group) => (
+        {groupRows(rows, field, text('collection.cell.empty')).map((group) => (
           <section className="collection-lane" key={group.key}>
             <h2>
-              {group.label} ({group.rows.length})
+              {text('collection.kanban.lane', { label: group.label, count: group.rows.length })}
             </h2>
             <ul>
               {group.rows.map((row) => (
@@ -20,7 +22,7 @@ export default function KanbanView({ definition, rows }: ViewProps) {
                 </li>
               ))}
             </ul>
-            {!group.rows.length && <p>Bu grupta kayıt yok.</p>}
+            {!group.rows.length && <p>{text('collection.kanban.emptyLane')}</p>}
           </section>
         ))}
       </div>

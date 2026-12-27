@@ -70,6 +70,8 @@ export const FOREIGN_LOGOUT_URL =
   'https://baska.example.test/realms/platform/protocol/openid-connect/logout?client_id=site-tenant1';
 
 export const sampleBootstrap: Bootstrap = {
+  // The sample tenant has no brand of its own, so the panel keeps the product default.
+  branding: { logo_url: null, primary_color: null },
   formatting: {
     currency: 'TRY',
     number_format: '#.###,##',
