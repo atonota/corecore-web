@@ -1,3 +1,5 @@
+import { useLocale } from '@/app/locale/language-context';
+import { Consent } from './Consent';
 import { Alert } from 'antd';
 import { useMemo } from 'react';
 
@@ -42,7 +44,14 @@ export function SettingsRecord({
 
 // The two settings pages live in one chunk. Separate chunks needlessly grow the total JS limit.
 export function GeneralPage() {
-  return <SettingsRecord doctype={TENANT_SETTINGS_DOCTYPE} titleKey="general" />;
+  const request = useModule()?.client?.consent;
+  const tag = useLocale();
+  return (
+    <>
+      {request && <Consent request={request} tag={tag} />}
+      <SettingsRecord doctype={TENANT_SETTINGS_DOCTYPE} titleKey="general" />
+    </>
+  );
 }
 
 export function BrandingPage() {

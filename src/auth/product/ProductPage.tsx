@@ -2,6 +2,8 @@
 // Rules: existing capabilities go in the "What's available today?" section (`ready_title`). Unbuilt ones go in "Coming soon" (`soon_title`).
 // No prices are shown (G-166). No requests to external URLs and no analytics scripts (G-134).
 // Texts live in `messages.json`. Sizes come from the project's CSS variables.
+import { Consent } from '@/modules/settings/Consent';
+import type { ApiClient } from '@/api/client';
 import type { ReactNode } from 'react';
 
 import { valueProps, type ValueProp } from './content';
@@ -39,7 +41,13 @@ function Part({ id, title, children }: { id: string; title: string; children: Re
   );
 }
 
-export default function ProductPage({ tag = PRODUCT_TAGS.tr }: { tag?: ProductTag }) {
+export default function ProductPage({
+  tag = PRODUCT_TAGS.tr,
+  consent,
+}: {
+  tag?: ProductTag;
+  consent?: ApiClient['consent'];
+}) {
   const catalog = tag === PRODUCT_TAGS.tr ? 'tr' : FALLBACK_LANGUAGE;
   const text = messages[catalog];
   const ready = valueProps.filter((item) => item.status === 'ready');
@@ -47,6 +55,7 @@ export default function ProductPage({ tag = PRODUCT_TAGS.tr }: { tag?: ProductTa
   return (
     <div className="product-page">
       <ProductLanguage key={tag} tag={tag} />
+      {consent && <Consent request={consent} tag={tag} visitor />}
       <main className="product-body" lang={catalog} aria-labelledby="product-title">
         <header className="product-part">
           <h1 id="product-title" className="product-heading">

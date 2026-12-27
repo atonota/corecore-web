@@ -220,7 +220,7 @@ export function Root({
         engines={engines}
       >
         <Suspense fallback={null}>
-          <ProductPage tag={tag} />
+          <ProductPage tag={tag} consent={session.api.consent} />
         </Suspense>
       </AppProviders>
     );

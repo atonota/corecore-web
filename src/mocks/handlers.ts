@@ -1,3 +1,4 @@
+import { consentHandlers, resetConsent } from './consent';
 // Contract-compliant mock endpoints (SZ-12). Development and tests do not connect to a real
 // backend.
 // Addresses have the form `*/api/method/...`, so they work on every origin.
@@ -196,6 +197,7 @@ function sampleRecords(): Map<string, CollectionRow> {
 }
 
 export function resetMockState(): void {
+  resetConsent();
   mockState.signedIn = true;
   mockState.gatewayFailure = undefined;
   mockState.logoutOutcome = 'ok';
@@ -672,6 +674,7 @@ function sampleModel(body: CompletionBody) {
 }
 
 export const handlers = [
+  ...consentHandlers,
   // G-97 part 3 data transfer (`./data-transfer.ts`). Comes before the generic record endpoints.
   ...dataTransferHandlers(guard, message, apiError),
   // G-98 user management. Comes before the generic record endpoints.
