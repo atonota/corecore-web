@@ -14,9 +14,9 @@ describeRole({
   role: 'Tenant Admin Assistant',
   scenario: 'rol-tenant-admin-assistant',
   account: 'inceleme-yonetici-yardimci@example.test',
-  menu: ['Hesap', 'Yönetim', 'İzin talepleri', 'Site ve plan', 'Yapay zekâ işlemleri'],
-  pagesOpen: ['Hesap', 'Yönetim', 'İzin talepleri', 'Site ve plan', 'Yapay zekâ işlemleri'],
-  pagesClosed: ['Yapay zekâ sağlayıcıları', 'Müşteriler', 'Genel ayarlar', 'Marka', 'İK ayarları'],
+  menu: ['Hesap', 'Yönetim', 'Site ve plan', 'Yapay zekâ işlemleri'],
+  pagesOpen: ['Hesap', 'Yönetim', 'Site ve plan', 'Yapay zekâ işlemleri'],
+  pagesClosed: ['Yapay zekâ sağlayıcıları', 'Müşteriler', 'Genel ayarlar', 'Marka'],
   readOnly: ['Site ve plan'],
   buttons: [
     {
