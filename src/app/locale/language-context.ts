@@ -38,6 +38,8 @@ export interface LanguageState {
   setCatalogSource: (source: CatalogRemoteSource | null | undefined) => void;
   /** True once the first language's text is in memory. It stays true when the language changes. */
   textReady: boolean;
+  /** The chosen language whose text did not load. `undefined` while loading and after success. */
+  failedLanguage: AppLanguage | undefined;
 }
 
 /**
@@ -58,6 +60,7 @@ export const LanguageContext = createContext<LanguageState>({
   catalogSource: undefined,
   setCatalogSource: () => undefined,
   textReady: true,
+  failedLanguage: undefined,
 });
 
 function useLanguageState(): LanguageState {
@@ -117,6 +120,11 @@ export function useCatalogSiteUrl(): string | undefined {
 /** True once the first language's text is in memory. */
 export function useTextReady(): boolean {
   return useLanguageState().textReady;
+}
+
+/** The chosen language whose text did not load. The screen keeps the old language. */
+export function useFailedLanguage(): AppLanguage | undefined {
+  return useLanguageState().failedLanguage;
 }
 
 /** Setter for the remote versioned message catalogue source. */
