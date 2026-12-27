@@ -103,6 +103,8 @@ export interface DocTypeSchema {
   search_fields: string;
   sort_field: string | null;
   sensitivity: Sensitivity;
+  /** Fields the DocType hides from a support share (CW-P41). Their values are never shared. */
+  support_mask_fields?: readonly string[] | undefined;
 }
 
 export interface DocTypeMeta {

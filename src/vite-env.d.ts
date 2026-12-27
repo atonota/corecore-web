@@ -23,6 +23,8 @@ interface ImportMetaEnv {
   readonly VITE_DEV_BACKEND_HOST?: string;
   /** Platform measurement settings JSON. Empty in production builds. */
   readonly VITE_OLCUM_AYARLARI?: string;
+  /** Support screen share (CW-P41): "on" turns it on. Off by default. */
+  readonly VITE_SCREEN_SHARE?: string;
 }
 
 interface ImportMeta {
