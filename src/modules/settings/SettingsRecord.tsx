@@ -1,11 +1,12 @@
-import { useLocale } from '@/app/locale/language-context';
-import { Consent } from './Consent';
 import { Alert } from 'antd';
 import { useMemo } from 'react';
 
+import { useLocale } from '@/app/locale/language-context';
 import { createDocumentRecordAdapter, RecordView } from '@/views/record';
 
 import { useModule } from '../context';
+import { Consent } from './Consent';
+import { DensitySetting } from './DensitySetting';
 import { TENANT_BRANDING_DOCTYPE, TENANT_SETTINGS_DOCTYPE } from './doctypes';
 import { settingsMessages, type SettingsMessageKey } from './messages';
 
@@ -50,6 +51,8 @@ export function GeneralPage() {
     <>
       {request && <Consent request={request} tag={tag} />}
       <SettingsRecord doctype={TENANT_SETTINGS_DOCTYPE} titleKey="general" />
+      {/* The density is the user's own display choice, not a tenant field (CW-P26). */}
+      <DensitySetting />
     </>
   );
 }

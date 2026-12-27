@@ -139,11 +139,11 @@ describe('CW-P5-A: the en-GB language shows the list views in English', () => {
 
 describe('CW-P5-B: counted text uses the shared ICU plural format', () => {
   it('1 record and 5 records in en-GB', () => {
-    expect(formatCollectionMessage('en', 'collection.records.count', { count: 1 })).toBe(
-      '1 record',
+    expect(formatCollectionMessage('en', 'collection.bulk.selectedCount', { count: 1 })).toBe(
+      '1 record selected',
     );
-    expect(formatCollectionMessage('en', 'collection.records.count', { count: 5 })).toBe(
-      '5 records',
+    expect(formatCollectionMessage('en', 'collection.bulk.selectedCount', { count: 5 })).toBe(
+      '5 records selected',
     );
   });
 
