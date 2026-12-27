@@ -22,11 +22,6 @@
       "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
     },
     {
-      "dosya": "src/shell/header/WorkspaceIdentity.tsx",
-      "sahip": "shell-header",
-      "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
-    },
-    {
       "dosya": "src/shell/pages/DemoPage.tsx",
       "sahip": "shell-pages",
       "neden": "Kapı dosya düzeyindeki nesneyi taramaya başlayınca bulundu (AJA-4033). Karar Team A PO'da."
@@ -34,11 +29,6 @@
     {
       "dosya": "src/shell/pages/RecordPage.tsx",
       "sahip": "shell-pages",
-      "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
-    },
-    {
-      "dosya": "src/shell/sidebar/WorkspaceSwitcher.tsx",
-      "sahip": "shell-sidebar",
       "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
     },
     {

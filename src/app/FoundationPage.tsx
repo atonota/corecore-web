@@ -1,4 +1,5 @@
 import { Button, Card, Flex, Input, Modal, Select, Space, Table, Typography } from 'antd';
+import { getBrand } from '@/brand/ready';
 import { useState } from 'react';
 
 import { FOCUS_DIM_SOURCE_CLASS, useFocusDim } from '@/engines/focus-dim';
@@ -133,7 +134,7 @@ export default function FoundationPage() {
       <Flex vertical gap="large">
         <Flex justify="space-between" align="center" wrap gap="small">
           <Typography.Title level={1} style={{ margin: 0 }}>
-            corecore
+            {getBrand().appName}
           </Typography.Title>
           <ThemeModeSwitch />
         </Flex>

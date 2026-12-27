@@ -1,14 +1,23 @@
-// AtonotA Login product page (G-165). The page needs no session and loads as a separate chunk.
+// Identity product page (G-165). The product name comes from the brand (`{brand}` gap, AJA-4625). The page needs no session and loads as a separate chunk.
 // Rules: existing capabilities go in the "What's available today?" section (`ready_title`). Unbuilt ones go in "Coming soon" (`soon_title`).
 // No prices are shown (G-166). No requests to external URLs and no analytics scripts (G-134).
 // Texts live in `messages.json`. Sizes come from the project's CSS variables.
 import type { ReactNode } from 'react';
 
+import { brandText, getBrand } from '@/brand/ready';
+
 import { valueProps, type ValueProp } from './content';
 import messages from './messages.json';
 import './product.css';
 
-const text = messages.tr;
+/** Fills the `{brand}` gap in every text with the identity product name. */
+function withBrand<T>(value: T, name: string): T {
+  return JSON.parse(JSON.stringify(value), (_key, item: unknown) =>
+    typeof item === 'string' ? brandText(item, name) : item,
+  ) as T;
+}
+
+const text = withBrand(messages.tr, getBrand().productName);
 
 function ValueList({ items }: { items: readonly ValueProp[] }) {
   return (

@@ -1,4 +1,7 @@
+import { getBrand } from '@/brand/ready';
+
 import { t } from '../messages';
+import { BrandMark } from './BrandMark';
 import type { CommandMode } from '../sidebar/CommandBox';
 import { workspaceText } from '../workspaceMessages';
 
@@ -12,10 +15,8 @@ export function WorkspaceIdentity({ tenant, environment, mode }: WorkspaceIdenti
   return (
     <>
       <span className="shell-brand">
-        <span className="shell-logo" aria-hidden="true" translate="no">
-          c
-        </span>
-        <span>corecore</span>
+        <BrandMark />
+        <span>{getBrand().appName}</span>
       </span>
       <dl className="shell-identity-fields">
         <div>

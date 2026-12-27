@@ -17,6 +17,8 @@ import { fileURLToPath } from 'node:url';
 
 import { createServer } from 'vite';
 
+import { brandDocument, readBrand, resolveBrandDir } from './brand.mjs';
+
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const TARGET = resolve(root, 'design/shared/tokens.json');
 
@@ -36,6 +38,10 @@ async function buildText() {
     optimizeDeps: { noDiscovery: true, include: [] },
   });
   try {
+    // The colours come from the brand folder (AJA-4625). The brand is set before the design modules run.
+    const brandModule = await server.ssrLoadModule('/src/brand/index.ts');
+    // The file is always built from the repository brand folder, whatever BRAND_DIR says.
+    brandModule.setBrand(brandDocument(readBrand(resolveBrandDir({}, root))));
     const mod = await server.ssrLoadModule('/src/design/shared-tokens.ts');
     const sha = createHash('sha256')
       .update(readFileSync(resolve(root, mod.SHARED_SOURCE_FILE)))

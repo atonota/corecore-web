@@ -4,23 +4,24 @@ import type { ReactNode } from 'react';
 
 import type { SignedOutNotice } from './auth';
 import { AuthLayout } from './AuthLayout';
+import { brandText, getBrand } from '@/brand/ready';
 import { tr } from './messages.json';
 import { PRODUCT_PATH } from './product/path';
 
 export interface LoginScreenProps {
   /**
    * Called when a sign-in button is pressed. A platform button passes the platform name.
-   * The idp pass button passes no name. Example: `(provider) => session.auth.signIn(undefined, provider)`.
+   * The identity product button passes no name. Example: `(provider) => session.auth.signIn(undefined, provider)`.
    */
   onSignIn: (provider?: string) => void;
-  /** Brand name on the button. Defaults to “idp pass”. */
+  /** Brand name on the button. Defaults to the brand `productName` (`PRODUCT_NAME`). */
   brandName?: string;
   /** If given, a short note appears below the description. Example: `idp_session_may_remain`. */
   notice?: SignedOutNotice;
   /**
-   * Platform buttons (G-159). Rendered below the idp pass button.
+   * Platform buttons (G-159). Rendered below the identity product button.
    * AuthGate puts the lazy-loaded `ProviderSignIn` component here. If not given, only the
-   * idp pass button is shown.
+   * identity product button is shown.
    */
   platforms?: ReactNode;
 }
@@ -32,7 +33,7 @@ export interface LoginScreenProps {
  */
 export function LoginScreen({
   onSignIn,
-  brandName = tr.brand,
+  brandName = getBrand().productName,
   notice,
   platforms,
 }: LoginScreenProps) {
@@ -50,11 +51,11 @@ export function LoginScreen({
         </Typography.Paragraph>
       ) : null}
       <Button type="primary" block onClick={() => onSignIn(undefined)} style={{ width: '100%' }}>
-        {text.login_button.replace('{brand}', brandName)}
+        {brandText(text.login_button, brandName)}
       </Button>
       {platforms}
       <Typography.Paragraph style={{ margin: 0 }}>
-        <a href={PRODUCT_PATH}>{text.product_link}</a>
+        <a href={PRODUCT_PATH}>{brandText(text.product_link, brandName)}</a>
       </Typography.Paragraph>
     </AuthLayout>
   );

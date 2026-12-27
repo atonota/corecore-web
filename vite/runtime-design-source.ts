@@ -5,6 +5,43 @@ const { defaultColor, defaultHoverColor } = source.derived.antdTheme.components.
 const { decision: _lightPaletteDecision, ...lightPalette } = source.lightPalette;
 const { decision: _layoutDecision, ...layoutTokens } = source.layoutTokens;
 
+/**
+ * Brand colours are not part of the bundle (AJA-4625). They come from the brand tokens.json at
+ * start-up; `src/design/source.ts` adds them. The source rules (opacities) stay here.
+ */
+const primaryRules = {
+  light: source.primary.light,
+  dark: {
+    opacity: source.primary.dark.opacity,
+    hoverOpacity: source.primary.dark.hoverOpacity,
+    background: source.primary.dark.background,
+    hoverBackground: source.primary.dark.hoverBackground,
+    activeBackground: source.primary.dark.activeBackground,
+  },
+};
+
+/** Drops the snapshot antd colour tokens of a choice control. The live theme sets them from the brand. */
+function withoutBrandColours<T extends { antdTheme: { token: Record<string, unknown> } }>(
+  item: T,
+): T {
+  const {
+    colorPrimary: _colorPrimary,
+    colorPrimaryHover: _colorPrimaryHover,
+    colorPrimaryActive: _colorPrimaryActive,
+    ...token
+  } = item.antdTheme.token;
+  return { ...item, antdTheme: { ...item.antdTheme, token } };
+}
+
+/** Rule texts name the primary colour by role, not by value. */
+const genuiRules = source.aiStudio.genui.rules.map((item) => ({
+  ...item,
+  rule: item.rule.replace(/#[0-9a-f]{6}/gi, 'primary'),
+}));
+
+/** The mascot body takes the primary colour at start-up. */
+const { body: _mascotBody, ...mascotColors } = source.mascot.colors;
+
 // Keep documentation, examples, and test fixtures out of the runtime design data.
 export const runtimeDesignSource = {
   typography: {
@@ -13,7 +50,7 @@ export const runtimeDesignSource = {
     headings: source.typography.headings,
     lineHeightRule: source.typography.lineHeightRule,
   },
-  primary: source.primary,
+  primary: primaryRules,
   lightPalette,
   textPalette: { light: source.textPalette.light, dark: source.textPalette.dark },
   layoutTokens,
@@ -36,11 +73,11 @@ export const runtimeDesignSource = {
   },
   focusDim: source.focusDim,
   choice: {
-    checkbox: source.choice.checkbox,
-    radio: source.choice.radio,
-    switch: source.choice.switch,
-    tabs: source.choice.tabs,
-    tag: source.choice.tag,
+    checkbox: withoutBrandColours(source.choice.checkbox),
+    radio: withoutBrandColours(source.choice.radio),
+    switch: withoutBrandColours(source.choice.switch),
+    tabs: withoutBrandColours(source.choice.tabs),
+    tag: withoutBrandColours(source.choice.tag),
     tagHeights: source.choice.tagHeights,
   },
   header: {
@@ -51,10 +88,10 @@ export const runtimeDesignSource = {
   aiMotion: { items: source.aiMotion.items },
   mascot: {
     sizes: source.mascot.sizes,
-    colors: source.mascot.colors,
+    colors: mascotColors,
     motion: source.mascot.motion,
   },
-  aiStudio: { layout: source.aiStudio.layout, genui: { rules: source.aiStudio.genui.rules } },
+  aiStudio: { layout: source.aiStudio.layout, genui: { rules: genuiRules } },
   sidebar: {
     widthExpanded: source.sidebar.widthExpanded,
     widthCollapsed: source.sidebar.widthCollapsed,

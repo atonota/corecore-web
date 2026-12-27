@@ -1,0 +1,12 @@
+# Marka taramasının dışında kalan yollar (AJA-4625).
+# Her satırda bir yol ve bir neden bulunur. Biçim: yol  # neden
+# "/" ile biten yol bir klasördür. Klasörün altındaki bütün dosyalar dışarıda kalır.
+# Listedeki bir yol artık yoksa test düşer.
+# Test: src/ci/brand-values.node.test.ts
+brand-exclusions.txt  # Bu liste marka değeri taşımaz. Yol adları dışında metin yoktur.
+contracts/openapi/  # Arka uç sözleşmelerinin birebir kopyası. contracts/sync.mjs --check eşleşmeyi denetler.
+src/api/generated/  # Sözleşmelerden üretilen tipler. contracts/generate-types.mjs --check denetler.
+src/views/record/__tests__/condition-golden.json  # Arka uç dosyasının birebir kopyası (G-123).
+design/source/  # Proje sahibinin kilitli karar dosyaları. Renk değerleri pakete girmez; src/design/brand-tokens.test.ts denetler.
+design/shared/tokens.json  # Marka renklerinden üretilen ortak token dosyası. Arka uç birebir kopyalar.
+scripts/brand-baseline.json  # Taban listesi. Eski adı taşıyan dosya yollarını sayar.

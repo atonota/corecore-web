@@ -100,7 +100,7 @@ export const RECORD_MESSAGES = {
     geolocationPermissionDenied:
       'Could not read device location. Check permissions or enter coordinates manually.',
     barcodePlaceholder: 'Enter barcode value',
-    colorPlaceholder: '#00aacc',
+    colorPlaceholder: '#336699',
     sourceEmployee: 'From the employee record.',
     sourceLeaveBalance: 'Calculated from leave records.',
     sourceLeaveType: 'From the leave type record.',
@@ -215,7 +215,7 @@ export const RECORD_MESSAGES = {
     geolocationPermissionDenied:
       'Konum bilgisi alınamadı. İzinleri kontrol edin ya da koordinatları elle girin.',
     barcodePlaceholder: 'Barkod değerini girin',
-    colorPlaceholder: '#00aacc',
+    colorPlaceholder: '#336699',
     sourceEmployee: 'Personel kaydından geldi.',
     sourceLeaveBalance: 'İzin kayıtlarından hesaplandı.',
     sourceLeaveType: 'İzin türü kaydından geldi.',

@@ -28,8 +28,7 @@ export const valueProps: readonly ValueProp[] = [
     key: 'single_door',
     requirement: 'G-158',
     status: 'ready',
-    evidence:
-      'src/auth/LoginScreen.tsx: "idp pass ile oturum aç" düğmesi start_login akışını açar.',
+    evidence: 'src/auth/LoginScreen.tsx: "{brand} ile oturum aç" düğmesi start_login akışını açar.',
   },
   {
     key: 'open_source',

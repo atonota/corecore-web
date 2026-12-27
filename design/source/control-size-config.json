@@ -48,16 +48,14 @@
     "mode": "dark"
   },
   "primary": {
-    "color": "#00aacc",
-    "hover": "#00b2dd",
-    "active": "#00baee",
+    "colorSource": "brand/tokens.json: color.primary, color.primaryHover, color.primaryActive (AJA-4625)",
     "light": {
       "text": "#000000",
       "opacity": 0.85,
       "hoverOpacity": 1
     },
     "dark": {
-      "text": "#00aacc",
+      "textSource": "brand/tokens.json: color.primary",
       "opacity": 0.85,
       "hoverOpacity": 1,
       "background": 0.14,
@@ -66,8 +64,7 @@
     },
     "decision": "Primary normal #00aacc, hover #00b2dd (normal ile active arası), active #00baee. Açık tema: zemin #00aacc, metin siyah %85 → hover %100. Koyu tema: metin #00aacc %85 → hover %100, zemin #00aacc %14 → hover %22.",
     "ink": {
-      "light": "#00728a",
-      "dark": "#00aacc",
+      "source": "brand/tokens.json: color.accent.light, color.accent.dark",
       "decision": "Açık temada #00aacc yazı rengi olmaz; yalnız düğme zemininde kullanılır. Bağlantı, vurgu metni ve odak göstergesi açık temada #00728a olur. AJA-997, 26 Kasım 2026 Perşembe: model belgesinin 6. bölümü."
     }
   },

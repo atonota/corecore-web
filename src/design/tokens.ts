@@ -19,8 +19,11 @@ const s = designSource;
 export const SIZE_KEYS: readonly SizeKey[] = ['sm', 'md', 'lg'];
 
 export const fontFamily = {
-  /** Outfit is a standing decision. The variable font file comes with the name "Outfit Variable". */
-  ui: "'Outfit Variable', Outfit, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
+  /**
+   * The font name comes from the brand tokens.json (AJA-4625). Outfit is the standing default.
+   * A variable font file comes with the name "<name> Variable".
+   */
+  ui: `'${s.font.family} Variable', ${/^[A-Za-z][A-Za-z-]*$/.test(s.font.family) ? s.font.family : `'${s.font.family}'`}, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif`,
   code: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
 } as const;
 

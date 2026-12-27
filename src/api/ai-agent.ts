@@ -9,6 +9,8 @@
 // Only this adapter adds the approval block. An approval block written by the model is discarded.
 // Approval is given via `approveProposal` only when the user presses the button (U4).
 // `steps` carries only real tool events. There is no fake progress (AX-5).
+import { brandText, getBrand } from '@/brand/ready';
+
 import messages from './ai-messages.json';
 import { TOOL_RESULT_PREFIX } from './ai-protocol';
 import type { ApiClient } from './client';
@@ -73,8 +75,9 @@ const MAX_UI_BLOCKS = 20;
 const MAX_TOOL_RESULT_CHARS = 16_000;
 const TOOL_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_-]{0,63}$/;
 
-const SYSTEM_PROMPT = [
-  'You are the corecore assistant. Answer in the language of the user.',
+/** The assistant's name is the app name from the brand (`APP_NAME`, AJA-4625). */
+const SYSTEM_PROMPT_TEMPLATE = [
+  'You are the {brand} assistant. Answer in the language of the user.',
   'Reply only with JSON that matches the given schema: { text, steps, ui }.',
   'Use tools to read data. Never invent records. Write tools only open a proposal; a human approves it.',
   'Do not put confirm blocks into ui. The client adds them.',
@@ -192,7 +195,7 @@ export function createAgentRequest(deps: AgentDeps) {
       content: item.content,
     }));
     const conversation: CompletionRequest['messages'] = [
-      { role: 'system', content: SYSTEM_PROMPT },
+      { role: 'system', content: brandText(SYSTEM_PROMPT_TEMPLATE, getBrand().appName) },
       ...history,
     ];
     const tools = await loadTools(signal);
