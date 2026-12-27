@@ -277,7 +277,6 @@ function RecordSectionCard(props: {
           </h2>
           {section.collapsible ? (
             <Button
-              size="small"
               type="text"
               icon={collapsed ? <CaretRight weight="regular" /> : <CaretDown weight="regular" />}
               aria-expanded={!collapsed}
@@ -993,13 +992,12 @@ function RecordViewBody(props: RecordViewBodyProps) {
 
           <div className="rv-header-actions">
             {isDirty ? (
-              <Button size="middle" disabled={isSaving} onClick={handleDiscard}>
+              <Button disabled={isSaving} onClick={handleDiscard}>
                 {formatRecordMessage(locale, 'discardAction')}
               </Button>
             ) : null}
             {canEdit ? (
               <Button
-                size="middle"
                 type="primary"
                 htmlType="submit"
                 icon={<FloppyDisk weight="regular" />}
@@ -1059,7 +1057,6 @@ function RecordViewBody(props: RecordViewBodyProps) {
               ) : null}
               <div className="rv-banner-actions">
                 <Button
-                  size="small"
                   type="primary"
                   onClick={() => {
                     if (conflict.latestRecord) {
@@ -1076,7 +1073,6 @@ function RecordViewBody(props: RecordViewBodyProps) {
                 </Button>
                 {conflict.latestRecord ? (
                   <Button
-                    size="small"
                     onClick={() => {
                       if (conflict.latestRecord) {
                         setScreenState({

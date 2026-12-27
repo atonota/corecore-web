@@ -398,7 +398,6 @@ export default function LeavePage() {
           id={tabsId}
           className="leave-tabs"
           animated={false}
-          size="small"
           activeKey={view}
           onChange={(key) => {
             if (!views.includes(key as View)) return;

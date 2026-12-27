@@ -4,10 +4,13 @@ import { useEffect, useMemo, type ReactNode } from 'react';
 import { buildAntdTheme } from '@/design/antd-theme';
 import { installCspNonce } from '@/design/csp-nonce';
 import { ensureDesignStyles } from '@/design/css-variables';
+import { densityComponentSize } from '@/design/density';
 import { FocusDimOverlay } from '@/engines/focus-dim';
 import { startFocusMode } from '@/engines/focus-mode';
 import { startHitAreaEngine } from '@/engines/hit-area';
 
+import { useDensity } from './density';
+import { DensityProvider } from './DensityProvider';
 import { LanguageProvider, useLocaleBundle, useTextDirection, type SiteFormatting } from './locale';
 import { ThemeModeProvider } from './ThemeModeProvider';
 import { useThemeMode, type ThemeModeChoice } from './theme-mode';
@@ -41,13 +44,21 @@ function ThemedProviders({ children }: { children: ReactNode }) {
   const reducedMotion = usePrefersReducedMotion();
   const { antd: locale } = useLocaleBundle();
   const direction = useTextDirection();
+  // The component size comes from the density profile (CW-P26). Components do not pick it themselves.
+  const componentSize = densityComponentSize[useDensity().profile];
   const theme = useMemo(
     () => buildAntdTheme(resolved, { reducedMotion }),
     [resolved, reducedMotion],
   );
 
   return (
-    <ConfigProvider theme={theme} locale={locale} direction={direction} {...(csp ? { csp } : {})}>
+    <ConfigProvider
+      theme={theme}
+      locale={locale}
+      direction={direction}
+      {...(componentSize ? { componentSize } : {})}
+      {...(csp ? { csp } : {})}
+    >
       <AntdApp>
         <BodyTheme />
         {children}
@@ -99,7 +110,9 @@ export function AppProviders({
   return (
     <LanguageProvider initialLanguage={initialLanguage} initialFormatting={initialFormatting}>
       <ThemeModeProvider {...(initialThemeChoice ? { initialChoice: initialThemeChoice } : {})}>
-        <ThemedProviders>{children}</ThemedProviders>
+        <DensityProvider>
+          <ThemedProviders>{children}</ThemedProviders>
+        </DensityProvider>
       </ThemeModeProvider>
     </LanguageProvider>
   );

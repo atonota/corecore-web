@@ -4,6 +4,7 @@
  * light/dark values are split into the right blocks.
  */
 import { readCspNonce } from './csp-nonce';
+import { densityCss } from './density';
 import { dropdownAnimation, duration, easing, instantMs } from './motion';
 import {
   popupRadiusSelectors,
@@ -389,6 +390,7 @@ export function buildDesignCss(): string {
     segmentedRadiusCss(),
     dropdownMotionCss(),
     reducedMotionCss(),
+    densityCss(),
   ].join('\n\n');
 }
 

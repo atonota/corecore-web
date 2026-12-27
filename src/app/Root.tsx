@@ -7,6 +7,7 @@ import type { ModuleEnvironment } from '@/modules';
 import { AppContent } from './App';
 import { appPathname } from './base-path';
 import { AppProviders } from './AppProviders';
+import { useSetDensityHint } from './density';
 import { useLanguage, useSetFormatting, useSetLanguage, type SaveLanguage } from './locale';
 import { usableModuleEnvironment, type ModuleEnvironmentKey } from './module-environment';
 import type { ThemeModeChoice } from './theme-mode';
@@ -65,6 +66,7 @@ function UserLanguage({
 }) {
   const setLanguage = useSetLanguage();
   const setFormatting = useSetFormatting();
+  const setDensityHint = useSetDensityHint();
   const [siteLanguages, setSiteLanguages] = useState<{
     session: PlatformSession;
     user: string;
@@ -102,9 +104,11 @@ function UserLanguage({
         region: locale.region,
         measurement_system: locale.measurement_system,
       });
+      // The server's regional density suggestion (CC-P275). The user's own choice still wins.
+      setDensityHint(locale.density_hint);
     });
     return () => ctrl.abort();
-  }, [session, user, setLanguage, setFormatting]);
+  }, [session, user, setLanguage, setFormatting, setDensityHint]);
   return (
     children ?? (
       <SignedIn

@@ -169,8 +169,14 @@ export const mockState: {
   languageSaveRejected: boolean;
   /** Unread `Notification Log` count of the sample user (G-93). */
   unreadNotifications: number;
+  /**
+   * Screen density suggestion in the boot data (`locale.density_hint`, CC-P275).
+   * `undefined` sends no `locale` field, like an old server.
+   */
+  densityHint: 'comfortable' | 'compact' | undefined;
 } = {
   unreadNotifications: 0,
+  densityHint: undefined,
   userLanguage: storedUserLanguage(),
   languageSaveRejected: false,
   roles: [...sampleBootstrap.user.roles],
@@ -305,6 +311,7 @@ export function resetMockState(): void {
   mockState.userLanguage = sampleBootstrap.user.language;
   mockState.languageSaveRejected = false;
   mockState.unreadNotifications = 0;
+  mockState.densityHint = undefined;
   resetAdminMockState();
   resetUserAdminState();
   resetSettingsState();
@@ -951,6 +958,8 @@ export const handlers = [
       message({
         ...sampleBootstrap,
         user: { ...sampleBootstrap.user, roles: mockState.roles, language: mockState.userLanguage },
+        // Only the density suggestion is sent. The other `locale` values fall back to their old fields.
+        ...(mockState.densityHint ? { locale: { density_hint: mockState.densityHint } } : {}),
       })
     );
   }),

@@ -94,7 +94,6 @@ export function CommandBox({
       <section className="shell-cmd" aria-label={t.command.label}>
         <div className="shell-cmd-box">
           <Segmented<CommandMode>
-            size="small"
             block
             aria-label={t.command.modeLabel}
             value={mode}

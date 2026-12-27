@@ -115,7 +115,7 @@ export function AssistantBody({
           role="none"
           description={retryKind === 'status' ? t.statusRetryNote : undefined}
           action={
-            <Button size="small" disabled={busy} onClick={onRetry}>
+            <Button disabled={busy} onClick={onRetry}>
               {retryKind === 'status' ? t.askStatus : t.retry}
             </Button>
           }

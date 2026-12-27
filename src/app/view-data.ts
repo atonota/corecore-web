@@ -10,6 +10,7 @@ import type {
   ShellViewData,
   ShellWorkspaceData,
 } from '@/shell/view-data';
+import type { DensityProfile } from '@/design/density';
 import type { CollectionSource } from '@/views/collection/source';
 import { capitalizeCode, foldCode } from './locale/code';
 
@@ -366,6 +367,8 @@ export interface UserLocale {
   region?: string;
   /** Measurement system from the `locale` field. Absent on old servers. */
   measurement_system?: MeasurementSystem;
+  /** Screen density suggestion from the `locale` field (CC-P275). Absent on old servers. */
+  density_hint?: DensityProfile;
 }
 
 /**
@@ -391,6 +394,7 @@ export async function loadUserLocale(
         currency: locale.transaction_currency ?? bootstrap.formatting.currency,
         ...(locale.region ? { region: locale.region } : {}),
         ...(locale.measurement_system ? { measurement_system: locale.measurement_system } : {}),
+        ...(locale.density_hint ? { density_hint: locale.density_hint } : {}),
       };
     }
   } catch {

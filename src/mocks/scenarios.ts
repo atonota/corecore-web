@@ -86,6 +86,10 @@ const SCENARIOS: Record<string, () => void> = {
   'dil-yok': () => {
     mockState.userLanguage = '';
   },
+  /** The server suggests the compact density for the region (CC-P275, CW-P26). */
+  'yogunluk-oneri-siki': () => {
+    mockState.densityHint = 'compact';
+  },
   /** Right-to-left pseudo language. Accepted only in the e2e build. */
   'dil-sahte-rtl': () => {
     mockState.userLanguage = 'ar-XB';

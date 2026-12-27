@@ -5,6 +5,8 @@
  * Old servers do not send the `locale` field. Then the old `user.language` and `formatting` fields apply.
  */
 
+import { isDensityProfile, type DensityProfile } from '@/design/density';
+
 export type MeasurementSystem = 'metric' | 'imperial';
 
 /** The `locale` field of the boot data. Every value is a separate field. */
@@ -26,6 +28,11 @@ export interface BootLocale {
   selected_market: string | null;
   /** Open markets. Today only `TR`. */
   open_markets: string[];
+  /**
+   * Screen density suggestion (CC-P275). The user's server-side choice comes first,
+   * then the region. Example: `JP` gives `compact`. Old servers do not send it.
+   */
+  density_hint?: DensityProfile;
 }
 
 export type DistanceUnit = 'kilometer' | 'mile';
@@ -86,5 +93,7 @@ export function readBootLocale(raw: unknown): Partial<BootLocale> {
   if (currency && /^[A-Z]{3}$/.test(currency)) out.transaction_currency = currency;
   const system = value['measurement_system'];
   if (system === 'metric' || system === 'imperial') out.measurement_system = system;
+  const density = value['density_hint'];
+  if (isDensityProfile(density)) out.density_hint = density;
   return out;
 }

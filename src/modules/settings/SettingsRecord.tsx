@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { createDocumentRecordAdapter, RecordView } from '@/views/record';
 
 import { useModule } from '../context';
+import { DensitySetting } from './DensitySetting';
 import { HR_SETTINGS_DOCTYPE, TENANT_BRANDING_DOCTYPE, TENANT_SETTINGS_DOCTYPE } from './doctypes';
 import { settingsMessages, type SettingsMessageKey } from './messages';
 
@@ -42,7 +43,13 @@ export function SettingsRecord({
 
 // The three settings pages live in one chunk. Separate chunks needlessly grow the total JS limit.
 export function GeneralPage() {
-  return <SettingsRecord doctype={TENANT_SETTINGS_DOCTYPE} titleKey="general" />;
+  return (
+    <>
+      <SettingsRecord doctype={TENANT_SETTINGS_DOCTYPE} titleKey="general" />
+      {/* The density is the user's own display choice, not a tenant field (CW-P26). */}
+      <DensitySetting />
+    </>
+  );
 }
 
 export function BrandingPage() {

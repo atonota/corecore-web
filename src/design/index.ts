@@ -17,5 +17,17 @@ export {
   type DurationToken,
   type EasingToken,
 } from './motion';
+export {
+  DEFAULT_DENSITY,
+  DENSITY_ATTR,
+  DENSITY_PROFILES,
+  densityComponentSize,
+  densityCss,
+  densitySpace,
+  densityVariables,
+  isDensityProfile,
+  resolveDensity,
+  type DensityProfile,
+} from './density';
 export { designSource, type DesignSource, type SizeKey, type ThemeMode } from './source';
 export * from './tokens';
