@@ -6,7 +6,7 @@ import { FALLBACK_LOCALE, catalogLanguage, type AppLanguage, type LocaleTag } fr
 import { localeBundle, type LocaleBundle } from './locale-map';
 import type { TrendColors } from './market';
 import type { CatalogRemoteSource } from './messages/remote-catalog';
-import type { TenantTerms } from './messages/terms';
+import type { TenantTerms } from './messages/tenant-terms';
 
 export interface LanguageState {
   /** Full locale tag. Example: `de-DE`. Formats and Ant Design use it. */
@@ -36,6 +36,8 @@ export interface LanguageState {
   catalogSource: CatalogRemoteSource | null | undefined;
   /** Connects or disconnects the remote versioned message catalogue source. */
   setCatalogSource: (source: CatalogRemoteSource | null | undefined) => void;
+  /** True once the first language's text is in memory. It stays true when the language changes. */
+  textReady: boolean;
 }
 
 /**
@@ -55,6 +57,7 @@ export const LanguageContext = createContext<LanguageState>({
   setTerms: () => undefined,
   catalogSource: undefined,
   setCatalogSource: () => undefined,
+  textReady: true,
 });
 
 function useLanguageState(): LanguageState {
@@ -109,6 +112,11 @@ export function useSetTenantTerms(): LanguageState['setTerms'] {
 /** Active site URL for versioned message catalogue lookups. */
 export function useCatalogSiteUrl(): string | undefined {
   return useLanguageState().catalogSource?.siteUrl;
+}
+
+/** True once the first language's text is in memory. */
+export function useTextReady(): boolean {
+  return useLanguageState().textReady;
 }
 
 /** Setter for the remote versioned message catalogue source. */

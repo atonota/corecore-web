@@ -34,7 +34,7 @@ import {
   readBootTerms,
   type TenantTerms,
   type TermOverride,
-} from './terms';
+} from './tenant-terms';
 
 export { formatMessage, messageArguments, MessageFormatError } from './format-message';
 export type { MessageKey } from './en-GB';
@@ -88,7 +88,8 @@ function notifyCatalogListeners(): void {
   for (const listener of listeners) listener();
 }
 
-function subscribeCatalog(listener: () => void): () => void {
+/** Tells the listener when a catalogue chunk or a server bundle arrives. */
+export function subscribeCatalog(listener: () => void): () => void {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
@@ -137,6 +138,12 @@ export function catalogNameFor(locale: string): string | undefined {
   return language ? catalogOf(language) : undefined;
 }
 
+/** True when the language's own text chunk is in memory. A screen opens only after this. */
+export function isCatalogReady(localeOrLanguage: string): boolean {
+  const name = catalogNameFor(localeOrLanguage);
+  return name === undefined || bundledCatalogs[name] !== undefined;
+}
+
 /**
  * Loads the bundled chunk for a single language or locale tag. In-flight loads share one promise.
  */
@@ -151,11 +158,18 @@ export async function loadBundledCatalog(
   if (!pending) {
     const loader = BUNDLED_LOADERS[name];
     if (!loader) return undefined;
-    pending = loader().then((loaded) => {
-      bundledCatalogs[name] = loaded;
-      notifyCatalogListeners();
-      return loaded;
-    });
+    pending = loader().then(
+      (loaded) => {
+        bundledCatalogs[name] = loaded;
+        notifyCatalogListeners();
+        return loaded;
+      },
+      (error: unknown) => {
+        // The next call asks for the chunk again. A failed request must not stick.
+        bundledPromises.delete(name);
+        throw error;
+      },
+    );
     bundledPromises.set(name, pending);
   }
   return pending;

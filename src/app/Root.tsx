@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import { AuthGate, type PlatformSession } from '@/auth';
+import { AuthGate, CheckingScreen, type PlatformSession } from '@/auth';
 import { productTag } from '@/auth/product/path';
 import { useAuthState } from '@/auth/useAuthState';
 import type { ModuleEnvironment } from '@/modules';
@@ -14,6 +14,7 @@ import {
   useSetFormatting,
   useSetLanguage,
   useSetTenantTerms,
+  useTextReady,
   type SaveLanguage,
 } from './locale';
 import {
@@ -81,6 +82,7 @@ function UserLanguage({
   const setFormatting = useSetFormatting();
   const setTerms = useSetTenantTerms();
   const setCatalogSource = useSetCatalogSource();
+  const textReady = useTextReady();
   const [siteLanguages, setSiteLanguages] = useState<{
     session: PlatformSession;
     user: string;
@@ -162,6 +164,8 @@ function UserLanguage({
       setTerms(null);
     };
   }, [session, user, setLanguage, setFormatting, setTerms, setCatalogSource, onReady]);
+  // The panel opens when the user's own language text is in memory.
+  if (!textReady) return <CheckingScreen />;
   return (
     children ?? (
       <SignedIn

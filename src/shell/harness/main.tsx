@@ -5,6 +5,7 @@
  * this page will use it too. For now it passes the derived antd theme
  * from the source file directly.
  */
+import { preloadBundledCatalogs } from '@/app/locale/messages';
 import '@fontsource-variable/outfit';
 import '@fontsource/jetbrains-mono/400.css';
 
@@ -78,6 +79,8 @@ if (startPath?.startsWith('/') && !startPath.startsWith('//')) {
 const container = document.getElementById('root');
 if (!container) throw new Error('Kök öğe bulunamadı: #root');
 
+// This page has no language provider. Its text is loaded before the first render.
+await preloadBundledCatalogs();
 createRoot(container).render(
   <StrictMode>
     <ConfigProvider

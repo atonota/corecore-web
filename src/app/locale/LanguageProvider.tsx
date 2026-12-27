@@ -6,6 +6,7 @@ import {
   useLayoutEffect,
   useMemo,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from 'react';
 
@@ -21,9 +22,11 @@ import { LanguageContext, type LanguageState } from './language-context';
 import { localeBundle } from './locale-map';
 import {
   activePseudoLocale,
+  isCatalogReady,
   loadBundledCatalog,
   setActiveCatalogSiteUrl,
   setActiveTenantTerms,
+  subscribeCatalog,
   syncServerCatalog,
   type CatalogRemoteSource,
   type TenantTerms,
@@ -83,9 +86,20 @@ export function LanguageProvider({
     ),
   );
   const urlPseudo = import.meta.env.MODE === 'e2e' ? activePseudoLocale : null;
-  const { locale, language } = resolved;
-  const lang = urlPseudo ? urlPseudo.tag : resolved.lang;
-  const dir = urlPseudo ? urlPseudo.dir : resolved.dir;
+  // Each language's text is its own chunk (CW-P19). The screen keeps the old language until the new
+  // text is in memory. So no screen ever shows a message key, and text read outside a hook is right.
+  const targetCatalog = localeBundle(resolved.language).intl;
+  const targetReady = useSyncExternalStore(subscribeCatalog, () => isCatalogReady(targetCatalog));
+  const [shown, setShown] = useState(resolved);
+  if (targetReady && shown !== resolved) setShown(resolved);
+  const textReady = isCatalogReady(shown.language) && !deferCatalogLoad;
+  const [opened, setOpened] = useState(textReady);
+  if (textReady && !opened) setOpened(true);
+  const [loadError, setLoadError] = useState<unknown>(null);
+  if (loadError && !opened) throw loadError;
+  const { locale, language } = shown;
+  const lang = urlPseudo ? urlPseudo.tag : shown.lang;
+  const dir = urlPseudo ? urlPseudo.dir : shown.dir;
   const [formatting, setFormattingState] = useState<SiteFormatting>(() => initialFormatting ?? {});
   const [terms, setTermsState] = useState<TenantTerms | null>(() => initialTerms ?? null);
   const [dynamicCatalogSource, setDynamicCatalogSource] = useState<
@@ -174,14 +188,13 @@ export function LanguageProvider({
   }, [effectiveCatalogSource]);
 
   // Load only the selected language's bundled chunk once session language discovery settles.
-  const activeCatalogName = localeBundle(language).intl;
   useEffect(() => {
     if (deferCatalogLoad) return;
-    void loadBundledCatalog(activeCatalogName);
-  }, [activeCatalogName, deferCatalogLoad]);
+    loadBundledCatalog(targetCatalog).catch(setLoadError);
+  }, [targetCatalog, deferCatalogLoad]);
 
   // Fetch and revalidate the server's versioned catalogue bundle (with ETag / If-None-Match).
-  const syncTargetLocale = requestedTag || activeCatalogName;
+  const syncTargetLocale = requestedTag || targetCatalog;
   useEffect(() => {
     if (deferCatalogLoad || !effectiveCatalogSource) return undefined;
     const ctrl = new AbortController();
@@ -234,6 +247,7 @@ export function LanguageProvider({
       setTerms,
       catalogSource: effectiveCatalogSource,
       setCatalogSource,
+      textReady: opened,
     }),
     [
       locale,
@@ -248,6 +262,7 @@ export function LanguageProvider({
       setTerms,
       effectiveCatalogSource,
       setCatalogSource,
+      opened,
     ],
   );
   // Written before paint, so the screen reader never meets the old language.
@@ -258,5 +273,9 @@ export function LanguageProvider({
   // so the date picker gets the right language on first render.
   // Repeating the call with the same language changes nothing.
   dayjs.locale(localeBundle(locale).dayjs);
-  return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
+  return (
+    <LanguageContext.Provider value={value}>
+      {opened || deferCatalogLoad ? children : null}
+    </LanguageContext.Provider>
+  );
 }

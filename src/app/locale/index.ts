@@ -38,6 +38,7 @@ export {
   useLocaleBundle,
   useRequestedLocaleTag,
   useSetCatalogSource,
+  useTextReady,
   useSetFormatting,
   useSetLanguage,
   useSetTenantTerms,
