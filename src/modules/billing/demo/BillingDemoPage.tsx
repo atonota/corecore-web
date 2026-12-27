@@ -1,19 +1,22 @@
 /**
- * Billing demo page (AJA-1785, CW-P16). Opens at `/_demo/billing` in the e2e build only.
- * The fake client writes its requests to the `window.__billingRequests` list. The test reads this list.
+ * Billing demo page (AJA-1785, CW-P16, CW-P17). Opens at `/_demo/billing` in the e2e build only.
+ * The fake client represents CC-P265, CC-P282, CC-P291 and CC-P294 and writes its requests to
+ * `window.__billingRequests`.
  * `?tax=unavailable` shows the state where the tax service is down.
- * `?lang=<tag>` sets the full UI language tag. Example: `?lang=fr-CH`. The buttons set it too.
+ * `?lang=<tag>` sets the full BCP 47 UI language tag (for example `fr-CH` or `ru-RU`). The buttons set it too.
  *
  * The fake server picks the terms like the backend (CC-P294): the asked language, then its base
  * language, then the fallback text in British English. Sample texts are not legal texts.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { FALLBACK_LOCALE, UI_LOCALES, resolveLanguage } from '@/app/locale';
+import { preloadBundledCatalogs } from '@/app/locale/messages';
 import { Button } from '@/components/controls';
 
 import { ModuleProvider } from '../../runtime';
 import {
+  BILLING_COUNTRIES,
   baseLanguage,
   textSha256,
   type BillingClient,
@@ -22,6 +25,12 @@ import {
   type TermsText,
 } from '../model';
 import BillingPage from '../Page';
+import { serverCountryFormat } from './fake-billing-server';
+
+const RU_TAG = ['ru', 'RU'].join('-');
+
+// This demo switches the module's language by itself. Both texts are loaded before it opens.
+await preloadBundledCatalogs();
 
 const tagOf = (base: string) =>
   UI_LOCALES.find((entry) => baseLanguage(entry.tag) === base)?.tag ?? FALLBACK_LOCALE;
@@ -37,6 +46,9 @@ const SAMPLES: readonly (readonly [string, string, string])[] = [
   ['GB', FALLBACK_LOCALE, 'You use the service under these terms in the United Kingdom.'],
   ['CH', FALLBACK_LOCALE, 'You use the service under these terms in Switzerland.'],
   ['US', FALLBACK_LOCALE, 'You use the service under these terms in the United States.'],
+  ...BILLING_COUNTRIES.filter((code) => !['TR', 'DE', 'GB', 'CH', 'US'].includes(code)).map(
+    (code) => [code, FALLBACK_LOCALE, `You use the service under these terms (${code}).`] as const,
+  ),
 ];
 
 async function publish(
@@ -83,6 +95,10 @@ function record(method: string, body: unknown) {
 function fakeClient(tax: TaxIdResult): BillingClient {
   const served = new Map<string, TermsText>();
   return {
+    getCountryFormat: async (country) => {
+      record('getCountryFormat', { billing_country: country });
+      return serverCountryFormat(country);
+    },
     saveBillingDraft: async (input) => {
       record('saveBillingDraft', input);
       return {
@@ -121,28 +137,46 @@ function fakeClient(tax: TaxIdResult): BillingClient {
 
 export default function BillingDemoPage() {
   const params = useMemo(() => new URLSearchParams(window.location.search), []);
-  const [tag, setTag] = useState<string>(params.get('lang') || TURKISH);
-  const locale = resolveLanguage(tag);
+  const [languageTag, setLanguageTag] = useState<string>(params.get('lang') || TURKISH);
+  const locale = resolveLanguage(languageTag);
+
+  useEffect(() => {
+    document.documentElement.lang = languageTag;
+  }, [languageTag]);
+
   const client = useMemo(() => {
     const tax = params.get('tax');
     const result: TaxIdResult = tax === 'invalid' || tax === 'unavailable' ? tax : 'valid';
     const billing = fakeClient(result);
     return { billing: () => Promise.resolve(billing) };
   }, [params]);
+
   return (
-    <div lang={tag}>
+    <div lang={languageTag}>
       <div className="module-actions" style={{ padding: 'var(--space-md)' }}>
-        <Button aria-pressed={tag === TURKISH} onClick={() => setTag(TURKISH)} lang="tr">
+        <Button
+          aria-pressed={languageTag === TURKISH}
+          onClick={() => setLanguageTag(TURKISH)}
+          lang="tr"
+        >
           {/* ui-text-gate: allow sahip=AJA-5185 neden=A language name is written in its own language in every UI language */}
           Türkçe
         </Button>
         <Button
-          aria-pressed={tag === FALLBACK_LOCALE}
-          onClick={() => setTag(FALLBACK_LOCALE)}
+          aria-pressed={languageTag === FALLBACK_LOCALE}
+          onClick={() => setLanguageTag(FALLBACK_LOCALE)}
           lang="en"
         >
           {/* ui-text-gate: allow sahip=AJA-5185 neden=A language name is written in its own language in every UI language */}
           English (UK)
+        </Button>
+        <Button
+          aria-pressed={languageTag === RU_TAG}
+          onClick={() => setLanguageTag(RU_TAG)}
+          lang="ru"
+        >
+          {/* ui-text-gate: allow sahip=AJA-5185 neden=A language name is written in its own language in every UI language */}
+          Русский
         </Button>
       </div>
       <ModuleProvider
@@ -151,7 +185,7 @@ export default function BillingDemoPage() {
           user: 'example-user',
           mode: 'example',
           locale,
-          languageTag: tag,
+          languageTag,
           client,
         }}
       >

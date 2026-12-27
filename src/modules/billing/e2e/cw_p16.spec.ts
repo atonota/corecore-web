@@ -26,7 +26,7 @@ async function requests(page: Page) {
 test('CW-P16-A ve B: DE ve de-DE ile istenen metin özetiyle kabul edilir', async ({ page }) => {
   await page.goto('/_demo/billing?lang=de-DE');
   await expect(page.getByText('Choose the billing country to see the terms.')).toBeVisible();
-  await choose(page, 'Billing country', 'Germany');
+  await choose(page, 'Country or region', 'Germany');
   const text = 'Sie nutzen den Dienst zu diesen Bedingungen.';
   await expect(page.getByText(text)).toBeVisible();
   expect(await requests(page)).toContainEqual({
@@ -54,7 +54,7 @@ test('CW-P16-C: fi-FI metni yoksa ekran metnin İngilizce olduğunu yazar', asyn
   page,
 }, testInfo) => {
   await page.goto('/_demo/billing?lang=fi-FI');
-  await choose(page, 'Billing country', 'United Kingdom');
+  await choose(page, 'Country or region', 'United Kingdom');
   const text = 'You use the service under these terms in the United Kingdom.';
   await expect(page.getByText(text)).toBeVisible();
   await expect(
@@ -89,13 +89,13 @@ test('CW-P16-C: fi-FI metni yoksa ekran metnin İngilizce olduğunu yazar', asyn
 
 test('yeni metin gelince eski onay kutusu ve kabul düğmesi çalışmaz', async ({ page }) => {
   await page.goto('/_demo/billing?lang=fi-FI');
-  await choose(page, 'Billing country', 'United Kingdom');
+  await choose(page, 'Country or region', 'United Kingdom');
   await expect(
     page.getByText('You use the service under these terms in the United Kingdom.'),
   ).toBeVisible();
   // A new country hides the old text. The new text needs a new tick.
   await page.getByRole('checkbox', { name: /I have read the terms/ }).check({ force: true });
-  await choose(page, 'Billing country', 'Switzerland');
+  await choose(page, 'Country or region', 'Switzerland');
   await expect(
     page.getByText('You use the service under these terms in Switzerland.'),
   ).toBeVisible();

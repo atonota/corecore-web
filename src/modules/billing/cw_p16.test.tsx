@@ -7,6 +7,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ModuleProvider, type ModuleEnvironment } from '../runtime';
+import { serverCountryFormat } from './demo/fake-billing-server';
 import type { BillingClient, TermsQuery, TermsText } from './model';
 import BillingPage from './Page';
 
@@ -31,6 +32,7 @@ const GB_TEXT = 'You use the service under these terms.';
 
 function fakeClient(getTerms: BillingClient['getTerms']): BillingClient {
   return {
+    getCountryFormat: vi.fn((country: string) => Promise.resolve(serverCountryFormat(country))),
     saveBillingDraft: vi.fn().mockResolvedValue({ tax_id_check: null }),
     getTerms: vi.fn(getTerms),
     acceptTerms: vi.fn().mockImplementation((body) =>
@@ -64,7 +66,7 @@ function renderPage(billing: BillingClient, languageTag: string) {
 }
 
 async function chooseCountry(option: string) {
-  fireEvent.mouseDown(await screen.findByLabelText('Billing country'));
+  fireEvent.mouseDown(await screen.findByLabelText('Country or region'));
   const items = await screen.findAllByText(option, {
     selector: '.ant-select-item-option-content',
   });

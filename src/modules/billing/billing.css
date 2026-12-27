@@ -10,6 +10,19 @@
   padding: 0;
   border: 0;
 }
+.billing-field .ant-radio-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+.billing-field .atonota-radio.ant-radio-wrapper {
+  margin-inline-end: 0;
+  max-inline-size: 100%;
+}
+.billing-field .atonota-select.ant-select {
+  inline-size: 100%;
+}
 .billing-field label,
 .billing-field legend,
 .billing-error,

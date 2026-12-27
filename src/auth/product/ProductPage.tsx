@@ -1,16 +1,19 @@
 // AtonotA Login product page (G-165). The page needs no session and loads as a separate chunk.
 // Rules: existing capabilities go in the "What's available today?" section (`ready_title`). Unbuilt ones go in "Coming soon" (`soon_title`).
-// No prices are shown (G-166). No requests to external URLs and no analytics scripts (G-134).
+// No prices are shown (G-166). No requests to external URLs without consent (G-134, G-135).
 // Texts live in `messages.json`. Sizes come from the project's CSS variables.
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
+import { useAnalytics, usePageView } from '@/analytics/react';
+import { readAnalyticsSettings } from '@/analytics/settings';
+import { FALLBACK_LANGUAGE, PRODUCT_TAGS } from '@/app/locale/language';
+
+import { ConsentPanel } from './ConsentPanel';
 import { valueProps, type ValueProp } from './content';
 import messages from './messages.json';
+import { PRODUCT_PATH, type ProductTag } from './path';
 import './product.css';
-
-import { PRODUCT_TAGS, FALLBACK_LANGUAGE } from '@/app/locale/language';
 import { ProductLanguage } from './ProductLanguage';
-import type { ProductTag } from './path';
 
 function ValueList({ items, text }: { text: typeof messages.tr; items: readonly ValueProp[] }) {
   return (
@@ -40,6 +43,9 @@ function Part({ id, title, children }: { id: string; title: string; children: Re
 }
 
 export default function ProductPage({ tag = PRODUCT_TAGS.tr }: { tag?: ProductTag }) {
+  const [settings] = useState(() => readAnalyticsSettings());
+  useAnalytics('public');
+  usePageView(PRODUCT_PATH, PRODUCT_PATH);
   const catalog = tag === PRODUCT_TAGS.tr ? 'tr' : FALLBACK_LANGUAGE;
   const text = messages[catalog];
   const ready = valueProps.filter((item) => item.status === 'ready');
@@ -55,6 +61,7 @@ export default function ProductPage({ tag = PRODUCT_TAGS.tr }: { tag?: ProductTa
           <p className="product-text">{text.lead}</p>
           <p className="product-text">{text.lead_more}</p>
         </header>
+        <ConsentPanel settings={settings} text={text.consent} />
         <Part id="product-ready" title={text.ready_title}>
           <ValueList text={text} items={ready} />
         </Part>
