@@ -1,6 +1,6 @@
 /**
  * Payment methods of a market (CW-P29).
- * Server contract: `press_tr.api.billing.list_payment_methods` (CC-P290).
+ * Server contract: `billing.payment_methods` (CC-P290).
  * The server decides which methods are open and in which order. The screen keeps that order.
  * The screen never talks to a payment provider. It only shows the methods.
  */

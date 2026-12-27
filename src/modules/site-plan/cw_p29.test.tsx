@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ApiClient } from '@/api';
 
 import { ModuleProvider, type ModuleClient } from '../runtime';
-import { createPlanMarketClient, PAYMENT_METHODS_PATH } from './market-client';
+import { createPlanMarketClient, PAYMENT_METHODS_PATH } from './payment-methods-client';
 import { PlanMarketView } from './PlanMarket';
 import type { PlanMarketClient } from './plan-market';
 import type { PlanDetailData } from './plan-types';
@@ -284,7 +284,7 @@ describe('CW-P29 ödeme yöntemi istemcisi', () => {
       body: { market: 'SE' },
       signal: controller.signal,
     });
-    expect(PAYMENT_METHODS_PATH).toBe('/api/method/press_tr.api.billing.list_payment_methods');
+    expect(PAYMENT_METHODS_PATH).toBe('/api/method/billing.payment_methods');
     expect(result).toEqual({
       market: 'SE',
       methods: [

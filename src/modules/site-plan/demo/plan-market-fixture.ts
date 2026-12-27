@@ -1,6 +1,6 @@
 /**
  * Test data for the market view (CW-P29). These prices and methods are NOT real.
- * The fake client stands in for `press_tr.api.billing.list_payment_methods` (CC-P290).
+ * The fake client stands in for `billing.payment_methods` (CC-P290).
  * It never talks to a payment provider.
  */
 import type { PlanMarketClient } from '../plan-market';

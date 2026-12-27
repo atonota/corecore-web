@@ -148,6 +148,6 @@ export function createModuleClient(api: ApiClient): ModuleClient {
       import('./data-transfer/client').then((m) => m.createDataTransferClient(api)),
     // The payment method client is a separate chunk. It loads only when the plan screen asks for methods.
     planMarket: () =>
-      import('./site-plan/market-client').then((m) => m.createPlanMarketClient(api)),
+      import('./site-plan/payment-methods-client').then((m) => m.createPlanMarketClient(api)),
   };
 }

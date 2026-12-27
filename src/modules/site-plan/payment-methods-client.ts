@@ -7,8 +7,11 @@ import type { ApiClient } from '@/api';
 
 import { readPaymentMethods, type PlanMarketClient } from './plan-market';
 
-/** Server address of the method list (CC-P290). */
-export const PAYMENT_METHODS_PATH = '/api/method/press_tr.api.billing.list_payment_methods';
+/**
+ * Public address of the method list (CC-P290). The server routes it to its own handler
+ * (`x-frappe-original: billing.payment_methods`), so the panel bundle names no vendor.
+ */
+export const PAYMENT_METHODS_PATH = '/api/method/billing.payment_methods';
 
 export function createPlanMarketClient(api: ApiClient): PlanMarketClient {
   return {
