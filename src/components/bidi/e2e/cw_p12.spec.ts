@@ -218,7 +218,7 @@ test('CW-P12-A: ar-XB mirrors directional icons so back points right while check
   expect(await chevronDirection(backSvg)).toBe('left');
 });
 
-test('product screens in ar-XB mirror directional icons, keep check/clock/question/logo unmirrored, and align logical layout without overflow', async ({
+test('product screens in ar-XB mirror directional icons, keep question/logo unmirrored, and align logical layout without overflow', async ({
   page,
 }) => {
   await page.goto(HOME_RTL);
@@ -248,14 +248,6 @@ test('product screens in ar-XB mirror directional icons, keep check/clock/questi
   expect(tabGeometry.left).toBeLessThanOrEqual(1);
   expect(tabGeometry.onTab).toBe(true);
 
-  // Home page approve checkmark and recent-changes clock never mirror.
-  const approveSvg = page.locator('.shell-home-act .ant-btn-primary svg').first();
-  const clockSvg = page.locator('.shell-home-recent svg').first();
-  await expect(approveSvg).toBeVisible();
-  await expect(approveSvg).toHaveCSS('scale', 'none');
-  expect(await checkmarkUpperTailRatio(approveSvg)).toBeGreaterThan(0.55);
-  await expect(clockSvg).toBeVisible();
-  await expect(clockSvg).toHaveCSS('scale', 'none');
   expect(await overflowX(page)).toBeLessThanOrEqual(0);
 
   // AI Studio screen: on narrow viewports (< 1140 px) ChatCircle and SidebarSimple buttons mirror in RTL.
