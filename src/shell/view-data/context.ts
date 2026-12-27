@@ -6,8 +6,6 @@ import type { ModuleEnvironment } from '@/modules';
 import type { SaveLanguage } from '@/app/locale';
 import type { CollectionDefinition, CollectionSource } from '@/views/collection';
 
-import type { ShellHomeData } from './home-data';
-
 /** URL segments of the list route. Mapping is the provider's job. */
 export interface CollectionAddress {
   module: string;
@@ -213,11 +211,6 @@ export interface ShellViewData {
   profileLanguageCode?: string;
   /** Environment for module pages. The shell provides it via `ModuleProvider`. */
   modules?: ModuleEnvironment;
-  /**
-   * Connection for the home page ("Bekleyenler", pending items). If absent, the home page uses the module environment's connection.
-   * If neither exists, the home page states that the connection is not set up.
-   */
-  home?: ShellHomeData;
   /** Help content (G-138). Without it the panel draws no links. */
   help?: ShellHelpData;
   /** Global search (G-93). If absent, the command field sends the text to the assistant. */

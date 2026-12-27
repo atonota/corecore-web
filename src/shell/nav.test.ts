@@ -114,23 +114,22 @@ describe('menü yalnız yetkili sayfaları gösterir (G-94)', () => {
 
   it('modüller okuma yetkisi gereken DocType adlarını bildirir', () => {
     const requires = (id: string) => moduleRegistrations.find((m) => m.id === id)?.requires;
-    expect(requires('hr')).toEqual(['Leave Application']);
     expect(requires('ai-providers')).toEqual(AI);
-    expect(requiredDocTypes).toEqual(expect.arrayContaining(['Leave Application', ...AI]));
+    expect(requiredDocTypes).toEqual(expect.arrayContaining(['Tenant Settings', ...AI]));
     expect(new Set(requiredDocTypes).size).toBe(requiredDocTypes.length);
   });
 
-  it('okuma yetkisi olmayan hesap "İzin talepleri" ve "Yapay zekâ sağlayıcıları" bağlantısını görmez', () => {
+  it('okuma yetkisi olmayan hesap "Genel ayarlar" ve "Yapay zekâ sağlayıcıları" bağlantısını görmez', () => {
     const names = labels(buildShellNav([], new Set(['PLT AI API'])));
-    expect(names).not.toContain('İzin talepleri');
+    expect(names).not.toContain('Genel ayarlar');
     expect(names).not.toContain('Yapay zekâ sağlayıcıları');
     expect(names).toContain('Hesap');
     expect(names).toContain('Bekleyenler');
   });
 
   it('yetkisi olan hesap iki bağlantıyı görmeye devam eder', () => {
-    const names = labels(buildShellNav([], new Set(['Leave Application', ...AI])));
-    expect(names).toContain('İzin talepleri');
+    const names = labels(buildShellNav([], new Set(['Tenant Settings', ...AI])));
+    expect(names).toContain('Genel ayarlar');
     expect(names).toContain('Yapay zekâ sağlayıcıları');
   });
 
@@ -147,7 +146,7 @@ describe('menü yalnız yetkili sayfaları gösterir (G-94)', () => {
         label: 'İK',
         module: 'hr',
         links: [
-          { label: 'İzinler', doctype: 'Leave Application' },
+          { label: 'İzinler', doctype: 'Tenant Settings' },
           { label: 'Çalışanlar', doctype: 'Employee' },
         ],
       },
@@ -165,7 +164,7 @@ describe('menü yalnız yetkili sayfaları gösterir (G-94)', () => {
         label: 'İK',
         module: 'hr',
         links: [
-          { label: 'İzinler', doctype: 'Leave Application' },
+          { label: 'İzinler', doctype: 'Tenant Settings' },
           { label: 'Çalışanlar', doctype: 'Employee' },
         ],
       },
@@ -178,7 +177,7 @@ describe('menü yalnız yetkili sayfaları gösterir (G-94)', () => {
 
 describe('bayi menüsü ve "Müşteriler" sayfası (G-169, G-170)', () => {
   const LINK = 'Reseller Customer Link';
-  const TENANT = new Set(['Leave Application', 'PLT AI API', 'PLT AI Account', 'PLT AI Provider']);
+  const TENANT = new Set(['Tenant Settings', 'PLT AI API', 'PLT AI Account', 'PLT AI Provider']);
   const RESELLER = new Set([LINK]);
   const modulePaths = new Set(moduleRegistrations.map((m) => m.path));
   const moduleLabels = (entries: NavEntry[]) =>
@@ -203,10 +202,9 @@ describe('bayi menüsü ve "Müşteriler" sayfası (G-169, G-170)', () => {
       'Hesap',
       'Yönetim',
       'Yapay zekâ sağlayıcıları',
-      'İzin talepleri',
-      'Yeni izin talebi',
       'Site ve plan',
       'Yapay zekâ işlemleri',
+      'Genel ayarlar',
       'Veri aktarımı',
     ]);
   });
@@ -215,7 +213,7 @@ describe('bayi menüsü ve "Müşteriler" sayfası (G-169, G-170)', () => {
     // The customer list endpoint identifies a reseller account. The definition endpoint returns 403 for this type in both reseller roles.
     expect(requiredDocTypes).not.toContain(LINK);
     expect(requiredDocTypes).toEqual(
-      expect.arrayContaining(['Leave Application', 'PLT AI API', 'PLT AI Account']),
+      expect.arrayContaining(['Tenant Settings', 'PLT AI API', 'PLT AI Account']),
     );
   });
 
@@ -234,7 +232,6 @@ describe('bayi menüsü ve "Müşteriler" sayfası (G-169, G-170)', () => {
     const pages: [string, string][] = [
       ['/settings', 'Tenant Settings'],
       ['/settings/branding', 'Tenant Branding'],
-      ['/settings/hr', 'HR Settings'],
     ];
     for (const [path, doctype] of pages) {
       // Unauthorised user: the server does not treat this type as readable. The page does not open and is not in the menu.

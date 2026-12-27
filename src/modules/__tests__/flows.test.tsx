@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ModuleProvider, type ModuleClient } from '../runtime';
 import AiOperationsPage from '../ai-operations/Page';
 import AccountPage from '../account/Page';
-import LeavePage from '../hr/Page';
 
 const proposal = {
   proposal_id: 'proposal-1',
@@ -76,33 +75,6 @@ describe('explicit approval', () => {
     expect(await screen.findByText('Sunucu rol listesini kısalttı.')).toBeVisible();
   });
 
-  it('shows a fallback when a leave list entry has no employee name', async () => {
-    render(
-      wrap(<LeavePage />, {
-        listLeaveApplications: vi.fn().mockResolvedValue([{ name: 'leave-1', status: 'Open' }]),
-      }),
-    );
-    const recordName = await screen.findByText('leave-1', { exact: true });
-    expect(recordName.closest('td')).toHaveTextContent('Bilgi verilmedi');
-  });
-
-  it('does not offer a write for an invalid leave version', async () => {
-    const leave = { name: 'leave-1', status: 'Open', docstatus: 0, modified: 'x'.repeat(41) };
-    const approve = vi.fn();
-    render(
-      wrap(<LeavePage />, {
-        listLeaveApplications: vi.fn().mockResolvedValue([leave]),
-        getLeaveApplication: vi.fn().mockResolvedValue(leave),
-        approveLeaveApplication: approve,
-      }),
-    );
-    fireEvent.click(await screen.findByRole('button', { name: 'İncele' }));
-    expect(
-      await screen.findByText('Kayıt sürümü eksik veya geçersiz. Kaydı yeniden okuyun.'),
-    ).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'İzni onayla' })).not.toBeInTheDocument();
-    expect(approve).not.toHaveBeenCalled();
-  });
   it.each(['approve', 'reject'] as const)('rejects a mismatched %s response', async (operation) => {
     const different = {
       ...proposal,
@@ -255,33 +227,7 @@ describe('explicit approval', () => {
     );
     expect(screen.queryByRole('button', { name: 'Hesap silmeyi onayla' })).not.toBeInTheDocument();
   });
-  it('sends the version from the opened leave record after confirmation', async () => {
-    const leave = {
-      name: 'leave-1',
-      status: 'Open',
-      docstatus: 0,
-      modified: '2026-11-23 10:00:00.000001',
-    };
-    const approve = vi.fn().mockResolvedValue({ name: 'leave-1' });
-    render(
-      wrap(<LeavePage />, {
-        listLeaveApplications: vi.fn().mockResolvedValue([leave]),
-        getLeaveApplication: vi.fn().mockResolvedValue(leave),
-        approveLeaveApplication: approve,
-      }),
-    );
-    fireEvent.click(await screen.findByRole('button', { name: 'İncele' }));
-    fireEvent.click(await screen.findByLabelText('İzin talebini okudum ve onaylıyorum.'));
-    fireEvent.click(screen.getByRole('button', { name: 'İzni onayla' }));
-    await waitFor(() =>
-      expect(approve).toHaveBeenCalledWith(
-        { name: 'leave-1', version: leave.modified },
-        expect.objectContaining({ signal: expect.any(AbortSignal) }),
-      ),
-    );
-  });
 });
-
 /** MVP check: an expired proposal shows "Expired" in the list and cannot be approved. */
 describe('süresi geçmiş öneri', () => {
   const stale = { ...proposal, expires_at: '2000-01-01T00:00:00+03:00' };

@@ -20,11 +20,9 @@ describeRole({
   pagesClosed: [
     'Yönetim',
     'Yapay zekâ sağlayıcıları',
-    'İzin talepleri',
     'Yapay zekâ işlemleri',
     'Genel ayarlar',
     'Marka',
-    'İK ayarları',
   ],
   readOnly: ['Site ve plan', 'Müşteriler'],
   buttons: [

@@ -29,12 +29,7 @@ export {
   type LayoutSection,
   type LayoutTab,
 } from './layout';
-export {
-  formatRecordInteger,
-  formatRecordMessage,
-  RECORD_MESSAGES,
-  type RecordMessageKey,
-} from './messages';
+export { formatRecordInteger, formatRecordMessage, type RecordMessageKey } from './messages';
 export {
   createRecordOverrideRegistry,
   type RecordFieldOverride,
@@ -69,6 +64,9 @@ export type {
   GetRecordParams,
   LinkOption,
   LinkSearchParams,
+  NewRecordContext,
+  PrefillSource,
+  PrefillValue,
   RecordConflictInfo,
   RecordAssistRequest,
   RecordDataAdapter,

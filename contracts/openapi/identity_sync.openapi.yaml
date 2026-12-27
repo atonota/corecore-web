@@ -1,13 +1,21 @@
 openapi: 3.1.0
 info:
   title: identity_sync
-  version: 0.17.0
+  version: 0.18.0
   summary: Endpoints of the user sync service
   description: |
     This service carries user changes from Keycloak to Press and to the tenant sites (G-81).
 
     The service receives the event. Then it reads the current state of the user from Keycloak.
     It chooses the actions from this current state. So the result does not change even if the same event arrives twice.
+
+    ## Request id
+
+    Every endpoint accepts an optional `X-Request-Id` request header (CC-P196).
+    The tenant site sends the id that the edge gave to its own request.
+    The service writes the id at the end of each log line for that request.
+    The value has only letters, digits and hyphens, up to 128 characters. The service ignores any other value.
+    The header never changes the answer.
 
     ## Endpoint markers
 
@@ -23,6 +31,8 @@ info:
     `otomatik` means the endpoint needs no human approval. For example, the event endpoint is like this.
     `yalniz-okur` means the endpoint changes no record.
     `press-only` means only the Press service client starts the work. The account deletion endpoint is like this.
+
+    `x-ai-tool: false` means the endpoint is never offered to the AI layer as a tool. The trial endpoint is like this.
 
     ## AI and human approval
 
@@ -59,7 +69,7 @@ info:
     The service writes no event in that request.
     The service computes the plan once more at execution time. If the plan is not exactly the same, the operation does not run.
 
-    The service keeps five client lists (O-38).
+    The service keeps six client lists (O-38).
     `IDENTITY_SYNC_EXECUTE_AZP` and `IDENTITY_SYNC_SESSION_AZP` hold the same configured tenant service clients.
     A tenant client executes approved invitations and resolves operations only for its own organization.
     It can also revoke sessions of its own members. Another organization's invitation or operation returns 403.
@@ -74,6 +84,9 @@ info:
     Invalid settings prevent startup. An empty operator list disables platform endpoints.
     This service opens no client in Keycloak. The job that owns the realm opens the client of a new tenant with a command a human starts.
     A client in the `IDENTITY_SYNC_DELETION_AZP` list can only request an account deletion. It is the Press client.
+    The same client can also remove the old keys of a user after an approved recovery. That is a narrower permission than a deletion.
+    A client in the `IDENTITY_SYNC_TRIAL_AZP` list can only ask for a trial account (G-79). It is the Press client too.
+    The trial list may share a client with the deletion list. It never shares one with the other lists.
     Only a trusted service client goes into the execute list.
     The agent token and the model identity do not go into this list.
     The trust boundary is this. Only the client of the approval layer can call execution.
@@ -172,7 +185,8 @@ info:
     The database picks only jobs that may be tried now, at most 3 per event. A long queue is never read in full.
     The queue query itself stops at the deadline, even when it finds no job.
     The service does not hold the work lock while it calls a target. Other processes, for example a replay command, do not wait.
-    The service handles HTTP requests one at a time, so the 5-second limit also bounds the wait of the next request.
+    The service handles write requests one at a time, so the 5-second limit also bounds the wait of the next write.
+    Read requests do not wait for writes (CC-P191).
 
     Two calls for the same job never run at the same time. Before each try the service claims the job.
     The claim and the completion check are one database step. A job another process finished is not run again.
@@ -200,6 +214,11 @@ info:
     A storage file error returns 500 and `storage_failed`.
     If another process is handling an event, the service waits at most 10 seconds.
     If the time runs out, the service returns 503 and `busy`. The caller must send the request again.
+    Each request runs in its own thread, at most 16 at once (CC-P191). Extra requests wait in the connection queue.
+    These endpoints only read: `/healthz`, `GET /v1/login-providers`, `POST /v1/linked-accounts`,
+    `GET /v1/dead-letters`, `GET /v1/operations` and `GET /v1/deletion-outcomes`. They run side by side.
+    Every other endpoint writes. Writes run one at a time. At most 64 writes wait for their turn.
+    A further write returns 503 and `busy`, and so does a waiting write while the service shuts down.
     On the event endpoint, a resend needs a new timestamp and a new signature.
     The connection of a request that does not complete its headers and body within 10 seconds is closed.
 
@@ -817,6 +836,78 @@ paths:
                 $ref: "#/components/schemas/Error"
         "502":
           $ref: "#/components/responses/UpstreamFailed"
+  /v1/linked-accounts/unlink:
+    post:
+      operationId: unlinkAccount
+      summary: Removes one platform link of a member and returns the new list.
+      description: |
+        The source is the panel contract, G-160, and the security review of the sign-in product (AJA-458). The work item is AJA-473.
+        The account page of a `platform_core` site lets the signed-in user remove a linked platform.
+        The site takes the id of the user from its own session and identity link. The body carries this id and the platform alias.
+
+        The service finds the tenant from the `azp` value of the token. The body cannot choose the tenant.
+        The user must be a member of the Organization of the calling tenant. If not, the service returns 403.
+        An unknown user gets the same 403. So the reply does not tell whether a person exists.
+        The platform must be in the list of `GET /v1/login-providers` for this tenant.
+        A platform of another tenant and an unknown platform get the same 400.
+
+        The service never removes the last way to sign in. The answer is then 409 with the code `last_sign_in_method`.
+        A local credential counts as a way in. Examples are a password and a passkey.
+        A link counts only when its platform is in the tenant list. A second factor does not count.
+        A platform that is not linked changes nothing. The reply is then 200 with the current list.
+
+        The reply has the shape of `POST /v1/linked-accounts`. It is built from an allow list.
+        The log names the endpoint, the caller and the result. It never names the person or the platform.
+
+        Only a client in the `IDENTITY_SYNC_SESSION_AZP` list can call the endpoint.
+        This endpoint needs no human approval. The reason is that the user's own action starts the work.
+        This endpoint is destructive. The user links the platform again to undo it.
+        Remaining risk: two removals at the same moment can each see one other way in. The user may then have to use account recovery.
+      x-durum: uygulandi
+      x-yikici: true
+      x-yurutme: otomatik
+      security:
+        - serviceToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UnlinkAccountRequest"
+      responses:
+        "200":
+          description: The link is gone, or it did not exist. The reply is the new list.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LinkedAccounts"
+        "400":
+          description: |
+            The body is invalid, or the platform is not in the tenant list.
+            For example, `provider` is missing, has another form, or the body has another field. The error code is `bad_request`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: |
+            The client is not in the session list, or no tenant in the tenant list belongs to the client.
+            The response is the same when the user is unknown or is not a member of the Organization of the calling tenant.
+            The error code is `forbidden`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The link is the last way to sign in. Nothing changed. The error code is `last_sign_in_method`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          $ref: "#/components/responses/UpstreamFailed"
   /v1/account-deletions:
     post:
       operationId: requestAccountDeletion
@@ -878,6 +969,221 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /v1/deletion-outcomes:
+    get:
+      operationId: listDeletionOutcomes
+      summary: Lists the completed account deletion outcomes of one company team.
+      description: |
+        The source is task CC-P185 and the Press deletion history contract (`apps/press_tr/press_tr/press_identity/deletion_history.py`).
+        Press calls this endpoint to pull the completed deletion outcomes of one company team and record each operation once in `PTR Deletion History`.
+
+        The `team` query parameter is required. The service returns only the completed account deletion outcomes recorded for that team, oldest first.
+        An incomplete deletion job waiting in the dead-letter queue is not included until every step of the deletion flow finishes.
+
+        Each entry in `outcomes` carries only `operation_id`, `team`, `deleted_at` and `deleted_count`.
+        `operation_id` is the keyed digest of the deletion job (`del-...`).
+        The reply never carries an email, a person name, a Keycloak user id or a business record name.
+
+        Only Press can call the endpoint. The allowed clients are in the `IDENTITY_SYNC_DELETION_AZP` setting.
+        Tenant, preview and operator clients get 403. The endpoint only reads and is not an AI tool.
+      x-durum: uygulandi
+      x-yikici: false
+      x-yurutme: press-only
+      x-ai-tool: false
+      security:
+        - serviceToken: []
+      parameters:
+        - name: team
+          in: query
+          required: true
+          description: The name of the company team in Press whose completed deletion outcomes are requested.
+          schema:
+            $ref: "#/components/schemas/TeamName"
+      responses:
+        "200":
+          description: The completed deletion outcomes of the requested team, oldest first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeletionOutcomeList"
+        "400":
+          description: The request is invalid. For example, `team` is missing, blank or repeated, another query parameter is present, or the request has a body.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/deletions/replay:
+    post:
+      operationId: replayDeletions
+      summary: Replays completed account deletions from the deletion ledger since a given UTC time.
+      description: |
+        The source is task CC-P186. This endpoint is the HTTP counterpart of the `replay-deletions` command.
+        Completed account deletions are appended to a separate deletion ledger file outside the SQLite database.
+        Each ledger line holds only `issuer`, `subject`, `team` and `deleted_at`, and carries no email.
+
+        When the system is restored from an older backup, accounts deleted after the backup reappear in Keycloak, Press and the tenants.
+        An operator runs this endpoint with `since` set to the backup timestamp in UTC.
+        The service reads every ledger entry for the configured issuer whose `deleted_at` is at or after `since`.
+
+        A preview request carries `dry_run: true`. The service changes no record and returns the planned steps and `preview_digest`.
+        An execute request carries `dry_run: false`, `preview_digest` and `approval_id`.
+        Only `IDENTITY_SYNC_OPERATOR_AZP` clients can preview or execute this operation. Other clients get 403.
+        If the plan changed after the preview, the service returns 409 and executes nothing.
+        Running the command a second time with the same ledger skips finished jobs as `duplicate` and changes nothing.
+      x-durum: uygulandi
+      x-yikici: true
+      x-yurutme: yalniz-onay-katmani
+      security:
+        - serviceToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeletionReplayRequest"
+      responses:
+        "200":
+          description: The replay outcome of each selected deletion ledger entry. In a preview it also returns `preview_digest`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeletionReplayReport"
+        "400":
+          description: The body is invalid. For example, `dry_run` or `since` is missing, `since` is not a UTC timestamp, or the approval fields are missing in an execution.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/PreviewChanged"
+        "502":
+          $ref: "#/components/responses/UpstreamFailed"
+  /v1/recovery-key-removals:
+    post:
+      operationId: removeRecoveryKeys
+      summary: Removes the old strong keys of a user after an approved recovery.
+      description: |
+        The source is task AJA-420 and the design in task AJA-426.
+        A user who lost a key asks for recovery on Press. A reviewer who is not the account owner approves the request.
+        Then a person with review permission calls Press, and Press calls this endpoint.
+
+        The service removes the strong keys of the user. These are the `webauthn-passwordless` and `webauthn` types.
+        It removes only keys whose Keycloak `createdDate` is before `approved_at`. A key the user set up later stays.
+        The password, one-time codes and recovery codes stay.
+        Then the service ends every Keycloak session of the user. The sites end their sessions through back-channel logout.
+        After this the user signs in with the first key flow and sets up a new key.
+
+        This endpoint is destructive and cannot be undone. A removed key is gone.
+        Only Press can call the endpoint. The token carries `azp=press-service` and `aud=identity-sync`.
+        The allowed clients are in the `IDENTITY_SYNC_DELETION_AZP` setting. Clients in the other lists get 403.
+        This endpoint has no preview and no approval id. The consent is the approval on the Press review record.
+
+        The call is repeatable. A key that is already gone counts as removed. A user missing in Keycloak has no keys.
+        A repeated call returns 200 with `removed` 0.
+        When Keycloak fails, the reply is 502 and the sessions stay. Press records the failure and the call can be sent again.
+        The service log names only the review record, never the person.
+      x-durum: uygulandi
+      x-yikici: true
+      x-yurutme: press-only
+      security:
+        - serviceToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecoveryKeyRemovalRequest"
+      responses:
+        "200":
+          description: The old keys are removed and the sessions ended.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecoveryKeyRemovalResult"
+        "400":
+          description: The body is invalid. For example, a field is missing, the body carries another field or `approved_at` is in the future.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "502":
+          $ref: "#/components/responses/UpstreamFailed"
+  /v1/trial-signups:
+    post:
+      operationId: requestTrialSignup
+      summary: Opens a trial account without a password, or sends its link again.
+      description: |
+        The source is requirement G-79, the design in task AJA-3547 and the decision in task AJA-3554.
+        Keycloak registration is closed. A person without a session asks Press for a trial.
+        Press calls this endpoint from a background job. No other caller exists.
+
+        The service looks up the email in Keycloak.
+        If the address is unknown, the service creates a user without a password, role, group or Organization.
+        The email of this user is not verified. Keycloak applies the user profile rules, so a disposable domain is refused.
+        Then the service asks Keycloak to send an `execute-actions-email` message with `VERIFY_EMAIL` and `UPDATE_PASSWORD`.
+        The request always gives `lifespan`. The default is 3600 seconds, set by `IDENTITY_SYNC_TRIAL_LINK_LIFESPAN`.
+        When `IDENTITY_SYNC_TRIAL_REDIRECT_URI` is set, the request also gives that `redirect_uri` and the Press client from `IDENTITY_SYNC_TRIAL_CLIENT_ID`. The default client is `press`.
+
+        An existing account is never changed.
+        An enabled account with an unverified email, no Organization and no credential only gets the link again. The status is `resent`.
+        Any other account gets nothing. The status is `skipped`.
+        For example, an invited account is a member of an Organization. Its invitation link also asks for a one-time code, so a trial link would skip that step.
+        Press shows the same answer to the person in every case. So the person does not learn whether an account exists.
+
+        This endpoint does not pass the approval layer. The approval is the email owner opening the link.
+        The exception is in section 10 of `docs/contracts.md`, next to the account deletion exception.
+        Only a client in `IDENTITY_SYNC_TRIAL_AZP` can call the endpoint. The default is `press-service`.
+        That list may share a client with the deletion list. It never shares one with the execute, preview, session or operator lists.
+        The service refuses to start when it does.
+        The endpoint is not an AI tool. Only the Press background job calls it.
+
+        The body carries only `email` and `request_id`. Any other field gets 400.
+        A repeated `request_id` does no work again. The service returns the first result for one day.
+        A failed request is not remembered, so Press can send it again. Press tries again after 502, 503 and 504.
+        The log names the request and a keyed digest of the email. It never names the address.
+      x-durum: uygulandi
+      x-yikici: false
+      x-yurutme: press-only
+      x-ai-tool: false
+      security:
+        - serviceToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TrialSignupRequest"
+      responses:
+        "200":
+          description: The account was created, the link was sent again, or nothing was needed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrialSignupResult"
+        "400":
+          description: The body is invalid. For example, a field is missing, the body carries another field or the email is malformed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "502":
+          $ref: "#/components/responses/UpstreamFailed"
   /v1/invitations:
     post:
       operationId: inviteUser
@@ -969,7 +1275,7 @@ components:
         The `azp` value of the token must be in one of five lists.
         The `IDENTITY_SYNC_PREVIEW_AZP` list gives permission to preview invitations.
         The `IDENTITY_SYNC_EXECUTE_AZP` list gives permission to execute within the caller tenant organization.
-        The `IDENTITY_SYNC_SESSION_AZP` list opens only `/v1/sessions/revoke`, `/v1/login-providers` and `/v1/linked-accounts`.
+        The `IDENTITY_SYNC_SESSION_AZP` list opens only `/v1/sessions/revoke`, `/v1/login-providers`, `/v1/linked-accounts` and `/v1/linked-accounts/unlink`.
         The OPERATOR list alone opens platform reconciliation, replay and queue lists.
         The DELETION list opens only global account deletion for Press.
         EXECUTE and SESSION contain the same tenant clients. All other lists are disjoint.
@@ -1534,6 +1840,17 @@ components:
         subject:
           $ref: "#/components/schemas/ResourceId"
       additionalProperties: false
+    UnlinkAccountRequest:
+      type: object
+      required: [subject, provider]
+      properties:
+        subject:
+          $ref: "#/components/schemas/ResourceId"
+        provider:
+          type: string
+          pattern: "^[a-z0-9][a-z0-9_-]{0,63}$"
+          description: The alias of the platform in Keycloak.
+      additionalProperties: false
     LinkedProvider:
       type: object
       required: [alias, display_name, linked]
@@ -1600,6 +1917,177 @@ components:
           description: The names of the steps that finished with definite success in this call.
           items:
             type: string
+      additionalProperties: false
+    TeamName:
+      type: string
+      minLength: 1
+      maxLength: 140
+      pattern: "^\\S(?:.*\\S)?$"
+      description: The name of a company team in Press. It is between 1 and 140 printable characters without outer spaces.
+    DeletionOutcome:
+      type: object
+      description: One completed account deletion outcome for one company team. It carries no email, name or record content.
+      required: [operation_id, team, deleted_at, deleted_count]
+      properties:
+        operation_id:
+          type: string
+          pattern: "^del-[0-9a-f]{40}$"
+          description: The identifier of the completed deletion job. It is a keyed digest and does not reveal the user.
+        team:
+          $ref: "#/components/schemas/TeamName"
+        deleted_at:
+          type: string
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+          description: The completion time of the deletion job in UTC (ISO 8601, YYYY-MM-DDTHH:MM:SSZ).
+        deleted_count:
+          type: integer
+          minimum: 0
+          description: The number of deleted records for this team in this operation.
+      additionalProperties: false
+    DeletionOutcomeList:
+      type: object
+      required: [outcomes]
+      properties:
+        outcomes:
+          type: array
+          maxItems: 1000
+          description: The completed deletion outcomes of the requested team.
+          items:
+            $ref: "#/components/schemas/DeletionOutcome"
+      additionalProperties: false
+    UtcTimestamp:
+      type: string
+      pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+      description: A timestamp in UTC (ISO 8601, YYYY-MM-DDTHH:MM:SSZ).
+    DeletionReplayRequest:
+      description: The caller must write the `dry_run` and `since` fields explicitly. One of two forms is valid.
+      oneOf:
+        - $ref: "#/components/schemas/DeletionReplayPreviewRequest"
+        - $ref: "#/components/schemas/DeletionReplayExecuteRequest"
+    DeletionReplayPreviewRequest:
+      type: object
+      description: A preview request for replaying completed deletions from the ledger. The service changes no record.
+      required: [dry_run, since]
+      properties:
+        dry_run:
+          type: boolean
+          const: true
+        since:
+          $ref: "#/components/schemas/UtcTimestamp"
+      additionalProperties: false
+    DeletionReplayExecuteRequest:
+      type: object
+      description: An execute request for replaying completed deletions from the ledger. Only the operator approval client can send it.
+      required: [dry_run, since, preview_digest, approval_id]
+      properties:
+        dry_run:
+          type: boolean
+          const: false
+        since:
+          $ref: "#/components/schemas/UtcTimestamp"
+        preview_digest:
+          $ref: "#/components/schemas/PreviewDigest"
+        approval_id:
+          $ref: "#/components/schemas/ApprovalId"
+      additionalProperties: false
+    DeletionReplayReport:
+      type: object
+      required: [since, results]
+      properties:
+        since:
+          $ref: "#/components/schemas/UtcTimestamp"
+        results:
+          type: array
+          description: The replay status of each deletion ledger entry at or after `since`.
+          items:
+            $ref: "#/components/schemas/DeletionReplayEntryResult"
+        preview_digest:
+          $ref: "#/components/schemas/PreviewDigest"
+      additionalProperties: false
+    DeletionReplayEntryResult:
+      type: object
+      description: The replay result of one deletion ledger entry. It carries the keyed job id and no email or raw user id.
+      required: [event_id, deleted_at, team, status, actions]
+      properties:
+        event_id:
+          type: string
+          pattern: "^del-[0-9a-f]{40}$"
+          description: The keyed digest identifier of the account deletion job (`del-...`).
+        deleted_at:
+          type: string
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+          description: The ledger deletion time in UTC (ISO 8601, YYYY-MM-DDTHH:MM:SSZ).
+        team:
+          type: string
+          maxLength: 512
+          description: The team recorded in the deletion ledger, or an empty string when the account had no team.
+        status:
+          type: string
+          enum: [processed, duplicate, dead_lettered, unknown, preview, failed]
+        actions:
+          type: array
+          items:
+            type: string
+        previews:
+          type: array
+          items:
+            $ref: "#/components/schemas/Preview"
+        plan_digest:
+          $ref: "#/components/schemas/PlanDigest"
+      additionalProperties: false
+    TrialSignupRequest:
+      type: object
+      required: [email, request_id]
+      properties:
+        email:
+          $ref: "#/components/schemas/Email"
+        request_id:
+          $ref: "#/components/schemas/ResourceId"
+      additionalProperties: false
+    TrialSignupResult:
+      type: object
+      required: [status, request_id]
+      properties:
+        status:
+          type: string
+          enum: [created, resent, skipped]
+          description: |
+            `created` shows that a new account was opened and its link was sent.
+            `resent` shows that an unverified account got the link again.
+            `skipped` shows that another account exists, for example a verified, disabled or invited one. Nothing was sent.
+            Press does not show this value to the person.
+        request_id:
+          $ref: "#/components/schemas/ResourceId"
+      additionalProperties: false
+    RecoveryKeyRemovalRequest:
+      type: object
+      required: [issuer, subject, review_id, approved_at]
+      properties:
+        issuer:
+          type: string
+          maxLength: 512
+          description: The issuer of the realm. It must be equal to the issuer in the service settings.
+        subject:
+          $ref: "#/components/schemas/ResourceId"
+        review_id:
+          $ref: "#/components/schemas/ResourceId"
+        approved_at:
+          type: integer
+          minimum: 1
+          description: The time when the reviewer approved the recovery. The unit is seconds since 1970-01-01 00.00 UTC (Unix time).
+      additionalProperties: false
+    RecoveryKeyRemovalResult:
+      type: object
+      required: [status, removed]
+      properties:
+        status:
+          type: string
+          enum: [done]
+          description: The old keys are gone and the sessions of the user ended.
+        removed:
+          type: integer
+          minimum: 0
+          description: The number of keys this call removed. A repeated call returns 0.
       additionalProperties: false
     ReconcileRequest:
       description: The caller must write the `dry_run` field explicitly. One of two forms is valid.
@@ -1727,7 +2215,8 @@ components:
         The response expected from the `list_identities` endpoints. This schema is not an endpoint of this service.
         The shared contract (`docs/sozlesmeler.md`, section 7) names the endpoints and the fields.
         Every row carries the `issuer` and `subject` fields and whether the account is enabled.
-        The row carries no email and no name. So the service does not compare the email or the teams of an existing record.
+        A Press row also carries `email` and `organization_ids` (CC-P184). The service compares them with Keycloak.
+        A row without one of these fields says nothing about it. Then the service does not compare that field.
         The request takes `start` and `page_length`. The `page_length` value is at most 500. The order is `subject`, ascending.
         The service reads every page. It computes the differences only after the last page.
         If the response has another shape or the paging does not end, the service reports an error and concludes nothing.
@@ -1750,6 +2239,12 @@ components:
                     type: string
                   enabled:
                     type: boolean
+                  email:
+                    type: string
+                  organization_ids:
+                    type: array
+                    items:
+                      type: string
             has_next_page:
               type: boolean
               description: True when more records exist after this page.
@@ -1914,3 +2409,4 @@ components:
             - method_not_allowed
             - storage_failed
             - upstream_failed
+            - last_sign_in_method
