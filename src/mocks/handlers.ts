@@ -895,8 +895,12 @@ export const handlers = [
             },
           }
         : {};
+    const localePatch = {
+      ...(mockState.trendColors ? { trend_colors: mockState.trendColors } : {}),
+    };
     return message({
       ...sampleBootstrap,
+      ...(Object.keys(localePatch).length > 0 ? { locale: localePatch } : {}),
       user: { ...sampleBootstrap.user, roles: mockState.roles, language: mockState.userLanguage },
       ...termsPatch,
     });

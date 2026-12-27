@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useState } from 'react';
 
 import { FALLBACK_LOCALE, resolveLanguage } from '@/app/locale';
+import { preloadBundledCatalogs } from '@/app/locale/messages';
 import { Button } from '@/components/controls';
 
 import { ModuleProvider } from '../../runtime';
@@ -17,6 +18,9 @@ import { serverCountryFormat } from './fake-billing-server';
 
 const TR_TAG = ['tr', 'TR'].join('-');
 const RU_TAG = ['ru', 'RU'].join('-');
+
+// This demo switches the module's language by itself. Both texts are loaded before it opens.
+await preloadBundledCatalogs();
 
 /** Sample terms. The version is the same in both languages. */
 function sampleTerms(shown: TermsLocale, title: string, body: string): TermsText {
