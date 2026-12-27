@@ -1,6 +1,7 @@
 import { App as AntdApp, ConfigProvider, theme as antdThemeApi } from 'antd';
 import { useEffect, useMemo, type ReactNode } from 'react';
 
+import { TextGate } from '@/auth/TextGate';
 import { buildAntdTheme } from '@/design/antd-theme';
 import { installCspNonce } from '@/design/csp-nonce';
 import { ensureDesignStyles } from '@/design/css-variables';
@@ -89,7 +90,10 @@ export interface AppProvidersProps {
   initialTerms?: TenantTerms | null;
   /** Remote source for versioned message catalogues (CC-P286). */
   catalogSource?: CatalogRemoteSource | null;
-  /** Defers loading the bundled language chunk until session language discovery settles. */
+  /**
+   * Defers loading the bundled language chunk until session language discovery settles.
+   * If given, the children render before the text arrives and use `TextGate` themselves.
+   */
   deferCatalogLoad?: boolean;
   /** For turning the engines off in tests. Enabled by default. */
   engines?: boolean;
@@ -129,11 +133,14 @@ export function AppProviders({
       initialFormatting={initialFormatting}
       {...(initialTerms !== undefined ? { initialTerms } : {})}
       {...(catalogSource !== undefined ? { catalogSource } : {})}
-      {...(deferCatalogLoad !== undefined ? { deferCatalogLoad } : {})}
+      deferCatalogLoad={deferCatalogLoad}
+      renderBeforeText
     >
       <ThemeModeProvider {...(initialThemeChoice ? { initialChoice: initialThemeChoice } : {})}>
         <DensityProvider>
-          <ThemedProviders>{children}</ThemedProviders>
+          <ThemedProviders>
+            {deferCatalogLoad === undefined ? <TextGate>{children}</TextGate> : children}
+          </ThemedProviders>
         </DensityProvider>
       </ThemeModeProvider>
     </LanguageProvider>

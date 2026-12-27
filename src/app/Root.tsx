@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import { AuthGate, CheckingScreen, type PlatformSession } from '@/auth';
+import { AuthGate, CheckingScreen, TextGate, type PlatformSession } from '@/auth';
 import { productTag } from '@/auth/product/path';
 import { useAuthState } from '@/auth/useAuthState';
 import type { ModuleEnvironment } from '@/modules';
@@ -15,7 +15,6 @@ import {
   useSetFormatting,
   useSetLanguage,
   useSetTenantTerms,
-  useTextReady,
   type SaveLanguage,
 } from './locale';
 import { readTranslateChoice } from './locale/messages/translate-mode';
@@ -87,7 +86,6 @@ function UserLanguage({
   const setFormatting = useSetFormatting();
   const setTerms = useSetTenantTerms();
   const setCatalogSource = useSetCatalogSource();
-  const textReady = useTextReady();
   const setDensityHint = useSetDensityHint();
   const [siteLanguages, setSiteLanguages] = useState<{
     session: PlatformSession;
@@ -166,13 +164,12 @@ function UserLanguage({
     setDensityHint,
     onReady,
   ]);
-  // The panel opens when the user's own language text is in memory.
-  if (!textReady) return <CheckingScreen />;
   const translateRequested =
     typeof window !== 'undefined' &&
     readTranslateChoice({ search: window.location.search, storage: window.sessionStorage });
+  // The panel opens when the user's own language text is in memory.
   return (
-    <>
+    <TextGate waiting={<CheckingScreen />}>
       {translateRequested ? (
         <Suspense fallback={null}>
           <TranslateModeRuntime api={session.api} user={user} />
@@ -188,7 +185,7 @@ function UserLanguage({
           profileLanguageCode={activeLanguages?.profileCode}
         />
       )}
-    </>
+    </TextGate>
   );
 }
 
