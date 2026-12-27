@@ -116,7 +116,8 @@ function UserLanguage({
       .then((locale) => {
         if (ctrl.signal.aborted) return;
         if (locale !== undefined) {
-          setLanguage(locale.language);
+          // The boot language can be one the panel does not offer. Then the user's own profile is next.
+          setLanguage(locale.language, locale.profileLanguageCode);
           setTerms(locale.terms ?? null);
           setSiteLanguages({
             session,

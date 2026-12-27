@@ -155,13 +155,37 @@ it('Türkçe seçimi profil kaydına sitenin tr kodunu gönderir', async () => {
   expect(mockState.userLanguage).toBe('tr');
 });
 
-it('dil listesi sitenin açmadığı Almancayı göstermez', async () => {
-  render(<Root session={session()} engines={false} />);
+it('dil listesi, site Almancayı açık gönderse de Almancayı göstermez', async () => {
+  const platform = session();
+  vi.spyOn(platform.api, 'getBootstrap').mockResolvedValue({
+    ...sampleBootstrap,
+    languages: [...sampleBootstrap.languages, { code: 'de', name: 'Deutsch' }],
+  });
+  render(<Root session={platform} engines={false} />);
   fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Dil' }));
   const selector = '.ant-select-item-option-content span';
   expect(await screen.findByText('English (UK)', { selector })).toBeVisible();
   expect(screen.getByText('Türkçe', { selector })).toBeVisible();
   expect(screen.queryByText('Deutsch', { selector })).toBeNull();
+});
+
+it.each([
+  // The server already picked German for the screen. The user's own profile is the next choice.
+  ['tr', 'tr-TR', 'Dil'],
+  ['de', 'en-GB', 'Language'],
+])('açılış dili de-DE, profil %s ise ekran %s olur', async (language, lang, label) => {
+  const platform = session();
+  vi.spyOn(platform.api, 'getBootstrap').mockResolvedValue({
+    ...sampleBootstrap,
+    user: { ...sampleBootstrap.user, language },
+    locale: { language_tag: 'de-DE' },
+  } as typeof sampleBootstrap);
+  const save = vi.spyOn(platform.api, 'requestDocument');
+  render(<Root session={platform} engines={false} />);
+  await waitFor(() => expect(screen.getByRole('combobox', { name: label })).toBeEnabled());
+  expect(document.documentElement.lang).toBe(lang);
+  // The saved profile is not changed without the user's own choice.
+  expect(save).not.toHaveBeenCalled();
 });
 
 it('örnek sunucu sitede açık olmayan dilin kaydını reddeder', async () => {
