@@ -22,6 +22,8 @@ export interface RequestOptions {
 }
 /** Normalized, schema-checked results from the shared API client. No fetch or session logic lives here. */
 export interface ModuleClient {
+  getGuardianConsent?: (options: RequestOptions) => Promise<unknown>;
+  requestGuardianConsent?: (email: string, options: RequestOptions) => Promise<unknown>;
   getProfile?: (options: RequestOptions) => Promise<unknown>;
   explainPermission?: (
     query: {

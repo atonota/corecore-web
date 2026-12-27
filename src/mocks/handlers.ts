@@ -107,6 +107,7 @@ function storedUserLanguage(): string {
 }
 
 export const mockState: {
+  guardian: { country: string; age: number; guardian_consent_required: boolean; status: string };
   signedIn: boolean;
   proposals: Map<string, ReturnType<typeof sampleProposal>>;
   /** Records of the sample record DocType. List, read and save use the same data. */
@@ -167,6 +168,7 @@ export const mockState: {
   aiAccounts: new Map(sampleAiAccounts.map((item) => [item.name, { ...item }])),
   aiConnections: new Map(sampleAiConnections.map((item) => [item.name, { ...item }])),
   providerBusy: false,
+  guardian: { country: 'SE', age: 14, guardian_consent_required: false, status: 'not_required' },
   signedIn: true,
   proposals: new Map<string, ReturnType<typeof sampleProposal>>(),
   records: sampleRecords(),
@@ -766,6 +768,23 @@ export const handlers = [
   // AtonotA Login (G-159, G-160). The contract is in `src/auth/README.md`.
   http.get('*/api/method/platform_core.api.auth.list_login_providers', () =>
     message({ providers: enabledProviders() }),
+  ),
+
+  http.get(
+    '*/api/method/platform_core.api.identity.get_guardian_consent',
+    ({ request }) => guard(request, { write: false }) ?? message(mockState.guardian),
+  ),
+  http.post(
+    '*/api/method/platform_core.api.identity.request_guardian_consent',
+    async ({ request }) => {
+      const denied = guard(request, { write: true });
+      if (denied) return denied;
+      const body = (await request.json()) as { guardian_email?: string };
+      if (!body.guardian_email || !mockState.guardian.guardian_consent_required)
+        return apiError(400, 'InvalidInput');
+      mockState.guardian.status = 'pending';
+      return message(mockState.guardian);
+    },
   ),
 
   http.get('*/api/method/platform_core.api.auth.list_linked_accounts', ({ request }) => {
