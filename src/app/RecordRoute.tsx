@@ -3,11 +3,17 @@ import { Link } from 'react-router-dom';
 
 import type { ApiClient } from '@/api';
 import { routes } from '@/shell/paths';
+import {
+  type SharedRecordState,
+  useScreenShareActive,
+  useScreenSharePart,
+} from '@/shell/screen-share';
 import type { RecordAddress } from '@/shell/view-data';
 import {
   createDocumentRecordAdapter,
   type RecordDataAdapter,
   type RecordLinkTarget,
+  type RecordShareState,
   RecordView,
 } from '@/views/record';
 
@@ -103,13 +109,27 @@ export default function RecordRoute({ api, module, doctype, name }: RecordRouteP
     },
     [adapter, module, pageDoctype],
   );
+  // CW-P41: the form gives its masked draft to the support share. Without a share, none is built.
+  const sharing = useScreenShareActive();
+  const [share, setShare] = useState<RecordShareState | null>(null);
+  const recordName = decode(name);
+  // A state of the previous record is never sent with this record's address.
+  const shared = useMemo<SharedRecordState | null>(
+    () =>
+      sharing && share && share.doctype === pageDoctype && share.name === recordName
+        ? { ...share, route: routes.record(module, doctype, recordName) }
+        : null,
+    [sharing, share, module, doctype, pageDoctype, recordName],
+  );
+  useScreenSharePart('record', shared);
   return (
     <RecordView
       doctype={pageDoctype}
-      name={decode(name)}
+      name={recordName}
       locale={locale}
       adapter={adapter}
       renderRecordLink={renderRecordLink}
+      onScreenState={sharing ? setShare : undefined}
     />
   );
 }

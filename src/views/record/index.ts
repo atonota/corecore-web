@@ -46,7 +46,12 @@ export {
 export { RecordErrorBoundary, type RecordErrorBoundaryProps } from './RecordErrorBoundary';
 export { RecordLinkProvider, type RecordLinkRenderer, type RecordLinkTarget } from './recordLink';
 export { RecordNavigator } from './RecordNavigator';
-export { type RecordNavigatorConfig, RecordView, type RecordViewProps } from './RecordView';
+export {
+  type RecordNavigatorConfig,
+  type RecordShareState,
+  RecordView,
+  type RecordViewProps,
+} from './RecordView';
 export {
   SchemaValidationError,
   validateDocTypeMeta,

@@ -6,10 +6,8 @@
 import { Cursor } from '@phosphor-icons/react';
 import { Button } from 'antd';
 import {
-  createContext,
   type CSSProperties,
   type ReactNode,
-  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -19,49 +17,10 @@ import {
 } from 'react';
 
 import { t } from '../messages';
-import type {
-  OperatorPresence,
-  ScreenShareChannel,
-  SharedListState,
-  SharedRecordState,
-  SharedScreenState,
-} from './channel';
+import type { OperatorPresence, ScreenShareChannel, SharedScreenState } from './channel';
+import { type Parts, ShareContext, type ShareContextValue } from './share-context';
 import type { SupportSession } from './session';
 import './screen-share.css';
-
-interface Parts {
-  list?: SharedListState | undefined;
-  record?: SharedRecordState | undefined;
-}
-type Slot = keyof Parts;
-
-interface ShareContextValue {
-  setPart(slot: Slot, part: SharedListState | SharedRecordState | null): void;
-}
-
-const ShareContext = createContext<ShareContextValue | null>(null);
-
-/**
- * Gives the view's masked state to the share. The caller masks the values first.
- * Outside the provider, or while sharing is off, this does nothing.
- */
-export function useScreenSharePart(slot: 'list', part: SharedListState | null | undefined): void;
-export function useScreenSharePart(slot: 'record', part: SharedRecordState | null | undefined): void;
-export function useScreenSharePart(
-  slot: Slot,
-  part: SharedListState | SharedRecordState | null | undefined,
-): void {
-  const context = useContext(ShareContext);
-  useEffect(() => {
-    context?.setPart(slot, part ?? null);
-  }, [context, slot, part]);
-  useEffect(() => () => context?.setPart(slot, null), [context, slot]);
-}
-
-/** True if the share context is present. Views use it to skip building the state. */
-export function useScreenShareActive(): boolean {
-  return useContext(ShareContext) !== null;
-}
 
 export interface ScreenShareProviderProps {
   /** The feature setting. Off by default; while off, nothing is shown or written. */
@@ -77,7 +36,9 @@ function same(a: unknown, b: unknown) {
 }
 
 function fraction(value: unknown): number | null {
-  return typeof value === 'number' && Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : null;
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.min(1, Math.max(0, value))
+    : null;
 }
 
 /** Accepts only a well formed presence. The channel is outside input. */
@@ -103,14 +64,19 @@ export function ScreenShareProvider({
   const [operator, setOperator] = useState<OperatorPresence | null>(null);
   const channelRef = useRef<ScreenShareChannel | null>(null);
   const seqRef = useRef(0);
+  // The latest `openChannel`. A new function on each render does not reopen the channel.
   const openRef = useRef(openChannel);
-  openRef.current = openChannel;
+  useLayoutEffect(() => {
+    openRef.current = openChannel;
+  });
 
   const context = useMemo<ShareContextValue>(
     () => ({
       setPart(slot, part) {
         setParts((current) =>
-          same(current[slot], part ?? undefined) ? current : { ...current, [slot]: part ?? undefined },
+          same(current[slot], part ?? undefined)
+            ? current
+            : { ...current, [slot]: part ?? undefined },
         );
       },
     }),
@@ -146,7 +112,9 @@ export function ScreenShareProvider({
     const onScroll = (event: Event) => {
       const target = event.target;
       const box =
-        target instanceof Element ? target : (document.scrollingElement ?? document.documentElement);
+        target instanceof Element
+          ? target
+          : (document.scrollingElement ?? document.documentElement);
       setScroll((current) =>
         current.top === box.scrollTop && current.left === box.scrollLeft
           ? current
@@ -171,10 +139,46 @@ export function ScreenShareProvider({
     channel.write(state);
   }, [live, parts, scroll, session]);
 
+  // The "ended" band stays until the user closes it. A new request shows the band again.
+  const [seenStatus, setSeenStatus] = useState(status);
+  const [dismissed, setDismissed] = useState(false);
+  if (seenStatus !== status) {
+    setSeenStatus(status);
+    setDismissed(false);
+  }
+  const mode: BarMode | null =
+    !enabled || status === 'idle' || (status === 'ended' && dismissed)
+      ? null
+      : status === 'approved'
+        ? 'live'
+        : status;
+  const copy = t.screenShare;
+  const announcement =
+    mode === 'live'
+      ? copy.live
+      : mode === 'pending'
+        ? copy.pending
+        : mode === 'ended'
+          ? copy.ended
+          : '';
+
   return (
     <ShareContext.Provider value={enabled ? context : null}>
-      {enabled && (status === 'pending' || status === 'approved') && (
-        <SupportShareBar session={session} live={status === 'approved'} />
+      {/* One status region stays in the page, so every change is announced. */}
+      {enabled && (
+        <p className="share-vh" role="status">
+          {announcement}
+        </p>
+      )}
+      {mode && (
+        <SupportShareBar
+          mode={mode}
+          session={session}
+          onDismiss={() => {
+            setDismissed(true);
+            focusMain();
+          }}
+        />
       )}
       {children}
       {live && operator && <OperatorCursor presence={operator} />}
@@ -182,23 +186,79 @@ export function ScreenShareProvider({
   );
 }
 
-function SupportShareBar({ session, live }: { session: SupportSession; live: boolean }) {
+type BarMode = 'pending' | 'live' | 'ended';
+
+/** After the band closes, focus goes to the main content, not to the page body. */
+function focusMain() {
+  const main = document.getElementById('main');
+  if (!main) return;
+  if (!main.hasAttribute('tabindex')) main.setAttribute('tabindex', '-1');
+  main.focus({ preventScroll: true });
+}
+
+function SupportShareBar({
+  mode,
+  session,
+  onDismiss,
+}: {
+  mode: BarMode;
+  session: SupportSession;
+  onDismiss: () => void;
+}) {
   const copy = t.screenShare;
+  const barRef = useRef<HTMLElement>(null);
+  const nextFocus = useRef<HTMLButtonElement>(null);
+  // Set when a band button is pressed. The pressed button leaves the page, so focus moves to the
+  // next step's main button instead of falling to the page body.
+  const moveFocus = useRef(false);
+  const press = (action: () => void) => () => {
+    moveFocus.current = true;
+    action();
+  };
+  useEffect(() => {
+    if (!moveFocus.current) return;
+    moveFocus.current = false;
+    nextFocus.current?.focus();
+  }, [mode]);
+
+  // The band sits above the shell. The shell subtracts its height, so the page does not grow.
+  useLayoutEffect(() => {
+    const bar = barRef.current;
+    const root = document.documentElement;
+    if (!bar) return undefined;
+    const write = () => root.style.setProperty('--share-bar-h', `${bar.offsetHeight}px`);
+    write();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(write);
+    observer?.observe(bar);
+    return () => {
+      observer?.disconnect();
+      root.style.removeProperty('--share-bar-h');
+    };
+  }, []);
+
   return (
-    <section className="share-bar" aria-label={copy.region} data-live={live || undefined}>
-      <p className="share-bar-text" role="status">
-        {live ? copy.live : copy.pending}
+    <section ref={barRef} className="share-bar" aria-label={copy.region} data-mode={mode}>
+      <p className="share-bar-text">
+        {mode === 'live' ? copy.live : mode === 'pending' ? copy.pending : copy.ended}
       </p>
       <div className="share-bar-actions">
-        {live ? (
-          <Button onClick={() => session.end()}>{copy.end}</Button>
-        ) : (
+        {mode === 'live' && (
+          <Button ref={nextFocus} onClick={press(() => session.end())}>
+            {copy.end}
+          </Button>
+        )}
+        {mode === 'pending' && (
           <>
-            <Button type="primary" onClick={() => session.approve()}>
+            <Button type="primary" onClick={press(() => session.approve())}>
               {copy.approve}
             </Button>
-            <Button onClick={() => session.end()}>{copy.decline}</Button>
+            <Button onClick={press(() => session.end())}>{copy.decline}</Button>
           </>
+        )}
+        {mode === 'ended' && (
+          <Button ref={nextFocus} onClick={onDismiss}>
+            {copy.dismiss}
+          </Button>
         )}
       </div>
     </section>
@@ -211,14 +271,13 @@ function findTarget(key: string): Element | null {
 }
 
 function OperatorCursor({ presence }: { presence: OperatorPresence }) {
-  const [rect, setRect] = useState<DOMRect | null>(null);
+  const [measured, setMeasured] = useState<{ key: string; rect: DOMRect | null } | null>(null);
   const { highlight } = presence;
+  const rect = highlight && measured?.key === highlight ? measured.rect : null;
   useLayoutEffect(() => {
-    if (!highlight) {
-      setRect(null);
-      return undefined;
-    }
-    const measure = () => setRect(findTarget(highlight)?.getBoundingClientRect() ?? null);
+    if (!highlight) return undefined;
+    const measure = () =>
+      setMeasured({ key: highlight, rect: findTarget(highlight)?.getBoundingClientRect() ?? null });
     measure();
     window.addEventListener('scroll', measure, { capture: true, passive: true });
     window.addEventListener('resize', measure);
@@ -228,8 +287,8 @@ function OperatorCursor({ presence }: { presence: OperatorPresence }) {
     };
   }, [highlight]);
   const cursorStyle = {
-    '--share-x': `${presence.x * 100}%`,
-    '--share-y': `${presence.y * 100}%`,
+    '--share-x': `${presence.x * 100}vw`,
+    '--share-y': `${presence.y * 100}vh`,
   } as CSSProperties;
   return (
     <div className="share-operator">

@@ -17,6 +17,8 @@ import type { Plugin } from 'vite';
 export const E2E_ENV = {
   VITE_API_MOCKS: 'on',
   VITE_IDP_URL: 'https://api.login.atonota.net',
+  // CW-P41: the support screen share is on only in e2e mode. It uses the memory channel there.
+  VITE_SCREEN_SHARE: 'on',
 } as const;
 
 export type E2eEnvKey = keyof typeof E2E_ENV;

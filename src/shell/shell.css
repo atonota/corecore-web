@@ -225,7 +225,9 @@ html[data-focus-mode='keyboard']
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
-  height: 100dvh;
+  /* The support share band (CW-P41) sits above the shell. Its height is subtracted. */
+  height: calc(100dvh - var(--share-bar-h, 0dvh));
+  min-height: calc(100dvh - var(--share-bar-h, 0dvh));
   overflow: hidden;
 }
 
@@ -649,7 +651,8 @@ html[data-focus-mode='keyboard'] .shell-assist-mode:has(input:focus-visible) {
 
 .shell[data-layout='compact'] .shell-identity {
   position: sticky;
-  top: 0;
+  /* Below the sticky support share band (CW-P41). Without the band the value is 0. */
+  top: var(--share-bar-h, 0);
   z-index: var(--shell-z-topbar);
 }
 
@@ -663,7 +666,9 @@ html[data-focus-mode='keyboard'] .shell-assist-mode:has(input:focus-visible) {
 
 /* The observed strip height includes wrapping and enlarged text. */
 html:has(.shell[data-layout='compact']) {
-  scroll-padding-top: var(--shell-identity-height, var(--topbar-height));
+  scroll-padding-top: calc(
+    var(--shell-identity-height, var(--topbar-height)) + var(--share-bar-h, 0dvh)
+  );
 }
 
 .shell-topbar {

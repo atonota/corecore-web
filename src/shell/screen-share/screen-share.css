@@ -3,7 +3,20 @@
  * All values come from the central tokens in `src/design/`. No hard-coded colour, size or duration.
  */
 
+/*
+ * Named values with no source token. `--share-bar-h` is written by the band at run time.
+ * The shell subtracts it, so the page does not grow. `--share-hairline` sizes the hidden status.
+ */
+:root {
+  --share-bar-h: 0px;
+  --share-hairline: 1px;
+}
+
 .share-bar {
+  /* The band stays in view while the page scrolls. The status and the end button stay reachable. */
+  position: sticky;
+  inset-block-start: 0;
+  z-index: var(--z-dim-overlay);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -31,8 +44,12 @@
   min-height: var(--hit-target);
 }
 
-/* The operator layer never catches the pointer. The customer keeps full control. */
+/*
+ * The operator layer never catches the pointer. The customer keeps full control.
+ * Positions are viewport points, so the layer keeps one direction in right-to-left pages too.
+ */
 .share-operator {
+  direction: ltr;
   position: fixed;
   inset: 0;
   pointer-events: none;
@@ -40,18 +57,18 @@
 }
 
 .share-cursor {
+  /* The operator's position is a point on the viewport, not a text direction. */
   position: absolute;
-  left: var(--share-x);
-  top: var(--share-y);
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  transform: translate(var(--share-x), var(--share-y));
   display: inline-flex;
   align-items: center;
   gap: var(--space-xxs);
   color: var(--color-ink);
   font-size: var(--font-min);
   font-family: var(--font-ui);
-  transition:
-    left var(--motion-duration-fast) var(--motion-easing-standard),
-    top var(--motion-duration-fast) var(--motion-easing-standard);
+  transition: transform var(--motion-duration-fast) var(--motion-easing-standard);
 }
 
 .share-cursor svg {
@@ -62,22 +79,23 @@
 .share-cursor-label {
   padding: 0 var(--space-xs);
   border-radius: var(--r-control);
-  background: var(--color-bg-elevated);
+  background: var(--color-ink);
+  color: var(--color-bg-elevated);
   box-shadow: var(--shadow-dropdown);
 }
 
 /* The highlight is a tinted area, not a ring around the element. */
 .share-highlight {
   position: absolute;
-  top: var(--share-top);
-  left: var(--share-left);
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  transform: translate(var(--share-left), var(--share-top));
   width: var(--share-width);
   height: var(--share-height);
   border-radius: var(--r-control);
   background: var(--color-tint);
   transition:
-    top var(--motion-duration-fast) var(--motion-easing-standard),
-    left var(--motion-duration-fast) var(--motion-easing-standard),
+    transform var(--motion-duration-fast) var(--motion-easing-standard),
     width var(--motion-duration-fast) var(--motion-easing-standard),
     height var(--motion-duration-fast) var(--motion-easing-standard);
 }

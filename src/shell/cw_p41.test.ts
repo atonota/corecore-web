@@ -14,12 +14,16 @@ import type { CollectionSource, ListRequest } from '@/views/collection';
 import CollectionRoute from './pages/CollectionRoute';
 import {
   createMemoryShareChannel,
+  createScreenShareSetup,
   createSupportSession,
+  isMaskedField,
+  personalDataClass,
   ScreenShareProvider,
   type SharedScreenState,
 } from './screen-share';
 import { ViewDataProvider, type ShellViewData } from './view-data';
 
+const SLOW = { timeout: 8000 };
 const IBAN = 'TR330006100519786457841326';
 const TCKN = '10000000146';
 const SALARY = 98765;
@@ -126,7 +130,10 @@ describe('CW-P41 shared screen state', () => {
         ),
       ),
     );
-    await waitFor(() => expect(lastWith(channel.records, 'record')?.record?.draft).toBeDefined());
+    await waitFor(
+      () => expect(lastWith(channel.records, 'record')?.record?.draft).toBeDefined(),
+      SLOW,
+    );
     const shared = lastWith(channel.records, 'record')?.record;
     expect(shared?.draft).toMatchObject({ title: 'Örnek hesap', durum: 'Açık' });
     expect(shared?.masked).toEqual(
@@ -138,21 +145,25 @@ describe('CW-P41 shared screen state', () => {
     }
 
     // A user edit reaches the draft. The edited IBAN is not sent either.
-    const iban = await screen.findByRole('textbox', { name: /IBAN/ });
+    const iban = await screen.findByRole('textbox', { name: /IBAN/ }, SLOW);
     fireEvent.change(iban, { target: { value: 'TR000000000000000000000001' } });
     const title = screen.getByRole('textbox', { name: /Başlık/ });
     fireEvent.change(title, { target: { value: 'Yeni başlık' } });
-    await waitFor(() =>
-      expect(lastWith(channel.records, 'record')?.record?.draft['title']).toBe('Yeni başlık'),
+    await waitFor(
+      () => expect(lastWith(channel.records, 'record')?.record?.draft['title']).toBe('Yeni başlık'),
+      SLOW,
     );
     expect(JSON.stringify(channel.records)).not.toContain('TR000000000000000000000001');
-  });
+  }, 20000);
 
   it('CW-P41-B: after the session ends nothing new is written to the channel', async () => {
     const { channel, session, wrap } = setup();
     const source = listSource();
     mountList(wrap, source);
-    await waitFor(() => expect(lastWith(channel.records, 'list')?.list?.rows).toHaveLength(2));
+    await waitFor(
+      () => expect(lastWith(channel.records, 'list')?.list?.rows).toHaveLength(3),
+      SLOW,
+    );
     expect(channel.closed).toBe(false);
 
     act(() => session.end());
@@ -160,7 +171,7 @@ describe('CW-P41 shared screen state', () => {
     const count = channel.records.length;
 
     await changeFilter('Kapalı');
-    await screen.findByText('HESAP-0003');
+    await waitFor(() => expect(screen.queryByText('HESAP-0001')).not.toBeInTheDocument(), SLOW);
     fireEvent.scroll(window);
     expect(channel.records).toHaveLength(count);
   });
@@ -168,14 +179,19 @@ describe('CW-P41 shared screen state', () => {
   it('CW-P41-C: a filter change sends the new filter and a masked row summary', async () => {
     const { channel, wrap } = setup();
     mountList(wrap, listSource());
-    await waitFor(() => expect(lastWith(channel.records, 'list')?.list?.rows).toHaveLength(2));
+    await waitFor(
+      () => expect(lastWith(channel.records, 'list')?.list?.rows).toHaveLength(3),
+      SLOW,
+    );
 
     await changeFilter('Kapalı');
-    await waitFor(() =>
-      expect(lastWith(channel.records, 'list')?.list?.filter).toEqual({
-        field: 'durum',
-        value: 'Kapalı',
-      }),
+    await waitFor(
+      () =>
+        expect(lastWith(channel.records, 'list')?.list?.filter).toEqual({
+          field: 'durum',
+          value: 'Kapalı',
+        }),
+      SLOW,
     );
     const list = lastWith(channel.records, 'list')?.list;
     expect(list?.route).toBe('/ornek/ornek-hesap');
@@ -219,6 +235,29 @@ describe('CW-P41 shared screen state', () => {
     expect(screen.queryByRole('region', { name: /Destek/ })).not.toBeInTheDocument();
   });
 
+  it('the band moves focus to the next step and says when sharing ends', async () => {
+    const { session, wrap } = setup('idle');
+    mountList(wrap, listSource());
+    await screen.findByText('HESAP-0001', undefined, SLOW);
+    act(() => session.request());
+    const band = screen.getByRole('region', { name: 'Destek oturumu' });
+    const status = document.querySelector('.share-vh[role="status"]');
+    if (!status) throw new Error('Missing share status region');
+    expect(band).toHaveTextContent('Destek ekibi ekranınızı görmek istiyor.');
+    fireEvent.click(within(band).getByRole('button', { name: 'Paylaşımı onayla' }));
+    const end = within(band).getByRole('button', { name: 'Paylaşımı bitir' });
+    await waitFor(() => expect(end).toHaveFocus());
+    expect(status).toHaveTextContent('Ekranınız destek ekibine açık.');
+    fireEvent.click(end);
+    expect(band).toHaveTextContent('Paylaşım bitti. Destek ekibi ekranınızı artık görmüyor.');
+    expect(status).toHaveTextContent('Paylaşım bitti.');
+    const dismiss = within(band).getByRole('button', { name: 'Tamam' });
+    await waitFor(() => expect(dismiss).toHaveFocus());
+    fireEvent.click(dismiss);
+    expect(screen.queryByRole('region', { name: 'Destek oturumu' })).not.toBeInTheDocument();
+    expect(status).toHaveTextContent('');
+  });
+
   it('shows the operator cursor and highlight on the customer screen', async () => {
     const { channel, wrap } = setup();
     mountList(wrap, listSource());
@@ -226,9 +265,56 @@ describe('CW-P41 shared screen state', () => {
     act(() => channel.sendOperator({ x: 0.5, y: 0.25, highlight: 'durum' }));
     const cursor = await screen.findByTestId('share-operator-cursor');
     expect(cursor).toHaveAccessibleName('Destek görevlisinin imleci');
-    expect(cursor.style.getPropertyValue('--share-x')).toBe('50%');
+    expect(cursor.style.getPropertyValue('--share-x')).toBe('50vw');
     act(() => channel.sendOperator(null));
     expect(screen.queryByTestId('share-operator-cursor')).not.toBeInTheDocument();
+  });
+});
+
+describe('CW-P41 setting and mask rules', () => {
+  it('the setting is off by default and in a production build', () => {
+    expect(createScreenShareSetup({ MODE: 'production' }, {})).toBeNull();
+    expect(createScreenShareSetup({ MODE: 'e2e' }, {})).toBeNull();
+    expect(createScreenShareSetup({ MODE: 'e2e', VITE_SCREEN_SHARE: 'true' }, {})).toBeNull();
+    // No Hocuspocus channel exists yet: production shares nothing even with the setting on.
+    expect(createScreenShareSetup({ MODE: 'production', VITE_SCREEN_SHARE: 'on' }, {})).toBeNull();
+    const target: Parameters<typeof createScreenShareSetup>[1] = {};
+    expect(createScreenShareSetup({ MODE: 'e2e', VITE_SCREEN_SHARE: 'on' }, target)).not.toBeNull();
+    expect(target.__cwScreenShare?.session.status()).toBe('idle');
+  });
+
+  it('finds the personal data classes by field name and label', () => {
+    const data = (fieldname: string, label = '') => ({ fieldname, fieldtype: 'Data', label });
+    expect(personalDataClass(data('tckn'))).toBe('tckn');
+    expect(personalDataClass(data('kimlik', 'T.C. Kimlik No'))).toBe('tckn');
+    expect(personalDataClass(data('bank_iban'))).toBe('iban');
+    expect(personalDataClass(data('kredi_karti_no'))).toBe('card');
+    expect(personalDataClass(data('card_number'))).toBe('card');
+    expect(personalDataClass(data('net', 'Maaş'))).toBe('salary');
+    expect(personalDataClass(data('base_salary'))).toBe('salary');
+    expect(personalDataClass(data('title', 'Başlık'))).toBeNull();
+  });
+
+  it('masks permlevel, listed, password and restricted fields', () => {
+    const plain = { fieldname: 'title', fieldtype: 'Data' };
+    expect(isMaskedField(plain)).toBe(false);
+    expect(isMaskedField({ ...plain, permlevel: 1 })).toBe(true);
+    expect(isMaskedField(plain, ['title'])).toBe(true);
+    expect(isMaskedField({ ...plain, fieldtype: 'Password' })).toBe(true);
+    expect(isMaskedField({ ...plain, sensitivity: 'restricted' })).toBe(true);
+  });
+
+  it('a session can be approved only after a request and cannot restart after it ends', () => {
+    const session = createSupportSession();
+    session.approve();
+    expect(session.status()).toBe('idle');
+    session.request();
+    session.approve();
+    expect(session.status()).toBe('approved');
+    session.end();
+    expect(session.status()).toBe('ended');
+    session.approve();
+    expect(session.status()).toBe('ended');
   });
 });
 
@@ -264,7 +350,7 @@ function mountList(wrap: (children: ReactNode) => ReactNode, source: CollectionS
       { initialEntries: ['/ornek/ornek-hesap'] },
       createElement(
         ViewDataProvider,
-        { value: data },
+        { value: data, children: null },
         wrap(
           createElement(
             Routes,

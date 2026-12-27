@@ -8,7 +8,8 @@ import type { SharedScalar } from './mask';
 
 /** One masked row of the visible list page. Masked fields are absent from `values`. */
 export interface SharedRow {
-  name: string;
+  /** `null` if the record name itself is masked. */
+  name: string | null;
   values: Record<string, SharedScalar>;
 }
 
@@ -17,8 +18,8 @@ export interface SharedListState {
   route: string;
   doctype: string;
   view: string;
-  /** Active filter. If the filter field is masked, the value is not sent. */
-  filter: { field: string; value: string } | null;
+  /** Active filter. If the filter field is masked, the value is `null`. Search text is never sent. */
+  filter: { field: string; value: string | null } | null;
   sort: { field: string; direction: 'asc' | 'desc' };
   page: number;
   size: number;

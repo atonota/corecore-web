@@ -9,10 +9,12 @@ export {
   type SharedScreenState,
 } from './channel';
 export { isMaskedField, maskValues, personalDataClass, type MaskableField } from './mask';
-export {
-  ScreenShareProvider,
-  useScreenShareActive,
-  useScreenSharePart,
-  type ScreenShareProviderProps,
-} from './ScreenShareProvider';
+export { ScreenShareProvider, type ScreenShareProviderProps } from './ScreenShareProvider';
+export { useScreenShareActive, useScreenSharePart } from './share-context';
 export { createSupportSession, type SupportSession, type SupportSessionStatus } from './session';
+export {
+  createScreenShareSetup,
+  screenShareEnabled,
+  type ScreenShareSetup,
+  type ScreenShareTestHook,
+} from './setup';

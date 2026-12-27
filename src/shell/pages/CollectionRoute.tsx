@@ -10,6 +10,7 @@ import { CollectionView } from '@/views/collection';
 import { isDarkColor } from '../focus-dim/isDarkColor';
 import { t } from '../messages';
 import { routes } from '../paths';
+import { type SharedListState, useScreenShareActive, useScreenSharePart } from '../screen-share';
 import { useViewData } from '../view-data';
 
 type Loaded =
@@ -28,8 +29,15 @@ export default function CollectionRoute() {
   const { token } = theme.useToken();
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
+  // CW-P41: the list gives its masked state to the support share. Without a share, none is built.
+  const sharing = useScreenShareActive();
+  const [share, setShare] = useState<SharedListState | null>(null);
   // The open organisation is part of the key. A late definition of the old organisation never matches.
   const key = scopedKey(workspace ?? '', `${module}/${doctype}/${attempt}`);
+  // A state of the previous list is never sent once the address changes.
+  const listed =
+    loaded?.key === key && loaded.status === 'ready' ? loaded.definition.doctype : null;
+  useScreenSharePart('list', sharing && share?.doctype === listed ? share : null);
 
   useEffect(() => {
     if (!data) return undefined;
@@ -101,6 +109,7 @@ export default function CollectionRoute() {
           mode={isDarkColor(token.colorBgLayout) ? 'dark' : 'light'}
           recordHref={(name) => routes.record(module, doctype, name)}
           workspace={workspace}
+          onScreenState={sharing ? setShare : undefined}
         />
       </div>
     </div>

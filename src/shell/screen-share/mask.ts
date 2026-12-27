@@ -9,6 +9,8 @@
 // 3. The field belongs to a personal data class: identity number (TCKN), IBAN, card or salary.
 // The field type `Password` and the field-level `restricted` sensitivity are masked as well.
 
+import { foldCode } from '@/app/locale/code';
+
 /** The part of a field definition the mask reads. Both list and record fields fit this shape. */
 export interface MaskableField {
   fieldname: string;
@@ -29,21 +31,25 @@ const PERSONAL_DATA_PATTERNS: Readonly<Record<PersonalDataClass, RegExp>> = {
   salary: /salary|maas|ucret|gross_?pay|net_?pay|(^|_)ctc(_|$)|payroll|bordro/,
 };
 
+/** Turkish letters of both cases fold to ASCII before lowercasing. No locale is used. */
 const TURKISH_FOLD: Readonly<Record<string, string>> = {
   ç: 'c',
+  Ç: 'c',
   ğ: 'g',
+  Ğ: 'g',
   ı: 'i',
-  i̇: 'i',
+  İ: 'i',
   ö: 'o',
+  Ö: 'o',
   ş: 's',
+  Ş: 's',
   ü: 'u',
+  Ü: 'u',
 };
 
-/** Lowercases, folds Turkish letters and turns every non-letter run into `_`. */
+/** Folds Turkish letters, lowercases without a locale and turns every non-letter run into `_`. */
 function normalise(value: string): string {
-  return value
-    .toLocaleLowerCase('tr')
-    .replace(/[çğıöşü]|i̇/g, (letter) => TURKISH_FOLD[letter] ?? letter)
+  return foldCode(value.replace(/[çÇğĞıİöÖşŞüÜ]/g, (letter) => TURKISH_FOLD[letter] ?? letter))
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_+|_+$/g, '');
 }
