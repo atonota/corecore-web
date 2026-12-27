@@ -1,4 +1,5 @@
 import '@fontsource-variable/outfit';
+import '@/design/east-asian.css';
 import '@fontsource/jetbrains-mono/400.css';
 
 import { StrictMode } from 'react';

@@ -422,6 +422,11 @@ export function SignatureField(props: SignatureFieldProps) {
       return;
     }
     const tokens = readSignatureThemeTokens(padRef.current);
+    // Canvas and standalone SVG do not inherit the page's language styles.
+    const upright =
+      padRef.current?.matches(':lang(ja), :lang(zh), :lang(ko)') ||
+      /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(cleanText);
+    const fontStyle = upright ? 'normal' : 'italic';
     const padWidth = padRef.current ? Math.round(padRef.current.getBoundingClientRect().width) : 0;
     const width =
       padWidth > 0
@@ -444,7 +449,7 @@ export function SignatureField(props: SignatureFieldProps) {
           ctx.clearRect(0, 0, offscreen.width, offscreen.height);
           ctx.scale(dpr, dpr);
           ctx.fillStyle = tokens.strokeColor;
-          ctx.font = `italic ${tokens.fontSizePx}px ${tokens.fontFamily}`;
+          ctx.font = `${fontStyle} ${tokens.fontSizePx}px ${tokens.fontFamily}`;
           ctx.textBaseline = 'middle';
           ctx.fillText(cleanText, tokens.paddingXPx, Math.round(height / 2));
           const png = offscreen.toDataURL('image/png');
@@ -462,7 +467,7 @@ export function SignatureField(props: SignatureFieldProps) {
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;');
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><text x="${tokens.paddingXPx}" y="${Math.round(height / 2)}" fill="${tokens.strokeColor}" font-size="${tokens.fontSizePx}" font-style="italic">${escapedText}</text></svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><text x="${tokens.paddingXPx}" y="${Math.round(height / 2)}" fill="${tokens.strokeColor}" font-size="${tokens.fontSizePx}" font-style="${fontStyle}">${escapedText}</text></svg>`;
     onChange(`data:image/svg+xml;utf8,${encodeURIComponent(svg)}`);
   };
 
