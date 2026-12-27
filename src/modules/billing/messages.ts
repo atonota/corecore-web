@@ -1,10 +1,27 @@
 /**
- * Screen texts of the billing page (AJA-1785). Field labels follow the billing country, the
- * language only translates them. Error sentences use the backend's keys and Turkish sentences
+ * Screen texts of the billing page (AJA-1785, CW-P4). The text lives in the shared catalogue
+ * under the `billing.` prefix. Field labels follow the billing country, the language only
+ * translates them. Error sentences match the backend's sentences
  * (`platform_core/translations/tr.csv`), so the screen and the server say the same thing.
+ * Error texts are critical messages (`critical-messages.json`).
+ * Country names are not in the catalogue. `Intl.DisplayNames` writes them in the chosen language.
  */
+import { useMemo } from 'react';
+
+import type { AppLanguage } from '@/app/locale/language';
+import { localeBundle } from '@/app/locale/locale-map';
+import { translate, type MessageKey } from '@/app/locale/messages';
+
 import { useModule } from '../context';
-import type { AddressField, BillingCountry, FieldErrorKey, PartyKind, TaxIdResult } from './model';
+import {
+  BILLING_COUNTRIES,
+  FIELD_ERRORS,
+  type AddressField,
+  type BillingCountry,
+  type FieldErrorKey,
+  type PartyKind,
+  type TaxIdResult,
+} from './model';
 
 interface BillingCopy {
   title: string;
@@ -41,130 +58,84 @@ interface BillingCopy {
   acceptFailed: string;
 }
 
-const en: BillingCopy = {
-  title: 'Billing details',
-  intro: 'The billing country sets the address fields. The screen language does not change them.',
-  billingSection: 'Billing address',
-  partyKind: 'Billing party',
-  kinds: { person: 'Person', company: 'Company' },
-  name: 'Name or company title',
-  nameHelp: 'Write the full name in one field. A one-part name is fine.',
-  taxId: 'Tax number (optional)',
-  country: 'Billing country',
-  countryPlaceholder: 'Choose a country',
-  countries: { TR: 'Türkiye', GB: 'United Kingdom', DE: 'Germany', US: 'United States' },
-  fields: {
-    line1: 'Street address',
-    line2: 'Address line 2 (optional)',
-    district: 'District',
-    province: 'Province',
-    city: 'City',
-    region: 'Region (optional)',
-    postal_code: 'Postal code (optional)',
-  },
-  optional: '(optional)',
-  save: 'Save draft',
-  saving: 'Saving',
-  saved: 'The draft was saved.',
-  saveFailed: 'The server did not save the draft. Your entries are still in the form. Try again.',
-  savedSummary: 'Saved billing party',
-  tax: {
-    valid: 'The tax number was confirmed.',
-    invalid: 'The tax number is wrong. Check the number and save again.',
-    unavailable:
-      'The tax number could not be checked right now. Your draft was saved. Save it again later to check the number.',
-  },
-  errors: {
-    'Enter the name or the company title.': 'Enter the name or the company title.',
-    'Choose the billing country.': 'Choose the billing country.',
-    'Enter the street address.': 'Enter the street address.',
-    'Enter the district.': 'Enter the district.',
-    'Enter the province.': 'Enter the province.',
-    'Enter the city.': 'Enter the city.',
-    'Enter the region.': 'Enter the region.',
-    'Enter the postal code.': 'Enter the postal code.',
-  },
-  termsSection: 'Terms of use',
-  termsLoading: 'Loading the terms.',
-  termsFailed: 'The terms could not be loaded.',
-  retry: 'Try again',
-  version: 'Version',
-  language: 'Language',
-  languages: { en: 'English', tr: 'Turkish' },
-  agree: 'I have read the terms and I accept them.',
-  accept: 'Accept the terms',
-  accepting: 'Accepting',
-  accepted: (version, language) =>
-    `You accepted version ${version} of the terms. The text was in ${language}.`,
-  acceptFailed: 'The acceptance was not recorded. Try again.',
+/** Catalogue key of each backend error sentence. */
+const ERROR_KEYS: Record<keyof typeof FIELD_ERRORS, MessageKey> = {
+  name: 'billing.error.name',
+  country: 'billing.error.country',
+  line1: 'billing.error.line1',
+  district: 'billing.error.district',
+  province: 'billing.error.province',
+  city: 'billing.error.city',
+  region: 'billing.error.region',
+  postal_code: 'billing.error.postalCode',
 };
 
-const tr: BillingCopy = {
-  title: 'Fatura bilgileri',
-  intro: 'Adres alanlarını fatura ülkesi belirler. Ekran dili bu alanları değiştirmez.',
-  billingSection: 'Fatura adresi',
-  partyKind: 'Fatura tarafı',
-  kinds: { person: 'Kişi', company: 'Şirket' },
-  name: 'Ad ya da şirket unvanı',
-  nameHelp: 'Adın tamamını tek alana yazın. Tek parçalı ad da olur.',
-  taxId: 'Vergi numarası (isteğe bağlı)',
-  country: 'Fatura ülkesi',
-  countryPlaceholder: 'Bir ülke seçin',
-  countries: {
-    TR: 'Türkiye',
-    GB: 'Birleşik Krallık',
-    DE: 'Almanya',
-    US: 'Amerika Birleşik Devletleri',
-  },
-  fields: {
-    line1: 'Adres',
-    line2: 'Adres devamı (isteğe bağlı)',
-    district: 'İlçe',
-    province: 'İl',
-    city: 'Şehir',
-    region: 'Bölge (isteğe bağlı)',
-    postal_code: 'Posta kodu (isteğe bağlı)',
-  },
-  optional: '(isteğe bağlı)',
-  save: 'Taslağı kaydet',
-  saving: 'Kaydediliyor',
-  saved: 'Taslak kaydedildi.',
-  saveFailed: 'Sunucu taslağı kaydetmedi. Yazdıklarınız formda duruyor. Yeniden deneyin.',
-  savedSummary: 'Kaydedilen fatura tarafı',
-  tax: {
-    valid: 'Vergi numarası doğrulandı.',
-    invalid: 'Vergi numarası yanlış. Numarayı denetleyin ve yeniden kaydedin.',
-    unavailable:
-      'Vergi numarası şu an denetlenemedi. Taslağınız kaydedildi. Numarayı denetlemek için taslağı sonra yeniden kaydedin.',
-  },
-  errors: {
-    'Enter the name or the company title.': 'Adı ya da şirket unvanını yazın.',
-    'Choose the billing country.': 'Fatura ülkesini seçin.',
-    'Enter the street address.': 'Sokak ve kapı numarasını yazın.',
-    'Enter the district.': 'İlçeyi yazın.',
-    'Enter the province.': 'İli yazın.',
-    'Enter the city.': 'Şehri yazın.',
-    'Enter the region.': 'Bölgeyi yazın.',
-    'Enter the postal code.': 'Posta kodunu yazın.',
-  },
-  termsSection: 'Kullanım koşulları',
-  termsLoading: 'Koşullar yükleniyor.',
-  termsFailed: 'Koşullar yüklenemedi.',
-  retry: 'Yeniden dene',
-  version: 'Sürüm',
-  language: 'Dil',
-  languages: { en: 'İngilizce', tr: 'Türkçe' },
-  agree: 'Koşulları okudum ve kabul ediyorum.',
-  accept: 'Koşulları kabul et',
-  accepting: 'Kabul ediliyor',
-  accepted: (version, language) =>
-    `Koşulların ${version} sürümünü kabul ettiniz. Metnin dili ${language} idi.`,
-  acceptFailed: 'Kabul kaydedilmedi. Yeniden deneyin.',
-};
+/** Country names in a language. Example: `DE` is `Almanya` in `tr-TR` and `Germany` in `en-GB`. */
+export function countryNames(language: AppLanguage): Record<BillingCountry, string> {
+  const names = new Intl.DisplayNames([localeBundle(language).intl], { type: 'region' });
+  return Object.fromEntries(
+    BILLING_COUNTRIES.map((code) => [code, names.of(code) ?? code]),
+  ) as Record<BillingCountry, string>;
+}
 
-export const billingMessages = { en, tr };
+/** The page texts in a language. */
+export function billingCopy(language: AppLanguage): BillingCopy {
+  const m = (key: MessageKey, values?: Record<string, string>) => translate(language, key, values);
+  return {
+    title: m('billing.title'),
+    intro: m('billing.intro'),
+    billingSection: m('billing.address.title'),
+    partyKind: m('billing.party.label'),
+    kinds: { person: m('billing.party.person'), company: m('billing.party.company') },
+    name: m('billing.name.label'),
+    nameHelp: m('billing.name.help'),
+    taxId: m('billing.taxId.label'),
+    country: m('billing.country.label'),
+    countryPlaceholder: m('billing.country.placeholder'),
+    countries: countryNames(language),
+    fields: {
+      line1: m('billing.field.line1'),
+      line2: m('billing.field.line2'),
+      district: m('billing.field.district'),
+      province: m('billing.field.province'),
+      city: m('billing.field.city'),
+      region: m('billing.field.region'),
+      postal_code: m('billing.field.postalCode'),
+    },
+    optional: m('billing.optional'),
+    save: m('billing.save.action'),
+    saving: m('billing.save.status.saving'),
+    saved: m('billing.save.status.saved'),
+    saveFailed: m('billing.error.saveFailed'),
+    savedSummary: m('billing.savedSummary'),
+    tax: {
+      valid: m('billing.tax.valid'),
+      invalid: m('billing.error.taxInvalid'),
+      unavailable: m('billing.tax.unavailable'),
+    },
+    errors: Object.fromEntries(
+      Object.entries(FIELD_ERRORS).map(([field, sentence]) => [
+        sentence,
+        m(ERROR_KEYS[field as keyof typeof FIELD_ERRORS]),
+      ]),
+    ) as Record<FieldErrorKey, string>,
+    termsSection: m('billing.terms.title'),
+    termsLoading: m('billing.terms.loading'),
+    termsFailed: m('billing.error.termsFailed'),
+    retry: m('billing.retry.action'),
+    version: m('billing.terms.version'),
+    language: m('billing.terms.language'),
+    languages: { en: m('billing.language.en'), tr: m('billing.language.tr') },
+    agree: m('billing.terms.agree'),
+    accept: m('billing.terms.accept.action'),
+    accepting: m('billing.terms.accept.status.accepting'),
+    accepted: (version, shown) => m('billing.terms.accepted', { version, language: shown }),
+    acceptFailed: m('billing.error.acceptFailed'),
+  };
+}
 
 /** The default language is English (Karar 44). */
 export function useBillingCopy(): BillingCopy {
-  return billingMessages[useModule()?.locale ?? 'en'];
+  const language = useModule()?.locale ?? 'en';
+  return useMemo(() => billingCopy(language), [language]);
 }
