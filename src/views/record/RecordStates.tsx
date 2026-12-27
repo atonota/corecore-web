@@ -8,6 +8,8 @@ import {
 } from '@phosphor-icons/react';
 import { Button, Skeleton } from 'antd';
 
+import { rtlIconProps } from '@/design/icon-direction';
+
 import { formatRecordMessage } from './messages';
 import type { RecordLocale } from './types';
 
@@ -84,7 +86,11 @@ export function UnauthorizedRecordState(props: {
       </div>
       <p className="rv-field-help">{formatRecordMessage(locale, descriptionKey)}</p>
       {reason === 'session_expired' && onSignIn ? (
-        <Button type="primary" icon={<SignIn weight="regular" />} onClick={onSignIn}>
+        <Button
+          type="primary"
+          icon={<SignIn weight="regular" {...rtlIconProps('SignIn')} />}
+          onClick={onSignIn}
+        >
           {formatRecordMessage(locale, 'signInAgainAction')}
         </Button>
       ) : null}

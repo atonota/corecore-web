@@ -1,6 +1,7 @@
 import { Code, ListBullets, TextB, TextHOne, TextItalic } from '@phosphor-icons/react';
 import { Button, Segmented } from 'antd';
 import { PlainInput as Input } from '@/components/controls';
+import { rtlIconProps } from '@/design/icon-direction';
 import { type ReactNode, useState } from 'react';
 
 import { stripHtmlTagsSafe } from '../adapter';
@@ -216,7 +217,7 @@ export function RichEditorField(props: RichEditorFieldProps) {
             />
             <Button
               type="default"
-              icon={<ListBullets weight="regular" />}
+              icon={<ListBullets weight="regular" {...rtlIconProps('ListBullets')} />}
               aria-label={formatRecordMessage(locale, 'formatList')}
               onClick={() => appendToken('- ')}
             />

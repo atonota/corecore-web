@@ -6,6 +6,7 @@ import { readConsent, saveConsent, subscribeConsent, VENDOR_IDS } from '@/analyt
 import { readAnalyticsSettings, SETTINGS_KEYS } from '@/analytics/settings';
 
 import { useFormat, useLanguageChoice, type Formatter, type SaveLanguage } from '@/app/locale';
+import { rtlIconProps } from '@/design/icon-direction';
 
 import { t } from '../messages';
 import { sampleUser } from '../sampleData';
@@ -327,7 +328,7 @@ function SignOutButton({ rail, signOut }: { rail: boolean; signOut: () => Promis
       <Button
         type="text"
         block={!rail}
-        icon={<SignOut aria-hidden="true" />}
+        icon={<SignOut aria-hidden="true" {...rtlIconProps('SignOut')} />}
         loading={phase === 'pending'}
         onClick={run}
         // Text colour comes from the footer card's surface.

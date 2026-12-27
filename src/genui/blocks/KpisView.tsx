@@ -1,5 +1,6 @@
 import { Minus, TrendDown, TrendUp } from '@phosphor-icons/react';
 import { useFormat, useMessage, useTrendColors } from '@/app/locale';
+import { rtlIconProps } from '@/design/icon-direction';
 
 import type { KpiItem, KpisBlock } from '../types';
 
@@ -34,9 +35,9 @@ export function KpisView({ block }: { block: KpisBlock }) {
             {hasDelta && (
               <span className={`genui-delta ${toneClass(item, hasTrendColors)}`.trimEnd()}>
                 {change > 0 ? (
-                  <TrendUp aria-hidden />
+                  <TrendUp aria-hidden {...rtlIconProps('TrendUp')} />
                 ) : change < 0 ? (
-                  <TrendDown aria-hidden />
+                  <TrendDown aria-hidden {...rtlIconProps('TrendDown')} />
                 ) : (
                   <Minus aria-hidden />
                 )}
