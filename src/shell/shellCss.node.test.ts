@@ -100,20 +100,10 @@ describe('kayan zemin hareketi', () => {
   });
 });
 
-/** AJA-1222: home page icon size and colour come from a central token. */
-describe('ana sayfa simgeleri', () => {
-  const rule = (selector: string) => {
-    const esc = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    return new RegExp(`(?:^|\\n)${esc}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? '';
-  };
-
-  it('simge ölçüsü menü simgesi tokenıdır', () => {
-    expect(rule('.shell-home-ic')).toMatch(/font-size:\s*var\(--shell-item-icon\);/);
-  });
-
-  it('uyarı simgesinin rengi uyarı tokenıdır', () => {
-    expect(rule(".shell-home-ic[data-tone='warn']")).toMatch(/color:\s*var\(--shell-warn\);/);
-  });
+it('ana sayfadaki bağlantılar ortak yazı ve dokunma ölçülerini kullanır', () => {
+  const links = css.split('.shell-home-list a {')[1]?.split('}')[0];
+  expect(links).toContain('min-height: var(--hit-target)');
+  expect(links).toContain('font-size: var(--shell-fs-md)');
 });
 
 /** G-137: the help panel styles come with the panel chunk. The same token rule applies there too. */

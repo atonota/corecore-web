@@ -5,7 +5,7 @@ import { createDocumentRecordAdapter, RecordView } from '@/views/record';
 
 import { useModule } from '../context';
 import { DensitySetting } from './DensitySetting';
-import { HR_SETTINGS_DOCTYPE, TENANT_BRANDING_DOCTYPE, TENANT_SETTINGS_DOCTYPE } from './doctypes';
+import { TENANT_BRANDING_DOCTYPE, TENANT_SETTINGS_DOCTYPE } from './doctypes';
 import { settingsMessages, type SettingsMessageKey } from './messages';
 
 /**
@@ -41,7 +41,7 @@ export function SettingsRecord({
   );
 }
 
-// The three settings pages live in one chunk. Separate chunks needlessly grow the total JS limit.
+// The two settings pages live in one chunk. Separate chunks needlessly grow the total JS limit.
 export function GeneralPage() {
   return (
     <>
@@ -54,8 +54,4 @@ export function GeneralPage() {
 
 export function BrandingPage() {
   return <SettingsRecord doctype={TENANT_BRANDING_DOCTYPE} titleKey="branding" />;
-}
-
-export function HrSettingsPage() {
-  return <SettingsRecord doctype={HR_SETTINGS_DOCTYPE} titleKey="hr" />;
 }

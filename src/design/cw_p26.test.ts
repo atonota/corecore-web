@@ -94,16 +94,21 @@ describe('CW-P26 yoğunluk profilleri', () => {
 });
 
 describe('CW-P26 ürünün açılış yolu', { timeout: 30_000 }, () => {
-  const withHint = (hint: string) => ({
+  const withHint = (hint: 'comfortable' | 'compact') => ({
     ...sampleBootstrap,
     locale: {
       language: 'tr',
       language_tag: 'tr-TR',
       time_zone: sampleBootstrap.formatting.time_zone,
       transaction_currency: sampleBootstrap.formatting.currency,
+      display_currency: sampleBootstrap.formatting.currency,
+      settlement_currency: sampleBootstrap.formatting.currency,
+      reporting_currency: sampleBootstrap.formatting.currency,
       region: 'JP',
       billing_country: null,
       measurement_system: 'metric' as const,
+      text_direction: 'ltr' as const,
+      trend_colors: { increase: 'red' as const, decrease: 'green' as const },
       selected_market: null,
       open_markets: [],
       density_hint: hint,

@@ -6,6 +6,7 @@ import { useCopy } from '../messages';
 import { useModule } from '../context';
 import { useRead } from '../data';
 import { ModuleFrame, ResourceView, Section } from '../shared';
+import { DensitySetting } from '../settings/DensitySetting';
 import { LinkedAccounts } from './LinkedAccounts';
 
 function DeletionHandoff() {
@@ -99,6 +100,8 @@ export default function AccountPage() {
     <ModuleFrame title={copy.account}>
       <AccountProfile />
       <LinkedAccounts />
+      {/* Screen density is the user's own choice. Every user can open this page (CW-P26). */}
+      <DensitySetting />
       <Section title={copy.sessions}>
         <p>{copy.sessionsUnavailable}</p>
       </Section>

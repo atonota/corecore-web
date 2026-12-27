@@ -33,16 +33,15 @@ async function chooseDensity(page: Page, option: string) {
   // so a slow machine does not skip past the wanted option.
   const active = page.locator('.ant-select-item-option-active');
   await expect(active).toHaveCount(1);
-  // The list wraps around, so a press that lands late is corrected by the next round.
-  for (let step = 0; step < 8; step += 1) {
+  // A key pressed while the list is still opening can be lost. Wait until the opening motion ends.
+  await expect(
+    page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)'),
+  ).not.toHaveClass(/-(enter|appear)/);
+  for (let step = 0; step < 5; step += 1) {
     const current = (await active.textContent()) ?? '';
     if (current === option) break;
-    await expect(async () => {
-      // Keep the keyboard on the field. A late re-render must not swallow the key.
-      await input.focus();
-      await page.keyboard.press('ArrowDown');
-      await expect(active).not.toHaveText(current, { timeout: 1_000 });
-    }).toPass({ timeout: 10_000 });
+    await page.keyboard.press('ArrowDown');
+    await expect(active).not.toHaveText(current, { timeout: 10_000 });
   }
   await expect(item).toHaveClass(/ant-select-item-option-active/);
   await page.keyboard.press('Enter');
@@ -167,4 +166,14 @@ test('CW-P26-C: Sıkı profil 320 CSS px genişlikte açılınca en küçük met
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
   expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test('hesap sayfası: kiracı ayarı izni olmayan kullanıcı da yoğunluğu seçebilir', async ({
+  page,
+}) => {
+  // "/account" is open to every user. "/settings" needs the Tenant Settings permission.
+  await page.goto('/account');
+  await expect(page.getByLabel(LABEL, { exact: true })).toBeVisible({ timeout: 20_000 });
+  await chooseDensity(page, 'Sıkı');
+  await expect(page.locator('html')).toHaveAttribute('data-density', 'compact');
 });

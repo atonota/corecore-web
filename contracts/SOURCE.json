@@ -1,40 +1,68 @@
 {
   "repository": "atonota/corecore",
-  "commit": "cca755895c7141902556fe36d188beaf5089700b",
+  "commit": "ac7a052e92c0eee6f44330d5c1bb98f73d995793",
   "dirty": false,
   "commitSource": "git",
   "files": [
     {
-      "path": "openapi/hrms_tr.openapi.yaml",
-      "sha256": "c9310d29f6f504dc057e6b0af0cab8dbe120e9192a5aed633c330de7a9a177ad"
+      "path": "openapi/account_api.openapi.json",
+      "sha256": "774cf185325de1739731b101a3897289f6a46170ef4455ee16b778edc1bd5dca"
     },
     {
       "path": "openapi/identity_sync.openapi.yaml",
-      "sha256": "91b26c46bf8c8235172e27be7c53f8bd7bef54afb249760fbb6113096189a1c1"
+      "sha256": "cb9733dd1ccea411ff4a2c910e056739e4f4b37bf636095c363c367426cbd28a"
+    },
+    {
+      "path": "openapi/login_audit.openapi.json",
+      "sha256": "8d69cfa37f7a138f6b0cd278a73e488cca15272829bd3185d218f3159b1ba856"
     },
     {
       "path": "openapi/platform_core-access.openapi.yaml",
-      "sha256": "f6bdc43dc3ce637d77af5547faf0726d4d449f22a06bbef179287e13b685e6d3"
+      "sha256": "e3e80276fc21faf2b9a6633c0a0ef96786f3a2c66d4895b17a6734791d1b8668"
     },
     {
       "path": "openapi/platform_core-ai.openapi.yaml",
-      "sha256": "3becfe9de766739cc0e9c71b13e297c455bf7096faf5d18829d8d457b16aa475"
+      "sha256": "0e7918ad38abc6b31bd04b0657e9b2737ae44468ca712024a57f1cca982fb844"
     },
     {
       "path": "openapi/platform_core-app-modules.openapi.yaml",
-      "sha256": "a3d942522b6aff002fb17c72b90a6eeb396afcf3b391e50fcb238633bbe4acc1"
+      "sha256": "0548b44e8c0f011178ce7317798b8b38bfc924d2119f99018cc757323159bcdc"
     },
     {
       "path": "openapi/platform_core-collection.openapi.yaml",
-      "sha256": "01c5ce007f894549a28cee034d29107d5395eabd1d3a72cca79138b1e67208cf"
+      "sha256": "81b9e4db4e6788c18e4aa48816ea723d63336848a92947c9cf52d4dd6fd8f8a0"
+    },
+    {
+      "path": "openapi/platform_core-customization.openapi.yaml",
+      "sha256": "fff8fe52f512a8c24d36b126373aa25a4ef70aaa51cefa6c1c549e6e93cfa31b"
+    },
+    {
+      "path": "openapi/platform_core-discovery.openapi.yaml",
+      "sha256": "e9dfe908dc6a1d1a61a04c23aaaed04da80ed261c2b599df9720adbbb1dc1ac3"
+    },
+    {
+      "path": "openapi/platform_core-domains.openapi.yaml",
+      "sha256": "ff67b6ec1f582785f341cae3f5c8fadc1c1a266beb87b1fd04d2dec187dcccd1"
     },
     {
       "path": "openapi/platform_core-help.openapi.yaml",
-      "sha256": "0780c2f19c2ac91416fd49ace12910bd7643ec94fdd102e6e8f07e5e398509c7"
+      "sha256": "0ddaf7695cc10fdec333afe615f10c12655ce078e397f44e7e860bd75e1166a8"
+    },
+    {
+      "path": "openapi/platform_core-idempotency.openapi.yaml",
+      "sha256": "32fe0998163102266087f986edfdbb78813679e9c6732a8d3ef501d1252c1745"
     },
     {
       "path": "openapi/platform_core-identity.openapi.yaml",
-      "sha256": "1adfed31b76478aee660ad1828e5d1eeb6487d6c4445533fe465a99e679c7c47"
+      "sha256": "2b5dc81bdc5787f24c69235badd70293595e5a942b21a2095544f1eee2cbd201"
+    },
+    {
+      "path": "openapi/platform_core-invoices.openapi.yaml",
+      "sha256": "96fa328851dba0055ca82d478185f9273b2f76efb9a0eecf409ba9f223a9f90a"
+    },
+    {
+      "path": "openapi/platform_core-list-view.openapi.yaml",
+      "sha256": "216a1add6df9afe3dd400d20f7f235eeced1af7aa64c08758ea3f39a2bca3b80"
     },
     {
       "path": "openapi/platform_core-mobile.openapi.yaml",
@@ -42,23 +70,79 @@
     },
     {
       "path": "openapi/platform_core-model-gateway.openapi.yaml",
-      "sha256": "b72bab744f593d115370f623660ec8d54cc17f4e65e42080eb16a0d856e4cc30"
+      "sha256": "52cc91d34c228ce5ed427b2753b92874e5143be2d8cd40d449547a1c51839cec"
+    },
+    {
+      "path": "openapi/platform_core-notifications.openapi.yaml",
+      "sha256": "f54c63f0094fd6521fef9db43ed54f2e47fe374ffeb9c0be01039fca8747e8ff"
+    },
+    {
+      "path": "openapi/platform_core-observability.openapi.yaml",
+      "sha256": "db93b98901b05cf0876f624e3f12f2bd6f062118352ed83333a1ede02a07e650"
+    },
+    {
+      "path": "openapi/platform_core-record-identity.openapi.yaml",
+      "sha256": "446957496cd4cf503feb74ede32f980c1f2952d41e13b355a7c9172aa3a5d497"
+    },
+    {
+      "path": "openapi/platform_core-reports.openapi.yaml",
+      "sha256": "9dfb749a9dc5474f0e86296b9bfc17e3fb6eff0d229fa9132d1be01043dd1b4b"
     },
     {
       "path": "openapi/platform_core-reseller.openapi.yaml",
-      "sha256": "c2a15dfd846249c78fac9d14d4a2d16404de94ef418825d07d53c1c3f8213648"
+      "sha256": "34bfaa4069b9bd6eb30da217adc8e9035a922d03b5a70fdfc2b8bf753dc68087"
     },
     {
       "path": "openapi/platform_core-shell.openapi.yaml",
-      "sha256": "a5cc51e616fcecb6da5442aca5dfcdb71dc702982e76689e52480ba1cea4cdf1"
+      "sha256": "a4c066199a7324786f732b201314d0efec83d47d8ac5ff1d0118e8a7d7a8ec64"
+    },
+    {
+      "path": "openapi/platform_core-subscription.openapi.yaml",
+      "sha256": "705ccd842f13c90cb0cdfb4f8f7870ea9e98d97552e969362f82a0f65e1da8b8"
+    },
+    {
+      "path": "openapi/platform_core-support.openapi.yaml",
+      "sha256": "4112e25922b2b3b567b0ad5390577087000140cfc10d00e148fa0c564b48f6aa"
+    },
+    {
+      "path": "openapi/platform_core-table-import.openapi.yaml",
+      "sha256": "d4b782a0227f023c0a896c671fa06b28f80a7c1c39c1027acd9bae0caa881b9d"
+    },
+    {
+      "path": "openapi/platform_core-tour.openapi.yaml",
+      "sha256": "4a77b77398ef31f47f895bec21e72553671964efec545dac2d53d00910f88272"
+    },
+    {
+      "path": "openapi/platform_core-webhooks.openapi.yaml",
+      "sha256": "0c16fd2ccee6d5b4d8f3440dd2154a6fde1bf28fece07d41cb31f7953c596a23"
+    },
+    {
+      "path": "openapi/platform_core-work-calendar.openapi.yaml",
+      "sha256": "f8b9121e2ca4e5bc64251df07345ccb55be25fcdaa916cd31ab7a8919046d800"
+    },
+    {
+      "path": "openapi/press_tr-support.openapi.yaml",
+      "sha256": "df37cb1ae99ff46fa1d666817467703c8c1f528a68da90d98646e9b6abce3563"
     },
     {
       "path": "openapi/press_tr.openapi.yaml",
-      "sha256": "23129f48c8038a7457dae4c0b7c2a5dc7641ddae8752c40e0908e8baf3c522b2"
+      "sha256": "f083f727271e5e34e310a58a799ce67cd08b3db4b1c938eeb5869a6fed4a92d6"
+    },
+    {
+      "path": "openapi/press_tr_finance.openapi.yaml",
+      "sha256": "c6c049577875f2f328683fc6941f09d43e11dfcffb5fc5b6f80e3757df9f852d"
+    },
+    {
+      "path": "openapi/tax_result.openapi.json",
+      "sha256": "85caad97cac139b7d26f83bf94dad96aae34e1859a33aa2bee2e89e29a7e0ac4"
+    },
+    {
+      "path": "openapi/tr_localization.openapi.yaml",
+      "sha256": "16daea5843af64ff8e7595e049263a2d434213ed6d815a4909df8047e9f487dd"
     },
     {
       "path": "docs/contracts.md",
-      "sha256": "d5aaa03a32a4051ab2e49cfe86dbca1e66ea18aaae29d18b7c8cb663260d4a72"
+      "sha256": "bd569a8454357123ecab7a9806d404e12a125f8912aca793d9c1b2a229b7d055"
     }
   ]
 }
