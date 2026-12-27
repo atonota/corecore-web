@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createPlatformSession } from '@/auth';
-import { SAMPLE_CSRF_TOKEN, sampleBootstrap } from '@/mocks/fixtures';
+import { SAMPLE_CSRF_TOKEN, sampleBootstrap, sampleLocaleFormats } from '@/mocks/fixtures';
 import { mockState, resetMockState } from '@/mocks/handlers';
 import { mockServer } from '@/mocks/node';
 
@@ -228,6 +228,11 @@ it('profilde kayıtlı Türkçeyi seçince ekran yeni kayıt isteği olmadan Tü
       measurement_system: 'metric' as const,
       selected_market: null,
       open_markets: [],
+      content_language: 'en',
+      fallback_chain: ['en-GB', 'en-001', 'en'],
+      formats: sampleLocaleFormats,
+      formatting_preferences: {},
+      jurisdiction: null,
       density_hint: 'comfortable' as const,
       display_currency: null,
       reporting_currency: null,
