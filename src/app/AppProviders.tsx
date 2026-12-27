@@ -4,11 +4,21 @@ import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'r
 import { buildAntdTheme } from '@/design/antd-theme';
 import { installCspNonce } from '@/design/csp-nonce';
 import { ensureDesignStyles } from '@/design/css-variables';
+import { densityComponentSize } from '@/design/density';
 import { FocusDimOverlay } from '@/engines/focus-dim';
 import { startFocusMode } from '@/engines/focus-mode';
 import { startHitAreaEngine } from '@/engines/hit-area';
 
-import { LanguageProvider, useLocaleBundle, useTextDirection, type SiteFormatting } from './locale';
+import { useDensity } from './density';
+import { DensityProvider } from './DensityProvider';
+import {
+  LanguageProvider,
+  useLocaleBundle,
+  useTextDirection,
+  type CatalogRemoteSource,
+  type SiteFormatting,
+  type TenantTerms,
+} from './locale';
 import {
   DEFAULT_TENANT_BRANDING,
   TenantBrandingContext,
@@ -48,6 +58,8 @@ function ThemedProviders({ children }: { children: ReactNode }) {
   const { antd: locale } = useLocaleBundle();
   const branding = useTenantBranding();
   const direction = useTextDirection();
+  // The component size comes from the density profile (CW-P26). Components do not pick it themselves.
+  const componentSize = densityComponentSize[useDensity().profile];
 
   useLayoutEffect(() => {
     ensureDesignStyles(document, { primaryColor: branding.primaryColor });
@@ -59,7 +71,13 @@ function ThemedProviders({ children }: { children: ReactNode }) {
   );
 
   return (
-    <ConfigProvider theme={theme} locale={locale} direction={direction} {...(csp ? { csp } : {})}>
+    <ConfigProvider
+      theme={theme}
+      locale={locale}
+      direction={direction}
+      {...(componentSize ? { componentSize } : {})}
+      {...(csp ? { csp } : {})}
+    >
       <AntdApp>
         <BodyTheme />
         {children}
@@ -81,6 +99,12 @@ export interface AppProvidersProps {
   initialFormatting?: SiteFormatting;
   /** Initial tenant branding. Once the session opens, branding comes from the bootstrap data (G-67). */
   initialBranding?: TenantBranding | undefined;
+  /** Initial tenant terminology overrides (CC-P304). */
+  initialTerms?: TenantTerms | null;
+  /** Remote source for versioned message catalogues (CC-P286). */
+  catalogSource?: CatalogRemoteSource | null;
+  /** Defers loading the bundled language chunk until session language discovery settles. */
+  deferCatalogLoad?: boolean;
   /** For turning the engines off in tests. Enabled by default. */
   engines?: boolean;
 }
@@ -95,6 +119,9 @@ export function AppProviders({
   initialLanguage,
   initialFormatting,
   initialBranding,
+  initialTerms,
+  catalogSource,
+  deferCatalogLoad,
   engines = true,
 }: AppProvidersProps) {
   const [branding, setBranding] = useState<TenantBranding>(
@@ -120,9 +147,17 @@ export function AppProviders({
 
   return (
     <TenantBrandingContext.Provider value={brandingContext}>
-      <LanguageProvider initialLanguage={initialLanguage} initialFormatting={initialFormatting}>
+      <LanguageProvider
+        initialLanguage={initialLanguage}
+        initialFormatting={initialFormatting}
+        {...(initialTerms !== undefined ? { initialTerms } : {})}
+        {...(catalogSource !== undefined ? { catalogSource } : {})}
+        {...(deferCatalogLoad !== undefined ? { deferCatalogLoad } : {})}
+      >
         <ThemeModeProvider {...(initialThemeChoice ? { initialChoice: initialThemeChoice } : {})}>
-          <ThemedProviders>{children}</ThemedProviders>
+          <DensityProvider>
+            <ThemedProviders>{children}</ThemedProviders>
+          </DensityProvider>
         </ThemeModeProvider>
       </LanguageProvider>
     </TenantBrandingContext.Provider>

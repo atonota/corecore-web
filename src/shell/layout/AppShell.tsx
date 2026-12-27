@@ -14,8 +14,9 @@ import {
 } from 'react';
 import { useLocation } from 'react-router-dom';
 
+import { isReducedDataActive } from '@/adaptive/reduced-data';
 import { isDemoEnabled, isDemoPath } from '@/app/demo-mode';
-import { useLanguage } from '@/app/locale';
+import { useLanguage, useTenantTerms } from '@/app/locale';
 import { ThemeModeContext } from '@/app/theme-mode';
 import { readableTextOn } from '@/design';
 import { RESELLER_LINK_DOCTYPE } from '@/modules';
@@ -74,6 +75,8 @@ const loadHelpPanel = () => import('../help/HelpPanel');
 // `React.lazy` caches a failed download. So every new attempt builds a new component.
 const lazyHelpPanel = () => lazy(() => loadHelpPanel().then((m) => ({ default: m.HelpPanel })));
 const preloadHelpPanel = () => {
+  // Reduced-data mode (CW-P25): no early download; the code comes only when the tab opens.
+  if (isReducedDataActive()) return;
   // The preload may fail. The error is swallowed here; it is retried when the user presses the tab.
   loadHelpPanel().catch(() => undefined);
 };
@@ -150,6 +153,8 @@ function useShellNav(): {
   demo: boolean;
 } {
   const navigation = useViewData()?.navigation;
+  const language = useLanguage();
+  const terms = useTenantTerms();
   const { pathname } = useLocation();
   const demo = DEMO_ENABLED && isDemoPath(pathname);
   const [groups, setGroups] = useState<NavGroup[]>([]);
@@ -237,8 +242,8 @@ function useShellNav(): {
   );
   // Quick actions pass the same filter as the menu. Sample requests appear only in the demo.
   const quickActions = useMemo(
-    () => (demo ? samplePrompts : quickActionsFrom(permittedGroups)),
-    [demo, permittedGroups],
+    () => (demo ? samplePrompts : quickActionsFrom(permittedGroups, undefined, language, terms)),
+    [demo, permittedGroups, language, terms],
   );
   const access = useMemo(
     () => ({

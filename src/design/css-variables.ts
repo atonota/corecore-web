@@ -4,6 +4,8 @@
  * light/dark values are split into the right blocks.
  */
 import { readCspNonce } from './csp-nonce';
+import { RTL_ICON_SELECTOR } from './icon-direction';
+import { densityCss } from './density';
 import { dropdownAnimation, duration, easing, instantMs } from './motion';
 import {
   popupRadiusSelectors,
@@ -25,6 +27,7 @@ import {
   fontWeight,
   hitArea,
   hitTarget,
+  iconDirection,
   textDescription,
   radius,
   shadowsFor,
@@ -182,6 +185,7 @@ export function rootVariables(options: DesignCssOptions = {}): Record<string, st
     '--bar-height': px(layout.barHeight),
     '--rail-width': px(layout.railWidth),
     '--icon-size': px(layout.iconSize),
+    '--icon-rtl-scale': iconDirection.rtlMirrorScale,
     '--table-col-min-action': px(table.columnMinWidth.action),
     '--table-col-min-number': px(table.columnMinWidth.number),
     '--table-col-min-date': px(table.columnMinWidth.date),
@@ -373,6 +377,8 @@ function baseCss(): string {
     'code, kbd, pre, samp { font-family: var(--font-code); }',
     '*, *::before, *::after { box-sizing: border-box; }',
     'img, svg, video { max-width: 100%; height: auto; }',
+    '/* Directional icons mirror horizontally in right-to-left layouts via the central token. */',
+    `${RTL_ICON_SELECTOR} { scale: var(--icon-rtl-scale); }`,
     '/* Text links are underlined, so colour is not the only cue (WCAG 1.4.1). */',
     '/* Specificity (0,3,1) beats the antd `a { text-decoration: none }` rule. If `:where()` resets it, antd wins. */',
     `${TEXT_LINK} { text-decoration: underline; text-underline-offset: 0.15em; }`,
@@ -396,6 +402,7 @@ export function buildDesignCss(options: DesignCssOptions = {}): string {
     segmentedRadiusCss(),
     dropdownMotionCss(),
     reducedMotionCss(),
+    densityCss(),
   ].join('\n\n');
 }
 

@@ -6,13 +6,14 @@ import { GenUI } from '../GenUI';
 import { useGenuiStrings } from '../useGenuiStrings';
 import { parseBlocks } from '../schema';
 import type { GenUIActionResult } from '../types';
-import { SURFACE_SAMPLES, SURFACE_STATES } from './samples';
+import { NUMBER_SAMPLES, SURFACE_SAMPLES, SURFACE_STATES } from './samples';
 
 /** An unregistered block. The screen must not draw it. */
 const UNREGISTERED = { type: 'kayitsiz_blok', body: 'kayitsiz_blok body' };
 
 const blocks = parseBlocks([...SURFACE_SAMPLES, UNREGISTERED]);
 const states = parseBlocks(SURFACE_STATES);
+const numbers = parseBlocks(NUMBER_SAMPLES);
 
 const ignore = (): GenUIActionResult => 'accepted';
 
@@ -29,6 +30,10 @@ export default function GenuiDemoPage() {
       <h2>{text.demo.states}</h2>
       <div data-demo="genui-states">
         <GenUI blocks={states} onAction={ignore} />
+      </div>
+      <h2>{text.demo.numbers}</h2>
+      <div data-demo="numbers">
+        <GenUI blocks={numbers} onAction={ignore} />
       </div>
     </div>
   );

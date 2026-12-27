@@ -1,8 +1,9 @@
 import { useState } from 'react';
+import { applyTermsToRecord, localeBundle, useLanguage, useTenantTerms } from '@/app/locale';
 
 import { t } from '../messages';
 import type { CommandMode } from '../sidebar/CommandBox';
-import { workspaceText } from '../workspaceMessages';
+import { workspaceMessages, workspaceText } from '../workspaceMessages';
 
 interface WorkspaceIdentityProps {
   tenant?: string | undefined;
@@ -14,7 +15,15 @@ interface WorkspaceIdentityProps {
 export function WorkspaceIdentity({ tenant, environment, mode, logoUrl }: WorkspaceIdentityProps) {
   const [failedLogo, setFailedLogo] = useState<string | null>(null);
   const showLogo = Boolean(logoUrl && failedLogo !== logoUrl);
-
+  const language = useLanguage();
+  const terms = useTenantTerms();
+  const text = applyTermsToRecord(
+    workspaceText,
+    workspaceMessages.en,
+    terms,
+    localeBundle(language).intl,
+    'shell',
+  );
   return (
     <>
       <span className="shell-brand">
@@ -34,15 +43,15 @@ export function WorkspaceIdentity({ tenant, environment, mode, logoUrl }: Worksp
       </span>
       <dl className="shell-identity-fields">
         <div>
-          <dt>{workspaceText.tenant}</dt>
-          <dd>{tenant || workspaceText.unknownTenant}</dd>
+          <dt>{text.tenant}</dt>
+          <dd>{tenant || text.unknownTenant}</dd>
         </div>
         <div className="shell-environment" data-environment={environment ?? 'pending'}>
-          <dt>{workspaceText.environment}</dt>
-          <dd>{workspaceText[environment ?? 'pending']}</dd>
+          <dt>{text.environment}</dt>
+          <dd>{text[environment ?? 'pending']}</dd>
         </div>
         <div>
-          <dt>{workspaceText.mode}</dt>
+          <dt>{text.mode}</dt>
           <dd>{t.command.modes[mode]}</dd>
         </div>
       </dl>

@@ -4,7 +4,7 @@ import { Tag } from 'antd';
 import { GenUI } from '@/genui';
 
 import type { AgentSource, AgentStep } from '../agent';
-import { SIMULATED_TOOLS_NOTE, toEventsBlock } from './chain';
+import { toEventsBlock } from './chain';
 import { useStudioStrings } from './strings';
 
 /**
@@ -31,7 +31,7 @@ export function Workspace({
         </h2>
         {events ? (
           <>
-            {source.simulated && <p className="ai-note">{SIMULATED_TOOLS_NOTE}</p>}
+            {source.simulated && <p className="ai-note">{t.simulatedTools}</p>}
             {/* Read-only surface. It produces no actions. */}
             <GenUI blocks={[events]} onAction={() => 'busy'} />
           </>
@@ -64,7 +64,7 @@ export function Workspace({
           <dt>{t.source}</dt>
           <dd>
             <Tag bordered={false} color={source.simulated ? 'warning' : 'processing'}>
-              {source.label}
+              {source.simulated ? t.mockSource : source.label}
             </Tag>
           </dd>
           <dt>{t.modeFact}</dt>
