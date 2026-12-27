@@ -184,7 +184,11 @@ export function appModulesHandlers({ guard, message, apiError, roles }: Helpers)
           help_topics: mod.helpTopics,
           tools: mod.tools,
         }));
-      return message({ version: 1, apps });
+      const closed_apps = [...appModulesMockState.modules.values()]
+        .filter((mod) => !mod.enabled)
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((mod) => ({ name: mod.name, reason: 'closed_by_site' as const }));
+      return message({ version: 1, apps, closed_apps });
     }),
 
     http.get('*/api/method/platform_core.api.app_modules.check_module_install', ({ request }) => {

@@ -1,16 +1,18 @@
 /**
- * Screen texts of the billing page (AJA-1785, CW-P4). The text lives in the shared catalogue
- * under the `billing.` prefix. Field labels follow the billing country, the language only
- * translates them. Error sentences match the backend's sentences
- * (`platform_core/translations/tr.csv`), so the screen and the server say the same thing.
- * Error texts are critical messages (`critical-messages.json`).
- * Country names are not in the catalogue. `Intl.DisplayNames` writes them in the chosen language.
+ * Screen texts of the billing page (AJA-1785, CW-P4, CW-P17).
+ * English and Turkish texts live in the shared catalogue under the `billing.` prefix, and
+ * billing error texts are listed as critical messages (`critical-messages.json`).
+ * Russian copy is kept here for 13-market verification until a Russian UI catalogue is opened.
+ * Country names are not in the catalogue; `Intl.DisplayNames` formats them in the active language.
+ * Field labels follow the server's country format, and error sentences match the backend's keys
+ * (`platform_core/billing_identity.py`, `MESSAGE_KEYS`).
  */
 import { useMemo } from 'react';
 
+import { foldCode, useLocale } from '@/app/locale';
 import type { AppLanguage } from '@/app/locale/language';
 import { localeBundle } from '@/app/locale/locale-map';
-import { translate, type MessageKey } from '@/app/locale/messages';
+import { hasPseudoLocale, translate, type MessageKey } from '@/app/locale/messages';
 
 import { useModule } from '../context';
 import {
@@ -18,12 +20,18 @@ import {
   FIELD_ERRORS,
   type AddressField,
   type BillingCountry,
+  type CountryBillingFormat,
   type FieldErrorKey,
   type PartyKind,
+  type PostalCodeKind,
+  type RegionKind,
+  type TaxIdKind,
   type TaxIdResult,
 } from './model';
 
-interface BillingCopy {
+export type BillingCatalogLanguage = 'en' | 'tr' | 'ru';
+
+export interface BillingCopy {
   title: string;
   intro: string;
   billingSection: string;
@@ -31,11 +39,15 @@ interface BillingCopy {
   kinds: Record<PartyKind, string>;
   name: string;
   nameHelp: string;
-  taxId: string;
+  taxLabels: Record<TaxIdKind, string>;
   country: string;
   countryPlaceholder: string;
-  countries: Record<BillingCountry, string>;
+  subdivisionPlaceholder: string;
+  formatLoading: string;
+  formatFailed: string;
   fields: Record<AddressField, string>;
+  regionLabels: Record<RegionKind, string>;
+  postalCodeLabels: Record<PostalCodeKind, string>;
   optional: string;
   save: string;
   saving: string;
@@ -58,29 +70,165 @@ interface BillingCopy {
   acceptFailed: string;
 }
 
+/** Catalogue key of each tax number label kind. */
+const TAX_LABEL_KEYS: Record<TaxIdKind, MessageKey> = {
+  default: 'billing.taxLabel.default',
+  vkn_tckn: 'billing.taxLabel.vknTckn',
+  inn: 'billing.taxLabel.inn',
+  vat: 'billing.taxLabel.vat',
+  ein: 'billing.taxLabel.ein',
+  bn: 'billing.taxLabel.bn',
+  uid: 'billing.taxLabel.uid',
+  mva: 'billing.taxLabel.mva',
+  alv: 'billing.taxLabel.alv',
+  tva: 'billing.taxLabel.tva',
+  ust_idnr: 'billing.taxLabel.ustIdnr',
+  nif: 'billing.taxLabel.nif',
+  abn: 'billing.taxLabel.abn',
+};
+
+/** Catalogue key of each address field label. */
+const FIELD_LABEL_KEYS: Record<AddressField, MessageKey> = {
+  line1: 'billing.field.line1',
+  line2: 'billing.field.line2',
+  district: 'billing.field.district',
+  province: 'billing.field.province',
+  city: 'billing.field.city',
+  region: 'billing.field.region',
+  postal_code: 'billing.field.postalCode',
+};
+
+/** Catalogue key of each subdivision kind (`Region`, `State`, `Province`). */
+const REGION_LABEL_KEYS: Record<RegionKind, MessageKey> = {
+  region: 'billing.regionLabel.region',
+  state: 'billing.regionLabel.state',
+  province: 'billing.regionLabel.province',
+};
+
+/** Catalogue key of each postal code kind (`Postal code`, `ZIP code`). */
+const POSTAL_CODE_LABEL_KEYS: Record<PostalCodeKind, MessageKey> = {
+  postal_code: 'billing.postalCodeLabel.postalCode',
+  zip: 'billing.postalCodeLabel.zip',
+};
+
 /** Catalogue key of each backend error sentence. */
 const ERROR_KEYS: Record<keyof typeof FIELD_ERRORS, MessageKey> = {
   name: 'billing.error.name',
   country: 'billing.error.country',
   line1: 'billing.error.line1',
+  line2: 'billing.error.line2',
   district: 'billing.error.district',
   province: 'billing.error.province',
   city: 'billing.error.city',
   region: 'billing.error.region',
   postal_code: 'billing.error.postalCode',
+  postal_code_invalid: 'billing.error.postalCodeInvalid',
+  tax_id_invalid: 'billing.error.taxIdInvalid',
 };
 
-/** Country names in a language. Example: `DE` is `Almanya` in `tr-TR` and `Germany` in `en-GB`. */
-export function countryNames(language: AppLanguage): Record<BillingCountry, string> {
-  const names = new Intl.DisplayNames([localeBundle(language).intl], { type: 'region' });
+const ru: BillingCopy = {
+  title: 'Платёжные данные',
+  intro: 'Поля адреса зависят от страны плательщика. Язык экрана их не меняет.',
+  billingSection: 'Платёжный адрес',
+  partyKind: 'Плательщик',
+  kinds: { person: 'Частное лицо', company: 'Компания' },
+  name: 'Имя или название компании',
+  nameHelp: 'Укажите полное имя в одном поле. Однословное имя тоже подходит.',
+  taxLabels: {
+    default: 'Налоговый номер',
+    vkn_tckn: 'Налоговый номер (VKN / TCKN)',
+    inn: 'ИНН',
+    vat: 'Номер НДС (VAT)',
+    ein: 'EIN',
+    bn: 'BN (GST/HST)',
+    uid: 'UID',
+    mva: 'MVA',
+    alv: 'Номер НДС (ALV)',
+    tva: 'Номер НДС (TVA)',
+    ust_idnr: 'USt-IdNr.',
+    nif: 'NIF / CIF',
+    abn: 'ABN',
+  },
+  country: 'Страна или регион',
+  countryPlaceholder: 'Выберите страну или регион',
+  subdivisionPlaceholder: 'Выберите из списка',
+  formatLoading: 'Загрузка формата страны.',
+  formatFailed: 'Не удалось загрузить формат страны.',
+  fields: {
+    line1: 'Улица и дом',
+    line2: 'Адресная строка 2',
+    district: 'Район',
+    province: 'Провинция',
+    city: 'Город',
+    region: 'Регион',
+    postal_code: 'Почтовый индекс',
+  },
+  regionLabels: {
+    region: 'Регион',
+    state: 'Штат',
+    province: 'Провинция',
+  },
+  postalCodeLabels: {
+    postal_code: 'Почтовый индекс',
+    zip: 'ZIP-код',
+  },
+  optional: '(необязательно)',
+  save: 'Сохранить черновик',
+  saving: 'Сохранение',
+  saved: 'Черновик сохранён.',
+  saveFailed: 'Сервер не сохранил черновик. Введённые данные остались в форме. Повторите попытку.',
+  savedSummary: 'Сохранённый плательщик',
+  tax: {
+    valid: 'Налоговый номер подтверждён.',
+    invalid: 'Налоговый номер неверен. Проверьте номер и сохраните снова.',
+    unavailable:
+      'Сейчас проверить налоговый номер не удалось. Черновик сохранён. Сохраните позже для проверки.',
+  },
+  errors: {
+    'Enter the name or the company title.': 'Введите имя или название компании.',
+    'Choose the billing country.': 'Выберите страну плательщика.',
+    'Enter the street address.': 'Введите улицу и номер дома.',
+    'Enter the second address line.': 'Введите вторую строку адреса.',
+    'Enter the district.': 'Введите район.',
+    'Enter the province.': 'Введите провинцию.',
+    'Enter the city.': 'Введите город.',
+    'Enter the region.': 'Введите регион.',
+    'Enter the postal code.': 'Введите почтовый индекс.',
+    'Enter a valid postal code for the selected billing country.':
+      'Введите корректный почтовый индекс для выбранной страны.',
+    'Enter a valid tax number for the selected billing country.':
+      'Введите корректный налоговый номер для выбранной страны.',
+  },
+  termsSection: 'Условия использования',
+  termsLoading: 'Загрузка условий.',
+  termsFailed: 'Не удалось загрузить условия.',
+  retry: 'Повторить',
+  version: 'Версия',
+  language: 'Язык',
+  languages: { en: 'Английский', tr: 'Турецкий' },
+  agree: 'Я прочитал(а) условия и принимаю их.',
+  accept: 'Принять условия',
+  accepting: 'Принятие',
+  accepted: (version, language) =>
+    `Вы приняли версию ${version} условий. Язык текста: ${language}.`,
+  acceptFailed: 'Принятие не было записано. Повторите попытку.',
+};
+
+function mapKeys<K extends string>(
+  keys: Record<K, MessageKey>,
+  m: (key: MessageKey) => string,
+): Record<K, string> {
   return Object.fromEntries(
-    BILLING_COUNTRIES.map((code) => [code, names.of(code) ?? code]),
-  ) as Record<BillingCountry, string>;
+    Object.entries<MessageKey>(keys).map(([field, key]) => [field, m(key)]),
+  ) as Record<K, string>;
 }
 
-/** The page texts in a language. */
-export function billingCopy(language: AppLanguage): BillingCopy {
-  const m = (key: MessageKey, values?: Record<string, string>) => translate(language, key, values);
+/** The page texts in a language. English and Turkish read from the shared catalogue. */
+export function billingCopy(language: BillingCatalogLanguage): BillingCopy {
+  if (language === 'ru' && !hasPseudoLocale) return ru;
+  const appLanguage: AppLanguage = language === 'tr' ? 'tr' : 'en';
+  const m = (key: MessageKey, values?: Record<string, string>) =>
+    translate(appLanguage, key, values);
   return {
     title: m('billing.title'),
     intro: m('billing.intro'),
@@ -89,19 +237,15 @@ export function billingCopy(language: AppLanguage): BillingCopy {
     kinds: { person: m('billing.party.person'), company: m('billing.party.company') },
     name: m('billing.name.label'),
     nameHelp: m('billing.name.help'),
-    taxId: m('billing.taxId.label'),
+    taxLabels: mapKeys(TAX_LABEL_KEYS, m),
     country: m('billing.country.label'),
     countryPlaceholder: m('billing.country.placeholder'),
-    countries: countryNames(language),
-    fields: {
-      line1: m('billing.field.line1'),
-      line2: m('billing.field.line2'),
-      district: m('billing.field.district'),
-      province: m('billing.field.province'),
-      city: m('billing.field.city'),
-      region: m('billing.field.region'),
-      postal_code: m('billing.field.postalCode'),
-    },
+    subdivisionPlaceholder: m('billing.subdivision.placeholder'),
+    formatLoading: m('billing.format.loading'),
+    formatFailed: m('billing.error.formatFailed'),
+    fields: mapKeys(FIELD_LABEL_KEYS, m),
+    regionLabels: mapKeys(REGION_LABEL_KEYS, m),
+    postalCodeLabels: mapKeys(POSTAL_CODE_LABEL_KEYS, m),
     optional: m('billing.optional'),
     save: m('billing.save.action'),
     saving: m('billing.save.status.saving'),
@@ -134,8 +278,61 @@ export function billingCopy(language: AppLanguage): BillingCopy {
   };
 }
 
-/** The default language is English (Karar 44). */
+/** Active BCP 47 tag for `Intl.DisplayNames` and catalogue resolution. */
+export function useBillingDisplayLocale(): string {
+  const env = useModule();
+  const appLocale = useLocale();
+  if (env?.languageTag) return env.languageTag;
+  if (env?.locale) return localeBundle(env.locale).intl;
+  return appLocale;
+}
+
+export function resolveBillingCatalog(tag: string): BillingCatalogLanguage {
+  const base = foldCode(tag).split(/[-_]/)[0] ?? '';
+  if (base === 'tr' || base === 'ru') return base;
+  return 'en';
+}
+
+/** The default fallback language is British English (Decision 44). */
 export function useBillingCopy(): BillingCopy {
-  const language = useModule()?.locale ?? 'en';
-  return useMemo(() => billingCopy(language), [language]);
+  const catalog = resolveBillingCatalog(useBillingDisplayLocale());
+  return useMemo(() => billingCopy(catalog), [catalog]);
+}
+
+/** Localized country or region name from `Intl.DisplayNames`. */
+export function countryName(code: string, displayLocale: string): string {
+  try {
+    return new Intl.DisplayNames([displayLocale], { type: 'region' }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
+
+/** Country names in a language. Example: `DE` is `Almanya` in `tr-TR` and `Germany` in `en-GB`. */
+export function countryNames(language: AppLanguage): Record<BillingCountry, string> {
+  const intlLocale = localeBundle(language).intl;
+  return Object.fromEntries(
+    BILLING_COUNTRIES.map((code) => [code, countryName(code, intlLocale)]),
+  ) as Record<BillingCountry, string>;
+}
+
+/** Localized tax number field label for the selected country (`ABN` for `AU`, `UID` for `CH`, ...). */
+export function taxFieldLabel(copy: BillingCopy, format: CountryBillingFormat | null): string {
+  const kind = format?.tax_id_rule?.kind ?? 'default';
+  return `${copy.taxLabels[kind]} ${copy.optional}`;
+}
+
+/** Localized address field label reflecting required status and country terminology (`State`, `ZIP code`). */
+export function addressFieldLabel(
+  copy: BillingCopy,
+  field: AddressField,
+  format: CountryBillingFormat,
+): string {
+  const base =
+    field === 'region'
+      ? copy.regionLabels[format.region_kind ?? 'region']
+      : field === 'postal_code'
+        ? copy.postalCodeLabels[format.postal_code_kind ?? 'postal_code']
+        : copy.fields[field];
+  return format.required.includes(field) ? base : `${base} ${copy.optional}`;
 }

@@ -1,5 +1,4 @@
 import type { components } from '@/api/generated/platform_core-app-modules';
-import type { MessageKey, MessageValues } from '@/app/locale/messages';
 import { TOUR_ID_PATTERN, type TourDefinition, type TourStep } from '@/shell/tour/model';
 import type { TourStore } from '@/shell/tour/store';
 
@@ -9,8 +8,11 @@ export type AppModuleEntry = components['schemas']['Entry'];
 export type AppModuleManifestItem = components['schemas']['AppModule'];
 export type AppModuleManifest = components['schemas']['Manifest'];
 
+export type ClosedAppReason = AppModuleManifest['closed_apps'][number]['reason'];
+
 export interface ListedModule extends AppModuleManifestItem {
   enabled: boolean;
+  closedReason?: ClosedAppReason;
 }
 
 export interface ModuleInstallCheck {
@@ -60,7 +62,6 @@ export interface ModuleRemovalPreview {
 
 export interface AppModulesClient {
   getManifest: (options?: RequestOptions) => Promise<AppModuleManifest>;
-  listInstalledApps?: (options?: RequestOptions) => Promise<string[]>;
   checkInstall: (module: string, options?: RequestOptions) => Promise<ModuleInstallCheck>;
   checkApproval: (module: string, options?: RequestOptions) => Promise<ModuleApprovalCheck>;
   setState: (
@@ -73,144 +74,118 @@ export interface AppModulesClient {
   tourStore?: TourStore;
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
-function fail(): never {
+const fail = (): never => {
   throw new Error('invalid_response');
-}
-
-function nonEmptyString(value: unknown): string {
-  return typeof value === 'string' && value.length > 0 ? value : fail();
-}
-
-function nullableString(value: unknown): string | null {
-  if (value === null) return null;
-  return typeof value === 'string' ? value : fail();
-}
-
-function nonNegativeInt(value: unknown): number {
-  return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : fail();
-}
-
-function parseEntry(value: unknown): AppModuleEntry {
-  if (!isRecord(value)) return fail();
-  return {
-    id: nonEmptyString(value['id']),
-    title: nonEmptyString(value['title']),
-  };
-}
-
-function parseManifestApp(value: unknown): AppModuleManifestItem {
-  if (!isRecord(value)) return fail();
-  const screens = Array.isArray(value['screens']) ? value['screens'].map(parseEntry) : fail();
-  const helpTopics = Array.isArray(value['help_topics'])
-    ? value['help_topics'].map(parseEntry)
+};
+const object = (v: unknown): Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v)
+    ? (v as Record<string, unknown>)
     : fail();
-  const tools = Array.isArray(value['tools'])
-    ? value['tools'].map((tool) => {
-        if (!isRecord(tool)) return fail();
-        return { name: nonEmptyString(tool['name']) };
-      })
-    : fail();
-  return {
-    name: nonEmptyString(value['name']),
-    screens,
-    help_topics: helpTopics,
-    tools,
-  };
-}
+const text = (v: unknown): string => (typeof v === 'string' ? v : fail());
+const list = <T>(v: unknown, fn: (x: unknown) => T): T[] => (Array.isArray(v) ? v.map(fn) : fail());
+const nonEmpty = (v: unknown) => text(v) || fail();
+const optStr = (v: unknown) => (v === null ? null : typeof v === 'string' ? v : fail());
+const bool = (v: unknown) => (typeof v === 'boolean' ? v : fail());
+const uint = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : fail());
+const checkedModule = (rec: Record<string, unknown>, expected: string) => {
+  const m = nonEmpty(rec['module']);
+  return m === expected ? m : fail();
+};
+
+const parseEntry = (v: unknown): AppModuleEntry => {
+  const r = object(v);
+  return { id: nonEmpty(r['id']), title: nonEmpty(r['title']) };
+};
 
 export function parseManifest(value: unknown): AppModuleManifest {
-  if (!isRecord(value) || value['version'] !== 1 || !Array.isArray(value['apps'])) return fail();
+  const r = object(value);
+  if (r['version'] !== 1) return fail();
   return {
     version: 1,
-    apps: value['apps'].map(parseManifestApp),
+    apps: list(r['apps'], (item) => {
+      const a = object(item);
+      return {
+        name: nonEmpty(a['name']),
+        screens: list(a['screens'], parseEntry),
+        help_topics: list(a['help_topics'], parseEntry),
+        tools: list(a['tools'], (t) => ({ name: nonEmpty(object(t)['name']) })),
+      };
+    }),
+    closed_apps:
+      r['closed_apps'] === undefined
+        ? []
+        : list(r['closed_apps'], (item) => {
+            const c = object(item);
+            const reason = c['reason'];
+            if (
+              reason !== 'closed_by_site' &&
+              reason !== 'market_not_allowed' &&
+              reason !== 'market_blocked' &&
+              reason !== 'market_unknown'
+            ) {
+              return fail();
+            }
+            return { name: nonEmpty(c['name']), reason };
+          }),
   };
 }
 
-export function parseInstallCheck(value: unknown, expectedModule: string): ModuleInstallCheck {
-  if (!isRecord(value) || typeof value['compatible'] !== 'boolean') return fail();
-  const module = nonEmptyString(value['module']);
-  if (module !== expectedModule) return fail();
-  const message = typeof value['message'] === 'string' ? value['message'].trim() : undefined;
+export function parseInstallCheck(value: unknown, expected: string): ModuleInstallCheck {
+  const r = object(value);
+  const msg = typeof r['message'] === 'string' ? r['message'].trim() : '';
   return {
-    module,
-    core_version: nonEmptyString(value['core_version']),
-    supported_range: nullableString(value['supported_range']),
-    compatible: value['compatible'],
-    ...(message ? { message } : {}),
+    module: checkedModule(r, expected),
+    core_version: nonEmpty(r['core_version']),
+    supported_range: optStr(r['supported_range']),
+    compatible: bool(r['compatible']),
+    ...(msg ? { message: msg } : {}),
   };
 }
 
-export function parseApprovalCheck(value: unknown, expectedModule: string): ModuleApprovalCheck {
-  if (!isRecord(value) || typeof value['approved'] !== 'boolean') return fail();
-  const module = nonEmptyString(value['module']);
-  if (module !== expectedModule) return fail();
-  const rawList = value['approved_versions'];
-  let approvedVersions: string[] | null;
-  if (rawList === null) {
-    approvedVersions = null;
-  } else if (Array.isArray(rawList) && rawList.every((item) => typeof item === 'string')) {
-    approvedVersions = [...rawList];
-  } else {
-    return fail();
-  }
-  const message = typeof value['message'] === 'string' ? value['message'].trim() : undefined;
+export function parseApprovalCheck(value: unknown, expected: string): ModuleApprovalCheck {
+  const r = object(value);
+  const raw = r['approved_versions'];
+  const msg = typeof r['message'] === 'string' ? r['message'].trim() : '';
   return {
-    module,
-    version: nullableString(value['version']),
-    approved_versions: approvedVersions,
-    approved: value['approved'],
-    ...(message ? { message } : {}),
+    module: checkedModule(r, expected),
+    version: optStr(r['version']),
+    approved_versions: raw === null ? null : list(raw, text),
+    approved: bool(r['approved']),
+    ...(msg ? { message: msg } : {}),
   };
 }
 
-export function parseStateResult(value: unknown, expectedModule: string): ModuleStateResult {
-  if (!isRecord(value) || typeof value['enabled'] !== 'boolean') return fail();
-  const module = nonEmptyString(value['module']);
-  if (module !== expectedModule) return fail();
-  return { module, enabled: value['enabled'] };
+export function parseStateResult(value: unknown, expected: string): ModuleStateResult {
+  const r = object(value);
+  return { module: checkedModule(r, expected), enabled: bool(r['enabled']) };
 }
 
-export function parseSetupResult(value: unknown, expectedModule: string): ModuleSetupResult {
-  if (!isRecord(value) || !Array.isArray(value['steps'])) return fail();
-  const module = nonEmptyString(value['module']);
-  if (module !== expectedModule) return fail();
-  const steps: ModuleSetupStep[] = value['steps'].map((row) => {
-    if (!isRecord(row)) return fail();
-    const status = row['status'];
-    if (status !== 'ran' && status !== 'skipped') return fail();
-    return { id: nonEmptyString(row['id']), status };
-  });
-  return { module, steps };
-}
-
-export function parseRemovalPreview(value: unknown, expectedModule: string): ModuleRemovalPreview {
-  if (
-    !isRecord(value) ||
-    typeof value['enabled'] !== 'boolean' ||
-    value['read_only'] !== true ||
-    !Array.isArray(value['doctypes'])
-  ) {
-    return fail();
-  }
-  const module = nonEmptyString(value['module']);
-  if (module !== expectedModule) return fail();
-  const doctypes: ModuleRemovalDoctype[] = value['doctypes'].map((row) => {
-    if (!isRecord(row)) return fail();
-    return {
-      doctype: nonEmptyString(row['doctype']),
-      records: nonNegativeInt(row['records']),
-    };
-  });
+export function parseSetupResult(value: unknown, expected: string): ModuleSetupResult {
+  const r = object(value);
   return {
-    module,
-    enabled: value['enabled'],
+    module: checkedModule(r, expected),
+    steps: list(r['steps'], (row) => {
+      const s = object(row);
+      const st = s['status'];
+      if (st !== 'ran' && st !== 'skipped') return fail();
+      return { id: nonEmpty(s['id']), status: st };
+    }),
+  };
+}
+
+export function parseRemovalPreview(value: unknown, expected: string): ModuleRemovalPreview {
+  const r = object(value);
+  if (r['read_only'] !== true) return fail();
+  return {
+    module: checkedModule(r, expected),
+    enabled: bool(r['enabled']),
     read_only: true,
-    doctype_count: nonNegativeInt(value['doctype_count']),
-    record_count: nonNegativeInt(value['record_count']),
-    doctypes,
+    doctype_count: uint(r['doctype_count']),
+    record_count: uint(r['record_count']),
+    doctypes: list(r['doctypes'], (row) => {
+      const d = object(row);
+      return { doctype: nonEmpty(d['doctype']), records: uint(d['records']) };
+    }),
   };
 }
 
@@ -224,49 +199,33 @@ function toTourId(raw: string): string | null {
   return TOUR_ID_PATTERN.test(normalized) ? normalized : null;
 }
 
-/**
- * Builds a tour definition for an installed module when it declares help topics.
- * A module without help topics has no tour and opens no tour panel after setup.
- */
 export function moduleTourFor(
   item: Pick<ListedModule, 'name' | 'help_topics'>,
-  m: (key: MessageKey, values?: MessageValues) => string,
+  tourBody: (module: string, topic: string) => string,
 ): TourDefinition | null {
   if (item.help_topics.length === 0) return null;
   const moduleId = toTourId(item.name);
-  if (!moduleId) return null;
-  const tourId = `module-${moduleId}`;
-  if (!TOUR_ID_PATTERN.test(tourId)) return null;
+  const tourId = moduleId ? `module-${moduleId}` : '';
+  if (!tourId || !TOUR_ID_PATTERN.test(tourId)) return null;
   const steps: TourStep[] = [];
   const seen = new Set<string>();
   for (const topic of item.help_topics) {
     const stepId = toTourId(topic.id);
     if (!stepId || seen.has(stepId)) continue;
     seen.add(stepId);
-    steps.push({
-      id: stepId,
-      title: topic.title,
-      body: m('mod.tour', { module: item.name, topic: topic.title }),
-    });
+    steps.push({ id: stepId, title: topic.title, body: tourBody(item.name, topic.title) });
   }
-  if (steps.length === 0) return null;
-  return {
-    id: tourId,
-    version: 1,
-    label: item.name,
-    steps,
-  };
+  return steps.length > 0 ? { id: tourId, version: 1, label: item.name, steps } : null;
 }
 
-/** Extracts a real numeric percentage (0..100) from a realtime job update, or `null` if absent. */
 export function realtimePercent(payload: unknown): number | null {
-  if (!isRecord(payload)) return null;
+  if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) return null;
+  const rec = payload as Record<string, unknown>;
   const raw =
-    typeof payload['percent'] === 'number'
-      ? payload['percent']
-      : typeof payload['progress'] === 'number'
-        ? payload['progress']
+    typeof rec['percent'] === 'number'
+      ? rec['percent']
+      : typeof rec['progress'] === 'number'
+        ? rec['progress']
         : null;
-  if (raw === null || !Number.isFinite(raw)) return null;
-  return Math.max(0, Math.min(100, Math.round(raw)));
+  return raw !== null && Number.isFinite(raw) ? Math.max(0, Math.min(100, Math.round(raw))) : null;
 }

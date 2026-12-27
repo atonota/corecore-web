@@ -152,11 +152,14 @@ test('CW-P33: modules page supports 320px bottom sheet, compatibility check, men
     const box = await legacySheet.boundingBox();
     expect(box).not.toBeNull();
     expect(Math.round(((box?.height ?? 0) / viewport.height) * 100)).toBe(80);
-    // Short non-overflowing sheet body does not add an unnamed tabindex=0 stop; overflowing landscape sheet names its region.
-    if (viewport.height >= 568) {
-      await expect(legacySheet.locator('.atonota-sheet-body')).not.toHaveAttribute('tabindex', '0');
-    } else {
+    // Short non-overflowing sheet body does not add an unnamed tabindex=0 stop; overflowing sheet names its region.
+    const legacyOverflows = await legacySheet
+      .locator('.atonota-sheet-body')
+      .evaluate((el) => el.scrollHeight > el.clientHeight + 1);
+    if (legacyOverflows) {
       await expect(legacySheet.locator('.atonota-sheet-body')).toHaveAttribute('role', 'region');
+    } else {
+      await expect(legacySheet.locator('.atonota-sheet-body')).not.toHaveAttribute('tabindex', '0');
     }
 
     const legacyEnable = legacySheet.getByRole('button', { name: 'Etkinleştir' });
@@ -194,6 +197,10 @@ test('CW-P33: modules page supports 320px bottom sheet, compatibility check, men
     const preview = notesSheet.getByRole('region', { name: /notes kaldırma önizlemesi/i });
     await expect(preview).toContainText('Note');
     await expect(preview).toContainText('7 kayıt');
+    if (viewport.height < 568) {
+      await expect(notesSheet.locator('.atonota-sheet-body')).toHaveAttribute('role', 'region');
+      await expect(notesSheet.locator('.atonota-sheet-body')).toHaveAttribute('tabindex', '0');
+    }
     await expect(preview.getByRole('button', { name: 'Kaldırmayı onayla' })).toBeDisabled();
     await preview.getByRole('button', { name: 'Vazgeç' }).click();
 

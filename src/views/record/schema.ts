@@ -41,6 +41,7 @@ const ALLOWED_DOCTYPE_KEYS = new Set([
   'search_fields',
   'sort_field',
   'sensitivity',
+  'support_mask_fields',
 ]);
 
 const ALLOWED_FIELD_KEYS = new Set([
@@ -391,7 +392,21 @@ export function validateDocTypeSchema(input: unknown, path = '$.schema'): DocTyp
     search_fields: assertString(input['search_fields'], `${path}.search_fields`),
     sort_field: assertNullableString(input['sort_field'], `${path}.sort_field`),
     sensitivity: assertSensitivity(input['sensitivity'], `${path}.sensitivity`),
+    ...(input['support_mask_fields'] === undefined || input['support_mask_fields'] === null
+      ? {}
+      : {
+          support_mask_fields: assertStringList(
+            input['support_mask_fields'],
+            `${path}.support_mask_fields`,
+          ),
+        }),
   };
+}
+
+/** A list of field names. Used by `support_mask_fields` (CW-P41). */
+function assertStringList(value: unknown, path: string): readonly string[] {
+  if (!Array.isArray(value)) throw new SchemaValidationError('Expected string array', path);
+  return value.map((item, index) => assertString(item, `${path}[${index}]`, true));
 }
 
 export function validateDocTypeMeta(input: unknown): DocTypeMeta {

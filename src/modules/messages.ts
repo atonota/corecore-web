@@ -1,3 +1,7 @@
+import { useMemo } from 'react';
+
+import { applyTermsToRecord, localeBundle, useTenantTerms } from '@/app/locale';
+
 import { useModule } from './context';
 const en = {
   customers: 'Customers',
@@ -117,6 +121,18 @@ const en = {
   planShowFewerFeatures: 'Show fewer features',
   planDemoTitle: 'Plan detail demo',
   planDemoSelectedId: 'Selected ID:',
+  planBillingAmount: 'Amount on the invoice:',
+  paymentMethods: 'Payment method',
+  paymentMethodsLoading: 'Loading the payment methods.',
+  paymentMethodsFailed: 'The payment methods could not be read.',
+  paymentMethodsRetry: 'Try again',
+  paymentMethodsClosed: 'There is no open payment method in this market.',
+  paymentMethodsHelp: 'Choosing a method does not start a payment.',
+  paymentMethod_card: 'Card',
+  paymentMethod_installment: 'Card in instalments',
+  paymentMethod_swish: 'Swish',
+  paymentMethod_twint: 'TWINT',
+  planDemoMarket: 'Market',
   proposals: 'Proposed changes',
   log: 'Proposal history',
   logNote: 'This history shows proposal outcomes. The full action log is not connected yet.',
@@ -220,11 +236,6 @@ const en = {
   added: 'Add',
   noSectionAccess: 'You are not allowed to see this section.',
   askAdmin: 'Ask your tenant administrator.',
-  removeModule: 'Remove',
-  moduleStatusColumn: 'Status',
-  moduleActionsColumn: 'Action',
-  moduleCoreIncompatible: 'Core version is incompatible.',
-  moduleVersionUnapproved: 'Version is not approved.',
 };
 const tr: Record<keyof typeof en, string> = {
   customers: 'Müşteriler',
@@ -344,6 +355,18 @@ const tr: Record<keyof typeof en, string> = {
   planShowFewerFeatures: 'Daha az özellik göster',
   planDemoTitle: 'Plan ayrıntısı denemesi',
   planDemoSelectedId: 'Seçilen kimlik:',
+  planBillingAmount: 'Faturadaki tutar:',
+  paymentMethods: 'Ödeme yöntemi',
+  paymentMethodsLoading: 'Ödeme yöntemleri yükleniyor.',
+  paymentMethodsFailed: 'Ödeme yöntemleri okunamadı.',
+  paymentMethodsRetry: 'Yeniden dene',
+  paymentMethodsClosed: 'Bu pazarda açık ödeme yöntemi yok.',
+  paymentMethodsHelp: 'Yöntemi seçmek ödemeyi başlatmaz.',
+  paymentMethod_card: 'Kart',
+  paymentMethod_installment: 'Taksitli kart',
+  paymentMethod_swish: 'Swish',
+  paymentMethod_twint: 'TWINT',
+  planDemoMarket: 'Pazar',
   proposals: 'Önerilen değişiklikler',
   log: 'Öneri geçmişi',
   logNote: 'Bu geçmiş, önerilerin sonucunu gösterir. Ayrıntılı işlem günlüğü henüz bağlı değildir.',
@@ -448,14 +471,15 @@ const tr: Record<keyof typeof en, string> = {
   added: 'Ekle',
   noSectionAccess: 'Bu bölümü görme yetkiniz yok.',
   askAdmin: 'Kiracı yöneticinize başvurun.',
-  removeModule: 'Kaldır',
-  moduleStatusColumn: 'Durum',
-  moduleActionsColumn: 'İşlem',
-  moduleCoreIncompatible: 'Çekirdek sürümü uyumsuz.',
-  moduleVersionUnapproved: 'Sürüm onaylı değil.',
 };
 export const moduleMessages = { en, tr };
 export function useCopy() {
   const environment = useModule();
-  return moduleMessages[environment?.locale ?? 'tr'];
+  const locale = environment?.locale ?? 'tr';
+  const terms = useTenantTerms();
+  const intl = localeBundle(locale).intl;
+  return useMemo(
+    () => applyTermsToRecord(moduleMessages[locale], moduleMessages.en, terms, intl, 'modules'),
+    [locale, terms, intl],
+  );
 }

@@ -48,22 +48,10 @@ async function callMethod<T>(
   }
 }
 
-export function createAppModulesClient(
-  api: Pick<ApiClient, 'requestDocument' | 'getBootstrap'>,
-): AppModulesClient {
+export function createAppModulesClient(api: Pick<ApiClient, 'requestDocument'>): AppModulesClient {
   return {
     getManifest(options) {
       return callMethod(api, { method: 'GET', endpoint: 'get_manifest', options }, parseManifest);
-    },
-
-    async listInstalledApps(options) {
-      try {
-        const boot = await api.getBootstrap(options ?? {});
-        return boot.installed_apps ?? [];
-      } catch (error) {
-        if (error instanceof ApiError && error.kind === 'forbidden') return [];
-        throw error;
-      }
     },
 
     checkInstall(module, options) {

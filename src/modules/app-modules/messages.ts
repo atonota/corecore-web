@@ -1,28 +1,123 @@
-/**
- * Translation hooks for `/administration/modules` (CW-P33).
- * Both hooks share the same resolved language (`env.locale ?? appLanguage`) so fallback contexts
- * without `ModuleEnvironment.locale` stay consistent in a single language.
- */
-import { useCallback } from 'react';
-
 import { useLanguage } from '@/app/locale/language-context';
-import { translate, type MessageKey, type MessageValues } from '@/app/locale/messages';
 
 import { useModule } from '../context';
 import { moduleMessages } from '../messages';
 
-export function useModulesMessage(): (key: MessageKey, values?: MessageValues) => string {
-  const appLanguage = useLanguage();
-  const envLocale = useModule()?.locale;
-  const language = envLocale ?? appLanguage;
-  return useCallback(
-    (key: MessageKey, values?: MessageValues) => translate(language, key, values),
-    [language],
-  );
-}
+const en = {
+  title: 'Modules',
+  intro: 'Manage installed modules here.',
+  fltLabel: 'Module status',
+  fltAll: 'All',
+  list: 'Installed modules',
+  empty: 'No modules are installed yet.',
+  emptyFlt: 'No modules match this status.',
+  colName: 'Module',
+  colStatus: 'Status',
+  colItems: 'Contents',
+  colChecks: 'Checks',
+  colAction: 'Action',
+  colCount: 'Count',
+  cntClosed: 'Hidden while disabled.',
+  cntSum: (s: number, t: number, k: number) => `${s} screens, ${t} help topics, ${k} tools`,
+  chkLoad: 'Checking version and approval.',
+  chkErr: 'Check failed. Try again.',
+  chkComp: (core: string, range: string) => `Core ${core} compatible (${range}).`,
+  chkIncomp: (range: string, core: string) => `Needs core ${range}. Site is ${core}.`,
+  chkNoRange: 'No supported core version declared.',
+  chkApp: (v: string) => `Version ${v} approved.`,
+  chkAppOpen: 'Approved.',
+  chkUnapp: (v: string) => `Version ${v} is not approved.`,
+  coreIncomp: 'Core version is incompatible.',
+  verUnapp: 'Version is not approved.',
+  mktDeny: 'Not available in this site market.',
+  actSetup: 'Run setup',
+  actOff: 'Disable module',
+  actOn: 'Enable',
+  remove: 'Remove',
+  cfmOnTitle: (m: string) => `Enable ${m}`,
+  cfmOffTitle: (m: string) => `Disable ${m}`,
+  cfmOnBody: (m: string) => `${m} opens in the menu.`,
+  cfmOffBody: (m: string) => `${m} leaves the menu. Records are not deleted.`,
+  cfmOnAct: 'Confirm and enable',
+  cfmOffAct: 'Confirm and disable',
+  okOn: (m: string) => `${m} enabled. Menu updated.`,
+  okOff: (m: string) => `${m} disabled. Records stay safe.`,
+  rmTitle: (m: string) => `Removal preview for ${m}`,
+  rmLoading: 'Loading...',
+  rmEmpty: 'No records.',
+  rmSum: (d: number, r: number) => `${d} record types, ${r} records`,
+  rmRo: 'Preview only. No records were deleted.',
+  rmAck: 'I have read the preview.',
+  rmAct: 'Confirm removal',
+  rmNc: 'Records did not change. Platform service runs removal.',
+  setProg: 'Setup progress',
+  setTitle: (m: string) => `Setup for ${m}`,
+  setEmpty: 'No extra setup steps.',
+  setRan: (s: string) => `${s}: completed`,
+  setSkip: (s: string) => `${s}: skipped`,
+  tour: (m: string, t: string) => `Open ${m} in the menu for ${t}.`,
+};
+
+const tr: typeof en = {
+  title: 'Modüller',
+  intro: 'Kurulu modülleri buradan yönetin.',
+  fltLabel: 'Modül durumu',
+  fltAll: 'Tümü',
+  list: 'Kurulu modüller',
+  empty: 'Henüz kurulu modül yok.',
+  emptyFlt: 'Bu durumda modül yok.',
+  colName: 'Modül',
+  colStatus: 'Durum',
+  colItems: 'İçerik',
+  colChecks: 'Denetim',
+  colAction: 'İşlem',
+  colCount: 'Sayı',
+  cntClosed: 'Kapalıyken menüde gizlenir.',
+  cntSum: (s, t, k) => `${s} ekran, ${t} yardım konusu, ${k} araç`,
+  chkLoad: 'Uyumluluk ve onay denetleniyor.',
+  chkErr: 'Denetim yapılamadı. Yeniden deneyin.',
+  chkComp: (core, range) => `Çekirdek ${core} ile uyumlu (${range}).`,
+  chkIncomp: (range, core) => `Bu modül ${range} çekirdek sürümü ister. Sitenin sürümü ${core}.`,
+  chkNoRange: 'Desteklenen çekirdek sürümü bildirilmemiş.',
+  chkApp: (v) => `Onaylı sürüm: ${v}.`,
+  chkAppOpen: 'Onaylı.',
+  chkUnapp: (v) => `${v} sürümü onaylı listede yok.`,
+  coreIncomp: 'Çekirdek sürümü uyumsuz.',
+  verUnapp: 'Sürüm onaylı değil.',
+  mktDeny: 'Bu modül kiracı pazarında kullanılamaz.',
+  actSetup: 'Kurulumu çalıştır',
+  actOff: 'Modülü kapat',
+  actOn: 'Etkinleştir',
+  remove: 'Kaldır',
+  cfmOnTitle: (m) => `${m} modülünü etkinleştirin`,
+  cfmOffTitle: (m) => `${m} modülünü kapatın`,
+  cfmOnBody: (m) => `${m} menüde açılır.`,
+  cfmOffBody: (m) => `${m} menüden çıkar. Kayıtlar silinmez.`,
+  cfmOnAct: 'Onayla ve etkinleştir',
+  cfmOffAct: 'Onayla ve kapat',
+  okOn: (m) => `${m} etkinleştirildi. Menü güncellendi.`,
+  okOff: (m) => `${m} kapatıldı. Kayıtlar korundu.`,
+  rmTitle: (m) => `${m} kaldırma önizlemesi`,
+  rmLoading: 'Yükleniyor...',
+  rmEmpty: 'Kayıt yok.',
+  rmSum: (d, r) => `${d} kayıt türü, ${r} kayıt`,
+  rmRo: 'Bu yalnız önizlemedir. Kayıtlar silinmez.',
+  rmAck: 'Önizlemeyi okudum.',
+  rmAct: 'Kaldırmayı onayla',
+  rmNc: 'Kayıtlar değişmedi. Kaldırmayı platform hizmeti yürütür.',
+  setProg: 'Kurulum ilerlemesi',
+  setTitle: (m) => `${m} kurulumu`,
+  setEmpty: 'Ek kurulum adımı yok.',
+  setRan: (s) => `${s}: çalıştı`,
+  setSkip: (s) => `${s}: atlandı`,
+  tour: (m, t) => `${t} konusu için menüden ${m} modülünü açın.`,
+};
+
+const appModulesCatalog = { en, tr };
 
 export function useAppModulesCopy() {
+  const env = useModule();
   const appLanguage = useLanguage();
-  const envLocale = useModule()?.locale;
-  return moduleMessages[envLocale ?? appLanguage];
+  const language = env?.locale ?? appLanguage;
+  return { ...moduleMessages[language], mod: appModulesCatalog[language] };
 }

@@ -7,24 +7,23 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type KeyboardEvent,
 } from 'react';
 import { createPortal } from 'react-dom';
 
 import { ApiError } from '@/api';
 import { BottomSheet, Button, Checkbox, Select } from '@/components/controls';
-import { useCompactLayout } from '@/shell/layout/useMedia';
 import type { TourDefinition } from '@/shell/tour/model';
 import { createMemoryTourStore, type TourStore } from '@/shell/tour/store';
 import { TourPanel, TourRestartButton } from '@/shell/tour/TourPanel';
 import { useTour } from '@/shell/tour/useTour';
 
-import { isReadOnly } from '../access';
 import { useModule } from '../context';
 import { failureKind, type FailureKind } from '../data';
 import { ModuleFrame } from '../shared';
 import './app-modules.css';
-import { useAppModulesCopy, useModulesMessage } from './messages';
+import { useAppModulesCopy } from './messages';
 import {
   moduleTourFor,
   realtimePercent,
@@ -46,8 +45,7 @@ type PreEnableState =
   | { phase: 'failed' };
 
 type ReviewPanel =
-  | { kind: 'enable'; module: string }
-  | { kind: 'disable'; module: string }
+  | { kind: 'enable' | 'disable'; module: string }
   | {
       kind: 'remove';
       module: string;
@@ -56,6 +54,30 @@ type ReviewPanel =
         | { phase: 'ready'; data: ModuleRemovalPreview }
         | { phase: 'failed'; error: FailureKind };
     };
+
+const COMPACT_MEDIA = '(max-width: 767px), (max-height: 499px)';
+const ASSISTANT_ROLES = ['Tenant Admin Assistant', 'Reseller Assistant'];
+const ADMIN_ROLES = ['Tenant Admin', 'Reseller Admin', 'System Manager'];
+
+function useCompactLayout(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      const mql = window.matchMedia(COMPACT_MEDIA);
+      mql.addEventListener('change', cb);
+      return () => mql.removeEventListener('change', cb);
+    },
+    () => window.matchMedia(COMPACT_MEDIA).matches,
+    () => false,
+  );
+}
+
+function isReadOnly(roles: readonly string[] | undefined): boolean {
+  return Boolean(
+    roles &&
+    roles.some((r) => ASSISTANT_ROLES.includes(r)) &&
+    !roles.some((r) => ADMIN_ROLES.includes(r)),
+  );
+}
 
 function extractRoles(profile: unknown): readonly string[] | undefined {
   if (typeof profile !== 'object' || profile === null) return undefined;
@@ -74,13 +96,16 @@ function ActiveModuleTour({
 }) {
   const tour = useTour({ definition, store, autoStart: true });
   const wasOpenRef = useRef(false);
-  const restartWrapRef = useRef<HTMLDivElement | null>(null);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
 
   useLayoutEffect(() => {
-    if (wasOpenRef.current && !tour.open && footerHost) {
-      if (!document.activeElement || document.activeElement === document.body) {
-        restartWrapRef.current?.querySelector<HTMLButtonElement>('button')?.focus();
-      }
+    if (
+      wasOpenRef.current &&
+      !tour.open &&
+      footerHost &&
+      (!document.activeElement || document.activeElement === document.body)
+    ) {
+      wrapRef.current?.querySelector<HTMLButtonElement>('button')?.focus();
     }
     wasOpenRef.current = tour.open;
   }, [tour.open, footerHost]);
@@ -90,7 +115,7 @@ function ActiveModuleTour({
       {!tour.open &&
         footerHost &&
         createPortal(
-          <div ref={restartWrapRef} className="app-modules-review-actions">
+          <div ref={wrapRef} className="am-act">
             <TourRestartButton tour={tour} />
           </div>,
           footerHost,
@@ -102,77 +127,62 @@ function ActiveModuleTour({
 
 function formatCheckTexts(
   check: PreEnableState | undefined,
-  m: ReturnType<typeof useModulesMessage>,
   copy: ReturnType<typeof useAppModulesCopy>,
-): {
-  lines: string[];
-  tableLines: string[];
-  sheetClosedLines: string[];
-  canEnable: boolean;
-  blockReason: string | null;
-} {
+  closedReason?: ListedModule['closedReason'],
+) {
+  const { mod } = copy;
+  const marketBlocked = Boolean(closedReason && closedReason !== 'closed_by_site');
   if (!check || check.phase === 'loading') {
-    const loading = [m('mod.chk.load')];
+    const loading = marketBlocked ? [mod.mktDeny, mod.chkLoad] : [mod.chkLoad];
     return {
       lines: loading,
       tableLines: loading,
       sheetClosedLines: loading,
       canEnable: false,
-      blockReason: null,
+      blockReason: marketBlocked ? mod.mktDeny : (null as string | null),
     };
   }
-  if (check.phase === 'forbidden') {
+  if (check.phase === 'forbidden' || check.phase === 'failed') {
+    const reason = marketBlocked
+      ? mod.mktDeny
+      : check.phase === 'forbidden'
+        ? copy.forbidden
+        : mod.chkErr;
     return {
-      lines: [copy.forbidden],
-      tableLines: [copy.statusUnknown],
-      sheetClosedLines: [],
+      lines: [reason],
+      tableLines: [marketBlocked ? mod.mktDeny : copy.statusUnknown],
+      sheetClosedLines: marketBlocked ? [mod.mktDeny] : ([] as string[]),
       canEnable: false,
-      blockReason: copy.forbidden,
-    };
-  }
-  if (check.phase === 'failed') {
-    const failedText = m('mod.chk.err');
-    return {
-      lines: [failedText],
-      tableLines: [copy.statusUnknown],
-      sheetClosedLines: [],
-      canEnable: false,
-      blockReason: failedText,
+      blockReason: reason,
     };
   }
   const { install, approval } = check;
   const installLine = install.compatible
-    ? m('mod.chk.comp', {
-        core: install.core_version,
-        range: install.supported_range ?? install.core_version,
-      })
+    ? mod.chkComp(install.core_version, install.supported_range ?? install.core_version)
     : (install.message ??
       (install.supported_range
-        ? m('mod.chk.incomp', {
-            range: install.supported_range,
-            core: install.core_version,
-          })
-        : m('mod.chk.noRange')));
+        ? mod.chkIncomp(install.supported_range, install.core_version)
+        : mod.chkNoRange));
   const approvalLine = approval.approved
     ? approval.version
-      ? m('mod.chk.app', { version: approval.version })
-      : m('mod.chk.appOpen')
-    : (approval.message ?? m('mod.chk.unapp', { version: approval.version ?? '-' }));
+      ? mod.chkApp(approval.version)
+      : mod.chkAppOpen
+    : (approval.message ?? mod.chkUnapp(approval.version ?? '-'));
 
   const reasons: string[] = [];
+  if (marketBlocked) reasons.push(mod.mktDeny);
   if (!install.compatible) reasons.push(installLine);
   if (!approval.approved) reasons.push(approvalLine);
-
-  const conciseLines = [
-    install.compatible ? installLine : copy.moduleCoreIncompatible,
-    approval.approved ? approvalLine : copy.moduleVersionUnapproved,
+  const concise = [
+    ...(marketBlocked ? [mod.mktDeny] : []),
+    install.compatible ? installLine : mod.coreIncomp,
+    approval.approved ? approvalLine : mod.verUnapp,
   ];
-
   return {
-    lines: [installLine, approvalLine],
-    tableLines: conciseLines,
-    sheetClosedLines: conciseLines,
-    canEnable: install.compatible && approval.approved,
+    lines: [...(marketBlocked ? [mod.mktDeny] : []), installLine, approvalLine],
+    tableLines: concise,
+    sheetClosedLines: concise,
+    canEnable: !marketBlocked && install.compatible && approval.approved,
     blockReason: reasons.length > 0 ? reasons.join(' ') : null,
   };
 }
@@ -180,7 +190,7 @@ function formatCheckTexts(
 export default function AppModulesPage() {
   const env = useModule();
   const copy = useAppModulesCopy();
-  const m = useModulesMessage();
+  const { mod } = copy;
   const compact = useCompactLayout();
   const knownRoles = env?.profile?.roles;
   const getProfile = env?.client?.getProfile;
@@ -190,8 +200,7 @@ export default function AppModulesPage() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [attempt, setAttempt] = useState(0);
   const loadClient = env?.client?.appModules;
-  const roleModeKey = knownRoles ? (isReadOnly(knownRoles) ? 'ro' : 'rw') : 'auto';
-  const requestKey = `${attempt}:${roleModeKey}`;
+  const requestKey = `${attempt}:${knownRoles ? (isReadOnly(knownRoles) ? 'ro' : 'rw') : 'auto'}`;
   const [loaded, setLoaded] = useState<{
     key: string;
     loadClient: typeof loadClient;
@@ -265,95 +274,59 @@ export default function AppModulesPage() {
           client.checkInstall(moduleName, opts),
           client.checkApproval(moduleName, opts),
         ]);
-        if (signal?.aborted) return;
-        setChecks((prev) => ({
-          ...prev,
-          [moduleName]: { phase: 'ready', install, approval },
-        }));
+        if (!signal?.aborted) {
+          setChecks((prev) => ({ ...prev, [moduleName]: { phase: 'ready', install, approval } }));
+        }
       } catch (error) {
-        if (signal?.aborted) return;
-        const phase =
-          error instanceof ApiError && error.kind === 'forbidden' ? 'forbidden' : 'failed';
-        setChecks((prev) => ({ ...prev, [moduleName]: { phase } }));
-      }
-    },
-    [],
-  );
-
-  const assembleModules = useCallback(
-    async (
-      client: AppModulesClient,
-      isUserReadOnly: boolean,
-      signal?: AbortSignal,
-    ): Promise<ListedModule[]> => {
-      const opts = signal ? { signal } : {};
-      const [manifest, installedApps] = await Promise.all([
-        client.getManifest(opts),
-        client.listInstalledApps ? client.listInstalledApps(opts) : Promise.resolve([]),
-      ]);
-      const openByName = new Map<string, ListedModule>();
-      for (const app of manifest.apps) {
-        const entry: ListedModule = { ...app, enabled: true };
-        openByName.set(app.name, entry);
-        knownModulesRef.current.set(app.name, entry);
-      }
-
-      const closedCandidates = new Set<string>();
-      for (const appName of installedApps) {
-        if (!openByName.has(appName)) closedCandidates.add(appName);
-      }
-      for (const prevName of knownModulesRef.current.keys()) {
-        if (!openByName.has(prevName)) closedCandidates.add(prevName);
-      }
-
-      const closedItems: ListedModule[] = [];
-      if (!isUserReadOnly && closedCandidates.size > 0) {
-        const probed = await Promise.all(
-          [...closedCandidates].map(async (candidate) => {
-            try {
-              const preview = await client.previewRemoval(candidate, opts);
-              const previous = knownModulesRef.current.get(candidate);
-              const entry: ListedModule = {
-                name: candidate,
-                enabled: preview.enabled,
-                screens: previous?.screens ?? [],
-                help_topics: previous?.help_topics ?? [],
-                tools: previous?.tools ?? [],
-              };
-              knownModulesRef.current.set(candidate, entry);
-              return entry;
-            } catch (error) {
-              if (error instanceof ApiError && error.kind === 'forbidden') return null;
-              throw error;
-            }
-          }),
-        );
-        for (const item of probed) {
-          if (item) closedItems.push(item);
+        if (!signal?.aborted) {
+          const phase =
+            error instanceof ApiError && error.kind === 'forbidden' ? 'forbidden' : 'failed';
+          setChecks((prev) => ({ ...prev, [moduleName]: { phase } }));
         }
       }
-
-      return [...openByName.values(), ...closedItems].sort((a, b) =>
-        a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
-      );
     },
     [],
   );
+
+  const assembleModules = useCallback(async (client: AppModulesClient, signal?: AbortSignal) => {
+    const manifest = await client.getManifest(signal ? { signal } : {});
+    const byName = new Map<string, ListedModule>();
+    for (const app of manifest.apps) {
+      const entry: ListedModule = { ...app, enabled: true };
+      byName.set(app.name, entry);
+      knownModulesRef.current.set(app.name, entry);
+    }
+    for (const closed of manifest.closed_apps) {
+      if (byName.has(closed.name)) continue;
+      const prev = knownModulesRef.current.get(closed.name);
+      const entry: ListedModule = {
+        name: closed.name,
+        enabled: false,
+        closedReason: closed.reason,
+        screens: prev?.screens ?? [],
+        help_topics: prev?.help_topics ?? [],
+        tools: prev?.tools ?? [],
+      };
+      byName.set(closed.name, entry);
+      knownModulesRef.current.set(closed.name, entry);
+    }
+    return [...byName.values()].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  }, []);
 
   useEffect(() => {
     if (!loadClient) return undefined;
     const ctrl = new AbortController();
-    const resolveRoles = knownRoles
+    const rolesPromise = knownRoles
       ? Promise.resolve(knownRoles)
       : getProfile
         ? getProfile({ signal: ctrl.signal }).then(extractRoles, () => undefined)
         : Promise.resolve(undefined);
 
-    Promise.all([loadClient(), resolveRoles])
+    Promise.all([loadClient(), rolesPromise])
       .then(async ([client, resolvedRoles]) => {
         if (ctrl.signal.aborted) return;
         const userReadOnly = isReadOnly(resolvedRoles);
-        const items = await assembleModules(client, userReadOnly, ctrl.signal);
+        const items = await assembleModules(client, ctrl.signal);
         if (ctrl.signal.aborted) return;
         setLoaded({
           key: requestKey,
@@ -361,35 +334,29 @@ export default function AppModulesPage() {
           state: { phase: 'ready', client, items, readOnly: userReadOnly },
         });
         if (!userReadOnly) {
-          for (const item of items) {
-            void loadModuleCheck(client, item.name, ctrl.signal);
-          }
+          for (const item of items) void loadModuleCheck(client, item.name, ctrl.signal);
         }
       })
       .catch((error: unknown) => {
-        if (ctrl.signal.aborted) return;
-        setLoaded({
-          key: requestKey,
-          loadClient,
-          state: { phase: 'failed', error: failureKind(error) },
-        });
+        if (!ctrl.signal.aborted) {
+          setLoaded({
+            key: requestKey,
+            loadClient,
+            state: { phase: 'failed', error: failureKind(error) },
+          });
+        }
       });
     return () => ctrl.abort();
   }, [loadClient, knownRoles, getProfile, requestKey, assembleModules, loadModuleCheck]);
 
   const reviewKey = review ? `${review.kind}:${review.module}` : null;
   useLayoutEffect(() => {
-    if (reviewKey) {
-      reviewHeadingRef.current?.focus();
-    }
+    if (reviewKey) reviewHeadingRef.current?.focus();
   }, [reviewKey]);
 
   useEffect(() => {
-    if (typeof window === 'undefined') return undefined;
     const onResize = () => {
-      if (window.innerWidth > 767 && window.innerHeight > 499) {
-        setSelectedName(null);
-      }
+      if (window.innerWidth > 767 && window.innerHeight > 499) setSelectedName(null);
     };
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
@@ -409,14 +376,13 @@ export default function AppModulesPage() {
     }
     if (!prevCompact && compact && focusedModuleRef.current) {
       rowButtonsRef.current.get(focusedModuleRef.current)?.focus();
-      return;
-    }
-    if (prevCompact && !compact) {
-      const targetModule = lastCompactModuleRef.current ?? focusedModuleRef.current;
-      if (targetModule) {
-        const container = wideActionsRef.current.get(targetModule);
-        const firstAction = container?.querySelector<HTMLButtonElement>('button:not(:disabled)');
-        (firstAction ?? tableScrollRef.current)?.focus();
+    } else if (prevCompact && !compact) {
+      const modName = lastCompactModuleRef.current ?? focusedModuleRef.current;
+      if (modName) {
+        const first = wideActionsRef.current
+          .get(modName)
+          ?.querySelector<HTMLButtonElement>('button:not(:disabled)');
+        (first ?? tableScrollRef.current)?.focus();
       }
     }
   }, [compact, review]);
@@ -433,8 +399,7 @@ export default function AppModulesPage() {
       target.surface === 'sheet'
         ? sheetActionsRef.current
         : wideActionsRef.current.get(target.module);
-    const btn = container?.querySelector<HTMLButtonElement>('button:not(:disabled)');
-    btn?.focus();
+    container?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
   }, [stateBusy, setupBusy]);
 
   const closeReview = useCallback(
@@ -458,159 +423,126 @@ export default function AppModulesPage() {
           activeSheetOpenerRef.current = rowButtonsRef.current.get(closingModule) ?? null;
         }
       } else {
-        const container = wideActionsRef.current.get(closingModule);
-        const firstAction = container?.querySelector<HTMLButtonElement>('button:not(:disabled)');
-        (firstAction ?? tableScrollRef.current)?.focus();
+        const first = wideActionsRef.current
+          .get(closingModule)
+          ?.querySelector<HTMLButtonElement>('button:not(:disabled)');
+        (first ?? tableScrollRef.current)?.focus();
       }
     },
     [compact, selectedName],
   );
 
-  const openConfirm = useCallback(
-    (kind: 'enable' | 'disable', moduleName: string, opener: HTMLElement) => {
-      reviewOpenerRef.current = opener;
-      setNotice(null);
-      setSetupResult(null);
-      setActiveTour(null);
-      setRemovalAck(false);
-      setRemovalStatus(null);
-      setReview({ kind, module: moduleName });
-    },
-    [],
-  );
+  const clearSetup = () => {
+    setNotice(null);
+    setSetupResult(null);
+    setActiveTour(null);
+    setRemovalAck(false);
+    setRemovalStatus(null);
+  };
 
-  const openRemovalPreview = useCallback(
-    (moduleName: string, opener: HTMLElement) => {
-      if (clientState.phase !== 'ready') return;
-      const { client } = clientState;
-      reviewOpenerRef.current = opener;
-      setNotice(null);
-      setSetupResult(null);
-      setActiveTour(null);
-      setRemovalAck(false);
-      setRemovalStatus(null);
-      setReview({ kind: 'remove', module: moduleName, preview: { phase: 'loading' } });
-      client
-        .previewRemoval(moduleName)
-        .then((data) => {
-          setReview((current) =>
-            current?.kind === 'remove' && current.module === moduleName
-              ? { kind: 'remove', module: moduleName, preview: { phase: 'ready', data } }
-              : current,
-          );
-        })
-        .catch((error: unknown) => {
-          setReview((current) =>
-            current?.kind === 'remove' && current.module === moduleName
-              ? {
-                  kind: 'remove',
-                  module: moduleName,
-                  preview: { phase: 'failed', error: failureKind(error) },
-                }
-              : current,
-          );
-        });
-    },
-    [clientState],
-  );
+  const openConfirm = (kind: 'enable' | 'disable', moduleName: string, opener: HTMLElement) => {
+    reviewOpenerRef.current = opener;
+    clearSetup();
+    setReview({ kind, module: moduleName });
+  };
 
-  const confirmStateChange = useCallback(
-    async (moduleName: string, nextEnabled: boolean) => {
-      if (clientState.phase !== 'ready' || stateBusy) return;
-      const { client } = clientState;
-      const surface: 'table' | 'sheet' = compact ? 'sheet' : 'table';
-      setStateBusy(moduleName);
-      setNotice(null);
-      setSetupResult(null);
-      setActiveTour(null);
-      try {
-        await client.setState(moduleName, nextEnabled);
-        const nextItems = await assembleModules(client, readOnly);
-        setLoaded({
-          key: requestKey,
-          loadClient,
-          state: { phase: 'ready', client, items: nextItems, readOnly },
-        });
-        if (!readOnly) {
-          void loadModuleCheck(client, moduleName);
-        }
-        setReview(null);
-        pendingFocusRef.current = { surface, module: moduleName, kind: 'action' };
-        env?.refreshNavigation?.();
-        setNotice({
-          kind: 'success',
-          text: m(nextEnabled ? 'mod.ok.on' : 'mod.ok.off', {
-            module: moduleName,
-          }),
-        });
-      } catch (error) {
-        pendingFocusRef.current = { surface, module: moduleName, kind: 'confirm' };
-        setNotice({ kind: 'error', text: copy[failureKind(error, true)] });
-      } finally {
-        setStateBusy(null);
-      }
-    },
-    [
-      clientState,
-      stateBusy,
-      compact,
-      assembleModules,
-      readOnly,
-      requestKey,
-      loadClient,
-      loadModuleCheck,
-      env,
-      m,
-      copy,
-    ],
-  );
-
-  const runSetupFor = useCallback(
-    async (item: ListedModule) => {
-      if (clientState.phase !== 'ready' || setupBusy) return;
-      const { client } = clientState;
-      const surface: 'table' | 'sheet' = compact ? 'sheet' : 'table';
-      setSetupBusy(item.name);
-      setSetupProgress(null);
-      setSetupResult(null);
-      setActiveTour(null);
-      setNotice(null);
-      const stopRealtime = env?.realtime?.onAgentJob((update) => {
-        const pct = realtimePercent(update);
-        if (pct !== null) setSetupProgress(pct);
+  const openRemovalPreview = (moduleName: string, opener: HTMLElement) => {
+    if (clientState.phase !== 'ready') return;
+    const { client } = clientState;
+    reviewOpenerRef.current = opener;
+    clearSetup();
+    setReview({ kind: 'remove', module: moduleName, preview: { phase: 'loading' } });
+    client
+      .previewRemoval(moduleName)
+      .then((data) => {
+        setReview((cur) =>
+          cur?.kind === 'remove' && cur.module === moduleName
+            ? { kind: 'remove', module: moduleName, preview: { phase: 'ready', data } }
+            : cur,
+        );
+      })
+      .catch((error: unknown) => {
+        setReview((cur) =>
+          cur?.kind === 'remove' && cur.module === moduleName
+            ? {
+                kind: 'remove',
+                module: moduleName,
+                preview: { phase: 'failed', error: failureKind(error) },
+              }
+            : cur,
+        );
       });
-      try {
-        const result = await client.runSetup(item.name);
-        setSetupResult(result);
-        const tourDef = moduleTourFor(item, m);
-        if (tourDef) {
-          if (!compact) {
-            pendingFocusRef.current = { surface: 'table', module: item.name, kind: 'action' };
-          }
-          closeReview(false);
-          setSelectedName(null);
-          lastCompactModuleRef.current = null;
-          tourRunCounterRef.current += 1;
-          setActiveTour({
-            key: tourRunCounterRef.current,
-            module: item.name,
-            definition: tourDef,
-          });
-        } else {
-          pendingFocusRef.current = { surface, module: item.name, kind: 'action' };
-          setActiveTour(null);
-        }
-      } catch (error) {
+  };
+
+  const confirmStateChange = async (moduleName: string, nextEnabled: boolean) => {
+    if (clientState.phase !== 'ready' || stateBusy) return;
+    const { client } = clientState;
+    const surface: 'table' | 'sheet' = compact ? 'sheet' : 'table';
+    setStateBusy(moduleName);
+    setNotice(null);
+    setSetupResult(null);
+    setActiveTour(null);
+    try {
+      await client.setState(moduleName, nextEnabled);
+      const nextItems = await assembleModules(client);
+      setLoaded({
+        key: requestKey,
+        loadClient,
+        state: { phase: 'ready', client, items: nextItems, readOnly },
+      });
+      if (!readOnly) void loadModuleCheck(client, moduleName);
+      setReview(null);
+      pendingFocusRef.current = { surface, module: moduleName, kind: 'action' };
+      env?.refreshNavigation?.();
+      setNotice({
+        kind: 'success',
+        text: nextEnabled ? mod.okOn(moduleName) : mod.okOff(moduleName),
+      });
+    } catch (error) {
+      pendingFocusRef.current = { surface, module: moduleName, kind: 'confirm' };
+      setNotice({ kind: 'error', text: copy[failureKind(error, true)] });
+    } finally {
+      setStateBusy(null);
+    }
+  };
+
+  const runSetupFor = async (item: ListedModule) => {
+    if (clientState.phase !== 'ready' || setupBusy) return;
+    const { client } = clientState;
+    const surface: 'table' | 'sheet' = compact ? 'sheet' : 'table';
+    setSetupBusy(item.name);
+    setSetupProgress(null);
+    setSetupResult(null);
+    setActiveTour(null);
+    setNotice(null);
+    const stopRealtime = env?.realtime?.onAgentJob((update) => {
+      const pct = realtimePercent(update);
+      if (pct !== null) setSetupProgress(pct);
+    });
+    try {
+      const result = await client.runSetup(item.name);
+      setSetupResult(result);
+      const tourDef = moduleTourFor(item, mod.tour);
+      if (tourDef) {
+        if (!compact)
+          pendingFocusRef.current = { surface: 'table', module: item.name, kind: 'action' };
+        closeReview(false);
+        setSelectedName(null);
+        lastCompactModuleRef.current = null;
+        tourRunCounterRef.current += 1;
+        setActiveTour({ key: tourRunCounterRef.current, module: item.name, definition: tourDef });
+      } else {
         pendingFocusRef.current = { surface, module: item.name, kind: 'action' };
-        setNotice({ kind: 'error', text: copy[failureKind(error, true)] });
-      } finally {
-        stopRealtime?.();
-        setSetupBusy(null);
-        setSetupProgress(null);
       }
-    },
-    [clientState, setupBusy, compact, env?.realtime, m, copy, closeReview],
-  );
+    } catch (error) {
+      pendingFocusRef.current = { surface, module: item.name, kind: 'action' };
+      setNotice({ kind: 'error', text: copy[failureKind(error, true)] });
+    } finally {
+      stopRealtime?.();
+      setSetupBusy(null);
+      setSetupProgress(null);
+    }
+  };
 
   const items = clientState.phase === 'ready' ? clientState.items : EMPTY_ITEMS;
   const filteredItems = useMemo(
@@ -620,29 +552,30 @@ export default function AppModulesPage() {
       ),
     [items, statusFilter],
   );
-
   const activeSheetName = compact ? (selectedName ?? review?.module ?? null) : null;
-  const selectedItem = useMemo(
-    () => (activeSheetName ? (items.find((item) => item.name === activeSheetName) ?? null) : null),
-    [activeSheetName, items],
-  );
-
+  const selectedItem = activeSheetName
+    ? (items.find((item) => item.name === activeSheetName) ?? null)
+    : null;
   const tourStore =
-    clientState.phase === 'ready' && clientState.client.tourStore
-      ? clientState.client.tourStore
-      : fallbackTourStore;
+    (clientState.phase === 'ready' && clientState.client.tourStore) || fallbackTourStore;
 
   const renderActions = (item: ListedModule, surface: 'table' | 'sheet') => {
     if (readOnly) return null;
     const check = checks[item.name];
-    const { canEnable, blockReason } = formatCheckTexts(check, m, copy);
+    const { canEnable, blockReason } = formatCheckTexts(check, copy, item.closedReason);
     const reasonId = `${idPrefix}-reason-${surface}-${item.name}`;
     const isChanging = stateBusy === item.name;
     const isRunningSetup = setupBusy === item.name;
+    const retryBtn =
+      check?.phase === 'failed' && clientState.phase === 'ready' ? (
+        <Button onClick={() => void loadModuleCheck(clientState.client, item.name)}>
+          {copy.retry}
+        </Button>
+      ) : null;
 
     return (
       <div
-        className="app-modules-actions-row"
+        className="am-act"
         ref={
           surface === 'table'
             ? (el) => {
@@ -662,151 +595,130 @@ export default function AppModulesPage() {
               disabled={isChanging || isRunningSetup}
               onClick={() => void runSetupFor(item)}
             >
-              {isRunningSetup ? copy.processing : m('mod.act.setup')}
+              {isRunningSetup ? copy.processing : mod.actSetup}
             </Button>
             <Button
               disabled={isChanging || isRunningSetup}
-              onClick={(event) => openConfirm('disable', item.name, event.currentTarget)}
+              onClick={(e) => openConfirm('disable', item.name, e.currentTarget)}
             >
-              {m('mod.act.off')}
+              {mod.actOff}
             </Button>
-            {check?.phase === 'failed' && clientState.phase === 'ready' && (
-              <Button onClick={() => void loadModuleCheck(clientState.client, item.name)}>
-                {copy.retry}
-              </Button>
-            )}
+            {retryBtn}
           </>
         ) : (
-          <div className="app-modules-enable-group">
+          <div className="am-en">
             <Button
               type="primary"
               disabled={!canEnable || isChanging}
               aria-describedby={blockReason ? reasonId : undefined}
-              onClick={(event) => openConfirm('enable', item.name, event.currentTarget)}
+              onClick={(e) => openConfirm('enable', item.name, e.currentTarget)}
             >
-              {m('mod.act.on')}
+              {mod.actOn}
             </Button>
             {blockReason && (
-              <p id={reasonId} className="app-modules-disable-reason">
+              <p id={reasonId} className="am-why">
                 {blockReason}
               </p>
             )}
-            {check?.phase === 'failed' && clientState.phase === 'ready' && (
-              <Button onClick={() => void loadModuleCheck(clientState.client, item.name)}>
-                {copy.retry}
-              </Button>
-            )}
+            {retryBtn}
           </div>
         )}
         <Button
           danger
           disabled={isChanging || isRunningSetup}
-          onClick={(event) => openRemovalPreview(item.name, event.currentTarget)}
+          onClick={(e) => openRemovalPreview(item.name, e.currentTarget)}
         >
-          {copy.removeModule}
+          {mod.remove}
         </Button>
       </div>
     );
   };
 
   const renderReviewPanel = (forModule?: string) => {
-    if (!review || (forModule !== undefined && review.module !== forModule)) return null;
-    const headingId = `${idPrefix}-review-${review.kind}-${review.module}`;
-
-    const onReviewKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-      if (event.key === 'Escape' && !compact) {
-        event.preventDefault();
-        event.stopPropagation();
+    const cur = review;
+    if (!cur || (forModule !== undefined && cur.module !== forModule)) return null;
+    const modName = cur.module;
+    const headingId = `${idPrefix}-review-${cur.kind}-${modName}`;
+    const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+      if (e.key === 'Escape' && !compact) {
+        e.preventDefault();
+        e.stopPropagation();
         closeReview(true);
       }
     };
 
-    if (review.kind === 'enable' || review.kind === 'disable') {
-      const enabling = review.kind === 'enable';
-      const titleText = m(enabling ? 'mod.cfm.onTitle' : 'mod.cfm.offTitle', {
-        module: review.module,
-      });
-      const bodyText = m(enabling ? 'mod.cfm.onBody' : 'mod.cfm.offBody', {
-        module: review.module,
-      });
-      const checkInfo = enabling ? formatCheckTexts(checks[review.module], m, copy) : null;
-      const saving = stateBusy === review.module;
-
+    if (cur.kind !== 'remove') {
+      const enabling = cur.kind === 'enable';
+      const reviewItem = items.find((i) => i.name === modName);
+      const checkInfo = enabling
+        ? formatCheckTexts(checks[modName], copy, reviewItem?.closedReason)
+        : null;
+      const saving = stateBusy === modName;
       return (
         <section
-          className="app-modules-review"
+          className="am-card"
           role="region"
           aria-labelledby={headingId}
-          onKeyDown={onReviewKeyDown}
+          onKeyDown={onKeyDown}
         >
           <h2 id={headingId} ref={reviewHeadingRef} tabIndex={-1}>
-            {titleText}
+            {enabling ? mod.cfmOnTitle(modName) : mod.cfmOffTitle(modName)}
           </h2>
           {checkInfo && (
-            <div className="app-modules-checks">
+            <div className="am-chk">
               {checkInfo.lines.map((line) => (
                 <p key={line}>{line}</p>
               ))}
             </div>
           )}
-          <p>{bodyText}</p>
-          <div className="app-modules-review-actions">
+          <p>{enabling ? mod.cfmOnBody(modName) : mod.cfmOffBody(modName)}</p>
+          <div className="am-act">
             <Button
               ref={confirmSubmitRef}
               type="primary"
               loading={saving}
               aria-busy={saving}
-              disabled={saving || (enabling && checkInfo !== null && !checkInfo.canEnable)}
-              onClick={() => void confirmStateChange(review.module, enabling)}
+              disabled={saving || Boolean(checkInfo && !checkInfo.canEnable)}
+              onClick={() => void confirmStateChange(modName, enabling)}
             >
-              {saving ? copy.processing : m(enabling ? 'mod.cfm.onAct' : 'mod.cfm.offAct')}
+              {saving ? copy.processing : enabling ? mod.cfmOnAct : mod.cfmOffAct}
             </Button>
             <Button disabled={saving} onClick={() => closeReview(true)}>
-              {m('collection.bulk.cancel')}
+              {copy.formCancel}
             </Button>
           </div>
         </section>
       );
     }
 
-    const removalTitle = m('mod.rm.title', { module: review.module });
+    const { preview } = cur;
     return (
-      <section
-        className="app-modules-review"
-        role="region"
-        aria-labelledby={headingId}
-        onKeyDown={onReviewKeyDown}
-      >
+      <section className="am-card" role="region" aria-labelledby={headingId} onKeyDown={onKeyDown}>
         <h2 id={headingId} ref={reviewHeadingRef} tabIndex={-1}>
-          {removalTitle}
+          {mod.rmTitle(modName)}
         </h2>
-        {review.preview.phase === 'loading' ? (
-          <p role="status">{m('collection.state.loading')}</p>
-        ) : review.preview.phase === 'failed' ? (
+        {preview.phase === 'loading' ? (
+          <p role="status">{mod.rmLoading}</p>
+        ) : preview.phase === 'failed' ? (
           <>
-            <Alert role="alert" type="error" message={copy[review.preview.error]} />
-            <div className="app-modules-review-actions">
+            <Alert role="alert" type="error" message={copy[preview.error]} />
+            <div className="am-act">
               <Button
-                onClick={(event) =>
-                  openRemovalPreview(review.module, reviewOpenerRef.current ?? event.currentTarget)
+                onClick={(e) =>
+                  openRemovalPreview(modName, reviewOpenerRef.current ?? e.currentTarget)
                 }
               >
                 {copy.retry}
               </Button>
-              <Button onClick={() => closeReview(true)}>{m('collection.bulk.cancel')}</Button>
+              <Button onClick={() => closeReview(true)}>{copy.formCancel}</Button>
             </div>
           </>
         ) : (
           <>
-            <p>
-              {m('mod.rm.sum', {
-                doctypes: review.preview.data.doctype_count,
-                records: review.preview.data.record_count,
-              })}
-            </p>
-            <p>{m('mod.rm.ro')}</p>
-            {review.preview.data.doctypes.length === 0 ? (
-              <p>{m('collection.state.empty')}</p>
+            <p>{mod.rmSum(preview.data.doctype_count, preview.data.record_count)}</p>
+            <p>{mod.rmRo}</p>
+            {preview.data.doctypes.length === 0 ? (
+              <p>{mod.rmEmpty}</p>
             ) : (
               <div
                 className="module-scroll"
@@ -815,15 +727,15 @@ export default function AppModulesPage() {
                 role="region"
                 aria-label={copy.doctype}
               >
-                <table className="app-modules-doctypes">
+                <table className="am-dt">
                   <thead>
                     <tr>
                       <th scope="col">{copy.doctype}</th>
-                      <th scope="col">{m('collection.pivot.countColumn')}</th>
+                      <th scope="col">{mod.colCount}</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {review.preview.data.doctypes.map((row) => (
+                    {preview.data.doctypes.map((row) => (
                       <tr key={row.doctype}>
                         <td>{row.doctype}</td>
                         <td>{row.records}</td>
@@ -835,22 +747,18 @@ export default function AppModulesPage() {
             )}
             <Checkbox
               checked={removalAck}
-              onChange={(event) => {
-                setRemovalAck(event.target.checked);
+              onChange={(e) => {
+                setRemovalAck(e.target.checked);
                 setRemovalStatus(null);
               }}
             >
-              {m('collection.bulk.previewAck')}
+              {mod.rmAck}
             </Checkbox>
-            <div className="app-modules-review-actions">
-              <Button
-                danger
-                disabled={!removalAck}
-                onClick={() => setRemovalStatus(m('mod.rm.nc'))}
-              >
-                {m('mod.rm.act')}
+            <div className="am-act">
+              <Button danger disabled={!removalAck} onClick={() => setRemovalStatus(mod.rmNc)}>
+                {mod.rmAct}
               </Button>
-              <Button onClick={() => closeReview(true)}>{m('collection.bulk.cancel')}</Button>
+              <Button onClick={() => closeReview(true)}>{copy.formCancel}</Button>
             </div>
             {removalStatus && <p role="status">{removalStatus}</p>}
           </>
@@ -865,35 +773,31 @@ export default function AppModulesPage() {
     const showResult =
       setupResult !== null && (forModule === undefined || setupResult.module === forModule);
     if (!showProgress && !showResult) return null;
-
     return (
-      <div className="app-modules-review">
+      <div className="am-card">
         {showProgress && (
           <div
             role="progressbar"
-            aria-label={m('mod.set.prog')}
+            aria-label={mod.setProg}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={setupProgress}
-            className="app-modules-progress"
+            className="am-prog"
           >
-            <div
-              className="app-modules-progress-fill"
-              style={{ inlineSize: `${setupProgress}%` }}
-            />
+            <div style={{ inlineSize: `${setupProgress}%` }} />
           </div>
         )}
         {showResult && (
           <>
-            <div className="app-modules-setup-result" role="status">
-              <h2>{m('mod.set.title', { module: setupResult.module })}</h2>
+            <div className="am-res" role="status">
+              <h2>{mod.setTitle(setupResult.module)}</h2>
               {setupResult.steps.length === 0 ? (
-                <p>{m('mod.set.empty')}</p>
+                <p>{mod.setEmpty}</p>
               ) : (
-                <ul className="app-modules-records">
+                <ul className="module-records">
                   {setupResult.steps.map((step) => (
                     <li key={step.id}>
-                      {m(step.status === 'ran' ? 'mod.set.ran' : 'mod.set.skip', { step: step.id })}
+                      {step.status === 'ran' ? mod.setRan(step.id) : mod.setSkip(step.id)}
                     </li>
                   ))}
                 </ul>
@@ -912,9 +816,14 @@ export default function AppModulesPage() {
     </div>
   ) : null;
 
+  const formatContents = (item: ListedModule) =>
+    item.enabled
+      ? mod.cntSum(item.screens.length, item.help_topics.length, item.tools.length)
+      : mod.cntClosed;
+
   return (
-    <ModuleFrame title={m('mod.title')}>
-      <p>{m('mod.intro')}</p>
+    <ModuleFrame title={mod.title}>
+      <p>{mod.intro}</p>
       {readOnly && <Alert type="info" message={copy.readOnlySection} />}
       {selectedItem === null && noticeAlert}
 
@@ -928,20 +837,20 @@ export default function AppModulesPage() {
           <Button onClick={() => setAttempt((n) => n + 1)}>{copy.retry}</Button>
         </div>
       ) : items.length === 0 ? (
-        <p>{m('mod.empty')}</p>
+        <p>{mod.empty}</p>
       ) : (
         <>
-          <div className="app-modules-toolbar">
-            <label htmlFor={filterId} className="app-modules-filter-label">
-              {m('mod.flt.label')}
+          <div className="module-actions">
+            <label htmlFor={filterId} className="am-lbl">
+              {mod.fltLabel}
             </label>
             <Select<StatusFilter>
               id={filterId}
-              className="app-modules-filter-select"
+              className="am-sel"
               value={statusFilter}
               onChange={setStatusFilter}
               options={[
-                { value: 'all', label: m('collection.filters.all') },
+                { value: 'all', label: mod.fltAll },
                 { value: 'enabled', label: copy.active },
                 { value: 'disabled', label: copy.inactive },
               ]}
@@ -949,12 +858,12 @@ export default function AppModulesPage() {
           </div>
 
           {filteredItems.length === 0 ? (
-            <p>{m('mod.emptyFlt')}</p>
+            <p>{mod.emptyFlt}</p>
           ) : compact ? (
             <>
-              <ul className="app-modules-list" aria-label={m('mod.list')}>
+              <ul className="am-list" aria-label={mod.list}>
                 {filteredItems.map((item) => (
-                  <li key={item.name} className="app-modules-list-item">
+                  <li key={item.name}>
                     <button
                       type="button"
                       data-focus-key={`app-module-${item.name}`}
@@ -966,14 +875,14 @@ export default function AppModulesPage() {
                       onFocus={() => {
                         focusedModuleRef.current = item.name;
                       }}
-                      onClick={(event) => {
-                        activeSheetOpenerRef.current = event.currentTarget;
+                      onClick={(e) => {
+                        activeSheetOpenerRef.current = e.currentTarget;
                         lastCompactModuleRef.current = item.name;
                         setSelectedName(item.name);
                         if (review && review.module !== item.name) closeReview(false);
                       }}
                     >
-                      <span className="app-modules-row-name">{item.name}</span>{' '}
+                      <span className="am-name">{item.name}</span>{' '}
                       <span
                         className="app-modules-status"
                         data-enabled={item.enabled ? 'true' : 'false'}
@@ -996,11 +905,11 @@ export default function AppModulesPage() {
                 }}
               >
                 {selectedItem && (
-                  <div className="app-modules-sheet-stack">
+                  <div className="am-sheet">
                     {noticeAlert}
-                    <dl className="app-modules-meta">
+                    <dl className="am-meta">
                       <div>
-                        <dt>{copy.moduleStatusColumn}</dt>
+                        <dt>{mod.colStatus}</dt>
                         <dd>
                           <span
                             className="app-modules-status"
@@ -1011,27 +920,21 @@ export default function AppModulesPage() {
                         </dd>
                       </div>
                       <div>
-                        <dt>{m('mod.col.items')}</dt>
-                        <dd>
-                          {selectedItem.enabled
-                            ? m('mod.cnt.sum', {
-                                screens: selectedItem.screens.length,
-                                topics: selectedItem.help_topics.length,
-                                tools: selectedItem.tools.length,
-                              })
-                            : m('mod.cnt.closed')}
-                        </dd>
+                        <dt>{mod.colItems}</dt>
+                        <dd>{formatContents(selectedItem)}</dd>
                       </div>
                     </dl>
 
                     {!readOnly &&
                       (() => {
-                        const sheetChecks = formatCheckTexts(checks[selectedItem.name], m, copy);
-                        const lines = selectedItem.enabled
-                          ? sheetChecks.lines
-                          : sheetChecks.sheetClosedLines;
+                        const info = formatCheckTexts(
+                          checks[selectedItem.name],
+                          copy,
+                          selectedItem.closedReason,
+                        );
+                        const lines = selectedItem.enabled ? info.lines : info.sheetClosedLines;
                         return lines.length > 0 ? (
-                          <div className="app-modules-checks">
+                          <div className="am-chk">
                             {lines.map((line) => (
                               <p key={line}>{line}</p>
                             ))}
@@ -1055,36 +958,32 @@ export default function AppModulesPage() {
                 data-scroll-x
                 tabIndex={0}
                 role="region"
-                aria-label={m('mod.list')}
+                aria-label={mod.list}
               >
                 <table className="module-table">
                   <thead>
                     <tr>
-                      <th scope="col" className="app-modules-cell-title">
-                        {m('mod.col.name')}
+                      <th scope="col" className="am-c-title">
+                        {mod.colName}
                       </th>
-                      <th scope="col" className="app-modules-cell-status">
-                        {copy.moduleStatusColumn}
+                      <th scope="col" className="am-c-status">
+                        {mod.colStatus}
                       </th>
-                      <th scope="col">{m('mod.col.items')}</th>
-                      {!readOnly && <th scope="col">{m('mod.col.checks')}</th>}
+                      <th scope="col">{mod.colItems}</th>
+                      {!readOnly && <th scope="col">{mod.colChecks}</th>}
                       {!readOnly && (
-                        <th scope="col" className="app-modules-cell-actions">
-                          {copy.moduleActionsColumn}
+                        <th scope="col" className="am-c-act">
+                          {mod.colAction}
                         </th>
                       )}
                     </tr>
                   </thead>
                   <tbody>
                     {filteredItems.map((item) => {
-                      const checkInfo = !readOnly
-                        ? formatCheckTexts(checks[item.name], m, copy)
+                      const info = !readOnly
+                        ? formatCheckTexts(checks[item.name], copy, item.closedReason)
                         : null;
-                      const displayLines = checkInfo
-                        ? item.enabled
-                          ? checkInfo.lines
-                          : checkInfo.tableLines
-                        : [];
+                      const lines = info ? (item.enabled ? info.lines : info.tableLines) : [];
                       return (
                         <tr
                           key={item.name}
@@ -1093,10 +992,10 @@ export default function AppModulesPage() {
                             focusedModuleRef.current = item.name;
                           }}
                         >
-                          <th scope="row" className="app-modules-cell-title module-identifier">
+                          <th scope="row" className="am-c-title module-identifier">
                             {item.name}
                           </th>
-                          <td className="app-modules-cell-status">
+                          <td className="am-c-status">
                             <span
                               className="app-modules-status"
                               data-enabled={item.enabled ? 'true' : 'false'}
@@ -1104,28 +1003,18 @@ export default function AppModulesPage() {
                               {item.enabled ? copy.active : copy.inactive}
                             </span>
                           </td>
-                          <td>
-                            {item.enabled
-                              ? m('mod.cnt.sum', {
-                                  screens: item.screens.length,
-                                  topics: item.help_topics.length,
-                                  tools: item.tools.length,
-                                })
-                              : m('mod.cnt.closed')}
-                          </td>
+                          <td>{formatContents(item)}</td>
                           {!readOnly && (
                             <td>
-                              <div className="app-modules-checks">
-                                {displayLines.map((line) => (
+                              <div className="am-chk">
+                                {lines.map((line) => (
                                   <p key={line}>{line}</p>
                                 ))}
                               </div>
                             </td>
                           )}
                           {!readOnly && (
-                            <td className="app-modules-cell-actions">
-                              {renderActions(item, 'table')}
-                            </td>
+                            <td className="am-c-act">{renderActions(item, 'table')}</td>
                           )}
                         </tr>
                       );

@@ -2,7 +2,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '@/api';
-import { LanguageProvider, useLanguageChoice, useLocale, type SaveLanguage } from '@/app/locale';
+import { LanguageProvider, useLocale, type SaveLanguage } from '@/app/locale';
+import { useLanguageChoice } from '@/app/locale/useLanguageChoice';
 
 import { LanguageSelect } from './LanguageSelect';
 

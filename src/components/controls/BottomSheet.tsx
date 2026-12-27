@@ -1,15 +1,3 @@
-/**
- * Bottom sheet (80% viewport height). A modal window that opens from the bottom edge.
- * Example: a phone list opens a row's details and actions in it.
- *
- * Behaviour:
- * - Focus moves into the sheet when it opens. Background siblings become `inert`.
- * - Tab and Shift+Tab stay inside the sheet even when focus rests on a `tabIndex={-1}` heading.
- * - Escape, the close button and a tap on the backdrop call `onClose` immediately: state, ARIA
- *   (`aria-hidden`, `inert`) and `returnFocus` update at once while the CSS exit transition runs.
- * - CSS `transition` reverses smoothly from the current position if closed mid-flight.
- * - Motion uses the central motion tokens. With `prefers-reduced-motion` the sheet does not move.
- */
 import { X } from '@phosphor-icons/react';
 import {
   useEffect,
@@ -22,42 +10,36 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 
-import { useMessage } from '@/app/locale/messages';
+import { useLanguage } from '@/app/locale';
 import { duration } from '@/design/motion';
 
-import { Button } from './SurfaceControls';
 import './controls.css';
+import messages from './messages.json';
+import { Button } from './SurfaceControls';
 
 export interface BottomSheetProps {
   open: boolean;
-  /** Title of the sheet. It is also the dialog's accessible name. */
   title: string;
   onClose: () => void;
-  /** The element that gets focus back after closing. Example: the tapped list row. */
   returnFocus?: RefObject<HTMLElement | null>;
   children: ReactNode;
 }
 
 const FOCUSABLE =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+const REDUCED = '(prefers-reduced-motion: reduce)';
 
-const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
+const instant = () => typeof window.matchMedia === 'function' && window.matchMedia(REDUCED).matches;
 
-function prefersInstantMotion(): boolean {
-  return typeof window.matchMedia === 'function' && window.matchMedia(REDUCED_MOTION).matches;
-}
-
-function isTransitionRunning(el: HTMLElement | null): boolean {
-  if (!el || prefersInstantMotion()) return false;
-  if (!Number.parseFloat(getComputedStyle(el).transitionDuration)) return false;
-  if (typeof el.getAnimations === 'function') {
-    return el.getAnimations().some((anim) => anim.playState === 'running');
-  }
-  return true;
+function moving(el: HTMLElement | null): boolean {
+  if (!el || instant() || !Number.parseFloat(getComputedStyle(el).transitionDuration)) return false;
+  return typeof el.getAnimations === 'function'
+    ? el.getAnimations().some((a) => a.playState === 'running')
+    : true;
 }
 
 export function BottomSheet({ open, title, onClose, returnFocus, children }: BottomSheetProps) {
-  const m = useMessage();
+  const language = useLanguage();
   const titleId = useId();
   const layer = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -65,80 +47,68 @@ export function BottomSheet({ open, title, onClose, returnFocus, children }: Bot
   const heading = useRef<HTMLHeadingElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const [scrollable, setScrollable] = useState(false);
-
   const [phase, setPhase] = useState<'closed' | 'open' | 'closing'>(open ? 'open' : 'closed');
-  const [entered, setEntered] = useState(() => open && prefersInstantMotion());
+  const [entered, setEntered] = useState(() => open && instant());
   const [prevOpen, setPrevOpen] = useState(open);
   const [frozen, setFrozen] = useState<{ title: string; children: ReactNode }>({ title, children });
 
   if (open && (frozen.title !== title || frozen.children !== children)) {
     setFrozen({ title, children });
   }
-
   if (prevOpen !== open) {
     setPrevOpen(open);
     if (open) {
       setPhase('open');
-      setEntered(prefersInstantMotion());
+      setEntered(instant());
     } else if (phase !== 'closed') {
       setEntered(false);
       setScrollable(false);
-      setPhase(prefersInstantMotion() ? 'closed' : 'closing');
+      setPhase(instant() ? 'closed' : 'closing');
     }
   }
 
-  // Trigger CSS transition on the frame after mount when motion is active.
   useEffect(() => {
     if (!open || entered) return undefined;
     void panel.current?.getBoundingClientRect();
-    const frame = window.requestAnimationFrame(() => {
-      setEntered(true);
-    });
+    const frame = window.requestAnimationFrame(() => setEntered(true));
     return () => window.cancelAnimationFrame(frame);
   }, [open, entered]);
 
-  // Complete exit once the closing CSS transition finishes (or immediately if no transition runs).
   useEffect(() => {
     if (phase !== 'closing') return undefined;
     const el = panel.current;
     const finish = () => setPhase('closed');
-    if (!isTransitionRunning(el)) {
-      const immediate = window.setTimeout(finish, 0);
-      return () => window.clearTimeout(immediate);
+    if (!moving(el)) {
+      const id = window.setTimeout(finish, 0);
+      return () => window.clearTimeout(id);
     }
-    const fallback = window.setTimeout(finish, duration.mid);
-    const onEnd = (event: TransitionEvent) => {
-      if (event.target !== el || event.propertyName !== 'transform') return;
-      if (!isTransitionRunning(el)) finish();
+    const id = window.setTimeout(finish, duration.mid);
+    const onEnd = (e: TransitionEvent) => {
+      if (e.target === el && e.propertyName === 'transform' && !moving(el)) finish();
     };
     el?.addEventListener('transitionend', onEnd);
     el?.addEventListener('transitioncancel', onEnd);
     return () => {
-      window.clearTimeout(fallback);
+      window.clearTimeout(id);
       el?.removeEventListener('transitionend', onEnd);
       el?.removeEventListener('transitioncancel', onEnd);
     };
   }, [phase]);
 
-  const openStateRef = useRef(open);
+  const openRef = useRef(open);
   useLayoutEffect(() => {
-    openStateRef.current = open;
+    openRef.current = open;
   }, [open]);
 
-  // Keep ARIA/inert on the sheet layer and background siblings synchronized immediately with `open`.
   useLayoutEffect(() => {
     const surface = layer.current;
     if (!open) {
-      if (surface) {
-        surface.setAttribute('aria-hidden', 'true');
-        surface.setAttribute('inert', '');
-      }
+      surface?.setAttribute('aria-hidden', 'true');
+      surface?.setAttribute('inert', '');
       return undefined;
     }
-    if (surface) {
-      surface.removeAttribute('aria-hidden');
-      surface.removeAttribute('inert');
-    }
+    surface?.removeAttribute('aria-hidden');
+    surface?.removeAttribute('inert');
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const inerted: HTMLElement[] = [];
     for (const sibling of Array.from(document.body.children)) {
@@ -150,12 +120,10 @@ export function BottomSheet({ open, title, onClose, returnFocus, children }: Bot
     heading.current?.focus();
     const target = returnFocus;
     return () => {
-      for (const sibling of inerted) {
-        sibling.inert = false;
-      }
+      for (const sibling of inerted) sibling.inert = false;
       const back = target?.current ?? opener.current;
       const restore = () => {
-        if (!openStateRef.current && back?.isConnected) {
+        if (!openRef.current && back?.isConnected) {
           void back.getBoundingClientRect();
           back.focus();
         }
@@ -175,11 +143,14 @@ export function BottomSheet({ open, title, onClose, returnFocus, children }: Bot
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key === 'Escape') {
         const active = document.activeElement;
-        const innerOpen =
-          active instanceof HTMLElement &&
-          panel.current?.contains(active) &&
-          active.getAttribute('aria-expanded') === 'true';
-        if (event.isComposing || innerOpen) return;
+        if (
+          event.isComposing ||
+          (active instanceof HTMLElement &&
+            panel.current?.contains(active) &&
+            active.getAttribute('aria-expanded') === 'true')
+        ) {
+          return;
+        }
         event.preventDefault();
         event.stopPropagation();
         closeRef.current();
@@ -225,11 +196,10 @@ export function BottomSheet({ open, title, onClose, returnFocus, children }: Bot
   useEffect(() => {
     const el = body.current;
     if (!open || !el || typeof ResizeObserver === 'undefined') return undefined;
-    const update = () => {
+    const observer = new ResizeObserver(() => {
       const next = el.scrollHeight > el.clientHeight + 1;
       setScrollable((prev) => (prev === next ? prev : next));
-    };
-    const observer = new ResizeObserver(update);
+    });
     observer.observe(el);
     if (el.firstElementChild) observer.observe(el.firstElementChild);
     return () => observer.disconnect();
@@ -248,9 +218,7 @@ export function BottomSheet({ open, title, onClose, returnFocus, children }: Bot
       <div
         className="atonota-sheet-backdrop"
         aria-hidden="true"
-        onClick={() => {
-          if (open) onClose();
-        }}
+        onClick={() => open && onClose()}
       />
       <div
         ref={panel}
@@ -266,14 +234,11 @@ export function BottomSheet({ open, title, onClose, returnFocus, children }: Bot
           <Button
             type="text"
             className="atonota-sheet-close"
-            aria-label={m('controls.sheet.close')}
+            aria-label={messages[language]['controls.sheet.close']}
             icon={<X aria-hidden="true" />}
-            onClick={() => {
-              if (open) onClose();
-            }}
+            onClick={() => open && onClose()}
           />
         </div>
-        {/* Focusable only when content overflows vertically so short sheets add no unnamed Tab stop. */}
         <div
           ref={body}
           className="atonota-sheet-body"

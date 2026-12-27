@@ -15,6 +15,7 @@ import type {
 import type { DocTypeMeta, Realtime } from '../api';
 import type { AppModulesClient } from './app-modules/model';
 import type { BillingClient } from './billing/model';
+import type { PlanMarketClient } from './site-plan/plan-market';
 import { ModuleContext } from './context';
 import type { ImportFailure, ImportPreview, ImportStatus } from './data-transfer/model';
 
@@ -23,6 +24,8 @@ export interface RequestOptions {
 }
 /** Normalized, schema-checked results from the shared API client. No fetch or session logic lives here. */
 export interface ModuleClient {
+  getGuardianConsent?: (options: RequestOptions) => Promise<unknown>;
+  requestGuardianConsent?: (email: string, options: RequestOptions) => Promise<unknown>;
   getProfile?: (options: RequestOptions) => Promise<unknown>;
   explainPermission?: (
     query: {
@@ -82,6 +85,11 @@ export interface ModuleClient {
    * it downloads only when the `/administration/modules` page opens.
    */
   appModules?: () => Promise<AppModulesClient>;
+  /**
+   * Loads the payment method client of a market (CW-P29). The client code is not in the first load;
+   * it downloads only when the plan screen calls it.
+   */
+  planMarket?: () => Promise<PlanMarketClient>;
 }
 /**
  * Data transfer endpoints (G-97 part 3). The server checks permission on every request.
@@ -226,6 +234,8 @@ export interface ModuleEnvironment {
   user: string;
   mode: 'example' | 'live';
   locale?: 'en' | 'tr';
+  /** Full BCP 47 language tag of the active UI language, such as `ru-RU`. */
+  languageTag?: string;
   client?: ModuleClient;
   profile?: { fullName: string; roles: readonly string[]; truncated?: boolean };
   /** Realm URL comes from validated auth configuration, never from an arbitrary query string. */

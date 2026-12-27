@@ -200,12 +200,124 @@ export interface paths {
      *     Tools come from the `ai_tools` registry. The server lists only the tools the user's roles may see.
      *     A list is empty when the app declares nothing.
      *
+     *     `closed_apps` lists the installed modules the site has closed, sorted by name (CC-P271).
+     *     Each entry carries the reason, so the menu can tell why a module is missing.
+     *     `market_not_allowed`, `market_blocked` and `market_unknown` mean the market rule of the module refuses this tenant.
+     *     `closed_by_site` means a site owner closed the module and the market rule allows it.
+     *
      *     The response is never cached. It carries `Cache-Control: private, no-store` and `Vary: Cookie, Authorization`.
      *     Only GET is accepted. The request has no parameters and no body.
      *     The limit is 120 requests per minute per signed-in user. Over the limit the server returns 429.
      *     The endpoint does not change data. The endpoint does not do paid work.
      */
     get: operations['getAppModuleManifest'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/method/platform_core.api.app_modules.get_marketplace_app_plans': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Lists the enabled plans of one Marketplace application for plan selection (CC-P360).
+     * @description Returns the enabled Press Marketplace plans of the named application so a company administrator can select a plan before installing.
+     *     Only a signed-in active member of the site's company with the `System Manager` or `Tenant Admin` role may call this endpoint.
+     *     The role and company membership checks run before parameter validation, so an unauthorized caller always gets 403.
+     *     Only GET is accepted. The response carries `Cache-Control: private, no-store` and `Vary: Cookie, Authorization`.
+     *     The limit is 60 requests per minute per signed-in user. The endpoint changes nothing.
+     */
+    get: operations['getMarketplaceAppPlans'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/method/platform_core.api.app_modules.install_marketplace_app': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Previews or confirms the installation of a Marketplace application on the current site (CC-P360).
+     * @description Installs a published Marketplace application on the current company site with an optional selected plan.
+     *     The target site always comes from the authenticated server context (`frappe.local.site`); no site selector is accepted.
+     *     Only a signed-in active member of the site's company with the `System Manager` or `Tenant Admin` role may call this endpoint,
+     *     and cookie-authenticated POST requests require a matching `X-Frappe-CSRF-Token` header (SZ-7).
+     *     Without `confirm: true` (the default), the endpoint changes nothing on Press or on the site and returns only an installation preview.
+     *     Only an explicit boolean `confirm: true` runs the installation on Press.
+     *     When `confirm: true` is sent with an `Idempotency-Key` header (lowercase UUID 4), an identical retry replays the first response
+     *     without starting a second installation, and a different payload under the same key gets 422 `IdempotencyKeyReusedError`.
+     *     Only POST is accepted. The limit is 30 requests per minute per signed-in user.
+     */
+    post: operations['installMarketplaceApp'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/method/platform_core.api.app_modules.list_marketplace_apps': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Lists published Marketplace applications from Press for the current company site (CC-P360).
+     * @description Returns the published applications in the Press Marketplace catalog for the panel application store.
+     *     The panel never connects to Press directly; it calls this endpoint with its same-origin Frappe session cookie (SZ-7).
+     *     Only a signed-in active member of the site's company with the `System Manager` or `Tenant Admin` role may call this endpoint.
+     *     The role and company membership checks run before parameter validation, so an unauthorized caller always gets 403.
+     *     The server calls Press over HTTPS (`press_subscription_url`) through `press_tr.mcp.serve_request` with the site's
+     *     `press_marketplace_token` service credential, and annotates each catalog entry with whether it is already installed on this site.
+     *     Only GET is accepted. The response carries `Cache-Control: private, no-store` and `Vary: Cookie, Authorization`.
+     *     The limit is 60 requests per minute per signed-in user. The endpoint changes nothing.
+     */
+    get: operations['listMarketplaceApps'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/method/platform_core.api.app_modules.preview_market_closures': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Lists the open modules whose market rule no longer allows the tenant (CC-P271).
+     * @description Only the System Manager role may call this endpoint. The server checks the session first.
+     *     The tenant's billing country or market may change after a module was opened.
+     *     The server reads the tenant's billing country and market again.
+     *     It checks every open installed module against its `app_module_markets` rule.
+     *     The response lists each open module that the rule now refuses, sorted by name.
+     *     `frappe`, `platform_core`, closed modules and modules without a rule are never listed.
+     *     This endpoint only reads. It closes nothing and writes nothing.
+     *     The site owner closes a listed module with `set_module_state`. The module keeps its records.
+     *     Only GET is accepted. The request has no parameters. The limit is 60 requests per minute per signed-in user.
+     */
+    get: operations['previewAppModuleMarketClosures'];
     put?: never;
     post?: never;
     delete?: never;
@@ -395,6 +507,18 @@ export interface paths {
      *     When all modules are open, the server writes an empty list. It overrides a list in `common_site_config.json`.
      *     The server does not change or delete any record of the module. Opening the module again shows the same records.
      *     `frappe` and `platform_core` cannot be closed. An app that is not installed is refused.
+     *
+     *     Market rule (CC-P271): a module may declare `allowed_markets` and `blocked_markets` in its `app_module_markets` hook.
+     *     Example: `app_module_markets = {"allowed_markets": ["TR"], "blocked_markets": []}`. The codes are ISO 3166-1 alpha-2 codes.
+     *     Before the server opens a module, it reads the tenant's billing country (`billing_country` default)
+     *     and the tenant's market (`market` default) from the site.
+     *     A module without `allowed_markets` and `blocked_markets` opens in every market.
+     *     A module opens only when no tenant code is in `blocked_markets`.
+     *     With `allowed_markets`, at least one tenant code must be known and every known code must be in the list.
+     *     Otherwise the server refuses the request with 422 and `ModuleMarketError`. The module stays closed and nothing is written.
+     *     `module_market_error` in the response tells the reason and the codes the server compared.
+     *     Closing a module is never refused by the market rule.
+     *     The rule never opens a market. The `open_markets` setting of purchases is not read or changed.
      *     Only POST is accepted.
      */
     post: operations['setAppModuleState'];
@@ -431,11 +555,73 @@ export interface components {
     Manifest: {
       /** @description Apps installed on the current site, sorted by name. */
       apps: components['schemas']['AppModule'][];
+      /** @description Installed modules the site has closed, sorted by name, with the reason (CC-P271). */
+      closed_apps: {
+        /** @description Installed app name. */
+        name: string;
+        /**
+         * @description `market_not_allowed`: a tenant code is not in `allowed_markets`.
+         *     `market_blocked`: a tenant code is in `blocked_markets`.
+         *     `market_unknown`: the module has `allowed_markets` and the tenant has no billing country or market.
+         *     `closed_by_site`: a site owner closed the module and the market rule allows it.
+         * @enum {string}
+         */
+        reason: 'closed_by_site' | 'market_not_allowed' | 'market_blocked' | 'market_unknown';
+      }[];
       /**
        * @description Version of the manifest shape.
        * @constant
        */
       version: 1;
+    };
+    MarketplaceApp: {
+      description: string;
+      /** @description True when the application is already installed on the current site. */
+      installed: boolean;
+      name: string;
+      title: string;
+    };
+    MarketplaceAppPlan: {
+      interval: string;
+      name: string;
+      price_inr: number;
+      price_usd: number;
+      title: string;
+    };
+    MarketplaceInstallOutcome: {
+      /** @constant */
+      action: 'install_app';
+      app: string;
+      job: string | null;
+      plan: string | null;
+      /** @constant */
+      preview: false;
+      site: string;
+      /** @enum {string} */
+      status: 'triggered' | 'already_installed';
+    };
+    MarketplaceInstallPreview: {
+      /** @constant */
+      action: 'install_app';
+      app: string;
+      next_step: string;
+      plan: string | null;
+      /** @constant */
+      preview: true;
+      /** @constant */
+      requires_confirm: true;
+      site: string;
+    };
+    ModuleMarketError: {
+      allowed_markets: string[];
+      billing_country: string | null;
+      blocked_markets: string[];
+      /** @constant */
+      code: 'ModuleMarketError';
+      market: string | null;
+      module: string;
+      /** @enum {string} */
+      reason: 'market_not_allowed' | 'market_blocked' | 'market_unknown';
     };
   };
   responses: never;
@@ -804,6 +990,303 @@ export interface operations {
       };
     };
   };
+  getMarketplaceAppPlans: {
+    parameters: {
+      query: {
+        /** @description Marketplace application name, for example `crm_tr`. */
+        app: string;
+        /** @description Maximum number of enabled plans to return, from 1 to 100. Defaults to 20. */
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Enabled plans of the Marketplace application. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: components['schemas']['MarketplaceAppPlan'][];
+          };
+        };
+      };
+      /** @description The session cookie belongs to an expired or closed session. The `exc_type` value is `SessionExpired`. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      /** @description Missing session cookie, missing company membership, or missing `System Manager` / `Tenant Admin` role. The `exc_type` value is `PermissionError`. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      /** @description The `app` name or `limit` parameter is invalid. The `exc_type` value is `ValidationError`. */
+      417: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      /** @description The signed-in user sent more than 60 requests in 60 seconds. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      /** @description Press Marketplace is not configured on this site or could not be reached. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+    };
+  };
+  installMarketplaceApp: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Optional lowercase UUID 4 key to deduplicate confirmed installation calls. */
+        'Idempotency-Key'?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @description Published Marketplace application name, for example `crm_tr`. */
+          app: string;
+          /**
+           * @description `false` returns a read-only preview and installs nothing. `true` runs the installation.
+           * @default false
+           */
+          confirm?: boolean;
+          /** @description Optional enabled Marketplace plan name for the application, for example `crm-pro`. */
+          plan?: string | null;
+        };
+      };
+    };
+    responses: {
+      /** @description Installation preview (`preview: true`) or confirmed installation outcome (`preview: false`). */
+      200: {
+        headers: {
+          /** @description `true` when a confirmed installation response is replayed from an earlier identical request. */
+          'Idempotent-Replayed'?: 'true';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message:
+              | components['schemas']['MarketplaceInstallPreview']
+              | components['schemas']['MarketplaceInstallOutcome'];
+          };
+        };
+      };
+      /** @description The session cookie belongs to an expired or closed session. The `exc_type` value is `SessionExpired`. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      /** @description Missing session cookie, invalid CSRF token, missing company membership, or missing `System Manager` / `Tenant Admin` role. The `exc_type` value is `PermissionError`. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      /** @description Invalid `app`, `plan` or `confirm` parameter, or Press rejected an unpublished app or invalid/disabled plan. The `exc_type` value is `ValidationError`. */
+      417: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      /** @description The `Idempotency-Key` header is malformed or was reused with different installation arguments (`IdempotencyKeyReusedError`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      /** @description The signed-in user sent more than 30 requests in 60 seconds. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      /** @description Press Marketplace is not configured on this site or could not be reached. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+    };
+  };
+  listMarketplaceApps: {
+    parameters: {
+      query?: {
+        /** @description Maximum number of published applications to return, from 1 to 100. Defaults to 20. */
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Published Marketplace applications with their installation flag on the current site. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: components['schemas']['MarketplaceApp'][];
+          };
+        };
+      };
+      /** @description The session cookie belongs to an expired or closed session. The `exc_type` value is `SessionExpired`. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      /** @description Missing session cookie, missing company membership, or missing `System Manager` / `Tenant Admin` role. The `exc_type` value is `PermissionError`. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      /** @description The `limit` parameter is not a whole number from 1 to 100. The `exc_type` value is `ValidationError`. */
+      417: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      /** @description The signed-in user sent more than 60 requests in 60 seconds. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      /** @description Press Marketplace is not configured on this site or could not be reached. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+    };
+  };
+  previewAppModuleMarketClosures: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The modules that would close under the market rule. Nothing is changed. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              /** @description Billing country of the tenant. */
+              billing_country: string | null;
+              /** @description Market of the tenant. */
+              market: string | null;
+              /** @description Open modules the market rule refuses, sorted by name. */
+              modules: {
+                allowed_markets: string[];
+                blocked_markets: string[];
+                module: string;
+                /** @enum {string} */
+                reason: 'market_not_allowed' | 'market_blocked' | 'market_unknown';
+              }[];
+              /**
+               * @description The preview never changes the site.
+               * @constant
+               */
+              read_only: true;
+            };
+          };
+        };
+      };
+      /** @description No session or no System Manager role. The `exc_type` value is `PermissionError`. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      /** @description The signed-in user sent more than 60 requests in 60 seconds. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+    };
+  };
   previewAppModuleRemoval: {
     parameters: {
       query: {
@@ -1139,6 +1622,17 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      /** @description The market rule of the module refuses the tenant's billing country or market. The `exc_type` value is `ModuleMarketError`. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'] & {
+            module_market_error: components['schemas']['ModuleMarketError'];
+          };
         };
       };
     };

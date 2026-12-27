@@ -252,7 +252,11 @@ function installModuleMocks(modules: Map<string, TestModuleDef>) {
           help_topics: mod.helpTopics,
           tools: mod.tools,
         }));
-      return HttpResponse.json({ message: { version: 1, apps } });
+      const closed_apps = [...modules.values()]
+        .filter((mod) => !mod.enabled)
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((mod) => ({ name: mod.name, reason: 'closed_by_site' as const }));
+      return HttpResponse.json({ message: { version: 1, apps, closed_apps } });
     }),
     http.get('*/api/method/platform_core.api.app_modules.check_module_install', ({ request }) => {
       const name = new URL(request.url).searchParams.get('module') ?? '';
@@ -577,7 +581,7 @@ describe('CW-P33 module management page (/administration/modules)', { timeout: 1
     expect(screen.queryByText(/warehouse-defaults/)).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Vazgeç' }));
 
-    // `notes` has a tour (`helpTopics: [{ id: 'start', title: 'Notlara başlangıç' }]`).
+    // `notes` declares a non-empty `helpTopics` entry, so its tour opens after setup.
     const notesRow = within(table).getByText('notes').closest('tr')!;
     await user.click(within(notesRow).getByRole('button', { name: 'Kurulumu çalıştır' }));
     expect(screen.queryByRole('progressbar')).toBeNull();
@@ -618,7 +622,7 @@ describe('CW-P33 module management page (/administration/modules)', { timeout: 1
     });
     expect(rowButton).toHaveFocus();
 
-    // Filter with branded antd Select: choosing "Kapalı" hides active `notes` and shows `tasks`.
+    // Filter with branded antd Select: choosing the disabled option hides active `notes` and shows `tasks`.
     const filterCombo = within(main).getByRole('combobox', { name: 'Modül durumu' });
     fireEvent.mouseDown(filterCombo);
     fireEvent.click(
@@ -832,6 +836,7 @@ describe('CW-P33 module management page (/administration/modules)', { timeout: 1
                   getManifest: async () => ({
                     version: 1,
                     apps: [{ name: 'notes', screens: [], help_topics: [], tools: [] }],
+                    closed_apps: [],
                   }),
                   checkInstall: async () => ({
                     module: 'notes',
