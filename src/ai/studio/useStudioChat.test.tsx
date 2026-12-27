@@ -6,6 +6,7 @@ import type { GenUIAction } from '@/genui';
 import { encodeAgentEvent } from '../agent';
 import type { AgentEvent, AgentRequest, AgentTransport, UserMessage } from '../agent';
 import { acceptChunk } from './generation';
+import { studioStrings } from './strings';
 import { actionToMessage, useStudioChat } from './useStudioChat';
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -219,8 +220,8 @@ describe('useStudioChat akış kuralları', { timeout: 15_000 }, () => {
     // The user presses "Approve" twice.
     const outcomes: string[] = [];
     act(() => {
-      outcomes.push(result.current.send(actionToMessage(approve)));
-      outcomes.push(result.current.send(actionToMessage(approve)));
+      outcomes.push(result.current.send(actionToMessage(approve, studioStrings('tr'))));
+      outcomes.push(result.current.send(actionToMessage(approve, studioStrings('tr'))));
     });
     await flush();
     expect(outcomes[0]).toBe('accepted');
@@ -254,7 +255,7 @@ describe('useStudioChat akış kuralları', { timeout: 15_000 }, () => {
 
     // A second approval of the same block is refused. No new request goes out.
     act(() => {
-      expect(result.current.send(actionToMessage(approve))).toBe('used');
+      expect(result.current.send(actionToMessage(approve, studioStrings('tr')))).toBe('used');
     });
     await flush();
     expect(requests).toHaveLength(2);
@@ -265,12 +266,15 @@ describe('useStudioChat akış kuralları', { timeout: 15_000 }, () => {
     const { result } = renderHook(() => useStudioChat(transport, 'c1'));
     act(() => {
       result.current.send(
-        actionToMessage({
-          kind: 'confirm',
-          blockId: 'invite-1',
-          title: 'Davet gönder',
-          decision: 'rejected',
-        }),
+        actionToMessage(
+          {
+            kind: 'confirm',
+            blockId: 'invite-1',
+            title: 'Davet gönder',
+            decision: 'rejected',
+          },
+          studioStrings('tr'),
+        ),
       );
     });
     await flush();

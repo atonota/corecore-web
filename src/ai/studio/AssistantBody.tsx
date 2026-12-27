@@ -1,3 +1,4 @@
+import { Sparkle } from '@phosphor-icons/react';
 import { Alert, Button } from 'antd';
 import { useId, type ReactNode } from 'react';
 
@@ -5,7 +6,7 @@ import { GenUI, GenUISkeleton } from '@/genui';
 import type { GenUIActionHandler, GenUIDecisions } from '@/genui';
 
 import type { AssistantMessage } from '../agent';
-import { groupBySteps, SIMULATED_TOOLS_NOTE, type StepGroup } from './chain';
+import { groupBySteps, type StepGroup } from './chain';
 import { splitBlocks, splitLinks } from './richText';
 import { useStudioStrings } from './strings';
 
@@ -44,11 +45,21 @@ function Prose({ text, caret }: { text: string; caret: boolean }) {
  * Reply text: prose and fenced code. Code scrolls sideways in its own box.
  * The box can take focus so a keyboard user can scroll it too.
  */
-function ReplyText({ text, streaming }: { text: string; streaming: boolean }) {
+function ReplyText({
+  text,
+  streaming,
+  language,
+}: {
+  text: string;
+  streaming: boolean;
+  language: string | undefined;
+}) {
   const t = useStudioStrings();
   const blocks = splitBlocks(text).filter((block) => block.kind === 'code' || block.text.trim());
   return (
-    <>
+    // The reply text speaks the language the server reported (CC-P296).
+    // Studio controls around it (step names, notes, buttons) stay in the UI language.
+    <div className="ai-reply-text" {...(language ? { lang: language } : {})}>
       {blocks.map((block, index) => {
         const caret = streaming && index === blocks.length - 1;
         if (block.kind === 'text')
@@ -60,7 +71,7 @@ function ReplyText({ text, streaming }: { text: string; streaming: boolean }) {
           </pre>
         );
       })}
-    </>
+    </div>
   );
 }
 
@@ -92,34 +103,53 @@ export function AssistantBody({
   const done = message.phase === 'done';
   // Blocks that arrive before the stream ends are not shown (U5). Tool events show as the server sends them.
   const { groups, rest } = groupBySteps(done ? message.ui : [], message.steps);
+  // Every AI reply says so under its content (AI transparency rule, CW-P27).
+  // An empty, failed or not-AI reply has no label.
+  const labelled =
+    message.aiGenerated !== false &&
+    (message.text.trim() !== '' || (done && message.ui.length > 0));
   return (
-    <div className="ai-answer">
-      {groups.map((group) => (
-        <StepSection key={group.step} group={group}>
-          {simulated && group.blocks.some((block) => block.type === 'events') && (
-            <p className="ai-note">{SIMULATED_TOOLS_NOTE}</p>
-          )}
-          <GenUI blocks={group.blocks} onAction={onAction} busy={busy} decisions={decisions} />
-        </StepSection>
-      ))}
-      {message.text && <ReplyText text={message.text} streaming={streaming} />}
-      {streaming && <GenUISkeleton />}
-      {done && <GenUI blocks={rest} onAction={onAction} busy={busy} decisions={decisions} />}
-      {message.phase === 'cancelled' && <p className="ai-note">{t.answerStopped}</p>}
-      {message.phase === 'error' && (
-        <Alert
-          type="error"
-          showIcon
-          message={message.error ?? t.answerFailed}
-          // The studio announcer reads the error once. The alert role would read it a second time.
-          role="none"
-          description={retryKind === 'status' ? t.statusRetryNote : undefined}
-          action={
-            <Button size="small" disabled={busy} onClick={onRetry}>
-              {retryKind === 'status' ? t.askStatus : t.retry}
-            </Button>
-          }
-        />
+    <div className="ai-reply">
+      <div className="ai-answer">
+        {groups.map((group) => (
+          <StepSection key={group.step} group={group}>
+            {simulated && group.blocks.some((block) => block.type === 'events') && (
+              <p className="ai-note">{t.simulatedTools}</p>
+            )}
+            <GenUI blocks={group.blocks} onAction={onAction} busy={busy} decisions={decisions} />
+          </StepSection>
+        ))}
+        {message.text && (
+          <ReplyText text={message.text} streaming={streaming} language={message.language} />
+        )}
+        {streaming && <GenUISkeleton />}
+        {done && <GenUI blocks={rest} onAction={onAction} busy={busy} decisions={decisions} />}
+        {message.phase === 'cancelled' && <p className="ai-note">{t.answerStopped}</p>}
+        {message.phase === 'error' && (
+          <Alert
+            type="error"
+            showIcon
+            message={
+              message.errorReason
+                ? t.errors[message.errorReason]
+                : (message.error ?? t.answerFailed)
+            }
+            // The studio announcer reads the error once. The alert role would read it a second time.
+            role="none"
+            description={retryKind === 'status' ? t.statusRetryNote : undefined}
+            action={
+              <Button size="small" disabled={busy} onClick={onRetry}>
+                {retryKind === 'status' ? t.askStatus : t.retry}
+              </Button>
+            }
+          />
+        )}
+      </div>
+      {labelled && (
+        <p className="ai-generated" role="note" aria-label={t.aiGenerated}>
+          <Sparkle aria-hidden />
+          <span>{t.aiGenerated}</span>
+        </p>
       )}
     </div>
   );

@@ -129,6 +129,30 @@
   min-width: 0;
 }
 
+.ai-reply-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ai-gap);
+  min-width: 0;
+}
+
+.ai-reply {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ai-gap-sm);
+  min-width: 0;
+}
+
+/* AI-generated label under a reply (CW-P27). Quiet text, not a badge: no border, no fill. */
+.ai-generated {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ai-gap-sm);
+  margin: 0;
+  color: var(--ai-text-2);
+  font-size: var(--font-min);
+}
+
 .ai-text {
   margin: 0;
   overflow-wrap: break-word;
