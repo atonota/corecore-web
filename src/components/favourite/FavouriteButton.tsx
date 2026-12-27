@@ -92,11 +92,13 @@ export function FavouriteButton({ client, doctype, name, initial }: FavouriteBut
         icon={<Star weight={shown ? 'fill' : 'regular'} aria-hidden="true" />}
         onClick={() => void choose(!shown)}
       >
-        {FAVOURITE_MESSAGES[language].label}
+        {(FAVOURITE_MESSAGES[language] ?? FAVOURITE_MESSAGES.en).label}
       </Button>
       <div role="alert">
         {reason ? (
-          <Typography.Text type="danger">{userMessage(reason, language)}</Typography.Text>
+          <Typography.Text type="danger">
+            {userMessage(reason, language === 'tr' ? 'tr' : 'en')}
+          </Typography.Text>
         ) : null}
       </div>
     </div>

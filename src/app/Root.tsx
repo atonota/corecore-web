@@ -135,7 +135,8 @@ function SignedIn({
   languageCodes: readonly string[] | undefined;
   profileLanguageCode: string | undefined;
 }) {
-  const locale = useLanguage();
+  const language = useLanguage();
+  const locale = language === 'tr' ? 'tr' : 'en';
   const [fullName, setFullName] = useState<string | undefined>(undefined);
   useEffect(() => {
     const ctrl = new AbortController();

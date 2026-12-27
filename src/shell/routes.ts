@@ -51,7 +51,7 @@ export interface RouteEntry {
   path: string;
   label: string;
   /** The menu label in each language (AJA-3611). The menu follows the account's language. */
-  labels?: Readonly<Record<AppLanguage, string>>;
+  labels?: Readonly<{ tr: string; en: string } & Partial<Record<AppLanguage, string>>>;
   icon: Icon;
   load: () => Promise<{ default: ComponentType }>;
 }

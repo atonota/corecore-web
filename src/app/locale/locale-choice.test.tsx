@@ -46,6 +46,11 @@ describe('resolveLocale: profil, sonra kiracı, sonra en-GB (AJA-1772)', () => {
     ['tr', '', 'tr-TR'],
     ['en', '', 'en-GB'],
     ['en-US', '', 'en-GB'],
+    ['sv', '', 'sv-SE'],
+    ['nb', '', 'nb-NO'],
+    ['fi', '', 'fi-FI'],
+    // Norwegian uses nb, never no.
+    ['no', '', 'en-GB'],
     // An unoffered language is skipped.
     ['fr-FR', 'de-DE', 'de-DE'],
     ['fr-FR', '', 'en-GB'],
@@ -60,6 +65,9 @@ describe('dil seçenekleri kendi dilindeki adıyla görünür', () => {
       ['en-GB', 'English (UK)'],
       ['tr-TR', 'Türkçe'],
       ['de-DE', 'Deutsch'],
+      ['sv-SE', 'Svenska'],
+      ['nb-NO', 'Norsk bokmål'],
+      ['fi-FI', 'Suomi'],
     ]);
   });
 });

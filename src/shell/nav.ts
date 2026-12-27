@@ -138,7 +138,7 @@ export interface NavigationSection {
 
 /** The label of a link in this language. A link without its own labels keeps its label. */
 export function localizeLeaf(leaf: NavLeaf, language: AppLanguage): NavLeaf {
-  const label = leaf.labels?.[language];
+  const label = leaf.labels?.[language] ?? (language === 'tr' ? undefined : leaf.labels?.en);
   return label && label !== leaf.label ? { ...leaf, label } : leaf;
 }
 
@@ -156,7 +156,7 @@ export function groupNavigation(
   entries: readonly NavEntry[],
   language: AppLanguage = 'tr',
 ): NavigationSection[] {
-  const text = workspaceMessages[language];
+  const text = language === 'tr' ? workspaceMessages.tr : workspaceMessages.en;
   const leaves = localizeNav(entries, language).flatMap((entry) =>
     entry.kind === 'link' ? [entry] : entry.children,
   );

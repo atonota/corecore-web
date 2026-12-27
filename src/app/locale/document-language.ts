@@ -26,8 +26,14 @@ export interface DocumentLanguage {
   dir: TextDirection;
 }
 
-/** Text direction of each UI language. Turkish and English run left to right. */
-const DIRECTION: Record<AppLanguage, TextDirection> = { tr: 'ltr', en: 'ltr' };
+/** Text direction of each UI language. Supported languages run left to right. */
+const DIRECTION: Record<AppLanguage, TextDirection> = {
+  tr: 'ltr',
+  en: 'ltr',
+  sv: 'ltr',
+  nb: 'ltr',
+  fi: 'ltr',
+};
 
 export interface ResolveOptions {
   /** Accepts the pseudo language. True only in the e2e build or explicit unit tests. */

@@ -1,5 +1,5 @@
 /** Languages supported by the UI. Order does not matter. */
-export const SUPPORTED_LANGUAGES = ['tr', 'en'] as const;
+export const SUPPORTED_LANGUAGES = ['tr', 'en', 'sv', 'nb', 'fi'] as const;
 
 export type AppLanguage = (typeof SUPPORTED_LANGUAGES)[number];
 
@@ -40,6 +40,9 @@ export const UI_LOCALES = [
   { tag: 'en-GB', name: 'English (UK)', language: 'en' },
   { tag: 'tr-TR', name: 'Türkçe', language: 'tr' },
   { tag: 'de-DE', name: 'Deutsch', language: 'en' },
+  { tag: 'sv-SE', name: 'Svenska', language: 'sv' },
+  { tag: 'nb-NO', name: 'Norsk bokmål', language: 'nb' },
+  { tag: 'fi-FI', name: 'Suomi', language: 'fi' },
 ] as const satisfies readonly { tag: string; name: string; language: AppLanguage }[];
 
 export type LocaleTag = (typeof UI_LOCALES)[number]['tag'];

@@ -15,8 +15,10 @@ import './harness.css';
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing test root');
 
+const initialLanguage = new URLSearchParams(window.location.search).get('locale') ?? undefined;
+
 createRoot(root).render(
-  <AppProviders>
+  <AppProviders {...(initialLanguage ? { initialLanguage } : {})}>
     <HarnessPage />
   </AppProviders>,
 );

@@ -23,7 +23,8 @@ interface SearchResultsProps {
  * The list shows only what the server returned. A hit without an address is plain text.
  */
 export function SearchResults({ state, onOpen }: SearchResultsProps) {
-  const text = statusMessages[useLanguage()];
+  const language = useLanguage();
+  const text = language === 'tr' ? statusMessages.tr : statusMessages.en;
   if (state.kind === 'idle') return null;
   if (state.kind === 'loading') {
     return (

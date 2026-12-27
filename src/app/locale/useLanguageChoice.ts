@@ -57,7 +57,8 @@ export function useLanguageChoice(
   const [failure, setFailure] = useState<unknown>(undefined);
   const busy = useRef(false);
   const controller = useRef<AbortController | null>(null);
-  const text = MESSAGES[language];
+  const messageLocale = language === 'tr' ? 'tr' : 'en';
+  const text = MESSAGES[messageLocale];
   const options = UI_LOCALES.filter(({ tag }) =>
     languageCodes?.some((code) => matchLocale(code) === tag),
   );
@@ -111,7 +112,9 @@ export function useLanguageChoice(
   const error =
     failure === undefined
       ? undefined
-      : text.failed(failure instanceof ApiError ? userMessage(failure, language) : text.unknown);
+      : text.failed(
+          failure instanceof ApiError ? userMessage(failure, messageLocale) : text.unknown,
+        );
 
   return { locale, pending, error, options, text, choose };
 }

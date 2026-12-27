@@ -47,12 +47,13 @@ function ModuleRecordLink({
   children,
 }: ModuleRecordLinkProps) {
   const language = useLanguage();
+  const metaLanguage = language === 'tr' ? 'tr' : 'en';
   const [resolved, setResolved] = useState<{ doctype: string; module: string | undefined }>();
   useEffect(() => {
     if (knownModule) return;
     const controller = new AbortController();
     adapter
-      .getDocTypeMeta({ doctype, language, signal: controller.signal })
+      .getDocTypeMeta({ doctype, language: metaLanguage, signal: controller.signal })
       .then((meta) => {
         if (controller.signal.aborted) return;
         const module = meta.schema.module ? moduleSlug(meta.schema.module) : '';
@@ -62,7 +63,7 @@ function ModuleRecordLink({
         if (!controller.signal.aborted) setResolved({ doctype, module: undefined });
       });
     return () => controller.abort();
-  }, [adapter, knownModule, doctype, language]);
+  }, [adapter, knownModule, doctype, metaLanguage]);
   const module = knownModule ?? (resolved?.doctype === doctype ? resolved.module : undefined);
   if (!module) return <>{children}</>;
   return <Link to={routes.record(module, slug, name)}>{children}</Link>;
@@ -82,8 +83,12 @@ export interface RecordRouteProps extends RecordAddress {
  * itself. The target page requests the record from the server; permission is checked there.
  */
 export default function RecordRoute({ api, module, doctype, name }: RecordRouteProps) {
-  const locale = useLanguage();
-  const adapter = useMemo(() => createDocumentRecordAdapter({ api, locale }), [api, locale]);
+  const activeLanguage = useLanguage();
+  const recordLocale = activeLanguage === 'tr' ? 'tr' : 'en';
+  const adapter = useMemo(
+    () => createDocumentRecordAdapter({ api, locale: recordLocale }),
+    [api, recordLocale],
+  );
   const pageDoctype = doctypeFromSlug(doctype);
   const renderRecordLink = useCallback(
     (target: RecordLinkTarget, children: ReactNode) => {
@@ -107,7 +112,7 @@ export default function RecordRoute({ api, module, doctype, name }: RecordRouteP
     <RecordView
       doctype={pageDoctype}
       name={decode(name)}
-      locale={locale}
+      locale={recordLocale}
       adapter={adapter}
       renderRecordLink={renderRecordLink}
     />

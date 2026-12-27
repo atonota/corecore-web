@@ -2,6 +2,17 @@
 
 Bu klasör ekran metinlerini tutar. Kaynak katalog `en-GB.ts` dosyasıdır. Varsayılan dil `en-GB` dilidir.
 
+## Taslak kataloglar (`sv`, `nb`, `fi`)
+
+İsveççe (`sv.ts`), Norveççe Bokmål (`nb.ts`) ve Fince (`fi.ts`) katalogları kaynak katalogdaki bütün anahtarlarla makine taslağı olarak yazılmıştır.
+
+- Her taslak katalog `machine-draft` durumunu ve “makine taslağı, insan incelemesi bekler” notunu taşır (`review.ts`).
+- Taslak işareti kritik iletileri de kapsar. `catalogReviewOf` katalog düzeyinde, `reviewOf` ise tek ileti düzeyinde inceleme durumunu döndürür.
+- Norveççe için yalnız `nb` (`nb-NO`) etiketi kullanılır; `no` etiketi kullanılmaz.
+- Fincede sayıya ve yer tutucuya ek bağlanmayan cümleler kurulur.
+- Çevrilmeyecek adlar (örneğin `AI Studio`) ve yer tutucular kaynakla aynı kalır.
+- Testler `cw_p51.test.ts` ve `../e2e/cw_p51.spec.ts` dosyalarındadır.
+
 ## Sahte dil
 
 Sahte dil, çevrilmemiş metni bulmak için kullanılan yapay bir dildir. Sahte dil metni uzatır ve harfleri değiştirir. Sahte dil her iletinin başına `⟦`, sonuna `⟧` işareti koyar.

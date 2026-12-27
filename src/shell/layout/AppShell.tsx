@@ -379,7 +379,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
   const { access, accountKindFailed, nav: menu, agents, quickActions, demo } = useShellNav();
   const language = useLanguage();
   const format = useFormat();
-  const text = workspaceMessages[language];
+  const text = language === 'tr' ? workspaceMessages.tr : workspaceMessages.en;
   const { pathname: currentPath } = useLocation();
   const pending = usePendingCount(currentPath === routes.home());
   // The home link carries the pending count. With no pending work the badge is hidden.

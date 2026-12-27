@@ -85,6 +85,9 @@ export const sampleBootstrap: Bootstrap = {
   languages: [
     { code: 'en', name: 'English' },
     { code: 'tr', name: 'Türkçe' },
+    { code: 'sv', name: 'Svenska' },
+    { code: 'nb', name: 'Norsk bokmål' },
+    { code: 'fi', name: 'Suomi' },
   ],
   meta_hash: 'b'.repeat(64),
   perm_version: 'c'.repeat(64),

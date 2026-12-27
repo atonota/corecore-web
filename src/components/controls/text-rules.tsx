@@ -29,7 +29,8 @@ export function isComposingKey(event: KeyboardEvent): boolean {
 }
 
 function remainingText(language: AppLanguage, intl: string, remaining: number): string {
-  const entry = (messages as Record<string, Catalog>)[language]?.['controls.textCount.remaining'];
+  const table = messages as Record<string, Catalog>;
+  const entry = (table[language] ?? table['en'])?.['controls.textCount.remaining'];
   const rule = new Intl.PluralRules(intl).select(remaining);
   const template = entry?.[rule] ?? entry?.other ?? '{count}';
   return template.replace('{count}', new Intl.NumberFormat(intl).format(remaining));

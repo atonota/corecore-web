@@ -29,7 +29,7 @@ import {
  * The test page shows the sample session. Its texts and labels are Turkish, so the page uses the
  * sample user's language, not the fallback language. The fallback language became English (AJA-1413).
  */
-const HARNESS_LANGUAGE = resolveLanguage(sampleBootstrap.user.language);
+const HARNESS_LANGUAGE = resolveLanguage(sampleBootstrap.user.language) === 'tr' ? 'tr' : 'en';
 
 const HARNESS_META: DocTypeMeta = {
   schema: {

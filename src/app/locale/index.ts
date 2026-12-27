@@ -41,12 +41,19 @@ export {
 export { capitalizeCode, codeMatches, foldCode } from './code';
 export { compareText, foldText, textMatches } from './text';
 export {
+  catalogReviewOf,
+  DRAFT_CATALOGS,
   formatMessage,
+  MACHINE_DRAFT,
   MessageFormatError,
+  reviewOf,
   translate,
   useMessage,
+  type CatalogReview,
+  type DraftCatalog,
   type MessageKey,
   type MessageValues,
+  type ReviewStatus,
 } from './messages';
 export { useLanguageChoice, type LanguageChoice, type SaveLanguage } from './useLanguageChoice';
 export {
