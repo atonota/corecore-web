@@ -40,7 +40,6 @@ export function ConversationsPanel({
           trigger: (
             <Button
               type="text"
-              size="small"
               icon={<DotsThree aria-hidden />}
               aria-label={t.conversationActions}
             />

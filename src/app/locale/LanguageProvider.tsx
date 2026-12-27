@@ -31,7 +31,7 @@ import {
   type CatalogRemoteSource,
   type TenantTerms,
 } from './messages';
-import { CATALOG_BROADCAST_CHANNEL, CATALOG_REVALIDATE_EVENT } from './messages/remote-catalog';
+import { onCatalogRevalidate } from './messages/remote-catalog';
 
 /** The pseudo language is accepted only in the e2e build. The condition is constant at build time. */
 const PSEUDO_ALLOWED = import.meta.env.MODE === 'e2e';
@@ -204,32 +204,14 @@ export function LanguageProvider({
     };
     revalidate();
 
-    const onVisibility = () => {
-      if (document.visibilityState !== 'hidden') revalidate();
-    };
-    const onFocusOrEvent = () => revalidate();
-    document.addEventListener('visibilitychange', onVisibility);
-    window.addEventListener('focus', onFocusOrEvent);
-    window.addEventListener('online', onFocusOrEvent);
-    window.addEventListener(CATALOG_REVALIDATE_EVENT, onFocusOrEvent);
-
-    let channel: BroadcastChannel | null = null;
-    if (typeof BroadcastChannel === 'function') {
-      try {
-        channel = new BroadcastChannel(CATALOG_BROADCAST_CHANNEL);
-        channel.onmessage = () => revalidate();
-      } catch {
-        channel = null;
-      }
-    }
-
+    const stopListening = onCatalogRevalidate(revalidate);
+    window.addEventListener('focus', revalidate);
+    window.addEventListener('online', revalidate);
     return () => {
       ctrl.abort();
-      document.removeEventListener('visibilitychange', onVisibility);
-      window.removeEventListener('focus', onFocusOrEvent);
-      window.removeEventListener('online', onFocusOrEvent);
-      window.removeEventListener(CATALOG_REVALIDATE_EVENT, onFocusOrEvent);
-      channel?.close();
+      stopListening();
+      window.removeEventListener('focus', revalidate);
+      window.removeEventListener('online', revalidate);
     };
   }, [deferCatalogLoad, effectiveCatalogSource, syncTargetLocale]);
 

@@ -181,7 +181,6 @@ export function AttachField(props: AttachFieldProps) {
         ) : (
           <Button
             id={showImageId}
-            size="middle"
             aria-labelledby={`${showImageId} ${a11y.labelId}`}
             onClick={() => setPreviewRequested(true)}
           >

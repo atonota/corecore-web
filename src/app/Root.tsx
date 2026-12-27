@@ -18,10 +18,7 @@ import {
   useTextReady,
   type SaveLanguage,
 } from './locale';
-import {
-  CATALOG_BROADCAST_CHANNEL,
-  CATALOG_REVALIDATE_EVENT,
-} from './locale/messages/remote-catalog';
+import { onCatalogRevalidate } from './locale/messages/remote-catalog';
 import { usableModuleEnvironment, type ModuleEnvironmentKey } from './module-environment';
 import type { ThemeModeChoice } from './theme-mode';
 import {
@@ -148,25 +145,10 @@ function UserLanguage({
         if (!ctrl.signal.aborted) onReady?.(user);
       });
 
-    const onVisibility = () => {
-      if (document.visibilityState !== 'hidden') refreshTerms();
-    };
-    document.addEventListener('visibilitychange', onVisibility);
-    window.addEventListener(CATALOG_REVALIDATE_EVENT, refreshTerms);
-    let channel: BroadcastChannel | null = null;
-    if (typeof BroadcastChannel === 'function') {
-      try {
-        channel = new BroadcastChannel(CATALOG_BROADCAST_CHANNEL);
-        channel.onmessage = () => refreshTerms();
-      } catch {
-        channel = null;
-      }
-    }
+    const stopListening = onCatalogRevalidate(refreshTerms);
     return () => {
       ctrl.abort();
-      document.removeEventListener('visibilitychange', onVisibility);
-      window.removeEventListener(CATALOG_REVALIDATE_EVENT, refreshTerms);
-      channel?.close();
+      stopListening();
       setCatalogSource(null);
       setTerms(null);
     };

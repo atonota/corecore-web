@@ -415,3 +415,27 @@ export async function fetchVersionedCatalog(
     }
   }
 }
+
+/**
+ * Calls `refresh` when the tab is shown again, when the app asks for a new check and when another tab
+ * reports a change. Returns the function that stops listening.
+ */
+export function onCatalogRevalidate(refresh: () => void): () => void {
+  const onVisibility = () => {
+    if (document.visibilityState !== 'hidden') refresh();
+  };
+  document.addEventListener('visibilitychange', onVisibility);
+  window.addEventListener(CATALOG_REVALIDATE_EVENT, refresh);
+  let channel: BroadcastChannel | null = null;
+  try {
+    channel = new BroadcastChannel(CATALOG_BROADCAST_CHANNEL);
+    channel.onmessage = refresh;
+  } catch {
+    // An old browser has no channel. The other two signals still work.
+  }
+  return () => {
+    document.removeEventListener('visibilitychange', onVisibility);
+    window.removeEventListener(CATALOG_REVALIDATE_EVENT, refresh);
+    channel?.close();
+  };
+}
