@@ -40,46 +40,6 @@
       "dosya": "src/shell/sidebar/WorkspaceSwitcher.tsx",
       "sahip": "shell-sidebar",
       "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
-    },
-    {
-      "dosya": "src/views/collection/CollectionState.tsx",
-      "sahip": "views-collection",
-      "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
-    },
-    {
-      "dosya": "src/views/collection/CollectionView.tsx",
-      "sahip": "views-collection",
-      "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
-    },
-    {
-      "dosya": "src/views/collection/TableView.tsx",
-      "sahip": "views-collection",
-      "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
-    },
-    {
-      "dosya": "src/views/collection/views/GanttView.tsx",
-      "sahip": "views-collection",
-      "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
-    },
-    {
-      "dosya": "src/views/collection/views/KanbanView.tsx",
-      "sahip": "views-collection",
-      "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
-    },
-    {
-      "dosya": "src/views/collection/views/PivotView.tsx",
-      "sahip": "views-collection",
-      "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
-    },
-    {
-      "dosya": "src/views/collection/views/ReportView.tsx",
-      "sahip": "views-collection",
-      "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
-    },
-    {
-      "dosya": "src/views/collection/views/TimesheetView.tsx",
-      "sahip": "views-collection",
-      "neden": "Kapı kurulmadan önce yazılmış metin. Dosya kataloğa taşınınca kayıt silinecek."
     }
   ],
   "kapsamDisi": []
