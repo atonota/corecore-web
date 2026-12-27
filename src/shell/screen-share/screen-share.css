@@ -1,0 +1,100 @@
+/*
+ * CW-P41: support share band, operator cursor and highlight.
+ * All values come from the central tokens in `src/design/`. No hard-coded colour, size or duration.
+ */
+
+.share-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm) var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  background: var(--color-bg-panel-alt);
+  color: var(--color-text);
+  font-family: var(--font-ui);
+  font-size: var(--font-body);
+}
+
+.share-bar-text {
+  flex: 1 1 16em;
+  margin: 0;
+  min-width: 0;
+}
+
+.share-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.share-bar-actions .ant-btn {
+  min-height: var(--hit-target);
+}
+
+/* The operator layer never catches the pointer. The customer keeps full control. */
+.share-operator {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: var(--z-popup-base);
+}
+
+.share-cursor {
+  position: absolute;
+  left: var(--share-x);
+  top: var(--share-y);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xxs);
+  color: var(--color-ink);
+  font-size: var(--font-min);
+  font-family: var(--font-ui);
+  transition:
+    left var(--motion-duration-fast) var(--motion-easing-standard),
+    top var(--motion-duration-fast) var(--motion-easing-standard);
+}
+
+.share-cursor svg {
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
+.share-cursor-label {
+  padding: 0 var(--space-xs);
+  border-radius: var(--r-control);
+  background: var(--color-bg-elevated);
+  box-shadow: var(--shadow-dropdown);
+}
+
+/* The highlight is a tinted area, not a ring around the element. */
+.share-highlight {
+  position: absolute;
+  top: var(--share-top);
+  left: var(--share-left);
+  width: var(--share-width);
+  height: var(--share-height);
+  border-radius: var(--r-control);
+  background: var(--color-tint);
+  transition:
+    top var(--motion-duration-fast) var(--motion-easing-standard),
+    left var(--motion-duration-fast) var(--motion-easing-standard),
+    width var(--motion-duration-fast) var(--motion-easing-standard),
+    height var(--motion-duration-fast) var(--motion-easing-standard);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .share-cursor,
+  .share-highlight {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .share-highlight {
+    background: Highlight;
+    opacity: 0.3;
+  }
+  .share-cursor {
+    color: CanvasText;
+  }
+}
