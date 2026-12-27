@@ -334,6 +334,16 @@ describe('liste hücresi', () => {
     ).toBe('1.234,5');
   });
 
+  // The backend names the date component `date-picker` (platform_core/shell/catalog.py).
+  it('sunucunun gönderdiği tarih bileşeni de ülkenin biçimindedir', () => {
+    const cell = (country: typeof US | undefined, value: string) =>
+      displayCell({ name: 'a', x: value }, field('Date', 'date-picker'), make('en', country), text);
+    expect(cell(US, DAY)).toBe('12/27/2026');
+    expect(cell(DE, DAY)).toBe('27.12.2026');
+    expect(cell(US, '2026-13-45')).toBe(text('collection.cell.invalidDate'));
+    expect(cell(undefined, DAY)).toBe(DAY);
+  });
+
   it('eski sunucuda hücreler bugünkü gibidir', () => {
     const format = make('en', undefined);
     expect(displayCell({ name: 'a', x: DAY }, field('Date', 'date'), format, text)).toBe(

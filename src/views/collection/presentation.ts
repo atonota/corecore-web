@@ -46,8 +46,11 @@ export function displayCell(
     return htmlToPlainText(value);
   if (field.fieldtype === 'Datetime' && typeof value === 'string')
     return shortDateTime(format, value);
-  if (!field.component || !renderers.has(field.component)) return String(value);
-  if (field.fieldtype === 'Date') {
+  const isDate = field.fieldtype === 'Date';
+  // With country formats every date is written, also one from the backend's `date-picker` component.
+  if (!(isDate && format.country) && (!field.component || !renderers.has(field.component)))
+    return String(value);
+  if (isDate) {
     if (dateValue(value) === undefined) return text('collection.cell.invalidDate');
     return text('collection.cell.date', { date: shortDate(format, value as string) });
   }

@@ -151,8 +151,8 @@ async function signIn(page: Page, language: string, locale: Record<string, unkno
                 sort_field: null,
                 fields: [
                   field('subject', 'Data', 'input', 'Subject'),
-                  field('due', 'Date', 'date', 'Due date'),
-                  field('sent', 'Datetime', 'datetime', 'Sent'),
+                  field('due', 'Date', 'date-picker', 'Due date'),
+                  field('sent', 'Datetime', 'date-time-picker', 'Sent'),
                   field('total', 'Float', 'number', 'Total'),
                 ],
               },
