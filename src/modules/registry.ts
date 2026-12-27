@@ -58,6 +58,14 @@ export const moduleRegistrations: readonly ModuleRegistration[] = [
     load: () => import('./ai-providers/Page'),
   },
   {
+    // Installed module list, activation checks, setup and removal preview (CW-P33).
+    id: 'app-modules',
+    path: '/administration/modules',
+    label: { en: 'Modules', tr: 'Modüller' },
+    excludes: TENANT_ONLY,
+    load: () => import('./app-modules/Page'),
+  },
+  {
     id: 'site-plan',
     path: '/site-plan',
     label: { en: 'Site and plan', tr: 'Site ve plan' },

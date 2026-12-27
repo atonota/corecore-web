@@ -8,6 +8,13 @@ import { resetSettingsState, settingsHandlers } from './settings';
 import { resetUserAdminState, userAdminHandlers } from './user-admin';
 import { GROUP_SUMMARY_PATH } from '@/api/group-summary';
 import { adminHandlers, resetAdminMockState } from './admin';
+import {
+  appModulesHandlers,
+  isOpenModuleDoctype,
+  mockInstalledApps,
+  mockModuleSidebars,
+  resetAppModulesState,
+} from './app-modules';
 import { dataTransferHandlers, resetDataTransferState } from './data-transfer';
 import type { components as CollectionComponents } from '@/api/generated/platform_core-collection';
 
@@ -220,6 +227,7 @@ export function resetMockState(): void {
   mockState.languageSaveRejected = false;
   mockState.unreadNotifications = 0;
   resetAdminMockState();
+  resetAppModulesState();
   resetUserAdminState();
   resetSettingsState();
   resetDataTransferState();
@@ -703,6 +711,7 @@ export const handlers = [
   }),
   // G-62 and G-98 admin endpoints (`./admin.ts`). They come before the generic record handlers.
   ...adminHandlers({ guard, message, apiError }),
+  ...appModulesHandlers({ guard, message, apiError, roles: () => mockState.roles }),
   http.get('*/api/method/frappe.auth.get_logged_user', () =>
     mockState.signedIn
       ? message(SAMPLE_USER)
@@ -830,6 +839,8 @@ export const handlers = [
       guard(request, { write: false }) ??
       message({
         ...sampleBootstrap,
+        installed_apps: mockInstalledApps(),
+        sidebars: [...sampleBootstrap.sidebars, ...mockModuleSidebars(mockState.roles)],
         user: { ...sampleBootstrap.user, roles: mockState.roles, language: mockState.userLanguage },
       })
     );
@@ -866,7 +877,10 @@ export const handlers = [
     if (denied) return denied;
     const doctype = new URL(request.url).searchParams.get('doctype');
     // Menu permission probe (G-94): for module types, only readability matters.
-    if (doctype && mockState.readableDocTypes.has(doctype)) {
+    if (
+      doctype &&
+      (mockState.readableDocTypes.has(doctype) || isOpenModuleDoctype(doctype, mockState.roles))
+    ) {
       return message({
         ...sampleDocTypeMeta,
         schema: { ...sampleDocTypeMeta.schema, name: doctype },

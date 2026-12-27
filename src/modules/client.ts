@@ -98,5 +98,7 @@ export function createModuleClient(api: ApiClient): ModuleClient {
     // The data transfer client is a separate chunk. It loads only when the data transfer page opens.
     dataTransfer: () =>
       import('./data-transfer/client').then((m) => m.createDataTransferClient(api)),
+    // The module management client is a separate chunk. It loads only when `/administration/modules` opens.
+    appModules: () => import('./app-modules/client').then((m) => m.createAppModulesClient(api)),
   };
 }

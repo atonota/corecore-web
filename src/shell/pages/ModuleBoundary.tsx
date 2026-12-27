@@ -31,8 +31,11 @@ export function ModuleBoundary({ page: Page, path }: { page: ComponentType; path
   if (access && !access.ready) return <Note text={t.pages.checkingAccess} />;
   if (access && path !== undefined && !moduleAllowed(path, access.readable))
     return <Note text={t.pages.denied} />;
+  const refresh = env.refreshNavigation ?? access?.refresh;
+  const value =
+    refresh && env.refreshNavigation !== refresh ? { ...env, refreshNavigation: refresh } : env;
   return (
-    <ModuleProvider value={env}>
+    <ModuleProvider value={value}>
       <Page />
     </ModuleProvider>
   );

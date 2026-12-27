@@ -29,6 +29,7 @@ export const BROWSER_CONTRACTS = [
   'platform_core-mobile',
   'platform_core-reseller',
   'platform_core-help',
+  'platform_core-app-modules',
 ];
 
 const HEADER =

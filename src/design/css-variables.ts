@@ -168,6 +168,7 @@ export function rootVariables(): Record<string, string> {
     '--z-dim-source': String(layer.dimSource),
     '--content-max-width': px(layout.contentMaxWidth),
     '--form-max-width': px(layout.formMaxWidth),
+    '--sheet-block-size': `${layout.sheetHeightShare}dvh`,
     '--topbar-height': px(layout.topbarHeight),
     '--sidebar-width': px(layout.sidebarWidth),
     '--sidebar-rail-width': px(layout.sidebarRailWidth),

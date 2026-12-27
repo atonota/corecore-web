@@ -4,6 +4,7 @@
 //   await page.addInitScript(() => sessionStorage.setItem('atonota.mock-senaryo', 'cikis-hatasi'));
 // The mock server reads this name on start. This file is bundled only with the mock server.
 import { adminMockState } from './admin';
+import { appModulesMockState } from './app-modules';
 import { PANEL_ROLE_PROFILES } from './fixtures';
 import { type LogoutOutcome, mockState } from './handlers';
 
@@ -64,6 +65,10 @@ const SCENARIOS: Record<string, () => void> = {
   /** Right-to-left pseudo language. Accepted only in the e2e build. */
   'dil-sahte-rtl': () => {
     mockState.userLanguage = 'ar-XB';
+  },
+  /** Exposes open module sidebars in `get_bootstrap` for module activation tests (CW-P33). */
+  'moduller-acik': () => {
+    appModulesMockState.exposeSidebars = true;
   },
 };
 

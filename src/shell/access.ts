@@ -10,6 +10,8 @@ export interface ShellAccess {
   ready: boolean;
   /** DocType names the user can read. */
   readable: ReadonlySet<string>;
+  /** Re-reads the menu groups and permissions without reloading the page. */
+  refresh?: () => void;
 }
 
 export const ShellAccessContext = createContext<ShellAccess | null>(null);

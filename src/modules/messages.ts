@@ -220,6 +220,11 @@ const en = {
   added: 'Add',
   noSectionAccess: 'You are not allowed to see this section.',
   askAdmin: 'Ask your tenant administrator.',
+  removeModule: 'Remove',
+  moduleStatusColumn: 'Status',
+  moduleActionsColumn: 'Action',
+  moduleCoreIncompatible: 'Core version is incompatible.',
+  moduleVersionUnapproved: 'Version is not approved.',
 };
 const tr: Record<keyof typeof en, string> = {
   customers: 'Müşteriler',
@@ -443,6 +448,11 @@ const tr: Record<keyof typeof en, string> = {
   added: 'Ekle',
   noSectionAccess: 'Bu bölümü görme yetkiniz yok.',
   askAdmin: 'Kiracı yöneticinize başvurun.',
+  removeModule: 'Kaldır',
+  moduleStatusColumn: 'Durum',
+  moduleActionsColumn: 'İşlem',
+  moduleCoreIncompatible: 'Çekirdek sürümü uyumsuz.',
+  moduleVersionUnapproved: 'Sürüm onaylı değil.',
 };
 export const moduleMessages = { en, tr };
 export function useCopy() {

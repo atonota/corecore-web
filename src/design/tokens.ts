@@ -465,6 +465,8 @@ export const layout = {
    * The page scroll padding (`scroll-padding-top`) is this value, so a focused element is not hidden under the bar.
    */
   topbarHeight: sizes.button.md.height + 2 * space.xxs,
+  /** Bottom sheet height as a share of the screen height (product decision: 80%). */
+  sheetHeightShare: 80,
 } as const;
 
 /**
