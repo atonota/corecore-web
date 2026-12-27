@@ -6,9 +6,12 @@ import { createDefinition } from './model';
 import { createFormatter } from '@/app/locale';
 
 import { displayCell } from './presentation';
+import { formatCollectionMessage, type CollectionText } from './messages';
 
 const format = createFormatter({ language: 'tr' });
 import { sampleMeta } from './sample';
+
+const trText: CollectionText = (key, values) => formatCollectionMessage('tr', key, values);
 
 /**
  * Shortened form of the schema the server returns for Communication (AJA-812, G-63).
@@ -150,10 +153,10 @@ describe('İletişim listesi (AJA-812, G-63)', () => {
       message_id: '<abc@example.test>',
       future_field: 'ham değer',
     };
-    expect(displayCell(row, column('reference_name'), format)).toBe('CRM-LEAD-0001');
-    expect(displayCell(row, column('content'), format)).toBe('Merhaba Ayşe & ekip');
-    expect(displayCell(row, column('message_id'), format)).toBe('<abc@example.test>');
-    expect(displayCell(row, column('future_field'), format)).toBe('ham değer');
+    expect(displayCell(row, column('reference_name'), format, trText)).toBe('CRM-LEAD-0001');
+    expect(displayCell(row, column('content'), format, trText)).toBe('Merhaba Ayşe & ekip');
+    expect(displayCell(row, column('message_id'), format, trText)).toBe('<abc@example.test>');
+    expect(displayCell(row, column('future_field'), format, trText)).toBe('ham değer');
   });
 
   it('bilinmeyen alan türü ve geçersiz seçenek listeyi bozmaz', () => {

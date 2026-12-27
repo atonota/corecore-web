@@ -21,7 +21,6 @@ import {
 
 import messages from './messages.json';
 
-const text = messages.tr.consent;
 const PURPOSE_ORDER: readonly ConsentPurpose[] = ['analytics', 'marketing'];
 
 type Status = 'idle' | 'some' | 'none';
@@ -75,7 +74,13 @@ function PurposeCheckbox({
   );
 }
 
-export function ConsentPanel({ settings }: { settings: AnalyticsSettings }) {
+export function ConsentPanel({
+  settings,
+  text = messages.tr.consent,
+}: {
+  settings: AnalyticsSettings;
+  text?: typeof messages.tr.consent;
+}) {
   const id = useId();
   const vendors = VENDOR_DESCRIPTORS.filter(
     (v) => settings[v.settingsKey] !== undefined && v.surfaces.includes('public'),
