@@ -6,6 +6,8 @@ import { useMessage } from '@/app/locale';
 import { useModule } from '../context';
 import { useRead } from '../data';
 import { ModuleFrame, ResourceView, Section } from '../shared';
+import { GuardianConsent } from '../settings/GuardianConsent';
+import { DensitySetting } from '../settings/DensitySetting';
 import { LinkedAccounts } from './LinkedAccounts';
 
 function DeletionHandoff() {
@@ -99,8 +101,11 @@ export default function AccountPage() {
   }
   return (
     <ModuleFrame title={m('modules.common.account')}>
+      <GuardianConsent />
       <AccountProfile />
       <LinkedAccounts />
+      {/* Screen density is the user's own choice. Every user can open this page (CW-P26). */}
+      <DensitySetting />
       <Section title={m('modules.common.sessions')}>
         <p>{m('modules.common.sessionsUnavailable')}</p>
       </Section>

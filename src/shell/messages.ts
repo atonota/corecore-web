@@ -107,6 +107,8 @@ export const t = {
     signOut: 'Oturumu kapat',
     signingOut: 'Oturum kapatılıyor.',
     signOutError: 'Oturum kapatılamadı. Oturumunuz açık. Biraz sonra yeniden deneyin.',
+    consentWithdraw: 'Ölçüm iznini geri al',
+    consentWithdrawn: 'Ölçüm izni geri alındı. Ölçüm hizmetlerine artık istek gitmez.',
   },
   header: {
     crumbs: 'Konum',
@@ -219,5 +221,19 @@ export const t = {
     emptyText: 'Bu listede henüz kayıt yok.',
     viewSoon: 'Bu görünümün tam hali sonraki işte gelecek. Aşağıda örnek özet var.',
     errorText: 'Veri alınamadı. Aşağıdaki kayıtlar eski olabilir.',
+  },
+  /** Shared screen state for a support session (CW-P41). */
+  screenShare: {
+    region: 'Destek oturumu',
+    pending: 'Destek ekibi ekranınızı görmek istiyor. Gizli alanların değeri gönderilmez.',
+    approve: 'Paylaşımı onayla',
+    decline: 'Reddet',
+    live: 'Ekranınız destek ekibine açık. Gizli alanların değeri gönderilmez.',
+    end: 'Paylaşımı bitir',
+    ended: 'Paylaşım bitti. Destek ekibi ekranınızı artık görmüyor.',
+    declined: 'İsteği reddettiniz. Ekranınız paylaşılmadı.',
+    dismiss: 'Tamam',
+    cursor: 'Destek görevlisinin imleci',
+    cursorLabel: 'Destek',
   },
 } as const;

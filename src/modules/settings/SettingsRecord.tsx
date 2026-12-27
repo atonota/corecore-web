@@ -5,6 +5,7 @@ import { useMessage, type MessageKey } from '@/app/locale';
 import { createDocumentRecordAdapter, RecordView } from '@/views/record';
 
 import { useModule } from '../context';
+import { DensitySetting } from './DensitySetting';
 import { TENANT_BRANDING_DOCTYPE, TENANT_SETTINGS_DOCTYPE } from './doctypes';
 
 /**
@@ -43,7 +44,13 @@ export function SettingsRecord({
 
 // The two settings pages live in one chunk. Separate chunks needlessly grow the total JS limit.
 export function GeneralPage() {
-  return <SettingsRecord doctype={TENANT_SETTINGS_DOCTYPE} titleKey="modules.settings.general" />;
+  return (
+    <>
+      <SettingsRecord doctype={TENANT_SETTINGS_DOCTYPE} titleKey="modules.settings.general" />
+      {/* The density is the user's own display choice, not a tenant field (CW-P26). */}
+      <DensitySetting />
+    </>
+  );
 }
 
 export function BrandingPage() {

@@ -18,7 +18,20 @@ interface Plan {
   steps: PlannedTool[];
   text: string;
   ui?: unknown[];
+  /** Reply language reported in the `meta` event. The mock replies are Turkish unless stated. */
+  language?: string;
 }
+
+/** Language of the mock server's own replies. */
+export const MOCK_REPLY_LANGUAGE = 'tr';
+
+/** Reply facts the mock server reports first, as the real server does (CC-P296, CC-P301). */
+export function mockMeta(language: string = MOCK_REPLY_LANGUAGE): AgentEvent {
+  return { type: 'meta', language, aiGenerated: true };
+}
+
+/** A German question gets a German reply. Browser tests use it for the reply language (CW-P27). */
+const GERMAN_QUESTION = /\b(?:wie|bitte|welche|woche|umsätze|zusammen|können|ich|und|der|das)\b/i;
 
 function lastAssistantText(history: AgentRequest['history']): string | undefined {
   for (let i = history.length - 1; i >= 0; i -= 1) {
@@ -54,6 +67,14 @@ function planFor(
     return {
       steps: [['action.receive', 'Onayınız alındı']],
       text: 'Onayınızı aldım. Bu bir sahte sunucu. Bu yüzden gerçek bir işlem yapılmadı.',
+    };
+  }
+
+  if (GERMAN_QUESTION.test(request.message.text)) {
+    return {
+      steps: [],
+      language: 'de',
+      text: 'Diese Woche sind die Umsätze um 12 % gestiegen. Dies ist eine Beispielantwort des Testservers.',
     };
   }
 
@@ -255,7 +276,7 @@ export function planEvents(
   newId: (prefix: string) => string = createIdFactory(),
 ): AgentEvent[] {
   const plan = planFor(request, received, newId);
-  const events: AgentEvent[] = [];
+  const events: AgentEvent[] = [mockMeta(plan.language)];
   plan.steps.forEach(([tool, title], index) => {
     events.push({ type: 'tool', key: `s${index}`, tool, title, status: 'pending' });
     events.push({ type: 'tool', key: `s${index}`, tool, title, status: 'success' });

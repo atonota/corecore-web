@@ -17,6 +17,26 @@ async function documentData(
   return typeof body === 'object' && body !== null && 'data' in body ? body.data : body;
 }
 
+// CC-P325 uses the signed-in account. Never send the child's identity or age.
+async function guardianConsent(api: ApiClient, signal: AbortSignal | undefined, email?: string) {
+  const root = '/api/method/platform_core.api.identity.';
+  const result = await api.requestDocument(
+    email === undefined
+      ? { method: 'GET', path: root + 'get_guardian_consent', signal }
+      : {
+          method: 'POST',
+          path: root + 'request_guardian_consent',
+          body: { guardian_email: email },
+          signal,
+        },
+  );
+  if (!result.ok) throw result.error;
+  const body = result.body;
+  if (!body || typeof body !== 'object' || !('message' in body))
+    throw new Error('invalid_response');
+  return body.message;
+}
+
 function createAdminClient(api: ApiClient): AdminClient {
   return {
     listRoles: (options) =>
@@ -74,6 +94,8 @@ function createAdminClient(api: ApiClient): AdminClient {
 /** The shared client owns transport, CSRF, authentication, validation and error translation. */
 export function createModuleClient(api: ApiClient): ModuleClient {
   return {
+    getGuardianConsent: ({ signal }) => guardianConsent(api, signal),
+    requestGuardianConsent: (email, { signal }) => guardianConsent(api, signal, email),
     getProfile: async (options) => {
       const { user, truncated } = await api.getBootstrap(options);
       return { name: user.name, fullName: user.full_name, roles: user.roles, truncated };
@@ -98,5 +120,10 @@ export function createModuleClient(api: ApiClient): ModuleClient {
     // The data transfer client is a separate chunk. It loads only when the data transfer page opens.
     dataTransfer: () =>
       import('./data-transfer/client').then((m) => m.createDataTransferClient(api)),
+    // The billing client is a separate chunk. It loads only when the billing details page opens.
+    billing: () => import('./billing/client').then((m) => m.createBillingClient(api)),
+    // The payment method client is a separate chunk. It loads only when the plan screen asks for methods.
+    planMarket: () =>
+      import('./site-plan/payment-methods-client').then((m) => m.createPlanMarketClient(api)),
   };
 }
