@@ -637,6 +637,7 @@ export interface paths {
      *     A request with an `Authorization` header, an agent token or a service token gets 403 too.
      *     The link stays valid when the operator switches the session to a consented impersonation.
      *     It ends when that impersonation closes, expires or loses its consent.
+     *     It also ends when the operator signs out or the operator session is closed for another reason.
      *     After the check, each inserted, changed, renamed or deleted document gets one append-only `Activity Log`
      *     row. The row holds the event `support_linked_write`, the action, the `PLT Support Session` name,
      *     the request name and the operator's `iss` and `sub`. The row is saved in the transaction of the change.
@@ -1196,6 +1197,30 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/platform_core.api.privacy.confirm_parental_consent': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Verifies the guardian confirmation link and records parental consent.
+     * @description The source is work item CC-P325. The guardian opens the link mailed to the guardian e-mail address. Verifies the single-use token, writes a separate append-only `PLT Parental Consent` record (`contracts/parental_consent.schema.json`), marks the user's status as `approved` and opens features that process personal data.
+     */
+    get: operations['confirmParentalConsentGet'];
+    put?: never;
+    /**
+     * Verifies the guardian confirmation token via POST and records parental consent.
+     * @description The source is work item CC-P325. Accepts the same single-use guardian token in a JSON body, writes a separate append-only `PLT Parental Consent` record and opens features that process personal data.
+     */
+    post: operations['confirmParentalConsentPost'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/platform_core.api.privacy.erase_record': {
     parameters: {
       query?: never;
@@ -1220,6 +1245,26 @@ export interface paths {
      *     The limit is 60 requests per hour per signed-in user.
      */
     post: operations['eraseRecord'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.privacy.get_parental_consent_status': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Reads the signed-in user's stored age class and parental consent status.
+     * @description The source is work item CC-P325. Returns the stored age class (`minor`, `adult` or `null` when unset), parental consent status and whether features that process personal data are open for the session user. Takes no parameters.
+     */
+    get: operations['getParentalConsentStatus'];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -1296,6 +1341,28 @@ export interface paths {
      *     The reply carries `Cache-Control: private, no-store`. The limit is 10 requests per hour per signed-in user.
      */
     post: operations['requestPersonalData'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.privacy.submit_age_consent': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Evaluates the signed-in user's age against the country's digital consent age and requests guardian approval if needed.
+     * @description The source is work item CC-P325. Evaluates the submitted `age` against the digital consent age configured for `country` (falling back to the user or tenant country, and then the platform default when the country has no rule).
+     *     Date of birth (`birth_date`, `date_of_birth`, `dob`) and `user` parameters are refused with 400 (`InvalidInput`). Neither date of birth nor numeric age is stored; only `age_class` (`minor` or `adult`) is stored.
+     *     When `age_class` is `minor` and no verified `PLT Parental Consent` record exists, the account enters `pending_parental_consent` and features that process personal data remain closed. If `guardian_email` is supplied, a single-use confirmation link is sent to that guardian address.
+     */
+    post: operations['submitAgeConsent'];
     delete?: never;
     options?: never;
     head?: never;
@@ -4693,6 +4760,136 @@ export interface operations {
       503: components['responses']['AnahtarListesiYok'];
     };
   };
+  confirmParentalConsentGet: {
+    parameters: {
+      query: {
+        token: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Parental consent is recorded and personal data features are opened. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              /** @enum {string} */
+              age_class: 'minor';
+              /** Format: date-time */
+              approved_at: string;
+              consent_id: string;
+              /** @enum {string} */
+              consent_status: 'approved';
+              personal_data_processing_allowed: boolean;
+              /** @enum {string} */
+              verified_via: 'guardian_email';
+            };
+          };
+        };
+      };
+      /** @description Missing, malformed or unknown parameter. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      /** @description Unknown or already-used confirmation token. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      /** @description Expired confirmation token. */
+      410: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      429: components['responses']['IstekSiniri'];
+    };
+  };
+  confirmParentalConsentPost: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          token: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Parental consent is recorded and personal data features are opened. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              /** @enum {string} */
+              age_class: 'minor';
+              /** Format: date-time */
+              approved_at: string;
+              consent_id: string;
+              /** @enum {string} */
+              consent_status: 'approved';
+              personal_data_processing_allowed: boolean;
+              /** @enum {string} */
+              verified_via: 'guardian_email';
+            };
+          };
+        };
+      };
+      /** @description Missing, malformed or unknown parameter. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      /** @description Unknown or already-used confirmation token. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      /** @description Expired confirmation token. */
+      410: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      429: components['responses']['IstekSiniri'];
+    };
+  };
   eraseRecord: {
     parameters: {
       query?: never;
@@ -4752,6 +4949,57 @@ export interface operations {
       };
       /** @description The DocType or the record name is missing. The `exc_type` value is `ValidationError`. */
       417: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      429: components['responses']['IstekSiniri'];
+    };
+  };
+  getParentalConsentStatus: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Stored parental consent status for the signed-in user. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              /** @enum {string|null} */
+              age_class: 'minor' | 'adult' | null;
+              /** @enum {string} */
+              consent_status:
+                'unclassified' | 'not_required' | 'pending_parental_consent' | 'approved';
+              parental_consent_id: string | null;
+              personal_data_processing_allowed: boolean;
+              requires_parental_consent: boolean;
+            };
+          };
+        };
+      };
+      /** @description Unknown parameter supplied. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      401: components['responses']['OturumBitti'];
+      /** @description The request has no session. */
+      403: {
         headers: {
           [name: string]: unknown;
         };
@@ -4936,7 +5184,71 @@ export interface operations {
         };
       };
       401: components['responses']['OturumBitti'];
-      /** @description The request has no session. The `exc_type` value is `PermissionError`. */
+      /** @description The request has no session, or the account is below the digital consent age and awaits parental consent (`ParentalConsentRequired`). The `exc_type` value is `PermissionError` or `ParentalConsentRequired`. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      429: components['responses']['IstekSiniri'];
+    };
+  };
+  submitAgeConsent: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          age: number;
+          country?: string;
+          /** Format: email */
+          guardian_email?: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Age class is stored and guardian verification status is returned. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              /** @enum {string} */
+              age_class: 'minor' | 'adult';
+              /** @enum {string} */
+              consent_status: 'not_required' | 'pending_parental_consent' | 'approved';
+              country: string;
+              minimum_age: number;
+              parental_consent_id?: string | null;
+              personal_data_processing_allowed: boolean;
+              requires_parental_consent: boolean;
+              /** @enum {string} */
+              rule_source: 'country' | 'platform_default';
+              verification_sent: boolean;
+            };
+          };
+        };
+      };
+      /** @description Invalid age, invalid guardian e-mail, self guardian e-mail or forbidden field such as date of birth. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      401: components['responses']['OturumBitti'];
+      /** @description The request has no session. */
       403: {
         headers: {
           [name: string]: unknown;

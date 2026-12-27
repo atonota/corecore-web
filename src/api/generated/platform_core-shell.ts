@@ -345,6 +345,7 @@ export interface components {
       perm_version: string;
       /** @description Native, permission-filtered sidebars. */
       sidebars: components['schemas']['Sidebar'][];
+      terms: components['schemas']['Terms'];
       /**
        * @description Present only when the full response exceeds the byte budget. Navigation, role and installed application lists are empty.
        * @constant
@@ -478,7 +479,7 @@ export interface components {
        */
       first_day_of_the_week:
         'Sunday' | 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday';
-      /** @description Site number formatting pattern. */
+      /** @description Number formatting pattern of the user language: the Language record first, then the site setting (CC-P334). */
       number_format: string;
       /** @description Site rounding rule. */
       rounding_method: string;
@@ -526,6 +527,55 @@ export interface components {
        *     ]
        */
       fallback_chain: string[];
+      /**
+       * @description Default regional formats of language_tag (CC-P334). The one table is locale_formats in contracts/locales.json. A tag without a row uses the default locale of its language, such as de-DE for de-AT, then en-GB. For example de-CH gives dd.mm.yyyy and #'###.##, and en-US gives a week from Sunday on Letter paper. The currency is a display default. It never changes transaction_currency. These are the table defaults. The effective date, time and number formats of the session are in Formatting, which Frappe reads from the Language record; migrate fills that record from this table, and an administrator may change it.
+       * @default {
+       *       "locale": "en-GB",
+       *       "date_format": "dd/mm/yyyy",
+       *       "time_format": "HH:mm",
+       *       "hour_cycle": "h23",
+       *       "number_format": "#,###.##",
+       *       "currency": "GBP",
+       *       "first_day_of_the_week": "Monday",
+       *       "paper_size": "A4"
+       *     }
+       */
+      formats: {
+        /** @description ISO 4217 code of the region's usual currency. */
+        currency: string;
+        /**
+         * @description Frappe date format of the locale.
+         * @enum {string}
+         */
+        date_format: 'dd.mm.yyyy' | 'dd/mm/yyyy' | 'mm/dd/yyyy' | 'yyyy-mm-dd';
+        /**
+         * @description First day of the week, as Frappe names it.
+         * @enum {string}
+         */
+        first_day_of_the_week: 'Monday' | 'Sunday';
+        /**
+         * @description BCP 47 hour cycle: h12 for a 12-hour clock, h23 for a 24-hour clock.
+         * @enum {string}
+         */
+        hour_cycle: 'h12' | 'h23';
+        /** @description Locale of the table row that gave these formats. */
+        locale: string;
+        /**
+         * @description Frappe number format: the group mark and the decimal mark.
+         * @enum {string}
+         */
+        number_format: '#,###.##' | '#.###,##' | '# ###,##' | "#'###.##";
+        /**
+         * @description Default paper size. Letter in the United States and Canada, A4 elsewhere.
+         * @enum {string}
+         */
+        paper_size: 'A4' | 'Letter';
+        /**
+         * @description Frappe time format. Frappe offers 24-hour formats only. hour_cycle tells how the locale shows the clock.
+         * @enum {string}
+         */
+        time_format: 'HH:mm';
+      };
       /** @description Unicode display preferences. User formatting_preferences JSON overrides individual tag keys. ca only changes display. Calendar days remain Gregorian YYYY-MM-DD. */
       formatting_preferences: {
         ca?: string;
@@ -732,6 +782,24 @@ export interface components {
       type?: string | null;
       /** @description Same-origin path or URL whose hostname is in the site allowlist. HTTP is allowed only in developer mode. Unsafe values are removed from all row kinds. */
       url?: string | null;
+    };
+    /** @description One tenant text that replaces the product text of one source text. */
+    TermOverride: {
+      /** @description Frappe translation context. Null means the term replaces the text in every context. */
+      context: string | null;
+      /** @description The English source text of the product, such as Customer. Frappe uses it as the key. */
+      source_text: string;
+      /** @description The tenant's text, such as Hasta. */
+      translated_text: string;
+    };
+    /** @description The tenant's own terms of the user's language (CC-P304). Each term is a Frappe Translation record of this site, written by a Tenant Admin through platform_core.api.customization.set_term_override. Records of the parent language come first, records of the language itself replace them, as in Frappe. A site returns only its own terms. The endpoint and the Translation record guard refuse a critical message of contracts/critical_messages.json. A record written before the guard existed is still returned, because Frappe still uses it. The short response keeps this object. */
+    Terms: {
+      /** @description Language code of the terms. It matches user.language of the same response. */
+      language: string;
+      /** @description The terms ordered by source text and context. At most 200 records of each language are read, the parent language and the language itself. */
+      overrides: components['schemas']['TermOverride'][];
+      /** @description Opaque SHA-256 digest of the records read. A new, a changed and a deleted term each give a new value. The panel replaces its terms when the value changes. No build runs. */
+      version: string;
     };
     /** @description Release of the IANA time zone database (TZDB) that the server uses, such as 2026f. Null when the server cannot read the release name. */
     TzdbVersion: string | null;
@@ -1716,6 +1784,17 @@ export interface operations {
            *         "branding": {
            *           "logo_url": "/files/tenant-logo.png",
            *           "primary_color": "#0a7d5a"
+           *         },
+           *         "terms": {
+           *           "language": "tr",
+           *           "version": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+           *           "overrides": [
+           *             {
+           *               "source_text": "Customer",
+           *               "context": null,
+           *               "translated_text": "Hasta"
+           *             }
+           *           ]
            *         },
            *         "meta_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
            *         "perm_version": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"

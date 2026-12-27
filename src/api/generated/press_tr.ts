@@ -1275,6 +1275,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/method/press_tr.revenue_schedule.export_revenue_schedule': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Build and export the monthly revenue table.
+     * @description A System Manager starts this export by hand (CC-P350). Press spreads each paid subscription invoice evenly over its service months (IFRS 15) and writes one line for each month that has no line yet. Each line keeps the invoice currency, the ECB rate frozen on the invoice and the Turkish lira amount. The lira rate comes from the same ECB day and never changes. An accepted refund cancels the lines of the months after it. Nothing is written to a general ledger. No scheduled job runs this export. The bench command export-revenue-schedule does the same work.
+     */
+    post: operations['exportRevenueSchedule'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5237,6 +5257,71 @@ export interface operations {
         };
       };
       /** @description The caller cannot manage this subscription or there is no active billing period. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  exportRevenueSchedule: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: {
+      content: {
+        'application/json': {
+          /** @description Export only the lines of this invoice. */
+          invoice?: string;
+          /** @description Export only the lines of this team. */
+          team?: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Counts of written and cancelled lines, skipped invoices and the table rows. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              built: number;
+              cancelled: number;
+              lines: {
+                amount: string;
+                cancelled_by: string | null;
+                currency: string;
+                ecb_rate: string | null;
+                /** Format: date */
+                ecb_rate_date: string | null;
+                invoice: string;
+                line_count: number;
+                line_no: number;
+                /** Format: date */
+                month_end: string;
+                /** Format: date */
+                month_start: string;
+                /** @enum {string} */
+                status: 'Active' | 'Cancelled';
+                team: string | null;
+                try_amount: string;
+                try_rate: string;
+              }[];
+              skipped: {
+                invoice: string;
+                reason: string;
+              }[];
+            };
+          };
+        };
+      };
+      /** @description The caller is not a System Manager. Press writes and exports nothing. */
       403: {
         headers: {
           [name: string]: unknown;

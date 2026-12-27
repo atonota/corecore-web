@@ -69,6 +69,18 @@ export const sampleLogoutUrl: LogoutUrl = {
 export const FOREIGN_LOGOUT_URL =
   'https://baska.example.test/realms/platform/protocol/openid-connect/logout?client_id=site-tenant1';
 
+/** Regional formats of a British session, as the contract gives them by default. */
+export const sampleLocaleFormats: NonNullable<Bootstrap['locale']>['formats'] = {
+  locale: 'en-GB',
+  date_format: 'dd/mm/yyyy',
+  time_format: 'HH:mm',
+  hour_cycle: 'h23',
+  number_format: '#,###.##',
+  currency: 'GBP',
+  first_day_of_the_week: 'Monday',
+  paper_size: 'A4',
+};
+
 export const sampleBootstrap: Bootstrap = {
   // The sample tenant has no brand of its own, so the panel keeps the product default.
   branding: { logo_url: null, primary_color: null },
@@ -91,6 +103,8 @@ export const sampleBootstrap: Bootstrap = {
   meta_hash: 'b'.repeat(64),
   perm_version: 'c'.repeat(64),
   sidebars: [],
+  // The sample tenant has no terms of its own.
+  terms: { language: 'tr', overrides: [], version: 'f'.repeat(64) },
   user: {
     full_name: 'Örnek Kişi',
     language: 'tr',
@@ -244,6 +258,8 @@ export function sampleCompletion(overrides: Partial<GatewayResult> = {}): Gatewa
     usage: { input: 12, output: 8 },
     model: 'ornek-model',
     api: 'ornek-api',
+    ai_generated: true,
+    disclosure_key: 'ai_generated',
     ...overrides,
   };
 }

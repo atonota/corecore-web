@@ -538,6 +538,8 @@ export interface components {
       version: number;
     };
     Result: {
+      /** @constant */
+      ai_generated: true;
       api: string;
       /** @description Spoken answer of the model. Present only when the model returned speech. */
       audio?: {
@@ -546,6 +548,10 @@ export interface components {
         media_type:
           'audio/wav' | 'audio/mpeg' | 'audio/ogg' | 'audio/webm' | 'audio/flac' | 'audio/mp4';
       };
+      /** @constant */
+      disclosure_key: 'ai_generated';
+      /** @description Show this localized notice when present. Only configured billing markets include it. */
+      disclosure_text?: string;
       /** @description PLT AI Translation Job document name persisted for a safe machine translation. */
       job?: string;
       model: string;
@@ -728,6 +734,9 @@ export interface components {
         /**
          * @example {
          *       "message": {
+         *         "ai_generated": true,
+         *         "disclosure_key": "ai_generated",
+         *         "disclosure_text": "AI generated this response.",
          *         "text": "Fixture response.",
          *         "tool_calls": [],
          *         "usage": {
