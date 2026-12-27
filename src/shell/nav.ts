@@ -11,7 +11,7 @@ import { FileText, Plus, Rows } from '@phosphor-icons/react';
 
 import type { AppLanguage } from '@/app/locale';
 
-import { moduleRegistrations, RESELLER_LINK_DOCTYPE } from '@/modules';
+import { BILLING_ACCESS, moduleRegistrations, RESELLER_LINK_DOCTYPE } from '@/modules';
 
 import { routes } from './paths';
 import { isReservedSegment, menuEntries, routeRegistry } from './routes';
@@ -32,10 +32,11 @@ const moduleRules = new Map(
  * DocType names the menu asks the definition endpoint about: `requires` and `excludes`. Each name appears once.
  * The reseller link type is not in this list (AJA-945). The definition endpoint returns 403 for this type to resellers too.
  * The customer list endpoint identifies a reseller account (`loadAccountKind`).
+ * The billing permission is not a DocType either. Press gives it (`loadBillingAccess`, CW-P34).
  */
 export const requiredDocTypes: readonly string[] = [
   ...new Set(moduleRegistrations.flatMap((m) => [...(m.requires ?? []), ...(m.excludes ?? [])])),
-].filter((doctype) => doctype !== RESELLER_LINK_DOCTYPE);
+].filter((doctype) => doctype !== RESELLER_LINK_DOCTYPE && doctype !== BILLING_ACCESS);
 
 export const routeNav: NavEntry[] = menuEntries(routeRegistry).map((r): NavEntry => {
   const { requires = [], excludes = [] } = moduleRules.get(r.path) ?? {};

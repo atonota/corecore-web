@@ -468,3 +468,111 @@ html[data-focus-mode='keyboard'] .atonota-tabs .ant-segmented-item:focus-within 
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* Bottom sheet (CW-P34). It covers 80% of the screen height. Values come from shared tokens. */
+.atonota-sheet-layer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-popup-base);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.atonota-sheet-backdrop {
+  position: absolute;
+  inset: 0;
+  background: var(--focus-dim-color);
+  animation: atonota-sheet-fade var(--motion-duration-mid) var(--motion-easing-standard) both;
+}
+
+.atonota-sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  inline-size: 100%;
+  max-inline-size: var(--content-max-width);
+  margin-inline: auto;
+  block-size: var(--sheet-block-size);
+  min-inline-size: 0;
+  color: var(--color-text);
+  font-size: var(--font-body);
+  background: var(--color-bg-elevated);
+  border-start-start-radius: var(--r-menu);
+  border-start-end-radius: var(--r-menu);
+  box-shadow: var(--shadow-dropdown);
+  animation: atonota-sheet-rise var(--motion-duration-mid) var(--motion-easing-standard) both;
+}
+
+.atonota-sheet-layer[data-closing] .atonota-sheet {
+  animation-name: atonota-sheet-sink;
+}
+
+.atonota-sheet-layer[data-closing] .atonota-sheet-backdrop {
+  animation-name: atonota-sheet-unfade;
+}
+
+.atonota-sheet-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-sm) var(--space-sm) var(--space-md);
+}
+
+.atonota-sheet-title {
+  flex: 1;
+  min-inline-size: 0;
+  margin: 0;
+  font-size: var(--font-h3);
+  overflow-wrap: break-word;
+}
+
+.atonota-sheet-close.ant-btn {
+  flex: none;
+  min-inline-size: var(--hit-target);
+  min-block-size: var(--hit-target);
+}
+
+.atonota-sheet-body {
+  flex: 1;
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--space-md) max(var(--space-md), env(safe-area-inset-bottom));
+}
+
+@keyframes atonota-sheet-rise {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes atonota-sheet-sink {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes atonota-sheet-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes atonota-sheet-unfade {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}

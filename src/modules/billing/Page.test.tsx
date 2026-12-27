@@ -4,7 +4,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ModuleProvider, type ModuleEnvironment } from '../runtime';
-import type { BillingClient, TermsText } from './model';
+import type { BillingDetailsClient, TermsText } from './model';
 import BillingPage from './Page';
 
 afterEach(cleanup);
@@ -26,7 +26,7 @@ const terms: Record<'en' | 'tr', TermsText> = {
   },
 };
 
-function fakeClient(overrides: Partial<BillingClient> = {}): BillingClient {
+function fakeClient(overrides: Partial<BillingDetailsClient> = {}): BillingDetailsClient {
   return {
     saveBillingDraft: vi.fn().mockResolvedValue({ tax_id_check: null }),
     getTerms: vi.fn((_id: string, locale: 'en' | 'tr') => Promise.resolve(terms[locale])),
@@ -42,7 +42,7 @@ function fakeClient(overrides: Partial<BillingClient> = {}): BillingClient {
   };
 }
 
-function env(billing: BillingClient, locale: 'en' | 'tr'): ModuleEnvironment {
+function env(billing: BillingDetailsClient, locale: 'en' | 'tr'): ModuleEnvironment {
   return {
     tenant: 'example-site',
     user: 'example-user',
@@ -52,7 +52,7 @@ function env(billing: BillingClient, locale: 'en' | 'tr'): ModuleEnvironment {
   };
 }
 
-function renderPage(billing: BillingClient, locale: 'en' | 'tr' = 'tr') {
+function renderPage(billing: BillingDetailsClient, locale: 'en' | 'tr' = 'tr') {
   const view = render(
     <ModuleProvider value={env(billing, locale)}>
       <BillingPage />

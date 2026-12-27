@@ -11,6 +11,7 @@
  * the calls. The shared API client wires it once the backend publishes the paths.
  */
 import type { RequestOptions } from '../runtime';
+import type { Invoice } from './invoices';
 
 /** Copy of `x-address-formats` in `billing_identity.schema.json`. `model.test.ts` pins it. */
 export const ADDRESS_FORMATS = {
@@ -97,12 +98,31 @@ export interface TermsAcceptance extends TermsAcceptanceInput {
   accepted_at: string;
 }
 
-export interface BillingClient {
+/** Billing details and terms calls (AJA-1785). The backend has no path for them yet. */
+export interface BillingDetailsClient {
   /** A refused draft throws. A silent tax service gives `unavailable`, the draft is still saved. */
   saveBillingDraft: (input: BillingInput, options: RequestOptions) => Promise<SavedBilling>;
   getTerms: (termsId: string, locale: TermsLocale, options: RequestOptions) => Promise<TermsText>;
   acceptTerms: (input: TermsAcceptanceInput, options: RequestOptions) => Promise<TermsAcceptance>;
 }
+
+/** Invoice calls of the Press contract (CW-P34). */
+export interface InvoiceClient {
+  /** `get_invoices`. */
+  listInvoices: (options: RequestOptions) => Promise<Invoice[]>;
+  /** `upcoming_invoice`. `null` means there is no upcoming invoice. */
+  upcomingInvoice: (options: RequestOptions) => Promise<Invoice | null>;
+  /** Address of the `download_invoice` endpoint for one invoice. */
+  invoicePdfUrl: (name: string) => string;
+  /** `allow_billing` of the person's Press role. */
+  hasBillingAccess: (options: RequestOptions) => Promise<boolean>;
+}
+
+/**
+ * The page shows a section only if the client has its calls.
+ * The live Press client has the invoice calls only. The demo client has all calls.
+ */
+export type BillingClient = Partial<BillingDetailsClient> & Partial<InvoiceClient>;
 
 export const TERMS_ID = 'terms-of-use';
 

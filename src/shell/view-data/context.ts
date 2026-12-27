@@ -66,6 +66,12 @@ export interface ShellNavigationData {
    * If the endpoint returns 403, the account is a tenant account. On any other error the promise is rejected.
    */
   loadAccountKind?: (signal: AbortSignal) => Promise<AccountKind>;
+  /**
+   * Asks Press whether the person's role allows billing (`allow_billing`, CW-P34).
+   * Absent when the live invoice setting is off. Then the menu does not show the invoices page.
+   * A rejected promise also keeps the page hidden.
+   */
+  loadBillingAccess?: (signal: AbortSignal) => Promise<boolean>;
 }
 
 /** Account type. `reseller` is a reseller account, `tenant` is a tenant account. */

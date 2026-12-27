@@ -108,8 +108,11 @@ export interface ModuleClient {
    */
   dataTransfer?: () => Promise<DataTransferClient>;
   /**
-   * Loads the billing and terms acceptance client (AJA-1785). The client code is not in the first load;
-   * it downloads only when the billing details page calls it.
+   * Loads the billing client (AJA-1785, CW-P34). The client code is not in the first load;
+   * it downloads only when the billing page calls it.
+   * The live client is the Press invoice client (`billing/press-client.ts`). `createModuleClient` adds it
+   * only when the live setting is on (`billing/live-config.ts`). Otherwise this entry is absent and
+   * the page shows an information text.
    */
   billing?: () => Promise<BillingClient>;
 }

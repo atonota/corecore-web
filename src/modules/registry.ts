@@ -34,6 +34,12 @@ export interface ModuleRegistration {
  * Tenant pages are then hidden from the reseller.
  */
 export const RESELLER_LINK_DOCTYPE = 'Reseller Customer Link';
+/**
+ * Billing permission (CW-P34). It is not a DocType. It is `allow_billing` of the person's Press role.
+ * The shell counts this name as readable only if Press says so (`loadBillingAccess`).
+ * The shell does not ask the definition endpoint about this name.
+ */
+export const BILLING_ACCESS = 'Press Role: allow_billing';
 /** Leave page addresses. The home page and the leave list open the form at `create`. */
 export const LEAVE_PATHS = { list: '/hr', create: '/hr/new' } as const;
 
@@ -131,6 +137,16 @@ export const moduleRegistrations: readonly ModuleRegistration[] = [
     label: { en: 'Data transfer', tr: 'Veri aktarımı' },
     excludes: TENANT_ONLY,
     load: () => import('./data-transfer/Page'),
+  },
+  {
+    // Invoices from Press (CW-P34): the invoice list, the upcoming invoice and the PDF link.
+    // Only a person whose Press role allows billing sees the page.
+    id: 'billing',
+    path: '/billing',
+    label: { en: 'Billing', tr: 'Faturalar' },
+    requires: [BILLING_ACCESS],
+    excludes: TENANT_ONLY,
+    load: () => import('./billing/Page'),
   },
   {
     // The reseller's linked customers (G-169, G-170). A tenant account cannot read the link record.

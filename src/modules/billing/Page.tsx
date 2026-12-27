@@ -3,12 +3,15 @@
  * status and the terms acceptance. Rules are in `model.ts`. Texts are in `messages.ts`.
  */
 import { Alert } from 'antd';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import { Button, Checkbox, Input, Radio, Select } from '@/components/controls';
 
+import { useMessage } from '@/app/locale';
+
 import { useModule } from '../context';
 import { ModuleFrame, Section } from '../shared';
+import { InvoicesSection } from './InvoicesSection';
 import { useBillingCopy } from './messages';
 import {
   BILLING_COUNTRIES,
@@ -19,9 +22,11 @@ import {
   validateDraft,
   type AddressField,
   type BillingClient,
+  type BillingDetailsClient,
   type BillingDraft,
   type DraftField,
   type FieldErrorKey,
+  type InvoiceClient,
   type SavedBilling,
   type TermsAcceptance,
   type TermsText,
@@ -106,7 +111,7 @@ type SaveState =
   | { phase: 'saved'; result: SavedBilling; name: string }
   | { phase: 'failed' };
 
-function BillingForm({ client }: { client: BillingClient }) {
+function BillingForm({ client }: { client: BillingDetailsClient }) {
   const copy = useBillingCopy();
   const id = useId();
   const [draft, setDraft] = useState<BillingDraft>(EMPTY_DRAFT);
@@ -268,7 +273,7 @@ type AcceptState =
   | { phase: 'done'; record: TermsAcceptance }
   | { phase: 'failed' };
 
-function TermsPanel({ client }: { client: BillingClient }) {
+function TermsPanel({ client }: { client: BillingDetailsClient }) {
   const copy = useBillingCopy();
   const locale = useModule()?.locale ?? 'en';
   const id = useId();
@@ -375,18 +380,40 @@ function TermsPanel({ client }: { client: BillingClient }) {
   );
 }
 
+/** The details form works only with a client that has all three details calls. */
+function detailsOf(client: BillingClient): BillingDetailsClient | null {
+  const { saveBillingDraft, getTerms, acceptTerms } = client;
+  return saveBillingDraft && getTerms && acceptTerms
+    ? { saveBillingDraft, getTerms, acceptTerms }
+    : null;
+}
+
+/** The invoices section works only with a client that has all invoice calls (CW-P34). */
+function invoicesOf(client: BillingClient): InvoiceClient | null {
+  const { listInvoices, upcomingInvoice, invoicePdfUrl, hasBillingAccess } = client;
+  return listInvoices && upcomingInvoice && invoicePdfUrl && hasBillingAccess
+    ? { listInvoices, upcomingInvoice, invoicePdfUrl, hasBillingAccess }
+    : null;
+}
+
 export default function BillingPage() {
   const copy = useBillingCopy();
+  const m = useMessage();
   const client = useBillingClient();
+  const details = useMemo(() => (client ? detailsOf(client) : null), [client]);
+  const invoices = useMemo(() => (client ? invoicesOf(client) : null), [client]);
   return (
     <ModuleFrame title={copy.title}>
       <div className="module-stack billing-page">
-        <p>{copy.intro}</p>
         {client === undefined && <p role="status">{copy.termsLoading}</p>}
-        {client && (
+        {/* CW-P34-D: without the live setting there is no client. No request goes to Press. */}
+        {client === null && <Alert role="status" type="info" message={m('billing.live.off')} />}
+        {invoices && <InvoicesSection client={invoices} />}
+        {details && (
           <>
-            <BillingForm client={client} />
-            <TermsPanel client={client} />
+            <p>{copy.intro}</p>
+            <BillingForm client={details} />
+            <TermsPanel client={details} />
           </>
         )}
       </div>

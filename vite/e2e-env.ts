@@ -17,6 +17,11 @@ import type { Plugin } from 'vite';
 export const E2E_ENV = {
   VITE_API_MOCKS: 'on',
   VITE_IDP_URL: 'https://api.login.atonota.net',
+  // CW-P34: the live invoice setting is on in e2e mode. The Press origin is the mock server's
+  // sample Press origin (`SAMPLE_PRESS_URL` in `src/mocks/press-billing.ts`). The production build
+  // keeps the setting off.
+  VITE_BILLING_LIVE: 'on',
+  VITE_SITE_MANAGER_URL: 'https://press.example.test',
 } as const;
 
 export type E2eEnvKey = keyof typeof E2E_ENV;

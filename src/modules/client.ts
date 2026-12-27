@@ -1,4 +1,5 @@
 import type { ApiClient } from '../api';
+import { buildBillingLiveConfig, type BillingLiveConfig } from './billing/live-config';
 import type { AdminClient, ModuleClient } from './runtime';
 
 export const USER_PERMISSION_DOCTYPE = 'User Permission';
@@ -74,7 +75,21 @@ function createAdminClient(api: ApiClient): AdminClient {
 }
 
 /** The shared client owns transport, CSRF, authentication, validation and error translation. */
-export function createModuleClient(api: ApiClient): ModuleClient {
+export interface ModuleClientOptions {
+  /**
+   * Live invoice setting (CW-P34). Without it the client has no `billing` entry and the panel sends
+   * no request to Press. The default reads the build's environment.
+   */
+  billing?: BillingLiveConfig | undefined;
+  /** Tests pass a stand-in for Press. The product uses the browser's `fetch`. */
+  fetch?: typeof fetch;
+}
+
+export function createModuleClient(
+  api: ApiClient,
+  options: ModuleClientOptions = { billing: buildBillingLiveConfig() },
+): ModuleClient {
+  const billing = options.billing;
   return {
     getProfile: async (options) => {
       const { user, truncated } = await api.getBootstrap(options);
@@ -146,5 +161,17 @@ export function createModuleClient(api: ApiClient): ModuleClient {
     // The data transfer client is a separate chunk. It loads only when the data transfer page opens.
     dataTransfer: () =>
       import('./data-transfer/client').then((m) => m.createDataTransferClient(api)),
+    // The live invoice client (CW-P34) is a separate chunk. It exists only when the live setting is on.
+    ...(billing
+      ? {
+          billing: () =>
+            import('./billing/press-client').then((m) =>
+              m.createPressBillingClient({
+                origin: billing.origin,
+                ...(options.fetch ? { fetch: options.fetch } : {}),
+              }),
+            ),
+        }
+      : {}),
   };
 }

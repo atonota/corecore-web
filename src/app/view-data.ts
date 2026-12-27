@@ -11,6 +11,7 @@ import type {
   ShellWorkspaceData,
 } from '@/shell/view-data';
 import type { CollectionSource } from '@/views/collection/source';
+import { buildBillingLiveConfig, type BillingLiveConfig } from '@/modules/billing/live-config';
 import { capitalizeCode, foldCode } from './locale/code';
 
 import { readBootLocale, type MeasurementSystem } from './locale/market';
@@ -151,7 +152,12 @@ export function createShellViewData(
     | 'getFieldHelp'
     | 'getComponentHelp'
   >,
+  /** Live invoice setting (CW-P34). The default reads the build's environment. */
+  options: { billing?: BillingLiveConfig | undefined } = {
+    billing: buildBillingLiveConfig(),
+  },
 ): ShellViewData {
+  const billing = options.billing;
   function Record(address: RecordAddress) {
     return createElement(RecordRoute, { ...address, api });
   }
@@ -229,6 +235,15 @@ export function createShellViewData(
         if (response.error.kind === 'forbidden' && response.error.status === 403) return 'tenant';
         throw response.error;
       },
+      // CW-P34: Press gives the billing permission. Without the live setting nothing is asked.
+      ...(billing
+        ? {
+            loadBillingAccess: (signal: AbortSignal) =>
+              import('@/modules/billing/press-client').then((m) =>
+                m.createPressBillingClient(billing).hasBillingAccess({ signal }),
+              ),
+          }
+        : {}),
     },
     record: { Component: Record },
     // Global search (G-93). The permission filter stays on the server.

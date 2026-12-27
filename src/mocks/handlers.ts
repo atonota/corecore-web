@@ -9,6 +9,7 @@ import { resetUserAdminState, userAdminHandlers } from './user-admin';
 import { GROUP_SUMMARY_PATH } from '@/api/group-summary';
 import { adminHandlers, resetAdminMockState } from './admin';
 import { dataTransferHandlers, resetDataTransferState } from './data-transfer';
+import { pressBillingHandlers, resetPressBillingState } from './press-billing';
 import type { components as CollectionComponents } from '@/api/generated/platform_core-collection';
 
 import {
@@ -280,6 +281,7 @@ function sampleRecords(): Map<string, CollectionRow> {
 
 export function resetMockState(): void {
   mockState.signedIn = true;
+  resetPressBillingState();
   mockState.gatewayFailure = undefined;
   mockState.logoutOutcome = 'ok';
   mockState.helpFailures = 0;
@@ -792,6 +794,8 @@ function sampleModel(body: CompletionBody) {
 }
 
 export const handlers = [
+  // CW-P34 Press invoice endpoints (`./press-billing.ts`). They answer only the sample Press origin.
+  ...pressBillingHandlers,
   // G-97 part 3 data transfer (`./data-transfer.ts`). Comes before the generic record endpoints.
   ...dataTransferHandlers(guard, message, apiError),
   // G-98 user management. Comes before the generic record endpoints.

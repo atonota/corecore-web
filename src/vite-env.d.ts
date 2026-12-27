@@ -21,6 +21,10 @@ interface ImportMetaEnv {
   readonly VITE_DEV_SITE_NAME?: string;
   /** Dev server only: Host mode, "browser" or "target". */
   readonly VITE_DEV_BACKEND_HOST?: string;
+  /** Press origin. Without it Press is off. See src/api/press.ts */
+  readonly VITE_SITE_MANAGER_URL?: string;
+  /** Live invoice client (CW-P34): "on" turns it on. Off by default. See src/modules/billing/live-config.ts */
+  readonly VITE_BILLING_LIVE?: string;
 }
 
 interface ImportMeta {
