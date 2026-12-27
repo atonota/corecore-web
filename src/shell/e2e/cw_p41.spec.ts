@@ -45,6 +45,10 @@ async function approveShare(page: Page) {
   await expect(band).toContainText('Destek ekibi ekranınızı görmek istiyor.');
   await band.getByRole('button', { name: 'Paylaşımı onayla' }).click();
   await expect(band).toContainText('Ekranınız destek ekibine açık.');
+  // The band text is drawn once. The status region copy is not visible.
+  await expect(page.getByText('Ekranınız destek ekibine açık.', { exact: false })).toHaveCount(2);
+  const box = await page.locator('.share-vh').boundingBox();
+  expect((box?.width ?? 0) <= 1 && (box?.height ?? 0) <= 1).toBe(true);
   return band;
 }
 
@@ -157,6 +161,9 @@ test('klavyeyle onay ve bitişte odak bantta kalır', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(band).toHaveCount(0);
   await expect(page.locator('#main')).toBeFocused();
+  // The status region is for screen readers only. It is not drawn on the page.
+  const hidden = await page.locator('.share-vh').boundingBox();
+  expect((hidden?.width ?? 0) <= 1 && (hidden?.height ?? 0) <= 1).toBe(true);
   // On a wide screen the band does not make the page taller than the window.
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

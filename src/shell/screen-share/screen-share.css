@@ -44,6 +44,20 @@
   min-height: var(--hit-target);
 }
 
+/* Visible only to screen readers. It takes no space on the page. */
+.share-vh {
+  position: absolute;
+  width: var(--share-hairline);
+  height: var(--share-hairline);
+  margin: calc(-1 * var(--share-hairline));
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
 /*
  * The operator layer never catches the pointer. The customer keeps full control.
  * Positions are viewport points, so the layer keeps one direction in right-to-left pages too.

@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import type { ApiClient } from '@/api';
 import RecordRoute from '@/app/RecordRoute';
 import { createDefinition } from '@/views/collection/model';
+import { listShareState } from '@/views/collection/share';
 import type { CollectionSource, ListRequest } from '@/views/collection';
 
 import CollectionRoute from './pages/CollectionRoute';
@@ -99,15 +100,35 @@ function setup(status: 'approved' | 'idle' = 'approved') {
   return { channel, session, wrap };
 }
 
-function recordApi(): Pick<ApiClient, 'requestDocument'> {
+function recordApi(
+  meta: object = accountMeta,
+  doc: object = record,
+): Pick<ApiClient, 'requestDocument'> {
   return {
     requestDocument: async ({ path }) => ({
       ok: true,
       status: 200,
       etag: undefined,
-      body: path.includes('get_doctype') ? { message: accountMeta } : { data: record },
+      body: path.includes('get_doctype') ? { message: meta } : { data: doc },
     }),
   };
+}
+
+function mountRecord(wrap: (children: ReactNode) => ReactNode, api = recordApi()) {
+  return render(
+    createElement(
+      MemoryRouter,
+      { initialEntries: ['/ornek/ornek-hesap/HESAP-0001'] },
+      wrap(
+        createElement(RecordRoute, {
+          api,
+          module: 'ornek',
+          doctype: 'ornek-hesap',
+          name: 'HESAP-0001',
+        }),
+      ),
+    ),
+  );
 }
 
 const lastWith = (records: readonly SharedScreenState[], key: 'list' | 'record') =>
@@ -155,6 +176,65 @@ describe('CW-P41 shared screen state', () => {
     );
     expect(JSON.stringify(channel.records)).not.toContain('TR000000000000000000000001');
   }, 20000);
+
+  it('a restricted record sends neither its name nor its address', async () => {
+    const { channel, wrap } = setup();
+    const meta = { ...accountMeta, schema: { ...accountMeta.schema, sensitivity: 'restricted' } };
+    mountRecord(wrap, recordApi(meta));
+    await waitFor(
+      () => expect(lastWith(channel.records, 'record')?.record?.draft).toBeDefined(),
+      SLOW,
+    );
+    const shared = lastWith(channel.records, 'record');
+    expect(shared?.record?.name).toBeNull();
+    expect(shared?.route).toBe('/ornek/ornek-hesap/:name');
+    expect(JSON.stringify(channel.records)).not.toContain('HESAP-0001');
+  }, 20000);
+
+  it('hidden fields, files, signatures and code are not in the draft', async () => {
+    const { channel, wrap } = setup();
+    const meta = {
+      ...accountMeta,
+      schema: {
+        ...accountMeta.schema,
+        fields: [
+          ...accountMeta.schema.fields,
+          field('gizli_alan', 'Data', 'Gizli alan', { hidden: true }),
+          field('kosullu_alan', 'Data', 'Koşullu alan', {
+            depends_on: { scope: 'doc', field: 'durum', op: 'eq', value: 'Kapalı' },
+          }),
+          field('ek', 'Attach', 'Ek'),
+          field('imza', 'Signature', 'İmza'),
+          field('ayar', 'JSON', 'Ayar'),
+        ],
+      },
+    };
+    const doc = {
+      ...record,
+      gizli_alan: 'GIZLI-DEGER',
+      kosullu_alan: 'KOSULLU-DEGER',
+      ek: '/private/files/kimlik.pdf',
+      imza: 'data:image/png;base64,AAAA',
+      ayar: '{"anahtar":"deger"}',
+    };
+    mountRecord(wrap, recordApi(meta, doc));
+    await waitFor(
+      () => expect(lastWith(channel.records, 'record')?.record?.draft).toBeDefined(),
+      SLOW,
+    );
+    expect(lastWith(channel.records, 'record')?.record?.draft['title']).toBe('Örnek hesap');
+    const sent = JSON.stringify(channel.records);
+    for (const secret of ['GIZLI-DEGER', 'KOSULLU-DEGER', 'kimlik.pdf', 'base64', 'anahtar']) {
+      expect(sent).not.toContain(secret);
+    }
+  }, 20000);
+
+  it('a page that gives no state sends no address', () => {
+    const { channel, wrap } = setup();
+    render(createElement('div', null, wrap(createElement('p', null, 'Boş sayfa'))));
+    expect(channel.records.length).toBeGreaterThan(0);
+    expect(channel.records.every((state) => state.route === null)).toBe(true);
+  });
 
   it('CW-P41-B: after the session ends nothing new is written to the channel', async () => {
     const { channel, session, wrap } = setup();
@@ -302,6 +382,32 @@ describe('CW-P41 setting and mask rules', () => {
     expect(isMaskedField(plain, ['title'])).toBe(true);
     expect(isMaskedField({ ...plain, fieldtype: 'Password' })).toBe(true);
     expect(isMaskedField({ ...plain, sensitivity: 'restricted' })).toBe(true);
+  });
+
+  it('a masked or unknown sort field is not sent; the order would reveal hidden values', () => {
+    const definition = createDefinition(accountMeta, { label: 'Hesaplar' });
+    const query = {
+      view: 'table' as const,
+      page: 1,
+      size: 20,
+      search: 'gizli arama',
+      sort: 'aylik_tutar',
+      direction: 'desc' as const,
+      filter: '',
+      value: '',
+      saved: '',
+    };
+    const page = { data: [], hasNextPage: false };
+    expect(listShareState('/l', definition, query, page, []).sort.field).toBeNull();
+    expect(
+      listShareState('/l', definition, { ...query, sort: 'salary_base' }, page, []).sort.field,
+    ).toBeNull();
+    expect(listShareState('/l', definition, { ...query, sort: 'title' }, page, []).sort.field).toBe(
+      'title',
+    );
+    expect(JSON.stringify(listShareState('/l', definition, query, page, []))).not.toContain(
+      'gizli arama',
+    );
   });
 
   it('a session can be approved only after a request and cannot restart after it ends', () => {

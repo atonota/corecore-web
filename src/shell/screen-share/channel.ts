@@ -20,7 +20,8 @@ export interface SharedListState {
   view: string;
   /** Active filter. If the filter field is masked, the value is `null`. Search text is never sent. */
   filter: { field: string; value: string | null } | null;
-  sort: { field: string; direction: 'asc' | 'desc' };
+  /** `field` is `null` if the sort field is masked: the order would reveal the hidden values. */
+  sort: { field: string | null; direction: 'asc' | 'desc' };
   page: number;
   size: number;
   /** Names of the selected visible rows. */
@@ -32,8 +33,10 @@ export interface SharedListState {
 
 /** Record form state. `draft` holds only unmasked fields. */
 export interface SharedRecordState {
+  /** If the record name is masked, the route ends with the `:name` placeholder. */
   route: string;
   doctype: string;
+  /** `null` if the record name is masked. */
   name: string | null;
   draft: Record<string, SharedScalar>;
   masked: string[];
@@ -43,7 +46,8 @@ export interface SharedRecordState {
 export interface SharedScreenState {
   /** Increases by one per write within a share session. */
   seq: number;
-  route: string;
+  /** Only a route a view gives. `null` on a page that gives none: the raw address is never sent. */
+  route: string | null;
   scroll: { top: number; left: number };
   list?: SharedListState;
   record?: SharedRecordState;

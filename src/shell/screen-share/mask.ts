@@ -80,8 +80,38 @@ export function isMaskedField(field: MaskableField, maskFields: readonly string[
 export type SharedScalar = string | number | boolean | null;
 
 /**
+ * Field types whose value may be shared. This is an allow list. Files, signatures, images,
+ * code, JSON, rich text and locations are never shared, even when they are not masked.
+ */
+const SHAREABLE_TYPES = new Set([
+  'Data',
+  'Select',
+  'Link',
+  'Dynamic Link',
+  'Int',
+  'Float',
+  'Currency',
+  'Percent',
+  'Check',
+  'Date',
+  'Datetime',
+  'Time',
+  'Duration',
+  'Rating',
+  'Small Text',
+  'Text',
+  'Long Text',
+  'Read Only',
+]);
+
+/** True if a value of this field type may be shared at all. */
+export function isShareableType(fieldtype: string): boolean {
+  return SHAREABLE_TYPES.has(fieldtype);
+}
+
+/**
  * Copies the unmasked scalar values of the given fields. Masked fields appear in `masked` by name
- * only. Non-scalar values (child tables, files) are not shared.
+ * only. Non-scalar values (child tables) and types outside the allow list are not shared.
  */
 export function maskValues(
   values: Readonly<Record<string, unknown>>,
@@ -95,6 +125,7 @@ export function maskValues(
       masked.push(field.fieldname);
       continue;
     }
+    if (!isShareableType(field.fieldtype)) continue;
     if (!Object.hasOwn(values, field.fieldname)) continue;
     const value = values[field.fieldname];
     if (

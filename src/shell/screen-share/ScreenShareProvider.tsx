@@ -41,13 +41,19 @@ function fraction(value: unknown): number | null {
     : null;
 }
 
+const HIGHLIGHT_KEY = /^[\p{L}\p{N}_. -]{1,140}$/u;
+
 /** Accepts only a well formed presence. The channel is outside input. */
 function readPresence(presence: OperatorPresence | null): OperatorPresence | null {
   if (!presence) return null;
   const x = fraction(presence.x);
   const y = fraction(presence.y);
   if (x === null || y === null) return null;
-  const highlight = typeof presence.highlight === 'string' ? presence.highlight : undefined;
+  // A highlight is a field or record name. Other text is ignored.
+  const highlight =
+    typeof presence.highlight === 'string' && HIGHLIGHT_KEY.test(presence.highlight)
+      ? presence.highlight
+      : undefined;
   return { x, y, highlight };
 }
 
@@ -109,20 +115,32 @@ export function ScreenShareProvider({
 
   useEffect(() => {
     if (!live) return undefined;
+    // One update per frame. Only the page and the main content area are tracked; inner lists,
+    // menus and text boxes do not move the shared scroll position.
+    let frame = 0;
+    let box: Element | null = null;
     const onScroll = (event: Event) => {
       const target = event.target;
-      const box =
-        target instanceof Element
-          ? target
-          : (document.scrollingElement ?? document.documentElement);
-      setScroll((current) =>
-        current.top === box.scrollTop && current.left === box.scrollLeft
-          ? current
-          : { top: box.scrollTop, left: box.scrollLeft },
-      );
+      const page = document.scrollingElement ?? document.documentElement;
+      const main = document.getElementById('main');
+      if (target instanceof Element && target !== main) return;
+      box = target instanceof Element ? target : page;
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        const current = box ?? page;
+        setScroll((last) =>
+          last.top === current.scrollTop && last.left === current.scrollLeft
+            ? last
+            : { top: current.scrollTop, left: current.scrollLeft },
+        );
+      });
     };
     document.addEventListener('scroll', onScroll, { capture: true, passive: true });
-    return () => document.removeEventListener('scroll', onScroll, { capture: true });
+    return () => {
+      document.removeEventListener('scroll', onScroll, { capture: true });
+      if (frame) cancelAnimationFrame(frame);
+    };
   }, [live]);
 
   useEffect(() => {
@@ -131,7 +149,7 @@ export function ScreenShareProvider({
     seqRef.current += 1;
     const state: SharedScreenState = {
       seq: seqRef.current,
-      route: parts.list?.route ?? parts.record?.route ?? window.location.pathname,
+      route: parts.list?.route ?? parts.record?.route ?? null,
       scroll,
       ...(parts.list ? { list: parts.list } : {}),
       ...(parts.record ? { record: parts.record } : {}),

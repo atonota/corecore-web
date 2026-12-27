@@ -114,13 +114,16 @@ export default function RecordRoute({ api, module, doctype, name }: RecordRouteP
   const [share, setShare] = useState<RecordShareState | null>(null);
   const recordName = decode(name);
   // A state of the previous record is never sent with this record's address.
-  const shared = useMemo<SharedRecordState | null>(
-    () =>
-      sharing && share && share.doctype === pageDoctype && share.name === recordName
-        ? { ...share, route: routes.record(module, doctype, recordName) }
-        : null,
-    [sharing, share, module, doctype, pageDoctype, recordName],
-  );
+  // If the record name is masked, the route carries the `:name` placeholder instead of the name.
+  const shared = useMemo<SharedRecordState | null>(() => {
+    if (!sharing || !share || share.doctype !== pageDoctype) return null;
+    if (share.name !== null && share.name !== recordName) return null;
+    const route =
+      share.name === null
+        ? `${routes.record(module, doctype, '')}:name`
+        : routes.record(module, doctype, recordName);
+    return { ...share, route };
+  }, [sharing, share, module, doctype, pageDoctype, recordName]);
   useScreenSharePart('record', shared);
   return (
     <RecordView

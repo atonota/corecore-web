@@ -392,7 +392,7 @@ export function validateDocTypeSchema(input: unknown, path = '$.schema'): DocTyp
     search_fields: assertString(input['search_fields'], `${path}.search_fields`),
     sort_field: assertNullableString(input['sort_field'], `${path}.sort_field`),
     sensitivity: assertSensitivity(input['sensitivity'], `${path}.sensitivity`),
-    ...(input['support_mask_fields'] === undefined
+    ...(input['support_mask_fields'] === undefined || input['support_mask_fields'] === null
       ? {}
       : {
           support_mask_fields: assertStringList(
