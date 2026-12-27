@@ -19,8 +19,11 @@ import {
   useState,
 } from 'react';
 import type { ErrorInfo, ReactNode, RefObject } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
+import { useImeSearch } from '@/components/controls/useImeSearch';
 import { scopedKey } from '@/api/request-order';
+import type { SharedListState } from '@/shell/screen-share/channel';
+import { rtlIconProps } from '@/design/icon-direction';
 import { BulkActions } from './BulkActions';
 import { useCollectionText } from './messages';
 import { CardView } from './CardView';
@@ -34,6 +37,7 @@ import {
 import type { CollectionRowHeight } from './collection-tokens';
 import { createCollectionCache } from './query-cache';
 import { applySavedView, isSavedViewActive, readQuery, toListRequest, writeQuery } from './query';
+import { listShareState } from './share';
 import { toGroupSummaryRequest } from './summary';
 import { useGroupSummary } from './use-group-summary';
 import type {
@@ -139,6 +143,11 @@ export interface CollectionViewProps {
    * On a touch screen (`any-pointer: coarse`) the row is at least `lg`.
    */
   rowHeight?: CollectionRowHeight | undefined;
+  /**
+   * Receives the list's masked screen state for a support share (CW-P41). Hidden field values are
+   * removed before the call. If omitted, no share state is built.
+   */
+  onScreenState?: ((state: SharedListState) => void) | undefined;
 }
 export function CollectionView({
   definition,
@@ -150,6 +159,7 @@ export function CollectionView({
   workspace = '',
   savedViews: givenSavedViews,
   rowHeight = 'md',
+  onScreenState,
 }: CollectionViewProps) {
   const text = useCollectionText();
   // If no saved views are given, the list offers only the "All" view.
@@ -296,6 +306,24 @@ export function CollectionView({
     );
     navigate({ ...query, page: 1, ...(custom ? { saved: '' } : {}), ...patch });
   }
+  const ime = useImeSearch((value) => update({ search: value }));
+  const { pathname } = useLocation();
+  // `selected` is a new array on every render. Its content is the dependency.
+  const selectionKey = selected.join('\n');
+  const shareSelection = useMemo(
+    () => (selectionKey ? selectionKey.split('\n') : []),
+    [selectionKey],
+  );
+  const shareState = useMemo(
+    () =>
+      onScreenState && page
+        ? listShareState(pathname, definition, query, page, shareSelection)
+        : undefined,
+    [onScreenState, page, pathname, definition, query, shareSelection],
+  );
+  useEffect(() => {
+    if (shareState) onScreenState?.(shareState);
+  }, [shareState, onScreenState]);
   const HeavyView = query.view === 'table' ? undefined : heavyViews[query.view];
   const activeFilter = definition.columns.find((field) => field.fieldname === query.filter);
   const activeFilterValue =
@@ -407,7 +435,7 @@ export function CollectionView({
             )}
             {narrow && (
               <Button
-                icon={<SortAscending aria-hidden />}
+                icon={<SortAscending aria-hidden {...rtlIconProps('SortAscending')} />}
                 aria-expanded={sortOpen}
                 aria-controls={sortFieldsId}
                 onClick={() => {
@@ -482,10 +510,11 @@ export function CollectionView({
             </div>
             <form
               role="search"
+              {...ime.composition}
               className="collection-search"
               onSubmit={(event) => {
                 event.preventDefault();
-                update({ search });
+                if (!ime.composing.current) update({ search });
               }}
             >
               <label className="collection-grow">

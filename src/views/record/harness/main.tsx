@@ -4,6 +4,7 @@
  * TEMPORARY: once the `src/design` and `src/app` provider of the `foundation` work merge into
  * `main`, this page will use the shared theme provider.
  */
+import { preloadBundledCatalogs } from '@/app/locale/messages';
 import '@fontsource-variable/outfit';
 import '@fontsource/jetbrains-mono/400.css';
 
@@ -161,6 +162,8 @@ if (!root) {
   throw new Error('Kök öğe bulunamadı: #root');
 }
 
+// This page has no language provider. Its text is loaded before the first render.
+await preloadBundledCatalogs();
 createRoot(root).render(
   <StrictMode>
     <HarnessApp />

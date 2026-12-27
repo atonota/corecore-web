@@ -14,6 +14,7 @@ export {
 export { localeBundle, type LocaleBundle, type XLocale } from './locale-map';
 export {
   createFormatter,
+  formatMoney,
   parseDocumentDatetime,
   type FormatSettings,
   type Formatter,
@@ -30,30 +31,50 @@ export {
 } from './document-language';
 export {
   useApplyLocale,
+  useCatalogSiteUrl,
   useFormat,
   useLanguage,
   useLocale,
   useLocaleBundle,
+  useRequestedLocaleTag,
+  useSetCatalogSource,
+  useTextReady,
   useSetFormatting,
   useSetLanguage,
+  useSetTenantTerms,
+  useTenantTerms,
   useTextDirection,
+  useTrendColors,
 } from './language-context';
 export { capitalizeCode, codeMatches, foldCode } from './code';
 export { compareText, foldText, textMatches } from './text';
 export {
+  applyTenantTerms,
+  applyTermsToRecord,
   catalogReviewOf,
+  clearCatalogErrors,
+  deriveBilingualGlossary,
   DRAFT_CATALOGS,
   formatMessage,
+  getActiveTenantTerms,
+  getCatalogErrors,
+  loadBundledCatalog,
   MACHINE_DRAFT,
   MessageFormatError,
+  readBootTerms,
   reviewOf,
+  syncServerCatalog,
   translate,
   useMessage,
+  type CatalogErrorRecord,
+  type CatalogRemoteSource,
   type CatalogReview,
   type DraftCatalog,
   type MessageKey,
   type MessageValues,
   type ReviewStatus,
+  type TenantTerms,
+  type TermOverride,
 } from './messages';
 export { useLanguageChoice, type LanguageChoice, type SaveLanguage } from './useLanguageChoice';
 export {
@@ -62,4 +83,6 @@ export {
   type BootLocale,
   type DistanceUnit,
   type MeasurementSystem,
+  type TrendColor,
+  type TrendColors,
 } from './market';

@@ -82,13 +82,12 @@ export function LinkField(props: LinkFieldProps) {
       : formatRecordMessage(locale, 'linkNoResults');
 
   return (
-    <div className="rv-signature-pad">
+    <div className="rv-signature-pad" {...search.composition}>
       <Select<string | undefined>
         id={a11y.controlId}
         aria-labelledby={a11y.labelId}
         aria-describedby={a11y.ariaDescribedBy}
         aria-invalid={a11y.ariaInvalid}
-        size="middle"
         style={{ width: '100%' }}
         showSearch
         autoClearSearchValue={search.searchError === null}
@@ -120,11 +119,7 @@ export function LinkField(props: LinkFieldProps) {
       {search.searchError ? (
         <div className="rv-link-error-popup" role="alert">
           <span>{search.searchError}</span>
-          <Button
-            size="small"
-            icon={<ArrowClockwise weight="regular" />}
-            onClick={search.handleRetry}
-          >
+          <Button icon={<ArrowClockwise weight="regular" />} onClick={search.handleRetry}>
             {formatRecordMessage(locale, 'retryAction')}
           </Button>
         </div>
