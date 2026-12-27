@@ -65,3 +65,4 @@ Açık dil listesi henüz açılış verisinde yoktur. Test şimdilik `en-GB` ve
 - Metne dokununca alttan açılan pencere katalog anahtarını, `en-GB` kaynak metnini, `metadata.ts` içindeki bağlam notunu ve karakter sınırını gösterir.
 - Taslak çeviri `platform_core.api.translation.save_draft` ucuna `status: "draft"` ile gider ve ekran yeni metni hemen gösterir.
 - Deneme sunucusunda (`npm run dev:e2e`) `sessionStorage.setItem('atonota.mock-senaryo', 'rol-translator')` yazılıp sayfa `?translate=on` ile açılarak denenir.
+- Kipi aynı sekmede kapatmak için adresin sonuna `?translate=off` yazılır.

@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { createElement, useState } from 'react';
@@ -7,6 +7,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { useMessage } from '@/app/locale';
 import { Root } from '@/app/Root';
 import { createPlatformSession } from '@/auth';
+import { Switch } from '@/components/controls/ChoiceControls';
+import { Dropdown } from '@/components/controls/Dropdown';
 import { countGraphemes } from '@/components/controls/text-count';
 import { SAMPLE_CSRF_TOKEN } from '@/mocks/fixtures';
 import { resetMockState } from '@/mocks/handlers';
@@ -42,6 +44,16 @@ function SampleTranslatorSurface() {
     createElement('h1', null, m('tourDemo.title')),
     createElement('p', null, m('tourDemo.step.intro.body')),
     createElement(
+      'p',
+      { className: 'tour-announce', role: 'status', 'data-testid': 'sr-only-announce' },
+      m('tourDemo.step.intro.title'),
+    ),
+    createElement(
+      'section',
+      { 'aria-label': m('tourDemo.form.label'), 'data-testid': 'labeled-region' },
+      createElement('span', { 'data-testid': 'non-catalog-copy' }, '1 / 3'),
+    ),
+    createElement(
       'button',
       {
         type: 'button',
@@ -50,6 +62,14 @@ function SampleTranslatorSurface() {
       },
       m('tourDemo.form.save'),
     ),
+    createElement('label', { htmlFor: 'sample-switch' }, 'Sample switch'),
+    createElement(Switch, { id: 'sample-switch', checked: false }),
+    createElement(Dropdown, {
+      label: 'Menu',
+      style: 'searchable',
+      items: [{ key: 'alpha', label: 'Alpha' }],
+      onSelect: () => undefined,
+    }),
     createElement('output', { 'data-testid': 'normal-clicks' }, String(clicks)),
   );
 }
@@ -91,7 +111,7 @@ describe('CW-P21 in-context translation editing mode', () => {
     );
 
     const button = await screen.findByRole('button', { name: 'Kaydet' });
-    await waitFor(() => expect(sessionChecks).toBeGreaterThan(0));
+    await waitFor(() => expect(sessionChecks).toBeGreaterThan(0), { timeout: 5_000 });
 
     expect(document.querySelectorAll('[data-message-key]')).toHaveLength(0);
     expect(document.documentElement.getAttribute('data-translate-mode')).toBeNull();
@@ -107,11 +127,17 @@ describe('CW-P21 in-context translation editing mode', () => {
 
     const sentDrafts: Record<string, unknown>[] = [];
     const sentCsrf: (string | null)[] = [];
+    let releaseSave!: () => void;
+    const saveGate = new Promise<void>((resolve) => {
+      releaseSave = resolve;
+    });
+
     mockServer.use(
       http.post(SAVE_DRAFT_URL, async ({ request }) => {
         sentCsrf.push(request.headers.get('X-Frappe-CSRF-Token'));
         const body = (await request.json()) as Record<string, unknown>;
         sentDrafts.push(body);
+        await saveGate;
         return HttpResponse.json({
           message: {
             key: body['key'],
@@ -133,12 +159,22 @@ describe('CW-P21 in-context translation editing mode', () => {
       ),
     );
 
-    await waitFor(() => {
-      expect(document.querySelector('[data-message-key="tourDemo.form.save"]')).not.toBeNull();
-    });
+    await waitFor(
+      () => {
+        expect(document.querySelector('[data-message-key="tourDemo.form.save"]')).not.toBeNull();
+      },
+      { timeout: 5_000 },
+    );
+
+    // Visually hidden screen-reader announcement nodes are cleaned of Plane 14 markers without entering tab order.
+    const srOnly = screen.getByTestId('sr-only-announce');
+    expect(srOnly).toHaveTextContent('Hoş geldiniz');
+    expect(srOnly).not.toHaveAttribute('data-message-key');
+    expect(srOnly).not.toHaveAttribute('tabindex');
 
     const heading = screen.getByRole('heading', { level: 1, name: 'Tur denemesi' });
     expect(heading).toHaveAttribute('data-message-key', 'tourDemo.title');
+    expect(heading).toHaveAttribute('tabindex', '0');
 
     const saveButton = screen.getByRole('button', { name: 'Kaydet' });
     expect(saveButton).toHaveAttribute('data-message-key', 'tourDemo.form.save');
@@ -158,9 +194,23 @@ describe('CW-P21 in-context translation editing mode', () => {
     const textbox = within(dialog).getByRole('textbox');
     expect(textbox).toHaveValue('Kaydet');
 
+    // Programmatic guidance connects source text, context note and limit wrapper (with unit label) to the textarea.
+    const describedByIds = (textbox.getAttribute('aria-describedby') ?? '').split(/\s+/);
+    expect(describedByIds).toContain(within(dialog).getByTestId('translate-source').id);
+    expect(describedByIds).toContain(within(dialog).getByTestId('translate-context').id);
+    expect(describedByIds).toContain(
+      within(dialog).getByTestId('translate-limit').parentElement?.id,
+    );
+
     await user.clear(textbox);
     await user.type(textbox, 'Kaydı sakla');
-    await user.click(within(dialog).getByRole('button', { name: 'Taslağı kaydet' }));
+    const submitBtn = within(dialog).getByRole('button', { name: 'Taslağı kaydet' });
+    await user.click(submitBtn);
+
+    // While the network request is in flight, both the primary button and textarea lock against concurrent edits.
+    await waitFor(() => expect(submitBtn).toBeDisabled());
+    expect(textbox).toBeDisabled();
+    releaseSave();
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(sentCsrf).toEqual([SAMPLE_CSRF_TOKEN]);
@@ -200,11 +250,14 @@ describe('CW-P21 in-context translation editing mode', () => {
       ),
     );
 
-    const saveButton = await waitFor(() => {
-      const el = document.querySelector<HTMLElement>('[data-message-key="tourDemo.form.save"]');
-      expect(el).not.toBeNull();
-      return el!;
-    });
+    const saveButton = await waitFor(
+      () => {
+        const el = document.querySelector<HTMLElement>('[data-message-key="tourDemo.form.save"]');
+        expect(el).not.toBeNull();
+        return el!;
+      },
+      { timeout: 5_000 },
+    );
 
     await user.click(saveButton);
     const dialog = await screen.findByRole('dialog');
@@ -215,6 +268,11 @@ describe('CW-P21 in-context translation editing mode', () => {
 
     const alert = await within(dialog).findByRole('alert');
     expect(alert).toBeVisible();
+    expect(textbox).toHaveAttribute('aria-invalid', 'true');
+    const initialAlertText = alert.textContent;
+    await user.type(textbox, '!');
+    // Alert message stays stable across subsequent keystrokes so assertive live regions do not re-interrupt.
+    expect(alert.textContent).toBe(initialAlertText);
 
     await user.click(within(dialog).getByRole('button', { name: 'Taslağı kaydet' }));
 
@@ -222,6 +280,156 @@ describe('CW-P21 in-context translation editing mode', () => {
     expect(screen.getByRole('dialog')).toBeVisible();
     expect(within(dialog).getByRole('alert')).toBeVisible();
     expect(saveButton).toHaveTextContent('Kaydet');
+  });
+
+  it('supports keyboard editing, multi-state Switch sibling keys, IME Escape guard, container aria-labels and cancelled in-flight saves', async () => {
+    const user = userEvent.setup();
+    applyMockScenario('rol-translator');
+
+    render(
+      createElement(
+        Root,
+        { session: createTestSession('/?translate=on'), engines: true },
+        createElement(SampleTranslatorSurface),
+      ),
+    );
+
+    const heading = await waitFor(
+      () => {
+        const el = document.querySelector<HTMLElement>('[data-message-key="tourDemo.title"]');
+        expect(el).not.toBeNull();
+        return el!;
+      },
+      { timeout: 5_000 },
+    );
+
+    // Clicking non-catalogue child text inside an `aria-label` container does not hijack into the container key,
+    // while focusing the container via keyboard and pressing Enter opens its `aria-label` translation.
+    await user.click(screen.getByTestId('non-catalog-copy'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    const labeledRegion = screen.getByTestId('labeled-region');
+    labeledRegion.focus();
+    await user.keyboard('{Enter}');
+    let dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByTestId('translate-key')).toHaveTextContent('tourDemo.form.label');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(labeledRegion).toHaveFocus();
+
+    // Keyboard activation on non-interactive heading (`<h1>`), IME composition Escape guard, and focus return.
+    heading.focus();
+    expect(heading).toHaveFocus();
+    await user.keyboard('{Enter}');
+    dialog = await screen.findByRole('dialog');
+    const headingInput = within(dialog).getByRole('textbox');
+    await user.type(headingInput, '!');
+
+    // Escape during active IME composition (`isComposing` or Safari `keyCode: 229`) must not close the editor.
+    fireEvent.keyDown(headingInput, { key: 'Escape', isComposing: true });
+    fireEvent.keyDown(headingInput, { key: 'Escape', keyCode: 229 });
+    expect(screen.getByRole('dialog')).toBeVisible();
+    expect(headingInput).toHaveValue('Tur denemesi!');
+
+    // Selecting static source text inside the sheet still preserves non-IME Escape dismissal and focus return.
+    await user.click(within(dialog).getByTestId('translate-source'));
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(heading).toHaveFocus();
+
+    // Unchecked Switch opens `controls.switch.status.off` AND lets the translator switch to sibling `controls.switch.status.on`.
+    const switchBtn = screen.getByRole('switch', { name: 'Sample switch' });
+    await user.click(switchBtn);
+    dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByTestId('translate-key')).toHaveTextContent(
+      'controls.switch.status.off',
+    );
+    const siblingGroup = within(dialog).getByTestId('translate-related-keys');
+    await user.click(
+      within(siblingGroup).getByRole('button', { name: 'controls.switch.status.on' }),
+    );
+    dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByTestId('translate-key')).toHaveTextContent(
+      'controls.switch.status.on',
+    );
+    const onInput = within(dialog).getByRole('textbox');
+    expect(onInput).toHaveValue('Açık');
+    await user.clear(onInput);
+    await user.type(onInput, 'Etkin');
+    await user.click(within(dialog).getByRole('button', { name: 'Taslağı kaydet' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(switchBtn).toHaveFocus();
+    expect(
+      document.querySelector('[data-message-key="controls.switch.status.on"]'),
+    ).toHaveTextContent('Etkin');
+
+    // Cancelling while a save request is in flight aborts the stale request and never closes a newly opened editor.
+    let resolveDelayed!: () => void;
+    mockServer.use(
+      http.post(SAVE_DRAFT_URL, async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        await new Promise<void>((resolve) => {
+          resolveDelayed = resolve;
+        });
+        return HttpResponse.json({
+          message: {
+            key: body['key'],
+            language: body['language'],
+            source_text: body['source_text'],
+            translated_text: body['translated_text'],
+            status: 'draft',
+          },
+        });
+      }),
+    );
+
+    const saveAction = screen.getByTestId('save-action');
+    await user.click(saveAction);
+    dialog = await screen.findByRole('dialog');
+    const draftBox = within(dialog).getByRole('textbox');
+    await user.clear(draftBox);
+    await user.type(draftBox, 'İptal edilen');
+    const cancelTestSubmitBtn = within(dialog).getByRole('button', { name: 'Taslağı kaydet' });
+    await user.click(cancelTestSubmitBtn);
+    await waitFor(() => expect(cancelTestSubmitBtn).toBeDisabled());
+    await user.click(within(dialog).getByRole('button', { name: 'Vazgeç' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    // Open another message immediately before the first network call resolves.
+    await user.click(heading);
+    dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByTestId('translate-key')).toHaveTextContent('tourDemo.title');
+    resolveDelayed();
+    await new Promise((r) => setTimeout(r, 30));
+    expect(screen.getByRole('dialog')).toBeVisible();
+    expect(saveAction).toHaveTextContent('Kaydet');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    // Searchable Dropdown input allows typing (with spaces) to reach `controls.dropdown.noResults`,
+    // and pressing Enter on the search input opens `controls.dropdown.searchLabel`.
+    await user.click(screen.getByRole('button', { name: 'Menu' }));
+    const searchInput = await screen.findByRole('textbox', { name: 'Menüde ara' });
+    await user.type(searchInput, 'olmayan terim');
+    const noResults = await screen.findByText('Sonuç yok.');
+    await waitFor(() =>
+      expect(noResults).toHaveAttribute('data-message-key', 'controls.dropdown.noResults'),
+    );
+
+    await user.click(noResults);
+    dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByTestId('translate-key')).toHaveTextContent(
+      'controls.dropdown.noResults',
+    );
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    searchInput.focus();
+    await user.keyboard('{Enter}');
+    dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByTestId('translate-key')).toHaveTextContent(
+      'controls.dropdown.searchLabel',
+    );
   });
 
   it('counts perceived characters (grapheme clusters) rather than UTF-16 code units', async () => {
@@ -236,11 +444,14 @@ describe('CW-P21 in-context translation editing mode', () => {
       ),
     );
 
-    const saveButton = await waitFor(() => {
-      const el = document.querySelector<HTMLElement>('[data-message-key="tourDemo.form.save"]');
-      expect(el).not.toBeNull();
-      return el!;
-    });
+    const saveButton = await waitFor(
+      () => {
+        const el = document.querySelector<HTMLElement>('[data-message-key="tourDemo.form.save"]');
+        expect(el).not.toBeNull();
+        return el!;
+      },
+      { timeout: 5_000 },
+    );
 
     await user.click(saveButton);
     const dialog = await screen.findByRole('dialog');

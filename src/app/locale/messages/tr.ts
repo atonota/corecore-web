@@ -51,7 +51,7 @@ export const tr: Catalog<MessageKey> = {
   'translateMode.error.empty': 'Kaydetmeden önce bir çeviri yazın.',
   'translateMode.error.invalidFormat': 'İletideki yer tutucu değişkenleri koruyun.',
   'translateMode.error.limitExceeded':
-    'Karakter sınırı aşıldı ({current} / {max}). Kaydetmek için metni kısaltın.',
+    'En çok {max} karakter yazılabilir. Kaydetmek için metni kısaltın.',
   'translateMode.error.saveFailed': 'Taslak kaydedilemedi. Yeniden deneyin.',
   'translateMode.field.context': 'Bağlam notu',
   'translateMode.field.key': 'Katalog anahtarı',

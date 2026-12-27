@@ -195,8 +195,7 @@ export const MESSAGE_METADATA: Readonly<Record<MessageKey, MessageMetadata>> = {
     maxLength: 96,
   },
   'translateMode.error.limitExceeded': {
-    context:
-      'Validation alert shown when the draft exceeds the character budget. Keep {current} and {max}.',
+    context: 'Validation alert shown when the draft exceeds the character budget. Keep {max}.',
     maxLength: 120,
   },
   'translateMode.error.saveFailed': {

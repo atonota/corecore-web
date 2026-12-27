@@ -53,7 +53,7 @@ export const enGB = {
   'translateMode.error.empty': 'Write a translation before saving.',
   'translateMode.error.invalidFormat': 'Keep the message placeholders unchanged.',
   'translateMode.error.limitExceeded':
-    'Character limit exceeded ({current} / {max}). Shorten the text to save.',
+    'Maximum {max} characters allowed. Shorten the text to save.',
   'translateMode.error.saveFailed': 'The draft could not be saved. Try again.',
   'translateMode.field.context': 'Context note',
   'translateMode.field.key': 'Catalogue key',
