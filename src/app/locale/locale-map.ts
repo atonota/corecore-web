@@ -3,8 +3,9 @@
  * Components get the language from the `useLanguage` and `useLocaleBundle` hooks (IC-12).
  * When a new language is added, only this file and `language.ts` change.
  */
-import enGB from 'antd/locale/en_GB';
-import trTR from 'antd/locale/tr_TR';
+// The ES module files. The bundler wraps the CommonJS files under `antd/locale` once more, and every text is lost.
+import enGB from 'antd/es/locale/en_GB';
+import trTR from 'antd/es/locale/tr_TR';
 import type { Locale as AntdLocale } from 'antd/es/locale';
 import 'dayjs/locale/en-gb';
 import 'dayjs/locale/tr';

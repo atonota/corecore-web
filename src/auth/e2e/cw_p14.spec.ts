@@ -18,7 +18,8 @@ test('CW-P14-A/B keeps the Turkish URL and remembers dismissal in this tab', asy
     '/en-gb/',
   );
   await expect(page).toHaveURL(/\/tr\/$/);
-  await banner.getByRole('button').click();
+  // The text comes from the Ant Design locale file. It was empty in every bundled build.
+  await banner.getByRole('button', { name: 'Kapat' }).click();
   await page.reload();
   await page.locator('.product-body').waitFor();
   await expect(page.getByRole('combobox')).toBeVisible();
