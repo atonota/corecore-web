@@ -342,6 +342,15 @@ describe('liste hücresi', () => {
     expect(cell(DE, DAY)).toBe('27.12.2026');
     expect(cell(US, '2026-13-45')).toBe(text('collection.cell.invalidDate'));
     expect(cell(undefined, DAY)).toBe(DAY);
+    // The Turkish sentence form adds a word to a long date, not to a short one.
+    expect(
+      displayCell(
+        { name: 'a', x: DAY },
+        field('Date', 'date-picker'),
+        make('tr', DE),
+        (key, values) => translate('tr', key, values),
+      ),
+    ).toBe('27.12.2026');
   });
 
   it('eski sunucuda hücreler bugünkü gibidir', () => {

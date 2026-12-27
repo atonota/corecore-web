@@ -46,13 +46,13 @@ export function displayCell(
     return htmlToPlainText(value);
   if (field.fieldtype === 'Datetime' && typeof value === 'string')
     return shortDateTime(format, value);
-  const isDate = field.fieldtype === 'Date';
-  // With country formats every date is written, also one from the backend's `date-picker` component.
-  if (!(isDate && format.country) && (!field.component || !renderers.has(field.component)))
-    return String(value);
-  if (isDate) {
+  // With country formats every date is short, also one from the backend's `date-picker` component.
+  const short = field.fieldtype === 'Date' && format.country;
+  if (!short && (!field.component || !renderers.has(field.component))) return String(value);
+  if (field.fieldtype === 'Date') {
     if (dateValue(value) === undefined) return text('collection.cell.invalidDate');
-    return text('collection.cell.date', { date: shortDate(format, value as string) });
+    const date = shortDate(format, value as string);
+    return short ? date : text('collection.cell.date', { date });
   }
   if (typeof value === 'number') return format.number(value, { maximumFractionDigits: 4 });
   if (typeof value === 'boolean') return text(value ? 'collection.cell.yes' : 'collection.cell.no');
