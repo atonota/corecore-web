@@ -229,3 +229,82 @@ test.describe('Plan detail: narrow space', () => {
     });
   }
 });
+
+// CW-P29: price, billing amount and payment methods by market. The tests were written before the code.
+// The fake client stands in for the server's method list (CC-P290). No payment provider is called.
+const MARKET_SLOT = '#plan-market-slot';
+
+async function chooseMarket(page: Page, market: string) {
+  await page.locator(`${MARKET_SLOT} .ant-select`).first().click();
+  // antd also writes a hidden option list for screen readers; the visible item is clicked.
+  await page.locator(`.ant-select-item-option[title="${market}"]`).click();
+  await expect(page.locator(`${MARKET_SLOT} [data-market="${market}"]`)).toBeVisible();
+}
+
+/** Every text node inside the element is at least 14 CSS px. */
+async function smallestText(locator: Locator) {
+  return locator.evaluate((root) => {
+    let smallest = Infinity;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.textContent?.trim() || !node.parentElement) continue;
+      const style = getComputedStyle(node.parentElement);
+      if (style.display === 'none' || style.visibility === 'hidden') continue;
+      smallest = Math.min(smallest, parseFloat(style.fontSize));
+    }
+    return smallest;
+  });
+}
+
+test.describe('CW-P29: market price and payment methods', () => {
+  test('CW-P29-A CH writes CHF with an apostrophe thousands mark and a decimal point', async ({
+    page,
+  }) => {
+    await open(page);
+    await chooseMarket(page, 'CH');
+    const amount = page.locator(`${MARKET_SLOT} [data-testid="plan-display-amount"]`);
+    await expect(amount).toHaveAttribute('data-currency', 'CHF');
+    await expect(amount).toHaveText(/CHF/);
+    await expect(amount).toHaveText(/1['’]234\.50/);
+    await expectNoPageOverflow(page);
+  });
+
+  test('CW-P29-B EUR display and TRY billing stand on two separate lines', async ({ page }) => {
+    await open(page);
+    await chooseMarket(page, 'DE');
+    const display = page.locator(`${MARKET_SLOT} [data-testid="plan-price"]`);
+    const billing = page.locator(`${MARKET_SLOT} [data-testid="plan-billing-price"]`);
+    await expect(display).toContainText('€');
+    await expect(billing.getByTestId('plan-billing-amount')).toHaveAttribute(
+      'data-currency',
+      'TRY',
+    );
+    const a = await box(display);
+    const b = await box(billing);
+    expect(b.y).toBeGreaterThanOrEqual(a.y + a.height - EPSILON);
+    expect(await smallestText(billing)).toBeGreaterThanOrEqual(14);
+    await expectNoPageOverflow(page);
+  });
+
+  test('CW-P29-C SE shows the two methods in the server order, then CH its own list', async ({
+    page,
+  }) => {
+    await open(page);
+    await chooseMarket(page, 'SE');
+    const group = page.locator(MARKET_SLOT).getByRole('radiogroup', { name: 'Ödeme yöntemi' });
+    const radios = group.getByRole('radio');
+    await expect(radios).toHaveCount(2);
+    expect(
+      await radios.evaluateAll((items) => items.map((item) => item.getAttribute('value'))),
+    ).toEqual(['swish', 'card']);
+    await chooseMarket(page, 'CH');
+    await expect(radios).toHaveCount(2);
+    expect(
+      await radios.evaluateAll((items) => items.map((item) => item.getAttribute('value'))),
+    ).toEqual(['twint', 'card']);
+    await radios.first().check({ force: true });
+    await expect(radios.first()).toBeChecked();
+    expect(await smallestText(page.locator(MARKET_SLOT))).toBeGreaterThanOrEqual(14);
+    await expectNoPageOverflow(page);
+  });
+});
