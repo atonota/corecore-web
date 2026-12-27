@@ -357,6 +357,7 @@ export const tr: Catalog<MessageKey> = {
   'record.validationChildRowRequired': 'Satır {row}: {label} alanı zorunludur.',
   'record.validationChildRowSelectOption':
     'Satır {row}: {label} alanında listedeki seçeneklerden birini seçin.',
+  'record.validationDigits': '{label} alanında en çok {digits} ondalık basamak olabilir.',
   'record.validationEmail': '{label} alanı geçerli bir e-posta adresi olmalıdır.',
   'record.validationErrorCount': '{count, plural, other {# alanda hata var.}}',
   'record.validationExample': 'Örnek: {example}',
@@ -369,6 +370,7 @@ export const tr: Catalog<MessageKey> = {
   'record.validationSelectOption': '{label} alanında listedeki seçeneklerden birini seçin.',
   'record.validationServerError': 'Sunucu gönderilen değerleri doğrulamadı.',
   'record.validationSummaryTitle': 'Lütfen işaretli alanları kontrol edin.',
+  'record.validationTooLong': '{label} alanındaki sayı çok uzun. Daha kısa bir sayı yazın.',
   'record.validationUrl': '{label} alanı geçerli bir bağlantı adresi olmalıdır.',
   'tourDemo.form.label': 'İzin formu',
   'tourDemo.form.reason': 'Gerekçe',

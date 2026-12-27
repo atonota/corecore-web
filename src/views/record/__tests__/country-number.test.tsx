@@ -359,6 +359,8 @@ describe('anlaşılmayan sayı metni', () => {
   });
 });
 
+const TOO_LONG = (name: string) => `${name} has too many digits. Write a shorter number.`;
+
 describe('okunan ama kurala uymayan sayı', () => {
   // [field, text, message]
   const broken = (mark: '.' | ',', code: keyof typeof EXAMPLE) => {
@@ -367,8 +369,18 @@ describe('okunan ama kurala uymayan sayı', () => {
       ['Price', '-5', 'Price cannot be negative.'],
       ['Count', `1${mark}5`, `Count must be a whole number. Example: 1${group}234`],
       ['Count', `1${mark}234`, `Count must be a whole number. Example: 1${group}234`],
-      ['Amount', `1${mark}234`, `Amount must be a valid number. Example: ${EXAMPLE[code]}`],
-      ['Rate', `1${mark}2345`, `Rate must be a valid number. Example: 1${group}234${mark}560`],
+      [
+        'Amount',
+        `1${mark}234`,
+        `Amount can have at most 2 decimal places. Example: ${EXAMPLE[code]}`,
+      ],
+      [
+        'Rate',
+        `1${mark}2345`,
+        `Rate can have at most 3 decimal places. Example: 1${group}234${mark}560`,
+      ],
+      ['Count', '9007199254740993', TOO_LONG('Count')],
+      ['Amount', `12345678901234567${mark}89`, TOO_LONG('Amount')],
       ['Latitude', '91', 'Latitude must be between -90 and 90.'],
     ] as const;
   };
@@ -434,6 +446,42 @@ describe('okunan ama kurala uymayan sayı', () => {
     },
   );
 
+  it.each([
+    ['0,1', 0.1],
+    ['1.234,50', 1234.5],
+    ['9007199254740991', 9007199254740991],
+    ['1234567890123,45', 1234567890123.45],
+    ['100000000000000000000', 1e20],
+    ['0000000000000000001,50', 1.5],
+  ])('sayı olarak tam saklanan %s kabul edilir', async (text, value) => {
+    const { amount, saveRecord, user } = await openForm('#.###,##');
+    await user.clear(amount);
+    await user.type(amount, text);
+    await user.tab();
+    expect(amount).not.toHaveAttribute('aria-invalid', 'true');
+    await user.click(save());
+    await waitFor(() => expect(saveRecord.mock.calls[0]?.[0].data).toEqual({ amount: value }));
+  });
+
+  it('dokunulmayan çok uzun kayıtlı sayı değişmez', async () => {
+    const { user } = await openForm('#.###,##', { count: 9007199254740992, amount: 0.1 + 0.2 });
+    for (const name of [/Count/, /Amount/]) {
+      const input = screen.getByRole('spinbutton', { name });
+      await user.click(input);
+      await user.tab();
+      expect(input).not.toHaveAttribute('aria-invalid', 'true');
+    }
+    expect(screen.queryByText(/unsaved change/)).toBeNull();
+  });
+
+  it('kayıtta olmayan alt tablo hücresindeki yanlış metin formu değişmiş yapar', async () => {
+    const { user } = await openForm('#,###.##', { rows: [{ name: 'r1' }] });
+    expect(screen.queryByText(/unsaved change/)).toBeNull();
+    await user.type(screen.getByRole('spinbutton', { name: /Cost/ }), '1,2345');
+    expect(screen.getByText(/unsaved change/)).toBeInTheDocument();
+    expect(save()).toBeEnabled();
+  });
+
   it('Türkçe ileti örneği ülkenin biçimiyle yazar', async () => {
     const { amount, user } = await openForm('#,###.##', {}, 'tr');
     await user.clear(amount);
@@ -441,6 +489,18 @@ describe('okunan ama kurala uymayan sayı', () => {
     await user.tab();
     expect(amount).toHaveAccessibleDescription(
       'Amount alanı geçerli bir sayı olmalıdır. Örnek: 1,234.56',
+    );
+    await user.clear(amount);
+    await user.type(amount, '1.234');
+    await user.tab();
+    expect(amount).toHaveAccessibleDescription(
+      'Amount alanında en çok 2 ondalık basamak olabilir. Örnek: 1,234.56',
+    );
+    await user.clear(amount);
+    await user.type(amount, '12345678901234567.89');
+    await user.tab();
+    expect(amount).toHaveAccessibleDescription(
+      'Amount alanındaki sayı çok uzun. Daha kısa bir sayı yazın.',
     );
   });
 

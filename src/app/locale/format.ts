@@ -308,18 +308,19 @@ export function createFormatter(settings: FormatSettings): Formatter {
   const write = (value: number, options?: Intl.NumberFormatOptions) =>
     writeNumber(intl, value, options, country);
   const zone = timeZone ? { timeZone } : {};
-  const dayFormat = new Intl.DateTimeFormat(intl, { ...DAY, timeZone: 'UTC' });
-  const timeFormat = new Intl.DateTimeFormat(intl, { ...clock, ...zone });
-  const dateTimeFormat = new Intl.DateTimeFormat(intl, { ...DAY, ...clock, ...zone });
+  const dates = country?.dateTag(intl) ?? intl;
+  const dayFormat = new Intl.DateTimeFormat(dates, { ...DAY, timeZone: 'UTC' });
+  const timeFormat = new Intl.DateTimeFormat(dates, { ...clock, ...zone });
+  const dateTimeFormat = new Intl.DateTimeFormat(dates, { ...DAY, ...clock, ...zone });
   // On a daylight saving night one hour repeats.
   // The time zone abbreviation tells the two instants apart.
-  const zonedDateTimeFormat = new Intl.DateTimeFormat(intl, {
+  const zonedDateTimeFormat = new Intl.DateTimeFormat(dates, {
     ...DAY,
     ...clock,
     ...zone,
     timeZoneName: 'short',
   });
-  const zonedTimeFormat = new Intl.DateTimeFormat(intl, {
+  const zonedTimeFormat = new Intl.DateTimeFormat(dates, {
     ...clock,
     ...zone,
     timeZoneName: 'short',

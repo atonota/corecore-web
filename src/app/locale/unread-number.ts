@@ -14,10 +14,12 @@ export interface NumberRule {
 
 export type NumberProblem = Extract<
   MessageKey,
+  | 'record.validationDigits'
   | 'record.validationInteger'
   | 'record.validationNonNegative'
   | 'record.validationNumber'
   | 'record.validationRange'
+  | 'record.validationTooLong'
 >;
 
 /**
@@ -40,9 +42,13 @@ export class UnreadNumber {
     const { min, max, precision: digits = 2, label = fieldLabel } = rule;
     const write = (value: number, options?: Intl.NumberFormatOptions) =>
       writeActiveNumber(localeBundle(locale).intl, value, options);
-    const error = translate(locale, problem, { label, min: write(min ?? 0), max: write(max ?? 0) });
-    if (problem !== 'record.validationInteger' && problem !== 'record.validationNumber')
-      return error;
+    const error = translate(locale, problem, {
+      label,
+      digits,
+      min: write(min ?? 0),
+      max: write(max ?? 0),
+    });
+    if (!/(?:Digits|Integer|Number)$/.test(problem)) return error;
     const example = write(digits ? 1234.56 : 1234, {
       minimumFractionDigits: digits,
       maximumFractionDigits: digits,

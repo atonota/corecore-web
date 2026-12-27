@@ -118,6 +118,8 @@ export interface CountryRules {
   clock: Intl.DateTimeFormatOptions;
   /** Writes a valid ISO day. Undefined without a date format. Example: "12/27/2026" in the US. */
   shortDate?: (isoDay: string) => string;
+  /** `Intl` tag for dates in words: month first where the country writes it so. The language stays. */
+  dateTag: (intl: string) => string;
   /**
    * Writes the value of a date or time field in words. Examples: "November 12, 2026" and "12 November 2026".
    * The words are in the language `intl`. Empty for a missing, unfinished or wrong value.
@@ -175,9 +177,12 @@ function createRules(formats: CountryFormats): CountryRules {
   };
   // The same language gives the same object, so antd does not render again.
   const bundles = new Map<LocaleBundle, LocaleBundle>();
+  const dateTag = (intl: string) =>
+    date === 'mm/dd/yyyy' ? `${new Intl.Locale(intl).language}-US` : intl;
   return {
     formats,
     clock,
+    dateTag,
     ...(number && {
       decimalMark: decimalMark(number),
       readNumber: (text, grouping) => parseTypedNumber(text, number, grouping),
@@ -200,9 +205,7 @@ function createRules(formats: CountryFormats): CountryRules {
       // The browser turns 31 February into March. A year below 1583 is a year still being typed.
       if (Number.isNaN(instant.getTime()) || !instant.toISOString().startsWith(iso) || iso < '1583')
         return '';
-      // Month first only where the country writes it so. The words stay in the UI language.
-      const tag = date === 'mm/dd/yyyy' ? `${new Intl.Locale(intl).language}-US` : intl;
-      return new Intl.DateTimeFormat(tag, {
+      return new Intl.DateTimeFormat(dateTag(intl), {
         calendar: 'gregory',
         numberingSystem: 'latn',
         timeZone: 'UTC',

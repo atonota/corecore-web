@@ -20,6 +20,14 @@ function normalizeCheckValue(value: unknown): boolean {
   return value === true || value === 1 || value === '1';
 }
 
+/** Text of table rows for a comparison. `JSON.stringify` alone would leave an `UnreadNumber` out. */
+function rowsText(rows: unknown[]): string {
+  return JSON.stringify(rows, function (this: Record<string, unknown>, key, value: unknown) {
+    const cell = this[key];
+    return cell instanceof UnreadNumber ? { unread: cell.text } : value;
+  });
+}
+
 function areValuesEqualForField(field: DocField, left: unknown, right: unknown): boolean {
   if (field.fieldtype === 'Check') {
     return normalizeCheckValue(left) === normalizeCheckValue(right);
@@ -30,7 +38,7 @@ function areValuesEqualForField(field: DocField, left: unknown, right: unknown):
     if (leftArr.length !== rightArr.length) {
       return false;
     }
-    return JSON.stringify(leftArr) === JSON.stringify(rightArr);
+    return rowsText(leftArr) === rowsText(rightArr);
   }
   if ((left === undefined || left === null) && (right === undefined || right === null)) {
     return true;

@@ -219,7 +219,7 @@ describe('readCountryFormats', () => {
 describe('createFormatter: ülke biçimi, dilin sözcükleri', () => {
   it.each([
     // language, country, short date, number, afternoon, just after midnight
-    ['en', 'US', US, '12/27/2026', '1,234.5', '2:30 pm', '12:05 am'],
+    ['en', 'US', US, '12/27/2026', '1,234.5', '2:30 PM', '12:05 AM'],
     ['en', 'DE', DE, '27.12.2026', '1.234,5', '14:30', '00:05'],
     ['tr', 'US', US, '12/27/2026', '1,234.5', 'ÖS 2:30', 'ÖÖ 12:05'],
     ['tr', 'KKTC', NORTH_CYPRUS, '27.12.2026', '1.234,5', 'ÖS 2:30', 'ÖÖ 12:05'],
@@ -245,6 +245,26 @@ describe('createFormatter: ülke biçimi, dilin sözcükleri', () => {
     expect(flat(format.dateTime(AFTERNOON))).toContain('27 Aralık 2026 Pazar');
     expect(flat(format.dateTime(AFTERNOON))).toContain('ÖS 2:30');
   });
+
+  // The record form writes `fieldText`. The administration screens write `date` and `documentDateTime`.
+  it.each([
+    ['en', US, 'Thursday, November 12, 2026', 'November 12, 2026', /2:30 PM$/],
+    ['en', DE, 'Thursday, 12 November 2026', '12 November 2026', /14:30$/],
+    ['en', IN, 'Thursday, 12 November 2026', '12 November 2026', /2:30 pm$/],
+    ['tr', US, '12 Kasım 2026 Perşembe', '12 Kasım 2026', /ÖS 2:30$/],
+  ] as const)(
+    'uzun tarih %s: formdaki sıra ve saat yazımıyla aynıdır',
+    (language, raw, long, day, time) => {
+      const format = make(language, raw);
+      const plain = (text: string) => flat(text).replace(',', '');
+      expect(plain(format.date('2026-11-12'))).toBe(plain(long));
+      expect(format.country?.fieldText(format.intl, '2026-11-12')).toBe(day);
+      const stamp = '2026-11-12 14:30:00';
+      expect(plain(format.documentDateTime(stamp))).toContain(plain(long));
+      expect(flat(format.documentDateTime(stamp))).toMatch(time);
+      expect(flat(format.country?.fieldText(format.intl, stamp) ?? '')).toMatch(time);
+    },
+  );
 
   it('Hindistan basamakları 3 ve sonra 2 hane gruplar', () => {
     const format = make('en', IN);
@@ -283,9 +303,9 @@ describe('createFormatter: ülke biçimi, dilin sözcükleri', () => {
       timeZone: 'America/New_York',
       country: rules(US),
     });
-    expect(flat(shortDateTime(format, '2026-12-27T02:30:00Z'))).toBe('12/26/2026 9:30 pm');
+    expect(flat(shortDateTime(format, '2026-12-27T02:30:00Z'))).toBe('12/26/2026 9:30 PM');
     // A value without an offset is already in the user's zone.
-    expect(flat(shortDateTime(format, '2026-12-27 02:30:00.000000'))).toBe('12/27/2026 2:30 am');
+    expect(flat(shortDateTime(format, '2026-12-27 02:30:00.000000'))).toBe('12/27/2026 2:30 AM');
     expect(shortDateTime(format, 'bozuk')).toBe('bozuk');
     expect(shortDate(format, '2026-02-31')).toBe('2026-02-31');
   });
@@ -328,7 +348,7 @@ describe('liste hücresi', () => {
       format,
       text,
     );
-    expect(flat(stamp)).toBe('12/27/2026 2:30 pm');
+    expect(flat(stamp)).toBe('12/27/2026 2:30 PM');
     expect(
       displayCell({ name: 'a', x: 1234.5 }, field('Currency', 'number'), make('en', DE), text),
     ).toBe('1.234,5');
@@ -351,6 +371,18 @@ describe('liste hücresi', () => {
         (key, values) => translate('tr', key, values),
       ),
     ).toBe('27.12.2026');
+  });
+
+  it.each([
+    [US, '2:30 PM', '1,234,567'],
+    [DE, '14:30', '1.234.567'],
+    [undefined, '14:30:00', '1234567'],
+  ] as const)('saat ve süre sütunu ülkenin biçimindedir', (raw, time, seconds) => {
+    const cell = (type: string, component: string, x: string | number) =>
+      flat(displayCell({ name: 'a', x }, field(type, component), make('en', raw), text));
+    expect(cell('Time', 'time-picker', '14:30:00')).toBe(time);
+    expect(cell('Duration', 'duration', 1234567)).toBe(seconds);
+    expect(cell('Time', 'time-picker', 'bozuk')).toBe('bozuk');
   });
 
   it('eski sunucuda hücreler bugünkü gibidir', () => {

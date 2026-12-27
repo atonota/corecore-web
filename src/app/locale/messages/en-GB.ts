@@ -367,6 +367,8 @@ export const enGB = {
   'record.validationChildRow': 'Row {row}: {message}',
   'record.validationChildRowRequired': 'Row {row}: {label} is required.',
   'record.validationChildRowSelectOption': 'Row {row}: {label} must be one of the listed options.',
+  'record.validationDigits':
+    '{label} can have at most {digits, plural, one {# decimal place} other {# decimal places}}.',
   'record.validationEmail': '{label} must be a valid email address.',
   'record.validationErrorCount':
     '{count, plural, one {# field has an error.} other {# fields have errors.}}',
@@ -380,6 +382,7 @@ export const enGB = {
   'record.validationSelectOption': '{label} must be one of the listed options.',
   'record.validationServerError': 'The server rejected the submitted values.',
   'record.validationSummaryTitle': 'Please check the highlighted fields.',
+  'record.validationTooLong': '{label} has too many digits. Write a shorter number.',
   'record.validationUrl': '{label} must be a valid URL.',
   'tourDemo.form.label': 'Leave form',
   'tourDemo.form.reason': 'Reason',

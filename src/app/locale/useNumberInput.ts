@@ -20,12 +20,26 @@ export interface NumberInputOptions extends NumberRule {
 const UNREAD = 'NaN';
 const decimals = (value: string) => value.split('.')[1]?.length ?? 0;
 
+/** Whether a JavaScript number keeps every digit. It always keeps 15 digits, and some longer numbers. */
+function isExact(read: string): boolean {
+  const plain = read
+    .replace(/^(-?)0+(?=\d)/, '$1')
+    .replace(/(\.\d*?)0+$/, '$1')
+    .replace(/\.$/, '');
+  const digits = plain.replace(/\D/g, '').replace(/^0+|0+$/g, '');
+  const number = Number(plain);
+  return Number.isFinite(number) && (digits.length <= 15 || String(number) === plain);
+}
+
 /** Finds the limit that a plain decimal such as `1234.56` breaks. */
 function problemOf(read: string, { min, max, precision }: NumberRule): NumberProblem | undefined {
   // Zeros at the end do not change the number: 12.500 has one digit.
   const digits = decimals(read.includes('.') ? read.replace(/0+$/, '') : read);
-  if (read === UNREAD || (precision !== undefined && digits > precision))
-    return precision === 0 ? 'record.validationInteger' : 'record.validationNumber';
+  const wrong = precision !== undefined && digits > precision;
+  if (precision === 0 && (wrong || read === UNREAD)) return 'record.validationInteger';
+  if (read === UNREAD) return 'record.validationNumber';
+  if (wrong) return 'record.validationDigits';
+  if (!isExact(read)) return 'record.validationTooLong';
   const number = Number(read);
   if (min === 0 && number < 0) return 'record.validationNonNegative';
   if ((min !== undefined && number < min) || (max !== undefined && number > max))
