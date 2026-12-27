@@ -179,11 +179,11 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
     (action: GenUIAction): GenUIActionResult => {
       if (action.kind === 'ask') return submit(action.text);
       // At the approval step the user's approval is written to the flow. Only then does the apply step open.
-      const result = send(actionToMessage(action));
+      const result = send(actionToMessage(action, t));
       if (result === 'accepted' && action.decision === 'approved') approve();
       return result;
     },
-    [approve, send, submit],
+    [approve, send, submit, t],
   );
 
   const switchTo = (key: string) => {
@@ -399,10 +399,11 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
             />
           )}
           <h1 className="ai-title" id={titleId}>
-            AI Studio
+            {t.title}
           </h1>
           <Tag bordered={false} color={source.simulated ? 'warning' : 'processing'}>
-            {source.label}
+            {/* The mock server's name is the studio's own text. A real source names itself (AX-7). */}
+            {source.simulated ? t.mockSource : source.label}
           </Tag>
           {!wide && (
             <Button

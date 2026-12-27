@@ -11,6 +11,16 @@ function shortString(value: unknown, max = 500): value is string {
   return typeof value === 'string' && value.length <= max;
 }
 
+/** A valid BCP 47 tag in canonical form, or `undefined`. Example: `de-de` gives `de-DE`. */
+function languageTag(value: unknown): string | undefined {
+  if (!shortString(value, 35) || !value) return undefined;
+  try {
+    return Intl.getCanonicalLocales(value)[0];
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Validates a single SSE `data` field (AX-5).
  * An invalid chunk returns `null` and is ignored.
@@ -37,12 +47,22 @@ export function parseAgentEvent(data: unknown): AgentEvent | null {
       return shortString(raw['delta'], MAX_TEXT) ? { type: 'text', delta: raw['delta'] } : null;
     case 'ui':
       return { type: 'ui', blocks: raw['blocks'] };
+    case 'meta': {
+      // An invalid language is dropped. The reply then keeps the UI language.
+      const language = languageTag(raw['language']);
+      const aiGenerated = raw['aiGenerated'];
+      return {
+        type: 'meta',
+        ...(language ? { language } : {}),
+        ...(typeof aiGenerated === 'boolean' ? { aiGenerated } : {}),
+      };
+    }
     case 'done':
       return { type: 'done' };
     case 'error':
       return shortString(raw['message'])
         ? { type: 'error', message: raw['message'] }
-        : { type: 'error', message: 'Sunucu hata bildirdi.' };
+        : { type: 'error', message: 'Sunucu hata bildirdi.', reason: 'server' };
     default:
       return null;
   }
