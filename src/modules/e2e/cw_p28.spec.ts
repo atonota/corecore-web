@@ -11,7 +11,7 @@ async function openAccount(page: Page, scenario: string) {
   return page.getByRole('region', { name: 'Veli onayı' });
 }
 
-test('CW-P28-A DE 14 yaşında veli onayı ister', async ({ page }) => {
+test('CW-P28-A DE 14 yaşında veli onayı ister', async ({ page, browserName }) => {
   const region = await openAccount(page, 'guardian-de');
   const input = region.getByLabel('Velinizin e-posta adresi');
   await expect(input).toBeVisible();
@@ -26,7 +26,7 @@ test('CW-P28-A DE 14 yaşında veli onayı ister', async ({ page }) => {
   ).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await input.fill('parent@example.test');
-  await input.press('Tab');
+  await input.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
   const send = region.getByRole('button', { name: 'Onay iste' });
   await expect(send).toBeFocused();
   await send.press('Enter');
