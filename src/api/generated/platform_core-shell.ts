@@ -26,6 +26,66 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/method/platform_core.api.meta.calculate': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Calculate the read-only fields of a form without saving
+     * @description CC-84. Uses the same DocType read and field permission checks as getDocType. An installed app declares each calculation with the read_only_calculations hook: the DocType, a target field that the DocType marks as read-only, the calculation type and the number source fields. The server chooses the calculation handler by its type. The core provides the sum type; an app adds a type with the read_only_calculation_handlers hook. The result is built from the source values. A value sent for a calculated field is never used. An empty source value counts as zero. A calculation whose target or source field the user cannot read gives no result. An unknown calculation type is refused. Nothing is saved. Unknown request parameters are rejected. Each signed-in account is limited to 240 requests per 60 seconds. The request accepts the current browser session cookie and its CSRF token.
+     */
+    post: operations['calculateReadOnlyFields'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/method/platform_core.api.meta.check_number': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Compare a value with the limits of a number field
+     * @description Uses the same DocType read and field permission checks as getDocType. The field must be a visible Int, Long Int, Float, Currency or Percent field. The lower and upper limits come from the field definition: min_value and max_value, set with a Property Setter on the field. A missing limit means no limit, and a limit itself is accepted. The value is only compared, never written. Every record save refuses a value outside the same limits through the validate hook with HTTP 417 and changes nothing. Unknown request parameters are rejected. Each signed-in account is limited to 240 requests per 60 seconds.
+     */
+    get: operations['checkNumberLimits'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/method/platform_core.api.meta.count_unnormalized_text': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Count legacy plain-text fields and records outside Unicode NFC as a System Manager
+     * @description Scans stored Data, Small Text, Text and Long Text columns without changing any record or returning any field content. Code, Password and JSON columns are excluded. Returns only the count of affected fields, the count of affected records and per-field record counts. The hand-started command bench --site <site> count-unnormalized-text produces the same report.
+     */
+    get: operations['countUnnormalizedText'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/method/platform_core.api.meta.get_doctype': {
     parameters: {
       query?: never;
@@ -35,9 +95,29 @@ export interface paths {
     };
     /**
      * Read an effective DocType definition
-     * @description Checks DocType read permission and filters fields for the current user. The uncompressed JSON response including its envelope is at most 262144 bytes. Oversized data returns HTTP 200 with truncated set to true and only summary metadata. Authorization is rechecked before 304. Unknown request parameters are rejected. Each signed-in account is limited to 240 requests per 60 seconds.
+     * @description Checks DocType read permission and filters fields for the current user and the requested read purpose from the field policy. The uncompressed JSON response including its envelope is at most 262144 bytes. Oversized data returns HTTP 200 with truncated set to true and only summary metadata. Authorization is rechecked before 304. Unknown request parameters are rejected. Each signed-in account is limited to 240 requests per 60 seconds.
      */
     get: operations['getDocType'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/method/platform_core.api.meta.get_schema': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Read the shared schema of a DocType
+     * @description Uses the same DocType read, field permission and field read purpose checks as getDocType. Returns a fixed-key definition object: the DocType name, the schema version and its visible fields permitted for the requested purpose in DocType order. A form sends the schema version back with a save. Each field has exactly fieldname, fieldtype and label. Hidden fields, such as system fields, never appear. Unknown request parameters are rejected. Each signed-in account is limited to 240 requests per 60 seconds.
+     */
+    get: operations['getSharedSchema'];
     put?: never;
     post?: never;
     delete?: never;
@@ -55,11 +135,31 @@ export interface paths {
     };
     /**
      * Validate site metadata policy as a System Manager
-     * @description Checks the site's mobile metadata and field privacy settings. Returns whether the settings are valid and lists any configuration errors.
+     * @description Checks the site's mobile metadata, field privacy and field read purpose settings. Returns whether the settings are valid and lists any configuration errors.
      */
     get: operations['validateMobilePolicy'];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/method/platform_core.api.meta.validate_required': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Check the required fields of a form without saving
+     * @description CC-79. Uses the same DocType read and field permission checks as getDocType. The required flag of each visible field comes from the DocType definition. A missing value, null and text that holds only spaces count as empty. Hidden fields, layout fields and child tables are not checked. Nothing is saved. Unknown request parameters are rejected. Each signed-in account is limited to 240 requests per 60 seconds. The request accepts the current browser session cookie and its CSRF token.
+     */
+    post: operations['validateRequiredFields'];
     delete?: never;
     options?: never;
     head?: never;
@@ -78,6 +178,26 @@ export interface paths {
      * @description Returns the current user, installed applications and native permission-filtered navigation. The uncompressed JSON response including its envelope is at most 262144 bytes. Oversized data returns HTTP 200 with truncated set to true, identity, formatting and enabled languages retained, and roles, installed applications and navigation emptied. Unknown request parameters are rejected. Each signed-in account is limited to 120 requests per 60 seconds.
      */
     get: operations['getBootstrap'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/method/platform_core.api.shell.record_preview_image': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get the generic record preview image
+     * @description Serves the same static PNG to every caller. The image contains no record data. This endpoint accepts guest requests.
+     */
+    get: operations['recordPreviewImage'];
     put?: never;
     post?: never;
     delete?: never;
@@ -130,8 +250,9 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
-    /** @description Initial, read-only shell data. Subscription, branding and frontend rendering are outside this checkpoint. */
+    /** @description Initial, read-only shell data, including the brand of this tenant site. Subscription and frontend rendering are outside this checkpoint. */
     Bootstrap: {
+      branding: components['schemas']['Branding'];
       formatting: components['schemas']['Formatting'];
       /** @description Applications installed on this tenant site. */
       installed_apps: string[];
@@ -152,6 +273,19 @@ export interface components {
       user: components['schemas']['User'];
       /** @description Visible Workspaces. Hidden pages and other users' private pages are excluded. */
       workspaces: components['schemas']['Workspace'][];
+    };
+    /** @description Brand of the tenant site that serves this request, from its PLT Tenant Branding record. A site returns only its own brand. The request cannot name another tenant. Null values mean the tenant has not defined them and the panel keeps the product default. The short response keeps this object. */
+    Branding: {
+      /**
+       * @description Same-origin path of the tenant logo, a public file of this site. Never an absolute address or a private file. Never contains a percent sign, so a percent-encoded parent folder cannot leave /files/. Null when no logo is defined.
+       * @default null
+       */
+      logo_url: string | null;
+      /**
+       * @description Primary color as lower-case #rrggbb. The panel checks its contrast before use. Null when no color is defined.
+       * @default null
+       */
+      primary_color: string | null;
     };
     /** @description Calendar day in YYYY-MM-DD form, such as 2026-11-27. It carries no time and no time zone. The client never shifts it by a time zone. */
     CalendarDate: string;
@@ -282,13 +416,24 @@ export interface components {
       /** @description Language name as stored in the Language record. */
       name: string;
     };
-    /** @description Language, region, time zone, currency, billing country, measurement system and market of the session. Each value is a separate field. Choosing a language does not open a market. The response language of the shell stays in user.language and the site time zone stays in formatting.time_zone. */
+    /** @description Language, region, time zone, currency, billing country, measurement system, text direction, trend colours, display density and market of the session. Each value is a separate field. Choosing a language does not open a market. The response language of the shell stays in user.language and the site time zone stays in formatting.time_zone. */
     Locale: {
       /**
        * @description ISO 3166-1 alpha-2 country of the tenant billing address, such as TR. Null when the tenant has no billing address.
        * @default null
        */
       billing_country: string | null;
+      /**
+       * @description Suggested screen density. The user's own choice comes first. Then the default of the region: the user's country, then the region of language_tag. CN, JP and KR give compact. Every other region gives comfortable. The client may follow the hint. It never shrinks text below the minimum size.
+       * @default comfortable
+       * @enum {string}
+       */
+      density_hint: 'comfortable' | 'compact';
+      /**
+       * @description ISO 4217 currency shown on reference price surfaces, such as TRY. Reads the tenant display_currency setting first; when empty, falls back to transaction_currency. Null when transaction_currency is also null.
+       * @default null
+       */
+      display_currency: string | null;
       /**
        * @description ISO 639 language subtag of language_tag, such as en. The default is en.
        * @default en
@@ -300,7 +445,7 @@ export interface components {
        */
       language_tag: string;
       /**
-       * @description Measurement system for quantities. The default is metric.
+       * @description Measurement system for quantities. The user's own choice comes first. Then the system of the user's country from measurement_systems in contracts/locales.json, such as metric for TR and imperial for US. The interface language and region never decide. When the country is unknown, the value is metric. The SDK type platform_core.sdk.quantity.Quantity shows stored quantities with the display profile of this system from contracts/units.json. A country can replace the profile, such as miles with kilograms in GB. The stored entered value never changes.
        * @default metric
        * @enum {string}
        */
@@ -312,8 +457,24 @@ export interface components {
        * @default GB
        */
       region: string | null;
+      /**
+       * @description ISO 4217 currency used for financial reporting amounts on issued invoices, such as TRY. Reads the tenant reporting_currency setting first; when empty, falls back to transaction_currency. Null when transaction_currency is also null.
+       * @default null
+       */
+      reporting_currency: string | null;
       /** @description Code of the selected market, such as TR. When the user and the tenant have no market, the value is the first item of open_markets. Null when the stored market is not in open_markets. The client then asks the user to choose a market. */
       selected_market: string | null;
+      /**
+       * @description ISO 4217 currency in which payments are collected and settled, such as EUR. Reads the tenant settlement_currency setting first; when empty, falls back to transaction_currency. Null when transaction_currency is also null.
+       * @default null
+       */
+      settlement_currency: string | null;
+      /**
+       * @description Writing direction of language_tag. The script of the language decides. The script subtag comes first, such as Arab in az-Arab. Then the usual script of the language. Languages written in a right-to-left script give rtl, such as Arabic, Hebrew, Persian and Urdu (ar, he, fa, ur). Other languages give ltr. The server writes this value to the dir attribute of the root element of the emails and PDF documents it produces.
+       * @default ltr
+       * @enum {string}
+       */
+      text_direction: 'ltr' | 'rtl';
       /** @description IANA time zone of the user, such as Europe/Istanbul. When the user has no time zone, the value equals formatting.time_zone of the site. */
       time_zone: string;
       /**
@@ -321,6 +482,19 @@ export interface components {
        * @default null
        */
       transaction_currency: string | null;
+      /** @description Colours of a rising and a falling value in charts and number changes. The region decides: the user's country, then the region of language_tag. In CN, JP and KR a rise is red and a fall is green. In every other region a rise is green and a fall is red. The client must also show the direction with a sign or an arrow, not only with colour. */
+      trend_colors: {
+        /**
+         * @description Colour of a falling value, such as green in JP.
+         * @enum {string}
+         */
+        decrease: 'red' | 'green';
+        /**
+         * @description Colour of a rising value, such as red in JP.
+         * @enum {string}
+         */
+        increase: 'red' | 'green';
+      };
     };
     /** @description Effective metadata. Keep permission tokens in memory. A verified mobile response may permit offline storage of its non-sensitive definitions. */
     Meta: {
@@ -523,6 +697,260 @@ export interface operations {
       };
     };
   };
+  calculateReadOnlyFields: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        /**
+         * @example {
+         *       "doctype": "Sample Record",
+         *       "values": {
+         *         "first_number": 2,
+         *         "second_number": 3,
+         *         "total": 999
+         *       }
+         *     }
+         */
+        'application/json': {
+          /** @description Exact DocType name. */
+          doctype: string;
+          /**
+           * @description Public shell requests use web. A request parameter cannot widen scope.
+           * @default web
+           * @enum {string}
+           */
+          surface?: 'web' | 'mobile';
+          /** @description Form values by field name. Each value is a string, number, boolean or null. A source value must be a number, number text or empty. A form-encoded request sends this object as JSON text. */
+          values: {
+            [key: string]: string | number | boolean | null;
+          };
+        };
+      };
+    };
+    responses: {
+      /** @description Calculated values for the current user. Nothing is saved. */
+      200: {
+        headers: {
+          /** @description Private, no-store. */
+          'Cache-Control'?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "message": {
+           *         "doctype": "Sample Record",
+           *         "values": {
+           *           "total": 5
+           *         }
+           *       }
+           *     }
+           */
+          'application/json': {
+            message: {
+              /** @description DocType name. */
+              doctype: string;
+              /** @description Server result for each calculated read-only field, by field name. */
+              values: {
+                [key: string]: number;
+              };
+            };
+          };
+        };
+      };
+      /** @description The values are not a JSON object of plain values, or a source value is not a number. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No session, no DocType read permission or a hidden DocType. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Invalid or unknown request parameter, or an invalid calculation declaration. */
+      417: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  checkNumberLimits: {
+    parameters: {
+      query: {
+        /** @description Optional Frappe display language for messages. */
+        _lang?: string;
+        /** @description Exact DocType name. A non-empty string of at most 140 characters. */
+        doctype: string;
+        /** @description Name of a visible number field of the DocType. */
+        fieldname: string;
+        /** @description The number to compare, as decimal text. NaN, infinity and numbers with more than 30 digits before or after the decimal point are rejected. */
+        number: string;
+        /** @description Public shell requests use web. Mobile metadata is only available inside the verified mobile API route; a request parameter cannot widen scope. */
+        surface?: 'web' | 'mobile';
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Comparison result. Nothing is written. */
+      200: {
+        headers: {
+          /** @description Private, no-store. */
+          'Cache-Control'?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "message": {
+           *         "doctype": "Sample Record",
+           *         "fieldname": "score",
+           *         "value": 10,
+           *         "minimum": 0,
+           *         "maximum": 10,
+           *         "accepted": true
+           *       }
+           *     }
+           */
+          'application/json': {
+            /** @description Fixed-key comparison result. */
+            message: {
+              /** @description True when the value is within both limits. The limits themselves are accepted. */
+              accepted: boolean;
+              /** @description DocType name. */
+              doctype: string;
+              /** @description Field name. */
+              fieldname: string;
+              /** @description Upper limit from the definition. Null when there is none. */
+              maximum: number | null;
+              /** @description Lower limit from the definition. Null when there is none. */
+              minimum: number | null;
+              /** @description The compared value. */
+              value: number;
+            };
+          };
+        };
+      };
+      /** @description No session, no DocType read permission or a hidden DocType. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Invalid or unknown request parameter, a field that is not a readable number field, or a value that is not a valid number. */
+      417: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  countUnnormalizedText: {
+    parameters: {
+      query?: {
+        /** @description Optional Frappe display language for error messages. */
+        _lang?: string;
+        /** @description Optional DocType name to scan. When omitted, every readable non-virtual DocType on the site is scanned. */
+        doctype?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Read-only count report of unnormalized plain-text fields and records. */
+      200: {
+        headers: {
+          /** @description Private, no-store. */
+          'Cache-Control'?: 'private, no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              /** @description Number of plain-text fields holding at least one non-NFC value. */
+              field_count: number;
+              /** @description Per-field counts without any record identifier or stored text. */
+              fields: {
+                /** @description DocType holding the plain-text field. */
+                doctype: string;
+                /** @description Field name in the DocType schema. */
+                fieldname: string;
+                /**
+                 * @description Plain-text Frappe field type.
+                 * @enum {string}
+                 */
+                fieldtype: 'Data' | 'Small Text' | 'Text' | 'Long Text';
+                /** @description Number of records where this field is not in Unicode NFC form. */
+                record_count: number;
+              }[];
+              /** @description Number of distinct records holding at least one non-NFC plain-text value. */
+              record_count: number;
+            };
+          };
+        };
+      };
+      /** @description Frappe rejected an expired or invalid session. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "session_expired": 1
+           *     }
+           */
+          'application/json': components['schemas']['Error'];
+        };
+      };
+      /** @description System Manager permission required. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "exc_type": "PermissionError"
+           *     }
+           */
+          'application/json': components['schemas']['Error'];
+        };
+      };
+      /** @description The request supplied an unsupported query parameter or an unknown DocType. */
+      417: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "exc_type": "ValidationError"
+           *     }
+           */
+          'application/json': components['schemas']['Error'];
+        };
+      };
+    };
+  };
   getDocType: {
     parameters: {
       query: {
@@ -530,6 +958,8 @@ export interface operations {
         _lang?: string;
         /** @description Exact DocType name. A non-empty string of at most 140 characters. */
         doctype: string;
+        /** @description Read purpose checked against the field policy separately from record access: display for screen views or export for external exports. */
+        purpose?: 'display' | 'export';
         /** @description Public shell requests use web. Mobile metadata is only available inside the verified mobile API route; a request parameter cannot widen scope. */
         surface?: 'web' | 'mobile';
       };
@@ -661,6 +1091,88 @@ export interface operations {
       };
     };
   };
+  getSharedSchema: {
+    parameters: {
+      query: {
+        /** @description Optional Frappe display language for the labels. */
+        _lang?: string;
+        /** @description Exact DocType name. A non-empty string of at most 140 characters. */
+        doctype: string;
+        /** @description Read purpose checked against the field policy separately from record access: display for screen views or export for external exports. */
+        purpose?: 'display' | 'export';
+        /** @description Public shell requests use web. Mobile metadata is only available inside the verified mobile API route; a request parameter cannot widen scope. */
+        surface?: 'web' | 'mobile';
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Shared schema for the current user. */
+      200: {
+        headers: {
+          /** @description Private, no-store. */
+          'Cache-Control'?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "message": {
+           *         "doctype": "Sample Record",
+           *         "schema_version": "5f2c0e8a9b7d4c3e1a6f0b2d8e4c7a9f1b3d5e7c9a0b2c4d6e8f0a1b3c5d7e9f",
+           *         "fields": [
+           *           {
+           *             "fieldname": "title",
+           *             "fieldtype": "Data",
+           *             "label": "Title"
+           *           },
+           *           {
+           *             "fieldname": "amount",
+           *             "fieldtype": "Currency",
+           *             "label": "Amount"
+           *           }
+           *         ]
+           *       }
+           *     }
+           */
+          'application/json': {
+            /** @description Fixed-key definition object. */
+            message: {
+              /** @description DocType name. */
+              doctype: string;
+              /** @description Visible fields in DocType order. */
+              fields: {
+                /** @description Field name. */
+                fieldname: string;
+                /** @description Frappe field type. */
+                fieldtype: string;
+                /** @description Translated label. Empty when the field has no label. */
+                label: string;
+              }[];
+              /** @description SHA-256 token of the stored field structure in DocType order. It is the same for every user. Labels and descriptions are not part of it. The form sends it to saveCollectionRecord as schema_version (CC-85). */
+              schema_version: string;
+            };
+          };
+        };
+      };
+      /** @description No session, no DocType read permission or a hidden DocType. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Invalid or unknown request parameter. */
+      417: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
   validateMobilePolicy: {
     parameters: {
       query?: never;
@@ -718,6 +1230,105 @@ export interface operations {
            */
           'application/json': components['schemas']['Error'];
         };
+      };
+    };
+  };
+  validateRequiredFields: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        /**
+         * @example {
+         *       "doctype": "Sample Record",
+         *       "values": {
+         *         "title": "   "
+         *       }
+         *     }
+         */
+        'application/json': {
+          /** @description Exact DocType name. */
+          doctype: string;
+          /**
+           * @description Public shell requests use web. A request parameter cannot widen scope.
+           * @default web
+           * @enum {string}
+           */
+          surface?: 'web' | 'mobile';
+          /** @description Form values by field name. Each value is a string, number, boolean or null. A form-encoded request sends this object as JSON text. */
+          values: {
+            [key: string]: string | number | boolean | null;
+          };
+        };
+      };
+    };
+    responses: {
+      /** @description Check result for the current user. Nothing is saved. */
+      200: {
+        headers: {
+          /** @description Private, no-store. */
+          'Cache-Control'?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "message": {
+           *         "doctype": "Sample Record",
+           *         "valid": false,
+           *         "errors": [
+           *           {
+           *             "fieldname": "title",
+           *             "label": "Title",
+           *             "message": "Title is required."
+           *           }
+           *         ]
+           *       }
+           *     }
+           */
+          'application/json': {
+            message: {
+              /** @description DocType name. */
+              doctype: string;
+              /** @description One entry for each empty required field, in DocType order. */
+              errors: {
+                /** @description Name of the required field. */
+                fieldname: string;
+                /** @description Translated label, or the field name when the field has no label. */
+                label: string;
+                /** @description Translated message that names the field. */
+                message: string;
+              }[];
+              /** @description True when every checked required field has a value. */
+              valid: boolean;
+            };
+          };
+        };
+      };
+      /** @description The values are not a JSON object of plain values. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No session, no DocType read permission or a hidden DocType. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Invalid or unknown request parameter. */
+      417: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
     };
   };
@@ -784,6 +1395,10 @@ export interface operations {
            *             "name": "Türkçe"
            *           }
            *         ],
+           *         "branding": {
+           *           "logo_url": "/files/tenant-logo.png",
+           *           "primary_color": "#0a7d5a"
+           *         },
            *         "meta_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
            *         "perm_version": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
            *       }
@@ -863,6 +1478,35 @@ export interface operations {
            */
           'application/json': components['schemas']['Error'];
         };
+      };
+    };
+  };
+  recordPreviewImage: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Generic preview image. */
+      200: {
+        headers: {
+          'Cache-Control'?: 'public, max-age=3600';
+          'X-Content-Type-Options'?: 'nosniff';
+          [name: string]: unknown;
+        };
+        content: {
+          'image/png': string;
+        };
+      };
+      /** @description The caller exceeded the preview request limit. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
     };
   };

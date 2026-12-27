@@ -1,10 +1,23 @@
-import type { components } from '@/api/generated/hrms_tr';
-
 export type RecordLocale = 'tr' | 'en';
-export type NewRecordContext = components['schemas']['LeaveRequestContextResponse']['message'];
-export type PrefillSource = NonNullable<
-  NewRecordContext['sources'][keyof NewRecordContext['sources']]
->;
+
+/** DocType a prefilled value came from, for example `Employee`. */
+export type PrefillSource = string;
+
+/** A value a host can place in a new record field. Null leaves the field empty. */
+export type PrefillValue = string | number | null;
+
+/**
+ * Defaults a host adapter supplies for a new record. The record view owns this shape. It is not
+ * bound to any backend endpoint.
+ */
+export interface NewRecordContext {
+  /** Field name to value. A listed field with a null value is cleared. */
+  values: Readonly<Record<string, PrefillValue>>;
+  /** Field name to source DocType. A value without a source is not filled. */
+  sources: Readonly<Record<string, PrefillSource | null>>;
+  /** Fields the user must not edit, for example a calculated balance. */
+  readOnly?: readonly string[] | undefined;
+}
 
 export type Sensitivity = 'standard' | 'restricted';
 
@@ -41,6 +54,7 @@ export interface SelectChoice {
 
 export interface DocField {
   fieldname: string;
+  link_filters?: LinkSearchParams['filters'];
   fieldtype: string;
   read_only: boolean;
   component: string | null;
@@ -89,6 +103,8 @@ export interface DocTypeSchema {
   search_fields: string;
   sort_field: string | null;
   sensitivity: Sensitivity;
+  /** Fields the DocType hides from a support share (CW-P41). Their values are never shared. */
+  support_mask_fields?: readonly string[] | undefined;
 }
 
 export interface DocTypeMeta {
@@ -115,6 +131,12 @@ export interface RecordDocument {
   [key: string]: unknown;
 }
 
+/**
+ * Record type for a doctype. No browser contract publishes document schemas today, so every
+ * doctype uses runtime metadata properties.
+ */
+export type DocumentFor<_D extends string> = RecordDocument;
+
 export interface LinkOption {
   value: string;
   label?: string | undefined;
@@ -127,7 +149,7 @@ export interface LinkSearchParams {
   pageLength?: number | undefined;
   referenceDoctype?: string | undefined;
   linkFieldname?: string | undefined;
-  filters?: Readonly<Record<string, unknown>> | undefined;
+  filters?: Readonly<Record<string, unknown>> | readonly (readonly unknown[])[] | undefined;
   signal?: AbortSignal | undefined;
 }
 
@@ -203,7 +225,7 @@ export interface RunDocActionParams {
 }
 
 export interface RecordDataAdapter {
-  /** Optional for existing adapters. Currently supported for Leave Application only. */
+  /** Optional. A host adapter may supply defaults for a new record of any doctype. */
   getNewRecordContext?:
     | ((params: {
         doctype: string;
@@ -215,4 +237,6 @@ export interface RecordDataAdapter {
   saveRecord: (params: SaveRecordParams) => Promise<RecordDocument>;
   searchLink: (params: LinkSearchParams) => Promise<readonly LinkOption[]>;
   runDocAction?: ((params: RunDocActionParams) => Promise<RecordDocument | undefined>) | undefined;
+  uploadFile?:
+    ((params: { file: File; doctype: string; fieldname: string }) => Promise<string>) | undefined;
 }

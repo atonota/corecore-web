@@ -1,5 +1,5 @@
 /**
- * Billing party, address and tax number check, and terms acceptance (AJA-1785, AJA-1733).
+ * Billing party, address and tax number check, and terms acceptance (AJA-1785, AJA-1733, CW-P17).
  *
  * Source contracts are in the `atonota/corecore` repository (AJA-1776):
  * - `contracts/billing_identity.schema.json`: the billing country selects the address format.
@@ -7,45 +7,87 @@
  * - `contracts/terms_acceptance.schema.json`: an acceptance is a new record. It keeps the version
  *   and the language of the text that the user saw.
  *
- * The backend has no OpenAPI path for these screens yet. `BillingClient` is the screen's view of
- * the calls. The shared API client wires it once the backend publishes the paths.
+ * Address fields, required fields, subdivisions, postal code rules and tax number rules come from
+ * the server (`CC-P265`, `CC-P282`, `CC-P291`). Product code keeps no copy of country address or
+ * tax rules.
  */
 import type { RequestOptions } from '../runtime';
 
-/** Copy of `x-address-formats` in `billing_identity.schema.json`. `model.test.ts` pins it. */
-export const ADDRESS_FORMATS = {
-  TR: {
-    fields: ['line1', 'line2', 'district', 'province', 'postal_code'],
-    required: ['line1', 'district', 'province'],
-  },
-  default: {
-    fields: ['line1', 'line2', 'city', 'region', 'postal_code'],
-    required: ['line1', 'city'],
-  },
-} as const satisfies Record<
-  string,
-  { fields: readonly AddressField[]; required: readonly AddressField[] }
->;
+export const ADDRESS_FIELDS = [
+  'line1',
+  'line2',
+  'district',
+  'province',
+  'city',
+  'region',
+  'postal_code',
+] as const;
 
-export type AddressField =
-  'line1' | 'line2' | 'district' | 'province' | 'city' | 'region' | 'postal_code';
+export type AddressField = (typeof ADDRESS_FIELDS)[number];
 
-export interface AddressFormat {
+/** Target billing countries offered in the selector (CW-P17). */
+export const BILLING_COUNTRIES = [
+  'TR',
+  'RU',
+  'GB',
+  'US',
+  'CA',
+  'CH',
+  'SE',
+  'NO',
+  'FI',
+  'FR',
+  'DE',
+  'ES',
+  'AU',
+] as const;
+export type BillingCountry = (typeof BILLING_COUNTRIES)[number];
+
+export interface SubdivisionOption {
+  code: string;
+  name: string;
+}
+
+export const POSTAL_CODE_KINDS = ['postal_code', 'zip'] as const;
+export type PostalCodeKind = (typeof POSTAL_CODE_KINDS)[number];
+
+export const REGION_KINDS = ['region', 'state', 'province'] as const;
+export type RegionKind = (typeof REGION_KINDS)[number];
+
+export const TAX_ID_KINDS = [
+  'default',
+  'vkn_tckn',
+  'inn',
+  'vat',
+  'ein',
+  'bn',
+  'uid',
+  'mva',
+  'alv',
+  'tva',
+  'ust_idnr',
+  'nif',
+  'abn',
+] as const;
+export type TaxIdKind = (typeof TAX_ID_KINDS)[number];
+
+export interface TaxIdFormatRule {
+  kind: TaxIdKind;
+  pattern: string | null;
+}
+
+/** Country format returned by the server (`CC-P265`, `CC-P282`, `CC-P291`). */
+export interface CountryBillingFormat {
+  billing_country: string;
+  format_key: string;
   fields: readonly AddressField[];
   required: readonly AddressField[];
+  postal_code_pattern: string | null;
+  postal_code_kind?: PostalCodeKind;
+  region_kind?: RegionKind;
+  subdivisions?: readonly SubdivisionOption[];
+  tax_id_rule?: TaxIdFormatRule | null;
 }
-
-/** The address format of a billing country. Unknown countries use the default format. */
-export function addressFormat(country: string): AddressFormat {
-  return country === 'TR' ? ADDRESS_FORMATS.TR : ADDRESS_FORMATS.default;
-}
-
-/**
- * Billing countries on the screen. The open market is `TR` only (A Team PO). Other countries
- * use the default format; they show that the form follows the billing country.
- */
-export const BILLING_COUNTRIES = ['TR', 'GB', 'DE', 'US'] as const;
-export type BillingCountry = (typeof BILLING_COUNTRIES)[number];
 
 export type PartyKind = 'person' | 'company';
 
@@ -98,6 +140,8 @@ export interface TermsAcceptance extends TermsAcceptanceInput {
 }
 
 export interface BillingClient {
+  /** Reads the address fields, required fields, subdivisions, postal code rule and tax number rule of a country. */
+  getCountryFormat: (country: string, options: RequestOptions) => Promise<CountryBillingFormat>;
   /** A refused draft throws. A silent tax service gives `unavailable`, the draft is still saved. */
   saveBillingDraft: (input: BillingInput, options: RequestOptions) => Promise<SavedBilling>;
   getTerms: (termsId: string, locale: TermsLocale, options: RequestOptions) => Promise<TermsText>;
@@ -111,39 +155,116 @@ export const FIELD_ERRORS = {
   name: 'Enter the name or the company title.',
   country: 'Choose the billing country.',
   line1: 'Enter the street address.',
+  line2: 'Enter the second address line.',
   district: 'Enter the district.',
   province: 'Enter the province.',
   city: 'Enter the city.',
   region: 'Enter the region.',
   postal_code: 'Enter the postal code.',
+  postal_code_invalid: 'Enter a valid postal code for the selected billing country.',
+  tax_id_invalid: 'Enter a valid tax number for the selected billing country.',
 } as const;
 
 export type FieldErrorKey = (typeof FIELD_ERRORS)[keyof typeof FIELD_ERRORS];
-export type DraftField = 'name' | 'country' | AddressField;
+export type DraftField = 'name' | 'country' | 'taxId' | AddressField;
+
+const CONTROL_CHARS = /[\r\n\t]/;
+
+function matchesServerPattern(value: string, pattern: string | null | undefined): boolean {
+  if (CONTROL_CHARS.test(value)) return false;
+  if (!pattern) return true;
+  try {
+    return new RegExp(pattern).test(value);
+  } catch {
+    return false;
+  }
+}
+
+/** Whether the field uses the server's subdivision list (`US`, `CA`, `AU`, `TR`, `ES`, `RU`, ...). */
+export function hasSubdivisionSelect(
+  field: AddressField,
+  format: CountryBillingFormat,
+): format is CountryBillingFormat & { subdivisions: readonly SubdivisionOption[] } {
+  return (
+    (field === 'region' || field === 'province') &&
+    Array.isArray(format.subdivisions) &&
+    format.subdivisions.length > 0
+  );
+}
+
+/** Drops a stale subdivision code left over from another billing country. */
+export function effectiveAddressValue(
+  field: AddressField,
+  raw: string | undefined,
+  format: CountryBillingFormat,
+): string {
+  const value = raw ?? '';
+  if (!hasSubdivisionSelect(field, format)) return value;
+  return format.subdivisions.some((option) => option.code === value) ? value : '';
+}
+
+/** Immediate postal code format check using the server's country rule (`CC-P265`). */
+export function validatePostalCode(
+  raw: string | undefined,
+  format: CountryBillingFormat | null,
+): FieldErrorKey | undefined {
+  if (!format || !format.fields.includes('postal_code') || raw === undefined) return undefined;
+  if (CONTROL_CHARS.test(raw)) return FIELD_ERRORS.postal_code_invalid;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  return matchesServerPattern(trimmed, format.postal_code_pattern)
+    ? undefined
+    : FIELD_ERRORS.postal_code_invalid;
+}
+
+/** Immediate tax number format check using the server's country rule (`CC-P291`). */
+export function validateTaxId(
+  raw: string | undefined,
+  format: CountryBillingFormat | null,
+): FieldErrorKey | undefined {
+  if (!format || raw === undefined) return undefined;
+  if (CONTROL_CHARS.test(raw)) return FIELD_ERRORS.tax_id_invalid;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  return matchesServerPattern(trimmed, format.tax_id_rule?.pattern)
+    ? undefined
+    : FIELD_ERRORS.tax_id_invalid;
+}
 
 /**
- * Checks the draft before it is sent. The server checks it again.
+ * Checks the draft against the server's country format before sending it.
  * A name is one field. A one-part name such as "Madonna" is valid.
  */
-export function validateDraft(draft: BillingDraft): Partial<Record<DraftField, FieldErrorKey>> {
+export function validateDraft(
+  draft: BillingDraft,
+  format: CountryBillingFormat | null,
+): Partial<Record<DraftField, FieldErrorKey>> {
   const errors: Partial<Record<DraftField, FieldErrorKey>> = {};
   if (!draft.name.trim()) errors.name = FIELD_ERRORS.name;
-  if (!/^[A-Z]{2}$/.test(draft.country)) {
+  if (!/^[A-Z]{2}$/.test(draft.country) || !format || format.billing_country !== draft.country) {
     errors.country = FIELD_ERRORS.country;
     return errors;
   }
-  for (const field of addressFormat(draft.country).required) {
-    if (!draft.address[field]?.trim())
-      errors[field] = FIELD_ERRORS[field as keyof typeof FIELD_ERRORS];
+  const taxError = validateTaxId(draft.taxId, format);
+  if (taxError) errors.taxId = taxError;
+
+  for (const field of format.required) {
+    if (!effectiveAddressValue(field, draft.address[field], format).trim()) {
+      errors[field] = FIELD_ERRORS[field];
+    }
+  }
+  if (!errors.postal_code) {
+    const postalError = validatePostalCode(draft.address.postal_code, format);
+    if (postalError) errors.postal_code = postalError;
   }
   return errors;
 }
 
-/** Only the fields of the country's format are sent. A hidden field never reaches the server. */
-export function buildBillingInput(draft: BillingDraft): BillingInput {
+/** Only the fields of the country's server format are sent. A hidden field never reaches the server. */
+export function buildBillingInput(draft: BillingDraft, format: CountryBillingFormat): BillingInput {
   const address: BillingInput['billing_address'] = { billing_country: draft.country };
-  for (const field of addressFormat(draft.country).fields) {
-    address[field] = draft.address[field]?.trim() || null;
+  for (const field of format.fields) {
+    address[field] = effectiveAddressValue(field, draft.address[field], format).trim() || null;
   }
   return {
     party: { kind: draft.kind, name: draft.name.trim(), tax_id: draft.taxId.trim() || null },
@@ -158,4 +279,86 @@ export function acceptanceInput(shown: TermsText): TermsAcceptanceInput {
     terms_version: shown.terms_version,
     shown_locale: shown.locale,
   };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isAddressField(value: unknown): value is AddressField {
+  return typeof value === 'string' && (ADDRESS_FIELDS as readonly string[]).includes(value);
+}
+
+function isChoice<T extends string>(value: unknown, allowed: readonly T[]): value is T {
+  return typeof value === 'string' && (allowed as readonly string[]).includes(value);
+}
+
+/** Validates the server's `get_address_format` payload before the form uses it. */
+export function parseCountryBillingFormat(value: unknown): CountryBillingFormat {
+  if (!isRecord(value)) throw new Error('invalid_response');
+  const country = value['billing_country'];
+  const formatKey = value['format_key'];
+  const rawFields = value['fields'];
+  const rawRequired = value['required'];
+  const pattern = value['postal_code_pattern'];
+
+  if (typeof country !== 'string' || !/^[A-Z]{2}$/.test(country)) {
+    throw new Error('invalid_response');
+  }
+  if (typeof formatKey !== 'string' || !formatKey.trim()) {
+    throw new Error('invalid_response');
+  }
+  if (!Array.isArray(rawFields) || rawFields.length === 0 || !rawFields.every(isAddressField)) {
+    throw new Error('invalid_response');
+  }
+  if (!Array.isArray(rawRequired) || !rawRequired.every(isAddressField)) {
+    throw new Error('invalid_response');
+  }
+  if (!rawRequired.every((req) => rawFields.includes(req))) {
+    throw new Error('invalid_response');
+  }
+  if (pattern !== null && pattern !== undefined && typeof pattern !== 'string') {
+    throw new Error('invalid_response');
+  }
+
+  const out: CountryBillingFormat = {
+    billing_country: country,
+    format_key: formatKey,
+    fields: rawFields,
+    required: rawRequired,
+    postal_code_pattern: pattern ?? null,
+  };
+
+  if (isChoice(value['postal_code_kind'], POSTAL_CODE_KINDS)) {
+    out.postal_code_kind = value['postal_code_kind'];
+  }
+  if (isChoice(value['region_kind'], REGION_KINDS)) {
+    out.region_kind = value['region_kind'];
+  }
+  if (Array.isArray(value['subdivisions'])) {
+    out.subdivisions = value['subdivisions'].map((item) => {
+      if (
+        !isRecord(item) ||
+        typeof item['code'] !== 'string' ||
+        !item['code'].trim() ||
+        typeof item['name'] !== 'string' ||
+        !item['name'].trim()
+      ) {
+        throw new Error('invalid_response');
+      }
+      return { code: item['code'], name: item['name'] };
+    });
+  }
+  if (value['tax_id_rule'] !== undefined && value['tax_id_rule'] !== null) {
+    const rule = value['tax_id_rule'];
+    if (!isRecord(rule) || !isChoice(rule['kind'], TAX_ID_KINDS)) {
+      throw new Error('invalid_response');
+    }
+    const taxPattern = rule['pattern'];
+    if (taxPattern !== null && taxPattern !== undefined && typeof taxPattern !== 'string') {
+      throw new Error('invalid_response');
+    }
+    out.tax_id_rule = { kind: rule['kind'], pattern: taxPattern ?? null };
+  }
+  return out;
 }

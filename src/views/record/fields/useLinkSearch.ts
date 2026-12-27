@@ -1,21 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 
+import { useImeSearch } from '@/components/controls/useImeSearch';
 import { RecordApiError } from '../adapter';
 import { formatRecordMessage } from '../messages';
 import { RECORD_LINK_SEARCH_DEBOUNCE_MS } from '../tokens';
-import type { LinkOption, RecordDataAdapter, RecordLocale } from '../types';
+import type { LinkOption, LinkSearchParams, RecordDataAdapter, RecordLocale } from '../types';
 
 export interface UseLinkSearchParams {
   targetDoctype: string;
   referenceDoctype: string;
   linkFieldname: string;
+  filters?: LinkSearchParams['filters'];
   readOnly: boolean;
   locale: RecordLocale;
   adapter: RecordDataAdapter;
 }
 
 export interface UseLinkSearchResult {
+  composition: ReturnType<typeof useImeSearch>['composition'];
   options: readonly LinkOption[];
   searching: boolean;
   searchError: string | null;
@@ -27,7 +30,8 @@ export interface UseLinkSearchResult {
 }
 
 export function useLinkSearch(params: UseLinkSearchParams): UseLinkSearchResult {
-  const { targetDoctype, referenceDoctype, linkFieldname, readOnly, locale, adapter } = params;
+  const { targetDoctype, referenceDoctype, linkFieldname, filters, readOnly, locale, adapter } =
+    params;
 
   const [options, setOptions] = useState<readonly LinkOption[]>([]);
   const [searching, setSearching] = useState(false);
@@ -77,6 +81,7 @@ export function useLinkSearch(params: UseLinkSearchParams): UseLinkSearchResult 
           txt: searchText,
           referenceDoctype,
           linkFieldname,
+          ...(filters ? { filters } : {}),
           signal: controller.signal,
         })
         .then((results) => {
@@ -100,7 +105,16 @@ export function useLinkSearch(params: UseLinkSearchParams): UseLinkSearchResult 
           setSearching(false);
         });
     },
-    [adapter, clearPendingTimer, linkFieldname, locale, readOnly, referenceDoctype, targetDoctype],
+    [
+      adapter,
+      clearPendingTimer,
+      filters,
+      linkFieldname,
+      locale,
+      readOnly,
+      referenceDoctype,
+      targetDoctype,
+    ],
   );
 
   const handleSearchInput = useCallback(
@@ -126,16 +140,23 @@ export function useLinkSearch(params: UseLinkSearchParams): UseLinkSearchResult 
     [clearPendingTimer, executeServerSearch, readOnly, searchError, targetDoctype],
   );
 
+  const ime = useImeSearch(handleSearchInput, () => {
+    clearPendingTimer();
+    abortRef.current?.abort();
+    setSearching(false);
+  });
+  const { composing } = ime;
+
   const handleOpenChange = useCallback(
     (nextOpen: boolean) => {
       setDropdownOpen(nextOpen);
-      if (nextOpen) {
+      if (nextOpen && !composing.current) {
         executeServerSearch('');
       } else {
         clearPendingTimer();
       }
     },
-    [clearPendingTimer, executeServerSearch],
+    [clearPendingTimer, executeServerSearch, composing],
   );
 
   const handleRetry = useCallback(() => {
@@ -145,6 +166,7 @@ export function useLinkSearch(params: UseLinkSearchParams): UseLinkSearchResult 
 
   const handleInputKeyDown = useCallback(
     (event: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      if (composing.current || event.nativeEvent.isComposing) return;
       if (event.key === 'Tab') {
         tabbingOutRef.current = true;
         queueMicrotask(() => {
@@ -158,7 +180,7 @@ export function useLinkSearch(params: UseLinkSearchParams): UseLinkSearchResult 
         handleRetry();
       }
     },
-    [handleRetry, searchError],
+    [handleRetry, searchError, composing],
   );
 
   return {
@@ -167,7 +189,8 @@ export function useLinkSearch(params: UseLinkSearchParams): UseLinkSearchResult 
     searchError,
     dropdownOpen,
     handleOpenChange,
-    handleSearchInput,
+    composition: ime.composition,
+    handleSearchInput: ime.onSearch,
     handleRetry,
     handleInputKeyDown,
   };
