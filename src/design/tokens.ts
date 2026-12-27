@@ -39,6 +39,8 @@ export const fontFamily = {
   /** Outfit is a standing decision and stays first; Onest Variable covers Cyrillic right after Outfit. */
   ui: `${BASE_LEAD_FONTS}, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif`,
   code: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+  /** Reduced-data mode (CW-P25): code text uses the system monospace font; nothing is downloaded. */
+  codeSystem: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
 } as const;
 
 /**
@@ -55,6 +57,19 @@ export const scriptFontStacks = {
   zhHans: `${BASE_LEAD_FONTS}, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans SC', sans-serif`,
   zhHant: `${BASE_LEAD_FONTS}, 'PingFang TC', 'PingFang HK', 'Microsoft JhengHei UI', 'Microsoft JhengHei', 'Noto Sans CJK TC', 'Noto Sans TC', sans-serif`,
   ko: `${BASE_LEAD_FONTS}, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans CJK KR', 'Noto Sans KR', sans-serif`,
+} as const;
+
+/**
+ * CJK text fonts (CW-P25), derived from the multi-script CJK stacks (CW-P7).
+ * Outfit and Onest only cover Latin and Cyrillic through `unicode-range`, so Latin and Cyrillic keep
+ * their web fonts while every CJK character falls to the local system font listed per language.
+ * No CJK web font is declared: a full CJK font is several megabytes. Every list ends with a generic family.
+ */
+export const cjkFontFamily = {
+  ja: scriptFontStacks.ja,
+  ko: scriptFontStacks.ko,
+  'zh-hans': scriptFontStacks.zhHans,
+  'zh-hant': scriptFontStacks.zhHant,
 } as const;
 
 /**
@@ -584,6 +599,14 @@ export const table = {
     text: sizes.button.md.height * 4,
     title: sizes.button.md.height * 5,
   },
+} as const;
+
+/**
+ * Horizontal mirroring scale for directional icons in right-to-left layouts (`[dir="rtl"]`).
+ * Non-directional icons (clocks, media controls, checkmarks, question marks, brand logos) keep `none`.
+ */
+export const iconDirection = {
+  rtlMirrorScale: '-1 1',
 } as const;
 
 export function shadowsFor(mode: ThemeMode) {

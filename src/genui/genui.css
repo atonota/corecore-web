@@ -42,7 +42,7 @@
 }
 
 .genui-muted {
-  margin-left: auto;
+  margin-inline-start: auto;
   color: var(--ai-text-3);
   font-size: var(--font-min);
 }
@@ -95,6 +95,34 @@
 
 .genui-delta.is-bad {
   color: var(--ai-error);
+}
+
+/*
+ * Rise and fall colours (CC-P275). Both give 4.5:1 on the panel background.
+ * By default a rise is green. If the boot data asks for a red rise, `data-rise="red"` swaps them.
+ * The arrow and the sign stay; colour is not the only cue.
+ */
+.genui {
+  --ai-trend-red: var(--ai-trend-red-light);
+  --color-rise: var(--color-ok);
+  --color-fall: var(--ai-trend-red);
+}
+
+html[data-theme='dark'] .genui {
+  --ai-trend-red: var(--ai-trend-red-dark);
+}
+
+.genui[data-rise='red'] {
+  --color-rise: var(--ai-trend-red);
+  --color-fall: var(--color-ok);
+}
+
+.genui-delta.is-rise {
+  color: var(--color-rise);
+}
+
+.genui-delta.is-fall {
+  color: var(--color-fall);
 }
 
 .genui-bars {
@@ -194,7 +222,7 @@
 .genui-changes th,
 .genui-changes td {
   padding: var(--ai-gap-xs) var(--ai-gap-sm);
-  text-align: left;
+  text-align: start;
   vertical-align: top;
   white-space: normal;
   word-break: normal;
@@ -297,7 +325,7 @@
 }
 
 .genui-done .genui-undo {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 .genui-warn {
@@ -346,7 +374,7 @@
 }
 
 .genui-tag {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 .genui-done {

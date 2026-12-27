@@ -18,12 +18,14 @@ import {
 import ProvidersPage from '../ai-providers/Page';
 import DataTransferPage from '../data-transfer/Page';
 import { ModuleProvider, type ModuleClient } from '../runtime';
+import { serverCountryFormat } from './demo/fake-billing-server';
 import type { BillingClient } from './model';
 import BillingPage from './Page';
 
 afterEach(cleanup);
 
 const billing: BillingClient = {
+  getCountryFormat: vi.fn((country: string) => Promise.resolve(serverCountryFormat(country))),
   saveBillingDraft: vi.fn().mockResolvedValue({ tax_id_check: null }),
   // The terms never arrive in these tests. The page shows its loading text.
   getTerms: vi.fn().mockReturnValue(new Promise(vi.fn())),
@@ -42,13 +44,17 @@ function renderModule(page: () => JSX.Element, locale: 'en' | 'tr', client: Modu
 const BILLING_ERRORS = [
   'billing.error.name',
   'billing.error.country',
+  'billing.error.formatFailed',
   'billing.error.line1',
+  'billing.error.line2',
   'billing.error.district',
   'billing.error.province',
   'billing.error.city',
   'billing.error.region',
   'billing.error.postalCode',
+  'billing.error.postalCodeInvalid',
   'billing.error.saveFailed',
+  'billing.error.taxIdInvalid',
   'billing.error.taxInvalid',
   'billing.error.termsFailed',
   'billing.error.acceptFailed',
@@ -118,7 +124,7 @@ describe('CW-P4-C: country names follow the chosen language', () => {
   }
 
   it('tr-TR shows Almanya', async () => {
-    await countryOptions('tr', 'Fatura ülkesi');
+    await countryOptions('tr', 'Ülke veya bölge');
     expect(
       await screen.findAllByText('Almanya', { selector: '.ant-select-item-option-content' }),
     ).not.toHaveLength(0);
@@ -126,7 +132,7 @@ describe('CW-P4-C: country names follow the chosen language', () => {
   });
 
   it('en-GB shows Germany', async () => {
-    await countryOptions('en', 'Billing country');
+    await countryOptions('en', 'Country or region');
     expect(
       await screen.findAllByText('Germany', { selector: '.ant-select-item-option-content' }),
     ).not.toHaveLength(0);
