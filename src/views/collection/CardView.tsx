@@ -91,7 +91,7 @@ export function CardView({
                 }}
               >
                 <strong className="collection-card-lead">
-                  {lead ? displayCell(row, lead, format) : row.name}
+                  {lead ? displayCell(row, lead, format, text) : row.name}
                 </strong>
               </button>
               {rest.length > 0 && (
@@ -99,7 +99,7 @@ export function CardView({
                   {rest.map((field) => (
                     <div key={field.fieldname}>
                       <dt>{field.label}</dt>
-                      <dd>{displayCell(row, field, format)}</dd>
+                      <dd>{displayCell(row, field, format, text)}</dd>
                     </div>
                   ))}
                 </dl>

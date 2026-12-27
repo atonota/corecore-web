@@ -20,6 +20,12 @@
 .collection[data-row='lg'] {
   --collection-row: var(--collection-row-lg);
 }
+/* The compact density profile lowers the default row one level (CW-P26). A touch screen keeps lg. */
+@media not (any-pointer: coarse) {
+  html[data-density='compact'] .collection[data-row='md'] {
+    --collection-row: var(--collection-row-sm);
+  }
+}
 @media (any-pointer: coarse) {
   .collection[data-row] {
     --collection-row: var(--collection-row-lg);

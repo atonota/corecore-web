@@ -5,11 +5,13 @@
  * this page will use it too. For now it passes the derived antd theme
  * from the source file directly.
  */
+import { preloadBundledCatalogs } from '@/app/locale/messages';
 import '@fontsource-variable/outfit';
 import '@fontsource/jetbrains-mono/400.css';
 
 import config from '@design-source/control-size-config.json';
 import { App as AntApp, ConfigProvider, theme } from 'antd';
+import type { PushService } from '../status/push';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
@@ -22,7 +24,6 @@ import { sampleDefinition } from '@/views/collection/sample';
 
 import { ShellApp } from '../ShellApp';
 import { hexToRgba } from '../tokens';
-import { createShellHomeData } from '../view-data/home-client';
 
 const light = new URLSearchParams(window.location.search).get('tema') === 'acik';
 const base = config.derived.antdTheme;
@@ -58,13 +59,13 @@ const harnessApi = createApiClient({
   config: readApiConfig({}, window.location.origin),
   csrf: createCsrfStore(mocks.active ? SAMPLE_CSRF_TOKEN : undefined),
 });
+const testPush = (window as Window & { testPush?: PushService }).testPush;
 const harnessViewData = {
+  ...(testPush ? { notifications: { loadUnreadCount: async () => 0, push: testPush } } : {}),
   collection: {
     loadDefinition: () => Promise.resolve(sampleDefinition),
     source: createApiSource(harnessApi),
   },
-  // The home page (the "Bekleyenler" (pending) page) connects to the same mock server.
-  home: createShellHomeData(harnessApi),
 };
 
 // The test page opens the shell at the requested address. Example: `?yol=/satis/teklif/TEK-0003`.
@@ -78,6 +79,8 @@ if (startPath?.startsWith('/') && !startPath.startsWith('//')) {
 const container = document.getElementById('root');
 if (!container) throw new Error('Kök öğe bulunamadı: #root');
 
+// This page has no language provider. Its text is loaded before the first render.
+await preloadBundledCatalogs();
 createRoot(container).render(
   <StrictMode>
     <ConfigProvider

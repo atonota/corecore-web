@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ApiError, type ApiClient } from '@/api';
+import { sharedSchemaCache } from '@/api/schema-cache';
 import { LanguageProvider } from '@/app/locale';
 import type * as RecordModule from '@/views/record';
 import type { RecordDataAdapter, RecordViewProps } from '@/views/record';
@@ -194,5 +195,40 @@ describe('RecordRoute: bağlantı alanı', () => {
     expect(slugFromDoctype('Örnek Kayıt')).toBe('örnek-kayıt');
     expect(slugFromDoctype('Sales Invoice')).toBe('sales-invoice');
     expect(slugFromDoctype('ToDo')).toBeUndefined();
+  });
+
+  it('şemayı açılış verisindeki meta_hash ile ortak önbelleğe yazar (G-63)', async () => {
+    sharedSchemaCache.clear();
+    const { requestDocument } = fakeApi();
+    const bootstrap = { user: { name: 'ayse@example.test' }, meta_hash: 'a'.repeat(64) };
+    const getBootstrap = vi.fn(async () => bootstrap);
+    const api = { requestDocument, getBootstrap } as unknown as Pick<
+      ApiClient,
+      'requestDocument' | 'getBootstrap'
+    >;
+    render(
+      <RecordRoute
+        api={api}
+        tenant="https://kiraci.example.test"
+        module="hr"
+        doctype="leave-application"
+        name="HR-LAP-2026-00001"
+      />,
+    );
+
+    await seen.adapter?.getDocTypeMeta({ doctype: 'Leave Application' });
+    expect(getBootstrap).toHaveBeenCalled();
+    expect(sharedSchemaCache.size()).toBe(1);
+    expect(
+      sharedSchemaCache.get(
+        {
+          tenant: 'https://kiraci.example.test',
+          user: 'ayse@example.test',
+          metaHash: 'a'.repeat(64),
+        },
+        'Leave Application::',
+      ),
+    ).toBeDefined();
+    sharedSchemaCache.clear();
   });
 });

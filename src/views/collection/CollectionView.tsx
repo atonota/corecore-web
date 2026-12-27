@@ -19,8 +19,11 @@ import {
   useState,
 } from 'react';
 import type { ErrorInfo, ReactNode, RefObject } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
+import { useImeSearch } from '@/components/controls/useImeSearch';
 import { scopedKey } from '@/api/request-order';
+import type { SharedListState } from '@/shell/screen-share/channel';
+import { rtlIconProps } from '@/design/icon-direction';
 import { BulkActions } from './BulkActions';
 import { useCollectionText } from './messages';
 import { CardView } from './CardView';
@@ -34,6 +37,7 @@ import {
 import type { CollectionRowHeight } from './collection-tokens';
 import { createCollectionCache } from './query-cache';
 import { applySavedView, isSavedViewActive, readQuery, toListRequest, writeQuery } from './query';
+import { listShareState } from './share';
 import { toGroupSummaryRequest } from './summary';
 import { useGroupSummary } from './use-group-summary';
 import type {
@@ -54,6 +58,22 @@ const heavyViews = {
   gantt: lazy(() => import('./views/GanttView')),
   timesheet: lazy(() => import('./views/TimesheetView')),
 };
+/** Message shown when a view bundle cannot load. A class component cannot use hooks, so this is separate. */
+function ViewFailed() {
+  const text = useCollectionText();
+  return (
+    <div role="alert">
+      <p>{text('collection.view.failed')}</p>
+      <Button
+        onClick={() => {
+          window.location.reload();
+        }}
+      >
+        {text('collection.view.reload')}
+      </Button>
+    </div>
+  );
+}
 class ViewBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   override state = { failed: false };
   static getDerivedStateFromError() {
@@ -63,20 +83,7 @@ class ViewBoundary extends Component<{ children: ReactNode }, { failed: boolean 
     /* Errors are presented without raw server or bundler details. */
   }
   override render() {
-    return this.state.failed ? (
-      <div role="alert">
-        <p>Görünüm yüklenemedi.</p>
-        <Button
-          onClick={() => {
-            window.location.reload();
-          }}
-        >
-          Sayfayı yenile
-        </Button>
-      </div>
-    ) : (
-      this.props.children
-    );
+    return this.state.failed ? <ViewFailed /> : this.props.children;
   }
 }
 /**
@@ -136,6 +143,11 @@ export interface CollectionViewProps {
    * On a touch screen (`any-pointer: coarse`) the row is at least `lg`.
    */
   rowHeight?: CollectionRowHeight | undefined;
+  /**
+   * Receives the list's masked screen state for a support share (CW-P41). Hidden field values are
+   * removed before the call. If omitted, no share state is built.
+   */
+  onScreenState?: ((state: SharedListState) => void) | undefined;
 }
 export function CollectionView({
   definition,
@@ -147,6 +159,7 @@ export function CollectionView({
   workspace = '',
   savedViews: givenSavedViews,
   rowHeight = 'md',
+  onScreenState,
 }: CollectionViewProps) {
   const text = useCollectionText();
   // If no saved views are given, the list offers only the "All" view.
@@ -293,6 +306,24 @@ export function CollectionView({
     );
     navigate({ ...query, page: 1, ...(custom ? { saved: '' } : {}), ...patch });
   }
+  const ime = useImeSearch((value) => update({ search: value }));
+  const { pathname } = useLocation();
+  // `selected` is a new array on every render. Its content is the dependency.
+  const selectionKey = selected.join('\n');
+  const shareSelection = useMemo(
+    () => (selectionKey ? selectionKey.split('\n') : []),
+    [selectionKey],
+  );
+  const shareState = useMemo(
+    () =>
+      onScreenState && page
+        ? listShareState(pathname, definition, query, page, shareSelection)
+        : undefined,
+    [onScreenState, page, pathname, definition, query, shareSelection],
+  );
+  useEffect(() => {
+    if (shareState) onScreenState?.(shareState);
+  }, [shareState, onScreenState]);
   const HeavyView = query.view === 'table' ? undefined : heavyViews[query.view];
   const activeFilter = definition.columns.find((field) => field.fieldname === query.filter);
   const activeFilterValue =
@@ -339,9 +370,11 @@ export function CollectionView({
       <section aria-labelledby={titleId}>
         <header className="collection-header">
           <div>
-            <p className="collection-eyebrow">Kayıtlar</p>
+            <p className="collection-eyebrow">{text('collection.header.eyebrow')}</p>
             <h2 id={titleId}>{definition.label}</h2>
-            {definition.sensitivity === 'restricted' && <p>Hassas kayıtlar</p>}
+            {definition.sensitivity === 'restricted' && (
+              <p>{text('collection.header.restricted')}</p>
+            )}
           </div>
         </header>
         <div className="collection-viewbar" data-collection-part="views">
@@ -368,11 +401,13 @@ export function CollectionView({
               <Select
                 aria-label={text('collection.viewType.label')}
                 value={query.view}
-                options={
-                  enableExperimentalCollectionViews
-                    ? collectionViewOptions
-                    : collectionViewOptions.filter((option) => option.value === 'table')
-                }
+                options={(enableExperimentalCollectionViews
+                  ? collectionViewOptions
+                  : collectionViewOptions.filter((option) => option.value === 'table')
+                ).map((option) => ({
+                  value: option.value,
+                  label: text(`collection.viewType.option.${option.value as ViewType}`),
+                }))}
                 onChange={(view: ViewType) => {
                   update({ view, page: query.page });
                 }}
@@ -400,7 +435,7 @@ export function CollectionView({
             )}
             {narrow && (
               <Button
-                icon={<SortAscending aria-hidden />}
+                icon={<SortAscending aria-hidden {...rtlIconProps('SortAscending')} />}
                 aria-expanded={sortOpen}
                 aria-controls={sortFieldsId}
                 onClick={() => {
@@ -465,10 +500,11 @@ export function CollectionView({
             </div>
             <form
               role="search"
+              {...ime.composition}
               className="collection-search"
               onSubmit={(event) => {
                 event.preventDefault();
-                update({ search });
+                if (!ime.composing.current) update({ search });
               }}
             >
               <label className="collection-grow">
@@ -617,8 +653,8 @@ export function CollectionView({
             </ViewBoundary>
           )}
         </div>
-        <nav aria-label="Kayıt sayfaları" className="collection-pagination">
-          <p>{query.page}. sayfa.</p>
+        <nav aria-label={text('collection.pagination.label')} className="collection-pagination">
+          <p>{text('collection.pagination.current', { page: query.page })}</p>
           <div className="collection-page-actions" hidden={!settled}>
             <Button
               disabled={query.page <= 1}
@@ -626,7 +662,7 @@ export function CollectionView({
                 update({ page: query.page - 1 });
               }}
             >
-              Önceki sayfa
+              {text('collection.pagination.previous')}
             </Button>
             <Button
               disabled={!page?.hasNextPage}
@@ -634,13 +670,13 @@ export function CollectionView({
                 update({ page: query.page + 1 });
               }}
             >
-              Sonraki sayfa
+              {text('collection.pagination.next')}
             </Button>
           </div>
           <label>
-            <span>Sayfadaki kayıt sayısı</span>
+            <span>{text('collection.pagination.size')}</span>
             <Select
-              aria-label="Sayfadaki kayıt sayısı"
+              aria-label={text('collection.pagination.size')}
               value={query.size}
               options={[10, 20, 50].map((value) => ({ value, label: String(value) }))}
               onChange={(size: number) => {
