@@ -1,21 +1,32 @@
 /**
- * Screen texts of the billing page (AJA-1785, CW-P17).
- * Country names come from `Intl.DisplayNames`. Field labels follow the server's country format,
- * and the UI language translates them. Error sentences use the backend's English source keys
+ * Screen texts of the billing page (AJA-1785, CW-P4, CW-P17).
+ * English and Turkish texts live in the shared catalogue under the `billing.` prefix, and
+ * billing error texts are listed as critical messages (`critical-messages.json`).
+ * Russian copy is kept here for 13-market verification until a Russian UI catalogue is opened.
+ * Country names are not in the catalogue; `Intl.DisplayNames` formats them in the active language.
+ * Field labels follow the server's country format, and error sentences match the backend's keys
  * (`platform_core/billing_identity.py`, `MESSAGE_KEYS`).
  */
+import { useMemo } from 'react';
+
 import { foldCode, useLocale } from '@/app/locale';
+import type { AppLanguage } from '@/app/locale/language';
+import { localeBundle } from '@/app/locale/locale-map';
+import { hasPseudoLocale, translate, type MessageKey } from '@/app/locale/messages';
 
 import { useModule } from '../context';
-import type {
-  AddressField,
-  CountryBillingFormat,
-  FieldErrorKey,
-  PartyKind,
-  PostalCodeKind,
-  RegionKind,
-  TaxIdKind,
-  TaxIdResult,
+import {
+  BILLING_COUNTRIES,
+  FIELD_ERRORS,
+  type AddressField,
+  type BillingCountry,
+  type CountryBillingFormat,
+  type FieldErrorKey,
+  type PartyKind,
+  type PostalCodeKind,
+  type RegionKind,
+  type TaxIdKind,
+  type TaxIdResult,
 } from './model';
 
 export type BillingCatalogLanguage = 'en' | 'tr' | 'ru';
@@ -59,180 +70,60 @@ export interface BillingCopy {
   acceptFailed: string;
 }
 
-const en: BillingCopy = {
-  title: 'Billing details',
-  intro: 'The billing country sets the address fields. The screen language does not change them.',
-  billingSection: 'Billing address',
-  partyKind: 'Billing party',
-  kinds: { person: 'Person', company: 'Company' },
-  name: 'Name or company title',
-  nameHelp: 'Write the full name in one field. A one-part name is fine.',
-  taxLabels: {
-    default: 'Tax number',
-    vkn_tckn: 'Tax number (VKN / TCKN)',
-    inn: 'INN',
-    vat: 'VAT number',
-    ein: 'EIN',
-    bn: 'BN / GST/HST',
-    uid: 'UID',
-    mva: 'MVA',
-    alv: 'VAT number (ALV)',
-    tva: 'VAT number (TVA)',
-    ust_idnr: 'USt-IdNr.',
-    nif: 'NIF / CIF',
-    abn: 'ABN',
-  },
-  country: 'Country or region',
-  countryPlaceholder: 'Choose a country or region',
-  subdivisionPlaceholder: 'Choose from the list',
-  formatLoading: 'Loading the country format.',
-  formatFailed: 'The country format could not be loaded.',
-  fields: {
-    line1: 'Street address',
-    line2: 'Address line 2',
-    district: 'District',
-    province: 'Province',
-    city: 'City',
-    region: 'Region',
-    postal_code: 'Postal code',
-  },
-  regionLabels: {
-    region: 'Region',
-    state: 'State',
-    province: 'Province',
-  },
-  postalCodeLabels: {
-    postal_code: 'Postal code',
-    zip: 'ZIP code',
-  },
-  optional: '(optional)',
-  save: 'Save draft',
-  saving: 'Saving',
-  saved: 'The draft was saved.',
-  saveFailed: 'The server did not save the draft. Your entries are still in the form. Try again.',
-  savedSummary: 'Saved billing party',
-  tax: {
-    valid: 'The tax number was confirmed.',
-    invalid: 'The tax number is wrong. Check the number and save again.',
-    unavailable:
-      'The tax number could not be checked right now. Your draft was saved. Save it again later to check the number.',
-  },
-  errors: {
-    'Enter the name or the company title.': 'Enter the name or the company title.',
-    'Choose the billing country.': 'Choose the billing country.',
-    'Enter the street address.': 'Enter the street address.',
-    'Enter the second address line.': 'Enter the second address line.',
-    'Enter the district.': 'Enter the district.',
-    'Enter the province.': 'Enter the province.',
-    'Enter the city.': 'Enter the city.',
-    'Enter the region.': 'Enter the region.',
-    'Enter the postal code.': 'Enter the postal code.',
-    'Enter a valid postal code for the selected billing country.':
-      'Enter a valid postal code for the selected billing country.',
-    'Enter a valid tax number for the selected billing country.':
-      'Enter a valid tax number for the selected billing country.',
-  },
-  termsSection: 'Terms of use',
-  termsLoading: 'Loading the terms.',
-  termsFailed: 'The terms could not be loaded.',
-  retry: 'Try again',
-  version: 'Version',
-  language: 'Language',
-  languages: { en: 'English', tr: 'Turkish' },
-  agree: 'I have read the terms and I accept them.',
-  accept: 'Accept the terms',
-  accepting: 'Accepting',
-  accepted: (version, language) =>
-    `You accepted version ${version} of the terms. The text was in ${language}.`,
-  acceptFailed: 'The acceptance was not recorded. Try again.',
+/** Catalogue key of each tax number label kind. */
+const TAX_LABEL_KEYS: Record<TaxIdKind, MessageKey> = {
+  default: 'billing.taxLabel.default',
+  vkn_tckn: 'billing.taxLabel.vknTckn',
+  inn: 'billing.taxLabel.inn',
+  vat: 'billing.taxLabel.vat',
+  ein: 'billing.taxLabel.ein',
+  bn: 'billing.taxLabel.bn',
+  uid: 'billing.taxLabel.uid',
+  mva: 'billing.taxLabel.mva',
+  alv: 'billing.taxLabel.alv',
+  tva: 'billing.taxLabel.tva',
+  ust_idnr: 'billing.taxLabel.ustIdnr',
+  nif: 'billing.taxLabel.nif',
+  abn: 'billing.taxLabel.abn',
 };
 
-const tr: BillingCopy = {
-  title: 'Fatura bilgileri',
-  intro: 'Adres alanlarını fatura ülkesi belirler. Ekran dili bu alanları değiştirmez.',
-  billingSection: 'Fatura adresi',
-  partyKind: 'Fatura tarafı',
-  kinds: { person: 'Kişi', company: 'Şirket' },
-  name: 'Ad ya da şirket unvanı',
-  nameHelp: 'Adın tamamını tek alana yazın. Tek parçalı ad da olur.',
-  taxLabels: {
-    default: 'Vergi numarası',
-    vkn_tckn: 'Vergi numarası (VKN / TCKN)',
-    inn: 'INN',
-    vat: 'KDV numarası (VAT)',
-    ein: 'EIN',
-    bn: 'BN (GST/HST)',
-    uid: 'UID',
-    mva: 'MVA',
-    alv: 'KDV numarası (ALV)',
-    tva: 'KDV numarası (TVA)',
-    ust_idnr: 'USt-IdNr.',
-    nif: 'NIF / CIF',
-    abn: 'ABN',
-  },
-  country: 'Ülke veya bölge',
-  countryPlaceholder: 'Bir ülke veya bölge seçin',
-  subdivisionPlaceholder: 'Listeden seçin',
-  formatLoading: 'Ülke biçimi yükleniyor.',
-  formatFailed: 'Ülke biçimi yüklenemedi.',
-  fields: {
-    line1: 'Adres',
-    line2: 'Adres devamı',
-    district: 'İlçe',
-    province: 'İl',
-    city: 'Şehir',
-    region: 'Bölge',
-    postal_code: 'Posta kodu',
-  },
-  regionLabels: {
-    region: 'Bölge',
-    state: 'Eyalet',
-    province: 'Eyalet',
-  },
-  postalCodeLabels: {
-    postal_code: 'Posta kodu',
-    zip: 'ZIP kodu',
-  },
-  optional: '(isteğe bağlı)',
-  save: 'Taslağı kaydet',
-  saving: 'Kaydediliyor',
-  saved: 'Taslak kaydedildi.',
-  saveFailed: 'Sunucu taslağı kaydetmedi. Yazdıklarınız formda duruyor. Yeniden deneyin.',
-  savedSummary: 'Kaydedilen fatura tarafı',
-  tax: {
-    valid: 'Vergi numarası doğrulandı.',
-    invalid: 'Vergi numarası yanlış. Numarayı denetleyin ve yeniden kaydedin.',
-    unavailable:
-      'Vergi numarası şu an denetlenemedi. Taslağınız kaydedildi. Numarayı denetlemek için taslağı sonra yeniden kaydedin.',
-  },
-  errors: {
-    'Enter the name or the company title.': 'Adı ya da şirket unvanını yazın.',
-    'Choose the billing country.': 'Fatura ülkesini seçin.',
-    'Enter the street address.': 'Sokak ve kapı numarasını yazın.',
-    'Enter the second address line.': 'Adres devamını yazın.',
-    'Enter the district.': 'İlçeyi yazın.',
-    'Enter the province.': 'İli yazın.',
-    'Enter the city.': 'Şehri yazın.',
-    'Enter the region.': 'Bölgeyi yazın.',
-    'Enter the postal code.': 'Posta kodunu yazın.',
-    'Enter a valid postal code for the selected billing country.':
-      'Seçilen ülke için geçerli bir posta kodu yazın.',
-    'Enter a valid tax number for the selected billing country.':
-      'Seçilen ülke için geçerli bir vergi numarası yazın.',
-  },
-  termsSection: 'Kullanım koşulları',
-  termsLoading: 'Koşullar yükleniyor.',
-  termsFailed: 'Koşullar yüklenemedi.',
-  retry: 'Yeniden dene',
-  version: 'Sürüm',
-  language: 'Dil',
-  languages: { en: 'İngilizce', tr: 'Türkçe' },
-  agree: 'Koşulları okudum ve kabul ediyorum.',
-  accept: 'Koşulları kabul et',
-  accepting: 'Kabul ediliyor',
-  accepted: (version, language) =>
-    `Koşulların ${version} sürümünü kabul ettiniz. Metnin dili ${language} idi.`,
-  acceptFailed: 'Kabul kaydedilmedi. Yeniden deneyin.',
+/** Catalogue key of each address field label. */
+const FIELD_LABEL_KEYS: Record<AddressField, MessageKey> = {
+  line1: 'billing.field.line1',
+  line2: 'billing.field.line2',
+  district: 'billing.field.district',
+  province: 'billing.field.province',
+  city: 'billing.field.city',
+  region: 'billing.field.region',
+  postal_code: 'billing.field.postalCode',
+};
+
+/** Catalogue key of each subdivision kind (`Region`, `State`, `Province`). */
+const REGION_LABEL_KEYS: Record<RegionKind, MessageKey> = {
+  region: 'billing.regionLabel.region',
+  state: 'billing.regionLabel.state',
+  province: 'billing.regionLabel.province',
+};
+
+/** Catalogue key of each postal code kind (`Postal code`, `ZIP code`). */
+const POSTAL_CODE_LABEL_KEYS: Record<PostalCodeKind, MessageKey> = {
+  postal_code: 'billing.postalCodeLabel.postalCode',
+  zip: 'billing.postalCodeLabel.zip',
+};
+
+/** Catalogue key of each backend error sentence. */
+const ERROR_KEYS: Record<keyof typeof FIELD_ERRORS, MessageKey> = {
+  name: 'billing.error.name',
+  country: 'billing.error.country',
+  line1: 'billing.error.line1',
+  line2: 'billing.error.line2',
+  district: 'billing.error.district',
+  province: 'billing.error.province',
+  city: 'billing.error.city',
+  region: 'billing.error.region',
+  postal_code: 'billing.error.postalCode',
+  postal_code_invalid: 'billing.error.postalCodeInvalid',
+  tax_id_invalid: 'billing.error.taxIdInvalid',
 };
 
 const ru: BillingCopy = {
@@ -323,13 +214,77 @@ const ru: BillingCopy = {
   acceptFailed: 'Принятие не было записано. Повторите попытку.',
 };
 
-export const billingMessages: Record<BillingCatalogLanguage, BillingCopy> = { en, tr, ru };
+function mapKeys<K extends string>(
+  keys: Record<K, MessageKey>,
+  m: (key: MessageKey) => string,
+): Record<K, string> {
+  return Object.fromEntries(
+    Object.entries<MessageKey>(keys).map(([field, key]) => [field, m(key)]),
+  ) as Record<K, string>;
+}
 
-/** Active BCP 47 tag for `Intl.DisplayNames` and catalog resolution. */
+/** The page texts in a language. English and Turkish read from the shared catalogue. */
+export function billingCopy(language: BillingCatalogLanguage): BillingCopy {
+  if (language === 'ru' && !hasPseudoLocale) return ru;
+  const appLanguage: AppLanguage = language === 'tr' ? 'tr' : 'en';
+  const m = (key: MessageKey, values?: Record<string, string>) =>
+    translate(appLanguage, key, values);
+  return {
+    title: m('billing.title'),
+    intro: m('billing.intro'),
+    billingSection: m('billing.address.title'),
+    partyKind: m('billing.party.label'),
+    kinds: { person: m('billing.party.person'), company: m('billing.party.company') },
+    name: m('billing.name.label'),
+    nameHelp: m('billing.name.help'),
+    taxLabels: mapKeys(TAX_LABEL_KEYS, m),
+    country: m('billing.country.label'),
+    countryPlaceholder: m('billing.country.placeholder'),
+    subdivisionPlaceholder: m('billing.subdivision.placeholder'),
+    formatLoading: m('billing.format.loading'),
+    formatFailed: m('billing.error.formatFailed'),
+    fields: mapKeys(FIELD_LABEL_KEYS, m),
+    regionLabels: mapKeys(REGION_LABEL_KEYS, m),
+    postalCodeLabels: mapKeys(POSTAL_CODE_LABEL_KEYS, m),
+    optional: m('billing.optional'),
+    save: m('billing.save.action'),
+    saving: m('billing.save.status.saving'),
+    saved: m('billing.save.status.saved'),
+    saveFailed: m('billing.error.saveFailed'),
+    savedSummary: m('billing.savedSummary'),
+    tax: {
+      valid: m('billing.tax.valid'),
+      invalid: m('billing.error.taxInvalid'),
+      unavailable: m('billing.tax.unavailable'),
+    },
+    errors: Object.fromEntries(
+      Object.entries(FIELD_ERRORS).map(([field, sentence]) => [
+        sentence,
+        m(ERROR_KEYS[field as keyof typeof FIELD_ERRORS]),
+      ]),
+    ) as Record<FieldErrorKey, string>,
+    termsSection: m('billing.terms.title'),
+    termsLoading: m('billing.terms.loading'),
+    termsFailed: m('billing.error.termsFailed'),
+    retry: m('billing.retry.action'),
+    version: m('billing.terms.version'),
+    language: m('billing.terms.language'),
+    languages: { en: m('billing.language.en'), tr: m('billing.language.tr') },
+    agree: m('billing.terms.agree'),
+    accept: m('billing.terms.accept.action'),
+    accepting: m('billing.terms.accept.status.accepting'),
+    accepted: (version, shown) => m('billing.terms.accepted', { version, language: shown }),
+    acceptFailed: m('billing.error.acceptFailed'),
+  };
+}
+
+/** Active BCP 47 tag for `Intl.DisplayNames` and catalogue resolution. */
 export function useBillingDisplayLocale(): string {
   const env = useModule();
   const appLocale = useLocale();
-  return env?.languageTag ?? env?.locale ?? appLocale;
+  if (env?.languageTag) return env.languageTag;
+  if (env?.locale) return localeBundle(env.locale).intl;
+  return appLocale;
 }
 
 export function resolveBillingCatalog(tag: string): BillingCatalogLanguage {
@@ -340,7 +295,8 @@ export function resolveBillingCatalog(tag: string): BillingCatalogLanguage {
 
 /** The default fallback language is British English (Decision 44). */
 export function useBillingCopy(): BillingCopy {
-  return billingMessages[resolveBillingCatalog(useBillingDisplayLocale())];
+  const catalog = resolveBillingCatalog(useBillingDisplayLocale());
+  return useMemo(() => billingCopy(catalog), [catalog]);
 }
 
 /** Localized country or region name from `Intl.DisplayNames`. */
@@ -350,6 +306,14 @@ export function countryName(code: string, displayLocale: string): string {
   } catch {
     return code;
   }
+}
+
+/** Country names in a language. Example: `DE` is `Almanya` in `tr-TR` and `Germany` in `en-GB`. */
+export function countryNames(language: AppLanguage): Record<BillingCountry, string> {
+  const intlLocale = localeBundle(language).intl;
+  return Object.fromEntries(
+    BILLING_COUNTRIES.map((code) => [code, countryName(code, intlLocale)]),
+  ) as Record<BillingCountry, string>;
 }
 
 /** Localized tax number field label for the selected country (`ABN` for `AU`, `UID` for `CH`, ...). */

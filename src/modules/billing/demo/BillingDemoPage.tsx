@@ -107,7 +107,7 @@ export default function BillingDemoPage() {
           lang="en"
         >
           {/* ui-text-gate: allow sahip=AJA-5185 neden=A language name is written in its own language in every UI language */}
-          English
+          English (UK)
         </Button>
         <Button
           aria-pressed={languageTag === RU_TAG}
