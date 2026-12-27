@@ -140,7 +140,10 @@ export function LanguageProvider({
         ? dynamicCatalogSource
         : parentContext.catalogSource;
 
-  const effectiveTerms = terms ?? parentContext.terms;
+  // Tenant terms are written for one language. German terms must not enter an English screen.
+  const knownTerms = terms ?? parentContext.terms;
+  const effectiveTerms =
+    knownTerms && matchLocale(knownTerms.language) === locale ? knownTerms : null;
 
   // The functions stay stable. Boot data is not re-requested when the language changes.
   const setLanguage = useCallback<LanguageState['setLanguage']>(
