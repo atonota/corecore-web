@@ -69,7 +69,6 @@ export const tr: Catalog<MessageKey> = {
   'collection.pivot.scrollLabel': 'Özet tablo yatay kaydırma',
   'collection.pivot.total': 'Toplam',
   'collection.preview.title': 'Koleksiyon örneği',
-  'collection.records.count': '{count, plural, other {# kayıt}}',
   'collection.report.group': '{label}: {count, plural, other {# kayıt}}',
   'collection.report.missingField': 'Bu rapor için gruplama alanı tanımlanmamış.',
   'collection.report.pageScope': 'Rapor yalnız bu sayfadaki kayıtları kapsar.',

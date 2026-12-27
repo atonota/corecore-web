@@ -75,7 +75,6 @@ export const enGB = {
   'collection.pivot.scrollLabel': 'Pivot table horizontal scroll',
   'collection.pivot.total': 'Total',
   'collection.preview.title': 'Collection sample',
-  'collection.records.count': '{count, plural, one {# record} other {# records}}',
   'collection.report.group': '{label}: {count, plural, one {# record} other {# records}}',
   'collection.report.missingField': 'No grouping field is defined for this report.',
   'collection.report.pageScope': 'The report covers only the records on this page.',
