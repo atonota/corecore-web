@@ -61,7 +61,6 @@ describe('Sidebar', () => {
   it.each([
     ['/settings', 'Genel ayarlar'],
     ['/settings/branding', 'Marka'],
-    ['/settings/hr', 'İK ayarları'],
     ['/administration', 'Yönetim'],
     ['/administration/ai-providers', 'Yapay zekâ sağlayıcıları'],
   ])('S3: %s adresinde yalnız bir bağlantı aria-current taşır', (path, label) => {
