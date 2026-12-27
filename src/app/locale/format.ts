@@ -5,7 +5,12 @@
  */
 import type { AppLanguage, LocaleTag } from './language';
 import { localeBundle } from './locale-map';
-import { distanceUnit, type DistanceUnit, type MeasurementSystem } from './market';
+import {
+  distanceUnit,
+  type DistanceUnit,
+  type MeasurementSystem,
+  type TrendColors,
+} from './market';
 
 /** The boot data format fields that the UI uses. */
 export interface SiteFormatting {
@@ -17,6 +22,8 @@ export interface SiteFormatting {
   region?: string | null | undefined;
   /** The measurement system in the `locale` field. It takes precedence over the region. */
   measurement_system?: MeasurementSystem | null | undefined;
+  /** Colours of a rise and a fall from the `locale` field (CC-P275). If absent, the screen keeps its good and bad colours. */
+  trend_colors?: TrendColors | null | undefined;
 }
 
 export interface FormatSettings {

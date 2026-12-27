@@ -101,6 +101,7 @@ function UserLanguage({
         currency: locale.currency,
         region: locale.region,
         measurement_system: locale.measurement_system,
+        trend_colors: locale.trend_colors,
       });
     });
     return () => ctrl.abort();

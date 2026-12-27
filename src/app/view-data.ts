@@ -13,7 +13,7 @@ import type {
 import type { CollectionSource } from '@/views/collection/source';
 import { capitalizeCode, foldCode } from './locale/code';
 
-import { readBootLocale, type MeasurementSystem } from './locale/market';
+import { readBootLocale, type MeasurementSystem, type TrendColors } from './locale/market';
 import { openLanguageCodes } from './locale/language';
 
 // This file is in the initial-load chunk. The collection source and definition builder must not be in the initial load.
@@ -366,6 +366,8 @@ export interface UserLocale {
   region?: string;
   /** Measurement system from the `locale` field. Absent on old servers. */
   measurement_system?: MeasurementSystem;
+  /** Colours of a rise and a fall from the `locale` field (CC-P275). Absent on old servers. */
+  trend_colors?: TrendColors;
 }
 
 /**
@@ -391,6 +393,7 @@ export async function loadUserLocale(
         currency: locale.transaction_currency ?? bootstrap.formatting.currency,
         ...(locale.region ? { region: locale.region } : {}),
         ...(locale.measurement_system ? { measurement_system: locale.measurement_system } : {}),
+        ...(locale.trend_colors ? { trend_colors: locale.trend_colors } : {}),
       };
     }
   } catch {

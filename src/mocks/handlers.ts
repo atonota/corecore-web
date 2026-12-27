@@ -169,7 +169,13 @@ export const mockState: {
   languageSaveRejected: boolean;
   /** Unread `Notification Log` count of the sample user (G-93). */
   unreadNotifications: number;
+  /**
+   * Rise and fall colours in the boot data `locale` field (CC-P275).
+   * `null` stands for an old server that does not send the field.
+   */
+  trendColors: { increase: 'red' | 'green'; decrease: 'red' | 'green' } | null;
 } = {
+  trendColors: null,
   unreadNotifications: 0,
   userLanguage: storedUserLanguage(),
   languageSaveRejected: false,
@@ -305,6 +311,7 @@ export function resetMockState(): void {
   mockState.userLanguage = sampleBootstrap.user.language;
   mockState.languageSaveRejected = false;
   mockState.unreadNotifications = 0;
+  mockState.trendColors = null;
   resetAdminMockState();
   resetUserAdminState();
   resetSettingsState();
@@ -951,6 +958,7 @@ export const handlers = [
       message({
         ...sampleBootstrap,
         user: { ...sampleBootstrap.user, roles: mockState.roles, language: mockState.userLanguage },
+        ...(mockState.trendColors ? { locale: { trend_colors: mockState.trendColors } } : {}),
       })
     );
   }),

@@ -21,6 +21,8 @@ export const enGB = {
   'demo.idempotency.title': 'Support ticket',
   'demo.idempotency.update.action': 'Save',
   'demo.idempotency.update.title': 'Edit the support ticket',
+  'genui.chart.bar': '{label}: {value}',
+  'genui.chart.summary': '{title}: {bars}',
   'genui.choices.label': 'Suggestions',
   'genui.json.unknownBlock': 'This block was not recognised. Showing the raw data.',
   'genui.kpis.label': 'Indicators',
