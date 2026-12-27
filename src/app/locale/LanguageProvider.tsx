@@ -58,6 +58,7 @@ export function LanguageProvider({
   initialFormatting,
   initialTerms = null,
   catalogSource: propCatalogSource,
+  includeModules = true,
   deferCatalogLoad = false,
   allowPseudo = PSEUDO_ALLOWED,
   children,
@@ -69,6 +70,8 @@ export function LanguageProvider({
   initialTerms?: TenantTerms | null | undefined;
   /** Remote source for versioned message catalogues. Inherits from parent context when omitted. */
   catalogSource?: CatalogRemoteSource | null | undefined;
+  /** Signed-out screens only need shared control and language labels. */
+  includeModules?: boolean;
   /** Defers loading the bundled language chunk until session language discovery completes. */
   deferCatalogLoad?: boolean | undefined;
   /** Accepts the right-to-left pseudo language. Defaults to true only in the e2e build. */
@@ -89,14 +92,16 @@ export function LanguageProvider({
   // Each language's text is its own chunk (CW-P19). The screen keeps the old language until the new
   // text is in memory. So no screen ever shows a message key, and text read outside a hook is right.
   const targetCatalog = localeBundle(resolved.language).intl;
-  const targetReady = useSyncExternalStore(subscribeCatalog, () => isCatalogReady(targetCatalog));
+  const targetReady = useSyncExternalStore(subscribeCatalog, () =>
+    isCatalogReady(targetCatalog, includeModules),
+  );
   const [shown, setShown] = useState(resolved);
   if (targetReady && shown !== resolved) setShown(resolved);
-  const textReady = isCatalogReady(shown.language);
+  const textReady = isCatalogReady(shown.language, includeModules);
   const [opened, setOpened] = useState(textReady);
   if (textReady && !opened) setOpened(true);
   const [loadError, setLoadError] = useState<unknown>(null);
-  if (loadError && !opened) throw loadError;
+  if (loadError && !textReady) throw loadError;
   const { locale, language } = shown;
   const lang = urlPseudo ? urlPseudo.tag : shown.lang;
   const dir = urlPseudo ? urlPseudo.dir : shown.dir;
@@ -190,8 +195,8 @@ export function LanguageProvider({
   // Load only the selected language's bundled chunk once session language discovery settles.
   useEffect(() => {
     if (deferCatalogLoad) return;
-    loadBundledCatalog(targetCatalog).catch(setLoadError);
-  }, [targetCatalog, deferCatalogLoad]);
+    loadBundledCatalog(targetCatalog, includeModules).catch(setLoadError);
+  }, [targetCatalog, deferCatalogLoad, includeModules]);
 
   // Fetch and revalidate the server's versioned catalogue bundle (with ETag / If-None-Match).
   const syncTargetLocale = requestedTag || targetCatalog;
@@ -229,7 +234,7 @@ export function LanguageProvider({
       setTerms,
       catalogSource: effectiveCatalogSource,
       setCatalogSource,
-      textReady: opened,
+      textReady: opened && textReady,
     }),
     [
       locale,
@@ -245,6 +250,7 @@ export function LanguageProvider({
       effectiveCatalogSource,
       setCatalogSource,
       opened,
+      textReady,
     ],
   );
   // Written before paint, so the screen reader never meets the old language.

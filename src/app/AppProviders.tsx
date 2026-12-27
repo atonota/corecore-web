@@ -89,6 +89,8 @@ export interface AppProvidersProps {
   initialTerms?: TenantTerms | null;
   /** Remote source for versioned message catalogues (CC-P286). */
   catalogSource?: CatalogRemoteSource | null;
+  /** Signed-out screens only need shared control and language labels. */
+  includeModules?: boolean;
   /** Defers loading the bundled language chunk until session language discovery settles. */
   deferCatalogLoad?: boolean;
   /** For turning the engines off in tests. Enabled by default. */
@@ -106,6 +108,7 @@ export function AppProviders({
   initialFormatting,
   initialTerms,
   catalogSource,
+  includeModules = true,
   deferCatalogLoad,
   engines = true,
 }: AppProvidersProps) {
@@ -129,6 +132,7 @@ export function AppProviders({
       initialFormatting={initialFormatting}
       {...(initialTerms !== undefined ? { initialTerms } : {})}
       {...(catalogSource !== undefined ? { catalogSource } : {})}
+      includeModules={includeModules}
       {...(deferCatalogLoad !== undefined ? { deferCatalogLoad } : {})}
     >
       <ThemeModeProvider {...(initialThemeChoice ? { initialChoice: initialThemeChoice } : {})}>

@@ -301,6 +301,7 @@ export function Root({
   return (
     <AppProviders
       {...(initialThemeChoice ? { initialThemeChoice } : {})}
+      includeModules={signedInUser !== null}
       deferCatalogLoad={deferCatalogLoad}
       engines={engines}
     >

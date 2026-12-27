@@ -1,3 +1,4 @@
+import { base } from './base-tr';
 import type { Catalog } from './format-message';
 import type { MessageKey } from './en-GB';
 
@@ -6,6 +7,7 @@ import type { MessageKey } from './en-GB';
  * For a missing key, the source catalogue (en-GB) text is shown.
  */
 export const tr: Catalog<MessageKey> = {
+  ...base,
   'aiStudio.notConnected.body':
     'Bu panel henüz model geçidine bağlı değil. Bu yüzden asistan yanıt veremez.',
   'aiStudio.notConnected.next': 'Bağlantı kurulunca sohbet bu sayfada açılır.',
@@ -216,10 +218,6 @@ export const tr: Catalog<MessageKey> = {
   'aiStudio.request.status': 'İşlemin durumunu sor.',
   'aiStudio.source.mock': 'Sahte sunucu',
   'aiStudio.workspace.simulatedTools': 'Örnek adımlar. Gerçek araç çalışmadı.',
-  'controls.dropdown.noResults': 'Sonuç yok.',
-  'controls.dropdown.searchLabel': 'Menüde ara',
-  'controls.switch.status.off': 'Kapalı',
-  'controls.switch.status.on': 'Açık',
   'demo.bidi.icons.back': 'Geri',
   'demo.bidi.icons.brand': 'Marka logosu',
   'demo.bidi.icons.chat': 'İletiler',
@@ -244,15 +242,6 @@ export const tr: Catalog<MessageKey> = {
   'genui.kpis.label': 'Göstergeler',
   'genui.source.title': 'Kaynak',
   'genui.table.rowCount': '{count, plural, other {# satır}}',
-  'localeDemo.amount': 'Tutar',
-  'localeDemo.closes': 'Kapanış',
-  'localeDemo.distance': 'Yol uzaklığı',
-  'localeDemo.draft': 'Taslak',
-  'localeDemo.due': 'Son gün',
-  'localeDemo.intl': 'Biçim dili',
-  'localeDemo.intro': 'Dil değişince yalnız sözcükler değişir. Tutar ve taslağınız aynı kalır.',
-  'localeDemo.language': 'Dil',
-  'localeDemo.title': 'Teklif özeti',
   'modules.access.reason.allowed': 'Bu kayda erişebilirsiniz.',
   'modules.access.reason.allowedByShare': 'Paylaşım sayesinde bu kayda erişebilirsiniz.',
   'modules.access.reason.noMatchingRule': 'Hiçbir erişim kuralı bu kaydı kapsamıyor.',

@@ -1,3 +1,4 @@
+import { base } from './base-en-GB';
 /**
  * Source catalogue: British English (Decision 44, AJA-1407).
  * Keys are written in English and ASCII. Format: `<area>.<part>.<name>`.
@@ -6,6 +7,7 @@
  * New text is added here first, then to the other catalogues.
  */
 export const enGB = {
+  ...base,
   'aiStudio.notConnected.body':
     'This panel is not connected to the model gateway yet. So the assistant cannot answer.',
   'aiStudio.notConnected.next': 'When the connection is set up, the chat opens on this page.',
@@ -224,10 +226,6 @@ export const enGB = {
   'aiStudio.request.status': 'Ask for the status of the operation.',
   'aiStudio.source.mock': 'Mock server',
   'aiStudio.workspace.simulatedTools': 'Sample steps. No real tool ran.',
-  'controls.dropdown.noResults': 'No results.',
-  'controls.dropdown.searchLabel': 'Search the menu',
-  'controls.switch.status.off': 'Off',
-  'controls.switch.status.on': 'On',
   'demo.bidi.icons.back': 'Back',
   'demo.bidi.icons.brand': 'Brand logo',
   'demo.bidi.icons.chat': 'Messages',
@@ -252,16 +250,6 @@ export const enGB = {
   'genui.kpis.label': 'Indicators',
   'genui.source.title': 'Source',
   'genui.table.rowCount': '{count, plural, one {# row} other {# rows}}',
-  'localeDemo.amount': 'Amount',
-  'localeDemo.closes': 'Closes',
-  'localeDemo.distance': 'Road distance',
-  'localeDemo.draft': 'Draft',
-  'localeDemo.due': 'Due day',
-  'localeDemo.intl': 'Format locale',
-  'localeDemo.intro':
-    'Changing the language changes only the words. The amount and your draft stay.',
-  'localeDemo.language': 'Language',
-  'localeDemo.title': 'Offer summary',
   'modules.access.reason.allowed': 'Access is allowed.',
   'modules.access.reason.allowedByShare': 'Access is allowed through sharing.',
   'modules.access.reason.noMatchingRule': 'No access rule covers this record.',
