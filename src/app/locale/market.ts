@@ -5,7 +5,21 @@
  * Old servers do not send the `locale` field. Then the old `user.language` and `formatting` fields apply.
  */
 
+import { isDensityProfile, type DensityProfile } from '@/design/density';
+
 export type MeasurementSystem = 'metric' | 'imperial';
+
+/** Colour of a rising or a falling value (CC-P275). */
+export type TrendColor = 'red' | 'green';
+
+/**
+ * Colours of a rise and a fall in charts and number changes (CC-P275).
+ * Example: in `JP` a rise is red: `{ increase: 'red', decrease: 'green' }`.
+ */
+export interface TrendColors {
+  increase: TrendColor;
+  decrease: TrendColor;
+}
 
 /** The `locale` field of the boot data. Every value is a separate field. */
 export interface BootLocale {
@@ -22,10 +36,17 @@ export interface BootLocale {
   /** Billing country. `null` if there is no billing address. */
   billing_country: string | null;
   measurement_system: MeasurementSystem;
+  /** Colours of a rise and a fall. Old servers do not send this field. */
+  trend_colors?: TrendColors;
   /** Selected market. `null` if the market is not open. */
   selected_market: string | null;
   /** Open markets. Today only `TR`. */
   open_markets: string[];
+  /**
+   * Screen density suggestion (CC-P275). The user's server-side choice comes first,
+   * then the region. Example: `JP` gives `compact`. Old servers do not send it.
+   */
+  density_hint?: DensityProfile;
 }
 
 export type DistanceUnit = 'kilometer' | 'mile';
@@ -86,5 +107,22 @@ export function readBootLocale(raw: unknown): Partial<BootLocale> {
   if (currency && /^[A-Z]{3}$/.test(currency)) out.transaction_currency = currency;
   const system = value['measurement_system'];
   if (system === 'metric' || system === 'imperial') out.measurement_system = system;
+  const trend = readTrendColors(value['trend_colors']);
+  if (trend) out.trend_colors = trend;
+  const density = value['density_hint'];
+  if (isDensityProfile(density)) out.density_hint = density;
   return out;
+}
+
+const isTrendColor = (value: unknown): value is TrendColor => value === 'red' || value === 'green';
+
+/**
+ * Reads the `trend_colors` field. Both colours must be known and different.
+ * Example: `{ increase: 'red' }` or `{ increase: 'red', decrease: 'blue' }` is dropped.
+ */
+function readTrendColors(raw: unknown): TrendColors | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const { increase, decrease } = raw as Record<string, unknown>;
+  if (!isTrendColor(increase) || !isTrendColor(decrease) || increase === decrease) return undefined;
+  return { increase, decrease };
 }

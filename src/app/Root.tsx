@@ -1,14 +1,25 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import { AuthGate, type PlatformSession } from '@/auth';
+import { AuthGate, CheckingScreen, type PlatformSession } from '@/auth';
 import { productTag } from '@/auth/product/path';
+import { useAuthState } from '@/auth/useAuthState';
 import type { ModuleEnvironment } from '@/modules';
 
 import { AppContent } from './App';
 import { appPathname } from './base-path';
 import { AppProviders } from './AppProviders';
-import { useLanguage, useSetFormatting, useSetLanguage, type SaveLanguage } from './locale';
+import { useSetDensityHint } from './density';
+import {
+  useLanguage,
+  useSetCatalogSource,
+  useSetFormatting,
+  useSetLanguage,
+  useSetTenantTerms,
+  useTextReady,
+  type SaveLanguage,
+} from './locale';
 import { readTranslateChoice } from './locale/messages/translate-mode';
+import { onCatalogRevalidate } from './locale/messages/remote-catalog';
 import { usableModuleEnvironment, type ModuleEnvironmentKey } from './module-environment';
 import type { ThemeModeChoice } from './theme-mode';
 import {
@@ -46,6 +57,9 @@ export interface RootProps {
 const loadModuleEnvironment = () => import('@/shell/view-data/modules');
 
 /** The landing page is a separate chunk. The chunk loads only at this URL. */
+/** Longest wait for the user's language. After this the panel opens in the browser's language. */
+const BOOT_LANGUAGE_WAIT_MS = 2000;
+
 const ProductPage = lazy(() => import('@/auth/product/ProductPage'));
 
 /** The translator in-context editing runtime loads only when `?translate=on` is requested (CW-P21). */
@@ -60,15 +74,21 @@ function UserLanguage({
   session,
   user,
   dataMode,
+  onReady,
   children,
 }: {
   session: PlatformSession;
   user: string;
   dataMode: ModuleEnvironment['mode'];
+  onReady?: (settledUser: string) => void;
   children?: ReactNode;
 }) {
   const setLanguage = useSetLanguage();
   const setFormatting = useSetFormatting();
+  const setTerms = useSetTenantTerms();
+  const setCatalogSource = useSetCatalogSource();
+  const textReady = useTextReady();
+  const setDensityHint = useSetDensityHint();
   const [siteLanguages, setSiteLanguages] = useState<{
     session: PlatformSession;
     user: string;
@@ -91,24 +111,63 @@ function UserLanguage({
   );
   useEffect(() => {
     const ctrl = new AbortController();
-    void loadUserLocale(session.api, user, ctrl.signal).then((locale) => {
-      if (ctrl.signal.aborted || locale === undefined) return;
-      setLanguage(locale.language);
-      setSiteLanguages({
-        session,
-        user,
-        codes: locale.languageCodes,
-        profileCode: locale.profileLanguageCode,
+    const refreshTerms = () => {
+      if (ctrl.signal.aborted) return;
+      void loadUserLocale(session.api, user, ctrl.signal).then((locale) => {
+        if (ctrl.signal.aborted || locale === undefined) return;
+        setTerms(locale.terms ?? null);
       });
-      setFormatting({
-        time_zone: locale.time_zone,
-        currency: locale.currency,
-        region: locale.region,
-        measurement_system: locale.measurement_system,
+    };
+    void loadUserLocale(session.api, user, ctrl.signal)
+      .then((locale) => {
+        if (ctrl.signal.aborted) return;
+        if (locale !== undefined) {
+          setLanguage(locale.language);
+          setTerms(locale.terms ?? null);
+          setSiteLanguages({
+            session,
+            user,
+            codes: locale.languageCodes,
+            profileCode: locale.profileLanguageCode,
+          });
+          setFormatting({
+            time_zone: locale.time_zone,
+            currency: locale.currency,
+            region: locale.region,
+            measurement_system: locale.measurement_system,
+            trend_colors: locale.trend_colors,
+          });
+          // The server's regional density suggestion (CC-P275). The user's own choice still wins.
+          setDensityHint(locale.density_hint);
+        }
+        setCatalogSource({
+          siteUrl: session.config.siteUrl,
+          credentials: session.config.credentials,
+        });
+      })
+      .finally(() => {
+        if (!ctrl.signal.aborted) onReady?.(user);
       });
-    });
-    return () => ctrl.abort();
-  }, [session, user, setLanguage, setFormatting]);
+
+    const stopListening = onCatalogRevalidate(refreshTerms);
+    return () => {
+      ctrl.abort();
+      stopListening();
+      setCatalogSource(null);
+      setTerms(null);
+    };
+  }, [
+    session,
+    user,
+    setLanguage,
+    setFormatting,
+    setTerms,
+    setCatalogSource,
+    setDensityHint,
+    onReady,
+  ]);
+  // The panel opens when the user's own language text is in memory.
+  if (!textReady) return <CheckingScreen />;
   const translateRequested =
     typeof window !== 'undefined' &&
     readTranslateChoice({ search: window.location.search, storage: window.sessionStorage });
@@ -192,7 +251,10 @@ function SignedIn({
   // The workspace is the session's site. If the URL cannot be parsed, no workspace is added; the switcher shows only the logo.
   const base = useMemo(() => {
     const workspaces = workspaceFromSite(session.config.siteUrl);
-    return { ...createShellViewData(session.api), ...(workspaces ? { workspaces } : {}) };
+    return {
+      ...createShellViewData(session.api, session.config.siteUrl),
+      ...(workspaces ? { workspaces } : {}),
+    };
   }, [session]);
   const viewData = useMemo(
     () => ({
@@ -223,6 +285,15 @@ export function Root({
   dataMode = 'live',
   pathname = typeof window === 'undefined' ? '/' : window.location.pathname,
 }: RootProps) {
+  const authState = useAuthState(session.auth);
+  const [bootSettledFor, setBootSettledFor] = useState<string | null>(null);
+  const signedInUser = authState.status === 'signed_in' ? authState.user : null;
+  // The user's language comes with the boot data. Late boot data must not keep the panel closed.
+  useEffect(() => {
+    if (signedInUser === null || bootSettledFor === signedInUser) return undefined;
+    const timer = setTimeout(() => setBootSettledFor(signedInUser), BOOT_LANGUAGE_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [signedInUser, bootSettledFor]);
   // In production the URL starts with `/panel/`. The comparison uses the in-app path.
   const tag = productTag(appPathname(pathname));
   if (tag) {
@@ -239,11 +310,23 @@ export function Root({
       </AppProviders>
     );
   }
+  const deferCatalogLoad =
+    authState.status === 'checking' || (signedInUser !== null && bootSettledFor !== signedInUser);
   return (
-    <AppProviders {...(initialThemeChoice ? { initialThemeChoice } : {})} engines={engines}>
+    <AppProviders
+      {...(initialThemeChoice ? { initialThemeChoice } : {})}
+      deferCatalogLoad={deferCatalogLoad}
+      engines={engines}
+    >
       <AuthGate session={session}>
         {(user) => (
-          <UserLanguage key={user} session={session} user={user} dataMode={dataMode}>
+          <UserLanguage
+            key={user}
+            session={session}
+            user={user}
+            dataMode={dataMode}
+            onReady={setBootSettledFor}
+          >
             {children}
           </UserLanguage>
         )}

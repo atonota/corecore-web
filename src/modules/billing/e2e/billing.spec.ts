@@ -8,7 +8,7 @@ import { expect, test } from '../../../../tests/setup/playwright-fixtures';
 const LONG_TITLE =
   'Örnek Uluslararası Danışmanlık Mühendislik Yazılım Ticaret ve Sanayi Anonim Şirketi İstanbul Şubesi';
 
-async function choose(page: Page, label: string, option: string) {
+async function choose(page: Page, label: string | RegExp, option: string) {
   await page.getByLabel(label).click();
   await page.locator('.ant-select-item-option', { hasText: option }).last().click();
 }
@@ -77,7 +77,7 @@ test('320 pikselde uzun şirket unvanı ve uzun hata iletisi komşusuna binmez',
   // antd draws the radio mark itself. The visible label is the target, as for a person.
   await page.getByText('Şirket', { exact: true }).click();
   await expect(page.getByRole('radio', { name: 'Şirket' })).toBeChecked();
-  await choose(page, 'Fatura ülkesi', 'Türkiye');
+  await choose(page, 'Ülke veya bölge', 'Türkiye');
   await page.getByLabel(/^Ad ya da şirket unvanı/).fill(LONG_TITLE);
 
   // Empty required fields show one error under each field.
@@ -89,7 +89,7 @@ test('320 pikselde uzun şirket unvanı ve uzun hata iletisi komşusuna binmez',
   await page.getByLabel(/^Vergi numarası/).fill('1234567890');
   await page.getByLabel(/^Adres$/).fill('Örnek Mahallesi Uzun Sokak No 1 Daire 2');
   await page.getByLabel(/^İlçe/).fill('Kadıköy');
-  await page.getByLabel(/^İl$/).fill('İstanbul');
+  await choose(page, /^İl$/, 'İstanbul');
   await page.getByRole('button', { name: 'Taslağı kaydet' }).click();
   await expect(page.getByText(/şu an denetlenemedi/)).toBeVisible();
   await expect(page.getByText(/yanlış/i)).toHaveCount(0);
@@ -127,14 +127,14 @@ test('dil değişince kabul isteği gösterilen metnin dilini ve sürümünü ta
 test('dil değişince ekran metni ve ülke adı seçilen dilde görünür', async ({ page }) => {
   await page.goto('/_demo/billing');
   await expect(page.getByRole('heading', { level: 1, name: 'Fatura bilgileri' })).toBeVisible();
-  await page.getByLabel('Fatura ülkesi').click();
+  await page.getByLabel('Ülke veya bölge').click();
   await expect(page.locator('.ant-select-item-option', { hasText: 'Almanya' })).toBeVisible();
   await page.keyboard.press('Escape');
 
   await page.getByRole('button', { name: 'English (UK)' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Billing details' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Save draft' })).toBeVisible();
-  await page.getByLabel('Billing country').click();
+  await page.getByLabel('Country or region').click();
   await expect(page.locator('.ant-select-item-option', { hasText: 'Germany' })).toBeVisible();
   await expect(page.locator('.ant-select-item-option', { hasText: 'Almanya' })).toHaveCount(0);
 });

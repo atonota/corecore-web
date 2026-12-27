@@ -6,12 +6,16 @@
     "billing.error.city",
     "billing.error.country",
     "billing.error.district",
+    "billing.error.formatFailed",
     "billing.error.line1",
+    "billing.error.line2",
     "billing.error.name",
     "billing.error.postalCode",
+    "billing.error.postalCodeInvalid",
     "billing.error.province",
     "billing.error.region",
     "billing.error.saveFailed",
+    "billing.error.taxIdInvalid",
     "billing.error.taxInvalid",
     "billing.error.termsFailed"
   ]
