@@ -14,9 +14,15 @@ import {
   type PhoneRegionRule,
   type ServerNameOrder,
 } from './international';
-import type { AppLanguage, LocaleTag } from './language';
+
+import { FALLBACK_LOCALE, type AppLanguage, type LocaleTag } from './language';
 import { localeBundle } from './locale-map';
-import { distanceUnit, type DistanceUnit, type MeasurementSystem } from './market';
+import {
+  distanceUnit,
+  type DistanceUnit,
+  type MeasurementSystem,
+  type TrendColors,
+} from './market';
 
 export {
   formatPersonName,
@@ -57,6 +63,8 @@ export interface SiteFormatting {
   phone_format?: PhoneDisplayStyle | 'local' | null | undefined;
   /** Optional country phone formatting rule supplied by the server. */
   phone_rule?: Partial<PhoneRegionRule> | null | undefined;
+  /** Colours of a rise and a fall from the `locale` field (CC-P275). If absent, the screen keeps its good and bad colours. */
+  trend_colors?: TrendColors | null | undefined;
 }
 
 export interface FormatSettings {
@@ -102,6 +110,13 @@ export interface Formatter {
   parseDocumentDatetime: (value: string) => Date | undefined;
   /** Amount. If no currency is given, the site's currency is used. */
   currency: (value: number, code?: string | null) => string;
+  /**
+   * Amount the server has already rounded (CW-P29). The screen never rounds it again:
+   * it keeps every digit the server sent, and at least the currency's own minor digits.
+   * `locale` is the market's format tag, for example `de-CH`. Without it the UI locale is used.
+   * Example: 1234.5 CHF in `de-CH` gives "CHF 1’234.50".
+   */
+  money: (value: number, code: string, locale?: string | null) => string;
   /** List. Example: "a, b and c". */
   list: (items: readonly string[]) => string;
   /** The unit for road distance. It comes from the measurement system and region, not from the language. */
@@ -167,6 +182,47 @@ function validCurrency(code: string | null | undefined): string | null {
   } catch {
     return null;
   }
+}
+
+/** A valid `Intl` locale tag, or `undefined`. Example: `de-CH` is valid, `de_CH!` is not. */
+function validLocale(tag: string | null | undefined): string | undefined {
+  if (!tag) return undefined;
+  try {
+    return Intl.getCanonicalLocales(tag)[0];
+  } catch {
+    return undefined;
+  }
+}
+
+/** Number of digits after the decimal point. Example: 1234.567 gives 3. */
+function fractionDigits(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  const [mantissa = '', exponent = '0'] = String(Math.abs(value)).split('e');
+  const decimals = (mantissa.split('.')[1] ?? '').length - Number(exponent);
+  return Math.max(0, decimals);
+}
+
+/**
+ * Formats a server amount without rounding it again (CW-P29).
+ * An unknown currency code falls back to the plain number and the code. Example: "12.5 XX".
+ */
+export function formatMoney(value: number, code: string, locale: string): string {
+  const tag = validLocale(locale) ?? FALLBACK_LOCALE;
+  const currency = validCurrency(code);
+  if (!currency) {
+    const plain = new Intl.NumberFormat(tag, {
+      maximumFractionDigits: Math.min(20, fractionDigits(value)),
+    });
+    return `${plain.format(value)} ${code}`;
+  }
+  const own = new Intl.NumberFormat(tag, { style: 'currency', currency }).resolvedOptions();
+  const minimum = own.minimumFractionDigits ?? 0;
+  return new Intl.NumberFormat(tag, {
+    style: 'currency',
+    currency,
+    minimumFractionDigits: minimum,
+    maximumFractionDigits: Math.min(20, Math.max(minimum, fractionDigits(value))),
+  }).format(value);
 }
 
 /** Formatters that read the offset. Each time zone's formatter is built only once. */
@@ -366,6 +422,7 @@ export function createFormatter(settings: FormatSettings): Formatter {
         ? new Intl.NumberFormat(intl, { style: 'currency', currency }).format(value)
         : new Intl.NumberFormat(intl).format(value);
     },
+    money: (value, code, locale) => formatMoney(value, code, validLocale(locale) ?? intl),
     list: (items) => listFormat.format(items),
     distanceUnit: unit,
     distance: (kilometres) =>

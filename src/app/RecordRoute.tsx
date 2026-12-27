@@ -2,12 +2,20 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { Link } from 'react-router-dom';
 
 import type { ApiClient } from '@/api';
+import { type SchemaCache, type SchemaScope, sharedSchemaCache } from '@/api/schema-cache';
 import { routes } from '@/shell/paths';
+import {
+  type SharedRecordState,
+  useScreenShareActive,
+  useScreenSharePart,
+} from '@/shell/screen-share';
 import type { RecordAddress } from '@/shell/view-data';
 import {
+  type CachedSchema,
   createDocumentRecordAdapter,
   type RecordDataAdapter,
   type RecordLinkTarget,
+  type RecordShareState,
   RecordView,
 } from '@/views/record';
 
@@ -70,7 +78,32 @@ function ModuleRecordLink({
 
 export interface RecordRouteProps extends RecordAddress {
   /** The session's shared API client. Site root, CSRF store and session expiry handling come from here. */
-  api: Pick<ApiClient, 'requestDocument'>;
+  api: Pick<ApiClient, 'requestDocument'> & Partial<Pick<ApiClient, 'getBootstrap'>>;
+  /**
+   * Origin of the tenant site. With `api.getBootstrap` it turns on the shared schema cache (G-63).
+   * Without them the adapter keeps its own in-memory map.
+   */
+  tenant?: string | undefined;
+}
+
+/**
+ * Reads the schema cache scope from the bootstrap data (G-63).
+ * The scope is read once per adapter. A failed read is not kept; the next call tries again.
+ */
+function bootstrapScope(
+  getBootstrap: ApiClient['getBootstrap'],
+  tenant: string,
+): (signal?: AbortSignal) => Promise<SchemaScope | undefined> {
+  let pending: Promise<SchemaScope | undefined> | undefined;
+  return () => {
+    pending ??= getBootstrap()
+      .then((bootstrap) => ({ tenant, user: bootstrap.user.name, metaHash: bootstrap.meta_hash }))
+      .catch(() => {
+        pending = undefined;
+        return undefined;
+      });
+    return pending;
+  };
 }
 
 /**
@@ -81,10 +114,21 @@ export interface RecordRouteProps extends RecordAddress {
  * company on a permission record goes to `/setup/company/...`. The router adds the panel path (`/panel`)
  * itself. The target page requests the record from the server; permission is checked there.
  */
-export default function RecordRoute({ api, module, doctype, name }: RecordRouteProps) {
+export default function RecordRoute({ api, tenant, module, doctype, name }: RecordRouteProps) {
   const locale = useLanguage();
   const formatting = useFormatting();
-  const adapter = useMemo(() => createDocumentRecordAdapter({ api, locale }), [api, locale]);
+  const adapter = useMemo(() => {
+    const getBootstrap = api.getBootstrap?.bind(api);
+    const cached =
+      getBootstrap && tenant
+        ? {
+            // Only record adapters write to the shared cache, so its entries are always `CachedSchema`.
+            schemaCache: sharedSchemaCache as SchemaCache<CachedSchema>,
+            schemaScope: bootstrapScope(getBootstrap, tenant),
+          }
+        : {};
+    return createDocumentRecordAdapter({ api, locale, ...cached });
+  }, [api, tenant, locale]);
   const pageDoctype = doctypeFromSlug(doctype);
   const renderRecordLink = useCallback(
     (target: RecordLinkTarget, children: ReactNode) => {
@@ -104,14 +148,31 @@ export default function RecordRoute({ api, module, doctype, name }: RecordRouteP
     },
     [adapter, module, pageDoctype],
   );
+  // CW-P41: the form gives its masked draft to the support share. Without a share, none is built.
+  const sharing = useScreenShareActive();
+  const [share, setShare] = useState<RecordShareState | null>(null);
+  const recordName = decode(name);
+  // A state of the previous record is never sent with this record's address.
+  // If the record name is masked, the route carries the `:name` placeholder instead of the name.
+  const shared = useMemo<SharedRecordState | null>(() => {
+    if (!sharing || !share || share.doctype !== pageDoctype) return null;
+    if (share.name !== null && share.name !== recordName) return null;
+    const route =
+      share.name === null
+        ? `${routes.record(module, doctype, '')}:name`
+        : routes.record(module, doctype, recordName);
+    return { ...share, route };
+  }, [sharing, share, module, doctype, pageDoctype, recordName]);
+  useScreenSharePart('record', shared);
   return (
     <RecordView
       doctype={pageDoctype}
-      name={decode(name)}
+      name={recordName}
       locale={locale}
       formatting={formatting}
       adapter={adapter}
       renderRecordLink={renderRecordLink}
+      onScreenState={sharing ? setShare : undefined}
     />
   );
 }

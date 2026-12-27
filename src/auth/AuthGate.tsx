@@ -77,12 +77,17 @@ export function AuthGate({ session, children, brandName }: AuthGateProps) {
         </AuthLayout>
       );
     case 'checking':
-      return (
-        <AuthLayout>
-          <Typography.Paragraph role="status" style={{ margin: 0 }}>
-            {text.checking}
-          </Typography.Paragraph>
-        </AuthLayout>
-      );
+      return <CheckingScreen />;
   }
+}
+
+/** Shown while the session is checked and while the language's text loads. Its text needs no catalogue. */
+export function CheckingScreen() {
+  return (
+    <AuthLayout>
+      <Typography.Paragraph role="status" style={{ margin: 0 }}>
+        {tr.checking}
+      </Typography.Paragraph>
+    </AuthLayout>
+  );
 }

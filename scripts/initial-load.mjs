@@ -15,6 +15,9 @@
  *   `scripts/size-budget.json` (or `--limits`). Exits with code 1 if a limit is exceeded.
  * - Every run also checks that each page opens (AJA-3891): no script error and a rendered `#root`.
  *   Exits with code 1 if a page stays blank.
+ * - The reduced-data profile (CW-P25) is measured on its own row at 360 px with Save-Data on.
+ *   It keeps the same transfer limit, must not transfer more than the normal profile and may
+ *   download no font other than Outfit.
  * - `--static-only`: with `--check`, skips the browser; only the build output is measured.
  * - Without `--build`, `dist/` must be ready. If the folder contains `mockServiceWorker.js`, it is an e2e
  *   build; the script stops without measuring. So the wrong bundle is not measured after `npm run test:e2e`.
@@ -43,6 +46,9 @@ import {
   measureEngine,
   readBudgetFile,
   readBuildSizes,
+  reducedDataFontProblems,
+  TRANSFER_PROFILES,
+  transferKey,
   transferWidths,
 } from './size-budget.mjs';
 
@@ -255,11 +261,25 @@ function kindOf(name) {
   return 'Diğer';
 }
 
-async function measure(browser, path, width) {
+async function measure(browser, path, width, profile = TRANSFER_PROFILES[0]) {
   const context = await browser.newContext({
     viewport: { width, height: Math.round(width * 2.05) },
   });
   await context.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) => route.abort());
+  if (profile.saveData) {
+    // Reduced-data profile (CW-P25): the Save-Data header and `navigator.connection.saveData`.
+    await context.setExtraHTTPHeaders({ 'Save-Data': 'on' });
+    await context.addInitScript(() => {
+      const connection = navigator.connection ?? {};
+      Object.defineProperty(connection, 'saveData', { configurable: true, get: () => true });
+      if (!navigator.connection) {
+        Object.defineProperty(navigator, 'connection', {
+          configurable: true,
+          get: () => connection,
+        });
+      }
+    });
+  }
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
   await cdp.send('Network.enable');
@@ -287,17 +307,27 @@ async function measure(browser, path, width) {
   const bundleTotal = rows
     .filter((r) => r.name.startsWith(appBase))
     .reduce((sum, r) => sum + r.encoded, 0);
+  const profileText = profile.label ? `, ${profile.label}` : '';
   console.log(
-    `\n== ${appBase.replace(/\/$/, '')}${path} (${width} px, Chromium, aktarılan bayt) ==`,
+    `\n== ${appBase.replace(/\/$/, '')}${path} (${width} px${profileText}, Chromium, aktarılan bayt) ==`,
   );
   for (const r of rows)
     console.log(`${String(r.encoded).padStart(8)} B  ${kindOf(r.name).padEnd(9)} ${r.name}`);
   for (const [k, v] of Object.entries(totals)) console.log(`${k.padEnd(10)} ${kb(v)} (${v} B)`);
   console.log(`TOPLAM     ${kb(total)}, ${rows.length} istek`);
   await context.close();
+  const open = evaluatePageOpen({
+    path: transferKey(path, width, profile.id),
+    pageErrors,
+    rootChildren,
+  });
+  const fontProblems = profile.saveData ? reducedDataFontProblems(rows.map((r) => r.name)) : [];
   return {
     bundleTotal,
-    open: evaluatePageOpen({ path: `${path} @ ${width} px`, pageErrors, rootChildren }),
+    open: {
+      ok: open.ok && fontProblems.length === 0,
+      problems: [...open.problems, ...fontProblems],
+    },
   };
 }
 
@@ -309,11 +339,13 @@ try {
     /** @type {Record<string, number>} */
     const transfer = {};
     const problems = [];
-    for (const path of paths) {
-      for (const width of widths) {
-        const measured = await measure(browser, path, width);
-        transfer[`${path} @ ${width} px`] = measured.bundleTotal;
-        problems.push(...measured.open.problems);
+    for (const profile of TRANSFER_PROFILES) {
+      for (const path of paths) {
+        for (const width of profile.widths ?? widths) {
+          const measured = await measure(browser, path, width, profile);
+          transfer[transferKey(path, width, profile.id)] = measured.bundleTotal;
+          problems.push(...measured.open.problems);
+        }
       }
     }
     if (buildMetrics && budget) {

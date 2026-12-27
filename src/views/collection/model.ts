@@ -94,6 +94,9 @@ export function createDefinition(input: unknown, roles: ViewRoles = {}): Collect
       component: typeof field['component'] === 'string' ? field['component'] : null,
       choices,
       filterable: field['in_standard_filter'] === true,
+      ...(typeof field['permlevel'] === 'number' && field['permlevel'] > 0
+        ? { permlevel: field['permlevel'] }
+        : {}),
     });
   }
   const titleField = columns.some((f) => f.fieldname === schema['title_field'])
@@ -106,6 +109,12 @@ export function createDefinition(input: unknown, roles: ViewRoles = {}): Collect
     titleField,
     sensitivity: recordSensitivity,
   };
+  const maskFields = schema['support_mask_fields'];
+  if (maskFields !== undefined && maskFields !== null) {
+    if (!Array.isArray(maskFields) || maskFields.some((name) => typeof name !== 'string'))
+      throw new CollectionError('error', 'Gizli alan listesi geçersiz.');
+    definition.supportMaskFields = maskFields as string[];
+  }
   for (const key of ['groupField', 'startField', 'endField', 'durationField'] as const) {
     const name = roles[key];
     const field = columns.find((candidate) => candidate.fieldname === name);

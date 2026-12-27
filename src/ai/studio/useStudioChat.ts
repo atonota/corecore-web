@@ -7,6 +7,7 @@ import { emptyAssistant, runAgent } from '../agent';
 import type { AgentIntent, AgentTransport, ChatMessage, UserMessage } from '../agent';
 import { acceptChunk, newIdempotencyKey } from './generation';
 import type { Generation } from './generation';
+import { useStudioStrings, type StudioStrings } from './strings';
 
 interface AgentInput {
   message: ChatMessage;
@@ -19,13 +20,14 @@ interface AgentInput {
   idempotencyKey?: string;
 }
 
-/** User message shown for a regenerate request. Carries no approval data. */
-export const REGENERATE_TEXT = 'Son yanıtı yeniden yaz.';
-/** User message shown for a status query. Carries no approval data. */
-export const STATUS_TEXT = 'İşlemin durumunu sor.';
-
-/** Turns a user decision into a new message shown in the conversation (U4). */
-export function actionToMessage(action: GenUIAction): UserMessage {
+/**
+ * Turns a user decision into a new message shown in the conversation (U4).
+ * The text comes from the catalogue in the UI language. The server reads the decision from `action`.
+ */
+export function actionToMessage(
+  action: GenUIAction,
+  t: Pick<StudioStrings, 'approve' | 'reject'>,
+): UserMessage {
   switch (action.kind) {
     case 'ask':
       return { role: 'user', text: action.text };
@@ -33,10 +35,7 @@ export function actionToMessage(action: GenUIAction): UserMessage {
     case 'form':
       return {
         role: 'user',
-        text:
-          action.decision === 'approved'
-            ? `Onaylıyorum: ${action.title}`
-            : `Vazgeçiyorum: ${action.title}`,
+        text: action.decision === 'approved' ? t.approve(action.title) : t.reject(action.title),
         action,
       };
   }
@@ -123,6 +122,7 @@ function finalize<T extends StoredMessage>(list: readonly T[]): T[] {
  * - If an approved request drops, a retry asks for the operation's status.
  */
 export function useStudioChat(transport: AgentTransport, conversationId = 'default') {
+  const t = useStudioStrings();
   const active = useRef<{ generation: Generation; controller: AbortController } | null>(null);
   const conversation = useRef(conversationId);
   const counter = useRef(0);
@@ -262,8 +262,8 @@ export function useStudioChat(transport: AgentTransport, conversationId = 'defau
         setMessages((all) => all.filter((m) => m.id !== assistantId));
         const { generation, controller } = begin();
         const message: UserMessage = failed
-          ? { role: 'user', text: STATUS_TEXT, statusOf: actionId }
-          : { role: 'user', text: REGENERATE_TEXT };
+          ? { role: 'user', text: t.statusRequest, statusOf: actionId }
+          : { role: 'user', text: t.regenerateRequest };
         onRequest({
           message: { ...message, clientId: generation.messageId },
           intent: failed ? 'status' : 'regenerate',
@@ -284,7 +284,7 @@ export function useStudioChat(transport: AgentTransport, conversationId = 'defau
         controller,
       });
     },
-    [begin, messages, onRequest, setMessages],
+    [begin, messages, onRequest, setMessages, t],
   );
 
   /** What the reply's retry button does: a status query or a retry. */

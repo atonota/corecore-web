@@ -3,7 +3,13 @@ import { XStream } from '@ant-design/x';
 import { parseBlocks } from '@/genui';
 
 import { parseAgentEvent } from './events';
-import type { AgentEvent, AgentRequest, AgentTransport, AssistantMessage } from './types';
+import type {
+  AgentEvent,
+  AgentRequest,
+  AgentTransport,
+  AssistantErrorReason,
+  AssistantMessage,
+} from './types';
 
 export interface RunAgentOptions {
   transport: AgentTransport;
@@ -35,10 +41,21 @@ function reduce(message: AssistantMessage, event: AgentEvent): AssistantMessage 
       return { ...message, text: message.text + event.delta, phase: 'streaming' };
     case 'ui':
       return { ...message, ui: parseBlocks(event.blocks) };
+    case 'meta':
+      return {
+        ...message,
+        ...(event.language ? { language: event.language } : {}),
+        ...(event.aiGenerated !== undefined ? { aiGenerated: event.aiGenerated } : {}),
+      };
     case 'done':
       return { ...message, phase: 'done' };
     case 'error':
-      return { ...message, phase: 'error', error: event.message };
+      return {
+        ...message,
+        phase: 'error',
+        error: event.message,
+        ...(event.reason ? { errorReason: event.reason } : {}),
+      };
   }
 }
 
@@ -59,8 +76,17 @@ export async function runAgent({
   idleTimeoutMs = DEFAULT_IDLE_TIMEOUT_MS,
 }: RunAgentOptions): Promise<AssistantMessage> {
   let message = emptyAssistant();
-  const finish = (phase: AssistantMessage['phase'], error?: string): AssistantMessage => {
-    message = { ...message, phase, ...(error ? { error } : {}) };
+  const finish = (
+    phase: AssistantMessage['phase'],
+    error?: string,
+    errorReason?: AssistantErrorReason,
+  ): AssistantMessage => {
+    message = {
+      ...message,
+      phase,
+      ...(error ? { error } : {}),
+      ...(errorReason ? { errorReason } : {}),
+    };
     // Blocks that arrive before the stream ends are not shown (U5).
     if (phase !== 'done') message = { ...message, ui: [] };
     return message;
@@ -101,17 +127,19 @@ export async function runAgent({
         onUpdate(failed);
         return failed;
       }
+      // Reply facts alone change nothing on screen. The next event carries them (CW-P27).
+      if (event.type === 'meta') continue;
       onUpdate(message);
       if (message.phase === 'done') return message;
     }
-    return finish('error', 'Bağlantı yanıt bitmeden koptu.');
+    return finish('error', 'Bağlantı yanıt bitmeden koptu.', 'dropped');
   } catch (error) {
     if (signal.aborted) return finish('cancelled');
     if (error instanceof IdleTimeout) {
       void reader?.cancel().catch(() => undefined);
-      return finish('error', 'Sunucu zamanında yanıt vermedi.');
+      return finish('error', 'Sunucu zamanında yanıt vermedi.', 'timeout');
     }
-    return finish('error', 'Sunucuya bağlanılamadı.');
+    return finish('error', 'Sunucuya bağlanılamadı.', 'unreachable');
   } finally {
     signal.removeEventListener('abort', onAbort);
   }

@@ -14,6 +14,7 @@ export {
 export { localeBundle, type LocaleBundle, type XLocale } from './locale-map';
 export {
   createFormatter,
+  formatMoney,
   formatPersonName,
   formatPhone,
   isValidEmail,
@@ -46,24 +47,44 @@ export {
 } from './document-language';
 export {
   useApplyLocale,
+  useCatalogSiteUrl,
   useFormat,
   useFormatting,
   useLanguage,
   useLocale,
   useLocaleBundle,
+  useRequestedLocaleTag,
+  useSetCatalogSource,
+  useTextReady,
   useSetFormatting,
   useSetLanguage,
+  useSetTenantTerms,
+  useTenantTerms,
   useTextDirection,
+  useTrendColors,
 } from './language-context';
 export { capitalizeCode, codeMatches, foldCode } from './code';
 export { compareText, foldText, textMatches } from './text';
 export {
+  applyTenantTerms,
+  applyTermsToRecord,
+  clearCatalogErrors,
+  deriveBilingualGlossary,
   formatMessage,
+  getActiveTenantTerms,
+  getCatalogErrors,
+  loadBundledCatalog,
   MessageFormatError,
+  readBootTerms,
+  syncServerCatalog,
   translate,
   useMessage,
+  type CatalogErrorRecord,
+  type CatalogRemoteSource,
   type MessageKey,
   type MessageValues,
+  type TenantTerms,
+  type TermOverride,
 } from './messages';
 export { useLanguageChoice, type LanguageChoice, type SaveLanguage } from './useLanguageChoice';
 export {
@@ -72,4 +93,6 @@ export {
   type BootLocale,
   type DistanceUnit,
   type MeasurementSystem,
+  type TrendColor,
+  type TrendColors,
 } from './market';
