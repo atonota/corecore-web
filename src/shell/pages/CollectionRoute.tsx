@@ -4,12 +4,14 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 
 import { scopedKey } from '@/api/request-order';
+import { applyTenantTerms, localeBundle, useLanguage, useTenantTerms } from '@/app/locale';
 import type { CollectionDefinition, SavedView } from '@/views/collection';
 import { CollectionView } from '@/views/collection';
 
 import { isDarkColor } from '../focus-dim/isDarkColor';
 import { t } from '../messages';
 import { routes } from '../paths';
+import { type SharedListState, useScreenShareActive, useScreenSharePart } from '../screen-share';
 import { useViewData } from '../view-data';
 
 type Loaded =
@@ -23,13 +25,23 @@ type Loaded =
 export default function CollectionRoute() {
   const { module = '', doctype = '' } = useParams();
   const viewData = useViewData();
+  const language = useLanguage();
+  const terms = useTenantTerms();
+  const intl = localeBundle(language).intl;
   const data = viewData?.collection;
   const workspace = viewData?.workspaces?.current;
   const { token } = theme.useToken();
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
+  // CW-P41: the list gives its masked state to the support share. Without a share, none is built.
+  const sharing = useScreenShareActive();
+  const [share, setShare] = useState<SharedListState | null>(null);
   // The open organisation is part of the key. A late definition of the old organisation never matches.
   const key = scopedKey(workspace ?? '', `${module}/${doctype}/${attempt}`);
+  // A state of the previous list is never sent once the address changes.
+  const listed =
+    loaded?.key === key && loaded.status === 'ready' ? loaded.definition.doctype : null;
+  useScreenSharePart('list', sharing && share?.doctype === listed ? share : null);
 
   useEffect(() => {
     if (!data) return undefined;
@@ -74,7 +86,8 @@ export default function CollectionRoute() {
   // If the response is not for this address, the definition counts as loading. A stale response does not overwrite the new page.
   const current = loaded?.key === key ? loaded : null;
   // Before the definition arrives, the page header is the type name from the address. Without a name the generic title is used.
-  const title = data.title?.({ module, doctype }) || t.pages.records;
+  const rawTitle = data.title?.({ module, doctype }) || t.pages.records;
+  const title = applyTenantTerms(rawTitle, { terms, intl, context: 'shell' });
 
   if (!current) {
     return (
@@ -106,18 +119,29 @@ export default function CollectionRoute() {
     );
   }
 
+  const localizedLabel = applyTenantTerms(current.definition.label, {
+    terms,
+    intl,
+    context: 'shell',
+  });
+  const localizedDefinition =
+    localizedLabel === current.definition.label
+      ? current.definition
+      : { ...current.definition, label: localizedLabel };
+
   return (
     <div className="shell-page">
       <div className="shell-body">
         {/* The CollectionView heading is at h2 level. The shell provides the page's h1. */}
-        <h1 className="shell-vh">{current.definition.label}</h1>
+        <h1 className="shell-vh">{localizedDefinition.label}</h1>
         <CollectionView
-          definition={current.definition}
+          definition={localizedDefinition}
           source={data.source}
           mode={isDarkColor(token.colorBgLayout) ? 'dark' : 'light'}
           recordHref={(name) => routes.record(module, doctype, name)}
           savedViews={views?.key === key ? views.list : undefined}
           workspace={workspace}
+          onScreenState={sharing ? setShare : undefined}
         />
       </div>
     </div>

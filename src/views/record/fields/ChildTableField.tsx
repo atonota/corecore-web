@@ -153,7 +153,6 @@ export function ChildTableField(props: ChildTableFieldProps) {
       render: (_val: unknown, _row: Record<string, unknown>, rowIndex: number) => (
         <div className="rv-table-cell--action">
           <Button
-            size="small"
             type="text"
             danger
             icon={<Trash weight="regular" />}
@@ -169,7 +168,6 @@ export function ChildTableField(props: ChildTableFieldProps) {
     <div>
       <div className="rv-table-scroll">
         <Table<Record<string, unknown>>
-          size="small"
           pagination={false}
           rowKey={getStableRowKey}
           columns={columns}
@@ -179,12 +177,7 @@ export function ChildTableField(props: ChildTableFieldProps) {
       </div>
       {!readOnly ? (
         <div className="rv-table-actions">
-          <Button
-            size="small"
-            type="default"
-            icon={<Plus weight="regular" />}
-            onClick={handleAddRow}
-          >
+          <Button type="default" icon={<Plus weight="regular" />} onClick={handleAddRow}>
             {formatRecordMessage(locale, 'tableAddRow')}
           </Button>
         </div>
@@ -197,7 +190,8 @@ export interface TableMultiSelectFieldProps {
   field: DocField;
   value: unknown;
   referenceDoctype: string;
-  meta: DocTypeMeta;
+  linkChildField: DocField | undefined;
+  filters: DocField['link_filters'];
   readOnly: boolean;
   locale: RecordLocale;
   adapter: RecordDataAdapter;
@@ -206,13 +200,12 @@ export interface TableMultiSelectFieldProps {
 }
 
 export function TableMultiSelectField(props: TableMultiSelectFieldProps) {
-  const { field, value, referenceDoctype, meta, readOnly, locale, adapter, a11y, onChange } = props;
-  const childSchema = field.options ? meta.child_tables[field.options] : undefined;
-  const linkChildField = childSchema?.fields.find((f) => f.fieldtype === 'Link' && f.options);
-  const targetDoctype = linkChildField?.options ?? '';
-  const linkKey = linkChildField?.fieldname ?? 'value';
+  const { field, value, referenceDoctype, readOnly, locale, adapter, a11y, onChange } = props;
+  const targetDoctype = props.linkChildField?.options ?? '';
+  const linkKey = props.linkChildField?.fieldname ?? 'value';
 
   const search = useLinkSearch({
+    filters: props.filters,
     targetDoctype,
     referenceDoctype,
     linkFieldname: field.fieldname,
@@ -252,14 +245,13 @@ export function TableMultiSelectField(props: TableMultiSelectFieldProps) {
       : formatRecordMessage(locale, 'linkNoResults');
 
   return (
-    <div className="rv-signature-pad">
+    <div className="rv-signature-pad" {...search.composition}>
       <Select<string[]>
         id={a11y.controlId}
         aria-labelledby={a11y.labelId}
         aria-describedby={a11y.ariaDescribedBy}
         aria-invalid={a11y.ariaInvalid}
         mode="multiple"
-        size="middle"
         style={{ width: '100%' }}
         showSearch
         autoClearSearchValue={search.searchError === null}
@@ -289,11 +281,7 @@ export function TableMultiSelectField(props: TableMultiSelectFieldProps) {
       {search.searchError ? (
         <div className="rv-link-error-popup" role="alert">
           <span>{search.searchError}</span>
-          <Button
-            size="small"
-            icon={<ArrowClockwise weight="regular" />}
-            onClick={search.handleRetry}
-          >
+          <Button icon={<ArrowClockwise weight="regular" />} onClick={search.handleRetry}>
             {formatRecordMessage(locale, 'retryAction')}
           </Button>
         </div>

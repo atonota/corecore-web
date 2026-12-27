@@ -10,11 +10,14 @@ import type {
   ShellViewData,
   ShellWorkspaceData,
 } from '@/shell/view-data';
+import type { DensityProfile } from '@/design/density';
 import type { CollectionSource } from '@/views/collection/source';
 import { capitalizeCode, foldCode } from './locale/code';
 
-import { readBootLocale, type MeasurementSystem } from './locale/market';
+import { readBootLocale, type MeasurementSystem, type TrendColors } from './locale/market';
 import { openLanguageCodes } from './locale/language';
+import { readBootTerms, type TenantTerms } from './locale/messages';
+import { recordCatalogError } from './locale/messages/remote-catalog';
 
 // This file is in the initial-load chunk. The collection source and definition builder must not be in the initial load.
 // The chain is fetched via `import()` only when the list route makes its first request (orchestrator addendum: initial load).
@@ -151,9 +154,11 @@ export function createShellViewData(
     | 'getFieldHelp'
     | 'getComponentHelp'
   >,
+  /** Origin of the tenant site. It scopes the shared schema cache (G-63). */
+  tenant?: string,
 ): ShellViewData {
   function Record(address: RecordAddress) {
-    return createElement(RecordRoute, { ...address, api });
+    return createElement(RecordRoute, { ...address, api, tenant });
   }
   // The shared wiring from the `views-collection` work forwards list requests to the server.
   // The wiring is set up once, on the first request.
@@ -371,6 +376,12 @@ export interface UserLocale {
   region?: string;
   /** Measurement system from the `locale` field. Absent on old servers. */
   measurement_system?: MeasurementSystem;
+  /** Colours of a rise and a fall from the `locale` field (CC-P275). Absent on old servers. */
+  trend_colors?: TrendColors;
+  /** Tenant terminology overrides from the `terms` field (CC-P304). Absent on old servers. */
+  terms?: TenantTerms | null;
+  /** Screen density suggestion from the `locale` field (CC-P275). Absent on old servers. */
+  density_hint?: DensityProfile;
 }
 
 /**
@@ -388,6 +399,9 @@ export async function loadUserLocale(
       // The `locale` field is new (AJA-1766). The generated types do not carry it yet; it is read with checks.
       // Each new value wins over its old field. A missing value falls back to the old field.
       const locale = readBootLocale((bootstrap as { locale?: unknown }).locale);
+      const terms = readBootTerms(bootstrap, (reason) =>
+        recordCatalogError({ locale: bootstrap.user.language || 'unknown', reason }),
+      );
       return {
         language: locale.language_tag ?? bootstrap.user.language,
         profileLanguageCode: bootstrap.user.language,
@@ -396,6 +410,9 @@ export async function loadUserLocale(
         currency: locale.transaction_currency ?? bootstrap.formatting.currency,
         ...(locale.region ? { region: locale.region } : {}),
         ...(locale.measurement_system ? { measurement_system: locale.measurement_system } : {}),
+        ...(locale.trend_colors ? { trend_colors: locale.trend_colors } : {}),
+        terms,
+        ...(locale.density_hint ? { density_hint: locale.density_hint } : {}),
       };
     }
   } catch {

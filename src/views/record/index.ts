@@ -1,4 +1,5 @@
 export {
+  type CachedSchema,
   createDocumentRecordAdapter,
   type DocumentRecordAdapterConfig,
   RecordApiError,
@@ -29,12 +30,7 @@ export {
   type LayoutSection,
   type LayoutTab,
 } from './layout';
-export {
-  formatRecordInteger,
-  formatRecordMessage,
-  RECORD_MESSAGES,
-  type RecordMessageKey,
-} from './messages';
+export { formatRecordInteger, formatRecordMessage, type RecordMessageKey } from './messages';
 export {
   createRecordOverrideRegistry,
   type RecordFieldOverride,
@@ -46,7 +42,12 @@ export {
 export { RecordErrorBoundary, type RecordErrorBoundaryProps } from './RecordErrorBoundary';
 export { RecordLinkProvider, type RecordLinkRenderer, type RecordLinkTarget } from './recordLink';
 export { RecordNavigator } from './RecordNavigator';
-export { type RecordNavigatorConfig, RecordView, type RecordViewProps } from './RecordView';
+export {
+  type RecordNavigatorConfig,
+  type RecordShareState,
+  RecordView,
+  type RecordViewProps,
+} from './RecordView';
 export {
   SchemaValidationError,
   validateDocTypeMeta,
@@ -62,12 +63,16 @@ export type {
   ConditionScope,
   DocField,
   DocTypeMeta,
+  DocumentFor,
   DocTypeSchema,
   FieldCondition,
   GetDocTypeMetaParams,
   GetRecordParams,
   LinkOption,
   LinkSearchParams,
+  NewRecordContext,
+  PrefillSource,
+  PrefillValue,
   RecordConflictInfo,
   RecordAssistRequest,
   RecordDataAdapter,

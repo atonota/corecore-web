@@ -8,6 +8,7 @@ import { resetSettingsState, settingsHandlers } from './settings';
 import { resetUserAdminState, userAdminHandlers } from './user-admin';
 import { GROUP_SUMMARY_PATH } from '@/api/group-summary';
 import { adminHandlers, resetAdminMockState } from './admin';
+import { supportShareHandlers } from './support-share';
 import { dataTransferHandlers, resetDataTransferState } from './data-transfer';
 import type { components as CollectionComponents } from '@/api/generated/platform_core-collection';
 
@@ -32,14 +33,8 @@ import {
   sampleResellerCustomers,
   SAMPLE_COLLECTION_DOCTYPE,
   sampleCollection,
-  sampleHomeCounts,
-  sampleHomeProblems,
-  sampleLeaves,
-  sampleRecentChanges,
   SAMPLE_CSRF_TOKEN,
   SAMPLE_DOCTYPE_ETAG,
-  sampleLeaveBalances,
-  sampleLeaveRequestContext,
   SAMPLE_USER,
   sampleBootstrap,
   sampleCompletion,
@@ -113,22 +108,9 @@ function storedUserLanguage(): string {
 }
 
 export const mockState: {
+  guardian: { country: string; age: number; guardian_consent_required: boolean; status: string };
   signedIn: boolean;
   proposals: Map<string, ReturnType<typeof sampleProposal>>;
-  leaves: Map<string, (typeof sampleLeaves)[number]>;
-  /** Leave types of the new leave request form with their balances. Scenarios add a type. */
-  leaveBalances: Record<string, number>;
-  /** Home page summary. If `failure` is true, the summary endpoint returns 500. */
-  home: {
-    failure: boolean;
-    /**
-     * If true, the summary gives pending requests an old version. Approve and reject get a
-     * conflict.
-     */
-    staleVersions: boolean;
-    problems: (typeof sampleHomeProblems)[number][];
-    recentChanges: (typeof sampleRecentChanges)[number][];
-  };
   /** Records of the sample record DocType. List, read and save use the same data. */
   records: Map<string, CollectionRow>;
   /** Sample record names the server refuses to delete (403). Tests use it for the permission path. */
@@ -169,8 +151,37 @@ export const mockState: {
   languageSaveRejected: boolean;
   /** Unread `Notification Log` count of the sample user (G-93). */
   unreadNotifications: number;
+  /**
+   * Rise and fall colours in the boot data `locale` field (CC-P275).
+   * `null` stands for an old server that does not send the field.
+   */
+  trendColors: { increase: 'red' | 'green'; decrease: 'red' | 'green' } | null;
+  /** Versioned message catalogue bundles per locale (CC-P286, CW-P19). */
+  messageCatalogs: Map<
+    string,
+    { version: number; messages: Record<string, string>; corrupt?: 'json' | 'entries' | false }
+  >;
+  /** Tenant terminology overrides (CC-P304, CW-P19). */
+  termOverrides: {
+    language: string;
+    source_text: string;
+    context: string | null;
+    translated_text: string;
+  }[];
+  /** Monotonic version counter for tenant terminology overrides. */
+  termsVersion: number;
+  /**
+   * Screen density suggestion in the boot data (`locale.density_hint`, CC-P275).
+   * `undefined` sends no `locale` field, like an old server.
+   */
+  densityHint: 'comfortable' | 'compact' | undefined;
 } = {
+  trendColors: null,
   unreadNotifications: 0,
+  messageCatalogs: new Map(),
+  termOverrides: [],
+  termsVersion: 1,
+  densityHint: undefined,
   userLanguage: storedUserLanguage(),
   languageSaveRejected: false,
   roles: [...sampleBootstrap.user.roles],
@@ -187,11 +198,9 @@ export const mockState: {
   aiAccounts: new Map(sampleAiAccounts.map((item) => [item.name, { ...item }])),
   aiConnections: new Map(sampleAiConnections.map((item) => [item.name, { ...item }])),
   providerBusy: false,
+  guardian: { country: 'SE', age: 14, guardian_consent_required: false, status: 'not_required' },
   signedIn: true,
   proposals: new Map<string, ReturnType<typeof sampleProposal>>(),
-  leaves: new Map(sampleLeaves.map((leave) => [leave.name, { ...leave }])),
-  leaveBalances: { ...sampleLeaveBalances },
-  home: sampleHome(),
   records: sampleRecords(),
   deleteDenied: new Set<string>(),
   installations: sampleInstallations.map((item) => ({ ...item })),
@@ -214,66 +223,6 @@ function linkedAccounts() {
     }));
   return { providers, local_sign_in_methods: mockState.localSignInMethods };
 }
-
-function sampleHome(): (typeof mockState)['home'] {
-  return {
-    failure: false,
-    staleVersions: false,
-    problems: structuredClone(sampleHomeProblems),
-    recentChanges: structuredClone(sampleRecentChanges),
-  };
-}
-
-const STALE_VERSION = '2000-01-01 00:00:00.000000';
-
-/**
- * Adds the decision to the top of recent changes. As in the contract, the list holds at most 5
- * items.
- */
-function recordLeaveChange(
-  leave: (typeof sampleLeaves)[number],
-  action: 'approved' | 'rejected' | 'cancelled',
-  at: string,
-): void {
-  mockState.home.recentChanges = [
-    {
-      name: leave.name,
-      employee_name: leave.employee_name ?? null,
-      actor: 'Örnek Kişi',
-      action,
-      at,
-    },
-    ...mockState.home.recentChanges.filter((item) => item.name !== leave.name),
-  ].slice(0, 5);
-}
-
-function homeSummary() {
-  const pending = [...mockState.leaves.values()]
-    .filter((leave) => leave.status === 'Open' && leave.docstatus === 0)
-    .sort((a, b) => (a.from_date ?? '').localeCompare(b.from_date ?? ''))
-    .map((leave) => ({
-      name: leave.name,
-      version: mockState.home.staleVersions ? STALE_VERSION : (leave.modified ?? ''),
-      employee_name: leave.employee_name ?? null,
-      leave_type: leave.leave_type ?? null,
-      from_date: leave.from_date ?? null,
-      to_date: leave.to_date ?? null,
-      total_leave_days: leave.total_leave_days ?? null,
-      leave_balance: leave.leave_balance ?? null,
-    }));
-  return {
-    pending_approvals: pending,
-    problems: mockState.home.problems,
-    recent_changes: mockState.home.recentChanges,
-    counts: {
-      pending_approvals: pending.length,
-      on_leave_today: sampleHomeCounts.on_leave_today,
-      opened_this_month: sampleHomeCounts.opened_this_month,
-      problems: mockState.home.problems.length,
-    },
-  };
-}
-
 function sampleRecords(): Map<string, CollectionRow> {
   return new Map(sampleCollection.map((row) => [row.name, { ...row }]));
 }
@@ -288,9 +237,6 @@ export function resetMockState(): void {
   mockState.linkedAccounts = new Set(sampleLinkedProviders);
   mockState.localSignInMethods = SAMPLE_LOCAL_SIGN_IN_METHODS;
   mockState.proposals.clear();
-  mockState.leaves = new Map(sampleLeaves.map((leave) => [leave.name, { ...leave }]));
-  mockState.leaveBalances = { ...sampleLeaveBalances };
-  mockState.home = sampleHome();
   mockState.records = sampleRecords();
   mockState.deleteDenied = new Set();
   recordLinks.clear();
@@ -305,6 +251,11 @@ export function resetMockState(): void {
   mockState.userLanguage = sampleBootstrap.user.language;
   mockState.languageSaveRejected = false;
   mockState.unreadNotifications = 0;
+  mockState.trendColors = null;
+  mockState.messageCatalogs.clear();
+  mockState.termOverrides = [];
+  mockState.termsVersion = 1;
+  mockState.densityHint = undefined;
   resetAdminMockState();
   resetUserAdminState();
   resetSettingsState();
@@ -460,26 +411,6 @@ function parseJsonParam(url: URL, key: string): unknown {
   }
 }
 
-type Leave = (typeof sampleLeaves)[number];
-
-function leaveMatches(leave: Leave, filters: unknown): boolean {
-  if (filters === undefined) return true;
-  if (Array.isArray(filters)) {
-    return filters.every(
-      (item) =>
-        Array.isArray(item) &&
-        item[0] === 'name' &&
-        item[1] === 'in' &&
-        Array.isArray(item[2]) &&
-        (item[2] as unknown[]).includes(leave.name),
-    );
-  }
-  if (typeof filters !== 'object' || filters === null) return false;
-  return Object.entries(filters).every(
-    ([key, value]) => (leave as Record<string, unknown>)[key] === value,
-  );
-}
-
 const SERVER_TIME = 1795340000;
 const MOCK_INSTALLATION_PAGE = 2;
 
@@ -620,20 +551,6 @@ function summaryFilters(filters: unknown): ((row: CollectionRow) => boolean)[] |
   }
   return predicates;
 }
-
-const LEAVE_FIELDS = new Set([
-  'name',
-  'employee',
-  'employee_name',
-  'leave_type',
-  'from_date',
-  'to_date',
-  'status',
-  'docstatus',
-  'modified',
-  'total_leave_days',
-  'leave_balance',
-]);
 
 const REDIRECT_PATTERN = /^\/(?!\/)[A-Za-z0-9\-._~/?#@!$&()*+,;=%:[\]]*$/;
 
@@ -823,6 +740,8 @@ export const handlers = [
   }),
   // G-62 and G-98 admin endpoints (`./admin.ts`). They come before the generic record handlers.
   ...adminHandlers({ guard, message, apiError }),
+  // CW-P41 sample account type with hidden fields. Comes before the generic schema endpoint.
+  ...supportShareHandlers({ guard, message }),
   http.get('*/api/method/frappe.auth.get_logged_user', () =>
     mockState.signedIn
       ? message(SAMPLE_USER)
@@ -888,6 +807,23 @@ export const handlers = [
     message({ providers: enabledProviders() }),
   ),
 
+  http.get(
+    '*/api/method/platform_core.api.identity.get_guardian_consent',
+    ({ request }) => guard(request, { write: false }) ?? message(mockState.guardian),
+  ),
+  http.post(
+    '*/api/method/platform_core.api.identity.request_guardian_consent',
+    async ({ request }) => {
+      const denied = guard(request, { write: true });
+      if (denied) return denied;
+      const body = (await request.json()) as { guardian_email?: string };
+      if (!body.guardian_email || !mockState.guardian.guardian_consent_required)
+        return apiError(400, 'InvalidInput');
+      mockState.guardian.status = 'pending';
+      return message(mockState.guardian);
+    },
+  ),
+
   http.get('*/api/method/platform_core.api.auth.list_linked_accounts', ({ request }) => {
     return guard(request, { write: false }) ?? message(linkedAccounts());
   }),
@@ -946,14 +882,157 @@ export const handlers = [
   }),
 
   http.get('*/api/method/platform_core.api.shell.get_bootstrap', ({ request }) => {
-    return (
-      guard(request, { write: false }) ??
-      message({
-        ...sampleBootstrap,
-        user: { ...sampleBootstrap.user, roles: mockState.roles, language: mockState.userLanguage },
-      })
+    const denied = guard(request, { write: false });
+    if (denied) return denied;
+    const langBase = (mockState.userLanguage || 'en').split(/[-_]/)[0]?.toLowerCase() ?? 'en';
+    const matchingTerms = mockState.termOverrides.filter(
+      (item) => (item.language.split(/[-_]/)[0]?.toLowerCase() ?? '') === langBase,
+    );
+    const termsPatch =
+      matchingTerms.length > 0
+        ? {
+            terms: {
+              language: mockState.userLanguage || 'en',
+              version: String(mockState.termsVersion).padStart(64, '0'),
+              overrides: matchingTerms.map(({ source_text, context, translated_text }) => ({
+                source_text,
+                context,
+                translated_text,
+              })),
+            },
+          }
+        : {};
+    const localePatch = {
+      ...(mockState.trendColors ? { trend_colors: mockState.trendColors } : {}),
+      ...(mockState.densityHint ? { density_hint: mockState.densityHint } : {}),
+    };
+    return message({
+      ...sampleBootstrap,
+      ...(Object.keys(localePatch).length > 0 ? { locale: localePatch } : {}),
+      user: { ...sampleBootstrap.user, roles: mockState.roles, language: mockState.userLanguage },
+      ...termsPatch,
+    });
+  }),
+
+  // Versioned message catalogue bundle (CC-P286, CW-P19) with ETag / If-None-Match comparison.
+  http.get('*/api/method/platform_core.api.shell.get_message_catalog', ({ request }) => {
+    const denied = guard(request, { write: false });
+    if (denied) return denied;
+    const locale = new URL(request.url).searchParams.get('locale')?.trim() || 'en-GB';
+    const entry = mockState.messageCatalogs.get(locale) ?? {
+      version: 1,
+      messages: {},
+      corrupt: false,
+    };
+    const etag = `"catalog-${locale}-v${entry.version}"`;
+    if (entry.corrupt === 'json') {
+      return new HttpResponse('{corrupt-catalog-json', {
+        status: 200,
+        headers: { 'Content-Type': 'application/json', ETag: etag },
+      });
+    }
+    if (entry.corrupt === 'entries') {
+      return HttpResponse.json(
+        {
+          message: {
+            locale,
+            version: String(entry.version),
+            messages: { 'localeDemo.title': 'Broken { brace', 'localeDemo.amount': '   ' },
+          },
+        },
+        { headers: { ETag: etag, 'Cache-Control': 'private, no-cache' } },
+      );
+    }
+    if (request.headers.get('If-None-Match') === etag) {
+      return new HttpResponse(null, {
+        status: 304,
+        headers: { ETag: etag, 'Cache-Control': 'private, no-cache' },
+      });
+    }
+    return HttpResponse.json(
+      {
+        message: {
+          locale,
+          version: String(entry.version),
+          messages: entry.messages,
+        },
+      },
+      { headers: { ETag: etag, 'Cache-Control': 'private, no-cache' } },
     );
   }),
+
+  // Mock-only control endpoint for bumping the server catalogue version in e2e and dev:e2e runs.
+  http.post('*/api/method/platform_core.api.shell.set_mock_catalog', async ({ request }) => {
+    const body = (await request.json().catch(() => null)) as {
+      locale?: unknown;
+      messages?: unknown;
+      corrupt?: unknown;
+      version?: unknown;
+    } | null;
+    const locale =
+      typeof body?.locale === 'string' && body.locale.trim() ? body.locale.trim() : 'tr-TR';
+    const current = mockState.messageCatalogs.get(locale) ?? {
+      version: 1,
+      messages: {},
+      corrupt: false as const,
+    };
+    const nextVersion =
+      typeof body?.version === 'number' && Number.isInteger(body.version) && body.version > 0
+        ? body.version
+        : current.version + 1;
+    const nextMessages =
+      body?.messages && typeof body.messages === 'object' && !Array.isArray(body.messages)
+        ? (body.messages as Record<string, string>)
+        : current.messages;
+    const nextCorrupt =
+      body?.corrupt === 'json' || body?.corrupt === 'entries' ? body.corrupt : false;
+    mockState.messageCatalogs.set(locale, {
+      version: nextVersion,
+      messages: nextMessages,
+      corrupt: nextCorrupt,
+    });
+    return message({ locale, version: String(nextVersion) });
+  }),
+
+  // Tenant terminology customization endpoints (CC-P304, CW-P19).
+  http.post(
+    '*/api/method/platform_core.api.customization.set_term_override',
+    async ({ request }) => {
+      const denied = guard(request, { write: true });
+      if (denied) return denied;
+      const body = (await request.json().catch(() => null)) as {
+        language?: unknown;
+        source_text?: unknown;
+        translated_text?: unknown;
+        context?: unknown;
+      } | null;
+      const language =
+        typeof body?.language === 'string' && body.language.trim()
+          ? body.language.trim()
+          : mockState.userLanguage || 'en';
+      const source_text = typeof body?.source_text === 'string' ? body.source_text.trim() : '';
+      const translated_text =
+        typeof body?.translated_text === 'string' ? body.translated_text.trim() : '';
+      const context =
+        typeof body?.context === 'string' && body.context.trim() ? body.context.trim() : null;
+      if (!source_text || !translated_text || /[<>]/.test(translated_text)) {
+        return apiError(417, 'ValidationError');
+      }
+      mockState.termOverrides = [
+        ...mockState.termOverrides.filter(
+          (item) =>
+            !(
+              item.language === language &&
+              item.source_text === source_text &&
+              item.context === context
+            ),
+        ),
+        { language, source_text, context, translated_text },
+      ];
+      mockState.termsVersion += 1;
+      return message({ language, source_text, context, translated_text });
+    },
+  ),
 
   // Profile language save (AJA-1772). Only the signed-in user's `language` field is written.
   // The request is a target state: if the same value arrives twice, the profile stays the same.
@@ -1013,11 +1092,6 @@ export const handlers = [
         name: row.name,
         title: row.title,
         content: `${row.title} ${row.status}`,
-      })),
-      ...[...mockState.leaves.values()].map((leave) => ({
-        doctype: 'Leave Application',
-        name: leave.name,
-        content: `${leave.employee_name} ${leave.leave_type}`,
       })),
       {
         doctype: RESTRICTED_SAMPLE_DOCTYPE,
@@ -1125,157 +1199,6 @@ export const handlers = [
     return message(rejected);
   }),
 
-  // HRMS leave applications (hrms_tr contract).
-  // The route serves only leave applications. Other record types need their own mock endpoint.
-  http.get('*/api/resource/Leave%20Application', ({ request }) => {
-    const denied = guard(request, { write: false });
-    if (denied) return denied;
-    const url = new URL(request.url);
-    const fields = parseJsonParam(url, 'fields') ?? ['name'];
-    const filters = parseJsonParam(url, 'filters');
-    if (!Array.isArray(fields) || !fields.every((field) => LEAVE_FIELDS.has(String(field)))) {
-      return apiError(417, 'ValidationError');
-    }
-    if (typeof filters === 'symbol') return apiError(417, 'ValidationError');
-    const start = Number(url.searchParams.get('limit_start') ?? 0);
-    const length = Number(url.searchParams.get('limit_page_length') ?? 20);
-    let rows = [...mockState.leaves.values()].filter((leave) => leaveMatches(leave, filters));
-    rows =
-      url.searchParams.get('order_by') === 'name asc'
-        ? rows.sort((a, b) => a.name.localeCompare(b.name))
-        : rows.sort(
-            (a, b) =>
-              (b.modified ?? '').localeCompare(a.modified ?? '') || a.name.localeCompare(b.name),
-          );
-    const page = rows
-      .slice(start, start + length)
-      .map((leave) =>
-        Object.fromEntries(
-          fields.map((field) => [field, (leave as Record<string, unknown>)[String(field)]]),
-        ),
-      );
-    return HttpResponse.json({ data: page as JsonBodyType });
-  }),
-
-  // New leave request form (AJA-4346): defaults, leave types and creation.
-  http.get('*/api/method/hrms_tr.api.get_leave_request_context', ({ request }) => {
-    const denied = guard(request, { write: false });
-    if (denied) return denied;
-    // An explicit type is resolved by name. An unknown type has no balance.
-    const type = new URL(request.url).searchParams.get('leave_type');
-    if (!type) return message(sampleLeaveRequestContext);
-    const balance = mockState.leaveBalances[type] ?? null;
-    return message({
-      ...sampleLeaveRequestContext,
-      leave_type: balance === null ? null : type,
-      leave_balance: balance,
-      sources: {
-        ...sampleLeaveRequestContext.sources,
-        leave_type: balance === null ? null : 'Leave Type',
-        leave_balance: balance === null ? null : 'Leave Ledger Entry',
-      },
-    });
-  }),
-  http.get('*/api/v2/document/Leave%20Type', ({ request }) => {
-    const denied = guard(request, { write: false });
-    if (denied) return denied;
-    return HttpResponse.json({
-      data: Object.keys(mockState.leaveBalances).map((name) => ({ name })),
-      has_next_page: false,
-    });
-  }),
-  http.post('*/api/resource/Leave%20Application', async ({ request }) => {
-    const denied = guard(request, { write: true });
-    if (denied) return denied;
-    const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
-    const value = (key: string) => (typeof body?.[key] === 'string' ? String(body[key]) : '');
-    const employee = value('employee');
-    const leaveType = value('leave_type');
-    const from = value('from_date');
-    const to = value('to_date');
-    if (!employee || !leaveType || !from || !to) return apiError(417, 'MandatoryError');
-    if (employee !== sampleLeaveRequestContext.employee) return apiError(403, 'PermissionError');
-    if (!Object.hasOwn(mockState.leaveBalances, leaveType) || to < from) {
-      return apiError(417, 'ValidationError');
-    }
-    const name = `ORNEK-IZIN-${String(100 + mockState.leaves.size).padStart(4, '0')}`;
-    const days = Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
-    const leave = {
-      name,
-      employee,
-      employee_name: sampleLeaveRequestContext.employee_name,
-      leave_type: leaveType,
-      from_date: from,
-      to_date: to,
-      status: 'Open' as const,
-      docstatus: 0 as const,
-      modified: nextVersion(),
-      total_leave_days: days,
-    };
-    mockState.leaves.set(name, leave);
-    return HttpResponse.json({ data: leave as JsonBodyType });
-  }),
-
-  http.get('*/api/resource/Leave%20Application/:name', ({ request, params }) => {
-    const denied = guard(request, { write: false });
-    if (denied) return denied;
-    const leave = mockState.leaves.get(String(params.name));
-    return leave
-      ? HttpResponse.json({ data: leave as JsonBodyType })
-      : apiError(404, 'DoesNotExistError');
-  }),
-
-  http.post('*/api/method/hrms_tr.api.approve_leave', async ({ request }) => {
-    const denied = guard(request, { write: true });
-    if (denied) return denied;
-    const body = (await request.json()) as { name?: string; version?: string };
-    const leave = mockState.leaves.get(body.name ?? '');
-    if (!leave) return apiError(404, 'DoesNotExistError');
-    if (body.version !== leave.modified) return apiError(417, 'TimestampMismatchError');
-    if (leave.docstatus !== 0 || leave.status !== 'Open') return apiError(417, 'ValidationError');
-    const modified = nextVersion();
-    mockState.leaves.set(leave.name, { ...leave, status: 'Approved', docstatus: 1, modified });
-    recordLeaveChange(leave, 'approved', modified);
-    return message({ name: leave.name });
-  }),
-
-  // Reject follows the same rule as approve. HRMS sends a rejected application with status
-  // "Rejected".
-  http.post('*/api/method/hrms_tr.api.reject_leave', async ({ request }) => {
-    const denied = guard(request, { write: true });
-    if (denied) return denied;
-    const body = (await request.json()) as { name?: string; version?: string };
-    const leave = mockState.leaves.get(body.name ?? '');
-    if (!leave) return apiError(404, 'DoesNotExistError');
-    if (body.version !== leave.modified) return apiError(417, 'TimestampMismatchError');
-    if (leave.docstatus !== 0 || leave.status !== 'Open') return apiError(417, 'ValidationError');
-    const modified = nextVersion();
-    mockState.leaves.set(leave.name, { ...leave, status: 'Rejected', docstatus: 1, modified });
-    recordLeaveChange(leave, 'rejected', modified);
-    return message({ name: leave.name });
-  }),
-
-  http.get('*/api/method/hrms_tr.api.get_home_summary', ({ request }) => {
-    const denied = guard(request, { write: false });
-    if (denied) return denied;
-    if (mockState.home.failure) return apiError(500, 'Exception');
-    return message(homeSummary() as JsonBodyType);
-  }),
-
-  http.post('*/api/method/hrms_tr.api.cancel_leave', async ({ request }) => {
-    const denied = guard(request, { write: true });
-    if (denied) return denied;
-    const body = (await request.json()) as { name?: string; version?: string };
-    const leave = mockState.leaves.get(body.name ?? '');
-    if (!leave) return apiError(404, 'DoesNotExistError');
-    if (body.version !== leave.modified) return apiError(417, 'TimestampMismatchError');
-    if (leave.docstatus !== 1) return apiError(417, 'ValidationError');
-    const modified = nextVersion();
-    mockState.leaves.set(leave.name, { ...leave, status: 'Cancelled', docstatus: 2, modified });
-    recordLeaveChange(leave, 'cancelled', modified);
-    return message({ name: leave.name });
-  }),
-
   // Frappe API v2 record list. The shape was verified against Frappe 16.56.0 source
   // (src/api/README.md).
   // Only sample record types are served. Other types pass to the next handler.
@@ -1373,7 +1296,7 @@ export const handlers = [
 
   // Frappe record endpoint (`/api/resource/<doctype>/<name>`). Only the sample record DocType is
   // served.
-  // Leave applications have their own handler above. As with the type definition endpoint, other
+  // As with the type definition endpoint, other
   // types get a permission denial (403 `PermissionError`). Save checks the CSRF token and version.
   http.get('*/api/resource/:doctype/:name', ({ request, params }) => {
     const denied = guard(request, { write: false });

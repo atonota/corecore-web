@@ -19,11 +19,15 @@ import {
   useState,
 } from 'react';
 
+import { rtlIconProps } from '@/design/icon-direction';
 import { HelpDoctype, HelpMarker } from '@/shell/help';
+import { isMaskedField, maskValues, type SharedScalar } from '@/shell/screen-share/mask';
 
 import { RecordApiError } from './adapter';
+import { evaluateFieldState } from './conditions';
 import { CatalogField } from './catalog';
 import { CATALOG_VERSION } from './catalogRegistry';
+import { dynamicLinkDependents, normalizeDynamicLinkTarget } from './dynamicLink';
 import { buildFormLayout, isLayoutBreakFieldType, type LayoutSection } from './layout';
 import { formatRecordMessage } from './messages';
 import { applyNewRecordContext, formatLeaveBalance, prefillSourceNote } from './prefill';
@@ -214,6 +218,20 @@ export interface RecordViewProps {
    * panel. The form does not change the field. If omitted, the button is hidden.
    */
   onAssistField?: ((request: RecordAssistRequest) => void) | undefined;
+  /**
+   * Receives the form's masked draft for a support share (CW-P41). Hidden field values are
+   * removed before the call. If omitted, no share state is built.
+   */
+  onScreenState?: ((state: RecordShareState) => void) | undefined;
+}
+
+/** The form's part of the shared screen state. `draft` holds only unmasked fields. */
+export interface RecordShareState {
+  doctype: string;
+  /** `null` if the record name is masked. */
+  name: string | null;
+  draft: Record<string, SharedScalar>;
+  masked: string[];
 }
 
 function RecordSectionCard(props: {
@@ -276,9 +294,14 @@ function RecordSectionCard(props: {
           </h2>
           {section.collapsible ? (
             <Button
-              size="small"
               type="text"
-              icon={collapsed ? <CaretRight weight="regular" /> : <CaretDown weight="regular" />}
+              icon={
+                collapsed ? (
+                  <CaretRight weight="regular" {...rtlIconProps('CaretRight')} />
+                ) : (
+                  <CaretDown weight="regular" />
+                )
+              }
               aria-expanded={!collapsed}
               aria-label={formatRecordMessage(locale, 'sectionCollapseToggle', {
                 label: sectionLabel,
@@ -361,6 +384,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
     onCreateNew,
     onSignIn,
     onAssistField,
+    onScreenState,
     isPhoneViewport,
   } = props;
 
@@ -556,19 +580,29 @@ function RecordViewBody(props: RecordViewBodyProps) {
     setReloadNonce((n) => n + 1);
   }, [createMode, name]);
 
-  const handleFieldChange = useCallback((fieldname: string, nextValue: unknown) => {
-    setDraftEdits((prev) => ({
-      ...prev,
-      [fieldname]: nextValue,
-    }));
-    setFieldErrors((prev) => {
-      if (!(fieldname in prev)) {
-        return prev;
-      }
-      const { [fieldname]: _removed, ...rest } = prev;
-      return rest;
-    });
-  }, []);
+  const handleFieldChange = useCallback(
+    (fieldname: string, nextValue: unknown) => {
+      const baseVal = screenState.status === 'ready' ? screenState.record[fieldname] : undefined;
+      const prevVal = Object.hasOwn(draftEdits, fieldname) ? draftEdits[fieldname] : baseVal;
+      const reset =
+        screenState.status === 'ready' &&
+        normalizeDynamicLinkTarget(prevVal) !== normalizeDynamicLinkTarget(nextValue)
+          ? dynamicLinkDependents(screenState.meta.schema.fields, fieldname)
+          : [];
+      const cleared = [fieldname, ...reset];
+      setDraftEdits((prev) => ({
+        ...prev,
+        [fieldname]: nextValue,
+        ...Object.fromEntries(reset.map((dep) => [dep, null])),
+      }));
+      setFieldErrors((prev) =>
+        cleared.some((key) => Object.hasOwn(prev, key))
+          ? Object.fromEntries(Object.entries(prev).filter(([key]) => !cleared.includes(key)))
+          : prev,
+      );
+    },
+    [draftEdits, screenState],
+  );
 
   const handleDiscard = useCallback(() => {
     setDraftEdits({});
@@ -589,6 +623,26 @@ function RecordViewBody(props: RecordViewBodyProps) {
       ...draftEdits,
     };
   }, [baseRecord, draftEdits]);
+
+  // CW-P41: the masked draft for a support share. Masking happens here, at the source.
+  // Only fields on screen are shared. A hidden field or one whose condition is false is left out.
+  const shareState = useMemo<RecordShareState | undefined>(() => {
+    if (!onScreenState || !readyMeta) return undefined;
+    const { schema } = readyMeta;
+    const maskFields = schema.support_mask_fields ?? [];
+    const shown = schema.fields.filter(
+      (field) => evaluateFieldState(field, { doc: effectiveDoc }).visible,
+    );
+    const { values, masked } = maskValues(effectiveDoc, shown, maskFields);
+    const nameMasked = isMaskedField(
+      { fieldname: 'name', fieldtype: 'Data', sensitivity: schema.sensitivity },
+      maskFields,
+    );
+    return { doctype, name: nameMasked ? null : (name ?? null), draft: values, masked };
+  }, [onScreenState, readyMeta, effectiveDoc, doctype, name]);
+  useEffect(() => {
+    if (shareState) onScreenState?.(shareState);
+  }, [shareState, onScreenState]);
 
   const dirtyFields = useMemo(() => {
     if (!readyMeta || !baseRecord) {
@@ -982,13 +1036,12 @@ function RecordViewBody(props: RecordViewBodyProps) {
 
           <div className="rv-header-actions">
             {isDirty ? (
-              <Button size="middle" disabled={isSaving} onClick={handleDiscard}>
+              <Button disabled={isSaving} onClick={handleDiscard}>
                 {formatRecordMessage(locale, 'discardAction')}
               </Button>
             ) : null}
             {canEdit ? (
               <Button
-                size="middle"
                 type="primary"
                 htmlType="submit"
                 icon={<FloppyDisk weight="regular" />}
@@ -1048,7 +1101,6 @@ function RecordViewBody(props: RecordViewBodyProps) {
               ) : null}
               <div className="rv-banner-actions">
                 <Button
-                  size="small"
                   type="primary"
                   onClick={() => {
                     if (conflict.latestRecord) {
@@ -1065,7 +1117,6 @@ function RecordViewBody(props: RecordViewBodyProps) {
                 </Button>
                 {conflict.latestRecord ? (
                   <Button
-                    size="small"
                     onClick={() => {
                       if (conflict.latestRecord) {
                         setScreenState({

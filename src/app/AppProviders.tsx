@@ -4,11 +4,21 @@ import { useEffect, useMemo, type ReactNode } from 'react';
 import { buildAntdTheme } from '@/design/antd-theme';
 import { installCspNonce } from '@/design/csp-nonce';
 import { ensureDesignStyles } from '@/design/css-variables';
+import { densityComponentSize } from '@/design/density';
 import { FocusDimOverlay } from '@/engines/focus-dim';
 import { startFocusMode } from '@/engines/focus-mode';
 import { startHitAreaEngine } from '@/engines/hit-area';
 
-import { LanguageProvider, useLocaleBundle, useTextDirection, type SiteFormatting } from './locale';
+import { useDensity } from './density';
+import { DensityProvider } from './DensityProvider';
+import {
+  LanguageProvider,
+  useLocaleBundle,
+  useTextDirection,
+  type CatalogRemoteSource,
+  type SiteFormatting,
+  type TenantTerms,
+} from './locale';
 import { ThemeModeProvider } from './ThemeModeProvider';
 import { useThemeMode, type ThemeModeChoice } from './theme-mode';
 import { usePrefersReducedMotion } from './use-reduced-motion';
@@ -41,13 +51,21 @@ function ThemedProviders({ children }: { children: ReactNode }) {
   const reducedMotion = usePrefersReducedMotion();
   const { antd: locale } = useLocaleBundle();
   const direction = useTextDirection();
+  // The component size comes from the density profile (CW-P26). Components do not pick it themselves.
+  const componentSize = densityComponentSize[useDensity().profile];
   const theme = useMemo(
     () => buildAntdTheme(resolved, { reducedMotion }),
     [resolved, reducedMotion],
   );
 
   return (
-    <ConfigProvider theme={theme} locale={locale} direction={direction} {...(csp ? { csp } : {})}>
+    <ConfigProvider
+      theme={theme}
+      locale={locale}
+      direction={direction}
+      {...(componentSize ? { componentSize } : {})}
+      {...(csp ? { csp } : {})}
+    >
       <AntdApp>
         <BodyTheme />
         {children}
@@ -67,6 +85,12 @@ export interface AppProvidersProps {
   initialLanguage?: string;
   /** Initial time zone and currency. Once the session opens, they come from the bootstrap data. Tests supply them here. */
   initialFormatting?: SiteFormatting;
+  /** Initial tenant terminology overrides (CC-P304). */
+  initialTerms?: TenantTerms | null;
+  /** Remote source for versioned message catalogues (CC-P286). */
+  catalogSource?: CatalogRemoteSource | null;
+  /** Defers loading the bundled language chunk until session language discovery settles. */
+  deferCatalogLoad?: boolean;
   /** For turning the engines off in tests. Enabled by default. */
   engines?: boolean;
 }
@@ -80,6 +104,9 @@ export function AppProviders({
   initialThemeChoice,
   initialLanguage,
   initialFormatting,
+  initialTerms,
+  catalogSource,
+  deferCatalogLoad,
   engines = true,
 }: AppProvidersProps) {
   useEffect(() => {
@@ -97,9 +124,17 @@ export function AppProviders({
   }, [engines]);
 
   return (
-    <LanguageProvider initialLanguage={initialLanguage} initialFormatting={initialFormatting}>
+    <LanguageProvider
+      initialLanguage={initialLanguage}
+      initialFormatting={initialFormatting}
+      {...(initialTerms !== undefined ? { initialTerms } : {})}
+      {...(catalogSource !== undefined ? { catalogSource } : {})}
+      {...(deferCatalogLoad !== undefined ? { deferCatalogLoad } : {})}
+    >
       <ThemeModeProvider {...(initialThemeChoice ? { initialChoice: initialThemeChoice } : {})}>
-        <ThemedProviders>{children}</ThemedProviders>
+        <DensityProvider>
+          <ThemedProviders>{children}</ThemedProviders>
+        </DensityProvider>
       </ThemeModeProvider>
     </LanguageProvider>
   );

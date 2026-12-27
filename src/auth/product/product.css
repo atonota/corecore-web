@@ -71,3 +71,214 @@
   gap: var(--space-xs);
   min-width: 0;
 }
+
+.product-body,
+.product-language {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl);
+  min-inline-size: 0;
+}
+
+.product-language {
+  gap: var(--space-sm);
+}
+
+.product-suggestion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+/*
+ * Measurement consent (CW-P44). Purpose and vendor choices use tokens without importing antd.
+ * Groups are separated by space, never by decorative borders. Tap targets meet `--hit-target`.
+ */
+.product-consent-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.product-consent-list {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+.product-consent-legend {
+  padding: 0;
+  margin-block-end: var(--space-sm);
+  font-weight: var(--font-weight-lg);
+}
+
+.product-consent-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  min-width: 0;
+}
+
+.product-consent-sublist {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  padding-inline-start: var(--space-lg);
+  min-width: 0;
+}
+
+.product-consent-item {
+  display: grid;
+  grid-template-columns: var(--hit-target) minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-xs);
+}
+
+.product-consent-check {
+  appearance: none;
+  box-sizing: border-box;
+  inline-size: var(--hit-target);
+  block-size: var(--hit-target);
+  margin: 0;
+  border: var(--space-xxs) solid var(--color-text-secondary);
+  border-radius: var(--radius);
+  background: var(--color-bg-input);
+  cursor: pointer;
+}
+
+/* Checked state: inner square via content-box clip so focus and checked visuals stay distinct. */
+.product-consent-check:checked {
+  padding: var(--space-sm);
+  border-color: var(--color-ink);
+  background: var(--color-ink);
+  background-clip: content-box;
+}
+
+/* Mixed state: horizontal dash via content-box clip when only a subset of vendors is checked. */
+.product-consent-check:indeterminate {
+  padding-block: calc((var(--hit-target) - 2 * var(--space-xxs) - var(--space-xs)) / 2);
+  padding-inline: var(--space-sm);
+  border-color: var(--color-ink);
+  background: var(--color-ink);
+  background-clip: content-box;
+}
+
+/* Keyboard focus indicator: non-surrounding underline on the label, no ring around the box. */
+html[data-focus-mode='keyboard'] .product-consent-check:focus-visible {
+  box-shadow: none;
+}
+
+html[data-focus-mode='keyboard'] .product-consent-check:focus-visible + .product-consent-label {
+  text-decoration: underline;
+  text-decoration-thickness: var(--focus-indicator-size);
+  text-decoration-color: var(--focus-indicator-color);
+  text-underline-offset: 0.2em;
+}
+
+.product-consent-label {
+  font-weight: var(--font-weight-md);
+  cursor: pointer;
+  min-block-size: var(--hit-target);
+  display: flex;
+  align-items: center;
+}
+
+.product-consent-body {
+  grid-column: 2;
+  color: var(--color-text-secondary);
+}
+
+.product-consent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.product-button {
+  position: relative;
+  min-block-size: max(var(--btn-h-md), var(--hit-target));
+  padding-inline: var(--space-lg);
+  border: 0;
+  border-radius: var(--radius);
+  font: inherit;
+  font-weight: var(--font-weight-md);
+  color: var(--color-text);
+  background: var(--color-bg-button);
+  box-shadow: var(--shadow-button);
+  cursor: pointer;
+}
+
+.product-button:hover {
+  background: var(--color-bg-button-hover);
+}
+
+/* Flat bottom focus bar strictly inside the rounded corners (never a curved accent edge). */
+html[data-focus-mode='keyboard'] .product-button:focus-visible {
+  box-shadow: var(--shadow-button);
+}
+
+html[data-focus-mode='keyboard'] .product-button:focus-visible::before {
+  content: '';
+  position: absolute;
+  inset-inline: var(--radius);
+  inset-block-end: 0;
+  block-size: var(--focus-indicator-size);
+  background: var(--focus-indicator-color);
+  pointer-events: none;
+}
+
+.product-button-primary {
+  color: var(--primary-text);
+  background: var(--primary-bg, var(--color-primary));
+}
+
+.product-button-primary:hover {
+  color: var(--primary-text-hover);
+  background: var(--primary-bg-hover, var(--color-primary-hover));
+}
+
+.product-button-primary:active {
+  color: var(--primary-text-hover);
+  background: var(--primary-bg-active, var(--color-primary-active));
+}
+
+@media (forced-colors: active) {
+  .product-consent-check {
+    forced-color-adjust: none;
+    border-color: ButtonText;
+    background: Canvas;
+  }
+
+  .product-consent-check:checked,
+  .product-consent-check:indeterminate {
+    border-color: Highlight;
+    background: Highlight;
+    background-clip: content-box;
+  }
+
+  html[data-focus-mode='keyboard'] .product-consent-check:focus-visible {
+    box-shadow: none;
+    outline: 2px solid CanvasText;
+    outline-offset: 0;
+  }
+
+  html[data-focus-mode='keyboard'] .product-consent-check:focus-visible + .product-consent-label {
+    text-decoration: none;
+  }
+
+  html[data-focus-mode='keyboard'] .product-button:focus-visible {
+    box-shadow: none;
+    outline: 2px solid CanvasText;
+    outline-offset: 0;
+  }
+
+  html[data-focus-mode='keyboard'] .product-button:focus-visible::before {
+    content: none;
+  }
+}

@@ -9,6 +9,8 @@ import { showsRawJson } from './schema';
 import type { GenUIActionHandler, GenUIBlock, GenUIDecisions, KnownBlock } from './types';
 import { useGenuiFocusTheme, useGenuiVars } from './useGenuiVars';
 
+import { useTrendColors } from '@/app/locale';
+
 export interface GenUIProps {
   blocks: GenUIBlock[];
   /** Returns `true` if the chat accepts the action (U4). */
@@ -22,10 +24,12 @@ export interface GenUIProps {
 export function GenUI({ blocks, onAction, busy = false, decisions = {} }: GenUIProps) {
   const vars = useGenuiVars();
   const focusTheme = useGenuiFocusTheme();
+  // The boot data's rise colour (CC-P275). `genui.css` turns it into `--color-rise`.
+  const rise = useTrendColors()?.increase;
   if (blocks.length === 0) return null;
   return (
     <ConfigProvider theme={focusTheme}>
-      <div className="genui" style={vars}>
+      <div className="genui" style={vars} data-rise={rise}>
         {blocks.map((block, index) => {
           // Unregistered blocks are not drawn. Only malformed first-six blocks show as JSON.
           if (block.type === 'unknown') {
