@@ -8,10 +8,7 @@ import { useModule } from '../context';
 import { DateValue, Pager, ResourceView, Section } from '../shared';
 import { useUserCopy } from './users-messages';
 import './users.css';
-import { foldCode } from '@/app/locale/code';
-
-// The same shape the server checks (`user_admin.invite_user`). The server checks again.
-const EMAIL = /^[^@\s]{1,64}@[^@\s]{1,189}$/;
+import { isValidEmail, normalizeEmailInput, resolvePersonNameOrder, useFormat } from '@/app/locale';
 
 /** `user_admin` raises this type when identity-sync is not set up or does not answer. */
 const SERVICE_DOWN = 'IdentityServiceUnavailable';
@@ -148,27 +145,44 @@ function useRequest() {
 }
 
 function InviteForm({ admin, close }: { admin: UserAdminClient; close: () => void }) {
+  const env = useModule();
+  const format = useFormat();
   const copy = useCopy();
   const text = useUserCopy();
   const id = useId();
-  const [input, setInput] = useState<InviteInput>({ email: '', firstName: '', lastName: '' });
+  const [input, setInput] = useState<InviteInput>({
+    email: '',
+    firstName: '',
+    lastName: '',
+    pronunciation: '',
+  });
   const [emailError, setEmailError] = useState<string>();
   const [preview, setPreview] = useState<{ input: InviteInput; value: InvitePreview }>();
   const [previewError, setPreviewError] = useState<FailureKind | 'serviceDown'>();
   const request = useRequest();
   // One write per preview. A new preview needs a new form (G-98, approval digest).
   const send = useMutation();
+  const nameOrder = resolvePersonNameOrder({
+    nameOrder: env?.nameOrder,
+    region: env?.region ?? format.region,
+    language: env?.locale ?? format.language,
+  });
 
   async function submit() {
-    // An email address is an identifier. Its case does not depend on the user's language.
-    const email = foldCode(input.email);
-    if (!EMAIL.test(email)) {
+    const email = normalizeEmailInput(input.email);
+    if (!isValidEmail(email)) {
       setEmailError(text.emailInvalid);
       return;
     }
     setEmailError(undefined);
     setPreviewError(undefined);
-    const clean = { email, firstName: input.firstName.trim(), lastName: input.lastName.trim() };
+    const pronunciation = (input.pronunciation ?? '').trim();
+    const clean: InviteInput = {
+      email,
+      firstName: input.firstName.trim(),
+      lastName: input.lastName.trim(),
+      ...(pronunciation ? { pronunciation } : {}),
+    };
     const result = await request.run((signal) => admin.previewInvite(clean, { signal }));
     if (result.ok) setPreview({ input: clean, value: result.value });
     else if (result.error !== undefined) {
@@ -214,7 +228,8 @@ function InviteForm({ admin, close }: { admin: UserAdminClient; close: () => voi
         <label htmlFor={`${id}-email`}>{text.email}</label>
         <Input
           id={`${id}-email`}
-          type="email"
+          type="text"
+          inputMode="email"
           autoComplete="off"
           maxLength={254}
           value={input.email}
@@ -228,19 +243,25 @@ function InviteForm({ admin, close }: { admin: UserAdminClient; close: () => voi
             {emailError}
           </p>
         )}
-        <label htmlFor={`${id}-first`}>{text.firstName}</label>
+        {(nameOrder === 'family_first'
+          ? (['lastName', 'firstName'] as const)
+          : (['firstName', 'lastName'] as const)
+        ).map((part) => {
+          const fieldId = part === 'firstName' ? `${id}-first` : `${id}-last`;
+          const fieldLabel = part === 'firstName' ? text.firstName : text.lastName;
+          return (
+            <div key={part} className="module-stack">
+              <label htmlFor={fieldId}>{fieldLabel}</label>
+              <Input id={fieldId} maxLength={150} value={input[part]} onChange={change(part)} />
+            </div>
+          );
+        })}
+        <label htmlFor={`${id}-pronunciation`}>{text.pronunciation}</label>
         <Input
-          id={`${id}-first`}
+          id={`${id}-pronunciation`}
           maxLength={150}
-          value={input.firstName}
-          onChange={change('firstName')}
-        />
-        <label htmlFor={`${id}-last`}>{text.lastName}</label>
-        <Input
-          id={`${id}-last`}
-          maxLength={150}
-          value={input.lastName}
-          onChange={change('lastName')}
+          value={input.pronunciation ?? ''}
+          onChange={change('pronunciation')}
         />
         {previewError && (
           <Alert

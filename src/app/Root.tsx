@@ -101,6 +101,8 @@ function UserLanguage({
         currency: locale.currency,
         region: locale.region,
         measurement_system: locale.measurement_system,
+        name_order: locale.name_order,
+        phone_format: locale.phone_format,
       });
     });
     return () => ctrl.abort();

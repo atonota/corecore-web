@@ -75,7 +75,12 @@ export function LanguageProvider({
         prev.time_zone === next.time_zone &&
         prev.currency === next.currency &&
         prev.region === next.region &&
-        prev.measurement_system === next.measurement_system
+        prev.measurement_system === next.measurement_system &&
+        prev.number_format === next.number_format &&
+        prev.rounding_method === next.rounding_method &&
+        prev.name_order === next.name_order &&
+        prev.phone_format === next.phone_format &&
+        prev.phone_rule === next.phone_rule
           ? prev
           : next,
       ),

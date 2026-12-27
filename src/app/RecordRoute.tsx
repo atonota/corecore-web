@@ -11,7 +11,7 @@ import {
   RecordView,
 } from '@/views/record';
 
-import { useLanguage } from './locale';
+import { useFormatting, useLanguage } from './locale';
 import { slugFromDoctype } from './record-slug';
 import { doctypeFromSlug, moduleSlug } from './view-data';
 
@@ -83,6 +83,7 @@ export interface RecordRouteProps extends RecordAddress {
  */
 export default function RecordRoute({ api, module, doctype, name }: RecordRouteProps) {
   const locale = useLanguage();
+  const formatting = useFormatting();
   const adapter = useMemo(() => createDocumentRecordAdapter({ api, locale }), [api, locale]);
   const pageDoctype = doctypeFromSlug(doctype);
   const renderRecordLink = useCallback(
@@ -108,6 +109,7 @@ export default function RecordRoute({ api, module, doctype, name }: RecordRouteP
       doctype={pageDoctype}
       name={decode(name)}
       locale={locale}
+      formatting={formatting}
       adapter={adapter}
       renderRecordLink={renderRecordLink}
     />

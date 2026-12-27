@@ -90,6 +90,20 @@ const SCENARIOS: Record<string, () => void> = {
   'dil-sahte-rtl': () => {
     mockState.userLanguage = 'ar-XB';
   },
+  /** Country rule scenario for family-name-first ordering (CW-P18). */
+  'ulke-jp': () => {
+    mockState.bootLocale = {
+      language_tag: 'tr-TR',
+      language: 'tr',
+      region: 'JP',
+      time_zone: 'Asia/Tokyo',
+      transaction_currency: 'TRY',
+      billing_country: 'JP',
+      measurement_system: 'metric',
+      selected_market: 'TR',
+      open_markets: ['TR'],
+    };
+  },
 };
 
 function setRole(role: string): void {

@@ -1,9 +1,11 @@
+import { isValidEmail, toE164Phone, type PhoneFormatOptions } from '@/app/locale/international';
+
 import { indexBaseRows } from './childBase';
 import { evaluateFieldState, isDocumentTruthy } from './conditions';
-import { isLayoutBreakFieldType } from './layout';
+import { isLayoutBreakFieldType, isOptionalPersonSurname } from './layout';
 import { formatRecordMessage } from './messages';
 import { deriveSelectChoices } from './selectChoices';
-import type { DocField, DocTypeMeta, RecordLocale } from './types';
+import type { DocField, DocTypeMeta, RecordLocale, SiteFormatting } from './types';
 
 const NON_DATA_FIELDTYPES = new Set([
   'Section Break',
@@ -68,7 +70,23 @@ export function computeDirtyFields(
   return dirty;
 }
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export function isPhoneDocField(field: Pick<DocField, 'fieldtype' | 'options'>): boolean {
+  return field.fieldtype === 'Phone' || (field.fieldtype === 'Data' && field.options === 'Phone');
+}
+
+export function isEmailDocField(field: Pick<DocField, 'fieldtype' | 'options'>): boolean {
+  return field.fieldtype === 'Data' && field.options === 'Email';
+}
+
+export function phoneOptionsFromFormatting(
+  formatting: SiteFormatting | undefined,
+): PhoneFormatOptions {
+  return {
+    region: formatting?.region,
+    phoneFormat: formatting?.phone_format,
+    phoneRule: formatting?.phone_rule,
+  };
+}
 
 function isValidUrlValue(value: string): boolean {
   try {
@@ -122,6 +140,7 @@ function isUnknownSelectValue(field: DocField, rawValue: unknown): boolean {
 export interface ValidateDraftOptions {
   isExistingRecord?: boolean | undefined;
   baseRecord?: Readonly<Record<string, unknown>> | undefined;
+  formatting?: SiteFormatting | undefined;
 }
 
 export function validateRecordDraft(
@@ -149,8 +168,9 @@ export function validateRecordDraft(
 
     const label = field.label ?? field.fieldname;
     const rawValue = draftValues[field.fieldname];
+    const required = state.required && !isOptionalPersonSurname(meta.schema.fields, field);
 
-    if (state.required && !isDocumentTruthy(rawValue)) {
+    if (required && !isDocumentTruthy(rawValue)) {
       errors[field.fieldname] = formatRecordMessage(locale, 'validationRequired', { label });
       continue;
     }
@@ -193,6 +213,21 @@ export function validateRecordDraft(
     }
 
     if (typeof rawValue === 'string') {
+      if (isPhoneDocField(field)) {
+        const e164 = toE164Phone(rawValue, phoneOptionsFromFormatting(options?.formatting));
+        if (e164 === null) {
+          errors[field.fieldname] = formatRecordMessage(locale, 'validationPhone', { label });
+          continue;
+        }
+        if (typeof field.length === 'number' && field.length > 0 && e164.length > field.length) {
+          errors[field.fieldname] = formatRecordMessage(locale, 'validationMaxLength', {
+            label,
+            max: field.length,
+          });
+          continue;
+        }
+        continue;
+      }
       if (typeof field.length === 'number' && field.length > 0 && rawValue.length > field.length) {
         errors[field.fieldname] = formatRecordMessage(locale, 'validationMaxLength', {
           label,
@@ -200,11 +235,7 @@ export function validateRecordDraft(
         });
         continue;
       }
-      if (
-        field.fieldtype === 'Data' &&
-        field.options === 'Email' &&
-        !EMAIL_PATTERN.test(rawValue)
-      ) {
+      if (isEmailDocField(field) && !isValidEmail(rawValue)) {
         errors[field.fieldname] = formatRecordMessage(locale, 'validationEmail', { label });
         continue;
       }

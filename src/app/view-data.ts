@@ -13,6 +13,7 @@ import type {
 import type { CollectionSource } from '@/views/collection/source';
 import { capitalizeCode, foldCode } from './locale/code';
 
+import type { PhoneDisplayStyle, ServerNameOrder } from './locale/international';
 import { readBootLocale, type MeasurementSystem } from './locale/market';
 import { openLanguageCodes } from './locale/language';
 
@@ -366,6 +367,10 @@ export interface UserLocale {
   region?: string;
   /** Measurement system from the `locale` field. Absent on old servers. */
   measurement_system?: MeasurementSystem;
+  /** Person name order from the `locale` field. Absent on old servers. */
+  name_order?: ServerNameOrder;
+  /** Phone display style from the `locale` field. Absent on old servers. */
+  phone_format?: PhoneDisplayStyle | 'local';
 }
 
 /**
@@ -383,14 +388,17 @@ export async function loadUserLocale(
       // The `locale` field is new (AJA-1766). The generated types do not carry it yet; it is read with checks.
       // Each new value wins over its old field. A missing value falls back to the old field.
       const locale = readBootLocale((bootstrap as { locale?: unknown }).locale);
+      const region = locale.region ?? locale.billing_country ?? undefined;
       return {
         language: locale.language_tag ?? bootstrap.user.language,
         profileLanguageCode: bootstrap.user.language,
         languageCodes: openLanguageCodes(bootstrap),
         time_zone: locale.time_zone ?? bootstrap.formatting.time_zone,
         currency: locale.transaction_currency ?? bootstrap.formatting.currency,
-        ...(locale.region ? { region: locale.region } : {}),
+        ...(region ? { region } : {}),
         ...(locale.measurement_system ? { measurement_system: locale.measurement_system } : {}),
+        ...(locale.name_order ? { name_order: locale.name_order } : {}),
+        ...(locale.phone_format ? { phone_format: locale.phone_format } : {}),
       };
     }
   } catch {

@@ -4,6 +4,7 @@
 import { http, HttpResponse, matchRequestUrl, type JsonBodyType } from 'msw';
 
 import { TOOL_RESULT_PREFIX } from '@/api/ai-protocol';
+import { isValidEmail } from '@/app/locale/international';
 import { resetSettingsState, settingsHandlers } from './settings';
 import { resetUserAdminState, userAdminHandlers } from './user-admin';
 import { GROUP_SUMMARY_PATH } from '@/api/group-summary';
@@ -169,7 +170,10 @@ export const mockState: {
   languageSaveRejected: boolean;
   /** Unread `Notification Log` count of the sample user (G-93). */
   unreadNotifications: number;
+  /** Optional `locale` object returned in the mock bootstrap response for country scenarios. */
+  bootLocale: Record<string, unknown> | undefined;
 } = {
+  bootLocale: undefined,
   unreadNotifications: 0,
   userLanguage: storedUserLanguage(),
   languageSaveRejected: false,
@@ -305,6 +309,7 @@ export function resetMockState(): void {
   mockState.userLanguage = sampleBootstrap.user.language;
   mockState.languageSaveRejected = false;
   mockState.unreadNotifications = 0;
+  mockState.bootLocale = undefined;
   resetAdminMockState();
   resetUserAdminState();
   resetSettingsState();
@@ -935,7 +940,7 @@ export const handlers = [
     } | null;
     const name = typeof body?.customer_name === 'string' ? body.customer_name.trim() : '';
     const email = typeof body?.contact_email === 'string' ? body.contact_email.trim() : '';
-    if (!name || !/^[^@\s]+@[^@\s]+$/.test(email)) return apiError(417, 'ValidationError');
+    if (!name || !isValidEmail(email)) return apiError(417, 'ValidationError');
     const request_name = `RCR-${String(mockState.customerRequests.length + 1).padStart(4, '0')}`;
     mockState.customerRequests.push({
       name: request_name,
@@ -950,6 +955,7 @@ export const handlers = [
       guard(request, { write: false }) ??
       message({
         ...sampleBootstrap,
+        ...(mockState.bootLocale ? { locale: mockState.bootLocale as JsonBodyType } : {}),
         user: { ...sampleBootstrap.user, roles: mockState.roles, language: mockState.userLanguage },
       })
     );

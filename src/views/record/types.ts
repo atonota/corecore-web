@@ -1,4 +1,9 @@
 import type { components, paths } from '@/api/generated/hrms_tr';
+import type {
+  PhoneDisplayStyle,
+  PhoneRegionRule,
+  ServerNameOrder,
+} from '@/app/locale/international';
 
 export type RecordLocale = 'tr' | 'en';
 export type NewRecordContext = components['schemas']['LeaveRequestContextResponse']['message'];
@@ -103,10 +108,14 @@ export interface DocTypeMeta {
 }
 
 export interface SiteFormatting {
-  time_zone: string;
-  currency: string | null;
-  number_format: string;
-  rounding_method: string;
+  time_zone?: string | null | undefined;
+  currency?: string | null | undefined;
+  number_format?: string | null | undefined;
+  rounding_method?: string | null | undefined;
+  region?: string | null | undefined;
+  name_order?: ServerNameOrder | null | undefined;
+  phone_format?: PhoneDisplayStyle | 'local' | null | undefined;
+  phone_rule?: Partial<PhoneRegionRule> | null | undefined;
 }
 
 export interface RecordDocument {

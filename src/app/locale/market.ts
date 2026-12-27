@@ -5,11 +5,13 @@
  * Old servers do not send the `locale` field. Then the old `user.language` and `formatting` fields apply.
  */
 
+import type { PhoneDisplayStyle, ServerNameOrder } from './international';
+
 export type MeasurementSystem = 'metric' | 'imperial';
 
 /** The `locale` field of the boot data. Every value is a separate field. */
 export interface BootLocale {
-  /** Full language tag. Example: `en-GB`. */
+  /** Full language tag. Example: `en` with a region subtag. */
   language_tag: string;
   /** Language. Example: `en`. */
   language: string;
@@ -26,6 +28,10 @@ export interface BootLocale {
   selected_market: string | null;
   /** Open markets. Today only `TR`. */
   open_markets: string[];
+  /** Optional person name order supplied by the server country rule. */
+  name_order?: ServerNameOrder | undefined;
+  /** Optional phone display style supplied by the server. */
+  phone_format?: PhoneDisplayStyle | 'local' | undefined;
 }
 
 export type DistanceUnit = 'kilometer' | 'mile';
@@ -78,13 +84,23 @@ export function readBootLocale(raw: unknown): Partial<BootLocale> {
   if (languageTag) out.language_tag = languageTag;
   const language = text(value['language']);
   if (language) out.language = language;
-  const region = text(value['region']);
-  if (region) out.region = region.toUpperCase();
+  const region = text(value['region'])?.toUpperCase();
+  if (region && /^[A-Z]{2}$/.test(region)) out.region = region;
+  const billingCountry = text(value['billing_country'])?.toUpperCase();
+  if (billingCountry && /^[A-Z]{2}$/.test(billingCountry)) out.billing_country = billingCountry;
   const timeZone = text(value['time_zone']);
   if (timeZone && knownTimeZone(timeZone)) out.time_zone = timeZone;
   const currency = text(value['transaction_currency'])?.toUpperCase();
   if (currency && /^[A-Z]{3}$/.test(currency)) out.transaction_currency = currency;
   const system = value['measurement_system'];
   if (system === 'metric' || system === 'imperial') out.measurement_system = system;
+  const nameOrder = value['name_order'];
+  if (nameOrder === 'auto' || nameOrder === 'given_first' || nameOrder === 'family_first') {
+    out.name_order = nameOrder;
+  }
+  const phoneFormat = value['phone_format'] ?? value['phone_display'];
+  if (phoneFormat === 'national' || phoneFormat === 'local' || phoneFormat === 'international') {
+    out.phone_format = phoneFormat;
+  }
   return out;
 }

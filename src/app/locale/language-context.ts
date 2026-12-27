@@ -73,6 +73,11 @@ export function useSetFormatting(): LanguageState['setFormatting'] {
   return useLanguageState().setFormatting;
 }
 
+/** Current site and country formatting settings from the boot data. */
+export function useFormatting(): SiteFormatting {
+  return useLanguageState().formatting;
+}
+
 /**
  * The formatter for the current language, time zone and currency (IC-13).
  * Example: `useFormat().date('2026-11-27')`.
@@ -84,10 +89,34 @@ export function useFormat(): Formatter {
     currency,
     region,
     measurement_system: measurementSystem,
+    name_order: nameOrder,
+    phone_format: phoneFormat,
+    phone_rule: phoneRule,
   } = formatting;
   return useMemo(
-    () => createFormatter({ language, locale, timeZone, currency, region, measurementSystem }),
-    [language, locale, timeZone, currency, region, measurementSystem],
+    () =>
+      createFormatter({
+        language,
+        locale,
+        timeZone,
+        currency,
+        region,
+        measurementSystem,
+        nameOrder,
+        phoneFormat,
+        phoneRule,
+      }),
+    [
+      language,
+      locale,
+      timeZone,
+      currency,
+      region,
+      measurementSystem,
+      nameOrder,
+      phoneFormat,
+      phoneRule,
+    ],
   );
 }
 

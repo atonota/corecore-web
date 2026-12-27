@@ -14,9 +14,25 @@ export {
 export { localeBundle, type LocaleBundle, type XLocale } from './locale-map';
 export {
   createFormatter,
+  formatPersonName,
+  formatPhone,
+  isValidEmail,
+  normalizeEmailInput,
   parseDocumentDatetime,
+  parseEmailAddress,
+  resolvePersonNameOrder,
+  toAsciiDomain,
+  toE164Phone,
+  toUnicodeDomain,
   type FormatSettings,
   type Formatter,
+  type ParsedEmailAddress,
+  type PersonNameOrder,
+  type PersonNameParts,
+  type PhoneDisplayStyle,
+  type PhoneFormatOptions,
+  type PhoneRegionRule,
+  type ServerNameOrder,
   type SiteFormatting,
 } from './format';
 export { LanguageProvider } from './LanguageProvider';
@@ -31,6 +47,7 @@ export {
 export {
   useApplyLocale,
   useFormat,
+  useFormatting,
   useLanguage,
   useLocale,
   useLocaleBundle,

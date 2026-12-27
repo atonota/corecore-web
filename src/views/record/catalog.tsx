@@ -1,9 +1,9 @@
 import { CalendarBlank, Clock, Sparkle, WarningCircle } from '@phosphor-icons/react';
 import { Button, Checkbox, InputNumber, Select } from 'antd';
 import { PlainInput as Input } from '@/components/controls';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
-import { localeBundle, textMatches } from '@/app/locale';
+import { formatPhone, localeBundle, textMatches, toE164Phone } from '@/app/locale';
 
 import { CATALOG_VERSION, resolveCatalogEntry } from './catalogRegistry';
 import { indexBaseRows } from './childBase';
@@ -11,6 +11,8 @@ import { evaluateFieldState, isDocumentTruthy } from './conditions';
 import { normalizeDynamicLinkTarget } from './dynamicLink';
 import { ChildTableField, TableMultiSelectField } from './fields/ChildTableField';
 import { type FieldControlA11yProps, FieldShell } from './fields/FieldShell';
+import { isOptionalPersonSurname } from './layout';
+import { phoneOptionsFromFormatting } from './validation';
 import { LinkField } from './fields/LinkField';
 import { LinkValue } from './fields/LinkValue';
 import { RichEditorField, SafeFormattedView } from './fields/RichContentFields';
@@ -129,6 +131,59 @@ export interface CatalogFieldProps {
   onAssistField?: ((request: RecordAssistRequest) => void) | undefined;
 }
 
+function PhoneInputControl(props: {
+  a11y: FieldControlA11yProps;
+  field: DocField;
+  strVal: string;
+  formatting: SiteFormatting | undefined;
+  readOnly: boolean;
+  compactCell: boolean;
+  onChange: (fieldname: string, nextValue: unknown) => void;
+}) {
+  const { a11y, field, strVal, formatting, readOnly, compactCell, onChange } = props;
+  const phoneOptions = phoneOptionsFromFormatting(formatting);
+  const formatted = strVal ? formatPhone(strVal, phoneOptions) : '';
+  const [activeDraft, setActiveDraft] = useState<{ boundValue: string; text: string } | null>(null);
+
+  const displayed =
+    !readOnly && activeDraft !== null && activeDraft.boundValue === strVal
+      ? activeDraft.text
+      : formatted;
+
+  return (
+    <Input
+      id={a11y.controlId}
+      aria-labelledby={a11y.labelId}
+      aria-describedby={a11y.ariaDescribedBy}
+      aria-invalid={a11y.ariaInvalid}
+      size={compactCell ? 'small' : 'middle'}
+      type="tel"
+      inputMode="tel"
+      readOnly={readOnly}
+      {...(typeof field.length === 'number' && field.length > 0 ? { maxLength: field.length } : {})}
+      value={displayed}
+      onFocus={() => {
+        if (!readOnly) {
+          setActiveDraft({ boundValue: strVal, text: formatted });
+        }
+      }}
+      onBlur={() => setActiveDraft(null)}
+      onChange={(e) => {
+        const nextText = e.target.value;
+        const trimmed = nextText.trim();
+        if (trimmed === '') {
+          setActiveDraft({ boundValue: '', text: nextText });
+          onChange(field.fieldname, '');
+          return;
+        }
+        const canonical = toE164Phone(nextText, phoneOptions) ?? nextText;
+        setActiveDraft({ boundValue: canonical, text: nextText });
+        onChange(field.fieldname, canonical);
+      }}
+    />
+  );
+}
+
 /** Hard fields that open the assistant: free long text. Code and JSON are out of scope. */
 const ASSISTABLE_TYPES: ReadonlySet<string> = new Set([
   'Small Text',
@@ -172,6 +227,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
     baseValue,
     parentReadOnly,
   });
+  const effectiveRequired = state.required && !isOptionalPersonSurname(meta.schema.fields, field);
 
   if (!state.visible) {
     return null;
@@ -188,7 +244,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
       <FieldShell
         field={field}
         locale={locale}
-        required={state.required}
+        required={effectiveRequired}
         isDirty={isDirty}
         error={error}
         sourceNote={sourceNote}
@@ -201,7 +257,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             value,
             doc,
             readOnly: state.readOnly,
-            required: state.required,
+            required: effectiveRequired,
             locale,
             onChange: (nextValue) => onChange(field.fieldname, nextValue),
           })
@@ -323,14 +379,21 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
 
       case 'Data':
       case 'Phone': {
-        const htmlInputType =
-          entry.canonicalType === 'Phone' || field.options === 'Phone'
-            ? 'tel'
-            : field.options === 'Email'
-              ? 'email'
-              : field.options === 'URL'
-                ? 'url'
-                : 'text';
+        if (entry.canonicalType === 'Phone' || field.options === 'Phone') {
+          return (
+            <PhoneInputControl
+              a11y={a11y}
+              field={field}
+              strVal={strVal}
+              formatting={formatting}
+              readOnly={state.readOnly}
+              compactCell={compactCell}
+              onChange={onChange}
+            />
+          );
+        }
+        const isEmail = field.options === 'Email';
+        const isUrl = field.options === 'URL';
         return (
           <Input
             id={a11y.controlId}
@@ -338,7 +401,12 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             aria-describedby={a11y.ariaDescribedBy}
             aria-invalid={a11y.ariaInvalid}
             size={compactCell ? 'small' : 'middle'}
-            type={htmlInputType}
+            type={isUrl ? 'url' : 'text'}
+            {...(isEmail
+              ? { inputMode: 'email' as const }
+              : isUrl
+                ? { inputMode: 'url' as const }
+                : {})}
             readOnly={state.readOnly}
             {...(typeof field.length === 'number' && field.length > 0
               ? { maxLength: field.length }
@@ -782,7 +850,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
     <FieldShell
       field={field}
       locale={locale}
-      required={state.required}
+      required={effectiveRequired}
       isDirty={isDirty}
       error={error}
       sourceNote={sourceNote}

@@ -3,9 +3,39 @@
  * The format locale comes from the language context. The time zone and currency come from the boot data.
  * Components do not build `Intl` objects with a hard-coded locale; they use the `useFormat()` hook.
  */
+import {
+  formatPersonName,
+  formatPhone,
+  resolvePersonNameOrder,
+  toE164Phone,
+  type PersonNameOrder,
+  type PersonNameParts,
+  type PhoneDisplayStyle,
+  type PhoneRegionRule,
+  type ServerNameOrder,
+} from './international';
 import type { AppLanguage, LocaleTag } from './language';
 import { localeBundle } from './locale-map';
 import { distanceUnit, type DistanceUnit, type MeasurementSystem } from './market';
+
+export {
+  formatPersonName,
+  formatPhone,
+  isValidEmail,
+  normalizeEmailInput,
+  parseEmailAddress,
+  resolvePersonNameOrder,
+  toAsciiDomain,
+  toE164Phone,
+  toUnicodeDomain,
+  type ParsedEmailAddress,
+  type PersonNameOrder,
+  type PersonNameParts,
+  type PhoneDisplayStyle,
+  type PhoneFormatOptions,
+  type PhoneRegionRule,
+  type ServerNameOrder,
+} from './international';
 
 /** The boot data format fields that the UI uses. */
 export interface SiteFormatting {
@@ -13,10 +43,20 @@ export interface SiteFormatting {
   time_zone?: string | null | undefined;
   /** The site's default currency. Example: `TRY`. If absent, the amount is written as a plain number. */
   currency?: string | null | undefined;
-  /** The region in the `locale` field. Example: `GB`. Used for the distance unit. */
+  /** The region in the `locale` field. Example: `GB`. Used for the distance unit, phone and name rules. */
   region?: string | null | undefined;
   /** The measurement system in the `locale` field. It takes precedence over the region. */
   measurement_system?: MeasurementSystem | null | undefined;
+  /** Site number format pattern from bootstrap `formatting`. */
+  number_format?: string | null | undefined;
+  /** Site rounding method from bootstrap `formatting`. */
+  rounding_method?: string | null | undefined;
+  /** Person name field order from the server country rule (`given_first`, `family_first` or `auto`). */
+  name_order?: ServerNameOrder | null | undefined;
+  /** Phone display style from the server (`national`, `local` or `international`). */
+  phone_format?: PhoneDisplayStyle | 'local' | null | undefined;
+  /** Optional country phone formatting rule supplied by the server. */
+  phone_rule?: Partial<PhoneRegionRule> | null | undefined;
 }
 
 export interface FormatSettings {
@@ -27,6 +67,9 @@ export interface FormatSettings {
   currency?: string | null | undefined;
   region?: string | null | undefined;
   measurementSystem?: MeasurementSystem | null | undefined;
+  nameOrder?: ServerNameOrder | null | undefined;
+  phoneFormat?: PhoneDisplayStyle | 'local' | null | undefined;
+  phoneRule?: Partial<PhoneRegionRule> | null | undefined;
 }
 
 /** Kilometres in one mile. */
@@ -65,6 +108,16 @@ export interface Formatter {
   distanceUnit: DistanceUnit;
   /** Road distance. The value is in kilometres. Example: in region `GB`, 42.195 -> "26.2 mi". */
   distance: (kilometres: number) => string;
+  /** Active region code from the server boot data, if set. */
+  region: string | undefined;
+  /** Person name field order from the server country rule (`given_first` or `family_first`). */
+  nameOrder: PersonNameOrder;
+  /** Formats non-empty person name parts using the server country order. */
+  personName: (parts: PersonNameParts) => string;
+  /** Formats a phone number in the server's chosen style (`national` or `international`). */
+  phone: (value: string, style?: PhoneDisplayStyle) => string;
+  /** Normalizes a phone number to canonical E.164 form (`+41446681800`) or `null` if invalid. */
+  phoneE164: (value: string) => string | null;
   /** Lower case according to the user's language. In Turkish `I` becomes dotless i (U+0131). */
   lower: (text: string) => string;
   /** Upper case according to the user's language. In Turkish `i` becomes dotted capital I (U+0130). */
@@ -269,6 +322,20 @@ export function createFormatter(settings: FormatSettings): Formatter {
     unit,
     maximumFractionDigits: 1,
   });
+  const activeRegion =
+    typeof settings.region === 'string' && /^[A-Z]{2}$/i.test(settings.region.trim())
+      ? settings.region.trim().toUpperCase()
+      : undefined;
+  const resolvedNameOrder = resolvePersonNameOrder({
+    nameOrder: settings.nameOrder,
+    region: activeRegion,
+    language: settings.locale ?? settings.language,
+  });
+  const basePhoneOptions = {
+    region: activeRegion,
+    phoneFormat: settings.phoneFormat,
+    phoneRule: settings.phoneRule,
+  };
 
   return {
     language: settings.language,
@@ -303,6 +370,20 @@ export function createFormatter(settings: FormatSettings): Formatter {
     distanceUnit: unit,
     distance: (kilometres) =>
       distanceFormat.format(unit === 'mile' ? kilometres / KM_PER_MILE : kilometres),
+    region: activeRegion,
+    nameOrder: resolvedNameOrder,
+    personName: (parts) =>
+      formatPersonName(parts, {
+        nameOrder: resolvedNameOrder,
+        region: activeRegion,
+        language: settings.locale ?? settings.language,
+      }),
+    phone: (value, style) =>
+      formatPhone(
+        value,
+        style === undefined ? basePhoneOptions : { ...basePhoneOptions, phoneFormat: style },
+      ),
+    phoneE164: (value) => toE164Phone(value, basePhoneOptions),
     lower: (text) => text.toLocaleLowerCase(intl),
     upper: (text) => text.toLocaleUpperCase(intl),
   };

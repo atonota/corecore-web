@@ -3,6 +3,7 @@
 // `get_user_role_profiles` and the
 // Frappe record reads (`/api/v2/document`, `/api/resource`). The names are sample labels.
 import { http, HttpResponse, type JsonBodyType } from 'msw';
+import { formatPersonName, isValidEmail } from '@/app/locale/international';
 import { SAMPLE_USER } from './fixtures';
 
 type Guard = (request: Request, options: { write: boolean }) => Response | undefined;
@@ -57,10 +58,14 @@ function sampleUsers(): Map<string, SampleTenantUser> {
   return new Map(rows.map((row) => [row.name, row]));
 }
 
-export const userAdminState = { users: sampleUsers() };
+export const userAdminState: {
+  users: Map<string, SampleTenantUser>;
+  previewedBody: string | null;
+} = { users: sampleUsers(), previewedBody: null };
 
 export function resetUserAdminState(): void {
   userAdminState.users = sampleUsers();
+  userAdminState.previewedBody = null;
 }
 
 const roles = (profiles: string[]) =>
@@ -133,21 +138,64 @@ export function userAdminHandlers(
       if (denied) return denied;
       const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
       const email = typeof body?.['email'] === 'string' ? body['email'] : '';
-      if (!/^[^@\s]+@[^@\s]+$/.test(email)) return apiError(400, 'InvalidInput');
+      if (!isValidEmail(email)) return apiError(400, 'InvalidInput');
+      const nameOrder = body?.['name_order'];
+      if (
+        nameOrder !== undefined &&
+        nameOrder !== 'auto' &&
+        nameOrder !== 'given_first' &&
+        nameOrder !== 'family_first'
+      ) {
+        return apiError(400, 'InvalidInput');
+      }
       if (userAdminState.users.has(email)) return apiError(409, 'IdentityConflict');
       if (email === NO_SERVICE_EMAIL) return apiError(503, 'IdentityServiceUnavailable');
-      if (body?.['dry_run'] === true)
+      const displayName = formatPersonName(
+        {
+          firstName: typeof body?.['first_name'] === 'string' ? body['first_name'] : '',
+          lastName: typeof body?.['last_name'] === 'string' ? body['last_name'] : '',
+          secondLastName:
+            typeof body?.['second_last_name'] === 'string' ? body['second_last_name'] : '',
+          title: typeof body?.['title'] === 'string' ? body['title'] : '',
+          pronunciation: typeof body?.['pronunciation'] === 'string' ? body['pronunciation'] : '',
+        },
+        {
+          nameOrder: typeof nameOrder === 'string' ? nameOrder : 'auto',
+          language: typeof body?.['language'] === 'string' ? body['language'] : 'tr',
+        },
+      );
+      const fingerprint = JSON.stringify({
+        email,
+        first_name: body?.['first_name'] ?? '',
+        last_name: body?.['last_name'] ?? '',
+        second_last_name: body?.['second_last_name'] ?? '',
+        title: body?.['title'] ?? '',
+        pronunciation: body?.['pronunciation'] ?? '',
+        name_order: nameOrder ?? 'auto',
+      });
+      if (body?.['dry_run'] === true) {
+        userAdminState.previewedBody = fingerprint;
         return message({
+          display_name: displayName,
           dry_run: true,
           subject: null,
           preview_digest: DIGEST,
           previews: [{ operation: 'create_user', target: email, destructive: false }],
         });
+      }
       if (body?.['dry_run'] !== false || body['preview_digest'] !== DIGEST)
         return apiError(400, 'InvalidInput');
+      if (userAdminState.previewedBody !== null && userAdminState.previewedBody !== fingerprint) {
+        return apiError(409, 'IdentityConflict');
+      }
       if (email === SEND_DOWN_EMAIL) return apiError(503, 'IdentityServiceUnavailable');
       // The Website User is made at the first sign-in, so the list does not change here.
-      return message({ dry_run: false, subject: 'ornek-konu', previews: [] });
+      return message({
+        display_name: displayName,
+        dry_run: false,
+        subject: 'ornek-konu',
+        previews: [],
+      });
     }),
 
     http.post(

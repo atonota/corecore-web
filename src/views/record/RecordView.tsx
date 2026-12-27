@@ -19,6 +19,12 @@ import {
   useState,
 } from 'react';
 
+import {
+  normalizeEmailInput,
+  resolvePersonNameOrder,
+  toE164Phone,
+  useFormatting,
+} from '@/app/locale';
 import { HelpDoctype, HelpMarker } from '@/shell/help';
 
 import { RecordApiError } from './adapter';
@@ -56,7 +62,13 @@ import type {
   RecordScreenState,
   SiteFormatting,
 } from './types';
-import { computeDirtyFields, validateRecordDraft } from './validation';
+import {
+  computeDirtyFields,
+  isEmailDocField,
+  isPhoneDocField,
+  phoneOptionsFromFormatting,
+  validateRecordDraft,
+} from './validation';
 
 /**
  * Measures container width against central `RECORD_PHONE_MAX_WIDTH_PX` token (Review 3 Minor 9).
@@ -347,6 +359,7 @@ interface RecordViewBodyProps extends RecordViewProps {
 }
 
 function RecordViewBody(props: RecordViewBodyProps) {
+  const contextFormatting = useFormatting();
   const {
     doctype,
     title,
@@ -355,7 +368,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
     createMode = false,
     adapter,
     locale = 'tr',
-    formatting,
+    formatting: propFormatting,
     breadcrumbs,
     navigator: navigatorCfg,
     onSaved,
@@ -364,6 +377,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
     onAssistField,
     isPhoneViewport,
   } = props;
+  const formatting = propFormatting ?? contextFormatting;
 
   const [screenState, setScreenState] = useState<RecordScreenState>(() =>
     !name && !createMode ? { status: 'empty', reason: 'no_record' } : { status: 'loading' },
@@ -611,6 +625,16 @@ function RecordViewBody(props: RecordViewBodyProps) {
   const dirtySet = useMemo(() => new Set(dirtyFields), [dirtyFields]);
   const dirtyCount = dirtyFields.length;
 
+  const nameOrder = useMemo(
+    () =>
+      resolvePersonNameOrder({
+        nameOrder: formatting?.name_order,
+        region: formatting?.region,
+        language: locale,
+      }),
+    [formatting?.name_order, formatting?.region, locale],
+  );
+
   const layout = useMemo(() => {
     if (!readyMeta) {
       return { hasExplicitTabs: false, tabs: [] };
@@ -619,8 +643,9 @@ function RecordViewBody(props: RecordViewBodyProps) {
       doc: effectiveDoc,
       isPhoneViewport,
       defaultTabLabel: formatRecordMessage(locale, 'defaultTabLabel'),
+      nameOrder,
     });
-  }, [effectiveDoc, isPhoneViewport, locale, readyMeta]);
+  }, [effectiveDoc, isPhoneViewport, locale, nameOrder, readyMeta]);
 
   const showValidationErrors = useCallback(
     (errors: Record<string, string>) => {
@@ -667,6 +692,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
     const validationErrors = validateRecordDraft(meta, effectiveDoc, locale, {
       isExistingRecord: !isNewRecord,
       baseRecord: record,
+      formatting,
     });
 
     if (Object.keys(validationErrors).length > 0) {
@@ -678,18 +704,32 @@ function RecordViewBody(props: RecordViewBodyProps) {
     setIsSaving(true);
     setActionError(null);
 
+    const phoneOptions = phoneOptionsFromFormatting(formatting);
+    const fieldByName = new Map(meta.schema.fields.map((field) => [field.fieldname, field]));
+    const normalizeSavedValue = (fieldname: string, val: unknown): unknown => {
+      if (typeof val !== 'string' || val === '') return val;
+      const field = fieldByName.get(fieldname);
+      if (!field) return val;
+      if (isPhoneDocField(field)) return toE164Phone(val, phoneOptions) ?? val;
+      if (isEmailDocField(field)) return normalizeEmailInput(val);
+      return val;
+    };
+
     const payload: Record<string, unknown> = {};
     if (isNewRecord) {
       for (const field of meta.schema.fields) {
         if (!isLayoutBreakFieldType(field.fieldtype) && !field.read_only) {
           if (field.fieldname in effectiveDoc) {
-            payload[field.fieldname] = effectiveDoc[field.fieldname];
+            payload[field.fieldname] = normalizeSavedValue(
+              field.fieldname,
+              effectiveDoc[field.fieldname],
+            );
           }
         }
       }
     } else {
       for (const fname of dirtyFields) {
-        payload[fname] = effectiveDoc[fname];
+        payload[fname] = normalizeSavedValue(fname, effectiveDoc[fname]);
       }
     }
 
@@ -787,6 +827,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
     dirtyFields,
     doctype,
     effectiveDoc,
+    formatting,
     locale,
     onSaved,
     screenState,

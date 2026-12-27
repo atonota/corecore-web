@@ -1,3 +1,5 @@
+import type { PersonNameOrder } from '@/app/locale/international';
+
 import { type ConditionContext, evaluateFieldState } from './conditions';
 import type { DocField } from './types';
 
@@ -30,6 +32,65 @@ export interface FormLayout {
 export interface BuildLayoutOptions extends ConditionContext {
   isPhoneViewport: boolean;
   defaultTabLabel: string;
+  nameOrder?: PersonNameOrder | undefined;
+}
+
+const GIVEN_FIRST_SEQUENCE = [
+  'first_name',
+  'last_name',
+  'second_last_name',
+  'pronunciation',
+] as const;
+
+const FAMILY_FIRST_SEQUENCE = [
+  'last_name',
+  'second_last_name',
+  'first_name',
+  'pronunciation',
+] as const;
+
+const PERSON_NAME_SET: ReadonlySet<string> = new Set(GIVEN_FIRST_SEQUENCE);
+
+/**
+ * In a person schema that carries both `first_name` and `last_name`, a single name (mononym) is
+ * valid without requiring a surname (CW-P18-A, CC-P264).
+ */
+export function isOptionalPersonSurname(
+  fields: readonly Pick<DocField, 'fieldname'>[],
+  field: Pick<DocField, 'fieldname'>,
+): boolean {
+  return (
+    field.fieldname === 'last_name' &&
+    fields.some((candidate) => candidate.fieldname === 'first_name')
+  );
+}
+
+function orderColumnFields(
+  fields: readonly DocField[],
+  nameOrder: PersonNameOrder | undefined,
+): DocField[] {
+  const hasFirst = fields.some((field) => field.fieldname === 'first_name');
+  const hasLast = fields.some((field) => field.fieldname === 'last_name');
+  if (!hasFirst || !hasLast) return [...fields];
+
+  const sequence = nameOrder === 'family_first' ? FAMILY_FIRST_SEQUENCE : GIVEN_FIRST_SEQUENCE;
+  const byName = new Map<string, DocField>();
+  for (const field of fields) {
+    if (PERSON_NAME_SET.has(field.fieldname)) {
+      byName.set(field.fieldname, field);
+    }
+  }
+  const orderedNames = sequence
+    .map((key) => byName.get(key))
+    .filter((item): item is DocField => item !== undefined);
+
+  let cursor = 0;
+  return fields.map((field) => {
+    if (!PERSON_NAME_SET.has(field.fieldname)) return field;
+    const replacement = orderedNames[cursor];
+    cursor += 1;
+    return replacement ?? field;
+  });
 }
 
 export function isLayoutBreakFieldType(fieldtype: string): boolean {
@@ -177,7 +238,12 @@ export function buildFormLayout(
       if (!section.visible) {
         continue;
       }
-      const nonEmptyColumns = section.columns.filter((col) => col.fields.length > 0);
+      const nonEmptyColumns = section.columns
+        .filter((col) => col.fields.length > 0)
+        .map((col) => ({
+          ...col,
+          fields: orderColumnFields(col.fields, options.nameOrder),
+        }));
       if (nonEmptyColumns.length === 0) {
         continue;
       }

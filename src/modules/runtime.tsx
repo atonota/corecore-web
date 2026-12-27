@@ -174,9 +174,13 @@ export interface InviteInput {
   email: string;
   firstName: string;
   lastName: string;
+  secondLastName?: string | undefined;
+  pronunciation?: string | undefined;
+  nameOrder?: 'auto' | 'given_first' | 'family_first' | undefined;
 }
 export interface InvitePreview {
   digest: string;
+  displayName?: string | undefined;
   operations: { operation: string; target?: string; destructive: boolean }[];
 }
 /** User admin endpoints. The server rechecks the role on every request. */
@@ -256,6 +260,8 @@ export interface ModuleEnvironment {
   user: string;
   mode: 'example' | 'live';
   locale?: 'en' | 'tr';
+  region?: string | undefined;
+  nameOrder?: 'auto' | 'given_first' | 'family_first' | undefined;
   client?: ModuleClient;
   profile?: { fullName: string; roles: readonly string[]; truncated?: boolean };
   /** Realm URL comes from validated auth configuration, never from an arbitrary query string. */
