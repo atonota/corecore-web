@@ -58,6 +58,9 @@ export interface RootProps {
 const loadModuleEnvironment = () => import('@/shell/view-data/modules');
 
 /** The landing page is a separate chunk. The chunk loads only at this URL. */
+/** Longest wait for the user's language. After this the panel opens in the browser's language. */
+const BOOT_LANGUAGE_WAIT_MS = 2000;
+
 const ProductPage = lazy(() => import('@/auth/product/ProductPage'));
 
 /**
@@ -275,6 +278,13 @@ export function Root({
 }: RootProps) {
   const authState = useAuthState(session.auth);
   const [bootSettledFor, setBootSettledFor] = useState<string | null>(null);
+  const signedInUser = authState.status === 'signed_in' ? authState.user : null;
+  // The user's language comes with the boot data. Late boot data must not keep the panel closed.
+  useEffect(() => {
+    if (signedInUser === null || bootSettledFor === signedInUser) return undefined;
+    const timer = setTimeout(() => setBootSettledFor(signedInUser), BOOT_LANGUAGE_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [signedInUser, bootSettledFor]);
   // In production the URL starts with `/panel/`. The comparison uses the in-app path.
   const tag = productTag(appPathname(pathname));
   if (tag) {
@@ -292,8 +302,7 @@ export function Root({
     );
   }
   const deferCatalogLoad =
-    authState.status === 'checking' ||
-    (authState.status === 'signed_in' && bootSettledFor !== authState.user);
+    authState.status === 'checking' || (signedInUser !== null && bootSettledFor !== signedInUser);
   return (
     <AppProviders
       {...(initialThemeChoice ? { initialThemeChoice } : {})}

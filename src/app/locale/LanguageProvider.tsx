@@ -92,7 +92,7 @@ export function LanguageProvider({
   const targetReady = useSyncExternalStore(subscribeCatalog, () => isCatalogReady(targetCatalog));
   const [shown, setShown] = useState(resolved);
   if (targetReady && shown !== resolved) setShown(resolved);
-  const textReady = isCatalogReady(shown.language) && !deferCatalogLoad;
+  const textReady = isCatalogReady(shown.language);
   const [opened, setOpened] = useState(textReady);
   if (textReady && !opened) setOpened(true);
   const [loadError, setLoadError] = useState<unknown>(null);
