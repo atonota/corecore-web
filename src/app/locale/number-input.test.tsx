@@ -9,7 +9,10 @@ import { InputNumber } from '@/components/controls';
 import { LanguageProvider, useSetFormatting } from './index';
 import { countryRules } from './country-formats';
 import { parseTypedNumber, type NumberFormatCode } from './country-number';
+import type { UnreadNumber } from './unread-number';
 import { useNumberInput, type NumberInputOptions } from './useNumberInput';
+
+type Digits = Omit<NumberInputOptions, 'value' | 'onChange'>;
 
 const DE = '#.###,##';
 const US = '#,###.##';
@@ -38,13 +41,12 @@ describe('parseTypedNumber', () => {
     [SPACE_POINT, '1 234.56', '1234.56'],
     [IN, '12,34,567.5', '1234567.5'],
     [IN, '1,234,567.5', '1234567.5'],
-    // The other mark, where it can only be the decimal mark.
-    [DE, '1.5', '1.5'],
-    [DE, '0.500', '0.500'],
-    [DE, '1234.567', '1234.567'],
-    [US, '1,5', '1.5'],
-    [US, '0,125', '0.125'],
+    [IN, '12,34,567', '1234567'],
+    [IN, '1,234,567', '1234567'],
+    [IN, '1,00,000', '100000'],
+    // The other mark is the decimal mark only where it is not the country's thousands mark.
     [CH, '1,5', '1.5'],
+    [FR, '1.5', '1.5'],
     // Swapped marks are still clear when both are there.
     [DE, '1,234.56', '1234.56'],
     [US, '1.234,56', '1234.56'],
@@ -68,6 +70,31 @@ describe('parseTypedNumber', () => {
     [US, '12,34,567'],
     [US, '1.2.3'],
     [DE, '12abc'],
+    // The country's thousands mark is never a decimal mark.
+    [US, '1,2345'],
+    [US, '1,5'],
+    [US, '0,125'],
+    [US, '12,'],
+    [DE, '1.5'],
+    [DE, '0.500'],
+    [DE, '1.2345'],
+    [DE, '1234.567'],
+    [IN, '12,34'],
+    [IN, '1,23,4567'],
+    [IN, '12,345,67'],
+    // One number uses one way of grouping.
+    [IN, '1,234,56,789'],
+    // A space or an apostrophe between digits is a thousands mark too.
+    [FR, '1 23'],
+    [US, '12 5'],
+    [CH, "1'23"],
+    // A sign that is not a mark is not thrown away.
+    [US, '(1,234)'],
+    [US, '12/5'],
+    [US, '1:30'],
+    [US, '1e5'],
+    [US, '$'],
+    [US, '-'],
   ])('%s: belirsiz %j sayı sayılmaz', (code, typed) => {
     expect(Number(parseTypedNumber(typed, code))).toBeNaN();
   });
@@ -78,23 +105,25 @@ describe('parseTypedNumber', () => {
   });
 });
 
-function Field(
-  props: NumberInputOptions & { onValue: (value: number | null) => void; start?: number },
-) {
+type Value = number | UnreadNumber | null;
+
+function Field(props: Digits & { onValue: (value: Value) => void; start?: number }) {
   const { onValue, start, ...options } = props;
-  const [value, setValue] = useState<number | null>(start ?? null);
+  const [value, setValue] = useState<Value>(start ?? null);
   const setFormatting = useSetFormatting();
+  const change = (next: Value) => {
+    setValue(next);
+    onValue(next);
+  };
+  const numberInput = useNumberInput({ ...options, value, onChange: change });
   return (
     <>
       <InputNumber<number>
         aria-label="Tutar"
-        value={value}
+        value={typeof value === 'number' ? value : null}
         {...(options.precision === undefined ? {} : { precision: options.precision })}
-        {...useNumberInput(options)}
-        onChange={(next) => {
-          setValue(next);
-          onValue(next);
-        }}
+        {...numberInput}
+        onChange={change}
       />
       <button
         type="button"
@@ -106,10 +135,7 @@ function Field(
   );
 }
 
-function show(
-  code: NumberFormatCode | undefined,
-  options: NumberInputOptions & { start?: number },
-) {
+function show(code: NumberFormatCode | undefined, options: Digits & { start?: number }) {
   const onValue = vi.fn();
   const country = countryRules(code && { number_format: code });
   render(
@@ -127,8 +153,9 @@ describe('useNumberInput', () => {
     [IN, '12,34,567.5', 1234567.5, '1234567.50'],
     [CH, "1'234.5", 1234.5, '1234.50'],
     [FR, '1 234,5', 1234.5, '1234,50'],
-    [DE, '1.5', 1.5, '1,50'],
+    [CH, '1,5', 1.5, '1.50'],
     [DE, '1.234', 1234, '1234,00'],
+    [IN, '1,234,567', 1234567, '1234567.00'],
   ])('%s: %j yazılınca değer %d, kutuda %j', async (code, typed, value, shown) => {
     const user = userEvent.setup();
     const { onValue, input } = show(code, { precision: 2 });
@@ -202,7 +229,9 @@ describe('useNumberInput', () => {
   });
 
   it('ülke biçimi yoksa hiçbir özellik eklenmez', () => {
-    const { result } = renderHook(() => useNumberInput({ precision: 2 }));
+    const { result } = renderHook(() =>
+      useNumberInput({ precision: 2, value: null, onChange: vi.fn() }),
+    );
     expect(result.current).toEqual({});
   });
 });

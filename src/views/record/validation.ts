@@ -2,6 +2,7 @@ import { indexBaseRows } from './childBase';
 import { evaluateFieldState, isDocumentTruthy } from './conditions';
 import { isLayoutBreakFieldType } from './layout';
 import { formatRecordMessage } from './messages';
+import { UnreadNumber } from '@/app/locale/unread-number';
 import { deriveSelectChoices } from './selectChoices';
 import type { DocField, DocTypeMeta, RecordLocale } from './types';
 
@@ -119,6 +120,15 @@ function isUnknownSelectValue(field: DocField, rawValue: unknown): boolean {
   return !choices.some((choice) => choice.value === selected || choice.value === trimmed);
 }
 
+/** Error for text that is not a clear number in the user's country. */
+export function unreadNumberError(field: DocField, locale: RecordLocale): string {
+  return formatRecordMessage(
+    locale,
+    field.fieldtype === 'Int' ? 'validationInteger' : 'validationNumber',
+    { label: field.label ?? field.fieldname },
+  );
+}
+
 export interface ValidateDraftOptions {
   isExistingRecord?: boolean | undefined;
   baseRecord?: Readonly<Record<string, unknown>> | undefined;
@@ -156,6 +166,11 @@ export function validateRecordDraft(
     }
 
     if (rawValue === undefined || rawValue === null || rawValue === '') {
+      continue;
+    }
+
+    if (rawValue instanceof UnreadNumber) {
+      errors[field.fieldname] = unreadNumberError(field, locale);
       continue;
     }
 
@@ -252,6 +267,14 @@ export function validateRecordDraft(
                 );
                 break;
               }
+            }
+            if (
+              childState.visible &&
+              !childState.readOnly &&
+              rowRecord[childField.fieldname] instanceof UnreadNumber
+            ) {
+              errors[field.fieldname] = unreadNumberError(childField, locale);
+              break;
             }
             // The server checks the select fields of every row with the same rule.
             if (

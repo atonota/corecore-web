@@ -1,14 +1,15 @@
 /** The record form shows and reads numbers in the format of the user's country. */
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { LanguageProvider } from '@/app/locale';
-import { countryRules } from '@/app/locale/country-formats';
+import { countryRules, type CountryFormats } from '@/app/locale/country-formats';
 import type { NumberFormatCode } from '@/app/locale/country-number';
 
 import { CatalogField } from '../catalog';
+import { RecordView } from '../RecordView';
 import type { DocField, DocTypeMeta, RecordDataAdapter, SiteFormatting } from '../types';
 
 const META: DocTypeMeta = {
@@ -123,5 +124,326 @@ describe('kayıt formunda ülke sayı biçimi', () => {
       features: { geometry: { coordinates: number[] } }[];
     };
     expect(saved.features[0]?.geometry.coordinates).toEqual([0, 52.52]);
+  });
+});
+
+const FORM_FIELDS: DocField[] = [
+  { ...field('Currency', 'currency'), fieldname: 'amount', label: 'Amount' },
+  { ...field('Int', 'int'), fieldname: 'count', label: 'Count' },
+  { ...field('Geolocation', 'geolocation'), fieldname: 'place', label: 'Place' },
+  {
+    ...field('Table', 'table'),
+    fieldname: 'rows',
+    label: 'Rows',
+    options: 'Row',
+  },
+];
+const FORM_META: DocTypeMeta = {
+  ...META,
+  schema: { ...META.schema, fields: FORM_FIELDS },
+  child_tables: {
+    Row: {
+      ...META.schema,
+      name: 'Row',
+      fields: [{ ...field('Currency', 'currency'), fieldname: 'cost', label: 'Cost' }],
+    },
+  },
+};
+const STORED = {
+  name: 'K-1',
+  modified: '2026-12-27 10:00:00.000000',
+  docstatus: 0 as const,
+  amount: 5,
+  count: 1,
+  place: null,
+  rows: [{ name: 'r1', cost: 7 }],
+};
+
+/** The real record form with a stored record. */
+async function openForm(code: NumberFormatCode | undefined, more: CountryFormats = {}) {
+  const saveRecord = vi.fn((params: { data: Record<string, unknown> }) =>
+    Promise.resolve({ ...STORED, ...params.data }),
+  );
+  render(
+    <LanguageProvider
+      initialLanguage="en"
+      initialFormatting={{ country: countryRules(code && { number_format: code, ...more }) }}
+    >
+      <RecordView
+        doctype="Örnek Kayıt"
+        name="K-1"
+        locale="en"
+        adapter={{
+          ...adapter,
+          getDocTypeMeta: () => Promise.resolve(FORM_META),
+          getRecord: () => Promise.resolve(STORED),
+          saveRecord: saveRecord as unknown as RecordDataAdapter['saveRecord'],
+        }}
+      />
+    </LanguageProvider>,
+  );
+  const amount = await screen.findByRole('spinbutton', { name: /Amount/ });
+  return { amount, saveRecord, user: userEvent.setup() };
+}
+const save = () => screen.getByRole('button', { name: /^Save/ });
+const MESSAGE = 'Amount must be a valid number.';
+
+describe('anlaşılmayan sayı metni', () => {
+  const UNREAD = [
+    ['ABD', '#,###.##', '12,34,567'],
+    ['ABD', '#,###.##', '1,2345'],
+    ['ABD', '#,###.##', '1,5'],
+    ['Almanya', '#.###,##', '1.234.56'],
+    ['Almanya', '#.###,##', '1.2345'],
+    ['Türkiye', '#.###,##', '1.5'],
+    ['Türkiye', '#.###,##', '12,34,567'],
+    ['Hindistan', '#,##,###.##', '12,34'],
+    ['Hindistan', '#,##,###.##', '12,34,56'],
+  ] as const;
+  const ways = UNREAD.flatMap((row) =>
+    (['yazma', 'yapıştırma'] as const).flatMap((how) =>
+      (['Tab', 'Enter'] as const).map((key) => [...row, how, key] as const),
+    ),
+  );
+  it.each(ways)(
+    '%s, %s, %j: %s ve %s sonrası metin kalır, alan geçersizdir, kayıt durur',
+    async (_country, code, text, how, key) => {
+      const { amount, saveRecord, user } = await openForm(code);
+      await user.clear(amount);
+      if (how === 'yazma') await user.type(amount, text);
+      else await user.paste(text);
+      expect(amount).toHaveValue(text);
+      await user.keyboard(`{${key}}`);
+      expect(amount).toHaveValue(text);
+      expect(amount).toHaveAttribute('aria-invalid', 'true');
+      expect(amount).toHaveAccessibleDescription(MESSAGE);
+      await user.click(save());
+      expect(saveRecord).not.toHaveBeenCalled();
+      expect(amount).toHaveValue(text);
+      expect(amount).toHaveFocus();
+    },
+  );
+
+  it.each([
+    ['ABD', '#,###.##', '1,234.56', 1234.56],
+    ['Almanya', '#.###,##', '1.234,56', 1234.56],
+    ['Türkiye', '#.###,##', '1.234.567', 1234567],
+    ['Hindistan', '#,##,###.##', '12,34,567', 1234567],
+    ['Hindistan', '#,##,###.##', '1,234,567', 1234567],
+  ] as const)('%s, %s: %j yapıştırılınca %d kaydedilir', async (_country, code, text, value) => {
+    const { amount, saveRecord, user } = await openForm(code);
+    await user.clear(amount);
+    await user.paste(text);
+    await user.tab();
+    expect(amount).not.toHaveAttribute('aria-invalid', 'true');
+    await user.click(save());
+    await waitFor(() => expect(saveRecord).toHaveBeenCalledOnce());
+    expect(saveRecord.mock.calls[0]?.[0].data).toEqual({ amount: value });
+  });
+
+  it('yazarken uyarı çıkmaz; metin düzelince uyarı gider ve kayıt sürer', async () => {
+    const { amount, saveRecord, user } = await openForm('#,###.##');
+    await user.clear(amount);
+    await user.type(amount, '1,2');
+    expect(amount).not.toHaveAttribute('aria-invalid', 'true');
+    await user.tab();
+    expect(amount).toHaveAttribute('aria-invalid', 'true');
+    await user.type(amount, '34');
+    expect(amount).toHaveValue('1,234');
+    expect(amount).not.toHaveAttribute('aria-invalid', 'true');
+    await user.click(save());
+    await waitFor(() => expect(saveRecord.mock.calls[0]?.[0].data).toEqual({ amount: 1234 }));
+  });
+
+  it('boşaltmak uyarıyı kaldırır ve değeri siler', async () => {
+    const { amount, saveRecord, user } = await openForm('#.###,##');
+    await user.clear(amount);
+    await user.type(amount, '1.5');
+    await user.tab();
+    await user.clear(amount);
+    await user.tab();
+    expect(amount).toHaveValue('');
+    expect(amount).not.toHaveAttribute('aria-invalid', 'true');
+    await user.click(save());
+    await waitFor(() => expect(saveRecord.mock.calls[0]?.[0].data).toEqual({ amount: null }));
+  });
+
+  it('ok tuşu anlaşılmayan metni sayıya çevirmez', async () => {
+    const { amount, user } = await openForm('#.###,##');
+    await user.clear(amount);
+    await user.type(amount, '1.5{ArrowUp}');
+    expect(amount).toHaveValue('1.5');
+  });
+
+  it('değişikliklerden vazgeçmek kayıtlı sayıyı geri getirir', async () => {
+    const { amount, user } = await openForm('#.###,##');
+    await user.clear(amount);
+    await user.type(amount, '1.5');
+    await user.tab();
+    await user.click(screen.getByRole('button', { name: /Discard/ }));
+    expect(amount).toHaveValue('5,00');
+    expect(amount).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('tam sayı alanı kendi iletisini gösterir', async () => {
+    const { user } = await openForm('#.###,##');
+    const count = screen.getByRole('spinbutton', { name: /Count/ });
+    await user.clear(count);
+    await user.type(count, '1.23');
+    await user.tab();
+    expect(count).toHaveValue('1.23');
+    expect(count).toHaveAccessibleDescription('Count must be a whole number.');
+  });
+
+  it('alt tablo hücresindeki metin de kaydı durdurur', async () => {
+    const { saveRecord, user } = await openForm('#,###.##');
+    const cost = screen.getByRole('spinbutton', { name: /Cost/ });
+    await user.clear(cost);
+    await user.type(cost, '1,2345');
+    await user.click(save());
+    expect(cost).toHaveValue('1,2345');
+    expect(cost).toHaveAttribute('aria-invalid', 'true');
+    expect(saveRecord).not.toHaveBeenCalled();
+  });
+
+  it('koordinattaki metin de kaydı durdurur, öteki koordinat kalır', async () => {
+    const { saveRecord, user } = await openForm('#.###,##');
+    const [lat, lng] = ['Latitude', 'Longitude'].map((name) =>
+      screen.getByRole('spinbutton', { name }),
+    ) as [HTMLElement, HTMLElement];
+    await user.clear(lng);
+    await user.type(lng, '13,4');
+    await user.clear(lat);
+    await user.type(lat, '52.5.2');
+    await user.tab();
+    expect(lat).toHaveValue('52.5.2');
+    expect(lat).toHaveAttribute('aria-invalid', 'true');
+    expect(lng).not.toHaveAttribute('aria-invalid', 'true');
+    expect(lng).toHaveValue('13,4000');
+    await user.click(save());
+    expect(saveRecord).not.toHaveBeenCalled();
+  });
+
+  it('ülke biçimi yokken alan bugünkü gibi davranır', async () => {
+    const { amount, saveRecord, user } = await openForm(undefined);
+    await user.clear(amount);
+    await user.type(amount, '1.2.3');
+    await user.tab();
+    expect(amount).toHaveValue('1.20');
+    expect(amount).not.toHaveAttribute('aria-invalid', 'true');
+    await user.click(save());
+    await waitFor(() => expect(saveRecord.mock.calls[0]?.[0].data).toEqual({ amount: 1.2 }));
+  });
+});
+
+describe('tarih alanının altındaki okunur satır', () => {
+  const US: CountryFormats = {
+    date_format: 'mm/dd/yyyy',
+    hour_cycle: 'h12',
+    number_format: '#,###.##',
+  };
+  const DE: CountryFormats = {
+    date_format: 'dd.mm.yyyy',
+    hour_cycle: 'h23',
+    number_format: '#.###,##',
+  };
+  function showField(
+    type: string,
+    value: unknown,
+    formats: CountryFormats | undefined,
+    locale: 'en' | 'tr' = 'en',
+    extra: { error?: string; description?: string; readOnly?: boolean } = {},
+  ) {
+    const onChange = vi.fn();
+    const target: DocField = {
+      ...field(type, type === 'Read Only' ? 'read-only' : type.toLowerCase()),
+      ...(extra.description ? { description: extra.description } : {}),
+      read_only: extra.readOnly === true,
+    };
+    const ui = (next: unknown) => (
+      <LanguageProvider
+        initialLanguage={locale}
+        initialFormatting={{ country: countryRules(formats) }}
+      >
+        <CatalogField
+          field={target}
+          value={next}
+          doc={{ x: next }}
+          doctype="Örnek Kayıt"
+          meta={META}
+          adapter={adapter}
+          locale={locale}
+          error={extra.error}
+          onChange={onChange}
+        />
+      </LanguageProvider>
+    );
+    const { container } = render(ui(value));
+    return { onChange, container, input: container.querySelector('input') as HTMLInputElement };
+  }
+  const flat = (text: string | null | undefined) => (text ?? '').replace(/\s+/g, ' ');
+  const line = (container: HTMLElement) =>
+    flat(container.querySelector('.rv-field-value-note')?.textContent);
+
+  it.each([
+    ['Date', '2026-11-12', US, 'en', 'November 12, 2026'],
+    ['Date', '2026-11-12', DE, 'en', '12 November 2026'],
+    ['Date', '2026-11-12', US, 'tr', '12 Kasım 2026'],
+    ['Datetime', '2026-11-12 14:30:00.000000', US, 'en', 'November 12, 2026 at 2:30 PM'],
+    ['Datetime', '2026-11-12 14:30:00', DE, 'en', '12 November 2026 at 14:30'],
+    ['Datetime', '2026-11-12 14:30:00', US, 'tr', '12 Kasım 2026 ÖS 2:30'],
+    ['Time', '14:30:00', US, 'en', '2:30 PM'],
+    ['Time', '9:05:07', US, 'en', '9:05:07 AM'],
+    ['Time', '14:30:00', DE, 'en', '14:30'],
+  ] as const)('%s %s', (type, value, formats, locale, shown) => {
+    const { container, input } = showField(type, value, formats, locale);
+    expect(line(container)).toBe(shown);
+    expect(
+      flat(document.getElementById(input.getAttribute('aria-describedby')!)?.textContent),
+    ).toBe(shown);
+  });
+
+  it('açıklama ve hata bağları kalır', () => {
+    const { input } = showField('Date', '2026-11-12', US, 'en', {
+      error: 'Too late.',
+      description: 'Day of the invoice.',
+    });
+    const text = flat(
+      input
+        .getAttribute('aria-describedby')!
+        .split(' ')
+        .map((id) => document.getElementById(id)?.textContent)
+        .join(' | '),
+    );
+    expect(text).toBe('November 12, 2026 | Day of the invoice. | Too late.');
+  });
+
+  it('kaydedilen değer ISO kalır', () => {
+    const { onChange, input } = showField('Date', '2026-11-12', US);
+    expect(input).toHaveValue('2026-11-12');
+    fireEvent.change(input, { target: { value: '2026-12-01' } });
+    expect(onChange).toHaveBeenLastCalledWith('x', '2026-12-01');
+  });
+
+  it.each([
+    ['ülke biçimi yoksa', 'Date', '2026-11-12', undefined],
+    ['alan boşsa', 'Date', '', US],
+    ['değer bozuksa', 'Date', '2026-02-31', US],
+    ['yıl yazılırken', 'Date', '0002-11-12', US],
+    ['tarih dışında', 'Data', '2026-11-12', US],
+  ] as const)('%s satır çıkmaz', (_name, type, value, formats) => {
+    const { container, input } = showField(type, value, formats);
+    expect(container.querySelector('.rv-field-value-note')).toBeNull();
+    expect(input).not.toHaveAttribute('aria-describedby');
+  });
+
+  it.each([
+    [US, 1234567.891, '1,234,567.891'],
+    [DE, 1234567.891, '1.234.567,891'],
+    [undefined, 1234567.891, '1234567.891'],
+    [US, '1234.5', '1234.5'],
+  ] as const)('Read Only alanı: %j, %j', (formats, value, shown) => {
+    showField('Read Only', value, formats);
+    expect(screen.getByRole('textbox')).toHaveTextContent(shown);
   });
 });

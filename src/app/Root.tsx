@@ -150,6 +150,8 @@ function UserLanguage({
       stopListening();
       setCatalogSource(null);
       setTerms(null);
+      // The next user must not see this user's country format, time zone or currency.
+      setFormatting({});
     };
   }, [
     session,

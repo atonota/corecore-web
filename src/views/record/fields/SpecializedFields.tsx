@@ -9,6 +9,7 @@ import {
 } from '@phosphor-icons/react';
 import { Button, ColorPicker, InputNumber, Rate, Segmented, Upload } from 'antd';
 import { isReducedDataActive } from '@/adaptive/reduced-data';
+import { UnreadNumber } from '@/app/locale/unread-number';
 import { useNumberInput } from '@/app/locale/useNumberInput';
 import { PlainInput as Input } from '@/components/controls';
 import {
@@ -596,12 +597,25 @@ export function SignatureField(props: SignatureFieldProps) {
   );
 }
 
+type Coordinate = number | UnreadNumber | null;
+
 interface ParsedCoordinates {
-  lat: number | null;
-  lng: number | null;
+  lat: Coordinate;
+  lng: Coordinate;
+}
+
+/** A point with an unclear coordinate. Both coordinates stay, and the form is not saved. */
+class UnreadPoint extends UnreadNumber {
+  constructor(readonly point: ParsedCoordinates) {
+    super(
+      '',
+      Object.values(point).some((part) => part instanceof UnreadNumber && part.settled),
+    );
+  }
 }
 
 function parseGeoJsonPoint(raw: unknown): ParsedCoordinates {
+  if (raw instanceof UnreadPoint) return raw.point;
   if (typeof raw !== 'string' || raw.trim().length === 0) {
     return { lat: null, lng: null };
   }
@@ -633,7 +647,10 @@ function parseGeoJsonPoint(raw: unknown): ParsedCoordinates {
   return { lat: null, lng: null };
 }
 
-function formatGeoJsonPoint(lat: number | null, lng: number | null): string | null {
+function formatGeoJsonPoint(lat: Coordinate, lng: Coordinate): string | UnreadPoint | null {
+  if (lat instanceof UnreadNumber || lng instanceof UnreadNumber) {
+    return new UnreadPoint({ lat, lng });
+  }
   if (lat === null && lng === null) {
     return null;
   }
@@ -661,7 +678,7 @@ export interface GeolocationFieldProps {
   readOnly: boolean;
   locale: RecordLocale;
   a11y: FieldControlA11yProps;
-  onChange: (nextValue: string | null) => void;
+  onChange: (nextValue: string | UnreadNumber | null) => void;
 }
 
 export function GeolocationField(props: GeolocationFieldProps) {
@@ -669,7 +686,19 @@ export function GeolocationField(props: GeolocationFieldProps) {
   const { lat, lng } = parseGeoJsonPoint(value);
   const [geoError, setGeoError] = useState<string | null>(null);
   // A coordinate has no thousands mark: a pasted 52.520 is 52.52, not 52520.
-  const numberInput = useNumberInput({ step: GEO_STEP, grouping: false });
+  const numberField = { step: GEO_STEP, grouping: false };
+  const setLat = (next: Coordinate) => {
+    setGeoError(null);
+    onChange(formatGeoJsonPoint(next, lng));
+  };
+  const setLng = (next: Coordinate) => {
+    setGeoError(null);
+    onChange(formatGeoJsonPoint(lat, next));
+  };
+  const latInput = useNumberInput({ ...numberField, value: lat, onChange: setLat });
+  const lngInput = useNumberInput({ ...numberField, value: lng, onChange: setLng });
+  const invalid = (value: Coordinate) =>
+    value instanceof UnreadNumber && (value.settled || a11y.ariaInvalid);
   const latId = `${a11y.controlId}-lat`;
   const lngId = `${a11y.controlId}-lng`;
 
@@ -686,13 +715,14 @@ export function GeolocationField(props: GeolocationFieldProps) {
             min={-90}
             max={90}
             step={GEO_STEP}
-            {...numberInput}
             disabled={readOnly}
-            value={lat}
-            onChange={(nextLat) => {
-              setGeoError(null);
-              onChange(formatGeoJsonPoint(typeof nextLat === 'number' ? nextLat : null, lng));
-            }}
+            value={lat instanceof UnreadNumber ? null : lat}
+            {...latInput}
+            {...(invalid(lat) && {
+              'aria-invalid': true,
+              'aria-describedby': a11y.ariaDescribedBy,
+            })}
+            onChange={(next) => setLat(typeof next === 'number' ? next : null)}
           />
         </div>
         <div className="rv-field">
@@ -705,13 +735,14 @@ export function GeolocationField(props: GeolocationFieldProps) {
             min={-180}
             max={180}
             step={GEO_STEP}
-            {...numberInput}
             disabled={readOnly}
-            value={lng}
-            onChange={(nextLng) => {
-              setGeoError(null);
-              onChange(formatGeoJsonPoint(lat, typeof nextLng === 'number' ? nextLng : null));
-            }}
+            value={lng instanceof UnreadNumber ? null : lng}
+            {...lngInput}
+            {...(invalid(lng) && {
+              'aria-invalid': true,
+              'aria-describedby': a11y.ariaDescribedBy,
+            })}
+            onChange={(next) => setLng(typeof next === 'number' ? next : null)}
           />
         </div>
       </div>

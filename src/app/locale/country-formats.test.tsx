@@ -27,6 +27,7 @@ import {
 import { countryRules, readCountryFormats } from './country-formats';
 import { shortDate, shortDateTime } from './short-date';
 
+// Rows of the server's `config/country_formats.json`, as `session_locale` sends them. CH is not in scope there.
 const wire = (over: Record<string, unknown>) => ({
   locale: 'en-GB',
   date_format: 'dd/mm/yyyy',
@@ -60,7 +61,6 @@ const BR = wire({
 });
 const IN = wire({
   locale: 'en-IN',
-  date_format: 'dd-mm-yyyy',
   hour_cycle: 'h12',
   number_format: '#,##,###.##',
   currency: 'INR',
@@ -88,8 +88,9 @@ const KR = wire({
 const CH = wire({ locale: 'de-CH', date_format: 'dd.mm.yyyy', number_format: "#'###.##" });
 const FR = wire({ locale: 'fr-FR', number_format: '# ###,##' });
 const NORTH_CYPRUS = wire({
-  locale: 'tr-QN',
+  locale: 'tr-CY',
   date_format: 'dd.mm.yyyy',
+  hour_cycle: 'h12',
   number_format: '#.###,##',
   currency: 'TRY',
 });
@@ -127,7 +128,23 @@ describe('readCountryFormats', () => {
     expect(read({ ...untagged, number_format: 'constructor' })?.number_format).toBeUndefined();
   });
 
-  it('sunucu saat döngüsü göndermez; 12 saatlik düzen ülke etiketinden okunur', () => {
+  it('formats içinde locale yoksa eksik parça region alanından tamamlanır', () => {
+    const own = { date_format: 'yyyy-mm-dd', paper_size: 'bozuk' };
+    for (const formats of [own, { ...own, locale: 'bozuk etiket' }])
+      expect(read(formats, 'US')).toEqual({
+        date_format: 'yyyy-mm-dd',
+        hour_cycle: 'h12',
+        number_format: '#,###.##',
+        first_day_of_the_week: 'Sunday',
+        paper_size: 'Letter',
+      });
+    // With a tag of its own, the region adds nothing.
+    expect(read({ locale: 'de-DE' }, 'US')?.number_format).toBe('#.###,##');
+    // A private region has no data.
+    expect(read({ hour_cycle: 'h12' }, 'QN')).toEqual({ hour_cycle: 'h12' });
+  });
+
+  it('saat döngüsü gelmezse 12 saatlik düzen ülke etiketinden okunur', () => {
     const { hour_cycle: _us, ...usWire } = US;
     const { hour_cycle: _de, ...deWire } = DE;
     // Turkish texts with a user in the USA, and English texts with a user in Germany.
@@ -205,9 +222,9 @@ describe('createFormatter: ülke biçimi, dilin sözcükleri', () => {
     ['en', 'US', US, '12/27/2026', '1,234.5', '2:30 pm', '12:05 am'],
     ['en', 'DE', DE, '27.12.2026', '1.234,5', '14:30', '00:05'],
     ['tr', 'US', US, '12/27/2026', '1,234.5', 'ÖS 2:30', 'ÖÖ 12:05'],
-    ['tr', 'KKTC', NORTH_CYPRUS, '27.12.2026', '1.234,5', '14:30', '00:05'],
+    ['tr', 'KKTC', NORTH_CYPRUS, '27.12.2026', '1.234,5', 'ÖS 2:30', 'ÖÖ 12:05'],
     ['en', 'BR', BR, '27/12/2026', '1.234,5', '14:30', '00:05'],
-    ['en', 'IN', IN, '27-12-2026', '1,234.5', '2:30 pm', '12:05 am'],
+    ['en', 'IN', IN, '27/12/2026', '1,234.5', '2:30 pm', '12:05 am'],
     ['en', 'JP', JP, '2026-12-27', '1,234.5', '14:30', '00:05'],
     ['en', 'SA', SA, '27/12/2026', '1,234.5', '2:30 pm', '12:05 am'],
     ['en', 'KR', KR, '2026-12-27', '1,234.5', '2:30 pm', '12:05 am'],

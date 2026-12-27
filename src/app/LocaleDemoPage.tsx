@@ -14,6 +14,7 @@ import {
 } from './locale';
 import { readCountry } from './locale/country-formats';
 import { shortDate } from './locale/short-date';
+import { UnreadNumber } from './locale/unread-number';
 import { useNumberInput } from './locale/useNumberInput';
 
 import './LocaleDemoPage.css';
@@ -105,7 +106,9 @@ function LanguageButtons() {
 function CountryFields() {
   const m = useMessage();
   const id = useId();
-  const [amount, setAmount] = useState<number | null>(1234.5);
+  const [amount, setAmount] = useState<number | UnreadNumber | null>(1234.5);
+  const numberInput = useNumberInput({ value: amount, onChange: setAmount, precision: 2 });
+  const unread = amount instanceof UnreadNumber;
   return (
     <>
       <Flex vertical gap="small">
@@ -114,13 +117,14 @@ function CountryFields() {
         </Typography.Text>
         <InputNumber<number>
           id={`${id}-amount`}
-          value={amount}
+          value={unread ? null : amount}
           precision={2}
-          {...useNumberInput({ precision: 2 })}
+          {...numberInput}
+          aria-invalid={unread && amount.settled}
           onChange={setAmount}
           style={{ width: '100%' }}
         />
-        <output data-testid="amount-value">{String(amount)}</output>
+        <output data-testid="amount-value">{unread ? '' : String(amount)}</output>
       </Flex>
       <Flex vertical gap="small">
         <Typography.Text strong>

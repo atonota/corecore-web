@@ -92,12 +92,16 @@ const isCountry = (region: string) =>
   region !== 'ZZ' &&
   !!new Intl.DisplayNames(undefined, { type: 'region', fallback: 'none' }).of(region);
 
-/** Reads `locale.formats`. A missing or wrong part comes from the tag in the same field. */
+/**
+ * Reads `locale.formats`. A missing or wrong part comes from the tag in the same field.
+ * Without a usable tag it comes from `region`.
+ */
 export function readCountryFormats(raw: unknown, region = ''): CountryFormats | undefined {
   const value = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const { locale } = value;
-  let out = { ...(typeof locale === 'string' && formatsOfTag(locale)), ...pick(value) };
-  if (Object.keys(out).length === 0 && isCountry(region)) out = formatsOfTag(`und-${region}`);
+  let rest = typeof locale === 'string' ? formatsOfTag(locale) : {};
+  if (Object.keys(rest).length === 0 && isCountry(region)) rest = formatsOfTag(`und-${region}`);
+  const out = { ...rest, ...pick(value) };
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
@@ -114,6 +118,11 @@ export interface CountryRules {
   clock: Intl.DateTimeFormatOptions;
   /** Writes a valid ISO day. Undefined without a date format. Example: "12/27/2026" in the US. */
   shortDate?: (isoDay: string) => string;
+  /**
+   * Writes the value of a date or time field in words. Examples: "November 12, 2026" and "12 November 2026".
+   * The words are in the language `intl`. Empty for a missing, unfinished or wrong value.
+   */
+  fieldText: (intl: string, value: unknown) => string;
   /** Puts the first weekday, short date and clock into the calendars of a language. Words do not change. */
   bundle: (base: LocaleBundle, dayjs: Dayjs) => LocaleBundle;
   /** Sets the paper size of a printed page. The result removes the rule. */
@@ -148,6 +157,10 @@ function calendarBundle(base: LocaleBundle, formats: CountryFormats, dayjs: Dayj
   return { ...base, antd: { ...base.antd, ...own }, x: { ...base.x, ...own }, dayjs: name };
 }
 
+/** Value of a Frappe date, datetime or time field: `2026-11-12`, `2026-11-12 14:30:00.000000`, `9:05:00`. */
+const FIELD_VALUE =
+  /^(?=.)(\d{4}-\d{2}-\d{2})?(?:(?:^|[ T])(\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?)?$/;
+
 function createRules(formats: CountryFormats): CountryRules {
   const {
     date_format: date,
@@ -155,12 +168,16 @@ function createRules(formats: CountryFormats): CountryRules {
     number_format: number,
     paper_size: paper,
   } = formats;
+  // A 12-hour clock has no leading zero: "2:30 pm".
+  const clock: Intl.DateTimeFormatOptions = {
+    ...(hourCycle && { hourCycle }),
+    ...(hourCycle === 'h12' && { hour: 'numeric' }),
+  };
   // The same language gives the same object, so antd does not render again.
   const bundles = new Map<LocaleBundle, LocaleBundle>();
   return {
     formats,
-    // A 12-hour clock has no leading zero: "2:30 pm".
-    clock: { ...(hourCycle && { hourCycle }), ...(hourCycle === 'h12' && { hour: 'numeric' }) },
+    clock,
     ...(number && {
       decimalMark: decimalMark(number),
       readNumber: (text, grouping) => parseTypedNumber(text, number, grouping),
@@ -173,6 +190,31 @@ function createRules(formats: CountryFormats): CountryRules {
         return date.replace('yyyy', year).replace('mm', month).replace('dd', day);
       },
     }),
+    fieldText: (intl, value) => {
+      const match = FIELD_VALUE.exec(typeof value === 'string' ? value : '');
+      if (!match) return '';
+      const [, day, hours, minutes, seconds] = match;
+      const iso = day ?? '2000-01-01';
+      const time = hours ? `${hours.padStart(2, '0')}:${minutes}:${seconds ?? '00'}` : '00:00:00';
+      const instant = new Date(`${iso}T${time}Z`);
+      // The browser turns 31 February into March. A year below 1583 is a year still being typed.
+      if (Number.isNaN(instant.getTime()) || !instant.toISOString().startsWith(iso) || iso < '1583')
+        return '';
+      // Month first only where the country writes it so. The words stay in the UI language.
+      const tag = date === 'mm/dd/yyyy' ? `${new Intl.Locale(intl).language}-US` : intl;
+      return new Intl.DateTimeFormat(tag, {
+        calendar: 'gregory',
+        numberingSystem: 'latn',
+        timeZone: 'UTC',
+        ...(day && { day: 'numeric', month: 'long', year: 'numeric' }),
+        ...(hours && {
+          hour: '2-digit',
+          minute: '2-digit',
+          ...(seconds && seconds !== '00' && { second: '2-digit' }),
+          ...clock,
+        }),
+      }).format(instant);
+    },
     bundle: (base, dayjs) => {
       const done = bundles.get(base) ?? calendarBundle(base, formats, dayjs);
       bundles.set(base, done);
