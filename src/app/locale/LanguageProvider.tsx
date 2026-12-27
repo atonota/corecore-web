@@ -75,7 +75,9 @@ export function LanguageProvider({
         prev.time_zone === next.time_zone &&
         prev.currency === next.currency &&
         prev.region === next.region &&
-        prev.measurement_system === next.measurement_system
+        prev.measurement_system === next.measurement_system &&
+        prev.trend_colors?.increase === next.trend_colors?.increase &&
+        prev.trend_colors?.decrease === next.trend_colors?.decrease
           ? prev
           : next,
       ),

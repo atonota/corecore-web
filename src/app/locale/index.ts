@@ -38,6 +38,7 @@ export {
   useSetFormatting,
   useSetLanguage,
   useTextDirection,
+  useTrendColors,
 } from './language-context';
 export { capitalizeCode, codeMatches, foldCode } from './code';
 export { compareText, foldText, textMatches } from './text';
@@ -56,4 +57,6 @@ export {
   type BootLocale,
   type DistanceUnit,
   type MeasurementSystem,
+  type TrendColor,
+  type TrendColors,
 } from './market';

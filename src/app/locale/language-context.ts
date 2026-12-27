@@ -4,6 +4,7 @@ import type { TextDirection } from './document-language';
 import { createFormatter, type Formatter, type SiteFormatting } from './format';
 import { FALLBACK_LOCALE, catalogLanguage, type AppLanguage, type LocaleTag } from './language';
 import { localeBundle, type LocaleBundle } from './locale-map';
+import type { TrendColors } from './market';
 
 export interface LanguageState {
   /** Full locale tag. Example: `de-DE`. Formats and Ant Design use it. */
@@ -89,6 +90,14 @@ export function useFormat(): Formatter {
     () => createFormatter({ language, locale, timeZone, currency, region, measurementSystem }),
     [language, locale, timeZone, currency, region, measurementSystem],
   );
+}
+
+/**
+ * Colours of a rise and a fall from the boot data (CC-P275).
+ * Undefined if the server does not send them. Then the screen keeps its good and bad colours.
+ */
+export function useTrendColors(): TrendColors | undefined {
+  return useLanguageState().formatting.trend_colors ?? undefined;
 }
 
 /** The antd, Ant Design X and Day.js objects of the current language. */

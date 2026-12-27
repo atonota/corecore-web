@@ -139,6 +139,8 @@ export const tr: Catalog<MessageKey> = {
   'demo.idempotency.title': 'Destek kaydı',
   'demo.idempotency.update.action': 'Kaydet',
   'demo.idempotency.update.title': 'Destek kaydını düzenleyin',
+  'genui.chart.bar': '{label}: {value}',
+  'genui.chart.summary': '{title}: {bars}',
   'genui.choices.label': 'Öneriler',
   'genui.json.unknownBlock': 'Bu blok tanınmadı. Ham veri gösteriliyor.',
   'genui.kpis.label': 'Göstergeler',
