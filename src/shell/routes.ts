@@ -200,6 +200,12 @@ export const lazyRoutes: RouteEntry[] = [
           icon: Flask,
           load: () => import('@/components/safe-html/demo/XssDemoPage'),
         },
+        {
+          path: '/_demo/olcum',
+          label: 'Reklam ölçümü denemesi',
+          icon: Flask,
+          load: () => import('@/analytics/demo/MeasurementDemoPage'),
+        },
       ]
     : []),
 ];

@@ -1,7 +1,7 @@
 import { CaretDown, Check } from '@phosphor-icons/react';
 import { ConfigProvider, Dropdown as AntDropdown, Space } from 'antd';
 import type { DropdownProps as AntDropdownProps, MenuProps } from 'antd';
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 
@@ -9,6 +9,8 @@ import { useThemeMode } from '@/app';
 import { useFormat, useMessage } from '@/app/locale';
 import { danger as dangerTokens } from '@/design';
 
+import { useImeSearch } from './useImeSearch';
+import { useShortcutLabel } from './useShortcutLabel';
 import { groupDropdownItems } from './dropdown-items';
 import { Input } from './FormControls';
 import { Button } from './SurfaceControls';
@@ -58,6 +60,9 @@ function ActionDropdown({
 }: DropdownProps & Partial<Pick<SplitDropdownProps, 'menuLabel' | 'onAction'>>) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const [draft, setDraft] = useState('');
+  const { composition, onSearch, reset, composing } = useImeSearch(setQuery);
+  const shortcutLabel = useShortcutLabel(open && style === 'shortcut');
   const triggerId = useId();
   const popupId = useId();
   const restoreFocus = useRef(false);
@@ -103,15 +108,18 @@ function ActionDropdown({
     }
   }, [open, triggerId]);
 
-  function close() {
+  const close = useCallback(() => {
     setOpen(false);
+    reset();
+    setDraft('');
     setQuery('');
-  }
+  }, [reset]);
 
   useEffect(() => {
     if (!open) return;
 
     function dismiss(event: KeyboardEvent) {
+      if (event.isComposing || composing.current) return;
       const target = event.target;
       const popup = document.getElementById(`${popupId}-surface`);
       const insideDropdown =
@@ -127,11 +135,15 @@ function ActionDropdown({
 
     window.addEventListener('keydown', dismiss, true);
     return () => window.removeEventListener('keydown', dismiss, true);
-  }, [open, popupId, triggerId]);
+  }, [close, composing, open, popupId, triggerId]);
 
   const { regular, danger } = groupDropdownItems(items, query, style === 'shortcut', format.intl);
 
   function handlePopupKey(event: ReactKeyboardEvent<HTMLDivElement>) {
+    if (event.nativeEvent.isComposing || composing.current) {
+      event.stopPropagation();
+      return;
+    }
     if (event.key === 'Tab') {
       // Skip rc-dropdown's Tab handler so it cannot cancel native navigation.
       event.stopPropagation();
@@ -169,7 +181,7 @@ function ActionDropdown({
         <Space direction={style === 'described' ? 'vertical' : 'horizontal'} size={0}>
           <span>{item.label}</span>
           {style === 'described' && item.description && <small>{item.description}</small>}
-          {style === 'shortcut' && item.shortcut && <kbd>{item.shortcut}</kbd>}
+          {style === 'shortcut' && item.shortcut && <kbd>{shortcutLabel(item.shortcut)}</kbd>}
           {style === 'selectable' && selectedKey === item.key && <Check aria-hidden />}
         </Space>
       ),
@@ -227,8 +239,12 @@ function ActionDropdown({
             {style === 'searchable' && (
               <Input
                 aria-label={searchLabel ?? m('controls.dropdown.searchLabel')}
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
+                {...composition}
+                value={draft}
+                onChange={(event) => {
+                  setDraft(event.target.value);
+                  onSearch(event.target.value);
+                }}
               />
             )}
             {menu}

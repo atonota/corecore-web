@@ -33,12 +33,12 @@
 
 .ai-col-left {
   padding: var(--ai-gap);
-  border-right: 1px solid var(--ai-border);
+  border-inline-end: 1px solid var(--ai-border);
 }
 
 .ai-col-right {
   padding: var(--ai-gap);
-  border-left: 1px solid var(--ai-border);
+  border-inline-start: 1px solid var(--ai-border);
 }
 
 .ai-main {
@@ -69,7 +69,7 @@
 }
 
 .ai-head-end {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 .ai-head .ant-tag {
@@ -129,6 +129,30 @@
   min-width: 0;
 }
 
+.ai-reply-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ai-gap);
+  min-width: 0;
+}
+
+.ai-reply {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ai-gap-sm);
+  min-width: 0;
+}
+
+/* AI-generated label under a reply (CW-P27). Quiet text, not a badge: no border, no fill. */
+.ai-generated {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ai-gap-sm);
+  margin: 0;
+  color: var(--ai-text-2);
+  font-size: var(--font-min);
+}
+
 .ai-text {
   margin: 0;
   overflow-wrap: break-word;
@@ -139,7 +163,7 @@
   display: inline-block;
   width: var(--ai-caret-w);
   height: var(--ai-caret-h);
-  margin-left: var(--ai-gap-xs);
+  margin-inline-start: var(--ai-gap-xs);
   vertical-align: text-bottom;
   background: var(--color-primary);
   animation: /* motion-gate: allow sahip=ai-studio neden=caret blink needs stepped timing, no token exists */ ai-caret
@@ -348,7 +372,7 @@
 .ai-files {
   min-width: 0;
   margin: 0;
-  padding-left: var(--ai-gap-md);
+  padding-inline-start: var(--ai-gap-md);
   /* A long file name breaks only when it does not fit its line (AJA-3216). */
   overflow-wrap: break-word;
 }
