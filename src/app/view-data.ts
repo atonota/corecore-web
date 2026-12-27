@@ -239,8 +239,8 @@ export function createShellViewData(
       ...(billing
         ? {
             loadBillingAccess: (signal: AbortSignal) =>
-              import('@/modules/billing/press-client').then((m) =>
-                m.createPressBillingClient(billing).hasBillingAccess({ signal }),
+              import('@/modules/billing/invoice-client').then((m) =>
+                m.createInvoiceClient(billing).hasBillingAccess({ signal }),
               ),
           }
         : {}),

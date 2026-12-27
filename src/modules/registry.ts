@@ -39,7 +39,7 @@ export const RESELLER_LINK_DOCTYPE = 'Reseller Customer Link';
  * The shell counts this name as readable only if Press says so (`loadBillingAccess`).
  * The shell does not ask the definition endpoint about this name.
  */
-export const BILLING_ACCESS = 'Press Role: allow_billing';
+export const BILLING_ACCESS = 'billing:allow_billing';
 /** Leave page addresses. The home page and the leave list open the form at `create`. */
 export const LEAVE_PATHS = { list: '/hr', create: '/hr/new' } as const;
 

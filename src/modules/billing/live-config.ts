@@ -7,12 +7,13 @@
  *
  * The setting is on only if both values are given:
  * - `VITE_BILLING_LIVE=on`
- * - `VITE_SITE_MANAGER_URL`: the Press origin. The shared check in `src/api/press.ts` validates it.
+ * - `VITE_SITE_MANAGER_URL`: the Press origin. It follows the same rule as `src/api/press.ts`:
+ *   an https origin without path, query or credentials. Plain http is accepted only for a local
+ *   host on the dev server. The check is written here so the bundle has no shared chunk named after
+ *   the service (`scripts/check-dist-names.mjs`).
  *
  * An invalid origin keeps the setting off. The panel then sends no request to Press.
  */
-import { readSiteManagerConfig, type SiteManagerEnv } from '@/api/press';
-
 export interface BillingLiveEnv {
   VITE_BILLING_LIVE?: string | undefined;
   VITE_SITE_MANAGER_URL?: string | undefined;
@@ -24,18 +25,33 @@ export interface BillingLiveConfig {
   origin: string;
 }
 
-export function readBillingLiveConfig(env: BillingLiveEnv): BillingLiveConfig | undefined {
-  if (env.VITE_BILLING_LIVE?.trim() !== 'on') return undefined;
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/** The origin of a valid address. `undefined` for an invalid one. */
+function serviceOrigin(raw: string | undefined, dev: boolean): string | undefined {
+  const value = raw?.trim();
+  if (!value) return undefined;
+  let url: URL;
   try {
-    const site: SiteManagerEnv = {
-      ...(env.VITE_SITE_MANAGER_URL ? { VITE_SITE_MANAGER_URL: env.VITE_SITE_MANAGER_URL } : {}),
-      ...(env.DEV !== undefined ? { DEV: env.DEV } : {}),
-    };
-    const press = readSiteManagerConfig(site);
-    return press ? { origin: press.siteManagerUrl } : undefined;
+    url = new URL(value);
   } catch {
     return undefined;
   }
+  const local = LOCAL_HOSTS.has(url.hostname) || url.hostname.endsWith('.localhost');
+  const secure = url.protocol === 'https:' || (dev && url.protocol === 'http:' && local);
+  const bare =
+    url.username === '' &&
+    url.password === '' &&
+    (url.pathname === '/' || url.pathname === '') &&
+    url.search === '' &&
+    url.hash === '';
+  return secure && bare ? url.origin : undefined;
+}
+
+export function readBillingLiveConfig(env: BillingLiveEnv): BillingLiveConfig | undefined {
+  if (env.VITE_BILLING_LIVE?.trim() !== 'on') return undefined;
+  const origin = serviceOrigin(env.VITE_SITE_MANAGER_URL, env.DEV === true);
+  return origin ? { origin } : undefined;
 }
 
 /**

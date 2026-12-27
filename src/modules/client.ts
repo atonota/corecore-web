@@ -165,8 +165,8 @@ export function createModuleClient(
     ...(billing
       ? {
           billing: () =>
-            import('./billing/press-client').then((m) =>
-              m.createPressBillingClient({
+            import('./billing/invoice-client').then((m) =>
+              m.createInvoiceClient({
                 origin: billing.origin,
                 ...(options.fetch ? { fetch: options.fetch } : {}),
               }),

@@ -10,32 +10,32 @@ import type { BillingLiveConfig } from './live-config';
 import type { InvoiceClient } from './model';
 import { parseBillingAccess, parseInvoices, parseUpcoming } from './invoices';
 
-export const PRESS_BILLING_PATHS = {
+export const INVOICE_PATHS = {
   invoices: '/api/method/press.saas.api.billing.get_invoices',
   upcoming: '/api/method/press.saas.api.billing.upcoming_invoice',
   download: '/api/method/press.saas.api.billing.download_invoice',
   team: '/api/method/press.saas.api.team.info',
 } as const;
 
-export interface PressBillingOptions extends BillingLiveConfig {
+export interface InvoiceClientOptions extends BillingLiveConfig {
   /** Tests pass a stand-in. The product uses the browser's `fetch`. */
   fetch?: typeof fetch;
 }
 
-export class PressBillingError extends Error {
+export class InvoiceServiceError extends Error {
   constructor(
     readonly path: string,
     readonly status: number,
   ) {
-    super(`Press answered ${status} for ${path}.`);
-    this.name = 'PressBillingError';
+    super(`The billing service answered ${status} for ${path}.`);
+    this.name = 'InvoiceServiceError';
   }
 }
 
-export function createPressBillingClient({
+export function createInvoiceClient({
   origin,
   fetch: send = (...args) => globalThis.fetch(...args),
-}: PressBillingOptions): InvoiceClient {
+}: InvoiceClientOptions): InvoiceClient {
   async function read(path: string, options: RequestOptions): Promise<unknown> {
     const response = await send(`${origin}${path}`, {
       method: 'GET',
@@ -43,18 +43,15 @@ export function createPressBillingClient({
       headers: { Accept: 'application/json' },
       ...(options.signal ? { signal: options.signal } : {}),
     });
-    if (!response.ok) throw new PressBillingError(path, response.status);
+    if (!response.ok) throw new InvoiceServiceError(path, response.status);
     const body: unknown = await response.json();
     return typeof body === 'object' && body !== null && 'message' in body ? body.message : body;
   }
   return {
-    listInvoices: async (options) =>
-      parseInvoices(await read(PRESS_BILLING_PATHS.invoices, options)),
-    upcomingInvoice: async (options) =>
-      parseUpcoming(await read(PRESS_BILLING_PATHS.upcoming, options)),
-    invoicePdfUrl: (name) =>
-      `${origin}${PRESS_BILLING_PATHS.download}?name=${encodeURIComponent(name)}`,
+    listInvoices: async (options) => parseInvoices(await read(INVOICE_PATHS.invoices, options)),
+    upcomingInvoice: async (options) => parseUpcoming(await read(INVOICE_PATHS.upcoming, options)),
+    invoicePdfUrl: (name) => `${origin}${INVOICE_PATHS.download}?name=${encodeURIComponent(name)}`,
     hasBillingAccess: async (options) =>
-      parseBillingAccess(await read(PRESS_BILLING_PATHS.team, options)),
+      parseBillingAccess(await read(INVOICE_PATHS.team, options)),
   };
 }

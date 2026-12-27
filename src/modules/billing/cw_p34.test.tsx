@@ -14,7 +14,7 @@ import { ModuleProvider, type ModuleEnvironment } from '../runtime';
 import type { BillingClient } from './model';
 import { readBillingLiveConfig } from './live-config';
 import BillingPage from './Page';
-import { createPressBillingClient } from './press-client';
+import { createInvoiceClient } from './invoice-client';
 
 afterEach(() => {
   cleanup();
@@ -119,8 +119,8 @@ describe('CW-P34 fatura modülü menüde', () => {
   });
 
   it('CW-P34-A: Press rolünün allow_billing alanı yetkiyi verir', async () => {
-    const allowed = createPressBillingClient({ origin: PRESS, fetch: pressFetch(true) });
-    const refused = createPressBillingClient({ origin: PRESS, fetch: pressFetch(false) });
+    const allowed = createInvoiceClient({ origin: PRESS, fetch: pressFetch(true) });
+    const refused = createInvoiceClient({ origin: PRESS, fetch: pressFetch(false) });
     await expect(allowed.hasBillingAccess?.({})).resolves.toBe(true);
     await expect(refused.hasBillingAccess?.({})).resolves.toBe(false);
   });
