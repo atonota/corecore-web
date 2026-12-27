@@ -140,11 +140,7 @@ export function PageHeader(p: PageHeaderProps) {
           <div className="shell-hd-err" role="alert">
             <WarningCircle aria-hidden="true" />
             <span>{state.message}</span>
-            <Button
-              size="small"
-              icon={<ArrowClockwise aria-hidden="true" />}
-              onClick={state.onRetry}
-            >
+            <Button icon={<ArrowClockwise aria-hidden="true" />} onClick={state.onRetry}>
               {t.header.state.retry}
             </Button>
           </div>

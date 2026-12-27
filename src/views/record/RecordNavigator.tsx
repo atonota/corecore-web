@@ -47,7 +47,6 @@ export function RecordNavigator(props: InternalRecordNavigatorProps) {
         aria-label={formatRecordMessage(locale, 'recordNavigatorLabel')}
       >
         <Button
-          size="middle"
           type="default"
           icon={<CaretLeft weight="regular" />}
           aria-label={formatRecordMessage(locale, 'previousRecord')}
@@ -56,7 +55,6 @@ export function RecordNavigator(props: InternalRecordNavigatorProps) {
         />
         <span className="rv-navigator-pos">{positionLabel}</span>
         <Button
-          size="middle"
           type="default"
           icon={<CaretRight weight="regular" />}
           aria-label={formatRecordMessage(locale, 'nextRecord')}
@@ -69,11 +67,10 @@ export function RecordNavigator(props: InternalRecordNavigatorProps) {
         <div className="rv-unsaved-guard" role="alert">
           <span>{formatRecordMessage(locale, 'unsavedNavigationPrompt')}</span>
           <div className="rv-banner-actions">
-            <Button size="small" onClick={() => setPendingTarget(null)}>
+            <Button onClick={() => setPendingTarget(null)}>
               {formatRecordMessage(locale, 'unsavedNavigationStay')}
             </Button>
             <Button
-              size="small"
               danger
               onClick={() => {
                 const target = pendingTarget;

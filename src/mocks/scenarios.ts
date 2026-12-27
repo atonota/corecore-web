@@ -85,6 +85,10 @@ const SCENARIOS: Record<string, () => void> = {
   'dil-yok': () => {
     mockState.userLanguage = '';
   },
+  /** The server suggests the compact density for the region (CC-P275, CW-P26). */
+  'yogunluk-oneri-siki': () => {
+    mockState.densityHint = 'compact';
+  },
   /** The boot data asks for a red rise and a green fall, as in `JP` (CC-P275, CW-P11). */
   'artis-kirmizi': () => {
     mockState.trendColors = { increase: 'red', decrease: 'green' };

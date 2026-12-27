@@ -8,6 +8,7 @@ import type { ModuleEnvironment } from '@/modules';
 import { AppContent } from './App';
 import { appPathname } from './base-path';
 import { AppProviders } from './AppProviders';
+import { useSetDensityHint } from './density';
 import {
   useLanguage,
   useSetCatalogSource,
@@ -86,6 +87,7 @@ function UserLanguage({
   const setTerms = useSetTenantTerms();
   const setCatalogSource = useSetCatalogSource();
   const textReady = useTextReady();
+  const setDensityHint = useSetDensityHint();
   const [siteLanguages, setSiteLanguages] = useState<{
     session: PlatformSession;
     user: string;
@@ -166,7 +168,7 @@ function UserLanguage({
       setCatalogSource(null);
       setTerms(null);
     };
-  }, [session, user, setLanguage, setFormatting, setTerms, setCatalogSource, onReady]);
+  }, [session, user, setLanguage, setFormatting, setTerms, setCatalogSource, setDensityHint, onReady]);
   // The panel opens when the user's own language text is in memory.
   if (!textReady) return <CheckingScreen />;
   return (

@@ -7,6 +7,7 @@ import { useModule } from '../context';
 import { useRead } from '../data';
 import { ModuleFrame, ResourceView, Section } from '../shared';
 import { GuardianConsent } from '../settings/GuardianConsent';
+import { DensitySetting } from '../settings/DensitySetting';
 import { LinkedAccounts } from './LinkedAccounts';
 
 function DeletionHandoff() {
@@ -101,6 +102,8 @@ export default function AccountPage() {
       <GuardianConsent />
       <AccountProfile />
       <LinkedAccounts />
+      {/* Screen density is the user's own choice. Every user can open this page (CW-P26). */}
+      <DensitySetting />
       <Section title={copy.sessions}>
         <p>{copy.sessionsUnavailable}</p>
       </Section>

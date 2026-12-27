@@ -37,7 +37,7 @@ export function EmptyRecordState(props: {
       </div>
       <p className="rv-field-help">{formatRecordMessage(locale, descriptionKey)}</p>
       {onCreateNew ? (
-        <Button size="middle" type="primary" icon={<Plus weight="regular" />} onClick={onCreateNew}>
+        <Button type="primary" icon={<Plus weight="regular" />} onClick={onCreateNew}>
           {formatRecordMessage(locale, 'createNewRecord')}
         </Button>
       ) : null}
@@ -58,12 +58,7 @@ export function ErrorRecordState(props: {
         <strong>{formatRecordMessage(locale, 'errorTitle')}</strong>
       </div>
       <p className="rv-field-help">{message}</p>
-      <Button
-        size="middle"
-        type="primary"
-        icon={<ArrowClockwise weight="regular" />}
-        onClick={onRetry}
-      >
+      <Button type="primary" icon={<ArrowClockwise weight="regular" />} onClick={onRetry}>
         {formatRecordMessage(locale, 'retryAction')}
       </Button>
     </div>
@@ -89,7 +84,7 @@ export function UnauthorizedRecordState(props: {
       </div>
       <p className="rv-field-help">{formatRecordMessage(locale, descriptionKey)}</p>
       {reason === 'session_expired' && onSignIn ? (
-        <Button size="middle" type="primary" icon={<SignIn weight="regular" />} onClick={onSignIn}>
+        <Button type="primary" icon={<SignIn weight="regular" />} onClick={onSignIn}>
           {formatRecordMessage(locale, 'signInAgainAction')}
         </Button>
       ) : null}

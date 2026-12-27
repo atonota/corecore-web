@@ -10,6 +10,7 @@ import type {
   ShellViewData,
   ShellWorkspaceData,
 } from '@/shell/view-data';
+import type { DensityProfile } from '@/design/density';
 import type { CollectionSource } from '@/views/collection/source';
 import { capitalizeCode, foldCode } from './locale/code';
 
@@ -374,6 +375,8 @@ export interface UserLocale {
   trend_colors?: TrendColors;
   /** Tenant terminology overrides from the `terms` field (CC-P304). Absent on old servers. */
   terms?: TenantTerms | null;
+  /** Screen density suggestion from the `locale` field (CC-P275). Absent on old servers. */
+  density_hint?: DensityProfile;
 }
 
 /**
@@ -404,6 +407,7 @@ export async function loadUserLocale(
         ...(locale.measurement_system ? { measurement_system: locale.measurement_system } : {}),
         ...(locale.trend_colors ? { trend_colors: locale.trend_colors } : {}),
         terms,
+        ...(locale.density_hint ? { density_hint: locale.density_hint } : {}),
       };
     }
   } catch {

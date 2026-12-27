@@ -153,7 +153,6 @@ export function ChildTableField(props: ChildTableFieldProps) {
       render: (_val: unknown, _row: Record<string, unknown>, rowIndex: number) => (
         <div className="rv-table-cell--action">
           <Button
-            size="small"
             type="text"
             danger
             icon={<Trash weight="regular" />}
@@ -169,7 +168,6 @@ export function ChildTableField(props: ChildTableFieldProps) {
     <div>
       <div className="rv-table-scroll">
         <Table<Record<string, unknown>>
-          size="small"
           pagination={false}
           rowKey={getStableRowKey}
           columns={columns}
@@ -179,12 +177,7 @@ export function ChildTableField(props: ChildTableFieldProps) {
       </div>
       {!readOnly ? (
         <div className="rv-table-actions">
-          <Button
-            size="small"
-            type="default"
-            icon={<Plus weight="regular" />}
-            onClick={handleAddRow}
-          >
+          <Button type="default" icon={<Plus weight="regular" />} onClick={handleAddRow}>
             {formatRecordMessage(locale, 'tableAddRow')}
           </Button>
         </div>
@@ -259,7 +252,6 @@ export function TableMultiSelectField(props: TableMultiSelectFieldProps) {
         aria-describedby={a11y.ariaDescribedBy}
         aria-invalid={a11y.ariaInvalid}
         mode="multiple"
-        size="middle"
         style={{ width: '100%' }}
         showSearch
         autoClearSearchValue={search.searchError === null}
@@ -289,11 +281,7 @@ export function TableMultiSelectField(props: TableMultiSelectFieldProps) {
       {search.searchError ? (
         <div className="rv-link-error-popup" role="alert">
           <span>{search.searchError}</span>
-          <Button
-            size="small"
-            icon={<ArrowClockwise weight="regular" />}
-            onClick={search.handleRetry}
-          >
+          <Button icon={<ArrowClockwise weight="regular" />} onClick={search.handleRetry}>
             {formatRecordMessage(locale, 'retryAction')}
           </Button>
         </div>

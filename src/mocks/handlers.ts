@@ -170,12 +170,18 @@ export const mockState: {
   }[];
   /** Monotonic version counter for tenant terminology overrides. */
   termsVersion: number;
+  /**
+   * Screen density suggestion in the boot data (`locale.density_hint`, CC-P275).
+   * `undefined` sends no `locale` field, like an old server.
+   */
+  densityHint: 'comfortable' | 'compact' | undefined;
 } = {
   trendColors: null,
   unreadNotifications: 0,
   messageCatalogs: new Map(),
   termOverrides: [],
   termsVersion: 1,
+  densityHint: undefined,
   userLanguage: storedUserLanguage(),
   languageSaveRejected: false,
   roles: [...sampleBootstrap.user.roles],
@@ -249,6 +255,7 @@ export function resetMockState(): void {
   mockState.messageCatalogs.clear();
   mockState.termOverrides = [];
   mockState.termsVersion = 1;
+  mockState.densityHint = undefined;
   resetAdminMockState();
   resetUserAdminState();
   resetSettingsState();
@@ -897,6 +904,7 @@ export const handlers = [
         : {};
     const localePatch = {
       ...(mockState.trendColors ? { trend_colors: mockState.trendColors } : {}),
+      ...(mockState.densityHint ? { density_hint: mockState.densityHint } : {}),
     };
     return message({
       ...sampleBootstrap,

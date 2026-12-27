@@ -123,7 +123,6 @@ export function AttachField(props: AttachFieldProps) {
               id={a11y.controlId}
               aria-labelledby={`${a11y.labelId} ${actionTextId}`}
               aria-describedby={a11y.ariaDescribedBy}
-              size="middle"
               loading={uploading}
               icon={isImage ? <ImageSquare weight="regular" /> : <UploadSimple weight="regular" />}
             >
@@ -150,7 +149,6 @@ export function AttachField(props: AttachFieldProps) {
 
         {filePath && !readOnly ? (
           <Button
-            size="middle"
             type="text"
             danger
             icon={<Trash weight="regular" />}
@@ -530,7 +528,6 @@ export function SignatureField(props: SignatureFieldProps) {
       {!readOnly ? (
         <div className="rv-editor-toolbar">
           <Segmented<'draw' | 'type'>
-            size="small"
             value={signMode}
             onChange={handleModeChange}
             options={[
@@ -560,15 +557,10 @@ export function SignatureField(props: SignatureFieldProps) {
             <Input
               id={a11y.controlId}
               aria-label={formatRecordMessage(locale, 'signatureTextLabel')}
-              size="middle"
               value={typedName}
               onChange={(e) => setTypedName(e.target.value)}
             />
-            <Button
-              size="middle"
-              onClick={handleApplyTypedSignature}
-              disabled={typedName.trim().length === 0}
-            >
+            <Button onClick={handleApplyTypedSignature} disabled={typedName.trim().length === 0}>
               {formatRecordMessage(locale, 'signatureApplyAction')}
             </Button>
           </div>
@@ -593,7 +585,7 @@ export function SignatureField(props: SignatureFieldProps) {
               </span>
             ) : null}
             {hasSignature ? (
-              <Button size="small" icon={<Eraser weight="regular" />} onClick={handleClear}>
+              <Button icon={<Eraser weight="regular" />} onClick={handleClear}>
                 {formatRecordMessage(locale, 'signatureClear')}
               </Button>
             ) : null}
@@ -686,7 +678,6 @@ export function GeolocationField(props: GeolocationFieldProps) {
           </label>
           <InputNumber<number>
             id={latId}
-            size="middle"
             style={{ width: '100%' }}
             min={-90}
             max={90}
@@ -705,7 +696,6 @@ export function GeolocationField(props: GeolocationFieldProps) {
           </label>
           <InputNumber<number>
             id={lngId}
-            size="middle"
             style={{ width: '100%' }}
             min={-180}
             max={180}
@@ -722,7 +712,6 @@ export function GeolocationField(props: GeolocationFieldProps) {
       {!readOnly && typeof navigator !== 'undefined' && 'geolocation' in navigator ? (
         <div>
           <Button
-            size="small"
             icon={<Crosshair weight="regular" />}
             onClick={() => {
               setGeoError(null);
@@ -776,7 +765,6 @@ export function BarcodeField(props: BarcodeFieldProps) {
         aria-labelledby={a11y.labelId}
         aria-describedby={a11y.ariaDescribedBy}
         aria-invalid={a11y.ariaInvalid}
-        size="middle"
         readOnly={readOnly}
         prefix={<BarcodeIcon weight="regular" />}
         placeholder={formatRecordMessage(locale, 'barcodePlaceholder')}
@@ -829,7 +817,6 @@ export function ColorField(props: ColorFieldProps) {
         aria-labelledby={a11y.labelId}
         aria-describedby={a11y.ariaDescribedBy}
         aria-invalid={a11y.ariaInvalid}
-        size="middle"
         readOnly={readOnly}
         className="rv-color-input"
         placeholder={formatRecordMessage(locale, 'colorPlaceholder')}
@@ -885,7 +872,6 @@ export function ButtonField(props: ButtonFieldProps) {
   return (
     <div>
       <Button
-        size="middle"
         type="default"
         icon={<Lightning weight="regular" />}
         disabled={disabled}
