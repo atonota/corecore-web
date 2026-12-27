@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { capitalizeCode } from '@/app/locale/code';
 
 type Layout = Pick<ReadonlyMap<string, string>, 'get'>;
 type KeyboardNavigator = Navigator & { keyboard?: { getLayoutMap?: () => Promise<Layout> } };
@@ -23,7 +24,7 @@ export function useShortcutLabel(active: boolean) {
   }, [active]);
 
   return (key: string) => {
-    const code = /^[a-z]$/i.test(key) ? `Key${key.toUpperCase()}` : key;
+    const code = /^[a-z]$/i.test(key) ? `Key${capitalizeCode(key)}` : key;
     return layout?.get(code) || key;
   };
 }
