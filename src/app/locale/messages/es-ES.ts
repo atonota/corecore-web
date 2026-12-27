@@ -1,12 +1,12 @@
-import { MACHINE_DRAFT, type DraftCatalog } from './review';
+import type { DraftText } from './review';
 
 /**
  * Spanish draft catalogue (CW-P50). Formal address: `usted`.
  * The agent wrote the text as a draft. No translation service was called.
+ * `drafts.ts` puts the `machine-draft` mark on it.
  * Product names such as `AI Studio` are not translated.
  */
-export const esES: DraftCatalog = {
-  review: MACHINE_DRAFT,
+export const esES: DraftText = {
   messages: {
     'aiStudio.notConnected.body':
       'Este panel aún no está conectado a la pasarela de modelos. Por eso el asistente no puede responder.',

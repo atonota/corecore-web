@@ -26,3 +26,6 @@ export interface DraftCatalog {
   readonly review: CatalogReview;
   readonly messages: Readonly<Record<MessageKey, string>>;
 }
+
+/** The text file of a draft language. The loader in `drafts.ts` adds the review mark. */
+export type DraftText = Omit<DraftCatalog, 'review'>;

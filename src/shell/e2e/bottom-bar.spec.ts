@@ -124,6 +124,26 @@ test.describe('telefon alt çubuğu', () => {
     }
   });
 
+  test('Tab ile gelinen düğme alt çubuğun arkasında kalmaz', async ({ page }) => {
+    test.skip(!isCompact(page) || isLandscapePhone(page), 'çubuk yalnız dikey telefonda alttadır');
+    await page.goto('/_demo/tour');
+    await page.getByRole('button', { name: 'Turu atla' }).click();
+    const target = page.locator('main button').last();
+    // Puts the button under the bar first, so every phone size starts from the covered state.
+    await target.evaluate((el) => {
+      const spacer = document.createElement('div');
+      document.querySelector('main')?.append(spacer);
+      spacer.style.height = '200vh';
+      window.scrollBy(0, el.getBoundingClientRect().bottom - window.innerHeight);
+    });
+    await target.focus();
+    await expect(target).toBeFocused();
+    const barTop = await bar(page).evaluate((el) => el.getBoundingClientRect().top);
+    await expect
+      .poll(() => target.evaluate((el) => el.getBoundingClientRect().bottom))
+      .toBeLessThanOrEqual(barTop);
+  });
+
   test('dikey telefonda sanal klavye açılınca gizlenir, kapanınca geri gelir', async ({ page }) => {
     test.skip(!isCompact(page), 'Alt çubuk yalnız telefon kabuğundadır.');
     test.skip(isLandscapePhone(page), 'Yatay telefonda çubuk gizlenmez. Ayrı test vardır.');

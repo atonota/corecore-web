@@ -1,12 +1,12 @@
-import { MACHINE_DRAFT, type DraftCatalog } from './review';
+import type { DraftText } from './review';
 
 /**
  * Italian draft catalogue (CW-P50). Formal address: `Lei`.
  * The agent wrote the text as a draft. No translation service was called.
+ * `drafts.ts` puts the `machine-draft` mark on it.
  * Product names such as `AI Studio` are not translated.
  */
-export const itIT: DraftCatalog = {
-  review: MACHINE_DRAFT,
+export const itIT: DraftText = {
   messages: {
     'aiStudio.notConnected.body':
       'Questo pannello non è ancora collegato al gateway dei modelli. Per questo l’assistente non può rispondere.',

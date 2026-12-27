@@ -108,9 +108,11 @@ export default defineConfig(({ mode }) => {
                     // base packages; the base packages never import `antd`. So the chunks form no cycle.
                     // Do not split with `maxSize`: it cut between modules that import each other, the
                     // chunks imported each other in a cycle and the page stayed blank (AJA-3891).
+                    // Day.js is here too: the locale files of the draft languages import it, and a chunk
+                    // of its own would add a request to the first open (CW-P50).
                     {
                       name: 'antd-initial-base',
-                      test: /node_modules\/(@rc-component|rc-[\w-]+|@ant-design\/(cssinjs|cssinjs-utils|colors|fast-color|icons|react-slick))\//,
+                      test: /node_modules\/(dayjs\/dayjs\.min\.js|(?:@rc-component|rc-[\w-]+|@ant-design\/(cssinjs|cssinjs-utils|colors|fast-color|icons|react-slick))\/)/,
                       tags: ['$initial' as const],
                     },
                     {

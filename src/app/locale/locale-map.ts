@@ -3,18 +3,10 @@
  * Components get the language from the `useLanguage` and `useLocaleBundle` hooks (IC-12).
  * When a new language is added, only this file and `language.ts` change.
  */
-import deDE from 'antd/locale/de_DE';
 import enGB from 'antd/locale/en_GB';
-import esES from 'antd/locale/es_ES';
-import frFR from 'antd/locale/fr_FR';
-import itIT from 'antd/locale/it_IT';
 import trTR from 'antd/locale/tr_TR';
 import type { Locale as AntdLocale } from 'antd/es/locale';
-import 'dayjs/locale/de';
 import 'dayjs/locale/en-gb';
-import 'dayjs/locale/es';
-import 'dayjs/locale/fr';
-import 'dayjs/locale/it';
 import 'dayjs/locale/tr';
 
 import { UI_LOCALES, defaultLocaleOf, type AppLanguage, type LocaleTag } from './language';
@@ -51,16 +43,32 @@ const X_FIELDS: Record<LocaleTag, Partial<XLocale>> = {
  * So the `en-GB` language uses the `en-GB` packages.
  * Example: the week starts on Monday, the date is written `27/11/2026`, the clock is 24-hour.
  */
-const ANTD: Record<LocaleTag, AntdLocale> = {
-  'en-GB': enGB,
-  'tr-TR': trTR,
-  'de-DE': deDE,
-  'fr-FR': frFR,
-  'it-IT': itIT,
-  'es-ES': esES,
+const ANTD: Partial<Record<LocaleTag, AntdLocale>> = { 'en-GB': enGB, 'tr-TR': trTR };
+
+/**
+ * Ant Design and Day.js files of the draft languages (CW-P50). Each one loads only when the user
+ * selects the language, so the first open does not download them. Day.js registers itself on import.
+ */
+const LOCALE_PACKS: Partial<Record<LocaleTag, () => Promise<AntdLocale>>> = {
+  'de-DE': () =>
+    Promise.all([import('antd/es/locale/de_DE'), import('dayjs/locale/de')]).then(
+      ([antd]) => antd.default,
+    ),
+  'fr-FR': () =>
+    Promise.all([import('antd/es/locale/fr_FR'), import('dayjs/locale/fr')]).then(
+      ([antd]) => antd.default,
+    ),
+  'it-IT': () =>
+    Promise.all([import('antd/es/locale/it_IT'), import('dayjs/locale/it')]).then(
+      ([antd]) => antd.default,
+    ),
+  'es-ES': () =>
+    Promise.all([import('antd/es/locale/es_ES'), import('dayjs/locale/es')]).then(
+      ([antd]) => antd.default,
+    ),
 };
 
-/** Day.js locale names. All locales are loaded above. */
+/** Day.js locale names. The files of the draft languages load with `loadLocalePack`. */
 const DAYJS: Record<LocaleTag, string> = {
   'en-GB': 'en-gb',
   'tr-TR': 'tr',
@@ -70,18 +78,28 @@ const DAYJS: Record<LocaleTag, string> = {
   'es-ES': 'es',
 };
 
+const bundleOf = (tag: LocaleTag, antd: AntdLocale): LocaleBundle => ({
+  antd,
+  x: { ...antd, ...X_FIELDS[tag] },
+  dayjs: DAYJS[tag],
+  // The `Intl` tag is the locale tag itself.
+  intl: tag,
+});
+
+// A draft language has the English component text until its own pack is in memory.
 const BUNDLES = Object.fromEntries(
-  UI_LOCALES.map(({ tag }) => [
-    tag,
-    {
-      antd: ANTD[tag],
-      x: { ...ANTD[tag], ...X_FIELDS[tag] },
-      dayjs: DAYJS[tag],
-      // The `Intl` tag is the locale tag itself.
-      intl: tag,
-    },
-  ]),
+  UI_LOCALES.map(({ tag }) => [tag, bundleOf(tag, ANTD[tag] ?? enGB)]),
 ) as Record<LocaleTag, LocaleBundle>;
+
+/**
+ * Loads the Ant Design and Day.js files of a draft language. Other languages have nothing to load.
+ * The message catalogue waits for it, so the screen changes text and components together.
+ */
+export async function loadLocalePack(tag: string): Promise<void> {
+  if (!Object.hasOwn(LOCALE_PACKS, tag)) return;
+  const antd = await LOCALE_PACKS[tag as LocaleTag]?.();
+  if (antd) BUNDLES[tag as LocaleTag] = bundleOf(tag as LocaleTag, antd);
+}
 
 /**
  * The antd, Ant Design X, Day.js and `Intl` objects of a locale tag.

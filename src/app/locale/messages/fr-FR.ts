@@ -1,13 +1,13 @@
-import { MACHINE_DRAFT, type DraftCatalog } from './review';
+import type { DraftText } from './review';
 
 /**
  * French draft catalogue (CW-P50). Formal address: `vous`.
  * A narrow no-break space (U+202F, written `\u202F`) comes before `?` and `!`.
  * The agent wrote the text as a draft. No translation service was called.
+ * `drafts.ts` puts the `machine-draft` mark on it.
  * Product names such as `AI Studio` are not translated.
  */
-export const frFR: DraftCatalog = {
-  review: MACHINE_DRAFT,
+export const frFR: DraftText = {
   messages: {
     'aiStudio.notConnected.body':
       'Ce panneau n’est pas encore connecté à la passerelle de modèles. L’assistant ne peut donc pas répondre.',

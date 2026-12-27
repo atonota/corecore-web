@@ -1,4 +1,7 @@
-import type { DraftCatalog } from './review';
+import { MACHINE_DRAFT, type DraftCatalog, type DraftText } from './review';
+
+/** Every draft file gets the mark here, so no draft can be loaded without it. */
+const marked = (text: DraftText): DraftCatalog => ({ review: MACHINE_DRAFT, ...text });
 
 /**
  * Per-language dynamic chunk loaders for draft catalogues (CW-P50, CW-P19).
@@ -7,10 +10,10 @@ import type { DraftCatalog } from './review';
  * Each draft catalogue loads in its own chunk so initial open downloads only the selected language.
  */
 export const DRAFT_LOADERS: Readonly<Record<string, () => Promise<DraftCatalog>>> = {
-  'de-DE': () => import('./de-DE').then((m) => m.deDE),
-  'fr-FR': () => import('./fr-FR').then((m) => m.frFR),
-  'it-IT': () => import('./it-IT').then((m) => m.itIT),
-  'es-ES': () => import('./es-ES').then((m) => m.esES),
+  'de-DE': () => import('./de-DE').then((m) => marked(m.deDE)),
+  'fr-FR': () => import('./fr-FR').then((m) => marked(m.frFR)),
+  'it-IT': () => import('./it-IT').then((m) => marked(m.itIT)),
+  'es-ES': () => import('./es-ES').then((m) => marked(m.esES)),
 };
 
 const loadedDraftCatalogs: Record<string, DraftCatalog> = {};

@@ -14,7 +14,7 @@ import {
   useRequestedLocaleTag,
   useTenantTerms,
 } from '../language-context';
-import { localeBundle } from '../locale-map';
+import { loadLocalePack, localeBundle } from '../locale-map';
 
 import { CRITICAL_MESSAGES, criticalKeys } from './critical';
 import { DRAFT_CATALOGS, DRAFT_LOADERS, hasDraftCatalog, recordLoadedDraftCatalog } from './drafts';
@@ -89,7 +89,7 @@ const BUNDLED_LOADERS: Readonly<Record<string, () => Promise<Catalog<MessageKey>
     Object.entries(DRAFT_LOADERS).map(([tag, load]) => [
       tag,
       () =>
-        load().then((draft) => {
+        Promise.all([load(), loadLocalePack(tag)]).then(([draft]) => {
           recordLoadedDraftCatalog(tag, draft);
           return draft.messages;
         }),

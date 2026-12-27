@@ -846,6 +846,14 @@ html:has(.shell[data-layout='compact']) {
   padding-bottom: var(--shell-bar-block, 0);
 }
 
+/* Focus and `scrollIntoView` keep the target above the bottom bar (WCAG 2.4.11).
+   On a landscape phone the bar is on the left edge, so the page needs no bottom offset. */
+@media not ((orientation: landscape) and (max-height: 499px)) {
+  html:has(.shell[data-layout='compact']) {
+    scroll-padding-bottom: var(--shell-bar-block, 0);
+  }
+}
+
 @media (orientation: landscape) and (max-height: 499px) {
   .shell[data-layout='compact'] {
     padding-inline-start: var(--shell-bar-inline, 0);
