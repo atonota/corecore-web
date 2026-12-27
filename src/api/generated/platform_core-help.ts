@@ -86,6 +86,32 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/platform_core.api.help.get_release_notes': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Read the latest release notes in the user's language
+     * @description Requires a browser session on the current site. Guests get 403. Returns the newest
+     *     versions first, one note per version. Versions compare by their numeric segments, so
+     *     1.10.0 comes after 1.9.0. A note is chosen with the help language order: the request
+     *     language, then its base language (tr for tr-TR). A version without such a note returns
+     *     its en-GB note with fallback true. A version without either note is left out. Among
+     *     equal notes the most recently modified one wins. Without the language parameter the
+     *     session language is used. The notes are the same for every user. Changes no record.
+     */
+    get: operations['getReleaseNotes'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/platform_core.api.help.get_route_help': {
     parameters: {
       query?: never;
@@ -107,6 +133,80 @@ export interface paths {
     get: operations['getRouteHelp'];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.help.get_translation_quality': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Read the weighted MQM error total per language
+     * @description The caller needs the read right on "PLT Translation Report". By default only the
+     *     System Manager has it. For each language the answer gives the number of reports,
+     *     the number of marked errors and the sum of their weights. Open reports count as
+     *     reports with no error. Languages are sorted by code. The answer never contains the
+     *     reporting user, the reviewer or the report text. Changes no record.
+     */
+    get: operations['getTranslationQuality'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.help.report_translation': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Report a wrong translation with a suggestion
+     * @description Any signed-in user of the current site may call it. The server writes one
+     *     "PLT Translation Report" record with status Open. The record keeps the source text,
+     *     the language, the context, the suggestion and the reporting user.
+     *     The same user, language, context and source text open one report only. A second call
+     *     returns the existing report with created false and changes nothing. A unique key on
+     *     the record keeps this true when two calls arrive at once. Another user may report the
+     *     same text. Text values are trimmed. Sending to a translation management system is not
+     *     part of this endpoint.
+     */
+    post: operations['reportTranslation'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.help.review_translation_report': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mark the MQM errors of one translation report
+     * @description The caller needs the write right on "PLT Translation Report". By default only the
+     *     System Manager has it. The errors replace any earlier errors of the report and the
+     *     status becomes Reviewed. The server sets each weight from the severity: Minor 1,
+     *     Major 5, Critical 10. An empty list records a review with no error.
+     */
+    post: operations['reviewTranslationReport'];
     delete?: never;
     options?: never;
     head?: never;
@@ -185,6 +285,24 @@ export interface components {
     };
     /** @description Optional HTTPS URL or same-site relative path. Blank values are null. */
     HelpURL: string | null;
+    ReleaseNote: {
+      /** @description Plain text release note. Render it as text, not markup. */
+      content: string;
+      /** @description True when the version had no note in the reader's language and en-GB was returned. */
+      fallback: boolean;
+      /** @description Language of the returned note, for example tr or en-GB. */
+      language: string;
+      /** @description Name of the "PLT Release Note" record. */
+      note: string;
+      /** @description Product version the note describes, for example 1.10.0. */
+      version: string;
+    };
+    ReleaseNotes: {
+      /** @description Language the notes were chosen for. */
+      language: string;
+      /** @description One note per version, newest version first. */
+      notes: components['schemas']['ReleaseNote'][];
+    };
     RouteHelp: {
       /** @description request_help appears only for none. */
       actions: 'request_help'[];
@@ -203,6 +321,53 @@ export interface components {
       title: string | null;
       topic: string | null;
       tour_url: components['schemas']['HelpURL'];
+    };
+    TranslationQuality: {
+      languages: {
+        errors: number;
+        language: string;
+        reports: number;
+        weighted_errors: number;
+      }[];
+    };
+    TranslationReportAnswer: {
+      /** @description False when the same user had already reported the same text. */
+      created: boolean;
+      /** @description Name of the report record. */
+      name: string;
+      /** @enum {string} */
+      status: 'Open' | 'Reviewed';
+    };
+    TranslationReportRequest: {
+      /** @description Where the text appears. Optional. */
+      context?: string | null;
+      /** @description Language code of the wrong translation. */
+      language: string;
+      /** @description The English source text whose translation is wrong. */
+      source_text: string;
+      /** @description The translation the user suggests. */
+      suggestion: string;
+    };
+    TranslationReviewAnswer: {
+      errors: number;
+      name: string;
+      /** @constant */
+      status: 'Reviewed';
+      /** @description Sum of the weights. Minor 1, Major 5, Critical 10. */
+      weighted_errors: number;
+    };
+    TranslationReviewRequest: {
+      /** @description The marked errors, as a list or as its JSON text in a form request. */
+      errors:
+        | string
+        | {
+            /** @enum {string} */
+            error_type: 'Accuracy' | 'Fluency' | 'Terminology' | 'Style' | 'Design';
+            /** @enum {string} */
+            severity: 'Minor' | 'Major' | 'Critical';
+          }[];
+      /** @description Name of the report record. */
+      report: string;
     };
   };
   responses: never;
@@ -453,6 +618,61 @@ export interface operations {
       };
     };
   };
+  getReleaseNotes: {
+    parameters: {
+      query?: {
+        /** @description Language code of the reader, for example tr or tr-TR. Defaults to the session language. */
+        language?: string;
+        /** @description Number of versions to return, newest first. Defaults to 10. */
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The latest release notes in the reader's language. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: components['schemas']['ReleaseNotes'];
+          };
+        };
+      };
+      /** @description The supplied session has expired or is invalid. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description A browser session on the current site is required. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description A parameter is unknown, or language or limit is invalid. */
+      417: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The account exceeded 240 requests per 60 seconds. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
   getRouteHelp: {
     parameters: {
       query: {
@@ -503,6 +723,212 @@ export interface operations {
       };
       /** @description The account exceeded 240 requests per 60 seconds. */
       429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  getTranslationQuality: {
+    parameters: {
+      query?: {
+        /**
+         * @description Language code. Without it every language is returned.
+         * @example tr
+         */
+        language?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The score of each language. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "message": {
+           *         "languages": [
+           *           {
+           *             "language": "tr",
+           *             "reports": 1,
+           *             "errors": 2,
+           *             "weighted_errors": 6
+           *           }
+           *         ]
+           *       }
+           *     }
+           */
+          'application/json': {
+            message: components['schemas']['TranslationQuality'];
+          };
+        };
+      };
+      /** @description The supplied session has expired or is invalid. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Browser session required or the read right on the report missing. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The language code is not valid. */
+      417: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  reportTranslation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        /**
+         * @example {
+         *       "source_text": "Save the invoice",
+         *       "language": "tr",
+         *       "context": "panel.invoice.toolbar",
+         *       "suggestion": "Faturayı kaydet"
+         *     }
+         */
+        'application/json': components['schemas']['TranslationReportRequest'];
+        'application/x-www-form-urlencoded': components['schemas']['TranslationReportRequest'];
+      };
+    };
+    responses: {
+      /** @description The new report, or the existing report of the same user and text. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: components['schemas']['TranslationReportAnswer'];
+          };
+        };
+      };
+      /** @description The supplied session has expired or is invalid. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description A browser session on the current site is required. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description A value is missing, too long or not a valid language code. */
+      417: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The account exceeded 30 reports per 60 seconds. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  reviewTranslationReport: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        /**
+         * @example {
+         *       "report": "PTR-00001",
+         *       "errors": [
+         *         {
+         *           "error_type": "Accuracy",
+         *           "severity": "Major"
+         *         },
+         *         {
+         *           "error_type": "Terminology",
+         *           "severity": "Minor"
+         *         }
+         *       ]
+         *     }
+         */
+        'application/json': components['schemas']['TranslationReviewRequest'];
+        'application/x-www-form-urlencoded': components['schemas']['TranslationReviewRequest'];
+      };
+    };
+    responses: {
+      /** @description The saved review. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "message": {
+           *         "name": "PTR-00001",
+           *         "status": "Reviewed",
+           *         "errors": 2,
+           *         "weighted_errors": 6
+           *       }
+           *     }
+           */
+          'application/json': {
+            message: components['schemas']['TranslationReviewAnswer'];
+          };
+        };
+      };
+      /** @description The supplied session has expired or is invalid. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Browser session required or the write right on the report missing. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The report does not exist. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description An error type or severity is not valid, or there are more than 50 errors. */
+      417: {
         headers: {
           [name: string]: unknown;
         };
