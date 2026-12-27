@@ -21,6 +21,8 @@ interface ImportMetaEnv {
   readonly VITE_DEV_SITE_NAME?: string;
   /** Dev server only: Host mode, "browser" or "target". */
   readonly VITE_DEV_BACKEND_HOST?: string;
+  /** Platform measurement settings JSON. Empty in production builds. */
+  readonly VITE_OLCUM_AYARLARI?: string;
 }
 
 interface ImportMeta {
