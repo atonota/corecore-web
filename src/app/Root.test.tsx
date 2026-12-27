@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 
 import { createPlatformSession } from '@/auth';
 import { SAMPLE_CSRF_TOKEN, sampleBootstrap, sampleLocaleFormats } from '@/mocks/fixtures';
+import { getActiveTenantTerms } from '@/app/locale';
 import { mockState, resetMockState } from '@/mocks/handlers';
 import { mockServer } from '@/mocks/node';
 
@@ -153,6 +154,35 @@ it('Türkçe seçimi profil kaydına sitenin tr kodunu gönderir', async () => {
   );
   await waitFor(() => expect(document.documentElement.lang).toBe('tr-TR'));
   expect(mockState.userLanguage).toBe('tr');
+});
+
+it('dil kaydedilince kurumun yeni dildeki terimleri hemen gelir', async () => {
+  mockState.userLanguage = 'en';
+  mockState.termOverrides = [
+    {
+      language: 'en',
+      source_text: 'Customer',
+      context: null,
+      translated_text: 'Patient',
+    },
+    {
+      language: 'tr',
+      source_text: 'Customer',
+      context: null,
+      translated_text: 'Hasta',
+    },
+  ];
+  render(<Root session={session()} engines={false} />);
+  const terms = () => getActiveTenantTerms()?.overrides.map((item) => item.translated_text);
+  await waitFor(() => expect(terms()).toEqual(['Patient']));
+  const select = await screen.findByRole('combobox', { name: 'Language' });
+  await waitFor(() => expect(select).toBeEnabled());
+  fireEvent.mouseDown(select);
+  fireEvent.click(
+    await screen.findByText('Türkçe', { selector: '.ant-select-item-option-content span' }),
+  );
+  await waitFor(() => expect(terms()).toEqual(['Hasta']));
+  expect(document.documentElement.lang).toBe('tr-TR');
 });
 
 it('dil listesi, site Almancayı açık gönderse de Almancayı göstermez', async () => {

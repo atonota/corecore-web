@@ -100,8 +100,12 @@ function UserLanguage({
           ? { ...current, profileCode: code }
           : current,
       );
+      // Tenant terms come in the profile language. The old ones no longer fit the screen.
+      void loadUserLocale(session.api, user, signal).then((locale) => {
+        if (!signal.aborted && locale !== undefined) setTerms(locale.terms ?? null);
+      });
     },
-    [session, user],
+    [session, setTerms, user],
   );
   useEffect(() => {
     const ctrl = new AbortController();
