@@ -1,4 +1,4 @@
-import { createMockTransport, planEvents } from '../agent';
+import { createMockTransport, mockMeta, planEvents } from '../agent';
 import type { AgentEvent, AgentMode, AgentRequest, MockTransportOptions } from '../agent';
 
 /**
@@ -160,20 +160,22 @@ export function flowDemoEvents(
   newId: (prefix: string) => string,
 ): AgentEvent[] {
   const action = request.message.action;
+  // The flow replies are Turkish. The server reports the language first (CW-P27).
+  const turkish = (events: DemoEvent[]) => [mockMeta(), ...events] as AgentEvent[];
   if (request.intent === 'message' && action?.kind === 'confirm') {
     if (action.blockId.startsWith(`${FLOW_PREFIX}-`)) {
-      return (
+      return turkish(
         action.decision === 'approved'
           ? applied()
-          : [...words('Reddettiniz. Hiçbir işlem yapılmadı.'), { type: 'done' }]
-      ) as AgentEvent[];
+          : [...words('Reddettiniz. Hiçbir işlem yapılmadı.'), { type: 'done' }],
+      );
     }
   }
   if (request.intent === 'message' && !action && modeOf(request) === 'act') {
-    return proposal(request.message.text, newId) as AgentEvent[];
+    return turkish(proposal(request.message.text, newId));
   }
   if (request.intent === 'message' && !action && LONG_CONTENT_TRIGGER.test(request.message.text)) {
-    return longContent() as AgentEvent[];
+    return turkish(longContent());
   }
   return planEvents(request, received, newId);
 }

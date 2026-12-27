@@ -17,8 +17,9 @@ export function collectionVariables(
     '--collection-focus': mode === 'light' ? source.primary.light.text : source.primary.color,
     '--collection-selected': token.colorPrimaryBg,
     '--collection-border': token.colorBorderSecondary,
-    '--collection-gap': source.cards.padding / 2 + 'px',
-    '--collection-padding': source.cards.padding + 'px',
+    // Spacing follows the density profile (CW-P26). Comfortable: 12 and 24 px (half and full card padding).
+    '--collection-gap': 'var(--space-sm)',
+    '--collection-padding': 'var(--space-lg)',
     '--collection-radius': 'var(--radius)',
     '--collection-font': 'var(--font-default)',
     '--collection-title': source.header.settings.titleSize + 'px',

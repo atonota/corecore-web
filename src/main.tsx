@@ -1,9 +1,10 @@
 import '@fontsource-variable/outfit';
-import '@fontsource/jetbrains-mono/400.css';
+import '@/design/east-asian.css';
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
+import { applyFontPolicy } from '@/adaptive/reduced-data';
 import { Root } from '@/app/Root';
 import { createPlatformSession } from '@/auth';
 import {
@@ -32,6 +33,10 @@ installDefaultTrustedTypesPolicy(globalThis as TrustedTypesTarget, {
 
 // If the server supplied a CSP nonce, style and script elements added at runtime carry it.
 installCspNonce();
+
+// Fonts (CW-P25). Outfit is in the entry. The code font loads after start, in `unicode-range`
+// parts, and never in reduced-data mode (Save-Data or `prefers-reduced-data`).
+applyFontPolicy({ loadCodeFont: () => import('@fontsource/jetbrains-mono/400.css') });
 
 // If the mock server is enabled, it starts before any API requests.
 const mocks = await startApiMocks();

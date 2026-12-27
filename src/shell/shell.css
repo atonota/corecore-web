@@ -161,8 +161,7 @@
 .shell-help-page::after {
   content: '';
   position: absolute;
-  left: var(--shell-item-px);
-  right: var(--shell-item-px);
+  inset-inline: var(--shell-item-px);
   bottom: var(--shell-focus-offset);
   height: var(--shell-focus-line);
   background: var(--shell-pri);
@@ -224,7 +223,9 @@ html[data-focus-mode='keyboard']
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
-  height: 100dvh;
+  /* The support share band (CW-P41) sits above the shell. Its height is subtracted. */
+  height: calc(100dvh - var(--share-bar-h, 0dvh));
+  min-height: calc(100dvh - var(--share-bar-h, 0dvh));
   overflow: hidden;
 }
 
@@ -648,7 +649,8 @@ html[data-focus-mode='keyboard'] .shell-assist-mode:has(input:focus-visible) {
 
 .shell[data-layout='compact'] .shell-identity {
   position: sticky;
-  top: 0;
+  /* Below the sticky support share band (CW-P41). Without the band the value is 0. */
+  top: var(--share-bar-h, 0);
   z-index: var(--shell-z-topbar);
 }
 
@@ -662,7 +664,9 @@ html[data-focus-mode='keyboard'] .shell-assist-mode:has(input:focus-visible) {
 
 /* The observed strip height includes wrapping and enlarged text. */
 html:has(.shell[data-layout='compact']) {
-  scroll-padding-top: var(--shell-identity-height, var(--topbar-height));
+  scroll-padding-top: calc(
+    var(--shell-identity-height, var(--topbar-height)) + var(--share-bar-h, 0dvh)
+  );
 }
 
 .shell-topbar {
@@ -675,8 +679,8 @@ html:has(.shell[data-layout='compact']) {
   /* Height uses the same token as the scroll offset: middle button plus two small gaps. */
   min-height: var(--topbar-height);
   padding: var(--shell-space-xs) var(--shell-gutter);
-  padding-left: max(var(--shell-gutter), env(safe-area-inset-left));
-  padding-right: max(var(--shell-gutter), env(safe-area-inset-right));
+  padding-inline: max(var(--shell-gutter), env(safe-area-inset-left))
+    max(var(--shell-gutter), env(safe-area-inset-right));
   background: var(--shell-bg-c);
   box-shadow: var(--shell-shadow);
 }
@@ -710,8 +714,7 @@ html:has(.shell[data-layout='compact']) {
 }
 
 .shell-iconbtn::after {
-  left: var(--shell-space-ml);
-  right: var(--shell-space-ml);
+  inset-inline: var(--shell-space-ml);
 }
 
 .shell-backdrop {
@@ -737,10 +740,10 @@ html:has(.shell[data-layout='compact']) {
 .shell[data-layout='compact'] .shell-aside {
   position: fixed;
   inset-block: 0;
-  left: 0;
+  inset-inline-start: 0;
   z-index: var(--shell-z-raised);
   width: min(var(--shell-sb-w), calc(100vw - var(--shell-drawer-gap)));
-  padding-left: env(safe-area-inset-left);
+  padding-inline-start: env(safe-area-inset-left);
   transform: translateX(-100%);
   visibility: hidden;
   transition:
@@ -748,7 +751,12 @@ html:has(.shell[data-layout='compact']) {
     visibility var(--shell-instant) var(--motion-easing-linear) var(--shell-rail-dur);
 }
 
-.shell[data-layout='compact'] .shell-aside[data-open='true'] {
+[dir='rtl'] .shell[data-layout='compact'] .shell-aside {
+  transform: translateX(100%);
+}
+
+.shell[data-layout='compact'] .shell-aside[data-open='true'],
+[dir='rtl'] .shell[data-layout='compact'] .shell-aside[data-open='true'] {
   transform: none;
   visibility: visible;
   transition:
@@ -759,7 +767,7 @@ html:has(.shell[data-layout='compact']) {
 .shell-drawer-close {
   position: absolute;
   top: var(--shell-pad);
-  right: var(--shell-pad);
+  inset-inline-end: var(--shell-pad);
   z-index: 1;
 }
 
@@ -840,7 +848,7 @@ html:has(.shell[data-layout='compact']) {
 
 @media (orientation: landscape) and (max-height: 499px) {
   .shell[data-layout='compact'] {
-    padding-left: var(--shell-bar-inline, 0);
+    padding-inline-start: var(--shell-bar-inline, 0);
   }
 
   .shell[data-layout='compact'] .shell-main {
@@ -848,12 +856,13 @@ html:has(.shell[data-layout='compact']) {
   }
 
   .shell-bar {
-    inset: var(--shell-bar-top, 0) auto 0 0;
+    inset-block: var(--shell-bar-top, 0) 0;
+    inset-inline: 0 auto;
     min-width: calc(var(--shell-bar-rail-w) + env(safe-area-inset-left));
     grid-template-columns: minmax(0, 1fr);
     grid-auto-rows: minmax(var(--shell-hit), 1fr);
     padding: 0;
-    padding-left: env(safe-area-inset-left);
+    padding-inline-start: env(safe-area-inset-left);
     box-shadow: var(--shell-hairline) 0 0 var(--shell-bd);
   }
 
@@ -891,7 +900,7 @@ html:has(.shell[data-layout='compact']) {
 }
 
 .shell-sb[data-compact='true'] .shell-sb-top {
-  padding-right: calc(var(--shell-hd-btn-h) + var(--shell-space-xs));
+  padding-inline-end: calc(var(--shell-hd-btn-h) + var(--shell-space-xs));
 }
 
 .shell-sb-top {
@@ -976,14 +985,14 @@ html:has(.shell[data-layout='compact']) {
   color: var(--shell-pri);
 }
 
-/* The indicator touches the sidebar's straight left edge. The indicator has no radius. */
+/* The indicator touches the sidebar's straight outer edge. The indicator has no radius. */
 .shell-sb > .shell-sb-scroll .shell-list > li > .shell-item[aria-current='page']::before,
 .shell-sb > .shell-sb-scroll .shell-list > li > .shell-item[data-active='true']::before {
   content: '';
   position: absolute;
   top: var(--shell-space-md);
   bottom: var(--shell-space-md);
-  left: calc(-1 * var(--shell-pad));
+  inset-inline-start: calc(-1 * var(--shell-pad));
   width: var(--shell-indicator);
   background: var(--shell-pri);
 }
@@ -1074,7 +1083,7 @@ html:has(.shell[data-layout='compact']) {
 /* Agent status dot */
 .shell-st {
   position: absolute;
-  right: calc(-1 * var(--shell-focus-offset));
+  inset-inline-end: calc(-1 * var(--shell-focus-offset));
   bottom: calc(-1 * var(--shell-focus-offset));
   width: var(--shell-dot);
   height: var(--shell-dot);
@@ -1175,7 +1184,7 @@ html:has(.shell[data-layout='compact']) {
 
 .shell-ws-i {
   display: inline-flex;
-  margin-left: auto;
+  margin-inline-start: auto;
   color: var(--shell-tx3);
 }
 
@@ -1467,7 +1476,7 @@ html:has(.shell[data-layout='compact']) {
 
 .shell-hd-crumbs li + li::before {
   content: '/';
-  margin-right: var(--shell-space-sm);
+  margin-inline-end: var(--shell-space-sm);
   color: var(--shell-tx3);
 }
 
@@ -1480,8 +1489,7 @@ html:has(.shell[data-layout='compact']) {
 .shell-hd-crumbs a::before {
   content: '';
   position: absolute;
-  top: 50%;
-  left: 50%;
+  inset: 50% auto auto 50%;
   width: max(100%, var(--hit-min-target));
   height: max(100%, var(--hit-min-target));
   transform: translate(-50%, -50%);
@@ -1693,7 +1701,7 @@ html:has(.shell[data-layout='compact']) {
   justify-content: center;
   min-width: var(--shell-tag-h);
   height: var(--shell-tag-h);
-  margin-left: var(--shell-space-sm);
+  margin-inline-start: var(--shell-space-sm);
   border-radius: var(--shell-radius);
   background: var(--shell-pri);
   color: var(--shell-bg);
@@ -2014,7 +2022,7 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
   all: unset;
   position: fixed;
   top: 50%;
-  right: 0;
+  inset-inline-end: 0;
   z-index: var(--shell-z-dim);
   box-sizing: border-box;
   display: inline-flex;
@@ -2023,7 +2031,7 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
   gap: var(--shell-space-xs);
   width: var(--shell-help-tab-w);
   padding: var(--shell-space-md) 0;
-  /* The tab sticks to the right edge. Only the inner-edge corners are rounded; there is no accent line. */
+  /* The tab sticks to the inline-end edge. Only the inner-edge corners are rounded; there is no accent line. */
   border-start-start-radius: var(--shell-radius);
   border-end-start-radius: var(--shell-radius);
   background: var(--shell-bg-el);
@@ -2036,14 +2044,13 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
 }
 
 /* Touch layer. The tab's visible width is narrow; the touch area equals `--hit-target`
-   (44 px for a fine pointer, 48 px on a touch screen). The layer grows inwards: the tab sticks to
-   the right edge. The layer is tied to the physical right edge. In right-to-left text it does not
-   leave the screen either. */
+   (44 px for a fine pointer, 48 px on a touch screen). Both the tab and its touch layer anchor
+   to `inset-inline-end: 0`, so the touch layer always grows inwards in both LTR and RTL. */
 .shell-help-tab::before {
   content: '';
   position: absolute;
   inset-block-start: 50%;
-  right: 0;
+  inset-inline-end: 0;
   width: max(100%, var(--hit-target));
   min-height: var(--hit-target);
   height: 100%;
@@ -2055,8 +2062,7 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
 }
 
 .shell-help-tab::after {
-  left: var(--shell-space-sm);
-  right: var(--shell-space-sm);
+  inset-inline: var(--shell-space-sm);
 }
 
 .shell-help-tab svg {
@@ -2070,12 +2076,12 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
 }
 
 .shell[data-help='dock'] .shell-help-tab {
-  right: var(--shell-help-w);
+  inset-inline-end: var(--shell-help-w);
 }
 
-/* On a wide screen the AI panel is the right column. The tab does not overlap the panel; it moves to its left. */
+/* On a wide screen the AI panel is the inline-end column. The tab moves inwards beside it. */
 .shell[data-layout='wide'][data-assist='open'][data-assist-mode='dock'] .shell-help-tab {
-  right: var(--shell-assist-w);
+  inset-inline-end: var(--shell-assist-w);
 }
 
 /* On a tablet the panel opens as a dialog over the page (AJA-4341). The tab is already
@@ -2151,8 +2157,7 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
 }
 
 .shell-help-page::after {
-  left: var(--shell-space-ml);
-  right: var(--shell-space-ml);
+  inset-inline: var(--shell-space-ml);
 }
 
 /* The visible marker stays small; the touch area equals `--hit-target` (44 px for a fine pointer,
@@ -2175,8 +2180,7 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
 }
 
 .shell-help-mark::after {
-  left: var(--shell-space-sm);
-  right: var(--shell-space-sm);
+  inset-inline: var(--shell-space-sm);
 }
 
 /* ---------- Hareket azaltma ---------- */
@@ -2321,4 +2325,38 @@ span.shell-search-hit {
   margin: 0;
   color: var(--shell-tx2);
   font-size: var(--shell-fs-min);
+}
+
+.shell-push-open {
+  width: auto;
+  min-width: var(--shell-hd-btn-h);
+}
+
+.shell-push-dialog {
+  box-sizing: border-box;
+  width: min(var(--shell-assist-w), calc(100% - var(--shell-space-lg)));
+  padding: var(--shell-space-md);
+  background: var(--shell-bg);
+  color: var(--shell-tx);
+  font: inherit;
+  border: none;
+  border-radius: var(--shell-radius);
+}
+
+.shell-push-dialog header,
+.shell-push-dialog label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--shell-space-sm);
+  flex-wrap: wrap;
+}
+
+.shell-push-retry {
+  width: auto;
+  min-height: var(--hit-target);
+  height: auto;
+  padding-inline: var(--shell-space-sm);
+  font-size: var(--shell-fs);
+  color: var(--shell-pri);
 }

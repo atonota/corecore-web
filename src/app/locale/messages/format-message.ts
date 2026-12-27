@@ -7,11 +7,15 @@
  *   An exact number (`=0`) comes before the category. `Intl.PluralRules` picks the category.
  *   `#` inside a form writes the number in the language's number format.
  *
+ * - Ordinal: `{n, selectordinal, one {#st} other {#th}}` uses ordinal categories.
+ * - Select: `{gender, select, female {She} other {They}}` defaults to the required neutral form.
+ * - List: `{items, list}` joins strings with the locale's conjunction.
+ *
  * A message is a full sentence. Sentences are not built from parts.
  * No new translation library is added; this file stays in-house and small.
  */
 
-export type MessageValues = Readonly<Record<string, string | number>>;
+export type MessageValues = Readonly<Record<string, string | number | readonly string[]>>;
 
 export class MessageFormatError extends Error {
   constructor(message: string, source: string) {
@@ -23,8 +27,13 @@ export class MessageFormatError extends Error {
 type Part =
   | { kind: 'text'; text: string }
   | { kind: 'arg'; name: string }
+  | { kind: 'list'; name: string }
   | { kind: 'pound' }
-  | { kind: 'plural'; name: string; forms: ReadonlyMap<string, Part[]> };
+  | {
+      kind: 'plural' | 'selectordinal' | 'select';
+      name: string;
+      forms: ReadonlyMap<string, Part[]>;
+    };
 
 const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const PLURAL_FORM = /^(?:=\d+|zero|one|two|few|many|other)$/;
@@ -53,8 +62,8 @@ function parse(source: string): Part[] {
     at += 1;
   }
 
-  /** When `inPlural` is true, `#` marks the number and `}` closes the form. */
-  function readParts(inPlural: boolean): Part[] {
+  /** A form ends at `}`. Only a surrounding numeric choice gives `#` a value. */
+  function readParts(inForm: boolean): Part[] {
     const parts: Part[] = [];
     let text = '';
     const flush = () => {
@@ -64,10 +73,10 @@ function parse(source: string): Part[] {
     while (at < source.length) {
       const char = source[at];
       if (char === '}') {
-        if (!inPlural) fail('fazla kapanan ayraç');
+        if (!inForm) fail('fazla kapanan ayraç');
         break;
       }
-      if (char === '#' && inPlural) {
+      if (char === '#' && inForm) {
         flush();
         parts.push({ kind: 'pound' });
         at += 1;
@@ -97,7 +106,12 @@ function parse(source: string): Part[] {
     }
     expect(',');
     const type = readWord();
-    if (type !== 'plural') fail(`desteklenmeyen biçim türü "${type}"`);
+    if (type === 'list') {
+      expect('}');
+      return { kind: 'list', name };
+    }
+    if (type !== 'plural' && type !== 'select' && type !== 'selectordinal')
+      fail(`desteklenmeyen biçim türü "${type}"`);
     expect(',');
     const forms = new Map<string, Part[]>();
     for (;;) {
@@ -108,16 +122,16 @@ function parse(source: string): Part[] {
         break;
       }
       const form = readWord();
-      if (!PLURAL_FORM.test(form)) fail(`geçersiz çoğul biçimi "${form}"`);
-      if (forms.has(form)) fail(`tekrarlanan çoğul biçimi "${form}"`);
+      if (!(type === 'select' ? NAME : PLURAL_FORM).test(form)) fail(`geçersiz biçim "${form}"`);
+      if (forms.has(form)) fail(`tekrarlanan biçim "${form}"`);
       expect('{');
       const parts = readParts(true);
       if (source[at] !== '}') fail('kapanmayan ayraç');
       at += 1;
       forms.set(form, parts);
     }
-    if (!forms.has('other')) fail('çoğulda "other" biçimi zorunludur');
-    return { kind: 'plural', name, forms };
+    if (!forms.has('other')) fail('"other" biçimi zorunludur');
+    return { kind: type, name, forms };
   }
 
   const parts = readParts(false);
@@ -144,9 +158,8 @@ export function messageArguments(message: string): string[] {
   const names = new Set<string>();
   const visit = (parts: Part[]) => {
     for (const part of parts) {
-      if (part.kind === 'arg') names.add(part.name);
-      if (part.kind === 'plural') {
-        names.add(part.name);
+      if ('name' in part) names.add(part.name);
+      if ('forms' in part) {
         for (const form of part.forms.values()) visit(form);
       }
     }
@@ -156,53 +169,123 @@ export function messageArguments(message: string): string[] {
 }
 
 /**
+ * Length of the longest text a message can show, in characters (code points).
+ * Each plural form is measured and the longest wins. Variables and `#` are not counted,
+ * because their length is known only at run time. The character limit check uses this (`limits.ts`).
+ */
+export function longestTextLength(message: string): number {
+  const measure = (parts: Part[]): number => {
+    let length = 0;
+    for (const part of parts) {
+      if (part.kind === 'text') length += [...part.text].length;
+      else if (part.kind === 'plural')
+        length += Math.max(0, ...[...part.forms.values()].map(measure));
+    }
+    return length;
+  };
+  return measure(parseCached(message));
+}
+
+/**
  * Reads the value only from the object's own property. A prototype property is not read.
  * For example, if `{constructor}` is not given, function source text is not shown on screen.
  */
-function ownValue(values: MessageValues, name: string): string | number | undefined {
+function ownValue(values: MessageValues, name: string): MessageValues[string] | undefined {
   return Object.hasOwn(values, name) ? values[name] : undefined;
 }
 
-function render(locale: string, parts: Part[], values: MessageValues, count?: number): string {
+function render(
+  locale: string,
+  parts: Part[],
+  values: MessageValues,
+  count?: number,
+  transformText?: (text: string) => string,
+): string {
   let out = '';
   for (const part of parts) {
-    if (part.kind === 'text') out += part.text;
+    if (part.kind === 'text') out += transformText ? transformText(part.text) : part.text;
     else if (part.kind === 'pound')
       out += count === undefined ? '#' : new Intl.NumberFormat(locale).format(count);
-    else if (part.kind === 'arg') {
-      const value = ownValue(values, part.name);
-      out += value === undefined ? `{${part.name}}` : String(value);
-    } else {
-      // Empty text is not a number. `Number('')` gives zero and would pick the `=0` form.
+    else {
       const raw = ownValue(values, part.name);
-      const value = typeof raw === 'string' && raw.trim() === '' ? Number.NaN : Number(raw);
+      const missing = `{${part.name}}`;
+      if (part.kind === 'arg') {
+        out += typeof raw === 'string' || typeof raw === 'number' ? String(raw) : missing;
+        continue;
+      }
+      if (part.kind === 'list') {
+        out +=
+          Array.isArray(raw) && raw.every((item) => typeof item === 'string')
+            ? new Intl.ListFormat(locale).format(raw)
+            : missing;
+        continue;
+      }
+      if (part.kind === 'select') {
+        const key = typeof raw === 'string' ? raw : 'other';
+        out += render(locale, part.forms.get(key) ?? part.forms.get('other') ?? [], values, count);
+        continue;
+      }
+      // Empty strings and arrays must not coerce to zero.
+      const value =
+        typeof raw === 'number'
+          ? raw
+          : typeof raw === 'string' && raw.trim()
+            ? Number(raw)
+            : Number.NaN;
       if (!Number.isFinite(value)) {
-        out += `{${part.name}}`;
+        out += missing;
         continue;
       }
       const form =
         part.forms.get(`=${value}`) ??
-        part.forms.get(new Intl.PluralRules(locale).select(value)) ??
+        part.forms.get(
+          new Intl.PluralRules(locale, {
+            type: part.kind === 'selectordinal' ? 'ordinal' : 'cardinal',
+          }).select(value),
+        ) ??
         part.forms.get('other') ??
         [];
-      out += render(locale, form, values, value);
+      out += render(locale, form, values, value, transformText);
     }
   }
   return out;
 }
 
 /**
+ * Checks whether a candidate message string is non-empty and parses as valid ICU MessageFormat.
+ */
+export function validateMessageSyntax(message: string): boolean {
+  if (typeof message !== 'string' || message.trim() === '') return false;
+  try {
+    parseCached(message);
+    return true;
+  } catch (error) {
+    if (error instanceof MessageFormatError) return false;
+    throw error;
+  }
+}
+
+/**
  * Formats a message. `locale` is an `Intl` locale tag. Example: `en-GB`, `tr-TR`, `pl`.
  * A variable without a value stays as `{name}`, so the missing value is visible on screen.
  */
-export function formatMessage(locale: string, message: string, values: MessageValues = {}): string {
-  return render(locale, parseCached(message), values);
+export function formatMessage(
+  locale: string,
+  message: string,
+  values: MessageValues = {},
+  transformText?: (text: string) => string,
+): string {
+  return render(locale, parseCached(message), values, undefined, transformText);
 }
 
 export type Catalog<K extends string> = Readonly<Partial<Record<K, string>>>;
 
 /**
  * Builds a translator from a set of catalogues.
+ * - Ordinal: `{n, selectordinal, one {#st} other {#th}}` uses ordinal categories.
+ * - Select: `{gender, select, female {She} other {They}}` defaults to the required neutral form.
+ * - List: `{items, list}` joins strings with the locale's conjunction.
+ *
  * A message is looked up first in the requested language.
  * If the translation is missing, the source catalogue text is shown.
  * If the key is missing, the key itself is shown.
@@ -228,8 +311,8 @@ export function createTranslator<K extends string>(options: {
       [source, catalogs[source]?.[key]],
     ];
     for (const [language, message] of candidates) {
-      // A newer catalogue may carry a value shape this client does not know. Only text is a message.
-      if (typeof message !== 'string') continue;
+      // A newer catalogue may carry a value shape this client does not know. Only non-empty text is a message.
+      if (typeof message !== 'string' || message.trim() === '') continue;
       try {
         const text = formatMessage(language, message, values);
         if (language !== locale) onFallback?.(locale, key);
