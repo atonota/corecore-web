@@ -1,6 +1,9 @@
 import { SignOut, XCircle } from '@phosphor-icons/react';
 import { Button, message } from 'antd';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+
+import { readConsent, saveConsent, subscribeConsent, VENDOR_IDS } from '@/analytics/consent';
+import { readAnalyticsSettings, SETTINGS_KEYS } from '@/analytics/settings';
 
 import { useFormat, useLanguageChoice, type Formatter, type SaveLanguage } from '@/app/locale';
 
@@ -138,7 +141,63 @@ export function SidebarFooter({ rail, credit = null }: SidebarFooterProps) {
           profileLanguageCode={viewData.profileLanguageCode}
         />
       ) : null}
+      <ConsentWithdraw rail={rail} />
       {viewData?.signOut ? <SignOutButton rail={rail} signOut={viewData.signOut} /> : null}
+    </div>
+  );
+}
+
+/** Is any configured vendor allowed now? */
+function measuring(): boolean {
+  const settings = readAnalyticsSettings();
+  const consent = readConsent();
+  return VENDOR_IDS.some((id) => settings[SETTINGS_KEYS[id]] !== undefined && consent[id] === true);
+}
+
+/**
+ * CW-P43: consent given on the product page also applies in the panel. So the panel offers the
+ * withdrawal too. The button appears only while a vendor is allowed. Pressing it closes every
+ * vendor connection at once, in this tab and in other tabs.
+ */
+function ConsentWithdraw({ rail }: { rail: boolean }) {
+  const [active, setActive] = useState(measuring);
+  const [done, setDone] = useState(false);
+  const note = useRef<HTMLSpanElement>(null);
+  useEffect(() => subscribeConsent(() => setActive(measuring())), []);
+  // The button disappears after the withdrawal. Focus moves to the result text, so it is not lost.
+  useEffect(() => {
+    if (done && !active) note.current?.focus();
+  }, [done, active]);
+  const withdraw = () => {
+    const none: Partial<Record<(typeof VENDOR_IDS)[number], boolean>> = {};
+    for (const id of VENDOR_IDS) none[id] = false;
+    saveConsent(none);
+    setDone(true);
+  };
+  // Nothing to withdraw and nothing to report: the footer stays as it was.
+  if (!active && !done) return null;
+  return (
+    <div className="shell-signout">
+      {active ? (
+        <Button
+          type="text"
+          block={!rail}
+          icon={<XCircle aria-hidden="true" />}
+          onClick={withdraw}
+          style={{ color: 'inherit', justifyContent: rail ? 'center' : 'flex-start' }}
+          {...(rail ? { 'aria-label': t.footer.consentWithdraw } : {})}
+        >
+          {rail ? null : t.footer.consentWithdraw}
+        </Button>
+      ) : null}
+      <span
+        ref={note}
+        tabIndex={-1}
+        className={rail || !done ? 'shell-vh' : undefined}
+        role="status"
+      >
+        {done ? t.footer.consentWithdrawn : ''}
+      </span>
     </div>
   );
 }

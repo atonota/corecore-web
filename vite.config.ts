@@ -9,6 +9,7 @@ import { resolveBase } from './vite/base-path.ts';
 import { devBackendPlugin, devBackendProxy, readDevBackend } from './vite/dev-backend.ts';
 import { e2eEnvPlugin } from './vite/e2e-env.ts';
 import { mockWorkerPlugin } from './vite/mock-worker-plugin.ts';
+import { fakeVendorPlugin } from './vite/sahte-satici.ts';
 import { runtimeDesignSource } from './vite/runtime-design-source.ts';
 import { SECURITY_HEADERS } from './vite/security-headers.ts';
 
@@ -54,6 +55,8 @@ export default defineConfig(({ mode }) => {
       react(),
       mockWorkerPlugin(),
       e2eEnvPlugin(),
+      // Fake measurement vendor, e2e mode only (CW-P43).
+      fakeVendorPlugin(),
       devBackendPlugin(backend, env['VITE_CSRF_META_NAME'] || undefined),
     ],
     define: {

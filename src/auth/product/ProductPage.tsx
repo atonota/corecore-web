@@ -1,11 +1,18 @@
 // AtonotA Login product page (G-165). The page needs no session and loads as a separate chunk.
 // Rules: existing capabilities go in the "What's available today?" section (`ready_title`). Unbuilt ones go in "Coming soon" (`soon_title`).
-// No prices are shown (G-166). No requests to external URLs and no analytics scripts (G-134).
+// No prices are shown (G-166). No requests to external URLs (G-134).
+// Measurement (CW-P43): vendor code loads only after the visitor's consent, vendor by vendor.
 // Texts live in `messages.json`. Sizes come from the project's CSS variables.
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+
+import { readAnalyticsSettings } from '@/analytics';
+import { useAnalytics, usePageView } from '@/analytics/react';
+
+import { ConsentPanel } from './ConsentPanel';
 
 import { valueProps, type ValueProp } from './content';
 import messages from './messages.json';
+import { PRODUCT_PATH } from './path';
 import './product.css';
 
 const text = messages.tr;
@@ -38,6 +45,9 @@ function Part({ id, title, children }: { id: string; title: string; children: Re
 }
 
 export default function ProductPage() {
+  const [settings] = useState(() => readAnalyticsSettings());
+  useAnalytics('public');
+  usePageView(PRODUCT_PATH, PRODUCT_PATH);
   const ready = valueProps.filter((item) => item.status === 'ready');
   const soon = valueProps.filter((item) => item.status === 'soon');
   return (
@@ -49,6 +59,7 @@ export default function ProductPage() {
         <p className="product-text">{text.lead}</p>
         <p className="product-text">{text.lead_more}</p>
       </header>
+      <ConsentPanel settings={settings} />
       <Part id="product-ready" title={text.ready_title}>
         <ValueList items={ready} />
       </Part>

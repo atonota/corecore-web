@@ -71,3 +71,130 @@
   gap: var(--space-xs);
   min-width: 0;
 }
+
+/*
+ * Measurement consent (CW-P43). One vendor per row: box, name, then the explanation below.
+ * The rows are separated by space, not by borders. The tap area is `--hit-target`.
+ */
+.product-consent-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.product-consent-list {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.product-consent-legend {
+  padding: 0;
+  margin-block-end: var(--space-sm);
+  font-weight: var(--font-weight-lg);
+}
+
+.product-consent-item {
+  display: grid;
+  grid-template-columns: var(--hit-target) minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-xs);
+}
+
+.product-consent-check {
+  /*
+   * The page does not load antd (initial load), so antd `Checkbox` is not used.
+   * The box is drawn with tokens instead of the browser's own look, the same in every engine.
+   * The 2 px border is the field boundary (functional). The visible focus comes from the shared rule.
+   */
+  appearance: none;
+  box-sizing: border-box;
+  inline-size: var(--hit-target);
+  block-size: var(--hit-target);
+  margin: 0;
+  border: 2px solid var(--color-text-secondary);
+  border-radius: var(--radius);
+  background: var(--color-bg-input);
+  cursor: pointer;
+}
+
+/*
+ * Checked: a filled square inside the box. The square is the content box, so the shared
+ * focus rule (`box-shadow`) never changes it: focus and checked state stay separate.
+ */
+.product-consent-check:checked {
+  padding: var(--space-sm);
+  border-color: var(--color-ink);
+  background: var(--color-ink);
+  background-clip: content-box;
+}
+
+/*
+ * Keyboard focus: the vendor name is underlined. This is the only indicator: the shared bar on the
+ * box is turned off, so the box shows only its checked state.
+ */
+html[data-focus-mode='keyboard'] .product-consent-check:focus-visible {
+  box-shadow: none;
+}
+
+html[data-focus-mode='keyboard'] .product-consent-check:focus-visible + .product-consent-label {
+  text-decoration: underline;
+  text-decoration-thickness: var(--focus-indicator-size);
+  text-decoration-color: var(--focus-indicator-color);
+  text-underline-offset: 0.2em;
+}
+
+.product-consent-label {
+  font-weight: var(--font-weight-md);
+  cursor: pointer;
+  min-block-size: var(--hit-target);
+  display: flex;
+  align-items: center;
+}
+
+.product-consent-body {
+  grid-column: 2;
+  color: var(--color-text-secondary);
+}
+
+.product-consent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.product-button {
+  min-block-size: max(var(--btn-h-md), var(--hit-target));
+  padding-inline: var(--space-lg);
+  border: 0;
+  border-radius: var(--radius);
+  font: inherit;
+  font-weight: var(--font-weight-md);
+  color: var(--color-text);
+  background: var(--color-bg-button);
+  box-shadow: var(--shadow-button);
+  cursor: pointer;
+}
+
+.product-button:hover {
+  background: var(--color-bg-button-hover);
+}
+
+.product-button-primary {
+  color: var(--primary-text);
+  /* Light theme: the primary colour. Dark theme: the solid primary background (derived decision 1). */
+  background: var(--primary-bg, var(--color-primary));
+}
+
+.product-button-primary:hover {
+  color: var(--primary-text-hover);
+  background: var(--primary-bg-hover, var(--color-primary-hover));
+}
+
+.product-button-primary:active {
+  background: var(--primary-bg-active, var(--color-primary-active));
+}

@@ -54,7 +54,32 @@
         "body": "An outside provider will review identity documents. The data region will be known after the provider is chosen."
       }
     },
-    "license_components": "The product uses open-source components under their own licenses, including Apache-2.0. The full list is available on request."
+    "license_components": "The product uses open-source components under their own licenses, including Apache-2.0. The full list is available on request.",
+    "consent": {
+      "title": "Measurement consent",
+      "body": "We want to measure how this page is used. We ask for your consent first.",
+      "body_more": "A service you do not allow never loads its code. Your consent also applies in the panel after you sign in. Google Tag Manager never runs in the panel.",
+      "legend": "Choose the services you allow",
+      "save": "Save my choice",
+      "reject": "Reject all",
+      "saved_some": "Your choice is saved. To withdraw consent, clear the service's box. Then press “Save my choice”.",
+      "saved_none": "You have not allowed any measurement service.",
+      "vendors": {
+        "yandex-metrica": {
+          "name": "Yandex Metrica",
+          "body": "Counts visits. On this page it may also record your mouse and click movements. What you type is never recorded."
+        },
+        "ga4": {
+          "name": "Google Analytics 4",
+          "body": "Counts visits and page changes."
+        },
+        "gtm": {
+          "name": "Google Tag Manager",
+          "body": "Adds other services that measure ads to this page. It runs only on this page."
+        }
+      },
+      "unsaved": "You have not saved your choice yet. Press “Save my choice” to save it."
+    }
   },
   "tr": {
     "title": "idp pass",
@@ -111,6 +136,31 @@
         "body": "Dış bir sağlayıcı kimlik belgesini inceleyecek. Sağlayıcı seçilince verinin bölgesi belli olacak."
       }
     },
-    "license_components": "Ürün, kendi lisansları olan açık kaynak bileşenler kullanır. Bu lisanslardan biri Apache-2.0 lisansıdır. Tam listeyi isteyebilirsiniz."
+    "license_components": "Ürün, kendi lisansları olan açık kaynak bileşenler kullanır. Bu lisanslardan biri Apache-2.0 lisansıdır. Tam listeyi isteyebilirsiniz.",
+    "consent": {
+      "title": "Ölçüm izni",
+      "body": "Sayfanın nasıl kullanıldığını ölçmek istiyoruz. Bunun için izninizi istiyoruz.",
+      "body_more": "İzin vermediğiniz hizmetin kodu yüklenmez. İzniniz giriş yaptıktan sonra panelde de geçerlidir. Google Tag Manager panelde hiç çalışmaz.",
+      "legend": "İzin verdiğiniz hizmetleri seçin",
+      "save": "Seçimi kaydet",
+      "reject": "Hepsini reddet",
+      "saved_some": "Seçiminiz kaydedildi. İzni geri almak için hizmetin kutusundaki işareti kaldırın. Sonra “Seçimi kaydet” düğmesine basın.",
+      "saved_none": "Hiçbir ölçüm hizmetine izin vermediniz.",
+      "vendors": {
+        "yandex-metrica": {
+          "name": "Yandex Metrica",
+          "body": "Ziyaretleri sayar. Bu sayfada fare ve tıklama hareketlerinizi de kaydedebilir. Yazdığınız bilgiler kayda girmez."
+        },
+        "ga4": {
+          "name": "Google Analytics 4",
+          "body": "Ziyaretleri ve sayfa geçişlerini sayar."
+        },
+        "gtm": {
+          "name": "Google Tag Manager",
+          "body": "Reklamları ölçen başka hizmetleri bu sayfaya ekler. Yalnız bu sayfada çalışır."
+        }
+      },
+      "unsaved": "Seçiminizi henüz kaydetmediniz. Kaydetmek için “Seçimi kaydet” düğmesine basın."
+    }
   }
 }

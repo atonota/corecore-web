@@ -107,6 +107,8 @@ export const t = {
     signOut: 'Oturumu kapat',
     signingOut: 'Oturum kapatılıyor.',
     signOutError: 'Oturum kapatılamadı. Oturumunuz açık. Biraz sonra yeniden deneyin.',
+    consentWithdraw: 'Ölçüm iznini geri al',
+    consentWithdrawn: 'Ölçüm izni geri alındı. Ölçüm hizmetlerine artık istek gitmez.',
   },
   header: {
     crumbs: 'Konum',
