@@ -438,8 +438,8 @@ describe('sağlayıcılar', () => {
     expect(localeBundle('en').dayjs).toBe('en-gb');
   });
 
-  it('Almanca arayüzde de haftanın ilk günü ülkeden gelir', () => {
-    expect(localeBundle('de-DE', rules(US)).dayjs).toBe('de-sunday');
+  it('Türkçe arayüzde de haftanın ilk günü ülkeden gelir', () => {
+    expect(localeBundle('tr-TR', rules(US)).dayjs).toBe('tr-sunday');
     expect(localeBundle('en-GB', rules({ locale: 'ar-EG' })).dayjs).toBe('en-gb-saturday');
     expect(dayjs.Ls['en-gb-saturday']?.weekStart).toBe(6);
   });

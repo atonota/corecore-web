@@ -29,6 +29,9 @@ export const BROWSER_CONTRACTS = [
   'platform_core-mobile',
   'platform_core-reseller',
   'platform_core-help',
+  // Press is a separate root (SZ-7). The operator, support and notice pages read these types.
+  'press_tr',
+  'press_tr-support',
 ];
 
 const HEADER =

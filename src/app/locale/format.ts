@@ -33,7 +33,7 @@ export interface SiteFormatting {
 
 export interface FormatSettings {
   language: AppLanguage;
-  /** Full locale tag. If absent, the language's default locale is used. Example: `de-DE`. */
+  /** Full locale tag. If absent, the language's default locale is used. Example: `tr-TR`. */
   locale?: LocaleTag | undefined;
   timeZone?: string | null | undefined;
   currency?: string | null | undefined;

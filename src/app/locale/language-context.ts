@@ -10,9 +10,9 @@ import type { CatalogRemoteSource } from './messages/remote-catalog';
 import type { TenantTerms } from './messages/tenant-terms';
 
 export interface LanguageState {
-  /** Full locale tag. Example: `de-DE`. Formats and Ant Design use it. */
+  /** Full locale tag. Example: `tr-TR`. Formats and Ant Design use it. */
   locale: LocaleTag;
-  /** Requested BCP 47 tag before collapsing to `UI_LOCALES`, used for regional variant inheritance. */
+  /** Requested BCP 47 tag before collapsing to `UI_LOCALES`, used for regional variant inheritance. Same language as `locale`. */
   requestedTag: string;
   /** Text catalogue language of the locale. */
   language: AppLanguage;
@@ -68,7 +68,7 @@ function useLanguageState(): LanguageState {
   return useContext(LanguageContext);
 }
 
-/** The current full locale tag. Example: `de-DE`. */
+/** The current full locale tag. Example: `tr-TR`. */
 export function useLocale(): LocaleTag {
   return useLanguageState().locale;
 }

@@ -17,7 +17,7 @@ import {
   type DocumentLanguage,
 } from './document-language';
 import type { SiteFormatting } from './format';
-import type { LocaleTag } from './language';
+import { matchLocale, type LocaleTag } from './language';
 import { LanguageContext, type LanguageState } from './language-context';
 import { localeBundle } from './locale-map';
 import {
@@ -51,9 +51,19 @@ function normalizeRequestedTag(raw: string | null | undefined, fallback: LocaleT
 /** The chosen language with the BCP 47 tag it was asked for. Text and `<html lang>` change together. */
 type ChosenLanguage = DocumentLanguage & { tag: string };
 
-const chosen = (next: DocumentLanguage, raw: string | null | undefined): ChosenLanguage => ({
+/**
+ * Keeps the regional tag only from the choice that gave the shown language. Example: `tr-CY` for `tr-TR`.
+ * A skipped choice, such as `de-DE`, must not ask the server for its text catalogue.
+ */
+const chosen = (
+  next: DocumentLanguage,
+  ...choices: readonly (string | null | undefined)[]
+): ChosenLanguage => ({
   ...next,
-  tag: normalizeRequestedTag(raw, next.locale),
+  tag: normalizeRequestedTag(
+    choices.find((raw) => matchLocale(raw) === next.locale),
+    next.locale,
+  ),
 });
 
 /** Keeps the old object when nothing changes, so the screen does not render again. */
@@ -131,13 +141,16 @@ export function LanguageProvider({
         ? dynamicCatalogSource
         : parentContext.catalogSource;
 
-  const effectiveTerms = terms ?? parentContext.terms;
+  // Tenant terms are written for one language. German terms must not enter an English screen.
+  const knownTerms = terms ?? parentContext.terms;
+  const effectiveTerms =
+    knownTerms && matchLocale(knownTerms.language) === locale ? knownTerms : null;
 
   // The functions stay stable. Boot data is not re-requested when the language changes.
   const setLanguage = useCallback<LanguageState['setLanguage']>(
     (raw, tenant) => {
       const next = resolveDocumentLanguage(raw, { allowPseudo, tenant });
-      setResolved(keepSame(chosen(next, raw ?? tenant)));
+      setResolved(keepSame(chosen(next, raw, tenant)));
       setFailedCatalog(undefined);
     },
     [allowPseudo],

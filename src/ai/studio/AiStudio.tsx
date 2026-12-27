@@ -146,12 +146,12 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
   // Decisions come from the conversation history. Blocks stay locked after switching away and back.
   const decisions = useMemo(() => decisionsOf(messages.map((m) => m.message)), [messages]);
 
-  const latestSteps = useMemo(() => {
+  const latestReply = useMemo(() => {
     for (let i = messages.length - 1; i >= 0; i -= 1) {
       const m = messages[i]?.message;
-      if (m?.role === 'assistant') return m.steps;
+      if (m?.role === 'assistant') return m;
     }
-    return [];
+    return undefined;
   }, [messages]);
 
   const submit = useCallback(
@@ -378,7 +378,14 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
       onDelete={deleteConversation}
     />
   );
-  const right = <Workspace steps={latestSteps} files={fileNames} source={source} />;
+  const right = (
+    <Workspace
+      steps={latestReply?.steps ?? []}
+      language={latestReply?.language}
+      files={fileNames}
+      source={source}
+    />
+  );
 
   return (
     <div

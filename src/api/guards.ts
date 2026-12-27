@@ -14,7 +14,11 @@ export type Bootstrap = ShellComponents['schemas']['Bootstrap'];
 export type DocTypeMeta = ShellComponents['schemas']['Meta'];
 export type Proposal = AiComponents['schemas']['Proposal'];
 export type ApprovalOutcome = AiComponents['schemas']['ApprovalOutcome'];
-export type CompletionRequest = GatewayComponents['schemas']['Completion'];
+export type GatewayCompletion = GatewayComponents['schemas']['Completion'];
+type DefaultedField = 'audio_output' | 'task';
+/** The generator marks fields with a server default as required. The browser may leave them out. */
+export type CompletionRequest = Omit<GatewayCompletion, DefaultedField> &
+  Partial<Pick<GatewayCompletion, DefaultedField>>;
 export type CompletionResult = GatewayComponents['schemas']['Result'];
 export type JsonRpcResponse = AiComponents['schemas']['JsonRpcResponse'];
 export type FieldHelp = HelpComponents['schemas']['FieldHelp'];

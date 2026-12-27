@@ -3,14 +3,11 @@
  * Components get the language from the `useLanguage` and `useLocaleBundle` hooks (IC-12).
  * When a new language is added, only this file and `language.ts` change.
  */
-// The ES modules. `antd/locale/*` is CommonJS: the production build wraps it as `{ default: … }`,
-// and antd then falls back to American English without an error.
-import deDE from 'antd/es/locale/de_DE';
+// The ES module files. The bundler wraps the CommonJS files under `antd/locale` once more, and every text is lost.
 import enGB from 'antd/es/locale/en_GB';
 import trTR from 'antd/es/locale/tr_TR';
 import type { Locale as AntdLocale } from 'antd/es/locale';
 import dayjs from 'dayjs';
-import 'dayjs/locale/de';
 import 'dayjs/locale/en-gb';
 import 'dayjs/locale/tr';
 
@@ -35,17 +32,17 @@ export interface LocaleBundle {
 }
 
 /** Ant Design X's own locale fields. Empty in this release. */
-const X_FIELDS: Record<LocaleTag, Partial<XLocale>> = { 'en-GB': {}, 'tr-TR': {}, 'de-DE': {} };
+const X_FIELDS: Record<LocaleTag, Partial<XLocale>> = { 'en-GB': {}, 'tr-TR': {} };
 
 /**
  * The UI's English is British English (AJA-1407).
  * So the `en-GB` language uses the `en-GB` packages.
  * Example: the week starts on Monday, the date is written `27/11/2026`, the clock is 24-hour.
  */
-const ANTD: Record<LocaleTag, AntdLocale> = { 'en-GB': enGB, 'tr-TR': trTR, 'de-DE': deDE };
+const ANTD: Record<LocaleTag, AntdLocale> = { 'en-GB': enGB, 'tr-TR': trTR };
 
 /** Day.js locale names. All locales are loaded above. */
-const DAYJS: Record<LocaleTag, string> = { 'en-GB': 'en-gb', 'tr-TR': 'tr', 'de-DE': 'de' };
+const DAYJS: Record<LocaleTag, string> = { 'en-GB': 'en-gb', 'tr-TR': 'tr' };
 
 const BUNDLES = Object.fromEntries(
   UI_LOCALES.map(({ tag }) => [
