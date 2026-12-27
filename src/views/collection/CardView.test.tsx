@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 
+import { render } from './test-support/render';
 import { CardView } from './CardView';
 import { sampleDefinition } from './sample';
 import type { CollectionRow } from './types';
