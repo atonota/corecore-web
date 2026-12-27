@@ -10,7 +10,12 @@ import { isReservedSegment, toRouteObjects } from './routes';
 
 /** Reserved prefixes (`/_demo/`, `/panel/`) do not fall through to the collection page. They return 404. */
 function guardReserved({ params }: LoaderFunctionArgs) {
-  if (isReservedSegment(params['module'])) throw data(null, { status: 404 });
+  if (
+    isReservedSegment(params['module']) ||
+    (params['module'] === 'hr' && params['doctype'] === 'new') ||
+    (params['module'] === 'settings' && params['doctype'] === 'hr')
+  )
+    throw data(null, { status: 404 });
   return null;
 }
 

@@ -16,9 +16,8 @@ import { createRoot } from 'react-dom/client';
 import { EMPTY_LEAVE_CONTEXT, LEAVE_CONTEXT, LEAVE_META } from './leaveFixture';
 import { CHECKBOX_META } from './checkboxFixture';
 import { HARNESS_META, HARNESS_RECORD } from './expenseFixture';
-import { createDocumentRecordAdapter } from '../adapter';
 
-import { RecordApiError, type RecordDataAdapter, RecordView } from '../index';
+import { RecordApiError, type RecordDataAdapter, RecordView, type NewRecordContext, } from '../index';
 
 /**
  * The test page shows the sample session. Its texts and labels are Turkish, so the page uses the
@@ -34,47 +33,35 @@ export function HarnessApp() {
   const themeMode = params.get('theme') === 'dark' ? 'dark' : 'light';
   const scenario = params.get('scenario') ?? 'ready';
   const isLeave = scenario === 'leave' || scenario === 'leave-prefill';
-  // Exercise the production mapper with a fake shared client. No network request is made.
-  const contextAdapter = createDocumentRecordAdapter({
-    api: {
-      requestDocument: async (request) => {
-        if (
-          request.method !== 'GET' ||
-          request.path !== '/api/method/hrms_tr.api.get_leave_request_context'
-        ) {
-          throw new Error('Unexpected harness request');
-        }
-        const context = params.get('context');
-        if (context === 'network') {
-          throw new RecordApiError({ code: 'network', message: 'Context request failed' });
-        }
-        if (context === 'forbidden' || context === 'unauthenticated') {
-          throw new RecordApiError({
-            code: 'unauthorized',
-            status: context === 'forbidden' ? 403 : 401,
-            message: 'Context request failed',
-          });
-        }
-        if (context === 'validation') {
-          throw new RecordApiError({ code: 'validation', status: 417, message: 'Invalid request' });
-        }
-        const message =
-          context === 'empty'
-            ? EMPTY_LEAVE_CONTEXT
-            : context === 'zero'
-              ? { ...LEAVE_CONTEXT, leave_balance: 0 }
-              : context === 'no-allocation'
-                ? {
-                    ...LEAVE_CONTEXT,
-                    leave_type: null,
-                    leave_balance: null,
-                    sources: { ...LEAVE_CONTEXT.sources, leave_type: null, leave_balance: null },
-                  }
-                : LEAVE_CONTEXT;
-        return { ok: true, status: 200, etag: undefined, body: { message } };
-      },
-    },
-  });
+  // Host-supplied defaults for a new record. No network request is made.
+  const getLeaveContext = async (): Promise<NewRecordContext> => {
+    const context = params.get('context');
+    if (context === 'network') {
+      throw new RecordApiError({ code: 'network', message: 'Context request failed' });
+    }
+    if (context === 'forbidden' || context === 'unauthenticated') {
+      throw new RecordApiError({
+        code: 'unauthorized',
+        status: context === 'forbidden' ? 403 : 401,
+        message: 'Context request failed',
+      });
+    }
+    if (context === 'validation') {
+      throw new RecordApiError({ code: 'validation', status: 417, message: 'Invalid request' });
+    }
+    if (context === 'empty') return EMPTY_LEAVE_CONTEXT;
+    if (context === 'zero') {
+      return { ...LEAVE_CONTEXT, values: { ...LEAVE_CONTEXT.values, leave_balance: 0 } };
+    }
+    if (context === 'no-allocation') {
+      return {
+        ...LEAVE_CONTEXT,
+        values: { ...LEAVE_CONTEXT.values, leave_type: null, leave_balance: null },
+        sources: { ...LEAVE_CONTEXT.sources, leave_type: null, leave_balance: null },
+      };
+    }
+    return LEAVE_CONTEXT;
+  };
   const [linkFailOnce, setLinkFailOnce] = useState(params.get('linkError') === '1');
   const [currentIndex, setCurrentIndex] = useState(3);
   const [assistCalls, setAssistCalls] = useState(0);
@@ -82,8 +69,7 @@ export function HarnessApp() {
   const adapter: RecordDataAdapter = {
     getDocTypeMeta: async () =>
       scenario === 'checkbox' ? CHECKBOX_META : isLeave ? LEAVE_META : HARNESS_META,
-    getNewRecordContext:
-      scenario === 'leave-prefill' ? contextAdapter.getNewRecordContext : undefined,
+    getNewRecordContext: scenario === 'leave-prefill' ? getLeaveContext : undefined,
     getRecord: async () => {
       if (scenario === 'error') {
         throw new RecordApiError({
