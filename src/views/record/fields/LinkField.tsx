@@ -82,7 +82,7 @@ export function LinkField(props: LinkFieldProps) {
       : formatRecordMessage(locale, 'linkNoResults');
 
   return (
-    <div className="rv-signature-pad">
+    <div className="rv-signature-pad" {...search.composition}>
       <Select<string | undefined>
         id={a11y.controlId}
         aria-labelledby={a11y.labelId}
