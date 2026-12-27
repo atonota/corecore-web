@@ -59,6 +59,12 @@ export function BottomSheet({ open, title, onClose, returnFocus, children }: Bot
   const heading = useRef<HTMLHeadingElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const [closing, setClosing] = useState(false);
+  // A parent can close the sheet during the closing motion. The next opening starts fresh.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
+    if (!open) setClosing(false);
+  }
 
   // The opener is read before the sheet takes the focus.
   useLayoutEffect(() => {
@@ -92,6 +98,13 @@ export function BottomSheet({ open, title, onClose, returnFocus, children }: Bot
     if (!open) return undefined;
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key === 'Escape') {
+        // An open inner layer gets the Escape first. Example: an open Select inside the sheet.
+        const active = document.activeElement;
+        const innerOpen =
+          active instanceof HTMLElement &&
+          panel.current?.contains(active) &&
+          active.getAttribute('aria-expanded') === 'true';
+        if (event.isComposing || innerOpen) return;
         event.stopPropagation();
         close.current();
         return;
@@ -148,7 +161,10 @@ export function BottomSheet({ open, title, onClose, returnFocus, children }: Bot
             onClick={requestClose}
           />
         </div>
-        <div className="atonota-sheet-body">{children}</div>
+        {/* The body can scroll. It is in the Tab order, so the arrow keys can scroll it. */}
+        <div className="atonota-sheet-body" tabIndex={0}>
+          {children}
+        </div>
       </div>
     </div>,
     document.body,

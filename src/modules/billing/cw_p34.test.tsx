@@ -255,4 +255,21 @@ describe('CW-P34 fatura listesi', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(row).toHaveFocus();
   });
+
+  it('Tab ve Shift+Tab pencerenin içinde döner, kapat düğmesi pencereyi kapatır', async () => {
+    const list = await openLivePage();
+    const row = within(list).getByRole('button', { name: /INV-2026-0012/ });
+    fireEvent.click(row);
+    const sheet = await screen.findByRole('dialog', { name: 'Invoice INV-2026-0012' });
+    const close = within(sheet).getByRole('button', { name: 'Close' });
+    const pdf = within(sheet).getByRole('link', { name: 'Download the PDF' });
+    pdf.focus();
+    fireEvent.keyDown(pdf, { key: 'Tab' });
+    expect(close).toHaveFocus();
+    fireEvent.keyDown(close, { key: 'Tab', shiftKey: true });
+    expect(pdf).toHaveFocus();
+    fireEvent.click(close);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(row).toHaveFocus();
+  });
 });
