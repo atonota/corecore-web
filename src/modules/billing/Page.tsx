@@ -1,29 +1,41 @@
 /**
- * Billing details page (AJA-1785, AJA-1733): billing address by billing country, the tax number
- * status and the terms acceptance. Rules are in `model.ts`. Texts are in `messages.ts`.
+ * Billing details page (AJA-1785, AJA-1733, CW-P17): 13-market billing address and tax number
+ * form driven by the server's country format, plus terms acceptance.
  */
 import { Alert } from 'antd';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import { Button, Checkbox, Input, Radio, Select } from '@/components/controls';
 
 import { useModule } from '../context';
 import { ModuleFrame, Section } from '../shared';
-import { useBillingCopy } from './messages';
+import {
+  addressFieldLabel,
+  countryName,
+  resolveBillingCatalog,
+  taxFieldLabel,
+  useBillingCopy,
+  useBillingDisplayLocale,
+} from './messages';
 import {
   BILLING_COUNTRIES,
   TERMS_ID,
   acceptanceInput,
-  addressFormat,
   buildBillingInput,
+  effectiveAddressValue,
+  hasSubdivisionSelect,
   validateDraft,
+  validatePostalCode,
+  validateTaxId,
   type AddressField,
   type BillingClient,
   type BillingDraft,
+  type CountryBillingFormat,
   type DraftField,
   type FieldErrorKey,
   type SavedBilling,
   type TermsAcceptance,
+  type TermsLocale,
   type TermsText,
 } from './model';
 import './billing.css';
@@ -100,6 +112,60 @@ function TextField({
   );
 }
 
+interface SelectFieldProps {
+  id: string;
+  label: string;
+  value: string;
+  placeholder: string;
+  options: { value: string; label: string }[];
+  required: boolean;
+  error: FieldErrorKey | undefined;
+  onChange: (value: string) => void;
+}
+
+function SelectField({
+  id,
+  label,
+  value,
+  placeholder,
+  options,
+  required,
+  error,
+  onChange,
+}: SelectFieldProps) {
+  const copy = useBillingCopy();
+  const errorId = `${id}-error`;
+  return (
+    <div className="module-stack billing-field">
+      <label htmlFor={id}>{label}</label>
+      <Select<string>
+        id={id}
+        virtual={false}
+        value={value || null}
+        placeholder={placeholder}
+        options={options}
+        aria-required={required || undefined}
+        {...(error
+          ? {
+              status: 'error' as const,
+              'aria-invalid': true,
+              'aria-describedby': errorId,
+            }
+          : {})}
+        onChange={onChange}
+      />
+      {error && (
+        <p id={errorId} className="billing-error">
+          {copy.errors[error]}
+        </p>
+      )}
+    </div>
+  );
+}
+
+type FormatState =
+  { phase: 'loading' } | { phase: 'ready'; format: CountryBillingFormat } | { phase: 'failed' };
+
 type SaveState =
   | { phase: 'idle' }
   | { phase: 'saving' }
@@ -108,22 +174,72 @@ type SaveState =
 
 function BillingForm({ client }: { client: BillingClient }) {
   const copy = useBillingCopy();
+  const displayLocale = useBillingDisplayLocale();
   const id = useId();
   const [draft, setDraft] = useState<BillingDraft>(EMPTY_DRAFT);
   const [errors, setErrors] = useState<Partial<Record<DraftField, FieldErrorKey>>>({});
+  const [formatAttempt, setFormatAttempt] = useState(0);
+  const formatRequest = `${draft.country}:${formatAttempt}`;
+  const [loadedFormat, setLoadedFormat] = useState<{ request: string; state: FormatState }>({
+    request: '',
+    state: { phase: 'loading' },
+  });
   const [save, setSave] = useState<SaveState>({ phase: 'idle' });
   const abort = useRef<AbortController | null>(null);
   useEffect(() => () => abort.current?.abort(), []);
 
-  const format = draft.country ? addressFormat(draft.country) : null;
-  const setAddress = (field: AddressField, value: string) =>
+  useEffect(() => {
+    if (!draft.country) return;
+    const controller = new AbortController();
+    client.getCountryFormat(draft.country, { signal: controller.signal }).then(
+      (format) =>
+        !controller.signal.aborted &&
+        setLoadedFormat({ request: formatRequest, state: { phase: 'ready', format } }),
+      () =>
+        !controller.signal.aborted &&
+        setLoadedFormat({ request: formatRequest, state: { phase: 'failed' } }),
+    );
+    return () => controller.abort();
+  }, [client, draft.country, formatRequest]);
+
+  const activeFormat: FormatState | null = !draft.country
+    ? null
+    : loadedFormat.request === formatRequest
+      ? loadedFormat.state
+      : { phase: 'loading' };
+  const readyFormat = activeFormat?.phase === 'ready' ? activeFormat.format : null;
+
+  const countryOptions = useMemo(
+    () =>
+      BILLING_COUNTRIES.map((code) => ({
+        value: code,
+        label: countryName(code, displayLocale),
+      })),
+    [displayLocale],
+  );
+
+  const clearFieldError = (field: DraftField) =>
+    setErrors((current) => {
+      if (!current[field]) return current;
+      return Object.fromEntries(
+        Object.entries(current).filter(([key]) => key !== field),
+      ) as Partial<Record<DraftField, FieldErrorKey>>;
+    });
+
+  const setAddress = (field: AddressField, value: string) => {
     setDraft((current) => ({ ...current, address: { ...current.address, [field]: value } }));
+    clearFieldError(field);
+  };
+
+  const liveTaxError = validateTaxId(draft.taxId, readyFormat);
+  const livePostalError = validatePostalCode(draft.address.postal_code, readyFormat);
 
   const submit = async () => {
-    if (save.phase === 'saving') return;
-    const found = validateDraft(draft);
+    if (save.phase === 'saving' || activeFormat?.phase === 'loading') return;
+    if (activeFormat?.phase === 'failed') return;
+    const found = validateDraft(draft, readyFormat);
     setErrors(found);
-    if (Object.keys(found).length > 0) {
+    if (Object.keys(found).length > 0 || !readyFormat) {
       setSave({ phase: 'idle' });
       return;
     }
@@ -132,7 +248,7 @@ function BillingForm({ client }: { client: BillingClient }) {
     abort.current = controller;
     setSave({ phase: 'saving' });
     try {
-      const result = await client.saveBillingDraft(buildBillingInput(draft), {
+      const result = await client.saveBillingDraft(buildBillingInput(draft, readyFormat), {
         signal: controller.signal,
       });
       if (!controller.signal.aborted) setSave({ phase: 'saved', result, name: draft.name.trim() });
@@ -171,61 +287,88 @@ function BillingForm({ client }: { client: BillingClient }) {
           required
           error={errors.name}
           autoComplete={draft.kind === 'company' ? 'organization' : 'name'}
-          onChange={(name) => setDraft((current) => ({ ...current, name }))}
+          onChange={(name) => {
+            setDraft((current) => ({ ...current, name }));
+            clearFieldError('name');
+          }}
+        />
+        <SelectField
+          id={`${id}-country`}
+          label={copy.country}
+          value={draft.country}
+          placeholder={copy.countryPlaceholder}
+          options={countryOptions}
+          required
+          error={errors.country}
+          onChange={(country) => {
+            setDraft((current) => ({ ...current, country }));
+            // Errors of the previous country format no longer apply.
+            setErrors((current) => (current.name ? { name: current.name } : {}));
+          }}
         />
         <TextField
           id={`${id}-tax`}
-          label={copy.taxId}
+          label={taxFieldLabel(copy, readyFormat)}
           value={draft.taxId}
           required={false}
-          error={undefined}
-          onChange={(taxId) => setDraft((current) => ({ ...current, taxId }))}
+          error={liveTaxError ?? errors.taxId}
+          onChange={(taxId) => {
+            setDraft((current) => ({ ...current, taxId }));
+            clearFieldError('taxId');
+          }}
         />
-        <div className="module-stack billing-field">
-          <label htmlFor={`${id}-country`}>{copy.country}</label>
-          <Select<string>
-            id={`${id}-country`}
-            value={draft.country || null}
-            placeholder={copy.countryPlaceholder}
-            options={BILLING_COUNTRIES.map((code) => ({
-              value: code,
-              label: copy.countries[code],
-            }))}
-            aria-required
-            {...(errors.country
-              ? {
-                  status: 'error' as const,
-                  'aria-invalid': true,
-                  'aria-describedby': `${id}-country-error`,
-                }
-              : {})}
-            onChange={(country) => {
-              setDraft((current) => ({ ...current, country }));
-              // Errors of the old format no longer apply.
-              setErrors((current) => (current.name ? { name: current.name } : {}));
-            }}
-          />
-          {errors.country && (
-            <p id={`${id}-country-error`} className="billing-error">
-              {copy.errors[errors.country]}
-            </p>
-          )}
-        </div>
-        {format?.fields.map((field) => (
-          <TextField
-            key={`${draft.country === 'TR' ? 'TR' : 'default'}-${field}`}
-            id={`${id}-${field}`}
-            label={copy.fields[field]}
-            value={draft.address[field] ?? ''}
-            required={format.required.includes(field)}
-            error={errors[field]}
-            onChange={(value) => setAddress(field, value)}
-          />
-        ))}
+        {activeFormat?.phase === 'loading' && <p role="status">{copy.formatLoading}</p>}
+        {activeFormat?.phase === 'failed' && (
+          <div className="module-stack">
+            <Alert role="alert" type="error" message={copy.formatFailed} />
+            <div className="module-actions">
+              <Button onClick={() => setFormatAttempt((count) => count + 1)}>{copy.retry}</Button>
+            </div>
+          </div>
+        )}
+        {readyFormat?.fields.map((field) => {
+          const label = addressFieldLabel(copy, field, readyFormat);
+          const required = readyFormat.required.includes(field);
+          const value = effectiveAddressValue(field, draft.address[field], readyFormat);
+          const fieldError =
+            field === 'postal_code' ? (livePostalError ?? errors.postal_code) : errors[field];
+
+          if (hasSubdivisionSelect(field, readyFormat)) {
+            return (
+              <SelectField
+                key={`${readyFormat.billing_country}-${field}`}
+                id={`${id}-${field}`}
+                label={label}
+                value={value}
+                placeholder={copy.subdivisionPlaceholder}
+                options={readyFormat.subdivisions.map((item) => ({
+                  value: item.code,
+                  label: item.name,
+                }))}
+                required={required}
+                error={fieldError}
+                onChange={(nextValue) => setAddress(field, nextValue)}
+              />
+            );
+          }
+
+          return (
+            <TextField
+              key={`${readyFormat.billing_country}-${field}`}
+              id={`${id}-${field}`}
+              label={label}
+              value={value}
+              required={required}
+              error={fieldError}
+              onChange={(nextValue) => setAddress(field, nextValue)}
+            />
+          );
+        })}
         <div className="module-actions">
           <Button
             type="primary"
             htmlType="submit"
+            disabled={activeFormat?.phase === 'loading' || activeFormat?.phase === 'failed'}
             loading={save.phase === 'saving'}
             aria-busy={save.phase === 'saving' || undefined}
           >
@@ -270,7 +413,8 @@ type AcceptState =
 
 function TermsPanel({ client }: { client: BillingClient }) {
   const copy = useBillingCopy();
-  const locale = useModule()?.locale ?? 'en';
+  const displayLocale = useBillingDisplayLocale();
+  const locale: TermsLocale = resolveBillingCatalog(displayLocale) === 'tr' ? 'tr' : 'en';
   const id = useId();
   const [attempt, setAttempt] = useState(0);
   const request = `${locale}:${attempt}`;

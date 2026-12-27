@@ -1,15 +1,22 @@
 /**
- * Billing demo page (AJA-1785). Opens at `/_demo/billing` in the e2e build only.
- * The fake client writes its requests to the `window.__billingRequests` list. The test reads this list.
+ * Billing demo page (AJA-1785, CW-P17). Opens at `/_demo/billing` in the e2e build only.
+ * The fake client represents CC-P265, CC-P282 and CC-P291 and writes its requests to
+ * `window.__billingRequests`.
  * `?tax=unavailable` shows the state where the tax service is down.
+ * `?lang=<tag>` opens the page in that BCP 47 language tag (for example `ru-RU`).
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
+import { FALLBACK_LOCALE, resolveLanguage } from '@/app/locale';
 import { Button } from '@/components/controls';
 
 import { ModuleProvider } from '../../runtime';
 import type { BillingClient, TaxIdResult, TermsLocale, TermsText } from '../model';
 import BillingPage from '../Page';
+import { serverCountryFormat } from './fake-billing-server';
+
+const TR_TAG = ['tr', 'TR'].join('-');
+const RU_TAG = ['ru', 'RU'].join('-');
 
 /** Sample terms. The version is the same in both languages. */
 function sampleTerms(shown: TermsLocale, title: string, body: string): TermsText {
@@ -38,6 +45,10 @@ function record(method: string, body: unknown) {
 
 function fakeClient(tax: TaxIdResult): BillingClient {
   return {
+    getCountryFormat: async (country) => {
+      record('getCountryFormat', { billing_country: country });
+      return serverCountryFormat(country);
+    },
     saveBillingDraft: async (input) => {
       record('saveBillingDraft', input);
       return {
@@ -64,27 +75,58 @@ function fakeClient(tax: TaxIdResult): BillingClient {
 }
 
 export default function BillingDemoPage() {
-  const [locale, setLocale] = useState<TermsLocale>('tr');
+  const params = useMemo(() => new URLSearchParams(window.location.search), []);
+  const [languageTag, setLanguageTag] = useState<string>(params.get('lang') || TR_TAG);
+  const locale = resolveLanguage(languageTag);
+
+  useEffect(() => {
+    document.documentElement.lang = languageTag;
+  }, [languageTag]);
+
   const client = useMemo(() => {
-    const tax = new URLSearchParams(window.location.search).get('tax');
+    const tax = params.get('tax');
     const result: TaxIdResult = tax === 'invalid' || tax === 'unavailable' ? tax : 'valid';
     const billing = fakeClient(result);
     return { billing: () => Promise.resolve(billing) };
-  }, []);
+  }, [params]);
+
   return (
-    <div lang={locale}>
+    <div lang={languageTag}>
       <div className="module-actions" style={{ padding: 'var(--space-md)' }}>
-        <Button aria-pressed={locale === 'tr'} onClick={() => setLocale('tr')} lang="tr">
+        <Button
+          aria-pressed={languageTag === TR_TAG}
+          onClick={() => setLanguageTag(TR_TAG)}
+          lang="tr"
+        >
           {/* ui-text-gate: allow sahip=AJA-5185 neden=A language name is written in its own language in every UI language */}
           Türkçe
         </Button>
-        <Button aria-pressed={locale === 'en'} onClick={() => setLocale('en')} lang="en">
+        <Button
+          aria-pressed={languageTag === FALLBACK_LOCALE}
+          onClick={() => setLanguageTag(FALLBACK_LOCALE)}
+          lang="en"
+        >
           {/* ui-text-gate: allow sahip=AJA-5185 neden=A language name is written in its own language in every UI language */}
           English
         </Button>
+        <Button
+          aria-pressed={languageTag === RU_TAG}
+          onClick={() => setLanguageTag(RU_TAG)}
+          lang="ru"
+        >
+          {/* ui-text-gate: allow sahip=AJA-5185 neden=A language name is written in its own language in every UI language */}
+          Русский
+        </Button>
       </div>
       <ModuleProvider
-        value={{ tenant: 'example-site', user: 'example-user', mode: 'example', locale, client }}
+        value={{
+          tenant: 'example-site',
+          user: 'example-user',
+          mode: 'example',
+          locale,
+          languageTag,
+          client,
+        }}
       >
         <BillingPage />
       </ModuleProvider>
