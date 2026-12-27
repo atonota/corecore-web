@@ -6,7 +6,9 @@ import type { ReactNode } from 'react';
 import { localeBundle, textMatches } from '@/app/locale';
 
 import { CATALOG_VERSION, resolveCatalogEntry } from './catalogRegistry';
+import { indexBaseRows } from './childBase';
 import { evaluateFieldState, isDocumentTruthy } from './conditions';
+import { normalizeDynamicLinkTarget } from './dynamicLink';
 import { ChildTableField, TableMultiSelectField } from './fields/ChildTableField';
 import { type FieldControlA11yProps, FieldShell } from './fields/FieldShell';
 import { LinkField } from './fields/LinkField';
@@ -22,7 +24,9 @@ import {
   SignatureField,
 } from './fields/SpecializedFields';
 import { formatRecordMessage } from './messages';
+import { decimalSeparatorOf } from './numberFormat';
 import { useRecordOverrides } from './overrides';
+import { deriveSelectChoices } from './selectChoices';
 import type {
   RecordAssistRequest,
   DocField,
@@ -31,6 +35,31 @@ import type {
   RecordLocale,
   SiteFormatting,
 } from './types';
+
+function resolveLinkFilters(
+  config: DocField['link_filters'],
+  doc: Readonly<Record<string, unknown>>,
+  parentDoc?: Readonly<Record<string, unknown>>,
+) {
+  const resolve = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(resolve);
+    if (typeof value !== 'string') return value;
+    const reference = /^(?:eval:\s*)?(doc|parent)\.([\p{L}\p{N}_]+)$/u.exec(value);
+    if (reference?.[2]) {
+      const document = reference[1] === 'parent' ? parentDoc : doc;
+      const fieldname = reference[2];
+      return document && Object.hasOwn(document, fieldname) ? (document[fieldname] ?? null) : null;
+    }
+    return value;
+  };
+
+  return Array.isArray(config)
+    ? config.map((tuple: readonly unknown[]) =>
+        tuple.map((value, index) => (index === tuple.length - 1 ? resolve(value) : value)),
+      )
+    : config &&
+        Object.fromEntries(Object.entries(config).map(([key, value]) => [key, resolve(value)]));
+}
 
 function parsePrecision(
   precision: string | null | undefined,
@@ -58,20 +87,6 @@ function fromDatetimeLocalInput(localValue: string): string {
   }
   const withSpace = trimmed.replace('T', ' ');
   return withSpace.length === 16 ? `${withSpace}:00` : withSpace;
-}
-
-function deriveSelectChoices(field: DocField): { value: string; label: string }[] {
-  if (field.choices && field.choices.length > 0) {
-    return field.choices.map((c) => ({ value: c.value, label: c.label }));
-  }
-  if (typeof field.options === 'string' && field.options.length > 0) {
-    return field.options
-      .split('\n')
-      .map((line) => line.trim())
-      .filter((line) => line.length > 0)
-      .map((line) => ({ value: line, label: line }));
-  }
-  return [];
 }
 
 function formatScalarReadOnly(value: unknown, locale: RecordLocale): string {
@@ -392,6 +407,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             aria-invalid={a11y.ariaInvalid}
             size={compactCell ? 'small' : 'middle'}
             style={{ width: '100%', fontVariantNumeric: 'tabular-nums' }}
+            decimalSeparator={decimalSeparatorOf(formatting?.number_format)}
             {...(prec !== undefined ? { precision: prec } : {})}
             {...(field.non_negative === true ? { min: 0 } : {})}
             {...(entry.canonicalType === 'Percent' ? { addonAfter: '%' } : {})}
@@ -421,6 +437,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             aria-invalid={a11y.ariaInvalid}
             size={compactCell ? 'small' : 'middle'}
             style={{ width: '100%', fontVariantNumeric: 'tabular-nums' }}
+            decimalSeparator={decimalSeparatorOf(formatting?.number_format)}
             precision={currencyPrecision}
             {...(field.non_negative === true ? { min: 0 } : {})}
             prefix={currencyCode}
@@ -459,52 +476,37 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
       }
 
       case 'Link':
-        if (state.readOnly) {
+      case 'Dynamic Link': {
+        const dynamic = entry.canonicalType === 'Dynamic Link';
+        const rawTarget = dynamic
+          ? field.options && Object.hasOwn(doc, field.options)
+            ? doc[field.options]
+            : undefined
+          : field.options;
+        const target = normalizeDynamicLinkTarget(rawTarget);
+        const filters = resolveLinkFilters(field.link_filters, doc, parentDoc);
+        const selectedValue = typeof value === 'string' ? value : null;
+        if (state.readOnly && !dynamic) {
           return (
-            <LinkValue
-              targetDoctype={field.options ?? ''}
-              value={typeof value === 'string' ? value : null}
-              locale={locale}
-              a11y={a11y}
-            />
+            <LinkValue targetDoctype={target} value={selectedValue} locale={locale} a11y={a11y} />
           );
         }
         return (
           <LinkField
+            key={JSON.stringify([target, filters])}
+            filters={filters}
             field={field}
-            targetDoctype={field.options ?? ''}
-            referenceDoctype={doctype}
-            value={typeof value === 'string' ? value : null}
-            readOnly={state.readOnly}
-            required={state.required}
-            locale={locale}
-            adapter={adapter}
-            a11y={a11y}
-            onChange={(next) => onChange(field.fieldname, next)}
-          />
-        );
-
-      case 'Dynamic Link': {
-        const targetField = field.options;
-        const rawTarget =
-          typeof targetField === 'string' && targetField.length > 0 ? doc[targetField] : undefined;
-        const resolvedDoctype = typeof rawTarget === 'string' ? rawTarget.trim() : '';
-        return (
-          <LinkField
-            field={field}
-            targetDoctype={resolvedDoctype}
-            referenceDoctype={doctype}
-            value={typeof value === 'string' ? value : null}
-            readOnly={state.readOnly}
-            required={state.required}
-            locale={locale}
-            adapter={adapter}
-            a11y={a11y}
+            targetDoctype={target}
             placeholderOverride={
-              resolvedDoctype.length === 0
-                ? formatRecordMessage(locale, 'linkSelectTargetFirst')
-                : undefined
+              dynamic && !target ? formatRecordMessage(locale, 'linkSelectTargetFirst') : undefined
             }
+            referenceDoctype={doctype}
+            value={selectedValue}
+            readOnly={state.readOnly}
+            required={state.required}
+            locale={locale}
+            adapter={adapter}
+            a11y={a11y}
             onChange={(next) => onChange(field.fieldname, next)}
           />
         );
@@ -600,7 +602,8 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
         );
 
       case 'Attach':
-      case 'Attach Image':
+      case 'Attach Image': {
+        const uploadFile = adapter.uploadFile;
         return (
           <AttachField
             value={typeof value === 'string' ? value : null}
@@ -608,11 +611,23 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             readOnly={state.readOnly}
             locale={locale}
             a11y={a11y}
+            upload={
+              uploadFile
+                ? (file) =>
+                    uploadFile.call(adapter, {
+                      file,
+                      doctype,
+                      fieldname: field.fieldname,
+                    })
+                : undefined
+            }
             onChange={(next) => onChange(field.fieldname, next)}
           />
         );
+      }
 
-      case 'Table':
+      case 'Table': {
+        const baseRows = indexBaseRows(baseValue);
         return (
           <ChildTableField
             field={field}
@@ -621,34 +636,50 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             meta={meta}
             readOnly={state.readOnly}
             locale={locale}
-            renderCell={(cellParams) => (
-              <CatalogField
-                field={cellParams.field}
-                value={cellParams.value}
-                doc={cellParams.row}
-                parentDoc={doc}
-                doctype={field.options ?? doctype}
-                meta={meta}
-                adapter={adapter}
-                locale={locale}
-                formatting={formatting}
-                catalogVersion={catalogVersion}
-                parentReadOnly={cellParams.readOnly}
-                compactCell
-                onChange={(_fname, nextCellVal) => cellParams.onCellChange(nextCellVal)}
-              />
-            )}
+            renderCell={(cellParams) => {
+              const rowName = cellParams.row['name'];
+              const baseRow = typeof rowName === 'string' ? baseRows.get(rowName) : undefined;
+              return (
+                <CatalogField
+                  field={cellParams.field}
+                  value={cellParams.value}
+                  doc={cellParams.row}
+                  parentDoc={doc}
+                  doctype={field.options ?? doctype}
+                  meta={meta}
+                  adapter={adapter}
+                  locale={locale}
+                  formatting={formatting}
+                  catalogVersion={catalogVersion}
+                  isExistingRecord={isExistingRecord === true && baseRow !== undefined}
+                  baseValue={baseRow?.[cellParams.field.fieldname]}
+                  parentReadOnly={cellParams.readOnly}
+                  compactCell
+                  onChange={(_fname, nextCellVal) => cellParams.onCellChange(nextCellVal)}
+                />
+              );
+            }}
             onChange={(nextRows) => onChange(field.fieldname, nextRows)}
           />
         );
+      }
 
-      case 'Table MultiSelect':
+      case 'Table MultiSelect': {
+        const child = field.options ? meta.child_tables[field.options] : undefined;
+        const link = child?.fields.find(
+          (candidate) => candidate.fieldtype === 'Link' && candidate.options,
+        );
+        const filters = field.link_filters
+          ? resolveLinkFilters(field.link_filters, doc, parentDoc)
+          : resolveLinkFilters(link?.link_filters, {}, doc);
         return (
           <TableMultiSelectField
+            key={JSON.stringify([link?.options, filters])}
+            linkChildField={link}
+            filters={filters}
             field={field}
             value={value}
             referenceDoctype={doctype}
-            meta={meta}
             readOnly={state.readOnly}
             locale={locale}
             adapter={adapter}
@@ -656,6 +687,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             onChange={(nextRows) => onChange(field.fieldname, nextRows)}
           />
         );
+      }
 
       case 'Rating':
         return (

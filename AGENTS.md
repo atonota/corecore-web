@@ -124,25 +124,25 @@ Proje sahibinin genel kuralları bu depoda da geçerlidir. Orkestratör 26 Kası
 
 ## Standart akış
 
-Bu akış müşterinin 27 Kasım 2026 Cuma günkü kararıdır. Commit, PR, birleştirme ve GitHub'a gönderme iki Scrum takımının işidir. Bu işler müşteriden beklenmez. Bu işler orkestratörden de beklenmez.
+Bu akış proje sahibinin 11 Aralık 2026 Cuma günkü kararıdır. İşler ProPR'da yürür. ProPR işi başlatan, PR'ı açan, inceleyen ve birleştiren araçtır. PR, `main` dalına açılan birleştirme isteğidir.
 
-1. Geliştirici işi yerel dalda yapar. Dal güncel `origin/main` ucundan açılır.
-2. Geliştirici önce düşen testi yazar. Sonra kodu yazar.
-3. Geliştirici dalı GitHub'a gönderir. Sonra `main` dalına PR açar.
+1. İşin kaynağı gereksinim kalemidir. ProPR planı her kalemi tek bir iş olarak verir.
+2. Bu depo Panel hattıdır. Hat aynı anda tek PR yürütür.
+3. Ajan önce düşen testi yazar. Sonra kodu yazar.
 4. GitHub CI, PR üzerinde koşar.
-5. QA ve Committer ajanları PR'ı kural listesiyle inceler (AJA-1303).
-6. İnceleme ve birleştirme ProPR'da yürür. PR'ı ProPR birleştirir.
-   - QA ve Committer onay verince Committer PR'a `auto-merge` etiketini koyar. Committer etiketi onaydan önce koymaz.
-   - ProPR bu etiketle GitHub'ın otomatik birleştirmesini açar. Zorunlu denetimler geçince GitHub PR'ı birleştirir.
-   - PR `.github/` ya da `.propr/` yolunu değiştirirse PR'ı ProPR birleştirmez. Bu PR'ı proje sahibi birleştirir.
+5. İnceleme ve düzeltme aynı PR'da yapılır. İnceleme için ayrı iş açılmaz.
+6. ProPR, testi geçen ve güncel olan PR'ı kendisi birleştirir.
+   - ProPR yalnız `auto-merge` etiketli PR'ı birleştirir.
+   - PR ana dalın gerisindeyse ProPR önce dalı günceller. CI yeniden geçince PR birleşir.
+   - Korunan dosyayı değiştiren PR'ı proje sahibi birleştirir. Liste `.propr/workflow.yml` dosyasındadır. Örneğin `.github/` klasörü korunur.
    - Bu istisna yalnız proje sahibi içindir. Ajanlar için 7. adımdaki yasak aynen geçerlidir.
 7. Hiçbir ajan `main` dalına doğrudan push etmez. Hiçbir ajan PR'ı GitHub düğmesiyle birleştirmez. Hiçbir ajan `gh pr merge` komutunu kullanmaz.
+8. Hiçbir ajan yeni iş kaydı açmaz.
 
 ProPR notu:
 
-- Takım isterse işi doğrudan ProPR'a verebilir.
+- Ayrıntılı hat kuralları `.propr/instructions.md` dosyasındadır. ProPR bu dosyayı her işe ekler.
 - ProPR'ın commit kimliği `karacaismail` olur (AJA-1489).
-- ProPR yerel dalları göremez. Bu yüzden geliştirici yerel dalı önce GitHub'a gönderir.
 
 ### Dal kuralları
 

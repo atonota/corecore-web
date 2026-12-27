@@ -3,13 +3,14 @@ import { Button, Select } from 'antd';
 import { useMemo } from 'react';
 
 import { formatRecordMessage } from '../messages';
-import type { DocField, RecordDataAdapter, RecordLocale } from '../types';
+import type { DocField, LinkSearchParams, RecordDataAdapter, RecordLocale } from '../types';
 import type { FieldControlA11yProps } from './FieldShell';
 import { useLinkSearch } from './useLinkSearch';
 
 export interface LinkFieldProps {
   field: DocField;
   targetDoctype: string;
+  filters?: LinkSearchParams['filters'];
   referenceDoctype: string;
   value: string | null | undefined;
   readOnly: boolean;
@@ -40,6 +41,7 @@ export function LinkField(props: LinkFieldProps) {
     targetDoctype,
     referenceDoctype,
     linkFieldname: field.fieldname,
+    filters: props.filters,
     readOnly,
     locale,
     adapter,

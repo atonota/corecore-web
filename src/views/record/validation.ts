@@ -1,6 +1,8 @@
+import { indexBaseRows } from './childBase';
 import { evaluateFieldState, isDocumentTruthy } from './conditions';
 import { isLayoutBreakFieldType } from './layout';
 import { formatRecordMessage } from './messages';
+import { deriveSelectChoices } from './selectChoices';
 import type { DocField, DocTypeMeta, RecordLocale } from './types';
 
 const NON_DATA_FIELDTYPES = new Set([
@@ -92,6 +94,31 @@ function parseNumericDraftValue(rawValue: unknown): number {
   return Number.NaN;
 }
 
+/**
+ * The server refuses a select value that is not one of the options. It skips the naming series
+ * field, an empty value and a field without options. The form applies the same rule to the
+ * choices it shows. A value that equals a shown choice exactly always passes here.
+ */
+function isUnknownSelectValue(field: DocField, rawValue: unknown): boolean {
+  if (field.fieldtype !== 'Select' || field.fieldname === 'naming_series') {
+    return false;
+  }
+  const choices = deriveSelectChoices(field);
+  if (rawValue === undefined || rawValue === null || choices.length === 0) {
+    return false;
+  }
+  // A list or an object is never one listed value, whatever its text form is.
+  if (typeof rawValue === 'object') {
+    return true;
+  }
+  const selected = String(rawValue);
+  const trimmed = selected.trim();
+  if (trimmed === '') {
+    return false;
+  }
+  return !choices.some((choice) => choice.value === selected || choice.value === trimmed);
+}
+
 export interface ValidateDraftOptions {
   isExistingRecord?: boolean | undefined;
   baseRecord?: Readonly<Record<string, unknown>> | undefined;
@@ -160,6 +187,11 @@ export function validateRecordDraft(
       }
     }
 
+    if (isUnknownSelectValue(field, rawValue)) {
+      errors[field.fieldname] = formatRecordMessage(locale, 'validationSelectOption', { label });
+      continue;
+    }
+
     if (typeof rawValue === 'string') {
       if (typeof field.length === 'number' && field.length > 0 && rawValue.length > field.length) {
         errors[field.fieldname] = formatRecordMessage(locale, 'validationMaxLength', {
@@ -185,12 +217,16 @@ export function validateRecordDraft(
     if (field.fieldtype === 'Table' && field.options && Array.isArray(rawValue)) {
       const childSchema = meta.child_tables[field.options];
       if (childSchema) {
+        // The form finds the saved row by its name. A row without a saved row is a new row.
+        const baseRows = indexBaseRows(options?.baseRecord?.[field.fieldname]);
         for (let rowIndex = 0; rowIndex < rawValue.length; rowIndex += 1) {
           const rowItem: unknown = rawValue[rowIndex];
           const rowRecord =
             typeof rowItem === 'object' && rowItem !== null
               ? (rowItem as Record<string, unknown>)
               : {};
+          const rowName = rowRecord['name'];
+          const baseRow = typeof rowName === 'string' ? baseRows.get(rowName) : undefined;
           for (const childField of childSchema.fields) {
             if (
               isLayoutBreakFieldType(childField.fieldtype) ||
@@ -201,6 +237,8 @@ export function validateRecordDraft(
             const childState = evaluateFieldState(childField, {
               doc: rowRecord,
               parent: draftValues,
+              isExistingRecord: options?.isExistingRecord === true && baseRow !== undefined,
+              baseValue: baseRow?.[childField.fieldname],
             });
             if (childState.visible && !childState.readOnly && childState.required) {
               if (!isDocumentTruthy(rowRecord[childField.fieldname])) {
@@ -214,6 +252,22 @@ export function validateRecordDraft(
                 );
                 break;
               }
+            }
+            // The server checks the select fields of every row with the same rule.
+            if (
+              childState.visible &&
+              !childState.readOnly &&
+              isUnknownSelectValue(childField, rowRecord[childField.fieldname])
+            ) {
+              errors[field.fieldname] = formatRecordMessage(
+                locale,
+                'validationChildRowSelectOption',
+                {
+                  row: rowIndex + 1,
+                  label: childField.label ?? childField.fieldname,
+                },
+              );
+              break;
             }
           }
           if (errors[field.fieldname]) {

@@ -10,7 +10,6 @@ import type { ApiConfig } from './config';
 import type { CsrfStore } from './csrf';
 import { ApiError, toApiError } from './errors';
 import type { DocumentListQuery, DocumentPage, DocumentApiPaths } from './document-api';
-import type { paths as HrmsPaths } from './generated/hrms_tr';
 import type { paths as AccessPaths } from './generated/platform_core-access';
 import type { paths as AiPaths } from './generated/platform_core-ai';
 import type { paths as CollectionPaths } from './generated/platform_core-collection';
@@ -33,16 +32,9 @@ import {
   isInstallationPage,
   isRevoked,
   type AccessSummary,
-  type LeaveApplication,
-  type HomeSummary,
-  type LeaveName,
   type PermissionExplanation,
   type PermissionType,
   isAccessSummary,
-  isLeaveApplication,
-  isLeaveList,
-  isHomeSummary,
-  isLeaveName,
   isPermissionExplanation,
   type ApprovalOutcome,
   type ComponentHelp,
@@ -148,38 +140,6 @@ async function settle<T>(pending: Promise<T>, userSignal: AbortSignal | undefine
   } catch (error) {
     throw toReadError(error, userSignal);
   }
-}
-
-export interface LeaveListQuery {
-  /** Fields to read. If omitted, Frappe returns only `name`. */
-  fields?: (
-    | 'name'
-    | 'employee'
-    | 'employee_name'
-    | 'leave_type'
-    | 'from_date'
-    | 'to_date'
-    | 'status'
-    | 'docstatus'
-    | 'modified'
-    | 'total_leave_days'
-    | 'leave_balance'
-  )[];
-  /** Equality filter or name-membership filter. Example: `[['name', 'in', ['A', 'B']]]`. */
-  filters?:
-    | {
-        name?: string;
-        employee?: string;
-        leave_type?: string;
-        status?: 'Open' | 'Approved' | 'Rejected' | 'Cancelled';
-        docstatus?: 0 | 1 | 2;
-      }
-    | ['name', 'in', string[]][];
-  orderBy?: 'modified desc, name asc' | 'name asc';
-  /** Number of records to skip. */
-  start?: number;
-  /** Page size. Between 1 and 100. Default 20. */
-  pageLength?: number;
 }
 
 /** `set_role_permission` body. `permissions` carries only the changed rights. */
@@ -385,7 +345,6 @@ export function createApiClient({ config, csrf, onSessionExpired }: ApiClientDep
   const ai = make<AiPaths>(methodRoot);
   const shell = make<ShellPaths>(config.siteUrl);
   const gateway = make<GatewayPaths>(config.siteUrl, config.modelTimeoutMs);
-  const hrms = make<HrmsPaths>(`${config.siteUrl}/api`);
   const access = make<AccessPaths>(methodRoot);
   const mobile = make<MobilePaths>(methodRoot);
   const collection = make<CollectionPaths>(methodRoot);
@@ -683,92 +642,6 @@ export function createApiClient({ config, csrf, onSessionExpired }: ApiClientDep
           body: { proposal_id: proposalId, outcome },
         }),
         isProposal,
-        options,
-      );
-    },
-
-    /** Reads leave applications page by page. Frappe applies record and field permissions. */
-    listLeaveApplications(
-      query: LeaveListQuery = {},
-      options: RequestOptions = {},
-    ): Promise<LeaveApplication[]> {
-      const pageLength = query.pageLength ?? 20;
-      // Contract: limit_start is at least 0, limit_page_length is between 1 and 100.
-      const invalid = pagingError(query.start ?? 0, pageLength, { maxLimit: 100 });
-      if (invalid) return Promise.reject(invalid);
-      return unwrap(
-        hrms.GET('/resource/Leave%20Application', {
-          ...signalOf(options),
-          params: {
-            query: {
-              ...(query.fields ? { fields: JSON.stringify(query.fields) } : {}),
-              ...(query.filters ? { filters: JSON.stringify(query.filters) } : {}),
-              ...(query.orderBy ? { order_by: query.orderBy } : {}),
-              limit_start: query.start ?? 0,
-              limit_page_length: pageLength,
-            },
-          },
-        }),
-        isLeaveList,
-        { ...options, envelope: 'data' },
-      );
-    },
-
-    getLeaveApplication(name: string, options: RequestOptions = {}): Promise<LeaveApplication> {
-      return unwrap(
-        hrms.GET('/resource/Leave%20Application/{name}', {
-          ...signalOf(options),
-          params: { path: { name } },
-        }),
-        isLeaveApplication,
-        { ...options, envelope: 'data' },
-      );
-    },
-
-    /** Approves the application. `version` is the `modified` value of the record read. A stale version gives `conflict`. */
-    approveLeave(name: string, version: string, options: RequestOptions = {}): Promise<LeaveName> {
-      return unwrap(
-        hrms.POST('/method/hrms_tr.api.approve_leave', {
-          ...signalOf(options),
-          body: { name, version },
-        }),
-        isLeaveName,
-        options,
-      );
-    },
-
-    /** Rejects an open application. `version` is the `modified` value of the record read. A stale version gives `conflict`. */
-    rejectLeave(name: string, version: string, options: RequestOptions = {}): Promise<LeaveName> {
-      return unwrap(
-        hrms.POST('/method/hrms_tr.api.reject_leave', {
-          ...signalOf(options),
-          body: { name, version },
-        }),
-        isLeaveName,
-        options,
-      );
-    },
-
-    /**
-     * Reads the four parts of the home page: pending approvals, problem records,
-     * recent changes and summary counts. A malformed response gives `invalid_response`.
-     */
-    getHomeSummary(options: RequestOptions = {}): Promise<HomeSummary> {
-      return unwrap(
-        hrms.GET('/method/hrms_tr.api.get_home_summary', signalOf(options)),
-        isHomeSummary,
-        options,
-      );
-    },
-
-    /** Cancels an approved application. `version` is the `modified` value of the record read. */
-    cancelLeave(name: string, version: string, options: RequestOptions = {}): Promise<LeaveName> {
-      return unwrap(
-        hrms.POST('/method/hrms_tr.api.cancel_leave', {
-          ...signalOf(options),
-          body: { name, version },
-        }),
-        isLeaveName,
         options,
       );
     },
