@@ -1,7 +1,8 @@
 // Request order on the list screen (AJA-1773). Delays come from the mock server (MSW).
 // Tests do not sleep: each delayed response waits for a promise the test releases.
 // The late request ignores its abort signal. So the old answer really reaches the screen code.
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { render } from './test-support/render';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter } from 'react-router-dom';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';

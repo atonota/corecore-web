@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { AuthGate, type PlatformSession } from '@/auth';
-import { isPublicPath } from '@/auth/product/path';
+import { productTag } from '@/auth/product/path';
 import { useAuthState } from '@/auth/useAuthState';
 import type { ModuleEnvironment } from '@/modules';
 
@@ -268,12 +268,17 @@ export function Root({
   const authState = useAuthState(session.auth);
   const [bootSettledFor, setBootSettledFor] = useState<string | null>(null);
   // In production the URL starts with `/panel/`. The comparison uses the in-app path.
-  if (isPublicPath(appPathname(pathname))) {
+  const tag = productTag(appPathname(pathname));
+  if (tag) {
     // The landing page does not require a session (G-165). Theme and design providers are still set up.
     return (
-      <AppProviders {...(initialThemeChoice ? { initialThemeChoice } : {})} engines={engines}>
+      <AppProviders
+        initialLanguage={tag}
+        {...(initialThemeChoice ? { initialThemeChoice } : {})}
+        engines={engines}
+      >
         <Suspense fallback={null}>
-          <ProductPage />
+          <ProductPage tag={tag} />
         </Suspense>
       </AppProviders>
     );
