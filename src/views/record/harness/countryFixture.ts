@@ -2,7 +2,7 @@ import type { DocField, DocTypeMeta, RecordDocument } from '../types';
 
 /** Record with number, date and time fields: `?scenario=country&lang=en&formats=<json>`. */
 const TEXT = {
-  en: ['Amount', 'Invoice date', 'Meeting', 'Start time', 'Total', 'Items', 'Cost', 'Due'],
+  en: ['Amount', 'Invoice date', 'Meeting', 'Start time', 'Total', 'Items', 'Cost', 'Due', 'Price'],
   tr: [
     'Tutar',
     'Fatura tarihi',
@@ -12,11 +12,12 @@ const TEXT = {
     'Kalemler',
     'Ücret',
     'Vade',
+    'Fiyat',
   ],
 } as const;
 
 export function countryMeta(language: keyof typeof TEXT): DocTypeMeta {
-  const [amount, day, meeting, start, total, items, cost, due] = TEXT[language];
+  const [amount, day, meeting, start, total, items, cost, due, price] = TEXT[language];
   const field = (
     fieldname: string,
     fieldtype: string,
@@ -43,6 +44,7 @@ export function countryMeta(language: keyof typeof TEXT): DocTypeMeta {
       name: 'Demo Invoice',
       fields: [
         field('amount', 'Currency', 'currency', amount),
+        { ...field('price', 'Currency', 'currency', price), non_negative: true },
         field('posting_date', 'Date', 'date', day),
         field('meeting', 'Datetime', 'datetime', meeting),
         field('start_time', 'Time', 'time', start),
@@ -72,6 +74,7 @@ export const COUNTRY_RECORD: RecordDocument = {
   modified: '2026-11-22 09:00:00.000001',
   docstatus: 0,
   amount: 1234.5,
+  price: 20,
   posting_date: '2026-11-12',
   meeting: '2026-11-12 14:30:00.000000',
   start_time: '14:30:00',

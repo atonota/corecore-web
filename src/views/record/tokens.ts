@@ -125,6 +125,8 @@ export function buildRecordAntdTheme(mode: RecordThemeMode): ThemeConfig {
             : {}),
         },
         InputNumber: {
+          // Border and prefix of a wrong number, in the readable error colour of the message.
+          colorError: danger[mode].color,
           activeBorderColor: isDark ? darkPalette.border : BASE_ANTD_TOKENS.colorBorder,
           controlHeight: sizes.md.input.height,
           controlHeightSM: sizes.sm.input.height,

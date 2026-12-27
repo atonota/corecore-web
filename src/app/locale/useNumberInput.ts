@@ -3,15 +3,13 @@ import { useMemo } from 'react';
 
 import { FALLBACK_LOCALE } from './language';
 import { useCountry } from './language-context';
-import { UnreadNumber } from './unread-number';
+import { UnreadNumber, type NumberProblem, type NumberRule } from './unread-number';
 
-export interface NumberInputOptions {
+export interface NumberInputOptions extends NumberRule {
   /** Value of the field in the form. */
   value: unknown;
-  /** Gets the unclear text, or `null` when the user clears that text. Numbers come from antd's `onChange`. */
+  /** Gets the wrong text, or `null` when the user clears that text. Numbers come from antd's `onChange`. */
   onChange: (next: UnreadNumber | null) => void;
-  /** Digits after the decimal mark. Without it the value and the step decide. */
-  precision?: number | undefined;
   /** Step of the field. antd uses 1. */
   step?: number | undefined;
   /** Off for a value that never has a thousands mark. Example: a coordinate. */
@@ -22,66 +20,100 @@ export interface NumberInputOptions {
 const UNREAD = 'NaN';
 const decimals = (value: string) => value.split('.')[1]?.length ?? 0;
 
+/** Finds the limit that a plain decimal such as `1234.56` breaks. */
+function problemOf(read: string, { min, max, precision }: NumberRule): NumberProblem | undefined {
+  // Zeros at the end do not change the number: 12.500 has one digit.
+  const digits = decimals(read.includes('.') ? read.replace(/0+$/, '') : read);
+  if (read === UNREAD || (precision !== undefined && digits > precision))
+    return precision === 0 ? 'record.validationInteger' : 'record.validationNumber';
+  const number = Number(read);
+  if (min === 0 && number < 0) return 'record.validationNonNegative';
+  if ((min !== undefined && number < min) || (max !== undefined && number > max))
+    return 'record.validationRange';
+  return undefined;
+}
+
 /**
  * Props that make an antd `InputNumber` show and read a number in the format of the user's country.
- * Spread them after `value`. The typed text stays as it is until the user leaves the field.
- * Unclear text stays in the field. The form gets an `UnreadNumber`, never the last number that was clear.
+ * Spread them after `value`, `min`, `max` and `precision`. The typed text stays as it is until the
+ * user leaves the field. Unclear text and text that breaks a limit stay in the field: antd neither
+ * rounds the number nor moves it into the limits. The form gets an `UnreadNumber`.
  * An old server sends no country format. Then the result is empty and the field works as before.
  */
 export function useNumberInput({
   value,
   onChange,
-  precision,
   step = 1,
   grouping = true,
+  min,
+  max,
+  precision,
+  label,
 }: NumberInputOptions): InputNumberProps<number> {
   const country = useCountry();
   const format = useMemo(() => {
     const { decimalMark, readNumber, writeNumber } = country ?? {};
     if (!decimalMark || !readNumber || !writeNumber) return undefined;
-    const parse = (text: string | undefined) => readNumber(text ?? '', grouping);
-    const props: InputNumberProps<number> = {
-      decimalSeparator: decimalMark,
-      // antd passes the text on as it is, so long numbers keep every digit.
-      parser: parse as unknown as (text: string | undefined) => number,
-      formatter: (number, { userTyping, input }) => {
-        const plain = String(number ?? '');
-        if (plain === UNREAD) return input;
-        if (!/^-?\d+(?:\.\d+)?$/.test(plain)) return plain;
-        if (userTyping && input !== '' && Number(parse(input)) === Number(plain)) return input;
-        const digits = precision ?? Math.max(decimals(plain), decimals(String(step)));
-        // `Intl` reads the decimal text itself, so 1.005 with 2 digits is 1.01, as in antd.
-        return writeNumber(FALLBACK_LOCALE, plain as unknown as number, {
-          useGrouping: false,
-          minimumFractionDigits: digits,
-          maximumFractionDigits: digits,
-        });
-      },
+    const read = (text: string) => readNumber(text, grouping);
+    const formatter: NonNullable<InputNumberProps<number>['formatter']> = (
+      number,
+      { userTyping, input },
+    ) => {
+      const plain = String(number ?? '');
+      if (plain === UNREAD) return input;
+      if (!/^-?\d+(?:\.\d+)?$/.test(plain)) return plain;
+      if (userTyping && input !== '' && Number(read(input)) === Number(plain)) return input;
+      const digits = precision ?? Math.max(decimals(plain), decimals(String(step)));
+      // `Intl` reads the decimal text itself, so 1.005 with 2 digits is 1.01, as in antd.
+      return writeNumber(FALLBACK_LOCALE, plain as unknown as number, {
+        useGrouping: false,
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits,
+      });
     };
-    return { parse, props };
+    return { read, formatter, decimalSeparator: decimalMark };
   }, [country, precision, step, grouping]);
 
   if (!format) return {};
+  const rule = { min, max, precision, label };
+  const { read, formatter, decimalSeparator } = format;
   const unread = value instanceof UnreadNumber ? value : undefined;
+  const stored = typeof value === 'number' ? String(value) : '';
+  const check = (text: string): [string, NumberProblem?] => {
+    // The box may round a stored number. Its own text means that number, so leaving the field changes nothing.
+    if (stored && text === formatter(value as number, { userTyping: false, input: '' }))
+      return [stored];
+    const plain = read(text);
+    const problem = plain === '' ? undefined : problemOf(plain, rule);
+    return problem ? [UNREAD, problem] : [plain];
+  };
   const settle = () => {
-    if (unread && !unread.settled) onChange(new UnreadNumber(unread.text, true));
+    if (unread && !unread.settled)
+      onChange(new UnreadNumber(unread.text, unread.problem, rule, true));
   };
   return {
-    ...format.props,
+    decimalSeparator,
+    formatter,
+    // antd passes the text on as it is, so long numbers keep every digit.
+    parser: ((text = '') => check(text)[0]) as unknown as (text?: string) => number,
     // antd calls this after its own `onChange`, which it skips for text that is not a number.
-    onInput: (text) => {
-      const read = format.parse(text);
-      if (read === UNREAD) onChange(new UnreadNumber(text));
-      else if (read === '' && unread) onChange(null);
+    onInput: (text: string) => {
+      const [plain, problem] = check(text);
+      if (problem) onChange(new UnreadNumber(text, problem, rule));
+      else if (plain === '' && unread) onChange(null);
     },
     onBlur: settle,
     onPressEnter: settle,
-    // The arrows would replace the text with a number. `defaultValue` is the text when the field opens again.
-    ...(unread && {
-      value: Number.NaN,
-      defaultValue: unread.text as unknown as number,
+    // antd would round to `precision` when the user leaves the field. The formatter writes the digits.
+    precision: undefined,
+    // antd would move a stored number into the limits, and the arrows would replace the wrong text.
+    ...((unread || problemOf(stored, rule)) && {
+      min: undefined,
+      max: undefined,
       keyboard: false,
       controls: false,
     }),
-  };
+    // `defaultValue` is the text when the field opens again.
+    ...(unread && { value: Number.NaN, defaultValue: unread.text as unknown as number }),
+  } as object;
 }

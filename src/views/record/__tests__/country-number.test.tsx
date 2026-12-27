@@ -130,6 +130,8 @@ describe('kayıt formunda ülke sayı biçimi', () => {
 const FORM_FIELDS: DocField[] = [
   { ...field('Currency', 'currency'), fieldname: 'amount', label: 'Amount' },
   { ...field('Int', 'int'), fieldname: 'count', label: 'Count' },
+  { ...field('Currency', 'currency'), fieldname: 'price', label: 'Price', non_negative: true },
+  { ...field('Float', 'float'), fieldname: 'rate', label: 'Rate', precision: '3' },
   { ...field('Geolocation', 'geolocation'), fieldname: 'place', label: 'Place' },
   {
     ...field('Table', 'table'),
@@ -160,33 +162,48 @@ const STORED = {
 };
 
 /** The real record form with a stored record. */
-async function openForm(code: NumberFormatCode | undefined, more: CountryFormats = {}) {
+async function openForm(
+  code: NumberFormatCode | undefined,
+  over: Record<string, unknown> = {},
+  locale: 'en' | 'tr' = 'en',
+) {
+  const stored = { ...STORED, ...over };
   const saveRecord = vi.fn((params: { data: Record<string, unknown> }) =>
-    Promise.resolve({ ...STORED, ...params.data }),
+    Promise.resolve({ ...stored, ...params.data }),
   );
   render(
     <LanguageProvider
-      initialLanguage="en"
-      initialFormatting={{ country: countryRules(code && { number_format: code, ...more }) }}
+      initialLanguage={locale}
+      initialFormatting={{ country: countryRules(code && { number_format: code }) }}
     >
       <RecordView
         doctype="Örnek Kayıt"
         name="K-1"
-        locale="en"
+        locale={locale}
         adapter={{
           ...adapter,
           getDocTypeMeta: () => Promise.resolve(FORM_META),
-          getRecord: () => Promise.resolve(STORED),
+          getRecord: () => Promise.resolve(stored),
           saveRecord: saveRecord as unknown as RecordDataAdapter['saveRecord'],
         }}
       />
     </LanguageProvider>,
   );
-  const amount = await screen.findByRole('spinbutton', { name: /Amount/ });
+  const amount = await screen.findByRole<HTMLInputElement>('spinbutton', { name: /Amount/ });
   return { amount, saveRecord, user: userEvent.setup() };
 }
 const save = () => screen.getByRole('button', { name: /^Save/ });
-const MESSAGE = 'Amount must be a valid number.';
+const EXAMPLE = {
+  '#,###.##': '1,234.56',
+  '#.###,##': '1.234,56',
+  '#,##,###.##': '1,234.56',
+};
+const COUNTRIES = [
+  ['ABD', '#,###.##', '.'],
+  ['Almanya', '#.###,##', ','],
+  ['Hindistan', '#,##,###.##', '.'],
+  ['Türkiye', '#.###,##', ','],
+] as const;
 
 describe('anlaşılmayan sayı metni', () => {
   const UNREAD = [
@@ -216,7 +233,9 @@ describe('anlaşılmayan sayı metni', () => {
       await user.keyboard(`{${key}}`);
       expect(amount).toHaveValue(text);
       expect(amount).toHaveAttribute('aria-invalid', 'true');
-      expect(amount).toHaveAccessibleDescription(MESSAGE);
+      expect(amount).toHaveAccessibleDescription(
+        `Amount must be a valid number. Example: ${EXAMPLE[code]}`,
+      );
       await user.click(save());
       expect(saveRecord).not.toHaveBeenCalled();
       expect(amount).toHaveValue(text);
@@ -292,7 +311,7 @@ describe('anlaşılmayan sayı metni', () => {
     await user.type(count, '1.23');
     await user.tab();
     expect(count).toHaveValue('1.23');
-    expect(count).toHaveAccessibleDescription('Count must be a whole number.');
+    expect(count).toHaveAccessibleDescription('Count must be a whole number. Example: 1.234');
   });
 
   it('alt tablo hücresindeki metin de kaydı durdurur', async () => {
@@ -303,6 +322,10 @@ describe('anlaşılmayan sayı metni', () => {
     await user.click(save());
     expect(cost).toHaveValue('1,2345');
     expect(cost).toHaveAttribute('aria-invalid', 'true');
+    expect(cost).toHaveFocus();
+    expect(
+      screen.getByText('Row 1: Cost must be a valid number. Example: 1,234.56'),
+    ).toBeInTheDocument();
     expect(saveRecord).not.toHaveBeenCalled();
   });
 
@@ -333,6 +356,117 @@ describe('anlaşılmayan sayı metni', () => {
     expect(amount).not.toHaveAttribute('aria-invalid', 'true');
     await user.click(save());
     await waitFor(() => expect(saveRecord.mock.calls[0]?.[0].data).toEqual({ amount: 1.2 }));
+  });
+});
+
+describe('okunan ama kurala uymayan sayı', () => {
+  // [field, text, message]
+  const broken = (mark: '.' | ',', code: keyof typeof EXAMPLE) => {
+    const group = mark === '.' ? ',' : '.';
+    return [
+      ['Price', '-5', 'Price cannot be negative.'],
+      ['Count', `1${mark}5`, `Count must be a whole number. Example: 1${group}234`],
+      ['Count', `1${mark}234`, `Count must be a whole number. Example: 1${group}234`],
+      ['Amount', `1${mark}234`, `Amount must be a valid number. Example: ${EXAMPLE[code]}`],
+      ['Rate', `1${mark}2345`, `Rate must be a valid number. Example: 1${group}234${mark}560`],
+      ['Latitude', '91', 'Latitude must be between -90 and 90.'],
+    ] as const;
+  };
+  const rows = COUNTRIES.flatMap(([country, code, mark]) =>
+    broken(mark, code).flatMap(([name, text, message]) =>
+      (['yazma', 'yapıştırma'] as const).flatMap((how) =>
+        (['Tab', 'Enter', 'Kaydet'] as const).map(
+          (way) => [country, name, text, how, way, code, message] as const,
+        ),
+      ),
+    ),
+  );
+  it.each(rows)(
+    '%s, %s, %j, %s, %s: metin kalır, alan geçersizdir, kayıt durur',
+    async (_country, name, text, how, way, code, message) => {
+      const { saveRecord, user } = await openForm(code);
+      const input = screen.getByRole('spinbutton', { name: new RegExp(name) });
+      await user.clear(input);
+      if (how === 'yazma') await user.type(input, text);
+      else await user.paste(text);
+      if (way !== 'Kaydet') {
+        await user.keyboard(`{${way}}`);
+        expect(input).toHaveValue(text);
+        expect(input).toHaveAttribute('aria-invalid', 'true');
+      }
+      await user.click(save());
+      expect(input).toHaveValue(text);
+      expect(input).toHaveAttribute('aria-invalid', 'true');
+      expect(input).toHaveAccessibleDescription(message);
+      expect(input.closest('.ant-input-number-status-error')).not.toBeNull();
+      expect(input).toHaveFocus();
+      expect(saveRecord).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(COUNTRIES)('%s: sondaki sıfırlar basamak sayılmaz', async (_country, code, mark) => {
+    const { amount, saveRecord, user } = await openForm(code);
+    await user.clear(amount);
+    await user.type(amount, `12${mark}500`);
+    await user.tab();
+    expect(amount).toHaveValue(`12${mark}50`);
+    expect(amount).not.toHaveAttribute('aria-invalid', 'true');
+    await user.click(save());
+    await waitFor(() => expect(saveRecord.mock.calls[0]?.[0].data).toEqual({ amount: 12.5 }));
+  });
+
+  it.each(['Tab', 'Enter'])(
+    'dokunulmayan fazla basamaklı ya da eksi kayıtlı değer %s ile değişmez',
+    async (key) => {
+      const { amount, user } = await openForm('#.###,##', { amount: 1.23456, price: -5 });
+      const price = screen.getByRole('spinbutton', { name: /Price/ });
+      for (const [input, shown] of [
+        [amount, '1,23'],
+        [price, '-5,00'],
+      ] as const) {
+        await user.click(input);
+        await user.keyboard(`{${key}}`);
+        await user.tab();
+        expect(input).toHaveValue(shown);
+        expect(input).not.toHaveAttribute('aria-invalid', 'true');
+      }
+      expect(screen.queryByText(/unsaved change/)).toBeNull();
+    },
+  );
+
+  it('Türkçe ileti örneği ülkenin biçimiyle yazar', async () => {
+    const { amount, user } = await openForm('#,###.##', {}, 'tr');
+    await user.clear(amount);
+    await user.type(amount, '1,5');
+    await user.tab();
+    expect(amount).toHaveAccessibleDescription(
+      'Amount alanı geçerli bir sayı olmalıdır. Örnek: 1,234.56',
+    );
+  });
+
+  it('ülke biçimi yokken çekme ve yuvarlama bugünkü gibidir', async () => {
+    const { saveRecord, user } = await openForm(undefined);
+    for (const [name, text, shown] of [
+      ['Price', '-5', '0.00'],
+      ['Count', '1.5', '2'],
+      ['Amount', '1.234', '1.23'],
+      ['Latitude', '91', '90.0000'],
+    ] as const) {
+      const input = screen.getByRole('spinbutton', { name: new RegExp(name) });
+      await user.clear(input);
+      await user.type(input, text);
+      await user.tab();
+      expect(input).toHaveValue(shown);
+      expect(input).not.toHaveAttribute('aria-invalid', 'true');
+    }
+    await user.click(save());
+    await waitFor(() =>
+      expect(saveRecord.mock.calls[0]?.[0].data).toMatchObject({
+        price: 0,
+        count: 2,
+        amount: 1.23,
+      }),
+    );
   });
 });
 

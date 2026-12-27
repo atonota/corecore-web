@@ -606,11 +606,11 @@ interface ParsedCoordinates {
 
 /** A point with an unclear coordinate. Both coordinates stay, and the form is not saved. */
 class UnreadPoint extends UnreadNumber {
-  constructor(readonly point: ParsedCoordinates) {
-    super(
-      '',
-      Object.values(point).some((part) => part instanceof UnreadNumber && part.settled),
-    );
+  constructor(
+    readonly point: ParsedCoordinates,
+    { text, problem, rule, settled }: UnreadNumber,
+  ) {
+    super(text, problem, rule, settled);
   }
 }
 
@@ -648,9 +648,11 @@ function parseGeoJsonPoint(raw: unknown): ParsedCoordinates {
 }
 
 function formatGeoJsonPoint(lat: Coordinate, lng: Coordinate): string | UnreadPoint | null {
-  if (lat instanceof UnreadNumber || lng instanceof UnreadNumber) {
-    return new UnreadPoint({ lat, lng });
+  if (lat instanceof UnreadNumber) {
+    const first = !lat.settled && lng instanceof UnreadNumber ? lng : lat;
+    return new UnreadPoint({ lat, lng }, first);
   }
+  if (lng instanceof UnreadNumber) return new UnreadPoint({ lat, lng }, lng);
   if (lat === null && lng === null) {
     return null;
   }
@@ -672,6 +674,8 @@ function formatGeoJsonPoint(lat: Coordinate, lng: Coordinate): string | UnreadPo
 }
 
 const GEO_STEP = 0.0001;
+const LAT_RANGE = { min: -90, max: 90 };
+const LNG_RANGE = { min: -180, max: 180 };
 
 export interface GeolocationFieldProps {
   value: unknown;
@@ -695,8 +699,22 @@ export function GeolocationField(props: GeolocationFieldProps) {
     setGeoError(null);
     onChange(formatGeoJsonPoint(lat, next));
   };
-  const latInput = useNumberInput({ ...numberField, value: lat, onChange: setLat });
-  const lngInput = useNumberInput({ ...numberField, value: lng, onChange: setLng });
+  const latLabel = formatRecordMessage(locale, 'geolocationLatitude');
+  const lngLabel = formatRecordMessage(locale, 'geolocationLongitude');
+  const latInput = useNumberInput({
+    ...numberField,
+    ...LAT_RANGE,
+    label: latLabel,
+    value: lat,
+    onChange: setLat,
+  });
+  const lngInput = useNumberInput({
+    ...numberField,
+    ...LNG_RANGE,
+    label: lngLabel,
+    value: lng,
+    onChange: setLng,
+  });
   const invalid = (value: Coordinate) =>
     value instanceof UnreadNumber && (value.settled || a11y.ariaInvalid);
   const latId = `${a11y.controlId}-lat`;
@@ -707,18 +725,18 @@ export function GeolocationField(props: GeolocationFieldProps) {
       <div className="rv-geo-grid">
         <div className="rv-field">
           <label htmlFor={latId} className="rv-field-help">
-            {formatRecordMessage(locale, 'geolocationLatitude')}
+            {latLabel}
           </label>
           <InputNumber<number>
             id={latId}
             style={{ width: '100%' }}
-            min={-90}
-            max={90}
+            {...LAT_RANGE}
             step={GEO_STEP}
             disabled={readOnly}
             value={lat instanceof UnreadNumber ? null : lat}
             {...latInput}
             {...(invalid(lat) && {
+              status: 'error' as const,
               'aria-invalid': true,
               'aria-describedby': a11y.ariaDescribedBy,
             })}
@@ -727,18 +745,18 @@ export function GeolocationField(props: GeolocationFieldProps) {
         </div>
         <div className="rv-field">
           <label htmlFor={lngId} className="rv-field-help">
-            {formatRecordMessage(locale, 'geolocationLongitude')}
+            {lngLabel}
           </label>
           <InputNumber<number>
             id={lngId}
             style={{ width: '100%' }}
-            min={-180}
-            max={180}
+            {...LNG_RANGE}
             step={GEO_STEP}
             disabled={readOnly}
             value={lng instanceof UnreadNumber ? null : lng}
             {...lngInput}
             {...(invalid(lng) && {
+              status: 'error' as const,
               'aria-invalid': true,
               'aria-describedby': a11y.ariaDescribedBy,
             })}

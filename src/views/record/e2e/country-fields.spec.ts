@@ -28,10 +28,10 @@ const open = (page: Page, formats: object | null, lang = 'en') =>
   );
 const saved = (page: Page) => page.locator('main');
 
-for (const [name, formats, text] of [
-  ['US', US, '12,34,567'],
-  ['DE', DE, '1.234.56'],
-  ['IN', IN, '12,34'],
+for (const [name, formats, text, example] of [
+  ['US', US, '12,34,567', '1,234.56'],
+  ['DE', DE, '1.234.56', '1.234,56'],
+  ['IN', IN, '12,34', '1,234.56'],
 ] as const) {
   test(`${name}: unclear text stays, shows the error and stops the save`, async ({
     page,
@@ -44,7 +44,9 @@ for (const [name, formats, text] of [
     await amount.press('Tab');
     await expect(amount).toHaveValue(text);
     await expect(amount).toHaveAttribute('aria-invalid', 'true');
-    await expect(amount).toHaveAccessibleDescription('Amount must be a valid number.');
+    await expect(amount).toHaveAccessibleDescription(
+      `Amount must be a valid number. Example: ${example}`,
+    );
     await page.getByRole('button', { name: /^Save/ }).click();
     await expect(amount).toBeFocused();
     await expect(saved(page)).toHaveAttribute('data-saved', '');
@@ -60,6 +62,27 @@ for (const [name, formats, text] of [
     });
   });
 }
+
+test('a negative or too long number is neither changed nor saved', async ({ page }) => {
+  await open(page, US);
+  const price = page.getByRole('spinbutton', { name: 'Price' });
+  await price.fill('');
+  await price.pressSequentially('-5');
+  await price.press('Tab');
+  await expect(price).toHaveValue('-5');
+  await expect(price).toHaveAccessibleDescription('Price cannot be negative.');
+  const amount = page.getByRole('spinbutton', { name: 'Amount' });
+  await amount.fill('1.234');
+  // Straight to the button, without Tab.
+  await page.getByRole('button', { name: /^Save/ }).click();
+  await expect(amount).toHaveValue('1.234');
+  await expect(amount).toBeFocused();
+  await expect(saved(page)).toHaveAttribute('data-saved', '');
+  // The box itself shows the error. Focus adds no ring or shadow around it.
+  const box = page.locator('.ant-input-number-status-error').first();
+  await expect(box).toBeVisible();
+  expect(await box.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('none');
+});
 
 test('a real paste behaves like typing', async ({ page }) => {
   await open(page, US);

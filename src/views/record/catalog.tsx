@@ -31,7 +31,6 @@ import { formatRecordMessage } from './messages';
 import { decimalSeparatorOf } from './numberFormat';
 import { useRecordOverrides } from './overrides';
 import { deriveSelectChoices } from './selectChoices';
-import { unreadNumberError } from './validation';
 import type {
   RecordAssistRequest,
   DocField,
@@ -151,6 +150,10 @@ const ASSISTABLE_TYPES: ReadonlySet<string> = new Set([
   'Markdown',
 ]);
 
+/** Error border of the box. */
+const numberStatus = (a11y: FieldControlA11yProps) =>
+  a11y.ariaInvalid ? ({ status: 'error' } as const) : {};
+
 const DATE_TYPES: ReadonlySet<string> = new Set(['Date', 'Datetime', 'Time']);
 
 export function CatalogField(props: CatalogFieldProps): ReactNode {
@@ -184,9 +187,12 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
   // Unclear text stays in the field and stops the save. The error shows once the user leaves the field.
   const error =
     formError ??
-    (value instanceof UnreadNumber && value.settled ? unreadNumberError(field, locale) : undefined);
+    (value instanceof UnreadNumber && value.settled
+      ? value.message(locale, field.label ?? field.fieldname)
+      : undefined);
   const numberField = {
     value,
+    min: field.non_negative === true ? 0 : undefined,
     onChange: (next: UnreadNumber | null) => onChange(field.fieldname, next),
   };
   const integerInput = useNumberInput({ ...numberField, precision: 0 });
@@ -418,6 +424,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             readOnly={state.readOnly}
             value={numVal !== null && Number.isFinite(numVal) ? numVal : null}
             {...integerInput}
+            {...numberStatus(a11y)}
             onChange={(next) => onChange(field.fieldname, next)}
           />
         );
@@ -447,6 +454,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             readOnly={state.readOnly}
             value={numVal !== null && Number.isFinite(numVal) ? numVal : null}
             {...floatInput}
+            {...numberStatus(a11y)}
             onChange={(next) => onChange(field.fieldname, next)}
           />
         );
@@ -477,6 +485,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             readOnly={state.readOnly}
             value={numVal !== null && Number.isFinite(numVal) ? numVal : null}
             {...currencyInput}
+            {...numberStatus(a11y)}
             onChange={(next) => onChange(field.fieldname, next)}
           />
         );

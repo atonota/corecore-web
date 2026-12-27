@@ -120,15 +120,6 @@ function isUnknownSelectValue(field: DocField, rawValue: unknown): boolean {
   return !choices.some((choice) => choice.value === selected || choice.value === trimmed);
 }
 
-/** Error for text that is not a clear number in the user's country. */
-export function unreadNumberError(field: DocField, locale: RecordLocale): string {
-  return formatRecordMessage(
-    locale,
-    field.fieldtype === 'Int' ? 'validationInteger' : 'validationNumber',
-    { label: field.label ?? field.fieldname },
-  );
-}
-
 export interface ValidateDraftOptions {
   isExistingRecord?: boolean | undefined;
   baseRecord?: Readonly<Record<string, unknown>> | undefined;
@@ -170,7 +161,7 @@ export function validateRecordDraft(
     }
 
     if (rawValue instanceof UnreadNumber) {
-      errors[field.fieldname] = unreadNumberError(field, locale);
+      errors[field.fieldname] = rawValue.message(locale, label);
       continue;
     }
 
@@ -268,12 +259,12 @@ export function validateRecordDraft(
                 break;
               }
             }
-            if (
-              childState.visible &&
-              !childState.readOnly &&
-              rowRecord[childField.fieldname] instanceof UnreadNumber
-            ) {
-              errors[field.fieldname] = unreadNumberError(childField, locale);
+            const cell = rowRecord[childField.fieldname];
+            if (childState.visible && !childState.readOnly && cell instanceof UnreadNumber) {
+              errors[field.fieldname] = formatRecordMessage(locale, 'validationChildRow', {
+                row: rowIndex + 1,
+                message: cell.message(locale, childField.label ?? childField.fieldname),
+              });
               break;
             }
             // The server checks the select fields of every row with the same rule.

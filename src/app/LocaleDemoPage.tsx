@@ -121,6 +121,7 @@ function CountryFields() {
           precision={2}
           {...numberInput}
           aria-invalid={unread && amount.settled}
+          {...(unread && amount.settled && { status: 'error' as const })}
           onChange={setAmount}
           style={{ width: '100%' }}
         />

@@ -1,6 +1,6 @@
 import { Minus, Plus } from '@phosphor-icons/react';
 import { Button, Form, InputNumber, Space } from 'antd';
-import { useMessage } from '@/app/locale';
+import { useLanguage } from '@/app/locale';
 import { UnreadNumber } from '@/app/locale/unread-number';
 import { useNumberInput } from '@/app/locale/useNumberInput';
 import { PlainInput as Input } from '@/components/controls';
@@ -83,13 +83,13 @@ function RecordForm({ row, index, total, crumbs, onGo, onViewChange }: RecordFor
   const initial: Draft = { title: row.title, party: row.party, amount: row.amount };
   const [saved, setSaved] = useState<Draft>(initial);
   const [draft, setDraft] = useState<Draft>(initial);
-  const m = useMessage();
+  const locale = useLanguage();
   const { amount } = draft;
   const setAmount = (next: number | UnreadNumber | null) =>
     setDraft({ ...draft, amount: next ?? 0 });
   const unread = amount instanceof UnreadNumber;
   const amountError = unread && amount.settled;
-  const numberInput = useNumberInput({ value: amount, onChange: setAmount });
+  const numberInput = useNumberInput({ value: amount, onChange: setAmount, min: 0 });
   const changes = (Object.keys(draft) as (keyof Draft)[]).filter(
     (k) => draft[k] !== saved[k],
   ).length;
@@ -143,11 +143,7 @@ function RecordForm({ row, index, total, crumbs, onGo, onViewChange }: RecordFor
             htmlFor="rec-amount"
             {...(amountError && {
               validateStatus: 'error',
-              help: (
-                <span id="rec-amount-error">
-                  {m('record.validationNumber', { label: 'Tutar' })}
-                </span>
-              ),
+              help: <span id="rec-amount-error">{amount.message(locale, 'Tutar')}</span>,
             })}
           >
             {/* antd's own arrows have English names and are small. Buttons with Turkish names are used (K4). */}
