@@ -8,6 +8,7 @@ import {
   UploadSimple,
 } from '@phosphor-icons/react';
 import { Button, ColorPicker, InputNumber, Rate, Segmented, Upload } from 'antd';
+import { isReducedDataActive } from '@/adaptive/reduced-data';
 import { PlainInput as Input } from '@/components/controls';
 import {
   type PointerEvent,
@@ -57,6 +58,9 @@ export function AttachField(props: AttachFieldProps) {
   const filePath = typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
   const safeUrl = filePath ? isSafeAttachmentUrl(filePath) : false;
   const actionTextId = `${a11y.controlId}-action-text`;
+  // Reduced-data mode (CW-P25): the image downloads only when the user asks for it.
+  const [previewRequested, setPreviewRequested] = useState(false);
+  const showPreview = previewRequested || !isReducedDataActive();
 
   if (readOnly && uploading) {
     setUploading(false);
@@ -162,7 +166,13 @@ export function AttachField(props: AttachFieldProps) {
       ) : null}
 
       {isImage && filePath && safeUrl ? (
-        <img src={filePath} alt="" className="rv-attach-preview" />
+        showPreview ? (
+          <img src={filePath} alt="" className="rv-attach-preview" />
+        ) : (
+          <Button size="middle" onClick={() => setPreviewRequested(true)}>
+            {formatRecordMessage(locale, 'attachShowImage')}
+          </Button>
+        )
       ) : null}
     </div>
   );

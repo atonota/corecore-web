@@ -4,7 +4,13 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { AttachField } from '@/views/record/fields/SpecializedFields';
+import type { FieldControlA11yProps } from '@/views/record/fields/FieldShell';
 
 import type { CapabilityEnvironment } from './types';
 import {
@@ -157,5 +163,35 @@ describe('optional chunks are not downloaded early in reduced-data mode', () => 
     const shell = readFileSync(resolve(ROOT, 'src/shell/layout/AppShell.tsx'), 'utf8');
     const preload = shell.match(/const preloadHelpPanel = \(\) => \{([\s\S]*?)\n\};/)?.[1] ?? '';
     expect(preload).toContain('isReducedDataActive(');
+  });
+});
+
+describe('large images are not downloaded in reduced-data mode', () => {
+  const props = {
+    value: '/files/makbuz.png',
+    isImage: true,
+    readOnly: true,
+    locale: 'tr' as const,
+    a11y: {
+      controlId: 'cw-p25-attach',
+      labelId: 'cw-p25-attach-label',
+      ariaDescribedBy: undefined,
+      ariaInvalid: false,
+    } satisfies FieldControlA11yProps,
+    onChange: () => undefined,
+  };
+
+  it('shows a button instead of the image preview, and loads the image only on click', async () => {
+    document.documentElement.setAttribute('data-reduced-data', '');
+    const { container } = render(createElement(AttachField, props));
+    expect(container.querySelector('img')).toBeNull();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Görseli göster' }));
+    expect(container.querySelector('img')?.getAttribute('src')).toBe('/files/makbuz.png');
+  });
+
+  it('shows the image preview at once in normal mode', () => {
+    const { container } = render(createElement(AttachField, props));
+    expect(container.querySelector('img')?.getAttribute('src')).toBe('/files/makbuz.png');
+    expect(screen.queryByRole('button', { name: 'Görseli göster' })).toBeNull();
   });
 });
