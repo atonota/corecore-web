@@ -7,5 +7,3 @@
 export const TENANT_SETTINGS_DOCTYPE = 'Tenant Settings';
 /** Tenant branding: logo and colour tokens. */
 export const TENANT_BRANDING_DOCTYPE = 'Tenant Branding';
-/** Example app settings type: settings of the HR app. */
-export const HR_SETTINGS_DOCTYPE = 'HR Settings';
