@@ -101,6 +101,11 @@ function measureHover(mm: Media): HoverCapabilities {
   return { canHover, anyHover: canHover || is(mm, '(any-hover: hover)') };
 }
 
+/** Reduced-data mode: `prefers-reduced-data: reduce` or the Save-Data hint. */
+export function readReducedData(env: CapabilityEnvironment): boolean {
+  return is(env.matchMedia, '(prefers-reduced-data: reduce)') || env.getSaveDataHint?.() === true;
+}
+
 function measurePreferences(env: CapabilityEnvironment, mm: Media): UserPreferences {
   const rootPx = env.getRootFontSizePx?.() ?? BASE_FONT_PX;
   return {
@@ -108,7 +113,7 @@ function measurePreferences(env: CapabilityEnvironment, mm: Media): UserPreferen
     colorScheme: is(mm, '(prefers-color-scheme: dark)') ? 'dark' : 'light',
     contrast: is(mm, '(prefers-contrast: more)') ? 'more' : 'no-preference',
     forcedColors: is(mm, '(forced-colors: active)'),
-    reducedData: is(mm, '(prefers-reduced-data: reduce)') || env.getSaveDataHint?.() === true,
+    reducedData: readReducedData(env),
     textScale: Number.isFinite(rootPx) && rootPx > 0 ? rootPx / BASE_FONT_PX : 1,
   };
 }

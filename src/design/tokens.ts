@@ -22,6 +22,23 @@ export const fontFamily = {
   /** Outfit is a standing decision. The variable font file comes with the name "Outfit Variable". */
   ui: "'Outfit Variable', Outfit, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
   code: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+  /** Reduced-data mode (CW-P25): code text uses the system monospace font; nothing is downloaded. */
+  codeSystem: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+} as const;
+
+/**
+ * CJK text fonts (CW-P25). Outfit only covers Latin through `unicode-range`, so Latin text keeps
+ * Outfit and every CJK character falls to the local system font listed here. No CJK web font is
+ * declared: a full CJK font is several megabytes. Han characters differ per language, so each
+ * language has its own order. Every list ends with a generic family.
+ */
+export const cjkFontFamily = {
+  ja: "'Outfit Variable', Outfit, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Yu Gothic', Meiryo, 'Noto Sans CJK JP', 'Noto Sans JP', system-ui, sans-serif",
+  ko: "'Outfit Variable', Outfit, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans CJK KR', 'Noto Sans KR', system-ui, sans-serif",
+  'zh-hans':
+    "'Outfit Variable', Outfit, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans SC', system-ui, sans-serif",
+  'zh-hant':
+    "'Outfit Variable', Outfit, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', 'Noto Sans TC', system-ui, sans-serif",
 } as const;
 
 /**
