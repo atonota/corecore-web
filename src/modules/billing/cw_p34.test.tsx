@@ -242,4 +242,17 @@ describe('CW-P34 fatura listesi', () => {
       ).not.toBeInTheDocument(),
     );
   });
+
+  it('pencere içinde düz metne tıklandıktan sonra da Escape pencereyi kapatır', async () => {
+    const list = await openLivePage();
+    const row = within(list).getByRole('button', { name: /INV-2026-0012/ });
+    fireEvent.click(row);
+    await screen.findByRole('dialog', { name: 'Invoice INV-2026-0012' });
+    // The click on plain text leaves the focus on the page body.
+    (document.activeElement as HTMLElement | null)?.blur();
+    expect(document.activeElement).toBe(document.body);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(row).toHaveFocus();
+  });
 });
