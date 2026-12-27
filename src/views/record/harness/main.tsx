@@ -17,7 +17,12 @@ import { EMPTY_LEAVE_CONTEXT, LEAVE_CONTEXT, LEAVE_META } from './leaveFixture';
 import { CHECKBOX_META } from './checkboxFixture';
 import { HARNESS_META, HARNESS_RECORD } from './expenseFixture';
 
-import { RecordApiError, type RecordDataAdapter, RecordView, type NewRecordContext, } from '../index';
+import {
+  RecordApiError,
+  type RecordDataAdapter,
+  RecordView,
+  type NewRecordContext,
+} from '../index';
 
 /**
  * The test page shows the sample session. Its texts and labels are Turkish, so the page uses the
