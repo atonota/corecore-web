@@ -12,10 +12,13 @@ import type {
 } from '@/shell/view-data';
 import type { DensityProfile } from '@/design/density';
 import type { CollectionSource } from '@/views/collection/source';
+import { buildBillingLiveConfig, type BillingLiveConfig } from '@/modules/billing/live-config';
 import { capitalizeCode, foldCode } from './locale/code';
 
+import type { CountryRules } from './locale/country-formats';
 import { readBootLocale, type MeasurementSystem, type TrendColors } from './locale/market';
 import { openLanguageCodes } from './locale/language';
+import { readBootBranding, type TenantBranding } from './tenant-branding';
 import { readBootTerms, type TenantTerms } from './locale/messages';
 import { recordCatalogError } from './locale/messages/remote-catalog';
 
@@ -156,7 +159,12 @@ export function createShellViewData(
   >,
   /** Origin of the tenant site. It scopes the shared schema cache (G-63). */
   tenant?: string,
+  /** Live invoice setting (CW-P34). The default reads the build's environment. */
+  options: { billing?: BillingLiveConfig | undefined } = {
+    billing: buildBillingLiveConfig(),
+  },
 ): ShellViewData {
+  const billing = options.billing;
   function Record(address: RecordAddress) {
     return createElement(RecordRoute, { ...address, api, tenant });
   }
@@ -234,6 +242,15 @@ export function createShellViewData(
         if (response.error.kind === 'forbidden' && response.error.status === 403) return 'tenant';
         throw response.error;
       },
+      // CW-P34: Press gives the billing permission. Without the live setting nothing is asked.
+      ...(billing
+        ? {
+            loadBillingAccess: (signal: AbortSignal) =>
+              import('@/modules/billing/invoice-client').then((m) =>
+                m.createInvoiceClient(billing).hasBillingAccess({ signal }),
+              ),
+          }
+        : {}),
     },
     record: { Component: Record },
     // Global search (G-93). The permission filter stays on the server.
@@ -371,12 +388,16 @@ export interface UserLocale {
   region?: string;
   /** Measurement system from the `locale` field. Absent on old servers. */
   measurement_system?: MeasurementSystem;
+  /** Tenant branding from the `branding` field (G-63, G-67). */
+  branding: TenantBranding;
   /** Colours of a rise and a fall from the `locale` field (CC-P275). Absent on old servers. */
   trend_colors?: TrendColors;
   /** Tenant terminology overrides from the `terms` field (CC-P304). Absent on old servers. */
   terms?: TenantTerms | null;
   /** Screen density suggestion from the `locale` field (CC-P275). Absent on old servers. */
   density_hint?: DensityProfile;
+  /** Formats of the user's country. Absent if the server sends neither `formats` nor a region. */
+  country?: CountryRules;
 }
 
 /**
@@ -393,7 +414,17 @@ export async function loadUserLocale(
     if (bootstrap.user.name === user) {
       // The `locale` field is new (AJA-1766). The generated types do not carry it yet; it is read with checks.
       // Each new value wins over its old field. A missing value falls back to the old field.
-      const locale = readBootLocale((bootstrap as { locale?: unknown }).locale);
+      const raw = (bootstrap as { locale?: { formats?: unknown } | null }).locale;
+      const locale = readBootLocale(raw);
+      // The first page does not download the country's code. If it does not arrive, the UI language decides.
+      const country =
+        raw?.formats || locale.region
+          ? await import('./locale/country-formats').then(
+              ({ readCountry }) => readCountry(raw?.formats, locale.region),
+              () => undefined,
+            )
+          : undefined;
+      const branding = readBootBranding((bootstrap as { branding?: unknown }).branding);
       const terms = readBootTerms(bootstrap, (reason) =>
         recordCatalogError({ locale: bootstrap.user.language || 'unknown', reason }),
       );
@@ -405,9 +436,11 @@ export async function loadUserLocale(
         currency: locale.transaction_currency ?? bootstrap.formatting.currency,
         ...(locale.region ? { region: locale.region } : {}),
         ...(locale.measurement_system ? { measurement_system: locale.measurement_system } : {}),
+        branding,
         ...(locale.trend_colors ? { trend_colors: locale.trend_colors } : {}),
         terms,
         ...(locale.density_hint ? { density_hint: locale.density_hint } : {}),
+        ...(country ? { country } : {}),
       };
     }
   } catch {

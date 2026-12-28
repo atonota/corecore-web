@@ -25,7 +25,7 @@ import { scopedKey } from '@/api/request-order';
 import type { SharedListState } from '@/shell/screen-share/channel';
 import { rtlIconProps } from '@/design/icon-direction';
 import { BulkActions } from './BulkActions';
-import { useCollectionText } from './messages';
+import { fieldLabel, useCollectionText } from './messages';
 import { CardView } from './CardView';
 import { CollectionState } from './CollectionState';
 import { TableView } from './TableView';
@@ -170,10 +170,10 @@ export function CollectionView({
   );
   const rootRef = useRef<HTMLDivElement>(null);
   const narrow = useNarrow(rootRef);
-  // On a phone, "Filter" and "Sort" open their own areas. The list first appears as cards.
+  // On a phone, "Filter" and "Sort" open their own areas.
+  // Table rows are always list items on a phone. There is no sideways scrolling table (CW-P1).
   const [filterOpen, setFilterOpen] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
-  const [layout, setLayout] = useState<'cards' | 'table'>('cards');
   const filterPanelRef = useRef<HTMLDivElement>(null);
   const sortFieldsRef = useRef<HTMLDivElement>(null);
   const filterFieldsRef = useRef<HTMLDivElement>(null);
@@ -244,6 +244,7 @@ export function CollectionView({
   const titleId = useId();
   const contentId = useId();
   const selectId = useId();
+  const bulkNoteId = useId();
   const filterPanelId = useId();
   const filterFieldsId = useId();
   const sortFieldsId = useId();
@@ -356,7 +357,7 @@ export function CollectionView({
   const filterFields = definition.columns.filter(
     (field) => field.filterable && field.choices.length > 0,
   );
-  const showCards = narrow && layout === 'cards';
+  const showCards = narrow;
   const filtersHidden = narrow && !filterOpen;
   const sortHidden = narrow && !sortOpen;
   return (
@@ -449,6 +450,7 @@ export function CollectionView({
               <Button
                 id={selectId}
                 aria-pressed={selecting}
+                aria-describedby={selecting ? bulkNoteId : undefined}
                 onClick={() => {
                   // When the mode closes, the selection is cleared too.
                   if (selecting) setSelection({ key: scope, names: [], source, definition });
@@ -456,16 +458,6 @@ export function CollectionView({
                 }}
               >
                 {text('collection.toolbar.select')}
-              </Button>
-            )}
-            {narrow && query.view === 'table' && (
-              <Button
-                aria-pressed={layout === 'table'}
-                onClick={() => {
-                  setLayout(layout === 'table' ? 'cards' : 'table');
-                }}
-              >
-                {text('collection.toolbar.table')}
               </Button>
             )}
           </div>
@@ -547,7 +539,7 @@ export function CollectionView({
                   value={query.sort}
                   options={definition.columns.map((field) => ({
                     value: field.fieldname,
-                    label: field.label,
+                    label: fieldLabel(field, text),
                   }))}
                   onChange={(sort: string) => {
                     update({ sort });
@@ -600,6 +592,7 @@ export function CollectionView({
           {selecting && query.view === 'table' && (
             <BulkActions
               selected={selected}
+              noteId={bulkNoteId}
               onClear={() => {
                 setSelection({ key: scope, names: [], source, definition });
                 document.getElementById(selectId)?.focus();

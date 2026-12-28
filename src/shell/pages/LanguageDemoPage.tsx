@@ -1,11 +1,12 @@
 import { useId } from 'react';
 
 import { useMessage } from '@/app/locale';
+import { useLanguage } from '@/app/locale';
 import { Input } from '@/components/controls';
 
 import { PageHeader } from '../header/PageHeader';
-import { t } from '../messages';
 import { routes } from '../paths';
+import { demoMessages } from './demo-messages';
 
 const noop = () => undefined;
 
@@ -18,13 +19,13 @@ const noop = () => undefined;
  */
 export default function LanguageDemoPage() {
   const id = useId();
-  const text = t.languageDemo;
+  const text = demoMessages[useLanguage()];
   const m = useMessage();
   return (
     <div className="shell-page">
       <PageHeader
-        title={text.title}
-        crumbs={[{ label: t.pages.home, to: routes.home() }, { label: text.title }]}
+        title={text.languageTitle}
+        crumbs={[{ label: text.home, to: routes.home() }, { label: text.languageTitle }]}
         view="report"
         onViewChange={noop}
         state={{ kind: 'normal', syncedAt: '10:42' }}

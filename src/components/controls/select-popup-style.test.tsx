@@ -42,3 +42,11 @@ describe('Select popup style', () => {
     expect(popupOf({ dropdownStyle: { maxWidth: 321 } }).style.borderRadius).toBe('');
   });
 });
+
+it('keeps aria-required on the combobox and not on the box around it', () => {
+  const { getByRole, container } = render(
+    <Select aria-label="Durum" aria-required options={[{ value: 'a', label: 'A' }]} />,
+  );
+  expect(getByRole('combobox')).toHaveAttribute('aria-required', 'true');
+  expect(container.querySelector('.ant-select')).not.toHaveAttribute('aria-required');
+});

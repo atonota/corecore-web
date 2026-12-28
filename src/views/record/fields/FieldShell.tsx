@@ -19,6 +19,8 @@ export interface FieldShellProps {
   isDirty?: boolean | undefined;
   error?: string | undefined;
   sourceNote?: string | undefined;
+  /** Value of the control in words, below the control. Example: "12 November 2026". */
+  valueNote?: string | undefined;
   hideLabel?: boolean | undefined;
   /**
    * While the label is hidden, it draws the help marker next to the control.
@@ -38,6 +40,7 @@ export function FieldShell(props: FieldShellProps) {
     isDirty = false,
     error,
     sourceNote,
+    valueNote,
     hideLabel = false,
     helpBesideControl = false,
     children,
@@ -49,8 +52,10 @@ export function FieldShell(props: FieldShellProps) {
   const helpId = `${controlId}-help`;
   const errorId = `${controlId}-err`;
   const sourceId = `${controlId}-source`;
+  const valueId = `${controlId}-value`;
 
   const describedIds: string[] = [];
+  if (valueNote) describedIds.push(valueId);
   if (field.description) {
     describedIds.push(helpId);
   }
@@ -115,6 +120,11 @@ export function FieldShell(props: FieldShellProps) {
         control
       )}
 
+      {valueNote ? (
+        <p id={valueId} className="rv-field-help rv-field-value-note">
+          {valueNote}
+        </p>
+      ) : null}
       {error ? (
         <p id={errorId} className="rv-field-error">
           {error}

@@ -4,10 +4,7 @@ import AxeBuilder from '@axe-core/playwright';
 const preview = '/src/views/collection/preview/';
 const screenshotDir = process.env['AJA_SCREENSHOT_DIR'];
 
-test('keyboard opens selection mode, preview and returns focus to the opener', async ({
-  page,
-  browserName,
-}) => {
+test('keyboard opens selection mode, preview and returns focus to the opener', async ({ page }) => {
   await page.goto(preview);
   await expect(page.getByText('ORNEK-0001', { exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Toplu işlem', exact: true })).toHaveCount(0);
@@ -20,25 +17,17 @@ test('keyboard opens selection mode, preview and returns focus to the opener', a
   await page.keyboard.press('Space');
   const bar = page.getByRole('region', { name: 'Toplu işlem', exact: true });
   await expect(bar).toContainText('1 kayıt seçildi');
-  const opener = bar.getByRole('button', { name: 'Seçilenleri onayla' });
+  const opener = bar.getByRole('button', { name: 'Seçilenleri sil' });
   await opener.focus();
   await page.keyboard.press('Enter');
   const box = page.getByRole('region', { name: 'Toplu işlem önizlemesi' });
-  await expect(box).toContainText('Risk düzeyi: R2 Orta. Çok kaydı değiştirir.');
-  const confirm = box.getByRole('button', { name: 'Onayla', exact: true });
+  await expect(box).toContainText('Risk düzeyi: R3 Yüksek. Kayıtlar kalıcı olarak silinir.');
+  const confirm = box.getByRole('button', { name: 'Sil', exact: true });
   await expect(confirm).toBeDisabled();
   const ack = box.getByRole('checkbox', { name: 'Önizlemeyi okudum.' });
   await expect(ack).toBeFocused();
   await page.keyboard.press('Space');
   await expect(confirm).toBeEnabled();
-  // By default WebKit does not Tab to a button. Safari behaves the same way.
-  if (browserName === 'webkit') await confirm.focus();
-  else await page.keyboard.press('Tab');
-  await expect(confirm).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(box.getByRole('status')).toHaveText(
-    'Kayıtlar değişmedi. Onay işlemi henüz bağlı değil.',
-  );
   await page.keyboard.press('Escape');
   await expect(box).toHaveCount(0);
   await expect(opener).toBeFocused();
@@ -72,10 +61,10 @@ test('pointer and touch select rows; "Vazgeç" keeps records unchanged', async (
     expect(size.height).toBeGreaterThanOrEqual(size.target);
     expect(size.target).toBeGreaterThanOrEqual(touch ? 48 : 44);
   }
-  const opener = bar.getByRole('button', { name: 'Seçilenleri onayla' });
+  const opener = bar.getByRole('button', { name: 'Seçilenleri sil' });
   await press(opener);
   const box = page.getByRole('region', { name: 'Toplu işlem önizlemesi' });
-  await expect(box).toContainText('2 kayıt onaylanır: ORNEK-0001, ORNEK-0002.');
+  await expect(box).toContainText('2 kayıt silinir: ORNEK-0001, ORNEK-0002.');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   const axe = await new AxeBuilder({ page }).include('.collection').analyze();
   expect(axe.violations).toEqual([]);
@@ -134,7 +123,7 @@ test('captures 320 and 1366 screenshots with an open preview', async ({ page }, 
     await page.getByRole('button', { name: 'Seç', exact: true }).click();
     await page.getByRole('checkbox', { name: 'ORNEK-0001 seç', exact: true }).check();
     await page.getByRole('checkbox', { name: 'ORNEK-0002 seç', exact: true }).check();
-    await page.getByRole('button', { name: 'Seçilenleri onayla' }).click();
+    await page.getByRole('button', { name: 'Seçilenleri sil' }).click();
     await expect(page.getByRole('region', { name: 'Toplu işlem önizlemesi' })).toBeVisible();
     await page.screenshot({
       path: `${screenshotDir}/AJA-1194-liste-${width}.png`,

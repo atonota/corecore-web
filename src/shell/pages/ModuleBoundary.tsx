@@ -1,9 +1,12 @@
+import { ArrowClockwise, WarningCircle } from '@phosphor-icons/react';
+import { Button } from 'antd';
 import type { ComponentType } from 'react';
 
 import { ModuleProvider } from '@/modules';
 
+import { useMessage } from '@/app/locale';
+
 import { useShellAccess } from '../access';
-import { t } from '../messages';
 import { moduleAllowed } from '../nav';
 import { useViewData } from '../view-data';
 
@@ -17,6 +20,8 @@ function Note({ text }: { text: string }) {
   );
 }
 
+const BILLING_PATH = '/billing';
+
 /**
  * Opens a module page inside `ModuleProvider`.
  * The app entry provides the environment via the `viewData.modules` field.
@@ -25,14 +30,40 @@ function Note({ text }: { text: string }) {
  * The gate only shapes the screen. The server still checks permission on every request.
  */
 export function ModuleBoundary({ page: Page, path }: { page: ComponentType; path?: string }) {
+  const m = useMessage();
   const env = useViewData()?.modules;
   const access = useShellAccess();
-  if (!env) return <Note text={t.pages.noModuleEnvironment} />;
-  if (access && !access.ready) return <Note text={t.pages.checkingAccess} />;
-  if (access && path !== undefined && !moduleAllowed(path, access.readable))
-    return <Note text={t.pages.denied} />;
+  if (!env) return <Note text={m('shell.page.noModuleEnvironment')} />;
+  if (access && !access.ready) return <Note text={m('shell.page.checkingAccess')} />;
+  if (access && path !== undefined && !moduleAllowed(path, access.readable)) {
+    if (path === BILLING_PATH && access.billing === 'pending')
+      return <Note text={m('shell.page.checkingAccess')} />;
+    // The person is not refused here: the invoices are not connected in this build (CW-P34-D).
+    if (path === BILLING_PATH && access.billing === 'off')
+      return <Note text={m('billing.live.off')} />;
+    if (path === BILLING_PATH && access.billing === 'failed')
+      return (
+        <div className="shell-page">
+          <div className="shell-body">
+            <div className="shell-hd-err" role="alert">
+              <WarningCircle aria-hidden="true" />
+              <span>{m('shell.page.checkFailed')}</span>
+              {access.retry && (
+                <Button icon={<ArrowClockwise aria-hidden="true" />} onClick={access.retry}>
+                  {m('collection.state.retry')}
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    return <Note text={m('shell.page.denied')} />;
+  }
+  const refresh = env.refreshNavigation ?? access?.refresh;
+  const value =
+    refresh && env.refreshNavigation !== refresh ? { ...env, refreshNavigation: refresh } : env;
   return (
-    <ModuleProvider value={env}>
+    <ModuleProvider value={value}>
       <Page />
     </ModuleProvider>
   );

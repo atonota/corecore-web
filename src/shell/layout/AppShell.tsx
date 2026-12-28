@@ -16,9 +16,10 @@ import { useLocation } from 'react-router-dom';
 
 import { isReducedDataActive } from '@/adaptive/reduced-data';
 import { isDemoEnabled, isDemoPath } from '@/app/demo-mode';
-import { useLanguage, useTenantTerms } from '@/app/locale';
+import { useLanguage, useTenantTerms, useMessage } from '@/app/locale';
 import { ThemeModeContext } from '@/app/theme-mode';
-import { RESELLER_LINK_DOCTYPE } from '@/modules';
+import { readableTextOn } from '@/design';
+import { BILLING_ACCESS, RESELLER_LINK_DOCTYPE } from '@/modules';
 
 import { type ShellAccess, ShellAccessContext } from '../access';
 import {
@@ -29,13 +30,12 @@ import {
   type AssistPanelMode,
 } from '../assist';
 import { FocusDimProvider } from '../focus-dim';
-import type { HelpApi, HelpTarget } from '../help/context';
+import { refreshTarget, type HelpApi, type HelpTarget } from '../help/context';
 import { HelpContext, readSelfHelp, writeSelfHelp } from '../help/context';
 import { HelpBoundary } from '../help/HelpBoundary';
 import { HelpMarker } from '../help/HelpMarker';
 import { isDarkColor } from '../focus-dim/isDarkColor';
 import { WorkspaceIdentity } from '../header/WorkspaceIdentity';
-import { t } from '../messages';
 import type { QuickAction } from '../nav';
 import {
   buildShellNav,
@@ -60,7 +60,7 @@ import type { CommandMode } from '../sidebar/CommandBox';
 import { assistDockMinWidth, helpDockQuery, shellCssVars } from '../tokens';
 import type { AccountKind, ShellCredit, ShellWorkspaceData } from '../view-data';
 import { useViewData } from '../view-data';
-import { workspaceMessages, workspaceText } from '../workspaceMessages';
+import { workspaceMessages } from '../workspaceMessages';
 import { BottomBar } from './BottomBar';
 import { type FocusSnapshot, restoreFocus, snapshotFocus } from './focusContinuity';
 import { useCompactLayout, useMedia } from './useMedia';
@@ -118,6 +118,8 @@ function useThemeVars(): CSSProperties {
     '--shell-tx2': token.colorTextSecondary,
     '--shell-tx3': token.colorTextTertiary,
     '--shell-pri': token.colorPrimary,
+    '--shell-pri-fg': readableTextOn(token.colorPrimary),
+    '--shell-focus': token.colorLink,
     '--shell-ok': token.colorSuccess,
     '--shell-warn': token.colorWarning,
     '--shell-err': token.colorError,
@@ -149,7 +151,8 @@ function useShellNav(): {
   quickActions: QuickAction[];
   demo: boolean;
 } {
-  const navigation = useViewData()?.navigation;
+  const viewData = useViewData();
+  const navigation = viewData?.navigation;
   const language = useLanguage();
   const terms = useTenantTerms();
   const { pathname } = useLocation();
@@ -161,15 +164,23 @@ function useShellNav(): {
   // The page gate waits for the response. The connection the response came from is stored.
   // If there is no connection or permission endpoint, the gate does not wait and decides with an empty set.
   const [probedFrom, setProbedFrom] = useState<unknown>(null);
+  // The connection whose last permission check failed (CW-P63). The home page shows a retry instead of a guess.
+  const [probeFailedFrom, setProbeFailedFrom] = useState<unknown>(null);
   // Is this a reseller account (AJA-945)? The decision comes from the customer list endpoint. The response source is stored too.
   // If the endpoint returns another error, the account is not treated as a reseller. The shell shows an error note instead.
   const [accountKind, setAccountKind] = useState<{
     from: unknown;
     kind: AccountKind | 'failed';
   } | null>(null);
+  // CW-P34: Press's answer about the billing permission and the connection it came from.
+  const [billingAccess, setBillingAccess] = useState<{
+    from: unknown;
+    allowed: boolean | 'failed';
+  } | null>(null);
   // G-94: the menu is fetched again when the user comes back to the tab.
   // Example: the user activates an app in the store tab, or an admin changes the role. The menu follows the new data.
   const [refresh, setRefresh] = useState(0);
+  const refreshNav = useCallback(() => setRefresh((n) => n + 1), []);
   useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState === 'visible') setRefresh((n) => n + 1);
@@ -177,6 +188,16 @@ function useShellNav(): {
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, []);
+  // The server writes the group names in the profile language. The profile code changes only after
+  // the save succeeds, so the menu is never asked for too early. The first code is not a change:
+  // the menu was already asked for in that language.
+  const profileLanguage = viewData?.profileLanguageCode;
+  const [menuLanguage, setMenuLanguage] = useState(profileLanguage);
+  const [menuRefresh, setMenuRefresh] = useState(0);
+  if (profileLanguage !== undefined && profileLanguage !== menuLanguage) {
+    setMenuLanguage(profileLanguage);
+    if (menuLanguage !== undefined) setMenuRefresh((n) => n + 1);
+  }
   useEffect(() => {
     if (!navigation) return undefined;
     const ctrl = new AbortController();
@@ -188,16 +209,24 @@ function useShellNav(): {
       },
       () => undefined,
     );
+    return () => ctrl.abort();
+  }, [navigation, refresh, menuRefresh]);
+  useEffect(() => {
+    if (!navigation) return undefined;
+    const ctrl = new AbortController();
     navigation.loadReadable?.(requiredDocTypes, ctrl.signal).then(
       (readable) => {
         if (ctrl.signal.aborted) return;
         setProbed(readable);
         setProbedFrom(navigation);
+        setProbeFailedFrom(null);
       },
       // If permission data does not arrive, the set stays as it is: empty on first load, the old set on a refetch.
       // With an empty set the menu hides pages that need permission.
       () => {
-        if (!ctrl.signal.aborted) setProbedFrom(navigation);
+        if (ctrl.signal.aborted) return;
+        setProbedFrom(navigation);
+        setProbeFailedFrom(navigation);
       },
     );
     navigation.loadAccountKind?.(ctrl.signal).then(
@@ -214,8 +243,24 @@ function useShellNav(): {
         );
       },
     );
+    navigation.loadBillingAccess?.(ctrl.signal).then(
+      (allowed) => {
+        if (!ctrl.signal.aborted) setBillingAccess({ from: navigation, allowed });
+      },
+      // Without an answer the invoices page stays hidden. A failed refetch keeps the known answer.
+      () => {
+        if (ctrl.signal.aborted) return;
+        setBillingAccess((known) =>
+          known?.from === navigation && known.allowed !== 'failed'
+            ? known
+            : { from: navigation, allowed: 'failed' },
+        );
+      },
+    );
     return () => ctrl.abort();
   }, [navigation, refresh]);
+  const billingAllowed =
+    !!navigation && billingAccess?.from === navigation && billingAccess.allowed === true;
   const kind = navigation && accountKind?.from === navigation ? accountKind.kind : null;
   // The server's sidebar groups have passed Frappe's permission filter (`resolve_sidebar`).
   // DocTypes in a group are therefore treated as readable. Module pages are probed via the definition endpoint.
@@ -226,8 +271,9 @@ function useShellNav(): {
         ...probed,
         ...groups.flatMap((g) => g.children.flatMap((c) => c.requires ?? [])),
         ...(kind === 'reseller' ? [RESELLER_LINK_DOCTYPE] : []),
+        ...(billingAllowed ? [BILLING_ACCESS] : []),
       ]),
-    [probed, groups, kind],
+    [probed, groups, kind, billingAllowed],
   );
   const permittedGroups = useMemo(
     () => permittedNav(groups, readable).filter((e): e is NavGroup => e.kind === 'group'),
@@ -247,9 +293,24 @@ function useShellNav(): {
       ready:
         (!navigation?.loadReadable || probedFrom === navigation) &&
         (!navigation?.loadAccountKind || kind !== null),
+      billing: !navigation?.loadBillingAccess
+        ? ('off' as const)
+        : billingAccess?.from === navigation
+          ? billingAccess.allowed === 'failed'
+            ? ('failed' as const)
+            : ('known' as const)
+          : ('pending' as const),
       readable,
+      refresh: refreshNav,
+      failed: navigation !== undefined && probeFailedFrom === navigation,
+      retry: () => {
+        setProbeFailedFrom(null);
+        setProbedFrom(null);
+        setBillingAccess((known) => (known?.allowed === 'failed' ? null : known));
+        setRefresh((n) => n + 1);
+      },
     }),
-    [navigation, probedFrom, kind, readable],
+    [navigation, probedFrom, probeFailedFrom, kind, billingAccess, readable, refreshNav],
   );
   return {
     access,
@@ -337,6 +398,7 @@ interface AppShellProps {
  * On phones the sidebar becomes a drawer. This keeps state and focus across orientation changes.
  */
 export function AppShell({ children, assistant }: AppShellProps) {
+  const m = useMessage();
   const compact = useShellLayout();
   const [variant, setVariant] = useState<SidebarVariant>(readVariant);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -353,8 +415,10 @@ export function AppShell({ children, assistant }: AppShellProps) {
   const { access, accountKindFailed, nav, agents, quickActions, demo } = useShellNav();
   const language = useLanguage();
   const text = workspaceMessages[language];
-  const liveWorkspaces = useViewData()?.workspaces;
-  const moduleEnvironment = useViewData()?.modules?.mode;
+  const viewData = useViewData();
+  const liveWorkspaces = viewData?.workspaces;
+  const moduleEnvironment = viewData?.modules?.mode;
+  const logoUrl = demo ? null : (viewData?.logoUrl ?? null);
   const workspaces = demo ? DEMO_WORKSPACES : liveWorkspaces;
   const credit = useShellCredit(demo);
   const isDrawer = compact;
@@ -490,7 +554,14 @@ export function AppShell({ children, assistant }: AppShellProps) {
     writeSelfHelp(on);
   }, []);
 
-  const helpApi = useMemo<HelpApi>(() => ({ selfHelp, open: openHelp }), [selfHelp, openHelp]);
+  const helpApi = useMemo<HelpApi>(
+    () => ({
+      selfHelp,
+      open: openHelp,
+      refresh: (next) => setHelpTarget((open) => refreshTarget(open, next)),
+    }),
+    [selfHelp, openHelp],
+  );
 
   const changeVariant = (v: SidebarVariant) => {
     setVariant(v);
@@ -701,13 +772,13 @@ export function AppShell({ children, assistant }: AppShellProps) {
             data-assist-mode={assistMode}
             data-help={helpOpen ? helpMode : 'closed'}
           >
-            <header ref={topRef} className="shell-identity" aria-label={workspaceText.identity}>
+            <header ref={topRef} className="shell-identity" aria-label={text.identity}>
               {isDrawer && (
                 <button
                   ref={menuBtn}
                   type="button"
                   className="shell-iconbtn"
-                  aria-label={t.nav.openMenu}
+                  aria-label={m('shell.nav.openMenu')}
                   aria-expanded={drawerOpen && opener === 'header'}
                   aria-controls="shell-drawer"
                   onClick={(e) => openDrawer('header', e.currentTarget)}
@@ -719,6 +790,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
                 tenant={ws?.name}
                 environment={demo ? 'example' : moduleEnvironment}
                 mode={commandMode}
+                logoUrl={logoUrl}
               />
               <UnreadNotifications />
               {/* The panel opens only on click, touch, Enter and Space. Mouse hover does not open it. */}
@@ -726,7 +798,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
                 ref={assistBtn}
                 type="button"
                 className="shell-iconbtn shell-assist-btn"
-                aria-label={t.assist.open}
+                aria-label={m('shell.assist.title')}
                 aria-expanded={assistOpen}
                 aria-controls={ASSIST_PANEL_ID}
                 onClick={(e) => toggleAssist(e.currentTarget)}
@@ -749,7 +821,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
               className="shell-aside"
               data-open={isDrawer ? (drawerOpen ? 'true' : 'false') : undefined}
               {...(isDrawer
-                ? { role: 'dialog', 'aria-modal': drawerOpen, 'aria-label': t.nav.drawer }
+                ? { role: 'dialog', 'aria-modal': drawerOpen, 'aria-label': m('shell.nav.drawer') }
                 : { role: 'complementary' })}
             >
               {isDrawer && (
@@ -757,7 +829,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
                   type="button"
                   className="shell-iconbtn shell-drawer-close"
                   data-drawer-close=""
-                  aria-label={t.nav.closeMenu}
+                  aria-label={m('shell.nav.closeMenu')}
                   onClick={closeDrawer}
                 >
                   <X aria-hidden="true" />
@@ -776,6 +848,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
                 grouped={!demo}
                 commandMode={commandMode}
                 onCommandModeChange={setCommandMode}
+                logoUrl={logoUrl}
               />
             </div>
             <main ref={mainRef} className="shell-main" id="main">
@@ -783,13 +856,13 @@ export function AppShell({ children, assistant }: AppShellProps) {
               {accountKindFailed && (
                 <div className="shell-hd-err" role="alert">
                   <WarningCircle aria-hidden="true" />
-                  <span>{t.pages.accountKindError}</span>
+                  <span>{m('shell.page.accountKindError')}</span>
                 </div>
               )}
               {helpFailed && (
                 <div className="shell-hd-err" role="alert">
                   <WarningCircle aria-hidden="true" />
-                  <span>{t.help.loadFailed}</span>
+                  <span>{m('shell.help.loadFailed')}</span>
                 </div>
               )}
               {selfHelp && (
@@ -844,7 +917,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
               }}
             >
               <Question aria-hidden="true" />
-              <span className="shell-help-tab-t">{t.help.tab}</span>
+              <span className="shell-help-tab-t">{m('shell.help.title')}</span>
             </button>
             {isDrawer && (
               <BottomBar

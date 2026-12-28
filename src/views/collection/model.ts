@@ -62,7 +62,8 @@ export function createDefinition(input: unknown, roles: ViewRoles = {}): Collect
       sensitivity: recordSensitivity,
       fieldname: 'name',
       fieldtype: 'Data',
-      label: 'Kayıt',
+      // The view writes this column's name in the open language (`fieldLabel`).
+      label: 'name',
       component: 'Input',
       choices: [],
       filterable: false,
@@ -104,7 +105,7 @@ export function createDefinition(input: unknown, roles: ViewRoles = {}): Collect
     : 'name';
   const definition: CollectionDefinition = {
     doctype,
-    label: roles.label?.trim() || 'Kayıtlar',
+    label: roles.label?.trim() || doctype,
     columns,
     titleField,
     sensitivity: recordSensitivity,

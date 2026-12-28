@@ -1,6 +1,11 @@
 /**
- * Vendor adapter contract (CW-P44, G-135).
- * Every measurement vendor implements this exact interface.
+ * Vendor adapter contract (CW-P43, CW-P44, G-135).
+ * Every measurement vendor implements this interface:
+ * - `settingsKey`: where the vendor id lives in `AnalyticsSettings`.
+ * - `surfaces`: pages where the vendor is permitted to run.
+ * - `purpose`: consent purpose shown to the visitor (`analytics` or `marketing`).
+ * - `map`: maps an internal screen event into the vendor's queue call.
+ * - `connect`: loads vendor code only after consent and returns `send` / `revoke` controls.
  */
 import type { ConsentPurpose, VendorId } from './consent';
 import type { AnalyticsEvent, Surface } from './events';
