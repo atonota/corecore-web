@@ -7,7 +7,7 @@ import { useId, useMemo, useState } from 'react';
 import { Select } from '@/components/controls';
 
 import { useModule } from '../../context';
-import { useCopy } from '../../messages';
+import { useMessage } from '@/app/locale';
 import { ModuleProvider } from '../../runtime';
 import { PlanComparison, PlanDetail } from '../PlanDetail';
 import { PlanMarketView } from '../PlanMarket';
@@ -16,7 +16,7 @@ import { DEMO_MARKETS, demoPlanMarketClient, formatTag } from './plan-market-fix
 
 /** CW-P29: one market at a time. The fake client stands in for the server's method list. */
 function MarketDemo() {
-  const copy = useCopy();
+  const m = useMessage();
   const outer = useModule();
   const id = useId();
   const [code, setCode] = useState(DEMO_MARKETS[0]?.code ?? 'CH');
@@ -35,7 +35,7 @@ function MarketDemo() {
   if (!market) return null;
   return (
     <div id="plan-market-slot" className="module-stack">
-      <label htmlFor={`${id}-market`}>{copy.planDemoMarket}</label>
+      <label htmlFor={`${id}-market`}>{m('modules.plan.demoMarket')}</label>
       <Select
         id={`${id}-market`}
         data-testid="market-select"
@@ -57,19 +57,19 @@ function MarketDemo() {
 }
 
 export default function PlanDetailDemoPage() {
-  const copy = useCopy();
+  const m = useMessage();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [errorPlan] = TEST_PLANS;
   return (
     // The shell's page contract: `.shell-body` scrolls in the wide layout.
     <div className="shell-page">
       <div className="shell-body module-stack plan-demo">
-        <h1>{copy.planDemoTitle}</h1>
+        <h1>{m('modules.plan.demoTitle')}</h1>
         <div id="plan-slot">
           <PlanComparison plans={TEST_PLANS} selectedId={selectedId} onSelect={setSelectedId} />
         </div>
         <p>
-          {copy.planDemoSelectedId}{' '}
+          {m('modules.plan.demoSelectedId')}{' '}
           <output data-testid="selected-plan-id">{selectedId ?? ''}</output>
         </p>
         <MarketDemo />

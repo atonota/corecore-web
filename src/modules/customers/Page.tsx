@@ -9,7 +9,9 @@ import type { CustomerStatus, ResellerCustomer } from '../../api';
 import { canRequestCustomer, isReadOnly, useRoles } from '../access';
 import { useModule } from '../context';
 import { useMutation, useRead } from '../data';
-import { useCopy } from '../messages';
+import { useMessage, type MessageKey } from '@/app/locale';
+
+type Translate = ReturnType<typeof useMessage>;
 import type { ResellerClient } from '../runtime';
 import { ModuleFrame, ResourceView, Section } from '../shared';
 
@@ -37,23 +39,30 @@ async function loadRows(client: ResellerClient, signal: AbortSignal): Promise<Cu
   return rows;
 }
 
-type Copy = ReturnType<typeof useCopy>;
+const SITE_STATUS: Readonly<Record<string, MessageKey>> = {
+  active: 'modules.site.status.active',
+  pending: 'modules.site.status.pending',
+  suspended: 'modules.site.status.suspended',
+  archived: 'modules.site.status.archived',
+};
 
-function statusLabel(copy: Copy, status: string | null): string {
-  if (status === null) return copy.statusUnknown;
-  const key = `status_${status}` as keyof Copy;
-  return Object.prototype.hasOwnProperty.call(copy, key) ? copy[key] : status;
+/** A known status is translated. An unknown status is shown as the server wrote it. */
+function statusLabel(m: Translate, status: string | null): string {
+  if (status === null) return m('modules.common.statusUnknown');
+  return Object.hasOwn(SITE_STATUS, status) ? m(SITE_STATUS[status] as MessageKey) : status;
 }
 
 function RequestForm({ client }: { client: ResellerClient }) {
-  const copy = useCopy();
+  const m = useMessage();
   const id = useId();
   const action = useMutation();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState<string>();
   if (sent) {
-    return <Alert type="success" role="status" message={`${copy.requestSent} ${sent}`} />;
+    return (
+      <Alert type="success" role="status" message={m('modules.common.requestSent', { id: sent })} />
+    );
   }
   const ready = name.trim().length > 0 && email.trim().length > 0;
   return (
@@ -72,8 +81,8 @@ function RequestForm({ client }: { client: ResellerClient }) {
           .then((result) => result && setSent(result.name));
       }}
     >
-      <p>{copy.requestNote}</p>
-      <label htmlFor={`${id}-name`}>{copy.customerName}</label>
+      <p>{m('modules.common.requestNote')}</p>
+      <label htmlFor={`${id}-name`}>{m('modules.common.customerName')}</label>
       <Input
         id={`${id}-name`}
         required
@@ -82,7 +91,7 @@ function RequestForm({ client }: { client: ResellerClient }) {
         value={name}
         onChange={(event) => setName(event.target.value)}
       />
-      <label htmlFor={`${id}-email`}>{copy.contactEmail}</label>
+      <label htmlFor={`${id}-email`}>{m('modules.common.contactEmail')}</label>
       <Input
         id={`${id}-email`}
         type="email"
@@ -94,7 +103,7 @@ function RequestForm({ client }: { client: ResellerClient }) {
         onChange={(event) => setEmail(event.target.value)}
       />
       {action.state.status === 'error' && (
-        <Alert role="alert" type="error" message={copy[action.state.error]} />
+        <Alert role="alert" type="error" message={m(`modules.common.${action.state.error}`)} />
       )}
       <Button
         htmlType="submit"
@@ -102,7 +111,7 @@ function RequestForm({ client }: { client: ResellerClient }) {
         disabled={!ready}
         loading={action.state.status === 'pending'}
       >
-        {copy.sendRequest}
+        {m('modules.common.sendRequest')}
       </Button>
     </form>
   );
@@ -110,7 +119,7 @@ function RequestForm({ client }: { client: ResellerClient }) {
 
 export default function CustomersPage() {
   const env = useModule();
-  const copy = useCopy();
+  const m = useMessage();
   const roles = useRoles();
   const [client, setClient] = useState<ResellerClient>();
   const [requesting, setRequesting] = useState(false);
@@ -128,35 +137,35 @@ export default function CustomersPage() {
   const readOnly = isReadOnly(roles);
   const canRequest = canRequestCustomer(roles) && !readOnly;
   return (
-    <ModuleFrame title={copy.customers}>
-      {readOnly && <Alert type="info" message={copy.readOnlySection} />}
+    <ModuleFrame title={m('modules.common.customers')}>
+      {readOnly && <Alert type="info" message={m('modules.common.readOnlySection')} />}
       {canRequest && client && (
-        <Section title={copy.newCustomerRequest}>
+        <Section title={m('modules.common.newCustomerRequest')}>
           {requesting ? (
             <RequestForm client={client} />
           ) : (
             <div className="module-actions">
               <Button type="primary" onClick={() => setRequesting(true)}>
-                {copy.newCustomerRequest}
+                {m('modules.common.newCustomerRequest')}
               </Button>
             </div>
           )}
         </Section>
       )}
-      <Section title={copy.customerList}>
+      <Section title={m('modules.common.customerList')}>
         <ResourceView state={read.state} retry={read.refresh}>
           {(rows) =>
             rows.length === 0 ? (
-              <p>{copy.noCustomers}</p>
+              <p>{m('modules.common.noCustomers')}</p>
             ) : (
               <ul className="module-records">
                 {rows.map((row) => (
                   <li key={row.customer_tenant}>
                     <dl>
-                      <dt>{copy.customerTenant}</dt>
+                      <dt>{m('modules.common.customerTenant')}</dt>
                       <dd>{row.customer_tenant}</dd>
-                      <dt>{copy.siteStatus}</dt>
-                      <dd>{statusLabel(copy, row.status)}</dd>
+                      <dt>{m('modules.common.siteStatus')}</dt>
+                      <dd>{statusLabel(m, row.status)}</dd>
                     </dl>
                   </li>
                 ))}
