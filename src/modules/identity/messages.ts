@@ -72,7 +72,7 @@ const en = {
   copyAddress: 'Copy invitation page address',
   addressCopied: 'The address was copied.',
   addressNotCopied:
-    'Could not copy. The address is selected now. On a computer press Ctrl+C. On a Mac press Command+C.',
+    'Could not copy. The address is selected now. On a computer use the Ctrl+C keys. On a Mac use the Command+C keys.',
   alreadyAccepted: 'This person has already accepted the invitation.',
   Invited: 'Waiting',
   Accepted: 'Accepted',
