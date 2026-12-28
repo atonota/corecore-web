@@ -5,6 +5,9 @@ import {
   CaretRight,
   CheckCircle,
   FloppyDisk,
+  PencilSimple,
+  Prohibit,
+  SealCheck,
   WarningCircle,
 } from '@phosphor-icons/react';
 import { Button, ConfigProvider, Tabs } from 'antd';
@@ -22,6 +25,7 @@ import {
 } from 'react';
 
 import { ThemeModeContext } from '@/app/theme-mode';
+import { ActionDialog } from '@/components/dialog';
 import { rtlIconProps } from '@/design/icon-direction';
 import { HelpDoctype, HelpMarker } from '@/shell/help';
 import { isMaskedField, maskValues, type SharedScalar } from '@/shell/screen-share/mask';
@@ -44,6 +48,8 @@ import {
   UnauthorizedRecordState,
 } from './RecordStates';
 import { SchemaValidationError, validateRecordAgainstMeta } from './schema';
+import { mapServerFieldErrors } from './serverFieldErrors';
+import { buildAmendPayload } from './amend';
 import {
   buildRecordAntdTheme,
   buildRecordCssVariables,
@@ -791,6 +797,73 @@ function RecordViewBody(props: RecordViewBodyProps) {
     },
     [layout],
   );
+  /** Shared error handling for save and lifecycle actions. The user's draft is kept (SZ-11). */
+  const handleActionError = useCallback(
+    async (err: unknown, record: RecordDocument, meta: DocTypeMeta) => {
+      if (err instanceof RecordApiError) {
+        if (err.code === 'conflict') {
+          let latestServerRecord: RecordDocument | undefined;
+          if (record.name.length > 0) {
+            try {
+              const rawLatest = await adapter.getRecord({ doctype, name: record.name });
+              // Review 3 Finding 4: Validate conflict latestRecord against DocTypeMeta (SZ-4).
+              latestServerRecord = validateRecordAgainstMeta(rawLatest, meta);
+            } catch (conflictFetchErr) {
+              if (
+                conflictFetchErr instanceof SchemaValidationError ||
+                (conflictFetchErr instanceof RecordApiError &&
+                  conflictFetchErr.code === 'invalid_response')
+              ) {
+                setScreenState({
+                  status: 'error',
+                  code: 'invalid_response',
+                  message: formatRecordMessage(locale, 'invalidServerResponse'),
+                });
+                return;
+              }
+              latestServerRecord = undefined;
+            }
+          }
+          // SZ-11: Preserve user draft values completely on conflict!
+          setConflict({
+            message: err.message,
+            attemptedModified: record.modified ?? '',
+            latestRecord: latestServerRecord,
+          });
+        } else if (err.code === 'validation') {
+          // G-71: a server field error is shown under its field.
+          const mapped = {
+            ...mapServerFieldErrors(meta, err, locale),
+            ...err.fieldErrors,
+          };
+          if (Object.keys(mapped).length > 0) {
+            showValidationErrors(mapped);
+          }
+          setActionError({ message: err.message, code: err.code, locale });
+        } else if (err.code === 'invalid_response') {
+          setScreenState({
+            status: 'error',
+            code: 'invalid_response',
+            message: err.message,
+          });
+        } else if (err.code === 'session_expired') {
+          setScreenState({ status: 'unauthorized', reason: 'session_expired' });
+        } else if (err.code === 'unauthorized') {
+          setScreenState({ status: 'unauthorized', reason: 'permission_denied' });
+        } else {
+          setActionError({ message: err.message, code: err.code, locale });
+        }
+      } else {
+        setActionError({
+          message: formatRecordMessage(locale, 'errorDefaultDescription'),
+          code: 'server_error',
+          locale,
+        });
+      }
+    },
+    [adapter, doctype, locale, showValidationErrors],
+  );
+
   const handleSave = useCallback(async () => {
     if (screenState.status !== 'ready' || savingLockRef.current) {
       return;
@@ -875,61 +948,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
       setConflict(null);
       onSaved?.(saved);
     } catch (err) {
-      if (err instanceof RecordApiError) {
-        if (err.code === 'conflict') {
-          let latestServerRecord: RecordDocument | undefined;
-          if (record.name.length > 0) {
-            try {
-              const rawLatest = await adapter.getRecord({ doctype, name: record.name });
-              // Review 3 Finding 4: Validate conflict latestRecord against DocTypeMeta (SZ-4).
-              latestServerRecord = validateRecordAgainstMeta(rawLatest, meta);
-            } catch (conflictFetchErr) {
-              if (
-                conflictFetchErr instanceof SchemaValidationError ||
-                (conflictFetchErr instanceof RecordApiError &&
-                  conflictFetchErr.code === 'invalid_response')
-              ) {
-                setScreenState({
-                  status: 'error',
-                  code: 'invalid_response',
-                  message: formatRecordMessage(locale, 'invalidServerResponse'),
-                });
-                return;
-              }
-              latestServerRecord = undefined;
-            }
-          }
-          // SZ-11: Preserve user draft values completely on conflict!
-          setConflict({
-            message: err.message,
-            attemptedModified: record.modified ?? '',
-            latestRecord: latestServerRecord,
-          });
-        } else if (err.code === 'validation') {
-          if (err.fieldErrors) {
-            showValidationErrors({ ...err.fieldErrors });
-          }
-          setActionError({ message: err.message, code: err.code, locale });
-        } else if (err.code === 'invalid_response') {
-          setScreenState({
-            status: 'error',
-            code: 'invalid_response',
-            message: err.message,
-          });
-        } else if (err.code === 'session_expired') {
-          setScreenState({ status: 'unauthorized', reason: 'session_expired' });
-        } else if (err.code === 'unauthorized') {
-          setScreenState({ status: 'unauthorized', reason: 'permission_denied' });
-        } else {
-          setActionError({ message: err.message, code: err.code, locale });
-        }
-      } else {
-        setActionError({
-          message: formatRecordMessage(locale, 'errorDefaultDescription'),
-          code: 'server_error',
-          locale,
-        });
-      }
+      await handleActionError(err, record, meta);
     } finally {
       savingLockRef.current = false;
       setIsSaving(false);
@@ -939,12 +958,74 @@ function RecordViewBody(props: RecordViewBodyProps) {
     dirtyFields,
     doctype,
     effectiveDoc,
+    handleActionError,
     locale,
     lostText,
     onSaved,
     screenState,
     showValidationErrors,
   ]);
+
+  /**
+   * G-71: document lifecycle. Submit and Cancel run after a confirmation dialog. Amend saves a copy
+   * of the cancelled record as a new draft linked by `amended_from`, like Frappe Desk.
+   */
+  const [lifecycleAsk, setLifecycleAsk] = useState<'submit' | 'cancel'>('submit');
+  const [lifecycleOpen, setLifecycleOpen] = useState(false);
+  const confirmLifecycleAction = (kind: 'submit' | 'cancel') => {
+    setLifecycleAsk(kind);
+    setLifecycleOpen(true);
+  };
+  const runLifecycleAction = useCallback(
+    async (kind: 'submit' | 'cancel' | 'amend') => {
+      if (screenState.status !== 'ready' || savingLockRef.current) {
+        return;
+      }
+      const { meta, record } = screenState;
+      savingLockRef.current = true;
+      setIsSaving(true);
+      setActionError(null);
+      try {
+        let raw: RecordDocument;
+        if (kind === 'submit') {
+          if (!adapter.submitRecord) return;
+          raw = await adapter.submitRecord({ doctype, record });
+        } else if (kind === 'cancel') {
+          if (!adapter.cancelRecord) return;
+          raw = await adapter.cancelRecord({ doctype, name: record.name });
+        } else {
+          raw = await adapter.saveRecord({ doctype, data: buildAmendPayload(meta, record) });
+        }
+        let next: RecordDocument;
+        try {
+          next = validateRecordAgainstMeta(raw, meta);
+        } catch (validationErr) {
+          if (validationErr instanceof SchemaValidationError) {
+            setScreenState({
+              status: 'error',
+              code: 'invalid_response',
+              message: formatRecordMessage(locale, 'invalidServerResponse'),
+            });
+            return;
+          }
+          throw validationErr;
+        }
+        setScreenState({ status: 'ready', meta, record: next });
+        setDraftEdits({});
+        setFieldErrors({});
+        setConflict(null);
+        if (kind === 'amend') {
+          onSaved?.(next);
+        }
+      } catch (err) {
+        await handleActionError(err, record, meta);
+      } finally {
+        savingLockRef.current = false;
+        setIsSaving(false);
+      }
+    },
+    [adapter, doctype, handleActionError, locale, onSaved, screenState],
+  );
 
   const handleFieldAction = useCallback(
     async (field: DocField) => {
@@ -1043,6 +1124,16 @@ function RecordViewBody(props: RecordViewBodyProps) {
   const isDirty = dirtyCount > 0;
   const actionErrorKey =
     actionError && actionError.locale !== locale ? ACTION_ERROR_TEXT[actionError.code] : undefined;
+  const isSubmittable = meta.schema.is_submittable === true;
+  // A dirty draft is saved first. Submit is offered only for an unchanged saved draft.
+  const showSubmit =
+    isSubmittable &&
+    adapter.submitRecord !== undefined &&
+    (record.docstatus ?? 0) === 0 &&
+    !isNewRecord &&
+    !isDirty;
+  const showCancel = isSubmittable && adapter.cancelRecord !== undefined && record.docstatus === 1;
+  const showAmend = isSubmittable && record.docstatus === 2;
 
   const crumbItems =
     breadcrumbs ??
@@ -1111,6 +1202,30 @@ function RecordViewBody(props: RecordViewBodyProps) {
         void handleSave();
       }}
     >
+      <ActionDialog
+        open={lifecycleOpen}
+        title={formatRecordMessage(
+          locale,
+          lifecycleAsk === 'submit' ? 'submitConfirmTitle' : 'cancelConfirmTitle',
+        )}
+        confirmLabel={formatRecordMessage(
+          locale,
+          lifecycleAsk === 'submit' ? 'submitConfirmAction' : 'cancelConfirmAction',
+        )}
+        cancelLabel={formatRecordMessage(locale, 'keepAction')}
+        danger={lifecycleAsk === 'cancel'}
+        onCancel={() => setLifecycleOpen(false)}
+        // The dialog closes at once. The header button shows progress.
+        onConfirm={() => {
+          setLifecycleOpen(false);
+          void runLifecycleAction(lifecycleAsk);
+        }}
+      >
+        {formatRecordMessage(
+          locale,
+          lifecycleAsk === 'submit' ? 'submitConfirmBody' : 'cancelConfirmBody',
+        )}
+      </ActionDialog>
       <header className="rv-header">
         {crumbItems.length > 0 ? (
           <nav
@@ -1158,7 +1273,43 @@ function RecordViewBody(props: RecordViewBodyProps) {
                 {formatRecordMessage(locale, 'discardAction')}
               </Button>
             ) : null}
-            {canEdit ? (
+            {showSubmit ? (
+              <Button
+                size="middle"
+                type="primary"
+                icon={<SealCheck weight="regular" />}
+                disabled={isSaving}
+                onClick={() => confirmLifecycleAction('submit')}
+              >
+                {formatRecordMessage(locale, 'submitAction')}
+              </Button>
+            ) : null}
+            {showCancel ? (
+              <Button
+                size="middle"
+                danger
+                icon={<Prohibit weight="regular" />}
+                disabled={isSaving}
+                onClick={() => confirmLifecycleAction('cancel')}
+              >
+                {formatRecordMessage(locale, 'cancelDocAction')}
+              </Button>
+            ) : null}
+            {showAmend ? (
+              <Button
+                size="middle"
+                type="primary"
+                icon={<PencilSimple weight="regular" />}
+                loading={isSaving}
+                disabled={isSaving}
+                onClick={() => {
+                  void runLifecycleAction('amend');
+                }}
+              >
+                {formatRecordMessage(locale, 'amendAction')}
+              </Button>
+            ) : null}
+            {canEdit && !showSubmit ? (
               <Button
                 type="primary"
                 htmlType="submit"
