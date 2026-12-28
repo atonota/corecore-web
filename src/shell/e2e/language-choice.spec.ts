@@ -20,9 +20,33 @@ const isCompact = (page: Page) => {
 /** The label follows the UI language: Turkish "Dil", English "Language". */
 const LANGUAGE = /^(Dil|Language)$/;
 
+/** Shell and form names of each language. The page language decides which names must be on screen. */
+const NAMES = {
+  'tr-TR': { menu: 'Menü', open: 'Menüyü aç', subject: 'Konu', draft: 'Taslak', filter: 'Süzgeç' },
+  'en-GB': {
+    menu: 'Menu',
+    open: 'Open menu',
+    subject: 'Subject',
+    draft: 'Draft',
+    filter: 'Filter',
+  },
+} as const;
+
+async function names(page: Page) {
+  const lang = await page.locator('html').getAttribute('lang');
+  if (lang !== 'tr-TR' && lang !== 'en-GB') throw new Error(`Unexpected page language: ${lang}`);
+  return NAMES[lang];
+}
+
 async function languageSelect(page: Page) {
-  if (isCompact(page) && !(await page.getByRole('dialog', { name: 'Menü' }).isVisible())) {
-    await page.getByRole('button', { name: 'Menüyü aç' }).click();
+  // The shell appears after the profile language is known.
+  await expect(page.locator('.shell')).toBeVisible();
+  const { menu, open } = await names(page);
+  if (
+    isCompact(page) &&
+    !(await page.getByRole('dialog', { name: menu, exact: true }).isVisible())
+  ) {
+    await page.getByRole('button', { name: open, exact: true }).click();
   }
   const select = page.getByRole('combobox', { name: LANGUAGE });
   await expect(select).toBeVisible();
@@ -42,7 +66,8 @@ async function choose(page: Page, name: string) {
 
 async function closeMenu(page: Page) {
   if (!isCompact(page)) return;
-  const drawer = page.getByRole('dialog', { name: 'Menü' });
+  const { menu } = await names(page);
+  const drawer = page.getByRole('dialog', { name: menu, exact: true });
   if (await drawer.isVisible()) {
     await page.keyboard.press('Escape');
     await expect(drawer).toBeHidden();
@@ -50,15 +75,17 @@ async function closeMenu(page: Page) {
 }
 
 async function fillPage(page: Page) {
-  await page.getByRole('textbox', { name: 'Konu' }).fill('Yarım kalan talep');
-  await page.getByRole('textbox', { name: 'Taslak' }).fill('İlk satır');
-  await page.getByRole('searchbox', { name: 'Süzgeç' }).fill('vida');
+  const text = await names(page);
+  await page.getByRole('textbox', { name: text.subject }).fill('Yarım kalan talep');
+  await page.getByRole('textbox', { name: text.draft }).fill('İlk satır');
+  await page.getByRole('searchbox', { name: text.filter }).fill('vida');
 }
 
 async function expectPageKept(page: Page) {
-  await expect(page.getByRole('textbox', { name: 'Konu' })).toHaveValue('Yarım kalan talep');
-  await expect(page.getByRole('textbox', { name: 'Taslak' })).toHaveValue('İlk satır');
-  await expect(page.getByRole('searchbox', { name: 'Süzgeç' })).toHaveValue('vida');
+  const text = await names(page);
+  await expect(page.getByRole('textbox', { name: text.subject })).toHaveValue('Yarım kalan talep');
+  await expect(page.getByRole('textbox', { name: text.draft })).toHaveValue('İlk satır');
+  await expect(page.getByRole('searchbox', { name: text.filter })).toHaveValue('vida');
 }
 
 /** Marks the page. A reload clears the mark. */

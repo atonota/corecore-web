@@ -22,6 +22,7 @@ vi.mock('./App', async () => {
           <output aria-label="Saat dilimi ve para birimi">
             {timeZone} {currencyCode}
           </output>
+          <output aria-label="Profile language">{viewData?.profileLanguageCode}</output>
         </ViewDataProvider>
       );
     },
@@ -183,6 +184,29 @@ it('dil kaydedilince kurumun yeni dildeki terimleri hemen gelir', async () => {
   );
   await waitFor(() => expect(terms()).toEqual(['Hasta']));
   expect(document.documentElement.lang).toBe('tr-TR');
+});
+
+it('the shell sees the new profile language only after the server saved it', async () => {
+  const platform = session();
+  let saved: () => void = () => undefined;
+  vi.spyOn(platform.api, 'requestDocument').mockReturnValue(
+    new Promise((resolve) => {
+      saved = () => resolve({ ok: true, status: 200, etag: undefined, body: { data: {} } });
+    }),
+  );
+  render(<Root session={platform} engines={false} />);
+  const select = await screen.findByRole('combobox', { name: 'Dil' });
+  await waitFor(() => expect(select).toBeEnabled());
+  // The shell reads the server menu and the help again when this value changes.
+  expect(screen.getByLabelText('Profile language')).toHaveTextContent('tr');
+  fireEvent.mouseDown(select);
+  fireEvent.click(
+    await screen.findByText('English (UK)', { selector: '.ant-select-item-option-content span' }),
+  );
+  await waitFor(() => expect(platform.api.requestDocument).toHaveBeenCalledTimes(1));
+  expect(screen.getByLabelText('Profile language')).toHaveTextContent('tr');
+  await act(async () => saved());
+  await waitFor(() => expect(screen.getByLabelText('Profile language')).toHaveTextContent('en'));
 });
 
 it('dil listesi, site Almancayı açık gönderse de Almancayı göstermez', async () => {
