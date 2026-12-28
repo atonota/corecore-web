@@ -15,6 +15,7 @@ import {
   useContext,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -37,7 +38,7 @@ import { CatalogField } from './catalog';
 import { CATALOG_VERSION } from './catalogRegistry';
 import { dynamicLinkDependents, normalizeDynamicLinkTarget } from './dynamicLink';
 import { buildFormLayout, isLayoutBreakFieldType, type LayoutSection } from './layout';
-import { formatRecordMessage } from './messages';
+import { formatRecordMessage, type RecordMessageKey } from './messages';
 import { applyNewRecordContext, formatLeaveBalance, prefillSourceNote } from './prefill';
 import { RecordErrorBoundary } from './RecordErrorBoundary';
 import { RecordNavigator } from './RecordNavigator';
@@ -58,10 +59,12 @@ import {
 import type {
   DocField,
   DocTypeMeta,
+  NewRecordContext,
   RecordAssistRequest,
   RecordConflictInfo,
   RecordDataAdapter,
   RecordDocument,
+  RecordErrorCode,
   RecordLocale,
   PrefillSource,
   RecordScreenState,
@@ -379,6 +382,23 @@ function RecordSectionCard(props: {
   );
 }
 
+/** Failed action, in the language of the moment it failed. */
+interface ActionError {
+  message: string;
+  code: RecordErrorCode;
+  locale: RecordLocale;
+}
+
+/** Errors whose text is the panel's own, so it can be written again in another language. */
+const ACTION_ERROR_TEXT: Partial<Record<RecordErrorCode, RecordMessageKey>> = {
+  network: 'networkError',
+  not_found: 'emptyNotFoundDescription',
+  rate_limited: 'rateLimitedError',
+  server_error: 'errorDefaultDescription',
+  session_expired: 'unauthorizedSessionDescription',
+  unauthorized: 'unauthorizedPermissionDescription',
+};
+
 interface RecordViewBodyProps extends RecordViewProps {
   isPhoneViewport: boolean;
 }
@@ -450,7 +470,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
   }, [validationAttempt]);
   // Set by a save that unclear text in a hidden or locked field stopped. Only then its message shows.
   const [lostTextStop, setLostTextStop] = useState<{ focus: boolean } | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<ActionError | null>(null);
   const [conflict, setConflict] = useState<RecordConflictInfo | null>(null);
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
   const [activeTabKey, setActiveTabKey] = useState<string | undefined>(undefined);
@@ -458,6 +478,16 @@ function RecordViewBody(props: RecordViewBodyProps) {
 
   const requestSeqRef = useRef(0);
   const savingLockRef = useRef(false);
+  const contextRef = useRef<NewRecordContext | undefined>(undefined);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const refreshBannerRef = useRef<HTMLDivElement>(null);
+  // Failed reads of the form definition in the new language, and whether the user is trying again.
+  const [metaRefresh, setMetaRefresh] = useState({ failures: 0, retrying: false });
+
+  const isReadyRef = useRef(false);
+  useLayoutEffect(() => {
+    isReadyRef.current = screenState.status === 'ready';
+  }, [screenState.status]);
 
   useEffect(() => {
     if (!name && !createMode) {
@@ -468,7 +498,38 @@ function RecordViewBody(props: RecordViewBodyProps) {
     requestSeqRef.current += 1;
     const currentSeq = requestSeqRef.current;
 
+    // The form is open and the language changed. Only the form definition is read again. The record
+    // stays: a newer version under the draft would switch off the conflict warning of the save.
+    const refreshMeta = async () => {
+      try {
+        const meta = await adapter.getDocTypeMeta({
+          doctype,
+          language: locale,
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted || currentSeq !== requestSeqRef.current) return;
+        if (meta.truncated) throw new Error('truncated_meta');
+        // The retry button goes away. The focus must not fall to the page.
+        if (refreshBannerRef.current?.contains(document.activeElement)) titleRef.current?.focus();
+        const next = applyNewRecordContext(meta, { name: '' }, contextRef.current).meta;
+        setScreenState((prev) => (prev.status === 'ready' ? { ...prev, meta: next } : prev));
+        setMetaRefresh({ failures: 0, retrying: false });
+      } catch {
+        if (controller.signal.aborted || currentSeq !== requestSeqRef.current) return;
+        setMetaRefresh((prev) => ({ failures: prev.failures + 1, retrying: false }));
+      }
+    };
+
     const load = async () => {
+      // A form that opens again after an error screen starts without the old draft.
+      const showForm = (next: Extract<RecordScreenState, { status: 'ready' }>) => {
+        setDraftEdits({});
+        setFieldErrors({});
+        setActionError(null);
+        setConflict(null);
+        setMetaRefresh({ failures: 0, retrying: false });
+        setScreenState(next);
+      };
       try {
         const metaPromise = adapter.getDocTypeMeta({
           doctype,
@@ -504,7 +565,8 @@ function RecordViewBody(props: RecordViewBodyProps) {
             });
             return;
           }
-          setScreenState({
+          contextRef.current = context;
+          showForm({
             status: 'ready',
             ...applyNewRecordContext(meta, buildInitialNewRecord(meta), context),
           });
@@ -544,7 +606,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
           throw err;
         }
 
-        setScreenState({
+        showForm({
           status: 'ready',
           meta,
           record: validatedRecord,
@@ -581,12 +643,17 @@ function RecordViewBody(props: RecordViewBodyProps) {
       }
     };
 
-    void load();
+    void (isReadyRef.current ? refreshMeta() : load());
 
     return () => {
       controller.abort();
     };
   }, [adapter, createMode, doctype, locale, name, reloadNonce]);
+
+  const handleRefreshRetry = () => {
+    setMetaRefresh((prev) => ({ ...prev, retrying: true }));
+    setReloadNonce((n) => n + 1);
+  };
 
   const handleRetry = useCallback(() => {
     setDraftEdits({});
@@ -669,6 +736,19 @@ function RecordViewBody(props: RecordViewBodyProps) {
     }
     return computeDirtyFields(readyMeta.schema.fields, baseRecord, effectiveDoc);
   }, [baseRecord, effectiveDoc, readyMeta]);
+
+  // An error keeps the words of the moment it was found. The form's own errors are written again,
+  // so they follow the language. An error of the server stays as the server wrote it.
+  const shownErrors = useMemo(() => {
+    if (!readyMeta || !baseRecord || Object.keys(fieldErrors).length === 0) return fieldErrors;
+    const current = validateRecordDraft(readyMeta, effectiveDoc, locale, {
+      isExistingRecord: baseRecord.name.length > 0,
+      baseRecord,
+    });
+    return Object.fromEntries(
+      Object.entries(fieldErrors).map(([key, text]) => [key, current[key] ?? text]),
+    );
+  }, [baseRecord, effectiveDoc, fieldErrors, locale, readyMeta]);
 
   const dirtySet = useMemo(() => new Set(dirtyFields), [dirtyFields]);
   const dirtyCount = dirtyFields.length;
@@ -825,11 +905,12 @@ function RecordViewBody(props: RecordViewBodyProps) {
         throw validationErr;
       }
 
-      setScreenState({
+      // The form definition may have changed its language during the save.
+      setScreenState((prev) => ({
         status: 'ready',
-        meta,
+        meta: prev.status === 'ready' ? prev.meta : meta,
         record: saved,
-      });
+      }));
       setDraftEdits({});
       setFieldErrors({});
       setConflict(null);
@@ -869,7 +950,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
           if (err.fieldErrors) {
             showValidationErrors({ ...err.fieldErrors });
           }
-          setActionError(err.message);
+          setActionError({ message: err.message, code: err.code, locale });
         } else if (err.code === 'invalid_response') {
           setScreenState({
             status: 'error',
@@ -881,10 +962,14 @@ function RecordViewBody(props: RecordViewBodyProps) {
         } else if (err.code === 'unauthorized') {
           setScreenState({ status: 'unauthorized', reason: 'permission_denied' });
         } else {
-          setActionError(err.message);
+          setActionError({ message: err.message, code: err.code, locale });
         }
       } else {
-        setActionError(formatRecordMessage(locale, 'errorDefaultDescription'));
+        setActionError({
+          message: formatRecordMessage(locale, 'errorDefaultDescription'),
+          code: 'server_error',
+          locale,
+        });
       }
     } finally {
       savingLockRef.current = false;
@@ -928,11 +1013,11 @@ function RecordViewBody(props: RecordViewBodyProps) {
         });
         if (updated) {
           const validatedUpdated = validateRecordAgainstMeta(updated, screenState.meta);
-          setScreenState({
+          setScreenState((prev) => ({
             status: 'ready',
-            meta: screenState.meta,
+            meta: prev.status === 'ready' ? prev.meta : screenState.meta,
             record: validatedUpdated,
-          });
+          }));
         }
       } catch (err) {
         if (err instanceof SchemaValidationError) {
@@ -945,8 +1030,12 @@ function RecordViewBody(props: RecordViewBodyProps) {
         }
         setActionError(
           err instanceof RecordApiError
-            ? err.message
-            : formatRecordMessage(locale, 'errorDefaultDescription'),
+            ? { message: err.message, code: err.code, locale }
+            : {
+                message: formatRecordMessage(locale, 'errorDefaultDescription'),
+                code: 'server_error',
+                locale,
+              },
         );
       } finally {
         savingLockRef.current = false;
@@ -994,6 +1083,8 @@ function RecordViewBody(props: RecordViewBodyProps) {
   );
   const canEdit = !isRecordReadOnly && hasWritableFields;
   const isDirty = dirtyCount > 0;
+  const actionErrorKey =
+    actionError && actionError.locale !== locale ? ACTION_ERROR_TEXT[actionError.code] : undefined;
 
   const crumbItems =
     breadcrumbs ??
@@ -1041,7 +1132,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
         isExistingRecord={!isNewRecord}
         isRecordReadOnly={isRecordReadOnly}
         dirtySet={dirtySet}
-        fieldErrors={fieldErrors}
+        fieldErrors={shownErrors}
         isSaving={isSaving}
         onFieldChange={handleFieldChange}
         onFieldAction={(f) => {
@@ -1079,7 +1170,9 @@ function RecordViewBody(props: RecordViewBodyProps) {
 
         <div className="rv-header-top">
           <div className="rv-header-title-group">
-            <h1 className="rv-header-title">{displayTitle}</h1>
+            <h1 ref={titleRef} className="rv-header-title" tabIndex={-1}>
+              {displayTitle}
+            </h1>
             <HelpMarker
               target={{
                 kind: 'component',
@@ -1149,6 +1242,20 @@ function RecordViewBody(props: RecordViewBodyProps) {
                   clientVersion: CATALOG_VERSION,
                 })}
               </span>
+            </div>
+          ) : null}
+
+          {metaRefresh.failures > 0 ? (
+            <div ref={refreshBannerRef} className="rv-banner rv-banner--warning" role="alert">
+              {/* A new node, so a screen reader reads a second failure too. */}
+              <span key={metaRefresh.failures}>
+                {formatRecordMessage(locale, 'metaRefreshFailed')}
+              </span>
+              <div className="rv-banner-actions">
+                <Button loading={metaRefresh.retrying} onClick={handleRefreshRetry}>
+                  {formatRecordMessage(locale, 'retryAction')}
+                </Button>
+              </div>
             </div>
           ) : null}
 
@@ -1234,7 +1341,9 @@ function RecordViewBody(props: RecordViewBodyProps) {
 
           {actionError ? (
             <div className="rv-banner rv-banner--error" role="alert">
-              <span>{actionError}</span>
+              <span>
+                {actionErrorKey ? formatRecordMessage(locale, actionErrorKey) : actionError.message}
+              </span>
             </div>
           ) : null}
 
@@ -1274,7 +1383,8 @@ export function RecordView(props: RecordViewProps) {
   const antdThemeConfig = useMemo(() => buildRecordAntdTheme(themeMode), [themeMode]);
   const cssVars = useMemo(() => buildRecordCssVariables(themeMode), [themeMode]);
 
-  const recordIdentityKey = `${props.doctype}::${props.createMode ? '__new__' : (props.name ?? '__empty__')}::${locale}::${boundaryResetCount}`;
+  // The language is not part of the identity: a language change must keep the draft and the focus.
+  const recordIdentityKey = `${props.doctype}::${props.createMode ? '__new__' : (props.name ?? '__empty__')}::${boundaryResetCount}`;
 
   return (
     <ConfigProvider theme={antdThemeConfig}>
