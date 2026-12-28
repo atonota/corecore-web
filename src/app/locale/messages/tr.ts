@@ -370,6 +370,7 @@ export const tr: Catalog<MessageKey> = {
   'record.validationMaxLength': '{label} alanı en çok {max} karakter olabilir.',
   'record.validationNonNegative': '{label} alanı negatif olamaz.',
   'record.validationNumber': '{label} alanı geçerli bir sayı olmalıdır.',
+  'record.validationPair': '{label} boş. İki kutuyu da doldurun ya da ikisini de boşaltın.',
   'record.validationRange': '{label} {min} ile {max} arasında olmalıdır.',
   'record.validationRequired': '{label} alanı zorunludur.',
   'record.validationSelectOption': '{label} alanında listedeki seçeneklerden birini seçin.',

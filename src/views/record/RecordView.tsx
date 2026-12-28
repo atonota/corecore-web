@@ -12,6 +12,7 @@ import {
   type CSSProperties,
   type RefObject,
   useCallback,
+  useContext,
   useEffect,
   useId,
   useMemo,
@@ -19,6 +20,7 @@ import {
   useState,
 } from 'react';
 
+import { ThemeModeContext } from '@/app/theme-mode';
 import { rtlIconProps } from '@/design/icon-direction';
 import { HelpDoctype, HelpMarker } from '@/shell/help';
 import { isMaskedField, maskValues, type SharedScalar } from '@/shell/screen-share/mask';
@@ -1218,7 +1220,9 @@ function RecordViewBody(props: RecordViewBodyProps) {
 }
 
 export function RecordView(props: RecordViewProps) {
-  const themeMode: RecordThemeMode = props.themeMode ?? 'light';
+  // Every page with a record form follows the app's theme. A page outside the app has no theme context.
+  const appTheme = useContext(ThemeModeContext);
+  const themeMode: RecordThemeMode = props.themeMode ?? appTheme?.resolved ?? 'light';
   const locale: RecordLocale = props.locale ?? 'tr';
   const rootRef = useRef<HTMLDivElement | null>(null);
   const isKeyboardModality = useKeyboardFocusModality();

@@ -382,6 +382,7 @@ export const enGB = {
   'record.validationMaxLength': '{label} must be at most {max} characters.',
   'record.validationNonNegative': '{label} cannot be negative.',
   'record.validationNumber': '{label} must be a valid number.',
+  'record.validationPair': '{label} is empty. Fill in both boxes or clear both.',
   'record.validationRange': '{label} must be between {min} and {max}.',
   'record.validationRequired': '{label} is required.',
   'record.validationSelectOption': '{label} must be one of the listed options.',
