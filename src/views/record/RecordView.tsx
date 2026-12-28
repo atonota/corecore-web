@@ -1180,10 +1180,28 @@ function RecordViewBody(props: RecordViewBodyProps) {
             return !Object.is(value, draftEdits[key]) && !savedCopy;
           }),
         );
-      setDraftEdits(typedMeanwhile);
+      const typed = typedMeanwhile(currentDraft.current);
+      // The server filled the empty guarded fields from the saved link. When the link changed
+      // meanwhile, these values belong to the older record.
+      const changedLinks = Object.fromEntries(
+        meta.schema.fields
+          .filter(
+            (field) =>
+              Object.hasOwn(typed, field.fieldname) &&
+              linkedRecordKey(field, { ...saved, ...typed }) !== linkedRecordKey(field, saved),
+          )
+          .map((field) => [field.fieldname, typed[field.fieldname]]),
+      );
+      const filledByServer = emptiedGuardedCopies(
+        meta.schema.fields,
+        saved,
+        changedLinks,
+        (fieldName) => !effectiveDoc[fieldName],
+      );
+      setDraftEdits((prev) => ({ ...filledByServer, ...typedMeanwhile(prev) }));
       // A link that changed during the save lost its read above. The form reads it again.
       currentDoc.current = effectiveDoc;
-      currentDraft.current = typedMeanwhile(currentDraft.current);
+      currentDraft.current = { ...filledByServer, ...typed };
       keepDraftOver(saved, meta.schema.fields);
       setFieldErrors({});
       setConflict(null);

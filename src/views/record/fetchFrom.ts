@@ -262,7 +262,9 @@ export function emptiedGuardedCopies(
   changed: Readonly<Record<string, unknown>>,
   isOwnCopy: (fieldName: string) => boolean,
 ): Record<string, unknown> {
-  const { values } = copiedChanges(fields, buildFetchPlan(fields), doc, changed, '', isOwnCopy);
+  // The user wrote the changed fields, so a guard on them does not stop the change.
+  const maySet = (fieldName: string) => Object.hasOwn(changed, fieldName) || isOwnCopy(fieldName);
+  const { values } = copiedChanges(fields, buildFetchPlan(fields), doc, changed, '', maySet);
   return Object.fromEntries(
     fields
       .filter(

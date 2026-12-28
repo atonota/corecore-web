@@ -402,6 +402,55 @@ describe('record form copies values from a linked record (G-69)', () => {
     },
   );
 
+  it('does not take the name that the server filled for an older link', async () => {
+    const user = userEvent.setup();
+    const meta = formMetaWith({ musteri_adi: { fetch_if_empty: true } });
+    const second = pendingRead();
+    const adapter = createAdapter(
+      (params) => (params.name === 'CUST-2' ? second.promise : pendingRead().promise),
+      meta,
+    );
+    let finishSave: (saved: RecordDocument) => void = () => undefined;
+    vi.mocked(adapter.saveRecord).mockImplementation(
+      () => new Promise<RecordDocument>((resolve) => (finishSave = resolve)),
+    );
+    await renderForm(adapter);
+    await chooseCustomer(user, 'Birinci müşteri');
+    await user.click(screen.getByRole('button', { name: /Kaydet/ }));
+    await chooseCustomer(user, 'İkinci müşteri');
+    await act(async () =>
+      finishSave({
+        ...FORM_RECORD,
+        modified: '2026-11-22 09:00:00.000002',
+        musteri: 'CUST-1',
+        musteri_adi: 'Birinci Ltd',
+        musteri_grubu: 'Toptan',
+      }),
+    );
+    expect(screen.getByLabelText('Müşteri adı')).toHaveValue('');
+    await act(async () => second.answer(CUSTOMERS['CUST-2'] as RecordDocument));
+
+    await waitFor(() => expect(screen.getByLabelText('Müşteri adı')).toHaveValue('İkinci AŞ'));
+  });
+
+  it('empties the older copy when the link itself is copied only when it is empty', async () => {
+    const user = userEvent.setup();
+    const meta = formMetaWith({
+      musteri: { fetch_if_empty: true },
+      musteri_adi: { fetch_if_empty: true },
+    });
+    const adapter = createAdapter(
+      (params) => (params.name === 'CUST-2' ? pendingRead().promise : readCustomer(params)),
+      meta,
+    );
+    await renderForm(adapter);
+    await chooseCustomer(user, 'Birinci müşteri');
+    await waitFor(() => expect(screen.getByLabelText('Müşteri adı')).toHaveValue('Birinci Ltd'));
+    await chooseCustomer(user, 'İkinci müşteri');
+
+    expect(screen.getByLabelText('Müşteri adı')).toHaveValue('');
+  });
+
   it('shows the value of the server when the copy arrived while the save was running', async () => {
     const user = userEvent.setup();
     const read = pendingRead();
