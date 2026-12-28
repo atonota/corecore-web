@@ -174,6 +174,20 @@ describe('CW-P16 terms by billing country and UI language', () => {
     expect(billing.acceptTerms).not.toHaveBeenCalled();
   });
 
+  it('keeps the previous approval hidden while a return request is pending', async () => {
+    const billing = fakeClient(() => new Promise<TermsText>(() => {}));
+    vi.mocked(billing.getTerms).mockResolvedValueOnce(published('DE', 'de-DE', DE_TEXT));
+    renderPage(billing, 'de-DE');
+    await chooseCountry('Germany');
+    await screen.findByText(/Sie nutzen den Dienst/);
+    fireEvent.click(screen.getByRole('checkbox', { name: /I have read the terms/ }));
+    await chooseCountry('United Kingdom');
+    await chooseCountry('Germany');
+    expect(billing.getTerms).toHaveBeenCalledTimes(3);
+    expect(screen.queryByText(/Sie nutzen den Dienst/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Accept the terms' })).not.toBeInTheDocument();
+  });
+
   it('a tick does not come back when the user returns to an earlier text', async () => {
     const billing = fakeClient(async (_id, query) =>
       query.country === 'DE'

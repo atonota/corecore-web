@@ -34,7 +34,8 @@ await preloadBundledCatalogs();
 
 const tagOf = (base: string) =>
   UI_LOCALES.find((entry) => baseLanguage(entry.tag) === base)?.tag ?? FALLBACK_LOCALE;
-const GERMAN = tagOf('de');
+// Sample documents may exist in languages without a UI catalogue.
+const GERMAN = ['de', 'DE'].join('-');
 const TURKISH = tagOf('tr');
 
 /** Published sample texts: country, language and text. */

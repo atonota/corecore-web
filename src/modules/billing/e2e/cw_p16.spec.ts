@@ -29,6 +29,7 @@ test('CW-P16-A ve B: DE ve de-DE ile istenen metin özetiyle kabul edilir', asyn
   await choose(page, 'Country or region', 'Germany');
   const text = 'Sie nutzen den Dienst zu diesen Bedingungen.';
   await expect(page.getByText(text)).toBeVisible();
+  await expect(page.locator('.billing-terms-body')).toHaveAttribute('lang', 'de-DE');
   expect(await requests(page)).toContainEqual({
     method: 'getTerms',
     body: { country: 'DE', locale: 'de-DE' },
@@ -102,4 +103,17 @@ test('yeni metin gelince eski onay kutusu ve kabul düğmesi çalışmaz', async
   await expect(page.getByRole('checkbox', { name: /I have read the terms/ })).not.toBeChecked();
   await expect(page.getByRole('button', { name: 'Accept the terms' })).toBeDisabled();
   expect((await requests(page)).filter((entry) => entry.method === 'acceptTerms')).toEqual([]);
+});
+
+test('CH requests fr-CH and identifies the English fallback', async ({ page }) => {
+  await page.goto('/_demo/billing?lang=fr-CH');
+  await choose(page, 'Country or region', 'Switzerland');
+  await expect(page.locator('.billing-terms-body')).toHaveAttribute('lang', 'en-GB');
+  await expect(
+    page.getByText('The terms are not available in French. The text below is in English.'),
+  ).toBeVisible();
+  expect(await requests(page)).toContainEqual({
+    method: 'getTerms',
+    body: { country: 'CH', locale: 'fr-CH' },
+  });
 });

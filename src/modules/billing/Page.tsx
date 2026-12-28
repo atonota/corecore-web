@@ -468,6 +468,7 @@ function TermsPanel({ client, country }: { client: BillingClient; country: strin
   useLayoutEffect(() => {
     current.current = shownKey;
     return () => {
+      current.current = null;
       pending.current?.abort();
       pending.current = null;
     };
@@ -614,6 +615,7 @@ function TermsPanel({ client, country }: { client: BillingClient; country: strin
 export default function BillingPage() {
   const copy = useBillingCopy();
   const client = useBillingClient();
+  const language = useBillingDisplayLocale();
   const [country, setCountry] = useState('');
   return (
     <ModuleFrame title={copy.title}>
@@ -623,7 +625,7 @@ export default function BillingPage() {
         {client && (
           <>
             <BillingForm client={client} onCountryChange={setCountry} />
-            <TermsPanel client={client} country={country} />
+            <TermsPanel key={`${country}:${language}`} client={client} country={country} />
           </>
         )}
       </div>
