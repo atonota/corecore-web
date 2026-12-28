@@ -328,6 +328,7 @@ export const enGB = {
   'modules.common.inspect': 'Review',
   'modules.common.invalid': 'The server response could not be verified.',
   'modules.common.isDefault': 'Make default value',
+  'modules.common.keepEditing': 'Keep editing',
   'modules.common.keyNotStored':
     'Your browser could not save this action. Nothing was sent. Free up browser storage and try again.',
   'modules.common.keyReused':

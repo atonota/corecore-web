@@ -317,6 +317,7 @@ export const tr: Catalog<MessageKey> = {
   'modules.common.inspect': 'İncele',
   'modules.common.invalid': 'Sunucunun yanıtı doğrulanamadı.',
   'modules.common.isDefault': 'Varsayılan değer yap',
+  'modules.common.keepEditing': 'Düzenlemeye devam et',
   'modules.common.keyNotStored':
     'Tarayıcınız bu işlemi saklayamadı. İstek gönderilmedi. Tarayıcının deposunu boşaltın ve yeniden deneyin.',
   'modules.common.keyReused':
