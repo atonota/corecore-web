@@ -16,7 +16,7 @@ import { matchPseudoLocale } from './messages/pseudo-runtime';
 export type TextDirection = 'ltr' | 'rtl';
 
 export interface DocumentLanguage {
-  /** Full locale tag for formatting and Ant Design. Example: `de-DE`. */
+  /** Full locale tag for formatting and Ant Design. Example: `tr-TR`. */
   locale: LocaleTag;
   /** Text catalogue language of the locale. Example: `en`. */
   language: AppLanguage;
@@ -47,7 +47,7 @@ export function documentLanguageFromLocale(locale: LocaleTag): DocumentLanguage 
 
 /**
  * Maps the raw profile or tenant language from the boot data to the `<html>` values.
- * `lang` follows the text catalogue's default tag (`en` -> `en-GB`, `tr` -> `tr-TR`, `de-DE` -> `en-GB`).
+ * `lang` follows the text catalogue's default tag (`en` -> `en-GB`, `tr` -> `tr-TR`).
  * An empty or unsupported language gives `en-GB` and `ltr` (Decision 44).
  */
 export function resolveDocumentLanguage(

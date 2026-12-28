@@ -123,15 +123,18 @@ describe('CW-P18 module forms international person name and Unicode e-mail', () 
     };
 
     render(
-      createElement(ModuleProvider, {
-        value: {
-          tenant: 'bayi.example.test',
-          user: 'bayi@example.test',
-          mode: 'example',
-          locale: 'tr',
-          client,
-        },
-        children: createElement(CustomersPage),
+      createElement(LanguageProvider, {
+        initialLanguage: 'tr',
+        children: createElement(ModuleProvider, {
+          value: {
+            tenant: 'bayi.example.test',
+            user: 'bayi@example.test',
+            mode: 'example',
+            locale: 'tr',
+            client,
+          },
+          children: createElement(CustomersPage),
+        }),
       }),
     );
 

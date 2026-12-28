@@ -10,11 +10,13 @@ import '@fontsource/jetbrains-mono/400.css';
 
 import { StrictMode, useRef, useState } from 'react';
 
-import { resolveLanguage, textMatches } from '@/app/locale';
+import { LanguageProvider, resolveLanguage, textMatches } from '@/app/locale';
+import { readCountry } from '@/app/locale/country-formats';
 import { sampleBootstrap } from '@/mocks/fixtures';
 
 import { createRoot } from 'react-dom/client';
 import { EMPTY_LEAVE_CONTEXT, LEAVE_CONTEXT, LEAVE_META } from './leaveFixture';
+import { COUNTRY_RECORD, countryMeta } from './countryFixture';
 import { CHECKBOX_META } from './checkboxFixture';
 import { HARNESS_META, HARNESS_RECORD } from './expenseFixture';
 
@@ -121,6 +123,8 @@ export function HarnessApp() {
   const params = new URLSearchParams(window.location.search);
   const themeMode = params.get('theme') === 'dark' ? 'dark' : 'light';
   const scenario = params.get('scenario') ?? 'ready';
+  const isCountry = scenario === 'country';
+  const [saved, setSaved] = useState('');
   const isLeave = scenario === 'leave' || scenario === 'leave-prefill';
   const isCwP18 = scenario === 'cw-p18';
   const cwP18Formatting: SiteFormatting | undefined = isCwP18
@@ -168,13 +172,15 @@ export function HarnessApp() {
 
   const adapter: RecordDataAdapter = {
     getDocTypeMeta: async () =>
-      scenario === 'checkbox'
-        ? CHECKBOX_META
-        : isLeave
-          ? LEAVE_META
-          : isCwP18
-            ? CW_P18_META
-            : HARNESS_META,
+      isCountry
+        ? countryMeta(HARNESS_LANGUAGE === 'tr' ? 'tr' : 'en')
+        : scenario === 'checkbox'
+          ? CHECKBOX_META
+          : isLeave
+            ? LEAVE_META
+            : isCwP18
+              ? CW_P18_META
+              : HARNESS_META,
     getNewRecordContext: scenario === 'leave-prefill' ? getLeaveContext : undefined,
     getRecord: async () => {
       if (scenario === 'error') {
@@ -193,12 +199,16 @@ export function HarnessApp() {
       if (isCwP18) {
         return CW_P18_RECORD;
       }
-      return HARNESS_RECORD;
+      return isCountry ? COUNTRY_RECORD : HARNESS_RECORD;
     },
     saveRecord: async (saveParams) => {
-      mainRef.current?.setAttribute('data-last-saved', JSON.stringify(saveParams.data));
+      const payload = JSON.stringify(saveParams.data);
+      mainRef.current?.setAttribute('data-last-saved', payload);
+      if (!isCwP18) {
+        setSaved(payload);
+      }
       return {
-        ...(isCwP18 ? CW_P18_RECORD : HARNESS_RECORD),
+        ...(isCountry ? COUNTRY_RECORD : isCwP18 ? CW_P18_RECORD : HARNESS_RECORD),
         ...saveParams.data,
         modified: '2026-11-22 10:15:00.000001',
       };
@@ -220,8 +230,21 @@ export function HarnessApp() {
   };
 
   return (
-    <main ref={mainRef} data-assist-calls={assistCalls}>
-      {isCwP18 ? (
+    <main ref={mainRef} data-assist-calls={assistCalls} data-saved={saved}>
+      {isCountry ? (
+        <LanguageProvider
+          initialLanguage={HARNESS_LANGUAGE}
+          initialFormatting={{ country: readCountry(JSON.parse(params.get('formats') ?? 'null')) }}
+        >
+          <RecordView
+            doctype="Demo Invoice"
+            name="DEMO-0001"
+            adapter={adapter}
+            themeMode={themeMode}
+            locale={HARNESS_LANGUAGE}
+          />
+        </LanguageProvider>
+      ) : isCwP18 ? (
         <RecordView
           doctype="Contact"
           {...(params.get('mode') === 'edit' ? { name: CW_P18_RECORD.name } : { createMode: true })}

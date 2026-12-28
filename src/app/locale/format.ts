@@ -1,8 +1,10 @@
 /**
  * Date, time, number, currency and list formats (IC-13).
- * The format locale comes from the language context. The time zone and currency come from the boot data.
+ * Words come from the UI language. Separators and the clock come from the user's country.
+ * The country formats, the time zone and the currency come from the boot data.
  * Components do not build `Intl` objects with a hard-coded locale; they use the `useFormat()` hook.
  */
+import type { CountryRules } from './country-formats';
 import {
   formatPersonName,
   formatPhone,
@@ -14,7 +16,6 @@ import {
   type PhoneRegionRule,
   type ServerNameOrder,
 } from './international';
-
 import { FALLBACK_LOCALE, type AppLanguage, type LocaleTag } from './language';
 import { localeBundle } from './locale-map';
 import {
@@ -23,6 +24,7 @@ import {
   type MeasurementSystem,
   type TrendColors,
 } from './market';
+import { writeNumber } from './number-format';
 
 export {
   formatPersonName,
@@ -65,11 +67,13 @@ export interface SiteFormatting {
   phone_rule?: Partial<PhoneRegionRule> | null | undefined;
   /** Colours of a rise and a fall from the `locale` field (CC-P275). If absent, the screen keeps its good and bad colours. */
   trend_colors?: TrendColors | null | undefined;
+  /** Formats of the user's country. If absent, formats follow the UI language. */
+  country?: CountryRules | null | undefined;
 }
 
 export interface FormatSettings {
   language: AppLanguage;
-  /** Full locale tag. If absent, the language's default locale is used. Example: `de-DE`. */
+  /** Full locale tag. If absent, the language's default locale is used. Example: `tr-TR`. */
   locale?: LocaleTag | undefined;
   timeZone?: string | null | undefined;
   currency?: string | null | undefined;
@@ -78,6 +82,7 @@ export interface FormatSettings {
   nameOrder?: ServerNameOrder | null | undefined;
   phoneFormat?: PhoneDisplayStyle | 'local' | null | undefined;
   phoneRule?: Partial<PhoneRegionRule> | null | undefined;
+  country?: CountryRules | null | undefined;
 }
 
 /** Kilometres in one mile. */
@@ -91,6 +96,8 @@ export interface Formatter {
   timeZone: string | undefined;
   /** The site's currency. `null` if none is selected or it is not recognised. */
   currencyCode: string | null;
+  /** Rules of the user's country. `short-date.ts` writes short dates with them. */
+  country: CountryRules | null | undefined;
   number: (value: number, options?: Intl.NumberFormatOptions) => string;
   /** Calendar day. Example: `2026-11-27` -> "Friday, 27 November 2026". An unparseable value is returned as is. */
   date: (value: string) => string;
@@ -205,24 +212,29 @@ function fractionDigits(value: number): number {
 /**
  * Formats a server amount without rounding it again (CW-P29).
  * An unknown currency code falls back to the plain number and the code. Example: "12.5 XX".
+ * `country` replaces the marks of `locale` with those of the user's country.
  */
-export function formatMoney(value: number, code: string, locale: string): string {
+export function formatMoney(
+  value: number,
+  code: string,
+  locale: string,
+  country?: CountryRules | null,
+): string {
   const tag = validLocale(locale) ?? FALLBACK_LOCALE;
   const currency = validCurrency(code);
   if (!currency) {
-    const plain = new Intl.NumberFormat(tag, {
-      maximumFractionDigits: Math.min(20, fractionDigits(value)),
-    });
-    return `${plain.format(value)} ${code}`;
+    const options = { maximumFractionDigits: Math.min(20, fractionDigits(value)) };
+    return `${writeNumber(tag, value, options, country)} ${code}`;
   }
   const own = new Intl.NumberFormat(tag, { style: 'currency', currency }).resolvedOptions();
   const minimum = own.minimumFractionDigits ?? 0;
-  return new Intl.NumberFormat(tag, {
+  const options: Intl.NumberFormatOptions = {
     style: 'currency',
     currency,
     minimumFractionDigits: minimum,
     maximumFractionDigits: Math.min(20, Math.max(minimum, fractionDigits(value))),
-  }).format(value);
+  };
+  return writeNumber(tag, value, options, country);
 }
 
 /** Formatters that read the offset. Each time zone's formatter is built only once. */
@@ -344,20 +356,25 @@ export function createFormatter(settings: FormatSettings): Formatter {
   // Broken boot data does not crash the screen. An unknown time zone or currency code is ignored.
   const timeZone = validTimeZone(settings.timeZone);
   const currencyCode = validCurrency(settings.currency);
+  const { country } = settings;
+  const clock = { ...TIME, ...country?.clock };
+  const write = (value: number, options?: Intl.NumberFormatOptions) =>
+    writeNumber(intl, value, options, country);
   const zone = timeZone ? { timeZone } : {};
-  const dayFormat = new Intl.DateTimeFormat(intl, { ...DAY, timeZone: 'UTC' });
-  const timeFormat = new Intl.DateTimeFormat(intl, { ...TIME, ...zone });
-  const dateTimeFormat = new Intl.DateTimeFormat(intl, { ...DAY, ...TIME, ...zone });
+  const dates = country?.dateTag(intl) ?? intl;
+  const dayFormat = new Intl.DateTimeFormat(dates, { ...DAY, timeZone: 'UTC' });
+  const timeFormat = new Intl.DateTimeFormat(dates, { ...clock, ...zone });
+  const dateTimeFormat = new Intl.DateTimeFormat(dates, { ...DAY, ...clock, ...zone });
   // On a daylight saving night one hour repeats.
   // The time zone abbreviation tells the two instants apart.
-  const zonedDateTimeFormat = new Intl.DateTimeFormat(intl, {
+  const zonedDateTimeFormat = new Intl.DateTimeFormat(dates, {
     ...DAY,
-    ...TIME,
+    ...clock,
     ...zone,
     timeZoneName: 'short',
   });
-  const zonedTimeFormat = new Intl.DateTimeFormat(intl, {
-    ...TIME,
+  const zonedTimeFormat = new Intl.DateTimeFormat(dates, {
+    ...clock,
     ...zone,
     timeZoneName: 'short',
   });
@@ -372,11 +389,6 @@ export function createFormatter(settings: FormatSettings): Formatter {
   const unit = distanceUnit({
     region: settings.region,
     measurementSystem: settings.measurementSystem,
-  });
-  const distanceFormat = new Intl.NumberFormat(intl, {
-    style: 'unit',
-    unit,
-    maximumFractionDigits: 1,
   });
   const activeRegion =
     typeof settings.region === 'string' && /^[A-Z]{2}$/i.test(settings.region.trim())
@@ -398,7 +410,8 @@ export function createFormatter(settings: FormatSettings): Formatter {
     intl,
     timeZone,
     currencyCode,
-    number: (value, options) => new Intl.NumberFormat(intl, options).format(value),
+    country,
+    number: write,
     date: (value) => {
       const day = calendarDay(value);
       return day ? dayFormat.format(day) : value;
@@ -418,15 +431,21 @@ export function createFormatter(settings: FormatSettings): Formatter {
     parseDocumentDatetime: parse,
     currency: (value, code) => {
       const currency = code ? validCurrency(code) : currencyCode;
-      return currency
-        ? new Intl.NumberFormat(intl, { style: 'currency', currency }).format(value)
-        : new Intl.NumberFormat(intl).format(value);
+      return write(value, currency ? { style: 'currency', currency } : undefined);
     },
-    money: (value, code, locale) => formatMoney(value, code, validLocale(locale) ?? intl),
+    money: (value, code, locale) => {
+      // A market's own format wins over the user's country.
+      const market = validLocale(locale);
+      return formatMoney(value, code, market ?? intl, market ? null : country);
+    },
     list: (items) => listFormat.format(items),
     distanceUnit: unit,
     distance: (kilometres) =>
-      distanceFormat.format(unit === 'mile' ? kilometres / KM_PER_MILE : kilometres),
+      write(unit === 'mile' ? kilometres / KM_PER_MILE : kilometres, {
+        style: 'unit',
+        unit,
+        maximumFractionDigits: 1,
+      }),
     region: activeRegion,
     nameOrder: resolvedNameOrder,
     personName: (parts) =>

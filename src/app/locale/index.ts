@@ -48,6 +48,7 @@ export {
 export {
   useApplyLocale,
   useCatalogSiteUrl,
+  useFailedLanguage,
   useFormat,
   useFormatting,
   useLanguage,
@@ -86,7 +87,8 @@ export {
   type TenantTerms,
   type TermOverride,
 } from './messages';
-export { useLanguageChoice, type LanguageChoice, type SaveLanguage } from './useLanguageChoice';
+// Types only. The shell imports the hook from its own file, so the entry does not download it.
+export type { LanguageChoice, SaveLanguage } from './useLanguageChoice';
 export {
   distanceUnit,
   readBootLocale,
@@ -96,3 +98,4 @@ export {
   type TrendColor,
   type TrendColors,
 } from './market';
+export type { CountryRules } from './country-formats';
