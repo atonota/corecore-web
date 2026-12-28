@@ -258,8 +258,6 @@ export const tr: Catalog<MessageKey> = {
   'billing.payment.card.remove.action': 'Kartı sil',
   'billing.payment.card.remove.title': 'Son dört hanesi {last4} olan kart silinsin mi?',
   'billing.payment.card.remove.defaultNote': 'Bu kart varsayılan kartınızdır.',
-  'billing.payment.card.remove.confirm': 'Kartı silin',
-  'billing.payment.card.remove.cancel': 'Kartı saklayın',
   'billing.payment.card.add.action': 'iyzico ile kart ekleyin',
   'billing.payment.credit.title': 'Kredi bakiyesi',
   'billing.payment.transfer.title': 'Havale ve EFT',

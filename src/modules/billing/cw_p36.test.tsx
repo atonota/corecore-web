@@ -40,12 +40,14 @@ describe('CW-P36 payment methods', () => {
     expect(within(confirm).getByText('This is your default card.')).toBeInTheDocument();
     expect(window.__billingRequests ?? []).toEqual([]);
 
-    fireEvent.click(within(confirm).getByRole('button', { name: 'Keep the card' }));
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Cancel' }));
     expect(window.__billingRequests ?? []).toEqual([]);
 
     sheet = await openCard('Card ending in 4242, default');
     fireEvent.click(sheet.getByRole('button', { name: 'Remove card' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Remove the card' }));
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove card' }),
+    );
     await waitFor(() =>
       expect(window.__billingRequests).toEqual([
         { method: 'remove_payment_method', body: 'card-a' },

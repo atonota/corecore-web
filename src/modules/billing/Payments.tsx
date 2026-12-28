@@ -112,15 +112,6 @@ function Transfer({ transfer }: { transfer: PaymentSummary['transfer'] }) {
 /** A status line: a success is announced politely, a failure as an alert. */
 type Status = { key: MessageKey; ok?: true } | null;
 
-async function load(client: PaymentClient, signal: AbortSignal) {
-  const options = { signal };
-  const [summary, cards] = await Promise.all([
-    client.paymentSummary(options),
-    client.listPaymentMethods(options),
-  ]);
-  return { summary, cards };
-}
-
 /** The suspension warning. It sits at the top of the page and leads to the payment section. */
 export function SuspendedNotice() {
   const m = useMessage();
@@ -157,7 +148,16 @@ export function Payments({
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<Status>(null);
   const [removing, setRemoving] = useState<StoredCard | null>(null);
-  const read = useCallback((signal: AbortSignal) => load(client, signal), [client]);
+  const read = useCallback(
+    async (signal: AbortSignal) => {
+      const [summary, cards] = await Promise.all([
+        client.paymentSummary({ signal }),
+        client.listPaymentMethods({ signal }),
+      ]);
+      return { summary, cards };
+    },
+    [client],
+  );
   const { state, refresh } = useRead(read, 'billing-payments');
   const suspended = state.status === 'ready' && state.data.summary.suspended;
   useEffect(() => onSuspended(suspended), [onSuspended, suspended]);
@@ -243,16 +243,11 @@ export function Payments({
                 onSubmit={(event) => {
                   event.preventDefault();
                   const form = new FormData(event.currentTarget);
-                  const [limit, warning] = ['limit', 'warning'].map((name) =>
-                    form.get(name) === '' ? NaN : Number(form.get(name)),
-                  );
-                  // NaN fails every comparison, so an empty or broken value is refused too.
-                  if (!(
-                    limit !== undefined &&
-                    warning !== undefined &&
-                    warning >= 0 &&
-                    warning <= limit
-                  )) {
+                  // An empty field reads as NaN. NaN fails every comparison, so it is refused.
+                  const value = (name: string) => Number(form.get(name) || NaN);
+                  const limit = value('limit');
+                  const warning = value('warning');
+                  if (!(warning >= 0 && warning <= limit)) {
                     setStatus({ key: 'billing.payment.budget.invalid' });
                     return;
                   }
@@ -316,8 +311,8 @@ export function Payments({
       <ActionDialog
         title={m('billing.payment.card.remove.title', { last4: removing?.last4.slice(-4) ?? '' })}
         open={removing !== null}
-        confirmLabel={m('billing.payment.card.remove.confirm')}
-        cancelLabel={m('billing.payment.card.remove.cancel')}
+        confirmLabel={m('billing.payment.card.remove.action')}
+        cancelLabel={m('modules.common.cancel')}
         danger
         loading={busy}
         onCancel={() => {

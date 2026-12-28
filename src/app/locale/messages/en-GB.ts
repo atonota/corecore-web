@@ -265,8 +265,6 @@ export const enGB = {
   'billing.payment.card.remove.action': 'Remove card',
   'billing.payment.card.remove.title': 'Remove the card ending in {last4}?',
   'billing.payment.card.remove.defaultNote': 'This is your default card.',
-  'billing.payment.card.remove.confirm': 'Remove the card',
-  'billing.payment.card.remove.cancel': 'Keep the card',
   'billing.payment.card.add.action': 'Add a card with iyzico',
   'billing.payment.credit.title': 'Credit balance',
   'billing.payment.transfer.title': 'Bank transfer and EFT',
