@@ -289,6 +289,18 @@ Odak perdesini yalnız iletişim kutusu açar. Menü, alt menü paneli, çalış
 
 Bileşenler yalnız `useFocusDim` kancasını ve `shellTokens` nesnesini kullanır. Bu yüzden geçişte bileşen kodu değişmez.
 
+## Kabuk metinleri
+
+Kabuk metinleri ortak katalogdadır. İngilizce metin `src/app/locale/messages/en-GB.ts` dosyasındadır. Türkçe metin `tr.ts` dosyasındadır. Kabuk anahtarları `shell.` ile başlar.
+
+Bileşen metni `useMessage` kancasıyla okur. Böylece dil değişince metin de değişir. Modül düzeyinde metin saklamayın.
+
+Yardımcı panelin örnek akışı `assist/sampleMessages.ts` dosyasındadır. Bu dosya iki dili birlikte taşır. Örnek metin böylece dil kataloğuna yük olmaz.
+
+- `shell-language.test.tsx` İngilizce kabukta Türkçe metin arar.
+- `shell-language.node.test.ts` kaynakta tek dilli metin arar.
+- `e2e/shell-language.spec.ts` aynı aramayı tarayıcıda yapar.
+
 ## Denemeler
 
 Birim testleri `npm test` ile koşar.

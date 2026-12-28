@@ -1,4 +1,5 @@
 import { localeBundle, translate, type MessageKey, type MessageValues } from '@/app/locale';
+import { writeActiveNumber } from '@/app/locale/number-format';
 
 import type { RecordLocale } from './types';
 
@@ -21,8 +22,6 @@ export function formatRecordMessage(
 }
 
 export function formatRecordInteger(locale: RecordLocale, value: number): string {
-  // The formatting locale comes from the locale mapping file (IC-13).
-  return new Intl.NumberFormat(localeBundle(locale).intl, { maximumFractionDigits: 0 }).format(
-    value,
-  );
+  // The words come from the locale mapping file (IC-13), the digit groups from the user's country.
+  return writeActiveNumber(localeBundle(locale).intl, value, { maximumFractionDigits: 0 });
 }

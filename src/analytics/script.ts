@@ -1,6 +1,7 @@
 /**
- * Loads and cleans up vendor scripts after explicit consent (CW-P44, G-135).
- * Uses Trusted Types policy `atonota-olcum` when supported by the browser.
+ * Loads and cleans up vendor scripts after explicit consent (CW-P43, CW-P44, G-135).
+ * Uses Trusted Types policy `atonota-olcum` when supported by the browser; only `https://`
+ * addresses and same-origin paths are accepted.
  */
 import type { VendorId } from './consent';
 

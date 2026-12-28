@@ -1885,6 +1885,13 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
   padding: var(--shell-space-xl) var(--shell-space-2xl) var(--shell-space-2xl);
 }
 
+/* "Page not found" and "the page did not load": one short centred column. */
+.shell-status {
+  align-items: center;
+  padding-block: calc(2 * var(--shell-space-2xl));
+  text-align: center;
+}
+
 .shell-table {
   max-width: 100%;
   overflow-x: auto;
@@ -1993,6 +2000,18 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
 
 .shell-home .shell-body {
   gap: var(--shell-space-xl);
+}
+.shell-home-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--shell-space-sm);
+}
+.shell-home-heading {
+  margin: 0;
+  color: var(--shell-tx);
+  font-size: var(--shell-fs-md);
+  font-weight: var(--shell-hd-title-fw);
+  line-height: calc(var(--shell-fs-md) + var(--shell-lh-add));
 }
 .shell-home-list {
   margin: 0;

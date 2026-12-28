@@ -4,6 +4,10 @@ import { PlainInput as Input } from '@/components/controls';
 import type { ReactNode } from 'react';
 
 import { localeBundle, textMatches } from '@/app/locale';
+import type { CountryRules } from '@/app/locale';
+import { useCountry } from '@/app/locale/language-context';
+import { UnreadNumber } from '@/app/locale/unread-number';
+import { useNumberInput } from '@/app/locale/useNumberInput';
 
 import { CATALOG_VERSION, resolveCatalogEntry } from './catalogRegistry';
 import { indexBaseRows } from './childBase';
@@ -72,6 +76,25 @@ function parsePrecision(
   return Number.isInteger(parsed) && parsed >= 0 && parsed <= 9 ? parsed : fallback;
 }
 
+/**
+ * Currency code of an amount. The setting names the field that holds it. In a child table the row
+ * comes first, then the parent record. The setting may also be the code itself.
+ * The result is empty when the record does not hold the currency. A setting such as
+ * `Company:company:default_currency` points to another record, which the form does not read.
+ * Without a setting the result is `undefined`: only then the currency of the site applies.
+ */
+function currencyCodeOf(
+  setting: string | null | undefined,
+  ...docs: (Readonly<Record<string, unknown>> | undefined)[]
+): string | undefined {
+  if (!setting) return undefined;
+  for (const doc of docs) {
+    const code = doc && Object.hasOwn(doc, setting) ? doc[setting] : undefined;
+    if (typeof code === 'string' && code.trim()) return code.trim();
+  }
+  return /^[A-Z]{3}$/.test(setting) ? setting : '';
+}
+
 function toDatetimeLocalInput(frappeValue: unknown): string {
   if (typeof frappeValue !== 'string' || frappeValue.trim().length === 0) {
     return '';
@@ -89,15 +112,23 @@ function fromDatetimeLocalInput(localValue: string): string {
   return withSpace.length === 16 ? `${withSpace}:00` : withSpace;
 }
 
-function formatScalarReadOnly(value: unknown, locale: RecordLocale): string {
+function formatScalarReadOnly(
+  value: unknown,
+  locale: RecordLocale,
+  country: CountryRules | null | undefined,
+): string {
   if (value === null || value === undefined || value === '') {
     return formatRecordMessage(locale, 'readOnlyEmpty');
   }
   if (typeof value === 'boolean') {
     return value ? '1' : '0';
   }
-  if (typeof value === 'number' || typeof value === 'string') {
-    return String(value);
+  if (typeof value === 'number') {
+    const { intl } = localeBundle(locale);
+    return country?.writeNumber?.(intl, value, { maximumFractionDigits: 20 }) ?? String(value);
+  }
+  if (typeof value === 'string') {
+    return value;
   }
   return JSON.stringify(value);
 }
@@ -138,6 +169,12 @@ const ASSISTABLE_TYPES: ReadonlySet<string> = new Set([
   'Markdown',
 ]);
 
+/** Error border of the box. */
+const numberStatus = (a11y: FieldControlA11yProps) =>
+  a11y.ariaInvalid ? ({ status: 'error' } as const) : {};
+
+const DATE_TYPES: ReadonlySet<string> = new Set(['Date', 'Datetime', 'Time']);
+
 export function CatalogField(props: CatalogFieldProps): ReactNode {
   const {
     field,
@@ -155,7 +192,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
     parentReadOnly,
     isDirty,
     isSubmitting = false,
-    error,
+    error: formError,
     sourceNote,
     readOnlyDisplayValue,
     compactCell = false,
@@ -164,6 +201,26 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
     onAssistField,
   } = props;
 
+  const currencyPrecision = parsePrecision(field.precision, 2) ?? 2;
+  const country = useCountry();
+  // Unclear text stays in the field and stops the save. The error shows once the user leaves the field.
+  const error =
+    formError ??
+    (value instanceof UnreadNumber && value.settled
+      ? value.message(locale, field.label ?? field.fieldname)
+      : undefined);
+  const numberField = {
+    value,
+    min: field.non_negative === true ? 0 : undefined,
+    onChange: (next: UnreadNumber | null) => onChange(field.fieldname, next),
+  };
+  const integerInput = useNumberInput({ ...numberField, precision: 0 });
+  // The country's format wins over the site's format in `formatting`.
+  const floatInput = useNumberInput({
+    ...numberField,
+    precision: parsePrecision(field.precision),
+  });
+  const currencyInput = useNumberInput({ ...numberField, precision: currencyPrecision });
   const fieldOverride = useRecordOverrides().fieldRenderer(doctype, field.fieldname);
   const state = evaluateFieldState(field, {
     doc,
@@ -285,6 +342,9 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
     );
   }
 
+  // The label of a table cell is the column title, and the label node of the cell is hidden.
+  // axe does not count a hidden label on a field that also has a description.
+  const cellLabel = compactCell && { 'aria-label': field.label ?? field.fieldname };
   const renderControl = (a11y: FieldControlA11yProps): ReactNode => {
     if (state.readOnly && readOnlyDisplayValue !== undefined) {
       return (
@@ -316,7 +376,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             aria-labelledby={a11y.labelId}
             className="rv-readonly-box"
           >
-            {formatScalarReadOnly(value, locale)}
+            {formatScalarReadOnly(value, locale, country)}
           </div>
         );
 
@@ -372,6 +432,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
         return (
           <InputNumber<number>
             id={a11y.controlId}
+            {...cellLabel}
             aria-labelledby={a11y.labelId}
             aria-describedby={a11y.ariaDescribedBy}
             aria-invalid={a11y.ariaInvalid}
@@ -381,6 +442,8 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             {...(field.non_negative === true ? { min: 0 } : {})}
             readOnly={state.readOnly}
             value={numVal !== null && Number.isFinite(numVal) ? numVal : null}
+            {...integerInput}
+            {...numberStatus(a11y)}
             onChange={(next) => onChange(field.fieldname, next)}
           />
         );
@@ -398,6 +461,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
         return (
           <InputNumber<number>
             id={a11y.controlId}
+            {...cellLabel}
             aria-labelledby={a11y.labelId}
             aria-describedby={a11y.ariaDescribedBy}
             aria-invalid={a11y.ariaInvalid}
@@ -408,6 +472,8 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             {...(entry.canonicalType === 'Percent' ? { addonAfter: '%' } : {})}
             readOnly={state.readOnly}
             value={numVal !== null && Number.isFinite(numVal) ? numVal : null}
+            {...floatInput}
+            {...numberStatus(a11y)}
             onChange={(next) => onChange(field.fieldname, next)}
           />
         );
@@ -420,13 +486,10 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             : value === '' || value === null || value === undefined
               ? null
               : Number(value);
-        const currencyCode =
-          formatting?.currency ??
-          (field.options && field.options.length <= 5 ? field.options : 'TRY');
-        const currencyPrecision = parsePrecision(field.precision, 2) ?? 2;
         return (
           <InputNumber<number>
             id={a11y.controlId}
+            {...cellLabel}
             aria-labelledby={a11y.labelId}
             aria-describedby={a11y.ariaDescribedBy}
             aria-invalid={a11y.ariaInvalid}
@@ -434,9 +497,13 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             decimalSeparator={decimalSeparatorOf(formatting?.number_format)}
             precision={currencyPrecision}
             {...(field.non_negative === true ? { min: 0 } : {})}
-            prefix={currencyCode}
+            // The fragment keeps the prefix node when the code is unknown, so the box is not rebuilt
+            // and the typed text and the focus stay when the currency arrives.
+            prefix={<>{currencyCodeOf(field.options, doc, parentDoc) ?? formatting?.currency}</>}
             readOnly={state.readOnly}
             value={numVal !== null && Number.isFinite(numVal) ? numVal : null}
+            {...currencyInput}
+            {...numberStatus(a11y)}
             onChange={(next) => onChange(field.fieldname, next)}
           />
         );
@@ -512,6 +579,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             aria-labelledby={a11y.labelId}
             aria-describedby={a11y.ariaDescribedBy}
             aria-invalid={a11y.ariaInvalid}
+            {...cellLabel}
             type="date"
             suffix={<CalendarBlank weight="regular" />}
             readOnly={state.readOnly}
@@ -527,6 +595,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             aria-labelledby={a11y.labelId}
             aria-describedby={a11y.ariaDescribedBy}
             aria-invalid={a11y.ariaInvalid}
+            {...cellLabel}
             type="datetime-local"
             step={1}
             suffix={<CalendarBlank weight="regular" />}
@@ -543,6 +612,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             aria-labelledby={a11y.labelId}
             aria-describedby={a11y.ariaDescribedBy}
             aria-invalid={a11y.ariaInvalid}
+            {...cellLabel}
             type="time"
             step={1}
             suffix={<Clock weight="regular" />}
@@ -775,6 +845,12 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
       isDirty={isDirty}
       error={error}
       sourceNote={sourceNote}
+      // The browser draws a date field in its own format. This line shows how it was read.
+      valueNote={
+        DATE_TYPES.has(entry.canonicalType)
+          ? country?.fieldText(localeBundle(locale).intl, value)
+          : undefined
+      }
       hideLabel={compactCell}
       assistAction={assistAction}
     >

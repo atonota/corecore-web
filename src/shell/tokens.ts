@@ -106,10 +106,7 @@ export const shellTokens = {
     titleWeight: config.header.settings.titleWeight,
     titleLineHeight: config.header.settings.titleLineHeight,
     buttonHeight: config.header.settings.buttonHeight,
-    viewTypes: config.header.viewTypes.map((v) => ({
-      value: v.value as ViewType,
-      label: v.label,
-    })),
+    viewTypes: config.header.viewTypes.map((v) => ({ value: v.value as ViewType })),
     dataStates: config.header.dataStates.map((v) => ({
       value: v.value as DataStateKind,
       label: v.label,
