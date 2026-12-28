@@ -755,8 +755,7 @@ export const enGB = {
   'shell.header.removeFilter': 'Remove the {name} filter',
   'shell.header.search': 'Search the records',
   'shell.header.viewType': 'View type',
-  'shell.help.answerFailed':
-    'Help could not be loaded. Check your connection. Then select the help marker again.',
+  'shell.help.answerFailed': 'Help could not be loaded. Check your connection.',
   'shell.help.close': 'Close help',
   'shell.help.componentEmpty': 'No help text for this component.',
   'shell.help.componentMarker': 'Help for the {label} component',
@@ -773,9 +772,11 @@ export const enGB = {
   'shell.help.newTab': 'Opens in a new tab.',
   'shell.help.pageEmpty':
     'There is no written help for this page yet. Turn on support mode to see the help of the fields.',
+  'shell.help.pageEmptyModeOn': 'There is no written help for this page yet.',
   'shell.help.pageHelp': 'Page help',
   'shell.help.pageMarker': 'Help for this page',
   'shell.help.requestHelp': 'Request help',
+  'shell.help.retry': 'Try again',
   'shell.help.support': 'Support request',
   'shell.help.tasks': 'Frequent tasks',
   'shell.help.tasksEmpty': 'This page has no frequent tasks.',

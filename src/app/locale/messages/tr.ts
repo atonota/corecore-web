@@ -735,8 +735,7 @@ export const tr: Catalog<MessageKey> = {
   'shell.header.removeFilter': '{name} filtresini kaldır',
   'shell.header.search': 'Kayıtlarda ara',
   'shell.header.viewType': 'Görünüm türü',
-  'shell.help.answerFailed':
-    'Yardım yüklenemedi. Bağlantınızı denetleyin. Sonra yardım işaretine yeniden basın.',
+  'shell.help.answerFailed': 'Yardım yüklenemedi. Bağlantınızı denetleyin.',
   'shell.help.close': 'Yardımı kapat',
   'shell.help.componentEmpty': 'Bu bileşen için yardım metni yok.',
   'shell.help.componentMarker': '{label} bileşeninin yardımı',
@@ -752,9 +751,11 @@ export const tr: Catalog<MessageKey> = {
   'shell.help.newTab': 'Yeni sekmede açılır.',
   'shell.help.pageEmpty':
     'Bu sayfa için yazılı yardım henüz yok. Alanların yardımını görmek için destek modunu açın.',
+  'shell.help.pageEmptyModeOn': 'Bu sayfa için yazılı yardım henüz yok.',
   'shell.help.pageHelp': 'Sayfa yardımı',
   'shell.help.pageMarker': 'Bu sayfanın yardımı',
   'shell.help.requestHelp': 'Yardım iste',
+  'shell.help.retry': 'Yeniden dene',
   'shell.help.support': 'Destek talebi',
   'shell.help.tasks': 'Sık görevler',
   'shell.help.tasksEmpty': 'Bu sayfada sık görev yok.',

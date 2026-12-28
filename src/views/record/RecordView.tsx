@@ -1275,7 +1275,6 @@ function RecordViewBody(props: RecordViewBodyProps) {
             ) : null}
             {showSubmit ? (
               <Button
-                size="middle"
                 type="primary"
                 icon={<SealCheck weight="regular" />}
                 disabled={isSaving}
@@ -1286,7 +1285,6 @@ function RecordViewBody(props: RecordViewBodyProps) {
             ) : null}
             {showCancel ? (
               <Button
-                size="middle"
                 danger
                 icon={<Prohibit weight="regular" />}
                 disabled={isSaving}
@@ -1297,7 +1295,6 @@ function RecordViewBody(props: RecordViewBodyProps) {
             ) : null}
             {showAmend ? (
               <Button
-                size="middle"
                 type="primary"
                 icon={<PencilSimple weight="regular" />}
                 loading={isSaving}

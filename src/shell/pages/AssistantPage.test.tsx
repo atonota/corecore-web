@@ -1,7 +1,8 @@
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 
+import { render } from '../testing/turkish';
 import AssistantPage from './AssistantPage';
 
 function mount(state?: { q?: string }) {
