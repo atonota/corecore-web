@@ -72,7 +72,7 @@ export function useNumberInput({
   min,
   max,
   precision,
-  label,
+  labelKey,
 }: NumberInputOptions): InputNumberProps<number> {
   const country = useCountry();
   const format = useMemo(() => {
@@ -100,7 +100,7 @@ export function useNumberInput({
   }, [country, precision, step, grouping]);
 
   if (!format) return {};
-  const rule = { min, max, precision, label };
+  const rule = { min, max, precision, labelKey };
   const { read, formatter, decimalSeparator } = format;
   const unread = value instanceof UnreadNumber ? value : undefined;
   const stored = typeof value === 'number' ? String(value) : '';
@@ -108,6 +108,8 @@ export function useNumberInput({
     // The box may round a stored number. Its own text means that number, so leaving the field changes nothing.
     if (stored && text === formatter(value as number, { userTyping: false, input: '' }))
       return [stored];
+    // Another country's format may read the unclear text as a number. Only new typing may do that.
+    if (unread && text === unread.text) return [UNREAD, unread.problem];
     const plain = read(text);
     const problem = plain === '' ? undefined : problemOf(plain, rule);
     return problem ? [UNREAD, problem] : [plain];

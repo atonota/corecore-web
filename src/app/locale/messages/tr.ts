@@ -20,6 +20,7 @@ export const tr: Catalog<MessageKey> = {
   'controls.dropdown.searchLabel': 'Menüde ara',
   'controls.switch.status.off': 'Kapalı',
   'controls.switch.status.on': 'Açık',
+  'record.metaRefreshFailed': 'Alan adları yeni dilde yüklenemedi. Yazdıklarınız formda duruyor.',
   'record.validationPair': '{label} boş. İki kutuyu da doldurun ya da ikisini de boşaltın.',
   'collection.column.record': 'Kayıt',
   'shell.agent.error': 'Hata verdi',
