@@ -14,7 +14,7 @@ import { MOCK_SCENARIO_KEY } from '../../mocks/scenarios';
 interface ChunkServer {
   origin: string;
   /** Cuts the connection for this language's chunk. `undefined` repairs it. */
-  cut: (chunk: 'tr' | 'en-GB' | undefined) => void;
+  cut: (chunk: 'tr' | 'en-GB' | 'base-en-GB' | undefined) => void;
   /** Number of connections cut so far. */
   cuts: () => number;
 }
@@ -79,7 +79,7 @@ for (const { name, scenario, chunk, message, retry, opened } of [
   {
     name: 'oturum kapalıyken',
     scenario: 'oturum-kapali',
-    chunk: 'en-GB',
+    chunk: 'base-en-GB',
     message: 'Panelin metinleri yüklenemedi.',
     retry: 'Yeniden dene',
     opened: 'Oturum açın',

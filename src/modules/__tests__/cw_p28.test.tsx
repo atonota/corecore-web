@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { LanguageProvider } from '@/app/locale';
 import AccountPage from '../account/Page';
 import { ModuleProvider } from '../runtime';
 
@@ -14,11 +15,13 @@ function openAccount(required: boolean, status: string) {
     requestGuardianConsent,
   };
   render(
-    <ModuleProvider
-      value={{ tenant: 'https://example.test', user: 'example-user', mode: 'example', client }}
-    >
-      <AccountPage />
-    </ModuleProvider>,
+    <LanguageProvider initialLanguage="tr">
+      <ModuleProvider
+        value={{ tenant: 'https://example.test', user: 'example-user', mode: 'example', client }}
+      >
+        <AccountPage />
+      </ModuleProvider>
+    </LanguageProvider>,
   );
   return client;
 }
