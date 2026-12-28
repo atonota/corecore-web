@@ -48,5 +48,30 @@
     "digest": "bdced6af18d072b9a4d2280ee7883497a568f5a0a9db6633430c6e32010e614f",
     "issue": "CW-P34",
     "purpose": "billing permission path"
+  },
+  {
+    "digest": "b2725a4812345befe4a24fa2e8b553bf31aef4dd24d100eb2841af0d2ed0ce32",
+    "issue": "CW-P35",
+    "purpose": "plan list path"
+  },
+  {
+    "digest": "4f39327357d148b7cf6bcf3371891d3a09e9fa9fff580042b06e0021bead9b42",
+    "issue": "CW-P35",
+    "purpose": "subscription info path"
+  },
+  {
+    "digest": "595804138b6c291aad89586fc31e91f7ca31685e21c9c497b203c74ffc761fbe",
+    "issue": "CW-P35",
+    "purpose": "stop renewal path"
+  },
+  {
+    "digest": "a6722001445e04dfcf94a75907f763c67a80166adb7d5a3d61108d581ff264b7",
+    "issue": "CW-P35",
+    "purpose": "plan checkout path"
+  },
+  {
+    "digest": "e8e3b18cbd7d290f7f656f4e3a90cb95f479e941c8dcdcc6dd472062b211c3c3",
+    "issue": "CW-P35",
+    "purpose": "checkout status path"
   }
 ]
