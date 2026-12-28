@@ -326,7 +326,7 @@ test('the record form groups the digits while the user is not in the field', asy
   expect(from).toBeLessThan(9);
   await subject.click();
   await expect(changed).toHaveCount(0);
-  await total.click({ position: { x: box.width / 2, y: box.middle } });
+  await total.click({ position: { x: box.width - 4, y: box.middle } });
   expect(await total.evaluate(caretOf)).toEqual([9, 9]);
   await page.keyboard.press('Backspace');
   await page.keyboard.type('25');
