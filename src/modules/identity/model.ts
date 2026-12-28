@@ -4,12 +4,6 @@
  */
 import type { RequestOptions } from '../runtime';
 
-/**
- * Off: the identity service has no page where the invited person can accept. The endpoint is
- * there, but no page calls it. Turn this on when that page is ready.
- */
-export const INVITES_OPEN = false;
-
 export type Environment = 'test' | 'live';
 
 export interface Organization {

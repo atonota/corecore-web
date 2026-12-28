@@ -6,6 +6,7 @@
  * The gate reads `.tsx` files under `src/` with the TypeScript parser. It counts these as text:
  * - JSX text: `<p>No records</p>`.
  * - A literal in a text-carrying attribute: `aria-label="Indicators"`.
+ *   An attribute whose name ends with a suffix such as `Label`, `Title` or `Text` also carries text: `confirmLabel="Delete"`.
  * - A literal in a JSX expression: `<b>{'Source'}</b>`.
  * - Conditional text: `{x ? 'Open' : 'Close'}`, `{x && 'Open'}`. Also in attributes: `aria-label={x ? 'Open' : 'Close'}`.
  * - The literal part of interpolated text: `` {`Total ${n}`} `` → "Total".
@@ -847,7 +848,7 @@ export function findEmbeddedText(source, file) {
       const init = node.initializer;
       const name = node.name.getText(sf);
       const value = init && ts.isJsxExpression(init) ? init.expression : init;
-      if (TEXT_ATTRIBUTES.has(name)) addValue(value);
+      if (isTextName(name)) addValue(value);
       else if (isFunction(value) && !NON_TEXT_CALLBACK.test(name)) addValue(value);
     } else if (ts.isJsxExpression(node) && !ts.isJsxAttribute(node.parent)) {
       addParts(node.expression);

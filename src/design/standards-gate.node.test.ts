@@ -52,15 +52,15 @@ function runGate(args: string[]) {
 }
 
 describe('kural kopyası kapısı', () => {
-  it('kaynak metafrappe/backend main dalındaki dosyadır', () => {
+  it('kaynak atonota/corecore main dalındaki dosyadır', () => {
     expect(SOURCE_URL).toBe(
-      'https://raw.githubusercontent.com/metafrappe/backend/main/docs/standards/headless-frontend-standartlari.md',
+      'https://raw.githubusercontent.com/atonota/corecore/main/docs/standards/headless-frontend-standartlari.md',
     );
   });
 
-  it('CI adımı kaynağı metafrappe/backend diye adlandırır', () => {
+  it('CI adımı kaynağı atonota/corecore diye adlandırır', () => {
     const ci = readFileSync(resolve(__dirname, '../../.github/workflows/ci.yml'), 'utf8');
-    expect(ci).toContain('- name: Kural kopyası metafrappe/backend ile aynı mı');
+    expect(ci).toContain('- name: Kural kopyası atonota/corecore ile aynı mı');
   });
 
   it('kopya kaynakla bayt bayt aynıysa geçer', async () => {

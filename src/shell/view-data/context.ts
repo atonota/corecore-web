@@ -64,6 +64,12 @@ export interface ShellNavigationData {
    * If the endpoint returns 403, the account is a tenant account. On any other error the promise is rejected.
    */
   loadAccountKind?: (signal: AbortSignal) => Promise<AccountKind>;
+  /**
+   * Asks Press whether the person's role allows billing (`allow_billing`, CW-P34).
+   * Absent when the live invoice setting is off. Then the menu does not show the invoices page.
+   * A rejected promise also keeps the page hidden.
+   */
+  loadBillingAccess?: (signal: AbortSignal) => Promise<boolean>;
 }
 
 /** Account type. `reseller` is a reseller account, `tenant` is a tenant account. */
@@ -243,6 +249,8 @@ export interface ShellViewData {
   search?: ShellSearchData;
   /** Unread notifications (G-93). If absent, the counter is hidden. */
   notifications?: ShellNotificationData;
+  /** Same-origin tenant logo path (`/files/...`) from bootstrap branding (G-67). */
+  logoUrl?: string | null | undefined;
 }
 
 /** AI Studio transport and the source name shown on screen (AX-7). */
