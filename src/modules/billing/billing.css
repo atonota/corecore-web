@@ -66,3 +66,97 @@
   margin: 0;
   white-space: pre-line;
 }
+
+/* Invoices (CW-P34). Phone first: a list of rows. A wide screen gets a table. */
+.billing-invoice-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+.billing-invoice-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-xxs) var(--space-sm);
+  width: 100%;
+  min-height: var(--hit-target);
+  padding: var(--space-sm) 0;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  background: none;
+  border: 0;
+  border-bottom: thin solid var(--module-line);
+  cursor: pointer;
+}
+.billing-invoice-row > span {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.billing-invoice-name {
+  font-weight: var(--font-weight-md);
+}
+.billing-invoice-amount {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.billing-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--table-col-min-title)), 1fr));
+  gap: var(--space-sm) var(--space-md);
+  margin: 0;
+  min-width: 0;
+}
+.billing-details > div {
+  min-width: 0;
+}
+.billing-details dt {
+  /* The sheet is outside the module frame, so the shared colour token is used. */
+  color: var(--color-text-secondary);
+}
+.billing-details dd {
+  margin: 0;
+  overflow-wrap: break-word;
+  font-variant-numeric: tabular-nums;
+}
+.billing-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.billing-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.billing-table th,
+.billing-table td {
+  min-width: var(--table-col-min-text);
+  padding: var(--space-xs) var(--space-sm);
+  text-align: start;
+  vertical-align: middle;
+  border-bottom: thin solid var(--module-line);
+}
+.billing-table th[scope='row'] {
+  min-width: var(--table-col-min-title);
+  font-weight: var(--font-weight-md);
+}
+.billing-table .billing-number {
+  min-width: var(--table-col-min-number);
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.billing-table-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.billing-invoice-amount-label {
+  color: var(--module-muted);
+}

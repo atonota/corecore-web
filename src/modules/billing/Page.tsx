@@ -8,8 +8,11 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 
 import { Button, Checkbox, Input, Radio, Select } from '@/components/controls';
 
+import { useMessage } from '@/app/locale';
+
 import { useModule } from '../context';
 import { ModuleFrame, Section } from '../shared';
+import { InvoicesSection } from './InvoicesSection';
 import {
   addressFieldLabel,
   countryName,
@@ -33,10 +36,12 @@ import {
   validateTaxId,
   type AddressField,
   type BillingClient,
+  type BillingDetailsClient,
   type BillingDraft,
   type CountryBillingFormat,
   type DraftField,
   type FieldErrorKey,
+  type InvoiceClient,
   type SavedBilling,
   type TermsAcceptance,
   type TermsText,
@@ -45,22 +50,23 @@ import './billing.css';
 
 const EMPTY_DRAFT: BillingDraft = { kind: 'person', name: '', taxId: '', country: '', address: {} };
 
-/** Loads the billing client once. The client code is not part of the first load. */
-function useBillingClient(): BillingClient | null | undefined {
+/** Loads the billing client. `failed` means the client code did not download. */
+function useBillingClient(attempt: number): BillingClient | null | undefined | 'failed' {
   const load = useModule()?.client?.billing;
-  const [client, setClient] = useState<BillingClient | null | undefined>(load ? undefined : null);
+  const [loaded, setLoaded] = useState<{ attempt: number; client: BillingClient | 'failed' }>();
   useEffect(() => {
     if (!load) return;
     let live = true;
     load().then(
-      (loaded) => live && setClient(loaded),
-      () => live && setClient(null),
+      (client) => live && setLoaded({ attempt, client }),
+      () => live && setLoaded({ attempt, client: 'failed' }),
     );
     return () => {
       live = false;
     };
-  }, [load]);
-  return client;
+  }, [load, attempt]);
+  if (!load) return null;
+  return loaded?.attempt === attempt ? loaded.client : undefined;
 }
 
 interface TextFieldProps {
@@ -179,7 +185,7 @@ function BillingForm({
   client,
   onCountryChange,
 }: {
-  client: BillingClient;
+  client: BillingDetailsClient;
   onCountryChange: (country: string) => void;
 }) {
   const copy = useBillingCopy();
@@ -433,7 +439,7 @@ function textKey(text: TermsText): string {
  * country has no text in the UI language, the screen says which language it shows.
  * The acceptance carries the SHA-256 digest of the text drawn on the screen.
  */
-function TermsPanel({ client, country }: { client: BillingClient; country: string }) {
+function TermsPanel({ client, country }: { client: BillingDetailsClient; country: string }) {
   const copy = useBillingCopy();
   const asked = useBillingDisplayLocale();
   const screenLanguage = useBillingScreenLocale();
@@ -612,20 +618,56 @@ function TermsPanel({ client, country }: { client: BillingClient; country: strin
   );
 }
 
+/** The details form works only with a client that has all details calls. */
+function detailsOf(client: BillingClient): BillingDetailsClient | null {
+  const { getCountryFormat, saveBillingDraft, getTerms, acceptTerms } = client;
+  return getCountryFormat && saveBillingDraft && getTerms && acceptTerms
+    ? { getCountryFormat, saveBillingDraft, getTerms, acceptTerms }
+    : null;
+}
+
+/** The invoices section works only with a client that has all invoice calls (CW-P34). */
+function invoicesOf(client: BillingClient): InvoiceClient | null {
+  const { listInvoices, upcomingInvoice, invoicePdfUrl, hasBillingAccess } = client;
+  return listInvoices && upcomingInvoice && invoicePdfUrl && hasBillingAccess
+    ? { listInvoices, upcomingInvoice, invoicePdfUrl, hasBillingAccess }
+    : null;
+}
+
 export default function BillingPage() {
   const copy = useBillingCopy();
-  const client = useBillingClient();
+  const m = useMessage();
   const language = useBillingDisplayLocale();
   const [country, setCountry] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const loaded = useBillingClient(attempt);
+  const client = loaded === 'failed' ? null : loaded;
+  const details = useMemo(() => (client ? detailsOf(client) : null), [client]);
+  const invoices = useMemo(() => (client ? invoicesOf(client) : null), [client]);
   return (
     <ModuleFrame title={copy.title}>
       <div className="module-stack billing-page">
-        <p>{copy.intro}</p>
-        {client === undefined && <p role="status">{copy.termsLoading}</p>}
-        {client && (
+        {loaded === undefined && <p role="status">{m('billing.page.loading')}</p>}
+        {/* CW-P34-D: without the live setting there are no invoice calls. No request goes to Press. */}
+        {(loaded === null || (client && !invoices)) && (
+          <Alert role="status" type="info" message={m('billing.live.off')} />
+        )}
+        {loaded === 'failed' && (
+          <div className="module-stack">
+            <Alert role="alert" type="error" message={m('billing.client.failed')} />
+            <div className="module-actions">
+              <Button onClick={() => setAttempt((n) => n + 1)}>
+                {m('billing.invoices.retry.action')}
+              </Button>
+            </div>
+          </div>
+        )}
+        {invoices && <InvoicesSection client={invoices} />}
+        {details && (
           <>
-            <BillingForm client={client} onCountryChange={setCountry} />
-            <TermsPanel key={`${country}:${language}`} client={client} country={country} />
+            <p>{copy.intro}</p>
+            <BillingForm client={details} onCountryChange={setCountry} />
+            <TermsPanel key={`${country}:${language}`} client={details} country={country} />
           </>
         )}
       </div>

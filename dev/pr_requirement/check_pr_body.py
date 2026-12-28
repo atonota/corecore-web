@@ -16,6 +16,7 @@ def main():
     print('PR açıklamasına şu örneklerden birine uygun bir satır ekleyin.', file=sys.stderr)
     print('Gereksinim: G-178', file=sys.stderr)
     print('Gereksinim: yok, bağımlılık güncellemesi', file=sys.stderr)
+    print('Satırı ekledikten sonra bu denetimi yeniden çalıştırın.', file=sys.stderr)
     return 1
 
 

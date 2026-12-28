@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ModuleProvider, type ModuleEnvironment } from '../runtime';
 import { serverCountryFormat } from './demo/fake-billing-server';
-import type { BillingClient, TermsQuery, TermsText } from './model';
+import type { BillingDetailsClient, TermsQuery, TermsText } from './model';
 import BillingPage from './Page';
 
 afterEach(cleanup);
@@ -30,7 +30,7 @@ function published(jurisdiction: string, locale: string, text: string, version =
 const DE_TEXT = 'Sie nutzen den Dienst zu diesen Bedingungen.\nZweiter Absatz: Ä Ö Ü ß.';
 const GB_TEXT = 'You use the service under these terms.';
 
-function fakeClient(getTerms: BillingClient['getTerms']): BillingClient {
+function fakeClient(getTerms: BillingDetailsClient['getTerms']): BillingDetailsClient {
   return {
     getCountryFormat: vi.fn((country: string) => Promise.resolve(serverCountryFormat(country))),
     saveBillingDraft: vi.fn().mockResolvedValue({ tax_id_check: null }),
@@ -46,7 +46,7 @@ function fakeClient(getTerms: BillingClient['getTerms']): BillingClient {
   };
 }
 
-function env(billing: BillingClient, languageTag: string): ModuleEnvironment {
+function env(billing: BillingDetailsClient, languageTag: string): ModuleEnvironment {
   return {
     tenant: 'example-site',
     user: 'example-user',
@@ -57,7 +57,7 @@ function env(billing: BillingClient, languageTag: string): ModuleEnvironment {
   };
 }
 
-function renderPage(billing: BillingClient, languageTag: string) {
+function renderPage(billing: BillingDetailsClient, languageTag: string) {
   return render(
     <ModuleProvider value={env(billing, languageTag)}>
       <BillingPage />
