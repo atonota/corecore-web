@@ -152,9 +152,9 @@ describe('shell texts exist in both languages', () => {
 });
 
 describe('the catalogue', () => {
-  it('has a Turkish text for every shell and AI Studio key', () => {
-    const keys = Object.keys(enGB).filter((key) => /^(?:shell|aiStudio)\./.test(key));
-    expect(keys.length).toBeGreaterThan(100);
+  it('has a Turkish text for every key', () => {
+    const keys = Object.keys(enGB);
+    expect(keys.length).toBeGreaterThan(500);
     // A missing text is not an error at runtime: the Turkish screen shows the English text.
     expect(keys.filter((key) => !(tr as Record<string, string>)[key]?.trim())).toEqual([]);
   });

@@ -56,7 +56,7 @@ describe('PageHeader', () => {
   it('VT2: görünüm seçici yedi türü sunar', () => {
     renderHeader();
     const group = screen.getByRole('radiogroup', { name: 'Görünüm türü' });
-    for (const n of ['Tablo', 'Kanban', 'Pivot', 'Rapor', 'Gantt', 'Timesheet', 'Form']) {
+    for (const n of ['Tablo', 'Kanban', 'Özet tablo', 'Rapor', 'Gantt', 'Çalışma süreleri', 'Form']) {
       expect(within(group).getByRole('radio', { name: n })).toBeInTheDocument();
     }
   });

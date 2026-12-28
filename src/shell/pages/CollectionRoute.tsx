@@ -36,6 +36,8 @@ export default function CollectionRoute() {
   const intl = localeBundle(language).intl;
   const data = viewData?.collection;
   const workspace = viewData?.workspaces?.current;
+  // The server writes the column names in the profile language. The code changes only after the save succeeds.
+  const profileLanguage = viewData?.profileLanguageCode;
   const { token } = theme.useToken();
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -57,11 +59,15 @@ export default function CollectionRoute() {
         if (!ctrl.signal.aborted) setLoaded({ key, status: 'ready', definition });
       },
       () => {
-        if (!ctrl.signal.aborted) setLoaded({ key, status: 'error' });
+        if (ctrl.signal.aborted) return;
+        // After a language change the open list stays on screen, with its old column names.
+        setLoaded((open) =>
+          open?.key === key && open.status === 'ready' ? open : { key, status: 'error' },
+        );
       },
     );
     return () => ctrl.abort();
-  }, [data, module, doctype, key]);
+  }, [data, module, doctype, key, profileLanguage]);
 
   if (!data) {
     return (

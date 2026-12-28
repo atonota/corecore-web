@@ -132,4 +132,42 @@ describe('CollectionRoute', () => {
       screen.getByRole('heading', { level: 1, name: 'Kurum B kayıtları' }),
     ).toBeInTheDocument();
   });
+
+  it('reads the column names again after the language is saved and keeps the list until then', async () => {
+    const named = (title: string) => ({
+      ...sampleDefinition,
+      columns: sampleDefinition.columns.map((c) =>
+        c.fieldname === 'title' ? { ...c, label: title } : c,
+      ),
+    });
+    const answers = [
+      Promise.resolve(named('Başlık')),
+      Promise.reject(new Error('x')),
+      Promise.resolve(named('Title')),
+    ];
+    const loadDefinition = vi.fn(() => answers[loadDefinition.mock.calls.length - 1]!);
+    const collection = { loadDefinition, source: sampleSource };
+    const tree = (profileLanguageCode?: string) => (
+      <MemoryRouter initialEntries={['/satis/teklif']}>
+        <ViewDataProvider
+          value={{ collection, ...(profileLanguageCode ? { profileLanguageCode } : {}) }}
+        >
+          <Routes>
+            <Route path="/:module/:doctype" element={<CollectionRoute />} />
+          </Routes>
+        </ViewDataProvider>
+      </MemoryRouter>
+    );
+    const r = render(tree('tr'));
+    expect(await screen.findByRole('columnheader', { name: /Başlık/ })).toBeInTheDocument();
+    // A failed read keeps the list on screen.
+    r.rerender(tree('de'));
+    await waitFor(() => expect(loadDefinition).toHaveBeenCalledTimes(2));
+    await act(() => Promise.resolve());
+    expect(screen.getByRole('columnheader', { name: /Başlık/ })).toBeInTheDocument();
+    r.rerender(tree('en'));
+    expect(screen.getByRole('columnheader', { name: /Başlık/ })).toBeInTheDocument();
+    expect(await screen.findByRole('columnheader', { name: /Title/ })).toBeInTheDocument();
+    expect(loadDefinition).toHaveBeenCalledTimes(3);
+  });
 });
