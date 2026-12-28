@@ -16,7 +16,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { createApiClient, createCsrfStore, readApiConfig } from '@/api';
-import { FALLBACK_LANGUAGE, localeBundle } from '@/app/locale';
+import { LanguageProvider, localeBundle } from '@/app/locale';
 import { SAMPLE_CSRF_TOKEN } from '@/mocks/fixtures';
 import { startApiMocks } from '@/mocks/start';
 import { createApiSource } from '@/views/collection';
@@ -79,13 +79,15 @@ if (startPath?.startsWith('/') && !startPath.startsWith('//')) {
 const container = document.getElementById('root');
 if (!container) throw new Error('Kök öğe bulunamadı: #root');
 
-// This page has no language provider. Its text is loaded before the first render.
+// The shell tests on this page read Turkish text, so the page opens in Turkish. The English shell is
+// covered on the built application by `e2e/shell-language.spec.ts`.
+const HARNESS_LANGUAGE = 'tr';
+// The text is loaded before the first render.
 await preloadBundledCatalogs();
 createRoot(container).render(
   <StrictMode>
     <ConfigProvider
-      // The test page has no session or boot data. The locale is the fallback locale.
-      locale={localeBundle(FALLBACK_LANGUAGE).antd}
+      locale={localeBundle(HARNESS_LANGUAGE).antd}
       theme={{
         algorithm: light ? theme.defaultAlgorithm : theme.darkAlgorithm,
         token: { ...token, fontFamily: "'Outfit Variable', system-ui, sans-serif" },
@@ -94,9 +96,11 @@ createRoot(container).render(
           : { ...base.components, Button: { ...base.components.Button, ...buttonTokens } },
       }}
     >
-      <AntApp>
-        <ShellApp viewData={harnessViewData} />
-      </AntApp>
+      <LanguageProvider initialLanguage={HARNESS_LANGUAGE}>
+        <AntApp>
+          <ShellApp viewData={harnessViewData} />
+        </AntApp>
+      </LanguageProvider>
     </ConfigProvider>
   </StrictMode>,
 );
