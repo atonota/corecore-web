@@ -99,4 +99,78 @@ test.describe('VIEW-13 kayıt yan paneli', () => {
     await expect(record(page).getByRole('textbox', { name: /Örnek başlık/ })).toBeVisible();
     expect(await overflowX(page)).toBeLessThanOrEqual(0);
   });
+
+  test('yan listeden başka kayda geçerken kaydedilmemiş yazı için uyarır', async ({ page }) => {
+    const width = page.viewportSize()?.width ?? 0;
+    const height = page.viewportSize()?.height ?? 0;
+    test.skip(width < 768 || height < 500, 'Yan panel yalnız geniş ekranda vardır.');
+    await openRecord(page);
+
+    const title = record(page).getByRole('textbox', { name: /Örnek başlık/ });
+    await title.fill('Kaydedilmemiş taslak');
+    await expect(record(page).getByText('1 kaydedilmemiş değişiklik')).toBeVisible();
+
+    const other = list(page).getByRole('link', { name: 'ORNEK-0002' }).first();
+    await other.focus();
+    await page.keyboard.press('Enter');
+
+    const dialog = page.getByRole('dialog', { name: '1 kaydedilmemiş değişiklik' });
+    await expect(dialog).toBeVisible();
+    expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(RECORD);
+    await expect(
+      list(page).getByRole('link', { name: 'ORNEK-0003' }).first(),
+    ).toHaveAttribute('aria-current', 'page');
+    expect(await overflowX(page)).toBeLessThanOrEqual(0);
+
+    await dialog.getByRole('button', { name: 'Düzenlemeye devam et' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(title).toHaveValue('Kaydedilmemiş taslak');
+
+    await other.click();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Vazgeç ve geç' }).click();
+    await expect
+      .poll(() => new URL(page.url()).pathname + new URL(page.url()).search)
+      .toBe(`${LIST}/ORNEK-0002${QUERY}`);
+    await expect(record(page).getByRole('textbox', { name: /Örnek başlık/ })).toHaveValue(
+      'Örnek veri 2',
+    );
+  });
+
+  test('yan listedeki küçük pencereden Kaydı aç seçilince pencere açılan kaydın üstünde kalmaz', async ({
+    page,
+  }) => {
+    const width = page.viewportSize()?.width ?? 0;
+    const height = page.viewportSize()?.height ?? 0;
+    test.skip(width < 768 || height < 500, 'Yan panel yalnız geniş ekranda vardır.');
+    await openRecord(page);
+
+    const rowButton = list(page).getByRole('button', { name: 'Örnek veri 2' });
+    test.skip((await rowButton.count()) === 0, 'Küçük pencere yalnız kart görünümünde vardır.');
+    await rowButton.click();
+
+    const sheet = page.getByRole('dialog', { name: 'Örnek veri 2' });
+    await expect(sheet).toBeVisible();
+    await sheet.getByRole('link', { name: 'Kaydı aç' }).click();
+
+    await expect(sheet).toHaveCount(0);
+    await expect
+      .poll(() => new URL(page.url()).pathname + new URL(page.url()).search)
+      .toBe(`${LIST}/ORNEK-0002${QUERY}`);
+    const title = record(page).getByRole('textbox', { name: /Örnek başlık/ });
+    await expect(title).toHaveValue('Örnek veri 2');
+
+    // Combined flow: an open sheet must also close when unsaved text opens the confirmation dialog.
+    await title.fill('Yarım kalan yazı');
+    await list(page).getByRole('button', { name: 'Örnek veri 1' }).click();
+    const nextSheet = page.getByRole('dialog', { name: 'Örnek veri 1' });
+    await expect(nextSheet).toBeVisible();
+    await nextSheet.getByRole('link', { name: 'Kaydı aç' }).click();
+    await expect(nextSheet).toHaveCount(0);
+    const guard = page.getByRole('dialog', { name: '1 kaydedilmemiş değişiklik' });
+    await expect(guard).toBeVisible();
+    await guard.getByRole('button', { name: 'Düzenlemeye devam et' }).click();
+    await expect(guard).toHaveCount(0);
+    await expect(title).toHaveValue('Yarım kalan yazı');
+  });
 });

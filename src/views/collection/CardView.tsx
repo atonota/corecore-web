@@ -1,6 +1,6 @@
 import { Checkbox } from 'antd';
 import { useRef, useState } from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 
 import { useFormat } from '@/app/locale';
 
@@ -30,11 +30,12 @@ export function CardView({
 }) {
   const format = useFormat();
   const text = useCollectionText();
+  const { pathname } = useLocation();
   const fields = definition.columns.filter((field) => field.fieldname !== 'name');
   const [lead, ...rest] = fields;
-  const [openName, setOpenName] = useState<string>();
+  const [open, setOpen] = useState<{ name: string; path: string }>();
   const triggers = useRef(new Map<string, HTMLButtonElement>());
-  const openRow = rows.find((row) => row.name === openName);
+  const openRow = open?.path === pathname ? rows.find((row) => row.name === open.name) : undefined;
   return (
     <>
       {selecting && (
@@ -87,7 +88,7 @@ export function CardView({
                   else triggers.current.delete(row.name);
                 }}
                 onClick={() => {
-                  setOpenName(row.name);
+                  setOpen({ name: row.name, path: pathname });
                 }}
               >
                 <strong className="collection-card-lead">
@@ -125,7 +126,7 @@ export function CardView({
           recordHref={recordHref}
           onClose={() => {
             const trigger = triggers.current.get(openRow.name);
-            setOpenName(undefined);
+            setOpen(undefined);
             // Focus goes back to the row that opened the sheet.
             trigger?.focus();
           }}

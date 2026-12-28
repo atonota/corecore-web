@@ -29,11 +29,7 @@ const clientIds = new WeakMap<object, number>();
 let lastClientId = 0;
 function clientId(api: object): number {
   let id = clientIds.get(api);
-  if (id === undefined) {
-    lastClientId += 1;
-    id = lastClientId;
-    clientIds.set(api, id);
-  }
+  if (id === undefined) clientIds.set(api, (id = ++lastClientId));
   return id;
 }
 
@@ -72,22 +68,18 @@ function ModuleRecordLink({
   const [resolved, setResolved] = useState<{ doctype: string; module: string | undefined }>();
   useEffect(() => {
     if (knownModule) return;
-    const controller = new AbortController();
-    adapter
-      .getDocTypeMeta({ doctype, language, signal: controller.signal })
-      .then((meta) => {
-        if (controller.signal.aborted) return;
-        const module = meta.schema.module ? moduleSlug(meta.schema.module) : '';
-        setResolved({ doctype, module: module || undefined });
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setResolved({ doctype, module: undefined });
-      });
-    return () => controller.abort();
+    const ctrl = new AbortController();
+    const put = (mod?: string) => {
+      if (!ctrl.signal.aborted) setResolved({ doctype, module: mod });
+    };
+    adapter.getDocTypeMeta({ doctype, language, signal: ctrl.signal }).then(
+      (meta) => put((meta.schema.module && moduleSlug(meta.schema.module)) || undefined),
+      () => put(),
+    );
+    return () => ctrl.abort();
   }, [adapter, knownModule, doctype, language]);
-  const module = knownModule ?? (resolved?.doctype === doctype ? resolved.module : undefined);
-  if (!module) return <>{children}</>;
-  return <Link to={routes.record(module, slug, name)}>{children}</Link>;
+  const mod = knownModule ?? (resolved?.doctype === doctype ? resolved.module : undefined);
+  return mod ? <Link to={routes.record(mod, slug, name)}>{children}</Link> : <>{children}</>;
 }
 
 export interface RecordRouteProps extends RecordAddress {
@@ -109,15 +101,11 @@ function bootstrapScope(
   tenant: string,
 ): (signal?: AbortSignal) => Promise<SchemaScope | undefined> {
   let pending: Promise<SchemaScope | undefined> | undefined;
-  return () => {
-    pending ??= getBootstrap()
-      .then((bootstrap) => ({ tenant, user: bootstrap.user.name, metaHash: bootstrap.meta_hash }))
-      .catch(() => {
-        pending = undefined;
-        return undefined;
-      });
-    return pending;
-  };
+  return () =>
+    (pending ??= getBootstrap().then(
+      (b) => ({ tenant, user: b.user.name, metaHash: b.meta_hash }),
+      () => (pending = undefined),
+    ));
 }
 
 /**
@@ -128,7 +116,14 @@ function bootstrapScope(
  * company on a permission record goes to `/setup/company/...`. The router adds the panel path (`/panel`)
  * itself. The target page requests the record from the server; permission is checked there.
  */
-export default function RecordRoute({ api, tenant, module, doctype, name }: RecordRouteProps) {
+export default function RecordRoute({
+  api,
+  tenant,
+  module,
+  doctype,
+  name,
+  onDirtyChange,
+}: RecordRouteProps) {
   const locale = useLanguage();
   const adapter = useMemo(() => {
     const getBootstrap = api.getBootstrap?.bind(api);
@@ -207,6 +202,7 @@ export default function RecordRoute({ api, tenant, module, doctype, name }: Reco
       renderRecordLink={renderRecordLink}
       onAmended={openCopy}
       onScreenState={sharing ? reportShare : undefined}
+      onDirtyChange={onDirtyChange}
     />
   );
 }

@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 
 import { render } from './test-support/render';
@@ -12,9 +12,14 @@ const rows: CollectionRow[] = [
   { name: 'ORNEK-0002', title: 'Örnek veri 2', status: 'Kapalı', amount: 30 },
 ];
 
-function mount() {
+function PathProbe() {
+  const { pathname } = useLocation();
+  return <output data-testid="path">{pathname}</output>;
+}
+
+function mount(initialEntry = '/kayit/ORNEK-0001') {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[initialEntry]}>
       <CardView
         definition={sampleDefinition}
         rows={rows}
@@ -23,6 +28,7 @@ function mount() {
         onSelect={() => undefined}
         recordHref={(name) => '/kayit/' + name}
       />
+      <PathProbe />
     </MemoryRouter>,
   );
 }
@@ -64,5 +70,20 @@ describe('CW-P1 phone list', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
+  });
+
+  it('closes the sheet when open-record link is clicked so it does not cover the opened record', () => {
+    mount('/kayit/ORNEK-0001');
+    fireEvent.click(screen.getByRole('button', { name: 'Örnek veri 2' }));
+    const sheet = screen.getByRole('dialog', { name: 'Örnek veri 2' });
+    fireEvent.click(within(sheet).getByRole('link', { name: 'Kaydı aç' }));
+    expect(screen.getByTestId('path')).toHaveTextContent('/kayit/ORNEK-0002');
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    // Opening the already-open record from its own sheet closes the sheet too.
+    fireEvent.click(screen.getByRole('button', { name: 'Örnek veri 2' }));
+    const sameSheet = screen.getByRole('dialog', { name: 'Örnek veri 2' });
+    fireEvent.click(within(sameSheet).getByRole('link', { name: 'Kaydı aç' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

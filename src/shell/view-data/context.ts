@@ -81,6 +81,8 @@ export interface RecordAddress {
   doctype: string;
   /** The record name in the URL, in its encoded form. */
   name: string;
+  /** Reports the number of unsaved changes in the open record so leaving it asks first. */
+  onDirtyChange?: ((changes: number) => void) | undefined;
 }
 
 export interface ShellRecordData {

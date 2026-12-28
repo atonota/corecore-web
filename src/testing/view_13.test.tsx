@@ -4,7 +4,7 @@
  * Isolated sample data only: a local source and a local record component. No server, no production data.
  */
 import { act, fireEvent, screen, within } from '@testing-library/react';
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -71,9 +71,18 @@ function sourceOf(prefix: string): CollectionSource {
   };
 }
 
-/** Local record component. It keeps an unsaved draft in its own state. */
-function SampleRecord({ name }: RecordAddress) {
+/** Local record component. Like `RecordView`, each record name gets its own draft state. */
+function SampleRecord(props: RecordAddress) {
+  return <SampleRecordBody key={`${props.module}/${props.doctype}/${props.name}`} {...props} />;
+}
+
+function SampleRecordBody({ name, onDirtyChange }: RecordAddress) {
   const [draft, setDraft] = useState('');
+  const changes = draft ? 1 : 0;
+  useLayoutEffect(() => {
+    onDirtyChange?.(changes);
+    return () => onDirtyChange?.(0);
+  }, [changes, onDirtyChange]);
   return (
     <section aria-label={`Kayıt ${name}`}>
       <label>
@@ -252,5 +261,68 @@ describe('VIEW-13 kayıt yerleşimi', () => {
     );
     expect(await screen.findByRole('link', { name: 'FIRMA-B-0002' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'FIRMA-A-0002' })).not.toBeInTheDocument();
+  });
+
+  it('yan listeden başka kayda geçerken kaydedilmemiş yazı için uyarır; onaylanmadan taslağı silmez', async () => {
+    mount(data(), [RECORD]);
+    const other = await screen.findByRole('link', { name: 'ORNEK-0002' });
+    fireEvent.change(screen.getByLabelText('Taslak'), { target: { value: 'yarım iş' } });
+
+    fireEvent.click(other);
+    expect(screen.getByTestId('where')).toHaveTextContent(RECORD);
+    expect(screen.getByRole('link', { name: 'ORNEK-0001' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(screen.getByLabelText('Taslak')).toHaveValue('yarım iş');
+
+    const stay = await screen.findByRole('button', { name: 'Düzenlemeye devam et' });
+    expect(
+      screen.getByText('Kaydedilmemiş değişiklikleriniz var. Vazgeçip diğer kayda geçilsin mi?'),
+    ).toBeInTheDocument();
+    fireEvent.click(stay);
+    expect(screen.getByTestId('where')).toHaveTextContent(RECORD);
+    expect(screen.getByLabelText('Taslak')).toHaveValue('yarım iş');
+
+    fireEvent.click(other);
+    fireEvent.click(await screen.findByRole('button', { name: 'Vazgeç ve geç' }));
+    expect(screen.getByTestId('where')).toHaveTextContent(
+      '/satis/teklif/ORNEK-0002?search=veri&size=20',
+    );
+    expect(screen.getByRole('region', { name: 'Kayıt ORNEK-0002' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Taslak')).toHaveValue('');
+  });
+
+  it('yan listede arama ya da açık kaydın kendi bağlantısı kaydedilmemiş taslak için uyarı açmaz', async () => {
+    mount(data(), [RECORD]);
+    const current = await screen.findByRole('link', { name: 'ORNEK-0001' });
+    fireEvent.change(screen.getByLabelText('Taslak'), { target: { value: 'yarım iş' } });
+
+    fireEvent.click(current);
+    expect(screen.queryByRole('button', { name: 'Vazgeç ve geç' })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Taslak')).toHaveValue('yarım iş');
+
+    fireEvent.change(screen.getByLabelText('Kayıt ara'), { target: { value: 'yeni' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ara' }));
+    expect(screen.queryByRole('button', { name: 'Vazgeç ve geç' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('where')).toHaveTextContent(
+      '/satis/teklif/ORNEK-0001?search=yeni&size=20',
+    );
+    expect(screen.getByLabelText('Taslak')).toHaveValue('yarım iş');
+  });
+
+  it('Kapat bağlantısı kaydedilmemiş taslak varken uyarır; onaylanınca listeye döner', async () => {
+    mount(data(), [RECORD]);
+    const close = await screen.findByRole('link', { name: 'Kapat' });
+    fireEvent.change(screen.getByLabelText('Taslak'), { target: { value: 'yarım iş' } });
+
+    fireEvent.click(close);
+    expect(screen.getByTestId('where')).toHaveTextContent(RECORD);
+    fireEvent.click(await screen.findByRole('button', { name: 'Düzenlemeye devam et' }));
+    expect(screen.getByLabelText('Taslak')).toHaveValue('yarım iş');
+
+    fireEvent.click(close);
+    fireEvent.click(await screen.findByRole('button', { name: 'Vazgeç ve geç' }));
+    expect(screen.getByTestId('where')).toHaveTextContent(LIST);
   });
 });

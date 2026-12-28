@@ -113,7 +113,23 @@ export function RecordSheet({
         </dl>
         {recordHref && (
           <p className="collection-sheet-link">
-            <Link className="collection-record-link" to={recordHref(row.name)}>
+            <Link
+              className="collection-record-link"
+              to={recordHref(row.name)}
+              onClick={(e) => {
+                if (
+                  !e.defaultPrevented &&
+                  !e.button &&
+                  !e.metaKey &&
+                  !e.altKey &&
+                  !e.ctrlKey &&
+                  !e.shiftKey
+                ) {
+                  if (ref.current?.open) ref.current.close?.();
+                  onClose();
+                }
+              }}
+            >
               {text('collection.sheet.openRecord')}
             </Link>
           </p>

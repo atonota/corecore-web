@@ -87,42 +87,26 @@ import { computeDirtyFields, describeLostText, validateRecordDraft } from './val
  * Falls back to `window.innerWidth` in non-layout environments such as jsdom (`width === 0`).
  */
 function useIsPhoneContainer(containerRef: RefObject<HTMLDivElement | null>): boolean {
-  const [isPhone, setIsPhone] = useState<boolean>(() => {
-    if (typeof window === 'undefined') {
-      return true;
-    }
-    return window.innerWidth <= RECORD_PHONE_MAX_WIDTH_PX;
-  });
-
+  const [isPhone, setIsPhone] = useState(
+    () => typeof window === 'undefined' || window.innerWidth <= RECORD_PHONE_MAX_WIDTH_PX,
+  );
   useEffect(() => {
-    if (typeof window === 'undefined') {
-      return undefined;
-    }
-
-    const handleWindowResize = () => {
-      const containerWidth = containerRef.current?.getBoundingClientRect().width ?? 0;
-      const effectiveWidth = containerWidth > 0 ? containerWidth : window.innerWidth;
-      setIsPhone(effectiveWidth <= RECORD_PHONE_MAX_WIDTH_PX);
-    };
-
-    let observer: ResizeObserver | undefined;
-    if (typeof ResizeObserver !== 'undefined' && containerRef.current) {
-      observer = new ResizeObserver((entries) => {
-        const entry = entries[0];
-        const observedWidth = entry ? entry.contentRect.width : 0;
-        const effectiveWidth = observedWidth > 0 ? observedWidth : window.innerWidth;
-        setIsPhone(effectiveWidth <= RECORD_PHONE_MAX_WIDTH_PX);
-      });
-      observer.observe(containerRef.current);
-    }
-
-    window.addEventListener('resize', handleWindowResize);
+    if (typeof window === 'undefined') return undefined;
+    const update = (w = containerRef.current?.getBoundingClientRect().width ?? 0) =>
+      setIsPhone((w > 0 ? w : window.innerWidth) <= RECORD_PHONE_MAX_WIDTH_PX);
+    const onResize = () => update();
+    const el = containerRef.current;
+    const observer =
+      typeof ResizeObserver !== 'undefined' && el
+        ? new ResizeObserver(([entry]) => update(entry?.contentRect.width ?? 0))
+        : undefined;
+    if (el) observer?.observe(el);
+    window.addEventListener('resize', onResize);
     return () => {
       observer?.disconnect();
-      window.removeEventListener('resize', handleWindowResize);
+      window.removeEventListener('resize', onResize);
     };
   }, [containerRef]);
-
   return isPhone;
 }
 
@@ -132,55 +116,36 @@ function useIsPhoneContainer(containerRef: RefObject<HTMLDivElement | null>): bo
  * Also respects `document.documentElement.dataset.focusMode` when managed by `foundation`.
  */
 function useKeyboardFocusModality(): boolean {
-  const [isKeyboard, setIsKeyboard] = useState<boolean>(() => {
-    if (typeof document === 'undefined') {
-      return false;
-    }
-    return document.documentElement.dataset['focusMode'] === 'keyboard';
-  });
-
+  const [isKeyboard, setIsKeyboard] = useState(
+    () =>
+      typeof document !== 'undefined' &&
+      document.documentElement.dataset['focusMode'] === 'keyboard',
+  );
   useEffect(() => {
-    if (typeof document === 'undefined') {
-      return undefined;
-    }
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Tab') {
-        setIsKeyboard(true);
-      }
+    if (typeof document === 'undefined') return undefined;
+    const root = document.documentElement;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Tab') setIsKeyboard(true);
     };
-    const onPointerDown = () => {
-      setIsKeyboard(false);
-    };
-
-    document.addEventListener('keydown', onKeyDown, true);
-    document.addEventListener('pointerdown', onPointerDown, true);
-    document.addEventListener('touchstart', onPointerDown, true);
-
-    let attrObserver: MutationObserver | undefined;
-    if (typeof MutationObserver !== 'undefined') {
-      attrObserver = new MutationObserver(() => {
-        const mode = document.documentElement.dataset['focusMode'];
-        if (mode === 'keyboard') {
-          setIsKeyboard(true);
-        } else if (mode === 'pointer') {
-          setIsKeyboard(false);
-        }
-      });
-      attrObserver.observe(document.documentElement, {
-        attributes: true,
-        attributeFilter: ['data-focus-mode'],
-      });
-    }
-
+    const onPointer = () => setIsKeyboard(false);
+    document.addEventListener('keydown', onKey, true);
+    document.addEventListener('pointerdown', onPointer, true);
+    document.addEventListener('touchstart', onPointer, true);
+    const observer =
+      typeof MutationObserver !== 'undefined'
+        ? new MutationObserver(() => {
+            const mode = root.dataset['focusMode'];
+            if (mode === 'keyboard' || mode === 'pointer') setIsKeyboard(mode === 'keyboard');
+          })
+        : undefined;
+    observer?.observe(root, { attributes: true, attributeFilter: ['data-focus-mode'] });
     return () => {
-      document.removeEventListener('keydown', onKeyDown, true);
-      document.removeEventListener('pointerdown', onPointerDown, true);
-      document.removeEventListener('touchstart', onPointerDown, true);
-      attrObserver?.disconnect();
+      document.removeEventListener('keydown', onKey, true);
+      document.removeEventListener('pointerdown', onPointer, true);
+      document.removeEventListener('touchstart', onPointer, true);
+      observer?.disconnect();
     };
   }, []);
-
   return isKeyboard;
 }
 
@@ -250,6 +215,8 @@ export interface RecordViewProps {
    * removed before the call. If omitted, no share state is built.
    */
   onScreenState?: ((state: RecordShareState) => void) | undefined;
+  /** Reports the number of unsaved changes in the open record so leaving it asks first. */
+  onDirtyChange?: ((changes: number) => void) | undefined;
 }
 
 /** The form's part of the shared screen state. `draft` holds only unmasked fields. */
@@ -261,51 +228,19 @@ export interface RecordShareState {
   masked: string[];
 }
 
-function RecordSectionCard(props: {
+function RecordSectionCard({
+  section,
+  collapsed,
+  onToggle,
+  locale,
+  renderField,
+}: {
   section: LayoutSection;
   collapsed: boolean;
-  onToggleCollapse: () => void;
-  effectiveDoc: Readonly<Record<string, unknown>>;
-  baseRecord: Readonly<Record<string, unknown>>;
-  prefillSources: Readonly<Record<string, PrefillSource>> | undefined;
-  draftEdits: Readonly<Record<string, unknown>>;
-  doctype: string;
-  meta: DocTypeMeta;
-  adapter: RecordDataAdapter;
+  onToggle: () => void;
   locale: RecordLocale;
-  formatting?: SiteFormatting | undefined;
-  isExistingRecord: boolean;
-  isRecordReadOnly: boolean;
-  dirtySet: ReadonlySet<string>;
-  fieldErrors: Readonly<Record<string, string>>;
-  isSaving: boolean;
-  onFieldChange: (fieldname: string, nextValue: unknown) => void;
-  onFieldAction: (field: DocField) => void;
-  onAssistField?: ((request: RecordAssistRequest) => void) | undefined;
+  renderField: (field: DocField) => JSX.Element;
 }) {
-  const {
-    section,
-    collapsed,
-    onToggleCollapse,
-    effectiveDoc,
-    baseRecord,
-    prefillSources,
-    draftEdits,
-    doctype,
-    meta,
-    adapter,
-    locale,
-    formatting,
-    isExistingRecord,
-    isRecordReadOnly,
-    dirtySet,
-    fieldErrors,
-    isSaving,
-    onFieldChange,
-    onFieldAction,
-    onAssistField,
-  } = props;
-
   // A closed section only hides its fields: a running upload must still reach the draft. The fields
   // are not built before the section is open for the first time.
   const [built, setBuilt] = useState(!collapsed);
@@ -337,7 +272,7 @@ function RecordSectionCard(props: {
               aria-label={formatRecordMessage(locale, 'sectionCollapseToggle', {
                 label: sectionLabel,
               })}
-              onClick={onToggleCollapse}
+              onClick={onToggle}
             />
           ) : null}
         </div>
@@ -356,41 +291,7 @@ function RecordSectionCard(props: {
           {section.columns.map((col) => (
             <div key={col.key} className="rv-column">
               {col.label ? <h3 className="rv-column-title">{col.label}</h3> : null}
-              {col.fields.map((field) => (
-                <CatalogField
-                  key={field.fieldname}
-                  field={field}
-                  value={effectiveDoc[field.fieldname]}
-                  readOnlyDisplayValue={
-                    !isExistingRecord &&
-                    doctype === 'Leave Application' &&
-                    field.fieldname === 'leave_balance'
-                      ? formatLeaveBalance(effectiveDoc[field.fieldname], locale)
-                      : undefined
-                  }
-                  doc={effectiveDoc}
-                  doctype={doctype}
-                  meta={meta}
-                  adapter={adapter}
-                  locale={locale}
-                  formatting={formatting}
-                  catalogVersion={meta.catalog_version}
-                  isExistingRecord={isExistingRecord}
-                  baseValue={baseRecord[field.fieldname]}
-                  parentReadOnly={isRecordReadOnly}
-                  isDirty={dirtySet.has(field.fieldname)}
-                  isSubmitting={isSaving}
-                  error={fieldErrors[field.fieldname]}
-                  sourceNote={
-                    field.fieldname in draftEdits
-                      ? undefined
-                      : prefillSourceNote(prefillSources?.[field.fieldname], locale)
-                  }
-                  onChange={onFieldChange}
-                  onFieldAction={onFieldAction}
-                  onAssistField={onAssistField}
-                />
-              ))}
+              {col.fields.map(renderField)}
             </div>
           ))}
         </div>
@@ -457,6 +358,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
     onSignIn,
     onAssistField,
     onScreenState,
+    onDirtyChange,
     isPhoneViewport,
     arrivalRef,
   } = props;
@@ -572,6 +474,22 @@ function RecordViewBody(props: RecordViewBodyProps) {
     isReadyRef.current = screenState.status === 'ready';
   }, [screenState.status]);
 
+  const msg = useCallback(
+    (key: RecordMessageKey, params?: Record<string, string | number>) =>
+      formatRecordMessage(locale, key, params),
+    [locale],
+  );
+
+  const showInvalidResponse = useCallback(
+    () =>
+      setScreenState({
+        status: 'error',
+        code: 'invalid_response',
+        message: msg('invalidServerResponse'),
+      }),
+    [msg],
+  );
+
   useEffect(() => {
     if (!name && !createMode) {
       return undefined;
@@ -604,12 +522,15 @@ function RecordViewBody(props: RecordViewBodyProps) {
     };
 
     const load = async () => {
-      // A form that opens again after an error screen starts without the old draft.
-      const showForm = (next: Extract<RecordScreenState, { status: 'ready' }>) => {
+      const clearFormNotices = () => {
         setDraftEdits({});
         setFieldErrors({});
         setActionError(null);
         setConflict(null);
+      };
+      // A form that opens again after an error screen starts without the old draft.
+      const showForm = (next: Extract<RecordScreenState, { status: 'ready' }>) => {
+        clearFormNotices();
         setMetaRefresh({ failures: 0, retrying: false });
         setScreenState(next);
       };
@@ -638,9 +559,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
             }
           };
           const [meta, context] = await Promise.all([metaPromise, loadContext()]);
-          if (controller.signal.aborted || currentSeq !== requestSeqRef.current) {
-            return;
-          }
+          if (controller.signal.aborted || currentSeq !== requestSeqRef.current) return;
           if (meta.truncated) {
             setScreenState({
               status: 'error',
@@ -662,10 +581,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
           adapter.getRecord({ doctype, name: recordName, signal: controller.signal }),
         ]);
 
-        if (controller.signal.aborted || currentSeq !== requestSeqRef.current) {
-          return;
-        }
-
+        if (controller.signal.aborted || currentSeq !== requestSeqRef.current) return;
         if (meta.truncated) {
           setScreenState({
             status: 'error',
@@ -674,49 +590,30 @@ function RecordViewBody(props: RecordViewBodyProps) {
           });
           return;
         }
-
-        let validatedRecord: RecordDocument;
-        try {
-          validatedRecord = validateRecordAgainstMeta(record, meta);
-        } catch (err) {
-          if (err instanceof SchemaValidationError) {
-            setScreenState({
-              status: 'error',
-              code: 'invalid_response',
-              message: formatRecordMessage(locale, 'invalidServerResponse'),
-            });
-            return;
-          }
-          throw err;
-        }
-
         showForm({
           status: 'ready',
           meta,
-          record: validatedRecord,
+          record: validateRecordAgainstMeta(record, meta),
         });
       } catch (err) {
-        if (controller.signal.aborted || currentSeq !== requestSeqRef.current) {
+        if (controller.signal.aborted || currentSeq !== requestSeqRef.current) return;
+        if (err instanceof SchemaValidationError) {
+          showInvalidResponse();
           return;
         }
         if (err instanceof RecordApiError) {
-          if (err.code === 'unauthorized') {
-            setScreenState({ status: 'unauthorized', reason: 'permission_denied' });
-            return;
-          }
-          if (err.code === 'session_expired') {
-            setScreenState({ status: 'unauthorized', reason: 'session_expired' });
+          if (err.code === 'unauthorized' || err.code === 'session_expired') {
+            setScreenState({
+              status: 'unauthorized',
+              reason: err.code === 'unauthorized' ? 'permission_denied' : 'session_expired',
+            });
             return;
           }
           if (err.code === 'not_found') {
             setScreenState({ status: 'empty', reason: 'not_found' });
             return;
           }
-          setScreenState({
-            status: 'error',
-            code: err.code,
-            message: err.message,
-          });
+          setScreenState({ status: 'error', code: err.code, message: err.message });
           return;
         }
         setScreenState({
@@ -732,7 +629,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
     return () => {
       controller.abort();
     };
-  }, [adapter, createMode, doctype, locale, name, reloadNonce]);
+  }, [adapter, createMode, doctype, locale, name, reloadNonce, showInvalidResponse]);
 
   const handleRefreshRetry = () => {
     setMetaRefresh((prev) => ({ ...prev, retrying: true }));
@@ -757,6 +654,14 @@ function RecordViewBody(props: RecordViewBodyProps) {
     [],
   );
 
+  const omitErrors = useCallback((keys: readonly string[]) => {
+    setFieldErrors((prev) =>
+      keys.some((key) => Object.hasOwn(prev, key))
+        ? Object.fromEntries(Object.entries(prev).filter(([key]) => !keys.includes(key)))
+        : prev,
+    );
+  }, []);
+
   // G-69: The values that a link field copies from its linked record go into the draft. So do
   // the fields that these values empty, for example a dynamic link whose document type changed.
   const applyFetchedValues = useCallback(
@@ -772,13 +677,9 @@ function RecordViewBody(props: RecordViewBodyProps) {
       currentDoc.current = { ...currentDoc.current, ...changes };
       currentDraft.current = { ...currentDraft.current, ...changes };
       setDraftEdits((prev) => ({ ...prev, ...changes }));
-      setFieldErrors((prev) =>
-        targets.some((key) => Object.hasOwn(prev, key))
-          ? Object.fromEntries(Object.entries(prev).filter(([key]) => !targets.includes(key)))
-          : prev,
-      );
+      omitErrors(targets);
     },
-    [fetchFields],
+    [fetchFields, omitErrors],
   );
   const { requestFetch, cancelFetches } = useFetchFrom({
     adapter,
@@ -820,11 +721,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
         ...emptied,
         ...draftWithoutStaleCopies(fields, sources, newer, prev).draft,
       }));
-      setFieldErrors((prev) =>
-        kept.removed.some((key) => Object.hasOwn(prev, key))
-          ? Object.fromEntries(Object.entries(prev).filter(([key]) => !kept.removed.includes(key)))
-          : prev,
-      );
+      omitErrors(kept.removed);
       const nextDraft = { ...emptied, ...kept.draft };
       const nextDoc = { ...newer, ...nextDraft };
       const changedLinks = fields.filter((field) => {
@@ -842,19 +739,23 @@ function RecordViewBody(props: RecordViewBodyProps) {
         requestFetch(field.fieldname, nextDoc);
       }
     },
-    [requestFetch],
+    [omitErrors, requestFetch],
   );
 
-  const handleRetry = useCallback(() => {
+  const resetEdits = useCallback(() => {
     setDraftEdits({});
     setFieldErrors({});
     setActionError(null);
     setConflict(null);
+  }, []);
+
+  const handleRetry = useCallback(() => {
+    resetEdits();
     setScreenState(
       !name && !createMode ? { status: 'empty', reason: 'no_record' } : { status: 'loading' },
     );
     setReloadNonce((n) => n + 1);
-  }, [createMode, name]);
+  }, [createMode, name, resetEdits]);
 
   const handleFieldChange = useCallback(
     (fieldname: string, nextValue: unknown) => {
@@ -908,24 +809,16 @@ function RecordViewBody(props: RecordViewBodyProps) {
           requestFetch(changedFieldName, nextDoc);
         }
       }
-      const changedFields = [...cleared, ...Object.keys(emptiedCopies)];
-      setFieldErrors((prev) =>
-        changedFields.some((key) => Object.hasOwn(prev, key))
-          ? Object.fromEntries(Object.entries(prev).filter(([key]) => !changedFields.includes(key)))
-          : prev,
-      );
+      omitErrors([...cleared, ...Object.keys(emptiedCopies)]);
     },
-    [draftEdits, isOwnCopy, requestFetch, screenState],
+    [draftEdits, isOwnCopy, omitErrors, requestFetch, screenState],
   );
 
   const handleDiscard = useCallback(() => {
     cancelFetches();
     setUploadRound((n) => n + 1);
-    setDraftEdits({});
-    setFieldErrors({});
-    setActionError(null);
-    setConflict(null);
-  }, [cancelFetches]);
+    resetEdits();
+  }, [cancelFetches, resetEdits]);
 
   const readyMeta = screenState.status === 'ready' ? screenState.meta : undefined;
   const baseRecord = screenState.status === 'ready' ? screenState.record : undefined;
@@ -986,6 +879,11 @@ function RecordViewBody(props: RecordViewBodyProps) {
 
   const dirtySet = useMemo(() => new Set(dirtyFields), [dirtyFields]);
   const dirtyCount = dirtyFields.length;
+  const reportedChanges = screenState.status === 'ready' ? dirtyCount : 0;
+  useLayoutEffect(() => {
+    onDirtyChange?.(reportedChanges);
+    return () => onDirtyChange?.(0);
+  }, [onDirtyChange, reportedChanges]);
 
   const layout = useMemo(() => {
     if (!readyMeta) {
@@ -1043,6 +941,10 @@ function RecordViewBody(props: RecordViewBodyProps) {
   /** Shared error handling for save and lifecycle actions. The user's draft is kept (SZ-11). */
   const handleActionError = useCallback(
     async (err: unknown, record: RecordDocument, meta: DocTypeMeta) => {
+      if (err instanceof SchemaValidationError) {
+        showInvalidResponse();
+        return;
+      }
       if (err instanceof RecordApiError) {
         if (err.code === 'conflict') {
           let latestServerRecord: RecordDocument | undefined;
@@ -1057,11 +959,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
                 (conflictFetchErr instanceof RecordApiError &&
                   conflictFetchErr.code === 'invalid_response')
               ) {
-                setScreenState({
-                  status: 'error',
-                  code: 'invalid_response',
-                  message: formatRecordMessage(locale, 'invalidServerResponse'),
-                });
+                showInvalidResponse();
                 return;
               }
               latestServerRecord = undefined;
@@ -1103,7 +1001,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
         });
       }
     },
-    [adapter, doctype, locale, showValidationErrors],
+    [adapter, doctype, locale, showInvalidResponse, showValidationErrors],
   );
 
   const handleSave = useCallback(async () => {
@@ -1165,20 +1063,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
       });
 
       // Review 3 Finding 4: Validate saveRecord response against DocTypeMeta before applying (SZ-4).
-      let saved: RecordDocument;
-      try {
-        saved = validateRecordAgainstMeta(rawSaved, meta);
-      } catch (validationErr) {
-        if (validationErr instanceof SchemaValidationError) {
-          setScreenState({
-            status: 'error',
-            code: 'invalid_response',
-            message: formatRecordMessage(locale, 'invalidServerResponse'),
-          });
-          return;
-        }
-        throw validationErr;
-      }
+      const saved = validateRecordAgainstMeta(rawSaved, meta);
 
       // A late answer must not change the saved record: the server copied the values again
       // when it saved. A failed save keeps the draft, so its running read stays alive.
@@ -1270,20 +1155,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
         } else {
           raw = await adapter.saveRecord({ doctype, data: buildAmendPayload(meta, record) });
         }
-        let next: RecordDocument;
-        try {
-          next = validateRecordAgainstMeta(raw, meta);
-        } catch (validationErr) {
-          if (validationErr instanceof SchemaValidationError) {
-            setScreenState({
-              status: 'error',
-              code: 'invalid_response',
-              message: formatRecordMessage(locale, 'invalidServerResponse'),
-            });
-            return;
-          }
-          throw validationErr;
-        }
+        const next = validateRecordAgainstMeta(raw, meta);
         // The form definition may have changed its language during the action.
         setScreenState((prev) => ({
           status: 'ready',
@@ -1358,11 +1230,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
         }
       } catch (err) {
         if (err instanceof SchemaValidationError) {
-          setScreenState({
-            status: 'error',
-            code: 'invalid_response',
-            message: formatRecordMessage(locale, 'invalidServerResponse'),
-          });
+          showInvalidResponse();
           return;
         }
         setActionError(
@@ -1379,7 +1247,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
         setIsSaving(false);
       }
     },
-    [adapter, doctype, keepDraftOver, locale, screenState],
+    [adapter, doctype, keepDraftOver, locale, screenState, showInvalidResponse],
   );
 
   if (screenState.status === 'loading') {
@@ -1442,21 +1310,16 @@ function RecordViewBody(props: RecordViewBodyProps) {
       (item): item is string => typeof item === 'string' && item.length > 0,
     );
 
-  const docstatusBadge =
+  const [badgeMod, badgeKey] =
     record.docstatus === 1
-      ? {
-          className: 'rv-pill rv-pill--success',
-          text: formatRecordMessage(locale, 'statusSubmitted'),
-        }
+      ? (['success', 'statusSubmitted'] as const)
       : record.docstatus === 2
-        ? {
-            className: 'rv-pill rv-pill--danger',
-            text: formatRecordMessage(locale, 'statusCancelled'),
-          }
-        : {
-            className: 'rv-pill rv-pill--primary',
-            text: formatRecordMessage(locale, 'statusDraft'),
-          };
+        ? (['danger', 'statusCancelled'] as const)
+        : (['primary', 'statusDraft'] as const);
+  const docstatusBadge = {
+    className: `rv-pill rv-pill--${badgeMod}`,
+    text: formatRecordMessage(locale, badgeKey),
+  };
 
   const loadServerVersion = () => {
     const latest = conflict?.latestRecord;
@@ -1471,37 +1334,56 @@ function RecordViewBody(props: RecordViewBodyProps) {
     setTitleFocusRequest((n) => n + 1);
   };
 
+  const renderField = (field: DocField) => (
+    <CatalogField
+      key={field.fieldname}
+      field={field}
+      value={effectiveDoc[field.fieldname]}
+      readOnlyDisplayValue={
+        isNewRecord && doctype === 'Leave Application' && field.fieldname === 'leave_balance'
+          ? formatLeaveBalance(effectiveDoc[field.fieldname], locale)
+          : undefined
+      }
+      doc={effectiveDoc}
+      doctype={doctype}
+      meta={meta}
+      adapter={adapter}
+      locale={locale}
+      formatting={formatting}
+      catalogVersion={meta.catalog_version}
+      isExistingRecord={!isNewRecord}
+      baseValue={record[field.fieldname]}
+      parentReadOnly={isRecordReadOnly}
+      isDirty={dirtySet.has(field.fieldname)}
+      isSubmitting={isSaving}
+      error={shownErrors[field.fieldname]}
+      sourceNote={
+        field.fieldname in draftEdits
+          ? undefined
+          : prefillSourceNote(screenState.prefillSources?.[field.fieldname], locale)
+      }
+      onChange={handleFieldChange}
+      onFieldAction={(f) => {
+        void handleFieldAction(f);
+      }}
+      onAssistField={onAssistField}
+    />
+  );
+
   const renderSections = (sections: readonly LayoutSection[]) =>
     sections.map((sec) => (
       <RecordSectionCard
         key={sec.key}
         section={sec}
         collapsed={collapsedSections[sec.key] === true}
-        onToggleCollapse={() =>
+        onToggle={() =>
           setCollapsedSections((prev) => ({
             ...prev,
             [sec.key]: prev[sec.key] !== true,
           }))
         }
-        effectiveDoc={effectiveDoc}
-        baseRecord={record}
-        prefillSources={screenState.prefillSources}
-        draftEdits={draftEdits}
-        doctype={doctype}
-        meta={meta}
-        adapter={adapter}
         locale={locale}
-        formatting={formatting}
-        isExistingRecord={!isNewRecord}
-        isRecordReadOnly={isRecordReadOnly}
-        dirtySet={dirtySet}
-        fieldErrors={shownErrors}
-        isSaving={isSaving}
-        onFieldChange={handleFieldChange}
-        onFieldAction={(f) => {
-          void handleFieldAction(f);
-        }}
-        onAssistField={onAssistField}
+        renderField={renderField}
       />
     ));
 
@@ -1518,15 +1400,11 @@ function RecordViewBody(props: RecordViewBodyProps) {
     >
       <ActionDialog
         open={lifecycleOpen}
-        title={formatRecordMessage(
-          locale,
-          lifecycleAsk === 'submit' ? 'submitConfirmTitle' : 'cancelConfirmTitle',
-        )}
-        confirmLabel={formatRecordMessage(
-          locale,
+        title={msg(lifecycleAsk === 'submit' ? 'submitConfirmTitle' : 'cancelConfirmTitle')}
+        confirmLabel={msg(
           lifecycleAsk === 'submit' ? 'submitConfirmAction' : 'cancelConfirmAction',
         )}
-        cancelLabel={formatRecordMessage(locale, 'keepAction')}
+        cancelLabel={msg('keepAction')}
         danger={lifecycleAsk === 'cancel'}
         onCancel={() => setLifecycleOpen(false)}
         // The dialog closes at once. The header button shows progress.
@@ -1535,17 +1413,11 @@ function RecordViewBody(props: RecordViewBodyProps) {
           void runLifecycleAction(lifecycleAsk);
         }}
       >
-        {formatRecordMessage(
-          locale,
-          lifecycleAsk === 'submit' ? 'submitConfirmBody' : 'cancelConfirmBody',
-        )}
+        {msg(lifecycleAsk === 'submit' ? 'submitConfirmBody' : 'cancelConfirmBody')}
       </ActionDialog>
       <header ref={headerRef} className="rv-header">
         {crumbItems.length > 0 ? (
-          <nav
-            className="rv-header-breadcrumbs"
-            aria-label={formatRecordMessage(locale, 'breadcrumbLabel')}
-          >
+          <nav className="rv-header-breadcrumbs" aria-label={msg('breadcrumbLabel')}>
             {crumbItems.map((crumb, idx) => (
               <span key={`${crumb}-${idx}`}>
                 {idx > 0 ? ' / ' : ''}
@@ -1571,12 +1443,12 @@ function RecordViewBody(props: RecordViewBodyProps) {
             {isDirty ? (
               <span className="rv-sync-badge rv-sync-badge--dirty" role="status">
                 <i className="rv-dirty-dot" aria-hidden="true" />
-                {formatRecordMessage(locale, 'unsavedChangesCount', { count: dirtyCount })}
+                {msg('unsavedChangesCount', { count: dirtyCount })}
               </span>
             ) : (
               <span className="rv-sync-badge">
                 <CheckCircle weight="regular" />
-                {formatRecordMessage(locale, 'upToDateStatus')}
+                {msg('upToDateStatus')}
               </span>
             )}
           </div>
@@ -1584,7 +1456,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
           <div className="rv-header-actions">
             {isDirty ? (
               <Button disabled={isSaving} onClick={handleDiscard}>
-                {formatRecordMessage(locale, 'discardAction')}
+                {msg('discardAction')}
               </Button>
             ) : null}
             {showSubmit ? (
@@ -1596,7 +1468,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
                 disabled={uploads > 0 || (isSaving && runningAction !== 'submit')}
                 onClick={() => confirmLifecycleAction('submit')}
               >
-                {formatRecordMessage(locale, uploads > 0 ? 'uploadWaitAction' : 'submitAction')}
+                {msg(uploads > 0 ? 'uploadWaitAction' : 'submitAction')}
               </Button>
             ) : null}
             {showCancel ? (
@@ -1608,7 +1480,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
                 disabled={isSaving && runningAction !== 'cancel'}
                 onClick={() => confirmLifecycleAction('cancel')}
               >
-                {formatRecordMessage(locale, 'cancelDocAction')}
+                {msg('cancelDocAction')}
               </Button>
             ) : null}
             {showAmend ? (
@@ -1621,7 +1493,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
                   void runLifecycleAction('amend');
                 }}
               >
-                {formatRecordMessage(locale, 'amendAction')}
+                {msg('amendAction')}
               </Button>
             ) : null}
             {canEdit && !showSubmit ? (
@@ -1634,10 +1506,10 @@ function RecordViewBody(props: RecordViewBodyProps) {
                 disabled={!isSaving && (uploads > 0 || (!isDirty && !isNewRecord))}
               >
                 {isSaving
-                  ? formatRecordMessage(locale, 'savingAction')
+                  ? msg('savingAction')
                   : uploads > 0
-                    ? formatRecordMessage(locale, 'uploadWaitAction')
-                    : (saveActionLabel ?? formatRecordMessage(locale, 'saveAction'))}
+                    ? msg('uploadWaitAction')
+                    : (saveActionLabel ?? msg('saveAction'))}
               </Button>
             ) : null}
           </div>
@@ -1664,7 +1536,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
           {meta.catalog_version > CATALOG_VERSION ? (
             <div className="rv-banner rv-banner--warning" role="status">
               <span>
-                {formatRecordMessage(locale, 'catalogVersionWarning', {
+                {msg('catalogVersionWarning', {
                   serverVersion: meta.catalog_version,
                   clientVersion: CATALOG_VERSION,
                 })}
@@ -1675,12 +1547,10 @@ function RecordViewBody(props: RecordViewBodyProps) {
           {metaRefresh.failures > 0 ? (
             <div ref={refreshBannerRef} className="rv-banner rv-banner--warning" role="alert">
               {/* A new node, so a screen reader reads a second failure too. */}
-              <span key={metaRefresh.failures}>
-                {formatRecordMessage(locale, 'metaRefreshFailed')}
-              </span>
+              <span key={metaRefresh.failures}>{msg('metaRefreshFailed')}</span>
               <div className="rv-banner-actions">
                 <Button loading={metaRefresh.retrying} onClick={handleRefreshRetry}>
-                  {formatRecordMessage(locale, 'retryAction')}
+                  {msg('retryAction')}
                 </Button>
               </div>
             </div>
@@ -1690,19 +1560,12 @@ function RecordViewBody(props: RecordViewBodyProps) {
             <div ref={conflictBannerRef} className="rv-banner rv-banner--conflict" role="alert">
               <div className="rv-field-header">
                 <WarningCircle weight="regular" />
-                <strong>{formatRecordMessage(locale, 'conflictTitle')}</strong>
+                <strong>{msg('conflictTitle')}</strong>
               </div>
-              <span>
-                {formatRecordMessage(
-                  locale,
-                  isDirty ? 'conflictDescription' : 'conflictNoDraftDescription',
-                )}
-              </span>
+              <span>{msg(isDirty ? 'conflictDescription' : 'conflictNoDraftDescription')}</span>
               {conflict.latestRecord?.modified ? (
                 <span className="rv-field-help">
-                  {formatRecordMessage(locale, 'conflictServerVersion', {
-                    version: conflict.latestRecord.modified,
-                  })}
+                  {msg('conflictServerVersion', { version: conflict.latestRecord.modified })}
                 </span>
               ) : null}
               <div className="rv-banner-actions">
@@ -1718,12 +1581,12 @@ function RecordViewBody(props: RecordViewBodyProps) {
                       setTitleFocusRequest((n) => n + 1);
                     }}
                   >
-                    {formatRecordMessage(locale, 'conflictKeepDraft')}
+                    {msg('conflictKeepDraft')}
                   </Button>
                 ) : null}
                 {conflict.latestRecord || !isDirty ? (
                   <Button type={isDirty ? 'default' : 'primary'} onClick={loadServerVersion}>
-                    {formatRecordMessage(locale, 'conflictReloadServer')}
+                    {msg('conflictReloadServer')}
                   </Button>
                 ) : null}
               </div>
@@ -1733,14 +1596,10 @@ function RecordViewBody(props: RecordViewBodyProps) {
           <div role="status" aria-live="polite" aria-atomic="true">
             {Object.keys(fieldErrors).length > 0 ? (
               <p key={validationAttempt.sequence} className="rv-banner rv-banner--error">
-                {formatRecordMessage(locale, 'validationErrorCount', {
-                  count: Object.keys(fieldErrors).length,
-                })}
+                {msg('validationErrorCount', { count: Object.keys(fieldErrors).length })}
               </p>
             ) : actionResult ? (
-              <span className="rv-visually-hidden">
-                {formatRecordMessage(locale, RESULT_TEXT[actionResult])}
-              </span>
+              <span className="rv-visually-hidden">{msg(RESULT_TEXT[actionResult])}</span>
             ) : null}
           </div>
 
@@ -1754,19 +1613,13 @@ function RecordViewBody(props: RecordViewBodyProps) {
               {lostText.map((sentence) => (
                 <span key={sentence}>{sentence}</span>
               ))}
-              <span>
-                {formatRecordMessage(locale, 'unreadHelp', {
-                  discard: formatRecordMessage(locale, 'discardAction'),
-                })}
-              </span>
+              <span>{msg('unreadHelp', { discard: msg('discardAction') })}</span>
             </div>
           ) : null}
 
           {actionError ? (
             <div ref={errorBannerRef} className="rv-banner rv-banner--error" role="alert">
-              <span>
-                {actionErrorKey ? formatRecordMessage(locale, actionErrorKey) : actionError.message}
-              </span>
+              <span>{actionErrorKey ? msg(actionErrorKey) : actionError.message}</span>
             </div>
           ) : null}
 
