@@ -13,6 +13,7 @@ import {
 import { Button, ConfigProvider, Tabs } from 'antd';
 import {
   type CSSProperties,
+  type ReactElement,
   type MutableRefObject,
   type RefObject,
   useCallback,
@@ -48,7 +49,7 @@ import { buildFormLayout, isLayoutBreakFieldType, type LayoutSection } from './l
 import { formatRecordMessage, type RecordMessageKey } from './messages';
 import { applyNewRecordContext, formatLeaveBalance, prefillSourceNote } from './prefill';
 import { RecordErrorBoundary } from './RecordErrorBoundary';
-import { RecordNavigator } from './RecordNavigator';
+import { type LeaveState, RecordNavigator } from './RecordNavigator';
 import { RecordLinkProvider, type RecordLinkRenderer } from './recordLink';
 import {
   EmptyRecordState,
@@ -234,6 +235,8 @@ export interface RecordViewProps {
   onSaved?: ((record: RecordDocument) => void) | undefined;
   /** "Amend" saved a copy under a new name. The app opens the address of the copy. */
   onAmended?: ((record: RecordDocument) => void) | undefined;
+  /** Drawn in the header. The app's router asks here before it leaves an unsaved draft. */
+  leaveGuard?: ((state: LeaveState) => ReactElement) | undefined;
   onCreateNew?: (() => void) | undefined;
   onSignIn?: (() => void) | undefined;
   /**
@@ -454,6 +457,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
     navigator: navigatorCfg,
     onSaved,
     onAmended,
+    leaveGuard,
     onCreateNew,
     onSignIn,
     onAssistField,
@@ -555,7 +559,10 @@ function RecordViewBody(props: RecordViewBodyProps) {
   useEffect(() => {
     if (titleFocusRequest === 0) return;
     // After a save without further edits the Save button stays, but it is disabled.
-    if (focusIsLost() || document.activeElement?.matches(':disabled')) titleRef.current?.focus();
+    // Safari gives a pressed button no focus: it goes to the page part around the form.
+    const active = document.activeElement;
+    if (focusIsLost() || active?.matches(':disabled') || active?.contains(titleRef.current))
+      titleRef.current?.focus();
   }, [titleFocusRequest]);
   useEffect(() => {
     const arrival = arrivalRef.current;
@@ -1589,7 +1596,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
 
           <div className="rv-header-actions">
             {isDirty ? (
-              <Button disabled={isSaving} onClick={handleDiscard}>
+              <Button className="rv-discard" disabled={isSaving} onClick={handleDiscard}>
                 {formatRecordMessage(locale, 'discardAction')}
               </Button>
             ) : null}
@@ -1662,6 +1669,11 @@ function RecordViewBody(props: RecordViewBodyProps) {
             />
           </div>
         ) : null}
+        {leaveGuard?.({
+          dirty: isDirty,
+          saving: isSaving,
+          failed: Boolean(actionError ?? conflict) || Object.keys(fieldErrors).length > 0,
+        })}
       </header>
 
       {/* Field help markers ask the server for help with this document type (G-138). */}

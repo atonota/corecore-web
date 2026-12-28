@@ -647,6 +647,20 @@ export function AppShell({ children, assistant }: AppShellProps) {
     }
   }, [assistOpen, assistModal, modalOpen, helpModal, isDrawer]);
 
+  // Browser Back closes a modal panel. The page behind it may ask about an unsaved draft (VIEW-13), and
+  // it takes the focus itself.
+  const modal = modalOpen || assistModal || helpModal;
+  useEffect(() => {
+    if (!modal) return undefined;
+    const close = () => {
+      setDrawerOpen(false);
+      setAssistOpen(false);
+      setHelpOpen(false);
+    };
+    window.addEventListener('popstate', close);
+    return () => window.removeEventListener('popstate', close);
+  }, [modal]);
+
   const closeDrawer = useCallback(() => {
     returnFocus.current = true;
     setDrawerOpen(false);

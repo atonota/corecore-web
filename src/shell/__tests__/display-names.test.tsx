@@ -204,7 +204,7 @@ describe('pages use the menu name of a record type', () => {
       return Promise.resolve([]);
     };
     render(tree('/hr/leave-application/HR-LAP-0001', load));
-    const path = await main().findByRole('navigation');
+    const path = await main().findByRole('navigation', { name: 'Sayfa yolu' });
     await waitFor(() => expect(path).toHaveTextContent('HR / İzin Talebi / HR-LAP-0001'));
     expect(main().getByText('İzin Türü ara...')).toBeInTheDocument();
   });
@@ -229,7 +229,7 @@ describe('pages use the menu name of a record type', () => {
       expect(
         await main().findByRole('heading', { level: 1, name: 'İzin Türü' }),
       ).toBeInTheDocument();
-      expect(main().getAllByRole('navigation')[0]).toHaveTextContent('İzin Türü');
+      expect(main().getByRole('navigation', { name: 'Sayfa yolu' })).toHaveTextContent('İzin Türü');
       expect(document.body).not.toHaveTextContent('Leave Type');
       expect(document.title).toMatch(/^İzin Türü - /);
     } finally {
@@ -239,7 +239,7 @@ describe('pages use the menu name of a record type', () => {
 
   it('shows no raw name on a record while the menu is on its way', async () => {
     render(tree('/hr/leave-application/HR-LAP-0001', () => new Promise(() => undefined)));
-    const path = await main().findByRole('navigation');
+    const path = await main().findByRole('navigation', { name: 'Sayfa yolu' });
     expect(path).toHaveTextContent('Kayıtlar / HR-LAP-0001');
     expect(path).not.toHaveTextContent('HR /');
     expect(document.title).toBe('HR-LAP-0001 - Kayıtlar - corecore');
@@ -247,7 +247,7 @@ describe('pages use the menu name of a record type', () => {
 
   it('shows the menu names in the record path, the link search and the browser tab', async () => {
     const r = render(tree('/hr/leave-application/HR-LAP-0001', () => Promise.resolve(MENU['tr']!)));
-    const path = await main().findByRole('navigation');
+    const path = await main().findByRole('navigation', { name: 'Sayfa yolu' });
     await waitFor(() =>
       expect(path).toHaveTextContent('İnsan Kaynakları / İzin Talebi / HR-LAP-0001'),
     );
@@ -273,7 +273,7 @@ describe('pages use the menu name of a record type', () => {
     expect(
       await main().findByRole('heading', { level: 1, name: 'Leave requests' }),
     ).toBeInTheDocument();
-    expect(document.title).toBe('Leave requests - corecore');
+    await waitFor(() => expect(document.title).toBe('Leave requests - corecore'));
   });
 
   it('gives the page the same tenant term as the menu', async () => {
