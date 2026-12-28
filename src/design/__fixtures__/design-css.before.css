@@ -92,6 +92,8 @@
   --topbar-height: 50px;
   --sidebar-width: 288px;
   --sidebar-rail-width: 68px;
+  --help-panel-width: 280px;
+  --content-min-width: 600px;
   --card-padding: 24px;
   --menu-width: 240px;
   --assist-width: 416px;

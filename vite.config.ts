@@ -129,6 +129,67 @@ export default defineConfig(({ mode }) => {
                       test: /node_modules\/antd\//,
                       tags: ['$initial' as const],
                     },
+                    // Library code of the lazy pages. A few larger files compress better than many small ones,
+                    // so the total stays under `totalJsGzipBytes`. Every group follows the import direction:
+                    // small base packages, then form and table bases, then antd. The antd groups also take what
+                    // they import. A group that breaks this order makes chunks import each other in a cycle and
+                    // the page stays blank. src/app/build-output.node.test.ts checks it.
+                    {
+                      name: 'lazy-base',
+                      test: /node_modules\/(?:@babel\/runtime|@ant-design\/(?:cssinjs|cssinjs-utils|colors|fast-color|icons|icons-svg|react-slick)|(?:@rc-component\/|rc-)(?!(?:select|picker|table|field-form|form|virtual-list|tree|cascader|tree-select)\/)[\w-]+)\//,
+                      includeDependenciesRecursively: false,
+                    },
+                    {
+                      name: 'lazy-form-base',
+                      test: /node_modules\/(?:@rc-component\/|rc-)(?:select|picker|table|field-form|form|virtual-list|tree|cascader|tree-select)\//,
+                      includeDependenciesRecursively: false,
+                    },
+                    {
+                      name: 'lazy-antd',
+                      test: /node_modules\/antd\/es\/(?:_util|style|theme|button|space|input|input-number|checkbox|radio|form|grid|switch|tag|tabs|modal|drawer|alert|card|list|steps|segmented|descriptions|empty|spin|skeleton|badge|popconfirm|popover|collapse|divider|result|typography|dropdown|menu|flex)\//,
+                    },
+                    {
+                      name: 'lazy-antd-data',
+                      test: /node_modules\/antd\/es\/(?:upload|table|select|date-picker|time-picker|calendar|color-picker|cascader|tree|tree-select|pagination|transfer|auto-complete|progress|image)\//,
+                    },
+                    // Small files that most module pages share. Other `api/` files belong to the first load.
+                    // They stay out, or the sign-in page would download this chunk.
+                    {
+                      name: 'module-shared',
+                      test: /src\/(?:api\/(?:provider|reseller|tour|request-order)|modules\/(?:shared|data|context|contracts|access))/,
+                      includeDependenciesRecursively: false,
+                    },
+                    // List and record screens open one after another, so they share one file.
+                    // The number input code goes with them, because the forms use it.
+                    {
+                      name: 'record-views',
+                      test: /src\/(?:views\/(?:record|collection)\/|app\/locale\/(?:useNumberInput|unread-number))/,
+                      includeDependenciesRecursively: false,
+                    },
+                    // The first load reads the billing live setting and the consent panel. They stay out.
+                    {
+                      name: 'account-pages',
+                      test: /src\/modules\/(?:billing|settings|site-plan)\/(?!live-config|.*onsent)/,
+                      includeDependenciesRecursively: false,
+                    },
+                    // The two AI module pages share their model code.
+                    {
+                      name: 'ai-module-pages',
+                      test: /src\/modules\/(?:ai-providers|ai-operations)\//,
+                      includeDependenciesRecursively: false,
+                    },
+                    // The user and identity pages share their form code.
+                    {
+                      name: 'people-pages',
+                      test: /src\/modules\/(?:administration|identity)\//,
+                      includeDependenciesRecursively: false,
+                    },
+                    // Small data hooks that every shell page reads.
+                    {
+                      name: 'shell-data',
+                      test: /src\/shell\/view-data\//,
+                      includeDependenciesRecursively: false,
+                    },
                   ]),
             ],
           },

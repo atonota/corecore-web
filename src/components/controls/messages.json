@@ -1,10 +1,12 @@
 {
   "tr": {
+    "controls.sheet.close": "Ayrıntıyı kapat",
     "controls.textCount.remaining": {
       "other": "{count} karakter kaldı"
     }
   },
   "en": {
+    "controls.sheet.close": "Close details",
     "controls.textCount.remaining": {
       "one": "{count} character remaining",
       "other": "{count} characters remaining"

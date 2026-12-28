@@ -1,7 +1,7 @@
 import { Sparkle } from '@phosphor-icons/react';
 import { Tooltip } from 'antd';
 import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 
 import { useLanguage, useTenantTerms, useMessage } from '@/app/locale';
 
@@ -41,6 +41,8 @@ export interface SidebarProps {
   grouped?: boolean;
   commandMode?: CommandMode;
   onCommandModeChange?: (mode: CommandMode) => void;
+  /** Same-origin tenant logo path from bootstrap branding (G-67). */
+  logoUrl?: string | null | undefined;
 }
 
 interface OpenState {
@@ -63,6 +65,7 @@ export function Sidebar({
   grouped = false,
   commandMode,
   onCommandModeChange,
+  logoUrl,
 }: SidebarProps) {
   const m = useMessage();
   // Rail, the right-hand panel and the gliding background come from the wide-screen chunk.
@@ -255,11 +258,11 @@ export function Sidebar({
           ))}
       </>
     );
-    // A task link (for example a new request) is never the current page. It has no aria-current.
+    // A task link (for example a new request) is the current page only on its own address (AJA-6599).
     const link = l.action ? (
-      <Link {...props} data-nav-task="">
+      <NavLink {...props} end data-nav-task="">
         {body}
-      </Link>
+      </NavLink>
     ) : (
       <NavLink {...props} end={l.to === '/' || hasDeeperLink(l.to, leafPaths)}>
         {body}
@@ -334,7 +337,7 @@ export function Sidebar({
       data-wide={kit ? 'ready' : undefined}
     >
       <div className="shell-sb-top">
-        <WorkspaceSwitcher rail={rail} data={workspaces} />
+        <WorkspaceSwitcher rail={rail} data={workspaces} logoUrl={logoUrl} />
         {kit && (
           <kit.RailToggle rail={rail} onToggle={() => onVariantChange(rail ? 'solid' : 'rail')} />
         )}

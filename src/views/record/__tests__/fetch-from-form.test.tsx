@@ -327,6 +327,65 @@ describe('record form copies values from a linked record (G-69)', () => {
     expect(screen.queryByRole('button', { name: 'Vazgeç' })).toBeNull();
   });
 
+  it('reads the link that the user changed while the save was running', async () => {
+    const user = userEvent.setup();
+    const second = pendingRead();
+    const adapter = createAdapter(async (params) =>
+      params.name === 'CUST-2' ? second.promise : readCustomer(params),
+    );
+    let finishSave: (saved: RecordDocument) => void = () => undefined;
+    vi.mocked(adapter.saveRecord).mockImplementation(
+      () => new Promise<RecordDocument>((resolve) => (finishSave = resolve)),
+    );
+    await renderForm(adapter);
+    await chooseCustomer(user, 'Birinci müşteri');
+    await waitFor(() => expect(screen.getByLabelText('Müşteri adı')).toHaveValue('Birinci Ltd'));
+    await user.click(screen.getByRole('button', { name: /Kaydet/ }));
+    await chooseCustomer(user, 'İkinci müşteri');
+
+    await act(async () =>
+      finishSave({
+        ...FORM_RECORD,
+        modified: '2026-11-22 09:00:00.000002',
+        musteri: 'CUST-1',
+        musteri_adi: 'Birinci Ltd',
+        musteri_grubu: 'Toptan',
+      }),
+    );
+    await act(async () => second.answer(CUSTOMERS['CUST-2'] as RecordDocument));
+
+    await waitFor(() => expect(screen.getByLabelText('Müşteri adı')).toHaveValue('İkinci AŞ'));
+    expect(screen.getByLabelText('Müşteri grubu')).toHaveValue('Perakende');
+  });
+
+  it('shows the value of the server when the copy arrived while the save was running', async () => {
+    const user = userEvent.setup();
+    const read = pendingRead();
+    const adapter = createAdapter(() => read.promise);
+    let finishSave: (saved: RecordDocument) => void = () => undefined;
+    vi.mocked(adapter.saveRecord).mockImplementation(
+      () => new Promise<RecordDocument>((resolve) => (finishSave = resolve)),
+    );
+    await renderForm(adapter);
+    await chooseCustomer(user, 'Birinci müşteri');
+    await user.click(screen.getByRole('button', { name: /Kaydet/ }));
+    await act(async () => read.answer(CUSTOMERS['CUST-1'] as RecordDocument));
+    await act(async () =>
+      finishSave({
+        ...FORM_RECORD,
+        modified: '2026-11-22 09:00:00.000002',
+        musteri: 'CUST-1',
+        musteri_adi: 'Birinci Limited',
+        musteri_grubu: 'Toptan',
+      }),
+    );
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('Müşteri adı')).toHaveValue('Birinci Limited'),
+    );
+    expect(screen.getByRole('button', { name: /Kaydet/ })).toBeDisabled();
+  });
+
   it('applies the answer of a read that was running when the save failed', async () => {
     const user = userEvent.setup();
     const slowRead = pendingRead();

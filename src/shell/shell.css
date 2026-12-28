@@ -35,6 +35,7 @@
   --shell-dot: 8px;
   --shell-caret: 12px;
   --shell-logo: 30px;
+  --shell-logo-max-w: 96px;
   --shell-avatar: 32px;
   --shell-skel-w: 32px;
   --shell-skel-h: 10px;
@@ -61,7 +62,7 @@
   --shell-zero: 0px;
   /* Home page: narrowest width of the summary number box (draft: 10rem). */
   /* Width of the G-137 help tab. The vertical text and the icon fit this width. */
-  --shell-help-tab-w: 32px;
+  --shell-help-tab-w: var(--space-xl);
 
   /* Motion. Durations and easings are central tokens (src/design/motion.ts). Values come from the
      source sample page's `.glide`, skeleton and spin rules. The fade easing is the general S curve;
@@ -164,7 +165,7 @@
   inset-inline: var(--shell-item-px);
   bottom: var(--shell-focus-offset);
   height: var(--shell-focus-line);
-  background: var(--shell-pri);
+  background: var(--shell-focus, var(--focus-indicator-color));
   opacity: 0;
   pointer-events: none;
 }
@@ -594,6 +595,8 @@ html[data-focus-mode='keyboard'] .shell-assist-mode:has(input:focus-visible) {
   display: flex;
   align-items: center;
   gap: var(--shell-space-md);
+  min-width: 0;
+  max-width: 100%;
   margin-inline-end: auto;
   font-weight: var(--shell-item-fw);
 }
@@ -667,6 +670,13 @@ html:has(.shell[data-layout='compact']) {
   scroll-padding-top: calc(
     var(--shell-identity-height, var(--topbar-height)) + var(--share-bar-h, 0dvh)
   );
+}
+
+/* On a portrait phone the bar covers the bottom edge. Focused content stops above it. */
+@media not ((orientation: landscape) and (max-height: 499px)) {
+  html:has(.shell[data-layout='compact']) {
+    scroll-padding-bottom: var(--shell-bar-block, 0);
+  }
 }
 
 .shell-topbar {
@@ -839,7 +849,7 @@ html:has(.shell[data-layout='compact']) {
 
 .shell-bar-item[aria-current='page'] > svg,
 .shell-bar-item[aria-expanded='true'] > svg {
-  color: var(--shell-pri);
+  color: var(--shell-focus, var(--shell-pri));
 }
 
 .shell[data-layout='compact'] .shell-main {
@@ -982,7 +992,7 @@ html:has(.shell[data-layout='compact']) {
 
 .shell-item[aria-current='page'] .shell-ic,
 .shell-item[data-active='true'] .shell-ic {
-  color: var(--shell-pri);
+  color: var(--shell-focus, var(--shell-pri));
 }
 
 /* The indicator touches the sidebar's straight outer edge. The indicator has no radius. */
@@ -994,7 +1004,7 @@ html:has(.shell[data-layout='compact']) {
   bottom: var(--shell-space-md);
   inset-inline-start: calc(-1 * var(--shell-pad));
   width: var(--shell-indicator);
-  background: var(--shell-pri);
+  background: var(--shell-focus, var(--shell-pri));
 }
 
 .shell-ic {
@@ -1160,8 +1170,24 @@ html:has(.shell[data-layout='compact']) {
   height: var(--shell-logo);
   border-radius: var(--shell-radius);
   background: var(--shell-pri);
-  color: var(--shell-bg);
+  color: var(--shell-pri-fg, var(--shell-bg));
   font-weight: 700;
+}
+
+.shell-logo-img {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  width: auto;
+  max-width: min(var(--shell-logo-max-w), 100%);
+  height: var(--shell-logo);
+  max-height: var(--shell-logo);
+  border-radius: var(--shell-radius);
+  object-fit: contain;
+}
+
+.shell-sb[data-variant='rail'] .shell-logo-img {
+  max-width: var(--shell-logo);
 }
 
 .shell-ws-t {
@@ -1403,7 +1429,7 @@ html:has(.shell[data-layout='compact']) {
 
 .shell-fly-ai > svg {
   flex: none;
-  color: var(--shell-pri);
+  color: var(--shell-focus, var(--shell-pri));
 }
 
 /* ---------- Odak perdesi (D1–D5) ---------- */
@@ -1449,17 +1475,33 @@ html:has(.shell[data-layout='compact']) {
   display: flex;
   flex-direction: column;
   gap: var(--shell-space-ml);
+  /* One colour feeds the strip and its reach across the help-tab gutter. */
+  --shell-hd-bg: var(--shell-bg-c);
+  --shell-hd-reach: 0 0 0 0 transparent;
+
   padding: var(--shell-space-xl) var(--shell-space-2xl) var(--shell-hd-pad-b);
-  background: var(--shell-bg-c);
+  background: var(--shell-hd-bg);
+  box-shadow: var(--shell-hd-reach);
   transition: box-shadow var(--shell-dim-dur) var(--shell-dim-ease);
 }
 
+/* The main column keeps a gutter for the help tab. The strip paints its own colour across
+   that gutter, up to the right edge. The paint is a hard shadow, so no box changes size and
+   the header content stays clear of the tab (AJA-6599). */
+.shell-main .shell-hd {
+  --shell-hd-reach: var(--hit-target) 0 0 0 var(--shell-hd-bg);
+}
+
+[dir='rtl'] .shell-main .shell-hd {
+  --shell-hd-reach: calc(-1 * var(--hit-target)) 0 0 0 var(--shell-hd-bg);
+}
+
 .shell-hd[data-stuck='true'] {
-  box-shadow: var(--shell-shadow);
+  box-shadow: var(--shell-hd-reach), var(--shell-shadow);
 }
 
 .shell-hd[data-state='selection'] {
-  background: color-mix(in srgb, var(--shell-pri) 8%, var(--shell-bg-c));
+  --shell-hd-bg: color-mix(in srgb, var(--shell-pri) 8%, var(--shell-bg-c));
 }
 
 .shell-hd-crumbs ol {
@@ -1704,7 +1746,7 @@ html:has(.shell[data-layout='compact']) {
   margin-inline-start: var(--shell-space-sm);
   border-radius: var(--shell-radius);
   background: var(--shell-pri);
-  color: var(--shell-bg);
+  color: var(--shell-pri-fg, var(--shell-bg));
   font-size: var(--shell-fs-min);
   font-weight: 600;
 }
@@ -1831,7 +1873,7 @@ html:has(.shell[data-layout='compact']) {
   inset-inline: var(--shell-space-ml);
   bottom: var(--shell-focus-offset);
   height: var(--shell-focus-line);
-  background: var(--shell-pri);
+  background: var(--shell-focus, var(--focus-indicator-color));
   opacity: 0;
   pointer-events: none;
 }
@@ -1873,6 +1915,14 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
 
   .shell-hd-saved {
     flex: 1 1 100%;
+  }
+}
+
+/* Narrowest container: the room for the help tab is also the end margin. Two margins would leave
+   a long message taller than the free screen area. */
+@container (max-width: 299px) {
+  .shell-main .shell-body {
+    padding-inline-end: 0;
   }
 }
 
@@ -2029,12 +2079,12 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
 /* ---------- G-137 help tab and panel ---------- */
 /* The content column leaves room on the right equal to the tab, so the tab does not cover content. */
 .shell-main {
-  padding-inline-end: var(--shell-help-tab-w);
+  padding-inline-end: var(--hit-target);
 }
 
 /* The panel uses the AI panel's right slot. When they fit side by side it becomes a third column. */
 .shell[data-layout='wide'][data-help='dock'] {
-  grid-template-columns: auto minmax(0, 1fr) var(--shell-help-w);
+  grid-template-columns: auto minmax(0, 1fr) var(--help-panel-width);
 }
 
 .shell-help-tab {
@@ -2047,9 +2097,9 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
   display: inline-flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--shell-space-xs);
+  gap: var(--space-xxs);
   width: var(--shell-help-tab-w);
-  padding: var(--shell-space-md) 0;
+  padding: var(--space-xs) 0;
   /* The tab sticks to the inline-end edge. Only the inner-edge corners are rounded; there is no accent line. */
   border-start-start-radius: var(--shell-radius);
   border-end-start-radius: var(--shell-radius);
@@ -2077,7 +2127,7 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
 }
 
 .shell-help-tab:hover {
-  background: var(--shell-bg-c);
+  background: var(--color-bg-button-hover);
 }
 
 .shell-help-tab::after {
@@ -2095,7 +2145,7 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
 }
 
 .shell[data-help='dock'] .shell-help-tab {
-  inset-inline-end: var(--shell-help-w);
+  inset-inline-end: var(--help-panel-width);
 }
 
 /* On a wide screen the AI panel is the inline-end column. The tab moves inwards beside it. */
@@ -2117,8 +2167,8 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
   color: var(--shell-tx);
   opacity: 1;
   transition:
-    opacity var(--shell-rail-dur) var(--shell-ease),
-    display var(--shell-rail-dur) allow-discrete;
+    opacity var(--motion-duration-mid) var(--motion-easing-standard),
+    display var(--motion-duration-mid) allow-discrete;
 }
 
 .shell-help[hidden] {
@@ -2138,7 +2188,7 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
   grid-area: 2 / 2;
   inset-block: 0;
   inset-inline-end: 0;
-  width: var(--shell-help-w);
+  width: var(--help-panel-width);
 }
 
 @starting-style {
@@ -2160,11 +2210,11 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
-  gap: var(--shell-space-sm);
+  gap: var(--space-xs);
   /* The touch area is a token: 44 px for a fine pointer, 48 px on a touch screen. */
   min-width: var(--hit-target);
   min-height: max(var(--shell-hd-btn-h), var(--hit-target));
-  padding: 0 var(--shell-space-ml);
+  padding: 0 var(--space-sm);
   border-radius: var(--shell-radius);
   color: var(--shell-tx);
   font-size: var(--shell-fs);
@@ -2176,7 +2226,7 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
 }
 
 .shell-help-page::after {
-  inset-inline: var(--shell-space-ml);
+  inset-inline: var(--space-sm);
 }
 
 /* The visible marker stays small; the touch area equals `--hit-target` (44 px for a fine pointer,
@@ -2222,7 +2272,8 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
 
 .shell-table:focus-visible,
 .shell-kanban:focus-visible {
-  box-shadow: inset 0 calc(-1 * var(--shell-focus-line)) 0 var(--shell-pri);
+  box-shadow: inset 0 calc(-1 * var(--shell-focus-line)) 0
+    var(--shell-focus, var(--focus-indicator-color));
 }
 
 @media (forced-colors: active) {
@@ -2290,7 +2341,7 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
   padding: 0 var(--shell-space-sm);
   border-radius: var(--shell-radius);
   background: var(--shell-pri);
-  color: var(--shell-bg);
+  color: var(--shell-pri-fg, var(--shell-bg));
   font-size: var(--shell-fs-min);
   font-variant-numeric: tabular-nums;
   font-weight: 600;
