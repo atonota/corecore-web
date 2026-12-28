@@ -394,7 +394,7 @@ describe('CW-P36 payment feedback', () => {
     );
     fireEvent.click(add);
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('Press the same button again');
+    expect(alert).toHaveTextContent('Use the same button again');
     expect(alert.parentElement).toContainElement(add);
   });
 

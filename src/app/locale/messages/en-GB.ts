@@ -271,7 +271,7 @@ export const enGB = {
   'billing.payment.card.remove.defaultNote': 'This is your default card.',
   'billing.payment.card.add.action': 'Add a card with iyzico',
   'billing.payment.card.add.failed':
-    'The page for adding a card did not open. Press the same button again in a moment.',
+    'The page for adding a card did not open. Use the same button again in a moment.',
   'billing.payment.credit.title': 'Credit balance',
   'billing.payment.transfer.title': 'Bank transfer and EFT',
   'billing.payment.transfer.bank': 'Bank',
