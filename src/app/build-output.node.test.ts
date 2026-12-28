@@ -196,6 +196,35 @@ describe('üretim derlemesi (vite build)', () => {
     expect(initialBytes).toBeLessThan(total);
   });
 
+  it('parçalar birbirini döngüyle çağırmaz (panel boş açılmaz)', () => {
+    // A cycle between chunks can run one of them before React is ready. The page then stays blank.
+    // Known cycle: the AI page and Ant Design X. They load after the shell and use each other only
+    // inside functions. Do not add names here. Fix the chunk groups in vite.config.ts instead.
+    const known = /^(AiStudioPage|LocalizedXProvider|antd-x)-/;
+    const imports = new Map(
+      assetFiles(outDir, '.js').map((name) => {
+        const text = readFileSync(join(outDir, 'assets', name), 'utf8');
+        return [
+          name,
+          [...text.matchAll(/(?:from|import)\s*["']\.\/([^"']+\.js)["']/g)].map((m) => m[1]!),
+        ] as const;
+      }),
+    );
+    const reaches = (start: string): boolean => {
+      const seen = new Set<string>();
+      const queue = [...(imports.get(start) ?? [])];
+      for (let name = queue.pop(); name !== undefined; name = queue.pop()) {
+        if (name === start) return true;
+        if (seen.has(name)) continue;
+        seen.add(name);
+        queue.push(...(imports.get(name) ?? []));
+      }
+      return false;
+    };
+    expect([...imports.values()].flat().length).toBeGreaterThan(0);
+    expect([...imports.keys()].filter((name) => reaches(name) && !known.test(name))).toEqual([]);
+  });
+
   it('giriş ekranı tablo kodunu indirmez (antd-initial parçası yalnız giriş modüllerini taşır)', () => {
     // The rc-table internal hook name survives minification. Tables are needed only on lazy pages.
     for (const name of initialAssets(outDir).filter((file) => file.endsWith('.js'))) {
