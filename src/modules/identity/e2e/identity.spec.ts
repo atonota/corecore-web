@@ -601,7 +601,8 @@ for (const [name, scenario, text] of [
       );
     await page.goto('/identity');
     await expect(page.getByRole('heading', { level: 1, name: 'Identity' })).toBeVisible();
-    await expect(page.getByText(text)).toBeVisible();
+    // The assistant panel has dates too, so the text is looked for in this section only.
+    await expect(page.locator('.identity-page').getByText(text)).toBeVisible();
     if (!scenario) await expect(page.getByText('1,240', { exact: true })).toBeVisible();
     expect(await contentWords(page)).not.toMatch(TURKISH);
     await expectReadable(page);
