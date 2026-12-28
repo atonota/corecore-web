@@ -1,6 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '../../../../tests/setup/playwright-fixtures';
-import { showTable } from './phone-helpers';
 
 const preview = '/src/views/collection/preview/';
 const NOTE =
@@ -31,7 +30,6 @@ async function focusIndicator(page: Page) {
 async function openSelection(page: Page) {
   await page.goto(preview);
   await expect(page.getByText('ORNEK-0001', { exact: true })).toBeVisible();
-  await showTable(page);
   const toggle = page.getByRole('button', { name: 'Seç', exact: true });
   await toggle.click();
   return toggle;
