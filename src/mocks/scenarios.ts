@@ -105,6 +105,8 @@ const SCENARIOS: Record<string, () => void> = {
   'kimlik-eski-giris': () => resetIdentityState('stale-sign-in'),
   /** A new application is saved, but the reply says that the service is down. */
   'kimlik-sonuc-bilinmiyor': () => resetIdentityState('unknown-result'),
+  /** A return address or an invitation is saved some seconds after the reply "service is down". */
+  'kimlik-gec-kayit': () => resetIdentityState('late-save'),
   /** The shell permission check never answers (CW-P63). */
   'erisim-bekliyor': () => {
     mockState.accessCheck = 'hold';
