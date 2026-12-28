@@ -25,7 +25,7 @@ import {
 
 import { formatRecordMessage } from '../messages';
 import type { DocField, RecordLocale } from '../types';
-import { useUploadWait } from '../uploadWait';
+import { useUploadRound, useUploadWait } from '../uploadWait';
 import type { FieldControlA11yProps } from './FieldShell';
 
 function isSafeAttachmentUrl(rawUrl: string): boolean {
@@ -54,7 +54,12 @@ export interface AttachFieldProps {
   onChange: (nextValue: string | null) => void;
 }
 
+/** A new round builds the field again, so the result of its running upload is dropped. */
 export function AttachField(props: AttachFieldProps) {
+  return <AttachControl key={useUploadRound()} {...props} />;
+}
+
+function AttachControl(props: AttachFieldProps) {
   const { value, isImage, readOnly, locale, a11y, upload, onChange } = props;
   const [uploading, setUploading] = useState(false);
   useUploadWait(uploading);

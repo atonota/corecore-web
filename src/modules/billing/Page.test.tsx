@@ -128,6 +128,50 @@ describe('billing address follows the billing country', () => {
     expect(body.billing_address).not.toHaveProperty('province');
   });
 
+  it('an empty form moves the focus to the first wrong field', async () => {
+    const billing = fakeClient();
+    renderPage(billing, 'en');
+    const name = await screen.findByLabelText(/^Name or company title/);
+    const save = screen.getByRole('button', { name: 'Save draft' });
+    save.focus();
+    fireEvent.click(save);
+    await waitFor(() => expect(name).toHaveFocus());
+    type(/^Name or company title/, 'Madonna');
+    save.focus();
+    fireEvent.click(save);
+    await waitFor(() => expect(screen.getByLabelText('Country or region')).toHaveFocus());
+    expect(billing.saveBillingDraft).not.toHaveBeenCalled();
+  });
+
+  it('the saved message goes away when a field changes after or during the save', async () => {
+    let finish: () => void = () => undefined;
+    const billing = fakeClient();
+    renderPage(billing, 'en');
+    await choose('Country or region', 'United Kingdom');
+    await screen.findByLabelText(/^City/);
+    type(/^Name or company title/, 'Madonna');
+    type(/^Street address/, 'Example Street 1');
+    type(/^City/, 'London');
+    type(/^Postal code/, 'SW1A 1AA');
+    const save = screen.getByRole('button', { name: 'Save draft' });
+    fireEvent.click(save);
+    expect(await screen.findByText(/The draft was saved/)).toBeInTheDocument();
+    type(/^City/, 'Leeds');
+    expect(screen.queryByText(/The draft was saved/)).not.toBeInTheDocument();
+
+    vi.mocked(billing.saveBillingDraft).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve({ tax_id_check: null });
+        }),
+    );
+    fireEvent.click(save);
+    type(/^City/, 'York');
+    await act(async () => finish());
+    expect(save).toHaveTextContent('Save draft');
+    expect(screen.queryByText(/The draft was saved/)).not.toBeInTheDocument();
+  });
+
   it('tek parçalı ad formu durdurmaz', async () => {
     const billing = fakeClient();
     renderPage(billing, 'tr');

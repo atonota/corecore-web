@@ -262,6 +262,9 @@ export const HelpPanel = forwardRef<HTMLElement, HelpPanelProps>(function HelpPa
                   </div>
                 )}
                 <Button
+                  // The loading icon has an English name. The label keeps the name of the button.
+                  aria-label={m('shell.help.retry')}
+                  loading={server.loading}
                   onClick={() => {
                     retried.current = true;
                     setRetrying(true);

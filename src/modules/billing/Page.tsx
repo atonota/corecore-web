@@ -179,7 +179,7 @@ type FormatState =
 type SaveState =
   | { phase: 'idle' }
   | { phase: 'saving' }
-  | { phase: 'saved'; result: SavedBilling; name: string }
+  | { phase: 'saved'; result: SavedBilling; name: string; draft: BillingDraft }
   | { phase: 'failed' };
 
 function BillingForm({
@@ -200,7 +200,16 @@ function BillingForm({
     request: '',
     state: { phase: 'loading' },
   });
-  const [save, setSave] = useState<SaveState>({ phase: 'idle' });
+  const [saveState, setSave] = useState<SaveState>({ phase: 'idle' });
+  // The result belongs to the draft that was sent. After an edit it no longer fits the form.
+  const save: SaveState =
+    saveState.phase === 'saved' && saveState.draft !== draft ? { phase: 'idle' } : saveState;
+  const form = useRef<HTMLFormElement>(null);
+  const [refusals, setRefusals] = useState(0);
+  useEffect(() => {
+    if (refusals > 0)
+      form.current?.querySelector<HTMLElement>('input[aria-invalid="true"]')?.focus();
+  }, [refusals]);
   const abort = useRef<AbortController | null>(null);
   useEffect(() => () => abort.current?.abort(), []);
 
@@ -257,6 +266,7 @@ function BillingForm({
     setErrors(found);
     if (Object.keys(found).length > 0 || !readyFormat) {
       setSave({ phase: 'idle' });
+      setRefusals((count) => count + 1);
       return;
     }
     abort.current?.abort();
@@ -267,7 +277,8 @@ function BillingForm({
       const result = await client.saveBillingDraft(buildBillingInput(draft, readyFormat), {
         signal: controller.signal,
       });
-      if (!controller.signal.aborted) setSave({ phase: 'saved', result, name: draft.name.trim() });
+      if (!controller.signal.aborted)
+        setSave({ phase: 'saved', result, name: draft.name.trim(), draft });
     } catch {
       // The draft stays in the form. Nothing is cleared.
       if (!controller.signal.aborted) setSave({ phase: 'failed' });
@@ -278,6 +289,7 @@ function BillingForm({
   return (
     <Section title={copy.billingSection}>
       <form
+        ref={form}
         className="module-stack billing-form"
         noValidate
         onSubmit={(event) => {

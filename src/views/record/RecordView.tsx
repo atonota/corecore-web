@@ -295,6 +295,10 @@ function RecordSectionCard(props: {
     onAssistField,
   } = props;
 
+  // A closed section only hides its fields: a running upload must still reach the draft. The fields
+  // are not built before the section is open for the first time.
+  const [built, setBuilt] = useState(!collapsed);
+  if (!collapsed && !built) setBuilt(true);
   const headingId = useId();
   const sectionLabel = section.label?.trim();
   const gridStyle = {
@@ -332,8 +336,12 @@ function RecordSectionCard(props: {
         <p className="rv-section-description">{section.description}</p>
       ) : null}
 
-      {!collapsed ? (
-        <div className="rv-section-grid" style={gridStyle}>
+      {built ? (
+        <div
+          className="rv-section-grid"
+          hidden={collapsed}
+          style={collapsed ? { display: 'none' } : gridStyle}
+        >
           {section.columns.map((col) => (
             <div key={col.key} className="rv-column">
               {col.label ? <h3 className="rv-column-title">{col.label}</h3> : null}
@@ -524,6 +532,11 @@ function RecordViewBody(props: RecordViewBodyProps) {
     setUploads((n) => n + 1);
     return () => setUploads((n) => n - 1);
   }, []);
+  const [uploadRound, setUploadRound] = useState(0);
+  const uploadWait = useMemo(
+    () => ({ track: trackUpload, round: uploadRound }),
+    [trackUpload, uploadRound],
+  );
   // The pressed button leaves the page after a finished action. The title takes the lost focus.
   const [titleFocusRequest, setTitleFocusRequest] = useState(0);
   useEffect(() => {
@@ -751,6 +764,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
   );
 
   const handleDiscard = useCallback(() => {
+    setUploadRound((n) => n + 1);
     setDraftEdits({});
     setFieldErrors({});
     setActionError(null);
@@ -1261,9 +1275,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
       return;
     }
     setScreenState({ status: 'ready', meta, record: latest });
-    setDraftEdits({});
-    setFieldErrors({});
-    setConflict(null);
+    handleDiscard();
     setTitleFocusRequest((n) => n + 1);
   };
 
@@ -1570,7 +1582,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
             className="rv-fields rv-column"
             {...(runningAction || (isSaving && !screenState.record.name) ? { inert: '' } : {})}
           >
-            <UploadWaitProvider value={trackUpload}>
+            <UploadWaitProvider value={uploadWait}>
               {layout.hasExplicitTabs ? (
                 <Tabs
                   {...(activeTabKey !== undefined ? { activeKey: activeTabKey } : {})}

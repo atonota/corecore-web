@@ -132,6 +132,8 @@ describe('F3: hata durumunda "Yeniden dene" düğmesi', () => {
     expect(await p.findByRole('status')).toHaveTextContent('Yardım yükleniyor.');
     expect(p.getByRole('button', { name: 'Yeniden dene' })).toBe(retry);
     expect(retry).toHaveFocus();
+    expect(retry).toHaveClass('ant-btn-loading');
+    expect(retry).toBeEnabled();
     resolve(answer());
     expect(await p.findByText('Kaydı bu formda düzenlersiniz.')).toBeInTheDocument();
     // The button is gone. The focus is on the topic title, not on the page.
