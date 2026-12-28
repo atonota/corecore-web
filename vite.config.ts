@@ -152,10 +152,23 @@ export default defineConfig(({ mode }) => {
                       name: 'lazy-antd-data',
                       test: /node_modules\/antd\/es\/(?:upload|table|select|date-picker|time-picker|calendar|color-picker|cascader|tree|tree-select|pagination|transfer|auto-complete|progress|image)\//,
                     },
-                    // Small files that most module pages share.
+                    // Small files that most module pages share. Other `api/` files belong to the first load.
+                    // They stay out, or the sign-in page would download this chunk.
                     {
                       name: 'module-shared',
-                      test: /src\/modules\/(?:shared|data|context|contracts|access)/,
+                      test: /src\/(?:api\/(?:provider|reseller|tour|request-order)|modules\/(?:shared|data|context|contracts|access))/,
+                      includeDependenciesRecursively: false,
+                    },
+                    // List and record screens open one after another, so they share one file.
+                    {
+                      name: 'record-views',
+                      test: /src\/views\/(?:record|collection)\//,
+                      includeDependenciesRecursively: false,
+                    },
+                    // The first load reads the billing live setting and the consent panel. They stay out.
+                    {
+                      name: 'account-pages',
+                      test: /src\/modules\/(?:billing|settings|site-plan)\/(?!live-config|.*onsent)/,
                       includeDependenciesRecursively: false,
                     },
                   ]),
