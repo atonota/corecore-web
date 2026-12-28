@@ -241,6 +241,8 @@ interface Listed {
   absent: string;
   /** Runs when the late answer shows the value. */
   found?: () => void;
+  /** The form closed before its late read. The list next to it still needs that read. */
+  readLater?: (delay: number) => void;
 }
 
 interface ValueFormProps<T> {
@@ -326,12 +328,15 @@ function ValueForm<T>({
     unfinished.current?.();
     unfinished.current = undefined;
   };
+  // The late read that is still to come. It outlives the form.
+  const readLater = useRef<() => void>();
   useEffect(() => {
     // The kept value is used once: here, when its own form is on the screen.
     if (start) dropDraft();
     return () => {
       request.current?.abort();
       readList();
+      readLater.current?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the form opens and closes
   }, []);
@@ -403,6 +408,10 @@ function ValueForm<T>({
     unfinished.current = reread;
     setState({ phase: 'busy' });
     const start = performance.now();
+    const delay = () => Math.max(0, LATE_READ_MS - (performance.now() - start));
+    // A clear answer ends only its own wait. An earlier write can still be open.
+    const earlier = readLater.current;
+    readLater.current = () => listed?.readLater?.(delay());
     // When the session has ended, the panel leaves this page before the form can keep anything.
     saveDraft({ user, ...place, field, value: text, environment });
     try {
@@ -411,6 +420,7 @@ function ValueForm<T>({
       // The form was closed or another organization was chosen.
       if (controller.signal.aborted) return;
       unfinished.current = undefined;
+      readLater.current = earlier;
       if (closes) {
         saved(result);
         return;
@@ -426,14 +436,15 @@ function ValueForm<T>({
         setState({});
         setPending({ value: text, environment });
         clearTimeout(timer.current);
-        timer.current = setTimeout(
-          () => {
-            setPending((now) => now && { ...now, late: true });
-            reread();
-          },
-          Math.max(0, LATE_READ_MS - (performance.now() - start)),
-        );
-      } else setState({ problem: found, signIn: freshSignIn(error, site, place) });
+        timer.current = setTimeout(() => {
+          readLater.current = undefined;
+          setPending((now) => now && { ...now, late: true });
+          reread();
+        }, delay());
+      } else {
+        readLater.current = earlier;
+        setState({ problem: found, signIn: freshSignIn(error, site, place) });
+      }
       if (found === 'uncertain' || found === 'conflict') {
         failed?.(text, found);
         readList();
@@ -782,9 +793,12 @@ function OrganizationView({
       [connect, key],
     ),
   );
-  // The new application is known from the server's reply before the list is read again.
-  const [created, setCreated] = useState<Application>();
-  const shown = [...(applications.value ?? []), ...(created ? [created] : [])].find(
+  const later = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => () => clearTimeout(later.current), []);
+  // The open application stays open when the list is read again and that read fails. A new one is
+  // known from the server's reply before the list has it.
+  const [known, setKnown] = useState<Application>();
+  const shown = [...(applications.value ?? []), ...(known ? [known] : [])].find(
     (item) => item.client_id === application,
   );
   // The control that gets the focus back when a form or an application closes. The browser's
@@ -837,7 +851,7 @@ function OrganizationView({
               (await connect()).registerApplication(key, name, environment, options)
             }
             saved={(added) => {
-              setCreated(added);
+              setKnown(added);
               setFresh(added.client_id);
               setOpened(true);
               show(added.client_id);
@@ -855,6 +869,10 @@ function OrganizationView({
                   ? c.applicationFound
                   : undefined,
               absent: c.applicationAbsent,
+              readLater: (delay) => {
+                clearTimeout(later.current);
+                later.current = setTimeout(applications.refresh, delay);
+              },
             }}
             cancel={() => {
               forget();
@@ -867,6 +885,7 @@ function OrganizationView({
                 <label htmlFor={id}>{c.environment}</label>
                 <Select<Environment>
                   id={id}
+                  className="identity-select"
                   value={environment}
                   onChange={(next) => {
                     setEnvironment(next);
@@ -925,7 +944,7 @@ function OrganizationView({
                       className="identity-row"
                       autoFocus={last === row.client_id}
                       onClick={once(() => {
-                        setCreated(undefined);
+                        setKnown(row);
                         setFresh(undefined);
                         setOpened(true);
                         show(row.client_id);
@@ -1066,7 +1085,7 @@ function Identity({ connect }: { connect: Connect }) {
                   <label htmlFor={id}>{c.organization}</label>
                   <Select<string>
                     id={id}
-                    className="identity-organization"
+                    className="identity-select"
                     value={current.organization}
                     onChange={(value) => show(value)}
                     optionRender={({ label }) => <span className="identity-choice">{label}</span>}

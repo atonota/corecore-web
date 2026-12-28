@@ -349,6 +349,22 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
+test('yazı alanları ve seçim kutuları en az 44 piksel yüksektir', async ({ page }) => {
+  await open(page);
+  const heights = () =>
+    page
+      .locator('.identity-page :is(.ant-input, .ant-select-selector)')
+      .evaluateAll((fields) => fields.map((field) => field.getBoundingClientRect().height));
+  await openForm(page);
+  const [, name = 0, environment = 0, ...rest] = await heights();
+  expect(rest).toEqual([]);
+  expect(Math.min(...(await heights()))).toBeGreaterThanOrEqual(44);
+  expect(environment).toBeCloseTo(name, 0);
+  await page.getByRole('button', { name: 'İptal' }).click();
+  await openShop(page);
+  expect(Math.min(...(await heights()))).toBeGreaterThanOrEqual(44);
+});
+
 test('davet düğmelerinin dokunma alanı en az 44 pikseldir', async ({ page }) => {
   await open(page);
   await openShop(page);

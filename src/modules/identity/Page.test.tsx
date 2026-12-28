@@ -984,6 +984,50 @@ describe('a write that the service finishes late', () => {
       expect(sessionStorage).toHaveLength(0);
     });
 
+    it.each([
+      ['after the unknown result', lost()],
+      ['while the request still runs', vi.fn(() => new Promise<never>(() => undefined))],
+    ])('reads the list late when the form closes %s', async (_when, registerApplication) => {
+      const identity = fakeClient({
+        registerApplication,
+        listApplications: lists([SHOP], [SHOP], [SHOP, ADDED]),
+      });
+      await add(identity, 'Yeni');
+      await pass(3000);
+      fireEvent.click(screen.getByRole('button', { name: 'İptal' }));
+      await pass(LATER - 3000 - 1);
+      expect(screen.queryByRole('button', { name: /^Yeni/ })).not.toBeInTheDocument();
+      await pass(1);
+      expect(screen.getByRole('button', { name: /^Yeni/ })).toBeVisible();
+      await pass(LATER * 2);
+      expect(identity.listApplications).toHaveBeenCalledTimes(3);
+      expect(identity.registerApplication).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows it after another application was open during the wait', async () => {
+      const identity = fakeClient({
+        registerApplication: lost(),
+        listApplications: lists([SHOP], [SHOP], [SHOP, ADDED]),
+      });
+      await add(identity, 'Yeni');
+      fireEvent.click(screen.getByRole('button', { name: /Mağaza/ }));
+      await pass(LATER);
+      fireEvent.click(screen.getByRole('button', { name: 'Uygulamalara dön' }));
+      await pass(0);
+      expect(screen.getByRole('button', { name: /^Yeni/ })).toBeVisible();
+    });
+
+    it('keeps the other application open when the late read fails', async () => {
+      const listApplications = lists([SHOP], [SHOP]);
+      listApplications.mockRejectedValueOnce(refusal(503, 'IdentityServiceUnavailable'));
+      const identity = fakeClient({ registerApplication: lost(), listApplications });
+      await add(identity, 'Yeni');
+      fireEvent.click(screen.getByRole('button', { name: /Mağaza/ }));
+      await pass(LATER);
+      expect(listApplications).toHaveBeenCalledTimes(3);
+      expect(screen.getByRole('heading', { level: 2, name: /Mağaza/ })).toBeVisible();
+    });
+
     it('lets the person add it again only when the late list does not have it', async () => {
       const live = { ...ADDED, environment: 'live' as const };
       const identity = fakeClient({

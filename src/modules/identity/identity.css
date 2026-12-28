@@ -25,9 +25,9 @@
   max-width: 100%;
   white-space: normal;
 }
-/* antd makes a text field two pixels lower than the smallest touch target. */
+/* The fields themselves are as high as the smallest touch target. */
 .identity-page .ant-input {
-  min-height: var(--btn-h-md);
+  min-height: var(--hit-target);
 }
 /* A button can stay busy for seconds. antd fades it then, and its label gets too weak to read. */
 .identity-page .ant-btn.ant-btn-loading {
@@ -49,15 +49,19 @@
   color: var(--color-link);
 }
 /* Long names stay readable in the open list and in the closed control, which grows with them. */
-.identity-organization.ant-select {
+.identity-select.ant-select {
   height: auto;
 }
-.identity-organization.ant-select .ant-select-selector {
+.identity-select.ant-select .ant-select-selector {
   height: auto;
-  min-height: var(--btn-h-md);
+  min-height: var(--hit-target);
   padding-block: var(--space-xs);
 }
-.identity-organization.ant-select .ant-select-selection-item {
+/* antd holds the height with this empty line. Without a change one line of text gets too high. */
+.identity-select.ant-select .ant-select-selector::after {
+  line-height: 1.5;
+}
+.identity-select.ant-select .ant-select-selection-item {
   white-space: normal;
   overflow-wrap: break-word;
   line-height: 1.5;
