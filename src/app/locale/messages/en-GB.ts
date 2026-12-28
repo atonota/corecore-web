@@ -926,8 +926,12 @@ export const enGB = {
   'billing.retry.action': 'Try again',
   'billing.terms.version': 'Version',
   'billing.terms.language': 'Language',
-  'billing.language.en': 'English',
-  'billing.language.tr': 'Turkish',
+  'billing.terms.needCountry': 'Choose the billing country to see the terms.',
+  'billing.terms.otherLanguage':
+    'The terms are not available in {asked}. The text below is in {shown}.',
+  'billing.error.digestMismatch':
+    'The text on the screen does not match the published text. Nothing was recorded. Load the terms again.',
+  'billing.terms.reload.action': 'Load the terms again',
   'billing.terms.agree': 'I have read the terms and I accept them.',
   'billing.terms.accept.action': 'Accept the terms',
   'billing.terms.accept.status.accepting': 'Accepting',

@@ -900,8 +900,11 @@ export const tr: Catalog<MessageKey> = {
   'billing.retry.action': 'Yeniden dene',
   'billing.terms.version': 'Sürüm',
   'billing.terms.language': 'Dil',
-  'billing.language.en': 'İngilizce',
-  'billing.language.tr': 'Türkçe',
+  'billing.terms.needCountry': 'Koşulları görmek için fatura ülkesini seçin.',
+  'billing.terms.otherLanguage': 'Koşulların {asked} metni yok. Aşağıdaki metin {shown}.',
+  'billing.error.digestMismatch':
+    'Ekrandaki metin yayımlanan metinle aynı değil. Kabul kaydedilmedi. Koşulları yeniden yükleyin.',
+  'billing.terms.reload.action': 'Koşulları yeniden yükle',
   'billing.terms.agree': 'Koşulları okudum ve kabul ediyorum.',
   'billing.terms.accept.action': 'Koşulları kabul et',
   'billing.terms.accept.status.accepting': 'Kabul ediliyor',
