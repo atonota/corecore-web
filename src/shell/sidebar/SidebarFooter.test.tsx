@@ -114,7 +114,7 @@ it('kayıt sürerken kenar çubuğu daralırsa dil kaydı tamamlanır', async ()
     finish = resolve;
   });
   const saveLanguage = vi.fn<SaveLanguage>(() => pending);
-  const viewData = { saveLanguage, languageCodes: ['en', 'tr', 'de-DE'] };
+  const viewData = { saveLanguage, languageCodes: ['en', 'tr'] };
   const footer = (rail: boolean) => (
     <LanguageProvider initialLanguage="tr-TR">
       <ViewDataProvider value={viewData}>
@@ -126,7 +126,7 @@ it('kayıt sürerken kenar çubuğu daralırsa dil kaydı tamamlanır', async ()
 
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Dil' }));
   fireEvent.click(
-    await screen.findByText('Deutsch', { selector: '.ant-select-item-option-content span' }),
+    await screen.findByText('English (UK)', { selector: '.ant-select-item-option-content span' }),
   );
   expect(saveLanguage).toHaveBeenCalledOnce();
   const [, signal] = saveLanguage.mock.calls[0]!;

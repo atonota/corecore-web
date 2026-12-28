@@ -216,6 +216,31 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/platform_core.api.mobile.v1_language_pack': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Fetch a versioned and gzip-compressed language pack
+     * @description Returns the translation pack for an open language together with its root language,
+     *     the offline collation rule version, and the SHA-256 version digest.
+     *     The 200 response body is gzip-compressed JSON (`Content-Encoding: gzip`).
+     *     When `If-None-Match` matches the current version digest, the server responds with 304 and an empty body.
+     *     Requests for a language that is not open in `contracts/locales.json` are rejected with 400 `language_not_open`.
+     *     The calling phone installation must be active and within its idle limit.
+     */
+    post: operations['getMobileLanguagePackV1'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/platform_core.api.mobile.v1_list_installations': {
     parameters: {
       query?: never;
@@ -401,6 +426,7 @@ export interface components {
             | 'invalid_cursor'
             | 'invalid_fields'
             | 'invalid_json'
+            | 'invalid_language'
             | 'invalid_mobile_route'
             | 'invalid_mobile_settings'
             | 'invalid_operation'
@@ -409,6 +435,7 @@ export interface components {
             | 'invalid_retention_setting'
             | 'invalid_uuid'
             | 'json_required'
+            | 'language_not_open'
             | 'mixed_authentication'
             | 'mobile_busy'
             | 'mobile_schema_unavailable'
@@ -439,6 +466,31 @@ export interface components {
     InstallationListRequest: {
       after?: components['schemas']['UUID'];
     };
+    LanguagePack: {
+      /** @description Translation catalogs keyed by language tag for the root language and the requested language. */
+      catalogs: {
+        [key: string]: {
+          [key: string]: string;
+        };
+      };
+      /** @description Version identifier of the offline collation rule for sorting localized text. */
+      collation_version: string;
+      language: components['schemas']['LanguageTag'];
+      /** @description Effective translations formed by overlaying the requested language onto its root language. */
+      messages: {
+        [key: string]: string;
+      };
+      /** @description Root language code of the requested language tag. */
+      root_language: string;
+      /** @description SHA-256 hex digest of the language pack representation. */
+      version: string;
+    };
+    LanguagePackRequest: {
+      installation_id?: components['schemas']['UUID'];
+      language: components['schemas']['LanguageTag'];
+    };
+    /** @description BCP 47 language tag in canonical subtag case, such as tr or tr-TR. */
+    LanguageTag: string;
     Operation: {
       command: string;
       /** @description Fields allowed by the command. */
@@ -594,6 +646,52 @@ export interface components {
         };
       };
     };
+    /** @description The language pack version matches If-None-Match. No response body is returned. */
+    LanguagePackNotModified: {
+      headers: {
+        /** @description Quoted SHA-256 version digest of the language pack. */
+        ETag?: string;
+        [name: string]: unknown;
+      };
+      content?: never;
+    };
+    /** @description Gzip-compressed JSON containing the versioned language pack. */
+    LanguagePackSuccess: {
+      headers: {
+        /** @description Compression algorithm applied to the JSON response body. */
+        'Content-Encoding'?: 'gzip';
+        /** @description Quoted SHA-256 version digest of the language pack. */
+        ETag?: string;
+        [name: string]: unknown;
+      };
+      content: {
+        /**
+         * @example {
+         *       "server_time": 1795340000,
+         *       "message": {
+         *         "language": "tr",
+         *         "root_language": "tr",
+         *         "version": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+         *         "collation_version": "uca-16.0.0-0123456789ab",
+         *         "catalogs": {
+         *           "tr": {
+         *             "District": "İlçe",
+         *             "Province": "İl"
+         *           }
+         *         },
+         *         "messages": {
+         *           "District": "İlçe",
+         *           "Province": "İl"
+         *         }
+         *       }
+         *     }
+         */
+        'application/json': {
+          message: components['schemas']['LanguagePack'];
+          server_time: components['schemas']['ServerTime'];
+        };
+      };
+    };
     /** @description The request was rejected. */
     MobileAuthenticationError: {
       headers: {
@@ -705,6 +803,8 @@ export interface components {
   parameters: {
     AppVersion: string;
     ContractVersion: '1';
+    /** @description Quoted ETag or version digest from a previous language pack response. */
+    IfNoneMatch: string;
     /** @description The PWA and tenant site are served from the same origin. */
     PwaOrigin: string;
   };
@@ -1107,6 +1207,43 @@ export interface operations {
           'application/json': components['schemas']['Error'];
         };
       };
+      413: components['responses']['Error'];
+      429: components['responses']['Throttled'];
+      503: components['responses']['Unavailable'];
+      default: components['responses']['Error'];
+    };
+  };
+  getMobileLanguagePackV1: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Quoted ETag or version digest from a previous language pack response. */
+        'If-None-Match'?: components['parameters']['IfNoneMatch'];
+        'X-Mobile-App-Version': components['parameters']['AppVersion'];
+        'X-Mobile-Contract-Version': components['parameters']['ContractVersion'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        /**
+         * @example {
+         *       "installation_id": "20000000-0000-4000-8000-000000000001",
+         *       "language": "tr"
+         *     }
+         */
+        'application/json': components['schemas']['LanguagePackRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['LanguagePackSuccess'];
+      304: components['responses']['LanguagePackNotModified'];
+      /** @description The language tag is malformed or the language is not open. */
+      400: components['responses']['Error'];
+      /** @description Authentication is required or the installation timed out with reauthentication_required. */
+      401: components['responses']['MobileAuthenticationError'];
+      403: components['responses']['Error'];
       413: components['responses']['Error'];
       429: components['responses']['Throttled'];
       503: components['responses']['Unavailable'];

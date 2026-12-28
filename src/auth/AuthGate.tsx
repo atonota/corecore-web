@@ -3,11 +3,17 @@ import { lazy, type ReactNode, Suspense, useEffect } from 'react';
 
 import { userMessage } from '@/api/errors';
 
+import type { AuthState } from './auth';
 import { AuthLayout } from './AuthLayout';
 import { LoginScreen } from './LoginScreen';
-import { tr } from './messages.json';
+import messages from './messages.json';
 import type { PlatformSession } from './session';
+import { TextGate } from './TextGate';
 import { useAuthState } from './useAuthState';
+
+/** The screens before sign-in have one language today. The user's language is not known yet. */
+const SIGN_IN_TEXT = 'tr';
+const tr = messages[SIGN_IN_TEXT];
 
 export interface AuthGateProps {
   session: PlatformSession;
@@ -30,15 +36,30 @@ const ProviderSignIn = lazy(() => import('./providers/ProviderSignIn'));
  */
 export function AuthGate({ session, children, brandName }: AuthGateProps) {
   const state = useAuthState(session.auth);
-  const text = tr;
 
   useEffect(() => {
     void session.auth.check();
   }, [session]);
 
+  if (state.status === 'signed_in') {
+    return <>{typeof children === 'function' ? children(state.user) : children}</>;
+  }
+  // The gate itself stays mounted while the text loads, so the session is checked once.
+  return (
+    <TextGate waiting={<CheckingScreen />} language={SIGN_IN_TEXT}>
+      <SessionScreen session={session} state={state} {...(brandName ? { brandName } : {})} />
+    </TextGate>
+  );
+}
+
+/** The screen for each state without an open session. */
+function SessionScreen({
+  session,
+  state,
+  brandName,
+}: Omit<AuthGateProps, 'children'> & { state: Exclude<AuthState, { status: 'signed_in' }> }) {
+  const text = tr;
   switch (state.status) {
-    case 'signed_in':
-      return <>{typeof children === 'function' ? children(state.user) : children}</>;
     case 'signed_out':
       return (
         <LoginScreen
