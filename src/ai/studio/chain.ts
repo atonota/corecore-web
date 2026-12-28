@@ -1,10 +1,6 @@
 import type { EventsBlock, GenUIBlock, ToolEventStatus } from '@/genui';
 
-import { STEP_LABELS } from '../agent';
 import type { AgentStep, FlowStep } from '../agent';
-
-/** The mock server's tool events are examples. The screen says so clearly (AX-7). */
-export const SIMULATED_TOOLS_NOTE = 'Örnek adımlar. Gerçek araç çalışmadı.';
 
 const STATUS: Record<AgentStep['status'], ToolEventStatus> = {
   pending: 'running',
@@ -42,7 +38,6 @@ const STEP_OF: Partial<Record<GenUIBlock['type'], FlowStep>> = {
 
 export interface StepGroup {
   step: FlowStep;
-  label: string;
   blocks: GenUIBlock[];
 }
 
@@ -71,6 +66,6 @@ export function groupBySteps(
   if (events) add(order.find((step) => byStep.has(step)) ?? 'plan', events);
   const groups = order
     .filter((step) => byStep.has(step))
-    .map((step) => ({ step, label: STEP_LABELS[step], blocks: byStep.get(step) ?? [] }));
+    .map((step) => ({ step, blocks: byStep.get(step) ?? [] }));
   return { groups, rest };
 }

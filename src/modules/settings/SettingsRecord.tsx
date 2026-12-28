@@ -1,11 +1,12 @@
 import { Alert } from 'antd';
 import { useMemo } from 'react';
 
+import { useLanguage, useMessage, type MessageKey } from '@/app/locale';
 import { createDocumentRecordAdapter, RecordView } from '@/views/record';
 
 import { useModule } from '../context';
+import { DensitySetting } from './DensitySetting';
 import { TENANT_BRANDING_DOCTYPE, TENANT_SETTINGS_DOCTYPE } from './doctypes';
-import { settingsMessages, type SettingsMessageKey } from './messages';
 
 /**
  * Opens a single-record settings type with the record form (G-97). The form is not hand-written.
@@ -17,23 +18,24 @@ export function SettingsRecord({
   titleKey,
 }: {
   doctype: string;
-  titleKey: SettingsMessageKey;
+  titleKey: Extract<MessageKey, `modules.settings.${string}`>;
 }) {
   const env = useModule();
-  const locale = env?.locale ?? 'tr';
-  const copy = settingsMessages[locale];
+  const m = useMessage();
+  const locale = useLanguage();
   const api = env?.client?.records;
   const adapter = useMemo(
     () => (api ? createDocumentRecordAdapter({ api, locale }) : undefined),
     [api, locale],
   );
-  if (!adapter) return <Alert type="warning" showIcon role="alert" message={copy.noClient} />;
+  if (!adapter)
+    return <Alert type="warning" showIcon role="alert" message={m('modules.settings.noClient')} />;
   return (
     <RecordView
       doctype={doctype}
       name={doctype}
-      title={copy[titleKey]}
-      saveActionLabel={copy.save}
+      title={m(titleKey)}
+      saveActionLabel={m('modules.settings.save')}
       locale={locale}
       adapter={adapter}
     />
@@ -42,9 +44,15 @@ export function SettingsRecord({
 
 // The two settings pages live in one chunk. Separate chunks needlessly grow the total JS limit.
 export function GeneralPage() {
-  return <SettingsRecord doctype={TENANT_SETTINGS_DOCTYPE} titleKey="general" />;
+  return (
+    <>
+      <SettingsRecord doctype={TENANT_SETTINGS_DOCTYPE} titleKey="modules.settings.general" />
+      {/* The density is the user's own display choice, not a tenant field (CW-P26). */}
+      <DensitySetting />
+    </>
+  );
 }
 
 export function BrandingPage() {
-  return <SettingsRecord doctype={TENANT_BRANDING_DOCTYPE} titleKey="branding" />;
+  return <SettingsRecord doctype={TENANT_BRANDING_DOCTYPE} titleKey="modules.settings.branding" />;
 }

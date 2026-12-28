@@ -31,6 +31,12 @@ export interface UserMessage {
   clientId?: string;
 }
 
+/**
+ * Why a reply failed when the client decided it. The UI shows the catalogue text for it.
+ * A server error that carries its own text has no reason; that text is shown.
+ */
+export type AssistantErrorReason = 'dropped' | 'timeout' | 'unreachable' | 'server';
+
 export type AssistantPhase = 'waiting' | 'streaming' | 'done' | 'cancelled' | 'error';
 
 /** Assistant reply (U1): `{ text, steps, ui[] }` and the stream state. */
@@ -41,6 +47,18 @@ export interface AssistantMessage {
   ui: GenUIBlock[];
   phase: AssistantPhase;
   error?: string;
+  /** Set when the client produced the error. The screen text comes from the catalogue. */
+  errorReason?: AssistantErrorReason;
+  /**
+   * BCP 47 language of the reply, as the server reports it (CC-P296). Example: `de`.
+   * The reply bubble writes it to its `lang` attribute. If it is missing, the UI language applies.
+   */
+  language?: string;
+  /**
+   * `false` only when the server says the reply was not produced by AI (CC-P301).
+   * Otherwise the reply shows the AI-generated label.
+   */
+  aiGenerated?: boolean;
 }
 
 export type ChatMessage = UserMessage | AssistantMessage;
@@ -84,9 +102,11 @@ export interface AgentRequest {
 export type AgentEvent =
   | { type: 'tool'; key: string; tool: string; title: string; status: AgentStep['status'] }
   | { type: 'text'; delta: string }
+  /** Reply facts from the server: language (CC-P296) and AI-generated flag (CC-P301). */
+  | { type: 'meta'; language?: string; aiGenerated?: boolean }
   | { type: 'ui'; blocks: unknown }
   | { type: 'done' }
-  | { type: 'error'; message: string };
+  | { type: 'error'; message: string; reason?: AssistantErrorReason };
 
 /**
  * Transport: takes the request and returns an SSE byte stream.

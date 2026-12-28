@@ -94,6 +94,7 @@ const moduleIcons: Record<string, Icon> = {
   account: UserCircle,
   administration: ShieldCheck,
   'ai-providers': PlugsConnected,
+  identity: UsersThree,
   'site-plan': Buildings,
   'ai-operations': Robot,
   customers: UsersThree,
@@ -197,6 +198,12 @@ export const lazyRoutes: RouteEntry[] = [
           label: 'XSS denemesi',
           icon: Flask,
           load: () => import('@/components/safe-html/demo/XssDemoPage'),
+        },
+        {
+          path: '/_demo/olcum',
+          label: 'Reklam ölçümü denemesi',
+          icon: Flask,
+          load: () => import('@/analytics/demo/MeasurementDemoPage'),
         },
       ]
     : []),

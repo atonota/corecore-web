@@ -1,6 +1,13 @@
-import { t } from '../messages';
-import type { CommandMode } from '../sidebar/CommandBox';
-import { workspaceText } from '../workspaceMessages';
+import {
+  applyTermsToRecord,
+  localeBundle,
+  useLanguage,
+  useMessage,
+  useTenantTerms,
+} from '@/app/locale';
+
+import { COMMAND_MODE_KEYS, type CommandMode } from '../commandMode';
+import { workspaceMessages } from '../workspaceMessages';
 
 interface WorkspaceIdentityProps {
   tenant?: string | undefined;
@@ -9,26 +16,38 @@ interface WorkspaceIdentityProps {
 }
 
 export function WorkspaceIdentity({ tenant, environment, mode }: WorkspaceIdentityProps) {
+  const m = useMessage();
+  const language = useLanguage();
+  const terms = useTenantTerms();
+  const text = applyTermsToRecord(
+    workspaceMessages[language],
+    workspaceMessages.en,
+    terms,
+    localeBundle(language).intl,
+    'shell',
+  );
   return (
     <>
       <span className="shell-brand">
         <span className="shell-logo" aria-hidden="true" translate="no">
+          {/* ui-text-gate: allow sahip=shell-header neden=Brand monogram is the same in every language */}
           c
         </span>
+        {/* ui-text-gate: allow sahip=shell-header neden=Product name is the same in every language */}
         <span>corecore</span>
       </span>
       <dl className="shell-identity-fields">
         <div>
-          <dt>{workspaceText.tenant}</dt>
-          <dd>{tenant || workspaceText.unknownTenant}</dd>
+          <dt>{text.tenant}</dt>
+          <dd>{tenant || text.unknownTenant}</dd>
         </div>
         <div className="shell-environment" data-environment={environment ?? 'pending'}>
-          <dt>{workspaceText.environment}</dt>
-          <dd>{workspaceText[environment ?? 'pending']}</dd>
+          <dt>{text.environment}</dt>
+          <dd>{text[environment ?? 'pending']}</dd>
         </div>
         <div>
-          <dt>{workspaceText.mode}</dt>
-          <dd>{t.command.modes[mode]}</dd>
+          <dt>{text.mode}</dt>
+          <dd>{m(COMMAND_MODE_KEYS[mode])}</dd>
         </div>
       </dl>
     </>
