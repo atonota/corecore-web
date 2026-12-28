@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { closedPurposes, type ApiClient, type Purposes } from '@/api/client';
 import type { ProductTag } from '@/auth/product/path';
-import { PRODUCT_TAGS } from '@/app/locale/language';
 import messages from './consent.json';
 import './consent.css';
 
@@ -87,12 +86,7 @@ export function Consent({
   }
 
   return (
-    <section
-      data-consent=""
-      aria-label={text.title}
-      lang={tag}
-      dir={tag === PRODUCT_TAGS.ar ? 'rtl' : 'ltr'}
-    >
+    <section data-consent="" aria-label={text.title} lang={tag} dir="ltr">
       {visitor && !recorded && (
         <>
           <span>{text.question}</span>
