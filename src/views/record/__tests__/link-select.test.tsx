@@ -1,7 +1,8 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import { RECORD_LINK_SEARCH_DEBOUNCE_MS } from '../tokens';
 import { CatalogField } from '../catalog';
 import { resolveCatalogEntry } from '../catalogRegistry';
 import { RecordLinkProvider, type RecordLinkRenderer } from '../recordLink';
@@ -52,15 +53,68 @@ const renderLink: RecordLinkRenderer = (target, children) => (
 );
 
 describe('bağlantı alanı: arka ucun link-select bileşen adı', () => {
+  it('IME yazımı bitince bir kez arar ve Türkçe harfleri bekletmez', async () => {
+    const searchLink = vi.fn<RecordDataAdapter['searchLink']>().mockResolvedValue([]);
+    render(
+      <CatalogField
+        field={linkField()}
+        value=""
+        doc={{ ilgili_kayit: '' }}
+        doctype="Örnek Kayıt"
+        meta={META}
+        adapter={adapterWith(searchLink)}
+        locale="tr"
+        onChange={vi.fn()}
+      />,
+    );
+    const input = screen.getByRole('combobox');
+    await userEvent.click(input);
+    searchLink.mockClear();
+    fireEvent.compositionStart(input);
+    for (const value of ['に', 'にほ', 'にほん']) fireEvent.change(input, { target: { value } });
+    await new Promise((resolve) => setTimeout(resolve, RECORD_LINK_SEARCH_DEBOUNCE_MS + 50));
+    expect(searchLink).not.toHaveBeenCalled();
+    fireEvent.compositionEnd(input, { data: 'にほん' });
+    await waitFor(() => expect(searchLink).toHaveBeenCalledTimes(1));
+    expect(searchLink.mock.calls[0]?.[0].txt).toBe('にほん');
+    for (const value of ['ğ', 'ğü']) {
+      fireEvent.change(input, { target: { value } });
+      await waitFor(() => expect(searchLink.mock.calls.at(-1)?.[0].txt).toBe(value));
+    }
+    expect(searchLink).toHaveBeenCalledTimes(3);
+  });
   it('Link alanı link-select adıyla desteklenir', () => {
     const entry = resolveCatalogEntry({ fieldtype: 'Link', component: 'link-select' });
     expect(entry.supported).toBe(true);
     expect(entry.canonicalType).toBe('Link');
   });
 
-  it('Dynamic Link bu işte desteklenmez; link-select adıyla da desteklenmeyen alan kalır', () => {
+  it('Dynamic Link alanı link-select adıyla desteklenir', () => {
     const entry = resolveCatalogEntry({ fieldtype: 'Dynamic Link', component: 'link-select' });
-    expect(entry.supported).toBe(false);
+    expect(entry.supported).toBe(true);
+    expect(entry.canonicalType).toBe('Dynamic Link');
+  });
+
+  it('hedef türü boşken Dynamic Link alanında "Önce bağlı belge türünü seçin" metni görünür', () => {
+    render(
+      <CatalogField
+        field={linkField({
+          fieldtype: 'Dynamic Link',
+          component: 'link-select',
+          options: 'hedef_turu',
+        })}
+        value=""
+        doc={{ hedef_turu: '', ilgili_kayit: '' }}
+        doctype="Örnek Kayıt"
+        meta={META}
+        adapter={adapterWith(vi.fn())}
+        locale="tr"
+        onChange={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByText(/Desteklenmeyen alan/)).toBeNull();
+    expect(screen.getByText('Önce bağlı belge türünü seçin')).toBeInTheDocument();
   });
 
   it('düzenlemede "Desteklenmeyen alan" yerine arayan seçim alanı çizilir', async () => {

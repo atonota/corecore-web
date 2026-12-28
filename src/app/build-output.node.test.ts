@@ -128,12 +128,19 @@ describe('üretim derlemesi (vite build)', () => {
   });
 
   it('örnek alan adlarını içermez', () => {
-    for (const name of [...assetFiles(outDir, '.js'), ...readdirSync(outDir)]) {
-      const path = name.endsWith('.js') ? join(outDir, 'assets', name) : join(outDir, name);
+    const scripts = assetFiles(outDir, '.js').map((name) => join('assets', name));
+    for (const name of [...scripts, ...readdirSync(outDir)]) {
+      const path = join(outDir, name);
       if (!statSync(path).isFile()) continue;
       const text = readFileSync(path, 'utf8');
       expect(text.match(SAMPLE_HOST)?.[0], `${name}: örnek alan adı`).toBeUndefined();
     }
+  });
+
+  it('ships the push worker separately from the initial page', () => {
+    expect(existsSync(join(outDir, 'panel-push.js'))).toBe(true);
+    expect(initialAssets(outDir)).not.toContain('panel-push.js');
+    expect(readFileSync(join(outDir, 'index.html'), 'utf8')).not.toContain('panel-push.js');
   });
 
   it('deneme sayfasını ve sahte sunucuyu içermez', () => {

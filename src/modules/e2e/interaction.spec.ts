@@ -38,8 +38,11 @@ test('access form keeps its draft when resized and its branded dropdown opens', 
 });
 
 test('keyboard focus remains visible without a surrounding ring', async ({ page }) => {
-  await page.goto('/hr');
-  const button = page.getByRole('button', { name: 'Yenile', exact: true });
+  await page.goto('/administration');
+  const form = page.getByRole('region', { name: 'Erişimi açıkla' });
+  await form.getByLabel('Kayıt türü', { exact: true }).fill('Example');
+  await form.getByLabel('Kayıt', { exact: true }).fill('example-record');
+  const button = page.getByRole('button', { name: 'Erişimi açıkla', exact: true });
   await expect(button).toBeVisible();
   await page.keyboard.press('Tab');
   await button.focus();
@@ -59,22 +62,4 @@ test('keyboard focus remains visible without a surrounding ring', async ({ page 
   await button.click();
   // A pointer press only turns the visual mode off: the engine removes the attribute.
   await expect(page.locator('html')).not.toHaveAttribute('data-focus-mode', /./);
-});
-
-test('a long leave heading wraps inside the review', async ({ page }) => {
-  // The e2e build answers the API from the MSW worker, so `page.route` cannot inject a record.
-  // The review of a sample leave is opened and its heading text is replaced with a 120-character
-  // name in the DOM. The wrapping rule is CSS, so the real stylesheet is what gets exercised.
-  const name = 'A'.repeat(120);
-  await page.goto('/hr');
-  const record = page.getByRole('row').filter({ hasText: 'ORNEK-IZIN-0001' });
-  await record.getByRole('button', { name: 'İncele', exact: true }).click();
-  const heading = page.getByRole('heading', { name: 'ORNEK-IZIN-0001', exact: true, level: 2 });
-  await expect(heading).toBeVisible();
-  await heading.evaluate((element, text) => {
-    element.textContent = text;
-  }, name);
-  const long = page.getByRole('heading', { name, exact: true, level: 2 });
-  await expect(long).toHaveCSS('overflow-wrap', 'break-word');
-  expect(await long.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
 });

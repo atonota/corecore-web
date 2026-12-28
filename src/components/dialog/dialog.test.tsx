@@ -2,8 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { moduleMessages } from '@/modules/messages';
-import { userMessages } from '@/modules/administration/users-messages';
+import { translate } from '@/app/locale/messages';
 
 import { ActionDialog, ConfirmPopover, isVagueActionLabel } from '.';
 
@@ -67,9 +66,12 @@ describe('confirm labels say the result', () => {
   });
 
   it.each(['en', 'tr'] as const)('module confirm labels say the result (%s)', (lang) => {
-    const copy = moduleMessages[lang];
-    const users = userMessages[lang];
-    for (const label of [copy.removePermission, copy.saveChanges, users.roleProfileAssign]) {
+    for (const key of [
+      'modules.common.removePermission',
+      'modules.common.saveChanges',
+      'modules.users.roleProfileAssign',
+    ] as const) {
+      const label = translate(lang, key);
       expect(isVagueActionLabel(label), label).toBe(false);
     }
   });
@@ -77,8 +79,8 @@ describe('confirm labels say the result', () => {
   it('the review dialog cancel says it keeps editing in both catalogues', () => {
     // Closing the review keeps the changes, so "Discard" would mislead. Texts already exist in
     // the record view catalogue and are reused word for word.
-    expect(moduleMessages.en.keepEditing).toBe('Keep editing');
-    expect(moduleMessages.tr.keepEditing).toBe('Düzenlemeye devam et');
+    expect(translate('en', 'modules.common.keepEditing')).toBe('Keep editing');
+    expect(translate('tr', 'modules.common.keepEditing')).toBe('Düzenlemeye devam et');
   });
 });
 

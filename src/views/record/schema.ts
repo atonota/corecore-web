@@ -41,10 +41,12 @@ const ALLOWED_DOCTYPE_KEYS = new Set([
   'search_fields',
   'sort_field',
   'sensitivity',
+  'support_mask_fields',
 ]);
 
 const ALLOWED_FIELD_KEYS = new Set([
   'fieldname',
+  'link_filters',
   'fieldtype',
   'read_only',
   'label',
@@ -84,6 +86,31 @@ const UNSUPPORTED_CONDITIONS = new Set<UnsupportedConditionKind>([
   'read_only_depends_on',
   'collapsible_depends_on',
 ]);
+
+function isValidLinkFilterRow(row: unknown): row is readonly unknown[] {
+  if (!Array.isArray(row) || (row.length !== 3 && row.length !== 4)) return false;
+  for (let i = 0; i < row.length - 1; i += 1) {
+    const item: unknown = row[i];
+    if (typeof item !== 'string' || item.trim().length === 0) return false;
+  }
+  return row.length - 1 in row;
+}
+
+function parseLinkFilters(raw: unknown, path: string): DocField['link_filters'] {
+  if (raw == null || raw === '') return undefined;
+  let value: unknown = raw;
+  if (typeof raw === 'string') {
+    try {
+      value = JSON.parse(raw) as unknown;
+    } catch {
+      throw new SchemaValidationError('Invalid link filters', path);
+    }
+  }
+  if (isPlainObject(value) || (Array.isArray(value) && value.every(isValidLinkFilterRow))) {
+    return value;
+  }
+  throw new SchemaValidationError('Invalid link filters', path);
+}
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
@@ -299,6 +326,7 @@ function validateDocField(input: unknown, path: string): DocField {
 
   return {
     fieldname,
+    link_filters: parseLinkFilters(input['link_filters'], `${path}.link_filters`),
     fieldtype,
     read_only: readOnly,
     component,
@@ -364,7 +392,21 @@ export function validateDocTypeSchema(input: unknown, path = '$.schema'): DocTyp
     search_fields: assertString(input['search_fields'], `${path}.search_fields`),
     sort_field: assertNullableString(input['sort_field'], `${path}.sort_field`),
     sensitivity: assertSensitivity(input['sensitivity'], `${path}.sensitivity`),
+    ...(input['support_mask_fields'] === undefined || input['support_mask_fields'] === null
+      ? {}
+      : {
+          support_mask_fields: assertStringList(
+            input['support_mask_fields'],
+            `${path}.support_mask_fields`,
+          ),
+        }),
   };
+}
+
+/** A list of field names. Used by `support_mask_fields` (CW-P41). */
+function assertStringList(value: unknown, path: string): readonly string[] {
+  if (!Array.isArray(value)) throw new SchemaValidationError('Expected string array', path);
+  return value.map((item, index) => assertString(item, `${path}[${index}]`, true));
 }
 
 export function validateDocTypeMeta(input: unknown): DocTypeMeta {

@@ -3,6 +3,7 @@ import { useId } from 'react';
 
 import type { EventsBlock, ToolEventStatus } from '../types';
 import { useGenuiStrings } from '../useGenuiStrings';
+import { ServerText } from './ServerText';
 
 const ICON: Record<ToolEventStatus, typeof CheckCircle> = {
   done: CheckCircle,
@@ -30,7 +31,7 @@ export function EventsView({ block }: { block: EventsBlock }) {
             <li key={item.id} className={`is-${item.status}`}>
               <Icon aria-hidden />
               <span>
-                <code>{item.tool}</code> {item.summary}{' '}
+                <code>{item.tool}</code> <ServerText>{item.summary}</ServerText>{' '}
                 <span className="genui-event-state">{text.eventLabels[item.status]}</span>
               </span>
             </li>

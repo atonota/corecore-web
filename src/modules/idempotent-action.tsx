@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ActionOutcome, IdempotentRunner } from '@/api';
 
 import { failureKind } from './data';
-import { useCopy } from './messages';
+import { useMessage } from '@/app/locale';
 
 /**
  * The button and the outcome of an action with a lasting effect.
@@ -28,7 +28,7 @@ export function IdempotentAction<T>({
   send: (key: string) => Promise<T>;
   onDone?: (value: T) => void;
 }) {
-  const copy = useCopy();
+  const m = useMessage();
   const [pending, setPending] = useState(false);
   const [outcome, setOutcome] = useState<ActionOutcome<T> | null>(null);
   const mounted = useRef(true);
@@ -66,7 +66,7 @@ export function IdempotentAction<T>({
         aria-disabled={pending || undefined}
         aria-busy={pending || undefined}
       >
-        {pending ? copy.processing : label}
+        {pending ? m('modules.common.processing') : label}
       </Button>
       <div aria-live="polite">{outcome && <OutcomeNotice outcome={outcome} />}</div>
     </div>
@@ -74,27 +74,29 @@ export function IdempotentAction<T>({
 }
 
 function OutcomeNotice<T>({ outcome }: { outcome: ActionOutcome<T> }) {
-  const copy = useCopy();
+  const m = useMessage();
   switch (outcome.status) {
     case 'done':
-      return <Alert type="success" message={copy.actionDone} />;
+      return <Alert type="success" message={m('modules.common.actionDone')} />;
     case 'conflict':
       return (
         <Alert
           type="warning"
-          message={copy.versionConflict}
-          description={copy.versionConflictHint}
+          message={m('modules.common.versionConflict')}
+          description={m('modules.common.versionConflictHint')}
         />
       );
     case 'reused':
-      return <Alert type="warning" message={copy.keyReused} />;
+      return <Alert type="warning" message={m('modules.common.keyReused')} />;
     case 'stale':
-      return <Alert type="info" message={copy.staleKey} />;
+      return <Alert type="info" message={m('modules.common.staleKey')} />;
     case 'unstored':
-      return <Alert type="warning" message={copy.keyNotStored} />;
+      return <Alert type="warning" message={m('modules.common.keyNotStored')} />;
     case 'uncertain':
-      return <Alert type="warning" message={copy.actionUncertain} />;
+      return <Alert type="warning" message={m('modules.common.actionUncertain')} />;
     case 'failed':
-      return <Alert type="error" message={copy[failureKind(outcome.error, true)]} />;
+      return (
+        <Alert type="error" message={m(`modules.common.${failureKind(outcome.error, true)}`)} />
+      );
   }
 }

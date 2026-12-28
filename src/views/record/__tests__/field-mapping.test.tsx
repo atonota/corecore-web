@@ -1,7 +1,8 @@
-import { render } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 
 import { CatalogField } from '../catalog';
+import type { DocumentFor } from '../index';
 import type { DocField, DocTypeMeta, RecordDataAdapter } from '../types';
 
 /**
@@ -134,4 +135,158 @@ describe('G-69 alan tipi → AntD bileşeni eşlemesi', () => {
       `${row.fieldtype} → ${row.selector}`,
     ).not.toBeNull();
   });
+});
+
+it('keeps runtime custom properties for every doctype', () => {
+  type Leave = DocumentFor<'Leave Application'>;
+  expectTypeOf<Leave['name']>().toEqualTypeOf<string>();
+  expectTypeOf<Leave['custom_note']>().toBeUnknown();
+  expectTypeOf<DocumentFor<'Custom Doc'>['custom_note']>().toBeUnknown();
+});
+
+it('passes the resolved doc.<field> value in Link search filters', async () => {
+  const adapter = stubAdapter();
+  render(
+    <CatalogField
+      field={{
+        fieldname: 'employee',
+        fieldtype: 'Link',
+        component: 'link-select',
+        options: 'Employee',
+        read_only: false,
+        sensitivity: 'standard',
+        link_filters: { company: 'doc.company' },
+      }}
+      value={null}
+      doc={{ company: 'C1' }}
+      doctype={META.schema.name}
+      meta={META}
+      adapter={adapter}
+      locale="tr"
+      onChange={vi.fn()}
+    />,
+  );
+  fireEvent.mouseDown(screen.getByRole('combobox'));
+  await waitFor(() =>
+    expect(adapter.searchLink).toHaveBeenCalledWith(
+      expect.objectContaining({ doctype: 'Employee', filters: { company: 'C1' } }),
+    ),
+  );
+});
+
+it('resolves Turkish-letter field names (doc.şirket) in Link filters', async () => {
+  const adapter = stubAdapter();
+  render(
+    <CatalogField
+      field={{
+        fieldname: 'employee',
+        fieldtype: 'Link',
+        component: 'link-select',
+        options: 'Employee',
+        read_only: false,
+        sensitivity: 'standard',
+        link_filters: { company: 'doc.şirket' },
+      }}
+      value={null}
+      doc={{ şirket: 'C1' }}
+      doctype={META.schema.name}
+      meta={META}
+      adapter={adapter}
+      locale="tr"
+      onChange={vi.fn()}
+    />,
+  );
+  fireEvent.mouseDown(screen.getByRole('combobox'));
+  await waitFor(() =>
+    expect(adapter.searchLink).toHaveBeenCalledWith(
+      expect.objectContaining({ filters: { company: 'C1' } }),
+    ),
+  );
+});
+
+it('passes the child Link filter to a Table MultiSelect lookup', async () => {
+  const child = META.child_tables['Expense Tag Link']!;
+  const meta = {
+    ...META,
+    child_tables: {
+      [child.name]: {
+        ...child,
+        fields: child.fields.map((field) => ({
+          ...field,
+          link_filters: { company: 'parent.company' },
+        })),
+      },
+    },
+  };
+  const field: DocField = {
+    fieldname: 'tags',
+    fieldtype: 'Table MultiSelect',
+    options: child.name,
+    component: 'table-multiselect',
+    read_only: false,
+    sensitivity: 'standard',
+  };
+  const adapter = stubAdapter();
+  render(
+    <CatalogField
+      field={field}
+      value={[]}
+      doc={{ company: 'C1' }}
+      doctype={META.schema.name}
+      meta={meta}
+      adapter={adapter}
+      locale="tr"
+      onChange={vi.fn()}
+    />,
+  );
+  fireEvent.mouseDown(screen.getByRole('combobox'));
+  await waitFor(() =>
+    expect(adapter.searchLink).toHaveBeenCalledWith(
+      expect.objectContaining({ doctype: 'Tag', filters: { company: 'C1' } }),
+    ),
+  );
+});
+
+it('prefers the Table MultiSelect link_filters over the child Link filter', async () => {
+  const child = META.child_tables['Expense Tag Link']!;
+  const meta = {
+    ...META,
+    child_tables: {
+      [child.name]: {
+        ...child,
+        fields: child.fields.map((field) => ({
+          ...field,
+          link_filters: { company: 'parent.other_company' },
+        })),
+      },
+    },
+  };
+  const field: DocField = {
+    fieldname: 'tags',
+    fieldtype: 'Table MultiSelect',
+    options: child.name,
+    component: 'table-multiselect',
+    read_only: false,
+    sensitivity: 'standard',
+    link_filters: { company: 'doc.company' },
+  };
+  const adapter = stubAdapter();
+  render(
+    <CatalogField
+      field={field}
+      value={[]}
+      doc={{ company: 'C1', other_company: 'C2' }}
+      doctype={META.schema.name}
+      meta={meta}
+      adapter={adapter}
+      locale="tr"
+      onChange={vi.fn()}
+    />,
+  );
+  fireEvent.mouseDown(screen.getByRole('combobox'));
+  await waitFor(() =>
+    expect(adapter.searchLink).toHaveBeenCalledWith(
+      expect.objectContaining({ doctype: 'Tag', filters: { company: 'C1' } }),
+    ),
+  );
 });

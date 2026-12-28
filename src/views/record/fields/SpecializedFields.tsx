@@ -8,8 +8,16 @@ import {
   UploadSimple,
 } from '@phosphor-icons/react';
 import { Button, ColorPicker, InputNumber, Rate, Segmented, Upload } from 'antd';
+import { isReducedDataActive } from '@/adaptive/reduced-data';
 import { PlainInput as Input } from '@/components/controls';
-import { type PointerEvent, useCallback, useEffect, useRef, useState } from 'react';
+import {
+  type PointerEvent,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import { formatRecordMessage } from '../messages';
 import type { DocField, RecordLocale } from '../types';
@@ -37,14 +45,45 @@ export interface AttachFieldProps {
   readOnly: boolean;
   locale: RecordLocale;
   a11y: FieldControlA11yProps;
+  upload?: ((file: File) => Promise<string>) | undefined;
   onChange: (nextValue: string | null) => void;
 }
 
 export function AttachField(props: AttachFieldProps) {
-  const { value, isImage, readOnly, locale, a11y, onChange } = props;
+  const { value, isImage, readOnly, locale, a11y, upload, onChange } = props;
+  const [uploading, setUploading] = useState(false);
+  const [uploadFailed, setUploadFailed] = useState(false);
+  const mountedRef = useRef(true);
+  const uploadSequenceRef = useRef(0);
   const filePath = typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
   const safeUrl = filePath ? isSafeAttachmentUrl(filePath) : false;
   const actionTextId = `${a11y.controlId}-action-text`;
+  // Reduced-data mode (CW-P25): the image downloads only when the user asks for it.
+  const [previewRequested, setPreviewRequested] = useState(false);
+  const showPreview = previewRequested || !isReducedDataActive();
+  const showImageId = `${a11y.controlId}-show-image`;
+  const previewRef = useRef<HTMLImageElement>(null);
+  // The button disappears when pressed. Focus moves to the image, so it does not fall to the page.
+  useLayoutEffect(() => {
+    if (previewRequested) previewRef.current?.focus();
+  }, [previewRequested]);
+
+  if (readOnly && uploading) {
+    setUploading(false);
+  }
+
+  useLayoutEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    if (readOnly) {
+      uploadSequenceRef.current += 1;
+    }
+  }, [readOnly]);
 
   return (
     <div className="rv-signature-pad">
@@ -53,9 +92,30 @@ export function AttachField(props: AttachFieldProps) {
           <Upload
             {...(isImage ? { accept: 'image/*' } : {})}
             showUploadList={false}
+            disabled={uploading}
             beforeUpload={(file) => {
-              const sanitizedName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-              onChange(`/files/${sanitizedName}`);
+              setUploadFailed(false);
+              if (!upload) {
+                const sanitizedName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+                onChange(`/files/${sanitizedName}`);
+                return false;
+              }
+              const sequence = ++uploadSequenceRef.current;
+              setUploading(true);
+              void Promise.resolve()
+                .then(() => upload(file))
+                .then(
+                  (uploadedUrl) => {
+                    if (!mountedRef.current || uploadSequenceRef.current !== sequence) return;
+                    setUploading(false);
+                    onChange(uploadedUrl);
+                  },
+                  () => {
+                    if (!mountedRef.current || uploadSequenceRef.current !== sequence) return;
+                    setUploading(false);
+                    setUploadFailed(true);
+                  },
+                );
               return false;
             }}
           >
@@ -63,7 +123,7 @@ export function AttachField(props: AttachFieldProps) {
               id={a11y.controlId}
               aria-labelledby={`${a11y.labelId} ${actionTextId}`}
               aria-describedby={a11y.ariaDescribedBy}
-              size="middle"
+              loading={uploading}
               icon={isImage ? <ImageSquare weight="regular" /> : <UploadSimple weight="regular" />}
             >
               <span id={actionTextId}>
@@ -89,18 +149,44 @@ export function AttachField(props: AttachFieldProps) {
 
         {filePath && !readOnly ? (
           <Button
-            size="middle"
             type="text"
             danger
             icon={<Trash weight="regular" />}
             aria-label={formatRecordMessage(locale, 'attachClearFile')}
-            onClick={() => onChange(null)}
+            onClick={() => {
+              uploadSequenceRef.current += 1;
+              setUploading(false);
+              setUploadFailed(false);
+              onChange(null);
+            }}
           />
         ) : null}
       </div>
 
+      {uploadFailed ? (
+        <p className="rv-field-error" role="alert">
+          {formatRecordMessage(locale, 'attachUploadFailed')}
+        </p>
+      ) : null}
+
       {isImage && filePath && safeUrl ? (
-        <img src={filePath} alt="" className="rv-attach-preview" />
+        showPreview ? (
+          <img
+            ref={previewRef}
+            src={filePath}
+            alt=""
+            className="rv-attach-preview"
+            tabIndex={previewRequested ? -1 : undefined}
+          />
+        ) : (
+          <Button
+            id={showImageId}
+            aria-labelledby={`${showImageId} ${a11y.labelId}`}
+            onClick={() => setPreviewRequested(true)}
+          >
+            {formatRecordMessage(locale, 'attachShowImage')}
+          </Button>
+        )
       ) : null}
     </div>
   );
@@ -360,6 +446,11 @@ export function SignatureField(props: SignatureFieldProps) {
       return;
     }
     const tokens = readSignatureThemeTokens(padRef.current);
+    // Canvas and standalone SVG do not inherit the page's language styles.
+    const upright =
+      padRef.current?.matches(':lang(ja), :lang(zh), :lang(ko)') ||
+      /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(cleanText);
+    const fontStyle = upright ? 'normal' : 'italic';
     const padWidth = padRef.current ? Math.round(padRef.current.getBoundingClientRect().width) : 0;
     const width =
       padWidth > 0
@@ -382,7 +473,7 @@ export function SignatureField(props: SignatureFieldProps) {
           ctx.clearRect(0, 0, offscreen.width, offscreen.height);
           ctx.scale(dpr, dpr);
           ctx.fillStyle = tokens.strokeColor;
-          ctx.font = `italic ${tokens.fontSizePx}px ${tokens.fontFamily}`;
+          ctx.font = `${fontStyle} ${tokens.fontSizePx}px ${tokens.fontFamily}`;
           ctx.textBaseline = 'middle';
           ctx.fillText(cleanText, tokens.paddingXPx, Math.round(height / 2));
           const png = offscreen.toDataURL('image/png');
@@ -400,7 +491,7 @@ export function SignatureField(props: SignatureFieldProps) {
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;');
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><text x="${tokens.paddingXPx}" y="${Math.round(height / 2)}" fill="${tokens.strokeColor}" font-size="${tokens.fontSizePx}" font-style="italic">${escapedText}</text></svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><text x="${tokens.paddingXPx}" y="${Math.round(height / 2)}" fill="${tokens.strokeColor}" font-size="${tokens.fontSizePx}" font-style="${fontStyle}">${escapedText}</text></svg>`;
     onChange(`data:image/svg+xml;utf8,${encodeURIComponent(svg)}`);
   };
 
@@ -436,7 +527,6 @@ export function SignatureField(props: SignatureFieldProps) {
       {!readOnly ? (
         <div className="rv-editor-toolbar">
           <Segmented<'draw' | 'type'>
-            size="small"
             value={signMode}
             onChange={handleModeChange}
             options={[
@@ -466,15 +556,10 @@ export function SignatureField(props: SignatureFieldProps) {
             <Input
               id={a11y.controlId}
               aria-label={formatRecordMessage(locale, 'signatureTextLabel')}
-              size="middle"
               value={typedName}
               onChange={(e) => setTypedName(e.target.value)}
             />
-            <Button
-              size="middle"
-              onClick={handleApplyTypedSignature}
-              disabled={typedName.trim().length === 0}
-            >
+            <Button onClick={handleApplyTypedSignature} disabled={typedName.trim().length === 0}>
               {formatRecordMessage(locale, 'signatureApplyAction')}
             </Button>
           </div>
@@ -499,7 +584,7 @@ export function SignatureField(props: SignatureFieldProps) {
               </span>
             ) : null}
             {hasSignature ? (
-              <Button size="small" icon={<Eraser weight="regular" />} onClick={handleClear}>
+              <Button icon={<Eraser weight="regular" />} onClick={handleClear}>
                 {formatRecordMessage(locale, 'signatureClear')}
               </Button>
             ) : null}
@@ -592,7 +677,6 @@ export function GeolocationField(props: GeolocationFieldProps) {
           </label>
           <InputNumber<number>
             id={latId}
-            size="middle"
             style={{ width: '100%' }}
             min={-90}
             max={90}
@@ -611,7 +695,6 @@ export function GeolocationField(props: GeolocationFieldProps) {
           </label>
           <InputNumber<number>
             id={lngId}
-            size="middle"
             style={{ width: '100%' }}
             min={-180}
             max={180}
@@ -628,7 +711,6 @@ export function GeolocationField(props: GeolocationFieldProps) {
       {!readOnly && typeof navigator !== 'undefined' && 'geolocation' in navigator ? (
         <div>
           <Button
-            size="small"
             icon={<Crosshair weight="regular" />}
             onClick={() => {
               setGeoError(null);
@@ -682,7 +764,6 @@ export function BarcodeField(props: BarcodeFieldProps) {
         aria-labelledby={a11y.labelId}
         aria-describedby={a11y.ariaDescribedBy}
         aria-invalid={a11y.ariaInvalid}
-        size="middle"
         readOnly={readOnly}
         prefix={<BarcodeIcon weight="regular" />}
         placeholder={formatRecordMessage(locale, 'barcodePlaceholder')}
@@ -735,7 +816,6 @@ export function ColorField(props: ColorFieldProps) {
         aria-labelledby={a11y.labelId}
         aria-describedby={a11y.ariaDescribedBy}
         aria-invalid={a11y.ariaInvalid}
-        size="middle"
         readOnly={readOnly}
         className="rv-color-input"
         placeholder={formatRecordMessage(locale, 'colorPlaceholder')}
@@ -791,7 +871,6 @@ export function ButtonField(props: ButtonFieldProps) {
   return (
     <div>
       <Button
-        size="middle"
         type="default"
         icon={<Lightning weight="regular" />}
         disabled={disabled}
