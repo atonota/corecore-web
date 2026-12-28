@@ -36,13 +36,13 @@ async function visibleFocus(target: Locator) {
               bar.visibility === 'visible' &&
               Number(bar.opacity) > 0 &&
               parseFloat(bar.height) > 0 &&
-              bar.backgroundColor !== 'rgba(0, 0, 0, 0)' &&
-              (pseudo === '::after' || bar.backgroundColor === color)
+              bar.backgroundColor === color
             );
           };
           return {
             line: drawn('::after') || drawn('::before'),
-            shadow: getComputedStyle(el).boxShadow,
+            // The shared input draws the line on its own wrapper.
+            shadow: getComputedStyle(el.closest('.ant-input-affix-wrapper') ?? el).boxShadow,
           };
         }, color);
         return line || splitShadows(shadow).some((s) => isBottomBarOnly(s, color));
@@ -181,8 +181,31 @@ for (const input of inputs) {
         await visibleFocus(opener);
       }
     });
-    test.fixme('payment / ' + input, async () => {
-      throw new Error('Payment screen is unavailable');
+
+    test('payment / ' + input, async ({ page }) => {
+      // The live client has no payment calls yet. The demo page uses the fake payment client.
+      await page.goto('/_demo/billing');
+      const name = 'Son dört hanesi 5678 olan kart';
+      await activate(page.getByRole('button', { name, exact: true }));
+      const sheet = page.getByRole('dialog', { name, exact: true });
+      await activate(sheet.getByRole('button', { name: 'Varsayılan yapın' }));
+      await expect(page.getByText('Varsayılan kartınız değişti.')).toBeVisible();
+      await expect(sheet).toBeHidden();
+      const row = page.getByRole('button', { name: name + ', varsayılan' });
+      await expect(row).toBeFocused();
+
+      const budget = page.getByLabel('Bütçe uyarısı (TRY)');
+      if (input === 'keyboard') {
+        await visibleFocus(row);
+        await tabTo(budget);
+      } else await activate(budget);
+      await budget.fill('3000');
+      await activate(page.getByRole('button', { name: 'Bütçeyi kaydedin' }));
+      await expect(page.getByText('Bütçe kaydedildi.')).toBeVisible();
+      expect(await page.evaluate(() => window.__billingRequests)).toEqual([
+        { method: 'set_as_default', body: 'card-b' },
+        { method: 'saveBudget', body: { limitTry: 5000, warningTry: 3000 } },
+      ]);
     });
   });
 }

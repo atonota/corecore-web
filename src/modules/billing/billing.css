@@ -163,11 +163,17 @@
 }
 
 /* Payments (CW-P36). Cards and consents reuse the invoice list rows. */
-.billing-payments {
+.billing-payments,
+.billing-payments h2 {
   scroll-margin-block-start: var(--space-md);
 }
-.billing-payments:focus {
-  outline: none;
+/* The focused title stops well above the bottom bar, so its focus line and first rows are seen. */
+.billing-payments h2:focus {
+  scroll-margin-block-end: 50dvh;
+}
+/* An empty live region takes no gap in the column. */
+.billing-result:empty {
+  margin-block-end: calc(var(--module-gap) * -1);
 }
 .billing-transfer {
   min-width: 0;

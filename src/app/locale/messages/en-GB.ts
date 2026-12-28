@@ -282,7 +282,8 @@ export const enGB = {
   'billing.payment.transfer.copy.action': 'Copy reference',
   'billing.payment.transfer.copied': 'Reference copied.',
   'billing.payment.transfer.copyFailed': 'The reference could not be copied. Copy it by hand.',
-  'billing.payment.budget.current': 'Limit {limit}. Alert at {warning}.',
+  'billing.payment.budget.current':
+    'Your limit is {limit}. We alert you when spending reaches {warning}.',
   'billing.payment.budget.limit': 'Spending limit (TRY)',
   'billing.payment.budget.title': 'Spending limit and budget alert',
   'billing.payment.budget.warning': 'Budget alert (TRY)',

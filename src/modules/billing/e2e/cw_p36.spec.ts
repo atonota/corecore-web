@@ -3,7 +3,8 @@
 // The shared catalogue follows the app language, which is Turkish in the e2e build.
 import AxeBuilder from '@axe-core/playwright';
 
-import { expect, test, type Page } from '../../../../tests/setup/playwright-fixtures';
+import { isBottomBarOnly, splitShadows, tokenColor } from '../../../../tests/setup/odak-gostergesi';
+import { expect, test, type Locator, type Page } from '../../../../tests/setup/playwright-fixtures';
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -23,9 +24,31 @@ test('CW-P36-C a suspended team reaches the payment section from the warning', a
   const warning = page.getByRole('alert').filter({ hasText: 'Takımınız askıda.' });
   // The demo page and the catalogue load lazily. WebKit can take longer than the default wait.
   await expect(warning).toBeVisible({ timeout: 20_000 });
-  await warning.getByRole('link', { name: 'Ödeme bölümüne gidin' }).click();
-  await expect(page.locator('#billing-payments')).toBeFocused();
-  await expect(page.getByRole('heading', { name: 'Ödeme yöntemleri' })).toBeInViewport();
+  // Tab turns the visible focus on. The heading takes the focus and its line is on the screen.
+  await page.keyboard.press('Tab');
+  const link = warning.getByRole('link', { name: 'Ödeme bölümüne gidin' });
+  await link.press('Enter');
+  const heading = page.getByRole('heading', { name: 'Ödeme yöntemleri' });
+  await expect(heading).toBeFocused();
+  const color = await tokenColor(page, '--focus-indicator-color');
+  await expect
+    .poll(async () => {
+      const { shadow, uncovered } = await heading.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        return {
+          shadow: getComputedStyle(el).boxShadow,
+          // The first point is on the line. The second one is in the content below it: a line
+          // that touches the fixed bottom bar cannot be told apart from the bar.
+          uncovered:
+            document.elementFromPoint(box.left + 4, box.bottom - 1) === el &&
+            !!document
+              .elementFromPoint(box.left + 4, box.bottom + 48)
+              ?.closest('#billing-payments'),
+        };
+      });
+      return uncovered && splitShadows(shadow).some((part) => isBottomBarOnly(part, color));
+    })
+    .toBe(true);
 });
 
 test('CW-P36-A a card opens in the 80% bottom sheet and removal needs confirmation', async ({
@@ -43,7 +66,7 @@ test('CW-P36-A a card opens in the 80% bottom sheet and removal needs confirmati
     .poll(async () => Math.round((await sheet.boundingBox())?.height ?? 0))
     .toBe(Math.round(viewport.height * 0.8));
 
-  await sheet.getByRole('button', { name: 'Kartı sil' }).click();
+  await sheet.getByRole('button', { name: 'Kartı silin' }).click();
   const confirm = page.getByRole('dialog', { name: 'Son dört hanesi 4242 olan kart silinsin mi?' });
   await expect(confirm).toBeVisible();
   await expect(confirm.getByText('Bu kart varsayılan kartınızdır.')).toBeVisible();
@@ -127,7 +150,7 @@ test('a failed "make default" is shown in the open sheet and in view', async ({ 
   await page.getByRole('button', { name, exact: true }).click();
   const sheet = page.getByRole('dialog', { name });
   // Safari does not focus a clicked button, so the keyboard shows that the focus stays.
-  const action = sheet.getByRole('button', { name: 'Varsayılan yap' });
+  const action = sheet.getByRole('button', { name: 'Varsayılan yapın' });
   await action.press('Enter');
   const alert = sheet.getByRole('alert');
   await expect(alert).toContainText('İşlemin sonucu bilinmiyor.');
@@ -143,7 +166,10 @@ test('a success keeps the page, the focus and the suspension warning', async ({ 
 
   const name = 'Son dört hanesi 5678 olan kart';
   await page.getByRole('button', { name, exact: true }).click();
-  await page.getByRole('dialog', { name }).getByRole('button', { name: 'Varsayılan yap' }).click();
+  await page
+    .getByRole('dialog', { name })
+    .getByRole('button', { name: 'Varsayılan yapın' })
+    .click();
   await expect(
     page.getByRole('status').filter({ hasText: 'Varsayılan kartınız değişti.' }),
   ).toBeVisible();
@@ -151,9 +177,9 @@ test('a success keeps the page, the focus and the suspension warning', async ({ 
   await expect(row).toBeFocused();
 
   await row.click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Kartı sil' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Kartı silin' }).click();
   const confirm = page.getByRole('dialog', { name: 'Son dört hanesi 5678 olan kart silinsin mi?' });
-  await confirm.getByRole('button', { name: 'Kartı sil' }).click();
+  await confirm.getByRole('button', { name: 'Kartı silin' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Kart silindi.' })).toBeVisible();
   await expect(confirm).toBeHidden();
   await expect(row).toHaveCount(0);
@@ -173,4 +199,16 @@ test('the budget form keeps the focus and names the wrong field', async ({ page 
   await expect(page.getByRole('status').filter({ hasText: 'Bütçe kaydedildi.' })).toBeVisible();
   await expect(warning).toBeFocused();
   await expect(warning).not.toHaveAttribute('aria-invalid', 'true');
+});
+
+test('the budget form is not wider than the other form of the page', async ({ page }) => {
+  await page.goto('/_demo/billing');
+  const width = (form: Locator) => form.evaluate((el) => el.getBoundingClientRect().width);
+  const budget = page.locator('#billing-payments form');
+  await expect(budget).toBeVisible({ timeout: 20_000 });
+  const max = await budget.evaluate((el) =>
+    parseFloat(getComputedStyle(el).getPropertyValue('--form-max-width')),
+  );
+  expect(await width(budget)).toBeLessThanOrEqual(max);
+  expect(await width(budget)).toBe(await width(page.locator('form').last()));
 });

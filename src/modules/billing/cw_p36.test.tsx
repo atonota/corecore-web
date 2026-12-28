@@ -77,7 +77,7 @@ describe('CW-P36 payment methods', () => {
     const link = within(alert).getByRole('link', { name: 'Go to payments' });
     expect(link).toHaveAttribute('href', '#billing-payments');
     fireEvent.click(link);
-    expect(document.activeElement).toHaveAttribute('id', 'billing-payments');
+    expect(screen.getByRole('heading', { name: 'Payment methods' })).toHaveFocus();
   });
 
   it('shows only the last four digits, the credit in its currency and the TRY budget', async () => {
@@ -86,7 +86,9 @@ describe('CW-P36 payment methods', () => {
       await screen.findByRole('button', { name: 'Card ending in 4242, default' }),
     ).toBeVisible();
     expect(screen.getByText(/1,250\.00/)).toBeInTheDocument();
-    expect(screen.getByText(/Limit .*5,000\.00.*Alert at .*4,000\.00/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Your limit is .*5,000\.00.*We alert you when spending reaches .*4,000\.00/),
+    ).toBeInTheDocument();
     expect(screen.getByText('Terms of use, version 1')).toBeInTheDocument();
   });
 
@@ -175,12 +177,20 @@ function openPayments(override: Partial<PaymentClient> = {}, suspended = false) 
   };
   document.documentElement.lang = 'en-GB';
   const client = { billing: () => Promise.resolve(billing) };
-  render(
-    <ModuleProvider value={{ tenant: 't', user: 'u', mode: 'example', locale: 'en', client }}>
+  const page = (using: typeof client) => (
+    <ModuleProvider
+      value={{ tenant: 't', user: 'u', mode: 'example', locale: 'en', client: using }}
+    >
       <BillingPage />
-    </ModuleProvider>,
+    </ModuleProvider>
   );
+  const { rerender } = render(page(client));
   return {
+    /** Another organisation brings another client. Its reads do not answer. */
+    change: () => {
+      const other = { ...billing, paymentSummary: () => new Promise<never>(() => undefined) };
+      rerender(page({ billing: () => Promise.resolve(other) }));
+    },
     hold: () => (hold = true),
     release: () => act(async () => held?.()),
   };
@@ -263,6 +273,93 @@ describe('CW-P36 payment feedback', () => {
     await screen.findByRole('button', { name: 'Try again' });
     expect(screen.getByText(/Your team is suspended/)).toBeInTheDocument();
     expect(document.body).not.toHaveFocus();
+  });
+
+  it('keeps the warning through two failed reads until a read says otherwise', async () => {
+    let reads = 0;
+    openPayments(
+      { listPaymentMethods: () => (reads++ % 3 ? offline() : Promise.resolve([])) },
+      true,
+    );
+    await screen.findByText('You have no saved cards.');
+    const warning = screen.getByText(/Your team is suspended/);
+    fireEvent.click(screen.getByRole('button', { name: 'Save budget' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    expect(screen.getByText('Loading records.')).toBeInTheDocument();
+    expect(warning).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    expect(warning).toBeInTheDocument();
+    await screen.findByText('You have no saved cards.');
+    expect(warning).toBeInTheDocument();
+  });
+
+  it('takes the warning away with another client', async () => {
+    const { change } = openPayments({}, true);
+    await screen.findByText(/Your team is suspended/);
+    change();
+    await waitFor(() => expect(screen.queryByText(/Your team is suspended/)).toBeNull());
+  });
+
+  it.each([
+    ['a success', false, 'Your default card has changed.'],
+    ['a failure', true, 'The result is unknown.'],
+  ])('keeps %s of one card out of the sheet of another card', async (_, fails, text) => {
+    let finish: () => void = () => undefined;
+    openPayments({
+      setDefaultPaymentMethod: () =>
+        new Promise((resolve, reject) => {
+          finish = () => (fails ? reject(new Error('offline')) : resolve());
+        }),
+    });
+    const sheet = await openCard('Card ending in 5678');
+    fireEvent.click(sheet.getByRole('button', { name: 'Make default' }));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const other = await openCard('Card ending in 4242, default');
+    await act(async () => {
+      finish();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    });
+    expect(screen.getByRole('dialog', { name: 'Card ending in 4242, default' })).toBeVisible();
+    expect(other.queryByText(new RegExp(text))).toBeNull();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(await screen.findByText(new RegExp(text))).toBeInTheDocument();
+  });
+
+  it.each([
+    ['Remove card', 'Card removed.'],
+    ['Save budget', 'Budget saved.'],
+  ])('"%s" keeps its success when the next read fails', async (action, text) => {
+    let reads = 0;
+    openPayments({
+      listPaymentMethods: () =>
+        reads++ ? offline() : Promise.resolve([{ id: 'b', last4: '5678', isDefault: false }]),
+    });
+    const sheet = await openCard('Card ending in 5678');
+    if (action === 'Remove card') {
+      fireEvent.click(sheet.getByRole('button', { name: action }));
+      const dialog = await screen.findByRole('dialog', { name: 'Remove the card ending in 5678?' });
+      fireEvent.click(within(dialog).getByRole('button', { name: action }));
+    } else {
+      fireEvent.keyDown(document, { key: 'Escape' });
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      fireEvent.click(screen.getByRole('button', { name: action }));
+    }
+    expect(await screen.findByText(text)).toHaveAttribute('role', 'status');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+  });
+
+  it('shows the wait on the other buttons while an action runs', async () => {
+    openPayments({ saveBudget: () => new Promise(() => undefined) });
+    const save = await screen.findByRole('button', { name: 'Save budget' }, { timeout: 3000 });
+    const add = screen.getByRole('button', { name: 'Add a card with iyzico' });
+    add.focus();
+    fireEvent.click(save);
+    await waitFor(() => expect(add).toHaveClass('ant-btn-loading'));
+    expect(save).toHaveClass('ant-btn-loading');
+    expect(add).toBeEnabled();
+    expect(add).toHaveFocus();
   });
 
   it('ties a budget error to its field and explains an empty field', async () => {

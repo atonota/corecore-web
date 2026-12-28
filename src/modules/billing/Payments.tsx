@@ -72,10 +72,14 @@ function Transfer({ transfer }: { transfer: PaymentSummary['transfer'] }) {
   );
 }
 
-/** The result of an action. A success is announced politely, a failure as an alert. */
-type Status = { at: 'cards' | 'budget'; key: MessageKey; ok?: true } | null;
+/**
+ * The result of an action. A success is announced politely, a failure as an alert.
+ * `at` names the place of the action: a card id, `ADD` or `BUDGET`.
+ */
+type Status = { at: string; key: MessageKey; ok?: true } | null;
 
-const ADD_FAILED = 'billing.payment.card.add.failed';
+const ADD = ':add';
+const BUDGET = ':budget';
 
 type BudgetField = 'limit' | 'warning';
 
@@ -91,8 +95,13 @@ export function SuspendedNotice() {
           {m('billing.payment.suspended')}{' '}
           <a
             href={`#${PAYMENTS_ANCHOR}`}
-            // Focus moves the reader to the section. The browser scrolls it into view.
-            onClick={() => document.getElementById(PAYMENTS_ANCHOR)?.focus()}
+            // The heading takes the focus, so its short focus line is on the screen.
+            onClick={(event) => {
+              const heading = document.querySelector<HTMLElement>(`#${PAYMENTS_ANCHOR} h2`);
+              if (!heading) return;
+              event.preventDefault();
+              heading.focus();
+            }}
           >
             {m('billing.payment.suspended.action')}
           </a>
@@ -114,8 +123,9 @@ export function Payments({
   const budgetId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
-  /** The running action. Its own button shows the wait and keeps the focus: it is not disabled. */
-  const [busy, setBusy] = useState<MessageKey | null>(null);
+  /** One action runs at a time. The action buttons show the wait but keep the focus. */
+  const [busy, setBusy] = useState(false);
+  const waiting = busy && { delay: duration.mid };
   const [status, setStatus] = useState<Status>(null);
   const [invalid, setInvalid] = useState<Partial<Record<BudgetField, MessageKey>>>({});
   /** The card in the bottom sheet, and the card in the removal dialog. */
@@ -132,12 +142,13 @@ export function Payments({
     [client],
   );
   const { state, refresh } = useRead(read, 'billing-payments', true);
-  const suspended = state.status === 'ready' && state.data.summary.suspended;
+  const suspended = state.status === 'ready' ? state.data.summary.suspended : null;
   const failed = state.status === 'error';
-  // A failed read says nothing about the suspension, so the last known answer stays.
+  // Only a finished read changes the warning. Another client starts without one.
   useEffect(() => {
-    if (!failed) onSuspended(suspended);
-  }, [onSuspended, suspended, failed]);
+    if (suspended !== null) onSuspended(suspended);
+  }, [onSuspended, suspended]);
+  useEffect(() => () => onSuspended(false), [onSuspended, client]);
   // A failed read after an action removes the focused control.
   const acted = useRef(false);
   const later = useRef<number>();
@@ -145,16 +156,17 @@ export function Payments({
     if (failed && acted.current && focusIsLost()) heading.current?.focus();
   }, [failed]);
 
-  async function run(at: 'cards' | 'budget', action: () => Promise<void>, done?: MessageKey) {
+  async function run(at: string, action: () => Promise<void>, done?: MessageKey) {
     if (busy) return;
     window.clearTimeout(later.current);
-    setBusy(done ?? ADD_FAILED);
+    setBusy(true);
     setStatus(null);
     try {
       await action();
       if (!done) return;
       acted.current = true;
-      setPicked(null);
+      // The reader may have opened another card in the meantime. That sheet stays.
+      setPicked((card) => (card?.id === at ? null : card));
       setRemoving(null);
       refresh();
       // An open layer makes the page inert. Text that comes after it closes is announced.
@@ -168,10 +180,10 @@ export function Payments({
             ? `modules.common.${kind}`
             : done
               ? 'billing.payment.uncertain'
-              : ADD_FAILED,
+              : 'billing.payment.card.add.failed',
       });
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   }
 
@@ -197,7 +209,7 @@ export function Payments({
       setStatus(null);
       document.getElementById(budgetId + first)?.focus();
     } else {
-      void run('budget', () => client.saveBudget(limit, warning), 'billing.payment.budget.saved');
+      void run(BUDGET, () => client.saveBudget(limit, warning), 'billing.payment.budget.saved');
     }
   }
 
@@ -205,17 +217,29 @@ export function Payments({
     m(card.isDefault ? 'billing.payment.card.nameDefault' : 'billing.payment.card.name', {
       last4: card.last4.slice(-4),
     });
-  const problem = (at: 'cards' | 'budget') =>
-    status?.at === at &&
+  const layer = picked ?? removing;
+  const problem = (shown: boolean) =>
+    shown &&
+    status &&
     !status.ok && (
       <p role="alert" className="billing-error">
         {m(status.key)}
       </p>
     );
+  const inBudget = status?.at === BUDGET;
+  const inLayer = problem(status?.at === layer?.id);
   /** The live region stays on the page, so a screen reader notices its new text. */
-  const success = (at: 'cards' | 'budget') => (
-    <p role="status">{status?.at === at && status.ok && m(status.key)}</p>
+  const success = (shown: boolean) => (
+    <p role="status" className="billing-result">
+      {shown && status?.ok && m(status.key)}
+    </p>
   );
+  function closeLayer() {
+    setPicked(null);
+    setRemoving(null);
+    // The late result of another card stays for the page.
+    if (status?.at === layer?.id) setStatus(null);
+  }
 
   const body = (
     <ResourceView
@@ -250,11 +274,10 @@ export function Payments({
             <p>{m('billing.payment.cards.empty')}</p>
           )}
           <div className="module-actions">
-            <Button loading={busy === ADD_FAILED} onClick={() => void run('cards', addCard)}>
+            <Button loading={waiting} onClick={() => void run(ADD, addCard)}>
               {m('billing.payment.card.add.action')}
             </Button>
-            {!picked && !removing && problem('cards')}
-            {success('cards')}
+            {problem(!layer && !inBudget)}
           </div>
           <Transfer transfer={summary.transfer} />
           <Section title={m('billing.payment.credit.title')}>
@@ -270,7 +293,7 @@ export function Payments({
               })}
             </p>
             <form
-              className="module-stack"
+              className="module-stack billing-form"
               noValidate
               onSubmit={(event) => {
                 event.preventDefault();
@@ -306,11 +329,11 @@ export function Payments({
                 );
               })}
               <div className="module-actions">
-                <Button htmlType="submit" loading={busy === 'billing.payment.budget.saved'}>
+                <Button htmlType="submit" loading={waiting}>
                   {m('billing.payment.budget.save.action')}
                 </Button>
-                {problem('budget')}
-                {success('budget')}
+                {problem(inBudget)}
+                {success(inBudget)}
               </div>
             </form>
           </Section>
@@ -339,27 +362,26 @@ export function Payments({
   );
 
   return (
-    <div id={PAYMENTS_ANCHOR} tabIndex={-1} className="module-stack billing-payments">
+    <div id={PAYMENTS_ANCHOR} className="module-stack billing-payments">
       <Section title={m('billing.payment.title')} headingRef={heading}>
+        {/* Outside the read, so a success stays when the next read fails. */}
+        {success(!layer && (!inBudget || state.status !== 'ready'))}
         {body}
       </Section>
       <BottomSheet
         open={!!picked}
         title={picked ? cardName(picked) : ''}
         returnFocus={trigger}
-        onClose={() => {
-          setPicked(null);
-          setStatus(null);
-        }}
+        onClose={closeLayer}
       >
         {picked && (
           <div className="billing-table-actions">
             {!picked.isDefault && (
               <Button
-                loading={busy !== null}
+                loading={waiting}
                 onClick={() =>
                   void run(
-                    'cards',
+                    picked.id,
                     () => client.setDefaultPaymentMethod(picked.id),
                     'billing.payment.card.default.done',
                   )
@@ -369,17 +391,16 @@ export function Payments({
               </Button>
             )}
             <Button
-              disabled={busy !== null}
+              disabled={busy}
               onClick={() => {
                 // The sheet traps focus, so it closes before the confirmation opens.
-                setPicked(null);
-                setStatus(null);
+                closeLayer();
                 setRemoving(picked);
               }}
             >
               {m('billing.payment.card.remove.action')}
             </Button>
-            {problem('cards')}
+            {inLayer}
           </div>
         )}
       </BottomSheet>
@@ -389,17 +410,15 @@ export function Payments({
         confirmLabel={m('billing.payment.card.remove.action')}
         cancelLabel={m('modules.common.cancel')}
         danger
-        loading={busy !== null}
+        loading={busy}
         onCancel={() => {
-          if (busy) return;
-          setRemoving(null);
-          setStatus(null);
+          if (!busy) closeLayer();
         }}
         onConfirm={() => {
           const card = removing;
           if (!card) return;
           void run(
-            'cards',
+            card.id,
             async () => {
               await client.removePaymentMethod(card.id);
               // The removed row cannot take the focus back.
@@ -410,7 +429,7 @@ export function Payments({
         }}
       >
         {removing?.isDefault && <p>{m('billing.payment.card.remove.defaultNote')}</p>}
-        {problem('cards')}
+        {inLayer}
       </ActionDialog>
     </div>
   );
