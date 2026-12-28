@@ -9,6 +9,8 @@ import {
 } from '@phosphor-icons/react';
 import { Button, ColorPicker, InputNumber, Rate, Segmented, Upload } from 'antd';
 import { isReducedDataActive } from '@/adaptive/reduced-data';
+import { localeBundle } from '@/app/locale';
+import { writeActiveNumber } from '@/app/locale/number-format';
 import { UnreadNumber } from '@/app/locale/unread-number';
 import { useNumberInput } from '@/app/locale/useNumberInput';
 import { PlainInput as Input } from '@/components/controls';
@@ -229,7 +231,8 @@ function readSignatureThemeTokens(element: HTMLElement | null): SignatureThemeTo
   const computed = window.getComputedStyle(element);
   const baseBodyPx = parseTokenPx(computed.fontSize, 14);
   return {
-    strokeColor: computed.color || 'currentColor',
+    strokeColor:
+      computed.getPropertyValue('--rv-signature-ink').trim() || computed.color || 'currentColor',
     strokeWidth: parseTokenPx(computed.getPropertyValue('--rv-focus-line-size'), 2),
     fontFamily: computed.fontFamily || 'sans-serif',
     fontSizePx: parseTokenPx(computed.getPropertyValue('--rv-signature-font-size'), baseBodyPx * 2),
@@ -565,10 +568,12 @@ export function SignatureField(props: SignatureFieldProps) {
               {formatRecordMessage(locale, 'signatureApplyAction')}
             </Button>
           </div>
-          {hasSignature ? <img src={value} alt="" className="rv-attach-preview" /> : null}
+          {hasSignature ? (
+            <img src={value} alt="" className="rv-attach-preview rv-signature-image" />
+          ) : null}
         </>
       ) : hasSignature ? (
-        <img src={value} alt="" className="rv-attach-preview" />
+        <img src={value} alt="" className="rv-attach-preview rv-signature-image" />
       ) : null}
 
       <div className="rv-attach-row">
@@ -604,7 +609,7 @@ interface ParsedCoordinates {
   lng: Coordinate;
 }
 
-/** A point with an unclear coordinate. Both coordinates stay, and the form is not saved. */
+/** A point with an unclear or missing coordinate. Both boxes stay, and the form is not saved. */
 class UnreadPoint extends UnreadNumber {
   constructor(
     readonly point: ParsedCoordinates,
@@ -613,6 +618,9 @@ class UnreadPoint extends UnreadNumber {
     super(text, problem, rule, settled);
   }
 }
+
+/** Only one of the two coordinates is written. */
+const MISSING = 'record.validationPair';
 
 function parseGeoJsonPoint(raw: unknown): ParsedCoordinates {
   if (raw instanceof UnreadPoint) return raw.point;
@@ -647,7 +655,11 @@ function parseGeoJsonPoint(raw: unknown): ParsedCoordinates {
   return { lat: null, lng: null };
 }
 
-function formatGeoJsonPoint(lat: Coordinate, lng: Coordinate): string | UnreadPoint | null {
+function formatGeoJsonPoint(
+  lat: Coordinate,
+  lng: Coordinate,
+  locale: RecordLocale,
+): string | UnreadPoint | null {
   if (lat instanceof UnreadNumber) {
     const first = !lat.settled && lng instanceof UnreadNumber ? lng : lat;
     return new UnreadPoint({ lat, lng }, first);
@@ -656,8 +668,14 @@ function formatGeoJsonPoint(lat: Coordinate, lng: Coordinate): string | UnreadPo
   if (lat === null && lng === null) {
     return null;
   }
-  const safeLat = lat ?? 0;
-  const safeLng = lng ?? 0;
+  const written = lat ?? lng;
+  if (written !== null && (lat === null || lng === null)) {
+    const text = writeActiveNumber(localeBundle(locale).intl, written, {
+      maximumFractionDigits: 20,
+    });
+    const labelKey = lat === null ? 'record.geolocationLatitude' : 'record.geolocationLongitude';
+    return new UnreadPoint({ lat, lng }, new UnreadNumber(text, MISSING, { labelKey }));
+  }
   return JSON.stringify({
     type: 'FeatureCollection',
     features: [
@@ -666,7 +684,7 @@ function formatGeoJsonPoint(lat: Coordinate, lng: Coordinate): string | UnreadPo
         properties: {},
         geometry: {
           type: 'Point',
-          coordinates: [safeLng, safeLat],
+          coordinates: [lng, lat],
         },
       },
     ],
@@ -688,35 +706,38 @@ export interface GeolocationFieldProps {
 export function GeolocationField(props: GeolocationFieldProps) {
   const { value, readOnly, locale, a11y, onChange } = props;
   const { lat, lng } = parseGeoJsonPoint(value);
-  const [geoError, setGeoError] = useState<string | null>(null);
+  const [geoError, setGeoError] = useState(false);
   // A coordinate has no thousands mark: a pasted 52.520 is 52.52, not 52520.
   const numberField = { step: GEO_STEP, grouping: false };
   const setLat = (next: Coordinate) => {
-    setGeoError(null);
-    onChange(formatGeoJsonPoint(next, lng));
+    setGeoError(false);
+    onChange(formatGeoJsonPoint(next, lng, locale));
   };
   const setLng = (next: Coordinate) => {
-    setGeoError(null);
-    onChange(formatGeoJsonPoint(lat, next));
+    setGeoError(false);
+    onChange(formatGeoJsonPoint(lat, next, locale));
   };
   const latLabel = formatRecordMessage(locale, 'geolocationLatitude');
   const lngLabel = formatRecordMessage(locale, 'geolocationLongitude');
   const latInput = useNumberInput({
     ...numberField,
     ...LAT_RANGE,
-    label: latLabel,
+    labelKey: 'record.geolocationLatitude',
     value: lat,
     onChange: setLat,
   });
   const lngInput = useNumberInput({
     ...numberField,
     ...LNG_RANGE,
-    label: lngLabel,
+    labelKey: 'record.geolocationLongitude',
     value: lng,
     onChange: setLng,
   });
-  const invalid = (value: Coordinate) =>
-    value instanceof UnreadNumber && (value.settled || a11y.ariaInvalid);
+  const missing = value instanceof UnreadPoint && value.problem === MISSING;
+  const invalid = (coordinate: Coordinate) =>
+    coordinate instanceof UnreadNumber
+      ? coordinate.settled || a11y.ariaInvalid
+      : missing && coordinate === null && a11y.ariaInvalid;
   const latId = `${a11y.controlId}-lat`;
   const lngId = `${a11y.controlId}-lng`;
 
@@ -769,13 +790,13 @@ export function GeolocationField(props: GeolocationFieldProps) {
           <Button
             icon={<Crosshair weight="regular" />}
             onClick={() => {
-              setGeoError(null);
+              setGeoError(false);
               navigator.geolocation.getCurrentPosition(
                 (pos) => {
-                  onChange(formatGeoJsonPoint(pos.coords.latitude, pos.coords.longitude));
+                  onChange(formatGeoJsonPoint(pos.coords.latitude, pos.coords.longitude, locale));
                 },
                 () => {
-                  setGeoError(formatRecordMessage(locale, 'geolocationPermissionDenied'));
+                  setGeoError(true);
                 },
               );
             }}
@@ -786,7 +807,7 @@ export function GeolocationField(props: GeolocationFieldProps) {
       ) : null}
       {geoError ? (
         <p className="rv-field-error" role="alert">
-          {geoError}
+          {formatRecordMessage(locale, 'geolocationPermissionDenied')}
         </p>
       ) : null}
     </div>

@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
+import { useLanguage, useMessage } from '@/app/locale';
+
 import { PageHeader } from '../header/PageHeader';
-import { t } from '../messages';
 import { routes } from '../paths';
 import type { ViewType } from '../tokens';
+import { demoMessages } from './demo-messages';
 
 const noop = () => undefined;
 
@@ -27,6 +29,8 @@ const DEMO_LONG_FILTERS: readonly { key: string; label: string }[] = [
  * With `?filters=long` the header shows five long active filters.
  */
 export default function DemoPage() {
+  const m = useMessage();
+  const text = demoMessages[useLanguage()];
   const [params] = useSearchParams();
   const longFilters = params.get('filters') === 'long';
   const [filters, setFilters] = useState(longFilters ? [...DEMO_LONG_FILTERS] : []);
@@ -36,8 +40,8 @@ export default function DemoPage() {
   return (
     <div className="shell-page">
       <PageHeader
-        title={t.demo.title}
-        crumbs={[{ label: t.pages.home, to: routes.home() }, { label: t.demo.title }]}
+        title={text.shellTitle}
+        crumbs={[{ label: text.home, to: routes.home() }, { label: text.shellTitle }]}
         view={view}
         onViewChange={longFilters ? setView : noop}
         state={{ kind: 'normal', syncedAt: '10:42' }}
@@ -52,9 +56,9 @@ export default function DemoPage() {
           : {})}
       />
       <div className="shell-body">
-        <p className="shell-muted">{t.pages.sample}</p>
+        <p className="shell-muted">{m('shell.page.sample')}</p>
         <p>
-          {t.demo.linkBefore} <Link to={routes.assistant()}>{t.demo.link}</Link> {t.demo.linkAfter}
+          {text.linkBefore} <Link to={routes.assistant()}>{text.link}</Link> {text.linkAfter}
         </p>
       </div>
     </div>

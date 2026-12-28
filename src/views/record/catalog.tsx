@@ -76,6 +76,25 @@ function parsePrecision(
   return Number.isInteger(parsed) && parsed >= 0 && parsed <= 9 ? parsed : fallback;
 }
 
+/**
+ * Currency code of an amount. The setting names the field that holds it. In a child table the row
+ * comes first, then the parent record. The setting may also be the code itself.
+ * The result is empty when the record does not hold the currency. A setting such as
+ * `Company:company:default_currency` points to another record, which the form does not read.
+ * Without a setting the result is `undefined`: only then the currency of the site applies.
+ */
+function currencyCodeOf(
+  setting: string | null | undefined,
+  ...docs: (Readonly<Record<string, unknown>> | undefined)[]
+): string | undefined {
+  if (!setting) return undefined;
+  for (const doc of docs) {
+    const code = doc && Object.hasOwn(doc, setting) ? doc[setting] : undefined;
+    if (typeof code === 'string' && code.trim()) return code.trim();
+  }
+  return /^[A-Z]{3}$/.test(setting) ? setting : '';
+}
+
 function toDatetimeLocalInput(frappeValue: unknown): string {
   if (typeof frappeValue !== 'string' || frappeValue.trim().length === 0) {
     return '';
@@ -467,9 +486,6 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             : value === '' || value === null || value === undefined
               ? null
               : Number(value);
-        const currencyCode =
-          formatting?.currency ??
-          (field.options && field.options.length <= 5 ? field.options : 'TRY');
         return (
           <InputNumber<number>
             id={a11y.controlId}
@@ -481,7 +497,9 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             decimalSeparator={decimalSeparatorOf(formatting?.number_format)}
             precision={currencyPrecision}
             {...(field.non_negative === true ? { min: 0 } : {})}
-            prefix={currencyCode}
+            // The fragment keeps the prefix node when the code is unknown, so the box is not rebuilt
+            // and the typed text and the focus stay when the currency arrives.
+            prefix={<>{currencyCodeOf(field.options, doc, parentDoc) ?? formatting?.currency}</>}
             readOnly={state.readOnly}
             value={numVal !== null && Number.isFinite(numVal) ? numVal : null}
             {...currencyInput}
