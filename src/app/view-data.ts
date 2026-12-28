@@ -398,6 +398,10 @@ export interface UserLocale {
   density_hint?: DensityProfile;
   /** Formats of the user's country. Absent if the server sends neither `formats` nor a region. */
   country?: CountryRules;
+  /** The server calls this site a trial site (`environment: "test"`). */
+  testSite: boolean;
+  /** The server has the message catalogue endpoint. Without this flag the panel does not ask for it. */
+  messageCatalog: boolean;
 }
 
 /**
@@ -425,6 +429,8 @@ export async function loadUserLocale(
             )
           : undefined;
       const branding = readBootBranding((bootstrap as { branding?: unknown }).branding);
+      // The generated types do not carry these two optional fields yet.
+      const site = bootstrap as { environment?: unknown; message_catalog?: unknown };
       const terms = readBootTerms(bootstrap, (reason) =>
         recordCatalogError({ locale: bootstrap.user.language || 'unknown', reason }),
       );
@@ -441,6 +447,8 @@ export async function loadUserLocale(
         terms,
         ...(locale.density_hint ? { density_hint: locale.density_hint } : {}),
         ...(country ? { country } : {}),
+        testSite: site.environment === 'test',
+        messageCatalog: site.message_catalog === true,
       };
     }
   } catch {

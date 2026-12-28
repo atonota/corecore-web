@@ -23,6 +23,10 @@ vi.mock('./App', async () => {
             {timeZone} {currencyCode}
           </output>
           <output aria-label="Profile language">{viewData?.profileLanguageCode}</output>
+          <output aria-label="Environment">
+            {viewData?.modules &&
+              `${viewData.modules.mode} ${viewData.testSite ? 'test' : 'plain'}`}
+          </output>
         </ViewDataProvider>
       );
     },
@@ -335,4 +339,51 @@ it('profilde kayıtlı Türkçeyi seçince ekran yeni kayıt isteği olmadan Tü
   expect(await screen.findByRole('combobox', { name: 'Dil' })).toBeEnabled();
   expect(document.documentElement.lang).toBe('tr-TR');
   expect(save).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['test', 'live test'],
+  ['live', 'live plain'],
+  [undefined, 'live plain'],
+])('site environment %s reaches the shell and keeps the data mode live', async (value, shown) => {
+  const platform = session();
+  vi.spyOn(platform.api, 'getBootstrap').mockResolvedValue({
+    ...sampleBootstrap,
+    ...(value ? { environment: value } : {}),
+  } as typeof sampleBootstrap);
+  render(<Root session={platform} engines={false} />);
+  await waitFor(() => expect(screen.getByLabelText('Environment')).toHaveTextContent(shown));
+});
+
+it.each([
+  [true, true],
+  [undefined, false],
+])('message_catalog %s: catalogue requested is %s', async (flag, requested) => {
+  const platform = session();
+  vi.spyOn(platform.api, 'getBootstrap').mockResolvedValue({
+    ...sampleBootstrap,
+    ...(flag ? { message_catalog: flag } : {}),
+  } as typeof sampleBootstrap);
+  const urls: string[] = [];
+  const record = ({ request }: { request: Request }) => {
+    if (request.url.includes('get_message_catalog')) urls.push(request.url);
+  };
+  mockServer.events.on('request:start', record);
+  try {
+    render(<Root session={platform} engines={false} />);
+    await waitFor(() =>
+      expect(screen.getByLabelText('Profile language')).toHaveTextContent(
+        sampleBootstrap.user.language,
+      ),
+    );
+    // Returning to the tab must not start the request either.
+    if (requested) await waitFor(() => expect(urls).not.toEqual([]));
+    else {
+      fireEvent.focus(window);
+      await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+      expect(urls).toEqual([]);
+    }
+  } finally {
+    mockServer.events.removeListener('request:start', record);
+  }
 });

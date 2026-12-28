@@ -788,7 +788,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
               )}
               <WorkspaceIdentity
                 tenant={ws?.name}
-                environment={demo ? 'example' : moduleEnvironment}
+                environment={demo || viewData?.testSite ? 'example' : moduleEnvironment}
                 mode={commandMode}
                 logoUrl={logoUrl}
               />

@@ -130,7 +130,7 @@ Gruplar açılış verisinden (`get_bootstrap`) gelir. Grupta yalnız DocType ba
 
 Menü, kullanıcının açamadığı sayfayı göstermez. Süzgeç `nav.ts` içindeki `permittedNav` işlevidir.
 
-1. Modül kaydı, sayfanın okuduğu DocType adlarını `requires` alanında yazar. Örneğin "Genel ayarlar" sayfası `Tenant Settings` türünü okur.
+1. Modül kaydı, sayfanın okuduğu DocType adlarını `requires` alanında yazar. Örneğin "Genel ayarlar" sayfası `PLT Tenant Settings` türünü okur.
 2. Kabuk bu türleri `viewData.navigation.loadReadable` ile sunucuya sorar.
 3. Uygulama girişi her tür için tanım ucunu (`get_doctype`) çağırır. Sunucu okuma yetkisi yoksa 403 verir.
 4. Sunucunun sidebar grupları Frappe'nin izin süzgecinden geçmiştir. Gruptaki türler okunabilir sayılır.
@@ -336,6 +336,8 @@ Ekran genişliği tek başına dokunmatik giriş anlamına gelmez.
 Kimlik şeridi kiracıyı, ortamı ve kipi gösterir.
 Kiracı adı açık çalışma alanından gelir.
 Ortam, uygulamanın verdiği `modules.mode` alanından gelir.
+Sunucu açılış verisinde `environment: "test"` gönderirse şerit “Deneme” yazar.
+Uygulama bu bilgiyi `testSite` alanıyla verir. Sayfaların veri kipi değişmez.
 `example` değeri “Deneme”, `live` değeri “Canlı” olarak görünür.
 Bu alan gelmediyse şerit “Doğrulanıyor” yazar.
 Kabuk ortamı adresten veya derleme türünden tahmin etmez.

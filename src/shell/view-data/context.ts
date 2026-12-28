@@ -235,6 +235,8 @@ export interface ShellViewData {
   notifications?: ShellNotificationData;
   /** Same-origin tenant logo path (`/files/...`) from bootstrap branding (G-67). */
   logoUrl?: string | null | undefined;
+  /** True on a trial site. Only the label changes; module pages keep their data mode. */
+  testSite?: boolean | undefined;
 }
 
 /** AI Studio transport and the source name shown on screen (AX-7). */

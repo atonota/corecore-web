@@ -967,6 +967,8 @@ export const handlers = [
     };
     return message({
       ...sampleBootstrap,
+      // This server has the catalogue endpoint. The panel asks for it only when this flag is set.
+      message_catalog: true,
       installed_apps: mockInstalledApps(),
       sidebars: [...sampleBootstrap.sidebars, ...mockModuleSidebars(mockState.roles)],
       ...(Object.keys(localePatch).length > 0 ? { locale: localePatch } : {}),
