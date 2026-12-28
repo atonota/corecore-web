@@ -18,6 +18,7 @@ export type NumberProblem = Extract<
   | 'record.validationInteger'
   | 'record.validationNonNegative'
   | 'record.validationNumber'
+  | 'record.validationPair'
   | 'record.validationRange'
   | 'record.validationTooLong'
 >;

@@ -16,7 +16,8 @@ import {
   useSyncExternalStore,
 } from 'react';
 
-import { t } from '../messages';
+import { useMessage } from '@/app/locale';
+
 import type { OperatorPresence, ScreenShareChannel, SharedScreenState } from './channel';
 import { type Parts, ShareContext, type ShareContextValue } from './share-context';
 import type { SupportSession } from './session';
@@ -63,6 +64,7 @@ export function ScreenShareProvider({
   openChannel,
   children,
 }: ScreenShareProviderProps) {
+  const m = useMessage();
   const status = useSyncExternalStore(session.subscribe, session.status, session.status);
   const live = enabled && status === 'approved';
   const [parts, setParts] = useState<Parts>({});
@@ -176,7 +178,7 @@ export function ScreenShareProvider({
         : status === 'ended' && !wasLive
           ? 'declined'
           : status;
-  const announcement = mode === null ? '' : barText(mode);
+  const announcement = mode === null ? '' : m(`shell.share.${mode}`);
 
   return (
     <ShareContext.Provider value={enabled ? context : null}>
@@ -204,13 +206,6 @@ export function ScreenShareProvider({
 
 type BarMode = 'pending' | 'live' | 'ended' | 'declined';
 
-function barText(mode: BarMode): string {
-  const copy = t.screenShare;
-  return { pending: copy.pending, live: copy.live, ended: copy.ended, declined: copy.declined }[
-    mode
-  ];
-}
-
 /** After the band closes, focus goes to the main content, not to the page body. */
 function focusMain() {
   const main = document.getElementById('main');
@@ -228,7 +223,7 @@ function SupportShareBar({
   session: SupportSession;
   onDismiss: () => void;
 }) {
-  const copy = t.screenShare;
+  const m = useMessage();
   const barRef = useRef<HTMLElement>(null);
   const nextFocus = useRef<HTMLButtonElement>(null);
   // Set when a band button is pressed. The pressed button leaves the page, so focus moves to the
@@ -260,25 +255,30 @@ function SupportShareBar({
   }, []);
 
   return (
-    <section ref={barRef} className="share-bar" aria-label={copy.region} data-mode={mode}>
-      <p className="share-bar-text">{barText(mode)}</p>
+    <section
+      ref={barRef}
+      className="share-bar"
+      aria-label={m('shell.share.region')}
+      data-mode={mode}
+    >
+      <p className="share-bar-text">{m(`shell.share.${mode}`)}</p>
       <div className="share-bar-actions">
         {mode === 'live' && (
           <Button ref={nextFocus} onClick={press(() => session.end())}>
-            {copy.end}
+            {m('shell.share.end')}
           </Button>
         )}
         {mode === 'pending' && (
           <>
             <Button type="primary" onClick={press(() => session.approve())}>
-              {copy.approve}
+              {m('shell.share.approve')}
             </Button>
-            <Button onClick={press(() => session.end())}>{copy.decline}</Button>
+            <Button onClick={press(() => session.end())}>{m('shell.share.decline')}</Button>
           </>
         )}
         {(mode === 'ended' || mode === 'declined') && (
           <Button ref={nextFocus} onClick={onDismiss}>
-            {copy.dismiss}
+            {m('shell.share.dismiss')}
           </Button>
         )}
       </div>
@@ -292,6 +292,7 @@ function findTarget(key: string): Element | null {
 }
 
 function OperatorCursor({ presence }: { presence: OperatorPresence }) {
+  const m = useMessage();
   const [measured, setMeasured] = useState<{ key: string; rect: DOMRect | null } | null>(null);
   const { highlight } = presence;
   const rect = highlight && measured?.key === highlight ? measured.rect : null;
@@ -331,12 +332,12 @@ function OperatorCursor({ presence }: { presence: OperatorPresence }) {
         className="share-cursor"
         data-testid="share-operator-cursor"
         role="img"
-        aria-label={t.screenShare.cursor}
+        aria-label={m('shell.share.cursor')}
         style={cursorStyle}
       >
         <Cursor aria-hidden="true" />
         <span className="share-cursor-label" aria-hidden="true">
-          {t.screenShare.cursorLabel}
+          {m('shell.share.cursorLabel')}
         </span>
       </div>
     </div>

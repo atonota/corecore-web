@@ -15,17 +15,19 @@ import {
   Question,
 } from '@phosphor-icons/react';
 
-import { useMessage } from '@/app/locale';
+import { useLanguage } from '@/app/locale';
 import { Button } from '@/components/controls';
 
 import { CommercialCode, DirectionalIcon, Isolate } from '..';
+
+import { bidiDemoMessages } from './messages';
 
 import './demo.css';
 
 const PSEUDO_RTL = 'qps-plocm';
 
 export default function BidiDemoPage() {
-  const m = useMessage();
+  const text = bidiDemoMessages[useLanguage()];
   return (
     <section className="bidi-demo" aria-labelledby="bidi-demo-title">
       {/* ui-text-gate: allow sahip=AJA-3216 neden=Demo page opened only in the e2e build, placeholder text is not translated */}
@@ -47,55 +49,55 @@ export default function BidiDemoPage() {
       </p>
 
       <div className="bidi-demo-section">
-        <h2 className="bidi-demo-heading">{m('demo.bidi.icons.mirroredHeading')}</h2>
+        <h2 className="bidi-demo-heading">{text.mirroredHeading}</h2>
         <div className="bidi-demo-row">
           <Button
             data-testid="bidi-icon-back"
             icon={<DirectionalIcon icon={CaretLeft} name="CaretLeft" aria-hidden="true" />}
           >
-            {m('demo.bidi.icons.back')}
+            {text.back}
           </Button>
           <Button
             data-testid="bidi-icon-forward"
             icon={<DirectionalIcon icon={ArrowRight} name="ArrowRight" aria-hidden="true" />}
           >
-            {m('demo.bidi.icons.forward')}
+            {text.forward}
           </Button>
           <Button
             data-testid="bidi-icon-chat"
             icon={<DirectionalIcon icon={ChatCircle} name="ChatCircle" aria-hidden="true" />}
           >
-            {m('demo.bidi.icons.chat')}
+            {text.chat}
           </Button>
         </div>
       </div>
 
       <div className="bidi-demo-section">
-        <h2 className="bidi-demo-heading">{m('demo.bidi.icons.staticHeading')}</h2>
+        <h2 className="bidi-demo-heading">{text.staticHeading}</h2>
         <div className="bidi-demo-row">
           <Button
             data-testid="bidi-icon-clock"
             icon={<DirectionalIcon icon={Clock} name="Clock" aria-hidden="true" />}
           >
-            {m('demo.bidi.icons.clock')}
+            {text.clock}
           </Button>
           <Button
             data-testid="bidi-icon-play"
             icon={<DirectionalIcon icon={Play} name="Play" aria-hidden="true" />}
           >
-            {m('demo.bidi.icons.play')}
+            {text.play}
           </Button>
           <Button
             data-testid="bidi-icon-check"
             icon={<DirectionalIcon icon={Check} name="Check" aria-hidden="true" />}
           >
-            {m('demo.bidi.icons.check')}
+            {text.check}
           </Button>
           <Button
             data-testid="bidi-icon-question"
             icon={<DirectionalIcon icon={Question} name="Question" aria-hidden="true" />}
           >
-            {m('demo.bidi.icons.question')}
+            {text.question}
           </Button>
           <span className="bidi-demo-brand">
             <span
@@ -107,7 +109,7 @@ export default function BidiDemoPage() {
               {/* ui-text-gate: allow sahip=CW-P12 neden=Brand logo monogram is not translatable UI text */}
               c
             </span>
-            <span>{m('demo.bidi.icons.brand')}</span>
+            <span>{text.brand}</span>
           </span>
         </div>
       </div>
