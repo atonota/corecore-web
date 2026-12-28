@@ -73,6 +73,15 @@ const applications = (): SampleApplication[] => [
     invitations: [],
   },
   {
+    client_id: clientId('7'),
+    organization: 'org-0002',
+    // The longest name without a space.
+    application_name: 'BoşluksuzUzunUygulamaAdı'.repeat(6).slice(0, 140),
+    environment: 'test',
+    redirect_uris: [],
+    invitations: [],
+  },
+  {
     client_id: FOREIGN_CLIENT_ID,
     organization: FOREIGN_ORGANIZATION,
     application_name: FOREIGN_APPLICATION_NAME,

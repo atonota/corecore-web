@@ -80,6 +80,7 @@ const en = {
   uncertainOrganization:
     'The result is unknown. If the organization does not appear on this page, create it again.',
   rateLimited: 'You sent too many requests. Wait a moment and try again.',
+  conflictOrganization: 'This name is in use. Type another name.',
   down: 'The identity service is not answering now. Try again later.',
   setup: 'This section is not set up on your site yet. Contact your support team.',
   noAccount:
@@ -169,6 +170,7 @@ const tr: Record<keyof typeof en, string> = {
   uncertainOrganization:
     'İşlemin sonucu bilinmiyor. Kurum bu sayfada görünmezse yeniden oluşturun.',
   rateLimited: 'Çok sayıda istek gönderdiniz. Biraz bekleyip yeniden deneyin.',
+  conflictOrganization: 'Bu ad kullanılıyor. Başka bir ad yazın.',
   down: 'Kimlik hizmeti şu an yanıt vermiyor. Biraz sonra yeniden deneyin.',
   setup: 'Bu bölüm sitenizde henüz kurulmadı. Destek ekibinize başvurun.',
   noAccount:

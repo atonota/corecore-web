@@ -416,6 +416,25 @@ test('yan yana duran bilgi adları aynı hizada başlar', async ({ page }) => {
   else expect(second.name).toBeGreaterThan(first.name);
 });
 
+test('140 harflik boşluksuz ad satırdan ve ayrıntıdan taşmaz', async ({ page }) => {
+  await open(page);
+  await chooseOrganization(page, 'Örnek Kitabevi');
+  const row = page.getByRole('button', { name: /BoşluksuzUzun/ });
+  await expect(row).toBeVisible();
+  const inside = await row.evaluate((item) => {
+    const box = item.getBoundingClientRect();
+    return Array.from(item.children).every((part) => {
+      const { left, right } = part.getBoundingClientRect();
+      return left >= box.left && right <= box.right && part.scrollWidth <= part.clientWidth + 1;
+    });
+  });
+  expect(inside).toBe(true);
+  await expectReadable(page);
+  await row.click();
+  await expect(page.getByRole('heading', { level: 2, name: /BoşluksuzUzun/ })).toBeVisible();
+  await expectReadable(page);
+});
+
 test('uzun kurum adı kapalı kutuda bütün okunur', async ({ page }) => {
   await open(page);
   const name = page.locator('.identity-page .ant-select-selection-item');

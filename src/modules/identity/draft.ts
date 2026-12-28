@@ -5,6 +5,7 @@
  * is lost and the page works as before.
  */
 import type { Environment } from './model';
+import type { Problem } from './problem';
 
 const KEY = 'identity.draft';
 
@@ -23,6 +24,8 @@ export interface Draft extends Place {
   value: string;
   /** Only for a new application. */
   environment?: Environment | undefined;
+  /** Why the form was drawn again. It never comes from the storage. */
+  problem?: Problem | undefined;
 }
 
 export function saveDraft(draft: Draft): void {
@@ -60,7 +63,11 @@ export function readDraft(params: URLSearchParams, user: string): Draft | undefi
       (organization === draft.organization && (application ?? '') === draft.application);
     return here && !!user && draft.user === user && typeof draft.value === 'string'
       ? // The storage can hold anything. Everything but "live" becomes the safe choice.
-        { ...draft, environment: draft.environment === 'live' ? 'live' : 'test' }
+        {
+          ...draft,
+          environment: draft.environment === 'live' ? 'live' : 'test',
+          problem: undefined,
+        }
       : undefined;
   } catch {
     return undefined;

@@ -95,7 +95,18 @@ function useAnswer<T>(
         )),
     [ask],
   );
-  const { state, refresh } = useRead(load, key);
+  const { state, refresh: again } = useRead(load, key);
+  // A form that closes together with its page asks for a new read too. Nobody would see it.
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+  const refresh = useCallback(() => {
+    if (alive.current) again();
+  }, [again]);
   const answer = state.status === 'ready' ? state.data : undefined;
   const [kept, setKept] = useState<{ load: typeof load; answer: typeof answer }>();
   if (keep && answer && answer !== kept?.answer) setKept({ load, answer });
@@ -114,6 +125,8 @@ function Announced({ children }: { children?: ReactNode }) {
 
 interface TroubleProps {
   problem: Problem;
+  /** Another text than the usual one of the problem. */
+  text?: string | undefined;
   retry?: () => void;
   /** Address of the identity service. `null` when it is not safe to open. */
   service?: string | null;
@@ -124,7 +137,7 @@ interface TroubleProps {
 }
 
 /** The text of a problem and the one action that helps. */
-function Trouble({ problem, retry, service, signIn, kept }: TroubleProps) {
+function Trouble({ problem, text, retry, service, signIn, kept }: TroubleProps) {
   const c = useText();
   const signOut = useViewData()?.signOut;
   const [leaving, setLeaving] = useState<'busy' | 'failed'>();
@@ -136,7 +149,7 @@ function Trouble({ problem, retry, service, signIn, kept }: TroubleProps) {
       <Alert
         role="alert"
         type={problem === 'setup' || problem === 'noAccount' ? 'info' : 'error'}
-        message={c[problem]}
+        message={text ?? c[problem]}
       />
       {signIn && <p>{c.staleReturn}</p>}
       {problem === 'stale' && !signIn && <p>{c.staleSignOut}</p>}
@@ -224,10 +237,12 @@ interface ValueFormProps<T> {
   saved: (result: T) => void;
   /** The page closes the form after a success. Until then the form stays busy. */
   closes?: boolean;
-  /** Reads the list again when it may be old. The write is never repeated. */
-  reread: (value: string, problem?: Problem) => void;
+  /** Reads the list again. It runs once for every write that ends without a success. */
+  reread: () => void;
+  /** Runs before that read when the write failed. */
+  failed?: (value: string, problem: Problem) => void;
   cancel?: () => void;
-  children?: ReactNode;
+  children?: ReactNode | ((busy: boolean) => ReactNode);
 }
 
 /** One text field and one write. A second click or Enter sends nothing while the first runs. */
@@ -249,23 +264,40 @@ function ValueForm<T>({
   saved,
   closes,
   reread,
+  failed,
   cancel,
   children,
 }: ValueFormProps<T>) {
   const c = useText();
   const { tenant: site = '', user = '' } = useModule() ?? {};
   const id = useId();
-  const start = draft?.field === field ? draft.value : '';
+  const kept = draft?.field === field ? draft : undefined;
+  const start = kept?.value ?? '';
   const [value, setValue] = useState(start);
   const [state, setState] = useState<{
     phase?: 'busy';
     done?: string | undefined;
     problem?: Problem;
     signIn?: string | undefined;
-  }>({});
+  }>(kept?.problem ? { problem: kept.problem } : {});
   const request = useRef<AbortController>();
   const input = useRef<InputRef>(null);
-  useEffect(() => () => request.current?.abort(), []);
+  // The server may have saved a write that did not end with a success or a clear refusal, so the
+  // list may be old. The form can also close during the write: cancel, another row, back, forward.
+  const unfinished = useRef<() => void>();
+  const readList = () => {
+    unfinished.current?.();
+    unfinished.current = undefined;
+  };
+  useEffect(() => {
+    // The kept value is used once: here, when its own form is on the screen.
+    if (start) dropDraft();
+    return () => {
+      request.current?.abort();
+      readList();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the form opens and closes
+  }, []);
   const { phase, problem } = state;
   const wrong = !!problem && isValueProblem(problem);
   // An error belongs to the choice it was sent with.
@@ -285,6 +317,7 @@ function ValueForm<T>({
       return;
     }
     const controller = (request.current = new AbortController());
+    unfinished.current = reread;
     setState({ phase: 'busy' });
     // When the session has ended, the panel leaves this page before the form can keep anything.
     saveDraft({ user, ...place, field, value: text, environment });
@@ -293,6 +326,7 @@ function ValueForm<T>({
       forget();
       // The form was closed or another organization was chosen.
       if (controller.signal.aborted) return;
+      unfinished.current = undefined;
       if (closes) {
         saved(result);
         return;
@@ -305,7 +339,11 @@ function ValueForm<T>({
       const found = problemOf(error, true);
       if (!isOpenEnded(found)) forget();
       setState({ problem: found, signIn: freshSignIn(error, site, place) });
-      if (found === 'uncertain' || found === 'conflict') reread(text, found);
+      if (found === 'uncertain' || found === 'conflict') {
+        failed?.(text, found);
+        readList();
+      }
+      unfinished.current = undefined;
     }
     request.current = undefined;
   }
@@ -340,7 +378,7 @@ function ValueForm<T>({
           onChange={(event) => {
             setValue(event.target.value);
             setState({});
-            if (problem) forget();
+            forget();
           }}
         />
         {about && (
@@ -354,10 +392,24 @@ function ValueForm<T>({
           </div>
         )}
       </div>
-      {children}
+      {typeof children === 'function' ? children(phase === 'busy') : children}
       {problem && (
         <div id={`${id}-problem`} className="module-stack">
-          <Trouble problem={problem} signIn={state.signIn} kept />
+          <Trouble
+            problem={problem}
+            // The person has no list to look at yet.
+            text={
+              field !== 'organization'
+                ? undefined
+                : problem === 'conflict'
+                  ? c.conflictOrganization
+                  : problem === 'uncertain'
+                    ? c.uncertainOrganization
+                    : undefined
+            }
+            signIn={state.signIn}
+            kept
+          />
         </div>
       )}
       <Announced>{state.done}</Announced>
@@ -365,17 +417,7 @@ function ValueForm<T>({
         <Button htmlType="submit" type="primary" loading={working(phase === 'busy')}>
           {action}
         </Button>
-        {cancel && (
-          <Button
-            onClick={() => {
-              cancel();
-              // The server may have saved the running write.
-              if (request.current) reread(value);
-            }}
-          >
-            {c.cancel}
-          </Button>
-        )}
+        {cancel && <Button onClick={cancel}>{c.cancel}</Button>}
       </div>
     </form>
   );
@@ -652,25 +694,30 @@ function OrganizationView({
               setAdding(false);
             }}
           >
-            <div className="module-stack identity-field">
-              <label htmlFor={id}>{c.environment}</label>
-              <Select<Environment>
-                id={id}
-                value={environment}
-                onChange={(next) => {
-                  setEnvironment(next);
-                  amendDraft(next);
-                }}
-                aria-describedby={`${id}-hint ${id}-choice`}
-                options={(['test', 'live'] as const).map((value) => ({ value, label: c[value] }))}
-              />
-              <div id={`${id}-hint`} className="identity-muted">
-                {c.environmentShort}
+            {(busy) => (
+              <div className="module-stack identity-field">
+                <label htmlFor={id}>{c.environment}</label>
+                <Select<Environment>
+                  id={id}
+                  value={environment}
+                  onChange={(next) => {
+                    setEnvironment(next);
+                    amendDraft(next);
+                  }}
+                  // While the write runs the choice stays. A disabled control would lose the focus.
+                  {...(busy ? { open: false } : {})}
+                  aria-disabled={busy}
+                  aria-describedby={`${id}-hint ${id}-choice`}
+                  options={(['test', 'live'] as const).map((value) => ({ value, label: c[value] }))}
+                />
+                <div id={`${id}-hint`} className="identity-muted">
+                  {c.environmentShort}
+                </div>
+                <div id={`${id}-choice`} className="identity-muted">
+                  {c.environmentHint}
+                </div>
               </div>
-              <div id={`${id}-choice`} className="identity-muted">
-                {c.environmentHint}
-              </div>
-            </div>
+            )}
           </ValueForm>
         ) : (
           can_manage &&
@@ -790,9 +837,9 @@ function Identity({ connect, invitesOpen }: { connect: Connect; invitesOpen: boo
       returning.current = false;
     };
   }, [params]);
-  // The kept value is used once. It leaves the browser storage as soon as the page opens.
   useEffect(() => {
-    dropDraft();
+    // A value of another account or of another place goes at once.
+    if (!draft) dropDraft();
     if (!draft?.organization || chosen) return;
     returning.current = true;
     // After a sign-out the person comes back through the menu. The value opens its own place.
@@ -800,13 +847,8 @@ function Identity({ connect, invitesOpen }: { connect: Connect; invitesOpen: boo
     setParams({ organization, ...(application && { application }) }, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the page opens
   }, []);
-  // The new list replaces the form, so the page keeps the unknown result.
-  const [unsure, setUnsure] = useState(false);
   return (
     <>
-      {unsure && !all.value?.organizations.length && (
-        <Alert role="alert" type="error" message={c.uncertainOrganization} />
-      )}
       <Answered from={all}>
         {({ account_ready, service_url, organizations }) => {
           if (!account_ready)
@@ -833,22 +875,18 @@ function Identity({ connect, invitesOpen }: { connect: Connect; invitesOpen: boo
                   draft={draft}
                   forget={forget}
                   action={c.createOrganization}
-                  send={async (name, options) => {
-                    setUnsure(false);
-                    await (await connect()).createOrganization(name, options);
-                  }}
+                  send={async (name, options) =>
+                    (await connect()).createOrganization(name, options)
+                  }
                   saved={() => {
                     focusTitle();
                     all.refresh();
                   }}
-                  reread={(value, found) => {
-                    // The person has no organization, so there is no list with this name.
-                    if (found === 'conflict') return;
+                  reread={all.refresh}
+                  failed={(value, problem) => {
                     focusTitle();
-                    // This form goes away while the list is read. The new one gets the name.
-                    setDraft({ user, ...NOWHERE, field: 'organization', value });
-                    setUnsure(true);
-                    all.refresh();
+                    // This form goes away while the list is read. The new one gets its state.
+                    setDraft({ user, ...NOWHERE, field: 'organization', value, problem });
                   }}
                 />
               </>

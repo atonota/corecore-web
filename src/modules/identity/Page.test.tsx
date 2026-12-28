@@ -950,6 +950,37 @@ describe('the kept value lives only for a sign-in', () => {
     expect(await screen.findByLabelText('Yeni adres')).toHaveValue('');
   });
 
+  it('forgets it at the first change of the field, also after a change of the environment', async () => {
+    const user = open(
+      fakeClient({
+        registerApplication: () => Promise.reject(refusal(409, 'IdentityConsoleSignInAgain')),
+      }),
+    );
+    await user.click(await button('Uygulama ekle'));
+    await user.type(screen.getByLabelText('Uygulama adı'), 'Yeni{Enter}');
+    await screen.findByRole('alert');
+    await user.click(screen.getByRole('combobox'));
+    await user.click(await screen.findByTitle('Canlı'));
+    expect(sessionStorage).toHaveLength(1);
+    await user.type(screen.getByLabelText('Uygulama adı'), '2');
+    expect(sessionStorage).toHaveLength(0);
+  });
+
+  it('uses it only when its form is on the screen', async () => {
+    await fail(EXPIRED);
+    cleanup();
+    window.history.replaceState(null, '', '/');
+    const refused = () => Promise.reject(refusal(409, 'IdentityConsoleSignInAgain'));
+    open(fakeClient({ listOrganizations: refused }));
+    expect(await screen.findByText(/yeniden giriş yapmanız gerekiyor/)).toBeVisible();
+    expect(sessionStorage).toHaveLength(1);
+    cleanup();
+    window.history.replaceState(null, '', '/');
+    open(fakeClient());
+    expect(await screen.findByLabelText('Yeni adres')).toHaveValue(VALUE);
+    expect(sessionStorage).toHaveLength(0);
+  });
+
   it('forgets it when the person chooses another organization', async () => {
     const identity = fakeClient({
       listOrganizations: () => Promise.resolve(listing(ONE, TWO)),
@@ -993,6 +1024,89 @@ describe('the kept value lives only for a sign-in', () => {
 });
 
 describe('the list next to an open form', () => {
+  const never = () => new Promise<never>(() => undefined);
+  async function start(identity: IdentityClient) {
+    const user = open(identity);
+    await user.click(await button('Uygulama ekle'));
+    await user.type(screen.getByLabelText('Uygulama adı'), 'Yeni{Enter}');
+    expect(identity.registerApplication).toHaveBeenCalledTimes(1);
+    return user;
+  }
+
+  it('is read again once when the person opens a row while a write runs', async () => {
+    const identity = fakeClient({ registerApplication: vi.fn(never) });
+    const user = await start(identity);
+    await user.click(await button(/Mağaza/));
+    expect(await button(/Uygulamalara dön/)).toBeVisible();
+    await waitFor(() => expect(identity.listApplications).toHaveBeenCalledTimes(2));
+    await user.click(await button(/Uygulamalara dön/));
+    expect(await button(/Mağaza/)).toBeVisible();
+    expect(identity.listApplications).toHaveBeenCalledTimes(2);
+  });
+
+  it('is not read again when the page or the organization closes while a write runs', async () => {
+    const identity = fakeClient({
+      registerApplication: vi.fn(never),
+      listOrganizations: vi.fn(() => Promise.resolve(listing(ONE, TWO))),
+    });
+    const user = await start(identity);
+    await user.click(screen.getByRole('combobox', { name: 'Kurum' }));
+    await user.click(await screen.findByText('İkinci'));
+    await waitFor(() =>
+      expect(identity.listApplications).toHaveBeenCalledWith('o2', expect.anything()),
+    );
+    await user.click(await button('Uygulama ekle'));
+    await user.type(screen.getByLabelText('Uygulama adı'), 'Yeni{Enter}');
+    cleanup();
+    await act(async () => Promise.resolve());
+    expect(vi.mocked(identity.listApplications).mock.calls.map(([key]) => key)).toEqual([
+      'o1',
+      'o2',
+    ]);
+    expect(identity.listOrganizations).toHaveBeenCalledTimes(1);
+  });
+
+  it('is read again when the name of a new organization is in use', async () => {
+    const identity = fakeClient({
+      listOrganizations: vi.fn(() => Promise.resolve(listing())),
+      createOrganization: vi.fn(() => Promise.reject(refusal(409, 'IdentityConsoleConflict'))),
+    });
+    const user = open(identity);
+    await user.type(await screen.findByLabelText('Kurum adı'), 'Yeni kurum{Enter}');
+    await waitFor(() => expect(identity.listOrganizations).toHaveBeenCalledTimes(2));
+    const name = await screen.findByLabelText('Kurum adı');
+    expect(name).toHaveValue('Yeni kurum');
+    expect(name).toHaveAccessibleDescription('Bu ad kullanılıyor. Başka bir ad yazın.');
+    expect(name).toHaveAttribute('aria-invalid', 'true');
+    expect(name).toHaveFocus();
+    await user.type(name, '2');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('keeps the environment and the focus while a write runs', async () => {
+    let fail: () => void = () => undefined;
+    const identity = fakeClient({
+      registerApplication: vi.fn(
+        () =>
+          new Promise<never>((_resolve, reject) => {
+            fail = () => reject(refusal(409, 'IdentityConsoleSignInAgain'));
+          }),
+      ),
+    });
+    const user = await start(identity);
+    const choice = screen.getByRole('combobox');
+    await user.click(choice);
+    expect(choice).toHaveFocus();
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(document.querySelector('.ant-select-dropdown')).toBeNull();
+    expect(document.querySelector('.ant-select-selection-item')).toHaveTextContent('Test');
+    await act(async () => fail());
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(choice).toHaveFocus();
+    expect(sessionStorage.getItem('identity.draft')).toContain('"environment":"test"');
+    expect(identity.registerApplication).toHaveBeenCalledTimes(1);
+  });
+
   it('is read again when the person cancels a running write', async () => {
     const identity = fakeClient({ registerApplication: () => new Promise<never>(() => undefined) });
     const user = open(identity);

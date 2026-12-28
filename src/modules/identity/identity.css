@@ -9,7 +9,7 @@
   margin: 0;
   font-size: var(--module-font);
 }
-.identity-page :is(li, h3, dl > div, .identity-row, .identity-muted) {
+.identity-page :is(li, h3, dl > div, .identity-row, .identity-row > *, .identity-muted) {
   min-width: 0;
   max-width: 100%;
   overflow-wrap: break-word;
