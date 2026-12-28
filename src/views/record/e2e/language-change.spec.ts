@@ -32,6 +32,14 @@ test('a language change keeps the unsaved text, the focus and the caret', async 
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
   expect(overflow).toBeLessThanOrEqual(0);
+  // The save button has just become active and fades out of its inactive colour.
+  // On a slow machine axe read the first frame of that fade. Measure at the end value.
+  await page.evaluate(() => {
+    for (const animation of document.getAnimations()) {
+      const end = animation.effect?.getComputedTiming().endTime;
+      if (typeof end === 'number' && Number.isFinite(end)) animation.finish();
+    }
+  });
   const axe = await new AxeBuilder({ page }).include('.rv-root').analyze();
   expect(axe.violations).toEqual([]);
   await testInfo.attach('language-change', {
