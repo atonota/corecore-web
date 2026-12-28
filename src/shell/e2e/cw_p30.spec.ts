@@ -9,7 +9,10 @@ test('CW-P30 ana sayfa ve eski adresler İK isteği göndermez', async ({ page }
     if (request.url().includes(REMOVED_APP)) requests.push(request.url());
   });
   await page.goto('/');
-  await expect(page.getByText('Bekleyen işiniz yok.')).toBeVisible();
+  // The section list waits for the permission check. The first load builds the shell chunk.
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'Açabileceğiniz bölümler' }),
+  ).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole('main').locator('a[href="/settings"]')).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
   const menu = page.getByRole('button', { name: 'Menüyü aç' });

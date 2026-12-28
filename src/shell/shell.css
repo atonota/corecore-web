@@ -2001,6 +2001,18 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
 .shell-home .shell-body {
   gap: var(--shell-space-xl);
 }
+.shell-home-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--shell-space-sm);
+}
+.shell-home-heading {
+  margin: 0;
+  color: var(--shell-tx);
+  font-size: var(--shell-fs-md);
+  font-weight: var(--shell-hd-title-fw);
+  line-height: calc(var(--shell-fs-md) + var(--shell-lh-add));
+}
 .shell-home-list {
   margin: 0;
   padding: 0;
