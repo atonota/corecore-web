@@ -37,6 +37,9 @@ export const enGB = {
   'collection.bulk.risk': 'Risk level: R2 Medium. It changes many records.',
   'collection.bulk.selectedCount':
     '{count, plural, one {# record selected} other {# records selected}}',
+  'collection.sheet.close': 'Close',
+  'collection.sheet.recordName': 'Record name',
+  'collection.sheet.openRecord': 'Open record',
   'collection.cards.label': '{label} records',
   'collection.cell.date': '{date}',
   'collection.cell.empty': 'No information',
@@ -124,7 +127,6 @@ export const enGB = {
   'collection.toolbar.label': 'List tools',
   'collection.toolbar.select': 'Select',
   'collection.toolbar.sort': 'Sort',
-  'collection.toolbar.table': 'Table',
   'collection.view.failed': 'The view could not be loaded.',
   'collection.view.reload': 'Reload the page',
   'collection.viewType.disabled': 'The requested view is turned off right now. The table is shown.',
