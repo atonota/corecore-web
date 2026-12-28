@@ -160,9 +160,10 @@ export default defineConfig(({ mode }) => {
                       includeDependenciesRecursively: false,
                     },
                     // List and record screens open one after another, so they share one file.
+                    // The number input code goes with them, because the forms use it.
                     {
                       name: 'record-views',
-                      test: /src\/views\/(?:record|collection)\//,
+                      test: /src\/(?:views\/(?:record|collection)\/|app\/locale\/(?:useNumberInput|unread-number))/,
                       includeDependenciesRecursively: false,
                     },
                     // The first load reads the billing live setting and the consent panel. They stay out.
@@ -175,6 +176,12 @@ export default defineConfig(({ mode }) => {
                     {
                       name: 'ai-module-pages',
                       test: /src\/modules\/(?:ai-providers|ai-operations)\//,
+                      includeDependenciesRecursively: false,
+                    },
+                    // The user and identity pages share their form code.
+                    {
+                      name: 'people-pages',
+                      test: /src\/modules\/(?:administration|identity)\//,
                       includeDependenciesRecursively: false,
                     },
                     // Small data hooks that every shell page reads.
