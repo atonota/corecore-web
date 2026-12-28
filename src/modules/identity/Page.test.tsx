@@ -592,7 +592,8 @@ describe('invitations', () => {
       screen.queryByRole('button', { name: 'Kabul adresini kopyala' }),
     ).not.toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/idpass-invitations|null/);
-    expect(screen.getByLabelText('E-posta adresi')).toBeVisible();
+    await user.type(screen.getByLabelText('E-posta adresi'), 'a@example.test{Enter}');
+    expect(await screen.findByText('Davet kaydedildi.')).toBeVisible();
   });
 
   it('checks the e-mail address before it sends an invitation', async () => {
@@ -809,6 +810,45 @@ describe('a write that the service finishes late', () => {
     fireEvent.submit(field.closest('form')!);
     await pass(0);
     expect(identity.addReturnAddress).toHaveBeenCalledTimes(2);
+  });
+
+  it('tells the result when the person comes back to the sent value', async () => {
+    const identity = fakeClient({
+      addReturnAddress: lost(),
+      getApplication: reads([OLD], [OLD, NEW]),
+    });
+    const field = await send(identity);
+    fireEvent.change(field, { target: { value: OTHER } });
+    fireEvent.change(field, { target: { value: NEW } });
+    await pass(LATER);
+    expect(screen.getByText('Adres eklendi.')).toBeVisible();
+    expect(field).toHaveValue(NEW);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('tells a screen reader that the button does nothing while it waits', async () => {
+    const identity = fakeClient({ addReturnAddress: lost(), getApplication: reads([OLD], [OLD]) });
+    await send(identity);
+    const add = screen.getByText('Adresi ekle').closest('button')!;
+    expect(add).toHaveAttribute('aria-disabled', 'true');
+    await pass(LATER);
+    expect(add).toHaveAttribute('aria-disabled', 'false');
+  });
+
+  it('keeps the value of the other form when a late address arrives', async () => {
+    const identity = fakeClient({
+      addReturnAddress: lost(),
+      getApplication: reads([OLD], [OLD, NEW]),
+      inviteMember: () => Promise.reject(refusal(401, 'ReauthenticationRequired')),
+    });
+    await send(identity);
+    const email = screen.getByLabelText('E-posta adresi');
+    fireEvent.change(email, { target: { value: PERSON } });
+    fireEvent.submit(email.closest('form')!);
+    await pass(0);
+    await pass(LATER);
+    expect(screen.getByText('Adres eklendi.')).toBeVisible();
+    expect(sessionStorage.getItem('identity.draft')).toContain(PERSON);
   });
 
   it('names no "try again" when the list does not offer it', async () => {

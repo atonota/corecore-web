@@ -61,6 +61,7 @@ const en = {
   emailHint: 'No e-mail is sent. You must have signed in within the last 5 minutes to invite.',
   emailInvalid: 'Type the full e-mail address. Example: name@example.com',
   invite: 'Invite',
+  invitedOnly: 'The invitation is saved.',
   invited: 'The invitation is saved. Send the address for accepting to the person yourself.',
   acceptLabel: 'Address for accepting',
   acceptAbout:
@@ -161,6 +162,7 @@ const tr: Record<keyof typeof en, string> = {
   emailHint: 'E-posta gönderilmez. Davet için son 5 dakika içinde giriş yapmış olmanız gerekir.',
   emailInvalid: 'E-posta adresini tam yazın. Örnek: ad@example.com',
   invite: 'Davet et',
+  invitedOnly: 'Davet kaydedildi.',
   invited: 'Davet kaydedildi. Kabul adresini kişiye siz gönderin.',
   acceptLabel: 'Kabul adresi',
   acceptAbout:

@@ -346,15 +346,17 @@ function ValueForm<T>({
   useEffect(() => () => clearTimeout(timer.current), []);
   const matches = !!pending && !phase && value.trim() === pending.value;
   const found = matches && !listed?.busy ? listed?.done(pending.value) : undefined;
-  if (found && !pending?.changed) {
-    setValue('');
+  if (found) {
+    // A changed field belongs to the person again, even when the same value is back in it.
+    if (!pending?.changed) setValue('');
     setState({ done: found, foundLate: true });
     setPending(undefined);
   } else if (pending?.late && !matches) setPending(undefined);
   useEffect(() => {
     if (!state.foundLate) return;
     clearTimeout(timer.current);
-    forget();
+    // The other form can keep its own value for a sign-in at this moment.
+    dropDraft(field);
     listed?.found?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the list shows the value
   }, [state.foundLate]);
@@ -500,7 +502,13 @@ function ValueForm<T>({
       )}
       <Announced>{state.done}</Announced>
       <div className="module-actions">
-        <Button htmlType="submit" type="primary" loading={working(phase === 'busy' || waiting)}>
+        <Button
+          htmlType="submit"
+          type="primary"
+          loading={working(phase === 'busy' || waiting)}
+          // antd ignores a click on a busy button but does not tell a screen reader.
+          aria-disabled={phase === 'busy' || waiting}
+        >
           {action}
         </Button>
         {cancel && <Button onClick={cancel}>{c.cancel}</Button>}
@@ -596,7 +604,7 @@ function Detail({
   const refused = detail.problem === 'forbidden';
   const place = { organization, application: client_id };
   const inviteText = (status: Invitation['status']) =>
-    status === 'Accepted' ? c.alreadyAccepted : c.invited;
+    status === 'Accepted' ? c.alreadyAccepted : service ? c.invited : c.invitedOnly;
   const invitedText = (email: string) => {
     // The service keeps the address in lower-case letters.
     const row = invitations.value?.find((item) => item.email === foldCode(email));
