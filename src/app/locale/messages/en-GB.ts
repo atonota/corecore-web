@@ -709,7 +709,7 @@ export const enGB = {
   'shell.header.search': 'Search the records',
   'shell.header.viewType': 'View type',
   'shell.help.answerFailed':
-    'Help could not be loaded. Check your connection. Then press the help marker again.',
+    'Help could not be loaded. Check your connection. Then select the help marker again.',
   'shell.help.close': 'Close help',
   'shell.help.componentEmpty': 'No help text for this component.',
   'shell.help.componentMarker': 'Help for the {label} component',
@@ -718,7 +718,7 @@ export const enGB = {
   'shell.help.fieldMarker': 'Help for the {label} field',
   'shell.help.links': 'Related links',
   'shell.help.loadFailed':
-    'Help could not be loaded. Check your connection. Then press the “Help” button again.',
+    'Help could not be loaded. Check your connection. Then select the “Help” button again.',
   'shell.help.loading': 'Loading help.',
   'shell.help.mode': 'Self-service support mode',
   'shell.help.modeText':
