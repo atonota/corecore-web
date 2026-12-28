@@ -1,6 +1,6 @@
 import { Checkbox } from 'antd';
 import { useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { NavLink } from 'react-router-dom';
 
 import { useFormat } from '@/app/locale';
 
@@ -106,9 +106,9 @@ export function CardView({
               )}
               <p className="collection-card-name">
                 {recordHref ? (
-                  <Link className="collection-record-link" to={recordHref(row.name)}>
+                  <NavLink end className="collection-record-link" to={recordHref(row.name)}>
                     {row.name}
-                  </Link>
+                  </NavLink>
                 ) : (
                   row.name
                 )}

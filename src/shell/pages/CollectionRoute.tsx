@@ -1,7 +1,7 @@
 import { ArrowClockwise } from '@phosphor-icons/react';
 import { Button, theme } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useLocation, useParams } from 'react-router-dom';
 
 import { scopedKey } from '@/api/request-order';
 import {
@@ -34,10 +34,15 @@ function useRenamed(definition: CollectionDefinition | null, label: string) {
 /**
  * List route. Only the `views-collection` task's `CollectionView` component
  * renders the collection. The shell only fetches the definition and provides the page header.
+ * `embedded`: the list sits beside an open record (VIEW-13). The record owns the page's h1, so the list
+ * draws its titles one level lower.
  */
-export default function CollectionRoute() {
+export default function CollectionRoute({ embedded = false }: { embedded?: boolean }) {
   const m = useMessage();
   const { module = '', doctype = '' } = useParams();
+  // The list query travels with the record address, so a shared record link and Back keep the list as it was.
+  const { search } = useLocation();
+  const Title = embedded ? 'h2' : 'h1';
   const viewData = useViewData();
   const language = useLanguage();
   const terms = useTenantTerms();
@@ -103,7 +108,7 @@ export default function CollectionRoute() {
     return (
       <div className="shell-page" aria-busy="true">
         <div className="shell-body">
-          <h1 className="shell-vh">{title}</h1>
+          <Title className="shell-vh">{title}</Title>
           <p role="status">{m('shell.state.loading')}</p>
         </div>
       </div>
@@ -114,7 +119,7 @@ export default function CollectionRoute() {
     return (
       <div className="shell-page">
         <div className="shell-body">
-          <h1 className="shell-h1">{title}</h1>
+          <Title className="shell-h1">{title}</Title>
           <div className="shell-hd-err" role="alert">
             <span>{m('shell.page.definitionError')}</span>
             <Button
@@ -133,12 +138,12 @@ export default function CollectionRoute() {
     <div className="shell-page">
       <div className="shell-body">
         {/* The CollectionView heading is at h2 level. The shell provides the page's h1. */}
-        <h1 className="shell-vh">{localizedDefinition.label}</h1>
+        {!embedded && <h1 className="shell-vh">{localizedDefinition.label}</h1>}
         <CollectionView
           definition={localizedDefinition}
           source={data.source}
           mode={isDarkColor(token.colorBgLayout) ? 'dark' : 'light'}
-          recordHref={(name) => routes.record(module, doctype, name)}
+          recordHref={(name) => `${routes.record(module, doctype, name)}${search}`}
           workspace={workspace}
           onScreenState={sharing ? setShare : undefined}
         />
