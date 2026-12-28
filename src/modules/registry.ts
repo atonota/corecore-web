@@ -58,6 +58,17 @@ export const moduleRegistrations: readonly ModuleRegistration[] = [
     load: () => import('./ai-providers/Page'),
   },
   {
+    // Sub-page under Administration (G-97 part 2). The chunk downloads only when this page opens.
+    id: 'customization',
+    path: '/administration/customization',
+    label: { en: 'Customisation', tr: 'Özelleştirme' },
+    // The gate checks read permission on these two types (`./customization/model.ts`, `CUSTOMIZATION_DOCTYPES`).
+    // The server does not grant `Property Setter` read access to `Tenant Admin` (AJA-2516).
+    requires: ['Custom Field', 'Workspace'],
+    excludes: TENANT_ONLY,
+    load: () => import('./customization/Page'),
+  },
+  {
     // Applications that sign people in through the identity service. The menu hides the page from
     // reseller accounts, like "Administration". The server refuses everyone else who may not use it.
     id: 'identity',

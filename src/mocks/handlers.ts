@@ -9,6 +9,11 @@ import { resetSettingsState, settingsHandlers } from './settings';
 import { resetUserAdminState, userAdminHandlers } from './user-admin';
 import { GROUP_SUMMARY_PATH } from '@/api/group-summary';
 import { adminHandlers, resetAdminMockState } from './admin';
+import {
+  customizationHandlers,
+  customizationScenarioHandlers,
+  resetCustomizationState,
+} from './customization';
 import { supportShareHandlers } from './support-share';
 import { dataTransferHandlers, resetDataTransferState } from './data-transfer';
 import type { components as CollectionComponents } from '@/api/generated/platform_core-collection';
@@ -271,6 +276,7 @@ export function resetMockState(): void {
   accessCheckFailed.clear();
   resetAdminMockState();
   resetUserAdminState();
+  resetCustomizationState();
   resetSettingsState();
   resetIdentityState();
   resetDataTransferState();
@@ -734,6 +740,8 @@ export const handlers = [
     accessCheckFailed.add(doctype);
     return apiError(500, 'InternalServerError');
   }),
+  // G-97 part 2 slow-save scenario; overrides the DocType list only when that scenario is active.
+  ...customizationScenarioHandlers({ guard, listRows, apiError }),
   // G-97 part 3 data transfer (`./data-transfer.ts`). Comes before the generic record endpoints.
   ...dataTransferHandlers(guard, message, apiError),
   // G-98 user management. Comes before the generic record endpoints.
@@ -767,6 +775,14 @@ export const handlers = [
   }),
   // G-62 and G-98 admin endpoints (`./admin.ts`). They come before the generic record handlers.
   ...adminHandlers({ guard, message, apiError }),
+  // G-97 part 2 customisation endpoints (`./customization.ts`). Comes before generic metadata and record endpoints.
+  ...customizationHandlers({
+    guard,
+    message,
+    apiError,
+    listRows,
+    readable: () => mockState.readableDocTypes,
+  }),
   // CW-P41 sample account type with hidden fields. Comes before the generic schema endpoint.
   ...supportShareHandlers({ guard, message }),
   http.get('*/api/method/frappe.auth.get_logged_user', () =>

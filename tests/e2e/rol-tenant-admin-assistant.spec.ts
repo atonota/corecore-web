@@ -16,7 +16,7 @@ describeRole({
   account: 'inceleme-yonetici-yardimci@example.test',
   menu: ['Hesap', 'Yönetim', 'Site ve plan', 'Yapay zekâ işlemleri'],
   pagesOpen: ['Hesap', 'Yönetim', 'Site ve plan', 'Yapay zekâ işlemleri'],
-  pagesClosed: ['Yapay zekâ sağlayıcıları', 'Müşteriler', 'Genel ayarlar', 'Marka'],
+  pagesClosed: ['Özelleştirme', 'Yapay zekâ sağlayıcıları', 'Müşteriler', 'Genel ayarlar', 'Marka'],
   readOnly: ['Site ve plan'],
   buttons: [
     {
