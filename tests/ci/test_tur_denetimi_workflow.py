@@ -22,6 +22,10 @@ class SharedTypeCheckCall(unittest.TestCase):
         self.assertRegex(sha, r"\A[0-9a-f]{40}\Z")
         self.assertEqual(refs, [sha])
 
+    def test_uses_the_event_that_github_allows(self):
+        self.assertRegex(self.text, r"(?m)^on:\n  pull_request:$")
+        self.assertNotIn("pull_request_target", self.text)
+
     def test_nothing_from_the_pull_request_runs(self):
         self.assertNotIn("steps:", self.text)
         self.assertNotIn("run:", self.text)
