@@ -145,6 +145,14 @@ function SelectField({
 }: SelectFieldProps) {
   const copy = useBillingCopy();
   const errorId = `${id}-error`;
+  // antd puts `aria-required` on the Select wrapper, where the role does not allow it.
+  // The combobox input is the element that needs it.
+  useEffect(() => {
+    const combobox = document.getElementById(id);
+    if (!combobox) return;
+    if (required) combobox.setAttribute('aria-required', 'true');
+    else combobox.removeAttribute('aria-required');
+  }, [id, required]);
   return (
     <div className="module-stack billing-field">
       <label htmlFor={id}>{label}</label>
@@ -154,7 +162,6 @@ function SelectField({
         value={value || null}
         placeholder={placeholder}
         options={options}
-        aria-required={required || undefined}
         {...(error
           ? {
               status: 'error' as const,
