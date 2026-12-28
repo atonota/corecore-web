@@ -12,6 +12,7 @@ import { mockWorkerPlugin } from './vite/mock-worker-plugin.ts';
 import { fakeVendorPlugin } from './vite/sahte-satici.ts';
 import { runtimeDesignSource } from './vite/runtime-design-source.ts';
 import { SECURITY_HEADERS } from './vite/security-headers.ts';
+import { unusedAssetsPlugin } from './vite/unused-assets-plugin.ts';
 
 /**
  * e2e build (`vite build --mode e2e`): each feature's standalone harness pages are bundled too.
@@ -53,6 +54,7 @@ export default defineConfig(({ mode }) => {
     // `.env` file. Values come from the `loadEnv` result; `.env.e2e.local` is read as well.
     plugins: [
       react(),
+      unusedAssetsPlugin(),
       mockWorkerPlugin(),
       e2eEnvPlugin(),
       fakeVendorPlugin(),
