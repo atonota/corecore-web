@@ -23,6 +23,19 @@ import { useLanguage } from './locale';
 import { slugFromDoctype } from './record-slug';
 import { doctypeFromSlug, moduleSlug } from './view-data';
 
+/** A number per API client, so a form of one session is never reused for another. */
+const clientIds = new WeakMap<object, number>();
+let lastClientId = 0;
+function clientId(api: object): number {
+  let id = clientIds.get(api);
+  if (id === undefined) {
+    lastClientId += 1;
+    id = lastClientId;
+    clientIds.set(api, id);
+  }
+  return id;
+}
+
 function decode(value: string): string {
   try {
     return decodeURIComponent(value);
@@ -149,7 +162,18 @@ export default function RecordRoute({ api, tenant, module, doctype, name }: Reco
   );
   // CW-P41: the form gives its masked draft to the support share. Without a share, none is built.
   const sharing = useScreenShareActive();
-  const [share, setShare] = useState<RecordShareState | null>(null);
+  // CW-P76: the company (tenant) and the session client are part of the form's identity. The
+  // language is not: a language change keeps the draft, a change of company starts a fresh form.
+  const contextKey = `${tenant ?? ''}::${clientId(api)}`;
+  const [shareEntry, setShareEntry] = useState<{
+    context: string;
+    state: RecordShareState | null;
+  } | null>(null);
+  const share = shareEntry?.context === contextKey ? shareEntry.state : null;
+  const reportShare = useCallback(
+    (state: RecordShareState | null) => setShareEntry({ context: contextKey, state }),
+    [contextKey],
+  );
   const recordName = decode(name);
   // A state of the previous record is never sent with this record's address.
   // If the record name is masked, the route carries the `:name` placeholder instead of the name.
@@ -165,12 +189,13 @@ export default function RecordRoute({ api, tenant, module, doctype, name }: Reco
   useScreenSharePart('record', shared);
   return (
     <RecordView
+      key={contextKey}
       doctype={pageDoctype}
       name={recordName}
       locale={locale}
       adapter={adapter}
       renderRecordLink={renderRecordLink}
-      onScreenState={sharing ? setShare : undefined}
+      onScreenState={sharing ? reportShare : undefined}
     />
   );
 }
