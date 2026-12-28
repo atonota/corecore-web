@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { VENDOR_IDS, VENDOR_PURPOSES, readConsent, saveConsent } from '@/analytics/consent';
 import { closedPurposes, type ApiClient, type Purposes } from '@/api/client';
 import type { ProductTag } from '@/auth/product/path';
 import messages from './consent.json';
@@ -12,6 +13,24 @@ const all: Purposes = {
   advertising_measurement: true,
   personalization: true,
 };
+
+/**
+ * Turns off the measurement vendors whose purpose is not allowed. The measurement code reads only the
+ * browser record, so a refusal must reach it too. An allowed purpose does not turn a vendor on: the
+ * person allows each vendor in the measurement panel.
+ */
+function stopVendors(allowed: Purposes) {
+  const current = readConsent();
+  const refused = VENDOR_IDS.filter(
+    (id) =>
+      current[id] === true &&
+      !(VENDOR_PURPOSES[id] === 'analytics'
+        ? allowed.product_analytics
+        : allowed.advertising_measurement),
+  );
+  if (refused.length === 0) return;
+  saveConsent({ ...current, ...Object.fromEntries(refused.map((id) => [id, false])) });
+}
 
 function visitorId() {
   try {
@@ -59,9 +78,11 @@ export function Consent({
   async function submit(choice: Purposes | 'withdraw') {
     setBusy(true);
     setNotice(undefined);
+    const expected = choice === 'withdraw' ? closedPurposes : choice;
+    // Before the request: a refusal stops the measurement even if the server does not answer.
+    stopVendors(expected);
     try {
       const result = await request(choice, id);
-      const expected = choice === 'withdraw' ? closedPurposes : choice;
       if (!result.has_record || purposes.some((p) => result.purposes[p] !== expected[p])) {
         setNotice('error');
         return;
