@@ -19,8 +19,8 @@ describe('liste dil kataloğu (IC-9, IC-11)', () => {
       '1 kayıt seçildi',
     );
     expect(
-      formatCollectionMessage('tr', 'collection.bulk.previewSummary', { count: 2, names: 'A, B' }),
-    ).toBe('2 kayıt onaylanır: A, B.');
+      formatCollectionMessage('tr', 'collection.bulk.deleteSummary', { count: 2, names: 'A, B' }),
+    ).toBe('2 kayıt silinir: A, B.');
     expect(formatCollectionMessage('en', 'collection.bulk.selectedCount', { count: 1 })).toBe(
       '1 record selected',
     );

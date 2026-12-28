@@ -1,4 +1,6 @@
-import { Alert, Button, Checkbox, Modal, Select } from 'antd';
+import { Alert, Button, Checkbox, Select } from 'antd';
+
+import { ActionDialog } from '@/components/dialog';
 import { PlainInput as Input } from '@/components/controls';
 import {
   useCallback,
@@ -360,18 +362,14 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
               </div>
             </div>
           )}
-          <Modal
+          <ActionDialog
             open={reviewing}
             title={m('modules.common.reviewChanges')}
             onCancel={() => setReviewing(false)}
-            footer={[
-              <Button key="cancel" onClick={() => setReviewing(false)}>
-                {m('modules.common.discard')}
-              </Button>,
-              <Button key="save" type="primary" loading={saving} onClick={() => void save()}>
-                {m('modules.common.saveChanges')}
-              </Button>,
-            ]}
+            cancelLabel={m('modules.common.keepEditing')}
+            confirmLabel={m('modules.common.saveChanges')}
+            loading={saving}
+            onConfirm={() => void save()}
           >
             <ul>
               {changeList.map((change) => (
@@ -391,7 +389,7 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
                 </li>
               ))}
             </ul>
-          </Modal>
+          </ActionDialog>
         </div>
       )}
     </AdminResource>

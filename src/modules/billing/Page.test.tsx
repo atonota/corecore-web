@@ -1,38 +1,44 @@
-// Billing form, tax number status and terms acceptance (AJA-1785, AJA-1733, CW-P17).
-// Contract: metafrappe/backend `contracts/billing_identity.schema.json` and
+// Billing form, tax number status and terms acceptance (AJA-1785, AJA-1733, CW-P16, CW-P17).
+// Contract: atonota/corecore `contracts/billing_identity.schema.json` and
 // `contracts/terms_acceptance.schema.json` (AJA-1776).
+import { createHash } from 'node:crypto';
+
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LanguageProvider } from '@/app/locale';
 import { ModuleProvider, type ModuleEnvironment } from '../runtime';
 import { serverCountryFormat } from './demo/fake-billing-server';
-import type { BillingClient, TermsText } from './model';
+import type { BillingDetailsClient, TermsQuery, TermsText } from './model';
 import BillingPage from './Page';
 
 afterEach(cleanup);
 
-const terms: Record<'en' | 'tr', TermsText> = {
-  en: {
-    terms_id: 'terms-of-use',
-    terms_version: '2026-11-01',
-    locale: 'en',
-    title: 'Terms of use',
-    body: 'You use the service under these terms.',
-  },
-  tr: {
-    terms_id: 'terms-of-use',
-    terms_version: '2026-11-01',
-    locale: 'tr',
-    title: 'Kullanım koşulları',
-    body: 'Hizmeti bu koşullarla kullanırsınız.',
-  },
-};
+const sha256 = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex');
 
-function fakeClient(overrides: Partial<BillingClient> = {}): BillingClient {
+function sample(locale: string, text: string): TermsText {
+  return {
+    terms_id: 'terms-of-use',
+    terms_version: '2026-11-01',
+    jurisdiction: 'TR',
+    locale,
+    document_type: 'terms_of_use',
+    text,
+    text_sha256: sha256(text),
+  };
+}
+
+const terms: Record<'en' | 'tr', TermsText> = {
+  en: sample('en-GB', 'You use the service under these terms.'),
+  tr: sample('tr', 'Hizmeti bu koşullarla kullanırsınız.'),
+};
+const LANGUAGE_TAGS = { en: 'en-GB', tr: 'tr-TR' } as const;
+const textFor = (query: TermsQuery) => terms[query.locale.startsWith('tr') ? 'tr' : 'en'];
+
+function fakeClient(overrides: Partial<BillingDetailsClient> = {}): BillingDetailsClient {
   return {
     getCountryFormat: vi.fn((country: string) => Promise.resolve(serverCountryFormat(country))),
     saveBillingDraft: vi.fn().mockResolvedValue({ tax_id_check: null }),
-    getTerms: vi.fn((_id: string, locale: 'en' | 'tr') => Promise.resolve(terms[locale])),
+    getTerms: vi.fn((_id: string, query: TermsQuery) => Promise.resolve(textFor(query))),
     acceptTerms: vi.fn().mockImplementation((body) =>
       Promise.resolve({
         acceptance_id: 'acc-0001',
@@ -45,17 +51,18 @@ function fakeClient(overrides: Partial<BillingClient> = {}): BillingClient {
   };
 }
 
-function env(billing: BillingClient, locale: 'en' | 'tr'): ModuleEnvironment {
+function env(billing: BillingDetailsClient, locale: 'en' | 'tr'): ModuleEnvironment {
   return {
     tenant: 'example-site',
     user: 'example-user',
     mode: 'example',
     locale,
+    languageTag: LANGUAGE_TAGS[locale],
     client: { billing: () => Promise.resolve(billing) },
   };
 }
 
-function renderPage(billing: BillingClient, locale: 'en' | 'tr' = 'tr') {
+function renderPage(billing: BillingDetailsClient, locale: 'en' | 'tr' = 'tr') {
   const view = render(
     <LanguageProvider initialLanguage={locale}>
       <ModuleProvider value={env(billing, locale)}>
@@ -119,6 +126,50 @@ describe('billing address follows the billing country', () => {
       postal_code: 'SW1A 1AA',
     });
     expect(body.billing_address).not.toHaveProperty('province');
+  });
+
+  it('an empty form moves the focus to the first wrong field', async () => {
+    const billing = fakeClient();
+    renderPage(billing, 'en');
+    const name = await screen.findByLabelText(/^Name or company title/);
+    const save = screen.getByRole('button', { name: 'Save draft' });
+    save.focus();
+    fireEvent.click(save);
+    await waitFor(() => expect(name).toHaveFocus());
+    type(/^Name or company title/, 'Madonna');
+    save.focus();
+    fireEvent.click(save);
+    await waitFor(() => expect(screen.getByLabelText('Country or region')).toHaveFocus());
+    expect(billing.saveBillingDraft).not.toHaveBeenCalled();
+  });
+
+  it('the saved message goes away when a field changes after or during the save', async () => {
+    let finish: () => void = () => undefined;
+    const billing = fakeClient();
+    renderPage(billing, 'en');
+    await choose('Country or region', 'United Kingdom');
+    await screen.findByLabelText(/^City/);
+    type(/^Name or company title/, 'Madonna');
+    type(/^Street address/, 'Example Street 1');
+    type(/^City/, 'London');
+    type(/^Postal code/, 'SW1A 1AA');
+    const save = screen.getByRole('button', { name: 'Save draft' });
+    fireEvent.click(save);
+    expect(await screen.findByText(/The draft was saved/)).toBeInTheDocument();
+    type(/^City/, 'Leeds');
+    expect(screen.queryByText(/The draft was saved/)).not.toBeInTheDocument();
+
+    vi.mocked(billing.saveBillingDraft).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve({ tax_id_check: null });
+        }),
+    );
+    fireEvent.click(save);
+    type(/^City/, 'York');
+    await act(async () => finish());
+    expect(save).toHaveTextContent('Save draft');
+    expect(screen.queryByText(/The draft was saved/)).not.toBeInTheDocument();
   });
 
   it('tek parçalı ad formu durdurmaz', async () => {
@@ -190,17 +241,28 @@ describe('terms acceptance', () => {
   it('dil kayıt sırasında değişince istek gösterilen metnin dilini ve sürümünü taşır', async () => {
     const billing = fakeClient();
     const view = renderPage(billing, 'tr');
+    await choose('Ülke veya bölge', 'Türkiye');
     expect(await screen.findByText('Hizmeti bu koşullarla kullanırsınız.')).toBeInTheDocument();
 
     act(() => view.setLocale('en'));
     expect(await screen.findByText('You use the service under these terms.')).toBeInTheDocument();
-    expect(billing.getTerms).toHaveBeenLastCalledWith('terms-of-use', 'en', expect.anything());
+    expect(billing.getTerms).toHaveBeenLastCalledWith(
+      'terms-of-use',
+      { country: 'TR', locale: 'en-GB' },
+      expect.anything(),
+    );
 
     fireEvent.click(screen.getByRole('checkbox', { name: /I have read the terms/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Accept the terms' }));
     await waitFor(() => expect(billing.acceptTerms).toHaveBeenCalledTimes(1));
     expect(billing.acceptTerms).toHaveBeenCalledWith(
-      { terms_id: 'terms-of-use', terms_version: '2026-11-01', shown_locale: 'en' },
+      {
+        terms_id: 'terms-of-use',
+        terms_version: '2026-11-01',
+        jurisdiction: 'TR',
+        shown_locale: 'en-GB',
+        text_sha256: sha256('You use the service under these terms.'),
+      },
       expect.anything(),
     );
     expect(await screen.findByText(/You accepted version 2026-11-01/)).toBeInTheDocument();
@@ -209,8 +271,8 @@ describe('terms acceptance', () => {
   it('yeni dildeki metin gelmeden kabul düğmesi çalışmaz', async () => {
     let release: (value: TermsText) => void = () => undefined;
     const billing = fakeClient({
-      getTerms: vi.fn((_id: string, locale: 'en' | 'tr') =>
-        locale === 'tr'
+      getTerms: vi.fn((_id: string, query: TermsQuery) =>
+        query.locale.startsWith('tr')
           ? Promise.resolve(terms.tr)
           : new Promise<TermsText>((resolve) => {
               release = resolve;
@@ -218,6 +280,7 @@ describe('terms acceptance', () => {
       ),
     });
     const view = renderPage(billing, 'tr');
+    await choose('Ülke veya bölge', 'Türkiye');
     await screen.findByText('Hizmeti bu koşullarla kullanırsınız.');
     act(() => view.setLocale('en'));
     // The Turkish text is gone. Nothing can be accepted until the English text arrives.

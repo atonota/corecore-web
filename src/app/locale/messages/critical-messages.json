@@ -6,6 +6,7 @@
     "billing.error.acceptFailed",
     "billing.error.city",
     "billing.error.country",
+    "billing.error.digestMismatch",
     "billing.error.district",
     "billing.error.formatFailed",
     "billing.error.line1",

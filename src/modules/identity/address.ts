@@ -62,3 +62,9 @@ export function emailProblem(value: string): 'emailInvalid' | undefined {
     ? 'emailInvalid'
     : undefined;
 }
+
+/** The page of the identity service where an invited person accepts. */
+export function acceptAddress(service: string): string {
+  const url = new URL(service);
+  return `${url.origin}${url.pathname.replace(/\/+$/, '')}/idpass-invitations`;
+}

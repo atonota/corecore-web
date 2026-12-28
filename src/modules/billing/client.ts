@@ -67,18 +67,22 @@ function parseTermsText(value: unknown): TermsText {
     !isRecord(value) ||
     typeof value['terms_id'] !== 'string' ||
     typeof value['terms_version'] !== 'string' ||
-    (value['locale'] !== 'en' && value['locale'] !== 'tr') ||
-    typeof value['title'] !== 'string' ||
-    typeof value['body'] !== 'string'
+    typeof value['jurisdiction'] !== 'string' ||
+    typeof value['locale'] !== 'string' ||
+    typeof value['document_type'] !== 'string' ||
+    typeof value['text'] !== 'string' ||
+    typeof value['text_sha256'] !== 'string'
   ) {
     throw new Error('invalid_response');
   }
   return {
     terms_id: value['terms_id'],
     terms_version: value['terms_version'],
+    jurisdiction: value['jurisdiction'],
     locale: value['locale'] as TermsLocale,
-    title: value['title'],
-    body: value['body'],
+    document_type: value['document_type'],
+    text: value['text'],
+    text_sha256: value['text_sha256'],
   };
 }
 
@@ -88,7 +92,9 @@ function parseTermsAcceptance(value: unknown): TermsAcceptance {
     typeof value['acceptance_id'] !== 'string' ||
     typeof value['terms_id'] !== 'string' ||
     typeof value['terms_version'] !== 'string' ||
+    typeof value['jurisdiction'] !== 'string' ||
     typeof value['shown_locale'] !== 'string' ||
+    typeof value['text_sha256'] !== 'string' ||
     typeof value['user'] !== 'string' ||
     typeof value['accepted_at'] !== 'string'
   ) {
@@ -98,7 +104,9 @@ function parseTermsAcceptance(value: unknown): TermsAcceptance {
     acceptance_id: value['acceptance_id'],
     terms_id: value['terms_id'],
     terms_version: value['terms_version'],
+    jurisdiction: value['jurisdiction'],
     shown_locale: value['shown_locale'],
+    text_sha256: value['text_sha256'],
     user: value['user'],
     accepted_at: value['accepted_at'],
   };
@@ -118,9 +126,9 @@ export function createBillingClient(api: ApiClient): BillingClient {
       });
       return parseSavedBilling(message);
     },
-    async getTerms(termsId, locale, options) {
+    async getTerms(termsId, query, options) {
       const message = await callMethod(api, 'GET', 'get_terms', options, {
-        query: { terms_id: termsId, locale },
+        query: { terms_id: termsId, country: query.country, locale: query.locale },
       });
       return parseTermsText(message);
     },

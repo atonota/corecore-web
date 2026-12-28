@@ -7,7 +7,13 @@ import { createApiClient, createCsrfStore, readApiConfig } from '@/api';
 
 import { createModuleClient } from '../client';
 import { ModuleProvider, type ModuleEnvironment, type RequestOptions } from '../runtime';
-import { BILLING_COUNTRIES, type AddressField, type BillingClient, type TermsText } from './model';
+import {
+  BILLING_COUNTRIES,
+  type AddressField,
+  type BillingClient,
+  type TermsQuery,
+  type TermsText,
+} from './model';
 import BillingPage from './Page';
 
 afterEach(cleanup);
@@ -53,16 +59,20 @@ const sampleTerms: Record<'en' | 'tr', TermsText> = {
   en: {
     terms_id: 'terms-of-use',
     terms_version: '2026-11-01',
-    locale: 'en',
-    title: 'Terms of use',
-    body: 'You use the service under these terms.',
+    jurisdiction: 'US',
+    locale: 'en-GB',
+    document_type: 'terms_of_use',
+    text: 'You use the service under these terms.',
+    text_sha256: '0'.repeat(64),
   },
   tr: {
     terms_id: 'terms-of-use',
     terms_version: '2026-11-01',
+    jurisdiction: 'TR',
     locale: 'tr',
-    title: 'Kullanım koşulları',
-    body: 'Hizmeti bu koşullarla kullanırsınız.',
+    document_type: 'terms_of_use',
+    text: 'Hizmeti bu koşullarla kullanırsınız.',
+    text_sha256: '0'.repeat(64),
   },
 };
 
@@ -138,7 +148,12 @@ function makeClient(overrides: Partial<ExtendedBillingClient> = {}): ExtendedBil
       return Promise.resolve(found);
     }),
     saveBillingDraft: vi.fn().mockResolvedValue({ tax_id_check: null }),
-    getTerms: vi.fn((_id: string, locale: 'en' | 'tr') => Promise.resolve(sampleTerms[locale])),
+    getTerms: vi.fn((_id: string, query: TermsQuery) =>
+      Promise.resolve({
+        ...(query.locale.startsWith('tr') ? sampleTerms.tr : sampleTerms.en),
+        jurisdiction: query.country,
+      }),
+    ),
     acceptTerms: vi.fn().mockImplementation((body) =>
       Promise.resolve({
         acceptance_id: 'acc-0001',
@@ -237,7 +252,7 @@ describe('CW-P17 billing form for 13 target markets', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Taslağı kaydet' }));
     await waitFor(() => expect(billing.saveBillingDraft).toHaveBeenCalledTimes(1));
-    const [saved] = vi.mocked(billing.saveBillingDraft).mock.calls[0]!;
+    const [saved] = vi.mocked(billing.saveBillingDraft!).mock.calls[0]!;
     expect(saved.billing_address).toEqual({
       billing_country: 'US',
       line1: '100 Main Street',
@@ -276,7 +291,7 @@ describe('CW-P17 billing form for 13 target markets', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Taslağı kaydet' }));
 
     await waitFor(() => expect(billing.saveBillingDraft).toHaveBeenCalledTimes(1));
-    const [saved] = vi.mocked(billing.saveBillingDraft).mock.calls[0]!;
+    const [saved] = vi.mocked(billing.saveBillingDraft!).mock.calls[0]!;
     expect(saved.billing_address).toMatchObject({
       billing_country: 'CA',
       region: 'ON',
