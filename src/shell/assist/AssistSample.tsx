@@ -2,13 +2,13 @@ import { ArrowCounterClockwise, Check, FileText } from '@phosphor-icons/react';
 import { Button } from 'antd';
 import { useId, useState } from 'react';
 
+import { useLanguage, useMessage } from '@/app/locale';
 import { rtlIconProps } from '@/design/icon-direction';
 
-import { t } from '../messages';
+import { sampleMessages } from './sampleMessages';
 
-type ModeKey = keyof typeof t.assist.sample.modes;
-
-const MODE_KEYS: readonly ModeKey[] = ['ask', 'search', 'draft', 'act'];
+const MODE_KEYS = ['ask', 'search', 'draft', 'act'] as const;
+type ModeKey = (typeof MODE_KEYS)[number];
 
 /**
  * Sample flow of the assistant's six steps (AJA-4330). Source: approved draft AJA-880.
@@ -17,7 +17,8 @@ const MODE_KEYS: readonly ModeKey[] = ['ask', 'search', 'draft', 'act'];
  * Only the mode choice is interactive; native radios give arrow key selection.
  */
 export function AssistSample() {
-  const s = t.assist.sample;
+  const m = useMessage();
+  const s = sampleMessages[useLanguage()];
   const ids = useId();
   const [mode, setMode] = useState<ModeKey>('act');
 
@@ -29,10 +30,10 @@ export function AssistSample() {
       </p>
       <ol className="shell-assist-steps" aria-label={s.stepsLabel}>
         <li className="shell-assist-step">
-          <h3>{s.steps.intent}</h3>
+          <h3>{m('aiStudio.step.intent')}</h3>
           <div role="radiogroup" aria-labelledby={`${ids}-mode`} className="shell-assist-modes">
             <span id={`${ids}-mode`} className="shell-assist-modes-label">
-              {s.modeLabel}
+              {m('aiStudio.mode.label')}
             </span>
             {MODE_KEYS.map((key) => (
               <label key={key} className="shell-assist-mode">
@@ -44,14 +45,14 @@ export function AssistSample() {
                   checked={mode === key}
                   onChange={() => setMode(key)}
                 />
-                {s.modes[key]}
+                {m(`aiStudio.mode.${key}`)}
               </label>
             ))}
           </div>
           <p className="shell-assist-msg">{s.intentText}</p>
         </li>
         <li className="shell-assist-step">
-          <h3>{s.steps.plan}</h3>
+          <h3>{m('aiStudio.step.plan')}</h3>
           <p className="shell-muted">{s.planNote}</p>
           <ul className="shell-assist-events">
             {s.events.map((e) => (
@@ -65,7 +66,7 @@ export function AssistSample() {
           </ul>
         </li>
         <li className="shell-assist-step">
-          <h3>{s.steps.preview}</h3>
+          <h3>{m('aiStudio.step.preview')}</h3>
           <div className="shell-assist-review" role="group" aria-label={s.previewLabel}>
             <p>
               <strong>{s.previewTitle}</strong>
@@ -106,21 +107,21 @@ export function AssistSample() {
           </div>
         </li>
         <li className="shell-assist-step">
-          <h3>{s.steps.approval}</h3>
+          <h3>{m('aiStudio.step.approval')}</h3>
           <p className="shell-muted">{s.approvalText}</p>
           <div className="shell-assist-row">
             <Button type="primary" disabled>
-              {s.approve}
+              {m('collection.bulk.approve')}
             </Button>
-            <Button disabled>{s.reject}</Button>
+            <Button disabled>{m('shell.share.decline')}</Button>
           </div>
         </li>
         <li className="shell-assist-step">
-          <h3>{s.steps.apply}</h3>
+          <h3>{m('aiStudio.step.apply')}</h3>
           <p className="shell-muted">{s.applyText}</p>
         </li>
         <li className="shell-assist-step">
-          <h3>{s.steps.undo}</h3>
+          <h3>{m('aiStudio.step.undo')}</h3>
           <p className="shell-muted">{s.undoText}</p>
           <div className="shell-assist-row">
             <Button

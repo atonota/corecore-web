@@ -27,5 +27,3 @@ export const workspaceMessages = {
     darkTheme: 'Koyu tema',
   },
 } as const;
-
-export const workspaceText = workspaceMessages.tr;

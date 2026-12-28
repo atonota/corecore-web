@@ -14,7 +14,7 @@ import { MOCK_SCENARIO_KEY } from '../../mocks/scenarios';
 interface ChunkServer {
   origin: string;
   /** Cuts the connection for this language's chunk. `undefined` repairs it. */
-  cut: (chunk: 'tr' | 'en-GB' | undefined) => void;
+  cut: (chunk: 'tr' | 'en-GB' | 'base-en-GB' | undefined) => void;
   /** Number of connections cut so far. */
   cuts: () => number;
 }
@@ -79,7 +79,7 @@ for (const { name, scenario, chunk, message, retry, opened } of [
   {
     name: 'oturum kapalıyken',
     scenario: 'oturum-kapali',
-    chunk: 'en-GB',
+    chunk: 'base-en-GB',
     message: 'Panelin metinleri yüklenemedi.',
     retry: 'Yeniden dene',
     opened: 'Oturum açın',
@@ -142,6 +142,6 @@ test('panel açıkken yeni dil inmezse hata görünür, aynı dil yeniden seçil
   await expect(page.locator('html')).toHaveAttribute('lang', 'en-GB');
   await expect(error).toHaveCount(0);
   if (compact) await page.keyboard.press('Escape');
-  // The page was not reloaded, so the draft is still there.
-  await expect(page.getByRole('textbox', { name: 'Taslak' })).toHaveValue('İlk satır');
+  // The page was not reloaded, so the draft is still there. Its label is English now.
+  await expect(page.getByRole('textbox', { name: 'Draft' })).toHaveValue('İlk satır');
 });

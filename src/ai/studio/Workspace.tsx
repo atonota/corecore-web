@@ -13,10 +13,13 @@ import { useStudioStrings } from './strings';
  */
 export function Workspace({
   steps,
+  language,
   files,
   source,
 }: {
   steps: AgentStep[];
+  /** Language of the reply the steps belong to. */
+  language: string | undefined;
   files: string[];
   source: AgentSource;
 }) {
@@ -33,7 +36,7 @@ export function Workspace({
           <>
             {source.simulated && <p className="ai-note">{t.simulatedTools}</p>}
             {/* Read-only surface. It produces no actions. */}
-            <GenUI blocks={[events]} onAction={() => 'busy'} />
+            <GenUI blocks={[events]} onAction={() => 'busy'} language={language} />
           </>
         ) : (
           <p className="ai-note">{t.noToolEvents}</p>

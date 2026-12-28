@@ -1,6 +1,7 @@
 // AtonotA Login product page (G-165). The page needs no session and loads as a separate chunk.
 // Rules: existing capabilities go in the "What's available today?" section (`ready_title`). Unbuilt ones go in "Coming soon" (`soon_title`).
 // No prices are shown (G-166). No requests to external URLs without consent (G-134, G-135).
+// Measurement (CW-P43, CW-P44): vendor code loads only after the visitor's consent.
 // Texts live in `messages.json`. Sizes come from the project's CSS variables.
 import { useState, type ReactNode } from 'react';
 
