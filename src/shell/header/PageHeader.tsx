@@ -16,10 +16,10 @@ import { Button, Dropdown, Segmented, Select } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 
-import { useFormat } from '@/app/locale';
+import { useFormat, useMessage } from '@/app/locale';
 import { PlainInput as Input } from '@/components/controls';
+import { rtlIconProps } from '@/design/icon-direction';
 
-import { t } from '../messages';
 import type { ViewType } from '../tokens';
 import { shellTokens } from '../tokens';
 import { viewIcons } from './viewIcons';
@@ -72,6 +72,7 @@ export interface PageHeaderProps {
  * Every page uses this component. Content is filled from data.
  */
 export function PageHeader(p: PageHeaderProps) {
+  const m = useMessage();
   const { state } = p;
   const format = useFormat();
   const isForm = p.view === 'form';
@@ -100,7 +101,7 @@ export function PageHeader(p: PageHeaderProps) {
         data-state={state.kind}
         aria-busy={busy}
       >
-        <nav aria-label={t.header.crumbs} className="shell-hd-crumbs">
+        <nav aria-label={m('shell.header.crumbs')} className="shell-hd-crumbs">
           <ol>
             {p.crumbs.map((c, i) => {
               const last = i === p.crumbs.length - 1;
@@ -140,12 +141,8 @@ export function PageHeader(p: PageHeaderProps) {
           <div className="shell-hd-err" role="alert">
             <WarningCircle aria-hidden="true" />
             <span>{state.message}</span>
-            <Button
-              size="small"
-              icon={<ArrowClockwise aria-hidden="true" />}
-              onClick={state.onRetry}
-            >
-              {t.header.state.retry}
+            <Button icon={<ArrowClockwise aria-hidden="true" />} onClick={state.onRetry}>
+              {m('collection.state.retry')}
             </Button>
           </div>
         )}
@@ -157,8 +154,7 @@ export function PageHeader(p: PageHeaderProps) {
 }
 
 function StateLine({ state }: { state: HeaderState }) {
-  const s = t.header.state;
-  const format = useFormat();
+  const m = useMessage();
   // Without a status line, an empty "no records" text is not written. The page explains its state in the body itself.
   if (state.kind === 'none') return null;
   let body: React.ReactNode;
@@ -167,9 +163,9 @@ function StateLine({ state }: { state: HeaderState }) {
       body = (
         <>
           <CheckCircle aria-hidden="true" />
-          <span className="shell-vh">{s.normal(state.syncedAt)}</span>
+          <span className="shell-vh">{m('shell.state.normal', { at: state.syncedAt })}</span>
           <span aria-hidden="true">
-            {s.normalShort} · {state.syncedAt}
+            {m('record.upToDateStatus')} · {state.syncedAt}
           </span>
         </>
       );
@@ -178,7 +174,7 @@ function StateLine({ state }: { state: HeaderState }) {
       body = (
         <>
           <span className="shell-pulse" aria-hidden="true" />
-          <span>{s.live(state.secondsAgo)}</span>
+          <span>{m('shell.state.live', { seconds: state.secondsAgo })}</span>
         </>
       );
       break;
@@ -186,29 +182,29 @@ function StateLine({ state }: { state: HeaderState }) {
       body = (
         <>
           <ArrowClockwise className="shell-spin" aria-hidden="true" />
-          <span>{s.loading}</span>
+          <span>{m('shell.state.loading')}</span>
         </>
       );
       break;
     case 'empty':
-      body = <span>{s.empty}</span>;
+      body = <span>{m('shell.state.empty')}</span>;
       break;
     case 'error':
       body = (
         <>
           <WarningCircle aria-hidden="true" />
-          <span>{s.error}</span>
+          <span>{m('shell.state.error')}</span>
         </>
       );
       break;
     case 'selection':
-      body = <span>{s.selection(format.number(state.count))}</span>;
+      body = <span>{m('collection.bulk.selectedCount', { count: state.count })}</span>;
       break;
     case 'dirty':
       body = (
         <>
           <span className="shell-dot" aria-hidden="true" />
-          <span>{s.dirty(format.number(state.changes))}</span>
+          <span>{m('shell.state.dirty', { count: state.changes })}</span>
         </>
       );
       break;
@@ -221,19 +217,19 @@ function StateLine({ state }: { state: HeaderState }) {
 }
 
 function Actions(p: PageHeaderProps) {
+  const m = useMessage();
   const { state } = p;
-  const s = t.header.state;
 
   if (state.kind === 'selection') {
     return (
       <div className="shell-hd-act" data-kind="bulk">
-        <Button icon={<Export aria-hidden="true" />}>{s.bulkExport}</Button>
+        <Button icon={<Export aria-hidden="true" />}>{m('dataTransfer.exportTitle')}</Button>
         <Button danger icon={<Trash aria-hidden="true" />}>
-          {s.bulkDelete}
+          {m('collection.bulk.delete')}
         </Button>
         <Button
           type="text"
-          aria-label={s.clearSelection}
+          aria-label={m('collection.bulk.clearSelection')}
           icon={<X aria-hidden="true" />}
           onClick={state.onClear}
         />
@@ -244,9 +240,9 @@ function Actions(p: PageHeaderProps) {
   if (state.kind === 'dirty') {
     return (
       <div className="shell-hd-act" data-kind="dirty">
-        <Button onClick={state.onDiscard}>{s.discard}</Button>
+        <Button onClick={state.onDiscard}>{m('record.discardAction')}</Button>
         <Button type="primary" onClick={state.onSave}>
-          {s.save}
+          {m('record.saveAction')}
         </Button>
       </div>
     );
@@ -262,7 +258,7 @@ function Actions(p: PageHeaderProps) {
             items: more.map((a) => ({ key: a.label, label: a.label, onClick: a.onClick })),
           }}
         >
-          <Button aria-label={t.header.more} icon={<DotsThree aria-hidden="true" />} />
+          <Button aria-label={m('shell.header.more')} icon={<DotsThree aria-hidden="true" />} />
         </Dropdown>
       )}
       {p.primaryAction && (
@@ -280,6 +276,7 @@ function Actions(p: PageHeaderProps) {
 }
 
 function Toolbar(p: PageHeaderProps) {
+  const m = useMessage();
   const isForm = p.view === 'form';
   const format = useFormat();
   const filters = p.filters ?? [];
@@ -289,17 +286,20 @@ function Toolbar(p: PageHeaderProps) {
         p.record && (
           <div className="shell-hd-pager">
             <Button
-              aria-label={t.header.prev}
-              icon={<CaretLeft aria-hidden="true" />}
+              aria-label={m('record.previousRecord')}
+              icon={<CaretLeft aria-hidden="true" {...rtlIconProps('CaretLeft')} />}
               disabled={p.record.index <= 1}
               onClick={p.record.onPrev}
             />
             <span>
-              {t.header.recordPos(format.number(p.record.index), format.number(p.record.total))}
+              {m('record.navigatorPosition', {
+                current: format.number(p.record.index),
+                total: format.number(p.record.total),
+              })}
             </span>
             <Button
-              aria-label={t.header.next}
-              icon={<CaretRight aria-hidden="true" />}
+              aria-label={m('record.nextRecord')}
+              icon={<CaretRight aria-hidden="true" {...rtlIconProps('CaretRight')} />}
               disabled={p.record.index >= p.record.total}
               onClick={p.record.onNext}
             />
@@ -310,7 +310,7 @@ function Toolbar(p: PageHeaderProps) {
           {p.savedViews && p.savedViews.length > 0 && (
             <Select
               className="shell-hd-saved"
-              aria-label={t.header.savedViews}
+              aria-label={m('collection.savedView.legend')}
               options={p.savedViews}
               value={p.savedView ?? p.savedViews[0]?.value ?? null}
               onChange={(v: string) => p.onSavedViewChange?.(v)}
@@ -320,14 +320,14 @@ function Toolbar(p: PageHeaderProps) {
           <Input
             type="search"
             className="shell-hd-search"
-            aria-label={t.header.search}
-            placeholder={t.header.searchPlaceholder}
+            aria-label={m('shell.header.search')}
+            placeholder={m('collection.search.submit')}
             prefix={<MagnifyingGlass aria-hidden="true" />}
             value={p.search ?? ''}
             onChange={(e) => p.onSearchChange?.(e.target.value)}
           />
           <Button className="shell-hd-filter" icon={<Funnel aria-hidden="true" />}>
-            {t.header.filter}
+            {m('shell.header.filter')}
             {filters.length > 0 && <span className="shell-hd-badge">{filters.length}</span>}
           </Button>
         </div>
@@ -335,18 +335,20 @@ function Toolbar(p: PageHeaderProps) {
 
       <div className="shell-hd-vsw">
         <Segmented<ViewType>
-          aria-label={t.header.viewType}
+          aria-label={m('shell.header.viewType')}
           value={p.view}
           onChange={p.onViewChange}
           options={shellTokens.header.viewTypes.map((v) => {
             const I = viewIcons[v.value];
+            // The design source gives the order of the views. Their names come from the catalogue.
+            const name = m(`collection.viewType.option.${v.value}`);
             return {
               value: v.value,
-              title: v.label,
+              title: name,
               label: (
                 <span className="shell-vsw-i">
                   <I aria-hidden="true" />
-                  <span className="shell-vh">{v.label}</span>
+                  <span className="shell-vh">{name}</span>
                 </span>
               ),
             };
@@ -357,7 +359,7 @@ function Toolbar(p: PageHeaderProps) {
       {!isForm && filters.length > 0 && (
         // A filter that does not fit wraps onto a new line. No filter is hidden,
         // so each remove button stays in the Tab order (AJA-1746).
-        <div className="shell-hd-chips" role="group" aria-label={t.header.activeFilters}>
+        <div className="shell-hd-chips" role="group" aria-label={m('shell.header.activeFilters')}>
           <ul className="shell-hd-chiplist">
             {filters.map((f) => (
               <li key={f.key} className="shell-hd-chip">
@@ -367,7 +369,7 @@ function Toolbar(p: PageHeaderProps) {
                   className="shell-hd-chip-x"
                   // A peer for the touch area engine: a neighbour's layer does not cover this button.
                   data-hit-target=""
-                  aria-label={t.header.removeFilter(f.label)}
+                  aria-label={m('shell.header.removeFilter', { name: f.label })}
                   onClick={() => p.onRemoveFilter?.(f.key)}
                 >
                   <X aria-hidden="true" />
@@ -376,7 +378,7 @@ function Toolbar(p: PageHeaderProps) {
             ))}
           </ul>
           <Button type="link" className="shell-hd-clear" onClick={p.onClearFilters}>
-            {t.header.clearFilters}
+            {m('shell.header.clearFilters')}
           </Button>
         </div>
       )}

@@ -2,6 +2,7 @@ import { CheckCircle, Question, XCircle } from '@phosphor-icons/react';
 
 import type { ResultBlock, ResultOutcome } from '../types';
 import { useGenuiStrings } from '../useGenuiStrings';
+import { ServerText } from './ServerText';
 
 const ICON: Record<ResultOutcome, typeof CheckCircle> = {
   succeeded: CheckCircle,
@@ -21,7 +22,8 @@ export function ResultView({ block }: { block: ResultBlock }) {
     >
       <Icon aria-hidden />
       <p>
-        <strong>{text.outcomeLabels[block.outcome]}</strong> {block.summary}
+        <strong>{text.outcomeLabels[block.outcome]}</strong>{' '}
+        <ServerText>{block.summary}</ServerText>
       </p>
     </div>
   );

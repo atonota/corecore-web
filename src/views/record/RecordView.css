@@ -291,6 +291,7 @@
   border-radius: var(--rv-radius);
   border: 1px solid var(--rv-color-border);
   background-color: var(--rv-color-panel);
+  overflow-wrap: break-word;
 }
 
 .rv-banner--conflict,
@@ -586,10 +587,15 @@
   height: var(--rv-signature-h);
   border-radius: var(--rv-radius);
   border: 1px solid var(--rv-color-border);
-  background-color: var(--rv-color-input);
-  color: var(--rv-color-text);
   touch-action: none;
   cursor: crosshair;
+}
+
+/* The paper stays light in the dark theme and in forced colours, because the ink is always dark. */
+.rv-signature-canvas,
+.rv-signature-image {
+  background-color: var(--rv-signature-paper);
+  forced-color-adjust: none;
 }
 
 .rv-barcode-preview {
@@ -725,7 +731,8 @@
 }
 
 /* The visible controls retain their central size tokens; touch surfaces need room. */
-.rv-root[data-rv-viewport='phone'] :is(.ant-btn, .ant-input, .ant-select, .ant-select-selector) {
+.rv-root[data-rv-viewport='phone']
+  :is(.ant-btn, .ant-input, .ant-input-number-input, .ant-select, .ant-select-selector) {
   min-height: var(--rv-hit-target);
 }
 /* An icon button is square: it needs the touch width too (CW-P22). Example: the editor toolbar. */
@@ -733,10 +740,57 @@
   min-width: var(--rv-hit-target);
 }
 @media (any-pointer: coarse) {
-  .rv-root :is(.ant-btn, .ant-input, .ant-select, .ant-select-selector) {
+  .rv-root :is(.ant-btn, .ant-input, .ant-input-number-input, .ant-select, .ant-select-selector) {
     min-height: var(--rv-hit-target);
   }
   .rv-root .ant-btn-icon-only {
     min-width: var(--rv-hit-target);
+  }
+}
+
+/* An amount without a known currency has no code, so it keeps no room for one. */
+.rv-root .ant-input-number-prefix:empty {
+  margin: 0;
+}
+
+/*
+ * An input with an icon sits in a wrapper. The input takes the wrapper's padding, so the whole box
+ * is one touch surface, the text stays in the middle and the wrapper grows with the text.
+ */
+.rv-root[data-rv-viewport='phone'] .ant-input-affix-wrapper {
+  height: auto;
+  padding-block: 0;
+}
+.rv-root[data-rv-viewport='phone'] .ant-input-affix-wrapper > .ant-input {
+  padding-block: var(--rv-space-sm);
+}
+@media (any-pointer: coarse) {
+  .rv-root .ant-input-affix-wrapper.ant-input-affix-wrapper {
+    height: auto;
+    padding-block: 0;
+  }
+  .rv-root .ant-input-affix-wrapper.ant-input-affix-wrapper > .ant-input {
+    padding-block: var(--rv-space-sm);
+  }
+}
+
+/* A long date and time continues on a second line in a narrow box. */
+.rv-root input[type='datetime-local'] {
+  height: auto;
+}
+.rv-root input[type='datetime-local']::-webkit-datetime-edit-text {
+  white-space: normal;
+}
+
+.rv-root input[type='datetime-local']::-webkit-calendar-picker-indicator {
+  margin-inline-start: var(--rv-space-xs);
+}
+
+/* The browser's own icon opens the picker. Safari draws none, so there our icon stays. */
+@supports not (font: -apple-system-body) {
+  .rv-root[data-rv-viewport='phone']
+    input:is([type='date'], [type='datetime-local'], [type='time'])
+    + .ant-input-suffix {
+    display: none;
   }
 }

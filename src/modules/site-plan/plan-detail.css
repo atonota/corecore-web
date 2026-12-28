@@ -155,3 +155,61 @@
 .plan-nowrap {
   white-space: nowrap;
 }
+
+/*
+ * CW-P29: billing amount and payment methods of a market.
+ * The billing line uses the body size; it is never smaller than the price line's text.
+ */
+.plan-card__billing {
+  font-size: var(--font-default);
+  color: var(--color-text);
+  overflow-wrap: break-word;
+}
+
+.plan-card__amount,
+.plan-card__billing-amount {
+  font-weight: var(--font-weight-md);
+  white-space: nowrap;
+}
+
+.plan-market {
+  min-inline-size: 0;
+  font-family: var(--font-ui);
+  font-size: var(--font-default);
+  color: var(--color-text);
+}
+
+.plan-market__methods {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-inline-size: 0;
+}
+
+.plan-market__methods p,
+.plan-market__title {
+  margin: 0;
+}
+
+.plan-market__title {
+  font-size: var(--btn-fs-lg);
+  font-weight: var(--font-weight-lg);
+}
+
+.plan-market__help {
+  color: var(--color-text-secondary);
+}
+
+/* One method per row in the server's order, at every width. */
+.plan-market__list.ant-radio-group {
+  max-inline-size: var(--form-max-width);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+/* The retry button keeps the touch target size at every width. */
+.plan-market .plan-market__retry.ant-btn {
+  align-self: flex-start;
+  min-block-size: max(var(--btn-h-md), var(--hit-target));
+}

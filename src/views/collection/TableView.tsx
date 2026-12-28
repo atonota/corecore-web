@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 
 import { useFormat } from '@/app/locale';
 
-import { useCollectionText } from './messages';
+import { fieldLabel, useCollectionText } from './messages';
 import { displayCell } from './presentation';
 import { isNumeric } from './model';
 import type { ViewProps } from './types';
@@ -29,10 +29,12 @@ export function TableView({
       className="collection-scroll"
       tabIndex={0}
       role="region"
-      aria-label="Kayıt tablosu yatay kaydırma"
+      aria-label={text('collection.table.scrollLabel')}
     >
       <table className="collection-table" data-view="table">
-        <caption className="collection-sr-only">{definition.label} kayıtları</caption>
+        <caption className="collection-sr-only">
+          {text('collection.table.caption', { label: definition.label })}
+        </caption>
         <thead>
           <tr>
             {selecting && (
@@ -54,9 +56,9 @@ export function TableView({
                 scope="col"
                 className={isNumeric(field) ? 'collection-number' : 'collection-text'}
               >
-                {field.label}
+                {fieldLabel(field, text)}
                 {field.sensitivity === 'restricted' && (
-                  <span className="collection-sensitive">Hassas alan</span>
+                  <span className="collection-sensitive">{text('collection.table.sensitive')}</span>
                 )}
               </th>
             ))}
@@ -88,10 +90,10 @@ export function TableView({
                 >
                   {recordHref && field.fieldname === 'name' ? (
                     <Link className="collection-record-link" to={recordHref(row.name)}>
-                      {displayCell(row, field, format)}
+                      {displayCell(row, field, format, text)}
                     </Link>
                   ) : (
-                    displayCell(row, field, format)
+                    displayCell(row, field, format, text)
                   )}
                 </td>
               ))}

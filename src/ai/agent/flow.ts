@@ -6,27 +6,12 @@ import type { AgentStep } from './types';
  * Steps only move forward. The screen reads this state. It does not create steps itself.
  */
 export const FLOW_STEPS = ['intent', 'plan', 'preview', 'approval', 'apply', 'undo'] as const;
+/** The catalogue has the step names: `aiStudio.step.*`. */
 export type FlowStep = (typeof FLOW_STEPS)[number];
 
-export const STEP_LABELS: Record<FlowStep, string> = {
-  intent: 'Niyet',
-  plan: 'Plan',
-  preview: 'Önizleme',
-  approval: 'Onay',
-  apply: 'Uygulama',
-  undo: 'Geri alma önerisi',
-};
-
-/** Modes. Only the `act` mode can make changes. */
+/** Modes. Only the `act` mode can make changes. Their names are in the catalogue: `aiStudio.mode.*`. */
 export const AGENT_MODES = ['ask', 'search', 'draft', 'act'] as const;
 export type AgentMode = (typeof AGENT_MODES)[number];
-
-export const MODE_LABELS: Record<AgentMode, string> = {
-  ask: 'Sor',
-  search: 'Ara',
-  draft: 'Taslak hazırla',
-  act: 'İşlem yap',
-};
 
 export interface FlowState {
   mode: AgentMode;

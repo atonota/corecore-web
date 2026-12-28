@@ -1,0 +1,15 @@
+export const base = {
+  'controls.dropdown.noResults': 'Sonuç yok.',
+  'controls.dropdown.searchLabel': 'Menüde ara',
+  'controls.switch.status.off': 'Kapalı',
+  'controls.switch.status.on': 'Açık',
+  'localeDemo.amount': 'Tutar',
+  'localeDemo.closes': 'Kapanış',
+  'localeDemo.distance': 'Yol uzaklığı',
+  'localeDemo.draft': 'Taslak',
+  'localeDemo.due': 'Son gün',
+  'localeDemo.intl': 'Biçim dili',
+  'localeDemo.intro': 'Dil değişince yalnız sözcükler değişir. Tutar ve taslağınız aynı kalır.',
+  'localeDemo.language': 'Dil',
+  'localeDemo.title': 'Teklif özeti',
+} as const;

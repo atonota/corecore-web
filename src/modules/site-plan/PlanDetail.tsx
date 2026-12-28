@@ -8,10 +8,9 @@
 import { Alert } from 'antd';
 import { useId, useState } from 'react';
 
-import { useFormat } from '@/app/locale';
+import { useFormat, useMessage } from '@/app/locale';
 import { Button } from '@/components/controls';
 
-import { useCopy } from '../messages';
 import type { PlanDetailData, PlanFeatureValue } from './plan-types';
 import './plan-detail.css';
 
@@ -74,10 +73,15 @@ export interface PlanDetailProps {
   onSelect: (planId: string) => void;
   /** Error from the last selection attempt. Shown in full below the select button. */
   error?: string | undefined;
+  /**
+   * Format tag of the market, for example `de-CH` (CW-P29). It comes from the server's locale data.
+   * Without it the price uses the UI language's format.
+   */
+  formatLocale?: string | undefined;
 }
 
-export function PlanDetail({ plan, selected, onSelect, error }: PlanDetailProps) {
-  const copy = useCopy();
+export function PlanDetail({ plan, selected, onSelect, error, formatLocale }: PlanDetailProps) {
+  const m = useMessage();
   const format = useFormat();
   const id = useId();
   const titleId = `${id}-title`;
@@ -88,12 +92,17 @@ export function PlanDetail({ plan, selected, onSelect, error }: PlanDetailProps)
   const base = baseName(plan);
   const extra = plan.features.length > VISIBLE_FEATURES;
   const features = expanded ? plan.features : plan.features.slice(0, VISIBLE_FEATURES);
+  // The billing line appears only when the billing currency differs from the display currency.
+  const billing =
+    plan.price.billing && plan.price.billing.currency !== plan.price.currency
+      ? plan.price.billing
+      : undefined;
   const tax =
     plan.tax === 'included'
-      ? copy.planTaxIncluded
+      ? m('modules.plan.taxIncluded')
       : plan.tax === 'excluded'
-        ? copy.planTaxExcluded
-        : copy.planTaxUnknown;
+        ? m('modules.plan.taxExcluded')
+        : m('modules.plan.taxUnknown');
 
   return (
     <article
@@ -114,19 +123,47 @@ export function PlanDetail({ plan, selected, onSelect, error }: PlanDetailProps)
           </h3>
           {(selected || plan.sample) && (
             <p className="plan-card__tags">
-              {selected && <span className="plan-card__tag">{copy.planSelected}</span>}
-              {plan.sample && <span className="plan-card__tag">{copy.planSample}</span>}
+              {selected && <span className="plan-card__tag">{m('modules.plan.selected')}</span>}
+              {plan.sample && <span className="plan-card__tag">{m('modules.plan.sample')}</span>}
             </p>
           )}
         </header>
         <div className="plan-card__main">
           <p className="plan-card__summary">{plan.summary}</p>
           <p className="plan-card__price" data-testid="plan-price">
-            <span className="plan-card__amount">
-              {format.currency(plan.price.amount, plan.price.currency)}
+            <span
+              className="plan-card__amount"
+              data-testid="plan-display-amount"
+              data-currency={plan.price.currency}
+              translate="no"
+            >
+              {format.money(plan.price.amount, plan.price.currency, formatLocale)}
             </span>{' '}
-            <span>{plan.price.period === 'year' ? copy.planPerYear : copy.planPerMonth}</span>
+            <span>
+              {plan.price.period === 'year'
+                ? m('modules.plan.perYear')
+                : m('modules.plan.perMonth')}
+            </span>
           </p>
+          {billing && (
+            // The billing amount comes from the server. The screen never converts it.
+            <p className="plan-card__billing" data-testid="plan-billing-price">
+              {m('modules.plan.billingAmount')}{' '}
+              <span
+                className="plan-card__billing-amount"
+                data-testid="plan-billing-amount"
+                data-currency={billing.currency}
+                translate="no"
+              >
+                {format.money(billing.amount, billing.currency, formatLocale)}
+              </span>{' '}
+              <span>
+                {plan.price.period === 'year'
+                  ? m('modules.plan.perYear')
+                  : m('modules.plan.perMonth')}
+              </span>
+            </p>
+          )}
           <p className="plan-card__tax">{tax}</p>
           <Button
             className="plan-card__select"
@@ -136,13 +173,13 @@ export function PlanDetail({ plan, selected, onSelect, error }: PlanDetailProps)
             aria-describedby={error ? errorId : undefined}
             onClick={() => onSelect(plan.id)}
           >
-            <span id={selectId}>{copy.planSelect}</span>
+            <span id={selectId}>{m('modules.plan.select')}</span>
           </Button>
           {error && (
             <Alert id={errorId} className="plan-card__error" type="error" message={error} />
           )}
         </div>
-        <section className="plan-card__features" aria-label={copy.planFeatures}>
+        <section className="plan-card__features" aria-label={m('modules.plan.features')}>
           <dl id={listId} className="plan-card__list">
             {features.map((feature) => (
               <div key={feature.key} className="plan-feature">
@@ -160,7 +197,7 @@ export function PlanDetail({ plan, selected, onSelect, error }: PlanDetailProps)
               aria-controls={listId}
               onClick={() => setExpanded((open) => !open)}
             >
-              {expanded ? copy.planShowFewerFeatures : copy.planShowAllFeatures}
+              {expanded ? m('modules.plan.showFewerFeatures') : m('modules.plan.showAllFeatures')}
             </Button>
           )}
         </section>
@@ -176,10 +213,18 @@ export interface PlanComparisonProps {
   onSelect: (planId: string) => void;
   /** Errors by plan identity. */
   errors?: Readonly<Record<string, string>>;
+  /** Format tag of the market, for example `de-CH` (CW-P29). */
+  formatLocale?: string | undefined;
 }
 
 /** Plans side by side when there is room, one below the other when there is not. */
-export function PlanComparison({ plans, selectedId, onSelect, errors }: PlanComparisonProps) {
+export function PlanComparison({
+  plans,
+  selectedId,
+  onSelect,
+  errors,
+  formatLocale,
+}: PlanComparisonProps) {
   return (
     <div className="plan-comparison">
       {plans.map((plan) => (
@@ -189,6 +234,7 @@ export function PlanComparison({ plans, selectedId, onSelect, errors }: PlanComp
           selected={plan.id === selectedId}
           onSelect={onSelect}
           error={errors?.[plan.id]}
+          formatLocale={formatLocale}
         />
       ))}
     </div>
@@ -201,8 +247,8 @@ export function PlanComparison({ plans, selectedId, onSelect, errors }: PlanComp
  * today's "not available" text. Test data is never shown here.
  */
 export function PlanSlot({ plans }: { plans: readonly PlanDetailData[] | undefined }) {
-  const copy = useCopy();
+  const m = useMessage();
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  if (!plans?.length) return <p>{copy.plansUnavailable}</p>;
+  if (!plans?.length) return <p>{m('modules.common.plansUnavailable')}</p>;
   return <PlanComparison plans={plans} selectedId={selectedId} onSelect={setSelectedId} />;
 }

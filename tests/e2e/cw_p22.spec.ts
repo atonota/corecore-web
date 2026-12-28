@@ -20,7 +20,7 @@ import {
  * Source: the GILT list of Saturday 26 December 2026, list 1, sets 3 and 7.
  *
  * Four journeys: sign-in, adding a record, invoice and settings.
- * Each journey runs in seven languages. The root config runs it at 320, 360, 375 and 390 CSS px,
+ * Each journey runs in the two panel languages: Turkish and British English. The root config runs it at 320, 360, 375 and 390 CSS px,
  * on a landscape phone, a tablet and a desktop, in Chromium and WebKit. Firefox is not run.
  * Each run checks clipped buttons, small touch targets and sideways overflow, and attaches a screenshot.
  *
@@ -69,23 +69,9 @@ async function overflow(page: Page): Promise<{ worst: number; offenders: string[
   });
 }
 
-/** Target languages of the GILT list. */
-const LOCALES = ['tr-TR', 'en-GB', 'en-US', 'ru-RU', 'de-DE', 'fi-FI', 'fr-CA'] as const;
+/** The panel offers only English and Turkish, so the journeys run only in these languages. */
+const LOCALES = ['tr-TR', 'en-GB'] as const;
 type Locale = (typeof LOCALES)[number];
-
-/**
- * The format locale the product uses for each profile language.
- * US English keeps the British format locale (Decision 44, AJA-1407).
- */
-const EXPECTED_LOCALE: Record<Locale, string> = {
-  'tr-TR': 'tr-TR',
-  'en-GB': 'en-GB',
-  'en-US': 'en-GB',
-  'ru-RU': 'ru-RU',
-  'de-DE': 'de-DE',
-  'fi-FI': 'fi-FI',
-  'fr-CA': 'fr-CA',
-};
 
 /**
  * Catalogue state of a journey's main screen.
@@ -104,8 +90,8 @@ interface Journey {
   scenario?: string;
   /** True when the screen follows the profile language. Sign-in runs before the profile is known. */
   followsProfile: boolean;
-  /** The language comes from the `locale` query parameter (test page outside the shell). */
-  localeParam?: boolean;
+  /** Query parameter that gives the screen its language (test pages). */
+  localeParam?: 'locale' | 'lang';
   /** The part of the page that is the main screen. */
   main: string;
   catalogue: Catalogue;
@@ -124,7 +110,7 @@ const JOURNEYS: readonly Journey[] = [
     id: 'record',
     path: '/src/views/record/harness/?scenario=new',
     followsProfile: true,
-    localeParam: true,
+    localeParam: 'locale',
     main: 'main',
     catalogue: { status: 'pending', task: 'CW-P5' },
   },
@@ -132,6 +118,7 @@ const JOURNEYS: readonly Journey[] = [
     id: 'invoice',
     path: '/_demo/billing',
     followsProfile: true,
+    localeParam: 'lang',
     main: 'main',
     catalogue: { status: 'pending', task: 'CW-P4' },
   },
@@ -160,7 +147,7 @@ test.describe.configure({ timeout: 90_000 });
 
 function address(j: Journey, locale: Locale | null, extra: Record<string, string> = {}): string {
   const url = new URL(j.path, 'http://x');
-  if (locale && j.localeParam) url.searchParams.set('locale', locale);
+  if (locale && j.localeParam) url.searchParams.set(j.localeParam, locale);
   for (const [key, value] of Object.entries(extra)) url.searchParams.set(key, value);
   return `${url.pathname}${url.search}`;
 }
@@ -185,7 +172,7 @@ async function open(
   // The e2e build starts the mock server first. Under a full parallel run this can take a while.
   await expect(page.locator(j.main).getByRole('heading').first()).toBeVisible({ timeout: 45_000 });
   if (locale) {
-    const expected = j.followsProfile ? EXPECTED_LOCALE[locale] : 'en-GB';
+    const expected = j.followsProfile ? locale : 'en-GB';
     await expect(page.locator('html')).toHaveAttribute('data-locale', expected);
   }
   await settle(page);
@@ -322,21 +309,23 @@ test.describe('CW-P22 pseudo locale on the main screens', () => {
 });
 
 test.describe('CW-P22 negative controls', () => {
-  test('CW-P22-A ru-RU invoice at 320 CSS px: no clipped button and no sideways overflow', async ({
-    page,
-  }, testInfo) => {
-    await page.setViewportSize({ width: 320, height: 568 });
-    await open(page, journey('invoice'), 'ru-RU');
-    await screenshot(page, testInfo, 'cw-p22-a-invoice-ru-RU-320');
-    expect(await findClippedButtons(page)).toEqual([]);
-    const result = await overflow(page);
-    expect(result.worst, result.offenders.join('; ')).toBeLessThanOrEqual(0);
-  });
+  for (const locale of LOCALES) {
+    test(`CW-P22-A ${locale} invoice at 320 CSS px: no clipped button and no sideways overflow`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width: 320, height: 568 });
+      await open(page, journey('invoice'), locale);
+      await screenshot(page, testInfo, `cw-p22-a-invoice-${locale}-320`);
+      expect(await findClippedButtons(page)).toEqual([]);
+      const result = await overflow(page);
+      expect(result.worst, result.offenders.join('; ')).toBeLessThanOrEqual(0);
+    });
+  }
 
-  test('CW-P22-B a button with a fixed pixel width is found clipped in fi-FI', async ({
+  test('CW-P22-B a button with a fixed pixel width is found clipped in tr-TR', async ({
     page,
   }, testInfo) => {
-    await open(page, journey('invoice'), 'fi-FI');
+    await open(page, journey('invoice'), 'tr-TR');
     expect(await findClippedButtons(page)).toEqual([]);
     // The fault on purpose: one button gets a fixed width that its label does not fit.
     const button = page.locator('main button:visible').first();

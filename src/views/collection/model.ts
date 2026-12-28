@@ -62,7 +62,8 @@ export function createDefinition(input: unknown, roles: ViewRoles = {}): Collect
       sensitivity: recordSensitivity,
       fieldname: 'name',
       fieldtype: 'Data',
-      label: 'Kayıt',
+      // The view writes this column's name in the open language (`fieldLabel`).
+      label: 'name',
       component: 'Input',
       choices: [],
       filterable: false,
@@ -94,6 +95,9 @@ export function createDefinition(input: unknown, roles: ViewRoles = {}): Collect
       component: typeof field['component'] === 'string' ? field['component'] : null,
       choices,
       filterable: field['in_standard_filter'] === true,
+      ...(typeof field['permlevel'] === 'number' && field['permlevel'] > 0
+        ? { permlevel: field['permlevel'] }
+        : {}),
     });
   }
   const titleField = columns.some((f) => f.fieldname === schema['title_field'])
@@ -101,11 +105,17 @@ export function createDefinition(input: unknown, roles: ViewRoles = {}): Collect
     : 'name';
   const definition: CollectionDefinition = {
     doctype,
-    label: roles.label?.trim() || 'Kayıtlar',
+    label: roles.label?.trim() || doctype,
     columns,
     titleField,
     sensitivity: recordSensitivity,
   };
+  const maskFields = schema['support_mask_fields'];
+  if (maskFields !== undefined && maskFields !== null) {
+    if (!Array.isArray(maskFields) || maskFields.some((name) => typeof name !== 'string'))
+      throw new CollectionError('error', 'Gizli alan listesi geçersiz.');
+    definition.supportMaskFields = maskFields as string[];
+  }
   for (const key of ['groupField', 'startField', 'endField', 'durationField'] as const) {
     const name = roles[key];
     const field = columns.find((candidate) => candidate.fieldname === name);
@@ -148,8 +158,9 @@ export function parsePage(input: unknown): CollectionPage {
   });
   return { data, hasNextPage: page['hasNextPage'] };
 }
-export function cellText(row: CollectionRow, field: CollectionField): string {
+/** `emptyText` is shown for a missing value. It comes from the catalogue (`collection.cell.empty`). */
+export function cellText(row: CollectionRow, field: CollectionField, emptyText: string): string {
   const value = row[field.fieldname];
-  if (value === null || value === undefined) return 'Bilgi yok';
+  if (value === null || value === undefined) return emptyText;
   return field.choices.find((choice) => choice.value === String(value))?.label ?? String(value);
 }

@@ -56,6 +56,36 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/platform_core.api.reseller.list_commissions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Returns the commission ledger entries of the serving reseller tenant.
+     * @description The list holds only the commission entries (`Earned` and `Reversal`) belonging to the
+     *     serving reseller site. Another reseller's entries are never returned, and any
+     *     `reseller_tenant` parameter is ignored. The endpoint does not change records.
+     *
+     *     Entries are sorted chronologically. Each entry carries the frozen `commission_rate` and
+     *     `commission_amount` recorded when the invoice was paid or refunded, so a later rate change
+     *     never alters earlier entries.
+     *
+     *     The server pages the list (G-150). One response holds at most `page_length` entries.
+     *
+     *     Only “Reseller Admin” can call it. “Reseller Assistant” and every other role get 403.
+     */
+    get: operations['listResellerCommissions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/platform_core.api.reseller.list_customers': {
     parameters: {
       query?: never;
@@ -69,11 +99,64 @@ export interface paths {
      *     An empty list means the reseller has no linked customer yet.
      *     The endpoint does not change records.
      *
+     *     The server pages the list (G-150). One response holds at most `page_length` customers.
+     *     A page shorter than `page_length` is the last page. To read the next page, add `page_length` to `start`.
+     *
      *     Only “Reseller Admin” and “Reseller Assistant” can call it. Every other role gets 403.
      */
     get: operations['listResellerCustomers'];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.reseller.record_invoice_refund': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Claws back earned reseller commission for a refunded customer invoice.
+     * @description Writes one immutable `Reversal` commission entry for `invoice_number` using the frozen
+     *     `commission_rate` of the original `Earned` entry. When `net_amount` is omitted, reverses
+     *     the entire remaining unreversed net amount and commission of that invoice.
+     *
+     *     Only “Platform Operator” can call it. Every reseller role gets 403.
+     */
+    post: operations['recordResellerInvoiceRefund'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.reseller.record_paid_invoice': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Records earned reseller commission for a linked customer's paid invoice.
+     * @description Resolves the reseller linked to `customer_tenant` in “PLT Reseller Customer Link”. When the
+     *     customer belongs to a reseller, reads the active dated rate from “PLT Reseller Commission
+     *     Rate” for `paid_on` and writes one immutable `Earned` entry calculated on the tax-exclusive
+     *     `net_amount`. When the customer is not linked to any reseller, returns `null` and writes no
+     *     entry.
+     *
+     *     Only “Platform Operator” can call it. Every reseller role gets 403.
+     */
+    post: operations['recordResellerPaidInvoice'];
     delete?: never;
     options?: never;
     head?: never;
@@ -91,9 +174,16 @@ export interface paths {
     put?: never;
     /**
      * Opens a request for a new customer tenant.
-     * @description The endpoint opens a “Reseller Customer Request” record with the status `Pending`.
+     * @description The endpoint opens a “PLT Reseller Customer Request” record with the status `Pending`.
      *     The request belongs to the serving site. A `reseller_tenant` value in the body is ignored.
      *     The request does not create a site. A Platform Operator approves it later.
+     *
+     *     With `market`, the server first chooses the tenant's data region (CC-P339). The list is
+     *     `apps/platform_core/platform_core/config/data_regions.json`. It holds Hetzner and AWS regions.
+     *     Each region lists the markets it may serve. A region in the market's own country comes first.
+     *     When no region may serve the market, the request is not stored and the response is 422.
+     *     Russia (`RU`) has no region, so a Russian tenant is refused this way.
+     *     Without `market`, the request is stored without a data region, as before.
      *
      *     Only “Reseller Admin” can call it. “Reseller Assistant” and every other role get 403.
      */
@@ -104,10 +194,78 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/platform_core.api.reseller.set_commission_rate': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Records a dated reseller commission percentage setting.
+     * @description Inserts a new dated “PLT Reseller Commission Rate” record. Newly paid customer invoices on
+     *     or after `effective_from` use the latest applicable rate. Existing commission entries stay
+     *     frozen at their original rate.
+     *
+     *     Only “Platform Operator” can call it. Every reseller role gets 403.
+     */
+    post: operations['setResellerCommissionRate'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /**
+     * @description One immutable commission ledger row belonging to the reseller. Carries no business data of
+     *     the customer tenant.
+     */
+    CommissionEntry: {
+      /** @description Signed earned or clawed-back commission as two-decimal text, for example `"200.00"` or `"-200.00"`. */
+      commission_amount: string;
+      /** @description Frozen commission percentage applied to this entry as two-decimal text, for example `"20.00"`. */
+      commission_rate: string;
+      /** @description Three-letter uppercase ISO-4217 currency code. */
+      currency: string;
+      /** @description Site name of the linked customer tenant. */
+      customer_tenant: string;
+      /** @description Name of the “PLT Reseller Commission Entry” record. */
+      entry_id: string;
+      /**
+       * @description `Earned` for a paid invoice; `Reversal` for a refunded invoice clawback.
+       * @enum {string}
+       */
+      entry_type: 'Earned' | 'Reversal';
+      /** @description Identifier of the customer invoice. */
+      invoice_number: string;
+      /** @description Signed tax-exclusive net amount as two-decimal text, for example `"1000.00"` or `"-1000.00"`. */
+      net_amount: string;
+      /**
+       * Format: date
+       * @description ISO-8601 date (`YYYY-MM-DD`) of the payment or refund.
+       */
+      occurred_on: string;
+    };
+    /** @description One dated reseller commission rate setting record. */
+    CommissionRate: {
+      /** @description Commission percentage as two-decimal text, for example `"20.00"`. */
+      commission_rate: string;
+      /** @description Optional reference note for the rate decision. */
+      decision_note: string | null;
+      /**
+       * Format: date
+       * @description ISO-8601 date (`YYYY-MM-DD`) from which this commission rate takes effect.
+       */
+      effective_from: string;
+      /** @description Name of the “PLT Reseller Commission Rate” record. */
+      name: string;
+    };
     /** @description One customer linked to the reseller. It carries no business data of the customer. */
     Customer: {
       /** @description Display name of the customer company. It may be empty. */
@@ -117,7 +275,13 @@ export interface components {
       status: components['schemas']['SiteStatus'];
     };
     RequestState: {
-      /** @description Name of the “Reseller Customer Request” record. */
+      /** @description Code of the chosen data region, for example `hetzner:fsn1`. Only when the request sent a market. */
+      data_region?: string;
+      /** @description Zone of the chosen data region, for example `EU`. Only when the request sent a market. */
+      data_zone?: string;
+      /** @description Market of the request. Only when the request sent a market. */
+      market?: string;
+      /** @description Name of the “PLT Reseller Customer Request” record. */
       name: string;
       /**
        * @description Status of the request.
@@ -168,7 +332,7 @@ export interface operations {
     requestBody: {
       content: {
         'application/json': {
-          /** @description Name of the “Reseller Customer Request” record. */
+          /** @description Name of the “PLT Reseller Customer Request” record. */
           request: string;
         };
       };
@@ -245,9 +409,56 @@ export interface operations {
       };
     };
   };
+  listResellerCommissions: {
+    parameters: {
+      query?: {
+        /** @description Largest number of commission entries in the response. */
+        page_length?: number;
+        /** @description Number of commission entries to skip. The first page starts at 0. */
+        start?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Commission ledger entries of the serving reseller tenant. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: components['schemas']['CommissionEntry'][];
+          };
+        };
+      };
+      /** @description `start` or `page_length` is not a whole number in its range. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components['responses']['SessionExpired'];
+      /** @description A guest request, or the caller does not hold “Reseller Admin”. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
   listResellerCustomers: {
     parameters: {
-      query?: never;
+      query?: {
+        /** @description Largest number of customers in the response. */
+        page_length?: number;
+        /** @description Number of customers to skip. The first page starts at 0. */
+        start?: number;
+      };
       header?: never;
       path?: never;
       cookie?: never;
@@ -265,9 +476,136 @@ export interface operations {
           };
         };
       };
+      /** @description `start` or `page_length` is not a whole number in its range. No customer is returned. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
       401: components['responses']['SessionExpired'];
       /** @description A guest request, or the caller holds no reseller role. */
       403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  recordResellerInvoiceRefund: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @description Identifier of the previously paid customer invoice. */
+          invoice_number: string;
+          /** @description Optional partial refunded tax-exclusive net amount; omit for a full refund. */
+          net_amount?: string | null;
+          /** @description Optional unique identifier of the refund document for idempotency. */
+          refund_reference?: string;
+          /**
+           * Format: date
+           * @description ISO-8601 refund date (`YYYY-MM-DD`). Defaults to today when omitted.
+           */
+          refunded_on?: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The reversal commission entry was recorded. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: components['schemas']['CommissionEntry'];
+          };
+        };
+      };
+      401: components['responses']['SessionExpired'];
+      /** @description A guest request, or the caller does not hold “Platform Operator”. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No earned reseller commission entry exists for `invoice_number`. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Refund parameters are invalid or exceed the remaining earned commission. */
+      417: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  recordResellerPaidInvoice: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /**
+           * @description Three-letter uppercase ISO-4217 currency code.
+           * @default TRY
+           */
+          currency?: string;
+          /** @description Site name of the customer tenant that paid the invoice. */
+          customer_tenant: string;
+          /** @description Unique identifier of the paid customer invoice. */
+          invoice_number: string;
+          /** @description Tax-exclusive invoice net amount above zero as decimal text. */
+          net_amount: string;
+          /**
+           * Format: date
+           * @description ISO-8601 payment date (`YYYY-MM-DD`). Defaults to today when omitted.
+           */
+          paid_on?: string;
+          /** @description Optional payment transaction identifier. */
+          payment_reference?: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The earned commission entry, or `null` when the customer has no reseller link. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: components['schemas']['CommissionEntry'] | null;
+          };
+        };
+      };
+      401: components['responses']['SessionExpired'];
+      /** @description A guest request, or the caller does not hold “Platform Operator”. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Input fields are invalid, no rate applies to `paid_on`, or `invoice_number` conflicts. */
+      417: {
         headers: {
           [name: string]: unknown;
         };
@@ -292,6 +630,8 @@ export interface operations {
           contact_email: string;
           /** @description Name of the new customer company. Spaces at both ends are removed. */
           customer_name: string;
+          /** @description Two letter country code of the customer's market, for example `DE`. Optional. */
+          market?: string;
         };
       };
     };
@@ -316,6 +656,87 @@ export interface operations {
         content?: never;
       };
       /** @description The customer name is empty or too long, or the e-mail address is not valid. */
+      417: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /**
+       * @description No data region may serve the market. The request was not stored.
+       *     `exc_type` is `DataRegionUnavailableError`. `data_region_error` carries `code`, `market` and `message`.
+       */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            data_region_error: {
+              /** @enum {string} */
+              code: 'DataRegionUnavailableError';
+              /** @description The market code of the request. */
+              market: string | null;
+              /** @description The data location warning shown to the user. */
+              message: string;
+            };
+            /** @enum {string} */
+            exc_type: 'DataRegionUnavailableError';
+          };
+        };
+      };
+      /** @description The data region list is not valid. `exc_type` is `DataRegionSettingError`. Nothing was stored. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  setResellerCommissionRate: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @description Commission percentage between 0.00 and 100.00 as decimal text. */
+          commission_rate: string;
+          /** @description Optional reference note for the rate decision. */
+          decision_note?: string;
+          /**
+           * Format: date
+           * @description ISO-8601 start date (`YYYY-MM-DD`). Defaults to today when omitted.
+           */
+          effective_from?: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The dated commission rate setting was recorded. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: components['schemas']['CommissionRate'];
+          };
+        };
+      };
+      401: components['responses']['SessionExpired'];
+      /** @description A guest request, or the caller does not hold “Platform Operator”. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The commission rate or effective date is not valid. */
       417: {
         headers: {
           [name: string]: unknown;

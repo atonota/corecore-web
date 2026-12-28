@@ -50,7 +50,7 @@ Testler `src/testing/gilt/e2e/gilt-tool.spec.ts` dosyasındadır. Birim testleri
 
 `tests/e2e/cw_p22.spec.ts` dört yolculuğu dener: giriş, kayıt ekleme, fatura ve ayarlar.
 
-- Her yolculuk yedi dilde koşar: `tr-TR`, `en-GB`, `en-US`, `ru-RU`, `de-DE`, `fi-FI` ve `fr-CA`.
+- Her yolculuk iki dilde koşar: `tr-TR` ve `en-GB`. Panel yalnız İngilizce ve Türkçe sunar.
 - Her koşu iki denetimi çalıştırır: `findClippedButtons` ve `findSmallTargets`. Test yatay taşmayı da ölçer.
 - Her koşu raporuna ekran görüntüsü ekler.
 - Her yolculuk `locale` ve `german` kipleriyle de koşar.
