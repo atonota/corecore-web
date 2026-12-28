@@ -129,6 +129,7 @@ function toShellSidebar(sidebar: BootstrapSidebar): ShellSidebar | null {
 const RESELLER_PROBE_PATH = '/api/method/platform_core.api.reseller.list_customers';
 
 // The record view is fetched in its own chunk; it loads only when the record route opens.
+const NewRecord = lazy(() => import('./NewRecord'));
 const RecordRoute = lazy(() => import('./RecordRoute'));
 
 /**
@@ -158,6 +159,7 @@ function isRefusal(error: unknown): boolean {
 export function createShellViewData(
   api: Pick<
     ApiClient,
+    | 'callMcp'
     | 'getDocType'
     | 'listDocuments'
     | 'requestDocument'
@@ -194,6 +196,36 @@ export function createShellViewData(
   };
   return {
     collection: {
+      creation: {
+        async allowed(doctype, signal) {
+          // A read-only schema tool runs as the session owner, without a model or a proposal.
+          const reply = await api.callMcp(
+            {
+              jsonrpc: '2.0',
+              id: 1,
+              method: 'tools/call',
+              params: { name: 'plt_get_doctype_schema', arguments: { doctype } },
+            },
+            { signal },
+          );
+          if (reply.status !== 'ok' || reply.response.error || reply.response.id !== 1)
+            return false;
+          const result = reply.response.result;
+          const schema = result?.['structuredContent'] as
+            | {
+                doctype?: unknown;
+                permissions?: { read?: unknown; create?: unknown };
+              }
+            | undefined;
+          return (
+            !result?.['isError'] &&
+            schema?.doctype === doctype &&
+            schema.permissions?.read === true &&
+            schema.permissions.create === true
+          );
+        },
+        Form: (address) => createElement(NewRecord, { ...address, api }),
+      },
       async loadDefinition({ doctype }, signal) {
         const [result, module] = await Promise.all([
           api.getDocType(doctypeFromSlug(doctype), undefined, { signal }),

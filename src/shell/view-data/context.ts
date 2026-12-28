@@ -13,6 +13,11 @@ export interface CollectionAddress {
 }
 
 export interface ShellCollectionData {
+  /** The session checks create access before either entry point renders. */
+  creation?: {
+    allowed: (doctype: string, signal: AbortSignal) => Promise<boolean>;
+    Form: ComponentType<CollectionAddress>;
+  };
   /** Fetches the collection definition for the DocType in the URL. Honours the abort signal. */
   loadDefinition: (
     address: CollectionAddress,
