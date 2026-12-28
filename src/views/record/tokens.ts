@@ -225,11 +225,12 @@ export function buildRecordCssVariables(mode: RecordThemeMode): CSSProperties {
     '--rv-pill-primary-bg': hexToRgba(primary.color, primary.dark.background),
     // The active date segment uses the brand tint instead of WebKit's native focus ring.
     '--rv-date-segment-bg': hexToRgba(primary.color, primary.dark.background),
-    '--rv-pill-success-fg': resolved.colorSuccessText,
+    // The antd green and red are too light for small text on their own tint (below 4.5:1).
+    '--rv-pill-success-fg': isDark ? resolved.colorSuccessText : hexToRgba(primary.light.text, 1),
     '--rv-pill-success-bg': resolved.colorSuccessBg,
     '--rv-pill-warning-fg': isDark ? resolved.colorWarningText : hexToRgba(primary.light.text, 1),
     '--rv-pill-warning-bg': resolved.colorWarningBg,
-    '--rv-pill-danger-fg': resolved.colorErrorText,
+    '--rv-pill-danger-fg': danger[mode].color,
     '--rv-pill-danger-bg': resolved.colorErrorBg,
     '--rv-font-min': `${typo.min}px`,
     '--rv-font-ui': resolved.fontFamily,

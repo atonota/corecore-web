@@ -59,77 +59,8 @@ export const cjkFontFamily = {
   'zh-hant': scriptFontStacks.zhHant,
 } as const;
 
-/**
- * Language-to-font-stack rules for `:lang()` selectors.
- * Traditional Chinese (`zhHant`) follows Simplified Chinese (`zhHans`, which includes `:lang(zh)`)
- * so `:lang(zh-Hant)` and regional Traditional tags override bare `:lang(zh)`.
- */
-export const scriptLanguageRules = [
-  {
-    key: 'greek',
-    varName: '--font-ui-greek',
-    selector: ':lang(el)',
-    stack: scriptFontStacks.greek,
-  },
-  {
-    key: 'arabic',
-    varName: '--font-ui-arabic',
-    selector: ':lang(ar), :lang(fa), :lang(ur), :lang(ps), :lang(ug), :lang(sd), :lang(ckb)',
-    stack: scriptFontStacks.arabic,
-  },
-  {
-    key: 'hebrew',
-    varName: '--font-ui-hebrew',
-    selector: ':lang(he), :lang(iw), :lang(yi)',
-    stack: scriptFontStacks.hebrew,
-  },
-  {
-    key: 'devanagari',
-    varName: '--font-ui-devanagari',
-    selector: ':lang(hi), :lang(mr), :lang(ne), :lang(sa)',
-    stack: scriptFontStacks.devanagari,
-  },
-  {
-    key: 'thai',
-    varName: '--font-ui-thai',
-    selector: ':lang(th)',
-    stack: scriptFontStacks.thai,
-  },
-  {
-    key: 'ja',
-    varName: '--font-ui-ja',
-    selector: ':lang(ja)',
-    stack: scriptFontStacks.ja,
-  },
-  {
-    key: 'zhHans',
-    varName: '--font-ui-zh-hans',
-    selector: ':lang(zh), :lang(zh-Hans), :lang(zh-CN), :lang(zh-SG)',
-    stack: scriptFontStacks.zhHans,
-  },
-  {
-    key: 'zhHant',
-    varName: '--font-ui-zh-hant',
-    selector: ':lang(zh-Hant), :lang(zh-TW), :lang(zh-HK), :lang(zh-MO)',
-    stack: scriptFontStacks.zhHant,
-  },
-  {
-    key: 'ko',
-    varName: '--font-ui-ko',
-    selector: ':lang(ko)',
-    stack: scriptFontStacks.ko,
-  },
-] as const;
-
-/**
- * Cursive / connected scripts where non-zero letter-spacing breaks glyph joining and is forbidden (CW-P7).
- */
-export const cursiveTypography = {
-  languages: ['ar', 'fa', 'ur', 'ps', 'ug', 'sd', 'ckb', 'syr', 'nqo'],
-  selector:
-    ':lang(ar), :lang(fa), :lang(ur), :lang(ps), :lang(ug), :lang(sd), :lang(ckb), :lang(syr), :lang(nqo)',
-  letterSpacing: '0',
-} as const;
+/** Connected scripts must preserve glyph joining. */
+export const cursiveLetterSpacing = '0';
 
 /**
  * Font sizes. Smallest text 14 px, body 16 px (AJA-997, model section 6).
@@ -554,6 +485,15 @@ export const layer = {
   dimSource: antdDefaults.zIndexPopupBase,
 } as const;
 
+/** Reads the help panel width from the source text. A missing number throws instead of guessing. */
+function helpPanelWidthFromSource(text: string): number {
+  const m = /(\d+)\s*px/.exec(text);
+  if (!m?.[1]) {
+    throw new Error('Kaynak dosyada değer bulunamadı: aiStudio.layout.right');
+  }
+  return Number(m[1]);
+}
+
 /** Reading width and content breakpoints (antd screen breakpoints). */
 export const layout = {
   contentMaxWidth: antdDefaults.screenLG,
@@ -563,6 +503,16 @@ export const layout = {
   screenXL: antdDefaults.screenXL,
   sidebarWidth: s.sidebar.widthExpanded,
   sidebarRailWidth: s.sidebar.widthCollapsed,
+  /**
+   * Help panel width (G-137, decision AJA-6226). The help panel shares the AI panel's right slot.
+   * Source: `aiStudio.layout.right` text, for example "... 280 px ...".
+   */
+  helpPanelWidth: helpPanelWidthFromSource(s.aiStudio.layout.right),
+  /**
+   * Narrowest readable content column beside a side panel (help and assist panels, AI Studio).
+   * The source has no field for it; the value is the approved G-137 design (AJA-6225).
+   */
+  contentMinWidth: 600,
   cardPadding: s.cards.padding,
   /** Shell sizes (approved draft): menu, assistant panel, phone bottom bar, narrow menu and icon. */
   menuWidth: s.layoutTokens.menuWidth,

@@ -71,6 +71,8 @@ test('a typed amount is read as it is shown, and the language does not change it
   await open(page, 'DE');
   const input = page.getByRole('spinbutton', { name: /Amount|Tutar/ });
   const value = page.getByTestId('amount-value');
+  await expect(input).toHaveValue('1.234,50');
+  await input.focus();
   await expect(input).toHaveValue('1234,50');
   await input.fill('');
   await input.pressSequentially('1.234,56');
@@ -80,11 +82,11 @@ test('a typed amount is read as it is shown, and the language does not change it
   // The language changes while the text is half typed: text, value, number format and draft stay.
   const draft = page.getByRole('textbox', { name: /Draft|Taslak/ });
   await draft.fill('Yarım kalan taslak');
-  await expect(input).toHaveValue('1234,56');
+  await expect(input).toHaveValue('1.234,56');
   await page.getByRole('button', { name: 'Türkçe' }).click();
   await expect(page.getByRole('status', { name: 'Tutar' })).toContainText('1.234.567,89');
   await expect(page.getByRole('status', { name: 'Kapanış' })).toContainText('Kasım');
-  await expect(input).toHaveValue('1234,56');
+  await expect(input).toHaveValue('1.234,56');
   await expect(value).toHaveText('1234.56');
   await expect(draft).toHaveValue('Yarım kalan taslak');
 });
@@ -100,6 +102,8 @@ test('US format in Turkish: Turkish words, US numbers and typing', async ({ page
   await input.pressSequentially('1,234.56');
   await expect(page.getByTestId('amount-value')).toHaveText('1234.56');
   await input.press('Tab');
+  await expect(input).toHaveValue('1,234.56');
+  await input.focus();
   await expect(input).toHaveValue('1234.56');
 });
 
@@ -276,6 +280,69 @@ for (const [region, time, seconds] of [
     await expect(list).not.toContainText('14:30:00');
   });
 }
+
+const caretOf = (input: HTMLInputElement) => [input.selectionStart, input.selectionEnd];
+
+test('the record form groups the digits while the user is not in the field', async ({
+  page,
+}, testInfo) => {
+  await signIn(page, 'en', { language_tag: 'en-GB', region: 'TR' });
+  await page.goto('/accounts/invoice/INV-1');
+  const total = page.getByRole('spinbutton', { name: 'Total' });
+  const subject = page.getByRole('textbox', { name: 'Subject' });
+  const changed = page.getByText(/unsaved change/);
+  await expect(total).toHaveValue('1.234.567,5');
+  await total.scrollIntoViewIfNeeded();
+  await testInfo.attach('grouped', { body: await page.screenshot(), contentType: 'image/png' });
+
+  // Tab selects the whole plain text, also after an earlier edit of the field.
+  const tabInto = async () => {
+    await subject.focus();
+    for (let step = 0; step < 40; step += 1) {
+      if (await total.evaluate((node) => node === document.activeElement)) break;
+      await page.keyboard.press('Tab');
+    }
+    await expect(total).toBeFocused();
+  };
+  await tabInto();
+  await expect(total).toHaveValue('1234567,5');
+  expect(await total.evaluate(caretOf)).toEqual([0, 9]);
+  await testInfo.attach('focused', { body: await page.screenshot(), contentType: 'image/png' });
+  await page.keyboard.press('Tab');
+  await expect(total).toHaveValue('1.234.567,5');
+  await expect(changed).toHaveCount(0);
+
+  // A click puts the caret into the plain text: in the middle, and at the end.
+  const box = await total.evaluate((node) => ({
+    start: parseFloat(getComputedStyle(node).paddingLeft),
+    width: node.clientWidth,
+    middle: node.clientHeight / 2,
+  }));
+  await total.click({ position: { x: box.start + 30, y: box.middle } });
+  await expect(total).toHaveValue('1234567,5');
+  const [from, to] = await total.evaluate(caretOf);
+  expect(from).toBe(to);
+  expect(from).toBeGreaterThan(0);
+  expect(from).toBeLessThan(9);
+  await subject.click();
+  await expect(changed).toHaveCount(0);
+  await total.click({ position: { x: box.width - 4, y: box.middle } });
+  expect(await total.evaluate(caretOf)).toEqual([9, 9]);
+  await page.keyboard.press('Backspace');
+  await page.keyboard.type('25');
+  await expect(total).toHaveValue('1234567,25');
+  await subject.click();
+  await expect(total).toHaveValue('1.234.567,25');
+  await tabInto();
+  expect(await total.evaluate(caretOf)).toEqual([0, 10]);
+  await page.keyboard.type('9876543');
+  await page.keyboard.press('Tab');
+  await expect(total).toHaveValue('9.876.543');
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+});
 
 /** Measures a date or time box. The browser hides its inner text, so copies of the input show the needed size. */
 const measureBox = (input: HTMLInputElement) => {

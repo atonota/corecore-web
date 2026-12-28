@@ -1,5 +1,6 @@
 import '@fontsource-variable/outfit';
 import '@/design/east-asian.css';
+import '@/design/script-typography.css';
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

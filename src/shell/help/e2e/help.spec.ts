@@ -156,6 +156,31 @@ test.describe('yardım kulakçığı', () => {
     expect(splitShadows(style.shadow).some(isRingShadow)).toBe(false);
   });
 
+  // AJA-6226, F1: the focus line uses the shared `focus-indicator-color` token.
+  // All shell buttons share the rule. A shell button outside help is checked too.
+  test('odak çizgisi ortak odak rengindedir; yardım dışı kabuk düğmesi de aynıdır', async ({
+    page,
+  }) => {
+    await openRecord(page);
+    const colors = await page.evaluate(() => {
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--focus-indicator-color)';
+      document.body.append(probe);
+      const token = getComputedStyle(probe).color;
+      probe.remove();
+      const line = (el: Element | null) =>
+        el ? getComputedStyle(el, '::after').backgroundColor : null;
+      return {
+        token,
+        tab: line(document.querySelector('.shell-help-tab')),
+        other: line(document.querySelector('.shell-iconbtn:not([data-help-close])')),
+      };
+    });
+    expect(colors.token).not.toBe('');
+    expect(colors.tab).toBe(colors.token);
+    expect(colors.other).toBe(colors.token);
+  });
+
   test('dokunmayla açılır ve kapanır', async ({ page }, info) => {
     test.skip(!info.project.use.hasTouch, 'yalnız dokunma profili');
     await openRecord(page);
@@ -233,6 +258,16 @@ test.describe('dokunma alanı', () => {
     expect(onTab).toBe(true);
     await page.mouse.click(inner.x, inner.y);
     await expect(tab(page)).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  // AJA-6226, F2: the touch layer of the tab does not cover the content.
+  test('içerik sağda dokunma alanı kadar yer bırakır', async ({ page }) => {
+    await openRecord(page);
+    const hit = await hitTarget(page);
+    const pad = await page
+      .locator('.shell-main')
+      .evaluate((el) => parseFloat(getComputedStyle(el).paddingInlineEnd));
+    expect(pad).toBeGreaterThanOrEqual(hit);
   });
 
   test('sayfa yardım işareti en az dokunma alanı tokenı kadardır', async ({ page }) => {
@@ -392,6 +427,32 @@ test.describe('yardım isteği başarısız olursa', () => {
     await expect(p.getByRole('link', { name: 'Belge' })).toBeVisible();
     await expect(alert).toHaveCount(0);
     await expect(tab(page)).toHaveAttribute('aria-expanded', 'true');
+  });
+});
+
+// AJA-6226, F3: the error message has a "Try again" button under it.
+// On a phone the marker is behind the drawer. The user tries again without closing the drawer.
+test.describe('yardım isteği başarısız olursa: yeniden dene', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() =>
+      sessionStorage.setItem('atonota.mock-senaryo', 'yardim-ilk-istek-hatasi'),
+    );
+  });
+
+  test('"Yeniden dene" düğmesi paneli kapatmadan yardımı getirir', async ({ page }) => {
+    await openRecord(page);
+    await tab(page).click();
+    await modeSwitch(page).click();
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Kayıt formu bileşeninin yardımı' }).click();
+    const p = panel(page);
+    const alert = p.getByRole('alert').filter({ hasText: 'Yardım yüklenemedi' });
+    await expect(alert).toBeVisible();
+    await p.getByRole('button', { name: 'Yeniden dene' }).click();
+    await expect(p.getByRole('link', { name: 'Belge' })).toBeVisible();
+    await expect(alert).toHaveCount(0);
+    await expect(p).toBeVisible();
+    expect(await overflowX(page)).toBeLessThanOrEqual(0);
   });
 });
 

@@ -253,7 +253,10 @@ export interface ModuleEnvironment {
   user: string;
   mode: 'example' | 'live';
   locale?: 'en' | 'tr';
-  /** Full BCP 47 language tag of the active UI language, such as `ru-RU`. */
+  /**
+   * Full BCP 47 language tag of the active UI language (such as `de-DE` or `ru-RU`).
+   * Without it the page uses the app's locale tag; `locale` above selects the module text catalogue.
+   */
   languageTag?: string;
   client?: ModuleClient;
   profile?: { fullName: string; roles: readonly string[]; truncated?: boolean };

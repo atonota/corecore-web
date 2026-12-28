@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { buildAntdTheme } from './antd-theme';
-import { DESIGN_STYLE_ID, buildDesignCss, ensureDesignStyles, rootVariables } from './css-variables';
+import { DESIGN_STYLE_ID, ensureDesignStyles, rootVariables } from './css-variables';
 import { fontFamily } from './tokens';
 
 const ROOT = resolve(__dirname, '../..');
@@ -103,7 +103,7 @@ describe('CW-P7 multi-script typography tokens and CSS', () => {
 
   it('defines :lang() system font stacks for Greek, Arabic, Hebrew, Devanagari, Thai, and separate CJK languages', () => {
     const vars = rootVariables();
-    const css = buildDesignCss();
+    const css = readFileSync(resolve(__dirname, 'script-typography.css'), 'utf8');
 
     const expectedVars = [
       ['--font-ui-greek', ':lang(el)'],
@@ -147,7 +147,7 @@ describe('CW-P7 multi-script typography tokens and CSS', () => {
 
   it('locks letter-spacing to 0 for cursive scripts while keeping code elements monospace', () => {
     const vars = rootVariables();
-    const css = buildDesignCss();
+    const css = readFileSync(resolve(__dirname, 'script-typography.css'), 'utf8');
 
     expect(vars['--letter-spacing-cursive']).toBe('0');
     for (const tag of [':lang(ar)', ':lang(fa)', ':lang(ur)']) {

@@ -15,13 +15,13 @@ import {
 } from './radius';
 import type { ThemeMode } from './source';
 import {
-  cursiveTypography,
+  cursiveLetterSpacing,
   brandTokensFor,
   danger,
   darkPalette,
   layer,
   layout,
-  scriptLanguageRules,
+  scriptFontStacks,
   space,
   table,
   focusDim,
@@ -98,8 +98,16 @@ export function rootVariables(options: DesignCssOptions = {}): Record<string, st
   const { primary, focusIndicator } = brand;
   return {
     '--font-ui': fontFamily.ui,
-    ...Object.fromEntries(scriptLanguageRules.map(({ varName, stack }) => [varName, stack])),
-    '--letter-spacing-cursive': cursiveTypography.letterSpacing,
+    '--font-ui-greek': scriptFontStacks.greek,
+    '--font-ui-arabic': scriptFontStacks.arabic,
+    '--font-ui-hebrew': scriptFontStacks.hebrew,
+    '--font-ui-devanagari': scriptFontStacks.devanagari,
+    '--font-ui-thai': scriptFontStacks.thai,
+    '--font-ui-ja': scriptFontStacks.ja,
+    '--font-ui-zh-hans': scriptFontStacks.zhHans,
+    '--font-ui-zh-hant': scriptFontStacks.zhHant,
+    '--font-ui-ko': scriptFontStacks.ko,
+    '--letter-spacing-cursive': cursiveLetterSpacing,
     '--font-code': fontFamily.code,
     '--font-min': px(typography.min),
     '--font-default': px(typography.default),
@@ -183,6 +191,8 @@ export function rootVariables(options: DesignCssOptions = {}): Record<string, st
     '--topbar-height': px(layout.topbarHeight),
     '--sidebar-width': px(layout.sidebarWidth),
     '--sidebar-rail-width': px(layout.sidebarRailWidth),
+    '--help-panel-width': px(layout.helpPanelWidth),
+    '--content-min-width': px(layout.contentMinWidth),
     '--card-padding': px(layout.cardPadding),
     '--menu-width': px(layout.menuWidth),
     '--assist-width': px(layout.assistWidth),
@@ -389,20 +399,6 @@ function baseCss(): string {
   ].join('\n');
 }
 
-function scriptTypographyCss(): string {
-  const scriptRules = scriptLanguageRules.map(
-    ({ selector, varName }) =>
-      `:is(:root, :root *):is(${selector}) { --font-ui: var(${varName}); --ant-font-family: var(${varName}); }`,
-  );
-  return [
-    '/* Multi-script system font stacks and cursive letter-spacing lock (CW-P7). */',
-    '[lang]:not(code, kbd, pre, samp) { font-family: var(--font-ui); }',
-    ...scriptRules,
-    '/* Cursive scripts connect adjacent letters; non-zero letter-spacing breaks shaping and is forbidden. */',
-    `:is(:root, :root *):is(${cursiveTypography.selector}) { letter-spacing: var(--letter-spacing-cursive) !important; }`,
-  ].join('\n');
-}
-
 export const DESIGN_STYLE_ID = 'atonota-design';
 
 /** All design CSS: variables, base rules, focus, touch area, motion. */
@@ -411,7 +407,6 @@ export function buildDesignCss(options: DesignCssOptions = {}): string {
     block(':root', rootVariables(options)),
     block('[data-theme="dark"]', darkVariables(options)),
     baseCss(),
-    scriptTypographyCss(),
     controlFixCss(),
     primaryButtonCss(),
     focusCss(),

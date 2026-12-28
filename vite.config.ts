@@ -152,10 +152,42 @@ export default defineConfig(({ mode }) => {
                       name: 'lazy-antd-data',
                       test: /node_modules\/antd\/es\/(?:upload|table|select|date-picker|time-picker|calendar|color-picker|cascader|tree|tree-select|pagination|transfer|auto-complete|progress|image)\//,
                     },
-                    // Small files that most module pages share.
+                    // Small files that most module pages share. Other `api/` files belong to the first load.
+                    // They stay out, or the sign-in page would download this chunk.
                     {
                       name: 'module-shared',
-                      test: /src\/modules\/(?:shared|data|context|contracts|access)/,
+                      test: /src\/(?:api\/(?:provider|reseller|tour|request-order)|modules\/(?:shared|data|context|contracts|access))/,
+                      includeDependenciesRecursively: false,
+                    },
+                    // List and record screens open one after another, so they share one file.
+                    // The number input code goes with them, because the forms use it.
+                    {
+                      name: 'record-views',
+                      test: /src\/(?:views\/(?:record|collection)\/|app\/locale\/(?:useNumberInput|unread-number))/,
+                      includeDependenciesRecursively: false,
+                    },
+                    // The first load reads the billing live setting and the consent panel. They stay out.
+                    {
+                      name: 'account-pages',
+                      test: /src\/modules\/(?:billing|settings|site-plan)\/(?!live-config|.*onsent)/,
+                      includeDependenciesRecursively: false,
+                    },
+                    // The two AI module pages share their model code.
+                    {
+                      name: 'ai-module-pages',
+                      test: /src\/modules\/(?:ai-providers|ai-operations)\//,
+                      includeDependenciesRecursively: false,
+                    },
+                    // The user and identity pages share their form code.
+                    {
+                      name: 'people-pages',
+                      test: /src\/modules\/(?:administration|identity)\//,
+                      includeDependenciesRecursively: false,
+                    },
+                    // Small data hooks that every shell page reads.
+                    {
+                      name: 'shell-data',
+                      test: /src\/shell\/view-data\//,
                       includeDependenciesRecursively: false,
                     },
                   ]),
