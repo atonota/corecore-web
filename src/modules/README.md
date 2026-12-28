@@ -67,7 +67,7 @@ Sayfa `/identity` adresindedir. Kod `identity/` klasöründedir.
 - `can_manage` değeri `false` ise sayfa yazma eylemlerini göstermez.
 - Kurum değişince eski veri ekrandan kalkar. Geç gelen eski yanıt ekrana yazılmaz.
 - Yazma sonucu bilinmiyorsa sayfa listeyi yeniden okur. Sayfa yazmayı yinelemez.
-- Kimlik hizmeti kaydı geç yazabilir. Bu yüzden sayfa dönüş adresi ve davet listesini 8 saniye sonra bir kez daha okur. Kayıt listedeyse sayfa başarıyı bildirir. Kayıt listede yoksa kişi yeniden ekleyebilir.
+- Kimlik hizmeti kaydı geç yazabilir. Bu yüzden sayfa dönüş adresi ve davet listesini 8 saniye sonra bir kez daha okur. Kayıt listedeyse sayfa başarıyı bildirir. Kayıt listede yoksa kişi yeniden ekleyebilir. Kişi beklerken aynı değeri yeniden gönderemez, başka bir değeri gönderebilir. Değer değişse de sayfa listeyi yine okur.
 - Davet e-posta göndermez. Var olan davette sunucu davetin durumunu döner.
 - Dönüş adresi eklemek ve davet etmek yeni bir giriş ister. Giriş 300 saniyeden eskiyse sunucu kayıt yapmaz.
 - Bu durumda sayfa "Yeniden giriş yap" bağlantısını gösterir. Bağlantı yalnız bu sitenin giriş adresini açar.

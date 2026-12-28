@@ -345,7 +345,7 @@ describe('writes', () => {
     await waitFor(() => expect(identity.getApplication).toHaveBeenCalledTimes(2));
     await user.type(screen.getByLabelText('E-posta adresi'), 'yeni@example.test');
     await user.click(await button('Davet et'));
-    expect(await screen.findByText(/Davet bekliyor/)).toBeVisible();
+    expect(await screen.findByText(/Davet kaydedildi/)).toBeVisible();
     expect(identity.inviteMember).toHaveBeenCalledWith(
       'c1',
       'yeni@example.test',
@@ -564,8 +564,8 @@ describe('invitations', () => {
       await user.click(await button(/Mağaza/));
       const address = 'https://id.example.test/idpass-invitations';
       expect(await screen.findByText(address)).toBeVisible();
-      expect(screen.getByText(/davet ettiğiniz e-posta adresiyle giriş yapıp/)).toBeVisible();
-      await user.click(await button('Adresi kopyala'));
+      expect(screen.getByText(/davet ettiğiniz e-posta adresiyle giriş yapar/)).toBeVisible();
+      await user.click(await button('Kabul adresini kopyala'));
       expect(await screen.findByText('Adres kopyalandı.')).toBeVisible();
       expect(await navigator.clipboard.readText()).toBe(address);
     },
@@ -575,7 +575,7 @@ describe('invitations', () => {
     const user = open(fakeClient());
     vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('blocked'));
     await user.click(await button(/Mağaza/));
-    await user.click(await button('Adresi kopyala'));
+    await user.click(await button('Kabul adresini kopyala'));
     expect(await screen.findByRole('alert')).toHaveTextContent('Adresi seçip kopyalayın');
     expect(screen.queryByText('Adres kopyalandı.')).not.toBeInTheDocument();
   });
@@ -587,8 +587,10 @@ describe('invitations', () => {
       }),
     );
     await user.click(await button(/Mağaza/));
-    expect(await screen.findByText(/Kabul sayfasının adresi bulunamadı/)).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Adresi kopyala' })).not.toBeInTheDocument();
+    expect(await screen.findByText(/Kabul adresi bulunamadı/)).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Kabul adresini kopyala' }),
+    ).not.toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/idpass-invitations|null/);
     expect(screen.getByLabelText('E-posta adresi')).toBeVisible();
   });
@@ -615,13 +617,14 @@ describe('invitations', () => {
     await user.click(await button(/Mağaza/));
     await user.type(await screen.findByLabelText('E-posta adresi'), 'a@example.test{Enter}');
     expect(await screen.findByText(/zaten kabul etti/)).toBeVisible();
-    expect(screen.queryByText(/Davet bekliyor/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Davet kaydedildi/)).not.toBeInTheDocument();
   });
 });
 
 describe('a write that the service finishes late', () => {
   const NEW = 'https://b.example.test/x';
   const OLD = 'https://a.example.test/x';
+  const OTHER = 'https://c.example.test/x';
   const PERSON = 'yeni@example.test';
   const LATER = 8000;
   const lost = () => vi.fn(() => Promise.reject(refusal(503, 'IdentityServiceUnavailable')));
@@ -692,7 +695,7 @@ describe('a write that the service finishes late', () => {
     const field = await send(identity);
     await pass(LATER);
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'Kayıt listede yok. Yeniden ekleyebilirsiniz.',
+      'Adres listede yok. Adresi yeniden ekleyebilirsiniz.',
     );
     expect(field).toHaveValue(NEW);
     expect(identity.addReturnAddress).toHaveBeenCalledTimes(1);
@@ -703,18 +706,135 @@ describe('a write that the service finishes late', () => {
     expect(identity.addReturnAddress).toHaveBeenCalledTimes(2);
   });
 
-  it('leaves a value alone that the person changed in the meantime', async () => {
+  it('leaves a value alone that the person changed, and still reads the list once', async () => {
     const identity = fakeClient({
       addReturnAddress: lost(),
       getApplication: reads([OLD], [OLD, NEW]),
     });
     const field = await send(identity);
-    fireEvent.change(field, { target: { value: `${NEW}2` } });
-    await pass(LATER * 2);
-    expect(field).toHaveValue(`${NEW}2`);
+    fireEvent.change(field, { target: { value: OTHER } });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    field.focus();
+    await pass(LATER);
+    expect(screen.getByText(NEW)).toBeVisible();
+    expect(field).toHaveValue(OTHER);
+    expect(field).toHaveFocus();
     expect(screen.queryByText('Adres eklendi.')).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(vi.getTimerCount()).toBe(0);
+    await pass(LATER * 2);
+    expect(identity.getApplication).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([
+    ['too many requests', toApiError(429, undefined), /Çok sayıda istek/],
+    ['an old sign-in', refusal(403, 'ReauthenticationRequired'), /Kayıt yapılmadı/],
+    ['a refused value', refusal(400, 'InvalidInput'), /değeri kabul etmedi/],
+  ])('still reads the list when another value ends with %s', async (_name, error, text) => {
+    const addReturnAddress = lost().mockImplementation(() => Promise.reject(error));
+    addReturnAddress.mockRejectedValueOnce(refusal(503, 'IdentityServiceUnavailable'));
+    const identity = fakeClient({ addReturnAddress, getApplication: reads([OLD], [OLD, NEW]) });
+    const field = await send(identity);
+    fireEvent.change(field, { target: { value: OTHER } });
+    fireEvent.submit(field.closest('form')!);
+    await pass(0);
+    expect(addReturnAddress).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('alert')).toHaveTextContent(text);
+    await pass(LATER);
+    expect(screen.getByText(NEW)).toBeVisible();
+    expect(screen.getByRole('alert')).toHaveTextContent(text);
+    expect(field).toHaveValue(OTHER);
+    expect(screen.queryByText('Adres eklendi.')).not.toBeInTheDocument();
+    expect(identity.getApplication).toHaveBeenCalledTimes(3);
+  });
+
+  it('still reads the list when another value is saved', async () => {
+    const addReturnAddress = vi.fn(() => Promise.resolve());
+    addReturnAddress.mockRejectedValueOnce(refusal(503, 'IdentityServiceUnavailable'));
+    const identity = fakeClient({
+      addReturnAddress,
+      getApplication: reads([OLD], [OLD, OTHER], [OLD, OTHER, NEW]),
+    });
+    const field = await send(identity);
+    fireEvent.change(field, { target: { value: OTHER } });
+    fireEvent.submit(field.closest('form')!);
+    await pass(0);
+    expect(screen.getByText('Adres eklendi.')).toBeVisible();
+    expect(screen.queryByText(NEW)).not.toBeInTheDocument();
+    await pass(LATER);
+    expect(screen.getByText(NEW)).toBeVisible();
+    expect(field).toHaveValue('');
+  });
+
+  it('waits another 8 seconds after a second unknown result', async () => {
+    const identity = fakeClient({
+      addReturnAddress: lost(),
+      getApplication: reads([OLD], [OLD], [OLD, NEW, OTHER]),
+    });
+    const field = await send(identity);
+    await pass(5000);
+    fireEvent.change(field, { target: { value: OTHER } });
+    fireEvent.submit(field.closest('form')!);
+    await pass(LATER - 1);
+    expect(identity.getApplication).toHaveBeenCalledTimes(3);
+    await pass(1);
+    expect(identity.getApplication).toHaveBeenCalledTimes(4);
+    expect(screen.getByText('Adres eklendi.')).toBeVisible();
+    expect(screen.getByText(NEW)).toBeVisible();
+    expect(field).toHaveValue('');
+  });
+
+  it('does not send the same value again while it waits', async () => {
+    const identity = fakeClient({
+      addReturnAddress: lost(),
+      getApplication: reads([OLD], [OLD], [OLD]),
+    });
+    const field = await send(identity);
+    const add = screen.getByText('Adresi ekle').closest('button')!;
+    expect(add.className).toContain('ant-btn-loading');
+    expect(add).toBeEnabled();
+    add.focus();
+    fireEvent.click(add);
+    fireEvent.submit(field.closest('form')!);
+    // The same value typed again is still the same write.
+    fireEvent.change(field, { target: { value: OTHER } });
+    expect(add.className).not.toContain('ant-btn-loading');
+    fireEvent.change(field, { target: { value: NEW } });
+    expect(add.className).toContain('ant-btn-loading');
+    fireEvent.submit(field.closest('form')!);
+    await pass(0);
+    expect(identity.addReturnAddress).toHaveBeenCalledTimes(1);
+    expect(add).toHaveFocus();
+    await pass(LATER);
+    expect(add.className).not.toContain('ant-btn-loading');
+    fireEvent.submit(field.closest('form')!);
+    await pass(0);
+    expect(identity.addReturnAddress).toHaveBeenCalledTimes(2);
+  });
+
+  it('names no "try again" when the list does not offer it', async () => {
+    const down = refusal(503, 'IdentityServiceUnavailable');
+    const invited = [{ email: 'kisi@example.test', status: 'Invited' as const }];
+    const identity = fakeClient({
+      inviteMember: lost(),
+      listInvitations: vi
+        .fn<IdentityClient['listInvitations']>()
+        .mockResolvedValueOnce(invited)
+        .mockRejectedValueOnce(down)
+        .mockRejectedValue(refusal(409, 'IdentityConsoleSignInAgain')),
+    });
+    await send(identity, 'E-posta adresi', PERSON);
+    await pass(LATER);
+    expect(screen.getByText('İşlemin sonucu hâlâ bilinmiyor.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Yeniden dene' })).not.toBeInTheDocument();
+  });
+
+  it('says that the invitation is not in the list', async () => {
+    const identity = fakeClient({ inviteMember: lost() });
+    await send(identity, 'E-posta adresi', PERSON);
+    await pass(LATER);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Davet listede yok. Yeniden davet edebilirsiniz.',
+    );
   });
 
   it('reads nothing late when the application was closed', async () => {
@@ -736,8 +856,10 @@ describe('a write that the service finishes late', () => {
     const field = await send(identity);
     expect(screen.getByText(WAIT)).toBeVisible();
     await pass(LATER);
-    expect(screen.getByText(/sonucu hâlâ bilinmiyor/)).toBeVisible();
-    expect(screen.queryByText(/Kayıt listede yok/)).not.toBeInTheDocument();
+    expect(
+      screen.getByText('İşlemin sonucu hâlâ bilinmiyor. Listedeki “Yeniden dene” düğmesine basın.'),
+    ).toBeVisible();
+    expect(screen.queryByText(/listede yok/)).not.toBeInTheDocument();
     expect(field).toHaveValue(NEW);
     fireEvent.click(screen.getByRole('button', { name: 'Yeniden dene' }));
     await pass(0);
@@ -746,7 +868,7 @@ describe('a write that the service finishes late', () => {
   });
 
   it.each([
-    ['Invited', /Davet bekliyor/],
+    ['Invited', /Davet kaydedildi/],
     ['Accepted', /zaten kabul etti/],
   ] as const)('does the same for an invitation: %s', async (status, text) => {
     const first = [{ email: 'kisi@example.test', status: 'Invited' as const }];

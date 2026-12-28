@@ -66,6 +66,11 @@ afterEach(() => {
 });
 
 describe('catalogues', () => {
+  it('names the button of the list as the button is named', () => {
+    expect(en.uncertainRetry).toContain(`"${translate('en', 'modules.common.retry')}"`);
+    expect(tr.uncertainRetry).toContain(`“${translate('tr', 'modules.common.retry')}”`);
+  });
+
   it.each(pairs)('%s has two different texts', (name, english, turkish) => {
     expect(english?.trim()).toBeTruthy();
     expect(turkish?.trim()).toBeTruthy();
@@ -203,12 +208,12 @@ describe('the page in English', () => {
     expectEnglish();
     await user.clear(email);
     await user.type(email, 'c@example.test{Enter}');
-    expect(await screen.findByText(/The invitation is waiting/)).toBeVisible();
-    await press(user, 'Copy address');
+    expect(await screen.findByText(/The invitation is saved/)).toBeVisible();
+    await press(user, 'Copy address for accepting');
     expect(await screen.findByText('The address was copied.')).toBeVisible();
     expectEnglish();
     vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('blocked'));
-    await press(user, 'Copy address');
+    await press(user, 'Copy address for accepting');
     expect(await screen.findByText(/Could not copy/)).toBeVisible();
     expectEnglish();
   });
@@ -220,9 +225,7 @@ describe('the page in English', () => {
       inviteMember: () => Promise.reject(refusal(503, 'IdentityServiceUnavailable')),
     });
     await press(user, /Shop/);
-    expect(
-      await screen.findByText(/address of the page for accepting was not found/),
-    ).toBeVisible();
+    expect(await screen.findByText(/address for accepting was not found/)).toBeVisible();
     await user.type(screen.getByLabelText('E-mail address'), 'c@example.test{Enter}');
     expect(await screen.findByText(/The list will be read again soon/)).toBeVisible();
     expectEnglish();

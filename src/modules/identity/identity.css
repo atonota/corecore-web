@@ -25,6 +25,10 @@
   max-width: 100%;
   white-space: normal;
 }
+/* A button can stay busy for seconds. antd fades it then, and its label gets too weak to read. */
+.identity-page .ant-btn.ant-btn-loading {
+  opacity: 1;
+}
 /* The next part starts further away than the items of one part. */
 .identity-part {
   margin-block-start: var(--space-xl);

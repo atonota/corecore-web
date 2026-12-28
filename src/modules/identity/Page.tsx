@@ -141,13 +141,18 @@ interface TroubleProps {
   kept?: boolean;
 }
 
+const needsSignIn = (problem: Problem) => /^(signIn|stale|csrf)$/.test(problem);
+/** Only then a list with this problem has a "try again" button. */
+const canReadAgain = (problem: Problem) =>
+  !needsSignIn(problem) && problem !== 'setup' && problem !== 'forbidden';
+
 /** The text of a problem and the one action that helps. */
 function Trouble({ problem, text, open, retry, service, signIn, kept }: TroubleProps) {
   const c = useText();
   const signOut = useViewData()?.signOut;
   const [leaving, setLeaving] = useState<'busy' | 'failed'>();
-  const again = problem === 'signIn' || problem === 'stale' || problem === 'csrf';
-  const canRetry = retry && !again && problem !== 'setup' && problem !== 'forbidden';
+  const again = needsSignIn(problem);
+  const canRetry = retry && canReadAgain(problem);
   const canSignOut = again && !signIn && signOut;
   return (
     <>
@@ -229,6 +234,8 @@ interface Listed {
   problem?: Problem | undefined;
   /** The text of the success when the list has the value. */
   done: (value: string) => string | undefined;
+  /** The text when the last read does not have the value. */
+  absent: string;
   /** Runs when the late answer shows the value. */
   found?: () => void;
 }
@@ -304,10 +311,6 @@ function ValueForm<T>({
     done?: string | undefined;
     problem?: Problem;
     signIn?: string | undefined;
-    /** The value of a write with an unknown result. */
-    sent?: string;
-    /** The late read has started. */
-    late?: boolean;
     /** The list showed the value after an unknown result. */
     foundLate?: boolean;
   }>(kept?.problem ? { problem: kept.problem } : {});
@@ -329,32 +332,44 @@ function ValueForm<T>({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the form opens and closes
   }, []);
-  const { phase, problem } = state;
-  const wrong = !!problem && isValueProblem(problem);
-  const open = !!listed && problem === 'uncertain';
-  const waiting = open && !state.late;
-  useEffect(() => {
-    if (!waiting) return;
-    const timer = setTimeout(() => {
-      setState((now) => ({ ...now, late: true }));
-      reread();
-    }, LATE_READ_MS);
-    return () => clearTimeout(timer);
-  }, [waiting, reread]);
-  const read = open && !listed.busy;
-  const found = read ? listed.done(state.sent ?? '') : undefined;
-  if (found) {
+  const { phase } = state;
+  // A write with an unknown result. It lives apart from the texts of the form: the list is read
+  // late even when the person has gone on with another value.
+  const [pending, setPending] = useState<{
+    value: string;
+    /** The late read has started. */
+    late?: boolean;
+    /** The person changed the field after the write, so the field is no longer ours to empty. */
+    changed?: boolean;
+  }>();
+  const timer = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const matches = !!pending && !phase && value.trim() === pending.value;
+  const found = matches && !listed?.busy ? listed?.done(pending.value) : undefined;
+  if (found && !pending?.changed) {
     setValue('');
     setState({ done: found, foundLate: true });
-  }
+    setPending(undefined);
+  } else if (pending?.late && !matches) setPending(undefined);
   useEffect(() => {
     if (!state.foundLate) return;
+    clearTimeout(timer.current);
     forget();
     listed?.found?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the list shows the value
   }, [state.foundLate]);
-  const openText =
-    waiting || !read ? c.uncertainWait : listed.problem ? c.uncertainUnread : c.uncertainAbsent;
+  const open = matches && !found;
+  /** The same value cannot be sent again before the late read has ended. */
+  const waiting = open && (!pending.late || !!listed?.busy);
+  const problem = open ? 'uncertain' : state.problem;
+  const wrong = !!problem && isValueProblem(problem);
+  const openText = waiting
+    ? c.uncertainWait
+    : !listed?.problem
+      ? listed?.absent
+      : canReadAgain(listed.problem)
+        ? `${c.uncertainStill} ${c.uncertainRetry}`
+        : c.uncertainStill;
   // An error belongs to the choice it was sent with.
   const [sent, setSent] = useState(environment);
   if (sent !== environment) {
@@ -363,8 +378,12 @@ function ValueForm<T>({
   }
 
   async function submit() {
-    if (request.current) return;
+    if (request.current || waiting) return;
     const text = value.trim();
+    if (pending?.value === text) {
+      clearTimeout(timer.current);
+      setPending(undefined);
+    }
     const fault = text ? check?.(text) : 'empty';
     if (fault) {
       setState({ problem: fault });
@@ -393,7 +412,15 @@ function ValueForm<T>({
       if (controller.signal.aborted) return;
       const found = problemOf(error, true);
       if (!isOpenEnded(found)) forget();
-      setState({ problem: found, signIn: freshSignIn(error, site, place), sent: text });
+      if (listed && found === 'uncertain') {
+        setState({});
+        setPending({ value: text });
+        clearTimeout(timer.current);
+        timer.current = setTimeout(() => {
+          setPending((now) => now && { ...now, late: true });
+          reread();
+        }, LATE_READ_MS);
+      } else setState({ problem: found, signIn: freshSignIn(error, site, place) });
       if (found === 'uncertain' || found === 'conflict') {
         failed?.(text, found);
         readList();
@@ -433,6 +460,7 @@ function ValueForm<T>({
           onChange={(event) => {
             setValue(event.target.value);
             setState({});
+            setPending((now) => now && { ...now, changed: true });
             forget();
           }}
         />
@@ -472,7 +500,7 @@ function ValueForm<T>({
       )}
       <Announced>{state.done}</Announced>
       <div className="module-actions">
-        <Button htmlType="submit" type="primary" loading={working(phase === 'busy')}>
+        <Button htmlType="submit" type="primary" loading={working(phase === 'busy' || waiting)}>
           {action}
         </Button>
         {cancel && <Button onClick={cancel}>{c.cancel}</Button>}
@@ -511,7 +539,7 @@ function AcceptPage({ service }: { service: string | null }) {
     <div className="module-stack identity-accept">
       <dl className="module-context">
         <div>
-          <dt>{c.acceptPage}</dt>
+          <dt>{c.acceptLabel}</dt>
           <dd className="module-identifier">{address}</dd>
         </div>
       </dl>
@@ -638,6 +666,7 @@ function Detail({
                 ...detail,
                 done: (value) =>
                   detail.value?.redirect_uris.includes(value) ? c.addressAdded : undefined,
+                absent: c.addressAbsent,
                 found: added,
               }}
             />
@@ -679,7 +708,7 @@ function Detail({
               }
               saved={invitations.refresh}
               reread={invitations.refresh}
-              listed={{ ...invitations, done: invitedText }}
+              listed={{ ...invitations, done: invitedText, absent: c.invitationAbsent }}
             />
             <AcceptPage service={service} />
           </Part>
