@@ -60,6 +60,7 @@ export interface ModuleClient {
    * Request path of the record form (G-97). Settings pages draw the form from the type's schema with `RecordView`.
    * The request goes through the session's shared API client. The server checks permission on every request.
    */
+  consent?: ApiClient['consent'];
   records?: Pick<ApiClient, 'requestDocument'>;
   /**
    * Loads the reseller client (G-169, G-170). The client code is not in the initial load;
