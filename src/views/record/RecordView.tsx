@@ -37,6 +37,12 @@ import { evaluateFieldState } from './conditions';
 import { CatalogField } from './catalog';
 import { CATALOG_VERSION } from './catalogRegistry';
 import { dynamicLinkDependents, normalizeDynamicLinkTarget } from './dynamicLink';
+import {
+  draftWithoutStaleCopies,
+  emptiedGuardedCopies,
+  linkedRecordKey,
+  type CopySource,
+} from './fetchFrom';
 import { buildFormLayout, isLayoutBreakFieldType, type LayoutSection } from './layout';
 import { formatRecordMessage, type RecordMessageKey } from './messages';
 import { applyNewRecordContext, formatLeaveBalance, prefillSourceNote } from './prefill';
@@ -73,6 +79,7 @@ import type {
   SiteFormatting,
 } from './types';
 import { UploadWaitProvider } from './uploadWait';
+import { useFetchFrom } from './useFetchFrom';
 import { computeDirtyFields, describeLostText, validateRecordDraft } from './validation';
 
 /**
@@ -176,6 +183,10 @@ function useKeyboardFocusModality(): boolean {
 
   return isKeyboard;
 }
+
+// One list for every render without a loaded form. A new list in each render would stop
+// the reads of `useFetchFrom` in each render.
+const NO_FIELDS: readonly DocField[] = [];
 
 function buildInitialNewRecord(meta: DocTypeMeta): RecordDocument {
   const initial: RecordDocument = { name: '' };
@@ -728,6 +739,112 @@ function RecordViewBody(props: RecordViewBodyProps) {
     setReloadNonce((n) => n + 1);
   };
 
+  // G-69: The record with the draft, as the latest commit or the latest copy left it. Two
+  // answers can arrive before the next render. The second one must see what the first wrote.
+  const currentDoc = useRef<Readonly<Record<string, unknown>>>({});
+  const readCurrentDoc = useCallback(() => currentDoc.current, []);
+  // G-69: The draft alone, kept up to date in the same way. A field action waits for the server,
+  // and an answer can write to the draft during that time.
+  const currentDraft = useRef<Readonly<Record<string, unknown>>>({});
+
+  const fetchFields = screenState.status === 'ready' ? screenState.meta.schema.fields : NO_FIELDS;
+  // G-69: The record that each copied value of the draft came from. A value that the user
+  // writes has no entry. An entry counts only while its value is in the draft.
+  const copySources = useRef(new Map<string, CopySource>());
+  const isOwnCopy = useCallback(
+    (fieldName: string) =>
+      copySources.current.has(fieldName) && Object.hasOwn(currentDraft.current, fieldName),
+    [],
+  );
+
+  // G-69: The values that a link field copies from its linked record go into the draft. So do
+  // the fields that these values empty, for example a dynamic link whose document type changed.
+  const applyFetchedValues = useCallback(
+    (linkFieldName: string, changes: Readonly<Record<string, unknown>>) => {
+      const targets = Object.keys(changes);
+      const linkField = fetchFields.find((field) => field.fieldname === linkFieldName);
+      if (linkField) {
+        const record = linkedRecordKey(linkField, currentDoc.current);
+        for (const target of targets) {
+          copySources.current.set(target, { linkFieldName, record });
+        }
+      }
+      currentDoc.current = { ...currentDoc.current, ...changes };
+      currentDraft.current = { ...currentDraft.current, ...changes };
+      setDraftEdits((prev) => ({ ...prev, ...changes }));
+      setFieldErrors((prev) =>
+        targets.some((key) => Object.hasOwn(prev, key))
+          ? Object.fromEntries(Object.entries(prev).filter(([key]) => !targets.includes(key)))
+          : prev,
+      );
+    },
+    [fetchFields],
+  );
+  const { requestFetch, cancelFetches } = useFetchFrom({
+    adapter,
+    fields: fetchFields,
+    readDoc: readCurrentDoc,
+    isOwnCopy,
+    onFetched: applyFetchedValues,
+  });
+
+  // G-69: A newer record comes under the draft. A value copied from the older record must not
+  // stay beside a link field that points to another record now. Its error goes with it. The
+  // draft is read again inside the update: an answer may have written to it since the render.
+  // A link field of the draft can point to a record that neither the older form nor the newer
+  // record points to, for example its own name under the newer document type. The form reads
+  // that record, as it does after every change of a link field.
+  const keepDraftOver = useCallback(
+    (newer: Readonly<Record<string, unknown>>, fields: readonly DocField[]) => {
+      const sources = new Map(copySources.current);
+      const kept = draftWithoutStaleCopies(fields, sources, newer, currentDraft.current);
+      // The newer record can fill a guarded field that was empty in the form. When the draft has
+      // another link, that value belongs to the link of the newer record and not to the draft.
+      const olderDoc = currentDoc.current;
+      const linksOfDraft = Object.fromEntries(
+        fields
+          .filter(
+            (field) =>
+              Object.hasOwn(kept.draft, field.fieldname) &&
+              linkedRecordKey(field, { ...newer, ...kept.draft }) !== linkedRecordKey(field, newer),
+          )
+          .map((field) => [field.fieldname, kept.draft[field.fieldname]]),
+      );
+      const emptied = emptiedGuardedCopies(
+        fields,
+        newer,
+        linksOfDraft,
+        (fieldName) => !olderDoc[fieldName],
+      );
+      setDraftEdits((prev) => ({
+        ...emptied,
+        ...draftWithoutStaleCopies(fields, sources, newer, prev).draft,
+      }));
+      setFieldErrors((prev) =>
+        kept.removed.some((key) => Object.hasOwn(prev, key))
+          ? Object.fromEntries(Object.entries(prev).filter(([key]) => !kept.removed.includes(key)))
+          : prev,
+      );
+      const nextDraft = { ...emptied, ...kept.draft };
+      const nextDoc = { ...newer, ...nextDraft };
+      const changedLinks = fields.filter((field) => {
+        const pointsTo = linkedRecordKey(field, nextDoc);
+        return (
+          pointsTo !== linkedRecordKey(field, currentDoc.current) &&
+          pointsTo !== linkedRecordKey(field, newer)
+        );
+      });
+      // An empty link sends no request, so its answer can come before the next render. The
+      // answer must be compared with this record already, not with the older one.
+      currentDoc.current = nextDoc;
+      currentDraft.current = nextDraft;
+      for (const field of changedLinks) {
+        requestFetch(field.fieldname, nextDoc);
+      }
+    },
+    [requestFetch],
+  );
+
   const handleRetry = useCallback(() => {
     setDraftEdits({});
     setFieldErrors({});
@@ -743,33 +860,72 @@ function RecordViewBody(props: RecordViewBodyProps) {
     (fieldname: string, nextValue: unknown) => {
       const baseVal = screenState.status === 'ready' ? screenState.record[fieldname] : undefined;
       const prevVal = Object.hasOwn(draftEdits, fieldname) ? draftEdits[fieldname] : baseVal;
-      const reset =
+      const targetChanged =
         screenState.status === 'ready' &&
-        normalizeDynamicLinkTarget(prevVal) !== normalizeDynamicLinkTarget(nextValue)
-          ? dynamicLinkDependents(screenState.meta.schema.fields, fieldname)
-          : [];
+        normalizeDynamicLinkTarget(prevVal) !== normalizeDynamicLinkTarget(nextValue);
+      const reset = targetChanged
+        ? dynamicLinkDependents(screenState.meta.schema.fields, fieldname)
+        : [];
       const cleared = [fieldname, ...reset];
+      const emptiedLinks = Object.fromEntries(reset.map((dep) => [dep, null]));
+      const emptiedCopies = targetChanged
+        ? emptiedGuardedCopies(
+            screenState.meta.schema.fields,
+            { ...screenState.record, ...draftEdits },
+            { [fieldname]: nextValue, ...emptiedLinks },
+            isOwnCopy,
+          )
+        : {};
+      for (const writtenByUser of cleared) {
+        copySources.current.delete(writtenByUser);
+      }
       setDraftEdits((prev) => ({
         ...prev,
         [fieldname]: nextValue,
-        ...Object.fromEntries(reset.map((dep) => [dep, null])),
+        ...emptiedLinks,
+        ...emptiedCopies,
       }));
+      if (targetChanged) {
+        // G-69: The changed field and each link field that it emptied copy their values again.
+        const nextDoc = {
+          ...screenState.record,
+          ...draftEdits,
+          [fieldname]: nextValue,
+          ...emptiedLinks,
+          ...emptiedCopies,
+        };
+        // An emptied copy waits for the new record. Its source must say so, or the form would
+        // take it for a copy of the older record when a newer record comes under the draft.
+        for (const [target, source] of copySources.current) {
+          const link = screenState.meta.schema.fields.find(
+            (field) => field.fieldname === source.linkFieldName,
+          );
+          if (link && (nextDoc[target] ?? '') === '') {
+            copySources.current.set(target, { ...source, record: linkedRecordKey(link, nextDoc) });
+          }
+        }
+        for (const changedFieldName of cleared) {
+          requestFetch(changedFieldName, nextDoc);
+        }
+      }
+      const changedFields = [...cleared, ...Object.keys(emptiedCopies)];
       setFieldErrors((prev) =>
-        cleared.some((key) => Object.hasOwn(prev, key))
-          ? Object.fromEntries(Object.entries(prev).filter(([key]) => !cleared.includes(key)))
+        changedFields.some((key) => Object.hasOwn(prev, key))
+          ? Object.fromEntries(Object.entries(prev).filter(([key]) => !changedFields.includes(key)))
           : prev,
       );
     },
-    [draftEdits, screenState],
+    [draftEdits, isOwnCopy, requestFetch, screenState],
   );
 
   const handleDiscard = useCallback(() => {
+    cancelFetches();
     setUploadRound((n) => n + 1);
     setDraftEdits({});
     setFieldErrors({});
     setActionError(null);
     setConflict(null);
-  }, []);
+  }, [cancelFetches]);
 
   const readyMeta = screenState.status === 'ready' ? screenState.meta : undefined;
   const baseRecord = screenState.status === 'ready' ? screenState.record : undefined;
@@ -783,6 +939,10 @@ function RecordViewBody(props: RecordViewBodyProps) {
       ...draftEdits,
     };
   }, [baseRecord, draftEdits]);
+  useLayoutEffect(() => {
+    currentDoc.current = effectiveDoc;
+    currentDraft.current = draftEdits;
+  }, [draftEdits, effectiveDoc]);
 
   // CW-P41: the masked draft for a support share. Masking happens here, at the source.
   // Only fields on screen are shared. A hidden field or one whose condition is false is left out.
@@ -1020,6 +1180,9 @@ function RecordViewBody(props: RecordViewBodyProps) {
         throw validationErr;
       }
 
+      // A late answer must not change the saved record: the server copied the values again
+      // when it saved. A failed save keeps the draft, so its running read stays alive.
+      cancelFetches();
       // The form definition may have changed its language during the save.
       setScreenState((prev) => ({
         status: 'ready',
@@ -1027,11 +1190,25 @@ function RecordViewBody(props: RecordViewBodyProps) {
         record: saved,
       }));
       // Text that was typed during the save is not in the saved record. It stays as a new draft.
-      setDraftEdits((prev) =>
+      // A copy from a record that the saved link points to does not stay: the server's copy is newer.
+      const sources = new Map(copySources.current);
+      const typedMeanwhile = (draft: Readonly<Record<string, unknown>>) =>
         Object.fromEntries(
-          Object.entries(prev).filter(([key, value]) => !Object.is(value, draftEdits[key])),
-        ),
-      );
+          Object.entries(draft).filter(([key, value]) => {
+            const source = sources.get(key);
+            const link =
+              source &&
+              meta.schema.fields.find((field) => field.fieldname === source.linkFieldName);
+            const savedCopy = link && linkedRecordKey(link, saved) === source.record;
+            return !Object.is(value, draftEdits[key]) && !savedCopy;
+          }),
+        );
+      const typed = typedMeanwhile(currentDraft.current);
+      setDraftEdits(typedMeanwhile);
+      // A link that changed during the save lost its read above. The form reads it again.
+      currentDoc.current = effectiveDoc;
+      currentDraft.current = typed;
+      keepDraftOver(saved, meta.schema.fields);
       setFieldErrors({});
       setConflict(null);
       recordNameRef.current = saved.name;
@@ -1046,11 +1223,13 @@ function RecordViewBody(props: RecordViewBodyProps) {
     }
   }, [
     adapter,
+    cancelFetches,
     dirtyFields,
     doctype,
     draftEdits,
     effectiveDoc,
     handleActionError,
+    keepDraftOver,
     locale,
     lostText,
     onSaved,
@@ -1111,6 +1290,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
           meta: prev.status === 'ready' ? prev.meta : meta,
           record: next,
         }));
+        cancelFetches();
         setDraftEdits({});
         setFieldErrors({});
         setConflict(null);
@@ -1130,7 +1310,17 @@ function RecordViewBody(props: RecordViewBodyProps) {
         setRunningAction(null);
       }
     },
-    [adapter, arrivalRef, doctype, handleActionError, locale, onAmended, onSaved, screenState],
+    [
+      adapter,
+      arrivalRef,
+      cancelFetches,
+      doctype,
+      handleActionError,
+      locale,
+      onAmended,
+      onSaved,
+      screenState,
+    ],
   );
 
   const handleFieldAction = useCallback(
@@ -1158,6 +1348,8 @@ function RecordViewBody(props: RecordViewBodyProps) {
         });
         if (updated) {
           const validatedUpdated = validateRecordAgainstMeta(updated, screenState.meta);
+          // G-69: The draft stays over the record that the action returned.
+          keepDraftOver(validatedUpdated, screenState.meta.schema.fields);
           setScreenState((prev) => ({
             status: 'ready',
             meta: prev.status === 'ready' ? prev.meta : screenState.meta,
@@ -1187,7 +1379,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
         setIsSaving(false);
       }
     },
-    [adapter, doctype, locale, screenState],
+    [adapter, doctype, keepDraftOver, locale, screenState],
   );
 
   if (screenState.status === 'loading') {
@@ -1519,6 +1711,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
                     type="primary"
                     onClick={() => {
                       if (conflict.latestRecord) {
+                        keepDraftOver(conflict.latestRecord, meta.schema.fields);
                         setScreenState({ status: 'ready', meta, record: conflict.latestRecord });
                       }
                       setConflict(null);
