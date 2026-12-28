@@ -175,7 +175,7 @@ describe('CW-P16 terms by billing country and UI language', () => {
   });
 
   it('keeps the previous approval hidden while a return request is pending', async () => {
-    const billing = fakeClient(() => new Promise<TermsText>(() => {}));
+    const billing = fakeClient(() => new Promise<TermsText>(() => undefined));
     vi.mocked(billing.getTerms).mockResolvedValueOnce(published('DE', 'de-DE', DE_TEXT));
     renderPage(billing, 'de-DE');
     await chooseCountry('Germany');
