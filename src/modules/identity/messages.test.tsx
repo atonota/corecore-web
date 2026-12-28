@@ -66,6 +66,11 @@ afterEach(() => {
 });
 
 describe('catalogues', () => {
+  it('names the button of the list as the button is named', () => {
+    expect(en.uncertainRetry).toContain(`"${translate('en', 'modules.common.retry')}"`);
+    expect(tr.uncertainRetry).toContain(`“${translate('tr', 'modules.common.retry')}”`);
+  });
+
   it.each(pairs)('%s has two different texts', (name, english, turkish) => {
     expect(english?.trim()).toBeTruthy();
     expect(turkish?.trim()).toBeTruthy();
@@ -106,7 +111,7 @@ const SHOP = { client_id: 'c1', application_name: 'Shop', environment: 'live' } 
 const refusal = (status: number, exc_type: string) => toApiError(status, { exc_type });
 const listing = { account_ready: true, service_url: 'https://id.example.test/' };
 
-function draw(overrides: Partial<IdentityClient> = {}, invitesOpen = false) {
+function draw(overrides: Partial<IdentityClient> = {}) {
   const identity: IdentityClient = {
     listOrganizations: () =>
       Promise.resolve({ ...listing, organizations: [OWN, { ...OWN, organization: 'o2' }] }),
@@ -144,7 +149,7 @@ function draw(overrides: Partial<IdentityClient> = {}, invitesOpen = false) {
           }}
         >
           <MemoryRouter>
-            <IdentityPage invitesOpen={invitesOpen} />
+            <IdentityPage />
           </MemoryRouter>
         </ModuleProvider>
       </ViewDataProvider>
@@ -172,8 +177,8 @@ describe('the page in English', () => {
     expectEnglish();
   });
 
-  it.each([[false], [true]])('detail and its messages, invitations open: %s', async (open) => {
-    const user = draw({}, open);
+  it('detail and its messages', async () => {
+    const user = draw();
     await press(user, /Shop/);
     expect(await screen.findByText('Waiting')).toBeVisible();
     expectEnglish();
@@ -197,14 +202,32 @@ describe('the page in English', () => {
     await user.clear(field);
     await user.type(field, 'https://b.example.test/x{Enter}');
     expect(await screen.findByText('The address was added.')).toBeVisible();
-    if (open) {
-      const email = screen.getByLabelText('E-mail address');
-      await user.type(email, 'a{Enter}');
-      expect(await screen.findByText(/Type the full e-mail address/)).toBeVisible();
-      await user.clear(email);
-      await user.type(email, 'c@example.test{Enter}');
-      expect(await screen.findByText(/The invitation is waiting/)).toBeVisible();
-    }
+    const email = screen.getByLabelText('E-mail address');
+    await user.type(email, 'a{Enter}');
+    expect(await screen.findByText(/Type the full e-mail address/)).toBeVisible();
+    expectEnglish();
+    await user.clear(email);
+    await user.type(email, 'c@example.test{Enter}');
+    expect(await screen.findByText(/The invitation is saved/)).toBeVisible();
+    await press(user, 'Copy address for accepting');
+    expect(await screen.findByText('The address was copied.')).toBeVisible();
+    expectEnglish();
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('blocked'));
+    await press(user, 'Copy address for accepting');
+    expect(await screen.findByText(/Could not copy/)).toBeVisible();
+    expectEnglish();
+  });
+
+  it('a result that stays unknown, without an address of the service', async () => {
+    const user = draw({
+      listOrganizations: () =>
+        Promise.resolve({ ...listing, service_url: null, organizations: [OWN] }),
+      inviteMember: () => Promise.reject(refusal(503, 'IdentityServiceUnavailable')),
+    });
+    await press(user, /Shop/);
+    expect(await screen.findByText(/address for accepting was not found/)).toBeVisible();
+    await user.type(screen.getByLabelText('E-mail address'), 'c@example.test{Enter}');
+    expect(await screen.findByText(/The list will be read again soon/)).toBeVisible();
     expectEnglish();
   });
 
