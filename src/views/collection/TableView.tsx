@@ -9,6 +9,7 @@ import { isNumeric } from './model';
 import type { ViewProps } from './types';
 export function TableView({
   definition,
+  title = definition.label,
   rows,
   selecting,
   selected,
@@ -33,7 +34,7 @@ export function TableView({
     >
       <table className="collection-table" data-view="table">
         <caption className="collection-sr-only">
-          {text('collection.table.caption', { label: definition.label })}
+          {text('collection.table.caption', { label: title })}
         </caption>
         <thead>
           <tr>
