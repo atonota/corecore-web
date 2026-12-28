@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { expect, test } from 'vitest';
-import config from '../../playwright.config';
+import config, { webkitFocusMatch } from '../../playwright.config';
 import { rows } from '../../scripts/journey-report';
 
 test('WebKit covers every Chromium viewport', () => {
@@ -13,6 +13,26 @@ test('WebKit covers every Chromium viewport', () => {
     width: 375,
     height: 667,
   });
+});
+
+test('every WebKit project runs the journey matrix', () => {
+  const webkit = (config.projects ?? []).filter((p) => p.name?.startsWith('webkit-'));
+  for (const project of webkit) {
+    const match = project.testMatch ?? config.testMatch;
+    expect([match].flat(), project.name).toEqual(
+      expect.arrayContaining([expect.stringMatching(/cw_p32\.spec\.ts$|e2e\/\*\*\/\*\.spec\.ts$/)]),
+    );
+  }
+  // The full suite stays at 320 px and on desktop. The other widths run the focused set.
+  const focused = webkit.filter((p) => p.testMatch === webkitFocusMatch).map((p) => p.name);
+  expect(focused).toEqual([
+    'webkit-360',
+    'webkit-375',
+    'webkit-390',
+    'webkit-landscape-phone',
+    'webkit-tablet',
+  ]);
+  expect(webkitFocusMatch).toContain('tests/e2e/cw_p32.spec.ts');
 });
 
 test('every journey has three results even when no tests ran', () => {

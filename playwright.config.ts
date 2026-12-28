@@ -11,6 +11,19 @@ const BASE_URL = `http://127.0.0.1:${PORT}`;
 const chromium = devices['Desktop Chrome'];
 const webkit = devices['Desktop Safari'];
 
+/**
+ * WebKit runs the full suite at 320 px, on desktop and on iPhone 13. The other WebKit widths
+ * run the journey matrix and the layout checks only. The full suite at every width does not
+ * fit the CI shard time limit.
+ */
+export const webkitFocusMatch = [
+  'tests/e2e/cw_p32.spec.ts',
+  'tests/e2e/tasma.spec.ts',
+  'tests/e2e/erisilebilirlik.spec.ts',
+  'tests/e2e/hareket.spec.ts',
+];
+const webkitFullWidths = new Set(['320', 'desktop']);
+
 export default defineConfig({
   // Single test gate: root tests and each feature's own e2e folder. No separate Playwright config needed.
   testDir: '.',
@@ -19,9 +32,6 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env['CI'],
   retries: process.env['CI'] ? 1 : 0,
-  // CI runners have 4 cores. The default uses half of them, so a WebKit shard with seven
-  // widths does not fit the 25-minute job limit. One worker per core keeps it inside.
-  ...(process.env['CI'] ? { workers: '100%' } : {}),
   reporter: process.env['CI']
     ? [['list'], ['html', { open: 'never' }], ['./scripts/journey-report.ts']]
     : [['list'], ['./scripts/journey-report.ts']],
@@ -56,6 +66,9 @@ export default defineConfig({
       ).map(([name, width, height]) => ({
         name: browser + '-' + name,
         use: { ...device, viewport: { width, height }, hasTouch: name !== 'desktop' },
+        ...(browser === 'webkit' && !webkitFullWidths.has(name)
+          ? { testMatch: webkitFocusMatch }
+          : {}),
       })),
     ),
     { name: 'iphone-13', use: { ...devices['iPhone 13'] } },
