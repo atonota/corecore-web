@@ -155,6 +155,11 @@ test.describe('CW-P7 multi-script typography and Cyrillic fallback', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'en-GB');
     await expect(page.getByTestId('script-sample')).toBeVisible();
 
+    // A numero sign in a Latin invoice label must not request the Cyrillic subset.
+    await page.getByTestId('script-sample').evaluate((sample) => {
+      sample.append(' Invoice № 123');
+      sample.getBoundingClientRect();
+    });
     const fontStatus = await page.evaluate(async () => {
       await document.fonts.ready;
       const faces: { family: string; status: FontFaceLoadStatus }[] = [];
@@ -181,7 +186,8 @@ test.describe('CW-P7 multi-script typography and Cyrillic fallback', () => {
   }) => {
     const cyrillicRequests: string[] = [];
     page.on('request', (request) => {
-      if (/onest|cyrillic/i.test(request.url())) cyrillicRequests.push(request.url());
+      const url = request.url();
+      if (/\.woff2?(\?|$)/i.test(url) && /onest|cyrillic/i.test(url)) cyrillicRequests.push(url);
     });
 
     await page.goto(`${CONTROLS_DEMO}?lang=tr-TR`);

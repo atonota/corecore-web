@@ -60,7 +60,7 @@ describe('CW-P7 multi-script typography tokens and CSS', () => {
     expect(version).toMatch(/^\d+\.\d+\.\d+$/);
 
     const mainSource = readFileSync(resolve(ROOT, 'src/main.tsx'), 'utf8');
-    expect(mainSource).toContain("import '@/design/cyrillic-font.css'");
+    expect(mainSource).toContain("import('@/design/cyrillic-font.css')");
 
     const fontCssPath = resolve(ROOT, 'src/design/cyrillic-font.css');
     expect(existsSync(fontCssPath)).toBe(true);
@@ -96,7 +96,7 @@ describe('CW-P7 multi-script typography tokens and CSS', () => {
     expect(covers(0x0490)).toBe(true); // Ґ
     expect(covers(0x0500)).toBe(true); // Ԁ (Cyrillic Supplement)
     // Latin and Turkish letters are never covered by the Cyrillic fallback face.
-    for (const ch of ['A', 'z', 'İ', 'ı', 'ğ', 'ş']) {
+    for (const ch of ['A', 'z', 'İ', 'ı', 'ğ', 'ş', '№']) {
       expect(covers(ch.codePointAt(0)!), ch).toBe(false);
     }
   });

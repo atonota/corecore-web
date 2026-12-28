@@ -20,21 +20,6 @@ export const SIZE_KEYS: readonly SizeKey[] = ['sm', 'md', 'lg'];
 
 const BASE_LEAD_FONTS = "'Outfit Variable', Outfit, 'Onest Variable', Onest";
 
-/**
- * Locally hosted open-licensed Cyrillic fallback font (CW-P7).
- * Registered only for Cyrillic unicode-range subsets so Latin pages never download it.
- */
-export const cyrillicFallbackFont = {
-  family: 'Onest Variable',
-  alias: 'Onest',
-  packageName: '@fontsource-variable/onest',
-  license: 'OFL-1.1',
-  subsets: {
-    cyrillic: 'U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116',
-    cyrillicExt: 'U+0460-052F, U+1C80-1C8A, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F',
-  },
-} as const;
-
 export const fontFamily = {
   /** Outfit is a standing decision and stays first; Onest Variable covers Cyrillic right after Outfit. */
   ui: `${BASE_LEAD_FONTS}, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif`,

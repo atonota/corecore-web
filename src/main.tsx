@@ -1,5 +1,4 @@
 import '@fontsource-variable/outfit';
-import '@/design/cyrillic-font.css';
 import '@/design/east-asian.css';
 
 import { StrictMode } from 'react';
@@ -41,9 +40,14 @@ installDefaultTrustedTypesPolicy(globalThis as TrustedTypesTarget, {
 // If the server supplied a CSP nonce, style and script elements added at runtime carry it.
 installCspNonce();
 
-// Fonts (CW-P25). Outfit is in the entry. The code font loads after start, in `unicode-range`
-// parts, and never in reduced-data mode (Save-Data or `prefers-reduced-data`).
-applyFontPolicy({ loadCodeFont: () => import('@fontsource/jetbrains-mono/400.css') });
+// Only Outfit loads in reduced-data mode. Otherwise each face loads on glyph demand.
+const { reducedData } = applyFontPolicy({
+  loadCodeFont: () => import('@fontsource/jetbrains-mono/400.css'),
+});
+if (!reducedData) {
+  // The system stack remains available if the optional stylesheet fails to load.
+  void import('@/design/cyrillic-font.css').catch(() => undefined);
+}
 
 // If the mock server is enabled, it starts before any API requests.
 const mocks = await startApiMocks();
