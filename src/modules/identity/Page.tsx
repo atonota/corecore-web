@@ -81,12 +81,13 @@ interface Answer<T> {
  * One read. `useRead` drops the old data at once when the key changes and never shows a late
  * reply. Without a request the answer stays empty. With `keep` the old answer stays while the
  * same record is read again, so the page does not jump. `ask` names the record: another
- * organization or application has another `ask`. A refusal drops the old answer.
+ * organization or application has another `ask`. A refusal drops the old answer. With `failed`
+ * the old answer also stays next to a problem that can pass.
  */
 function useAnswer<T>(
   key: string,
   ask: ((options: RequestOptions) => Promise<T>) | null,
-  keep = false,
+  keep: boolean | 'failed' = false,
 ): Answer<T> {
   const load = useMemo(
     () =>
@@ -112,9 +113,18 @@ function useAnswer<T>(
   }, [again]);
   const answer = state.status === 'ready' ? state.data : undefined;
   const [kept, setKept] = useState<{ load: typeof load; answer: typeof answer }>();
-  if (keep && answer && answer !== kept?.answer) setKept({ load, answer });
   const old = kept?.load === load && kept?.answer && 'value' in kept.answer ? kept.answer : {};
-  return { ...(answer ?? old), busy: state.status === 'loading', refresh };
+  const passing =
+    keep === 'failed' && 'value' in old && !!answer && 'problem' in answer
+      ? canReadAgain(answer.problem)
+      : false;
+  if (keep && answer && !passing && answer !== kept?.answer) setKept({ load, answer });
+  return {
+    ...(passing || !answer ? old : {}),
+    ...answer,
+    busy: state.status === 'loading',
+    refresh,
+  };
 }
 
 /** This box is on the page before its text, so a screen reader reads the text when it comes. */
@@ -204,7 +214,7 @@ function Answered<T>({
   const box = useRef<HTMLDivElement>(null);
   return (
     <div ref={box} tabIndex={-1} className="module-stack">
-      {problem ? (
+      {problem && (
         <Trouble
           problem={problem}
           retry={() => {
@@ -212,11 +222,9 @@ function Answered<T>({
             refresh();
           }}
         />
-      ) : value === undefined ? (
-        <p role="status">{c.loading}</p>
-      ) : (
-        children(value)
       )}
+      {/* An old answer keeps its place, so the focus in it stays when a later read fails. */}
+      {value !== undefined ? children(value) : !problem && <p role="status">{c.loading}</p>}
     </div>
   );
 }
@@ -243,6 +251,8 @@ interface Listed {
   found?: () => void;
   /** The form closed before its late read. The list next to it still needs that read. */
   readLater?: (delay: number) => void;
+  /** Writes whose result is still open, with the time of their late read. They outlive the form. */
+  waits?: Map<string, number>;
 }
 
 interface ValueFormProps<T> {
@@ -328,15 +338,15 @@ function ValueForm<T>({
     unfinished.current?.();
     unfinished.current = undefined;
   };
-  // The late read that is still to come. It outlives the form.
-  const readLater = useRef<() => void>();
+  // The late reads that are still to come, one for each write. They outlive the form.
+  const lateReads = useRef(new Set<() => void>());
   useEffect(() => {
     // The kept value is used once: here, when its own form is on the screen.
     if (start) dropDraft();
     return () => {
       request.current?.abort();
       readList();
-      readLater.current?.();
+      lateReads.current.forEach((read) => read());
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the form opens and closes
   }, []);
@@ -356,6 +366,20 @@ function ValueForm<T>({
   // The same name in the other environment is another application.
   const isPending = (text: string) =>
     pending?.value === text && pending.environment === environment;
+  const waitKey = (text: string) => `${environment ?? ''} ${nameKey(text)}`;
+  /** Waits for the late read of a write with an unknown result. */
+  const waitFor = (text: string, delay: number, own?: () => void) => {
+    setState({});
+    setPending({ value: text, environment });
+    clearTimeout(timer.current);
+    // This read comes last, so it answers for the earlier writes too.
+    lateReads.current = new Set(own && [own]);
+    timer.current = setTimeout(() => {
+      if (own) lateReads.current.delete(own);
+      setPending((now) => now && { ...now, late: true });
+      reread();
+    }, delay);
+  };
   const matches = !!pending && !phase && isPending(value.trim());
   const found = matches && !listed?.busy ? listed?.done(pending.value) : undefined;
   if (found) {
@@ -404,14 +428,26 @@ function ValueForm<T>({
       input.current?.focus();
       return;
     }
+    // The form was closed, or another name was sent, before the result of this one was known.
+    const left = (listed?.waits?.get(waitKey(text)) ?? 0) - performance.now();
+    if (left > 0) {
+      const own = () => listed?.readLater?.(Math.max(0, left));
+      waitFor(text, left, own);
+      return;
+    }
     const controller = (request.current = new AbortController());
     unfinished.current = reread;
     setState({ phase: 'busy' });
     const start = performance.now();
     const delay = () => Math.max(0, LATE_READ_MS - (performance.now() - start));
+    const readLate = () => listed?.readLater?.(delay());
+    lateReads.current.add(readLate);
+    listed?.waits?.set(waitKey(text), start + LATE_READ_MS);
     // A clear answer ends only its own wait. An earlier write can still be open.
-    const earlier = readLater.current;
-    readLater.current = () => listed?.readLater?.(delay());
+    const answered = () => {
+      lateReads.current.delete(readLate);
+      listed?.waits?.delete(waitKey(text));
+    };
     // When the session has ended, the panel leaves this page before the form can keep anything.
     saveDraft({ user, ...place, field, value: text, environment });
     try {
@@ -420,7 +456,7 @@ function ValueForm<T>({
       // The form was closed or another organization was chosen.
       if (controller.signal.aborted) return;
       unfinished.current = undefined;
-      readLater.current = earlier;
+      answered();
       if (closes) {
         saved(result);
         return;
@@ -433,16 +469,9 @@ function ValueForm<T>({
       const found = problemOf(error, true);
       if (!isOpenEnded(found)) forget();
       if (listed && found === 'uncertain') {
-        setState({});
-        setPending({ value: text, environment });
-        clearTimeout(timer.current);
-        timer.current = setTimeout(() => {
-          readLater.current = undefined;
-          setPending((now) => now && { ...now, late: true });
-          reread();
-        }, delay());
+        waitFor(text, delay(), readLate);
       } else {
-        readLater.current = earlier;
+        answered();
         setState({ problem: found, signIn: freshSignIn(error, site, place) });
       }
       if (found === 'uncertain' || found === 'conflict') {
@@ -784,7 +813,7 @@ function OrganizationView({
       async (options: RequestOptions) => (await connect()).listApplications(key, options),
       [connect, key],
     ),
-    true,
+    'failed',
   );
   const usage = useAnswer(
     'usage',
@@ -795,8 +824,8 @@ function OrganizationView({
   );
   const later = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => () => clearTimeout(later.current), []);
-  // The open application stays open when the list is read again and that read fails. A new one is
-  // known from the server's reply before the list has it.
+  const [waits] = useState(() => new Map<string, number>());
+  // The new application is known from the server's reply before the list is read again.
   const [known, setKnown] = useState<Application>();
   const shown = [...(applications.value ?? []), ...(known ? [known] : [])].find(
     (item) => item.client_id === application,
@@ -869,6 +898,7 @@ function OrganizationView({
                   ? c.applicationFound
                   : undefined,
               absent: c.applicationAbsent,
+              waits,
               readLater: (delay) => {
                 clearTimeout(later.current);
                 later.current = setTimeout(applications.refresh, delay);
@@ -944,7 +974,7 @@ function OrganizationView({
                       className="identity-row"
                       autoFocus={last === row.client_id}
                       onClick={once(() => {
-                        setKnown(row);
+                        setKnown(undefined);
                         setFresh(undefined);
                         setOpened(true);
                         show(row.client_id);
@@ -963,8 +993,8 @@ function OrganizationView({
           }
         </Answered>
       </Section>
-      {/* One problem is said once: with a failed list the usage stays hidden. */}
-      {!applications.problem && (
+      {/* One problem is said once: without a list the usage stays hidden. */}
+      {(!applications.problem || applications.value) && (
         <Section title={c.usage}>
           <Answered from={usage}>
             {(numbers) => (

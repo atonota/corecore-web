@@ -1028,6 +1028,84 @@ describe('a write that the service finishes late', () => {
       expect(screen.getByRole('heading', { level: 2, name: /Mağaza/ })).toBeVisible();
     });
 
+    it('reads the list for the second name too when the first wait ends during its write', async () => {
+      const registerApplication = vi
+        .fn<IdentityClient['registerApplication']>()
+        .mockRejectedValueOnce(refusal(503, 'IdentityServiceUnavailable'))
+        .mockReturnValueOnce(new Promise<never>(() => undefined));
+      const identity = fakeClient({
+        registerApplication,
+        listApplications: lists([SHOP], [SHOP], [SHOP], [SHOP], [SHOP, ADDED]),
+      });
+      const field = await add(identity, 'Birinci');
+      await pass(10_000);
+      fireEvent.change(field, { target: { value: 'Yeni' } });
+      fireEvent.submit(field.closest('form')!);
+      await pass(4000);
+      expect(registerApplication).toHaveBeenCalledTimes(2);
+      fireEvent.click(screen.getByRole('button', { name: 'İptal' }));
+      await pass(LATER - 4000);
+      expect(identity.listApplications).toHaveBeenCalledTimes(5);
+      expect(screen.getByRole('button', { name: /^Yeni/ })).toBeVisible();
+    });
+
+    it('does not send the same name again when the form is opened again during the wait', async () => {
+      const identity = fakeClient({
+        registerApplication: lost(),
+        listApplications: lists([SHOP], [SHOP], [SHOP, ADDED], [SHOP, ADDED]),
+      });
+      await add(identity, 'Yeni');
+      fireEvent.click(screen.getByRole('button', { name: 'İptal' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Uygulama ekle' }));
+      const field = screen.getByLabelText('Uygulama adı');
+      fireEvent.change(field, { target: { value: 'yeni' } });
+      fireEvent.submit(field.closest('form')!);
+      await pass(0);
+      expect(screen.getByText(WAIT)).toBeVisible();
+      await pass(LATER);
+      expect(screen.getByText(/Uygulama listede var/)).toBeVisible();
+      expect(identity.registerApplication).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not send the first name again after a second name', async () => {
+      const identity = fakeClient({
+        registerApplication: lost(),
+        listApplications: vi.fn(() => Promise.resolve([SHOP])),
+      });
+      const field = await add(identity, 'Birinci');
+      for (const value of ['Yeni', 'Birinci']) {
+        fireEvent.change(field, { target: { value } });
+        fireEvent.submit(field.closest('form')!);
+        await pass(0);
+      }
+      expect(screen.getByText(WAIT)).toBeVisible();
+      expect(identity.registerApplication).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps the rows and the focus when the late read fails', async () => {
+      const listApplications = lists([SHOP], [SHOP]);
+      listApplications.mockRejectedValueOnce(refusal(503, 'IdentityServiceUnavailable'));
+      const identity = fakeClient({ registerApplication: lost(), listApplications });
+      await add(identity, 'Yeni');
+      fireEvent.click(screen.getByRole('button', { name: 'İptal' }));
+      const row = screen.getByRole('button', { name: /Mağaza/ });
+      row.focus();
+      await pass(LATER);
+      expect(screen.getByRole('button', { name: 'Yeniden dene' })).toBeVisible();
+      expect(row).toHaveFocus();
+      expect(screen.getByRole('button', { name: 'Uygulama ekle' })).toBeVisible();
+    });
+
+    it('drops the rows when the late read is refused', async () => {
+      const listApplications = lists([SHOP], [SHOP]);
+      listApplications.mockRejectedValueOnce(refusal(403, 'PermissionError'));
+      const identity = fakeClient({ registerApplication: lost(), listApplications });
+      await add(identity, 'Yeni');
+      fireEvent.click(screen.getByRole('button', { name: 'İptal' }));
+      await pass(LATER);
+      expect(screen.queryByRole('button', { name: /Mağaza/ })).not.toBeInTheDocument();
+    });
+
     it('lets the person add it again only when the late list does not have it', async () => {
       const live = { ...ADDED, environment: 'live' as const };
       const identity = fakeClient({
