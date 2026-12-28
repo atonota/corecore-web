@@ -297,18 +297,127 @@ test('hatadan sonra panelde başka sayfaya giden kişi eski değeri görmez', as
   await expect(page.getByLabel('Yeni adres')).toHaveValue('');
 });
 
-test('davetler görünür, davet formu kapalıdır', async ({ page }) => {
+const ACCEPT_ADDRESS = 'https://kimlik.example.test/idpass-invitations';
+
+/** The browsers ask for the clipboard in different ways, so the test takes the copied text itself. */
+async function watchCopies(page: Page) {
+  await page.addInitScript(() => {
+    const copies: string[] = [];
+    Object.assign(window, { copies });
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: (text: string) => Promise.resolve(void copies.push(text)) },
+    });
+  });
+  return () => page.evaluate(() => (window as unknown as { copies: string[] }).copies);
+}
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`kurumun sahibi davet gönderir ve kabul adresini kopyalar (${scheme})`, async ({ page }) => {
+    const copies = await watchCopies(page);
+    await open(page, undefined, scheme);
+    await openShop(page);
+    await expect(page.getByText('Kabul edildi')).toBeVisible();
+    const email = page.getByLabel('E-posta adresi');
+    const invite = page.getByRole('button', { name: 'Davet et' });
+
+    await email.fill('ad@example');
+    await invite.click();
+    await expect(page.getByText(/E-posta adresini tam yazın/)).toBeVisible();
+    await expect(email).toBeFocused();
+    await expectReadable(page);
+    await expectAccessible(page);
+
+    await email.fill('yeni@example.test');
+    await invite.click();
+    await expect(page.getByText(/Davet bekliyor/)).toBeVisible();
+    await expect(page.getByRole('listitem').getByText('yeni@example.test')).toBeVisible();
+    await expect(email).toHaveValue('');
+
+    // An earlier invitation keeps its own state.
+    await email.fill('ayse@example.test');
+    await invite.click();
+    await expect(page.getByText(/zaten kabul etti/)).toBeVisible();
+    await expect(page.getByRole('listitem').getByText('ayse@example.test')).toHaveCount(1);
+
+    await expect(page.getByText(ACCEPT_ADDRESS, { exact: true })).toBeVisible();
+    const copy = page.getByRole('button', { name: 'Adresi kopyala' });
+    await copy.click();
+    await expect(page.getByText('Adres kopyalandı.')).toBeVisible();
+    expect(await copies()).toEqual([ACCEPT_ADDRESS]);
+    await expectReadable(page);
+    await expectAccessible(page);
+  });
+}
+
+test('davet düğmelerinin dokunma alanı en az 44 pikseldir', async ({ page }) => {
   await open(page);
   await openShop(page);
-  await expect(page.getByText('Kabul edildi')).toBeVisible();
-  await expect(
-    page.getByText(
-      'Davet gönderme henüz kapalı. Kabul ekranı hazır olunca davet gönderebilirsiniz.',
-    ),
-  ).toBeVisible();
-  await expect(page.getByLabel('E-posta adresi')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Davet et' })).toHaveCount(0);
+  for (const name of ['Davet et', 'Adresi kopyala']) {
+    const button = page.getByRole('button', { name });
+    // The touch area can be larger than the drawn button, so the test asks what a tap would hit.
+    const hit = await button.evaluate((item) => {
+      // The bar at the bottom of a phone must not cover the button.
+      item.scrollIntoView({ block: 'center' });
+      const box = item.getBoundingClientRect();
+      const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
+      return [-21.5, 21.5].every((step) => {
+        const target = document.elementFromPoint(x, y + step);
+        return !!target && item.contains(target);
+      });
+    });
+    expect(hit, name).toBe(true);
+  }
 });
+
+test('yeniden girişten sonra yazılan e-posta kendi alanındadır', async ({ page }) => {
+  await open(page, 'kimlik-eski-giris');
+  await openShop(page);
+  await page.getByLabel('E-posta adresi').fill('yeni@example.test');
+  await page.getByRole('button', { name: 'Davet et' }).click();
+  await expect(page.getByText(/Kayıt yapılmadı/)).toBeVisible();
+  await expect(page.getByRole('listitem').getByText('yeni@example.test')).toHaveCount(0);
+  await page.evaluate(() =>
+    document.addEventListener('click', (event) => event.preventDefault(), { once: true }),
+  );
+  const link = page.getByRole('link', { name: 'Yeniden giriş yap' });
+  const back = new URL((await link.getAttribute('href')) ?? '').searchParams.get('redirect_to');
+  expect(back).not.toContain('yeni@');
+  await link.click();
+  await page.goto(back ?? '');
+  await expect(page.getByLabel('E-posta adresi')).toHaveValue('yeni@example.test');
+  await expect(page.getByLabel('E-posta adresi')).toBeFocused();
+  await expect(page.getByLabel('Yeni adres')).toHaveValue('');
+});
+
+for (const [name, label, action, value, done] of [
+  ['adres', 'Yeni adres', 'Adresi ekle', 'https://yeni.example.test/donus', 'Adres eklendi.'],
+  ['davet', 'E-posta adresi', 'Davet et', 'yeni@example.test', /Davet bekliyor/],
+] as const) {
+  test(`geç kaydedilen ${name} sonradan okunur, yazma yinelenmez`, async ({ page }) => {
+    // The clock of the page is moved by hand. The mock server runs on the same clock.
+    await page.clock.install();
+    let writes = 0;
+    page.on('request', (request) => {
+      if (/add_return_address|invite_member/.test(request.url())) writes += 1;
+    });
+    await open(page, 'kimlik-gec-kayit');
+    await openShop(page);
+    const field = page.getByLabel(label);
+    await field.fill(value);
+    await page.getByRole('button', { name: action }).click();
+    await expect(page.getByText(/Liste birazdan yeniden okunacak/)).toBeVisible();
+    await expect(field).toHaveValue(value);
+    await expect(page.getByRole('listitem').getByText(value)).toHaveCount(0);
+    await expectReadable(page);
+    await expectAccessible(page);
+    await page.clock.runFor(8000);
+    await expect(page.getByText(done)).toBeVisible();
+    await expect(page.getByRole('listitem').getByText(value)).toHaveCount(1);
+    await expect(field).toHaveValue('');
+    await expect(page.getByText(/Liste birazdan yeniden okunacak/)).toHaveCount(0);
+    expect(writes).toBe(1);
+  });
+}
 
 test('yeniden girişte yazılan adres korunur ve bir kez kullanılır', async ({ page }) => {
   const value = 'https://yeni.example.test/donus';
@@ -626,6 +735,28 @@ for (const [name, scenario, text] of [
     await expectAccessible(page);
   });
 }
+
+test('İngilizce arayüzde Türkçe metin kalmaz: davet', async ({ page }) => {
+  await watchCopies(page);
+  await page.addInitScript(() => sessionStorage.setItem('atonota.mock-dil', 'en'));
+  await page.goto('/identity');
+  await page.getByRole('button', { name: SHOP }).click();
+  await expect(page.getByText('Waiting', { exact: true })).toBeVisible();
+  await addressesRead(page);
+  const email = page.getByLabel('E-mail address');
+  await email.fill('name@example');
+  await email.press('Enter');
+  await expect(page.getByText(/Type the full e-mail address/)).toBeVisible();
+  expect(await contentWords(page)).not.toMatch(TURKISH);
+  await email.fill('new@example.test');
+  await email.press('Enter');
+  await expect(page.getByText(/The invitation is waiting/)).toBeVisible();
+  await page.getByRole('button', { name: 'Copy address' }).click();
+  await expect(page.getByText('The address was copied.')).toBeVisible();
+  expect(await contentWords(page)).not.toMatch(TURKISH);
+  await expectReadable(page);
+  await expectAccessible(page);
+});
 
 test('İngilizce arayüzde "sayfa bulunamadı" ekranı İngilizcedir', async ({ page }) => {
   await page.addInitScript(() => sessionStorage.setItem('atonota.mock-dil', 'en'));

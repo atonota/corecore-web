@@ -19,9 +19,14 @@ type Mode =
   | 'no-organization'
   | 'stale-sign-in'
   | 'unknown-result'
+  /** The two sensitive writes answer 503 and save the record `LATE_SAVE_MS` later. */
+  | 'late-save'
   | 'session-ended'
   /** The session is open for reading and ends at the next write. */
   | 'session-ends-on-write';
+
+/** The site's server gives up after 5 seconds. The service was seen to end 5.5 seconds later. */
+const LATE_SAVE_MS = 5500;
 
 interface SampleApplication {
   client_id: string;
@@ -134,6 +139,12 @@ export function identityHandlers(
           reauthentication_url: `${new URL(request.url).origin}/api/method/sign_in.start?prompt=login&max_age=0&acr_values=employee`,
         })
       : undefined;
+  /** Saves now, or after the 503 of a slow service. */
+  const save = (write: () => void) => {
+    if (identityMockState.mode !== 'late-save') return void write();
+    setTimeout(write, LATE_SAVE_MS);
+    return uncertain();
+  };
   const mine = (id: unknown) =>
     id === FOREIGN_ORGANIZATION
       ? undefined
@@ -235,7 +246,8 @@ export function identityHandlers(
       if (addressProblem(address)) return invalid();
       if (!item.redirect_uris.includes(address)) {
         if (item.redirect_uris.length >= 50) return invalid();
-        item.redirect_uris.push(address);
+        const late = save(() => item.redirect_uris.push(address));
+        if (late) return late;
       }
       return message({ client_id: item.client_id, redirect_uri: address });
     }),
@@ -257,8 +269,10 @@ export function identityHandlers(
       // The real service returns an earlier invitation as it is. It gives no conflict.
       let invitation = item.invitations.find((entry) => entry.email === address);
       if (!invitation) {
-        invitation = { email: address, status: 'Invited' };
-        item.invitations.push(invitation);
+        const added = { email: address, status: 'Invited' };
+        const late = save(() => item.invitations.push(added));
+        if (late) return late;
+        invitation = added;
       }
       return message({ client_id: item.client_id, ...invitation });
     }),

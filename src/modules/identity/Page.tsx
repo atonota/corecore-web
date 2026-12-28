@@ -9,6 +9,7 @@ import type { InputRef } from 'antd';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
+import { foldCode } from '@/app/locale/code';
 import { PlainInput as Input, Select } from '@/components/controls';
 import { useViewData } from '@/shell/view-data/useViewData';
 
@@ -16,7 +17,7 @@ import { useModule } from '../context';
 import { useRead } from '../data';
 import type { RequestOptions } from '../runtime';
 import { ModuleFrame, Section } from '../shared';
-import { emailProblem, newAddressProblem } from './address';
+import { acceptAddress, emailProblem, newAddressProblem } from './address';
 import {
   amendDraft,
   dropDraft,
@@ -29,10 +30,10 @@ import {
 import { useUsageFormat } from './format';
 import { useText } from './messages';
 import {
-  INVITES_OPEN,
   type Application,
   type Environment,
   type IdentityClient,
+  type Invitation,
   type Organization,
 } from './model';
 import { freshSignIn, isOpenEnded, isValueProblem, problemOf, type Problem } from './problem';
@@ -71,6 +72,8 @@ type Connect = () => Promise<IdentityClient>;
 interface Answer<T> {
   value?: T;
   problem?: Problem;
+  /** True until the newest read ends. The old answer can stay during that time. */
+  busy: boolean;
   refresh: () => void;
 }
 
@@ -111,7 +114,7 @@ function useAnswer<T>(
   const [kept, setKept] = useState<{ load: typeof load; answer: typeof answer }>();
   if (keep && answer && answer !== kept?.answer) setKept({ load, answer });
   const old = kept?.load === load && kept?.answer && 'value' in kept.answer ? kept.answer : {};
-  return { ...(answer ?? old), refresh };
+  return { ...(answer ?? old), busy: state.status === 'loading', refresh };
 }
 
 /** This box is on the page before its text, so a screen reader reads the text when it comes. */
@@ -127,6 +130,8 @@ interface TroubleProps {
   problem: Problem;
   /** Another text than the usual one of the problem. */
   text?: string | undefined;
+  /** Neither a success nor an error is known yet. */
+  open?: boolean;
   retry?: () => void;
   /** Address of the identity service. `null` when it is not safe to open. */
   service?: string | null;
@@ -137,7 +142,7 @@ interface TroubleProps {
 }
 
 /** The text of a problem and the one action that helps. */
-function Trouble({ problem, text, retry, service, signIn, kept }: TroubleProps) {
+function Trouble({ problem, text, open, retry, service, signIn, kept }: TroubleProps) {
   const c = useText();
   const signOut = useViewData()?.signOut;
   const [leaving, setLeaving] = useState<'busy' | 'failed'>();
@@ -148,7 +153,7 @@ function Trouble({ problem, text, retry, service, signIn, kept }: TroubleProps) 
     <>
       <Alert
         role="alert"
-        type={problem === 'setup' || problem === 'noAccount' ? 'info' : 'error'}
+        type={open || problem === 'setup' || problem === 'noAccount' ? 'info' : 'error'}
         message={text ?? c[problem]}
       />
       {signIn && <p>{c.staleReturn}</p>}
@@ -186,7 +191,7 @@ function Answered<T>({
   from: { value, problem, refresh },
   children,
 }: {
-  from: Answer<T>;
+  from: Omit<Answer<T>, 'busy'>;
   children: (value: T) => ReactNode;
 }) {
   const c = useText();
@@ -209,6 +214,23 @@ function Answered<T>({
       )}
     </div>
   );
+}
+
+/**
+ * The page reads the list once more this long after an unknown result. The site's server stops
+ * waiting after 5 seconds, but the identity service can still save the record: the longest
+ * measured time was 10.5 seconds from the request.
+ */
+const LATE_READ_MS = 8000;
+
+/** The list next to a form. It tells later whether a write with an unknown result was saved. */
+interface Listed {
+  busy: boolean;
+  problem?: Problem | undefined;
+  /** The text of the success when the list has the value. */
+  done: (value: string) => string | undefined;
+  /** Runs when the late answer shows the value. */
+  found?: () => void;
 }
 
 interface ValueFormProps<T> {
@@ -239,6 +261,8 @@ interface ValueFormProps<T> {
   closes?: boolean;
   /** Reads the list again. It runs once for every write that ends without a success. */
   reread: () => void;
+  /** With a list the form finds out by itself how an unknown result ended. */
+  listed?: Listed;
   /** Runs before that read when the write failed. */
   failed?: (value: string, problem: Problem) => void;
   cancel?: () => void;
@@ -264,6 +288,7 @@ function ValueForm<T>({
   saved,
   closes,
   reread,
+  listed,
   failed,
   cancel,
   children,
@@ -279,6 +304,12 @@ function ValueForm<T>({
     done?: string | undefined;
     problem?: Problem;
     signIn?: string | undefined;
+    /** The value of a write with an unknown result. */
+    sent?: string;
+    /** The late read has started. */
+    late?: boolean;
+    /** The list showed the value after an unknown result. */
+    foundLate?: boolean;
   }>(kept?.problem ? { problem: kept.problem } : {});
   const request = useRef<AbortController>();
   const input = useRef<InputRef>(null);
@@ -300,6 +331,30 @@ function ValueForm<T>({
   }, []);
   const { phase, problem } = state;
   const wrong = !!problem && isValueProblem(problem);
+  const open = !!listed && problem === 'uncertain';
+  const waiting = open && !state.late;
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setTimeout(() => {
+      setState((now) => ({ ...now, late: true }));
+      reread();
+    }, LATE_READ_MS);
+    return () => clearTimeout(timer);
+  }, [waiting, reread]);
+  const read = open && !listed.busy;
+  const found = read ? listed.done(state.sent ?? '') : undefined;
+  if (found) {
+    setValue('');
+    setState({ done: found, foundLate: true });
+  }
+  useEffect(() => {
+    if (!state.foundLate) return;
+    forget();
+    listed?.found?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the list shows the value
+  }, [state.foundLate]);
+  const openText =
+    waiting || !read ? c.uncertainWait : listed.problem ? c.uncertainUnread : c.uncertainAbsent;
   // An error belongs to the choice it was sent with.
   const [sent, setSent] = useState(environment);
   if (sent !== environment) {
@@ -338,7 +393,7 @@ function ValueForm<T>({
       if (controller.signal.aborted) return;
       const found = problemOf(error, true);
       if (!isOpenEnded(found)) forget();
-      setState({ problem: found, signIn: freshSignIn(error, site, place) });
+      setState({ problem: found, signIn: freshSignIn(error, site, place), sent: text });
       if (found === 'uncertain' || found === 'conflict') {
         failed?.(text, found);
         readList();
@@ -397,10 +452,13 @@ function ValueForm<T>({
         <div id={`${id}-problem`} className="module-stack">
           <Trouble
             problem={problem}
-            // The person has no list to look at yet.
+            open={open}
+            // A new organization has no list to look at yet.
             text={
               field !== 'organization'
-                ? undefined
+                ? open
+                  ? openText
+                  : undefined
                 : problem === 'conflict'
                   ? c.conflictOrganization
                   : problem === 'uncertain'
@@ -433,6 +491,40 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+/** No e-mail is sent, so the person who invites passes this address on. */
+function AcceptPage({ service }: { service: string | null }) {
+  const c = useText();
+  const [copied, setCopied] = useState<boolean>();
+  if (!service) return <p className="identity-accept">{c.acceptUnknown}</p>;
+  const address = acceptAddress(service);
+  const copy = async () => {
+    // The old text goes first, so a screen reader reads the result of a second copy too.
+    setCopied(undefined);
+    try {
+      await navigator.clipboard.writeText(address);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+  return (
+    <div className="module-stack identity-accept">
+      <dl className="module-context">
+        <div>
+          <dt>{c.acceptPage}</dt>
+          <dd className="module-identifier">{address}</dd>
+        </div>
+      </dl>
+      <p>{c.acceptAbout}</p>
+      <Announced>{copied && c.addressCopied}</Announced>
+      {copied === false && <Alert role="alert" type="error" message={c.addressNotCopied} />}
+      <div className="module-actions">
+        <Button onClick={() => void copy()}>{c.copyAddress}</Button>
+      </div>
+    </div>
+  );
+}
+
 /** One application. A refused record shows nothing, not even its name. */
 function Detail({
   connect,
@@ -441,7 +533,7 @@ function Detail({
   draft,
   forget,
   focus,
-  invitesOpen,
+  service,
   added,
   back,
 }: {
@@ -452,7 +544,8 @@ function Detail({
   forget: () => void;
   /** The person opened the application here, so the focus comes along. */
   focus: boolean;
-  invitesOpen: boolean;
+  /** Address of the identity service. `null` when it is not safe to open. */
+  service: string | null;
   /** Runs after a new address. */
   added: () => void;
   back: () => void;
@@ -474,6 +567,13 @@ function Detail({
   const invitations = useAnswer('invitations', can_manage ? list : null, true);
   const refused = detail.problem === 'forbidden';
   const place = { organization, application: client_id };
+  const inviteText = (status: Invitation['status']) =>
+    status === 'Accepted' ? c.alreadyAccepted : c.invited;
+  const invitedText = (email: string) => {
+    // The service keeps the address in lower-case letters.
+    const row = invitations.value?.find((item) => item.email === foldCode(email));
+    return row && inviteText(row.status);
+  };
   return (
     <>
       <div>
@@ -534,6 +634,12 @@ function Detail({
                 detail.refresh();
               }}
               reread={detail.refresh}
+              listed={{
+                ...detail,
+                done: (value) =>
+                  detail.value?.redirect_uris.includes(value) ? c.addressAdded : undefined,
+                found: added,
+              }}
             />
           )}
         </Part>
@@ -555,29 +661,27 @@ function Detail({
                 )
               }
             </Answered>
-            {invitesOpen ? (
-              <ValueForm
-                label={c.email}
-                field="email"
-                about={c.emailAbout}
-                hint={c.emailHint}
-                type="email"
-                max={254}
-                check={emailProblem}
-                action={c.invite}
-                done={(status) => (status === 'Accepted' ? c.alreadyAccepted : c.invited)}
-                place={place}
-                draft={draft}
-                forget={forget}
-                send={async (value, options) =>
-                  (await connect()).inviteMember(client_id, value, options)
-                }
-                saved={invitations.refresh}
-                reread={invitations.refresh}
-              />
-            ) : (
-              <p className="identity-closed">{c.invitesClosed}</p>
-            )}
+            <ValueForm
+              label={c.email}
+              field="email"
+              about={c.emailAbout}
+              hint={c.emailHint}
+              type="email"
+              max={254}
+              check={emailProblem}
+              action={c.invite}
+              done={inviteText}
+              place={place}
+              draft={draft}
+              forget={forget}
+              send={async (value, options) =>
+                (await connect()).inviteMember(client_id, value, options)
+              }
+              saved={invitations.refresh}
+              reread={invitations.refresh}
+              listed={{ ...invitations, done: invitedText }}
+            />
+            <AcceptPage service={service} />
           </Part>
         )}
       </Section>
@@ -593,7 +697,7 @@ function OrganizationView({
   show,
   draft,
   forget,
-  invitesOpen,
+  service,
 }: {
   connect: Connect;
   organization: Organization;
@@ -604,7 +708,7 @@ function OrganizationView({
   draft: Draft | undefined;
   /** Deletes the kept value. */
   forget: () => void;
-  invitesOpen: boolean;
+  service: string | null;
 }) {
   const c = useText();
   const format = useUsageFormat();
@@ -657,7 +761,7 @@ function OrganizationView({
           draft={draft?.application === shown.client_id ? draft : undefined}
           forget={forget}
           focus={opened}
-          invitesOpen={invitesOpen}
+          service={service}
           added={() => setFresh(undefined)}
           back={() => show()}
         />
@@ -804,7 +908,7 @@ function OrganizationView({
   );
 }
 
-function Identity({ connect, invitesOpen }: { connect: Connect; invitesOpen: boolean }) {
+function Identity({ connect }: { connect: Connect }) {
   const c = useText();
   const id = useId();
   const all = useAnswer(
@@ -923,7 +1027,7 @@ function Identity({ connect, invitesOpen }: { connect: Connect; invitesOpen: boo
                 show={(application) => show(current.organization, application)}
                 draft={draft?.organization === current.organization ? draft : undefined}
                 forget={forget}
-                invitesOpen={invitesOpen}
+                service={service_url}
               />
             </>
           );
@@ -933,17 +1037,13 @@ function Identity({ connect, invitesOpen }: { connect: Connect; invitesOpen: boo
   );
 }
 
-export default function IdentityPage({ invitesOpen = INVITES_OPEN }: { invitesOpen?: boolean }) {
+export default function IdentityPage() {
   const c = useText();
   const connect = useModule()?.client?.identity;
   return (
     <ModuleFrame title={c.title}>
       <div className="module-stack identity-page">
-        {connect ? (
-          <Identity connect={connect} invitesOpen={invitesOpen} />
-        ) : (
-          <Alert type="info" message={c.unavailable} />
-        )}
+        {connect ? <Identity connect={connect} /> : <Alert type="info" message={c.unavailable} />}
       </div>
     </ModuleFrame>
   );

@@ -29,8 +29,8 @@
 .identity-part {
   margin-block-start: var(--space-xl);
 }
-/* A form or its replacement stands further from the list above it than the items of the list from each other. */
-.identity-part > :is(form, .identity-closed) {
+/* A form or the page for accepting stands further from the list above it than the items of the list from each other. */
+.identity-part > :is(form, .identity-accept) {
   margin-block-start: var(--space-md);
 }
 /* An empty live region takes no room, but it stays on the page for screen readers. */

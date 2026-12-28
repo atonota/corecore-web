@@ -105,6 +105,8 @@ const SCENARIOS: Record<string, () => void> = {
   'kimlik-eski-giris': () => resetIdentityState('stale-sign-in'),
   /** A new application is saved, but the reply says that the service is down. */
   'kimlik-sonuc-bilinmiyor': () => resetIdentityState('unknown-result'),
+  /** A return address or an invitation is saved some seconds after the reply "service is down". */
+  'kimlik-gec-kayit': () => resetIdentityState('late-save'),
   /** Right-to-left pseudo language. Accepted only in the e2e build. */
   'dil-sahte-rtl': () => {
     mockState.userLanguage = 'ar-XB';

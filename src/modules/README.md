@@ -67,6 +67,7 @@ Sayfa `/identity` adresindedir. Kod `identity/` klasöründedir.
 - `can_manage` değeri `false` ise sayfa yazma eylemlerini göstermez.
 - Kurum değişince eski veri ekrandan kalkar. Geç gelen eski yanıt ekrana yazılmaz.
 - Yazma sonucu bilinmiyorsa sayfa listeyi yeniden okur. Sayfa yazmayı yinelemez.
+- Kimlik hizmeti kaydı geç yazabilir. Bu yüzden sayfa dönüş adresi ve davet listesini 8 saniye sonra bir kez daha okur. Kayıt listedeyse sayfa başarıyı bildirir. Kayıt listede yoksa kişi yeniden ekleyebilir.
 - Davet e-posta göndermez. Var olan davette sunucu davetin durumunu döner.
 - Dönüş adresi eklemek ve davet etmek yeni bir giriş ister. Giriş 300 saniyeden eskiyse sunucu kayıt yapmaz.
 - Bu durumda sayfa "Yeniden giriş yap" bağlantısını gösterir. Bağlantı yalnız bu sitenin giriş adresini açar.
@@ -74,7 +75,7 @@ Sayfa `/identity` adresindedir. Kod `identity/` klasöründedir.
 - Yazılan değer girişte kaybolmaz. `draft.ts` değeri yalnız tarayıcı sekmesinde tutar. Değer sayfa adresine yazılmaz.
 - Sayfa değeri bir kez kullanır ve hemen siler. Başka bir hesap değeri görmez.
 - Seçili kurum ve uygulama sayfa adresinde durur. Geri tuşu listeye döner. Yenileme açık uygulamayı korur.
-- Davet formu kapalıdır. Kimlik hizmetinde daveti kabul edecek ekran yoktur. Ekran hazır olunca `model.ts` içindeki `INVITES_OPEN` değerini `true` yapın.
+- Davet formunu yalnız kurumun sahibi görür. Sayfa kabul adresini gösterir. Adres `service_url` değerinden ve `/idpass-invitations` yolundan oluşur. Sahip bu adresi kişiye kendisi gönderir. `service_url` boşsa sayfa adres göstermez.
 - `address.ts` dönüş adresini göndermeden önce denetler. Kural kimlik hizmetinin kuralıyla aynıdır. Son kararı sunucu verir.
 - Bir uygulamada en çok 50 dönüş adresi olur.
 - Bölüm İngilizce ve Türkçe konuşur. `messages.test.tsx` her metnin iki dilini ve İngilizce sayfaları denetler.
