@@ -111,3 +111,35 @@ it('accepting the purposes does not allow a vendor by itself', async () => {
   expect(await screen.findByText(messages['tr-TR'].saved)).toBeVisible();
   expect(readConsent()).toEqual({});
 });
+
+it('stops the vendors if the person withdrew on another device', async () => {
+  saveConsent({ ga4: true, 'meta-pixel': true });
+  const request = vi.fn<ApiClient['consent']>().mockResolvedValue({
+    ...record,
+    has_record: true,
+    withdrawn_at: '2026-12-28T09:00:00Z',
+  });
+  render(<ProductPage consent={request} />);
+  await waitFor(() => expect(readConsent()).toMatchObject({ ga4: false, 'meta-pixel': false }));
+  expect(request).toHaveBeenCalledTimes(1);
+});
+
+it('still sends the refusal if the browser does not allow storage', async () => {
+  saveConsent({ ga4: true });
+  const user = userEvent.setup();
+  const request = vi.fn<ApiClient['consent']>().mockResolvedValue(record);
+  render(<ProductPage consent={request} />);
+  const reject = screen.getByRole('button', { name: 'Reddet' });
+  await waitFor(() => expect(reject).toBeEnabled());
+  const blocked = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new DOMException('blocked', 'QuotaExceededError');
+  });
+  try {
+    await user.click(reject);
+    await waitFor(() => expect(request).toHaveBeenCalledWith(closedPurposes, record.consent_id));
+    expect(reject).toBeEnabled();
+    expect(readConsent().ga4).not.toBe(true);
+  } finally {
+    blocked.mockRestore();
+  }
+});

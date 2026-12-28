@@ -151,8 +151,9 @@ test.describe('G-67 tenant branding in the live shell', () => {
     await expect(sidebarLogo).toBeVisible();
     await noHorizontalOverflow(page);
 
-    // Primary buttons on the home page also use the tenant primary colour with >= 4.5:1 contrast.
-    await page.goto('/');
+    // Primary buttons also use the tenant primary colour with >= 4.5:1 contrast.
+    // The home page has no primary button (CW-P63), the "page not found" screen has one.
+    await page.goto('/olmayan-sayfa');
     const primaryBtn = page.locator('main .ant-btn-primary:not(.ant-btn-dangerous)').first();
     await expect(primaryBtn).toBeVisible({ timeout: 15_000 });
     await expect(primaryBtn).toHaveCSS('background-color', 'rgb(10, 125, 90)');
@@ -175,12 +176,6 @@ test.describe('G-67 tenant branding in the live shell', () => {
     await settle(page);
     await noHorizontalOverflow(page);
 
-    // Primary button uses the yellow brand background with dark readable text (>= 4.5:1).
-    const primaryBtn = page.locator('main .ant-btn-primary:not(.ant-btn-dangerous)').first();
-    await expect(primaryBtn).toBeVisible();
-    await expect(primaryBtn).toHaveCSS('background-color', 'rgb(255, 235, 59)');
-    expect(await measureContrast(primaryBtn)).toBeGreaterThanOrEqual(4.5);
-
     // Links do not render yellow-on-white; they use the darkened readable link token (>= 4.5:1).
     const linkRgb = await tokenColor(page, '--color-link');
     expect(linkRgb).not.toBe('rgb(255, 235, 59)');
@@ -190,5 +185,13 @@ test.describe('G-67 tenant branding in the live shell', () => {
       .withRules(['color-contrast'])
       .analyze();
     expect(axe.violations).toEqual([]);
+
+    // The home page has no primary button (CW-P63), the "page not found" screen has one.
+    await page.goto('/olmayan-sayfa');
+    // Primary button uses the yellow brand background with dark readable text (>= 4.5:1).
+    const primaryBtn = page.locator('main .ant-btn-primary:not(.ant-btn-dangerous)').first();
+    await expect(primaryBtn).toBeVisible();
+    await expect(primaryBtn).toHaveCSS('background-color', 'rgb(255, 235, 59)');
+    expect(await measureContrast(primaryBtn)).toBeGreaterThanOrEqual(4.5);
   });
 });

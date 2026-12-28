@@ -8,6 +8,12 @@ import { createContext, useContext } from 'react';
 export interface ShellAccess {
   /** The server has responded, or permission information will never arrive. */
   ready: boolean;
+  /**
+   * The invoices permission comes from the billing service (CW-P34). `off`: the live setting is off, so nobody
+   * is asked. `pending`: no answer yet. `failed`: the check did not finish, so nobody is refused.
+   * These hold only the invoices page, never the other pages.
+   */
+  billing?: 'off' | 'pending' | 'failed' | 'known';
   /** DocType names the user can read. */
   readable: ReadonlySet<string>;
   /** Re-reads the menu groups and permissions without reloading the page. */

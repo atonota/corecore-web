@@ -24,6 +24,7 @@ import {
 } from './app-modules';
 import { supportShareHandlers } from './support-share';
 import { dataTransferHandlers, resetDataTransferState } from './data-transfer';
+import { pressBillingHandlers, resetPressBillingState } from './press-billing';
 import type { components as CollectionComponents } from '@/api/generated/platform_core-collection';
 
 import {
@@ -253,6 +254,7 @@ function sampleRecords(): Map<string, CollectionRow> {
 export function resetMockState(): void {
   resetConsent();
   mockState.signedIn = true;
+  resetPressBillingState();
   mockState.gatewayFailure = undefined;
   mockState.logoutOutcome = 'ok';
   mockState.helpFailures = 0;
@@ -753,6 +755,8 @@ export const handlers = [
   // G-97 part 2 slow-save scenario; overrides the DocType list only when that scenario is active.
   ...customizationScenarioHandlers({ guard, listRows, apiError }),
   ...consentHandlers,
+  // CW-P34 Press invoice endpoints (`./press-billing.ts`). They answer only the sample Press origin.
+  ...pressBillingHandlers,
   // G-97 part 3 data transfer (`./data-transfer.ts`). Comes before the generic record endpoints.
   ...dataTransferHandlers(guard, message, apiError),
   // G-98 user management. Comes before the generic record endpoints.

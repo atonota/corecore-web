@@ -9,6 +9,7 @@ import { appModulesMockState } from './app-modules';
 import { PANEL_ROLE_PROFILES } from './fixtures';
 import { type LogoutOutcome, mockState } from './handlers';
 import { resetIdentityState } from './identity';
+import { pressBillingState } from './press-billing';
 
 export const MOCK_SCENARIO_KEY = 'atonota.mock-senaryo';
 
@@ -55,6 +56,10 @@ const SCENARIOS: Record<string, () => void> = {
   'platform-yok': () => {
     mockState.signedIn = false;
     mockState.loginProviders = [];
+  },
+  /** The person's Press role does not allow billing (CW-P34). The menu has no invoices link. */
+  'fatura-yetkisi-yok': () => {
+    pressBillingState.allowBilling = false;
   },
   // Four panel roles (AJA-831). The scenario changes the boot data roles and the readable types.
   'rol-tenant-admin': () => setRole('Tenant Admin'),

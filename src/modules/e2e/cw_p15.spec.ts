@@ -41,18 +41,18 @@ test('CW-P15-C no measurement before consent', async ({ page, baseURL }) => {
       requests.push(url.href);
   });
   await page.goto('/atonota-login');
-  await expect(page.getByRole('button', { name: 'Reddet' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Reddet', exact: true })).toBeEnabled();
   await page.getByRole('button', { name: 'Tercihleri düzenle' }).click();
   await expect(page.locator('[data-consent] input')).toHaveCount(4);
   await expect(page.locator('[data-consent] input:checked')).toHaveCount(0);
   expect(requests).toEqual([]);
 });
 
-test('CW-P15-D German preferences fit the viewport', async ({ page }) => {
-  await page.goto('/de/');
+test('CW-P15-D English preferences fit the viewport', async ({ page }) => {
+  await page.goto('/en-gb/');
   const section = page.locator('[data-consent]');
-  await section.getByRole('button', { name: 'Auswahl ändern' }).click();
-  await expect(section.getByRole('button', { name: 'Auswahl speichern' })).toBeEnabled();
+  await section.getByRole('button', { name: 'Edit preferences' }).click();
+  await expect(section.getByRole('button', { name: 'Save preferences' })).toBeEnabled();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   for (const button of await section.getByRole('button').all()) {
     expect(

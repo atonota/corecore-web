@@ -19,7 +19,7 @@ import { isDemoEnabled, isDemoPath } from '@/app/demo-mode';
 import { useLanguage, useTenantTerms, useMessage } from '@/app/locale';
 import { ThemeModeContext } from '@/app/theme-mode';
 import { readableTextOn } from '@/design';
-import { RESELLER_LINK_DOCTYPE } from '@/modules';
+import { BILLING_ACCESS, RESELLER_LINK_DOCTYPE } from '@/modules';
 
 import { type ShellAccess, ShellAccessContext } from '../access';
 import {
@@ -172,6 +172,11 @@ function useShellNav(): {
     from: unknown;
     kind: AccountKind | 'failed';
   } | null>(null);
+  // CW-P34: Press's answer about the billing permission and the connection it came from.
+  const [billingAccess, setBillingAccess] = useState<{
+    from: unknown;
+    allowed: boolean | 'failed';
+  } | null>(null);
   // G-94: the menu is fetched again when the user comes back to the tab.
   // Example: the user activates an app in the store tab, or an admin changes the role. The menu follows the new data.
   const [refresh, setRefresh] = useState(0);
@@ -238,8 +243,24 @@ function useShellNav(): {
         );
       },
     );
+    navigation.loadBillingAccess?.(ctrl.signal).then(
+      (allowed) => {
+        if (!ctrl.signal.aborted) setBillingAccess({ from: navigation, allowed });
+      },
+      // Without an answer the invoices page stays hidden. A failed refetch keeps the known answer.
+      () => {
+        if (ctrl.signal.aborted) return;
+        setBillingAccess((known) =>
+          known?.from === navigation && known.allowed !== 'failed'
+            ? known
+            : { from: navigation, allowed: 'failed' },
+        );
+      },
+    );
     return () => ctrl.abort();
   }, [navigation, refresh]);
+  const billingAllowed =
+    !!navigation && billingAccess?.from === navigation && billingAccess.allowed === true;
   const kind = navigation && accountKind?.from === navigation ? accountKind.kind : null;
   // The server's sidebar groups have passed Frappe's permission filter (`resolve_sidebar`).
   // DocTypes in a group are therefore treated as readable. Module pages are probed via the definition endpoint.
@@ -250,8 +271,9 @@ function useShellNav(): {
         ...probed,
         ...groups.flatMap((g) => g.children.flatMap((c) => c.requires ?? [])),
         ...(kind === 'reseller' ? [RESELLER_LINK_DOCTYPE] : []),
+        ...(billingAllowed ? [BILLING_ACCESS] : []),
       ]),
-    [probed, groups, kind],
+    [probed, groups, kind, billingAllowed],
   );
   const permittedGroups = useMemo(
     () => permittedNav(groups, readable).filter((e): e is NavGroup => e.kind === 'group'),
@@ -271,16 +293,24 @@ function useShellNav(): {
       ready:
         (!navigation?.loadReadable || probedFrom === navigation) &&
         (!navigation?.loadAccountKind || kind !== null),
+      billing: !navigation?.loadBillingAccess
+        ? ('off' as const)
+        : billingAccess?.from === navigation
+          ? billingAccess.allowed === 'failed'
+            ? ('failed' as const)
+            : ('known' as const)
+          : ('pending' as const),
       readable,
       refresh: refreshNav,
       failed: navigation !== undefined && probeFailedFrom === navigation,
       retry: () => {
         setProbeFailedFrom(null);
         setProbedFrom(null);
+        setBillingAccess((known) => (known?.allowed === 'failed' ? null : known));
         setRefresh((n) => n + 1);
       },
     }),
-    [navigation, probedFrom, probeFailedFrom, kind, readable, refreshNav],
+    [navigation, probedFrom, probeFailedFrom, kind, billingAccess, readable, refreshNav],
   );
   return {
     access,

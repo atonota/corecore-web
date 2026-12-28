@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react';
-import { VENDOR_IDS, VENDOR_PURPOSES, readConsent, saveConsent } from '@/analytics/consent';
+import {
+  CONSENT_STORAGE_KEY,
+  VENDOR_IDS,
+  VENDOR_PURPOSES,
+  readConsent,
+  saveConsent,
+} from '@/analytics/consent';
 import { closedPurposes, type ApiClient, type Purposes } from '@/api/client';
 import type { ProductTag } from '@/auth/product/path';
 import messages from './consent.json';
@@ -29,7 +35,16 @@ function stopVendors(allowed: Purposes) {
         : allowed.advertising_measurement),
   );
   if (refused.length === 0) return;
-  saveConsent({ ...current, ...Object.fromEntries(refused.map((id) => [id, false])) });
+  try {
+    saveConsent({ ...current, ...Object.fromEntries(refused.map((id) => [id, false])) });
+  } catch {
+    // A full store refuses a write but still allows a removal. Without a record no vendor runs.
+    try {
+      localStorage.removeItem(CONSENT_STORAGE_KEY);
+    } catch {
+      /* A browser that refuses storage must not block the request to the server. */
+    }
+  }
 }
 
 function visitorId() {
@@ -64,7 +79,11 @@ export function Consent({
         if (signal.aborted) return;
         if (visitor) setId(record.consent_id);
         setRecorded(record.has_record);
-        setValues(record.has_record && !record.withdrawn_at ? record.purposes : closedPurposes);
+        const allowed =
+          record.has_record && !record.withdrawn_at ? record.purposes : closedPurposes;
+        setValues(allowed);
+        // The person may have withdrawn on another device. The saved answer also rules here.
+        if (record.has_record) stopVendors(allowed);
       })
       .catch(() => {
         if (!signal.aborted) setNotice('error');

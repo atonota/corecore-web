@@ -31,6 +31,6 @@
     "withdraw": "Withdraw consent",
     "saved": "Preferences saved.",
     "withdrawn": "Consent withdrawn.",
-    "error": "Please try again."
+    "error": "Your choice could not be saved. Please try again."
   }
 }

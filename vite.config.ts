@@ -153,14 +153,16 @@ export default defineConfig(({ mode }) => {
                       test: /node_modules\/antd\//,
                       includeDependenciesRecursively: false,
                     },
+                    // The first load reads `analytics/`, the consent panel and the billing live setting,
+                    // so these files stay out of the lazy chunks.
                     {
                       name: 'v1',
-                      test: /src\/(?:analytics\/|app\/RecordRoute\.tsx$|views\/(?:collection|record)\/)/,
+                      test: /src\/(?:app\/RecordRoute\.tsx$|views\/(?:collection|record)\/)/,
                       includeDependenciesRecursively: false,
                     },
                     {
                       name: 'm1',
-                      test: /src\/(?:api\/(?:login|provider|reseller|tour|request-order)(?:-client)?\.ts$|modules\/(?:(?:access|contracts|context|data|shared)\.tsx?$|administration\/users-client\.ts$|(?:account|administration|ai-operations|ai-providers|app-modules|billing|data-transfer|reseller|settings|site-plan)\/))/,
+                      test: /src\/(?:api\/(?:login|provider|reseller|tour|request-order)(?:-client)?\.ts$|modules\/(?:(?:access|contracts|context|data|shared)\.tsx?$|administration\/users-client\.ts$|(?:account|administration|ai-operations|ai-providers|app-modules|data-transfer|reseller|site-plan)\/|billing\/(?!live-config)|settings\/(?!Consent|consent)))/,
                       includeDependenciesRecursively: false,
                     },
                   ]),

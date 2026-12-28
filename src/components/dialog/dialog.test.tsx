@@ -139,3 +139,34 @@ describe('focus after closing', () => {
     await waitFor(() => expect(opener).toHaveFocus());
   });
 });
+
+// Safari on macOS does not focus a clicked button, so `document.body` has focus when the dialog opens.
+it('focus returns to the pressed button even if the press did not focus it', async () => {
+  function Demo() {
+    const [open, setOpen] = useState(false);
+    return (
+      <>
+        <button type="button" onClick={() => setOpen(true)}>
+          Aç
+        </button>
+        {/* jsdom runs no close animation, so the screen removes the dialog itself. */}
+        {open && (
+          <ActionDialog
+            open
+            title="Taslak silinsin mi?"
+            confirmLabel="Taslağı sil"
+            cancelLabel="Vazgeç"
+            onConfirm={() => setOpen(false)}
+            onCancel={() => setOpen(false)}
+          />
+        )}
+      </>
+    );
+  }
+  render(<Demo />);
+  const opener = screen.getByRole('button', { name: 'Aç' });
+  fireEvent.pointerDown(opener);
+  fireEvent.click(opener);
+  fireEvent.click(await screen.findByRole('button', { name: 'Vazgeç' }));
+  await waitFor(() => expect(opener).toHaveFocus());
+});

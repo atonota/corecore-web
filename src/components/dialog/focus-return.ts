@@ -5,6 +5,29 @@ const ITEM = 'li, [role="listitem"], [role="row"]';
 const FOCUSABLE =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+/**
+ * Safari on macOS does not focus a button that is clicked with the mouse. The last pressed control
+ * is remembered, so the dialog still knows what opened it. A key press makes it out of date.
+ */
+let pressed: HTMLElement | null = null;
+if (typeof document !== 'undefined') {
+  document.addEventListener(
+    'pointerdown',
+    (event) => {
+      const target = event.target instanceof Element ? event.target.closest(FOCUSABLE) : null;
+      pressed = target instanceof HTMLElement ? target : null;
+    },
+    true,
+  );
+  document.addEventListener('keydown', () => (pressed = null), true);
+}
+
+function openerOf(): HTMLElement | null {
+  const active = document.activeElement;
+  if (active instanceof HTMLElement && active !== document.body) return active;
+  return pressed?.isConnected ? pressed : null;
+}
+
 interface Origin {
   opener: HTMLElement;
   next: Element | null;
@@ -52,8 +75,8 @@ export function useFocusReturn(open: boolean) {
 
   useLayoutEffect(() => {
     if (!open) return;
-    const active = document.activeElement;
-    if (!(active instanceof HTMLElement) || active === document.body) return;
+    const active = openerOf();
+    if (!active) return;
     const item = active.closest(ITEM);
     origin.current = {
       opener: active,
