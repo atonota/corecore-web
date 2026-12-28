@@ -25,7 +25,7 @@ import { scopedKey } from '@/api/request-order';
 import type { SharedListState } from '@/shell/screen-share/channel';
 import { rtlIconProps } from '@/design/icon-direction';
 import { BulkActions } from './BulkActions';
-import { useCollectionText } from './messages';
+import { fieldLabel, useCollectionText } from './messages';
 import { CardView } from './CardView';
 import { CollectionState } from './CollectionState';
 import { TableView } from './TableView';
@@ -547,7 +547,7 @@ export function CollectionView({
                   value={query.sort}
                   options={definition.columns.map((field) => ({
                     value: field.fieldname,
-                    label: field.label,
+                    label: fieldLabel(field, text),
                   }))}
                   onChange={(sort: string) => {
                     update({ sort });

@@ -1,8 +1,13 @@
-import { applyTermsToRecord, localeBundle, useLanguage, useTenantTerms } from '@/app/locale';
+import {
+  applyTermsToRecord,
+  localeBundle,
+  useLanguage,
+  useMessage,
+  useTenantTerms,
+} from '@/app/locale';
 
-import { t } from '../messages';
-import type { CommandMode } from '../sidebar/CommandBox';
-import { workspaceMessages, workspaceText } from '../workspaceMessages';
+import { COMMAND_MODE_KEYS, type CommandMode } from '../commandMode';
+import { workspaceMessages } from '../workspaceMessages';
 
 interface WorkspaceIdentityProps {
   tenant?: string | undefined;
@@ -11,10 +16,11 @@ interface WorkspaceIdentityProps {
 }
 
 export function WorkspaceIdentity({ tenant, environment, mode }: WorkspaceIdentityProps) {
+  const m = useMessage();
   const language = useLanguage();
   const terms = useTenantTerms();
   const text = applyTermsToRecord(
-    workspaceText,
+    workspaceMessages[language],
     workspaceMessages.en,
     terms,
     localeBundle(language).intl,
@@ -39,7 +45,7 @@ export function WorkspaceIdentity({ tenant, environment, mode }: WorkspaceIdenti
         </div>
         <div>
           <dt>{text.mode}</dt>
-          <dd>{t.command.modes[mode]}</dd>
+          <dd>{m(COMMAND_MODE_KEYS[mode])}</dd>
         </div>
       </dl>
     </>

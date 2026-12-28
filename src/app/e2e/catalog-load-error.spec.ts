@@ -142,6 +142,6 @@ test('panel açıkken yeni dil inmezse hata görünür, aynı dil yeniden seçil
   await expect(page.locator('html')).toHaveAttribute('lang', 'en-GB');
   await expect(error).toHaveCount(0);
   if (compact) await page.keyboard.press('Escape');
-  // The page was not reloaded, so the draft is still there.
-  await expect(page.getByRole('textbox', { name: 'Taslak' })).toHaveValue('İlk satır');
+  // The page was not reloaded, so the draft is still there. Its label is English now.
+  await expect(page.getByRole('textbox', { name: 'Draft' })).toHaveValue('İlk satır');
 });
