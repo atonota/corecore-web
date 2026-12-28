@@ -221,6 +221,10 @@
   padding: var(--collection-gap);
   background: var(--collection-surface);
 }
+.collection-bulk-note {
+  margin: 0 0 var(--collection-gap);
+  overflow-wrap: break-word;
+}
 .collection-preview p,
 .collection-bulk-status {
   margin: 0;

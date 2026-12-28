@@ -244,6 +244,7 @@ export function CollectionView({
   const titleId = useId();
   const contentId = useId();
   const selectId = useId();
+  const bulkNoteId = useId();
   const filterPanelId = useId();
   const filterFieldsId = useId();
   const sortFieldsId = useId();
@@ -449,6 +450,7 @@ export function CollectionView({
               <Button
                 id={selectId}
                 aria-pressed={selecting}
+                aria-describedby={selecting ? bulkNoteId : undefined}
                 onClick={() => {
                   // When the mode closes, the selection is cleared too.
                   if (selecting) setSelection({ key: scope, names: [], source, definition });
@@ -600,6 +602,7 @@ export function CollectionView({
           {selecting && query.view === 'table' && (
             <BulkActions
               selected={selected}
+              noteId={bulkNoteId}
               onClear={() => {
                 setSelection({ key: scope, names: [], source, definition });
                 document.getElementById(selectId)?.focus();
