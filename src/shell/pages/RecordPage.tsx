@@ -4,8 +4,8 @@ import { useLanguage } from '@/app/locale';
 import { UnreadNumber } from '@/app/locale/unread-number';
 import { useNumberInput } from '@/app/locale/useNumberInput';
 import { PlainInput as Input } from '@/components/controls';
-import { useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useMemo, useState, type ReactNode } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import { useMessage } from '@/app/locale';
 
@@ -15,10 +15,43 @@ import { routes } from '../paths';
 import type { SampleRow } from '../sampleData';
 import { findGroup, findLeaf, sampleRows } from '../sampleData';
 import { useViewData } from '../view-data';
+import CollectionRoute from './CollectionRoute';
+import { recordLayout, useRecordCompact } from './recordLayout';
+import './record-split.css';
 
 type Draft = Pick<SampleRow, 'title' | 'party'> & { amount: number | UnreadNumber };
 
 export default function RecordPage() {
+  const { module = '', doctype = '' } = useParams();
+  const { search } = useLocation();
+  const m = useMessage();
+  const layout = recordLayout(useRecordCompact(), Boolean(useViewData()?.collection));
+  const side = layout === 'side';
+  // The record keeps its place in the tree in both layouts. Narrowing or widening the screen only adds or
+  // removes the list, so the same record and its unsaved draft stay (VIEW-13).
+  return (
+    <div className="shell-record-split" data-record-layout={layout}>
+      {side ? (
+        <div className="shell-record-split-list" data-record-part="list">
+          <CollectionRoute embedded />
+        </div>
+      ) : null}
+      <div className="shell-record-split-record" data-record-part="record">
+        {side ? (
+          <Link
+            className="shell-record-split-close"
+            to={`${routes.collection(module, doctype)}${search}`}
+          >
+            {m('collection.sheet.close')}
+          </Link>
+        ) : null}
+        <RecordContent search={search} />
+      </div>
+    </div>
+  );
+}
+
+function RecordContent({ search }: { search: string }): ReactNode {
   const m = useMessage();
   const { module = '', doctype = '', name = '' } = useParams();
   const navigate = useNavigate();
@@ -60,12 +93,12 @@ export default function RecordPage() {
       total={rows.length}
       crumbs={[
         ...(group ? [{ label: group.label }] : []),
-        { label: leaf?.label ?? doctype, to: routes.collection(module, doctype) },
+        { label: leaf?.label ?? doctype, to: `${routes.collection(module, doctype)}${search}` },
         { label: row.name },
       ]}
       onGo={(i) => {
         const r = rows[i - 1];
-        if (r) navigate(routes.record(module, doctype, r.name));
+        if (r) navigate(`${routes.record(module, doctype, r.name)}${search}`);
       }}
       onViewChange={(v) => v !== 'form' && navigate(routes.collection(module, doctype, v))}
     />
