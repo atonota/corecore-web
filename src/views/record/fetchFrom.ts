@@ -249,6 +249,32 @@ export function copiedChanges(
   return { values, staleLinks: [...staleLinks] };
 }
 
+/**
+ * The guarded fields (`fetch_if_empty`) that a changed link field empties at once.
+ *
+ * The server does not replace a filled guarded field when it saves. So the copy of the older
+ * record must leave the form before the read of the new record ends: the user can save during
+ * that read, and the read can fail. A value that the user wrote or that is stored stays.
+ */
+export function emptiedGuardedCopies(
+  fields: readonly DocField[],
+  doc: Readonly<Record<string, unknown>>,
+  changed: Readonly<Record<string, unknown>>,
+  isOwnCopy: (fieldName: string) => boolean,
+): Record<string, unknown> {
+  const { values } = copiedChanges(fields, buildFetchPlan(fields), doc, changed, '', isOwnCopy);
+  return Object.fromEntries(
+    fields
+      .filter(
+        ({ fieldname, fetch_if_empty: guarded }) =>
+          guarded === true &&
+          Object.hasOwn(values, fieldname) &&
+          !Object.hasOwn(changed, fieldname),
+      )
+      .map(({ fieldname }) => [fieldname, values[fieldname]]),
+  );
+}
+
 /** Where a copied value in a draft came from. */
 export interface CopySource {
   linkFieldName: string;

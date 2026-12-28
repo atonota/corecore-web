@@ -31,7 +31,12 @@ import { evaluateFieldState } from './conditions';
 import { CatalogField } from './catalog';
 import { CATALOG_VERSION } from './catalogRegistry';
 import { dynamicLinkDependents, normalizeDynamicLinkTarget } from './dynamicLink';
-import { draftWithoutStaleCopies, linkedRecordKey, type CopySource } from './fetchFrom';
+import {
+  draftWithoutStaleCopies,
+  emptiedGuardedCopies,
+  linkedRecordKey,
+  type CopySource,
+} from './fetchFrom';
 import { buildFormLayout, isLayoutBreakFieldType, type LayoutSection } from './layout';
 import { formatRecordMessage, type RecordMessageKey } from './messages';
 import { applyNewRecordContext, formatLeaveBalance, prefillSourceNote } from './prefill';
@@ -753,6 +758,14 @@ function RecordViewBody(props: RecordViewBodyProps) {
         : [];
       const cleared = [fieldname, ...reset];
       const emptiedLinks = Object.fromEntries(reset.map((dep) => [dep, null]));
+      const emptiedCopies = targetChanged
+        ? emptiedGuardedCopies(
+            screenState.meta.schema.fields,
+            { ...screenState.record, ...draftEdits },
+            { [fieldname]: nextValue, ...emptiedLinks },
+            isOwnCopy,
+          )
+        : {};
       for (const writtenByUser of cleared) {
         copySources.current.delete(writtenByUser);
       }
@@ -760,6 +773,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
         ...prev,
         [fieldname]: nextValue,
         ...emptiedLinks,
+        ...emptiedCopies,
       }));
       if (targetChanged) {
         // G-69: The changed field and each link field that it emptied copy their values again.
@@ -768,6 +782,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
           ...draftEdits,
           [fieldname]: nextValue,
           ...emptiedLinks,
+          ...emptiedCopies,
         };
         for (const changedFieldName of cleared) {
           requestFetch(changedFieldName, nextDoc);
@@ -779,7 +794,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
           : prev,
       );
     },
-    [draftEdits, requestFetch, screenState],
+    [draftEdits, isOwnCopy, requestFetch, screenState],
   );
 
   const handleDiscard = useCallback(() => {

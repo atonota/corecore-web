@@ -903,6 +903,36 @@ describe('record form copies values from a linked record (G-69)', () => {
     await waitFor(() => expect(screen.getByLabelText('Müşteri adı')).toHaveValue(''));
   });
 
+  it.each([
+    ['still runs', () => pendingRead().promise],
+    [
+      'failed',
+      () => Promise.reject(new RecordApiError({ code: 'network', message: 'connection lost' })),
+    ],
+  ])(
+    'does not save the older copy when the read of the new link %s',
+    async (_state, secondRead) => {
+      const user = userEvent.setup();
+      const meta = formMetaWith({ musteri_adi: { fetch_if_empty: true } });
+      const adapter = createAdapter(
+        (params) => (params.name === 'CUST-2' ? secondRead() : readCustomer(params)),
+        meta,
+      );
+      await renderForm(adapter);
+
+      await chooseCustomer(user, 'Birinci müşteri');
+      await waitFor(() => expect(screen.getByLabelText('Müşteri adı')).toHaveValue('Birinci Ltd'));
+      await chooseCustomer(user, 'İkinci müşteri');
+      await waitFor(() => expect(linkedReads(adapter)).toHaveLength(2));
+      await user.click(screen.getByRole('button', { name: 'Kaydet' }));
+
+      await waitFor(() => expect(adapter.saveRecord).toHaveBeenCalledTimes(1));
+      const saved = vi.mocked(adapter.saveRecord).mock.calls[0]?.[0];
+      expect(saved?.data['musteri']).toBe('CUST-2');
+      expect(saved?.data['musteri_adi'] ?? '').toBe('');
+    },
+  );
+
   it('keeps the stored value of a field that is copied only when it is empty', async () => {
     const user = userEvent.setup();
     const meta = formMetaWith({ musteri_adi: { fetch_if_empty: true } });
