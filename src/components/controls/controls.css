@@ -473,3 +473,83 @@ html[data-focus-mode='keyboard'] .atonota-tabs .ant-segmented-item:focus-within 
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* Bottom sheet. It covers 80% of the screen height. Values come from central tokens. */
+.atonota-sheet-layer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-popup-base);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.atonota-sheet-backdrop {
+  position: absolute;
+  inset: 0;
+  background: var(--focus-dim-color);
+  opacity: 0;
+  transition: opacity var(--motion-duration-mid) var(--motion-easing-standard);
+}
+
+.atonota-sheet-layer[data-open] .atonota-sheet-backdrop {
+  opacity: 1;
+}
+
+.atonota-sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  inline-size: 100%;
+  max-inline-size: var(--content-max-width);
+  margin-inline: auto;
+  block-size: calc(100dvh * 4 / 5);
+  min-inline-size: 0;
+  color: var(--color-text);
+  font-size: var(--font-body);
+  background: var(--color-bg-elevated);
+  border-start-start-radius: var(--r-menu);
+  border-start-end-radius: var(--r-menu);
+  box-shadow: var(--shadow-dropdown);
+  transform: translateY(100%);
+  transition: transform var(--motion-duration-mid) var(--motion-easing-standard);
+}
+
+.atonota-sheet-layer[data-open] .atonota-sheet {
+  transform: translateY(0);
+}
+
+.atonota-sheet-layer[data-closing] {
+  pointer-events: none;
+}
+
+.atonota-sheet-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding-block: var(--space-sm);
+  padding-inline: var(--space-md) var(--space-sm);
+}
+
+.atonota-sheet-title {
+  flex: 1;
+  min-inline-size: 0;
+  margin: 0;
+  font-size: var(--font-h3);
+  overflow-wrap: break-word;
+}
+
+.atonota-sheet-close.ant-btn {
+  flex: none;
+  min-inline-size: var(--hit-target);
+  min-block-size: var(--hit-target);
+}
+
+.atonota-sheet-body {
+  flex: 1;
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-block: 0 max(var(--space-md), env(safe-area-inset-bottom));
+  padding-inline: var(--space-md);
+}

@@ -3,6 +3,9 @@
 // No prices are shown (G-166). No requests to external URLs without consent (G-134, G-135).
 // Measurement (CW-P43, CW-P44): vendor code loads only after the visitor's consent.
 // Texts live in `messages.json`. Sizes come from the project's CSS variables.
+import { Consent } from '@/modules/settings/Consent';
+import type { ApiClient } from '@/api/client';
+
 import { useState, type ReactNode } from 'react';
 
 import { useAnalytics, usePageView } from '@/analytics/react';
@@ -43,7 +46,13 @@ function Part({ id, title, children }: { id: string; title: string; children: Re
   );
 }
 
-export default function ProductPage({ tag = PRODUCT_TAGS.tr }: { tag?: ProductTag }) {
+export default function ProductPage({
+  tag = PRODUCT_TAGS.tr,
+  consent,
+}: {
+  tag?: ProductTag;
+  consent?: ApiClient['consent'];
+}) {
   const [settings] = useState(() => readAnalyticsSettings());
   useAnalytics('public');
   usePageView(PRODUCT_PATH, PRODUCT_PATH);
@@ -54,6 +63,7 @@ export default function ProductPage({ tag = PRODUCT_TAGS.tr }: { tag?: ProductTa
   return (
     <div className="product-page">
       <ProductLanguage key={tag} tag={tag} />
+      {consent && <Consent request={consent} tag={tag} visitor />}
       <main className="product-body" lang={catalog} aria-labelledby="product-title">
         <header className="product-part">
           <h1 id="product-title" className="product-heading">

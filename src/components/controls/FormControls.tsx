@@ -5,7 +5,7 @@ import {
   Select as AntSelect,
 } from 'antd';
 import type { InputNumberProps, InputProps, InputRef, SelectProps } from 'antd';
-import { forwardRef, useCallback, useEffect, useRef } from 'react';
+import { forwardRef, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import type {
   ComponentProps,
   ComponentRef,
@@ -209,6 +209,12 @@ const SelectField = forwardRef(function Select<Value, Option extends SelectOptio
     },
     [ref],
   );
+  // antd copies `aria-required` to the outer box too. The box has no role, so the attribute is not
+  // allowed there (axe `aria-allowed-attr`). The combobox inside keeps it.
+  const required = props['aria-required'];
+  useLayoutEffect(() => {
+    if (required !== undefined) select.current?.nativeElement?.removeAttribute('aria-required');
+  }, [required]);
 
   return (
     <AntSelect<Value, Option>
