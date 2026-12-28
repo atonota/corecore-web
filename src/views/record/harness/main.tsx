@@ -10,6 +10,7 @@ import '@fontsource/jetbrains-mono/400.css';
 
 import { StrictMode, useState } from 'react';
 
+import { ThemeModeProvider } from '@/app/ThemeModeProvider';
 import { LanguageProvider, resolveLanguage, textMatches } from '@/app/locale';
 import { readCountry } from '@/app/locale/country-formats';
 import { sampleBootstrap } from '@/mocks/fixtures';
@@ -39,7 +40,9 @@ const HARNESS_LANGUAGE = resolvedLanguage === 'tr' ? 'tr' : 'en';
 
 export function HarnessApp() {
   const params = new URLSearchParams(window.location.search);
-  const themeMode = params.get('theme') === 'dark' ? 'dark' : 'light';
+  // `?theme=system` has no fixed theme: the form follows the provider, as in the app.
+  const followsApp = params.get('theme') === 'system';
+  const themeMode = followsApp ? undefined : params.get('theme') === 'dark' ? 'dark' : 'light';
   const scenario = params.get('scenario') ?? 'ready';
   const isCountry = scenario === 'country';
   const [saved, setSaved] = useState('');
@@ -127,7 +130,7 @@ export function HarnessApp() {
     },
   };
 
-  return (
+  const page = (
     <main data-assist-calls={assistCalls} data-saved={saved}>
       {isCountry ? (
         <LanguageProvider
@@ -181,6 +184,7 @@ export function HarnessApp() {
       )}
     </main>
   );
+  return followsApp ? <ThemeModeProvider>{page}</ThemeModeProvider> : page;
 }
 
 const root = document.getElementById('root');

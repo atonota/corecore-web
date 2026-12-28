@@ -66,7 +66,7 @@ const session = createPlatformSession({
 
 createRoot(root).render(
   <StrictMode>
-    {mocks.active ? <SampleDataNotice /> : null}
+    {mocksOn && mocks.active ? <SampleDataNotice /> : null}
     {/* When the mock server is enabled, modules run in sample-data mode. Sample data is never shown as live. */}
     <Root session={session} dataMode={mocks.active ? 'example' : 'live'} />
   </StrictMode>,

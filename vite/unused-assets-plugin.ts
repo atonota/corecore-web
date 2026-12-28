@@ -13,7 +13,7 @@ export function keepUsedWeights(code: string): string {
     (entry, weight: string) => ((ICON_WEIGHTS as readonly string[]).includes(weight) ? entry : ''),
   );
   const left = [...kept.matchAll(/^ {4}"(\w+)",$/gm)].map((match) => match[1]).sort();
-  if (left.join() !== ICON_WEIGHTS.join()) {
+  if (left.join() !== [...ICON_WEIGHTS].sort().join()) {
     throw new Error(
       `The icon library changed its file format. Weights found: ${left.join() || 'none'}.`,
     );

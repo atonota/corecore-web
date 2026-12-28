@@ -1,5 +1,7 @@
 import { createContext, useContext } from 'react';
 
+import type { MessageKey } from '@/app/locale';
+
 /** Topic of the help panel. It can be a page or a single field. */
 export type HelpTarget =
   | { kind: 'page' }
@@ -15,8 +17,11 @@ export type HelpTarget =
     }
   | {
       kind: 'component';
-      /** Component name shown on screen. Screen readers announce the marker with this name. */
-      label: string;
+      /**
+       * Catalogue key of the component name. The name is read at render time, so it follows the language.
+       * Screen readers announce the marker with this name.
+       */
+      labelKey: MessageKey;
       /** Component ID in the help record. Example: `record-form`. */
       componentId: string;
     };
@@ -26,6 +31,19 @@ export interface HelpApi {
   selfHelp: boolean;
   /** Opens the panel. `trigger` is the element that opened it; focus returns to it when the panel closes. */
   open: (target: HelpTarget, trigger: HTMLElement | null) => void;
+  /**
+   * Gives the open panel the current name and description of a field. They come from the field
+   * definition, so they change when the definition arrives in another language. A field other than
+   * the open one is ignored.
+   */
+  refresh: (target: HelpTarget) => void;
+}
+
+/** The open topic with new field texts, or the same object when nothing changed. */
+export function refreshTarget(open: HelpTarget, next: HelpTarget): HelpTarget {
+  if (open.kind !== 'field' || next.kind !== 'field') return open;
+  if (open.fieldname !== next.fieldname || open.doctype !== next.doctype) return open;
+  return open.label === next.label && open.description === next.description ? open : next;
 }
 
 export const HelpContext = createContext<HelpApi | null>(null);
