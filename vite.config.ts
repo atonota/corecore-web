@@ -171,6 +171,18 @@ export default defineConfig(({ mode }) => {
                       test: /src\/modules\/(?:billing|settings|site-plan)\/(?!live-config|.*onsent)/,
                       includeDependenciesRecursively: false,
                     },
+                    // The two AI module pages share their model code.
+                    {
+                      name: 'ai-module-pages',
+                      test: /src\/modules\/(?:ai-providers|ai-operations)\//,
+                      includeDependenciesRecursively: false,
+                    },
+                    // Small data hooks that every shell page reads.
+                    {
+                      name: 'shell-data',
+                      test: /src\/shell\/view-data\//,
+                      includeDependenciesRecursively: false,
+                    },
                   ]),
             ],
           },
