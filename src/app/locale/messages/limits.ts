@@ -12,7 +12,6 @@ export const MESSAGE_LIMITS: Readonly<Partial<Record<MessageKey, number>>> = {
   'controls.switch.status.on': 12,
   'demo.idempotency.create.action': 24,
   'demo.idempotency.update.action': 24,
-  'tourDemo.form.save': 24,
 };
 
 export interface LengthViolation {

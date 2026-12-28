@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -6,6 +6,7 @@ import { HelpContext } from '@/shell/help';
 
 import { CatalogField } from '../catalog';
 import type { DocField, DocTypeMeta, RecordDataAdapter } from '../types';
+import { render } from '@/shell/testing/turkish';
 
 /**
  * PR #40 review, minor note 7 (AJA-2668).
@@ -33,7 +34,7 @@ const check: DocField = {
 
 function renderField(field: DocField, open = vi.fn(), compactCell = false) {
   render(
-    <HelpContext.Provider value={{ selfHelp: true, open }}>
+    <HelpContext.Provider value={{ selfHelp: true, open, refresh: () => undefined }}>
       <CatalogField
         field={field}
         value={0}

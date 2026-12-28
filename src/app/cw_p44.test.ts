@@ -3,7 +3,7 @@
  * Tests call the product entry points (`startAnalytics`, `trackPageView`, `track`, `trackPurchase`, `PanelMeasurement`, consent store).
  * Vendor ids come from settings, never from the repository. All comments are in English.
  */
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { createElement, Fragment } from 'react';
 import { createMemoryRouter, Outlet, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -39,6 +39,7 @@ import { PanelMeasurement } from '@/shell/layout/PanelMeasurement';
 import { panelRouteTemplate } from '@/shell/layout/panelRouteTemplate';
 import { SidebarFooter } from '@/shell/sidebar/SidebarFooter';
 import { ViewDataProvider } from '@/shell/view-data';
+import { render } from '@/shell/testing/turkish';
 
 const FAKE = '/__sahte-satici';
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
