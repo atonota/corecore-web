@@ -13,11 +13,3 @@ export async function openPhoneTools(page: Page) {
     if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click();
   }
 }
-/** On a phone it shows the table instead of cards. On a wide screen it does nothing. */
-export async function showTable(page: Page) {
-  if (!isPhone(page)) return;
-  const toggle = page
-    .getByRole('group', { name: 'Liste araçları' })
-    .getByRole('button', { name: 'Tablo', exact: true });
-  if ((await toggle.getAttribute('aria-pressed')) !== 'true') await toggle.click();
-}

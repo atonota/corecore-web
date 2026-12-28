@@ -58,7 +58,7 @@
     "consent": {
       "title": "Measurement consent",
       "body": "We ask for your consent before measuring visits and advertising results.",
-      "body_more": "A service you do not allow never loads its code. Your choice also applies in the panel after you sign in.",
+      "body_more": "A service you do not allow never loads its code. Your choice also applies in the panel after you sign in. Google Tag Manager never runs in the panel.",
       "legend": "Choose the measurement services you allow",
       "save": "Save my choice",
       "reject": "Reject all",
@@ -76,6 +76,18 @@
         }
       },
       "vendors": {
+        "yandex-metrica": {
+          "name": "Yandex Metrica",
+          "body": "Counts visits. On this page it may also record your mouse and click movements. What you type is never recorded."
+        },
+        "ga4": {
+          "name": "Google Analytics 4",
+          "body": "Counts visits and page changes."
+        },
+        "gtm": {
+          "name": "Google Tag Manager",
+          "body": "Adds other services that measure ads to this page. It runs only on this page."
+        },
         "google-ads": {
           "name": "Google Ads",
           "body": "Measures visits and purchase conversions from Google ads."
@@ -154,7 +166,7 @@
     "consent": {
       "title": "Ölçüm izni",
       "body": "Bu sayfanın ve reklamların etkisini ölçmek için izninizi istiyoruz.",
-      "body_more": "İzin vermediğiniz hizmetin kodu yüklenmez. Seçiminiz girişten sonra panelde de geçerlidir.",
+      "body_more": "İzin vermediğiniz hizmetin kodu yüklenmez. Seçiminiz girişten sonra panelde de geçerlidir. Google Tag Manager panelde hiç çalışmaz.",
       "legend": "İzin verdiğiniz ölçüm seçimini yapın",
       "save": "Seçimi kaydet",
       "reject": "Hepsini reddet",
@@ -172,6 +184,18 @@
         }
       },
       "vendors": {
+        "yandex-metrica": {
+          "name": "Yandex Metrica",
+          "body": "Ziyaretleri sayar. Bu sayfada fare ve tıklama hareketlerinizi de kaydedebilir. Yazdığınız bilgiler kayda girmez."
+        },
+        "ga4": {
+          "name": "Google Analytics 4",
+          "body": "Ziyaretleri ve sayfa geçişlerini sayar."
+        },
+        "gtm": {
+          "name": "Google Tag Manager",
+          "body": "Reklamları ölçen başka hizmetleri bu sayfaya ekler. Yalnız bu sayfada çalışır."
+        },
         "google-ads": {
           "name": "Google Ads",
           "body": "Google reklamlarından gelen ziyaretleri ve satın alma dönüşümlerini ölçer."
