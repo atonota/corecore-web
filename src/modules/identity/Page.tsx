@@ -327,7 +327,7 @@ function ValueForm<T>({
     problem?: Problem;
     signIn?: string | undefined;
     /** The list showed the value after an unknown result. */
-    foundLate?: boolean;
+    foundLate?: string;
   }>(kept?.problem ? { problem: kept.problem } : {});
   const request = useRef<AbortController>();
   const input = useRef<InputRef>(null);
@@ -338,15 +338,23 @@ function ValueForm<T>({
     unfinished.current?.();
     unfinished.current = undefined;
   };
-  // The late reads that are still to come, one for each write. They outlive the form.
-  const lateReads = useRef(new Set<() => void>());
+  // The writes whose late read is still to come. Each one has its own read, so a second write
+  // never takes the read of the first one away. After the form closes the list does these reads.
+  const writes = useRef(
+    new Map<string, { read: () => void; timer?: ReturnType<typeof setTimeout> }>(),
+  );
   useEffect(() => {
     // The kept value is used once: here, when its own form is on the screen.
     if (start) dropDraft();
+    const open = writes.current;
     return () => {
       request.current?.abort();
       readList();
-      lateReads.current.forEach((read) => read());
+      for (const { read, timer } of open.values()) {
+        clearTimeout(timer);
+        read();
+      }
+      open.clear();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the form opens and closes
   }, []);
@@ -361,36 +369,43 @@ function ValueForm<T>({
     /** The person changed the field after the write, so the field is no longer ours to empty. */
     changed?: boolean;
   }>();
-  const timer = useRef<ReturnType<typeof setTimeout>>();
-  useEffect(() => () => clearTimeout(timer.current), []);
   // The same name in the other environment is another application.
   const isPending = (text: string) =>
     pending?.value === text && pending.environment === environment;
-  const waitKey = (text: string) => `${environment ?? ''} ${nameKey(text)}`;
+  const waitKey = (text: string, choice = environment) =>
+    `${choice ?? ''} ${listed?.waits ? nameKey(text) : text}`;
+  /** The result is known, so this write needs no late read any more. */
+  const answered = (key: string) => {
+    clearTimeout(writes.current.get(key)?.timer);
+    writes.current.delete(key);
+    listed?.waits?.delete(key);
+  };
   /** Waits for the late read of a write with an unknown result. */
-  const waitFor = (text: string, delay: number, own?: () => void) => {
+  const waitFor = (text: string, delay: () => number) => {
     setState({});
     setPending({ value: text, environment });
-    clearTimeout(timer.current);
-    // This read comes last, so it answers for the earlier writes too.
-    lateReads.current = new Set(own && [own]);
-    timer.current = setTimeout(() => {
-      if (own) lateReads.current.delete(own);
-      setPending((now) => now && { ...now, late: true });
+    const key = waitKey(text);
+    const write = writes.current.get(key) ?? { read: () => listed?.readLater?.(delay()) };
+    writes.current.set(key, write);
+    write.timer ??= setTimeout(() => {
+      writes.current.delete(key);
+      setPending((now) =>
+        now && waitKey(now.value, now.environment) === key ? { ...now, late: true } : now,
+      );
       reread();
-    }, delay);
+    }, delay());
   };
   const matches = !!pending && !phase && isPending(value.trim());
   const found = matches && !listed?.busy ? listed?.done(pending.value) : undefined;
-  if (found) {
+  if (pending && found) {
     // A changed field belongs to the person again, even when the same value is back in it.
-    if (!pending?.changed) setValue('');
-    setState({ done: found, foundLate: true });
+    if (!pending.changed) setValue('');
+    setState({ done: found, foundLate: waitKey(pending.value) });
     setPending(undefined);
   } else if (pending?.late && !matches) setPending(undefined);
   useEffect(() => {
     if (!state.foundLate) return;
-    clearTimeout(timer.current);
+    answered(state.foundLate);
     // The other form can keep its own value for a sign-in at this moment.
     dropDraft(field);
     listed?.found?.();
@@ -418,10 +433,7 @@ function ValueForm<T>({
   async function submit() {
     if (request.current || waiting) return;
     const text = value.trim();
-    if (isPending(text)) {
-      clearTimeout(timer.current);
-      setPending(undefined);
-    }
+    if (isPending(text)) setPending(undefined);
     const fault = text ? check?.(text) : 'empty';
     if (fault) {
       setState({ problem: fault });
@@ -429,10 +441,10 @@ function ValueForm<T>({
       return;
     }
     // The form was closed, or another name was sent, before the result of this one was known.
-    const left = (listed?.waits?.get(waitKey(text)) ?? 0) - performance.now();
-    if (left > 0) {
-      const own = () => listed?.readLater?.(Math.max(0, left));
-      waitFor(text, left, own);
+    const key = waitKey(text);
+    const end = listed?.waits?.get(key) ?? 0;
+    if (end > performance.now()) {
+      waitFor(text, () => Math.max(0, end - performance.now()));
       return;
     }
     const controller = (request.current = new AbortController());
@@ -440,14 +452,9 @@ function ValueForm<T>({
     setState({ phase: 'busy' });
     const start = performance.now();
     const delay = () => Math.max(0, LATE_READ_MS - (performance.now() - start));
-    const readLate = () => listed?.readLater?.(delay());
-    lateReads.current.add(readLate);
-    listed?.waits?.set(waitKey(text), start + LATE_READ_MS);
-    // A clear answer ends only its own wait. An earlier write can still be open.
-    const answered = () => {
-      lateReads.current.delete(readLate);
-      listed?.waits?.delete(waitKey(text));
-    };
+    clearTimeout(writes.current.get(key)?.timer);
+    writes.current.set(key, { read: () => listed?.readLater?.(delay()) });
+    listed?.waits?.set(key, start + LATE_READ_MS);
     // When the session has ended, the panel leaves this page before the form can keep anything.
     saveDraft({ user, ...place, field, value: text, environment });
     try {
@@ -456,7 +463,7 @@ function ValueForm<T>({
       // The form was closed or another organization was chosen.
       if (controller.signal.aborted) return;
       unfinished.current = undefined;
-      answered();
+      answered(key);
       if (closes) {
         saved(result);
         return;
@@ -469,9 +476,9 @@ function ValueForm<T>({
       const found = problemOf(error, true);
       if (!isOpenEnded(found)) forget();
       if (listed && found === 'uncertain') {
-        waitFor(text, delay(), readLate);
+        waitFor(text, delay);
       } else {
-        answered();
+        answered(key);
         setState({ problem: found, signIn: freshSignIn(error, site, place) });
       }
       if (found === 'uncertain' || found === 'conflict') {
@@ -822,8 +829,11 @@ function OrganizationView({
       [connect, key],
     ),
   );
-  const later = useRef<ReturnType<typeof setTimeout>>();
-  useEffect(() => () => clearTimeout(later.current), []);
+  const later = useRef(new Set<ReturnType<typeof setTimeout>>());
+  useEffect(() => {
+    const timers = later.current;
+    return () => timers.forEach(clearTimeout);
+  }, []);
   const [waits] = useState(() => new Map<string, number>());
   // The new application is known from the server's reply before the list is read again.
   const [known, setKnown] = useState<Application>();
@@ -900,8 +910,7 @@ function OrganizationView({
               absent: c.applicationAbsent,
               waits,
               readLater: (delay) => {
-                clearTimeout(later.current);
-                later.current = setTimeout(applications.refresh, delay);
+                later.current.add(setTimeout(applications.refresh, delay));
               },
             }}
             cancel={() => {

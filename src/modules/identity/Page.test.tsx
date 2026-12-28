@@ -1082,6 +1082,41 @@ describe('a write that the service finishes late', () => {
       expect(identity.registerApplication).toHaveBeenCalledTimes(2);
     });
 
+    it('still reads the list for the second name after the first name is typed again', async () => {
+      const listApplications = lists([SHOP], [SHOP], [SHOP], [SHOP]);
+      listApplications.mockResolvedValue([SHOP, ADDED]);
+      const identity = fakeClient({ registerApplication: lost(), listApplications });
+      const field = await add(identity, 'Birinci');
+      await pass(5000);
+      for (const value of ['Yeni', 'Birinci']) {
+        fireEvent.change(field, { target: { value } });
+        fireEvent.submit(field.closest('form')!);
+        await pass(0);
+      }
+      await pass(LATER - 5000);
+      expect(screen.queryByRole('button', { name: /^Yeni/ })).not.toBeInTheDocument();
+      await pass(5000);
+      expect(screen.getByRole('button', { name: /^Yeni/ })).toBeVisible();
+      expect(identity.registerApplication).toHaveBeenCalledTimes(2);
+    });
+
+    it('still reads the list for the first name when the second one is found at once', async () => {
+      const FIRST = { ...ADDED, client_id: 'birinci', application_name: 'Birinci' };
+      const listApplications = lists([SHOP], [SHOP], [SHOP, ADDED]);
+      listApplications.mockResolvedValue([SHOP, ADDED, FIRST]);
+      const field = await add(
+        fakeClient({ registerApplication: lost(), listApplications }),
+        'Birinci',
+      );
+      fireEvent.change(field, { target: { value: 'Yeni' } });
+      fireEvent.submit(field.closest('form')!);
+      await pass(0);
+      expect(screen.getByText(/Uygulama listede var/)).toBeVisible();
+      fireEvent.click(screen.getByRole('button', { name: 'İptal' }));
+      await pass(LATER);
+      expect(screen.getByRole('button', { name: /^Birinci/ })).toBeVisible();
+    });
+
     it('keeps the rows and the focus when the late read fails', async () => {
       const listApplications = lists([SHOP], [SHOP]);
       listApplications.mockRejectedValueOnce(refusal(503, 'IdentityServiceUnavailable'));

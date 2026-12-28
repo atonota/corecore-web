@@ -57,8 +57,9 @@
   min-height: var(--hit-target);
   padding-block: var(--space-xs);
 }
-/* antd holds the height with this empty line. Without a change one line of text gets too high. */
-.identity-select.ant-select .ant-select-selector::after {
+/* antd holds the height with these empty lines. Without a change one line of text gets too high. */
+.identity-select.ant-select .ant-select-selector::after,
+.identity-select.ant-select .ant-select-selection-wrap::after {
   line-height: 1.5;
 }
 .identity-select.ant-select .ant-select-selection-item {

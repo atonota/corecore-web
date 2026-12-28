@@ -71,7 +71,8 @@ const en = {
   acceptUnknown: 'The invitation page address was not found. Contact your support team.',
   copyAddress: 'Copy invitation page address',
   addressCopied: 'The address was copied.',
-  addressNotCopied: 'Could not copy. The address is selected now. Copy it yourself.',
+  addressNotCopied:
+    'Could not copy. The address is selected now. On a computer press Ctrl+C. On a Mac press Command+C.',
   alreadyAccepted: 'This person has already accepted the invitation.',
   Invited: 'Waiting',
   Accepted: 'Accepted',
@@ -174,7 +175,8 @@ const tr: Record<keyof typeof en, string> = {
   acceptUnknown: 'Kabul adresi bulunamadı. Destek ekibinize başvurun.',
   copyAddress: 'Kabul adresini kopyala',
   addressCopied: 'Adres kopyalandı.',
-  addressNotCopied: 'Adres kopyalanamadı. Adres şimdi seçili. Kendiniz kopyalayın.',
+  addressNotCopied:
+    "Adres kopyalanamadı. Adres şimdi seçili. Bilgisayarda Ctrl+C tuşlarına basın. Mac'te Command+C tuşlarına basın.",
   alreadyAccepted: 'Bu kişi daveti zaten kabul etti.',
   Invited: 'Bekliyor',
   Accepted: 'Kabul edildi',

@@ -231,7 +231,19 @@ export function identityHandlers(
         redirect_uris: [],
         invitations: [],
       };
-      const late = save(() => identityMockState.applications.push(created));
+      // As in the real service: one name for each organization and environment.
+      const taken = () =>
+        identityMockState.applications.some(
+          (item) =>
+            item.organization === created.organization &&
+            item.environment === created.environment &&
+            item.application_name.toLocaleLowerCase('tr') ===
+              application_name.toLocaleLowerCase('tr'),
+        );
+      if (taken()) return apiError(409, 'IdentityConsoleConflict');
+      const late = save(() => {
+        if (!taken()) identityMockState.applications.push(created);
+      });
       if (late) return late;
       // The service saved the record, but its reply was lost.
       if (identityMockState.mode === 'unknown-result') return uncertain();
