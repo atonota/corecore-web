@@ -1,6 +1,6 @@
 /**
- * Measurement consent section on the product page (CW-P44, G-135).
- * Visitors can toggle an entire purpose (such as `marketing`) or choose individual vendors.
+ * Measurement consent section on the product page (CW-P43, CW-P44, G-135).
+ * Visitors can toggle an entire purpose (`analytics` or `marketing`) or choose individual vendors.
  * Imports only lightweight consent/settings modules so vendor adapter code stays out of this chunk.
  */
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';

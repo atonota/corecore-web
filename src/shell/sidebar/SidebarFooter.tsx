@@ -171,7 +171,7 @@ function isMeasuring(): boolean {
 }
 
 /**
- * Panel consent withdrawal action (CW-P44, G-135).
+ * Panel consent withdrawal action (CW-P43, CW-P44, G-135).
  * Appears while at least one configured vendor has consent and closes all connections immediately.
  * In compact rail mode a visual toast confirms withdrawal while the `status` region announces it once.
  */
