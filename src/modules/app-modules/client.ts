@@ -6,6 +6,7 @@ import { ApiError, type ApiClient } from '@/api';
 import { createTourClient } from '@/api/tour-client';
 
 import type { RequestOptions } from '../runtime';
+import { measureCoverage, menuDoctypes, PANEL_PACKAGE_SURFACES } from './coverage';
 import {
   parseApprovalCheck,
   parseInstallCheck,
@@ -48,11 +49,66 @@ async function callMethod<T>(
   }
 }
 
-export function createAppModulesClient(api: Pick<ApiClient, 'requestDocument'>): AppModulesClient {
+/** At most this many permission probes run at once. This respects the server's rate limit. */
+const PROBE_BATCH = 5;
+
+/**
+ * Asks the definition endpoint about each menu DocType, like the menu filter (G-94).
+ * 403 and 404 mean refused. Any other failure leaves the DocType unanswered (`untested`).
+ */
+async function readPermissions(
+  api: Pick<ApiClient, 'getDocType'>,
+  doctypes: readonly string[],
+  signal: AbortSignal | undefined,
+): Promise<Map<string, boolean>> {
+  const answers = new Map<string, boolean>();
+  for (let i = 0; i < doctypes.length; i += PROBE_BATCH) {
+    const batch = doctypes.slice(i, i + PROBE_BATCH);
+    const results = await Promise.allSettled(
+      batch.map((d) => api.getDocType(d, undefined, signal ? { signal } : {})),
+    );
+    if (signal?.aborted) throw signal.reason;
+    batch.forEach((doctype, index) => {
+      const result = results[index];
+      if (result?.status === 'fulfilled') answers.set(doctype, true);
+      else if (
+        result?.reason instanceof ApiError &&
+        (result.reason.kind === 'forbidden' || result.reason.kind === 'not_found')
+      )
+        answers.set(doctype, false);
+    });
+  }
+  return answers;
+}
+
+export function createAppModulesClient(
+  api: Pick<ApiClient, 'requestDocument'> & Partial<Pick<ApiClient, 'getBootstrap' | 'getDocType'>>,
+): AppModulesClient {
+  const getManifest = (options?: RequestOptions) =>
+    callMethod(api, { method: 'GET', endpoint: 'get_manifest', options }, parseManifest);
+  const { getBootstrap, getDocType } = api;
   return {
-    getManifest(options) {
-      return callMethod(api, { method: 'GET', endpoint: 'get_manifest', options }, parseManifest);
-    },
+    getManifest,
+    ...(getBootstrap && getDocType
+      ? {
+          async measureCoverage(options?: RequestOptions) {
+            // The manifest comes first: a role that may not read it gets no matrix and no probes.
+            const manifest = await getManifest(options);
+            const { sidebars } = await getBootstrap(options ?? {});
+            const permissions = await readPermissions(
+              { getDocType },
+              menuDoctypes(sidebars),
+              options?.signal,
+            );
+            return measureCoverage({
+              manifest,
+              sidebars,
+              permissions,
+              surfaces: PANEL_PACKAGE_SURFACES,
+            });
+          },
+        }
+      : {}),
 
     checkInstall(module, options) {
       return callMethod(

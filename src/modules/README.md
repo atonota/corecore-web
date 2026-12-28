@@ -133,6 +133,21 @@ Sayfa `/data-transfer` adresindedir. Sayfa G-97 kaleminin 3. parçasıdır (AJA-
 - Talep yalnız oturumdaki kullanıcı için açılır. Dosya hazır olunca Frappe e-postayla bağlantı gönderir.
 - İstemci `data-transfer/client.ts` dosyasındadır. Bu dosya ilk yüke girmez.
 
+## Panel kapsamı
+
+Sayfa `/administration/coverage` adresindedir. Sayfa Yönetim bölümünün alt sayfasıdır (CW-P157).
+
+- Sayfa sunucunun izin verdiği yolları paneldeki ekran ve işlemlerle karşılaştırır.
+- Çekirdek menüler ve dış paketler ayrı listelerde görünür. Paket adı modül listesinden gelir.
+- Her satırın dört durumu vardır: kapsanıyor, karşılığı yok, yetkisiz ve sınanmadı.
+- Menüdeki DocType bağlantısı yalnız tanım ucu izin verirse kapsanmış sayılır. 403 ve 404 yetkisiz sayılır. Öteki hatalar sınanmadı sayılır.
+- DocType dışındaki menü bağlantısının panelde ekranı yoktur. Bu satır "karşılığı yok" olur.
+- Paket ekranı ve işlemi `PANEL_PACKAGE_SURFACES` listesinde kayıtlı değilse "karşılığı yok" olur. Kayıtlı olsa da sunucu kanıtı olmadan "sınanmadı" kalır.
+- Site modülü kapattıysa modül satırı "yetkisiz" olur.
+- Karşılığı olmayan yollar sayfanın başında ayrıca listelenir. `assertCoverage` bu yollarda hata verir.
+- Sayfa kayıt verisi okumaz. Modül listesi, açılış verisi ve tanım ucu yanıtını kullanır.
+- Model `app-modules/coverage.ts`, test `src/testing/view_20.test.tsx` dosyasındadır.
+
 ## Eksik sözleşmeler
 
 Kaynak, `.pane/backend-ref/backend/contracts/` klasöründeki sözleşmelerdir.
