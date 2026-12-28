@@ -1,5 +1,5 @@
-// AJA-6226: G-137 tasarımı ile kod arasındaki farklar (AJA-6225, 13. bölüm).
-// Vitest `css: false` ile çalışır. Stil dosyaları Node ile okunur.
+// AJA-6226: differences between the G-137 design and the code (AJA-6225, section 13).
+// Vitest runs with `css: false`. Node reads the style files.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
@@ -10,7 +10,7 @@ const read = (path: string) =>
 const shellCss = read('src/shell/shell.css');
 const panelCss = read('src/shell/help/help-panel.css');
 
-/** Seçicinin ilk kural gövdesini döner. Seçici satır başında ya da virgül listesinde olabilir. */
+/** Returns the first rule body of the selector. The selector starts a line. */
 function rule(source: string, selector: string): string {
   const esc = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return new RegExp(`(?:^|\\n)${esc}\\s*\\{([^}]*)\\}`).exec(source)?.[1] ?? '';
@@ -18,7 +18,7 @@ function rule(source: string, selector: string): string {
 
 describe('F1: odak çizgisinin rengi ortak odak tokenıdır', () => {
   it('kabuğun ortak alt çizgisi focus-indicator-color kullanır', () => {
-    // Bu kural kulakçık, işaretler ve kabuğun bütün simge düğmeleri için ortaktır.
+    // The tab, the markers and all icon buttons of the shell share this rule.
     const shared = /\.shell-item::after,[\s\S]*?\.shell-help-page::after\s*\{([^}]*)\}/.exec(
       shellCss,
     )?.[1];
@@ -27,7 +27,7 @@ describe('F1: odak çizgisinin rengi ortak odak tokenıdır', () => {
   });
 
   it('kabukta odak göstergesi birincil rengi kullanmaz', () => {
-    // Birincil renk açık temada beyaz zeminde 3:1 karşıtlığı sağlamaz.
+    // The primary colour does not reach 3:1 contrast on white in the light theme.
     expect(rule(shellCss, '.shell-hd-chip-x::after')).toMatch(
       /background:\s*var\(--shell-focus, var\(--focus-indicator-color\)\);/,
     );

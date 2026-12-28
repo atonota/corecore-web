@@ -10,7 +10,6 @@ import {
   validateRecordEnvelope,
 } from './schema';
 import type {
-  CancelRecordParams,
   DocTypeMeta,
   GetDocTypeMetaParams,
   GetRecordParams,
@@ -22,7 +21,6 @@ import type {
   RecordLocale,
   RunDocActionParams,
   SaveRecordParams,
-  SubmitRecordParams,
 } from './types';
 
 export class RecordApiError extends Error {
@@ -385,6 +383,26 @@ export function createDocumentRecordAdapter(
       }
     : undefined;
 
+  async function changeStatus(
+    doctype: string,
+    name: string,
+    modified: string | undefined,
+    docstatus: 1 | 2,
+    signal: AbortSignal | undefined,
+  ): Promise<RecordDocument> {
+    if (!modified?.trim()) {
+      throw new RecordApiError({
+        code: 'validation',
+        message: formatRecordMessage(locale, 'missingVersionError'),
+      });
+    }
+    const result = await requestJsonWithMeta(
+      `/api/resource/${encodeURIComponent(doctype)}/${encodeURIComponent(name)}`,
+      { method: 'PUT', body: { docstatus, modified }, externalSignal: signal },
+    );
+    return parseRecordResult(result.body);
+  }
+
   return {
     uploadFile,
     async getDocTypeMeta(params: GetDocTypeMetaParams): Promise<DocTypeMeta> {
@@ -533,24 +551,13 @@ export function createDocumentRecordAdapter(
       }
     },
 
-    async submitRecord(params: SubmitRecordParams): Promise<RecordDocument> {
-      // Frappe 16 `frappe.client.submit` loads the sent document and checks `modified` (SZ-11).
-      const result = await requestJsonWithMeta('/api/method/frappe.client.submit', {
-        method: 'POST',
-        body: { doc: { ...params.record, doctype: params.doctype } },
-        externalSignal: params.signal,
-      });
-      return parseRecordResult(result.body);
-    },
+    // The status change goes through the usual record address. The server checks the submit or
+    // cancel permission for it and rejects an old `modified` value (SZ-11).
+    submitRecord: (params) =>
+      changeStatus(params.doctype, params.record.name, params.record.modified, 1, params.signal),
 
-    async cancelRecord(params: CancelRecordParams): Promise<RecordDocument> {
-      const result = await requestJsonWithMeta('/api/method/frappe.client.cancel', {
-        method: 'POST',
-        body: { doctype: params.doctype, name: params.name },
-        externalSignal: params.signal,
-      });
-      return parseRecordResult(result.body);
-    },
+    cancelRecord: (params) =>
+      changeStatus(params.doctype, params.record.name, params.record.modified, 2, params.signal),
 
     async runDocAction(params: RunDocActionParams): Promise<RecordDocument | undefined> {
       const encodedDoctype = encodeURIComponent(params.doctype);

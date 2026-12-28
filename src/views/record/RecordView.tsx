@@ -992,7 +992,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
           raw = await adapter.submitRecord({ doctype, record });
         } else if (kind === 'cancel') {
           if (!adapter.cancelRecord) return;
-          raw = await adapter.cancelRecord({ doctype, name: record.name });
+          raw = await adapter.cancelRecord({ doctype, record });
         } else {
           raw = await adapter.saveRecord({ doctype, data: buildAmendPayload(meta, record) });
         }

@@ -156,8 +156,8 @@ test.describe('yardım kulakçığı', () => {
     expect(splitShadows(style.shadow).some(isRingShadow)).toBe(false);
   });
 
-  // AJA-6226, F1: odak çizgisinin rengi ortak `focus-indicator-color` tokenıdır.
-  // Kural kabuğun bütün düğmelerinde ortaktır. Yardım dışındaki bir kabuk düğmesi de denenir.
+  // AJA-6226, F1: the focus line uses the shared `focus-indicator-color` token.
+  // All shell buttons share the rule. A shell button outside help is checked too.
   test('odak çizgisi ortak odak rengindedir; yardım dışı kabuk düğmesi de aynıdır', async ({
     page,
   }) => {
@@ -260,7 +260,7 @@ test.describe('dokunma alanı', () => {
     await expect(tab(page)).toHaveAttribute('aria-expanded', 'true');
   });
 
-  // AJA-6226, F2: kulakçığın dokunma katmanı içeriğe binmez.
+  // AJA-6226, F2: the touch layer of the tab does not cover the content.
   test('içerik sağda dokunma alanı kadar yer bırakır', async ({ page }) => {
     await openRecord(page);
     const hit = await hitTarget(page);
@@ -430,8 +430,8 @@ test.describe('yardım isteği başarısız olursa', () => {
   });
 });
 
-// AJA-6226, F3: hata iletisinin altında "Yeniden dene" düğmesi vardır.
-// Telefonda işaret çekmecenin arkasında kalır. Kişi çekmeceyi kapatmadan yeniden dener.
+// AJA-6226, F3: the error message has a "Try again" button under it.
+// On a phone the marker is behind the drawer. The user tries again without closing the drawer.
 test.describe('yardım isteği başarısız olursa: yeniden dene', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() =>

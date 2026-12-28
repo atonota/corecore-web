@@ -138,7 +138,10 @@ describe('RecordView document lifecycle buttons (G-71)', () => {
 
     await waitFor(() =>
       expect(adapter.cancelRecord).toHaveBeenCalledWith(
-        expect.objectContaining({ doctype: 'Leave Application', name: 'HR-LAP-1' }),
+        expect.objectContaining({
+          doctype: 'Leave Application',
+          record: expect.objectContaining({ name: 'HR-LAP-1' }),
+        }),
       ),
     );
     expect(await screen.findByRole('button', { name: 'Değiştir' })).toBeInTheDocument();
@@ -232,7 +235,7 @@ function fakeApi(response: DocumentResponse) {
 }
 
 describe('document record adapter lifecycle requests (G-71)', () => {
-  it('submits the full document through frappe.client.submit', async () => {
+  it('submits through the record address and sends the version it read', async () => {
     const { api, requestDocument } = fakeApi({
       ok: true,
       status: 200,
@@ -244,14 +247,14 @@ describe('document record adapter lifecycle requests (G-71)', () => {
     expect(saved?.docstatus).toBe(1);
     expect(requestDocument).toHaveBeenCalledWith(
       expect.objectContaining({
-        method: 'POST',
-        path: '/api/method/frappe.client.submit',
-        body: { doc: { ...DRAFT, doctype: 'Leave Application' } },
+        method: 'PUT',
+        path: '/api/resource/Leave%20Application/HR-LAP-1',
+        body: { docstatus: 1, modified: DRAFT.modified },
       }),
     );
   });
 
-  it('cancels through frappe.client.cancel', async () => {
+  it('cancels through the record address and sends the version it read', async () => {
     const { api, requestDocument } = fakeApi({
       ok: true,
       status: 200,
@@ -259,15 +262,28 @@ describe('document record adapter lifecycle requests (G-71)', () => {
       body: { message: { ...DRAFT, docstatus: 2 } },
     });
     const adapter = createDocumentRecordAdapter({ api });
-    const saved = await adapter.cancelRecord?.({ doctype: 'Leave Application', name: 'HR-LAP-1' });
+    const saved = await adapter.cancelRecord?.({
+      doctype: 'Leave Application',
+      record: { ...DRAFT, docstatus: 1 },
+    });
     expect(saved?.docstatus).toBe(2);
     expect(requestDocument).toHaveBeenCalledWith(
       expect.objectContaining({
-        method: 'POST',
-        path: '/api/method/frappe.client.cancel',
-        body: { doctype: 'Leave Application', name: 'HR-LAP-1' },
+        method: 'PUT',
+        path: '/api/resource/Leave%20Application/HR-LAP-1',
+        body: { docstatus: 2, modified: DRAFT.modified },
       }),
     );
+  });
+
+  it('does not send a status change without the version of the record', async () => {
+    const { api, requestDocument } = fakeApi({ ok: true, status: 200, etag: undefined, body: {} });
+    const adapter = createDocumentRecordAdapter({ api });
+    const { modified: _modified, ...unversioned } = DRAFT;
+    await expect(
+      adapter.submitRecord?.({ doctype: 'Leave Application', record: unversioned }),
+    ).rejects.toMatchObject({ code: 'validation' });
+    expect(requestDocument).not.toHaveBeenCalled();
   });
 
   it('keeps every server message and the MandatoryError field names', async () => {

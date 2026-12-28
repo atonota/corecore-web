@@ -13,8 +13,8 @@ import { ViewDataProvider } from '../view-data';
 import { HelpDoctype, HelpMarker, SELF_HELP_KEY } from './index';
 
 /**
- * AJA-6226: G-137 tasarımı ile kod arasındaki farklar (AJA-6225, 13. bölüm).
- * Sunucu bağlantısı sahtedir. Canlı veri kullanılmaz.
+ * AJA-6226: differences between the G-137 design and the code (AJA-6225, section 13).
+ * The server connection is a fake. No live data is used.
  */
 const original = window.matchMedia;
 
@@ -102,7 +102,7 @@ describe('F3: hata durumunda "Yeniden dene" düğmesi', () => {
     const p = within(await panelReady());
     const alert = await p.findByRole('alert');
     expect(alert).toHaveTextContent('Yardım yüklenemedi. Bağlantınızı denetleyin.');
-    // İleti artık işarete yeniden basmayı istemez: işaret çekmecenin arkasında kalabilir.
+    // The message no longer asks the user to press the marker: the drawer can cover it.
     expect(alert).not.toHaveTextContent(/işaretine/);
     const retry = p.getByRole('button', { name: 'Yeniden dene' });
     await userEvent.click(retry);

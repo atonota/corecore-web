@@ -220,14 +220,15 @@ export interface SaveRecordParams {
 
 export interface SubmitRecordParams {
   doctype: string;
-  /** The saved record as last read. Frappe checks `modified` before it submits. */
+  /** The saved record as last read. The server checks its `modified` value first. */
   record: RecordDocument;
   signal?: AbortSignal | undefined;
 }
 
 export interface CancelRecordParams {
   doctype: string;
-  name: string;
+  /** The submitted record as last read. The server checks its `modified` value first. */
+  record: RecordDocument;
   signal?: AbortSignal | undefined;
 }
 
