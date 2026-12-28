@@ -872,6 +872,16 @@ function RecordViewBody(props: RecordViewBodyProps) {
           ...emptiedLinks,
           ...emptiedCopies,
         };
+        // An emptied copy waits for the new record. Its source must say so, or the form would
+        // take it for a copy of the older record when a newer record comes under the draft.
+        for (const [target, source] of copySources.current) {
+          const link = screenState.meta.schema.fields.find(
+            (field) => field.fieldname === source.linkFieldName,
+          );
+          if (link && (nextDoc[target] ?? '') === '') {
+            copySources.current.set(target, { ...source, record: linkedRecordKey(link, nextDoc) });
+          }
+        }
         for (const changedFieldName of cleared) {
           requestFetch(changedFieldName, nextDoc);
         }

@@ -358,6 +358,50 @@ describe('record form copies values from a linked record (G-69)', () => {
     expect(screen.getByLabelText('Müşteri grubu')).toHaveValue('Perakende');
   });
 
+  it.each([
+    ['once', ['İkinci müşteri']],
+    ['twice', ['İkinci müşteri', 'Üçüncü müşteri']],
+  ])(
+    'does not bring the older copy back when the link changed %s during the save',
+    async (_times, choices) => {
+      const user = userEvent.setup();
+      const meta = formMetaWith({ musteri_adi: { fetch_if_empty: true } });
+      const last = pendingRead();
+      const adapter = createAdapter(
+        (params) => (params.name === 'CUST-1' ? readCustomer(params) : last.promise),
+        meta,
+      );
+      vi.mocked(adapter.searchLink).mockResolvedValue([
+        ...CUSTOMER_OPTIONS,
+        { value: 'CUST-3', label: 'Üçüncü müşteri' },
+      ]);
+      let finishSave: (saved: RecordDocument) => void = () => undefined;
+      vi.mocked(adapter.saveRecord).mockImplementation(
+        () => new Promise<RecordDocument>((resolve) => (finishSave = resolve)),
+      );
+      await renderForm(adapter);
+      await chooseCustomer(user, 'Birinci müşteri');
+      await waitFor(() => expect(screen.getByLabelText('Müşteri adı')).toHaveValue('Birinci Ltd'));
+      await user.click(screen.getByRole('button', { name: /Kaydet/ }));
+      for (const choice of choices) await chooseCustomer(user, choice);
+      expect(screen.getByLabelText('Müşteri adı')).toHaveValue('');
+
+      await act(async () =>
+        finishSave({
+          ...FORM_RECORD,
+          modified: '2026-11-22 09:00:00.000002',
+          musteri: 'CUST-1',
+          musteri_adi: 'Birinci Ltd',
+          musteri_grubu: 'Toptan',
+        }),
+      );
+      expect(screen.getByLabelText('Müşteri adı')).toHaveValue('');
+      await act(async () => last.answer(CUSTOMERS['CUST-2'] as RecordDocument));
+
+      await waitFor(() => expect(screen.getByLabelText('Müşteri adı')).toHaveValue('İkinci AŞ'));
+    },
+  );
+
   it('shows the value of the server when the copy arrived while the save was running', async () => {
     const user = userEvent.setup();
     const read = pendingRead();
