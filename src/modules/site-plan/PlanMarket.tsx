@@ -8,14 +8,21 @@
  */
 import { useEffect, useId, useRef, useState } from 'react';
 
+import { useMessage, type MessageKey } from '@/app/locale';
 import { Button, Radio } from '@/components/controls';
 
 import { useModule } from '../context';
-import { useCopy } from '../messages';
 import { PlanComparison } from './PlanDetail';
 import type { MarketPaymentMethods } from './plan-market';
 import type { PlanDetailData } from './plan-types';
 import './plan-detail.css';
+
+const PAYMENT_METHOD_KEYS: Readonly<Record<string, MessageKey>> = {
+  card: 'modules.plan.paymentMethod.card',
+  installment: 'modules.plan.paymentMethod.installment',
+  swish: 'modules.plan.paymentMethod.swish',
+  twint: 'modules.plan.paymentMethod.twint',
+};
 
 type MethodsState =
   | { phase: 'loading'; market: string }
@@ -74,19 +81,13 @@ export function PlanMarketView({
   selectedId,
   onSelect,
 }: PlanMarketViewProps) {
-  const copy = useCopy();
+  const m = useMessage();
   const id = useId();
   const legendId = `${id}-methods`;
   const helpId = `${id}-methods-help`;
   const { state: methods, retry } = usePaymentMethods(market);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [chosen, setChosen] = useState<string | undefined>(undefined);
-  const labels: Record<string, string> = {
-    card: copy.paymentMethod_card,
-    installment: copy.paymentMethod_installment,
-    swish: copy.paymentMethod_swish,
-    twint: copy.paymentMethod_twint,
-  };
   const list = methods?.phase === 'ready' ? methods.result.methods : [];
   const value = list.some((item) => item.method === chosen) ? chosen : undefined;
 
@@ -102,12 +103,14 @@ export function PlanMarketView({
         <section className="plan-market__methods" aria-labelledby={legendId}>
           {/* The retry button leaves the screen; focus moves to this heading so it is not lost. */}
           <h3 id={legendId} ref={titleRef} tabIndex={-1} className="plan-market__title">
-            {copy.paymentMethods}
+            {m('modules.plan.paymentMethods')}
           </h3>
-          {methods.phase === 'loading' && <p role="status">{copy.paymentMethodsLoading}</p>}
+          {methods.phase === 'loading' && (
+            <p role="status">{m('modules.plan.paymentMethodsLoading')}</p>
+          )}
           {methods.phase === 'failed' && (
             <>
-              <p role="alert">{copy.paymentMethodsFailed}</p>
+              <p role="alert">{m('modules.plan.paymentMethodsFailed')}</p>
               <Button
                 className="plan-market__retry"
                 onClick={() => {
@@ -115,15 +118,17 @@ export function PlanMarketView({
                   titleRef.current?.focus();
                 }}
               >
-                {copy.paymentMethodsRetry}
+                {m('modules.plan.paymentMethodsRetry')}
               </Button>
             </>
           )}
-          {methods.phase === 'ready' && list.length === 0 && <p>{copy.paymentMethodsClosed}</p>}
+          {methods.phase === 'ready' && list.length === 0 && (
+            <p>{m('modules.plan.paymentMethodsClosed')}</p>
+          )}
           {methods.phase === 'ready' && list.length > 0 && (
             <>
               <p id={helpId} className="plan-market__help">
-                {copy.paymentMethodsHelp}
+                {m('modules.plan.paymentMethodsHelp')}
               </p>
               {/* antd draws a plain group; this wrapper names the choice for assistive technology. */}
               <div role="radiogroup" aria-labelledby={legendId} aria-describedby={helpId}>
@@ -134,7 +139,9 @@ export function PlanMarketView({
                 >
                   {list.map((item) => (
                     <Radio key={item.method} value={item.method} data-provider={item.provider}>
-                      {labels[item.method] ?? (
+                      {Object.hasOwn(PAYMENT_METHOD_KEYS, item.method) ? (
+                        m(PAYMENT_METHOD_KEYS[item.method] as MessageKey)
+                      ) : (
                         // An unknown method code is written as the server sent it.
                         <span translate="no">{item.method}</span>
                       )}

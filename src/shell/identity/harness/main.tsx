@@ -18,7 +18,7 @@ const root = document.getElementById('root');
 if (!root) throw new Error('Missing test root');
 
 createRoot(root).render(
-  <AppProviders initialThemeChoice={theme}>
+  <AppProviders initialLanguage="tr" initialThemeChoice={theme}>
     <MemoryRouter>
       <ViewDataProvider
         value={{

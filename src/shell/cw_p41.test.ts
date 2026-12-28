@@ -1,7 +1,7 @@
 // CW-P41: the shared screen state is masked at the source and written to the share channel.
 // The tests render the real call sites: the shell list route and the record route.
 // The share channel is a fake (memory) channel. No Hocuspocus server is contacted.
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
@@ -23,6 +23,7 @@ import {
   type SharedScreenState,
 } from './screen-share';
 import { ViewDataProvider, type ShellViewData } from './view-data';
+import { render } from './testing/turkish';
 
 const SLOW = { timeout: 8000 };
 const IBAN = 'TR330006100519786457841326';

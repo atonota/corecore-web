@@ -2,10 +2,11 @@ import { ArrowClockwise } from '@phosphor-icons/react';
 import { Button } from 'antd';
 import { isRouteErrorResponse, useRouteError } from 'react-router-dom';
 
+import { useMessage } from '@/app/locale';
+
 import NotFoundPage from './NotFoundPage';
 import { reloadPage } from './reloadPage';
 import { StatusPage } from './StatusPage';
-import { useStatusText } from './status-messages';
 
 /**
  * Route error screen.
@@ -15,12 +16,12 @@ import { useStatusText } from './status-messages';
  */
 export function RouteErrorPage() {
   const error = useRouteError();
-  const c = useStatusText();
+  const m = useMessage();
   if (isRouteErrorResponse(error) && error.status === 404) return <NotFoundPage />;
   return (
-    <StatusPage title={c.loadError} text={c.loadErrorText}>
+    <StatusPage title={m('shell.page.loadError')} text={m('shell.page.loadErrorText')}>
       <Button type="primary" icon={<ArrowClockwise aria-hidden="true" />} onClick={reloadPage}>
-        {c.retry}
+        {m('collection.state.retry')}
       </Button>
     </StatusPage>
   );

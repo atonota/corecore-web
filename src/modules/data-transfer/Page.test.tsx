@@ -61,7 +61,7 @@ function fake(overrides: Partial<DataTransferClient> = {}): DataTransferClient {
   };
 }
 
-function renderPage(client: DataTransferClient | undefined, locale = 'en-GB') {
+function renderPage(client: DataTransferClient | undefined, locale = 'tr') {
   const moduleClient: ModuleClient = client ? { dataTransfer: () => Promise.resolve(client) } : {};
   return render(
     <LanguageProvider initialLanguage={locale}>

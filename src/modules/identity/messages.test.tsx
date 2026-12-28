@@ -7,15 +7,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { toApiError } from '@/api/errors';
 import { LanguageProvider } from '@/app/locale';
+import { translate } from '@/app/locale/messages';
 import NotFoundPage from '@/shell/pages/NotFoundPage';
 import { RouteErrorPage } from '@/shell/pages/RouteErrorPage';
-import { statusMessages } from '@/shell/pages/status-messages';
 import { ViewDataProvider } from '@/shell/view-data';
 
-import { moduleMessages } from '../messages';
 import { moduleRegistrations } from '../registry';
 import { ModuleProvider } from '../runtime';
-import { identityMessages } from './messages';
+import { identityMessages, SHARED_TEXTS } from './messages';
 import type { IdentityClient } from './model';
 import IdentityPage from './Page';
 
@@ -24,12 +23,22 @@ const SAME = [
   // The name of the environment is "Test" in Turkish too.
   'test',
   // "Site" is the same word in Turkish.
-  'shared tenant',
+  'modules.common.tenant',
 ];
-/** The shared module texts that this page draws. */
+/** The shared texts that this page, its frame and the status pages draw. */
 const SHARED = [
-  ...['tenant', 'user', 'mode', 'example', 'live', 'loading', 'retry', 'cancel', 'unavailable'],
-  ...['expired', 'failure', 'invalid', 'notFound', 'csrf'],
+  ...SHARED_TEXTS.map((key) => `modules.common.${key}` as const),
+  'modules.common.tenant',
+  'modules.common.user',
+  'modules.common.mode',
+  'modules.common.example',
+  'modules.common.live',
+  'shell.page.notFound',
+  'shell.page.notFoundText',
+  'shell.page.goHome',
+  'shell.page.loadError',
+  'shell.page.loadErrorText',
+  'collection.state.retry',
 ] as const;
 
 const TURKISH_LETTER = /[çğıöşüÇĞİÖŞÜ]/;
@@ -42,14 +51,9 @@ const pairs: [name: string, en: string | undefined, tr: string | undefined][] = 
     tr[key as keyof typeof tr],
   ]),
   ...SHARED.map((key): [string, string, string] => [
-    `shared ${key}`,
-    moduleMessages.en[key as keyof typeof moduleMessages.en],
-    moduleMessages.tr[key as keyof typeof moduleMessages.tr],
-  ]),
-  ...Object.keys(statusMessages.en).map((key): [string, string, string] => [
-    `status ${key}`,
-    statusMessages.en[key as keyof typeof statusMessages.en],
-    statusMessages.tr[key as keyof typeof statusMessages.tr],
+    key,
+    translate('en', key),
+    translate('tr', key),
   ]),
   ['menu', label.en, label.tr],
 ];
@@ -282,7 +286,7 @@ describe('the status pages', () => {
 
   it.each([
     [false, 'Page not found', 'Go to the home page'],
-    [true, 'The page did not load', 'Try again'],
+    [true, 'The page could not be loaded', 'Try again'],
   ])('are English in English (broken: %s)', async (broken, title, action) => {
     show('en', broken);
     expect(await screen.findByRole('heading', { level: 1, name: title })).toBeVisible();

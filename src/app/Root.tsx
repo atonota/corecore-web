@@ -135,6 +135,7 @@ function UserLanguage({
             region: locale.region,
             measurement_system: locale.measurement_system,
             trend_colors: locale.trend_colors,
+            country: locale.country,
           });
           // The server's regional density suggestion (CC-P275). The user's own choice still wins.
           setDensityHint(locale.density_hint);
@@ -154,6 +155,8 @@ function UserLanguage({
       stopListening();
       setCatalogSource(null);
       setTerms(null);
+      // The next user must not see this user's country format, time zone or currency.
+      setFormatting({});
     };
   }, [
     session,
@@ -305,6 +308,7 @@ export function Root({
   return (
     <AppProviders
       {...(initialThemeChoice ? { initialThemeChoice } : {})}
+      includeModules={signedInUser !== null}
       deferCatalogLoad={deferCatalogLoad}
       engines={engines}
     >

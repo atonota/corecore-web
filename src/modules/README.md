@@ -11,6 +11,20 @@ Bekleyen okuma ve yazma istekleri iptal edilir.
 İptal, sunucunun yazmayı geri aldığı anlamına gelmez.
 Ekranlar yazmayı kendiliğinden yinelemez.
 
+## Ekran metinleri
+
+Modül metinleri ortak ileti kataloğundadır. Katalog `src/app/locale/messages/` klasöründedir.
+
+- İngilizce metin `en-GB.ts` dosyasındadır. Türkçe metin `tr.ts` dosyasındadır.
+- Anahtar `modules.` ile başlar. Örnek anahtar: `modules.settings.save`.
+- Bileşen metni `useMessage()` ile okur. Örnek: `m('modules.settings.save')`.
+- Dil, dil bağlamından gelir. `ModuleProvider` dili seçmez.
+- Bir dilin kataloğu yoksa metin İngilizce görünür. Örneğin `de-DE` seçilince İngilizce metin görünür.
+- Değer alan metin ICU biçimindedir. Örnek: `m('modules.users.removed', { role })`.
+- Cümle parçalardan kurulmaz. Her cümle katalogda tam yazılır.
+
+Fatura, veri aktarımı, model sağlayıcı ve bağlı hesap metinleri henüz kendi dosyalarındadır.
+
 ## Bağlantılar
 
 - Hesap ekranı doğrulanmış profil bilgisini gösterir.

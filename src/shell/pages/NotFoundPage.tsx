@@ -1,17 +1,18 @@
 import { Button } from 'antd';
 import { useNavigate } from 'react-router-dom';
 
+import { useMessage } from '@/app/locale';
+
 import { routes } from '../paths';
 import { StatusPage } from './StatusPage';
-import { useStatusText } from './status-messages';
 
 export default function NotFoundPage() {
   const navigate = useNavigate();
-  const c = useStatusText();
+  const m = useMessage();
   return (
-    <StatusPage title={c.notFound} text={c.notFoundText}>
+    <StatusPage title={m('shell.page.notFound')} text={m('shell.page.notFoundText')}>
       <Button type="primary" onClick={() => navigate(routes.home())}>
-        {c.goHome}
+        {m('shell.page.goHome')}
       </Button>
     </StatusPage>
   );

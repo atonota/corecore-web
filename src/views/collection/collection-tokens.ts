@@ -50,7 +50,7 @@ export function collectionVariables(
 }
 export const collectionViewOptions = source.header.viewTypes
   .filter((view) => view.value !== 'form')
-  .map(({ value, label }) => ({ value, label }));
+  .map(({ value }) => ({ value }));
 
 /** Row height levels. On a touch screen the row is at least `lg`. */
 export type CollectionRowHeight = 'sm' | 'md' | 'lg';

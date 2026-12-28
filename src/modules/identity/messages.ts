@@ -3,8 +3,11 @@
  * A key named after a problem (`problem.ts`) is the text of that problem. The other problems
  * use the shared module texts.
  */
+import { useMemo } from 'react';
+
+import { translate } from '@/app/locale/messages';
+
 import { useModule } from '../context';
-import { useCopy } from '../messages';
 
 const en = {
   title: 'Identity',
@@ -190,8 +193,31 @@ const tr: Record<keyof typeof en, string> = {
 };
 export const identityMessages = { en, tr };
 
-/** The page's own texts over the shared module texts (`loading`, `retry`, `forbidden`). */
+/** The shared module texts that the page draws. They live in the shared catalogue. */
+export const SHARED_TEXTS = [
+  'loading',
+  'retry',
+  'cancel',
+  'unavailable',
+  'conflict',
+  'csrf',
+  'expired',
+  'failure',
+  'forbidden',
+  'invalid',
+  'notFound',
+  'rateLimited',
+  'requestRejected',
+  'uncertain',
+] as const;
+
+/** The page's own texts over the shared module texts. */
 export function useText() {
   const locale = useModule()?.locale ?? 'tr';
-  return { ...useCopy(), ...identityMessages[locale] };
+  return useMemo(() => {
+    const shared = Object.fromEntries(
+      SHARED_TEXTS.map((key) => [key, translate(locale, `modules.common.${key}`)]),
+    ) as Record<(typeof SHARED_TEXTS)[number], string>;
+    return { ...shared, ...identityMessages[locale] };
+  }, [locale]);
 }

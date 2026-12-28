@@ -150,10 +150,10 @@ test('loads only requested views and supports keyboard dropdown navigation', asy
   );
   for (const [value, label] of [
     ['kanban', 'Kanban'],
-    ['pivot', 'Pivot'],
+    ['pivot', 'Özet tablo'],
     ['report', 'Rapor'],
     ['gantt', 'Gantt'],
-    ['timesheet', 'Timesheet'],
+    ['timesheet', 'Çalışma süreleri'],
   ] as const) {
     const combo = page.getByRole('combobox', { name: 'Görünüm', exact: true });
     await page.locator('.collection-select').filter({ has: combo }).click();
