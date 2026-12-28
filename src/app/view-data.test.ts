@@ -591,3 +591,27 @@ describe('createShellViewData yardım bağlantısı (G-138)', () => {
     await expect(data.help?.loadComponent('yok', signal)).resolves.toBeNull();
   });
 });
+
+describe('display names of the roles (`role_names`)', () => {
+  const rolesOf = async (bootstrap: object) => {
+    const data = createShellViewData({
+      getBootstrap: vi.fn().mockResolvedValue({ sidebars: [], ...bootstrap }),
+    } as never);
+    const onTypeNames = vi.fn();
+    await data.navigation?.loadSidebars(new AbortController().signal, onTypeNames);
+    return onTypeNames.mock.calls[0]?.[1] as unknown;
+  };
+
+  it('passes the server names on', async () => {
+    await expect(rolesOf({ role_names: { 'PLT AI Manager': ' AI Manager ' } })).resolves.toEqual({
+      'PLT AI Manager': 'AI Manager',
+    });
+  });
+
+  it.each([{}, { role_names: null }, { role_names: ['A'] }, { role_names: { A: 1 } }])(
+    'reads no name from %j',
+    async (bootstrap) => {
+      await expect(rolesOf(bootstrap)).resolves.toEqual({});
+    },
+  );
+});

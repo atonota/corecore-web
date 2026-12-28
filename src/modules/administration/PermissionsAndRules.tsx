@@ -338,7 +338,7 @@ function AccessRuleForm({
           loading={roles.state.status === 'loading'}
           options={
             roles.state.status === 'ready'
-              ? roles.state.data.map((entry) => ({ value: entry.name, label: entry.name }))
+              ? names.roleOptions(roles.state.data.map((entry) => entry.name))
               : []
           }
         />
@@ -425,7 +425,7 @@ function AccessRules({ admin }: { admin: AdminClient }) {
                       </div>
                       <div>
                         <dt>{m('modules.rule.role')}</dt>
-                        <dd>{rule.role}</dd>
+                        <dd>{names.role(rule.role)}</dd>
                       </div>
                       <div>
                         <dt>{m('modules.common.scope')}</dt>

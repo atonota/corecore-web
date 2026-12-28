@@ -129,7 +129,7 @@ export default function AdministrationPage() {
                               <p>{rule.title}</p>
                               <dl>
                                 <dt>{m('modules.rule.role')}</dt>
-                                <dd>{rule.role}</dd>
+                                <dd>{names.role(rule.role)}</dd>
                                 <dt>{m('modules.common.applies')}</dt>
                                 <dd>
                                   {rule.applies ? m('modules.common.yes') : m('modules.common.no')}

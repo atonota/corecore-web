@@ -13,7 +13,6 @@ import {
   applyTenantTerms,
   applyTermsToRecord,
   deriveBilingualGlossary,
-  foldText,
   getActiveTenantTerms,
   localeBundle,
   type AppLanguage,
@@ -22,7 +21,7 @@ import {
 
 import { BILLING_ACCESS, moduleRegistrations, RESELLER_LINK_DOCTYPE } from '@/modules';
 
-import type { DisplayNames } from './display-names';
+import { type DisplayNames, sharedNames } from './display-names';
 import { routes } from './paths';
 import { isReservedSegment, menuEntries, routeRegistry } from './routes';
 import type { NavEntry, NavGroup, NavLeaf } from './sampleData';
@@ -205,12 +204,14 @@ export function localizeNav(
 /**
  * Reads the display names from the menu groups, so a page and its menu link never differ.
  * `typeNames` holds the types outside the menu. It is `null` while no menu data is known.
+ * `roleNames` holds the display names of the roles.
  */
 export function displayNamesFrom(
   menuGroups: readonly NavGroup[],
   language: AppLanguage,
   terms: TenantTerms | null | undefined = getActiveTenantTerms(),
   typeNames: Readonly<Record<string, string>> | null = {},
+  roleNames: Readonly<Record<string, string>> = {},
 ): DisplayNames {
   const intl = localeBundle(language).intl;
   const glossary = navGlossary(language, intl);
@@ -236,20 +237,16 @@ export function displayNamesFrom(
   }
   // Terms are applied by now, so this compares the names that people see.
   // A name that equals the raw name of another type is not unique either.
-  const uses = new Map<string, Set<string>>();
-  for (const [doctype, name] of doctypes)
-    for (const text of [doctype, name]) {
-      const key = foldText(text, intl);
-      uses.set(key, (uses.get(key) ?? new Set()).add(doctype));
-    }
-  const distinct = new Map(
-    [...doctypes].flatMap(([doctype, name]) =>
-      name !== doctype && (uses.get(foldText(name, intl))?.size ?? 0) > 1
-        ? [[doctype, `${name} (${doctype})`] as const]
-        : [],
-    ),
-  );
-  return { known: typeNames !== null, doctypes, distinct, groups, modules };
+  const distinct = sharedNames(doctypes, intl);
+  const roles = new Map(Object.entries(roleNames));
+  return {
+    known: typeNames !== null,
+    doctypes,
+    distinct,
+    groups,
+    modules,
+    roles: new Map([...roles, ...sharedNames(roles, intl)]),
+  };
 }
 
 /** Presentation only: callers supply the result of the existing permission filter. */

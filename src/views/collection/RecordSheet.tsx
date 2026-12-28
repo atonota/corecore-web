@@ -87,7 +87,7 @@ export function RecordSheet({
       <div className="collection-sheet-header">
         <h3 id={titleId} className="collection-sheet-title">
           {lead
-            ? displayCell(row, lead, format, text, names.doctype)
+            ? displayCell(row, lead, format, text, names.record)
             : names.record(definition.doctype, row.name)}
         </h3>
         <button
@@ -106,7 +106,7 @@ export function RecordSheet({
           {definition.columns.map((field) => (
             <div key={field.fieldname}>
               <dt>{field.label}</dt>
-              <dd>{displayCell(row, field, format, text, names.doctype)}</dd>
+              <dd>{displayCell(row, field, format, text, names.record)}</dd>
             </div>
           ))}
           {!hasName && (

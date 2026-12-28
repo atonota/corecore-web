@@ -26,7 +26,7 @@ function PermissionLogList({ admin }: { admin: AdminClient }) {
   const m = useMessage();
   const names = useDisplayNames();
   const shown = (field: string, value: string) =>
-    TYPE_FIELDS.has(field) ? names.doctype(value) : value;
+    TYPE_FIELDS.has(field) ? names.doctype(value) : field === 'role' ? names.role(value) : value;
   const [pages, setPages] = useState(1);
   // Pages are read in order. "Older records" adds one more page.
   const load = useCallback(

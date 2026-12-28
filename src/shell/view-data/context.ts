@@ -50,11 +50,15 @@ export interface ShellNavigationData {
    * On any other failure the promise is rejected. The shell then keeps the menu it has.
    * Examples: no network, a 500 reply, a 429 reply.
    * `onTypeNames` gets the display names of the record types outside the menu, before the promise resolves.
+   * It also gets the display names of the roles, which are empty for a user who does not manage permissions.
    * It gets `null` if the server refuses the request: then no display name is known.
    */
   loadSidebars: (
     signal: AbortSignal,
-    onTypeNames?: (names: Readonly<Record<string, string>> | null) => void,
+    onTypeNames?: (
+      names: Readonly<Record<string, string>> | null,
+      roles?: Readonly<Record<string, string>>,
+    ) => void,
   ) => Promise<ShellSidebar[]>;
   /**
    * Returns which of the given DocType names the user can read (G-94).

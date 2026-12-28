@@ -13,8 +13,8 @@ export interface CollectionField {
   component: string | null;
   choices: { value: string; label: string }[];
   filterable: boolean;
-  /** The value is the name of a record type. The cell shows its display name. */
-  typeName?: boolean;
+  /** The value is the name of a record type or a role. The cell shows its display name. */
+  nameOf?: 'DocType' | 'Role';
   /** Frappe permission level. A field above level 0 is masked in a support share (CW-P41). */
   permlevel?: number;
 }

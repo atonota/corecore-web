@@ -95,10 +95,10 @@ export function TableView({
                 >
                   {recordHref && field.fieldname === 'name' ? (
                     <RecordLink name={row.name} to={recordHref(row.name)}>
-                      {displayCell(row, field, format, text, names.doctype)}
+                      {displayCell(row, field, format, text, names.record)}
                     </RecordLink>
                   ) : (
-                    displayCell(row, field, format, text, names.doctype)
+                    displayCell(row, field, format, text, names.record)
                   )}
                 </td>
               ))}

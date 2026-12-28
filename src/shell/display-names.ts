@@ -29,6 +29,8 @@ export interface DisplayNames {
   groups: ReadonlyMap<string, { label: string; module: string | undefined }>;
   /** Module URL segment to its menu group name. */
   modules: ReadonlyMap<string, string>;
+  /** Role name to its display name. Only users who manage permissions get these names. */
+  roles?: ReadonlyMap<string, string>;
 }
 
 // Without a shell there is no menu to wait for, so the raw name is the final name.
@@ -60,21 +62,39 @@ export interface DisplayNameReader {
   title: (name: string, fallback?: string) => string;
   /** Name of the record's own module, else of the menu group that holds the type, else the raw module name. */
   module: (module: string, doctype: string) => string;
-  /** Name of a record. A record of the `DocType` type is itself a record type. */
+  /**
+   * Display name of a role, by default the raw name. Roles with the same display name also carry the
+   * raw name, so nobody grants access to the wrong one.
+   */
+  role: (name: string) => string;
+  /** Name of a record. A record of the `DocType` type is itself a record type, and one of `Role` a role. */
   record: (doctype: string, name: string) => string;
   /** Options of a type select, sorted by display name. */
   options: (names: readonly string[]) => TypeOption[];
+  /** Options of a role select, sorted by display name. */
+  roleOptions: (names: readonly string[]) => TypeOption[];
   /** Raw name of a typed raw or display name. A text that fits several types stays as typed. */
   find: (text: string) => string;
 }
 
 export function useDisplayNames(): DisplayNameReader {
-  const { known, doctypes, distinct, groups, modules } = useContext(DisplayNamesContext);
+  const { known, doctypes, distinct, groups, modules, roles } = useContext(DisplayNamesContext);
   const terms = useTenantTerms();
   const m = useMessage();
   const { intl } = localeBundle(useLanguage());
   return useMemo(() => {
     const own = (text: string) => applyTenantTerms(text, { terms, intl, context: 'shell' });
+    const sentRole = (name: string) => roles?.get(name) ?? name;
+    const roleLabels = new Set([...(roles?.values() ?? [])].map((label) => foldText(label, intl)));
+    // A role without a sent name can have the display name of another role. Then it carries its raw name.
+    const role = (name: string) =>
+      roles?.get(name) ?? (roleLabels.has(foldText(name, intl)) ? `${name} (${name})` : name);
+    const options = (names: readonly string[], label: (name: string) => string) => {
+      const compare = compareText(intl);
+      return names
+        .map((value) => ({ value, label: label(value) }))
+        .sort((a, b) => compare(a.label, b.label));
+    };
     const doctype = (name: string) => distinct.get(name) ?? doctypes.get(name) ?? own(name);
     return {
       known,
@@ -88,12 +108,15 @@ export function useDisplayNames(): DisplayNameReader {
         if (group?.module === slug) return group.label;
         return modules.get(slug) ?? group?.label ?? own(module);
       },
-      record: (type, name) => (type === 'DocType' ? doctype(name) : name),
-      options: (names) => {
-        const compare = compareText(intl);
-        return names
-          .map((value) => ({ value, label: doctype(value) }))
-          .sort((a, b) => compare(a.label, b.label));
+      role,
+      record: (type, name) =>
+        type === 'DocType' ? doctype(name) : type === 'Role' ? role(name) : name,
+      options: (names) => options(names, doctype),
+      roleOptions: (names) => {
+        // A role made after the menu was read has no sent name. So the listed names are compared again.
+        const labels = new Map(names.map((name) => [name, sentRole(name)]));
+        const shared = sharedNames(labels, intl);
+        return options(names, (name) => shared.get(name) ?? sentRole(name));
       },
       find: (text) => {
         const typed = text.trim();
@@ -105,7 +128,7 @@ export function useDisplayNames(): DisplayNameReader {
         return found.length === 1 && found[0] ? found[0][0] : typed;
       },
     };
-  }, [known, doctypes, distinct, groups, modules, terms, m, intl]);
+  }, [known, doctypes, distinct, groups, modules, roles, terms, m, intl]);
 }
 
 /** Select filter: a type is found by its display name and by its raw name. */
@@ -116,5 +139,22 @@ export function typeMatches(
 ): boolean {
   return [option?.label, option?.value].some((name) =>
     textMatches(String(name ?? ''), input, intl),
+  );
+}
+
+/** Names in the form `Name (raw name)` for the entries whose display name is not unique. */
+export function sharedNames(names: ReadonlyMap<string, string>, intl: string): Map<string, string> {
+  const uses = new Map<string, Set<string>>();
+  for (const [raw, name] of names)
+    for (const text of [raw, name]) {
+      const key = foldText(text, intl);
+      uses.set(key, (uses.get(key) ?? new Set()).add(raw));
+    }
+  return new Map(
+    [...names].flatMap(([raw, name]) =>
+      name !== raw && (uses.get(foldText(name, intl))?.size ?? 0) > 1
+        ? [[raw, `${name} (${raw})`] as const]
+        : [],
+    ),
   );
 }

@@ -115,6 +115,9 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
     roles.state.status === 'ready'
       ? roles.state.data.find((entry) => entry.name === role)
       : undefined;
+  const roleOptions = names.roleOptions(
+    roles.state.status === 'ready' ? roles.state.data.map((entry) => entry.name) : [],
+  );
   const readOnly = roleInfo?.standard ?? true;
   const rows = matrix.state.status === 'ready' ? matrix.state.data.rows : [];
   // Show a note only for a closed or missing type the admin added.
@@ -221,14 +224,14 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
 
   return (
     <AdminResource state={roles.state} retry={roles.refresh}>
-      {(list) => (
+      {() => (
         <div className="module-stack">
           <label htmlFor={`${id}-role`}>{m('modules.common.role')}</label>
           <Select<string>
             id={`${id}-role`}
             value={role ?? null}
             onChange={chooseRole}
-            options={list.map((entry) => ({ value: entry.name, label: entry.name }))}
+            options={roleOptions}
           />
           {role && readOnly && <p>{m('modules.common.standardRole')}</p>}
           {role && (
@@ -261,7 +264,11 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
                     data-scroll-x
                     role="region"
                     tabIndex={0}
-                    aria-label={m('modules.matrix.label', { role })}
+                    aria-label={m('modules.matrix.label', {
+                      role:
+                        roleOptions.find((option) => option.value === role)?.label ??
+                        names.role(role),
+                    })}
                     onKeyDown={scrollByKeyboard}
                   >
                     <table className="module-table admin-matrix-table">

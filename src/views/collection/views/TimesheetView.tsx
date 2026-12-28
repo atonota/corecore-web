@@ -38,7 +38,7 @@ export default function TimesheetView({ definition, rows }: ViewProps) {
             {rows.map((row) => (
               <tr key={row.name}>
                 <th scope="row">{String(row[definition.titleField] ?? row.name)}</th>
-                <td>{displayCell(row, field, format, text, names.doctype)}</td>
+                <td>{displayCell(row, field, format, text, names.record)}</td>
               </tr>
             ))}
           </tbody>

@@ -23,6 +23,8 @@ function sensitivity(value: unknown): Sensitivity {
     throw new CollectionError('error', 'Gizlilik işareti geçersiz.');
   return value;
 }
+const isNamed = (doctype: unknown): doctype is 'DocType' | 'Role' =>
+  doctype === 'DocType' || doctype === 'Role';
 const identifier = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
 const numericTypes = new Set(['Int', 'Float', 'Currency', 'Percent', 'Duration']);
 export function isNumeric(field: CollectionField) {
@@ -67,8 +69,8 @@ export function createDefinition(input: unknown, roles: ViewRoles = {}): Collect
       component: 'Input',
       choices: [],
       filterable: false,
-      // A record of this type is itself a record type.
-      ...(doctype === 'DocType' ? { typeName: true } : {}),
+      // A record of these types is itself a record type or a role.
+      ...(isNamed(doctype) ? { nameOf: doctype } : {}),
     },
   ];
   const seen = new Set(['name']);
@@ -97,7 +99,7 @@ export function createDefinition(input: unknown, roles: ViewRoles = {}): Collect
       component: typeof field['component'] === 'string' ? field['component'] : null,
       choices,
       filterable: field['in_standard_filter'] === true,
-      ...(fieldtype === 'Link' && field['options'] === 'DocType' ? { typeName: true } : {}),
+      ...(fieldtype === 'Link' && isNamed(field['options']) ? { nameOf: field['options'] } : {}),
       ...(typeof field['permlevel'] === 'number' && field['permlevel'] > 0
         ? { permlevel: field['permlevel'] }
         : {}),

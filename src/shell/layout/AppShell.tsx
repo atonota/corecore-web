@@ -163,6 +163,7 @@ function useShellNav(): {
   const [groups, setGroups] = useState<NavGroup[]>([]);
   // Names of the record types outside the menu. `null` until the menu data arrives.
   const [typeNames, setTypeNames] = useState<Readonly<Record<string, string>> | null>(null);
+  const [roleNames, setRoleNames] = useState<Readonly<Record<string, string>>>({});
   // DocType names the server allows reading (G-94). The set is empty until the response arrives.
   // With an empty set, pages that need permission do not appear in the menu.
   const [probed, setProbed] = useState<ReadonlySet<string>>(() => new Set());
@@ -209,13 +210,18 @@ function useShellNav(): {
     // A failed refetch keeps the old menu. Example: the user comes back to the tab while the network is down.
     // The next return to the tab fetches again.
     let names: Readonly<Record<string, string>> | null = {};
+    let roles: Readonly<Record<string, string>> = {};
     navigation
-      .loadSidebars(ctrl.signal, (sent) => (names = sent))
+      .loadSidebars(ctrl.signal, (sent, sentRoles = {}) => {
+        names = sent;
+        roles = sentRoles;
+      })
       .then(
         (sidebars) => {
           if (ctrl.signal.aborted) return;
           setGroups(navFromSidebars(sidebars));
           setTypeNames(names);
+          setRoleNames(roles);
         },
         () => undefined,
       );
@@ -300,8 +306,8 @@ function useShellNav(): {
   );
   const displayNames = useMemo(
     // Without a menu connection there is nothing to wait for.
-    () => displayNamesFrom(groups, language, terms, navigation ? typeNames : {}),
-    [groups, language, terms, navigation, typeNames],
+    () => displayNamesFrom(groups, language, terms, navigation ? typeNames : {}, roleNames),
+    [groups, language, terms, navigation, typeNames, roleNames],
   );
   const access = useMemo(
     () => ({

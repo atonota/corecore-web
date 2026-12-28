@@ -45,7 +45,7 @@ export function CardView({
   const leadText = (row: CollectionRow, index: number) => (
     <strong id={id + index} className="collection-card-lead">
       {lead
-        ? displayCell(row, lead, format, text, names.doctype)
+        ? displayCell(row, lead, format, text, names.record)
         : names.record(definition.doctype, row.name)}
     </strong>
   );
@@ -118,7 +118,7 @@ export function CardView({
                   {rest.map((field) => (
                     <div key={field.fieldname}>
                       <dt>{field.label}</dt>
-                      <dd>{displayCell(row, field, format, text, names.doctype)}</dd>
+                      <dd>{displayCell(row, field, format, text, names.record)}</dd>
                     </div>
                   ))}
                 </dl>

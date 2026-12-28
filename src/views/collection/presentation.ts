@@ -39,12 +39,13 @@ export function displayCell(
   field: CollectionField,
   format: Formatter,
   text: CollectionText,
-  /** Display name of a record type. */
-  typeName?: (name: string) => string,
+  /** Display name of a record type or a role. */
+  recordName?: (doctype: string, name: string) => string,
 ): string {
   const value = row[field.fieldname];
   if (value === null || value === undefined) return text('collection.cell.empty');
-  if (field.typeName && typeName && typeof value === 'string') return typeName(value);
+  if (field.nameOf && recordName && typeof value === 'string')
+    return recordName(field.nameOf, value);
   if (typeof value === 'string' && richTextTypes.has(field.fieldtype))
     return htmlToPlainText(value);
   if (field.fieldtype === 'Datetime' && typeof value === 'string')

@@ -59,15 +59,23 @@ type BootstrapSidebar = Bootstrap['sidebars'][number];
 function readTypeNames(bootstrap: Bootstrap): Record<string, string> {
   const links = (bootstrap.sidebars ?? []).flatMap((s) => s.data.items ?? []);
   const { doctype_names: sent } = bootstrap as { doctype_names?: unknown };
-  return Object.fromEntries(
-    [
-      ...links.map((l) => [l.link_type === 'DocType' ? l.link_to?.trim() : '', l.label]),
-      ...(sent && typeof sent === 'object' && !Array.isArray(sent) ? Object.entries(sent) : []),
-    ].flatMap(([doctype, name]) =>
-      text(doctype) && text(name) ? [[doctype, name.trim()] as const] : [],
-    ),
-  );
+  return validNames([
+    ...links.map((l) => [l.link_type === 'DocType' ? l.link_to?.trim() : '', l.label] as const),
+    ...entriesOf(sent),
+  ]);
 }
+
+/** Display names of the roles (`role_names`). Old servers do not send the field. */
+const readRoleNames = (bootstrap: Bootstrap): Record<string, string> =>
+  validNames(entriesOf((bootstrap as { role_names?: unknown }).role_names));
+
+const entriesOf = (sent: unknown): [string, unknown][] =>
+  sent && typeof sent === 'object' && !Array.isArray(sent) ? Object.entries(sent) : [];
+
+const validNames = (rows: readonly (readonly [unknown, unknown])[]): Record<string, string> =>
+  Object.fromEntries(
+    rows.flatMap(([raw, name]) => (text(raw) && text(name) ? [[raw, name.trim()] as const] : [])),
+  );
 
 /**
  * Converts a module name to a URL segment. Example: `Selling` -> `selling`, `Site Plan` -> `site-plan`.
@@ -232,7 +240,7 @@ export function createShellViewData(
         try {
           const bootstrap = await api.getBootstrap({ signal });
           onTestSite?.(isTestSite(bootstrap));
-          onTypeNames?.(readTypeNames(bootstrap));
+          onTypeNames?.(readTypeNames(bootstrap), readRoleNames(bootstrap));
           // G-94: a sidebar owned by an app that is not installed does not enter the menu.
           // A sidebar without an app name, or a response without an app list, is not filtered.
           const installed = new Set(bootstrap.installed_apps ?? []);
