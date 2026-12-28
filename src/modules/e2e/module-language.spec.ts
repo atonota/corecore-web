@@ -20,7 +20,7 @@ async function choose(page: Page, name: string) {
   if (isCompact(page)) {
     const drawer = page.getByRole('dialog', { name: /^(Menü|Menu)$/ });
     if (!(await drawer.isVisible()))
-      await page.getByRole('button', { name: /^(Menüyü aç|Open the menu)$/ }).click();
+      await page.getByRole('button', { name: /^(Menüyü aç|Open menu)$/ }).click();
   }
   const select = page.getByRole('combobox', { name: LANGUAGE });
   await expect(select).toBeEnabled();
@@ -39,7 +39,7 @@ async function choose(page: Page, name: string) {
 async function expectChosen(page: Page, name: string) {
   const drawer = page.getByRole('dialog', { name: /^(Menü|Menu)$/ });
   if (isCompact(page))
-    await page.getByRole('button', { name: /^(Menüyü aç|Open the menu)$/ }).click();
+    await page.getByRole('button', { name: /^(Menüyü aç|Open menu)$/ }).click();
   await expect(page.locator('.shell-lang .ant-select-selection-item')).toHaveText(name);
   if (isCompact(page)) {
     await page.keyboard.press('Escape');
