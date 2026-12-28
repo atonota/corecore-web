@@ -1,4 +1,6 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render as renderPlain, screen, waitFor } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ApiError, type ApiClient } from '@/api';
@@ -19,6 +21,9 @@ vi.mock('@/views/record', async (importOriginal) => ({
 }));
 
 const { default: RecordRoute } = await import('./RecordRoute');
+
+/** The route needs the router of the app: it moves the address to an amended copy. */
+const render = (page: ReactElement) => renderPlain(page, { wrapper: MemoryRouter });
 
 const META_PATH = '/api/method/platform_core.api.meta.get_doctype';
 
@@ -122,11 +127,10 @@ describe('RecordRoute: bağlantı alanı', () => {
     target: { doctype: string; name: string },
     modules?: Record<string, string>,
   ) {
-    const { MemoryRouter } = await import('react-router-dom');
     const { api, requestDocument } = fakeApi(modules);
     render(<RecordRoute api={api} {...page} />);
     expect(seen.renderLink).toBeDefined();
-    render(
+    renderPlain(
       <MemoryRouter basename="/panel" initialEntries={['/panel/']}>
         <div data-testid="hedef">{seen.renderLink?.(target, target.name)}</div>
       </MemoryRouter>,

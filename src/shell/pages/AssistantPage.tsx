@@ -9,12 +9,14 @@ interface AssistantState {
 export default function AssistantPage() {
   const m = useMessage();
   const location = useLocation();
-  const q = (location.state as AssistantState | null)?.q ?? '';
+  // Only a question the user sent counts. An opened page claims nothing (AJA-6599).
+  const q = ((location.state as AssistantState | null)?.q ?? '').trim();
   return (
     <div className="shell-page">
       <div className="shell-body">
         <h1 className="shell-h1">{m('shell.assist.title')}</h1>
         {q && <blockquote className="shell-quote">{q}</blockquote>}
+        {q && <p role="status">{m('shell.page.assistantReceived')}</p>}
         <p>{m('shell.page.assistantText')}</p>
       </div>
     </div>

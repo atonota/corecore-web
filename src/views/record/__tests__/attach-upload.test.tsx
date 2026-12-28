@@ -2,8 +2,10 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import { RecordApiError } from '../adapter';
 import { CatalogField } from '../catalog';
 import { AttachField } from '../fields/SpecializedFields';
+import { RecordView } from '../RecordView';
 import type { DocField, DocTypeMeta, RecordDataAdapter } from '../types';
 
 const META: DocTypeMeta = {
@@ -50,6 +52,135 @@ async function selectAttachmentFile(container: HTMLElement, file: File): Promise
   }
   await user.upload(fileInput, file);
 }
+
+describe('Save and Submit wait for a running upload', () => {
+  const meta: DocTypeMeta = {
+    ...META,
+    schema: {
+      ...META.schema,
+      is_submittable: true,
+      fields: [
+        {
+          fieldname: 'files_section',
+          fieldtype: 'Section Break',
+          label: 'Ekler',
+          collapsible: true,
+          read_only: false,
+          component: 'section',
+          sensitivity: 'standard',
+        },
+        ATTACH_FIELD,
+        { ...ATTACH_FIELD, fieldname: 'note', fieldtype: 'Data', label: 'Not', component: 'input' },
+      ],
+    },
+  };
+  const record = { name: 'EXP-1', modified: 'v1', docstatus: 0 as const, receipt: null, note: '' };
+
+  async function open(startUpload = true) {
+    let finish: (url: string) => void = () => undefined;
+    let fail: (reason: Error) => void = () => undefined;
+    const uploadFile = vi.fn(
+      () =>
+        new Promise<string>((resolve, reject) => {
+          finish = resolve;
+          fail = reject;
+        }),
+    );
+    const adapter: RecordDataAdapter = {
+      ...createStubAdapter(uploadFile),
+      getDocTypeMeta: vi.fn(async () => meta),
+      getRecord: vi.fn(async () => record),
+      submitRecord: vi.fn(),
+    };
+    const view = (name: string) => (
+      <RecordView doctype="Expense Claim" name={name} adapter={adapter} />
+    );
+    const { container, rerender } = render(view('EXP-1'));
+    expect(await screen.findByRole('button', { name: 'Onayla' })).toBeEnabled();
+    const choose = async () => {
+      await selectAttachmentFile(container, new File(['x'], 'a.pdf', { type: 'application/pdf' }));
+      await waitFor(() => expect(uploadFile).toHaveBeenCalledOnce());
+    };
+    if (startUpload) await choose();
+    return {
+      adapter,
+      choose,
+      finish: (url: string) => finish(url),
+      fail: () => fail(new Error('x')),
+      showRecord: (name: string) => rerender(view(name)),
+    };
+  }
+  const waiting = () => screen.findByRole('button', { name: 'Dosya yükleniyor' });
+
+  it('Submit waits, and Save opens when the file has arrived', async () => {
+    const { finish } = await open();
+    expect(await waiting()).toBeDisabled();
+    await act(async () => finish('/files/a.pdf'));
+    expect(await screen.findByRole('button', { name: 'Kaydet' })).toBeEnabled();
+  });
+
+  it('Enter in a field does not save during the upload', async () => {
+    const { adapter, fail } = await open();
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/Not/), 'metin{Enter}');
+    expect(await waiting()).toBeDisabled();
+    expect(adapter.saveRecord).not.toHaveBeenCalled();
+    await act(async () => fail());
+    expect(await screen.findByRole('button', { name: 'Kaydet' })).toBeEnabled();
+  });
+
+  it('a closed section keeps the upload: the buttons wait and the file reaches the record', async () => {
+    const { finish } = await open();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /Ekler/ }));
+    expect(await waiting()).toBeDisabled();
+    // The closed fields are out of sight, out of the Tab order and not read out.
+    expect(screen.queryByRole('textbox', { name: /Not/ })).toBeNull();
+    expect(screen.getByLabelText(/Not/)).not.toBeVisible();
+    await act(async () => finish('/files/a.pdf'));
+    expect(await screen.findByRole('button', { name: 'Kaydet' })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: /Ekler/ }));
+    expect(screen.getByText('/files/a.pdf')).toBeVisible();
+  });
+
+  it('another record does not wait for the upload of the previous one', async () => {
+    const { finish, showRecord } = await open();
+    expect(await waiting()).toBeDisabled();
+    showRecord('EXP-2');
+    expect(await screen.findByRole('button', { name: 'Onayla' })).toBeEnabled();
+    await act(async () => finish('/files/a.pdf'));
+    expect(screen.queryByText('/files/a.pdf')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Onayla' })).toBeEnabled();
+  });
+
+  it('Discard ends a running upload, and its file does not come back', async () => {
+    const { finish } = await open();
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/Not/), 'metin');
+    await user.click(screen.getByRole('button', { name: 'Vazgeç' }));
+    expect(await screen.findByRole('button', { name: 'Onayla' })).toBeEnabled();
+    await act(async () => finish('/files/a.pdf'));
+    expect(screen.queryByText('/files/a.pdf')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Onayla' })).toBeEnabled();
+  });
+
+  it('the server version ends a running upload, and its file does not come back', async () => {
+    const { adapter, finish, choose } = await open(false);
+    const user = userEvent.setup();
+    vi.mocked(adapter.saveRecord).mockRejectedValue(
+      new RecordApiError({ code: 'conflict', message: 'x' }),
+    );
+    await user.type(screen.getByLabelText(/Not/), 'metin');
+    await user.click(screen.getByRole('button', { name: 'Kaydet' }));
+    const load = await screen.findByRole('button', { name: 'Sunucu sürümünü yükle' });
+    await choose();
+    expect(await waiting()).toBeDisabled();
+    await user.click(load);
+    expect(await screen.findByRole('button', { name: 'Onayla' })).toBeEnabled();
+    await act(async () => finish('/files/a.pdf'));
+    expect(screen.queryByText('/files/a.pdf')).toBeNull();
+  });
+});
 
 describe('AttachField adapter upload (G-69)', () => {
   it('passes the selected file, doctype, and fieldname to adapter.uploadFile', async () => {
