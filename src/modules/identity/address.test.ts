@@ -1,7 +1,7 @@
 // The address check before a request. The table was compared with the rule of the identity service.
 import { describe, expect, it } from 'vitest';
 
-import { addressProblem, emailProblem } from './address';
+import { acceptAddress, addressProblem, emailProblem } from './address';
 
 const ADDRESS_CASES: [address: string, problem: string | undefined][] = [
   ['https://ornek.com/giris', undefined],
@@ -58,4 +58,13 @@ describe('emailProblem', () => {
   ])('%s: %s', (email, problem) => {
     expect(emailProblem(email)).toBe(problem);
   });
+});
+
+describe('acceptAddress', () => {
+  it.each([
+    ['https://id.example.test', 'https://id.example.test/idpass-invitations'],
+    ['https://id.example.test/', 'https://id.example.test/idpass-invitations'],
+    ['https://id.example.test:8443//', 'https://id.example.test:8443/idpass-invitations'],
+    ['https://id.example.test/?a=1#b', 'https://id.example.test/idpass-invitations'],
+  ])('%s', (service, address) => expect(acceptAddress(service)).toBe(address));
 });
