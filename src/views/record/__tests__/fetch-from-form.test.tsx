@@ -199,6 +199,20 @@ describe('record form copies values from a linked record (G-69)', () => {
     ]);
   });
 
+  it('empties a dynamic link whose settings name the type field with spaces around it', async () => {
+    const user = userEvent.setup();
+    const adapter = createAdapter(
+      readCustomer,
+      formMetaWith({ hedef: { options: ' hedef_turu ' } }),
+    );
+    await renderForm(adapter);
+
+    await user.type(screen.getByLabelText('Hedef türü'), 'X');
+
+    await waitFor(() => expect(screen.getByLabelText('Hedef başlığı')).toHaveValue(''));
+    expect(screen.getByRole('combobox', { name: /Hedef/ })).toBeEnabled();
+  });
+
   it('sends the copied value of the editable target when the user saves', async () => {
     const user = userEvent.setup();
     const adapter = createAdapter(readCustomer);
@@ -517,7 +531,7 @@ describe('record form copies values from a linked record (G-69)', () => {
     const title = order.title ?? 'Okunan başlık';
     const user = userEvent.setup();
     const slowRead = pendingRead();
-    // A record of the document type `Görev` gives no answer, unless the test passes a read.
+    // A record of the linked task type gives no answer, unless the test passes a read.
     const readOfTask = order.readOfTask ?? (() => pendingRead().promise);
     const readLinked: LinkedRead = (params) =>
       params.doctype === 'Görev' ? readOfTask(params) : slowRead.promise;
@@ -784,6 +798,89 @@ describe('record form copies values from a linked record (G-69)', () => {
       expect.objectContaining({ doctype: 'Proje', name: 'CUST-1' }),
       expect.objectContaining({ doctype: 'Görev', name: 'CUST-1' }),
     ]);
+  });
+
+  it('reads the kept link when its name arrived while the field action was running', async () => {
+    const user = userEvent.setup();
+    const actionMeta = formMetaWith({ hedef: { read_only: true, fetch_from: 'musteri.target' } }, [
+      makeField({ fieldname: 'onayla', fieldtype: 'Button', label: 'Onayla', component: 'button' }),
+    ]);
+    const customerRead = pendingRead();
+    const adapter = createAdapter(
+      (params) => (params.doctype === 'Customer' ? customerRead.promise : readTaskTitle(params)),
+      actionMeta,
+    );
+    const action = pendingRead();
+    adapter.runDocAction = vi.fn(() => action.promise);
+    await renderForm(adapter);
+
+    await chooseCustomer(user, 'Birinci müşteri');
+    await user.click(screen.getByRole('button', { name: 'Onayla' }));
+    await waitFor(() => expect(adapter.runDocAction).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      customerRead.answer({ name: 'CUST-1', target: 'TASK-7' });
+      await customerRead.promise;
+    });
+    await act(async () => {
+      action.answer(NEWER_TYPE);
+      await action.promise;
+    });
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('Hedef başlığı')).toHaveValue('Görevin başlığı'),
+    );
+    expect(linkedReads(adapter)).toEqual([
+      expect.objectContaining({ doctype: 'Customer', name: 'CUST-1' }),
+      expect.objectContaining({ doctype: 'Görev', name: 'TASK-7' }),
+    ]);
+  });
+
+  it('keeps the title empty when a field action returns under a link that the user emptied', async () => {
+    const actionMeta = formMetaWith({}, [
+      makeField({ fieldname: 'onayla', fieldtype: 'Button', label: 'Onayla', component: 'button' }),
+    ]);
+    const user = userEvent.setup();
+    const adapter = createAdapter(readTaskTitle, actionMeta);
+    const action = pendingRead();
+    adapter.runDocAction = vi.fn(() => action.promise);
+    await renderForm(adapter);
+
+    const link = screen.getByRole('combobox', { name: /Hedef/ }).closest('.ant-select');
+    const clearButton = link?.querySelector('.ant-select-clear');
+    if (!clearButton) {
+      throw new Error('the link field has no clear button');
+    }
+    fireEvent.mouseDown(clearButton);
+    await waitFor(() => expect(screen.getByLabelText('Hedef başlığı')).toHaveValue(''));
+    await user.click(screen.getByRole('button', { name: 'Onayla' }));
+    await waitFor(() => expect(adapter.runDocAction).toHaveBeenCalledTimes(1));
+    // An empty link needs no request, so its answer comes before the form renders again.
+    await act(async () => {
+      action.answer(NEWER_TYPE);
+      for (let turn = 0; turn < 20; turn += 1) {
+        await Promise.resolve();
+      }
+    });
+
+    await waitFor(() => expect(screen.getByLabelText('Hedef türü')).toHaveValue('Görev'));
+    await waitFor(() => expect(screen.getByLabelText('Hedef başlığı')).toHaveValue(''));
+    expect(linkedReads(adapter)).toEqual([]);
+  });
+
+  it('copies into a field that is copied only when it is empty, and keeps a filled one', async () => {
+    const user = userEvent.setup();
+    const meta = formMetaWith({ musteri_adi: { fetch_if_empty: true } });
+    const adapter = createAdapter(readCustomer, meta);
+    await renderForm(adapter);
+
+    await chooseCustomer(user, 'Birinci müşteri');
+    await waitFor(() => expect(screen.getByLabelText('Müşteri adı')).toHaveValue('Birinci Ltd'));
+    await user.clear(screen.getByLabelText('Müşteri adı'));
+    await user.type(screen.getByLabelText('Müşteri adı'), 'Elle yazılan ad');
+    await chooseCustomer(user, 'İkinci müşteri');
+
+    await waitFor(() => expect(screen.getByLabelText('Müşteri grubu')).toHaveValue('Perakende'));
+    expect(screen.getByLabelText('Müşteri adı')).toHaveValue('Elle yazılan ad');
   });
 
   it('ignores the answer when the kept draft lies over another document type by then', async () => {

@@ -327,6 +327,22 @@ describe('useFetchFrom', () => {
     expect(onFetched).not.toHaveBeenCalled();
   });
 
+  it('reads again when the fields change during a read, for example their language', async () => {
+    const { reads, onFetched, result, rerender } = mountHook();
+
+    act(() => result.current.requestFetch('employee', { employee: 'EMP-1' }));
+    rerender({ fields: FIELDS.map((field) => ({ ...field, label: 'Other words' })), onFetched });
+    expect(readAt(reads, 0).signal?.aborted).toBe(true);
+    expect(readAt(reads, 1)).toMatchObject({ doctype: 'Employee', name: 'EMP-1' });
+
+    readAt(reads, 1).resolve({ name: 'EMP-1', full_name: 'Ada', department: 'Sales' });
+    await settle();
+    expect(onFetched.mock.calls).toEqual([
+      ['employee', { employee_name: 'Ada', department: 'Sales' }],
+    ]);
+    expect(reads).toHaveLength(2);
+  });
+
   it('drops a read that started under another adapter', async () => {
     const earlier = pendingAdapter();
     const later = pendingAdapter();

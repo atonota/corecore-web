@@ -650,6 +650,9 @@ function RecordViewBody(props: RecordViewBodyProps) {
   // answers can arrive before the next render. The second one must see what the first wrote.
   const currentDoc = useRef<Readonly<Record<string, unknown>>>({});
   const readCurrentDoc = useCallback(() => currentDoc.current, []);
+  // G-69: The draft alone, kept up to date in the same way. A field action waits for the server,
+  // and an answer can write to the draft during that time.
+  const currentDraft = useRef<Readonly<Record<string, unknown>>>({});
 
   const fetchFields = screenState.status === 'ready' ? screenState.meta.schema.fields : NO_FIELDS;
   // G-69: The record that each copied value of the draft came from. A value that the user
@@ -669,6 +672,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
         }
       }
       currentDoc.current = { ...currentDoc.current, ...changes };
+      currentDraft.current = { ...currentDraft.current, ...changes };
       setDraftEdits((prev) => ({ ...prev, ...changes }));
       setFieldErrors((prev) =>
         targets.some((key) => Object.hasOwn(prev, key))
@@ -694,7 +698,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
   const keepDraftOver = useCallback(
     (newer: Readonly<Record<string, unknown>>, fields: readonly DocField[]) => {
       const sources = new Map(copySources.current);
-      const kept = draftWithoutStaleCopies(fields, sources, newer, draftEdits);
+      const kept = draftWithoutStaleCopies(fields, sources, newer, currentDraft.current);
       setDraftEdits((prev) => draftWithoutStaleCopies(fields, sources, newer, prev).draft);
       setFieldErrors((prev) =>
         kept.removed.some((key) => Object.hasOwn(prev, key))
@@ -702,17 +706,22 @@ function RecordViewBody(props: RecordViewBodyProps) {
           : prev,
       );
       const nextDoc = { ...newer, ...kept.draft };
-      for (const field of fields) {
+      const changedLinks = fields.filter((field) => {
         const pointsTo = linkedRecordKey(field, nextDoc);
-        if (
+        return (
           pointsTo !== linkedRecordKey(field, currentDoc.current) &&
           pointsTo !== linkedRecordKey(field, newer)
-        ) {
-          requestFetch(field.fieldname, nextDoc);
-        }
+        );
+      });
+      // An empty link sends no request, so its answer can come before the next render. The
+      // answer must be compared with this record already, not with the older one.
+      currentDoc.current = nextDoc;
+      currentDraft.current = kept.draft;
+      for (const field of changedLinks) {
+        requestFetch(field.fieldname, nextDoc);
       }
     },
-    [draftEdits, requestFetch],
+    [requestFetch],
   );
 
   const handleRetry = useCallback(() => {
@@ -789,7 +798,8 @@ function RecordViewBody(props: RecordViewBodyProps) {
   }, [baseRecord, draftEdits]);
   useLayoutEffect(() => {
     currentDoc.current = effectiveDoc;
-  }, [effectiveDoc]);
+    currentDraft.current = draftEdits;
+  }, [draftEdits, effectiveDoc]);
 
   // CW-P41: the masked draft for a support share. Masking happens here, at the source.
   // Only fields on screen are shared. A hidden field or one whose condition is false is left out.

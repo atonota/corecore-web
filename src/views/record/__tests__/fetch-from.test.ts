@@ -234,6 +234,44 @@ describe('copiedChanges', () => {
     });
   });
 
+  it('empties a dynamic link whose settings name the type field with spaces around it', () => {
+    const paddedFields = fields.map((field) =>
+      field.fieldname === 'party' ? { ...field, options: ' party_type ' } : field,
+    );
+    const { values } = copiedChanges(paddedFields, buildFetchPlan(paddedFields), formDoc, {
+      party_type: 'Supplier',
+    });
+
+    expect({ ...values }).toEqual(changesOf({ party_type: 'Supplier' }).values);
+  });
+
+  it('keeps a filled field that is copied only when it is empty', () => {
+    const guardedFields = fields.map((field) =>
+      ['customer_name', 'party_name'].includes(field.fieldname)
+        ? { ...field, fetch_if_empty: true }
+        : field,
+    );
+    const guardedPlan = buildFetchPlan(guardedFields);
+    const copied = { customer_name: 'Grace', party_type: 'Supplier' };
+
+    const filled = copiedChanges(guardedFields, guardedPlan, formDoc, copied);
+    expect({ ...filled.values }).toEqual({
+      party_type: 'Supplier',
+      party: null,
+      note_type: '',
+      note: null,
+      remark: null,
+    });
+
+    const empty = copiedChanges(
+      guardedFields,
+      guardedPlan,
+      { ...formDoc, customer_name: '' },
+      copied,
+    );
+    expect(empty.values['customer_name']).toBe('Grace');
+  });
+
   it('keeps the dynamic link when the copied document type is the one it has', () => {
     expect(changesOf({ party_type: 'Project', customer_name: 'Grace' })).toEqual({
       values: { party_type: 'Project', customer_name: 'Grace' },

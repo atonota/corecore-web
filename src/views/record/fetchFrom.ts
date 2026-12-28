@@ -100,8 +100,20 @@ export function linkedRecordKey(field: DocField, doc: Readonly<Record<string, un
 /** The dynamic links whose document type the field `typeFieldName` names. */
 function dynamicLinksOf(fields: readonly DocField[], typeFieldName: string): string[] {
   return fields
-    .filter((field) => field.fieldtype === 'Dynamic Link' && field.options === typeFieldName)
+    .filter(
+      (field) =>
+        field.fieldtype === 'Dynamic Link' &&
+        normalizeDynamicLinkTarget(field.options) === typeFieldName,
+    )
     .map((field) => field.fieldname);
+}
+
+/**
+ * True when a field is copied only while it is empty (`fetch_if_empty`) and it has a value.
+ * The server follows the same rule when it saves the record.
+ */
+function keepsItsValue(field: DocField, doc: Readonly<Record<string, unknown>>): boolean {
+  return field.fetch_if_empty === true && Boolean(doc[field.fieldname]);
 }
 
 /** What copied values change in a record. */
@@ -129,6 +141,9 @@ export interface CopiedChanges {
  * A copied value can also empty a link field. An empty link field points to no record, so
  * what it copied is emptied too, and no read is needed for that.
  *
+ * A field that is copied only while it is empty keeps the value it has. It is not emptied
+ * either.
+ *
  * `answeredLink` is the link field whose record was read. Copy rules can lead back to it. The
  * emptying then leaves it alone: the values of its own record were just copied.
  */
@@ -142,10 +157,13 @@ export function copiedChanges(
   // The object has no prototype, so a target such as `__proto__` becomes an own entry.
   const values = Object.create(null) as Record<string, unknown>;
   const staleLinks = new Set<string>();
-  const copiedFields = new Set(Object.keys(fetched));
+  const keptFields = new Set(
+    fields.filter((field) => keepsItsValue(field, doc)).map((field) => field.fieldname),
+  );
+  const pending = Object.entries(fetched).filter(([fieldName]) => !keptFields.has(fieldName));
+  const copiedFields = new Set(pending.map(([fieldName]) => fieldName));
   const resetLinks = new Set<string>();
   const linksWithEmptiedCopies = new Set<string>();
-  const pending = Object.entries(fetched);
   for (const [fieldName, copied] of pending) {
     values[fieldName] = copied;
   }
@@ -159,7 +177,7 @@ export function copiedChanges(
     linksWithEmptiedCopies.add(linkFieldName);
     staleLinks.add(linkFieldName);
     for (const [target, emptied] of Object.entries(fetchedValues(rules, undefined))) {
-      if (copiedFields.has(target) || target === answeredLink) {
+      if (copiedFields.has(target) || keptFields.has(target) || target === answeredLink) {
         continue;
       }
       if (!Object.hasOwn(values, target)) {

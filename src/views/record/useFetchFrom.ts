@@ -77,10 +77,6 @@ export function useFetchFrom({
     runningReads.current.clear();
   }, []);
 
-  // A read that started under older fields or another adapter must not supply values. The
-  // same cleanup stops the reads when the form goes away.
-  useLayoutEffect(() => cancelFetches, [adapter, cancelFetches, fields]);
-
   const requestFetch = useCallback(
     (linkFieldName: string, doc: Readonly<Record<string, unknown>>) => {
       const rules = plan.get(linkFieldName);
@@ -125,6 +121,25 @@ export function useFetchFrom({
     },
     [adapter, fields, plan],
   );
+
+  // A read that started under older fields or another adapter must not supply values. The
+  // same cleanup stops the reads when the form goes away. The fields also change when only
+  // their language changes. The form still waits for the values then, so the read starts again.
+  const stoppedReads = useRef<{ adapter: typeof adapter; linkFieldNames: string[] } | null>(null);
+  useLayoutEffect(() => {
+    const stopped = stoppedReads.current;
+    stoppedReads.current = null;
+    if (stopped?.adapter === adapter) {
+      for (const linkFieldName of stopped.linkFieldNames) {
+        requestFetch(linkFieldName, docReader.current());
+      }
+    }
+    const reads = runningReads.current;
+    return () => {
+      stoppedReads.current = { adapter, linkFieldNames: [...reads.keys()] };
+      cancelFetches();
+    };
+  }, [adapter, cancelFetches, requestFetch]);
 
   return { requestFetch, cancelFetches };
 }
