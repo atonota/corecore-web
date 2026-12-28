@@ -1,7 +1,7 @@
 import { Alert } from 'antd';
 import { useMemo } from 'react';
 
-import { useMessage, type MessageKey } from '@/app/locale';
+import { useLanguage, useMessage, type MessageKey } from '@/app/locale';
 import { createDocumentRecordAdapter, RecordView } from '@/views/record';
 
 import { useModule } from '../context';
@@ -22,7 +22,7 @@ export function SettingsRecord({
 }) {
   const env = useModule();
   const m = useMessage();
-  const locale = env?.locale ?? 'tr';
+  const locale = useLanguage();
   const api = env?.client?.records;
   const adapter = useMemo(
     () => (api ? createDocumentRecordAdapter({ api, locale }) : undefined),

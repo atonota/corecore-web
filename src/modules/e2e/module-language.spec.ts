@@ -7,7 +7,7 @@ import { expect, test } from '../../../tests/setup/playwright-fixtures';
  * German has no catalogue, so the module text falls back to British English, not Turkish.
  */
 const DEMO = '/_demo/idempotency';
-const LANGUAGE = /^(Dil|Language|Sprache)$/;
+const LANGUAGE = /^(Dil|Language)$/;
 /** The mock server reads the saved profile language from this key (`src/mocks`). */
 const STORED_LANGUAGE_KEY = 'atonota.mock-dil';
 
@@ -73,7 +73,8 @@ test.describe('a language without a catalogue', () => {
     });
     await page.goto(DEMO);
     const main = page.getByRole('main');
-    await expectChosen(page, 'Deutsch');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en-GB');
+    await expectChosen(page, 'English (UK)');
     await expect(main.getByText('Example data', { exact: true })).toBeVisible();
     await expect(main.getByText('Örnek veri', { exact: true })).toHaveCount(0);
 

@@ -51,9 +51,10 @@ describe('CW-P3 module texts follow the language chain', () => {
   it.each([
     ['en-GB', 'CW-P3-A'],
     ['de-DE', 'CW-P3-B'],
-  ])('%s shows the user screen in English (%s)', async (language) => {
+  ])('%s shows permissions and users in English (%s)', async (language) => {
     open(language, <AdministrationPage />);
     const list = await screen.findByRole('list', { name: 'User list' });
+    expect(screen.getByRole('heading', { name: 'User permissions and rules' })).toBeVisible();
     expect(within(list).getByText('Disabled')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Invite' })).toBeVisible();
     expect(screen.queryByText('Kullanıcı listesi')).toBeNull();
@@ -62,6 +63,7 @@ describe('CW-P3 module texts follow the language chain', () => {
   it('Turkish shows the same Turkish text as before (CW-P3-C)', async () => {
     open('tr-TR', <AdministrationPage />);
     const list = await screen.findByRole('list', { name: 'Kullanıcı listesi' });
+    expect(screen.getByRole('heading', { name: 'Kullanıcı izinleri ve kurallar' })).toBeVisible();
     expect(within(list).getByText('Kapalı')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Davet et' })).toBeVisible();
   });
