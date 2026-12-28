@@ -3,7 +3,7 @@
  * Tests call the product entry points (`startAnalytics`, `trackPageView`, `track`, `trackPurchase`, `PanelMeasurement`, consent store).
  * Vendor ids come from settings, never from the repository. All comments are in English.
  */
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { createElement, Fragment } from 'react';
 import { createMemoryRouter, Outlet, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -40,6 +40,7 @@ import { panelRouteTemplate } from '@/shell/layout/panelRouteTemplate';
 import { SidebarFooter } from '@/shell/sidebar/SidebarFooter';
 import { renderInTurkish } from '@/shell/testing/renderInTurkish';
 import { ViewDataProvider } from '@/shell/view-data';
+import { render } from '@/shell/testing/turkish';
 
 const FAKE = '/__sahte-satici';
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -252,8 +253,19 @@ const ADAPTER_CASES: readonly {
 
 describe('bağdaştırıcı sözleşmesi ve kapsam', () => {
   it('dört reklam bağdaştırıcısı aynı arayüzü uygular ve rıza amacı reklam ölçümüdür', () => {
-    expect(VENDOR_IDS).toEqual(['google-ads', 'meta-pixel', 'criteo', 'adroll']);
+    expect(VENDOR_IDS).toEqual([
+      'yandex-metrica',
+      'ga4',
+      'gtm',
+      'google-ads',
+      'meta-pixel',
+      'criteo',
+      'adroll',
+    ]);
     expect(vendorAdapters.map((a) => a.id)).toEqual([
+      'yandex-metrica',
+      'ga4',
+      'gtm',
       'google-ads',
       'meta-pixel',
       'criteo',
@@ -417,7 +429,7 @@ describe('CW-P44 kabul ölçütleri (ürün giriş noktalarından)', () => {
     await stop.ready();
 
     expect(vendorScripts()).toEqual([]);
-    for (const id of VENDOR_IDS) {
+    for (const { id } of ADAPTER_CASES) {
       expect(readVendorCalls(id)).toEqual([]);
     }
     stop();
@@ -436,7 +448,7 @@ describe('CW-P44 kabul ölçütleri (ürün giriş noktalarından)', () => {
     });
 
     const conversionIds = new Set<string>();
-    for (const id of VENDOR_IDS) {
+    for (const { id } of ADAPTER_CASES) {
       const purchases = readVendorCalls(id).filter((c) => c.event === 'purchase');
       expect(purchases).toHaveLength(1);
       const cid = purchases[0]?.conversionId ?? '';
@@ -480,7 +492,7 @@ describe('CW-P44 kabul ölçütleri (ürün giriş noktalarından)', () => {
     });
     await act(() => router.navigate(`/muhasebe/fatura/${DOC_NAME}`));
 
-    for (const id of VENDOR_IDS) {
+    for (const { id } of ADAPTER_CASES) {
       expect(readVendorCalls(id).map((c) => c.route)).toEqual(['/', '/:module/:doctype/:name']);
       expect(JSON.stringify(readVendorCalls(id))).not.toContain(DOC_NAME);
     }
@@ -492,7 +504,7 @@ describe('CW-P44 kabul ölçütleri (ürün giriş noktalarından)', () => {
     await act(() => router.navigate('/account'));
     trackPurchase('/account', { value: 100, currency: 'EUR', plan: 'plus-10' });
 
-    for (const id of VENDOR_IDS) {
+    for (const { id } of ADAPTER_CASES) {
       expect(readVendorCalls(id)).toEqual([]);
     }
   });

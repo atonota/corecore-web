@@ -155,7 +155,6 @@ export function PageHeader(p: PageHeaderProps) {
 
 function StateLine({ state }: { state: HeaderState }) {
   const m = useMessage();
-  const format = useFormat();
   // Without a status line, an empty "no records" text is not written. The page explains its state in the body itself.
   if (state.kind === 'none') return null;
   let body: React.ReactNode;
@@ -199,13 +198,13 @@ function StateLine({ state }: { state: HeaderState }) {
       );
       break;
     case 'selection':
-      body = <span>{m('shell.header.state.selection', { n: format.number(state.count) })}</span>;
+      body = <span>{m('shell.header.state.selection', { n: state.count })}</span>;
       break;
     case 'dirty':
       body = (
         <>
           <span className="shell-dot" aria-hidden="true" />
-          <span>{m('shell.header.state.dirty', { n: format.number(state.changes) })}</span>
+          <span>{m('shell.header.state.dirty', { n: state.changes })}</span>
         </>
       );
       break;
@@ -218,8 +217,8 @@ function StateLine({ state }: { state: HeaderState }) {
 }
 
 function Actions(p: PageHeaderProps) {
-  const { state } = p;
   const m = useMessage();
+  const { state } = p;
 
   if (state.kind === 'selection') {
     return (
@@ -341,13 +340,15 @@ function Toolbar(p: PageHeaderProps) {
           onChange={p.onViewChange}
           options={shellTokens.header.viewTypes.map((v) => {
             const I = viewIcons[v.value];
+            // The design source gives the order of the views. Their names come from the catalogue.
+            const name = m(`collection.viewType.option.${v.value}`);
             return {
               value: v.value,
-              title: v.label,
+              title: name,
               label: (
                 <span className="shell-vsw-i">
                   <I aria-hidden="true" />
-                  <span className="shell-vh">{v.label}</span>
+                  <span className="shell-vh">{name}</span>
                 </span>
               ),
             };

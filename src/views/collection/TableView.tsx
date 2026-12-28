@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 
 import { useFormat } from '@/app/locale';
 
-import { useCollectionText } from './messages';
+import { fieldLabel, useCollectionText } from './messages';
 import { displayCell } from './presentation';
 import { isNumeric } from './model';
 import type { ViewProps } from './types';
@@ -56,7 +56,7 @@ export function TableView({
                 scope="col"
                 className={isNumeric(field) ? 'collection-number' : 'collection-text'}
               >
-                {field.label}
+                {fieldLabel(field, text)}
                 {field.sensitivity === 'restricted' && (
                   <span className="collection-sensitive">{text('collection.table.sensitive')}</span>
                 )}

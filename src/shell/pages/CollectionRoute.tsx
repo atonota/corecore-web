@@ -1,11 +1,16 @@
 import { ArrowClockwise } from '@phosphor-icons/react';
 import { Button, theme } from 'antd';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 
-import { useMessage } from '@/app/locale';
 import { scopedKey } from '@/api/request-order';
-import { applyTenantTerms, localeBundle, useLanguage, useTenantTerms } from '@/app/locale';
+import {
+  applyTenantTerms,
+  localeBundle,
+  useLanguage,
+  useMessage,
+  useTenantTerms,
+} from '@/app/locale';
 import type { CollectionDefinition } from '@/views/collection';
 import { CollectionView } from '@/views/collection';
 
@@ -17,6 +22,14 @@ import { useViewData } from '../view-data';
 type Loaded =
   | { key: string; status: 'ready'; definition: CollectionDefinition }
   | { key: string; status: 'error' };
+
+/** The list reloads when its definition is a new object, so a renamed one stays the same object. */
+function useRenamed(definition: CollectionDefinition | null, label: string) {
+  return useMemo(
+    () => (definition && label !== definition.label ? { ...definition, label } : definition),
+    [definition, label],
+  );
+}
 
 /**
  * List route. Only the `views-collection` task's `CollectionView` component
@@ -31,6 +44,8 @@ export default function CollectionRoute() {
   const intl = localeBundle(language).intl;
   const data = viewData?.collection;
   const workspace = viewData?.workspaces?.current;
+  // The server writes the column names in the profile language. The code changes only after the save succeeds.
+  const profileLanguage = viewData?.profileLanguageCode;
   const { token } = theme.useToken();
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -52,11 +67,23 @@ export default function CollectionRoute() {
         if (!ctrl.signal.aborted) setLoaded({ key, status: 'ready', definition });
       },
       () => {
-        if (!ctrl.signal.aborted) setLoaded({ key, status: 'error' });
+        if (ctrl.signal.aborted) return;
+        // After a language change the open list stays on screen, with its old column names.
+        setLoaded((open) =>
+          open?.key === key && open.status === 'ready' ? open : { key, status: 'error' },
+        );
       },
     );
     return () => ctrl.abort();
-  }, [data, module, doctype, key]);
+  }, [data, module, doctype, key, profileLanguage]);
+
+  // If the response is not for this address, the definition counts as loading. A stale response does not overwrite the new page.
+  const current = loaded?.key === key ? loaded : null;
+  const definition = current?.status === 'ready' ? current.definition : null;
+  const localizedDefinition = useRenamed(
+    definition,
+    definition ? applyTenantTerms(definition.label, { terms, intl, context: 'shell' }) : '',
+  );
 
   if (!data) {
     return (
@@ -68,8 +95,6 @@ export default function CollectionRoute() {
     );
   }
 
-  // If the response is not for this address, the definition counts as loading. A stale response does not overwrite the new page.
-  const current = loaded?.key === key ? loaded : null;
   // Before the definition arrives, the page header is the type name from the address. Without a name the generic title is used.
   const rawTitle = data.title?.({ module, doctype }) || m('shell.pages.records');
   const title = applyTenantTerms(rawTitle, { terms, intl, context: 'shell' });
@@ -85,7 +110,7 @@ export default function CollectionRoute() {
     );
   }
 
-  if (current.status === 'error') {
+  if (!localizedDefinition) {
     return (
       <div className="shell-page">
         <div className="shell-body">
@@ -103,16 +128,6 @@ export default function CollectionRoute() {
       </div>
     );
   }
-
-  const localizedLabel = applyTenantTerms(current.definition.label, {
-    terms,
-    intl,
-    context: 'shell',
-  });
-  const localizedDefinition =
-    localizedLabel === current.definition.label
-      ? current.definition
-      : { ...current.definition, label: localizedLabel };
 
   return (
     <div className="shell-page">

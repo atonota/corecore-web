@@ -6,12 +6,13 @@ import { Segmented } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+import type { CommandMode } from '../commandMode';
 import type { QuickAction } from '../nav';
 import { routes } from '../paths';
 import { useViewData } from '../view-data';
 import { SearchResults, type SearchState } from './SearchResults';
 
-export type CommandMode = 'ask' | 'do' | 'search';
+export type { CommandMode };
 
 interface CommandBoxProps {
   /** Quick actions. If the list is empty the section is not rendered. No made-up suggestions are shown. */

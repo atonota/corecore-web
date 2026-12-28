@@ -1,5 +1,5 @@
 import { Alert, Button, theme } from 'antd';
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties, ReactNode, Ref } from 'react';
 
 import { useFormat, useMessage } from '@/app/locale';
 
@@ -66,10 +66,19 @@ export function ModuleFrame({
     </section>
   );
 }
-export function Section({ title, children }: { title: string; children: ReactNode }) {
+export function Section({
+  title,
+  headingRef,
+  children,
+}: {
+  title: string;
+  /** Lets the page move the focus to the title when the focused control leaves the page. */
+  headingRef?: Ref<HTMLHeadingElement> | undefined;
+  children: ReactNode;
+}) {
   return (
     <section className="module-stack" aria-label={title}>
-      <h2>{title}</h2>
+      <h2 {...(headingRef ? { ref: headingRef, tabIndex: -1 } : {})}>{title}</h2>
       {children}
     </section>
   );

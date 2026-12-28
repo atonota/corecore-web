@@ -1,25 +1,22 @@
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { LanguageProvider } from '@/app/locale';
-
 import { AssistPanel } from './AssistPanel';
+import { render } from '../testing/turkish';
 
 const STEPS = ['Niyet', 'Plan', 'Önizleme', 'Onay', 'Uygulama', 'Geri alma önerisi'];
 const MODES = ['Sor', 'Ara', 'Taslak hazırla', 'İşlem yap'];
 
 function renderPanel() {
   return render(
-    <LanguageProvider initialLanguage="tr">
-      <AssistPanel
-        open
-        mode="dock"
-        onClose={vi.fn()}
-        panelRef={{ current: null }}
-        closeRef={() => undefined}
-      />
-    </LanguageProvider>,
+    <AssistPanel
+      open
+      mode="dock"
+      onClose={vi.fn()}
+      panelRef={{ current: null }}
+      closeRef={() => undefined}
+    />,
   );
 }
 

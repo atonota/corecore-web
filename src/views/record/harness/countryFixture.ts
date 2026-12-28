@@ -2,7 +2,21 @@ import type { DocField, DocTypeMeta, RecordDocument } from '../types';
 
 /** Record with number, date and time fields: `?scenario=country&lang=en&formats=<json>`. */
 const TEXT = {
-  en: ['Amount', 'Invoice date', 'Meeting', 'Start time', 'Total', 'Items', 'Cost', 'Due', 'Price'],
+  en: [
+    'Amount',
+    'Invoice date',
+    'Meeting',
+    'Start time',
+    'Total',
+    'Items',
+    'Cost',
+    'Due',
+    'Price',
+    'Currency',
+    'Count',
+    'Rate',
+    'Place',
+  ],
   tr: [
     'Tutar',
     'Fatura tarihi',
@@ -13,11 +27,29 @@ const TEXT = {
     'Ücret',
     'Vade',
     'Fiyat',
+    'Para birimi',
+    'Adet',
+    'Oran',
+    'Konum',
   ],
 } as const;
 
 export function countryMeta(language: keyof typeof TEXT): DocTypeMeta {
-  const [amount, day, meeting, start, total, items, cost, due, price] = TEXT[language];
+  const [
+    amount,
+    day,
+    meeting,
+    start,
+    total,
+    items,
+    cost,
+    due,
+    price,
+    currency,
+    count,
+    rate,
+    place,
+  ] = TEXT[language];
   const field = (
     fieldname: string,
     fieldtype: string,
@@ -43,13 +75,17 @@ export function countryMeta(language: keyof typeof TEXT): DocTypeMeta {
       ...base,
       name: 'Demo Invoice',
       fields: [
-        field('amount', 'Currency', 'currency', amount),
+        { ...field('amount', 'Currency', 'currency', amount), options: 'currency' },
         { ...field('price', 'Currency', 'currency', price), non_negative: true },
         field('posting_date', 'Date', 'date', day),
         field('meeting', 'Datetime', 'datetime', meeting),
         field('start_time', 'Time', 'time', start),
         field('total', 'Read Only', 'read-only', total),
         { ...field('items', 'Table', 'table', items), options: 'Demo Item' },
+        field('currency', 'Data', 'input', currency),
+        field('count', 'Int', 'int', count),
+        field('rate', 'Percent', 'percent', rate),
+        field('place', 'Geolocation', 'geolocation', place),
       ],
     },
     child_tables: {
@@ -57,7 +93,11 @@ export function countryMeta(language: keyof typeof TEXT): DocTypeMeta {
         ...base,
         name: 'Demo Item',
         fields: [
-          { ...field('cost', 'Currency', 'currency', cost), in_list_view: true },
+          {
+            ...field('cost', 'Currency', 'currency', cost),
+            options: 'currency',
+            in_list_view: true,
+          },
           { ...field('due', 'Date', 'date', due), in_list_view: true },
         ],
       },
@@ -75,6 +115,9 @@ export const COUNTRY_RECORD: RecordDocument = {
   docstatus: 0,
   amount: 1234.5,
   price: 20,
+  currency: 'EUR',
+  count: 3,
+  rate: 12.5,
   posting_date: '2026-11-12',
   meeting: '2026-11-12 14:30:00.000000',
   start_time: '14:30:00',

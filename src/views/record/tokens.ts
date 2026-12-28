@@ -11,7 +11,13 @@ import { designSource as controlSizeConfig } from '@/design/source';
 import { theme as antdTheme, type ThemeConfig } from 'antd';
 import type { CSSProperties } from 'react';
 import { radiusGlobalTokens, withRadius } from '@/design/radius';
-import { danger, focusIndicator, hitTarget, primary as accessiblePrimary } from '@/design/tokens';
+import {
+  danger,
+  focusIndicator,
+  hitTarget,
+  placeholder,
+  primary as accessiblePrimary,
+} from '@/design/tokens';
 
 export type RecordThemeMode = 'light' | 'dark';
 
@@ -77,6 +83,7 @@ export function buildRecordAntdTheme(mode: RecordThemeMode): ThemeConfig {
             colorBorder: darkPalette.border,
             colorBorderSecondary: darkPalette.borderSecondary,
             colorSplit: darkPalette.borderSecondary,
+            colorTextPlaceholder: placeholder.dark,
           }
         : {}),
     },
@@ -195,6 +202,10 @@ export function buildRecordCssVariables(mode: RecordThemeMode): CSSProperties {
     '--rv-color-panel': resolved.colorBgContainer,
     '--rv-color-elevated': resolved.colorBgElevated,
     '--rv-color-input': isDark ? darkPalette.input : resolved.colorBgContainer,
+    // A signature is ink on paper. The image is saved for good, so both colours are the light
+    // theme's in both themes.
+    '--rv-signature-paper': controlSizeConfig.lightPalette.input,
+    '--rv-signature-ink': BASE_ANTD_TOKENS.colorText,
     '--rv-color-border': resolved.colorBorder,
     '--rv-color-border-secondary': resolved.colorBorderSecondary,
     '--rv-color-text': resolved.colorText,
@@ -214,11 +225,12 @@ export function buildRecordCssVariables(mode: RecordThemeMode): CSSProperties {
     '--rv-pill-primary-bg': hexToRgba(primary.color, primary.dark.background),
     // The active date segment uses the brand tint instead of WebKit's native focus ring.
     '--rv-date-segment-bg': hexToRgba(primary.color, primary.dark.background),
-    '--rv-pill-success-fg': resolved.colorSuccessText,
+    // The antd green and red are too light for small text on their own tint (below 4.5:1).
+    '--rv-pill-success-fg': isDark ? resolved.colorSuccessText : hexToRgba(primary.light.text, 1),
     '--rv-pill-success-bg': resolved.colorSuccessBg,
     '--rv-pill-warning-fg': isDark ? resolved.colorWarningText : hexToRgba(primary.light.text, 1),
     '--rv-pill-warning-bg': resolved.colorWarningBg,
-    '--rv-pill-danger-fg': resolved.colorErrorText,
+    '--rv-pill-danger-fg': danger[mode].color,
     '--rv-pill-danger-bg': resolved.colorErrorBg,
     '--rv-font-min': `${typo.min}px`,
     '--rv-font-ui': resolved.fontFamily,

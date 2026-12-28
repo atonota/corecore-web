@@ -5,7 +5,13 @@ import { useEffect, useRef, useState } from 'react';
 import { readConsent, saveConsent, subscribeConsent, VENDOR_IDS } from '@/analytics/consent';
 import { readAnalyticsSettings, SETTINGS_KEYS } from '@/analytics/settings';
 
-import { type Formatter, type SaveLanguage, useFormat, useMessage } from '@/app/locale';
+import {
+  type Formatter,
+  type SaveLanguage,
+  useFormat,
+  useMessage,
+  type MessageKey,
+} from '@/app/locale';
 import { useLanguageChoice } from '@/app/locale/useLanguageChoice';
 import { rtlIconProps } from '@/design/icon-direction';
 
@@ -152,6 +158,12 @@ export function SidebarFooter({ rail, credit = null }: SidebarFooterProps) {
   );
 }
 
+/** A toast keeps the element it was opened with. The text is read here, so it follows the language. */
+function ToastText({ textKey }: { textKey: MessageKey }) {
+  const m = useMessage();
+  return <span aria-hidden="true">{m(textKey)}</span>;
+}
+
 function isMeasuring(): boolean {
   const settings = readAnalyticsSettings();
   const consent = readConsent();
@@ -159,7 +171,7 @@ function isMeasuring(): boolean {
 }
 
 /**
- * Panel consent withdrawal action (CW-P44, G-135).
+ * Panel consent withdrawal action (CW-P43, CW-P44, G-135).
  * Appears while at least one configured vendor has consent and closes all connections immediately.
  * In compact rail mode a visual toast confirms withdrawal while the `status` region announces it once.
  */
@@ -222,7 +234,7 @@ function ConsentWithdraw({ rail }: { rail: boolean }) {
             <CheckCircle />
           </span>
         ),
-        content: <span aria-hidden="true">{m('shell.footer.consentWithdrawn')}</span>,
+        content: <ToastText textKey="shell.footer.consentWithdrawn" />,
       });
     }
   };
@@ -321,7 +333,7 @@ function SignOutButton({ rail, signOut }: { rail: boolean; signOut: () => Promis
                 <XCircle />
               </span>
             ),
-            content: <span aria-hidden="true">{m('shell.footer.signOutError')}</span>,
+            content: <ToastText textKey="shell.footer.signOutError" />,
           });
         }
       },

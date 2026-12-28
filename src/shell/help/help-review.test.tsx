@@ -90,7 +90,11 @@ function renderShell(help?: ShellHelpData, doctype?: string) {
             }}
           />
           <HelpMarker
-            target={{ kind: 'component', componentId: 'record-form', label: 'Kayıt formu' }}
+            target={{
+              kind: 'component',
+              componentId: 'record-form',
+              labelKey: 'record.helpComponentLabel',
+            }}
           />
         </AppShell>
       </ViewDataProvider>

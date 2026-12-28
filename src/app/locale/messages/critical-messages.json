@@ -2,9 +2,11 @@
   "areas": ["auth", "error", "payment"],
   "keys": [
     "genui.json.unknownBlock",
+    "shell.footer.signOutError",
     "billing.error.acceptFailed",
     "billing.error.city",
     "billing.error.country",
+    "billing.error.digestMismatch",
     "billing.error.district",
     "billing.error.formatFailed",
     "billing.error.line1",

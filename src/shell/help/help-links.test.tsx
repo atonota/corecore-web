@@ -46,7 +46,11 @@ function renderShell(help: ShellHelpData | undefined) {
       <ViewDataProvider value={viewData}>
         <AppShell>
           <HelpMarker
-            target={{ kind: 'component', componentId: 'record-form', label: 'Kayıt formu' }}
+            target={{
+              kind: 'component',
+              componentId: 'record-form',
+              labelKey: 'record.helpComponentLabel',
+            }}
           />
           <HelpDoctype.Provider value="Örnek Kayıt">
             <HelpMarker

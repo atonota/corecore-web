@@ -8,8 +8,8 @@ export interface NumberRule {
   max?: number | undefined;
   /** Most digits after the decimal mark. */
   precision?: number | undefined;
-  /** Name in the error, if it is not the name of the form field. Example: `Latitude`. */
-  label?: string | undefined;
+  /** Text key of the name in the error, if it is not the name of the form field. Example: Latitude. */
+  labelKey?: MessageKey | undefined;
 }
 
 export type NumberProblem = Extract<
@@ -18,6 +18,7 @@ export type NumberProblem = Extract<
   | 'record.validationInteger'
   | 'record.validationNonNegative'
   | 'record.validationNumber'
+  | 'record.validationPair'
   | 'record.validationRange'
   | 'record.validationTooLong'
 >;
@@ -39,7 +40,8 @@ export class UnreadNumber {
   /** Error with an example in the user's number format. */
   message(locale: Parameters<typeof translate>[0], fieldLabel: string): string {
     const { problem, rule } = this;
-    const { min, max, precision: digits = 2, label = fieldLabel } = rule;
+    const { min, max, precision: digits = 2 } = rule;
+    const label = rule.labelKey ? translate(locale, rule.labelKey) : fieldLabel;
     const write = (value: number, options?: Intl.NumberFormatOptions) =>
       writeActiveNumber(localeBundle(locale).intl, value, options);
     const error = translate(locale, problem, {

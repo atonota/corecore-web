@@ -1,7 +1,6 @@
 import { Minus, Plus } from '@phosphor-icons/react';
 import { Button, Form, InputNumber, Space } from 'antd';
-import { useMessage } from '@/app/locale';
-import { useLanguage } from '@/app/locale';
+import { useLanguage, useMessage } from '@/app/locale';
 import { UnreadNumber } from '@/app/locale/unread-number';
 import { useNumberInput } from '@/app/locale/useNumberInput';
 import { PlainInput as Input } from '@/components/controls';
@@ -145,10 +144,14 @@ function RecordForm({ row, index, total, crumbs, onGo, onViewChange }: RecordFor
             htmlFor="rec-amount"
             {...(amountError && {
               validateStatus: 'error',
-              help: <span id="rec-amount-error">{amount.message(locale, 'Tutar')}</span>,
+              help: (
+                <span id="rec-amount-error">
+                  {amount.message(locale, m('shell.record.field.amount'))}
+                </span>
+              ),
             })}
           >
-            {/* antd's own arrows have English names and are small. Buttons with Turkish names are used (K4). */}
+            {/* antd's own arrows have English names and are small. Buttons named in the open language are used (K4). */}
             <Space.Compact block>
               <InputNumber<number>
                 id="rec-amount"

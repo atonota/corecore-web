@@ -10,13 +10,15 @@
 // - `frappe.core.doctype.data_import.data_import.get_preview_from_template`: preview.
 // - `frappe.core.doctype.data_import.data_import.form_start_import`: starts the import.
 // - `frappe.core.doctype.data_import.data_import.get_import_logs`: row results.
-// - `Personal Data Download Request` document: KVKK personal data download request.
+// - `platform_core.api.privacy.request_personal_data`: KVKK personal data download request.
+//   The body is empty. The server reads the user from the session. Frappe does not grant create
+//   permission on this doctype to the `All` role, so the `/api/resource` path returns 403 (AJA-6468).
 import type { ApiClient, DocTypeMeta } from '@/api';
 import type { DataTransferClient, RequestOptions } from '../runtime';
 import { importStatus, parseImportLogs, parsePreview, templateOptions } from './model';
 
 export const DATA_IMPORT_DOCTYPE = 'Data Import';
-export const PERSONAL_DATA_DOCTYPE = 'Personal Data Download Request';
+export const PERSONAL_DATA_METHOD = '/api/method/platform_core.api.privacy.request_personal_data';
 const METHOD = '/api/method/frappe.core.doctype.data_import.data_import';
 /** Number of records read per request during export. It is the upper limit of the list endpoint (SZ-10). */
 const PAGE = 100;
@@ -173,13 +175,13 @@ export function createDataTransferClient(api: ApiClient): DataTransferClient {
       return { status: importStatus(record.status), failures: parseImportLogs(logs) };
     },
 
-    async requestPersonalData(user, options: RequestOptions) {
+    async requestPersonalData(options: RequestOptions) {
       return {
         name: nameOf(
           await call(api, {
             method: 'POST',
-            path: resource(PERSONAL_DATA_DOCTYPE),
-            body: { user },
+            path: PERSONAL_DATA_METHOD,
+            body: {},
             signal: options.signal,
           }),
         ),

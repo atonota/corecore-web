@@ -2,19 +2,18 @@ import { ArrowCounterClockwise, Check, FileText } from '@phosphor-icons/react';
 import { Button } from 'antd';
 import { useId, useState } from 'react';
 
-import { rtlIconProps } from '@/design/icon-direction';
-
 import { useMessage, type MessageKey } from '@/app/locale';
+import { rtlIconProps } from '@/design/icon-direction';
 
 type ModeKey = 'ask' | 'search' | 'draft' | 'act';
 
 const MODE_KEYS: readonly ModeKey[] = ['ask', 'search', 'draft', 'act'];
 
-/** Sample tool events. The tool name is an identifier, so it is not translated. */
-const EVENTS: readonly { tool: string; text: MessageKey }[] = [
-  { tool: 'izin_talebi.oku', text: 'shell.assist.sample.event.read' },
-  { tool: 'izin_bakiyesi.hesapla', text: 'shell.assist.sample.event.balance' },
-  { tool: 'oneri.ac', text: 'shell.assist.sample.event.proposal' },
+/** Sample tool events. */
+const EVENTS: readonly { tool: MessageKey; text: MessageKey }[] = [
+  { tool: 'shell.assist.sample.tool.read', text: 'shell.assist.sample.event.read' },
+  { tool: 'shell.assist.sample.tool.balance', text: 'shell.assist.sample.event.balance' },
+  { tool: 'shell.assist.sample.tool.proposal', text: 'shell.assist.sample.event.proposal' },
 ];
 
 const FACTS = ['risk', 'target', 'undo'] as const;
@@ -81,7 +80,7 @@ export function AssistSample() {
               <li key={e.tool}>
                 <Check aria-hidden="true" />
                 <span>
-                  <code>{e.tool}</code> {m(e.text)}
+                  <code>{m(e.tool)}</code> {m(e.text)}
                 </span>
               </li>
             ))}

@@ -1,0 +1,97 @@
+/* "Identity" page. Values come from design tokens. Lists and actions use `modules.css`. */
+.identity-form {
+  max-width: var(--form-max-width);
+}
+.identity-field {
+  gap: var(--space-xs);
+}
+.identity-page h3 {
+  margin: 0;
+  font-size: var(--module-font);
+}
+.identity-page :is(li, h3, dl > div, .identity-row, .identity-row > *, .identity-muted) {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: break-word;
+}
+.identity-muted,
+.identity-page dt {
+  color: var(--module-muted);
+}
+/* With larger text a button label wraps and the button grows. */
+.identity-page .ant-btn {
+  height: auto;
+  min-height: var(--btn-h-md);
+  max-width: 100%;
+  white-space: normal;
+}
+/* A button can stay busy for seconds. antd fades it then, and its label gets too weak to read. */
+.identity-page .ant-btn.ant-btn-loading {
+  opacity: 1;
+}
+/* The next part starts further away than the items of one part. */
+.identity-part {
+  margin-block-start: var(--space-xl);
+}
+/* A form or the page for accepting stands further from the list above it than the items of the list from each other. */
+.identity-part > :is(form, .identity-accept) {
+  margin-block-start: var(--space-md);
+}
+/* An empty live region takes no room, but it stays on the page for screen readers. */
+.identity-live:empty {
+  position: absolute;
+}
+.identity-open {
+  color: var(--color-link);
+}
+/* Long names stay readable in the open list and in the closed control, which grows with them. */
+.identity-organization.ant-select {
+  height: auto;
+}
+.identity-organization.ant-select .ant-select-selector {
+  height: auto;
+  min-height: var(--btn-h-md);
+  padding-block: var(--space-xs);
+}
+.identity-organization.ant-select .ant-select-selection-item {
+  white-space: normal;
+  overflow-wrap: break-word;
+  line-height: 1.5;
+}
+.ant-select-item-option .identity-choice {
+  white-space: normal;
+}
+/* A surface tone, not a border, separates the rows. The whole row opens the application. */
+.identity-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-xxs) var(--module-gap);
+  width: 100%;
+  min-height: var(--hit-target);
+  padding: var(--module-padding);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--module-surface);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--motion-duration-fast) var(--motion-easing-standard);
+}
+/* The name of a value stands at its first line when the value has more than one line. */
+.identity-page .module-context {
+  align-items: flex-start;
+}
+.identity-row:hover {
+  background: var(--color-bg-button-hover);
+}
+/* On this darker surface the quiet colours are too weak, so all texts take the main colour. */
+.identity-row:is(:hover, :active) :is(.identity-muted, .identity-open) {
+  color: inherit;
+}
+/* The focus line is straight, so the corners it touches lose their radius. */
+html[data-focus-mode='keyboard'] .identity-row:focus-visible {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}

@@ -34,7 +34,7 @@ const check: DocField = {
 
 function renderField(field: DocField, open = vi.fn(), compactCell = false) {
   render(
-    <HelpContext.Provider value={{ selfHelp: true, open }}>
+    <HelpContext.Provider value={{ selfHelp: true, open, refresh: () => undefined }}>
       <CatalogField
         field={field}
         value={0}

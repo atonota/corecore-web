@@ -1,25 +1,19 @@
-import { Button, Result } from 'antd';
+import { Button } from 'antd';
 import { useNavigate } from 'react-router-dom';
 
 import { useMessage } from '@/app/locale';
 
 import { routes } from '../paths';
+import { StatusPage } from './StatusPage';
 
 export default function NotFoundPage() {
-  const m = useMessage();
   const navigate = useNavigate();
+  const m = useMessage();
   return (
-    <div className="shell-page">
-      <Result
-        status="404"
-        title={<h1 className="shell-h1">{m('shell.pages.notFound')}</h1>}
-        subTitle={m('shell.pages.notFoundText')}
-        extra={
-          <Button type="primary" onClick={() => navigate(routes.home())}>
-            {m('shell.pages.goHome')}
-          </Button>
-        }
-      />
-    </div>
+    <StatusPage title={m('shell.pages.notFound')} text={m('shell.pages.notFoundText')}>
+      <Button type="primary" onClick={() => navigate(routes.home())}>
+        {m('shell.pages.goHome')}
+      </Button>
+    </StatusPage>
   );
 }

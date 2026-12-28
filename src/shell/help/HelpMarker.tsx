@@ -1,4 +1,5 @@
 import { Question } from '@phosphor-icons/react';
+import { useEffect } from 'react';
 
 import { useMessage } from '@/app/locale';
 
@@ -14,16 +15,24 @@ export function HelpMarker({ target }: { target: HelpTarget }) {
   const m = useMessage();
   const help = useHelp();
   const doctype = useHelpDoctype();
-  if (!help?.selfHelp) return null;
   // The field marker takes the doctype from the record view context (`HelpDoctype`).
   const subject =
     target.kind === 'field' && !target.doctype && doctype ? { ...target, doctype } : target;
-  if (target.kind === 'page') {
+  const refresh = help?.refresh;
+  const label = target.kind === 'field' ? target.label : undefined;
+  const description = target.kind === 'field' ? target.description : undefined;
+  useEffect(() => {
+    refresh?.(subject);
+    // `subject` is a new object on every render. Only its texts can go stale.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refresh, label, description]);
+  if (!help?.selfHelp) return null;
+  if (subject.kind === 'page') {
     return (
       <button
         type="button"
         className="shell-help-page"
-        onClick={(e) => help.open(target, e.currentTarget)}
+        onClick={(e) => help.open(subject, e.currentTarget)}
       >
         <Question aria-hidden="true" />
         {m('shell.help.pageMarker')}
@@ -36,8 +45,8 @@ export function HelpMarker({ target }: { target: HelpTarget }) {
       className="shell-iconbtn shell-help-mark"
       aria-label={
         subject.kind === 'field'
-          ? m('shell.help.fieldMarker', { label: target.label })
-          : m('shell.help.componentMarker', { label: target.label })
+          ? m('shell.help.fieldMarker', { label: subject.label })
+          : m('shell.help.componentMarker', { label: m(subject.labelKey) })
       }
       onClick={(e) => help.open(subject, e.currentTarget)}
     >
