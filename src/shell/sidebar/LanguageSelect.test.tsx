@@ -2,7 +2,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '@/api';
-import { LanguageProvider, useLanguageChoice, useLocale, type SaveLanguage } from '@/app/locale';
+import { LanguageProvider, useLocale, type SaveLanguage } from '@/app/locale';
+import { useLanguageChoice } from '@/app/locale/useLanguageChoice';
 
 import { LanguageSelect } from './LanguageSelect';
 
@@ -15,7 +16,7 @@ function TestLanguageSelect({ save, codes }: { save: SaveLanguage; codes: string
 }
 
 /** A page with a half-filled form, an open filter and a draft. The language switch sits next to it. */
-function renderPage(save: SaveLanguage, codes = ['en', 'tr', 'de-DE']) {
+function renderPage(save: SaveLanguage, codes = ['en', 'tr']) {
   return render(
     <LanguageProvider initialLanguage="tr-TR">
       <form aria-label="Talep">
@@ -71,7 +72,6 @@ describe('LanguageSelect: dil seçimi profile yazılır (AJA-1772)', () => {
     for (const [name, lang] of [
       ['English (UK)', 'en-GB'],
       ['Türkçe', 'tr-TR'],
-      ['Deutsch', 'de-DE'],
     ] as const) {
       const option = (await screen.findAllByText(name)).find((node) =>
         node.closest('.ant-select-item-option'),
@@ -81,16 +81,29 @@ describe('LanguageSelect: dil seçimi profile yazılır (AJA-1772)', () => {
     }
   });
 
+  it.each(['de', 'de-DE'])(
+    'sunucu %s kodunu açık gönderse de listede Almanca yoktur',
+    async (code) => {
+      renderPage(() => Promise.resolve(), ['en', 'tr', code]);
+      fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Dil' }));
+      const selector = '.ant-select-item-option-content span';
+      expect(await screen.findByText('English (UK)', { selector })).toBeVisible();
+      expect(
+        Array.from(document.querySelectorAll(selector)).map((option) => option.textContent),
+      ).toEqual(['English (UK)', 'Türkçe']);
+    },
+  );
+
   it('dil değişince seçim profile yazılır, form, süzgeç ve taslak korunur', async () => {
     const save = vi.fn(() => Promise.resolve());
     renderPage(save);
     fillPage();
-    await choose('Deutsch');
+    await choose('English (UK)');
     await waitFor(() =>
-      expect(screen.getByRole('status', { name: 'Yerel ayar' })).toHaveTextContent('de-DE'),
+      expect(screen.getByRole('status', { name: 'Yerel ayar' })).toHaveTextContent('en-GB'),
     );
     expect(save).toHaveBeenCalledTimes(1);
-    expect(save).toHaveBeenCalledWith('de-DE', expect.any(AbortSignal));
+    expect(save).toHaveBeenCalledWith('en', expect.any(AbortSignal));
     expect(document.documentElement.lang).toBe('en-GB');
     expectPageKept();
   });
@@ -108,13 +121,13 @@ describe('LanguageSelect: dil seçimi profile yazılır (AJA-1772)', () => {
   it('aynı seçim iki kez yapılırsa ikinci istek gitmez, sonuç değişmez', async () => {
     const save = vi.fn(() => Promise.resolve());
     renderPage(save);
-    await choose('Deutsch');
+    await choose('English (UK)');
     await waitFor(() =>
-      expect(screen.getByRole('status', { name: 'Yerel ayar' })).toHaveTextContent('de-DE'),
+      expect(screen.getByRole('status', { name: 'Yerel ayar' })).toHaveTextContent('en-GB'),
     );
-    await choose('Deutsch');
+    await choose('English (UK)');
     expect(save).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('status', { name: 'Yerel ayar' })).toHaveTextContent('de-DE');
+    expect(screen.getByRole('status', { name: 'Yerel ayar' })).toHaveTextContent('en-GB');
   });
 
   it('kayıt sürerken liste kilitlidir, ikinci seçim yeni istek göndermez', async () => {
@@ -126,12 +139,12 @@ describe('LanguageSelect: dil seçimi profile yazılır (AJA-1772)', () => {
         }),
     );
     renderPage(save);
-    await choose('Deutsch');
+    await choose('English (UK)');
     expect(screen.getByRole('combobox', { name: 'Dil' })).toBeDisabled();
     expect(screen.getByRole('status', { name: 'Yerel ayar' })).toHaveTextContent('tr-TR');
     await act(async () => finish());
     await waitFor(() =>
-      expect(screen.getByRole('status', { name: 'Yerel ayar' })).toHaveTextContent('de-DE'),
+      expect(screen.getByRole('status', { name: 'Yerel ayar' })).toHaveTextContent('en-GB'),
     );
     expect(save).toHaveBeenCalledTimes(1);
   });
@@ -142,7 +155,7 @@ describe('LanguageSelect: dil seçimi profile yazılır (AJA-1772)', () => {
     );
     renderPage(save);
     fillPage();
-    await choose('Deutsch');
+    await choose('English (UK)');
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Dil değişmedi.');
     expect(alert).toHaveTextContent('Bu işlem için izniniz yok.');

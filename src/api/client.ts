@@ -46,6 +46,7 @@ import {
   isFieldHelp,
   type Bootstrap,
   type CompletionRequest,
+  type GatewayCompletion,
   type CompletionResult,
   type DocTypeMeta,
   type Guard,
@@ -1028,7 +1029,8 @@ export function createApiClient({ config, csrf, onSessionExpired }: ApiClientDep
       return unwrap(
         gateway.POST('/api/method/platform_core.api.model.complete', {
           ...signalOf(options),
-          body: request,
+          // The server fills the fields that carry a default, so the request is complete.
+          body: request as GatewayCompletion,
         }),
         isCompletionResult,
         options,

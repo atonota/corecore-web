@@ -3,6 +3,7 @@ import { ChangeTable } from './ChangeTable';
 import { SourceList } from './SourceList';
 import { useGenuiStrings } from '../useGenuiStrings';
 import { RISK_TONE } from './SurfaceLabels';
+import { ServerText } from './ServerText';
 
 /**
  * Change review: summary, risk level, target, undo and a before/after table.
@@ -18,7 +19,9 @@ export function ReviewView({ block }: { block: ReviewBlock }) {
       aria-label={text.review}
     >
       <p className="genui-diff-summary">
-        <strong>{block.summary}</strong>
+        <strong>
+          <ServerText>{block.summary}</ServerText>
+        </strong>
       </p>
       <dl className="genui-facts">
         <dt>{text.riskLevel}</dt>
@@ -28,9 +31,13 @@ export function ReviewView({ block }: { block: ReviewBlock }) {
           </span>
         </dd>
         <dt>{text.targetRecord}</dt>
-        <dd>{block.target}</dd>
+        <dd>
+          <ServerText>{block.target}</ServerText>
+        </dd>
         <dt>{text.reversible}</dt>
-        <dd>{block.reversible}</dd>
+        <dd>
+          <ServerText>{block.reversible}</ServerText>
+        </dd>
       </dl>
       <ChangeTable changes={block.changes} />
       <div className="genui-source">

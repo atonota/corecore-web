@@ -24,9 +24,9 @@ function StepSection({ group, children }: { group: StepGroup; children: ReactNod
 }
 
 /** Prose with links. A long address may break anywhere; the copied address is unchanged. */
-function Prose({ text, caret }: { text: string; caret: boolean }) {
+function Prose({ text, caret, mark }: { text: string; caret: boolean; mark: { lang?: string } }) {
   return (
-    <p className="ai-text">
+    <p className="ai-text" {...mark}>
       {splitLinks(text).map((part, index) =>
         part.kind === 'link' ? (
           <a key={index} className="ai-link" href={part.text} target="_blank" rel="noreferrer">
@@ -56,18 +56,21 @@ function ReplyText({
 }) {
   const t = useStudioStrings();
   const blocks = splitBlocks(text).filter((block) => block.kind === 'code' || block.text.trim());
+  // The reply text speaks the language the server reported (CC-P296).
+  // Studio texts around it (step names, notes, the code box name) stay in the UI language.
+  const mark = language ? { lang: language } : {};
   return (
-    // The reply text speaks the language the server reported (CC-P296).
-    // Studio controls around it (step names, notes, buttons) stay in the UI language.
-    <div className="ai-reply-text" {...(language ? { lang: language } : {})}>
+    <div className="ai-reply-text">
       {blocks.map((block, index) => {
         const caret = streaming && index === blocks.length - 1;
         if (block.kind === 'text')
-          return <Prose key={index} text={block.text.trim()} caret={caret} />;
+          return <Prose key={index} text={block.text.trim()} caret={caret} mark={mark} />;
         return (
           // The scroll box takes focus so the keyboard can scroll it.
           <pre key={index} className="ai-code" tabIndex={0} role="region" aria-label={t.codeBlock}>
-            <code {...(block.lang ? { 'data-lang': block.lang } : {})}>{block.text}</code>
+            <code {...mark} {...(block.lang ? { 'data-lang': block.lang } : {})}>
+              {block.text}
+            </code>
           </pre>
         );
       })}
@@ -116,14 +119,28 @@ export function AssistantBody({
             {simulated && group.blocks.some((block) => block.type === 'events') && (
               <p className="ai-note">{t.simulatedTools}</p>
             )}
-            <GenUI blocks={group.blocks} onAction={onAction} busy={busy} decisions={decisions} />
+            <GenUI
+              blocks={group.blocks}
+              onAction={onAction}
+              busy={busy}
+              decisions={decisions}
+              language={message.language}
+            />
           </StepSection>
         ))}
         {message.text && (
           <ReplyText text={message.text} streaming={streaming} language={message.language} />
         )}
         {streaming && <GenUISkeleton />}
-        {done && <GenUI blocks={rest} onAction={onAction} busy={busy} decisions={decisions} />}
+        {done && (
+          <GenUI
+            blocks={rest}
+            onAction={onAction}
+            busy={busy}
+            decisions={decisions}
+            language={message.language}
+          />
+        )}
         {message.phase === 'cancelled' && <p className="ai-note">{t.answerStopped}</p>}
         {message.phase === 'error' && (
           <Alert

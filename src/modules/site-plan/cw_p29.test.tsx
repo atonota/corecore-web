@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ApiClient } from '@/api';
+import { LanguageProvider } from '@/app/locale';
 
 import { ModuleProvider, type ModuleClient } from '../runtime';
 import { createPlanMarketClient, PAYMENT_METHODS_PATH } from './payment-methods-client';
@@ -34,17 +35,19 @@ function client(methods: PlanMarketClient['listPaymentMethods']): ModuleClient {
 
 function renderView(props: Parameters<typeof PlanMarketView>[0], moduleClient?: ModuleClient) {
   return render(
-    <ModuleProvider
-      value={{
-        tenant: 'example',
-        user: 'example-user',
-        mode: 'example',
-        locale: 'tr',
-        ...(moduleClient ? { client: moduleClient } : {}),
-      }}
-    >
-      <PlanMarketView {...props} />
-    </ModuleProvider>,
+    <LanguageProvider initialLanguage="tr">
+      <ModuleProvider
+        value={{
+          tenant: 'example',
+          user: 'example-user',
+          mode: 'example',
+          locale: 'tr',
+          ...(moduleClient ? { client: moduleClient } : {}),
+        }}
+      >
+        <PlanMarketView {...props} />
+      </ModuleProvider>
+    </LanguageProvider>,
   );
 }
 
@@ -178,17 +181,19 @@ describe('CW-P29 pazara göre fiyat ve ödeme yöntemi', () => {
     const view = renderView(props, client(list));
     await waitFor(() => expect(screen.getAllByRole('radio')).toHaveLength(1));
     view.rerender(
-      <ModuleProvider
-        value={{
-          tenant: 'example',
-          user: 'example-user',
-          mode: 'example',
-          locale: 'tr',
-          client: client(list),
-        }}
-      >
-        <PlanMarketView {...props} market="SE" formatLocale="sv-SE" />
-      </ModuleProvider>,
+      <LanguageProvider initialLanguage="tr">
+        <ModuleProvider
+          value={{
+            tenant: 'example',
+            user: 'example-user',
+            mode: 'example',
+            locale: 'tr',
+            client: client(list),
+          }}
+        >
+          <PlanMarketView {...props} market="SE" formatLocale="sv-SE" />
+        </ModuleProvider>
+      </LanguageProvider>,
     );
     await waitFor(() =>
       expect(screen.getAllByRole('radio').map((radio) => radio.getAttribute('value'))).toEqual([

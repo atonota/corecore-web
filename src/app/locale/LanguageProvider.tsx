@@ -17,7 +17,7 @@ import {
   type DocumentLanguage,
 } from './document-language';
 import type { SiteFormatting } from './format';
-import type { LocaleTag } from './language';
+import { matchLocale, type LocaleTag } from './language';
 import { LanguageContext, type LanguageState } from './language-context';
 import { localeBundle } from './locale-map';
 import {
@@ -47,6 +47,34 @@ function normalizeRequestedTag(raw: string | null | undefined, fallback: LocaleT
   return fallback;
 }
 
+/** The chosen language with the BCP 47 tag it was asked for. Text and `<html lang>` change together. */
+type ChosenLanguage = DocumentLanguage & { tag: string };
+
+/**
+ * Keeps the regional tag only from the choice that gave the shown language. Example: `tr-CY` for `tr-TR`.
+ * A skipped choice, such as `de-DE`, must not ask the server for its text catalogue.
+ */
+const chosen = (
+  next: DocumentLanguage,
+  ...choices: readonly (string | null | undefined)[]
+): ChosenLanguage => ({
+  ...next,
+  tag: normalizeRequestedTag(
+    choices.find((raw) => matchLocale(raw) === next.locale),
+    next.locale,
+  ),
+});
+
+/** Keeps the old object when nothing changes, so the screen does not render again. */
+const keepSame = (next: ChosenLanguage) => (prev: ChosenLanguage) =>
+  prev.tag === next.tag &&
+  prev.locale === next.locale &&
+  prev.language === next.language &&
+  prev.lang === next.lang &&
+  prev.dir === next.dir
+    ? prev
+    : next;
+
 /**
  * The app's single language context. The language comes from the user language in the boot data.
  * Before sign-in the language is the fallback language.
@@ -58,7 +86,9 @@ export function LanguageProvider({
   initialFormatting,
   initialTerms = null,
   catalogSource: propCatalogSource,
+  includeModules = true,
   deferCatalogLoad = false,
+  renderBeforeText = false,
   allowPseudo = PSEUDO_ALLOWED,
   children,
 }: {
@@ -69,35 +99,38 @@ export function LanguageProvider({
   initialTerms?: TenantTerms | null | undefined;
   /** Remote source for versioned message catalogues. Inherits from parent context when omitted. */
   catalogSource?: CatalogRemoteSource | null | undefined;
+  /** Signed-out screens only need shared control and language labels. */
+  includeModules?: boolean;
   /** Defers loading the bundled language chunk until session language discovery completes. */
   deferCatalogLoad?: boolean | undefined;
+  /** Renders the children before the first text arrives. Then `TextGate` must guard each screen. */
+  renderBeforeText?: boolean | undefined;
   /** Accepts the right-to-left pseudo language. Defaults to true only in the e2e build. */
   allowPseudo?: boolean | undefined;
   children: ReactNode;
 }) {
   const parentContext = useContext(LanguageContext);
-  const [resolved, setResolved] = useState<DocumentLanguage>(() =>
-    resolveDocumentLanguage(initialLanguage, { allowPseudo }),
-  );
-  const [requestedTag, setRequestedTag] = useState<string>(() =>
-    normalizeRequestedTag(
-      initialLanguage,
-      resolveDocumentLanguage(initialLanguage, { allowPseudo }).locale,
-    ),
+  const [resolved, setResolved] = useState<ChosenLanguage>(() =>
+    chosen(resolveDocumentLanguage(initialLanguage, { allowPseudo }), initialLanguage),
   );
   const urlPseudo = import.meta.env.MODE === 'e2e' ? activePseudoLocale : null;
   // Each language's text is its own chunk (CW-P19). The screen keeps the old language until the new
   // text is in memory. So no screen ever shows a message key, and text read outside a hook is right.
   const targetCatalog = localeBundle(resolved.language).intl;
-  const targetReady = useSyncExternalStore(subscribeCatalog, () => isCatalogReady(targetCatalog));
+  const targetReady = useSyncExternalStore(subscribeCatalog, () =>
+    isCatalogReady(targetCatalog, includeModules),
+  );
   const [shown, setShown] = useState(resolved);
   if (targetReady && shown !== resolved) setShown(resolved);
-  const textReady = isCatalogReady(shown.language);
+  const textReady = isCatalogReady(shown.language, includeModules);
   const [opened, setOpened] = useState(textReady);
   if (textReady && !opened) setOpened(true);
-  const [loadError, setLoadError] = useState<unknown>(null);
-  if (loadError && !opened) throw loadError;
-  const { locale, language } = shown;
+  // The catalogue whose chunk did not arrive. Choosing a language clears it, so the load starts again.
+  const [failedCatalog, setFailedCatalog] = useState<string>();
+  const catalogKey = includeModules ? targetCatalog : `base:${targetCatalog}`;
+  const failedLanguage =
+    failedCatalog === catalogKey && !targetReady ? resolved.language : undefined;
+  const { locale, language, tag: requestedTag } = shown;
   const lang = urlPseudo ? urlPseudo.tag : shown.lang;
   const dir = urlPseudo ? urlPseudo.dir : shown.dir;
   const [formatting, setFormattingState] = useState<SiteFormatting>(() => initialFormatting ?? {});
@@ -113,35 +146,23 @@ export function LanguageProvider({
         ? dynamicCatalogSource
         : parentContext.catalogSource;
 
-  const effectiveTerms = terms ?? parentContext.terms;
+  // Tenant terms are written for one language. German terms must not enter an English screen.
+  const knownTerms = terms ?? parentContext.terms;
+  const effectiveTerms =
+    knownTerms && matchLocale(knownTerms.language) === locale ? knownTerms : null;
 
   // The functions stay stable. Boot data is not re-requested when the language changes.
   const setLanguage = useCallback<LanguageState['setLanguage']>(
     (raw, tenant) => {
       const next = resolveDocumentLanguage(raw, { allowPseudo, tenant });
-      setResolved((prev) =>
-        prev.locale === next.locale &&
-        prev.language === next.language &&
-        prev.lang === next.lang &&
-        prev.dir === next.dir
-          ? prev
-          : next,
-      );
-      setRequestedTag(normalizeRequestedTag(raw ?? tenant, next.locale));
+      setResolved(keepSame(chosen(next, raw, tenant)));
+      setFailedCatalog(undefined);
     },
     [allowPseudo],
   );
   const applyLocale = useCallback<LanguageState['applyLocale']>((nextLocale: LocaleTag) => {
-    const next = documentLanguageFromLocale(nextLocale);
-    setResolved((prev) =>
-      prev.locale === next.locale &&
-      prev.language === next.language &&
-      prev.lang === next.lang &&
-      prev.dir === next.dir
-        ? prev
-        : next,
-    );
-    setRequestedTag(next.locale);
+    setResolved(keepSame(chosen(documentLanguageFromLocale(nextLocale), nextLocale)));
+    setFailedCatalog(undefined);
   }, []);
   const setFormatting = useCallback<LanguageState['setFormatting']>(
     (next) =>
@@ -189,12 +210,12 @@ export function LanguageProvider({
 
   // Load only the selected language's bundled chunk once session language discovery settles.
   useEffect(() => {
-    if (deferCatalogLoad) return;
-    loadBundledCatalog(targetCatalog).catch(setLoadError);
-  }, [targetCatalog, deferCatalogLoad]);
+    if (deferCatalogLoad || failedCatalog === catalogKey) return;
+    loadBundledCatalog(targetCatalog, includeModules).catch(() => setFailedCatalog(catalogKey));
+  }, [targetCatalog, deferCatalogLoad, includeModules, failedCatalog, catalogKey]);
 
   // Fetch and revalidate the server's versioned catalogue bundle (with ETag / If-None-Match).
-  const syncTargetLocale = requestedTag || targetCatalog;
+  const syncTargetLocale = resolved.tag;
   useEffect(() => {
     if (deferCatalogLoad || !effectiveCatalogSource) return undefined;
     const ctrl = new AbortController();
@@ -229,7 +250,8 @@ export function LanguageProvider({
       setTerms,
       catalogSource: effectiveCatalogSource,
       setCatalogSource,
-      textReady: opened,
+      textReady: opened && textReady,
+      failedLanguage,
     }),
     [
       locale,
@@ -245,6 +267,8 @@ export function LanguageProvider({
       effectiveCatalogSource,
       setCatalogSource,
       opened,
+      textReady,
+      failedLanguage,
     ],
   );
   // Written before paint, so the screen reader never meets the old language.
@@ -257,7 +281,7 @@ export function LanguageProvider({
   dayjs.locale(localeBundle(locale).dayjs);
   return (
     <LanguageContext.Provider value={value}>
-      {opened || deferCatalogLoad ? children : null}
+      {opened || renderBeforeText ? children : null}
     </LanguageContext.Provider>
   );
 }
