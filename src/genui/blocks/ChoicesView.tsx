@@ -4,6 +4,7 @@ import { LocalizedXProvider } from '@/app/locale/LocalizedXProvider';
 import { Sparkle } from '@phosphor-icons/react';
 
 import type { ChoicesBlock, GenUIActionHandler } from '../types';
+import { ServerText } from './ServerText';
 
 export function ChoicesView({
   block,
@@ -21,10 +22,11 @@ export function ChoicesView({
           items={block.items.map((label, index) => ({
             key: String(index),
             icon: <Sparkle className="ai-spark" aria-hidden />,
-            label,
+            label: <ServerText>{label}</ServerText>,
           }))}
           onItemClick={({ data }) => {
-            if (typeof data.label === 'string') onAction({ kind: 'ask', text: data.label });
+            const text = block.items[Number(data.key)];
+            if (text !== undefined) onAction({ kind: 'ask', text });
           }}
         />
       </section>

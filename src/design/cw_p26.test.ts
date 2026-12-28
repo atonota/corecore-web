@@ -11,7 +11,7 @@ import { DENSITY_STORAGE_KEY } from '@/app/density';
 import { readBootLocale } from '@/app/locale/market';
 import { Root } from '@/app/Root';
 import { createPlatformSession } from '@/auth';
-import { SAMPLE_CSRF_TOKEN, sampleBootstrap } from '@/mocks/fixtures';
+import { SAMPLE_CSRF_TOKEN, sampleBootstrap, sampleLocaleFormats } from '@/mocks/fixtures';
 import { resetMockState } from '@/mocks/handlers';
 import { mockServer } from '@/mocks/node';
 
@@ -111,6 +111,17 @@ describe('CW-P26 ürünün açılış yolu', { timeout: 30_000 }, () => {
       trend_colors: { increase: 'red' as const, decrease: 'green' as const },
       selected_market: null,
       open_markets: [],
+      content_language: 'tr',
+      fallback_chain: ['tr-TR', 'tr', 'en-GB'],
+      formats: {
+        ...sampleLocaleFormats,
+        locale: 'tr-TR',
+        date_format: 'dd.mm.yyyy' as const,
+        number_format: '#.###,##' as const,
+        currency: 'TRY',
+      },
+      formatting_preferences: {},
+      jurisdiction: null,
       density_hint: hint,
     },
   });

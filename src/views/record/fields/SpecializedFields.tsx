@@ -9,6 +9,10 @@ import {
 } from '@phosphor-icons/react';
 import { Button, ColorPicker, InputNumber, Rate, Segmented, Upload } from 'antd';
 import { isReducedDataActive } from '@/adaptive/reduced-data';
+import { localeBundle } from '@/app/locale';
+import { writeActiveNumber } from '@/app/locale/number-format';
+import { UnreadNumber } from '@/app/locale/unread-number';
+import { useNumberInput } from '@/app/locale/useNumberInput';
 import { PlainInput as Input } from '@/components/controls';
 import {
   type PointerEvent,
@@ -227,7 +231,8 @@ function readSignatureThemeTokens(element: HTMLElement | null): SignatureThemeTo
   const computed = window.getComputedStyle(element);
   const baseBodyPx = parseTokenPx(computed.fontSize, 14);
   return {
-    strokeColor: computed.color || 'currentColor',
+    strokeColor:
+      computed.getPropertyValue('--rv-signature-ink').trim() || computed.color || 'currentColor',
     strokeWidth: parseTokenPx(computed.getPropertyValue('--rv-focus-line-size'), 2),
     fontFamily: computed.fontFamily || 'sans-serif',
     fontSizePx: parseTokenPx(computed.getPropertyValue('--rv-signature-font-size'), baseBodyPx * 2),
@@ -563,10 +568,12 @@ export function SignatureField(props: SignatureFieldProps) {
               {formatRecordMessage(locale, 'signatureApplyAction')}
             </Button>
           </div>
-          {hasSignature ? <img src={value} alt="" className="rv-attach-preview" /> : null}
+          {hasSignature ? (
+            <img src={value} alt="" className="rv-attach-preview rv-signature-image" />
+          ) : null}
         </>
       ) : hasSignature ? (
-        <img src={value} alt="" className="rv-attach-preview" />
+        <img src={value} alt="" className="rv-attach-preview rv-signature-image" />
       ) : null}
 
       <div className="rv-attach-row">
@@ -595,12 +602,28 @@ export function SignatureField(props: SignatureFieldProps) {
   );
 }
 
+type Coordinate = number | UnreadNumber | null;
+
 interface ParsedCoordinates {
-  lat: number | null;
-  lng: number | null;
+  lat: Coordinate;
+  lng: Coordinate;
 }
 
+/** A point with an unclear or missing coordinate. Both boxes stay, and the form is not saved. */
+class UnreadPoint extends UnreadNumber {
+  constructor(
+    readonly point: ParsedCoordinates,
+    { text, problem, rule, settled }: UnreadNumber,
+  ) {
+    super(text, problem, rule, settled);
+  }
+}
+
+/** Only one of the two coordinates is written. */
+const MISSING = 'record.validationPair';
+
 function parseGeoJsonPoint(raw: unknown): ParsedCoordinates {
+  if (raw instanceof UnreadPoint) return raw.point;
   if (typeof raw !== 'string' || raw.trim().length === 0) {
     return { lat: null, lng: null };
   }
@@ -632,12 +655,27 @@ function parseGeoJsonPoint(raw: unknown): ParsedCoordinates {
   return { lat: null, lng: null };
 }
 
-function formatGeoJsonPoint(lat: number | null, lng: number | null): string | null {
+function formatGeoJsonPoint(
+  lat: Coordinate,
+  lng: Coordinate,
+  locale: RecordLocale,
+): string | UnreadPoint | null {
+  if (lat instanceof UnreadNumber) {
+    const first = !lat.settled && lng instanceof UnreadNumber ? lng : lat;
+    return new UnreadPoint({ lat, lng }, first);
+  }
+  if (lng instanceof UnreadNumber) return new UnreadPoint({ lat, lng }, lng);
   if (lat === null && lng === null) {
     return null;
   }
-  const safeLat = lat ?? 0;
-  const safeLng = lng ?? 0;
+  const written = lat ?? lng;
+  if (written !== null && (lat === null || lng === null)) {
+    const text = writeActiveNumber(localeBundle(locale).intl, written, {
+      maximumFractionDigits: 20,
+    });
+    const labelKey = lat === null ? 'record.geolocationLatitude' : 'record.geolocationLongitude';
+    return new UnreadPoint({ lat, lng }, new UnreadNumber(text, MISSING, { labelKey }));
+  }
   return JSON.stringify({
     type: 'FeatureCollection',
     features: [
@@ -646,25 +684,60 @@ function formatGeoJsonPoint(lat: number | null, lng: number | null): string | nu
         properties: {},
         geometry: {
           type: 'Point',
-          coordinates: [safeLng, safeLat],
+          coordinates: [lng, lat],
         },
       },
     ],
   });
 }
 
+const GEO_STEP = 0.0001;
+const LAT_RANGE = { min: -90, max: 90 };
+const LNG_RANGE = { min: -180, max: 180 };
+
 export interface GeolocationFieldProps {
   value: unknown;
   readOnly: boolean;
   locale: RecordLocale;
   a11y: FieldControlA11yProps;
-  onChange: (nextValue: string | null) => void;
+  onChange: (nextValue: string | UnreadNumber | null) => void;
 }
 
 export function GeolocationField(props: GeolocationFieldProps) {
   const { value, readOnly, locale, a11y, onChange } = props;
   const { lat, lng } = parseGeoJsonPoint(value);
-  const [geoError, setGeoError] = useState<string | null>(null);
+  const [geoError, setGeoError] = useState(false);
+  // A coordinate has no thousands mark: a pasted 52.520 is 52.52, not 52520.
+  const numberField = { step: GEO_STEP, grouping: false };
+  const setLat = (next: Coordinate) => {
+    setGeoError(false);
+    onChange(formatGeoJsonPoint(next, lng, locale));
+  };
+  const setLng = (next: Coordinate) => {
+    setGeoError(false);
+    onChange(formatGeoJsonPoint(lat, next, locale));
+  };
+  const latLabel = formatRecordMessage(locale, 'geolocationLatitude');
+  const lngLabel = formatRecordMessage(locale, 'geolocationLongitude');
+  const latInput = useNumberInput({
+    ...numberField,
+    ...LAT_RANGE,
+    labelKey: 'record.geolocationLatitude',
+    value: lat,
+    onChange: setLat,
+  });
+  const lngInput = useNumberInput({
+    ...numberField,
+    ...LNG_RANGE,
+    labelKey: 'record.geolocationLongitude',
+    value: lng,
+    onChange: setLng,
+  });
+  const missing = value instanceof UnreadPoint && value.problem === MISSING;
+  const invalid = (coordinate: Coordinate) =>
+    coordinate instanceof UnreadNumber
+      ? coordinate.settled || a11y.ariaInvalid
+      : missing && coordinate === null && a11y.ariaInvalid;
   const latId = `${a11y.controlId}-lat`;
   const lngId = `${a11y.controlId}-lng`;
 
@@ -673,38 +746,42 @@ export function GeolocationField(props: GeolocationFieldProps) {
       <div className="rv-geo-grid">
         <div className="rv-field">
           <label htmlFor={latId} className="rv-field-help">
-            {formatRecordMessage(locale, 'geolocationLatitude')}
+            {latLabel}
           </label>
           <InputNumber<number>
             id={latId}
             style={{ width: '100%' }}
-            min={-90}
-            max={90}
-            step={0.0001}
+            {...LAT_RANGE}
+            step={GEO_STEP}
             disabled={readOnly}
-            value={lat}
-            onChange={(nextLat) => {
-              setGeoError(null);
-              onChange(formatGeoJsonPoint(typeof nextLat === 'number' ? nextLat : null, lng));
-            }}
+            value={lat instanceof UnreadNumber ? null : lat}
+            {...latInput}
+            {...(invalid(lat) && {
+              status: 'error' as const,
+              'aria-invalid': true,
+              'aria-describedby': a11y.ariaDescribedBy,
+            })}
+            onChange={(next) => setLat(typeof next === 'number' ? next : null)}
           />
         </div>
         <div className="rv-field">
           <label htmlFor={lngId} className="rv-field-help">
-            {formatRecordMessage(locale, 'geolocationLongitude')}
+            {lngLabel}
           </label>
           <InputNumber<number>
             id={lngId}
             style={{ width: '100%' }}
-            min={-180}
-            max={180}
-            step={0.0001}
+            {...LNG_RANGE}
+            step={GEO_STEP}
             disabled={readOnly}
-            value={lng}
-            onChange={(nextLng) => {
-              setGeoError(null);
-              onChange(formatGeoJsonPoint(lat, typeof nextLng === 'number' ? nextLng : null));
-            }}
+            value={lng instanceof UnreadNumber ? null : lng}
+            {...lngInput}
+            {...(invalid(lng) && {
+              status: 'error' as const,
+              'aria-invalid': true,
+              'aria-describedby': a11y.ariaDescribedBy,
+            })}
+            onChange={(next) => setLng(typeof next === 'number' ? next : null)}
           />
         </div>
       </div>
@@ -713,13 +790,13 @@ export function GeolocationField(props: GeolocationFieldProps) {
           <Button
             icon={<Crosshair weight="regular" />}
             onClick={() => {
-              setGeoError(null);
+              setGeoError(false);
               navigator.geolocation.getCurrentPosition(
                 (pos) => {
-                  onChange(formatGeoJsonPoint(pos.coords.latitude, pos.coords.longitude));
+                  onChange(formatGeoJsonPoint(pos.coords.latitude, pos.coords.longitude, locale));
                 },
                 () => {
-                  setGeoError(formatRecordMessage(locale, 'geolocationPermissionDenied'));
+                  setGeoError(true);
                 },
               );
             }}
@@ -730,7 +807,7 @@ export function GeolocationField(props: GeolocationFieldProps) {
       ) : null}
       {geoError ? (
         <p className="rv-field-error" role="alert">
-          {geoError}
+          {formatRecordMessage(locale, 'geolocationPermissionDenied')}
         </p>
       ) : null}
     </div>
