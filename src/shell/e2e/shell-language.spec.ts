@@ -113,9 +113,12 @@ test.describe('English shell', () => {
       const bar = page.getByRole('navigation', { name: 'Bottom menu' });
       await expect(bar).toHaveText('PendingSearchAssistantMenu');
       await expectFits(page, bar.locator('.shell-bar-item'));
-      await page.getByRole('button', { name: 'Sort', exact: true }).click();
     }
+    // The list folds its sort fields by its own width. On a tablet the open sidebar makes it narrow too.
     const field = page.getByRole('combobox', { name: 'Sort field' });
+    const sort = page.getByRole('button', { name: 'Sort', exact: true });
+    await expect(sort.or(field).first()).toBeVisible();
+    if (await sort.isVisible()) await sort.click();
     await page.locator('.ant-select').filter({ has: field }).click();
     await expect(page.getByRole('option', { name: 'Record', exact: true })).toBeAttached();
     await expectEnglish(page);
