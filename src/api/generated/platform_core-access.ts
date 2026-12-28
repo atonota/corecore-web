@@ -119,6 +119,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/platform_core.activity_feed.list_events': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Read up to 100 events for one permitted record, newest first.
+     * @description The session language selects the message. Missing translations use English.
+     */
+    get: operations['listActivityEvents'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/platform_core.api.access.create_api_key': {
     parameters: {
       query?: never;
@@ -836,6 +856,33 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/platform_core.api.panel_upload.upload_scanned_file': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Save one panel upload only after the virus scanner reports it clean (CC-P354).
+     * @description A signed-in panel account (Website User) or desk user sends one file. The server runs the same
+     *     access, size and content type checks as every other upload. The bytes then wait in a quarantine
+     *     folder outside every download path, and no `File` record exists while the scan runs, so nobody
+     *     can download the file. The site's virus scanner (a ClamAV daemon, `INSTREAM` over TCP) reads the
+     *     held file. Only a clean answer saves the `File` record. An infected file is deleted and one
+     *     `PLT Upload Incident` record is opened for the System Manager. When no scanner is configured,
+     *     the scanner cannot be reached, does not answer within `upload_scanner_timeout` seconds or gives
+     *     an unknown answer, the file is deleted and the upload is refused with 503.
+     */
+    post: operations['uploadScannedFile'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1431,6 +1478,51 @@ export interface operations {
       };
       /** @description More than 600 requests in 60 seconds from one user. */
       429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  listActivityEvents: {
+    parameters: {
+      query: {
+        reference_doctype: string;
+        reference_name: string;
+        start?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Events from this site only. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              event_code: string;
+              message: string;
+              recorded_at: string;
+            }[];
+          };
+        };
+      };
+      401: components['responses']['SessionExpired'];
+      /** @description The session cannot read this record. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The record does not exist. */
+      404: {
         headers: {
           [name: string]: unknown;
         };
@@ -2678,6 +2770,24 @@ export interface operations {
         };
         content?: never;
       };
+      /**
+       * @description Too many requests. A request over a limit gets 429 and runs nothing, so no chunk and no file is written.
+       *     CC-P199 adds a company limit that all users of the company share.
+       *     `platform_core.api.file_upload.complete_file_upload`: the default company limit is 120 requests per 60 seconds.
+       *     The counter key is the company site that the site guard verified, never a client field.
+       *     Each company has its own counter, so one company never uses up another company's share.
+       *     site_config key `company_request_limits` may set this endpoint's limit by its dotted path.
+       *     Otherwise `company_request_limit` may change every company limit at once.
+       *     A company over its limit gets a `Retry-After` header with the seconds until its window ends.
+       */
+      429: {
+        headers: {
+          /** @description Seconds until the company may send again. */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
     };
   };
   getFileUploadStatus: {
@@ -2714,6 +2824,24 @@ export interface operations {
       /** @description The upload has expired. */
       417: {
         headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /**
+       * @description Too many requests. A request over a limit gets 429 and runs nothing, so no chunk and no file is written.
+       *     CC-P199 adds a company limit that all users of the company share.
+       *     `platform_core.api.file_upload.get_file_upload_status`: the default company limit is 600 requests per 60 seconds.
+       *     The counter key is the company site that the site guard verified, never a client field.
+       *     Each company has its own counter, so one company never uses up another company's share.
+       *     site_config key `company_request_limits` may set this endpoint's limit by its dotted path.
+       *     Otherwise `company_request_limit` may change every company limit at once.
+       *     A company over its limit gets a `Retry-After` header with the seconds until its window ends.
+       */
+      429: {
+        headers: {
+          /** @description Seconds until the company may send again. */
+          'Retry-After'?: number;
           [name: string]: unknown;
         };
         content?: never;
@@ -2806,6 +2934,24 @@ export interface operations {
         };
         content?: never;
       };
+      /**
+       * @description Too many requests. A request over a limit gets 429 and runs nothing, so no chunk and no file is written.
+       *     CC-P199 adds a company limit that all users of the company share.
+       *     `platform_core.api.file_upload.start_file_upload`: the default company limit is 120 requests per 60 seconds.
+       *     The counter key is the company site that the site guard verified, never a client field.
+       *     Each company has its own counter, so one company never uses up another company's share.
+       *     site_config key `company_request_limits` may set this endpoint's limit by its dotted path.
+       *     Otherwise `company_request_limit` may change every company limit at once.
+       *     A company over its limit gets a `Retry-After` header with the seconds until its window ends.
+       */
+      429: {
+        headers: {
+          /** @description Seconds until the company may send again. */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
     };
   };
   uploadFileChunk: {
@@ -2860,6 +3006,95 @@ export interface operations {
       };
       /** @description Invalid chunk index, malformed chunk payload, byte size overflow or the upload has expired. */
       417: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /**
+       * @description Too many requests. A request over a limit gets 429 and runs nothing, so no chunk and no file is written.
+       *     CC-P199 adds a company limit that all users of the company share.
+       *     `platform_core.api.file_upload.upload_file_chunk`: the default company limit is 2400 requests per 60 seconds.
+       *     The counter key is the company site that the site guard verified, never a client field.
+       *     Each company has its own counter, so one company never uses up another company's share.
+       *     site_config key `company_request_limits` may set this endpoint's limit by its dotted path.
+       *     Otherwise `company_request_limit` may change every company limit at once.
+       *     A company over its limit gets a `Retry-After` header with the seconds until its window ends.
+       */
+      429: {
+        headers: {
+          /** @description Seconds until the company may send again. */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  uploadScannedFile: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'multipart/form-data': {
+          /** @description Document type of the record that receives the file. Send it together with `attached_to_name`. */
+          attached_to_doctype?: string;
+          /** @description Name of the record that receives the file. The caller needs read and write access to it. */
+          attached_to_name?: string;
+          /**
+           * Format: binary
+           * @description The file to scan and save.
+           */
+          file: string;
+          /**
+           * @description 1 saves a private file. Only a System Manager may send 0.
+           * @default 1
+           * @enum {integer}
+           */
+          is_private?: 0 | 1;
+        };
+      };
+    };
+    responses: {
+      /** @description The scanner reported the file clean and the `File` record was saved. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: components['schemas']['CompletedResumableUpload'];
+          };
+        };
+      };
+      401: components['responses']['SessionExpired'];
+      /** @description Guest request, cross-site request, public file by a non System Manager or no write access to the target record. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Missing file, invalid file name, size outside the limit or content that does not match the file type. */
+      417: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The scanner found a virus. The file was deleted and a `PLT Upload Incident` record was opened. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No scanner is configured, or the scanner did not answer. The file was deleted and not saved. */
+      503: {
         headers: {
           [name: string]: unknown;
         };
