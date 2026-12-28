@@ -176,7 +176,13 @@ export const mockState: {
    * `undefined` sends no `locale` field, like an old server.
    */
   densityHint: 'comfortable' | 'compact' | undefined;
+  /**
+   * Definition endpoint answer for the shell permission check (CW-P63).
+   * `hold` never answers. `fail-once` answers 500 to the first request for each type.
+   */
+  accessCheck: 'ok' | 'hold' | 'fail-once';
 } = {
+  accessCheck: 'ok',
   trendColors: null,
   unreadNotifications: 0,
   messageCatalogs: new Map(),
@@ -257,6 +263,8 @@ export function resetMockState(): void {
   mockState.termOverrides = [];
   mockState.termsVersion = 1;
   mockState.densityHint = undefined;
+  mockState.accessCheck = 'ok';
+  accessCheckFailed.clear();
   resetAdminMockState();
   resetUserAdminState();
   resetSettingsState();
@@ -710,7 +718,18 @@ function sampleModel(body: CompletionBody) {
   });
 }
 
+/** Types whose definition request already failed once in the `fail-once` check (CW-P63). */
+const accessCheckFailed = new Set<string>();
+
 export const handlers = [
+  // CW-P63 permission check delay or error. Comes before every definition endpoint handler.
+  http.get('*/api/method/platform_core.api.meta.get_doctype', async ({ request }) => {
+    if (mockState.accessCheck === 'hold') return new Promise<never>(() => undefined);
+    const doctype = new URL(request.url).searchParams.get('doctype') ?? '';
+    if (mockState.accessCheck !== 'fail-once' || accessCheckFailed.has(doctype)) return undefined;
+    accessCheckFailed.add(doctype);
+    return apiError(500, 'InternalServerError');
+  }),
   // G-97 part 3 data transfer (`./data-transfer.ts`). Comes before the generic record endpoints.
   ...dataTransferHandlers(guard, message, apiError),
   // G-98 user management. Comes before the generic record endpoints.

@@ -70,7 +70,7 @@ Her iş yalnız kendi klasörünü değiştirir. Ortak dosya gerekiyorsa raporda
 - **Deneme sayfaları.** Her iş deneme sayfasını `/_demo/<iş>` yolunda açar. Deneme rotası da shell işinin rota listesine eklenir. Koşul `import.meta.env.MODE === 'e2e'` olur. Bu koşul derleme zamanında sabittir. `vite build` çıktısına deneme sayfası girmez. `npm run build:e2e` ve `npm run dev:e2e` bu modu açar. `/_demo/` öneki hiçbir zaman koleksiyon sayfasına düşmez. Kayıtlı deneme sayfası yoksa yol "bulunamadı" sayfasına gider. Bu kuralı yönlendirici (shell işi) uygular. Yardımcı: `@/app` içindeki `DEMO_MODE`, `DEMO_PATH_PREFIX` ve `isDemoPath`.
 - **Tarayıcı testleri.** Her iş testini `src/<klasör>/e2e/*.spec.ts` altına koyar. Kök Playwright ayarı `tests/e2e` ve `src/**/e2e/**/*.spec.ts` dosyalarının hepsini koşar. Ayrı Playwright ayar dosyası gerekmez. Testler `npm run test:e2e` ile e2e derlemesine ve sahte sunucuya karşı koşar.
 - **Birim testleri.** `src/**/*.test.{ts,tsx}` dosyalarının hepsi `npm test` ile koşar.
-- **CSS değişkenleri.** Liste ve kullanım kuralı `src/design/README.md` dosyasındadır. Yatay kayan tablo `data-scroll-x` kapsayıcısına alınır.
+- **CSS değişkenleri.** Liste ve kullanım kuralı `src/design/README.md` dosyasındadır. Geniş ekranda yatay kayan tablo `data-scroll-x` kapsayıcısına alınır. Telefonda tablo kullanılmaz.
 
 ## Tasarım tokenları
 
@@ -91,7 +91,13 @@ Proje sahibinin genel kuralları bu depoda da geçerlidir. Orkestratör 26 Kası
 
 - **Odak.** Çevreleyen odak halkası yasaktır. antd'nin varsayılan odak çerçevesi kapatılır. Klavye odağı çevrelemeyen tek bir göstergeyle görünür. Örneğin alt çizgi kullanılabilir. `forced-colors: active` iken yalnız `outline: 2px solid CanvasText` kullanılır.
 - **Kavisli vurgu kenarı yasaktır.** Köşesi yuvarlak kutunun tek kenarına renkli çizgi çizilmez. Kenar göstergesi kullanılacaksa o köşeler radiussuz olur. Örnek: sidebar aktif öğesinin 3 px göstergesi.
-- **Tablolar** kendi kapsayıcısında yatay kayar. Sözcük ortasından bölünmez. Sayfa yatay taşmaz.
+- **Tablolar.** Proje sahibi bu kuralı 25 Aralık 2026 Cuma günü değiştirdi (CW-P1).
+  - Telefonda yatay kaydırma gerektiren tablo kullanılmaz.
+  - Dar ekranda her tablo satırı bir liste öğesi olur.
+  - Kullanıcı bir satıra dokunursa alttan bir pencere açılır. Pencere ekranın yüzde 80'ini kaplar.
+  - Pencere satırın bütün alanlarını gösterir. Escape tuşu ve "Kapat" düğmesi pencereyi kapatır.
+  - Bu davranış ortak liste bileşenindedir: `src/views/collection/CardView.tsx` ve `RecordSheet.tsx`. Ekranlar ayrı ayrı değiştirilmez.
+  - Geniş ekranda tablo kendi kapsayıcısında yatay kayabilir. Sözcük ortasından bölünmez. Sayfa yatay taşmaz.
 - **Açılır listeler** antd `Select` ile yapılır. Tarayıcının yerel `<select>` öğesi kullanılmaz.
 - **Dokunma alanı** kaynak dosyadaki R1–R10 kurallarına uyar. Görünen alan × 1.12 olur. Dokunma alanı ayrıca bir tokendır: `--hit-target`. Bu token ince işaretçide 44 px olur. Dokunmatik ekranda (`any-pointer: coarse`) en az 48 px olur. Görünen kontrol boyutu ayrı tokendır: `--control-h-sm`, `--control-h-md` ve `--control-h-lg`.
 - **Hover** hiçbir eylemin tek yolu değildir.
@@ -161,7 +167,7 @@ Bu kararlar kaynak dosyada yoktu. Orkestratör 23 Kasım 2026 Pazartesi günü o
 5. **Temel hareket süreleri.** antd'nin hızlı, orta ve yavaş süreleri 100, 200 ve 300 ms'dir. Bu değerler yalnız `src/design/motion.ts` içindedir. Kaynaktaki süreler (dropdown 140 ms, odak perdesi 320 ms) aynen kullanılır.
 6. **Koyu temada basılı düğme zemini.** Kaynak %28 der. %100 metinle bile 4.09:1 kalır. Basılı ton, yerleşim zeminine bindirildiğinde %100 metinle 4.5:1 veren en büyük opaklığa iner. Bugün bu değer %23'tür. Sonuç 1. maddedeki gibi düz renge çevrilir. Basılı CSS kuralı metni de %100 yapar. Böylece fare olmadan (Space tuşu) basılan düğme de 4.5:1 verir. Hesap `src/design/tokens.ts` içindedir.
 7. **Boşluk, katman ve yerleşim ölçüleri.** Boşluk ölçeği antd takma tokenlarından gelir: 4, 8, 12, 16, 24, 32 ve 48 px. Perde katmanı antd açılır katmanının bir altındadır. Okuma genişliği antd `screenLG` değeridir. Bileşen bu sayıları yazmaz. Bileşen `--space-*`, `--z-*` ve `--content-max-width` kullanır.
-8. **Tablo sütunu en küçük genişlikleri.** Eylem 84, sayı 96, tarih 126, metin 168 ve başlık 210 px. Değerler orta buton yüksekliğinden (42 px) türetilir. Sütun sıkışmaz. Tablo `data-scroll-x` kapsayıcısında kayar.
+8. **Tablo sütunu en küçük genişlikleri.** Eylem 84, sayı 96, tarih 126, metin 168 ve başlık 210 px. Değerler orta buton yüksekliğinden (42 px) türetilir. Sütun sıkışmaz. Geniş ekranda tablo `data-scroll-x` kapsayıcısında kayar. Telefonda satırlar liste olur.
 9. **Metin bağlantısı rengi ve altı çizgi** 2. ve 3. maddededir. **Odak göstergesi** 4. maddededir. Yüksek kontrast modunda (`forced-colors: active`) gösterge yalnız `outline: 2px solid CanvasText` olur.
 10. **Yer tutucu metni.** antd varsayılanı siyah %25 ve beyaz %25'tir. Bu değer 4.5:1 vermez. Yer tutucu opaklığı, giriş zemininde 4.5:1 veren en küçük değere çıkar. Hesap `src/design/tokens.ts` içindedir.
 11. **Açık Select'te seçili metin.** Aramasız Select açıkken antd seçili metni yer tutucu rengine soldurur. Bu projede seçili metin solmaz. Kural `src/design/css-variables.ts` içindedir.

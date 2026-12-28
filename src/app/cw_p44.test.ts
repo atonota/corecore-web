@@ -252,8 +252,19 @@ const ADAPTER_CASES: readonly {
 
 describe('bağdaştırıcı sözleşmesi ve kapsam', () => {
   it('dört reklam bağdaştırıcısı aynı arayüzü uygular ve rıza amacı reklam ölçümüdür', () => {
-    expect(VENDOR_IDS).toEqual(['google-ads', 'meta-pixel', 'criteo', 'adroll']);
+    expect(VENDOR_IDS).toEqual([
+      'yandex-metrica',
+      'ga4',
+      'gtm',
+      'google-ads',
+      'meta-pixel',
+      'criteo',
+      'adroll',
+    ]);
     expect(vendorAdapters.map((a) => a.id)).toEqual([
+      'yandex-metrica',
+      'ga4',
+      'gtm',
       'google-ads',
       'meta-pixel',
       'criteo',
@@ -417,7 +428,7 @@ describe('CW-P44 kabul ölçütleri (ürün giriş noktalarından)', () => {
     await stop.ready();
 
     expect(vendorScripts()).toEqual([]);
-    for (const id of VENDOR_IDS) {
+    for (const { id } of ADAPTER_CASES) {
       expect(readVendorCalls(id)).toEqual([]);
     }
     stop();
@@ -436,7 +447,7 @@ describe('CW-P44 kabul ölçütleri (ürün giriş noktalarından)', () => {
     });
 
     const conversionIds = new Set<string>();
-    for (const id of VENDOR_IDS) {
+    for (const { id } of ADAPTER_CASES) {
       const purchases = readVendorCalls(id).filter((c) => c.event === 'purchase');
       expect(purchases).toHaveLength(1);
       const cid = purchases[0]?.conversionId ?? '';
@@ -480,7 +491,7 @@ describe('CW-P44 kabul ölçütleri (ürün giriş noktalarından)', () => {
     });
     await act(() => router.navigate(`/muhasebe/fatura/${DOC_NAME}`));
 
-    for (const id of VENDOR_IDS) {
+    for (const { id } of ADAPTER_CASES) {
       expect(readVendorCalls(id).map((c) => c.route)).toEqual(['/', '/:module/:doctype/:name']);
       expect(JSON.stringify(readVendorCalls(id))).not.toContain(DOC_NAME);
     }
@@ -492,7 +503,7 @@ describe('CW-P44 kabul ölçütleri (ürün giriş noktalarından)', () => {
     await act(() => router.navigate('/account'));
     trackPurchase('/account', { value: 100, currency: 'EUR', plan: 'plus-10' });
 
-    for (const id of VENDOR_IDS) {
+    for (const { id } of ADAPTER_CASES) {
       expect(readVendorCalls(id)).toEqual([]);
     }
   });

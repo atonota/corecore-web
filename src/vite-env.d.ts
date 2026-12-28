@@ -21,7 +21,7 @@ interface ImportMetaEnv {
   readonly VITE_DEV_SITE_NAME?: string;
   /** Dev server only: Host mode, "browser" or "target". */
   readonly VITE_DEV_BACKEND_HOST?: string;
-  /** Platform measurement settings JSON. Empty in production builds. */
+  /** Platform measurement settings JSON. See src/analytics/settings.ts. Empty in production builds. */
   readonly VITE_OLCUM_AYARLARI?: string;
   /** Support screen share (CW-P41): "on" turns it on. Off by default. */
   readonly VITE_SCREEN_SHARE?: string;
