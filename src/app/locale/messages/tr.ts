@@ -715,7 +715,12 @@ export const tr: Catalog<MessageKey> = {
   'shell.help.tasksEmpty': 'Bu sayfada sık görev yok.',
   'shell.help.title': 'Yardım',
   'shell.help.tour': 'Tur',
-  'shell.home.empty': 'Bekleyen işiniz yok.',
+  'shell.home.checkFailed': 'Açabileceğiniz bölümler denetlenemedi.',
+  'shell.home.checking': 'Açabileceğiniz bölümler denetleniyor.',
+  'shell.home.noSections': 'Size henüz açık bir bölüm yok. Erişim için yöneticinize başvurun.',
+  'shell.home.noWorkSource':
+    'Bekleyen işler burada henüz listelenmiyor. Kayıtları görmek için bir bölümü açın.',
+  'shell.home.sections': 'Açabileceğiniz bölümler',
   'shell.home.title': 'Bekleyenler',
   'shell.nav.aiAction': "{name} için AI'a sor",
   'shell.nav.closeMenu': 'Menüyü kapat',

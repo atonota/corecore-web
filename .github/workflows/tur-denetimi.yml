@@ -2,14 +2,16 @@
 # birlestirme/tur_denetle.py. This file only calls it. It never blocks a pull request:
 # do not make it a required check.
 #
-# pull_request_target gives a write token, so nothing from the pull request is checked out or
-# run here. The call names one full metaops commit SHA and passes the same SHA as `metaops-ref`.
+# Nothing from the pull request is checked out or run here. GitHub blocks pull_request_target in
+# public repositories, so this uses pull_request. A fork pull request gets a read-only token:
+# the title then stays as it is. Title and description edits do not start the check.
+# The call names one full metaops commit SHA and passes the same SHA as `metaops-ref`.
 # The check is tests/ci/test_tur_denetimi_workflow.py.
 name: PR türü denetimi
 
 on:
-  pull_request_target:
-    types: [opened, reopened, edited, synchronize]
+  pull_request:
+    types: [opened, reopened, synchronize]
 
 permissions: {}
 
@@ -19,6 +21,6 @@ jobs:
       contents: read
       issues: write
       pull-requests: write
-    uses: atonota/metaops/.github/workflows/tur-denetimi.yml@4f630edad33a78cd2687d66d8e984a75189086cf
+    uses: atonota/metaops/.github/workflows/tur-denetimi.yml@e2d2dc784127b776ecf2687f30b6e431d0203e22
     with:
-      metaops-ref: 4f630edad33a78cd2687d66d8e984a75189086cf
+      metaops-ref: e2d2dc784127b776ecf2687f30b6e431d0203e22
