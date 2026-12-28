@@ -26,19 +26,25 @@ async function visibleFocus(target: Locator) {
   await expect
     .poll(
       async () => {
-        const { line, shadow } = await target.evaluate((el) => {
-          const after = getComputedStyle(el, '::after');
+        const { line, shadow } = await target.evaluate((el, color) => {
+          // The menu draws the line in `::after`, the shared button in `::before`.
+          const drawn = (pseudo: string) => {
+            const bar = getComputedStyle(el, pseudo);
+            return (
+              bar.content !== 'none' &&
+              bar.display !== 'none' &&
+              bar.visibility === 'visible' &&
+              Number(bar.opacity) > 0 &&
+              parseFloat(bar.height) > 0 &&
+              bar.backgroundColor !== 'rgba(0, 0, 0, 0)' &&
+              (pseudo === '::after' || bar.backgroundColor === color)
+            );
+          };
           return {
-            line:
-              after.content !== 'none' &&
-              after.display !== 'none' &&
-              after.visibility === 'visible' &&
-              Number(after.opacity) > 0 &&
-              parseFloat(after.height) > 0 &&
-              after.backgroundColor !== 'rgba(0, 0, 0, 0)',
+            line: drawn('::after') || drawn('::before'),
             shadow: getComputedStyle(el).boxShadow,
           };
-        });
+        }, color);
         return line || splitShadows(shadow).some((s) => isBottomBarOnly(s, color));
       },
       { message: 'Visible keyboard focus' },
@@ -146,8 +152,34 @@ for (const input of inputs) {
       await expect(page.getByText(/İsteğiniz gönderildi.*RCR-0001/)).toBeVisible();
     });
 
-    test.fixme('module-activation / ' + input, async () => {
-      throw new Error('Module activation screen is unavailable');
+    test('module-activation / ' + input, async ({ page }) => {
+      await page.addInitScript(() =>
+        sessionStorage.setItem('atonota.mock-senaryo', 'moduller-acik'),
+      );
+      await page.goto('/administration/modules');
+      const row = page
+        .getByRole('listitem')
+        .or(page.getByRole('row'))
+        .filter({ hasText: /^tasks/ });
+      await expect(row).toBeVisible();
+      const opener = row.getByRole('button', { name: /^tasks/ });
+      // A narrow screen shows a list. A tap opens the module in the bottom sheet.
+      const compact = await opener.isVisible();
+      if (compact) await activate(opener);
+      const module = compact ? page.getByRole('dialog', { name: 'tasks', exact: true }) : row;
+      const enable = module.getByRole('button', { name: 'Etkinleştir', exact: true });
+      await expect(enable).toBeEnabled();
+      await activate(enable);
+      const review = page.getByRole('region', { name: 'tasks modülünü etkinleştirin' });
+      await expect(review.getByRole('heading')).toBeFocused();
+      await activate(review.getByRole('button', { name: 'Onayla ve etkinleştir' }));
+      await expect(page.getByText('tasks etkinleştirildi. Menü güncellendi.')).toBeVisible();
+      const disable = module.getByRole('button', { name: 'Modülü kapat', exact: true });
+      await expect(disable).toBeVisible();
+      if (compact && input === 'keyboard') {
+        await page.keyboard.press('Escape');
+        await visibleFocus(opener);
+      }
     });
     test.fixme('payment / ' + input, async () => {
       throw new Error('Payment screen is unavailable');

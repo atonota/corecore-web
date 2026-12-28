@@ -1,6 +1,6 @@
 // CW-P36: payment methods, credit balance, bank transfer, budget and consent history (G-96).
 // The demo page is the place where the product mounts the billing page with the fake payment client.
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ApiClient } from '@/api';
@@ -8,7 +8,12 @@ import type { ApiClient } from '@/api';
 import { createModuleClient } from '../client';
 import { ModuleProvider } from '../runtime';
 import BillingDemoPage from './demo/BillingDemoPage';
-import { isIyzicoCheckout } from './model';
+import {
+  isIyzicoCheckout,
+  type PaymentClient,
+  type PaymentSummary,
+  type StoredCard,
+} from './model';
 import BillingPage from './Page';
 
 afterEach(() => {
@@ -132,5 +137,180 @@ describe('CW-P36 payment methods', () => {
     );
     expect(screen.queryByText('Payment methods')).toBeNull();
     expect(send).not.toHaveBeenCalled();
+  });
+});
+
+/** A payment client under test control: writes can fail and each read can be held back. */
+function openPayments(override: Partial<PaymentClient> = {}, suspended = false) {
+  let cards: StoredCard[] = [
+    { id: 'a', last4: '4242', isDefault: true },
+    { id: 'b', last4: '5678', isDefault: false },
+  ];
+  const summary: PaymentSummary = {
+    suspended,
+    credit: 10,
+    currency: 'TRY',
+    limitTry: 5000,
+    warningTry: 4000,
+    transfer: { bank: 'Bank', beneficiary: 'Company', iban: 'X', reference: 'PRS-1' },
+    consents: [],
+  };
+  let held: (() => void) | null = null;
+  let hold = false;
+  const billing: PaymentClient = {
+    listPaymentMethods: async () => {
+      if (hold) await new Promise<void>((resolve) => (held = resolve));
+      return cards;
+    },
+    paymentSummary: async () => ({ ...summary }),
+    setDefaultPaymentMethod: async (id) => {
+      cards = cards.map((card) => ({ ...card, isDefault: card.id === id }));
+    },
+    removePaymentMethod: async (id) => {
+      cards = cards.filter((card) => card.id !== id);
+    },
+    saveBudget: async () => undefined,
+    startCardRegistration: async () => 'https://not-the-provider.example.test/',
+    ...override,
+  };
+  document.documentElement.lang = 'en-GB';
+  const client = { billing: () => Promise.resolve(billing) };
+  render(
+    <ModuleProvider value={{ tenant: 't', user: 'u', mode: 'example', locale: 'en', client }}>
+      <BillingPage />
+    </ModuleProvider>,
+  );
+  return {
+    hold: () => (hold = true),
+    release: () => act(async () => held?.()),
+  };
+}
+
+const offline = () => Promise.reject(new Error('offline'));
+
+describe('CW-P36 payment feedback', () => {
+  it('shows a failed "Make default" inside the open sheet', async () => {
+    openPayments({ setDefaultPaymentMethod: offline });
+    const sheet = await openCard('Card ending in 5678');
+    fireEvent.click(sheet.getByRole('button', { name: 'Make default' }));
+    expect(await sheet.findByRole('alert')).toHaveTextContent('Reload the page');
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+
+    // The message belongs to this attempt. It does not wait in the next sheet or on the page.
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('shows a late failure on the page when the sheet is already closed', async () => {
+    let fail: () => void = () => undefined;
+    openPayments({
+      setDefaultPaymentMethod: () =>
+        new Promise((_, reject) => (fail = () => reject(new Error('offline')))),
+    });
+    const sheet = await openCard('Card ending in 5678');
+    fireEvent.click(sheet.getByRole('button', { name: 'Make default' }));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fail();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Reload the page');
+  });
+
+  it('keeps the removal dialog open with its error', async () => {
+    openPayments({ removePaymentMethod: offline });
+    const sheet = await openCard('Card ending in 5678');
+    fireEvent.click(sheet.getByRole('button', { name: 'Remove card' }));
+    const dialog = within(
+      await screen.findByRole('dialog', { name: 'Remove the card ending in 5678?' }),
+    );
+    fireEvent.click(dialog.getByRole('button', { name: 'Remove card' }));
+    expect(await dialog.findByRole('alert')).toHaveTextContent('Reload the page');
+  });
+
+  it('keeps the content, the warning and the focus while the cards are read again', async () => {
+    const reads = openPayments({}, true);
+    const sheet = await openCard('Card ending in 5678');
+    const row = screen.getByText('Card ending in 5678', { selector: 'li > button' });
+    const warning = screen.getByText(/Your team is suspended/);
+    reads.hold();
+    fireEvent.click(sheet.getByRole('button', { name: 'Make default' }));
+    const done = await screen.findByText('Your default card has changed.');
+    expect(done).toHaveAttribute('role', 'status');
+    expect(row).toHaveFocus();
+    expect(screen.queryByText('Loading records.')).toBeNull();
+    await reads.release();
+    expect(await screen.findByRole('button', { name: 'Card ending in 5678, default' })).toBe(row);
+    expect(row).toHaveFocus();
+    expect(screen.getByText(/Your team is suspended/)).toBe(warning);
+  });
+
+  it('moves the focus to the section title after a card is removed', async () => {
+    openPayments();
+    const sheet = await openCard('Card ending in 5678');
+    fireEvent.click(sheet.getByRole('button', { name: 'Remove card' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Remove the card ending in 5678?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove card' }));
+    expect(await screen.findByText('Card removed.')).toHaveAttribute('role', 'status');
+    await waitFor(() => expect(screen.queryByText('Card ending in 5678')).toBeNull());
+    expect(screen.getByRole('heading', { name: 'Payment methods' })).toHaveFocus();
+  });
+
+  it('keeps the warning and offers a retry when the new read fails', async () => {
+    let reads = 0;
+    openPayments({ listPaymentMethods: () => (reads++ ? offline() : Promise.resolve([])) }, true);
+    await screen.findByText('You have no saved cards.');
+    fireEvent.click(screen.getByRole('button', { name: 'Save budget' }));
+    await screen.findByRole('button', { name: 'Try again' });
+    expect(screen.getByText(/Your team is suspended/)).toBeInTheDocument();
+    expect(document.body).not.toHaveFocus();
+  });
+
+  it('ties a budget error to its field and explains an empty field', async () => {
+    openPayments();
+    const warning = await screen.findByLabelText('Budget alert (TRY)', {}, { timeout: 3000 });
+    const limit = screen.getByLabelText('Spending limit (TRY)');
+    const save = screen.getByRole('button', { name: 'Save budget' });
+    fireEvent.change(warning, { target: { value: '6000' } });
+    fireEvent.click(save);
+    await waitFor(() => expect(warning).toHaveAttribute('aria-invalid', 'true'));
+    expect(warning).toHaveAccessibleDescription(
+      'Enter an alert amount from zero up to your spending limit.',
+    );
+    expect(warning).toHaveFocus();
+    expect(limit).not.toHaveAttribute('aria-invalid');
+
+    fireEvent.change(limit, { target: { value: '' } });
+    fireEvent.click(save);
+    await waitFor(() =>
+      expect(limit).toHaveAccessibleDescription('Enter an amount of zero or more.'),
+    );
+    expect(limit).toHaveFocus();
+    expect(warning).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('says next to the button what to do when the card page does not open', async () => {
+    openPayments();
+    const add = await screen.findByRole(
+      'button',
+      { name: 'Add a card with iyzico' },
+      { timeout: 3000 },
+    );
+    fireEvent.click(add);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Press the same button again');
+    expect(alert.parentElement).toContainElement(add);
+  });
+
+  it('gives the spending limit its own heading', async () => {
+    openPayments();
+    const section = await screen.findByRole(
+      'region',
+      { name: 'Spending limit and budget alert' },
+      { timeout: 3000 },
+    );
+    expect(within(section).getByRole('button', { name: 'Save budget' })).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('region', { name: 'Credit balance' })).queryByRole('button'),
+    ).toBeNull();
   });
 });
