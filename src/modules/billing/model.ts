@@ -1,5 +1,5 @@
 /**
- * Billing party, address and tax number check, and terms acceptance (AJA-1785, AJA-1733, CW-P17).
+ * Billing party, address and tax number check, and terms acceptance (AJA-1785, AJA-1733, CW-P16, CW-P17).
  *
  * Source contracts are in the `atonota/corecore` repository (AJA-1776):
  * - `contracts/billing_identity.schema.json`: the billing country selects the address format.
@@ -10,7 +10,13 @@
  * Address fields, required fields, subdivisions, postal code rules and tax number rules come from
  * the server (`CC-P265`, `CC-P282`, `CC-P291`). Product code keeps no copy of country address or
  * tax rules.
+ *
+ * Terms acceptance follows `contracts/terms_acceptance.schema.json` (atonota/corecore, 0.2.0, CC-P294):
+ * an acceptance is a new record that keeps the version, the country, the language and the SHA-256
+ * digest of the text that the user saw.
  */
+import { foldCode } from '@/app/locale/code';
+
 import type { RequestOptions } from '../runtime';
 import type { Invoice } from './invoices';
 
@@ -117,21 +123,42 @@ export interface SavedBilling {
   tax_id_check?: TaxIdCheck | null;
 }
 
-/** Languages of the terms text. The open languages are `en` and `tr` (A Team PO). */
-export type TermsLocale = 'en' | 'tr';
+/**
+ * Language tag of a terms text. Example: `tr`, `de-DE` or `en-GB`.
+ * The server picks the text by billing country and UI language (CC-P294). If the country has no
+ * text in that language, the server returns its fallback text (British English). So the shown language can differ
+ * from the asked language.
+ */
+export type TermsLocale = string;
 
+/** The terms request: the billing country and the full UI language tag. */
+export interface TermsQuery {
+  country: string;
+  locale: TermsLocale;
+}
+
+/** Published terms version (`$defs.terms_version` of `terms_acceptance.schema.json` 0.2.0). */
 export interface TermsText {
   terms_id: string;
   terms_version: string;
+  /** Country whose law the text follows. */
+  jurisdiction: string;
+  /** Language of the returned text. It is the shown language, not the asked language. */
   locale: TermsLocale;
-  title: string;
-  body: string;
+  document_type: string;
+  /** Plain text. The screen draws it as text, never as HTML. */
+  text: string;
+  /** Lowercase hex SHA-256 of the UTF-8 bytes of `text`, computed by the server. */
+  text_sha256: string;
 }
 
 export interface TermsAcceptanceInput {
   terms_id: string;
   terms_version: string;
-  shown_locale: string;
+  jurisdiction: string;
+  shown_locale: TermsLocale;
+  /** Digest of the text drawn on the screen. The screen computes it itself. */
+  text_sha256: string;
 }
 
 export interface TermsAcceptance extends TermsAcceptanceInput {
@@ -146,7 +173,7 @@ export interface BillingDetailsClient {
   getCountryFormat: (country: string, options: RequestOptions) => Promise<CountryBillingFormat>;
   /** A refused draft throws. A silent tax service gives `unavailable`, the draft is still saved. */
   saveBillingDraft: (input: BillingInput, options: RequestOptions) => Promise<SavedBilling>;
-  getTerms: (termsId: string, locale: TermsLocale, options: RequestOptions) => Promise<TermsText>;
+  getTerms: (termsId: string, query: TermsQuery, options: RequestOptions) => Promise<TermsText>;
   acceptTerms: (input: TermsAcceptanceInput, options: RequestOptions) => Promise<TermsAcceptance>;
 }
 
@@ -352,12 +379,34 @@ export function buildBillingInput(draft: BillingDraft, format: CountryBillingFor
   };
 }
 
-/** The acceptance carries the version and language of the text on the screen, not the account language. */
-export function acceptanceInput(shown: TermsText): TermsAcceptanceInput {
+/** Lowercase hex SHA-256 of the UTF-8 bytes of a text, as the server computes it. */
+export async function textSha256(text: string): Promise<string> {
+  const bytes = new TextEncoder().encode(text);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+/** Base language of a tag. Example: `de-DE` gives `de`. */
+export function baseLanguage(tag: string): string {
+  return foldCode(tag.split(/[-_]/)[0] ?? tag);
+}
+
+/** `true` if the shown text is in another language than the asked one. `de` and `de-DE` are the same. */
+export function shownInOtherLanguage(asked: TermsLocale, shown: TermsLocale): boolean {
+  return baseLanguage(asked) !== baseLanguage(shown);
+}
+
+/**
+ * The acceptance carries the version, country and language of the text on the screen, not the
+ * account language. `shownSha256` is the digest of the drawn text.
+ */
+export function acceptanceInput(shown: TermsText, shownSha256: string): TermsAcceptanceInput {
   return {
     terms_id: shown.terms_id,
     terms_version: shown.terms_version,
+    jurisdiction: shown.jurisdiction,
     shown_locale: shown.locale,
+    text_sha256: shownSha256,
   };
 }
 

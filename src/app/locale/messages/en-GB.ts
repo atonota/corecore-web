@@ -12,8 +12,11 @@ export const enGB = {
     'This panel is not connected to the model gateway yet. So the assistant cannot answer.',
   'aiStudio.notConnected.next': 'When the connection is set up, the chat opens on this page.',
   'aiStudio.notConnected.title': 'AI Studio is not connected',
+  'collection.bulk.actionsUnavailable':
+    'Bulk actions are not connected yet. Selecting records does not change them.',
   'collection.bulk.approve': 'Approve',
-  'collection.bulk.approveSelected': 'Approve selected',
+  'collection.bulk.approveUnavailable':
+    'Bulk approval is not connected yet. You can delete the selected records or clear the selection.',
   'collection.bulk.cancel': 'Cancel',
   'collection.bulk.clearSelection': 'Clear selection',
   'collection.bulk.delete': 'Delete',
@@ -26,15 +29,10 @@ export const enGB = {
     '{count, plural, one {# record will be deleted: {names}.} other {# records will be deleted: {names}.}}',
   'collection.bulk.deleted': '{count, plural, one {# record deleted.} other {# records deleted.}}',
   'collection.bulk.deleting': 'Deleting the records.',
-  'collection.bulk.notConnected':
-    'The records did not change. The approval action is not connected yet.',
   'collection.bulk.previewAck': 'I have read the preview.',
   'collection.bulk.previewRegion': 'Bulk action preview',
-  'collection.bulk.previewSummary':
-    '{count, plural, one {# record will be approved: {names}.} other {# records will be approved: {names}.}}',
   'collection.bulk.previewTitle': 'Preview.',
   'collection.bulk.region': 'Bulk actions',
-  'collection.bulk.risk': 'Risk level: R2 Medium. It changes many records.',
   'collection.bulk.selectedCount':
     '{count, plural, one {# record selected} other {# records selected}}',
   'collection.sheet.close': 'Close',
@@ -632,6 +630,8 @@ export const enGB = {
   'record.conflictDescription':
     'Another change was saved on the server. Your draft is preserved in the form.',
   'record.conflictKeepDraft': 'Keep my draft',
+  'record.conflictNoDraftDescription':
+    'Another change was saved on the server. Load the server version to continue.',
   'record.conflictReloadServer': 'Load server version',
   'record.conflictServerVersion': 'Latest server version: {version}',
   'record.conflictTitle': 'Record changed on server',
@@ -700,6 +700,23 @@ export const enGB = {
   'record.sourceLeaveBalance': 'Calculated from leave records.',
   'record.sourceLeaveType': 'From the leave type record.',
   'record.statusCancelled': 'Cancelled',
+  'record.submitAction': 'Submit',
+  'record.submitConfirmTitle': 'Submit this record?',
+  'record.submitConfirmBody': 'A submitted record cannot be edited. You can cancel it later.',
+  'record.submitConfirmAction': 'Submit record',
+  'record.cancelDocAction': 'Cancel record',
+  'record.cancelConfirmTitle': 'Cancel this record?',
+  'record.cancelConfirmBody':
+    'A cancelled record cannot be edited. You can amend it as a new draft.',
+  'record.cancelConfirmAction': 'Yes, cancel the record',
+  'record.actionForbidden': 'You do not have permission for this action.',
+  'record.submitResult': 'Record submitted.',
+  'record.cancelResult': 'Record cancelled.',
+  'record.saveResult': 'Record saved.',
+  'record.uploadWaitAction': 'Uploading file',
+  'record.amendResult': 'New draft created.',
+  'record.amendAction': 'Amend',
+  'record.keepAction': 'Keep as is',
   'record.statusDraft': 'Draft',
   'record.statusSubmitted': 'Submitted',
   'record.tableActionsColumn': 'Action',
@@ -779,8 +796,7 @@ export const enGB = {
   'shell.header.removeFilter': 'Remove the {name} filter',
   'shell.header.search': 'Search the records',
   'shell.header.viewType': 'View type',
-  'shell.help.answerFailed':
-    'Help could not be loaded. Check your connection. Then select the help marker again.',
+  'shell.help.answerFailed': 'Help could not be loaded. Check your connection.',
   'shell.help.close': 'Close help',
   'shell.help.componentEmpty': 'No help text for this component.',
   'shell.help.componentMarker': 'Help for the {label} component',
@@ -797,9 +813,11 @@ export const enGB = {
   'shell.help.newTab': 'Opens in a new tab.',
   'shell.help.pageEmpty':
     'There is no written help for this page yet. Turn on support mode to see the help of the fields.',
+  'shell.help.pageEmptyModeOn': 'There is no written help for this page yet.',
   'shell.help.pageHelp': 'Page help',
   'shell.help.pageMarker': 'Help for this page',
   'shell.help.requestHelp': 'Request help',
+  'shell.help.retry': 'Try again',
   'shell.help.support': 'Support request',
   'shell.help.tasks': 'Frequent tasks',
   'shell.help.tasksEmpty': 'This page has no frequent tasks.',
@@ -823,8 +841,9 @@ export const enGB = {
   'shell.nav.toSolid': 'Switch to wide view',
   'shell.page.accountKindError':
     'The account type could not be checked. Reseller pages are hidden for now. Refresh the page and try again.',
+  'shell.page.assistantReceived': 'Your question was received.',
   'shell.page.assistantText':
-    'Your question was received. This version does not have the assistant reply. The reply surface comes with a later update.',
+    'This version does not have the assistant reply. The reply surface comes with a later update.',
   'shell.page.checkFailed': 'We could not check your permission for this page.',
   'shell.page.checkingAccess': 'Checking your permission for this page.',
   'shell.page.decrease': 'Decrease',
@@ -942,8 +961,12 @@ export const enGB = {
   'billing.retry.action': 'Try again',
   'billing.terms.version': 'Version',
   'billing.terms.language': 'Language',
-  'billing.language.en': 'English',
-  'billing.language.tr': 'Turkish',
+  'billing.terms.needCountry': 'Choose the billing country to see the terms.',
+  'billing.terms.otherLanguage':
+    'The terms are not available in {asked}. The text below is in {shown}.',
+  'billing.error.digestMismatch':
+    'The text on the screen does not match the published text. Nothing was recorded. Load the terms again.',
+  'billing.terms.reload.action': 'Load the terms again',
   'billing.terms.agree': 'I have read the terms and I accept them.',
   'billing.terms.accept.action': 'Accept the terms',
   'billing.terms.accept.status.accepting': 'Accepting',

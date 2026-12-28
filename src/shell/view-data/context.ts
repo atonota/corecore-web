@@ -160,6 +160,11 @@ export interface ShellHelpData {
   ) => Promise<ShellHelpAnswer | null>;
   /** Reads component help. Returns `null` if the component has no help. */
   loadComponent: (componentId: string, signal: AbortSignal) => Promise<ShellHelpAnswer | null>;
+  /**
+   * General support link (G-138, AJA-6226 F8). The tenant setting gives it. The code has no fixed address.
+   * A topic without help shows this link as the "Support request" row. Without it there is no row.
+   */
+  supportUrl?: string | null;
 }
 
 /** A global search hit (G-93). Fields come from Frappe's `global_search.search` endpoint. */
