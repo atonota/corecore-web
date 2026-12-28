@@ -70,6 +70,11 @@ export interface ShellNavigationData {
    * A rejected promise also keeps the page hidden.
    */
   loadBillingAccess?: (signal: AbortSignal) => Promise<boolean>;
+  /**
+   * Tells whether the person has the operator role (CW-P37). The role comes from the boot data.
+   * `false` or a rejected promise keeps operator mode closed. No operator endpoint is called here.
+   */
+  loadOperatorAccess?: (signal: AbortSignal) => Promise<boolean>;
 }
 
 /** Account type. `reseller` is a reseller account, `tenant` is a tenant account. */

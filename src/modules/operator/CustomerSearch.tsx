@@ -1,0 +1,123 @@
+/**
+ * Customer search (CW-P37): `press_tr.api.ops.search_customers`. Each hit shows the team name,
+ * the company name and the number of sites. A hit opens the Customer 360 view.
+ * The search text and page live in the address, so the back button returns to the same results.
+ */
+import { useCallback, useId, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+
+import { useMessage } from '@/app/locale';
+import { Button, PlainInput as Input } from '@/components/controls';
+
+import { useRead } from '../data';
+import { Pager, ResourceView, Section } from '../shared';
+import { SEARCH_PAGE_SIZE, type OperatorClient } from './model';
+
+/** Press needs at least two letters or digits. The percent sign and backslash do not count. */
+function searchable(query: string): boolean {
+  return query.replace(/[^\p{L}\p{N}]/gu, '').length >= 2;
+}
+
+const QUERY_KEY = 'q';
+const START_KEY = 'start';
+
+function Results({
+  client,
+  query,
+  start,
+}: {
+  client: OperatorClient;
+  query: string;
+  start: number;
+}) {
+  const m = useMessage();
+  const [params, setParams] = useSearchParams();
+  const load = useCallback(
+    (signal: AbortSignal) => client.searchCustomers({ query, start }, { signal }),
+    [client, query, start],
+  );
+  const read = useRead(load, `operator-search:${query}:${start}`);
+  const open = (team: string) => {
+    const next = new URLSearchParams(params);
+    next.set('customer', team);
+    return `?${next.toString()}`;
+  };
+  return (
+    <ResourceView state={read.state} retry={read.refresh}>
+      {(page) =>
+        page.customers.length === 0 ? (
+          <p>{m('operator.search.empty')}</p>
+        ) : (
+          <>
+            <ul className="operator-hits" aria-label={m('operator.search.results')}>
+              {page.customers.map((hit) => (
+                <li key={hit.team}>
+                  <Link className="operator-hit" to={open(hit.team)}>
+                    <span className="operator-hit-title">{hit.title ?? hit.team}</span>
+                    <span className="operator-muted">{hit.team}</span>
+                    <span>{m('operator.search.siteCount', { count: hit.siteCount })}</span>
+                    {!hit.enabled && (
+                      <span className="operator-muted">{m('operator.team.disabled')}</span>
+                    )}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <Pager
+              label={m('operator.search.pages')}
+              start={start}
+              hasNext={page.hasNextPage}
+              change={(next) => {
+                const p = new URLSearchParams(params);
+                p.set(START_KEY, String(Math.max(0, next - (next % SEARCH_PAGE_SIZE))));
+                setParams(p);
+              }}
+            />
+          </>
+        )
+      }
+    </ResourceView>
+  );
+}
+
+export function CustomerSearch({ client }: { client: OperatorClient }) {
+  const m = useMessage();
+  const id = useId();
+  const [params, setParams] = useSearchParams();
+  const query = params.get(QUERY_KEY) ?? '';
+  const start = Math.max(0, Number.parseInt(params.get(START_KEY) ?? '0', 10) || 0);
+  const [draft, setDraft] = useState(query);
+  const ready = searchable(draft.trim());
+  return (
+    <Section title={m('operator.search.title')}>
+      <form
+        role="search"
+        className="module-stack module-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!ready) return;
+          setParams({ [QUERY_KEY]: draft.trim() });
+        }}
+      >
+        <label htmlFor={`${id}-q`}>{m('operator.search.label')}</label>
+        <Input
+          id={`${id}-q`}
+          type="search"
+          maxLength={140}
+          aria-describedby={`${id}-hint`}
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+        />
+        <p id={`${id}-hint`} className="operator-muted">
+          {m('operator.search.hint')}
+        </p>
+        <div className="module-actions">
+          <Button htmlType="submit" type="primary" disabled={!ready}>
+            {m('operator.search.action')}
+          </Button>
+        </div>
+      </form>
+      {searchable(query) && <Results client={client} query={query} start={start} />}
+    </Section>
+  );
+}

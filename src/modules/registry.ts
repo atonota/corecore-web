@@ -35,6 +35,12 @@ export const RESELLER_LINK_DOCTYPE = 'Reseller Customer Link';
  * The shell does not ask the definition endpoint about this name.
  */
 export const BILLING_ACCESS = 'billing:allow_billing';
+/**
+ * Operator permission (CW-P37). It is not a DocType. The shell counts it as readable only if the
+ * person's roles hold the operator role (`operator/model.ts`, `OPERATOR_ROLE`).
+ * The shell does not ask the definition endpoint about this name.
+ */
+export const OPERATOR_ACCESS = 'operator:press_ops_billing';
 
 /** Tenant pages are hidden for a reseller account. */
 const TENANT_ONLY = [RESELLER_LINK_DOCTYPE] as const;
@@ -150,5 +156,14 @@ export const moduleRegistrations: readonly ModuleRegistration[] = [
     label: { en: 'Customers', tr: 'Müşteriler' },
     requires: [RESELLER_LINK_DOCTYPE],
     load: () => import('./customers/Page'),
+  },
+  {
+    // Operator mode (CW-P37): customer search and the read-only Customer 360 view.
+    // Only a person with the operator role sees the page. Tenant pages are hidden in this mode.
+    id: 'operator',
+    path: '/operator',
+    label: { en: 'Operator', tr: 'Operatör' },
+    requires: [OPERATOR_ACCESS],
+    load: () => import('./operator/Page'),
   },
 ];

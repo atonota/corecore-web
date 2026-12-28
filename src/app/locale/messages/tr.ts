@@ -1,4 +1,5 @@
 import { base } from './base-tr';
+import { operatorTr } from './operator-tr';
 import type { Catalog } from './format-message';
 import type { MessageKey } from './en-GB';
 
@@ -8,6 +9,7 @@ import type { MessageKey } from './en-GB';
  */
 export const tr: Catalog<MessageKey> = {
   ...base,
+  ...operatorTr,
   'aiStudio.notConnected.body':
     'Bu panel henüz model geçidine bağlı değil. Bu yüzden asistan yanıt veremez.',
   'aiStudio.notConnected.next': 'Bağlantı kurulunca sohbet bu sayfada açılır.',

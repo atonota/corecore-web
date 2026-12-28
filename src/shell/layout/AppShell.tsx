@@ -19,7 +19,7 @@ import { isDemoEnabled, isDemoPath } from '@/app/demo-mode';
 import { useLanguage, useTenantTerms, useMessage } from '@/app/locale';
 import { ThemeModeContext } from '@/app/theme-mode';
 import { readableTextOn } from '@/design';
-import { BILLING_ACCESS, RESELLER_LINK_DOCTYPE } from '@/modules';
+import { BILLING_ACCESS, OPERATOR_ACCESS, RESELLER_LINK_DOCTYPE } from '@/modules';
 
 import { type ShellAccess, ShellAccessContext } from '../access';
 import {
@@ -30,6 +30,8 @@ import {
   type AssistPanelMode,
 } from '../assist';
 import { FocusDimProvider } from '../focus-dim';
+import { isOperatorPath, operatorNav, useOperatorAccess } from '../operator-mode';
+import { OperatorBanner } from '../OperatorBanner';
 import { refreshTarget, type HelpApi, type HelpTarget } from '../help/context';
 import { HelpContext, readSelfHelp, writeSelfHelp } from '../help/context';
 import { HelpBoundary } from '../help/HelpBoundary';
@@ -150,6 +152,7 @@ function useShellNav(): {
   agents: typeof sampleAgents;
   quickActions: QuickAction[];
   demo: boolean;
+  operatorMode: boolean;
 } {
   const viewData = useViewData();
   const navigation = viewData?.navigation;
@@ -259,6 +262,9 @@ function useShellNav(): {
     );
     return () => ctrl.abort();
   }, [navigation, refresh]);
+  // CW-P37: the operator role comes from the boot data. Operator mode is on only on `/operator`.
+  const operator = useOperatorAccess(navigation, refresh);
+  const operatorMode = operator === true && isOperatorPath(pathname);
   const billingAllowed =
     !!navigation && billingAccess?.from === navigation && billingAccess.allowed === true;
   const kind = navigation && accountKind?.from === navigation ? accountKind.kind : null;
@@ -272,27 +278,35 @@ function useShellNav(): {
         ...groups.flatMap((g) => g.children.flatMap((c) => c.requires ?? [])),
         ...(kind === 'reseller' ? [RESELLER_LINK_DOCTYPE] : []),
         ...(billingAllowed ? [BILLING_ACCESS] : []),
+        ...(operator === true ? [OPERATOR_ACCESS] : []),
       ]),
-    [probed, groups, kind, billingAllowed],
+    [probed, groups, kind, billingAllowed, operator],
   );
   const permittedGroups = useMemo(
     () => permittedNav(groups, readable).filter((e): e is NavGroup => e.kind === 'group'),
     [groups, readable],
   );
-  const nav = useMemo(
-    () => (demo ? [...routeNav, ...sampleNav] : buildShellNav(permittedGroups, readable)),
-    [demo, permittedGroups, readable],
-  );
+  const nav = useMemo(() => {
+    if (demo) return [...routeNav, ...sampleNav];
+    const live = buildShellNav(permittedGroups, readable);
+    return operatorMode ? operatorNav(live) : live;
+  }, [demo, permittedGroups, readable, operatorMode]);
   // Quick actions pass the same filter as the menu. Sample requests appear only in the demo.
   const quickActions = useMemo(
-    () => (demo ? samplePrompts : quickActionsFrom(permittedGroups, undefined, language, terms)),
-    [demo, permittedGroups, language, terms],
+    () =>
+      demo
+        ? samplePrompts
+        : operatorMode
+          ? []
+          : quickActionsFrom(permittedGroups, undefined, language, terms),
+    [demo, permittedGroups, language, terms, operatorMode],
   );
   const access = useMemo(
     () => ({
       ready:
         (!navigation?.loadReadable || probedFrom === navigation) &&
-        (!navigation?.loadAccountKind || kind !== null),
+        (!navigation?.loadAccountKind || kind !== null) &&
+        operator !== 'pending',
       billing: !navigation?.loadBillingAccess
         ? ('off' as const)
         : billingAccess?.from === navigation
@@ -310,7 +324,7 @@ function useShellNav(): {
         setRefresh((n) => n + 1);
       },
     }),
-    [navigation, probedFrom, probeFailedFrom, kind, billingAccess, readable, refreshNav],
+    [navigation, probedFrom, probeFailedFrom, kind, billingAccess, readable, refreshNav, operator],
   );
   return {
     access,
@@ -319,6 +333,7 @@ function useShellNav(): {
     agents: demo ? sampleAgents : [],
     quickActions,
     demo,
+    operatorMode,
   };
 }
 
@@ -412,7 +427,8 @@ export function AppShell({ children, assistant }: AppShellProps) {
   const mainRef = useRef<HTMLElement>(null);
   const topRef = useRef<HTMLElement>(null);
   const vars = useThemeVars();
-  const { access, accountKindFailed, nav, agents, quickActions, demo } = useShellNav();
+  const { access, accountKindFailed, nav, agents, quickActions, demo, operatorMode } =
+    useShellNav();
   const language = useLanguage();
   const text = workspaceMessages[language];
   const viewData = useViewData();
@@ -858,6 +874,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
               />
             </div>
             <main ref={mainRef} className="shell-main" id="main">
+              {operatorMode && <OperatorBanner />}
               <OfflineNotice />
               {accountKindFailed && (
                 <div className="shell-hd-err" role="alert">

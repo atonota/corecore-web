@@ -13,6 +13,7 @@ import type {
 import type { DensityProfile } from '@/design/density';
 import type { CollectionSource } from '@/views/collection/source';
 import { buildBillingLiveConfig, type BillingLiveConfig } from '@/modules/billing/live-config';
+import { isOperator } from '@/modules/operator/model';
 import { capitalizeCode, foldCode } from './locale/code';
 
 import type { CountryRules } from './locale/country-formats';
@@ -175,6 +176,9 @@ export function createShellViewData(
   onTestSite?: (testSite: boolean | undefined) => void,
 ): ShellViewData {
   const billing = options.billing;
+  // CW-P37: the menu's boot request in flight. The operator check reuses it, so a refresh still
+  // sends one boot request for the menu and the operator role together.
+  let menuBoot: Promise<Bootstrap> | undefined;
   function Record(address: RecordAddress) {
     return createElement(RecordRoute, { ...address, api, tenant });
   }
@@ -211,7 +215,9 @@ export function createShellViewData(
       // Any other failure is rejected instead, so the shell can keep the menu it already has.
       async loadSidebars(signal) {
         try {
-          const bootstrap = await api.getBootstrap({ signal });
+          const boot = api.getBootstrap({ signal });
+          menuBoot = boot;
+          const bootstrap = await boot;
           onTestSite?.(isTestSite(bootstrap));
           // G-94: a sidebar owned by an app that is not installed does not enter the menu.
           // A sidebar without an app name, or a response without an app list, is not filtered.
@@ -252,6 +258,20 @@ export function createShellViewData(
         if (response.ok) return 'reseller';
         if (response.error.kind === 'forbidden' && response.error.status === 403) return 'tenant';
         throw response.error;
+      },
+      // CW-P37: operator mode opens only for the operator role in the boot data. A truncated boot
+      // response has no roles, so the mode stays closed. No operator endpoint is called here.
+      async loadOperatorAccess(signal) {
+        const shared = menuBoot;
+        if (shared) {
+          try {
+            return isOperator((await shared).user.roles);
+          } catch (error) {
+            // The menu request may be cancelled by a menu refresh. Then this check asks on its own.
+            if (signal.aborted) throw error;
+          }
+        }
+        return isOperator((await api.getBootstrap({ signal })).user.roles);
       },
       // CW-P34: Press gives the billing permission. Without the live setting nothing is asked.
       ...(billing

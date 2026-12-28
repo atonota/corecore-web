@@ -1,5 +1,6 @@
 import type { ApiClient } from '../api';
 import { buildBillingLiveConfig, type BillingLiveConfig } from './billing/live-config';
+import { buildOperatorLive } from './operator/live-config';
 import type { AdminClient, ModuleClient } from './runtime';
 
 export const USER_PERMISSION_DOCTYPE = 'User Permission';
@@ -101,11 +102,19 @@ export interface ModuleClientOptions {
   billing?: BillingLiveConfig | undefined;
   /** Tests pass a stand-in for Press. The product uses the browser's `fetch`. */
   fetch?: typeof fetch;
+  /**
+   * Live operator setting (CW-P37). Without it the client has no operator calls and the panel sends
+   * no request to the Press operator endpoints. The default reads the build's environment.
+   */
+  operator?: boolean | undefined;
 }
 
 export function createModuleClient(
   api: ApiClient,
-  options: ModuleClientOptions = { billing: buildBillingLiveConfig() },
+  options: ModuleClientOptions = {
+    billing: buildBillingLiveConfig(),
+    operator: buildOperatorLive(),
+  },
 ): ModuleClient {
   const billing = options.billing;
   return {
@@ -162,5 +171,12 @@ export function createModuleClient(
     // The payment method client is a separate chunk. It loads only when the plan screen asks for methods.
     planMarket: () =>
       import('./site-plan/payment-methods-client').then((m) => m.createPlanMarketClient(api)),
+    // CW-P37: the operator client is a separate chunk. It exists only when the live setting is on.
+    ...(options.operator
+      ? {
+          operator: () =>
+            import('./operator/press-client').then((m) => m.createOperatorClient(api)),
+        }
+      : {}),
   };
 }

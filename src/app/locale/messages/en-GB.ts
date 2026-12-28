@@ -1,4 +1,5 @@
 import { base } from './base-en-GB';
+import { operatorEnGB } from './operator-en-GB';
 /**
  * Source catalogue: British English (Decision 44, AJA-1407).
  * Keys are written in English and ASCII. Format: `<area>.<part>.<name>`.
@@ -8,6 +9,7 @@ import { base } from './base-en-GB';
  */
 export const enGB = {
   ...base,
+  ...operatorEnGB,
   'aiStudio.notConnected.body':
     'This panel is not connected to the model gateway yet. So the assistant cannot answer.',
   'aiStudio.notConnected.next': 'When the connection is set up, the chat opens on this page.',

@@ -16,6 +16,7 @@ import type {
 import type { DocTypeMeta, Realtime } from '../api';
 import type { AppModulesClient } from './app-modules/model';
 import type { BillingClient } from './billing/model';
+import type { OperatorClient } from './operator/model';
 import type { IdentityClient } from './identity/model';
 import type { PlanMarketClient } from './site-plan/plan-market';
 import { ModuleContext } from './context';
@@ -91,6 +92,11 @@ export interface ModuleClient {
    * the page shows an information text.
    */
   billing?: () => Promise<BillingClient>;
+  /**
+   * Loads the read-only Press operator client (CW-P37). `createModuleClient` adds it only when the
+   * live operator setting is on (`operator/live-config.ts`). Otherwise the page shows an information text.
+   */
+  operator?: () => Promise<OperatorClient>;
   /**
    * Loads the application module management client (CW-P33). The client code stays out of the first load;
    * it downloads only when the `/administration/modules` page opens.
