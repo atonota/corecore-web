@@ -92,7 +92,8 @@ export const NO_NUMBER = 'NaN';
 
 /**
  * Reads a text that the user typed with the marks of a number format back as a plain number
- * text. The groups are optional. What a person writes around a number is dropped: a blank, a
+ * text. The groups are optional, and only the whole digits can have them. The size of a group
+ * is not checked: deleting a digit of a grouped number leaves a short group. What a person writes around a number is dropped: a blank, a
  * currency sign and a percent sign. The same sign in the middle of the text is not dropped:
  * 1 2 is not twelve.
  *
@@ -105,7 +106,10 @@ export function plainNumberText(typed: string, marks: NumberMarks): string {
     return '';
   }
   const number = (NUMBER_PART.exec(typed)?.[0] ?? '').replace(AFTER_THE_MINUS, '-');
-  const withoutGroups = number.replace(NO_BREAK_BLANKS, ' ').split(marks.group).join('');
+  const text = number.replace(NO_BREAK_BLANKS, ' ');
+  const endOfWhole = text.search(marks.decimal === ',' ? /[,e]/ : /[.e]/);
+  const whole = endOfWhole < 0 ? text : text.slice(0, endOfWhole);
+  const withoutGroups = whole.split(marks.group).join('') + text.slice(whole.length);
   if (marks.decimal !== '.' && withoutGroups.includes('.')) {
     return NO_NUMBER;
   }

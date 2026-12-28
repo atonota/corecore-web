@@ -247,6 +247,19 @@ describe('digit groups of a number format (G-69)', () => {
     expect(plainNumberText('1\n2', marks)).toBe(NO_NUMBER);
   });
 
+  it.each([
+    ['#,###.##', '1.2,3'],
+    ['#,###.##', '1e1,2'],
+    ['#,###.##', '1,234.5,6'],
+    ['#.###,##', '1,2.3'],
+    ['# ###,##', '1,2 3'],
+    ['# ###,##', '1e1 2'],
+    ["#'###.##", "1.2'3"],
+    ['#, ###.##', '1.2, 3'],
+  ])('takes no group mark after the whole digits in the format %s: %s', (numberFormat, typed) => {
+    expect(plainNumberText(typed, marksOf(numberFormat))).toBe(NO_NUMBER);
+  });
+
   it.each(['#.###', '#,###', 'unknown', '', 'constructor'])(
     'has no marks for the format "%s"',
     (numberFormat) => {
@@ -360,7 +373,7 @@ describe('number field with digit groups (G-69)', () => {
     onChange.mockClear();
     await user.paste('12abc');
     expect(onChange).not.toHaveBeenCalled();
-    // A letter outside the English alphabet is a letter too: 12ş3 must not read as 123.
+    // A letter outside the English alphabet is a letter too, so the first text is not 123.
     for (const pasted of ['12ş3', '(12)', '12/3', '0xe', '1 2', '5%5', '1₺2', '₺']) {
       await user.clear(input);
       onChange.mockClear();
@@ -396,6 +409,40 @@ describe('number field with digit groups (G-69)', () => {
 
     expect(input).toHaveValue('1.234,57');
     expect(onChange).toHaveBeenLastCalledWith('quantity', 1234.57);
+  });
+
+  // Deleting digits leaves a short group behind. The field must read it, or it would put the
+  // older number back when the user leaves it.
+  it('reads a grouped value while the user deletes its last digits', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <FieldHarness field={FLOAT_FIELD} numberFormat="# ###,##" first={1234} onChange={onChange} />,
+    );
+
+    const input = screen.getByRole('spinbutton', { name: /Quantity/ });
+    await user.type(input, '{Backspace}{Backspace}');
+    expect(input).toHaveValue('1 2');
+    await user.tab();
+
+    expect(onChange).toHaveBeenLastCalledWith('quantity', 12);
+    expect(input).toHaveValue('12');
+  });
+
+  it('keeps the number of the record when a pasted text has a group mark in its decimals', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <FieldHarness field={FLOAT_FIELD} numberFormat="#,###.##" first={7} onChange={onChange} />,
+    );
+
+    const input = screen.getByRole<HTMLInputElement>('spinbutton', { name: /Quantity/ });
+    for (const pasted of ['1.2,3', '1e1,2']) {
+      input.select();
+      await user.paste(pasted);
+    }
+
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it('gives no value when the user clears the field', async () => {
