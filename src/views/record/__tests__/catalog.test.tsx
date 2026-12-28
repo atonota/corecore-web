@@ -449,6 +449,22 @@ describe('versioned field catalog (RE-11, AX-4, Goal 1)', () => {
       // Review 3 Minor 1: Typed signature must produce PNG via an offscreen canvas even when draw canvas is unmounted
       expect(typedCall.startsWith('data:image/png;base64,')).toBe(true);
       expect(fillTextCalls).toHaveLength(1);
+      expect(fillTextCalls[0]?.font).toMatch(/^italic /);
+
+      screen
+        .getByText('Yazarak imzala')
+        .closest('.rv-signature-pad')
+        ?.setAttribute('lang', 'ja-JP');
+      await user.clear(nameSignInput);
+      await user.type(nameSignInput, '山田');
+      await user.click(screen.getByRole('button', { name: 'İmzayı uygula' }));
+      expect(fillTextCalls.at(-1)?.font).toMatch(/^normal /);
+
+      getContextSpy.mockReturnValueOnce(null);
+      await user.click(screen.getByRole('button', { name: 'İmzayı uygula' }));
+      expect(decodeURIComponent(String(onChange.mock.calls.at(-1)?.[1]))).toContain(
+        'font-style="normal"',
+      );
     } finally {
       getContextSpy.mockRestore();
       toDataUrlSpy.mockRestore();

@@ -22,12 +22,10 @@
 import type { Icon } from '@phosphor-icons/react';
 import {
   Buildings,
-  CalendarCheck,
   FileText,
   Flask,
   House,
   PlugsConnected,
-  Plus,
   Robot,
   Rows,
   ShieldCheck,
@@ -96,8 +94,7 @@ const moduleIcons: Record<string, Icon> = {
   account: UserCircle,
   administration: ShieldCheck,
   'ai-providers': PlugsConnected,
-  hr: CalendarCheck,
-  'hr-new': Plus,
+  identity: UsersThree,
   'site-plan': Buildings,
   'ai-operations': Robot,
   customers: UsersThree,
@@ -106,7 +103,6 @@ const moduleIcons: Record<string, Icon> = {
   // Settings pages use an icon already in the bundle. A new icon would exceed the total JS limit.
   settings: Wrench,
   'settings-branding': Wrench,
-  'settings-hr': Wrench,
 };
 
 /** The `modules` task's entries (`src/modules/registry.ts`). The shell only converts the format. */
@@ -204,6 +200,12 @@ export const lazyRoutes: RouteEntry[] = [
           label: 'XSS denemesi',
           icon: Flask,
           load: () => import('@/components/safe-html/demo/XssDemoPage'),
+        },
+        {
+          path: '/_demo/olcum',
+          label: 'Reklam ölçümü denemesi',
+          icon: Flask,
+          load: () => import('@/analytics/demo/MeasurementDemoPage'),
         },
       ]
     : []),

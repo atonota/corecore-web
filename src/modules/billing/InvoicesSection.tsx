@@ -200,7 +200,6 @@ function InvoiceTable({
               <td>
                 <div className="billing-table-actions">
                   <Button
-                    size="small"
                     aria-label={`${m('billing.invoice.open.action')}: ${invoice.name}`}
                     onClick={(event) => open(invoice, event.currentTarget)}
                   >

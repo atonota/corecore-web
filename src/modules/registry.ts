@@ -1,10 +1,6 @@
 import type { ComponentType } from 'react';
 
-import {
-  HR_SETTINGS_DOCTYPE,
-  TENANT_BRANDING_DOCTYPE,
-  TENANT_SETTINGS_DOCTYPE,
-} from './settings/doctypes';
+import { TENANT_BRANDING_DOCTYPE, TENANT_SETTINGS_DOCTYPE } from './settings/doctypes';
 
 export interface ModuleRegistration {
   id: string;
@@ -13,7 +9,6 @@ export interface ModuleRegistration {
   /**
    * DocType names the page reads. The menu shows the page only if all are readable (G-94).
    * The server reports read permission. The code holds no role names.
-   * Example: the "Leave requests" page reads `Leave Application` records.
    */
   requires?: readonly string[];
   /**
@@ -40,8 +35,6 @@ export const RESELLER_LINK_DOCTYPE = 'Reseller Customer Link';
  * The shell does not ask the definition endpoint about this name.
  */
 export const BILLING_ACCESS = 'billing:allow_billing';
-/** Leave page addresses. The home page and the leave list open the form at `create`. */
-export const LEAVE_PATHS = { list: '/hr', create: '/hr/new' } as const;
 
 /** Tenant pages are hidden for a reseller account. */
 const TENANT_ONLY = [RESELLER_LINK_DOCTYPE] as const;
@@ -71,21 +64,13 @@ export const moduleRegistrations: readonly ModuleRegistration[] = [
     load: () => import('./ai-providers/Page'),
   },
   {
-    id: 'hr',
-    path: LEAVE_PATHS.list,
-    label: { en: 'Leave requests', tr: 'İzin talepleri' },
-    requires: ['Leave Application'],
+    // Applications that sign people in through the identity service. The menu hides the page from
+    // reseller accounts, like "Administration". The server refuses everyone else who may not use it.
+    id: 'identity',
+    path: '/identity',
+    label: { en: 'Identity', tr: 'Kimlik' },
     excludes: TENANT_ONLY,
-    load: () => import('./hr/Page'),
-  },
-  {
-    // New leave request form. The code downloads only when the form opens.
-    id: 'hr-new',
-    path: LEAVE_PATHS.create,
-    label: { en: 'New leave request', tr: 'Yeni izin talebi' },
-    requires: ['Leave Application'],
-    excludes: TENANT_ONLY,
-    load: () => import('./hr/NewLeavePage'),
+    load: () => import('./identity/Page'),
   },
   {
     id: 'site-plan',
@@ -118,15 +103,6 @@ export const moduleRegistrations: readonly ModuleRegistration[] = [
     requires: [TENANT_BRANDING_DOCTYPE],
     excludes: TENANT_ONLY,
     load: () => import('./settings/SettingsRecord').then((m) => ({ default: m.BrandingPage })),
-  },
-  {
-    // App settings type (G-97). Example: the settings of the HR app.
-    id: 'settings-hr',
-    path: '/settings/hr',
-    label: { en: 'HR settings', tr: 'İK ayarları' },
-    requires: [HR_SETTINGS_DOCTYPE],
-    excludes: TENANT_ONLY,
-    load: () => import('./settings/SettingsRecord').then((m) => ({ default: m.HrSettingsPage })),
   },
   {
     // G-97 part 3: import, export and the KVKK personal data request.

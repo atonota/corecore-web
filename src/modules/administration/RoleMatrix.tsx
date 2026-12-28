@@ -11,7 +11,7 @@ import {
 } from 'react';
 import { useModule } from '../context';
 import { failureKind, useRead } from '../data';
-import { useCopy } from '../messages';
+import { useMessage } from '@/app/locale';
 import { moduleRegistrations } from '../registry';
 import type { AdminClient } from '../runtime';
 import {
@@ -22,7 +22,6 @@ import {
   type PermissionRow,
   type Right,
 } from './contracts';
-import { fill } from './format';
 import { AdminResource } from './shared';
 import './admin.css';
 
@@ -55,7 +54,7 @@ function rowsFor(doctype: string, rows: PermissionRow[]): PermissionRow[] {
 }
 
 export function RoleMatrix({ admin }: { admin: AdminClient }) {
-  const copy = useCopy();
+  const m = useMessage();
   const id = useId();
   const [role, setRole] = useState<string>();
   const [doctypes, setDoctypes] = useState<string[]>(STARTING_DOCTYPES);
@@ -194,7 +193,10 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
       if (results[index]?.status === 'fulfilled') {
         for (const right of Object.keys(group.permissions))
           remaining.delete(keyOf(group.doctype, group.permlevel, right as Right));
-      } else failed.push(fill(copy.rowFailed, { doctype: group.doctype, level: group.permlevel }));
+      } else
+        failed.push(
+          m('modules.common.rowFailed', { doctype: group.doctype, level: group.permlevel }),
+        );
     });
     setChanges(remaining);
     setSaving(false);
@@ -213,14 +215,14 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
     <AdminResource state={roles.state} retry={roles.refresh}>
       {(list) => (
         <div className="module-stack">
-          <label htmlFor={`${id}-role`}>{copy.role}</label>
+          <label htmlFor={`${id}-role`}>{m('modules.common.role')}</label>
           <Select<string>
             id={`${id}-role`}
             value={role ?? null}
             onChange={chooseRole}
             options={list.map((entry) => ({ value: entry.name, label: entry.name }))}
           />
-          {role && readOnly && <p>{copy.standardRole}</p>}
+          {role && readOnly && <p>{m('modules.common.standardRole')}</p>}
           {role && (
             <AdminResource state={matrix.state} retry={matrix.refresh}>
               {() => (
@@ -229,35 +231,39 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
                     <Alert
                       role="status"
                       type="info"
-                      message={fill(copy.doctypeClosed, { doctypes: closedAdded.join(', ') })}
+                      message={m('modules.common.doctypeClosed', {
+                        doctypes: closedAdded.join(', '),
+                      })}
                     />
                   )}
                   {missingAdded.length > 0 && (
                     <Alert
                       role="status"
                       type="info"
-                      message={fill(copy.doctypeMissing, { doctypes: missingAdded.join(', ') })}
+                      message={m('modules.common.doctypeMissing', {
+                        doctypes: missingAdded.join(', '),
+                      })}
                     />
                   )}
-                  {rows.length === 0 && <p>{copy.matrixNoDoctypes}</p>}
-                  {scrolls && <p>{copy.matrixScrolls}</p>}
+                  {rows.length === 0 && <p>{m('modules.matrix.noDoctypes')}</p>}
+                  {scrolls && <p>{m('modules.matrix.scrolls')}</p>}
                   <div
                     ref={scroller}
                     className="module-scroll"
                     data-scroll-x
                     role="region"
                     tabIndex={0}
-                    aria-label={fill(copy.matrixLabel, { role })}
+                    aria-label={m('modules.matrix.label', { role })}
                     onKeyDown={scrollByKeyboard}
                   >
                     <table className="module-table admin-matrix-table">
                       <thead>
                         <tr>
-                          <th scope="col">{copy.doctype}</th>
-                          <th scope="col">{copy.permlevel}</th>
+                          <th scope="col">{m('modules.common.doctype')}</th>
+                          <th scope="col">{m('modules.common.permlevel')}</th>
                           {RIGHTS.map((right) => (
                             <th scope="col" key={right}>
-                              {copy[right]}
+                              {m(`modules.common.${right}`)}
                             </th>
                           ))}
                         </tr>
@@ -271,15 +277,17 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
                               row.permlevel > 0 && !LEVEL_RIGHTS.includes(right) ? (
                                 <td key={right}>
                                   <span aria-hidden="true">—</span>
-                                  <span className="admin-hidden">{copy.rightMissing}</span>
+                                  <span className="admin-hidden">
+                                    {m('modules.common.rightMissing')}
+                                  </span>
                                 </td>
                               ) : (
                                 <td key={right}>
                                   <Checkbox
-                                    aria-label={fill(copy.rowLabel, {
+                                    aria-label={m('modules.common.rowLabel', {
                                       doctype: row.doctype,
                                       level: row.permlevel,
-                                      right: copy[right],
+                                      right: m(`modules.common.${right}`),
                                     })}
                                     checked={value(row, right)}
                                     disabled={readOnly || saving}
@@ -307,7 +315,7 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
                       }}
                     >
                       <div className="module-stack">
-                        <label htmlFor={`${id}-doctype`}>{copy.addDoctype}</label>
+                        <label htmlFor={`${id}-doctype`}>{m('modules.common.addDoctype')}</label>
                         <Input
                           id={`${id}-doctype`}
                           maxLength={140}
@@ -316,7 +324,7 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
                         />
                       </div>
                       <Button htmlType="submit" disabled={!draftDoctype.trim()}>
-                        {copy.added}
+                        {m('modules.common.added')}
                       </Button>
                     </form>
                   )}
@@ -324,12 +332,14 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
               )}
             </AdminResource>
           )}
-          {outcome?.saved && <Alert role="status" type="success" message={copy.saved} />}
+          {outcome?.saved && (
+            <Alert role="status" type="success" message={m('modules.common.saved')} />
+          )}
           {outcome && outcome.failed.length > 0 && (
             <Alert
               role="alert"
               type="error"
-              message={copy.uncertain}
+              message={m('modules.common.uncertain')}
               description={
                 <ul>
                   {outcome.failed.map((line) => (
@@ -341,39 +351,42 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
           )}
           {changes.size > 0 && (
             <div className="admin-bar">
-              <p>{fill(copy.changesCount, { n: changes.size })}</p>
+              <p>{m('modules.common.changesCount', { n: changes.size })}</p>
               <div className="module-actions">
-                <Button onClick={() => setChanges(new Map())}>{copy.discard}</Button>
+                <Button onClick={() => setChanges(new Map())}>{m('modules.common.discard')}</Button>
                 <Button type="primary" onClick={() => setReviewing(true)}>
-                  {copy.save}
+                  {m('modules.common.save')}
                 </Button>
               </div>
             </div>
           )}
           <Modal
             open={reviewing}
-            title={copy.reviewChanges}
+            title={m('modules.common.reviewChanges')}
             onCancel={() => setReviewing(false)}
             footer={[
               <Button key="cancel" onClick={() => setReviewing(false)}>
-                {copy.discard}
+                {m('modules.common.discard')}
               </Button>,
               <Button key="save" type="primary" loading={saving} onClick={() => void save()}>
-                {copy.saveChanges}
+                {m('modules.common.saveChanges')}
               </Button>,
             ]}
           >
             <ul>
               {changeList.map((change) => (
                 <li key={keyOf(change.doctype, change.level, change.right)}>
-                  {fill(copy.changeLine, {
+                  {m('modules.common.changeLine', {
                     doctype:
                       change.level > 0
-                        ? `${change.doctype} (${copy.permlevel} ${change.level})`
+                        ? m('modules.matrix.doctypeLevel', {
+                            doctype: change.doctype,
+                            level: change.level,
+                          })
                         : change.doctype,
-                    right: copy[change.right],
-                    before: change.after ? copy.off : copy.on,
-                    after: change.after ? copy.on : copy.off,
+                    right: m(`modules.common.${change.right}`),
+                    before: change.after ? m('modules.common.off') : m('modules.common.on'),
+                    after: change.after ? m('modules.common.on') : m('modules.common.off'),
                   })}
                 </li>
               ))}
@@ -388,8 +401,8 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
 /** Role section. If there is no endpoint, it shows "This service is not connected yet." */
 export default function RolesSection() {
   const env = useModule();
-  const copy = useCopy();
+  const m = useMessage();
   const admin = env?.client?.admin;
-  if (!admin) return <Alert type="info" message={copy.unavailable} />;
+  if (!admin) return <Alert type="info" message={m('modules.common.unavailable')} />;
   return <RoleMatrix admin={admin} />;
 }

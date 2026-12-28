@@ -4,13 +4,38 @@
 //   await page.addInitScript(() => sessionStorage.setItem('atonota.mock-senaryo', 'cikis-hatasi'));
 // The mock server reads this name on start. This file is bundled only with the mock server.
 import { adminMockState } from './admin';
-import { PANEL_ROLE_PROFILES, SAMPLE_LONG_LEAVE_TYPE, sampleSecondOpenLeave } from './fixtures';
+import { PANEL_ROLE_PROFILES } from './fixtures';
 import { type LogoutOutcome, mockState } from './handlers';
 import { pressBillingState } from './press-billing';
+import { resetIdentityState } from './identity';
 
 export const MOCK_SCENARIO_KEY = 'atonota.mock-senaryo';
 
 const SCENARIOS: Record<string, () => void> = {
+  'guardian-de': () => {
+    mockState.guardian = {
+      country: 'DE',
+      age: 14,
+      guardian_consent_required: true,
+      status: 'required',
+    };
+  },
+  'guardian-se': () => {
+    mockState.guardian = {
+      country: 'SE',
+      age: 14,
+      guardian_consent_required: false,
+      status: 'not_required',
+    };
+  },
+  'guardian-pending': () => {
+    mockState.guardian = {
+      country: 'DE',
+      age: 14,
+      guardian_consent_required: true,
+      status: 'pending',
+    };
+  },
   'cikis-hatasi': () => setLogout('failure'),
   'cikis-yabanci-adres': () => setLogout('foreign_url'),
   // Starts signed out. The sign-in screen, the "AtonotA Login" button and enabled platforms show.
@@ -39,20 +64,6 @@ const SCENARIOS: Record<string, () => void> = {
   'rol-tenant-admin-assistant': () => setRole('Tenant Admin Assistant'),
   'rol-reseller-admin': () => setRole('Reseller Admin'),
   'rol-reseller-assistant': () => setRole('Reseller Assistant'),
-  // The home page has two pending leave requests.
-  'ana-sayfa-iki-bekleyen': () => {
-    mockState.leaves.set(sampleSecondOpenLeave.name, { ...sampleSecondOpenLeave });
-  },
-  // The home page has no pending leave requests. Open applications are removed from the list.
-  'ana-sayfa-bos': () => {
-    for (const leave of [...mockState.leaves.values()]) {
-      if (leave.status === 'Open') mockState.leaves.delete(leave.name);
-    }
-  },
-  // The form lists a third leave type. Its name is one long word with no space (AJA-4833).
-  'izin-uzun-tur-adi': () => {
-    mockState.leaveBalances[SAMPLE_LONG_LEAVE_TYPE] = 5;
-  },
   /** The first help request gets a server error (500). Later requests get a response. */
   'yardim-ilk-istek-hatasi': () => {
     mockState.helpFailures = 1;
@@ -60,17 +71,6 @@ const SCENARIOS: Record<string, () => void> = {
   /** The help of the `title` field carries long text and one long word (AJA-6426). */
   'yardim-uzun-metin': () => {
     mockState.longFieldHelp = true;
-  },
-  /** The home page summary endpoint returns a server error (500). */
-  'ana-sayfa-hata': () => {
-    mockState.home.failure = true;
-  },
-  /**
-   * The summary gives pending requests an old version, as if the record changed meanwhile.
-   * An approve or reject request with this version gets a conflict (417 `TimestampMismatchError`).
-   */
-  'ana-sayfa-eski-surum': () => {
-    mockState.home.staleVersions = true;
   },
   /**
    * The role matrix asks for "Reseller Customer Link" at the start. In this scenario the type is
@@ -90,6 +90,33 @@ const SCENARIOS: Record<string, () => void> = {
   /** The boot data has no language. The screen stays in the fallback language. */
   'dil-yok': () => {
     mockState.userLanguage = '';
+  },
+  /** The server suggests the compact density for the region (CC-P275, CW-P26). */
+  'yogunluk-oneri-siki': () => {
+    mockState.densityHint = 'compact';
+  },
+  /** The boot data asks for a red rise and a green fall, as in `JP` (CC-P275, CW-P11). */
+  'artis-kirmizi': () => {
+    mockState.trendColors = { increase: 'red', decrease: 'green' };
+  },
+  // States of the "Identity" page (`./identity.ts`).
+  'kimlik-kurulmamis': () => resetIdentityState('not-configured'),
+  'kimlik-hesap-yok': () => resetIdentityState('no-account'),
+  'kimlik-yeniden-giris': () => resetIdentityState('sign-in-again'),
+  'kimlik-oturum-bitti': () => resetIdentityState('session-ended'),
+  'kimlik-kayitta-oturum-bitti': () => resetIdentityState('session-ends-on-write'),
+  'kimlik-kurum-yok': () => resetIdentityState('no-organization'),
+  /** The two sensitive writes are refused: the last sign-in is older than 300 seconds. */
+  'kimlik-eski-giris': () => resetIdentityState('stale-sign-in'),
+  /** A new application is saved, but the reply says that the service is down. */
+  'kimlik-sonuc-bilinmiyor': () => resetIdentityState('unknown-result'),
+  /** The shell permission check never answers (CW-P63). */
+  'erisim-bekliyor': () => {
+    mockState.accessCheck = 'hold';
+  },
+  /** The first shell permission check fails with 500. The retry succeeds (CW-P63). */
+  'erisim-hatasi': () => {
+    mockState.accessCheck = 'fail-once';
   },
   /** Right-to-left pseudo language. Accepted only in the e2e build. */
   'dil-sahte-rtl': () => {

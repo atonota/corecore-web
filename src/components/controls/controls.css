@@ -306,11 +306,16 @@ a.atonota-link[data-size='large'] {
 .atonota-select.hit .ant-select-selector::after {
   content: '';
   position: absolute;
-  top: calc(-1 * (var(--hit-t) + var(--ant-line-width)));
-  right: calc(-1 * (var(--hit-r) + var(--ant-line-width)));
-  bottom: calc(-1 * (var(--hit-b) + var(--ant-line-width)));
-  left: calc(-1 * (var(--hit-l) + var(--ant-line-width)));
+  inset-block-start: calc(-1 * (var(--hit-t) + var(--ant-line-width)));
+  inset-inline-end: calc(-1 * (var(--hit-r) + var(--ant-line-width)));
+  inset-block-end: calc(-1 * (var(--hit-b) + var(--ant-line-width)));
+  inset-inline-start: calc(-1 * (var(--hit-l) + var(--ant-line-width)));
   z-index: -1;
+}
+
+[dir='rtl'] .atonota-select.hit .ant-select-selector::after {
+  inset-inline-start: calc(-1 * (var(--hit-r) + var(--ant-line-width)));
+  inset-inline-end: calc(-1 * (var(--hit-l) + var(--ant-line-width)));
 }
 
 /* Radio is the card style (source choice.C3, radio.style = card): a bordered 32 px row. */

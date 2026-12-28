@@ -138,8 +138,15 @@ describe('CW-P34 canlı ayar', () => {
 
   it('CW-P34-D: ayar kapalıyken Press’e istek gitmez ve sayfa bilgi metni gösterir', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
-    const client = createModuleClient({} as ApiClient, { billing: readBillingLiveConfig({}) });
-    expect(client.billing).toBeUndefined();
+    // The details calls go to the panel's own backend through the shared API client, never to Press.
+    const requestDocument = vi.fn(() => new Promise<never>(() => undefined));
+    const client = createModuleClient({ requestDocument } as unknown as ApiClient, {
+      billing: readBillingLiveConfig({}),
+    });
+    const billing = await client.billing?.();
+    expect(billing?.listInvoices).toBeUndefined();
+    expect(billing?.upcomingInvoice).toBeUndefined();
+    expect(billing?.hasBillingAccess).toBeUndefined();
     renderPage({ ...env(undefined), client });
     expect(
       await screen.findByText(
@@ -148,6 +155,9 @@ describe('CW-P34 canlı ayar', () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'Invoices' })).not.toBeInTheDocument();
     expect(fetchSpy).not.toHaveBeenCalled();
+    for (const [request] of requestDocument.mock.calls as unknown as [{ path: string }][]) {
+      expect(request.path).not.toContain('press.');
+    }
   });
 
   it('ayar açıkken gerçek istemci Press uçlarını çağırır', async () => {
