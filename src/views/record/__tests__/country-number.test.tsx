@@ -88,7 +88,8 @@ describe('kayıt formunda ülke sayı biçimi', () => {
     // A whole number may be a year, so it has no thousands mark.
     ['Int', 'int', '#.###,##', '1.234', 1234, '1234'],
     ['Int', 'int', '#.###,##', '2026', 2026, '2026'],
-    ['Duration', 'duration', '#.###,##', '86400', 86400, '86400'],
+    // A duration is never a year. The list groups it too.
+    ['Duration', 'duration', '#.###,##', '86400', 86400, '86.400'],
   ] as const)('%s (%s), %s: %s', async (type, component, code, typed, value, shown) => {
     const user = userEvent.setup();
     const onChange = show(field(type, component), code);

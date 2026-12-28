@@ -214,8 +214,12 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
     min: field.non_negative === true ? 0 : undefined,
     onChange: (next: UnreadNumber | null) => onChange(field.fieldname, next),
   };
-  // A whole number may be a year: 2026 is not shown as 2.026.
-  const integerInput = useNumberInput({ ...numberField, precision: 0, grouping: 'read' });
+  // A whole number may be a year: 2026 is not shown as 2.026. A duration is never a year.
+  const integerInput = useNumberInput({
+    ...numberField,
+    precision: 0,
+    grouping: field.fieldtype === 'Duration' || 'read',
+  });
   // The country's format wins over the site's format in `formatting`.
   const floatInput = useNumberInput({
     ...numberField,
