@@ -57,6 +57,7 @@ export default defineConfig(({ mode }) => {
       unusedAssetsPlugin(),
       mockWorkerPlugin(),
       e2eEnvPlugin(),
+      // Fake measurement vendor endpoints, active in e2e mode only (CW-P43, CW-P44).
       fakeVendorPlugin(),
       devBackendPlugin(backend, env['VITE_CSRF_META_NAME'] || undefined),
     ],

@@ -107,6 +107,14 @@ const SCENARIOS: Record<string, () => void> = {
   'kimlik-sonuc-bilinmiyor': () => resetIdentityState('unknown-result'),
   /** A return address or an invitation is saved some seconds after the reply "service is down". */
   'kimlik-gec-kayit': () => resetIdentityState('late-save'),
+  /** The shell permission check never answers (CW-P63). */
+  'erisim-bekliyor': () => {
+    mockState.accessCheck = 'hold';
+  },
+  /** The first shell permission check fails with 500. The retry succeeds (CW-P63). */
+  'erisim-hatasi': () => {
+    mockState.accessCheck = 'fail-once';
+  },
   /** Right-to-left pseudo language. Accepted only in the e2e build. */
   'dil-sahte-rtl': () => {
     mockState.userLanguage = 'ar-XB';
