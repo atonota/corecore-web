@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { LanguageProvider } from '@/app/locale';
 import { countryRules, type CountryFormats } from '@/app/locale/country-formats';
 import type { NumberFormatCode } from '@/app/locale/country-number';
+import { UnreadNumber } from '@/app/locale/unread-number';
 
 import { CatalogField } from '../catalog';
 import { RecordView } from '../RecordView';
@@ -116,14 +117,17 @@ describe('kayıt formunda ülke sayı biçimi', () => {
   it('koordinatta tek işaret ondalıktır, binlik değildir', async () => {
     const user = userEvent.setup();
     const onChange = show(field('Geolocation', 'geolocation'), '#.###,##');
-    const latitude = screen.getAllByRole('spinbutton')[0]!;
+    const [latitude, longitude] = screen.getAllByRole('spinbutton') as [HTMLElement, HTMLElement];
     await user.type(latitude, '52.520');
     await user.tab();
     expect(latitude).toHaveValue('52,5200');
+    // One coordinate is not a place yet, and the empty one is not 0.
+    expect(onChange.mock.lastCall?.[0]).toBeInstanceOf(UnreadNumber);
+    await user.type(longitude, '13.4');
     const saved = JSON.parse(String(onChange.mock.lastCall?.[0])) as {
       features: { geometry: { coordinates: number[] } }[];
     };
-    expect(saved.features[0]?.geometry.coordinates).toEqual([0, 52.52]);
+    expect(saved.features[0]?.geometry.coordinates).toEqual([13.4, 52.52]);
   });
 });
 
@@ -559,6 +563,7 @@ describe('okunan ama kurala uymayan sayı', () => {
       ['Count', '1.5', '2'],
       ['Amount', '1.234', '1.23'],
       ['Latitude', '91', '90.0000'],
+      ['Longitude', '13.4', '13.4000'],
     ] as const) {
       const input = screen.getByRole('spinbutton', { name: new RegExp(name) });
       await user.clear(input);
