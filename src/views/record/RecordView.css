@@ -797,3 +797,19 @@
     display: none;
   }
 }
+
+/* The portal sits outside the record root. Let text zoom grow both lines and buttons. */
+.rv-leave-dialog .rv-leave-title,
+.rv-leave-dialog .atonota-dialog-action {
+  font-size: max(var(--font-body), 1rem);
+  line-height: normal;
+}
+
+.rv-leave-dialog .rv-leave-title {
+  display: block;
+  padding-block-start: var(--space-lg);
+}
+
+.rv-leave-dialog .atonota-dialog-content {
+  overflow-y: auto;
+}
