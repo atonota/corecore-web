@@ -1,5 +1,19 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import {
+  Link,
+  UNSAFE_DataRouterContext as DataRouterContext,
+  useBlocker,
+  useLocation,
+  useNavigate,
+} from 'react-router-dom';
 
 import type { ApiClient } from '@/api';
 import { type SchemaCache, type SchemaScope, sharedSchemaCache } from '@/api/schema-cache';
@@ -20,6 +34,7 @@ import {
   type RecordLinkTarget,
   type RecordShareState,
   RecordView,
+  UnsavedGuard,
 } from '@/views/record';
 
 import { useLanguage } from './locale';
@@ -88,8 +103,49 @@ function ModuleRecordLink({
     return () => controller.abort();
   }, [adapter, knownModule, doctype, language]);
   const module = knownModule ?? (resolved?.doctype === doctype ? resolved.module : undefined);
+  const { search } = useLocation();
   if (!module) return <>{children}</>;
-  return <Link to={routes.record(module, slug, name)}>{children}</Link>;
+  // A record of the same type belongs to the open list, so the list query stays (VIEW-13).
+  const query = knownModule ? search : '';
+  return <Link to={`${routes.record(module, slug, name)}${query}`}>{children}</Link>;
+}
+
+/**
+ * Asks before a move inside the app drops the unsaved draft (VIEW-13): a link, "Close" or browser Back.
+ * A new query on the same record is not a move. Closing the tab or reloading the page is not covered.
+ * `useBlocker` needs the app's data router. Under a plain router (some tests) the guard is not built.
+ */
+function LeaveGuard() {
+  const locale = useLanguage();
+  const box = useRef<HTMLDivElement>(null);
+  const before = useRef<HTMLElement | null>(null);
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) => currentLocation.pathname !== nextLocation.pathname,
+  );
+  const asks = blocker.state === 'blocked';
+  useEffect(() => {
+    if (!asks) return;
+    before.current = document.activeElement as HTMLElement | null;
+    box.current?.querySelector('button')?.focus();
+  }, [asks]);
+  if (!asks) return null;
+  return (
+    <div ref={box}>
+      <UnsavedGuard
+        locale={locale}
+        onStay={() => {
+          const last = before.current;
+          // Without an earlier place the focus stays with the record.
+          (last && last !== document.body && last.isConnected
+            ? last
+            : box.current?.closest<HTMLElement>('[tabindex]')
+          )?.focus();
+          blocker.reset();
+        }}
+        onLeave={() => blocker.proceed()}
+      />
+    </div>
+  );
 }
 
 export interface RecordRouteProps extends RecordAddress {
@@ -193,12 +249,14 @@ export default function RecordRoute({ api, tenant, module, doctype, name }: Reco
   useScreenSharePart('record', shared);
   // "Amend" saves a copy under a new name. The address moves to the copy, and Back returns to the
   // cancelled record. A normal save never moves the address.
+  const guarded = useContext(DataRouterContext) !== null;
   const navigate = useNavigate();
+  const { search } = useLocation();
   const openCopy = useCallback(
     (saved: RecordDocument) => {
-      void navigate(routes.record(module, doctype, saved.name));
+      void navigate(`${routes.record(module, doctype, saved.name)}${search}`);
     },
-    [navigate, module, doctype],
+    [navigate, module, doctype, search],
   );
   return (
     <RecordView
@@ -209,6 +267,7 @@ export default function RecordRoute({ api, tenant, module, doctype, name }: Reco
       adapter={adapter}
       renderRecordLink={renderRecordLink}
       onAmended={openCopy}
+      leaveGuard={guarded ? <LeaveGuard /> : undefined}
       onScreenState={sharing ? reportShare : undefined}
     />
   );

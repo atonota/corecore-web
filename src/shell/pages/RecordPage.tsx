@@ -4,10 +4,11 @@ import { useLanguage } from '@/app/locale';
 import { UnreadNumber } from '@/app/locale/unread-number';
 import { useNumberInput } from '@/app/locale/useNumberInput';
 import { PlainInput as Input } from '@/components/controls';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import { useMessage } from '@/app/locale';
+import { closedRecord } from '@/views/collection';
 
 import { PageHeader } from '../header/PageHeader';
 import type { HeaderState } from '../header/PageHeader';
@@ -16,27 +17,47 @@ import type { SampleRow } from '../sampleData';
 import { findGroup, findLeaf, sampleRows } from '../sampleData';
 import { useViewData } from '../view-data';
 import CollectionRoute from './CollectionRoute';
-import { recordLayout, useRecordCompact } from './recordLayout';
+import { recordLayout, useRecordCompact, useRecordRoom } from './recordLayout';
 import './record-split.css';
 
 type Draft = Pick<SampleRow, 'title' | 'party'> & { amount: number | UnreadNumber };
 
 export default function RecordPage() {
-  const { module = '', doctype = '' } = useParams();
-  const { search } = useLocation();
+  const { module = '', doctype = '', name = '' } = useParams();
+  const { search, key } = useLocation();
   const m = useMessage();
-  const layout = recordLayout(useRecordCompact(), Boolean(useViewData()?.collection));
+  const split = useRef<HTMLDivElement>(null);
+  const record = useRef<HTMLDivElement>(null);
+  const room = useRecordRoom(split);
+  const compact = useRecordCompact();
+  const layout = recordLayout(compact || !room, Boolean(useViewData()?.collection));
+  // The first page of the visit has the key `default`. It leaves the focus at the top of the page.
+  const arrived = key !== 'default';
+  useEffect(() => {
+    closedRecord.name = '';
+    // The link that opened the record may be gone. A link in the side list keeps its focus.
+    if (arrived && document.activeElement === document.body)
+      record.current?.focus({ preventScroll: true });
+    return () => {
+      closedRecord.name = name;
+    };
+  }, [name, arrived]);
   const side = layout === 'side';
   // The record keeps its place in the tree in both layouts. Narrowing or widening the screen only adds or
   // removes the list, so the same record and its unsaved draft stay (VIEW-13).
   return (
-    <div className="shell-record-split" data-record-layout={layout}>
+    <div ref={split} className="shell-record-split" data-record-layout={layout}>
       {side ? (
         <div className="shell-record-split-list" data-record-part="list">
           <CollectionRoute embedded />
         </div>
       ) : null}
-      <div className="shell-record-split-record" data-record-part="record">
+      <div
+        ref={record}
+        className="shell-record-split-record"
+        data-record-part="record"
+        tabIndex={-1}
+      >
         {side ? (
           <Link
             className="shell-record-split-close"

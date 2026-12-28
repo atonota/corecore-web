@@ -1,11 +1,11 @@
 import { Checkbox } from 'antd';
 import { useRef, useState } from 'react';
-import { NavLink } from 'react-router-dom';
 
 import { useFormat } from '@/app/locale';
 
 import { useCollectionText } from './messages';
 import { displayCell } from './presentation';
+import { RecordLink } from './RecordLink';
 import { RecordSheet } from './RecordSheet';
 import type { ViewProps } from './types';
 
@@ -107,9 +107,9 @@ export function CardView({
               )}
               <p className="collection-card-name">
                 {recordHref ? (
-                  <NavLink end className="collection-record-link" to={recordHref(row.name)}>
+                  <RecordLink name={row.name} to={recordHref(row.name)}>
                     {row.name}
-                  </NavLink>
+                  </RecordLink>
                 ) : (
                   row.name
                 )}
@@ -124,11 +124,12 @@ export function CardView({
           definition={definition}
           row={openRow}
           recordHref={recordHref}
-          onClose={() => {
+          onClose={(opened) => {
             const trigger = triggers.current.get(openRow.name);
             setOpenName(undefined);
-            // Focus goes back to the row that opened the sheet.
-            trigger?.focus();
+            // Focus goes back to the row that opened the sheet. An opened record takes it instead.
+            if (opened) trigger?.blur();
+            else trigger?.focus();
           }}
         />
       )}

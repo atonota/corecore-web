@@ -13,6 +13,7 @@ import {
 import { Button, ConfigProvider, Tabs } from 'antd';
 import {
   type CSSProperties,
+  type ReactElement,
   type MutableRefObject,
   type RefObject,
   useCallback,
@@ -234,6 +235,8 @@ export interface RecordViewProps {
   onSaved?: ((record: RecordDocument) => void) | undefined;
   /** "Amend" saved a copy under a new name. The app opens the address of the copy. */
   onAmended?: ((record: RecordDocument) => void) | undefined;
+  /** Shown in the header while the draft has unsaved changes. The app's router asks here before it leaves. */
+  leaveGuard?: ReactElement | undefined;
   onCreateNew?: (() => void) | undefined;
   onSignIn?: (() => void) | undefined;
   /**
@@ -454,6 +457,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
     navigator: navigatorCfg,
     onSaved,
     onAmended,
+    leaveGuard,
     onCreateNew,
     onSignIn,
     onAssistField,
@@ -1660,6 +1664,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
             />
           </div>
         ) : null}
+        {isDirty ? leaveGuard : null}
       </header>
 
       {/* Field help markers ask the server for help with this document type (G-138). */}

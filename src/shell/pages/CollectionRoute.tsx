@@ -75,7 +75,7 @@ export default function CollectionRoute({ embedded = false }: { embedded?: boole
   const title = definition
     ? names.doctype(definition.doctype, definition.label)
     : names.doctype(data?.title?.({ module, doctype }) || m('collection.header.eyebrow'));
-  useDocumentTitle(title);
+  useDocumentTitle(embedded ? null : title);
 
   if (!data) {
     return (

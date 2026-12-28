@@ -1,11 +1,11 @@
 import { Checkbox } from 'antd';
-import { NavLink } from 'react-router-dom';
 
 import { useFormat } from '@/app/locale';
 
 import { fieldLabel, useCollectionText } from './messages';
 import { displayCell } from './presentation';
 import { isNumeric } from './model';
+import { RecordLink } from './RecordLink';
 import type { ViewProps } from './types';
 export function TableView({
   definition,
@@ -90,9 +90,9 @@ export function TableView({
                   className={isNumeric(field) ? 'collection-number' : 'collection-text'}
                 >
                   {recordHref && field.fieldname === 'name' ? (
-                    <NavLink end className="collection-record-link" to={recordHref(row.name)}>
+                    <RecordLink name={row.name} to={recordHref(row.name)}>
                       {displayCell(row, field, format, text)}
-                    </NavLink>
+                    </RecordLink>
                   ) : (
                     displayCell(row, field, format, text)
                   )}

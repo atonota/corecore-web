@@ -3,7 +3,7 @@
  * At 320 px the record is a full page. The record address can be shared and Back loses nothing.
  * Isolated sample data only: a local source and a local record component. No server, no production data.
  */
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -252,5 +252,33 @@ describe('VIEW-13 kayıt yerleşimi', () => {
     );
     expect(await screen.findByRole('link', { name: 'FIRMA-B-0002' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'FIRMA-A-0002' })).not.toBeInTheDocument();
+  });
+
+  it('Kapat ve Geri sonrası odak listede açık kaydın satırına döner', async () => {
+    mount(data(), [LIST]);
+    fireEvent.click(await screen.findByRole('link', { name: 'ORNEK-0002' }));
+    // The row that opened the record is gone, so the record takes the focus.
+    expect(document.querySelector('[data-record-part="record"]')).toHaveFocus();
+    fireEvent.click(await screen.findByRole('link', { name: 'Kapat' }));
+    await waitFor(() => expect(screen.getByRole('link', { name: 'ORNEK-0002' })).toHaveFocus());
+    fireEvent.click(screen.getByRole('link', { name: 'ORNEK-0001' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Geri' }));
+    await waitFor(() => expect(screen.getByRole('link', { name: 'ORNEK-0001' })).toHaveFocus());
+  });
+
+  it('ilk açılışta sayfa odağı değiştirmez', async () => {
+    mount(data(), [RECORD]);
+    await screen.findByRole('link', { name: 'ORNEK-0001' });
+    expect(document.body).toHaveFocus();
+  });
+
+  it('sekme adını yalnız kayıt yazar, yan liste yazmaz', async () => {
+    document.title = 'corecore';
+    mount(data(), [RECORD]);
+    await screen.findByRole('link', { name: 'ORNEK-0002' });
+    expect(document.title).toBe('corecore');
+    fireEvent.click(screen.getByRole('link', { name: 'Kapat' }));
+    await screen.findByRole('link', { name: 'ORNEK-0002' });
+    expect(document.title).not.toBe('corecore');
   });
 });

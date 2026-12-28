@@ -41,7 +41,7 @@ export {
 } from './overrides';
 export { RecordErrorBoundary, type RecordErrorBoundaryProps } from './RecordErrorBoundary';
 export { RecordLinkProvider, type RecordLinkRenderer, type RecordLinkTarget } from './recordLink';
-export { RecordNavigator } from './RecordNavigator';
+export { RecordNavigator, UnsavedGuard } from './RecordNavigator';
 export {
   type RecordNavigatorConfig,
   type RecordShareState,

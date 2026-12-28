@@ -365,6 +365,17 @@
   margin: 0;
   color: var(--collection-muted);
 }
+/* VIEW-13: the row of the open record. The dot and the weight carry the meaning without colour.
+ * The dot is a glyph, so it also shows in high contrast mode. The empty text keeps it out of the link name. */
+.collection :is(li, tr):has(.collection-record-link[aria-current='page']) {
+  background: var(--collection-selected);
+}
+.collection-record-link[aria-current='page'] {
+  font-weight: 600;
+}
+.collection-record-link[aria-current='page']::before {
+  content: '\25cf\a0' / '';
+}
 /* CW-P1: the row button's touch layer covers the whole list item.
  * The checkbox and the record link sit above the layer, so they keep their own action. */
 .collection-card {
