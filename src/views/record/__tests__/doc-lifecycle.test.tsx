@@ -334,6 +334,40 @@ describe('RecordView after a lifecycle action', () => {
     expect(button).not.toHaveClass('ant-btn-loading');
   });
 
+  it('keeps the text that is typed while a save runs', async () => {
+    const user = userEvent.setup();
+    const wait = deferred<RecordDocument>();
+    const adapter = createAdapter(DRAFT, { saveRecord: vi.fn(() => wait.promise) });
+    render(<RecordView doctype="Leave Application" name="HR-LAP-1" adapter={adapter} />);
+    const input = await screen.findByLabelText(/Açıklama/);
+    await user.type(input, ' bir');
+    await user.click(screen.getByRole('button', { name: 'Kaydet' }));
+    await user.type(input, ' iki');
+    await act(async () => {
+      wait.resolve({ ...DRAFT, description: 'Yıllık izin bir', modified: '2026-12-03 10:00:00' });
+      await wait.promise;
+    });
+    expect(input).toHaveValue('Yıllık izin bir iki');
+    // The later text is a new draft, so it can be saved next.
+    expect(screen.queryByRole('button', { name: 'Onayla' })).toBeNull();
+  });
+
+  it('locks the fields while a new record is saved', async () => {
+    const user = userEvent.setup();
+    const wait = deferred<RecordDocument>();
+    const adapter = createAdapter(DRAFT, { saveRecord: vi.fn(() => wait.promise) });
+    render(<RecordView doctype="Leave Application" createMode adapter={adapter} />);
+    const input = await screen.findByLabelText(/Açıklama/);
+    await user.type(input, 'bir');
+    await user.click(screen.getByRole('button', { name: 'Kaydet' }));
+    expect(input.closest('[inert]')).not.toBeNull();
+    await act(async () => {
+      wait.resolve({ ...DRAFT, description: 'bir' });
+      await wait.promise;
+    });
+    expect((await screen.findByLabelText(/Açıklama/)).closest('[inert]')).toBeNull();
+  });
+
   it('a conflict without a draft offers only the server version', async () => {
     const latest = { ...DRAFT, modified: 'v2', description: 'Sunucudaki metin' };
     const getRecord = vi

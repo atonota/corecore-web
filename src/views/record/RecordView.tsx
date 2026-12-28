@@ -978,7 +978,12 @@ function RecordViewBody(props: RecordViewBodyProps) {
         meta: prev.status === 'ready' ? prev.meta : meta,
         record: saved,
       }));
-      setDraftEdits({});
+      // Text that was typed during the save is not in the saved record. It stays as a new draft.
+      setDraftEdits((prev) =>
+        Object.fromEntries(
+          Object.entries(prev).filter(([key, value]) => !Object.is(value, draftEdits[key])),
+        ),
+      );
       setFieldErrors({});
       setConflict(null);
       onSaved?.(saved);
@@ -992,6 +997,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
     adapter,
     dirtyFields,
     doctype,
+    draftEdits,
     effectiveDoc,
     handleActionError,
     locale,
@@ -1516,8 +1522,11 @@ function RecordViewBody(props: RecordViewBodyProps) {
             </div>
           ) : null}
 
-          {/* A finished action replaces the record. Text typed while it runs would be lost. */}
-          <div className="rv-fields rv-column" {...(runningAction ? { inert: '' } : {})}>
+          {/* A finished action or a first save opens another record. Text typed meanwhile would be lost. */}
+          <div
+            className="rv-fields rv-column"
+            {...(runningAction || (isSaving && !screenState.record.name) ? { inert: '' } : {})}
+          >
             {layout.hasExplicitTabs ? (
               <Tabs
                 {...(activeTabKey !== undefined ? { activeKey: activeTabKey } : {})}
