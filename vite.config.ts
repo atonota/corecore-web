@@ -129,40 +129,33 @@ export default defineConfig(({ mode }) => {
                       test: /node_modules\/antd\//,
                       tags: ['$initial' as const],
                     },
-                    // Lazy vendor packages mirror the exact package boundaries of `antd-initial*`
-                    // above (so every `$initial` module is already claimed, initial load stays
-                    // untouched, base packages never import `antd`, and every chunk stays well
-                    // under `singleJsGzipBytes`).
+                    // Library code of the lazy pages. A few larger files compress better than many small ones,
+                    // so the total stays under `totalJsGzipBytes`. Every group follows the import direction:
+                    // small base packages, then form and table bases, then antd. The antd groups also take what
+                    // they import. A group that breaks this order makes chunks import each other in a cycle and
+                    // the page stays blank. src/app/build-output.node.test.ts checks it.
                     {
-                      name: 'u1',
-                      test: /node_modules\/(?:@babel\/runtime|@ant-design\/(cssinjs|cssinjs-utils|colors|fast-color|icons|icons-svg|react-slick)|(?!.*(?:upload|select|picker|table|field-form|form|virtual-list|tree|cascader))(?:@rc-component|rc-[\w-]+|antd\/es\/(?:dropdown|menu|switch)))\//,
+                      name: 'lazy-base',
+                      test: /node_modules\/(?:@babel\/runtime|@ant-design\/(?:cssinjs|cssinjs-utils|colors|fast-color|icons|icons-svg|react-slick)|(?:@rc-component\/|rc-)(?!(?:select|picker|table|field-form|form|virtual-list|tree|cascader|tree-select)\/)[\w-]+)\//,
                       includeDependenciesRecursively: false,
                     },
                     {
-                      name: 'u2',
-                      test: /node_modules\/(?!.*upload)(?:@rc-component\/|rc-)(?:select|picker|table|field-form|form|virtual-list|tree|cascader)/,
+                      name: 'lazy-form-base',
+                      test: /node_modules\/(?:@rc-component\/|rc-)(?:select|picker|table|field-form|form|virtual-list|tree|cascader|tree-select)\//,
                       includeDependenciesRecursively: false,
                     },
                     {
-                      name: 'u3',
-                      test: /node_modules\/(?:(?:@rc-component\/|rc-)upload|antd\/es\/(?:upload|table|select|date-picker|time-picker|calendar|color-picker|cascader|tree|tree-select))\//,
-                      includeDependenciesRecursively: false,
+                      name: 'lazy-antd',
+                      test: /node_modules\/antd\/es\/(?:_util|style|theme|button|space|input|input-number|checkbox|radio|form|grid|switch|tag|tabs|modal|drawer|alert|card|list|steps|segmented|descriptions|empty|spin|skeleton|badge|popconfirm|popover|collapse|divider|result|typography|dropdown|menu|flex)\//,
                     },
                     {
-                      name: 'u4',
-                      test: /node_modules\/antd\//,
-                      includeDependenciesRecursively: false,
+                      name: 'lazy-antd-data',
+                      test: /node_modules\/antd\/es\/(?:upload|table|select|date-picker|time-picker|calendar|color-picker|cascader|tree|tree-select|pagination|transfer|auto-complete|progress|image)\//,
                     },
-                    // The first load reads `analytics/`, the consent panel and the billing live setting,
-                    // so these files stay out of the lazy chunks.
+                    // Small files that most module pages share.
                     {
-                      name: 'v1',
-                      test: /src\/(?:app\/RecordRoute\.tsx$|views\/(?:collection|record)\/)/,
-                      includeDependenciesRecursively: false,
-                    },
-                    {
-                      name: 'm1',
-                      test: /src\/(?:api\/(?:login|provider|reseller|tour|request-order)(?:-client)?\.ts$|modules\/(?:(?:access|contracts|context|data|shared)\.tsx?$|administration\/users-client\.ts$|(?:account|administration|ai-operations|ai-providers|app-modules|data-transfer|reseller|site-plan)\/|billing\/(?!live-config)|settings\/(?!Consent|consent)))/,
+                      name: 'module-shared',
+                      test: /src\/modules\/(?:shared|data|context|contracts|access)/,
                       includeDependenciesRecursively: false,
                     },
                   ]),
