@@ -416,12 +416,12 @@ describe('saveUserLanguage: dil seçimi profile yazılır (AJA-1772)', () => {
       .fn()
       .mockResolvedValue({ ok: true, status: 200, etag: undefined, body: { data: {} } });
     const signal = new AbortController().signal;
-    await saveUserLanguage({ requestDocument }, 'kisi@example.test', 'de-DE', signal);
+    await saveUserLanguage({ requestDocument }, 'kisi@example.test', 'tr-TR', signal);
     expect(requestDocument).toHaveBeenCalledTimes(1);
     expect(requestDocument).toHaveBeenCalledWith({
       method: 'PUT',
       path: '/api/v2/document/User/kisi%40example.test',
-      body: { language: 'de-DE' },
+      body: { language: 'tr-TR' },
       signal,
     });
   });
@@ -433,7 +433,7 @@ describe('saveUserLanguage: dil seçimi profile yazılır (AJA-1772)', () => {
       saveUserLanguage(
         { requestDocument },
         'kisi@example.test',
-        'de-DE',
+        'tr-TR',
         new AbortController().signal,
       ),
     ).rejects.toBe(error);

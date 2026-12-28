@@ -5,7 +5,8 @@ import { Link } from 'react-router-dom';
 import { Switch } from '@/components/controls/Switch';
 import { rtlIconProps } from '@/design/icon-direction';
 
-import { t } from '../messages';
+import { useMessage } from '@/app/locale';
+
 import type { QuickAction } from '../nav';
 import type { ShellHelpAnswer, ShellHelpData } from '../view-data/context';
 import { useViewData } from '../view-data/useViewData';
@@ -29,19 +30,26 @@ interface ServerHelp {
   answer: ShellHelpAnswer | null;
 }
 
-/** The topic to ask the server about. Page help and fields without a doctype are not asked. */
-function requestOf(target: HelpTarget, help: ShellHelpData | undefined) {
+/**
+ * The topic to ask the server about. Page help and fields without a doctype are not asked.
+ * The server answers in the profile language, so the language is part of the key.
+ */
+function requestOf(
+  target: HelpTarget,
+  help: ShellHelpData | undefined,
+  profileLanguage: string | undefined,
+) {
   if (!help) return null;
   if (target.kind === 'component') {
     return {
-      key: `c:${target.componentId}`,
+      key: `${profileLanguage}:c:${target.componentId}`,
       load: (signal: AbortSignal) => help.loadComponent(target.componentId, signal),
     };
   }
   if (target.kind === 'field' && target.doctype) {
     const query = { doctype: target.doctype, fieldname: target.fieldname };
     return {
-      key: `f:${query.doctype}:${query.fieldname}`,
+      key: `${profileLanguage}:f:${query.doctype}:${query.fieldname}`,
       load: (signal: AbortSignal) => help.loadField(query, signal),
     };
   }
@@ -55,14 +63,18 @@ function requestOf(target: HelpTarget, help: ShellHelpData | undefined) {
  * If the request failed, "no help text" is not shown: it is unknown whether help exists.
  * In that case the panel shows a separate error message.
  */
-function targetText(target: HelpTarget, server: ServerHelp): string | null {
+function targetText(
+  target: HelpTarget,
+  server: ServerHelp,
+  m: ReturnType<typeof useMessage>,
+): string | null {
   const fromServer = server.answer?.content?.trim();
   if (fromServer) return fromServer;
   const fallback = target.kind === 'field' ? target.description?.trim() : undefined;
   if (fallback) return fallback;
-  if (server.loading) return t.help.loading;
+  if (server.loading) return m('shell.help.loading');
   if (server.failed) return null;
-  return target.kind === 'component' ? t.help.componentEmpty : t.help.fieldEmpty;
+  return target.kind === 'component' ? m('shell.help.componentEmpty') : m('shell.help.fieldEmpty');
 }
 
 /**
@@ -74,8 +86,9 @@ function targetText(target: HelpTarget, server: ServerHelp): string | null {
  * So the shell increments `attempt` on every open request.
  */
 function useServerHelp(target: HelpTarget, open: boolean, attempt: number): ServerHelp {
-  const help = useViewData()?.help;
-  const request = requestOf(target, help);
+  const viewData = useViewData();
+  const help = viewData?.help;
+  const request = requestOf(target, help, viewData?.profileLanguageCode);
   const key = request?.key ?? null;
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   // Topic and source of the last successful request. Reopening the same topic does not repeat it.
@@ -147,12 +160,13 @@ export const HelpPanel = forwardRef<HTMLElement, HelpPanelProps>(function HelpPa
   { open, mode, target, attempt, selfHelp, onSelfHelpChange, onClose, tasks, onRequestHelp },
   ref,
 ) {
+  const m = useMessage();
   const titleId = useId();
   const switchLabelId = useId();
   const drawer = mode === 'drawer';
   const links = tasks.filter((a): a is QuickAction & { to: string } => !!a.to);
   const server = useServerHelp(target, open, attempt);
-  const text = target.kind === 'page' ? null : targetText(target, server);
+  const text = target.kind === 'page' ? null : targetText(target, server, m);
   const related = server.answer ? helpLinks(server.answer) : [];
   const canRequest = target.kind === 'field' && !!server.answer?.requestHelp && !!onRequestHelp;
 
@@ -168,13 +182,13 @@ export const HelpPanel = forwardRef<HTMLElement, HelpPanelProps>(function HelpPa
     >
       <div className="shell-help-head">
         <h2 id={titleId} className="shell-help-title">
-          {t.help.title}
+          {m('shell.help.title')}
         </h2>
         <button
           type="button"
           className="shell-iconbtn"
           data-help-close=""
-          aria-label={t.help.close}
+          aria-label={m('shell.help.close')}
           onClick={onClose}
         >
           <X aria-hidden="true" />
@@ -185,19 +199,19 @@ export const HelpPanel = forwardRef<HTMLElement, HelpPanelProps>(function HelpPa
         {target.kind !== 'page' && (
           <section className="shell-help-sec" aria-labelledby={`${titleId}-field`}>
             <h3 id={`${titleId}-field`} className="shell-help-h">
-              {target.label}
+              {target.kind === 'field' ? target.label : m(target.labelKey)}
             </h3>
             {text && <p className="shell-muted">{text}</p>}
             {canRequest && (
               <button type="button" className="shell-item" onClick={onRequestHelp}>
                 <ChatCircleText aria-hidden="true" {...rtlIconProps('ChatCircleText')} />
-                <span>{t.help.requestHelp}</span>
+                <span>{m('shell.help.requestHelp')}</span>
               </button>
             )}
             {server.failed && (
               <div className="shell-hd-err" role="alert">
                 <WarningCircle aria-hidden="true" />
-                <span>{t.help.answerFailed}</span>
+                <span>{m('shell.help.answerFailed')}</span>
               </div>
             )}
           </section>
@@ -206,7 +220,7 @@ export const HelpPanel = forwardRef<HTMLElement, HelpPanelProps>(function HelpPa
         {related.length > 0 && (
           <section className="shell-help-sec" aria-labelledby={`${titleId}-links`}>
             <h3 id={`${titleId}-links`} className="shell-help-h">
-              {t.help.links}
+              {m('shell.help.links')}
             </h3>
             {/* The address comes from the server and has passed the `safeHelpHref` check. */}
             {/* The link opens in a new tab. So the user does not lose an unsaved form. */}
@@ -221,28 +235,28 @@ export const HelpPanel = forwardRef<HTMLElement, HelpPanelProps>(function HelpPa
                     rel="noopener noreferrer"
                     aria-describedby={`${titleId}-newtab`}
                   >
-                    <span>{t.help[link.key]}</span>
+                    <span>{m(`shell.help.${link.key}`)}</span>
                     <ArrowSquareOut aria-hidden="true" {...rtlIconProps('ArrowSquareOut')} />
                   </a>
                 </li>
               ))}
             </ul>
             <p id={`${titleId}-newtab`} hidden>
-              {t.help.newTab}
+              {m('shell.help.newTab')}
             </p>
           </section>
         )}
 
         <section className="shell-help-sec" aria-labelledby={`${titleId}-page`}>
           <h3 id={`${titleId}-page`} className="shell-help-h">
-            {t.help.pageHelp}
+            {m('shell.help.pageHelp')}
           </h3>
-          <p className="shell-muted">{t.help.pageEmpty}</p>
+          <p className="shell-muted">{m('shell.help.pageEmpty')}</p>
         </section>
 
         <section className="shell-help-sec" aria-labelledby={`${titleId}-tasks`}>
           <h3 id={`${titleId}-tasks`} className="shell-help-h">
-            {t.help.tasks}
+            {m('shell.help.tasks')}
           </h3>
           {links.length > 0 ? (
             <ul className="shell-help-tasks">
@@ -255,14 +269,14 @@ export const HelpPanel = forwardRef<HTMLElement, HelpPanelProps>(function HelpPa
               ))}
             </ul>
           ) : (
-            <p className="shell-muted">{t.help.tasksEmpty}</p>
+            <p className="shell-muted">{m('shell.help.tasksEmpty')}</p>
           )}
         </section>
 
         <section className="shell-help-sec shell-help-mode">
           <div className="shell-help-switch">
             <span id={switchLabelId} className="shell-help-h">
-              {t.help.mode}
+              {m('shell.help.mode')}
             </span>
             <Switch
               aria-labelledby={switchLabelId}
@@ -272,7 +286,7 @@ export const HelpPanel = forwardRef<HTMLElement, HelpPanelProps>(function HelpPa
             />
           </div>
           <p id={`${switchLabelId}-d`} className="shell-muted">
-            {t.help.modeText}
+            {m('shell.help.modeText')}
           </p>
         </section>
       </div>

@@ -7,6 +7,7 @@ import { createRoot } from 'react-dom/client';
 import { applyFontPolicy } from '@/adaptive/reduced-data';
 import { Root } from '@/app/Root';
 import { createPlatformSession } from '@/auth';
+import { retiredProductRedirect } from '@/auth/product/path';
 import {
   installDefaultTrustedTypesPolicy,
   type TrustedTypesTarget,
@@ -21,6 +22,11 @@ if (!container) {
   throw new Error('Kök öğe bulunamadı: #root');
 }
 const root = container;
+
+// An old product language address becomes the English one before the first render.
+// The history entry is replaced, so the back button does not return to the old address.
+const movedTo = retiredProductRedirect(window.location);
+if (movedTo) window.history.replaceState(null, '', movedTo);
 
 // The Trusted Types default policy is installed before the first render (GV-2, AJA-2283).
 // If the mock server is enabled, only its worker URL is allowed. The condition matches `startApiMocks`.
@@ -60,7 +66,7 @@ const session = createPlatformSession({
 
 createRoot(root).render(
   <StrictMode>
-    {mocks.active ? <SampleDataNotice /> : null}
+    {mocksOn && mocks.active ? <SampleDataNotice /> : null}
     {/* When the mock server is enabled, modules run in sample-data mode. Sample data is never shown as live. */}
     <Root session={session} dataMode={mocks.active ? 'example' : 'live'} />
   </StrictMode>,

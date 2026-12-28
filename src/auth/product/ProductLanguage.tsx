@@ -8,13 +8,7 @@ import { localeBundle } from '@/app/locale/locale-map';
 import { productUrl, type ProductTag } from './path';
 
 const dismissedKey = 'product.language.dismissed';
-const options = Object.values(PRODUCT_TAGS).map((tag) => ({
-  value: tag,
-  label:
-    UI_LOCALES.find((item) => item.tag === tag)?.name ??
-    new Intl.DisplayNames([tag], { type: 'language' }).of(new Intl.Locale(tag).language) ??
-    tag,
-}));
+const options = UI_LOCALES.map(({ tag, name }) => ({ value: tag, label: name }));
 
 function suggestion(tag: ProductTag) {
   if (/bot|spider|crawler|slurp|bingpreview|google-inspectiontool/i.test(navigator.userAgent))
@@ -41,9 +35,6 @@ export function ProductLanguage({ tag }: { tag: ProductTag }) {
     }
   }
   useEffect(() => {
-    const root = document.documentElement;
-    const previous = root.lang;
-    root.lang = tag;
     const links = [
       { rel: 'canonical', href: productUrl(tag) },
       ...options.map(({ value }) => ({
@@ -58,10 +49,7 @@ export function ProductLanguage({ tag }: { tag: ProductTag }) {
       document.head.append(link);
       return link;
     });
-    return () => {
-      root.lang = previous;
-      links.forEach((link) => link.remove());
-    };
+    return () => links.forEach((link) => link.remove());
   }, [tag]);
   return (
     <div className="product-language">

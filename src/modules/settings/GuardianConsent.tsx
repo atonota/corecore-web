@@ -1,10 +1,10 @@
 import { Button, Checkbox, Input } from 'antd';
 import { useCallback, useId } from 'react';
+import { useMessage } from '@/app/locale';
 import { useModule } from '../context';
 import { object } from '../contracts';
 import { useMutation, useRead } from '../data';
 import { ResourceView, Section } from '../shared';
-import { guardianMessages } from './messages';
 
 function consentState(value: unknown) {
   const data = object(value);
@@ -33,18 +33,18 @@ export function GuardianConsent() {
 
 function ConsentStep({ pending, refresh }: { pending: boolean; refresh: () => void }) {
   const env = useModule();
-  const copy = guardianMessages[env?.locale ?? 'tr'];
+  const m = useMessage();
   const send = env?.client?.requestGuardianConsent;
   const { state, run } = useMutation();
   const reason = useId();
   const emailId = useId();
   const waiting = pending || state.status === 'success';
   return (
-    <Section title={copy.title}>
+    <Section title={m('modules.guardian.title')}>
       {waiting ? (
-        <p role="status">{copy.pending}</p>
+        <p role="status">{m('modules.guardian.pending')}</p>
       ) : state.status === 'error' ? (
-        <p role="alert">{copy.error}</p>
+        <p role="alert">{m('modules.guardian.error')}</p>
       ) : (
         <form
           className="module-stack module-form"
@@ -58,7 +58,7 @@ function ConsentStep({ pending, refresh }: { pending: boolean; refresh: () => vo
             });
           }}
         >
-          <label htmlFor={emailId}>{copy.email}</label>
+          <label htmlFor={emailId}>{m('modules.guardian.email')}</label>
           <Input
             id={emailId}
             type="email"
@@ -75,19 +75,19 @@ function ConsentStep({ pending, refresh }: { pending: boolean; refresh: () => vo
               loading={state.status === 'pending'}
               disabled={!send}
             >
-              {copy.send}
+              {m('modules.guardian.send')}
             </Button>
           </div>
         </form>
       )}
       {(waiting || state.status === 'error') && (
         <div className="module-actions">
-          <Button onClick={refresh}>{copy.refresh}</Button>
+          <Button onClick={refresh}>{m('modules.guardian.refresh')}</Button>
         </div>
       )}
-      <p id={reason}>{copy.reason}</p>
+      <p id={reason}>{m('modules.guardian.reason')}</p>
       <div className="module-actions guardian-options">
-        {[copy.measurement, copy.personalization].map((label) => (
+        {[m('modules.guardian.measurement'), m('modules.guardian.personalization')].map((label) => (
           <Checkbox key={label} checked={false} disabled aria-describedby={reason}>
             {label}
           </Checkbox>

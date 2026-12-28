@@ -69,17 +69,17 @@ function ui(locale: string, formatting?: SiteFormatting) {
 const ignore = () => 'accepted' as const;
 
 describe('CW-P11-A grafik sayısı dile göre yazılır', () => {
-  it('de-DE dilinde 1234.5 değeri 1.234,5 yazılır', () => {
+  it('tr-TR dilinde 1234.5 değeri 1.234,5 yazılır', () => {
     const { container } = render(<GenUI blocks={[chart]} onAction={ignore} />, {
-      wrapper: ui('de-DE'),
+      wrapper: ui('tr-TR'),
     });
     const values = [...container.querySelectorAll('.genui-bar-v')].map((el) => el.textContent);
     expect(values).toEqual(['1.234,5', '800']);
   });
 
   it('ekran okuyucu metni katalogdan gelir ve biçimli sayıyı taşır', () => {
-    render(<GenUI blocks={[chart]} onAction={ignore} />, { wrapper: ui('de-DE') });
-    expect(screen.getByRole('img')).toHaveAccessibleName('Satış: Ocak: 1.234,5 und Şubat: 800');
+    render(<GenUI blocks={[chart]} onAction={ignore} />, { wrapper: ui('en-GB') });
+    expect(screen.getByRole('img')).toHaveAccessibleName('Satış: Ocak: 1,234.5 and Şubat: 800');
   });
 
   it('Türkçe ekran okuyucu metni Türkçe katalogdan gelir', () => {
@@ -103,9 +103,9 @@ describe('CW-P11-B göstergedeki değişim dile göre yazılır', () => {
     expect(deltas).toEqual(['+3,2%', '-1,4%']);
   });
 
-  it('de-DE dilinde işaret korunur ve ok ikonu kalır', () => {
+  it('tr-TR dilinde işaret korunur ve ok ikonu kalır', () => {
     const { container } = render(<GenUI blocks={[kpis]} onAction={ignore} />, {
-      wrapper: ui('de-DE'),
+      wrapper: ui('tr-TR'),
     });
     const deltas = [...container.querySelectorAll('.genui-delta')];
     expect(deltas.map((el) => el.textContent)).toEqual(['+3,2%', '-1,4%']);
