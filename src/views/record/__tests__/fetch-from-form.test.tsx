@@ -433,6 +433,62 @@ describe('record form copies values from a linked record (G-69)', () => {
     await waitFor(() => expect(screen.getByLabelText('Müşteri adı')).toHaveValue('İkinci AŞ'));
   });
 
+  it.each([
+    ['answers later', true],
+    ['failed', false],
+  ])(
+    'does not keep the name of a newer record beside the link of the draft when the read %s',
+    async (_state, answers) => {
+      const user = userEvent.setup();
+      const meta = formMetaWith({ musteri_adi: { fetch_if_empty: true } });
+      const read = pendingRead();
+      const readLinked: LinkedRead = () =>
+        answers
+          ? read.promise
+          : Promise.reject(new RecordApiError({ code: 'network', message: 'connection lost' }));
+      const adapter = createAdapter(readLinked, meta);
+      serveFormRecords(adapter, readLinked, FORM_RECORD, {
+        ...FORM_RECORD,
+        modified: '2026-11-22 10:00:00.000001',
+        musteri: 'CUST-9',
+        musteri_adi: 'Dokuz Ltd',
+      });
+      vi.mocked(adapter.saveRecord).mockRejectedValue(
+        new RecordApiError({ code: 'conflict', message: 'someone else saved the record' }),
+      );
+      await renderForm(adapter);
+      await chooseCustomer(user, 'İkinci müşteri');
+      await user.click(screen.getByRole('button', { name: 'Kaydet' }));
+      await user.click(await screen.findByRole('button', { name: 'Taslağımı koru' }));
+
+      expect(screen.getByLabelText('Müşteri adı')).toHaveValue('');
+      if (answers) {
+        await act(async () => read.answer(CUSTOMERS['CUST-2'] as RecordDocument));
+        await waitFor(() => expect(screen.getByLabelText('Müşteri adı')).toHaveValue('İkinci AŞ'));
+      }
+    },
+  );
+
+  it('removes the error of a copy that a new link empties', async () => {
+    const user = userEvent.setup();
+    const meta = formMetaWith({ musteri_adi: { fetch_if_empty: true, length: 5 } });
+    const adapter = createAdapter(
+      (params) => (params.name === 'CUST-2' ? pendingRead().promise : readCustomer(params)),
+      meta,
+    );
+    await renderForm(adapter);
+    await chooseCustomer(user, 'Birinci müşteri');
+    await waitFor(() => expect(screen.getByLabelText('Müşteri adı')).toHaveValue('Birinci Ltd'));
+    await user.click(screen.getByRole('button', { name: 'Kaydet' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Müşteri adı')).toHaveAttribute('aria-invalid', 'true'),
+    );
+    await chooseCustomer(user, 'İkinci müşteri');
+
+    expect(screen.getByLabelText('Müşteri adı')).toHaveValue('');
+    expect(screen.getByLabelText('Müşteri adı')).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
   it('empties the older copy when the link itself is copied only when it is empty', async () => {
     const user = userEvent.setup();
     const meta = formMetaWith({

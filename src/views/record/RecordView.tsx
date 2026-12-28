@@ -798,13 +798,35 @@ function RecordViewBody(props: RecordViewBodyProps) {
     (newer: Readonly<Record<string, unknown>>, fields: readonly DocField[]) => {
       const sources = new Map(copySources.current);
       const kept = draftWithoutStaleCopies(fields, sources, newer, currentDraft.current);
-      setDraftEdits((prev) => draftWithoutStaleCopies(fields, sources, newer, prev).draft);
+      // The newer record can fill a guarded field that was empty in the form. When the draft has
+      // another link, that value belongs to the link of the newer record and not to the draft.
+      const olderDoc = currentDoc.current;
+      const linksOfDraft = Object.fromEntries(
+        fields
+          .filter(
+            (field) =>
+              Object.hasOwn(kept.draft, field.fieldname) &&
+              linkedRecordKey(field, { ...newer, ...kept.draft }) !== linkedRecordKey(field, newer),
+          )
+          .map((field) => [field.fieldname, kept.draft[field.fieldname]]),
+      );
+      const emptied = emptiedGuardedCopies(
+        fields,
+        newer,
+        linksOfDraft,
+        (fieldName) => !olderDoc[fieldName],
+      );
+      setDraftEdits((prev) => ({
+        ...emptied,
+        ...draftWithoutStaleCopies(fields, sources, newer, prev).draft,
+      }));
       setFieldErrors((prev) =>
         kept.removed.some((key) => Object.hasOwn(prev, key))
           ? Object.fromEntries(Object.entries(prev).filter(([key]) => !kept.removed.includes(key)))
           : prev,
       );
-      const nextDoc = { ...newer, ...kept.draft };
+      const nextDraft = { ...emptied, ...kept.draft };
+      const nextDoc = { ...newer, ...nextDraft };
       const changedLinks = fields.filter((field) => {
         const pointsTo = linkedRecordKey(field, nextDoc);
         return (
@@ -815,7 +837,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
       // An empty link sends no request, so its answer can come before the next render. The
       // answer must be compared with this record already, not with the older one.
       currentDoc.current = nextDoc;
-      currentDraft.current = kept.draft;
+      currentDraft.current = nextDraft;
       for (const field of changedLinks) {
         requestFetch(field.fieldname, nextDoc);
       }
@@ -886,9 +908,10 @@ function RecordViewBody(props: RecordViewBodyProps) {
           requestFetch(changedFieldName, nextDoc);
         }
       }
+      const changedFields = [...cleared, ...Object.keys(emptiedCopies)];
       setFieldErrors((prev) =>
-        cleared.some((key) => Object.hasOwn(prev, key))
-          ? Object.fromEntries(Object.entries(prev).filter(([key]) => !cleared.includes(key)))
+        changedFields.some((key) => Object.hasOwn(prev, key))
+          ? Object.fromEntries(Object.entries(prev).filter(([key]) => !changedFields.includes(key)))
           : prev,
       );
     },
@@ -1181,27 +1204,10 @@ function RecordViewBody(props: RecordViewBodyProps) {
           }),
         );
       const typed = typedMeanwhile(currentDraft.current);
-      // The server filled the empty guarded fields from the saved link. When the link changed
-      // meanwhile, these values belong to the older record.
-      const changedLinks = Object.fromEntries(
-        meta.schema.fields
-          .filter(
-            (field) =>
-              Object.hasOwn(typed, field.fieldname) &&
-              linkedRecordKey(field, { ...saved, ...typed }) !== linkedRecordKey(field, saved),
-          )
-          .map((field) => [field.fieldname, typed[field.fieldname]]),
-      );
-      const filledByServer = emptiedGuardedCopies(
-        meta.schema.fields,
-        saved,
-        changedLinks,
-        (fieldName) => !effectiveDoc[fieldName],
-      );
-      setDraftEdits((prev) => ({ ...filledByServer, ...typedMeanwhile(prev) }));
+      setDraftEdits(typedMeanwhile);
       // A link that changed during the save lost its read above. The form reads it again.
       currentDoc.current = effectiveDoc;
-      currentDraft.current = { ...filledByServer, ...typed };
+      currentDraft.current = typed;
       keepDraftOver(saved, meta.schema.fields);
       setFieldErrors({});
       setConflict(null);
