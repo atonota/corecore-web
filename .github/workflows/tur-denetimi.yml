@@ -19,6 +19,6 @@ jobs:
       contents: read
       issues: write
       pull-requests: write
-    uses: atonota/metaops/.github/workflows/tur-denetimi.yml@b7b8dd76d01f9a659d90fbe24d04c0f6ed273c0f
+    uses: atonota/metaops/.github/workflows/tur-denetimi.yml@4f630edad33a78cd2687d66d8e984a75189086cf
     with:
-      metaops-ref: b7b8dd76d01f9a659d90fbe24d04c0f6ed273c0f
+      metaops-ref: 4f630edad33a78cd2687d66d8e984a75189086cf
