@@ -23,6 +23,19 @@ async function openShop(page: Page) {
   await page.getByRole('button', { name: SHOP }).click();
   await expect(page.getByRole('heading', { level: 2, name: SHOP })).toBeVisible();
   await expect(page.getByText('ayse@example.test')).toBeVisible();
+  await addressesRead(page);
+}
+
+/**
+ * `fill` moves the focus, writes the value and sends the event in one step. In WebKit a drawing
+ * that waits at that moment writes the old value back first, and the new value is lost. A key press
+ * cannot meet such a drawing: 0 of 225 typed runs lost a value, 8 of 174 filled runs did. So the
+ * tests fill a field only when the answers of the page are on the screen.
+ */
+async function addressesRead(page: Page) {
+  await expect(
+    page.getByRole('listitem').getByText('https://magaza.example.test/giris/donus'),
+  ).toBeVisible();
 }
 
 /** No sideways scroll, no text under 14 px and no text wider than its own box. */
@@ -552,6 +565,7 @@ for (const [name, scenario, text] of [
     if (scenario !== 'kimlik-eski-giris') return;
     await page.getByRole('button', { name: SHOP }).click();
     await expect(page.getByText('Waiting', { exact: true })).toBeVisible();
+    await addressesRead(page);
     const address = page.getByLabel('New address');
     await address.fill('https://example.com');
     await address.press('Enter');
@@ -560,9 +574,9 @@ for (const [name, scenario, text] of [
     await address.fill('https://new.example.test/x');
     await address.press('Enter');
     await expect(page.getByRole('link', { name: 'Sign in again' })).toBeVisible();
-    // The closing spinner is 0 px wide. Its inner path still reports the size of its drawing grid,
-    // although nothing of it is painted. So the page is measured when the spinner has gone.
-    await expect(page.locator('.identity-page .ant-btn-loading-icon')).toHaveCount(0);
+    // The busy icon has gone from the page and from the name of the button.
+    await expect(page.locator('.identity-page .ant-btn svg')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Add address', exact: true })).toBeVisible();
     expect(await contentWords(page)).not.toMatch(TURKISH);
     await expectReadable(page);
     await expectAccessible(page);

@@ -29,7 +29,7 @@ const SAME = [
 /** The shared module texts that this page draws. */
 const SHARED = [
   ...['tenant', 'user', 'mode', 'example', 'live', 'loading', 'retry', 'cancel', 'unavailable'],
-  ...['expired', 'failure', 'invalid', 'notFound', 'rateLimited', 'csrf'],
+  ...['expired', 'failure', 'invalid', 'notFound', 'csrf'],
 ] as const;
 
 const TURKISH_LETTER = /[çğıöşüÇĞİÖŞÜ]/;

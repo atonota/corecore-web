@@ -21,7 +21,7 @@ const en = {
   applicationName: 'Application name',
   add: 'Add',
   environment: 'Application environment',
-  environmentShort: 'You cannot change a live application back to test.',
+  environmentShort: 'You cannot change the environment on this page after you add the application.',
   environmentHint: 'Choose "Test" to try things out. Choose "Live" for real users.',
   open: 'Open',
   test: 'Test',
@@ -79,6 +79,7 @@ const en = {
   uncertain: 'The result is unknown. Check the list. If the record is not there, add it again.',
   uncertainOrganization:
     'The result is unknown. If the organization does not appear on this page, create it again.',
+  rateLimited: 'You sent too many requests. Wait a moment and try again.',
   down: 'The identity service is not answering now. Try again later.',
   setup: 'This section is not set up on your site yet. Contact your support team.',
   noAccount:
@@ -88,7 +89,7 @@ const en = {
   signIn: 'You need to sign in again for this section. Sign out first.',
   stale: 'Nothing was saved. You need to sign in again for this change.',
   staleReturn:
-    'After you sign in, this application opens with the value you typed. If the field is empty, type the value again.',
+    'After you sign in, this page opens with the value you typed. If the field is empty, type the value again.',
   staleSignOut: 'Sign out first.',
   signOutReturn:
     'After you sign in, open this section again. The value you typed comes back. If the field is empty, type the value again.',
@@ -111,7 +112,7 @@ const tr: Record<keyof typeof en, string> = {
   applicationName: 'Uygulama adı',
   add: 'Ekle',
   environment: 'Uygulama ortamı',
-  environmentShort: 'Canlı uygulama sonra teste çevrilemez.',
+  environmentShort: 'Uygulamayı ekledikten sonra ortamını bu sayfada değiştiremezsiniz.',
   environmentHint: 'Deneme için “Test” seçin. Gerçek kullanıcılar için “Canlı” seçin.',
   open: 'Aç',
   test: 'Test',
@@ -167,6 +168,7 @@ const tr: Record<keyof typeof en, string> = {
   uncertain: 'İşlemin sonucu bilinmiyor. Listeye bakın. Kayıt listede yoksa yeniden ekleyin.',
   uncertainOrganization:
     'İşlemin sonucu bilinmiyor. Kurum bu sayfada görünmezse yeniden oluşturun.',
+  rateLimited: 'Çok sayıda istek gönderdiniz. Biraz bekleyip yeniden deneyin.',
   down: 'Kimlik hizmeti şu an yanıt vermiyor. Biraz sonra yeniden deneyin.',
   setup: 'Bu bölüm sitenizde henüz kurulmadı. Destek ekibinize başvurun.',
   noAccount:
@@ -176,7 +178,7 @@ const tr: Record<keyof typeof en, string> = {
   signIn: 'Bu bölüm için yeniden giriş yapmanız gerekiyor. Önce oturumu kapatın.',
   stale: 'Kayıt yapılmadı. Bu işlem için yeniden giriş yapmanız gerekiyor.',
   staleReturn:
-    'Girişten sonra bu uygulama yazdığınız değerle açılır. Alan boşsa değeri yeniden yazın.',
+    'Girişten sonra bu sayfa yazdığınız değerle açılır. Alan boşsa değeri yeniden yazın.',
   staleSignOut: 'Önce oturumu kapatın.',
   signOutReturn:
     'Girişten sonra bu bölümü yeniden açın. Yazdığınız değer geri gelir. Alan boşsa değeri yeniden yazın.',

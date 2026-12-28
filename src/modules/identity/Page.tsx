@@ -3,6 +3,7 @@
  * The server decides who may see and change what. `can_manage` only hides actions that the
  * server would refuse.
  */
+import { ArrowClockwise } from '@phosphor-icons/react';
 import { Alert, Button } from 'antd';
 import type { InputRef } from 'antd';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -45,6 +46,14 @@ const once =
   ({ detail }: { detail: number }) => {
     if (detail < 2) action();
   };
+
+/**
+ * The busy icon of a button. The own icon of antd can stay in a button for good when the person
+ * wants less motion: it waits for the end of a motion that never runs. A screen reader would then
+ * read "loading" with the name of the button.
+ */
+const working = (busy: boolean) =>
+  busy && { icon: <ArrowClockwise className="shell-spin" aria-hidden="true" /> };
 
 const NOWHERE: Place = { organization: '', application: '' };
 
@@ -111,7 +120,7 @@ function Trouble({ problem, retry, service, signIn, kept }: TroubleProps) {
   const c = useText();
   const signOut = useViewData()?.signOut;
   const [leaving, setLeaving] = useState<'busy' | 'failed'>();
-  const again = problem === 'signIn' || problem === 'stale';
+  const again = problem === 'signIn' || problem === 'stale' || problem === 'csrf';
   const canRetry = retry && !again && problem !== 'setup' && problem !== 'forbidden';
   const canSignOut = again && !signIn && signOut;
   return (
@@ -121,7 +130,8 @@ function Trouble({ problem, retry, service, signIn, kept }: TroubleProps) {
         type={problem === 'setup' || problem === 'noAccount' ? 'info' : 'error'}
         message={c[problem]}
       />
-      {problem === 'stale' && <p>{signIn ? c.staleReturn : c.staleSignOut}</p>}
+      {signIn && <p>{c.staleReturn}</p>}
+      {problem === 'stale' && !signIn && <p>{c.staleSignOut}</p>}
       {again && !signIn && kept && <p>{c.signOutReturn}</p>}
       {service === null && <p>{c.badAddress}</p>}
       {leaving === 'failed' && <p role="alert">{c.signOutFailed}</p>}
@@ -135,7 +145,7 @@ function Trouble({ problem, retry, service, signIn, kept }: TroubleProps) {
           {signIn && <Button href={signIn}>{c.signInAgain}</Button>}
           {canSignOut && (
             <Button
-              loading={leaving === 'busy'}
+              loading={working(leaving === 'busy')}
               onClick={() => {
                 setLeaving('busy');
                 canSignOut().catch(() => setLeaving('failed'));
@@ -198,6 +208,10 @@ interface ValueFormProps<T> {
   place: Place;
   /** The value from before a fresh sign-in. */
   draft?: Draft | undefined;
+  /** Deletes the kept value. */
+  forget: () => void;
+  /** The other choice of the form. It is kept with the value. */
+  environment?: Environment;
   send: (value: string, options: RequestOptions) => Promise<T>;
   saved: (result: T) => void;
   /** The page closes the form after a success. Until then the form stays busy. */
@@ -221,6 +235,8 @@ function ValueForm<T>({
   done,
   place,
   draft,
+  forget,
+  environment,
   send,
   saved,
   closes,
@@ -241,7 +257,17 @@ function ValueForm<T>({
   }>({});
   const request = useRef<AbortController>();
   const input = useRef<InputRef>(null);
-  useEffect(() => () => request.current?.abort(), []);
+  // The address of the page when the running write started.
+  const from = useRef('');
+  useEffect(
+    () => () => {
+      if (!request.current) return;
+      request.current.abort();
+      // The person went to another page. The sign-in of an ended session keeps the address.
+      if (from.current !== location.href) dropDraft();
+    },
+    [],
+  );
   const { phase, problem } = state;
   const wrong = !!problem && isValueProblem(problem);
 
@@ -257,10 +283,11 @@ function ValueForm<T>({
     const controller = (request.current = new AbortController());
     setState({ phase: 'busy' });
     // When the session has ended, the panel leaves this page before the form can keep anything.
-    saveDraft({ user, ...place, field, value: text });
+    from.current = location.href;
+    saveDraft({ user, ...place, field, value: text, environment });
     try {
       const result = await send(text, { signal: controller.signal });
-      dropDraft();
+      forget();
       // The form was closed or another organization was chosen.
       if (controller.signal.aborted) return;
       if (closes) {
@@ -273,7 +300,7 @@ function ValueForm<T>({
     } catch (error) {
       if (controller.signal.aborted) return;
       const found = problemOf(error, true);
-      if (!isOpenEnded(found)) dropDraft();
+      if (!isOpenEnded(found)) forget();
       setState({ problem: found, signIn: freshSignIn(error, site, place) });
       if (found === 'uncertain') reread(text);
     }
@@ -310,7 +337,7 @@ function ValueForm<T>({
           onChange={(event) => {
             setValue(event.target.value);
             setState({});
-            if (problem) dropDraft();
+            if (problem) forget();
           }}
         />
         {about && (
@@ -332,7 +359,7 @@ function ValueForm<T>({
       )}
       <Announced>{state.done}</Announced>
       <div className="module-actions">
-        <Button htmlType="submit" type="primary" loading={phase === 'busy'}>
+        <Button htmlType="submit" type="primary" loading={working(phase === 'busy')}>
           {action}
         </Button>
         {cancel && <Button onClick={cancel}>{c.cancel}</Button>}
@@ -357,6 +384,7 @@ function Detail({
   organization: { organization, can_manage },
   shown: { client_id, application_name, environment },
   draft,
+  forget,
   focus,
   invitesOpen,
   added,
@@ -366,6 +394,7 @@ function Detail({
   organization: Organization;
   shown: Application;
   draft: Draft | undefined;
+  forget: () => void;
   /** The person opened the application here, so the focus comes along. */
   focus: boolean;
   invitesOpen: boolean;
@@ -441,6 +470,7 @@ function Detail({
               done={() => c.addressAdded}
               place={place}
               draft={draft}
+              forget={forget}
               send={async (value, options) =>
                 (await connect()).addReturnAddress(client_id, value, options)
               }
@@ -483,6 +513,7 @@ function Detail({
                 done={(status) => (status === 'Accepted' ? c.alreadyAccepted : c.invited)}
                 place={place}
                 draft={draft}
+                forget={forget}
                 send={async (value, options) =>
                   (await connect()).inviteMember(client_id, value, options)
                 }
@@ -559,7 +590,7 @@ function OrganizationView({
   const [opened, setOpened] = useState(false);
   // The new application until its next step is done.
   const [fresh, setFresh] = useState<string>();
-  const [environment, setEnvironment] = useState<Environment>('test');
+  const [environment, setEnvironment] = useState<Environment>(draft?.environment ?? 'test');
   const news = <Announced>{fresh && shown?.client_id === fresh && c.applicationAdded}</Announced>;
   if (shown)
     return (
@@ -571,6 +602,7 @@ function OrganizationView({
           organization={organization}
           shown={shown}
           draft={draft?.application === shown.client_id ? draft : undefined}
+          forget={forget}
           focus={opened}
           invitesOpen={invitesOpen}
           added={() => setFresh(undefined)}
@@ -588,7 +620,9 @@ function OrganizationView({
             field="application"
             place={{ organization: key, application: '' }}
             draft={draft}
+            forget={forget}
             closes
+            environment={environment}
             action={c.add}
             send={async (name, options) =>
               (await connect()).registerApplication(key, name, environment, options)
@@ -771,6 +805,7 @@ function Identity({ connect, invitesOpen }: { connect: Connect; invitesOpen: boo
                   field="organization"
                   place={NOWHERE}
                   draft={draft}
+                  forget={forget}
                   action={c.createOrganization}
                   send={async (name, options) => {
                     setUnsure(false);

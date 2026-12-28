@@ -514,7 +514,7 @@ describe('checks before a request', () => {
     await user.paste('a'.repeat(150));
     expect(name).toHaveValue('a'.repeat(140));
     expect(screen.getByRole('combobox', { name: 'Uygulama ortamı' })).toHaveAccessibleDescription(
-      'Canlı uygulama sonra teste çevrilemez. Deneme için “Test” seçin. Gerçek kullanıcılar için “Canlı” seçin.',
+      'Uygulamayı ekledikten sonra ortamını bu sayfada değiştiremezsiniz. Deneme için “Test” seçin. Gerçek kullanıcılar için “Canlı” seçin.',
     );
   });
 
@@ -778,6 +778,106 @@ describe('the typed value over other ways out', () => {
   });
 });
 
+describe('what is kept and what is forgotten', () => {
+  const VALUE = 'https://b.example.test/x';
+  const CSRF = () => refusal(403, 'CSRFTokenError');
+  const chosen = () => document.querySelector('.ant-select-selection-item');
+
+  it('keeps the value and offers the sign-in after a failed security check', async () => {
+    const user = open(fakeClient({ addReturnAddress: () => Promise.reject(CSRF()) }), {
+      signOut: () => Promise.resolve(),
+    });
+    await user.click(await button(/Mağaza/));
+    await user.type(await screen.findByLabelText('Yeni adres'), `${VALUE}{Enter}`);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Yeniden giriş yapın');
+    expect(screen.getByText(/yazdığınız değerle açılır/)).toBeVisible();
+    // A sign-out needs the same security check, so the way out is the sign-in itself.
+    const url = new URL(
+      screen.getByRole('link', { name: 'Yeniden giriş yap' }).getAttribute('href')!,
+    );
+    expect(url.origin + url.pathname).toBe(`${SITE}/api/method/platform_core.api.auth.start_login`);
+    expect(url.searchParams.get('redirect_to')).toBe('/?organization=o1&application=c1');
+    expect(screen.queryByRole('button', { name: 'Oturumu kapat' })).not.toBeInTheDocument();
+    cleanup();
+    open(fakeClient());
+    expect(await screen.findByLabelText('Yeni adres')).toHaveValue(VALUE);
+  });
+
+  it('keeps the chosen environment over a sign-in, and a new form starts with "Test"', async () => {
+    const expired = () => Promise.reject(new ApiError({ kind: 'session_expired', status: 401 }));
+    const user = open(fakeClient({ registerApplication: expired }));
+    await user.click(await button('Uygulama ekle'));
+    await user.click(screen.getByRole('combobox'));
+    await user.click(await screen.findByTitle('Canlı'));
+    await user.type(screen.getByLabelText('Uygulama adı'), 'Yeni{Enter}');
+    cleanup();
+    const identity = fakeClient();
+    const again = open(identity);
+    expect(await screen.findByLabelText('Uygulama adı')).toHaveValue('Yeni');
+    expect(chosen()).toHaveTextContent('Canlı');
+    await again.click(await button('İptal'));
+    await again.click(await button('Uygulama ekle'));
+    expect(chosen()).toHaveTextContent('Test');
+  });
+
+  it.each([['production'], [undefined], [7]])(
+    'takes "Test" when the kept environment is %s',
+    async (environment) => {
+      const draft = { user: 'kisi', organization: 'o1', application: '', field: 'application' };
+      sessionStorage.setItem(
+        'identity.draft',
+        JSON.stringify({ ...draft, value: 'Yeni', environment }),
+      );
+      open(fakeClient());
+      expect(await screen.findByLabelText('Uygulama adı')).toHaveValue('Yeni');
+      expect(chosen()).toHaveTextContent('Test');
+    },
+  );
+
+  it('does not write an added address into the field again after "back" and "forward"', async () => {
+    const user = open(
+      fakeClient({
+        addReturnAddress: () =>
+          Promise.reject(new ApiError({ kind: 'session_expired', status: 401 })),
+      }),
+    );
+    await user.click(await button(/Mağaza/));
+    await user.type(await screen.findByLabelText('Yeni adres'), `${VALUE}{Enter}`);
+    cleanup();
+    const again = open(fakeClient());
+    await again.type(await screen.findByLabelText('Yeni adres'), '{Enter}');
+    expect(await screen.findByText('Adres eklendi.')).toBeVisible();
+    act(() => window.history.back());
+    expect(await button(/Mağaza/)).toBeVisible();
+    act(() => window.history.forward());
+    expect(await screen.findByLabelText('Yeni adres')).toHaveValue('');
+  });
+
+  it.each([
+    ['forgets the value when the person goes to another page', '/baska', 0],
+    ['keeps the value when the panel leaves for the sign-in', '', 1],
+  ])('%s while a write runs', async (_name, path, left) => {
+    const user = open(fakeClient({ addReturnAddress: () => new Promise<never>(() => undefined) }));
+    await user.click(await button(/Mağaza/));
+    await user.type(await screen.findByLabelText('Yeni adres'), `${VALUE}{Enter}`);
+    expect(sessionStorage).toHaveLength(1);
+    // The router changes the address first. The panel's own sign-in leaves it as it is.
+    if (path) window.history.pushState(null, '', path);
+    cleanup();
+    expect(sessionStorage).toHaveLength(left);
+  });
+
+  it.each([
+    ['en', 'You sent too many requests. Wait a moment and try again.'],
+    ['tr', 'Çok sayıda istek gönderdiniz. Biraz bekleyip yeniden deneyin.'],
+  ] as const)('says what to do after too many requests: %s', async (locale, text) => {
+    open(fakeClient({ listApplications: () => Promise.reject(toApiError(429, undefined)) }), {
+      locale,
+    });
+    expect(await screen.findByText(text)).toBeVisible();
+  });
+});
+
 describe('opening and closing', () => {
   it('never shows the list between "Add" and the new application', async () => {
     const user = open(fakeClient());
@@ -856,7 +956,7 @@ describe('opening and closing', () => {
     const user = open(fakeClient(), { invitesOpen: true });
     await user.click(await button('Uygulama ekle'));
     expect(screen.getByRole('combobox')).toHaveAccessibleDescription(
-      /teste çevrilemez.*Deneme için/,
+      /bu sayfada değiştiremezsiniz.*Deneme için/,
     );
     await user.click(await button('İptal'));
     await user.click(await button(/Mağaza/));

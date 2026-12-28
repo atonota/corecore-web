@@ -1,4 +1,6 @@
 /** Turns an error of the identity client into the name of a screen text. */
+import { startLoginUrl } from '@/auth';
+
 import { failureKind, type FailureKind } from '../data';
 import type { AddressProblem } from './address';
 import type { Place } from './draft';
@@ -25,7 +27,8 @@ export const isValueProblem = (problem: Problem) =>
   /^(empty|conflict|requestRejected|emailInvalid|address.+)$/.test(problem);
 
 /** The person signs in again or the result is unknown, so the typed value is still needed. */
-export const isOpenEnded = (problem: Problem) => /^(signIn|stale|expired|uncertain)$/.test(problem);
+export const isOpenEnded = (problem: Problem) =>
+  /^(signIn|stale|csrf|expired|uncertain)$/.test(problem);
 
 /**
  * A write that failed with a network error, a timeout, a 5xx or a broken reply is `uncertain`:
@@ -44,7 +47,12 @@ export function problemOf(error: unknown, writing = false): Problem {
  */
 export function freshSignIn(error: unknown, site: string, place: Place): string | undefined {
   try {
-    const url = new URL((error as { reauthenticationUrl: string }).reauthenticationUrl);
+    const url = new URL(
+      // A sign-out needs the same security check that failed, so only the sign-in helps.
+      failureKind(error) === 'csrf'
+        ? startLoginUrl(site, '/')
+        : (error as { reauthenticationUrl: string }).reauthenticationUrl,
+    );
     if (
       url.origin !== new URL(site).origin ||
       !/^\/api\/method\/(sign_in\.start|platform_core\.api\.auth\.start_login)$/.test(url.pathname)

@@ -3,6 +3,8 @@
  * this browser tab and never goes into the address of the page. Without browser storage the value
  * is lost and the page works as before.
  */
+import type { Environment } from './model';
+
 const KEY = 'identity.draft';
 
 export type Field = 'organization' | 'application' | 'address' | 'email';
@@ -18,6 +20,8 @@ export interface Draft extends Place {
   /** The field of the value. */
   field: Field;
   value: string;
+  /** Only for a new application. */
+  environment?: Environment | undefined;
 }
 
 export function saveDraft(draft: Draft): void {
@@ -44,7 +48,8 @@ export function readDraft(params: URLSearchParams, user: string): Draft | undefi
       (!organization && !application) ||
       (organization === draft.organization && (application ?? '') === draft.application);
     return here && !!user && draft.user === user && typeof draft.value === 'string'
-      ? draft
+      ? // The storage can hold anything. Everything but "live" becomes the safe choice.
+        { ...draft, environment: draft.environment === 'live' ? 'live' : 'test' }
       : undefined;
   } catch {
     return undefined;
