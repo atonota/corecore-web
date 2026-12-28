@@ -1885,6 +1885,13 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
   padding: var(--shell-space-xl) var(--shell-space-2xl) var(--shell-space-2xl);
 }
 
+/* "Page not found" and "the page did not load": one short centred column. */
+.shell-status {
+  align-items: center;
+  padding-block: calc(2 * var(--shell-space-2xl));
+  text-align: center;
+}
+
 .shell-table {
   max-width: 100%;
   overflow-x: auto;
