@@ -11,6 +11,19 @@ const BASE_URL = `http://127.0.0.1:${PORT}`;
 const chromium = devices['Desktop Chrome'];
 const webkit = devices['Desktop Safari'];
 
+/**
+ * WebKit runs the full suite at 320 px, on desktop and on iPhone 13. The other WebKit widths
+ * run the journey matrix and the layout checks only. The full suite at every width does not
+ * fit the CI shard time limit.
+ */
+export const webkitFocusMatch = [
+  'tests/e2e/cw_p32.spec.ts',
+  'tests/e2e/tasma.spec.ts',
+  'tests/e2e/erisilebilirlik.spec.ts',
+  'tests/e2e/hareket.spec.ts',
+];
+const webkitFullWidths = new Set(['320', 'desktop']);
+
 export default defineConfig({
   // Single test gate: root tests and each feature's own e2e folder. No separate Playwright config needed.
   testDir: '.',
@@ -19,7 +32,9 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env['CI'],
   retries: process.env['CI'] ? 1 : 0,
-  reporter: process.env['CI'] ? [['list'], ['html', { open: 'never' }]] : [['list']],
+  reporter: process.env['CI']
+    ? [['list'], ['html', { open: 'never' }], ['./scripts/journey-report.ts']]
+    : [['list'], ['./scripts/journey-report.ts']],
   use: {
     baseURL: BASE_URL,
     trace: 'retain-on-failure',
@@ -37,33 +52,25 @@ export default defineConfig({
     timeout: 120_000,
   },
   projects: [
-    {
-      name: 'chromium-320',
-      use: { ...chromium, viewport: { width: 320, height: 568 }, hasTouch: true },
-    },
-    {
-      name: 'chromium-360',
-      use: { ...chromium, viewport: { width: 360, height: 740 }, hasTouch: true },
-    },
-    {
-      name: 'chromium-375',
-      use: { ...chromium, viewport: { width: 375, height: 667 }, hasTouch: true },
-    },
-    {
-      name: 'chromium-390',
-      use: { ...chromium, viewport: { width: 390, height: 844 }, hasTouch: true },
-    },
-    {
-      name: 'chromium-landscape-phone',
-      use: { ...chromium, viewport: { width: 844, height: 390 }, hasTouch: true },
-    },
-    {
-      name: 'chromium-tablet',
-      use: { ...chromium, viewport: { width: 1024, height: 768 }, hasTouch: true },
-    },
-    { name: 'chromium-desktop', use: { ...chromium, viewport: { width: 1440, height: 900 } } },
-    { name: 'webkit-320', use: { ...webkit, viewport: { width: 320, height: 568 } } },
-    { name: 'webkit-desktop', use: { ...webkit, viewport: { width: 1440, height: 900 } } },
+    ...Object.entries({ chromium, webkit }).flatMap(([browser, device]) =>
+      (
+        [
+          ['320', 320, 568],
+          ['360', 360, 740],
+          ['375', 375, 667],
+          ['390', 390, 844],
+          ['landscape-phone', 844, 390],
+          ['tablet', 1024, 768],
+          ['desktop', 1440, 900],
+        ] as const
+      ).map(([name, width, height]) => ({
+        name: browser + '-' + name,
+        use: { ...device, viewport: { width, height }, hasTouch: name !== 'desktop' },
+        ...(browser === 'webkit' && !webkitFullWidths.has(name)
+          ? { testMatch: webkitFocusMatch }
+          : {}),
+      })),
+    ),
     { name: 'iphone-13', use: { ...devices['iPhone 13'] } },
   ],
 });
