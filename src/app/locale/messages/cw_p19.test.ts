@@ -298,6 +298,55 @@ describe('CW-P19: versioned message catalogs, chunk splitting and tenant terms',
     expect(shellNav).toHaveTextContent('Hastalar');
   });
 
+  // `terms.language` is the language of the user's profile. The panel no longer offers German.
+  it.each(['de', 'de-DE'])('keeps %s tenant terms out of the English screen', async (language) => {
+    mockState.roles = ['Website User', 'Reseller Admin'];
+    mockServer.use(
+      http.get(BOOTSTRAP_PATH, () =>
+        HttpResponse.json({
+          message: {
+            ...sampleBootstrap,
+            user: {
+              ...sampleBootstrap.user,
+              language,
+              roles: ['Website User', 'Reseller Admin'],
+            },
+            terms: {
+              language,
+              version: 'd'.repeat(64),
+              overrides: [{ source_text: 'Customer', context: null, translated_text: 'Kunde' }],
+            },
+          },
+        }),
+      ),
+      http.get(CATALOG_PATH, () =>
+        HttpResponse.json({
+          message: {
+            locale: 'en-GB',
+            version: '1',
+            messages: { 'localeDemo.title': 'Customer yearly view' },
+          },
+        }),
+      ),
+    );
+
+    const session = createTestSession('/customers');
+    render(
+      createElement(
+        Root,
+        { session, engines: false, dataMode: 'example' },
+        createElement(ShellAndCustomersProbe, { session }),
+      ),
+    );
+
+    // The catalogue is requested only after the terms are set. So its text shows that they arrived.
+    await waitFor(() =>
+      expect(screen.getByTestId('catalog-layered')).toHaveTextContent('yearly view'),
+    );
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Customers');
+    expect(document.body).not.toHaveTextContent('Kunde');
+  });
+
   it('CW-P19-C: falls back to bundled catalog, never shows blank text and logs an error when server bundle is corrupt', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     let corruptMode: 'bad_json' | 'bad_entries' = 'bad_json';

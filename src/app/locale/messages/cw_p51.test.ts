@@ -61,6 +61,8 @@ const INVARIANT_OR_COGNATE_KEYS = new Set<MessageKey>([
   'dataTransfer.start',
   'genui.chart.bar',
   'genui.chart.summary',
+  'modules.plan.paymentMethod.swish',
+  'modules.plan.paymentMethod.twint',
   'providers.status',
   'record.colorPlaceholder',
   'record.navigatorPosition',

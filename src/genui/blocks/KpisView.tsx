@@ -3,6 +3,7 @@ import { useFormat, useMessage, useTrendColors } from '@/app/locale';
 import { rtlIconProps } from '@/design/icon-direction';
 
 import type { KpiItem, KpisBlock } from '../types';
+import { ServerText } from './ServerText';
 
 /**
  * Colour class of a change.
@@ -30,8 +31,12 @@ export function KpisView({ block }: { block: KpisBlock }) {
         const delta = format.number(item.delta ?? 0, { signDisplay: 'exceptZero' });
         return (
           <div key={item.label} className="genui-kpi">
-            <span className="genui-kpi-label">{item.label}</span>
-            <strong className="genui-kpi-value">{item.value}</strong>
+            <span className="genui-kpi-label">
+              <ServerText>{item.label}</ServerText>
+            </span>
+            <strong className="genui-kpi-value">
+              <ServerText>{item.value}</ServerText>
+            </strong>
             {hasDelta && (
               <span className={`genui-delta ${toneClass(item, hasTrendColors)}`.trimEnd()}>
                 {change > 0 ? (
@@ -41,7 +46,10 @@ export function KpisView({ block }: { block: KpisBlock }) {
                 ) : (
                   <Minus aria-hidden />
                 )}
-                {`${delta}${item.unit ?? ''}`}
+                <span>
+                  {delta}
+                  {item.unit && <ServerText>{item.unit}</ServerText>}
+                </span>
               </span>
             )}
           </div>

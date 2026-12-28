@@ -13,6 +13,7 @@ import { useId, useMemo } from 'react';
 import type { KeyboardEvent, KeyboardEventHandler, ReactNode } from 'react';
 
 import { useLanguage, useLocaleBundle, type AppLanguage } from '@/app/locale';
+import { writeActiveNumber } from '@/app/locale/number-format';
 
 import messages from './messages.json';
 import { countGraphemes, truncateGraphemes } from './text-count';
@@ -33,7 +34,7 @@ function remainingText(language: AppLanguage, intl: string, remaining: number): 
   const entry = (table[language] ?? table['en'])?.['controls.textCount.remaining'];
   const rule = new Intl.PluralRules(intl).select(remaining);
   const template = entry?.[rule] ?? entry?.other ?? '{count}';
-  return template.replace('{count}', new Intl.NumberFormat(intl).format(remaining));
+  return template.replace('{count}', writeActiveNumber(intl, remaining));
 }
 
 interface TextRuleProps<E extends HTMLInputElement | HTMLTextAreaElement> {

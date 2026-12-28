@@ -1,3 +1,4 @@
+import { LanguageProvider } from '@/app/locale';
 // Next page on a list screen (AJA-1773). Each record shows once, even when the next page is
 // triggered twice and the server shifts the page by one record.
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
@@ -30,11 +31,13 @@ it('shows each record once when the next page is triggered twice', async () => {
   });
   const admin = { listPermissionLogs } as unknown as AdminClient;
   render(
-    <ModuleProvider
-      value={{ tenant: 'kurum-a', user: 'yonetici', mode: 'example', client: { admin } }}
-    >
-      <PermissionLog />
-    </ModuleProvider>,
+    <LanguageProvider initialLanguage="tr">
+      <ModuleProvider
+        value={{ tenant: 'kurum-a', user: 'yonetici', mode: 'example', client: { admin } }}
+      >
+        <PermissionLog />
+      </ModuleProvider>
+    </LanguageProvider>,
   );
   const more = await screen.findByRole('button', { name: 'Daha eski kayıtlar' });
   listPermissionLogs.mockClear();

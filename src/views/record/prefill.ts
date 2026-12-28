@@ -1,4 +1,5 @@
 import { localeBundle } from '@/app/locale';
+import { writeActiveNumber } from '@/app/locale/number-format';
 
 import { formatRecordMessage } from './messages';
 import type { RecordMessageKey } from './messages';
@@ -58,10 +59,10 @@ export function formatLeaveBalance(value: unknown, locale: RecordLocale): string
   if ((typeof value !== 'number' && typeof value !== 'string') || value === '') return '';
   const days = Number(value);
   if (!Number.isFinite(days)) return '';
-  return new Intl.NumberFormat(localeBundle(locale).intl, {
+  return writeActiveNumber(localeBundle(locale).intl, days, {
     style: 'unit',
     unit: 'day',
     unitDisplay: 'long',
     maximumFractionDigits: 20,
-  }).format(days);
+  });
 }

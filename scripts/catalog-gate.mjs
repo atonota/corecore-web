@@ -17,6 +17,13 @@ import ts from 'typescript';
 export const CATALOGUE_FILES = new Set([
   'src/app/locale/messages/en-GB.ts',
   'src/app/locale/messages/tr.ts',
+  'src/app/locale/messages/base-tr.ts',
+  'src/app/locale/messages/base-en-GB.ts',
+  'src/app/locale/messages/catalog-keys.ts',
+  'src/app/locale/messages/draft-catalogs.ts',
+  'src/app/locale/messages/sv.ts',
+  'src/app/locale/messages/nb.ts',
+  'src/app/locale/messages/fi.ts',
   'src/app/locale/messages/limits.ts',
 ]);
 

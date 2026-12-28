@@ -59,7 +59,7 @@ import type {
   RecordScreenState,
   SiteFormatting,
 } from './types';
-import { computeDirtyFields, validateRecordDraft } from './validation';
+import { computeDirtyFields, describeLostText, validateRecordDraft } from './validation';
 
 /**
  * Measures container width against central `RECORD_PHONE_MAX_WIDTH_PX` token (Review 3 Minor 9).
@@ -431,6 +431,8 @@ function RecordViewBody(props: RecordViewBodyProps) {
     });
     return () => observer.disconnect();
   }, [validationAttempt]);
+  // Set by a save that unclear text in a hidden or locked field stopped. Only then its message shows.
+  const [lostTextStop, setLostTextStop] = useState<{ focus: boolean } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [conflict, setConflict] = useState<RecordConflictInfo | null>(null);
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
@@ -665,6 +667,25 @@ function RecordViewBody(props: RecordViewBodyProps) {
     });
   }, [effectiveDoc, isPhoneViewport, locale, readyMeta]);
 
+  // Unclear number text in a field that is hidden or locked now. It stops every save.
+  const lostText = useMemo(() => {
+    if (!readyMeta || !baseRecord) return [];
+    const shown = layout.tabs
+      .flatMap((tab) => tab.sections)
+      .flatMap((section) => section.columns)
+      .flatMap((column) => column.fields)
+      .map((field) => field.fieldname);
+    return describeLostText(readyMeta, effectiveDoc, locale, baseRecord, new Set(shown));
+  }, [baseRecord, effectiveDoc, layout, locale, readyMeta]);
+  // A save, a reload, a discard or a correction ends the stop. New text needs its own save first.
+  if (lostTextStop && lostText.length === 0) setLostTextStop(null);
+  const lostTextRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Without another wrong field there is no field to focus, so the message gets the focus.
+    if (lostTextStop?.focus) lostTextRef.current?.focus();
+  }, [lostTextStop]);
+
+  // Shows the errors. The result says whether one of the fields on the form has an error.
   const showValidationErrors = useCallback(
     (errors: Record<string, string>) => {
       setFieldErrors(errors);
@@ -680,10 +701,11 @@ function RecordViewBody(props: RecordViewBodyProps) {
             fieldname: firstInvalid.fieldname,
             sequence: previous.sequence + 1,
           }));
-          return;
+          return true;
         }
       }
       setValidationAttempt((previous) => ({ fieldname: '', sequence: previous.sequence + 1 }));
+      return false;
     },
     [layout],
   );
@@ -712,8 +734,8 @@ function RecordViewBody(props: RecordViewBodyProps) {
       baseRecord: record,
     });
 
-    if (Object.keys(validationErrors).length > 0) {
-      showValidationErrors(validationErrors);
+    if (Object.keys(validationErrors).length > 0 || lostText.length > 0) {
+      setLostTextStop({ focus: !showValidationErrors(validationErrors) });
       return;
     }
 
@@ -831,6 +853,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
     doctype,
     effectiveDoc,
     locale,
+    lostText,
     onSaved,
     screenState,
     showValidationErrors,
@@ -1146,6 +1169,24 @@ function RecordViewBody(props: RecordViewBodyProps) {
               </p>
             ) : null}
           </div>
+
+          {lostTextStop ? (
+            <div
+              ref={lostTextRef}
+              className="rv-banner rv-banner--error"
+              role="alert"
+              tabIndex={-1}
+            >
+              {lostText.map((sentence) => (
+                <span key={sentence}>{sentence}</span>
+              ))}
+              <span>
+                {formatRecordMessage(locale, 'unreadHelp', {
+                  discard: formatRecordMessage(locale, 'discardAction'),
+                })}
+              </span>
+            </div>
+          ) : null}
 
           {actionError ? (
             <div className="rv-banner rv-banner--error" role="alert">

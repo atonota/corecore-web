@@ -10,11 +10,13 @@ import '@fontsource/jetbrains-mono/400.css';
 
 import { StrictMode, useState } from 'react';
 
-import { resolveLanguage, textMatches } from '@/app/locale';
+import { LanguageProvider, resolveLanguage, textMatches } from '@/app/locale';
+import { readCountry } from '@/app/locale/country-formats';
 import { sampleBootstrap } from '@/mocks/fixtures';
 
 import { createRoot } from 'react-dom/client';
 import { EMPTY_LEAVE_CONTEXT, LEAVE_CONTEXT, LEAVE_META } from './leaveFixture';
+import { COUNTRY_RECORD, countryMeta } from './countryFixture';
 import { CHECKBOX_META } from './checkboxFixture';
 import { HARNESS_META, HARNESS_RECORD } from './expenseFixture';
 
@@ -39,6 +41,8 @@ export function HarnessApp() {
   const params = new URLSearchParams(window.location.search);
   const themeMode = params.get('theme') === 'dark' ? 'dark' : 'light';
   const scenario = params.get('scenario') ?? 'ready';
+  const isCountry = scenario === 'country';
+  const [saved, setSaved] = useState('');
   const isLeave = scenario === 'leave' || scenario === 'leave-prefill';
   // Host-supplied defaults for a new record. No network request is made.
   const getLeaveContext = async (): Promise<NewRecordContext> => {
@@ -75,7 +79,13 @@ export function HarnessApp() {
 
   const adapter: RecordDataAdapter = {
     getDocTypeMeta: async () =>
-      scenario === 'checkbox' ? CHECKBOX_META : isLeave ? LEAVE_META : HARNESS_META,
+      isCountry
+        ? countryMeta(HARNESS_LANGUAGE === 'tr' ? 'tr' : 'en')
+        : scenario === 'checkbox'
+          ? CHECKBOX_META
+          : isLeave
+            ? LEAVE_META
+            : HARNESS_META,
     getNewRecordContext: scenario === 'leave-prefill' ? getLeaveContext : undefined,
     getRecord: async () => {
       if (scenario === 'error') {
@@ -91,13 +101,16 @@ export function HarnessApp() {
           message: 'Bu kaydı görüntüleme yetkiniz bulunmuyor.',
         });
       }
-      return HARNESS_RECORD;
+      return isCountry ? COUNTRY_RECORD : HARNESS_RECORD;
     },
-    saveRecord: async (saveParams) => ({
-      ...HARNESS_RECORD,
-      ...saveParams.data,
-      modified: '2026-11-22 10:15:00.000001',
-    }),
+    saveRecord: async (saveParams) => {
+      setSaved(JSON.stringify(saveParams.data));
+      return {
+        ...(isCountry ? COUNTRY_RECORD : HARNESS_RECORD),
+        ...saveParams.data,
+        modified: '2026-11-22 10:15:00.000001',
+      };
+    },
     searchLink: async ({ txt }) => {
       if (linkFailOnce) {
         setLinkFailOnce(false);
@@ -115,8 +128,21 @@ export function HarnessApp() {
   };
 
   return (
-    <main data-assist-calls={assistCalls}>
-      {scenario === 'checkbox' ? (
+    <main data-assist-calls={assistCalls} data-saved={saved}>
+      {isCountry ? (
+        <LanguageProvider
+          initialLanguage={HARNESS_LANGUAGE}
+          initialFormatting={{ country: readCountry(JSON.parse(params.get('formats') ?? 'null')) }}
+        >
+          <RecordView
+            doctype="Demo Invoice"
+            name="DEMO-0001"
+            adapter={adapter}
+            themeMode={themeMode}
+            locale={HARNESS_LANGUAGE}
+          />
+        </LanguageProvider>
+      ) : scenario === 'checkbox' ? (
         <RecordView
           doctype={CHECKBOX_META.schema.name}
           createMode

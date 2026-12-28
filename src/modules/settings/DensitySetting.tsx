@@ -1,11 +1,10 @@
 import { useId } from 'react';
 
 import { useOptionalDensity } from '@/app/density';
+import { useMessage } from '@/app/locale';
 import { Select } from '@/components/controls';
 import type { DensityProfile } from '@/design/density';
 
-import { useModule } from '../context';
-import { settingsMessages } from './messages';
 import './settings.css';
 
 type DensityOption = DensityProfile | 'auto';
@@ -17,34 +16,36 @@ type DensityOption = DensityProfile | 'auto';
  * Outside the app's density provider there is nothing to set, so nothing is drawn.
  */
 export function DensitySetting() {
-  const env = useModule();
-  const copy = settingsMessages[env?.locale ?? 'tr'];
+  const m = useMessage();
   const density = useOptionalDensity();
   const id = useId();
   if (!density) return null;
   const { choice, hint, setChoice } = density;
   const helpId = `${id}-help`;
   const name: Record<DensityProfile, string> = {
-    comfortable: copy.densityComfortable,
-    compact: copy.densityCompact,
+    comfortable: m('modules.settings.densityComfortable'),
+    compact: m('modules.settings.densityCompact'),
   };
   const suggested = hint ?? 'comfortable';
   return (
     <section className="settings-density" aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`}>{copy.densityTitle}</h2>
-      <label htmlFor={id}>{copy.densityLabel}</label>
+      <h2 id={`${id}-title`}>{m('modules.settings.densityTitle')}</h2>
+      <label htmlFor={id}>{m('modules.settings.densityLabel')}</label>
       <Select<DensityOption>
         id={id}
         aria-describedby={helpId}
         value={choice ?? 'auto'}
         onChange={(value) => setChoice(value === 'auto' ? null : value)}
         options={[
-          { value: 'auto', label: `${copy.densityAuto} (${name[suggested]})` },
+          {
+            value: 'auto',
+            label: m('modules.settings.densityAuto', { profile: name[suggested] }),
+          },
           { value: 'comfortable', label: name.comfortable },
           { value: 'compact', label: name.compact },
         ]}
       />
-      <p id={helpId}>{copy.densityHelp}</p>
+      <p id={helpId}>{m('modules.settings.densityHelp')}</p>
     </section>
   );
 }

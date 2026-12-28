@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, userMessage } from '@/api';
 
 import { matchLocale, UI_LOCALES, type LocaleTag } from './language';
-import { useApplyLocale, useLanguage, useLocale } from './language-context';
+import { useApplyLocale, useFailedLanguage, useLanguage, useLocale } from './language-context';
 
 /** Saves the chosen language to the user profile. Throws if the server rejects it. */
 export type SaveLanguage = (code: string, signal: AbortSignal) => Promise<void>;
@@ -15,12 +15,15 @@ const MESSAGES = {
     saving: 'Saving the language.',
     failed: (reason: string) => `The language did not change. ${reason}`,
     unknown: 'The server did not save the choice. Try again.',
+    notLoaded:
+      'The new language did not load. Choose the language again. If it still does not load, refresh the page.',
   },
   tr: {
     label: 'Dil',
     saving: 'Dil kaydediliyor.',
     failed: (reason: string) => `Dil değişmedi. ${reason}`,
     unknown: 'Sunucu seçimi kaydetmedi. Yeniden deneyin.',
+    notLoaded: 'Yeni dil yüklenemedi. Dili yeniden seçin. Dil yine yüklenmezse sayfayı yenileyin.',
   },
 } as const;
 
@@ -29,7 +32,7 @@ export interface LanguageChoice {
   locale: LocaleTag;
   /** The saved language. `undefined` if nothing is saved. */
   pending: LocaleTag | undefined;
-  /** The reason text of the last rejected save. `undefined` after a successful save. */
+  /** Why the language did not change: a rejected save or text that did not load. */
   error: string | undefined;
   /** Supported languages. Each language's name is in that language. */
   options: readonly (typeof UI_LOCALES)[number][];
@@ -53,6 +56,7 @@ export function useLanguageChoice(
   const locale = useLocale();
   const language = useLanguage();
   const applyLocale = useApplyLocale();
+  const failedLanguage = useFailedLanguage();
   const [pending, setPending] = useState<LocaleTag | undefined>(undefined);
   const [failure, setFailure] = useState<unknown>(undefined);
   const busy = useRef(false);
@@ -111,7 +115,7 @@ export function useLanguageChoice(
 
   const error =
     failure === undefined
-      ? undefined
+      ? failedLanguage && text.notLoaded
       : text.failed(
           failure instanceof ApiError ? userMessage(failure, messageLocale) : text.unknown,
         );
