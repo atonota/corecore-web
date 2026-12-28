@@ -74,8 +74,10 @@ export function readDraft(params: URLSearchParams, user: string): Draft | undefi
   }
 }
 
-export function dropDraft(): void {
+/** With a field only the value of that field goes. */
+export function dropDraft(field?: Field): void {
   try {
+    if (field && (JSON.parse(sessionStorage.getItem(KEY) ?? '') as Draft).field !== field) return;
     sessionStorage.removeItem(KEY);
   } catch {
     // Storage is closed.

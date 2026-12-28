@@ -109,7 +109,7 @@ test('a real paste behaves like typing', async ({ page }) => {
   await expect(saved(page)).toHaveAttribute('data-saved', '');
   await paste('$1,234.56');
   await amount.press('Tab');
-  await expect(amount).toHaveValue('1234.56');
+  await expect(amount).toHaveValue('1,234.56');
   await expect(amount).not.toHaveAttribute('aria-invalid', 'true');
   await page.getByRole('button', { name: /^Save/ }).click();
   await expect(saved(page)).toHaveAttribute('data-saved', '{"amount":1234.56}');

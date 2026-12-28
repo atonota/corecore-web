@@ -1,0 +1,36 @@
+{
+  "tr-TR": {
+    "title": "Rıza tercihleri",
+    "question": "Ölçüm için isteğe bağlı çerezlere izin veriyor musunuz?",
+    "required": "Zorunlu çerezler her zaman açıktır.",
+    "performance": "Performans",
+    "product_analytics": "Ürün analitiği",
+    "advertising_measurement": "Reklam ölçümü",
+    "personalization": "Kişiselleştirme",
+    "accept": "Kabul et",
+    "reject": "Reddet",
+    "edit": "Tercihleri düzenle",
+    "save": "Tercihleri kaydet",
+    "withdraw": "Rızamı geri al",
+    "saved": "Tercihleriniz kaydedildi.",
+    "withdrawn": "Rızanızı geri aldınız.",
+    "error": "İşlem tamamlanamadı. Tekrar deneyin."
+  },
+  "en-GB": {
+    "title": "Consent preferences",
+    "question": "Allow optional cookies for measurement?",
+    "required": "Essential cookies are always on.",
+    "performance": "Performance",
+    "product_analytics": "Product analytics",
+    "advertising_measurement": "Advertising measurement",
+    "personalization": "Personalisation",
+    "accept": "Accept",
+    "reject": "Reject",
+    "edit": "Edit preferences",
+    "save": "Save preferences",
+    "withdraw": "Withdraw consent",
+    "saved": "Preferences saved.",
+    "withdrawn": "Consent withdrawn.",
+    "error": "Your choice could not be saved. Please try again."
+  }
+}

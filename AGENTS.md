@@ -1,6 +1,6 @@
 # atonota-web: ajan talimatları
 
-Bu depo corecore uygulamasının ayrı arayüzüdür. İngilizcesi "headless frontend" olarak geçer. Arayüz Frappe arka ucunu yalnız API ile kullanır. Arka uç ayrı bir depodadır: `metafrappe/backend` deposu.
+Bu depo corecore uygulamasının ayrı arayüzüdür. İngilizcesi "headless frontend" olarak geçer. Arayüz Frappe arka ucunu yalnız API ile kullanır. Arka uç ayrı bir depodadır: `atonota/corecore` deposu.
 
 Bu dosya bütün ajanlar ve insanlar için geçerlidir. Kurallar kalıcıdır.
 
@@ -21,7 +21,7 @@ Bu üç dosya proje sahibinin kesin kararlarıdır:
 2. `design/source/design-system.json`: aynı kararların özeti ve bileşen envanteri.
 3. `design/source/control-size-engine.html`: kararların çalışan örneği.
 
-Mimari ve kod kuralları `docs/standards/headless-frontend-standartlari.md` dosyasındadır. Bu dosya `metafrappe/backend` deposundaki proje standardının kopyasıdır. Görsel dil kaynak dosyalardan, mimari bu standarttan gelir.
+Mimari ve kod kuralları `docs/standards/headless-frontend-standartlari.md` dosyasındadır. Bu dosya `atonota/corecore` deposundaki proje standardının kopyasıdır. Görsel dil kaynak dosyalardan, mimari bu standarttan gelir.
 
 Dosyalardaki "locked", "decision" ve "son karar" alanları değişmez. Bir karar bu dosyayla çelişirse kaynak dosya esas alınır. Bunun tek istisnası aşağıdaki "Ortak kurallarla ilişki" bölümüdür.
 
@@ -85,7 +85,7 @@ Proje sahibinin genel kuralları bu depoda da geçerlidir. Orkestratör 26 Kası
 
 1. **Metin boyutu.** En küçük metin 14 CSS px'tir. 12 px istisnası geçersizdir. 10 px ve 9 px istisnaları da kalktı. Gövde metni 16 px olur. Tablo metni 14 px olur. Değerler `design/source/control-size-config.json` dosyasındaki `typography` bölümündedir. Test `src/design/ui-tokens.test.ts` içindedir.
 2. **Hareket.** Dropdown için ayrı hareket eğrisi yoktur. Dropdown da genel eğriyi kullanır: `cubic-bezier(.65, 0, .35, 1)`. Eğilme hareketi kalktı. Dropdown süresi 140 ms'dir. Bu süre orta süreden (200 ms) kısadır. Bütün süre ve eğriler merkezi tokendadır. `prefers-reduced-motion` açıksa hareket durur. Hareket kapısı (`npm run lint`) `src/design/` dışında sabit süreyi, `cubic-bezier`, `steps` ve `ease`, `ease-in`, `ease-out`, `ease-in-out`, `linear` sözcüklerini reddeder. Kapı CSS'i bildirim bildirim tarar. JS nesne değerleri (`transition={{ duration: 0.3 }}`), `animate()` çağrıları ve sayı süreleri de yakalanır. Satır içi izin yorumu `motion-gate: allow sahip=<iş> neden=<metin>` biçimindedir. Bu yorum yalnız kendi bildirimini susturur. Kapı değişkende duran seçenek nesnesini bildirime bağlamaz. Bu sınır `src/design/README.md` içinde yazılıdır. Hareket kitaplığı eklenince kural genişletilir.
-3. **Köşe.** Köşe değerleri Karar 45 ile `radius.md` yönergesine bağlandı (AJA-2342). Yönerge `metafrappe/backend` deposunda `docs/standards/radius.md` yolundadır. İzin verilen köşe değerleri 0, 3, 5, 7, 9, 13, 17, 21, 25 ve 29 px'tir. Kapsül öğeler bu listenin dışındadır. Örneğin yuvarlak düğme ve avatar kapsüldür. 24 px iç boşluklu kart 21 px köşe alır. Kontrol köşesi her boyutta 5 px kalır. antd açılır kutusu 9 px köşe alır. `--card-radius` değişkenini yalnız kart kullanır. Öteki öğeler köşeyi `--radius` ya da `--r-*` basamak değişkeninden alır. Örneğin GenUI kartı `--r-surface-lg` (17 px) alır. Stil dosyasında köşe değişkeni ve TSX içinde satır içi köşe değeri de basamaktan gelir. Liste `design/source/control-size-config.json` dosyasında `radius.ladder` alanındadır. Testler `src/design/radius.test.ts` ve `src/design/radius.node.test.ts` dosyalarındadır. Yönergedeki odak halkası kısmı uygulanmaz.
+3. **Köşe.** Köşe değerleri Karar 45 ile `radius.md` yönergesine bağlandı (AJA-2342). Yönerge `atonota/corecore` deposunda `docs/standards/radius.md` yolundadır. İzin verilen köşe değerleri 0, 3, 5, 7, 9, 13, 17, 21, 25 ve 29 px'tir. Kapsül öğeler bu listenin dışındadır. Örneğin yuvarlak düğme ve avatar kapsüldür. 24 px iç boşluklu kart 21 px köşe alır. Kontrol köşesi her boyutta 5 px kalır. antd açılır kutusu 9 px köşe alır. `--card-radius` değişkenini yalnız kart kullanır. Öteki öğeler köşeyi `--radius` ya da `--r-*` basamak değişkeninden alır. Örneğin GenUI kartı `--r-surface-lg` (17 px) alır. Stil dosyasında köşe değişkeni ve TSX içinde satır içi köşe değeri de basamaktan gelir. Liste `design/source/control-size-config.json` dosyasında `radius.ladder` alanındadır. Testler `src/design/radius.test.ts` ve `src/design/radius.node.test.ts` dosyalarındadır. Yönergedeki odak halkası kısmı uygulanmaz.
 
 Şu genel kurallar istisnasız geçerlidir:
 
