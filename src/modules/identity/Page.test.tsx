@@ -26,6 +26,7 @@ const SHOP = { client_id: 'c1', application_name: 'Mağaza', environment: 'test'
 const listing = (...organizations: Organization[]) => ({
   account_ready: true,
   service_url: 'https://id.example.test/',
+  invitation_url: 'https://id.example.test/invitations',
   organizations,
 });
 const refusal = (status: number, exc_type: string) => toApiError(status, { exc_type });
@@ -553,37 +554,35 @@ describe('invitations', () => {
     expect(await button('Davet et')).toBeVisible();
   });
 
-  it.each([['https://id.example.test'], ['https://id.example.test/']])(
-    'gives the full address of the page for accepting: %s',
-    async (service_url) => {
-      const user = open(
-        fakeClient({
-          listOrganizations: () => Promise.resolve({ ...listing(ONE), service_url }),
-        }),
-      );
-      await user.click(await button(/Mağaza/));
-      const address = 'https://id.example.test/idpass-invitations';
-      expect(await screen.findByText(address)).toBeVisible();
-      expect(screen.getByText(/davet ettiğiniz e-posta adresiyle giriş yapar/)).toBeVisible();
-      await user.click(await button('Kabul adresini kopyala'));
-      expect(await screen.findByText('Adres kopyalandı.')).toBeVisible();
-      expect(await navigator.clipboard.readText()).toBe(address);
-    },
-  );
+  it('gives the address for accepting as the server sent it', async () => {
+    const address = 'https://other.example.test/any/page';
+    const user = open(
+      fakeClient({
+        listOrganizations: () => Promise.resolve({ ...listing(ONE), invitation_url: address }),
+      }),
+    );
+    await user.click(await button(/Mağaza/));
+    expect(await screen.findByText(address)).toBeVisible();
+    expect(screen.getByText(/davet ettiğiniz e-posta adresiyle giriş yapar/)).toBeVisible();
+    await user.click(await button('Kabul adresini kopyala'));
+    expect(await screen.findByText('Adres kopyalandı.')).toBeVisible();
+    expect(await navigator.clipboard.readText()).toBe(address);
+  });
 
   it('says what to do when the browser does not copy', async () => {
     const user = open(fakeClient());
     vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('blocked'));
     await user.click(await button(/Mağaza/));
     await user.click(await button('Kabul adresini kopyala'));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Adresi seçip kopyalayın');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Adres şimdi seçili');
+    expect(window.getSelection()?.toString()).toBe('https://id.example.test/invitations');
     expect(screen.queryByText('Adres kopyalandı.')).not.toBeInTheDocument();
   });
 
-  it('shows no broken address when the service address is not safe', async () => {
+  it('shows no broken address when the server gives none', async () => {
     const user = open(
       fakeClient({
-        listOrganizations: () => Promise.resolve({ ...listing(ONE), service_url: null }),
+        listOrganizations: () => Promise.resolve({ ...listing(ONE), invitation_url: null }),
       }),
     );
     await user.click(await button(/Mağaza/));
@@ -591,7 +590,7 @@ describe('invitations', () => {
     expect(
       screen.queryByRole('button', { name: 'Kabul adresini kopyala' }),
     ).not.toBeInTheDocument();
-    expect(document.body).not.toHaveTextContent(/idpass-invitations|null/);
+    expect(document.body).not.toHaveTextContent(/invitations|null/);
     await user.type(screen.getByLabelText('E-posta adresi'), 'a@example.test{Enter}');
     expect(await screen.findByText('Davet kaydedildi.')).toBeVisible();
   });
@@ -627,7 +626,7 @@ describe('a write that the service finishes late', () => {
   const OLD = 'https://a.example.test/x';
   const OTHER = 'https://c.example.test/x';
   const PERSON = 'yeni@example.test';
-  const LATER = 8000;
+  const LATER = 13_000;
   const lost = () => vi.fn(() => Promise.reject(refusal(503, 'IdentityServiceUnavailable')));
   const pass = (time: number) => act(async () => void (await vi.advanceTimersByTimeAsync(time)));
   const reads = (...answers: (string[] | Error)[]) => {
@@ -647,12 +646,12 @@ describe('a write that the service finishes late', () => {
     await screen.findByText('kisi@example.test');
     const field = screen.getByLabelText(label);
     await user.type(field, value);
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
     fireEvent.submit(field.closest('form')!);
     await pass(0);
     return field;
   }
-  const WAIT = 'İşlemin sonucu bilinmiyor. Liste birazdan yeniden okunacak.';
+  const WAIT = 'İşlemin sonucu bilinmiyor. Lütfen bekleyin. Liste birazdan yeniden okunacak.';
 
   it('says "added" when only the late read has the address', async () => {
     const identity = fakeClient({
@@ -766,7 +765,7 @@ describe('a write that the service finishes late', () => {
     expect(field).toHaveValue('');
   });
 
-  it('waits another 8 seconds after a second unknown result', async () => {
+  it('waits the whole time again after a second unknown result', async () => {
     const identity = fakeClient({
       addReturnAddress: lost(),
       getApplication: reads([OLD], [OLD], [OLD, NEW, OTHER]),
@@ -930,17 +929,78 @@ describe('a write that the service finishes late', () => {
     expect(identity.getApplication).toHaveBeenCalledTimes(1);
   });
 
-  it('does not change the form for a new application', async () => {
-    const identity = fakeClient({ registerApplication: lost() });
-    const user = open(identity);
-    await user.click(await button('Uygulama ekle'));
-    const field = screen.getByLabelText('Uygulama adı');
-    await user.type(field, 'Mağaza');
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    fireEvent.submit(field.closest('form')!);
-    await pass(LATER * 2);
-    expect(screen.getByRole('alert')).toHaveTextContent('Kayıt listede yoksa yeniden ekleyin');
-    expect(identity.listApplications).toHaveBeenCalledTimes(2);
+  it('counts the wait from the request, not from the unknown result', async () => {
+    const addReturnAddress = vi.fn(
+      () =>
+        new Promise<void>((_done, fail) =>
+          setTimeout(() => fail(refusal(503, 'IdentityServiceUnavailable')), 5000),
+        ),
+    );
+    const identity = fakeClient({ addReturnAddress, getApplication: reads([OLD], [OLD, NEW]) });
+    await send(identity);
+    await pass(5000);
+    expect(screen.getByText(WAIT)).toBeVisible();
+    await pass(LATER - 5000 - 1);
+    expect(identity.getApplication).toHaveBeenCalledTimes(2);
+    await pass(1);
+    expect(screen.getByText('Adres eklendi.')).toBeVisible();
+  });
+
+  describe('for a new application', () => {
+    const ADDED = {
+      client_id: 'yeni',
+      application_name: 'Yeni',
+      environment: 'test' as const,
+    };
+    async function add(identity: IdentityClient, name: string) {
+      const user = open(identity);
+      await user.click(await button('Uygulama ekle'));
+      const field = screen.getByLabelText('Uygulama adı');
+      await user.type(field, name);
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+      fireEvent.submit(field.closest('form')!);
+      await pass(0);
+      return field;
+    }
+    const lists = (...answers: Application[][]) => {
+      const listApplications = vi.fn<IdentityClient['listApplications']>();
+      for (const answer of answers) listApplications.mockResolvedValueOnce(answer);
+      return listApplications;
+    };
+
+    it('sends it once and finds it in the late list, also in other letters', async () => {
+      const identity = fakeClient({
+        registerApplication: lost(),
+        listApplications: lists([SHOP], [SHOP], [SHOP, ADDED]),
+      });
+      const field = await add(identity, 'YENI');
+      expect(screen.getByText(WAIT)).toBeVisible();
+      fireEvent.submit(field.closest('form')!);
+      await pass(LATER);
+      expect(screen.getByText(/Uygulama listede var/)).toBeVisible();
+      expect(field).toHaveValue('');
+      expect(screen.getByRole('button', { name: /^Yeni/ })).toBeVisible();
+      expect(identity.registerApplication).toHaveBeenCalledTimes(1);
+      expect(sessionStorage).toHaveLength(0);
+    });
+
+    it('lets the person add it again only when the late list does not have it', async () => {
+      const live = { ...ADDED, environment: 'live' as const };
+      const identity = fakeClient({
+        registerApplication: lost(),
+        // The same name in the other environment is another application.
+        listApplications: lists([SHOP, live], [SHOP, live], [SHOP, live], [SHOP, live]),
+      });
+      const field = await add(identity, 'Yeni');
+      await pass(LATER);
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Uygulama listede yok. Uygulamayı yeniden ekleyebilirsiniz.',
+      );
+      expect(field).toHaveValue('Yeni');
+      fireEvent.submit(field.closest('form')!);
+      await pass(0);
+      expect(identity.registerApplication).toHaveBeenCalledTimes(2);
+    });
   });
 });
 

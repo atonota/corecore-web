@@ -19,7 +19,7 @@ type Mode =
   | 'no-organization'
   | 'stale-sign-in'
   | 'unknown-result'
-  /** The two sensitive writes answer 503 and save the record `LATE_SAVE_MS` later. */
+  /** The writes in an organization answer 503 and save the record `LATE_SAVE_MS` later. */
   | 'late-save'
   | 'session-ended'
   /** The session is open for reading and ends at the next write. */
@@ -167,6 +167,7 @@ export function identityHandlers(
         message({
           account_ready: ready,
           service_url: 'https://kimlik.example.test/',
+          invitation_url: 'https://kimlik.example.test/invitations',
           organizations: ready ? identityMockState.organizations : [],
         })
       );
@@ -230,7 +231,8 @@ export function identityHandlers(
         redirect_uris: [],
         invitations: [],
       };
-      identityMockState.applications.push(created);
+      const late = save(() => identityMockState.applications.push(created));
+      if (late) return late;
       // The service saved the record, but its reply was lost.
       if (identityMockState.mode === 'unknown-result') return uncertain();
       return message({ ...brief(created), organization: created.organization });

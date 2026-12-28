@@ -25,6 +25,10 @@
   max-width: 100%;
   white-space: normal;
 }
+/* antd makes a text field two pixels lower than the smallest touch target. */
+.identity-page .ant-input {
+  min-height: var(--btn-h-md);
+}
 /* A button can stay busy for seconds. antd fades it then, and its label gets too weak to read. */
 .identity-page .ant-btn.ant-btn-loading {
   opacity: 1;
