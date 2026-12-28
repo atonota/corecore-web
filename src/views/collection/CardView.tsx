@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { useFormat } from '@/app/locale';
+import { useDisplayNames } from '@/shell/display-names';
 
 import { useCollectionText } from './messages';
 import { displayCell } from './presentation';
@@ -30,6 +31,7 @@ export function CardView({
   recordHref?: ((name: string) => string) | undefined;
 }) {
   const format = useFormat();
+  const names = useDisplayNames();
   const text = useCollectionText();
   const fields = definition.columns.filter((field) => field.fieldname !== 'name');
   const [lead, ...rest] = fields;
@@ -65,7 +67,9 @@ export function CardView({
             {selecting && (
               <Checkbox
                 className="collection-checkbox collection-hit"
-                aria-label={text('collection.row.select', { name: row.name })}
+                aria-label={text('collection.row.select', {
+                  name: names.record(definition.doctype, row.name),
+                })}
                 checked={selected.includes(row.name)}
                 onChange={(event) => {
                   onSelect(
@@ -92,7 +96,9 @@ export function CardView({
                 }}
               >
                 <strong className="collection-card-lead">
-                  {lead ? displayCell(row, lead, format, text) : row.name}
+                  {lead
+                    ? displayCell(row, lead, format, text, names.doctype)
+                    : names.record(definition.doctype, row.name)}
                 </strong>
               </button>
               {rest.length > 0 && (
@@ -100,7 +106,7 @@ export function CardView({
                   {rest.map((field) => (
                     <div key={field.fieldname}>
                       <dt>{field.label}</dt>
-                      <dd>{displayCell(row, field, format, text)}</dd>
+                      <dd>{displayCell(row, field, format, text, names.doctype)}</dd>
                     </div>
                   ))}
                 </dl>
@@ -108,10 +114,10 @@ export function CardView({
               <p className="collection-card-name">
                 {recordHref ? (
                   <Link className="collection-record-link" to={recordHref(row.name)}>
-                    {row.name}
+                    {names.record(definition.doctype, row.name)}
                   </Link>
                 ) : (
-                  row.name
+                  names.record(definition.doctype, row.name)
                 )}
               </p>
             </div>

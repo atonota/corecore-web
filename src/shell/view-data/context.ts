@@ -49,8 +49,13 @@ export interface ShellNavigationData {
    * Fetches the menu groups. Returns an empty list if there is no data or the server refuses the request.
    * On any other failure the promise is rejected. The shell then keeps the menu it has.
    * Examples: no network, a 500 reply, a 429 reply.
+   * `onTypeNames` gets the display names of the record types outside the menu, before the promise resolves.
+   * It gets `null` if the server refuses the request: then no display name is known.
    */
-  loadSidebars: (signal: AbortSignal) => Promise<ShellSidebar[]>;
+  loadSidebars: (
+    signal: AbortSignal,
+    onTypeNames?: (names: Readonly<Record<string, string>> | null) => void,
+  ) => Promise<ShellSidebar[]>;
   /**
    * Returns which of the given DocType names the user can read (G-94).
    * The server makes the decision. If the server refuses the request, the type counts as unreadable.

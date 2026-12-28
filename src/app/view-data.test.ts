@@ -239,6 +239,53 @@ describe('menü verisi (navigation)', () => {
   });
 });
 
+describe('display names outside the menu (`doctype_names`)', () => {
+  const namesOf = async (bootstrap: object) => {
+    const data = createShellViewData({
+      getBootstrap: vi.fn().mockResolvedValue({ sidebars: [], ...bootstrap }),
+    } as never);
+    const onTypeNames = vi.fn();
+    await data.navigation?.loadSidebars(new AbortController().signal, onTypeNames);
+    expect(onTypeNames).toHaveBeenCalledTimes(1);
+    return onTypeNames.mock.calls[0]?.[0] as unknown;
+  };
+
+  it('passes the server names on', async () => {
+    await expect(namesOf({ doctype_names: { 'PLT Quota': ' Kota ' } })).resolves.toEqual({
+      'PLT Quota': 'Kota',
+    });
+  });
+
+  it.each([
+    ['missing', {}],
+    ['null', { doctype_names: null }],
+    ['a list', { doctype_names: ['Kota'] }],
+    ['a text', { doctype_names: 'Kota' }],
+    ['a map without texts', { doctype_names: { A: 1, B: null, C: '', D: { x: 'y' } } }],
+  ])('reads no name when the field is %s', async (_case, bootstrap) => {
+    await expect(namesOf(bootstrap)).resolves.toEqual({});
+  });
+
+  it('keeps the name of a link that the menu drops', async () => {
+    const items = [{ label: 'Müşteri', link_type: 'DocType', link_to: 'Customer', hidden: 1 }];
+    await expect(
+      namesOf({ sidebars: [{ name: 'Satış', data: { module: 'Selling', items } }] }),
+    ).resolves.toEqual({ Customer: 'Müşteri' });
+  });
+
+  it('reports no names when the server refuses the request', async () => {
+    const getBootstrap = vi
+      .fn()
+      .mockRejectedValue(new ApiError({ kind: 'forbidden', status: 403 }));
+    const onTypeNames = vi.fn();
+    await createShellViewData({ getBootstrap } as never).navigation?.loadSidebars(
+      new AbortController().signal,
+      onTypeNames,
+    );
+    expect(onTypeNames).toHaveBeenCalledWith(null);
+  });
+});
+
 // G-94: Only an explicit refusal from the server is an answer. Any other failure is not.
 // The shell must be able to tell such a failure apart from an empty menu or an empty permission set.
 // Example: a 500 or a 429 reply says nothing about what the user may open.

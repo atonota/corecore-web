@@ -232,11 +232,15 @@ export function TableMultiSelectField(props: TableMultiSelectFieldProps) {
   const selectOptions: { value: string; label: string }[] = [];
   if (!search.searchError) {
     for (const opt of search.options) {
-      selectOptions.push({ value: opt.value, label: opt.label ?? opt.value });
+      selectOptions.push({
+        value: opt.value,
+        label:
+          opt.label && opt.label !== opt.value ? opt.label : names.record(targetDoctype, opt.value),
+      });
     }
     for (const sel of selectedValues) {
       if (!selectOptions.some((m) => m.value === sel)) {
-        selectOptions.push({ value: sel, label: sel });
+        selectOptions.push({ value: sel, label: names.record(targetDoctype, sel) });
       }
     }
   }

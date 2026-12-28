@@ -3,6 +3,7 @@ import { useEffect, useId, useRef } from 'react';
 import { Link } from 'react-router-dom';
 
 import { useFormat } from '@/app/locale';
+import { useDisplayNames } from '@/shell/display-names';
 
 import { useCollectionText } from './messages';
 import { displayCell } from './presentation';
@@ -26,6 +27,7 @@ export function RecordSheet({
 }) {
   const text = useCollectionText();
   const format = useFormat();
+  const names = useDisplayNames();
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const closing = useRef(false);
@@ -83,7 +85,9 @@ export function RecordSheet({
     >
       <div className="collection-sheet-header">
         <h3 id={titleId} className="collection-sheet-title">
-          {lead ? displayCell(row, lead, format, text) : row.name}
+          {lead
+            ? displayCell(row, lead, format, text, names.doctype)
+            : names.record(definition.doctype, row.name)}
         </h3>
         <button
           type="button"
@@ -101,13 +105,13 @@ export function RecordSheet({
           {definition.columns.map((field) => (
             <div key={field.fieldname}>
               <dt>{field.label}</dt>
-              <dd>{displayCell(row, field, format, text)}</dd>
+              <dd>{displayCell(row, field, format, text, names.doctype)}</dd>
             </div>
           ))}
           {!hasName && (
             <div>
               <dt>{text('collection.sheet.recordName')}</dt>
-              <dd>{row.name}</dd>
+              <dd>{names.record(definition.doctype, row.name)}</dd>
             </div>
           )}
         </dl>

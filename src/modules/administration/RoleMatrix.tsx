@@ -14,7 +14,8 @@ import {
 import { useModule } from '../context';
 import { failureKind, useRead } from '../data';
 import { useMessage } from '@/app/locale';
-import { moduleRegistrations } from '../registry';
+import { useDisplayNames } from '@/shell/display-names';
+import { BILLING_ACCESS, moduleRegistrations } from '../registry';
 import type { AdminClient } from '../runtime';
 import {
   LEVEL_RIGHTS,
@@ -30,6 +31,7 @@ import './admin.css';
 /**
  * Record types asked for at the start: the business types that the panel pages read.
  * Platform types (`PLT ` prefix) are closed to the tenant admin.
+ * The billing permission (`BILLING_ACCESS`) is not a record type.
  * The server decides which type is open (`tenant_admin.grantable_type`).
  * A type that gets 403 from the server is not shown in the matrix. For example, `Reseller Customer Link`.
  * A type that the server does not have gets 404. This type is not shown in the matrix either (AJA-3762).
@@ -38,7 +40,7 @@ const STARTING_DOCTYPES = [
   ...new Set(
     moduleRegistrations
       .flatMap((entry) => entry.requires ?? [])
-      .filter((doctype) => !doctype.startsWith('PLT ')),
+      .filter((doctype) => !doctype.startsWith('PLT ') && doctype !== BILLING_ACCESS),
   ),
 ];
 
@@ -57,6 +59,7 @@ function rowsFor(doctype: string, rows: PermissionRow[]): PermissionRow[] {
 
 export function RoleMatrix({ admin }: { admin: AdminClient }) {
   const m = useMessage();
+  const names = useDisplayNames();
   const id = useId();
   const [role, setRole] = useState<string>();
   const [doctypes, setDoctypes] = useState<string[]>(STARTING_DOCTYPES);
@@ -197,7 +200,10 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
           remaining.delete(keyOf(group.doctype, group.permlevel, right as Right));
       } else
         failed.push(
-          m('modules.common.rowFailed', { doctype: group.doctype, level: group.permlevel }),
+          m('modules.common.rowFailed', {
+            doctype: names.doctype(group.doctype),
+            level: group.permlevel,
+          }),
         );
     });
     setChanges(remaining);
@@ -234,7 +240,7 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
                       role="status"
                       type="info"
                       message={m('modules.common.doctypeClosed', {
-                        doctypes: closedAdded.join(', '),
+                        doctypes: closedAdded.map((name) => names.doctype(name)).join(', '),
                       })}
                     />
                   )}
@@ -243,7 +249,7 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
                       role="status"
                       type="info"
                       message={m('modules.common.doctypeMissing', {
-                        doctypes: missingAdded.join(', '),
+                        doctypes: missingAdded.map((name) => names.doctype(name)).join(', '),
                       })}
                     />
                   )}
@@ -273,7 +279,7 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
                       <tbody>
                         {rows.map((row) => (
                           <tr key={`${row.doctype}|${row.permlevel}`}>
-                            <th scope="row">{row.doctype}</th>
+                            <th scope="row">{names.doctype(row.doctype)}</th>
                             <td>{row.permlevel}</td>
                             {RIGHTS.map((right) =>
                               row.permlevel > 0 && !LEVEL_RIGHTS.includes(right) ? (
@@ -287,7 +293,7 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
                                 <td key={right}>
                                   <Checkbox
                                     aria-label={m('modules.common.rowLabel', {
-                                      doctype: row.doctype,
+                                      doctype: names.doctype(row.doctype),
                                       level: row.permlevel,
                                       right: m(`modules.common.${right}`),
                                     })}
@@ -308,7 +314,7 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
                       className="admin-inline"
                       onSubmit={(event) => {
                         event.preventDefault();
-                        const doctype = draftDoctype.trim();
+                        const doctype = names.find(draftDoctype);
                         if (doctype && !doctypes.includes(doctype))
                           setDoctypes([...doctypes, doctype]);
                         if (STARTING_DOCTYPES.includes(doctype) && !askedStarting.includes(doctype))
@@ -378,10 +384,10 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
                     doctype:
                       change.level > 0
                         ? m('modules.matrix.doctypeLevel', {
-                            doctype: change.doctype,
+                            doctype: names.doctype(change.doctype),
                             level: change.level,
                           })
-                        : change.doctype,
+                        : names.doctype(change.doctype),
                     right: m(`modules.common.${change.right}`),
                     before: change.after ? m('modules.common.off') : m('modules.common.on'),
                     after: change.after ? m('modules.common.on') : m('modules.common.off'),

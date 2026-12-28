@@ -67,6 +67,8 @@ export function createDefinition(input: unknown, roles: ViewRoles = {}): Collect
       component: 'Input',
       choices: [],
       filterable: false,
+      // A record of this type is itself a record type.
+      ...(doctype === 'DocType' ? { typeName: true } : {}),
     },
   ];
   const seen = new Set(['name']);
@@ -95,6 +97,7 @@ export function createDefinition(input: unknown, roles: ViewRoles = {}): Collect
       component: typeof field['component'] === 'string' ? field['component'] : null,
       choices,
       filterable: field['in_standard_filter'] === true,
+      ...(fieldtype === 'Link' && field['options'] === 'DocType' ? { typeName: true } : {}),
       ...(typeof field['permlevel'] === 'number' && field['permlevel'] > 0
         ? { permlevel: field['permlevel'] }
         : {}),

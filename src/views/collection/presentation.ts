@@ -39,9 +39,12 @@ export function displayCell(
   field: CollectionField,
   format: Formatter,
   text: CollectionText,
+  /** Display name of a record type. */
+  typeName?: (name: string) => string,
 ): string {
   const value = row[field.fieldname];
   if (value === null || value === undefined) return text('collection.cell.empty');
+  if (field.typeName && typeName && typeof value === 'string') return typeName(value);
   if (typeof value === 'string' && richTextTypes.has(field.fieldtype))
     return htmlToPlainText(value);
   if (field.fieldtype === 'Datetime' && typeof value === 'string')

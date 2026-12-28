@@ -5,6 +5,7 @@ import { isReadOnly, useRoles } from '../access';
 import { parseExplanation } from '../contracts';
 import { useRead } from '../data';
 import { useMessage, type MessageKey } from '@/app/locale';
+import { useDisplayNames } from '@/shell/display-names';
 import { useModule } from '../context';
 import { ModuleFrame, ResourceView, Section } from '../shared';
 import PermissionLog from './PermissionLog';
@@ -26,6 +27,7 @@ const operations: Permission[] = ['read', 'write', 'create', 'delete', 'submit',
 export default function AdministrationPage() {
   const env = useModule();
   const m = useMessage();
+  const names = useDisplayNames();
   const id = useId();
   const [doctype, setDoctype] = useState('');
   const [name, setName] = useState('');
@@ -65,7 +67,7 @@ export default function AdministrationPage() {
                 onSubmit={(event) => {
                   event.preventDefault();
                   if (doctype.trim() && name.trim())
-                    setQuery({ doctype: doctype.trim(), name: name.trim(), ptype });
+                    setQuery({ doctype: names.find(doctype), name: name.trim(), ptype });
                 }}
               >
                 <label htmlFor={`${id}-doctype`}>{m('modules.common.doctype')}</label>
@@ -110,7 +112,7 @@ export default function AdministrationPage() {
                     <dl>
                       <dt>{m('modules.common.record')}</dt>
                       <dd>
-                        {result.doctype}: {result.name}
+                        {names.doctype(result.doctype)}: {names.record(result.doctype, result.name)}
                       </dd>
                       <dt>{m('modules.common.user')}</dt>
                       <dd>{result.user}</dd>

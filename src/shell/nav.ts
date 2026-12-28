@@ -13,6 +13,7 @@ import {
   applyTenantTerms,
   applyTermsToRecord,
   deriveBilingualGlossary,
+  foldText,
   getActiveTenantTerms,
   localeBundle,
   type AppLanguage,
@@ -201,14 +202,26 @@ export function localizeNav(
   });
 }
 
-/** Reads the display names from the menu groups, so a page and its menu link never differ. */
+/**
+ * Reads the display names from the menu groups, so a page and its menu link never differ.
+ * `typeNames` holds the types outside the menu. It is `null` while no menu data is known.
+ */
 export function displayNamesFrom(
   menuGroups: readonly NavGroup[],
   language: AppLanguage,
   terms: TenantTerms | null | undefined = getActiveTenantTerms(),
+  typeNames: Readonly<Record<string, string>> | null = {},
 ): DisplayNames {
-  const doctypes = new Map<string, string>();
-  const groups = new Map<string, string>();
+  const intl = localeBundle(language).intl;
+  const glossary = navGlossary(language, intl);
+  // The menu names come later and win.
+  const doctypes = new Map(
+    Object.entries(typeNames ?? {}).map(([doctype, name]) => [
+      doctype,
+      applyTenantTerms(name, { terms, intl, context: 'shell', glossary }),
+    ]),
+  );
+  const groups = new Map<string, { label: string; module: string | undefined }>();
   const modules = new Map<string, string>();
   for (const entry of localizeNav(menuGroups, language, terms)) {
     if (entry.kind !== 'group') continue;
@@ -217,11 +230,26 @@ export function displayNamesFrom(
     for (const leaf of entry.children) {
       for (const doctype of leaf.requires ?? []) {
         doctypes.set(doctype, leaf.label);
-        groups.set(doctype, entry.label);
+        groups.set(doctype, { label: entry.label, module: entry.module });
       }
     }
   }
-  return { doctypes, groups, modules };
+  // Terms are applied by now, so this compares the names that people see.
+  // A name that equals the raw name of another type is not unique either.
+  const uses = new Map<string, Set<string>>();
+  for (const [doctype, name] of doctypes)
+    for (const text of [doctype, name]) {
+      const key = foldText(text, intl);
+      uses.set(key, (uses.get(key) ?? new Set()).add(doctype));
+    }
+  const distinct = new Map(
+    [...doctypes].flatMap(([doctype, name]) =>
+      name !== doctype && (uses.get(foldText(name, intl))?.size ?? 0) > 1
+        ? [[doctype, `${name} (${doctype})`] as const]
+        : [],
+    ),
+  );
+  return { known: typeNames !== null, doctypes, distinct, groups, modules };
 }
 
 /** Presentation only: callers supply the result of the existing permission filter. */

@@ -6,6 +6,7 @@ import { ActionDialog } from '@/components/dialog';
 import { useModule } from '../context';
 import { useMutation, useRead } from '../data';
 import { useMessage } from '@/app/locale';
+import { useDisplayNames } from '@/shell/display-names';
 import type { AdminClient } from '../runtime';
 import {
   SCOPES,
@@ -39,6 +40,7 @@ function UserPermissionForm({
   saved: () => void;
 }) {
   const m = useMessage();
+  const names = useDisplayNames();
   const id = useId();
   const write = useMutation();
   const [user, setUser] = useState('');
@@ -61,10 +63,10 @@ function UserPermissionForm({
             admin.createUserPermission(
               {
                 user: user.trim(),
-                allow: allow.trim(),
+                allow: names.find(allow),
                 for_value: forValue.trim(),
                 apply_to_all_doctypes: applyAll ? 1 : 0,
-                ...(applyAll ? {} : { applicable_for: applicableFor.trim() }),
+                ...(applyAll ? {} : { applicable_for: names.find(applicableFor) }),
                 hide_descendants: hideDescendants ? 1 : 0,
                 is_default: isDefault ? 1 : 0,
               },
@@ -155,6 +157,7 @@ function UserPermissionForm({
 
 function UserPermissions({ admin }: { admin: AdminClient }) {
   const m = useMessage();
+  const names = useDisplayNames();
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<UserPermissionEntry>();
   const [removeError, setRemoveError] = useState(false);
@@ -192,11 +195,13 @@ function UserPermissions({ admin }: { admin: AdminClient }) {
                   <div>
                     <p>{entry.user}</p>
                     <p>
-                      {entry.allow}: {entry.forValue}
+                      {names.doctype(entry.allow)}: {names.record(entry.allow, entry.forValue)}
                     </p>
                     <p>
                       {entry.applicableFor
-                        ? m('modules.common.onlyDoctype', { doctype: entry.applicableFor })
+                        ? m('modules.common.onlyDoctype', {
+                            doctype: names.doctype(entry.applicableFor),
+                          })
                         : m('modules.common.allDoctypes')}
                     </p>
                   </div>
@@ -237,8 +242,8 @@ function UserPermissions({ admin }: { admin: AdminClient }) {
           <p>
             {m('modules.common.removeConfirm', {
               user: removing.user,
-              allow: removing.allow,
-              value: removing.forValue,
+              allow: names.doctype(removing.allow),
+              value: names.record(removing.allow, removing.forValue),
             })}
           </p>
         )}
@@ -258,6 +263,7 @@ function AccessRuleForm({
   saved: () => void;
 }) {
   const m = useMessage();
+  const names = useDisplayNames();
   const id = useId();
   const write = useMutation();
   const loadRoles = useCallback(
@@ -284,7 +290,7 @@ function AccessRuleForm({
               {
                 title: title.trim(),
                 is_active: active ? 1 : 0,
-                document_type: documentType.trim(),
+                document_type: names.find(documentType),
                 role,
                 scope,
                 ...Object.fromEntries(
@@ -388,6 +394,7 @@ function AccessRuleForm({
 
 function AccessRules({ admin }: { admin: AdminClient }) {
   const m = useMessage();
+  const names = useDisplayNames();
   const [adding, setAdding] = useState(false);
   const load = useCallback(
     async (signal: AbortSignal) => parseAccessRules(await admin.listAccessRules({ signal })),
@@ -414,7 +421,7 @@ function AccessRules({ admin }: { admin: AdminClient }) {
                     <dl className="module-context">
                       <div>
                         <dt>{m('modules.common.doctype')}</dt>
-                        <dd>{rule.documentType}</dd>
+                        <dd>{names.doctype(rule.documentType)}</dd>
                       </div>
                       <div>
                         <dt>{m('modules.rule.role')}</dt>

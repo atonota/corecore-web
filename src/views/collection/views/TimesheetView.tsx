@@ -1,10 +1,12 @@
 import { useFormat } from '@/app/locale';
+import { useDisplayNames } from '@/shell/display-names';
 
 import { useCollectionText } from '../messages';
 import { displayCell } from '../presentation';
 import type { ViewProps } from '../types';
 export default function TimesheetView({ definition, rows }: ViewProps) {
   const format = useFormat();
+  const names = useDisplayNames();
   const text = useCollectionText();
   const field = definition.columns.find((item) => item.fieldname === definition.durationField);
   if (!field) return <p data-view="timesheet">{text('collection.timesheet.missingField')}</p>;
@@ -36,7 +38,7 @@ export default function TimesheetView({ definition, rows }: ViewProps) {
             {rows.map((row) => (
               <tr key={row.name}>
                 <th scope="row">{String(row[definition.titleField] ?? row.name)}</th>
-                <td>{displayCell(row, field, format, text)}</td>
+                <td>{displayCell(row, field, format, text, names.doctype)}</td>
               </tr>
             ))}
           </tbody>
