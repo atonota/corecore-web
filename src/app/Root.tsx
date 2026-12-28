@@ -91,7 +91,7 @@ function UserLanguage({
     codes: readonly string[];
     profileCode: string;
     logoUrl: string | null;
-    testSite: boolean;
+    testSite: boolean | undefined;
   }>();
   const activeLanguages =
     siteLanguages?.session === session && siteLanguages.user === user ? siteLanguages : undefined;

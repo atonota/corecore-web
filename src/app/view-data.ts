@@ -40,9 +40,14 @@ export function doctypeFromSlug(slug: string): string {
 }
 
 type Bootstrap = Awaited<ReturnType<ApiClient['getBootstrap']>>;
-/** The generated types do not carry the optional `environment` field yet. Old servers do not send it. */
-const isTestSite = (bootstrap: Bootstrap) =>
-  (bootstrap as { environment?: unknown }).environment === 'test';
+/**
+ * The generated types do not carry the optional `environment` field yet. Old servers do not send it.
+ * A name that the panel does not know stays undefined. So the shell does not call that site live.
+ */
+const isTestSite = (bootstrap: Bootstrap): boolean | undefined => {
+  const { environment = 'live' } = bootstrap as { environment?: unknown };
+  return environment === 'test' ? true : environment === 'live' ? false : undefined;
+};
 type BootstrapSidebar = Bootstrap['sidebars'][number];
 
 /**
@@ -167,7 +172,7 @@ export function createShellViewData(
     billing: buildBillingLiveConfig(),
   },
   /** Gets the site kind from every menu reply. So a late or repeated reply corrects the label. */
-  onTestSite?: (testSite: boolean) => void,
+  onTestSite?: (testSite: boolean | undefined) => void,
 ): ShellViewData {
   const billing = options.billing;
   function Record(address: RecordAddress) {
@@ -405,7 +410,7 @@ export interface UserLocale {
   /** Formats of the user's country. Absent if the server sends neither `formats` nor a region. */
   country?: CountryRules;
   /** The server calls this site a trial site (`environment: "test"`). */
-  testSite: boolean;
+  testSite: boolean | undefined;
   /** The server has the message catalogue endpoint. Without this flag the panel does not ask for it. */
   messageCatalog: boolean;
 }

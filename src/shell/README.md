@@ -337,13 +337,14 @@ Kimlik şeridi kiracıyı, ortamı ve kipi gösterir.
 Kiracı adı açık çalışma alanından gelir.
 
 Ortam yazısı sunucunun açılış yanıtından gelir. Uygulama sonucu `testSite` alanıyla kabuğa verir.
-Dört durum vardır:
+Beş durum vardır:
 
 | Sunucunun yanıtı                             | `testSite`  | Şeritteki yazı |
 | -------------------------------------------- | ----------- | -------------- |
 | `environment: "test"`                        | `true`      | “Deneme”       |
 | `environment: "live"`                        | `false`     | “Canlı”        |
 | Yanıt geldi ama alan yok (eski sunucu)       | `false`     | “Canlı”        |
+| Yanıtta tanınmayan bir ad var                | `undefined` | “Doğrulanıyor” |
 | Yanıt henüz gelmedi ya da uygulama okuyamadı | `undefined` | “Doğrulanıyor” |
 
 Yanıt geç gelirse kabuk yazıyı düzeltir. İlk istek düşerse kabuk sekmeye dönüşte menüyü yeniden ister. Yazı da bu yanıtla düzelir.

@@ -71,6 +71,19 @@ it.each([
 );
 
 it(
+  'a name the panel does not know is not shown as Live',
+  async () => {
+    mockServer.use(http.get(BOOTSTRAP, () => reply('staging')));
+    open();
+    await waitFor(() => expect(seen).not.toEqual([]), { timeout: SLOW });
+    await modulesReady();
+    // The readable reply also brings the language, so the same label may appear in two languages.
+    expect(seen.filter((text) => !/^(Doğrulanıyor|Checking)$/.test(text))).toEqual([]);
+  },
+  SLOW * 2,
+);
+
+it(
   'an unreadable reply never shows Live; a later return to the tab corrects the label',
   async () => {
     let broken = true;
