@@ -10,7 +10,8 @@ import { ModuleProvider, type ModuleEnvironment, type RequestOptions } from '../
 import {
   BILLING_COUNTRIES,
   type AddressField,
-  type BillingDetailsClient,
+  type BillingClient,
+  type TermsQuery,
   type TermsText,
 } from './model';
 import BillingPage from './Page';
@@ -50,7 +51,7 @@ interface ServerCountryFormat {
   } | null;
 }
 
-type ExtendedBillingClient = BillingDetailsClient & {
+type ExtendedBillingClient = BillingClient & {
   getCountryFormat: (country: string, options: RequestOptions) => Promise<ServerCountryFormat>;
 };
 
@@ -58,16 +59,20 @@ const sampleTerms: Record<'en' | 'tr', TermsText> = {
   en: {
     terms_id: 'terms-of-use',
     terms_version: '2026-11-01',
-    locale: 'en',
-    title: 'Terms of use',
-    body: 'You use the service under these terms.',
+    jurisdiction: 'US',
+    locale: 'en-GB',
+    document_type: 'terms_of_use',
+    text: 'You use the service under these terms.',
+    text_sha256: '0'.repeat(64),
   },
   tr: {
     terms_id: 'terms-of-use',
     terms_version: '2026-11-01',
+    jurisdiction: 'TR',
     locale: 'tr',
-    title: 'Kullanım koşulları',
-    body: 'Hizmeti bu koşullarla kullanırsınız.',
+    document_type: 'terms_of_use',
+    text: 'Hizmeti bu koşullarla kullanırsınız.',
+    text_sha256: '0'.repeat(64),
   },
 };
 
@@ -143,7 +148,12 @@ function makeClient(overrides: Partial<ExtendedBillingClient> = {}): ExtendedBil
       return Promise.resolve(found);
     }),
     saveBillingDraft: vi.fn().mockResolvedValue({ tax_id_check: null }),
-    getTerms: vi.fn((_id: string, locale: 'en' | 'tr') => Promise.resolve(sampleTerms[locale])),
+    getTerms: vi.fn((_id: string, query: TermsQuery) =>
+      Promise.resolve({
+        ...(query.locale.startsWith('tr') ? sampleTerms.tr : sampleTerms.en),
+        jurisdiction: query.country,
+      }),
+    ),
     acceptTerms: vi.fn().mockImplementation((body) =>
       Promise.resolve({
         acceptance_id: 'acc-0001',
@@ -166,7 +176,7 @@ function renderBilling(
     mode: 'example',
     ...(options.locale ? { locale: options.locale } : {}),
     ...(options.languageTag ? { languageTag: options.languageTag } : {}),
-    client: { billing: () => Promise.resolve(billing) },
+    client: { billing: () => Promise.resolve(billing as BillingClient) },
   } as ModuleEnvironment;
   return render(createElement(ModuleProvider, { value, children: createElement(BillingPage) }));
 }

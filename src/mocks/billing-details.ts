@@ -4,16 +4,19 @@
 import { http, HttpResponse } from 'msw';
 
 import { serverCountryFormat } from '@/modules/billing/demo/fake-billing-server';
+import { textSha256 } from '@/modules/billing/model';
 
 const method = (name: string) => `*/api/method/platform_core.api.billing.${name}`;
 const message = (body: unknown) => HttpResponse.json({ message: body });
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const TERMS = {
-  en: { title: 'Terms of use', body: 'You use the service under these terms.' },
-  tr: { title: 'Kullanım koşulları', body: 'Hizmeti bu koşullarla kullanırsınız.' },
-} as const;
+/** Published sample terms by language. Other languages fall back to English. */
+const TERMS: Readonly<Record<string, string>> = {
+  en: 'You use the service under these terms.',
+  tr: 'Hizmeti bu koşullarla kullanırsınız.',
+};
+const TERMS_VERSION = '2026-12-01';
 
 export const billingDetailsHandlers = [
   http.get(method('get_address_format'), ({ request }) => {
@@ -38,14 +41,23 @@ export const billingDetailsHandlers = [
         : null,
     });
   }),
-  http.get(method('get_terms'), ({ request }) => {
+  http.get(method('get_terms'), async ({ request }) => {
     const params = new URL(request.url).searchParams;
-    const locale = params.get('locale') === 'tr' ? 'tr' : 'en';
+    const country = params.get('country') ?? '';
+    if (!/^[A-Z]{2}$/.test(country)) {
+      return HttpResponse.json({ exc_type: 'ValidationError' }, { status: 417 });
+    }
+    const asked = (params.get('locale') ?? 'en').split('-')[0] ?? 'en';
+    const locale = asked in TERMS ? asked : 'en';
+    const text = TERMS[locale] ?? '';
     return message({
       terms_id: params.get('terms_id') ?? 'terms-of-use',
-      terms_version: '2026-11-01',
+      terms_version: TERMS_VERSION,
+      jurisdiction: country,
       locale,
-      ...TERMS[locale],
+      document_type: 'terms_of_use',
+      text,
+      text_sha256: await textSha256(text),
     });
   }),
   http.post(method('accept_terms'), async ({ request }) => {

@@ -466,6 +466,9 @@ export default function PermissionsAndRules() {
     itemActiveColor: token.colorLinkActive,
     itemHoverColor: token.colorLinkHover,
     inkBarColor: token.colorLink,
+    // Both tabs stay in view on a 320 px screen, so antd does not add its overflow button.
+    // antd puts that button inside the tab list, where assistive technology does not expect it.
+    horizontalItemGutter: token.margin,
   };
   return (
     <ConfigProvider theme={{ components: { Tabs: tabs } }}>

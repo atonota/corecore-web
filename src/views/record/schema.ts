@@ -42,6 +42,7 @@ const ALLOWED_DOCTYPE_KEYS = new Set([
   'sort_field',
   'sensitivity',
   'support_mask_fields',
+  'is_submittable',
 ]);
 
 const ALLOWED_FIELD_KEYS = new Set([
@@ -399,6 +400,11 @@ export function validateDocTypeSchema(input: unknown, path = '$.schema'): DocTyp
             input['support_mask_fields'],
             `${path}.support_mask_fields`,
           ),
+        }),
+    ...(input['is_submittable'] === undefined
+      ? {}
+      : {
+          is_submittable: assertBoolean(input['is_submittable'], `${path}.is_submittable`),
         }),
   };
 }

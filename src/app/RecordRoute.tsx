@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 import type { ApiClient } from '@/api';
 import { type SchemaCache, type SchemaScope, sharedSchemaCache } from '@/api/schema-cache';
@@ -14,6 +14,7 @@ import {
   type CachedSchema,
   createDocumentRecordAdapter,
   type RecordDataAdapter,
+  type RecordDocument,
   type RecordLinkTarget,
   type RecordShareState,
   RecordView,
@@ -22,6 +23,19 @@ import {
 import { useLanguage } from './locale';
 import { slugFromDoctype } from './record-slug';
 import { doctypeFromSlug, moduleSlug } from './view-data';
+
+/** A number per API client, so a form of one session is never reused for another. */
+const clientIds = new WeakMap<object, number>();
+let lastClientId = 0;
+function clientId(api: object): number {
+  let id = clientIds.get(api);
+  if (id === undefined) {
+    lastClientId += 1;
+    id = lastClientId;
+    clientIds.set(api, id);
+  }
+  return id;
+}
 
 function decode(value: string): string {
   try {
@@ -149,7 +163,18 @@ export default function RecordRoute({ api, tenant, module, doctype, name }: Reco
   );
   // CW-P41: the form gives its masked draft to the support share. Without a share, none is built.
   const sharing = useScreenShareActive();
-  const [share, setShare] = useState<RecordShareState | null>(null);
+  // CW-P76: the company (tenant) and the session client are part of the form's identity. The
+  // language is not: a language change keeps the draft, a change of company starts a fresh form.
+  const contextKey = `${tenant ?? ''}::${clientId(api)}`;
+  const [shareEntry, setShareEntry] = useState<{
+    context: string;
+    state: RecordShareState | null;
+  } | null>(null);
+  const share = shareEntry?.context === contextKey ? shareEntry.state : null;
+  const reportShare = useCallback(
+    (state: RecordShareState | null) => setShareEntry({ context: contextKey, state }),
+    [contextKey],
+  );
   const recordName = decode(name);
   // A state of the previous record is never sent with this record's address.
   // If the record name is masked, the route carries the `:name` placeholder instead of the name.
@@ -163,14 +188,25 @@ export default function RecordRoute({ api, tenant, module, doctype, name }: Reco
     return { ...share, route };
   }, [sharing, share, module, doctype, pageDoctype, recordName]);
   useScreenSharePart('record', shared);
+  // "Amend" saves a copy under a new name. The address moves to the copy, and Back returns to the
+  // cancelled record. A normal save never moves the address.
+  const navigate = useNavigate();
+  const openCopy = useCallback(
+    (saved: RecordDocument) => {
+      void navigate(routes.record(module, doctype, saved.name));
+    },
+    [navigate, module, doctype],
+  );
   return (
     <RecordView
+      key={contextKey}
       doctype={pageDoctype}
       name={recordName}
       locale={locale}
       adapter={adapter}
       renderRecordLink={renderRecordLink}
-      onScreenState={sharing ? setShare : undefined}
+      onAmended={openCopy}
+      onScreenState={sharing ? reportShare : undefined}
     />
   );
 }
