@@ -32,6 +32,7 @@ import {
   type TenantTerms,
 } from './messages';
 import { onCatalogRevalidate } from './messages/remote-catalog';
+import { setActiveCountry } from './number-format';
 
 /** The pseudo language is accepted only in the e2e build. The condition is constant at build time. */
 const PSEUDO_ALLOWED = import.meta.env.MODE === 'e2e';
@@ -86,6 +87,7 @@ export function LanguageProvider({
   initialFormatting,
   initialTerms = null,
   catalogSource: propCatalogSource,
+  includeModules = true,
   deferCatalogLoad = false,
   renderBeforeText = false,
   allowPseudo = PSEUDO_ALLOWED,
@@ -98,6 +100,8 @@ export function LanguageProvider({
   initialTerms?: TenantTerms | null | undefined;
   /** Remote source for versioned message catalogues. Inherits from parent context when omitted. */
   catalogSource?: CatalogRemoteSource | null | undefined;
+  /** Signed-out screens only need shared control and language labels. */
+  includeModules?: boolean;
   /** Defers loading the bundled language chunk until session language discovery completes. */
   deferCatalogLoad?: boolean | undefined;
   /** Renders the children before the first text arrives. Then `TextGate` must guard each screen. */
@@ -114,16 +118,19 @@ export function LanguageProvider({
   // Each language's text is its own chunk (CW-P19). The screen keeps the old language until the new
   // text is in memory. So no screen ever shows a message key, and text read outside a hook is right.
   const targetCatalog = localeBundle(resolved.language).intl;
-  const targetReady = useSyncExternalStore(subscribeCatalog, () => isCatalogReady(targetCatalog));
+  const targetReady = useSyncExternalStore(subscribeCatalog, () =>
+    isCatalogReady(targetCatalog, includeModules),
+  );
   const [shown, setShown] = useState(resolved);
   if (targetReady && shown !== resolved) setShown(resolved);
-  const textReady = isCatalogReady(shown.language);
+  const textReady = isCatalogReady(shown.language, includeModules);
   const [opened, setOpened] = useState(textReady);
   if (textReady && !opened) setOpened(true);
   // The catalogue whose chunk did not arrive. Choosing a language clears it, so the load starts again.
   const [failedCatalog, setFailedCatalog] = useState<string>();
+  const catalogKey = includeModules ? targetCatalog : `base:${targetCatalog}`;
   const failedLanguage =
-    failedCatalog === targetCatalog && !targetReady ? resolved.language : undefined;
+    failedCatalog === catalogKey && !targetReady ? resolved.language : undefined;
   const { locale, language, tag: requestedTag } = shown;
   const lang = urlPseudo ? urlPseudo.tag : shown.lang;
   const dir = urlPseudo ? urlPseudo.dir : shown.dir;
@@ -166,7 +173,8 @@ export function LanguageProvider({
         prev.region === next.region &&
         prev.measurement_system === next.measurement_system &&
         prev.trend_colors?.increase === next.trend_colors?.increase &&
-        prev.trend_colors?.decrease === next.trend_colors?.decrease
+        prev.trend_colors?.decrease === next.trend_colors?.decrease &&
+        prev.country === next.country
           ? prev
           : next,
       ),
@@ -193,6 +201,9 @@ export function LanguageProvider({
     );
   }, []);
 
+  const { country } = formatting;
+  useEffect(() => country?.applyPaperSize(), [country]);
+
   // Sync active tenant terms and site URL to the module-level store for non-hook callers.
   useEffect(() => {
     setActiveTenantTerms(effectiveTerms);
@@ -204,9 +215,9 @@ export function LanguageProvider({
 
   // Load only the selected language's bundled chunk once session language discovery settles.
   useEffect(() => {
-    if (deferCatalogLoad || failedCatalog === targetCatalog) return;
-    loadBundledCatalog(targetCatalog).catch(() => setFailedCatalog(targetCatalog));
-  }, [targetCatalog, deferCatalogLoad, failedCatalog]);
+    if (deferCatalogLoad || failedCatalog === catalogKey) return;
+    loadBundledCatalog(targetCatalog, includeModules).catch(() => setFailedCatalog(catalogKey));
+  }, [targetCatalog, deferCatalogLoad, includeModules, failedCatalog, catalogKey]);
 
   // Fetch and revalidate the server's versioned catalogue bundle (with ETag / If-None-Match).
   const syncTargetLocale = resolved.tag;
@@ -244,7 +255,7 @@ export function LanguageProvider({
       setTerms,
       catalogSource: effectiveCatalogSource,
       setCatalogSource,
-      textReady: opened,
+      textReady: opened && textReady,
       failedLanguage,
     }),
     [
@@ -261,6 +272,7 @@ export function LanguageProvider({
       effectiveCatalogSource,
       setCatalogSource,
       opened,
+      textReady,
       failedLanguage,
     ],
   );
@@ -271,7 +283,8 @@ export function LanguageProvider({
   // The Day.js locale is a global setting. It is set before children render,
   // so the date picker gets the right language on first render.
   // Repeating the call with the same language changes nothing.
-  dayjs.locale(localeBundle(locale).dayjs);
+  dayjs.locale(localeBundle(locale, country).dayjs);
+  setActiveCountry(country);
   return (
     <LanguageContext.Provider value={value}>
       {opened || renderBeforeText ? children : null}

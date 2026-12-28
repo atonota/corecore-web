@@ -5,7 +5,7 @@
  * - Named variable: `{name}`. A positional variable (`{0}`) is not accepted.
  * - Plural: `{count, plural, =0 {...} one {...} few {...} other {...}}`. `other` is required.
  *   An exact number (`=0`) comes before the category. `Intl.PluralRules` picks the category.
- *   `#` inside a form writes the number in the language's number format.
+ *   `#` inside a form writes the number in the format of the user's country, or of the language without one.
  *
  * - Ordinal: `{n, selectordinal, one {#st} other {#th}}` uses ordinal categories.
  * - Select: `{gender, select, female {She} other {They}}` defaults to the required neutral form.
@@ -14,6 +14,8 @@
  * A message is a full sentence. Sentences are not built from parts.
  * No new translation library is added; this file stays in-house and small.
  */
+
+import { writeActiveNumber } from '../number-format';
 
 export type MessageValues = Readonly<Record<string, string | number | readonly string[]>>;
 
@@ -205,7 +207,7 @@ function render(
   for (const part of parts) {
     if (part.kind === 'text') out += transformText ? transformText(part.text) : part.text;
     else if (part.kind === 'pound')
-      out += count === undefined ? '#' : new Intl.NumberFormat(locale).format(count);
+      out += count === undefined ? '#' : writeActiveNumber(locale, count);
     else {
       const raw = ownValue(values, part.name);
       const missing = `{${part.name}}`;
