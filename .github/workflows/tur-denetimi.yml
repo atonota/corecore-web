@@ -4,24 +4,23 @@
 #
 # Nothing from the pull request is checked out or run here. GitHub blocks pull_request_target in
 # public repositories, so this uses pull_request. A fork pull request gets a read-only token:
-# the title then stays as it is. A change of the description alone does not start the check.
+# the title then stays as it is. Title and description edits do not start the check.
 # The call names one full metaops commit SHA and passes the same SHA as `metaops-ref`.
 # The check is tests/ci/test_tur_denetimi_workflow.py.
 name: PR türü denetimi
 
 on:
   pull_request:
-    types: [opened, reopened, edited, synchronize]
+    types: [opened, reopened, synchronize]
 
 permissions: {}
 
 jobs:
   tur-denetimi:
-    if: github.event.action != 'edited' || github.event.changes.title
     permissions:
       contents: read
       issues: write
       pull-requests: write
-    uses: atonota/metaops/.github/workflows/tur-denetimi.yml@5ecc25176b626d5b02ac5254bddf350a7f4b2f20
+    uses: atonota/metaops/.github/workflows/tur-denetimi.yml@e2d2dc784127b776ecf2687f30b6e431d0203e22
     with:
-      metaops-ref: 5ecc25176b626d5b02ac5254bddf350a7f4b2f20
+      metaops-ref: e2d2dc784127b776ecf2687f30b6e431d0203e22
