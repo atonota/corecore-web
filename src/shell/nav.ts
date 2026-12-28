@@ -7,11 +7,19 @@
  *
  * Sample groups (`sampleNav`) appear only on the test page. The live menu has no made-up counts.
  */
-import { FileText, Plus, Rows } from '@phosphor-icons/react';
+import { FileText, Rows } from '@phosphor-icons/react';
 
-import type { AppLanguage } from '@/app/locale';
+import {
+  applyTenantTerms,
+  applyTermsToRecord,
+  deriveBilingualGlossary,
+  getActiveTenantTerms,
+  localeBundle,
+  type AppLanguage,
+  type TenantTerms,
+} from '@/app/locale';
 
-import { moduleRegistrations, RESELLER_LINK_DOCTYPE } from '@/modules';
+import { BILLING_ACCESS, moduleRegistrations, RESELLER_LINK_DOCTYPE } from '@/modules';
 
 import { routes } from './paths';
 import { isReservedSegment, menuEntries, routeRegistry } from './routes';
@@ -32,10 +40,11 @@ const moduleRules = new Map(
  * DocType names the menu asks the definition endpoint about: `requires` and `excludes`. Each name appears once.
  * The reseller link type is not in this list (AJA-945). The definition endpoint returns 403 for this type to resellers too.
  * The customer list endpoint identifies a reseller account (`loadAccountKind`).
+ * The billing permission is not a DocType either. Press gives it (`loadBillingAccess`, CW-P34).
  */
 export const requiredDocTypes: readonly string[] = [
   ...new Set(moduleRegistrations.flatMap((m) => [...(m.requires ?? []), ...(m.excludes ?? [])])),
-].filter((doctype) => doctype !== RESELLER_LINK_DOCTYPE);
+].filter((doctype) => doctype !== RESELLER_LINK_DOCTYPE && doctype !== BILLING_ACCESS);
 
 export const routeNav: NavEntry[] = menuEntries(routeRegistry).map((r): NavEntry => {
   const { requires = [], excludes = [] } = moduleRules.get(r.path) ?? {};
@@ -75,7 +84,6 @@ export function moduleAllowed(path: string, readable: ReadonlySet<string>): bool
  * The menu's permission filter (G-94). A link stays only if all the DocTypes it requires are readable.
  * If one of the excluding types is readable, the link is dropped (G-169). Example: a reseller does not see tenant pages.
  * A group with no links left is dropped. A link that needs no permission always stays.
- * Example: if `readable` lacks `Leave Application`, the Leave requests item is hidden.
  */
 export function permittedNav(
   entries: readonly NavEntry[],
@@ -131,74 +139,95 @@ export function buildShellNav(
 }
 
 export interface NavigationSection {
-  id: 'review' | 'people' | 'management';
+  id: 'review' | 'management';
   label: string;
   children: NavLeaf[];
 }
 
-/** The label of a link in this language. A link without its own labels keeps its label. */
-export function localizeLeaf(leaf: NavLeaf, language: AppLanguage): NavLeaf {
-  const label = leaf.labels?.[language];
-  return label && label !== leaf.label ? { ...leaf, label } : leaf;
+const ROUTE_EN_LABELS: Record<string, string> = Object.fromEntries(
+  routeRegistry.flatMap((entry) => (entry.labels ? [[entry.path, entry.labels.en]] : [])),
+);
+const ROUTE_TR_LABELS: Record<string, string> = Object.fromEntries(
+  routeRegistry.flatMap((entry) => (entry.labels ? [[entry.path, entry.labels.tr]] : [])),
+);
+
+function navGlossary(language: AppLanguage, intl: string): ReadonlyMap<string, string> {
+  return language === 'tr'
+    ? deriveBilingualGlossary(ROUTE_EN_LABELS, ROUTE_TR_LABELS, intl)
+    : new Map();
+}
+
+/** The label of a link in this language, with active tenant terminology applied. */
+export function localizeLeaf(
+  leaf: NavLeaf,
+  language: AppLanguage,
+  terms: TenantTerms | null | undefined = getActiveTenantTerms(),
+): NavLeaf {
+  const baseLabel = leaf.labels?.[language] ?? leaf.label;
+  const intl = localeBundle(language).intl;
+  const label = applyTenantTerms(baseLabel, {
+    terms,
+    intl,
+    context: 'shell',
+    sourceText: leaf.labels?.en,
+    glossary: navGlossary(language, intl),
+  });
+  return label !== leaf.label ? { ...leaf, label } : leaf;
 }
 
 /** The menu in this language (AJA-3611). Server groups arrive already in the user's language. */
-export function localizeNav(entries: readonly NavEntry[], language: AppLanguage): NavEntry[] {
-  return entries.map((entry) =>
-    entry.kind === 'link'
-      ? localizeLeaf(entry, language)
-      : { ...entry, children: entry.children.map((leaf) => localizeLeaf(leaf, language)) },
-  );
+export function localizeNav(
+  entries: readonly NavEntry[],
+  language: AppLanguage,
+  terms: TenantTerms | null | undefined = getActiveTenantTerms(),
+): NavEntry[] {
+  const intl = localeBundle(language).intl;
+  const glossary = navGlossary(language, intl);
+  return entries.map((entry) => {
+    if (entry.kind === 'link') return localizeLeaf(entry, language, terms);
+    const groupLabel = applyTenantTerms(entry.label, {
+      terms,
+      intl,
+      context: 'shell',
+      glossary,
+    });
+    return {
+      ...entry,
+      label: groupLabel,
+      children: entry.children.map((leaf) => localizeLeaf(leaf, language, terms)),
+    };
+  });
 }
 
 /** Presentation only: callers supply the result of the existing permission filter. */
 export function groupNavigation(
   entries: readonly NavEntry[],
   language: AppLanguage = 'tr',
+  terms: TenantTerms | null | undefined = getActiveTenantTerms(),
 ): NavigationSection[] {
-  const text = workspaceMessages[language];
-  const leaves = localizeNav(entries, language).flatMap((entry) =>
+  const intl = localeBundle(language).intl;
+  const text = applyTermsToRecord(
+    workspaceMessages[language],
+    workspaceMessages.en,
+    terms,
+    intl,
+    'shell',
+  );
+  const leaves = localizeNav(entries, language, terms).flatMap((entry) =>
     entry.kind === 'link' ? [entry] : entry.children,
   );
   const sections: NavigationSection[] = [
     { id: 'review', label: text.review, children: [] },
-    { id: 'people', label: text.people, children: [] },
     { id: 'management', label: text.management, children: [] },
   ];
   const seen = new Set<string>();
-  const hasLeavePage = leaves.some((leaf) => leaf.to === '/hr');
   const reviewPaths = new Set(['/', '/asistan', '/panel/ai', '/ai-operations']);
   for (const leaf of leaves) {
-    // The dedicated leave screen and its generic collection represent the same work.
-    if (
-      hasLeavePage &&
-      leaf.to.split('/').at(-1) === encodeURIComponent('Leave Application') &&
-      leaf.requires?.length === 1 &&
-      leaf.requires[0] === 'Leave Application'
-    )
-      continue;
     const path = leaf.to.replace(/\/+$/, '') || '/';
-    // The form's route row gives way to the task link below. The menu shows the new leave request link once (AJA-4346).
-    if (hasLeavePage && path === routes.newLeave()) continue;
     if (seen.has(path)) continue;
     seen.add(path);
-    const sectionId = reviewPaths.has(path)
-      ? 'review'
-      : path === '/hr' || path.startsWith('/hr/')
-        ? 'people'
-        : 'management';
+    const sectionId = reviewPaths.has(path) ? 'review' : 'management';
     sections.find((section) => section.id === sectionId)?.children.push(leaf);
-  }
-  // Mock-up AJA-880: the new leave request link follows the leave page. It needs the same permission.
-  if (hasLeavePage) {
-    sections[1]?.children.push({
-      kind: 'link',
-      id: 'new-leave',
-      label: text.newLeave,
-      to: routes.newLeave(),
-      icon: Plus,
-      action: true,
-    });
   }
   return sections.filter((section) => section.children.length > 0);
 }
@@ -219,9 +248,20 @@ export const QUICK_ACTION_LIMIT = 3;
  * The shell first passes the groups through the `permittedNav` filter. The menu and quick actions use the same filter.
  * So a page the user cannot open never becomes a quick action. Without data the list is empty.
  */
-export function quickActionsFrom(groups: readonly NavGroup[], limit = QUICK_ACTION_LIMIT) {
+export function quickActionsFrom(
+  groups: readonly NavGroup[],
+  limit = QUICK_ACTION_LIMIT,
+  language: AppLanguage = 'tr',
+  terms: TenantTerms | null | undefined = getActiveTenantTerms(),
+) {
+  const intl = localeBundle(language).intl;
+  const glossary = navGlossary(language, intl);
   return groups
     .flatMap((g) => g.children)
     .slice(0, limit)
-    .map((l): QuickAction => ({ key: l.id, label: l.label, to: l.to }));
+    .map((l): QuickAction => ({
+      key: l.id,
+      label: applyTenantTerms(l.label, { terms, intl, context: 'shell', glossary }),
+      to: l.to,
+    }));
 }

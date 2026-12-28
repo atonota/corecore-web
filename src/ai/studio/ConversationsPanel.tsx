@@ -1,6 +1,6 @@
 import { Conversations } from '@ant-design/x';
 import type { Conversation } from '@ant-design/x';
-import { Plus, Trash } from '@phosphor-icons/react';
+import { DotsThree, Plus, Trash } from '@phosphor-icons/react';
 import { Button } from 'antd';
 
 import { useStudioStrings } from './strings';
@@ -36,6 +36,14 @@ export function ConversationsPanel({
         onActiveChange={onSelect}
         groupable
         menu={(conversation) => ({
+          // The library's own trigger is an icon named "ellipsis". It is not translated and not a button.
+          trigger: (
+            <Button
+              type="text"
+              icon={<DotsThree aria-hidden />}
+              aria-label={t.conversationActions}
+            />
+          ),
           items: [
             {
               key: 'delete',

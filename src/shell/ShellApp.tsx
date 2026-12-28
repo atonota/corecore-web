@@ -1,12 +1,15 @@
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 
 import { collectionRoutes, lazyRoutes } from './routes';
+import { createScreenShareSetup, ScreenShareProvider, type ScreenShareSetup } from './screen-share';
 import { buildShellRoutes } from './shellRoutes';
 import type { ShellViewData } from './view-data';
 import { ViewDataProvider } from './view-data';
 import './shell.css';
 
 let router: ReturnType<typeof createBrowserRouter> | undefined;
+// CW-P41: the support share. `null` while the `VITE_SCREEN_SHARE` setting is off (the default).
+let share: ScreenShareSetup | null | undefined;
 
 /**
  * The whole shell. `src/app/App.tsx` renders it inside the providers.
@@ -22,9 +25,20 @@ export function ShellApp({ viewData = null }: { viewData?: ShellViewData | null 
     buildShellRoutes(lazyRoutes, collectionRoutes),
     basename ? { basename } : undefined,
   );
+  share ??= createScreenShareSetup({
+    MODE: import.meta.env.MODE,
+    VITE_SCREEN_SHARE: import.meta.env.VITE_SCREEN_SHARE,
+  });
+  const app = <RouterProvider router={router} />;
   return (
     <ViewDataProvider value={viewData}>
-      <RouterProvider router={router} />
+      {share ? (
+        <ScreenShareProvider enabled session={share.session} openChannel={share.openChannel}>
+          {app}
+        </ScreenShareProvider>
+      ) : (
+        app
+      )}
     </ViewDataProvider>
   );
 }

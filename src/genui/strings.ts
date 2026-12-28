@@ -66,7 +66,7 @@ export interface GenuiStrings {
     tagCheck: string;
     tagDraft: string;
   };
-  demo: { title: string; note: string; sample: string; states: string };
+  demo: { title: string; note: string; sample: string; states: string; numbers: string };
 }
 
 /** A language table may miss a text. The missing text comes from the fallback language. */
@@ -146,6 +146,7 @@ const EN: GenuiStrings = {
     note: 'The blocks on this page are samples. The events did not come from the server.',
     sample: 'Sample reply',
     states: 'Other states',
+    numbers: 'Charts and indicators',
   },
 };
 
@@ -214,6 +215,7 @@ const TR: GenuiTranslation = {
     note: 'Bu sayfadaki bloklar örnektir. Olaylar sunucudan gelmedi.',
     sample: 'Örnek yanıt',
     states: 'Öteki durumlar',
+    numbers: 'Grafik ve göstergeler',
   },
 };
 

@@ -4,13 +4,31 @@ import { Dropdown } from 'antd';
 import type { KeyboardEvent } from 'react';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
-import { t } from '../messages';
+import { useMessage } from '@/app/locale';
+
 import type { ShellWorkspace, ShellWorkspaceData } from '../view-data';
 
 interface WorkspaceSwitcherProps {
   rail: boolean;
   /** Workspaces from the server. If absent, only the logo is shown. No sample company is shown. */
   data?: ShellWorkspaceData | undefined;
+  /** Same-origin tenant logo path from bootstrap branding (G-67). */
+  logoUrl?: string | null | undefined;
+}
+
+function WorkspaceLogo({ logoUrl }: { logoUrl?: string | null | undefined }) {
+  const [failedLogo, setFailedLogo] = useState<string | null>(null);
+  if (logoUrl && failedLogo !== logoUrl) {
+    return (
+      <img className="shell-logo-img" src={logoUrl} alt="" onError={() => setFailedLogo(logoUrl)} />
+    );
+  }
+  return (
+    <span className="shell-logo" aria-hidden="true" translate="no">
+      {/* ui-text-gate: allow sahip=shell-sidebar neden=Logo letter is the same in every language */}
+      A
+    </span>
+  );
 }
 
 type FocusTarget = 'first' | 'last';
@@ -69,18 +87,17 @@ function focusMenuItem(menuId: string, target: FocusTarget): boolean {
  * Without data only the logo is shown. With one workspace the name is shown plainly, without a dropdown.
  * With more than one workspace it becomes a dropdown.
  */
-export function WorkspaceSwitcher({ rail, data }: WorkspaceSwitcherProps) {
+export function WorkspaceSwitcher({ rail, data, logoUrl }: WorkspaceSwitcherProps) {
+  const m = useMessage();
   const items = data?.items ?? [];
-  if (items.length > 1 && data) return <WorkspaceMenu rail={rail} data={data} />;
+  if (items.length > 1 && data) return <WorkspaceMenu rail={rail} data={data} logoUrl={logoUrl} />;
   const ws = items[0];
   return (
     <div className="shell-ws" data-static="true">
-      <span className="shell-logo" aria-hidden="true" translate="no">
-        A
-      </span>
+      <WorkspaceLogo logoUrl={logoUrl} />
       {ws &&
         (rail ? (
-          <span className="shell-vh">{t.workspace.label(ws.name)}</span>
+          <span className="shell-vh">{m('shell.workspace.label', { name: ws.name })}</span>
         ) : (
           <WorkspaceLabel ws={ws} />
         ))}
@@ -90,9 +107,10 @@ export function WorkspaceSwitcher({ rail, data }: WorkspaceSwitcherProps) {
 
 /** Name and short note in the switcher. Without a note, the note line is not rendered. */
 function WorkspaceLabel({ ws }: { ws: ShellWorkspace }) {
+  const m = useMessage();
   return (
     <span className="shell-ws-t">
-      <span className="shell-vh">{t.workspace.prefix}</span>
+      <span className="shell-vh">{m('shell.workspace.prefix')}</span>
       <b>{ws.name}</b>
       {ws.note ? <small>{ws.note}</small> : null}
     </span>
@@ -107,7 +125,16 @@ function WorkspaceLabel({ ws }: { ws: ShellWorkspace }) {
  * Tab and Shift+Tab close the list. Focus moves to the element after or before the button.
  * If the list was opened with the mouse, Down goes to the first item, Up to the last.
  */
-function WorkspaceMenu({ rail, data }: { rail: boolean; data: ShellWorkspaceData }) {
+function WorkspaceMenu({
+  rail,
+  data,
+  logoUrl,
+}: {
+  rail: boolean;
+  data: ShellWorkspaceData;
+  logoUrl?: string | null | undefined;
+}) {
+  const m = useMessage();
   const workspaces = data.items;
   const [current, setCurrent] = useState(data.current);
   const [open, setOpen] = useState(false);
@@ -252,7 +279,7 @@ function WorkspaceMenu({ rail, data }: { rail: boolean; data: ShellWorkspaceData
           const focusInMenu = surface?.contains(document.activeElement) ?? false;
           close(byKeyboard || focusInMenu);
         },
-        'aria-label': t.workspace.menu,
+        'aria-label': m('shell.workspace.menu'),
       }}
       popupRender={(node) => (
         <div
@@ -293,11 +320,9 @@ function WorkspaceMenu({ rail, data }: { rail: boolean; data: ShellWorkspaceData
         aria-controls={open ? menuId : undefined}
         data-raised={open ? 'true' : undefined}
         onKeyDown={onButtonKeyDown}
-        {...(rail ? { 'aria-label': t.workspace.label(ws.name) } : {})}
+        {...(rail ? { 'aria-label': m('shell.workspace.label', { name: ws.name }) } : {})}
       >
-        <span className="shell-logo" aria-hidden="true" translate="no">
-          A
-        </span>
+        <WorkspaceLogo logoUrl={logoUrl} />
         {!rail && (
           <>
             <WorkspaceLabel ws={ws} />

@@ -3,12 +3,11 @@ import { Tooltip } from 'antd';
 import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 
-import { useLanguage } from '@/app/locale';
+import { useLanguage, useTenantTerms, useMessage } from '@/app/locale';
 
 import type { QuickAction } from '../nav';
 import { groupNavigation, localizeNav } from '../nav';
 import { hasDeeperLink, isPathActive } from '../navMatch';
-import { t } from '../messages';
 import { routes } from '../paths';
 import type { Agent, NavEntry, NavGroup, NavLeaf } from '../sampleData';
 import { shellTokens } from '../tokens';
@@ -42,6 +41,8 @@ export interface SidebarProps {
   grouped?: boolean;
   commandMode?: CommandMode;
   onCommandModeChange?: (mode: CommandMode) => void;
+  /** Same-origin tenant logo path from bootstrap branding (G-67). */
+  logoUrl?: string | null | undefined;
 }
 
 interface OpenState {
@@ -64,14 +65,17 @@ export function Sidebar({
   grouped = false,
   commandMode,
   onCommandModeChange,
+  logoUrl,
 }: SidebarProps) {
+  const m = useMessage();
   // Rail, the right-hand panel and the gliding background come from the wide-screen chunk.
   // Until it arrives the sidebar is drawn solid (AJA-3667).
   const kit = useWideKit(!compact);
   const rail = variant === 'rail' && kit !== null;
-  // The menu follows the account's language (AJA-3611). The page text does the same.
+  // The menu follows the account's language and tenant terms (AJA-3611, CW-P19).
   const language = useLanguage();
-  const nav = useMemo(() => localizeNav(sourceNav, language), [sourceNav, language]);
+  const terms = useTenantTerms();
+  const nav = useMemo(() => localizeNav(sourceNav, language, terms), [sourceNav, language, terms]);
   const [open, setOpen] = useState<OpenState | null>(null);
   const openTimer = useRef<number | undefined>(undefined);
   const closeTimer = useRef<number | undefined>(undefined);
@@ -200,7 +204,7 @@ export function Sidebar({
         ),
       })),
       ai: {
-        label: t.nav.aiAction(g.label),
+        label: m('shell.nav.aiAction', { name: g.label }),
         onClick: () => {
           navigate(routes.assistant(), { state: { q: '', context: g.id } });
           handleNavigate();
@@ -278,7 +282,7 @@ export function Sidebar({
   };
 
   const renderAgent = (a: Agent) => {
-    const statusText = t.agents.status[a.status];
+    const statusText = m(`shell.agent.${a.status}`);
     const content: FlyoutContent = {
       title: a.name,
       wide: true,
@@ -289,7 +293,7 @@ export function Sidebar({
             {statusText}
           </p>
           <p>{a.task}</p>
-          <p className="shell-muted">{t.agents.lastEvent(a.lastEvent)}</p>
+          <p className="shell-muted">{m('shell.agent.lastEvent', { when: a.lastEvent })}</p>
         </div>
       ),
       items: [
@@ -303,7 +307,7 @@ export function Sidebar({
               onClick={handleNavigate}
               {...itemProps}
             >
-              <span className="shell-lb">{t.agents.open}</span>
+              <span className="shell-lb">{m('shell.agent.open')}</span>
             </NavLink>
           ),
         },
@@ -333,7 +337,7 @@ export function Sidebar({
       data-wide={kit ? 'ready' : undefined}
     >
       <div className="shell-sb-top">
-        <WorkspaceSwitcher rail={rail} data={workspaces} />
+        <WorkspaceSwitcher rail={rail} data={workspaces} logoUrl={logoUrl} />
         {kit && (
           <kit.RailToggle rail={rail} onToggle={() => onVariantChange(rail ? 'solid' : 'rail')} />
         )}
@@ -350,17 +354,21 @@ export function Sidebar({
           />
         )}
 
-        <nav aria-label={t.nav.label} className="shell-glide-host" onKeyDown={onNavKeyDown}>
+        <nav
+          aria-label={m('shell.nav.label')}
+          className="shell-glide-host"
+          onKeyDown={onNavKeyDown}
+        >
           {kit && <kit.GlideLayer />}
           {rail && (
             <ul className="shell-list">
               <FlyoutItem
                 {...flyProps(COMMAND_ID)}
-                label={t.command.label}
+                label={m('shell.command.label')}
                 icon={Sparkle}
                 active={false}
                 content={{
-                  title: t.command.label,
+                  title: m('shell.command.label'),
                   wide: true,
                   body: (
                     <CommandBox
@@ -376,7 +384,7 @@ export function Sidebar({
             </ul>
           )}
           {grouped ? (
-            groupNavigation(nav, language).map((section) => (
+            groupNavigation(nav, language, terms).map((section) => (
               <Fragment key={section.id}>
                 <h2 id={`${baseId}-${section.id}`} className={rail ? 'shell-vh' : 'shell-sec'}>
                   {section.label}
@@ -388,7 +396,7 @@ export function Sidebar({
             ))
           ) : (
             <>
-              {!rail && <h2 className="shell-sec">{t.nav.sectionMain}</h2>}
+              {!rail && <h2 className="shell-sec">{m('shell.nav.sectionMain')}</h2>}
               <ul className="shell-list">
                 {nav.map((e) => (e.kind === 'group' ? renderGroup(e) : renderLeaf(e)))}
               </ul>
@@ -397,8 +405,11 @@ export function Sidebar({
           {/* Without agent data the section is hidden. No made-up agents are shown. */}
           {agents.length > 0 && (
             <>
-              {!rail && <h2 className="shell-sec">{t.nav.sectionAgents}</h2>}
-              <ul className="shell-list" aria-label={rail ? t.nav.sectionAgents : undefined}>
+              {!rail && <h2 className="shell-sec">{m('shell.nav.sectionAgents')}</h2>}
+              <ul
+                className="shell-list"
+                aria-label={rail ? m('shell.nav.sectionAgents') : undefined}
+              >
                 {agents.map(renderAgent)}
               </ul>
             </>

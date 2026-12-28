@@ -1,22 +1,36 @@
 /**
- * Billing demo page (AJA-1785). Opens at `/_demo/billing` in the e2e build only.
- * The fake client writes its requests to the `window.__billingRequests` list. The test reads this list.
+ * Billing demo page (AJA-1785, CW-P17). Opens at `/_demo/billing` in the e2e build only.
+ * The fake client represents CC-P265, CC-P282 and CC-P291 and writes its requests to
+ * `window.__billingRequests`.
  * `?tax=unavailable` shows the state where the tax service is down.
+ * `?suspended=1` shows a suspended team (CW-P36). The fake payment client stands in for the Press
+ * card calls (CC-P206), the spending limit (CC-P217) and the consent records (CC-P214).
+ * `?lang=<tag>` opens the page in that BCP 47 language tag (for example `ru-RU`).
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
+import { FALLBACK_LOCALE, resolveLanguage } from '@/app/locale';
+import { preloadBundledCatalogs } from '@/app/locale/messages';
 import { Button } from '@/components/controls';
 
 import { ModuleProvider } from '../../runtime';
 import type {
+  BillingClient,
   PaymentClient,
   PaymentSummary,
-  BillingClient,
+  StoredCard,
   TaxIdResult,
   TermsLocale,
   TermsText,
 } from '../model';
 import BillingPage from '../Page';
+import { serverCountryFormat } from './fake-billing-server';
+
+const TR_TAG = ['tr', 'TR'].join('-');
+const RU_TAG = ['ru', 'RU'].join('-');
+
+// This demo switches the module's language by itself. Both texts are loaded before it opens.
+await preloadBundledCatalogs();
 
 /** Sample terms. The version is the same in both languages. */
 function sampleTerms(shown: TermsLocale, title: string, body: string): TermsText {
@@ -45,6 +59,10 @@ function record(method: string, body: unknown) {
 
 function fakeClient(tax: TaxIdResult): BillingClient {
   return {
+    getCountryFormat: async (country) => {
+      record('getCountryFormat', { billing_country: country });
+      return serverCountryFormat(country);
+    },
     saveBillingDraft: async (input) => {
       record('saveBillingDraft', input);
       return {
@@ -70,69 +88,107 @@ function fakeClient(tax: TaxIdResult): BillingClient {
   };
 }
 
+/** Sample payment data. Bank details are placeholders; real ones come from the server. */
+function fakePayments(suspended: boolean): PaymentClient {
+  let cards: StoredCard[] = [
+    { id: 'card-a', last4: '4242', isDefault: true },
+    { id: 'card-b', last4: '5678', isDefault: false },
+  ];
+  const summary: PaymentSummary = {
+    suspended,
+    credit: 1250,
+    currency: 'TRY',
+    limitTry: 5000,
+    warningTry: 4000,
+    transfer: {
+      bank: 'Example Bank',
+      beneficiary: 'Example Company',
+      iban: 'EXAMPLE-ACCOUNT',
+      reference: 'PRS-4821',
+    },
+    consents: [
+      { kind: 'terms', version: '1', acceptedAt: '2026-11-27T09:30:00Z' },
+      { kind: 'privacy', version: '2', acceptedAt: '2026-11-27T09:30:00Z' },
+    ],
+  };
+  return {
+    listPaymentMethods: async () => cards.map((card) => ({ ...card })),
+    paymentSummary: async () => ({ ...summary }),
+    setDefaultPaymentMethod: async (id) => {
+      record('set_as_default', id);
+      cards = cards.map((card) => ({ ...card, isDefault: card.id === id }));
+    },
+    removePaymentMethod: async (id) => {
+      record('remove_payment_method', id);
+      cards = cards.filter((card) => card.id !== id);
+    },
+    saveBudget: async (limitTry, warningTry) => {
+      record('saveBudget', { limitTry, warningTry });
+      Object.assign(summary, { limitTry, warningTry });
+    },
+    startCardRegistration: async () => {
+      record('startCardRegistration', null);
+      throw new Error('offline_demo');
+    },
+  };
+}
+
 export default function BillingDemoPage() {
-  const [locale, setLocale] = useState<TermsLocale>('tr');
+  const params = useMemo(() => new URLSearchParams(window.location.search), []);
+  const [languageTag, setLanguageTag] = useState<string>(params.get('lang') || TR_TAG);
+  const locale = resolveLanguage(languageTag);
+
+  useEffect(() => {
+    document.documentElement.lang = languageTag;
+  }, [languageTag]);
+
   const client = useMemo(() => {
-    const tax = new URLSearchParams(window.location.search).get('tax');
+    const tax = params.get('tax');
     const result: TaxIdResult = tax === 'invalid' || tax === 'unavailable' ? tax : 'valid';
-    const billing = fakeClient(result);
-    const data: PaymentSummary = {
-      suspended: new URLSearchParams(window.location.search).has('suspended'),
-      cards: [
-        { id: 'card-a', last4: '4242', isDefault: true },
-        { id: 'card-b', last4: '5678', isDefault: false },
-      ],
-      credit: 1250,
-      currency: 'TRY',
-      limitTry: 5000,
-      warningTry: 4000,
-      transfer: {
-        bank: 'Example Bank',
-        beneficiary: 'Example',
-        iban: 'DEMO',
-        reference: 'PRS-4821',
-      },
-      consents: [
-        { kind: 'terms', version: '1', acceptedAt: '2026-11-27T09:30:00Z' },
-        { kind: 'privacy', version: '2', acceptedAt: '2026-11-27T09:30:00Z' },
-      ],
+    const billing: BillingClient = {
+      ...fakeClient(result),
+      ...fakePayments(params.has('suspended')),
     };
-    const payments: PaymentClient = {
-      get_payment_methods: async () => data.cards,
-      loadBillingSummary: async () => ({ ...data }),
-      remove_payment_method: async (id) => {
-        record('remove_payment_method', id);
-        data.cards = data.cards.filter((card) => card.id !== id);
-      },
-      set_as_default: async (id) => {
-        record('set_as_default', id);
-        data.cards = data.cards.map((card) => ({ ...card, isDefault: card.id === id }));
-      },
-      saveBudget: async (limitTry, warningTry) => {
-        record('saveBudget', { limitTry, warningTry });
-        Object.assign(data, { limitTry, warningTry });
-      },
-      startCardRegistration: async () => {
-        record('startCardRegistration', null);
-        throw new Error('Offline demo');
-      },
-    };
-    return { payments, billing: () => Promise.resolve(billing) };
-  }, []);
+    return { billing: () => Promise.resolve(billing) };
+  }, [params]);
+
   return (
-    <div lang={locale}>
+    <div lang={languageTag}>
       <div className="module-actions" style={{ padding: 'var(--space-md)' }}>
-        <Button aria-pressed={locale === 'tr'} onClick={() => setLocale('tr')} lang="tr">
+        <Button
+          aria-pressed={languageTag === TR_TAG}
+          onClick={() => setLanguageTag(TR_TAG)}
+          lang="tr"
+        >
           {/* ui-text-gate: allow sahip=AJA-5185 neden=A language name is written in its own language in every UI language */}
           Türkçe
         </Button>
-        <Button aria-pressed={locale === 'en'} onClick={() => setLocale('en')} lang="en">
+        <Button
+          aria-pressed={languageTag === FALLBACK_LOCALE}
+          onClick={() => setLanguageTag(FALLBACK_LOCALE)}
+          lang="en"
+        >
           {/* ui-text-gate: allow sahip=AJA-5185 neden=A language name is written in its own language in every UI language */}
-          English
+          English (UK)
+        </Button>
+        <Button
+          aria-pressed={languageTag === RU_TAG}
+          onClick={() => setLanguageTag(RU_TAG)}
+          lang="ru"
+        >
+          {/* ui-text-gate: allow sahip=AJA-5185 neden=A language name is written in its own language in every UI language */}
+          Русский
         </Button>
       </div>
       <ModuleProvider
-        value={{ tenant: 'example-site', user: 'example-user', mode: 'example', locale, client }}
+        value={{
+          tenant: 'example-site',
+          user: 'example-user',
+          mode: 'example',
+          locale,
+          languageTag,
+          client,
+        }}
       >
         <BillingPage />
       </ModuleProvider>

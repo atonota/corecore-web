@@ -1,3 +1,4 @@
+import { LanguageProvider } from '@/app/locale';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api';
@@ -44,9 +45,11 @@ function fakeClient(overrides: Partial<UserAdminClient> = {}): UserAdminClient {
 function renderPage(admin: UserAdminClient | undefined) {
   const client: ModuleClient = admin ? { userAdmin: () => Promise.resolve(admin) } : {};
   return render(
-    <ModuleProvider value={{ tenant: 'example-site', user: SELF, mode: 'example', client }}>
-      <AdministrationPage />
-    </ModuleProvider>,
+    <LanguageProvider initialLanguage="tr">
+      <ModuleProvider value={{ tenant: 'example-site', user: SELF, mode: 'example', client }}>
+        <AdministrationPage />
+      </ModuleProvider>
+    </LanguageProvider>,
   );
 }
 
@@ -180,6 +183,21 @@ describe('user management (G-98)', () => {
       ),
     );
     expect(await screen.findByText('Rol profili atandı.')).toBeVisible();
+  });
+
+  it('returns focus to the change button when the role profile dialog closes (RE-10)', async () => {
+    renderPage(fakeClient());
+    fireEvent.click(await screen.findByRole('button', { name: /Örnek Çalışan/ }));
+    const change = await screen.findByRole('button', { name: 'Rol profilini değiştir' });
+    change.focus();
+    fireEvent.click(change);
+    const dialog = await screen.findByRole('dialog');
+    // A real browser moves focus into the dialog. jsdom does not, so the test moves it.
+    const closeButton = within(dialog).getByRole('button', { name: /close|kapat/i });
+    closeButton.focus();
+    fireEvent.click(closeButton);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(change).toHaveFocus());
   });
 
   it('keeps the role profile button closed on the own account', async () => {

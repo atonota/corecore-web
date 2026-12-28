@@ -43,10 +43,14 @@ test.describe('canlı panelde örnek veri yok', () => {
     await expect(page.getByText('Günün özeti')).toHaveCount(0);
   });
 
-  test('ana sayfa örnek ajan göstermez, bekleyen işleri sunucudan alır', async ({ page }) => {
+  // CW-P63: there is no pending work source, so the page does not claim that there is no work.
+  test('ana sayfa örnek ajan göstermez, bekleyen iş yok iddiası yazmaz', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1, name: 'Bekleyenler' })).toBeVisible();
-    await expect(page.getByRole('heading', { level: 2, name: /Onayınızı bekleyen/ })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { level: 2, name: 'Açabileceğiniz bölümler' }),
+    ).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('Bekleyen işiniz yok.')).toHaveCount(0);
     await expect(page.getByText('Bu sayfadaki veriler örnektir.')).toHaveCount(0);
     await expect(page.getByText('Kayıt yok')).toHaveCount(0);
   });

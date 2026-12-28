@@ -35,6 +35,7 @@
   --shell-dot: 8px;
   --shell-caret: 12px;
   --shell-logo: 30px;
+  --shell-logo-max-w: 96px;
   --shell-avatar: 32px;
   --shell-skel-w: 32px;
   --shell-skel-h: 10px;
@@ -60,7 +61,6 @@
   --shell-note-h: 0px;
   --shell-zero: 0px;
   /* Home page: narrowest width of the summary number box (draft: 10rem). */
-  --shell-home-kpi-min: 160px;
   /* Width of the G-137 help tab. The vertical text and the icon fit this width. */
   --shell-help-tab-w: 32px;
 
@@ -162,11 +162,10 @@
 .shell-help-page::after {
   content: '';
   position: absolute;
-  left: var(--shell-item-px);
-  right: var(--shell-item-px);
+  inset-inline: var(--shell-item-px);
   bottom: var(--shell-focus-offset);
   height: var(--shell-focus-line);
-  background: var(--shell-pri);
+  background: var(--shell-focus, var(--focus-indicator-color));
   opacity: 0;
   pointer-events: none;
 }
@@ -225,7 +224,9 @@ html[data-focus-mode='keyboard']
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
-  height: 100dvh;
+  /* The support share band (CW-P41) sits above the shell. Its height is subtracted. */
+  height: calc(100dvh - var(--share-bar-h, 0dvh));
+  min-height: calc(100dvh - var(--share-bar-h, 0dvh));
   overflow: hidden;
 }
 
@@ -594,6 +595,8 @@ html[data-focus-mode='keyboard'] .shell-assist-mode:has(input:focus-visible) {
   display: flex;
   align-items: center;
   gap: var(--shell-space-md);
+  min-width: 0;
+  max-width: 100%;
   margin-inline-end: auto;
   font-weight: var(--shell-item-fw);
 }
@@ -649,7 +652,8 @@ html[data-focus-mode='keyboard'] .shell-assist-mode:has(input:focus-visible) {
 
 .shell[data-layout='compact'] .shell-identity {
   position: sticky;
-  top: 0;
+  /* Below the sticky support share band (CW-P41). Without the band the value is 0. */
+  top: var(--share-bar-h, 0);
   z-index: var(--shell-z-topbar);
 }
 
@@ -663,7 +667,9 @@ html[data-focus-mode='keyboard'] .shell-assist-mode:has(input:focus-visible) {
 
 /* The observed strip height includes wrapping and enlarged text. */
 html:has(.shell[data-layout='compact']) {
-  scroll-padding-top: var(--shell-identity-height, var(--topbar-height));
+  scroll-padding-top: calc(
+    var(--shell-identity-height, var(--topbar-height)) + var(--share-bar-h, 0dvh)
+  );
 }
 
 .shell-topbar {
@@ -676,8 +682,8 @@ html:has(.shell[data-layout='compact']) {
   /* Height uses the same token as the scroll offset: middle button plus two small gaps. */
   min-height: var(--topbar-height);
   padding: var(--shell-space-xs) var(--shell-gutter);
-  padding-left: max(var(--shell-gutter), env(safe-area-inset-left));
-  padding-right: max(var(--shell-gutter), env(safe-area-inset-right));
+  padding-inline: max(var(--shell-gutter), env(safe-area-inset-left))
+    max(var(--shell-gutter), env(safe-area-inset-right));
   background: var(--shell-bg-c);
   box-shadow: var(--shell-shadow);
 }
@@ -711,8 +717,7 @@ html:has(.shell[data-layout='compact']) {
 }
 
 .shell-iconbtn::after {
-  left: var(--shell-space-ml);
-  right: var(--shell-space-ml);
+  inset-inline: var(--shell-space-ml);
 }
 
 .shell-backdrop {
@@ -738,10 +743,10 @@ html:has(.shell[data-layout='compact']) {
 .shell[data-layout='compact'] .shell-aside {
   position: fixed;
   inset-block: 0;
-  left: 0;
+  inset-inline-start: 0;
   z-index: var(--shell-z-raised);
   width: min(var(--shell-sb-w), calc(100vw - var(--shell-drawer-gap)));
-  padding-left: env(safe-area-inset-left);
+  padding-inline-start: env(safe-area-inset-left);
   transform: translateX(-100%);
   visibility: hidden;
   transition:
@@ -749,7 +754,12 @@ html:has(.shell[data-layout='compact']) {
     visibility var(--shell-instant) var(--motion-easing-linear) var(--shell-rail-dur);
 }
 
-.shell[data-layout='compact'] .shell-aside[data-open='true'] {
+[dir='rtl'] .shell[data-layout='compact'] .shell-aside {
+  transform: translateX(100%);
+}
+
+.shell[data-layout='compact'] .shell-aside[data-open='true'],
+[dir='rtl'] .shell[data-layout='compact'] .shell-aside[data-open='true'] {
   transform: none;
   visibility: visible;
   transition:
@@ -760,7 +770,7 @@ html:has(.shell[data-layout='compact']) {
 .shell-drawer-close {
   position: absolute;
   top: var(--shell-pad);
-  right: var(--shell-pad);
+  inset-inline-end: var(--shell-pad);
   z-index: 1;
 }
 
@@ -832,7 +842,7 @@ html:has(.shell[data-layout='compact']) {
 
 .shell-bar-item[aria-current='page'] > svg,
 .shell-bar-item[aria-expanded='true'] > svg {
-  color: var(--shell-pri);
+  color: var(--shell-focus, var(--shell-pri));
 }
 
 .shell[data-layout='compact'] .shell-main {
@@ -841,7 +851,7 @@ html:has(.shell[data-layout='compact']) {
 
 @media (orientation: landscape) and (max-height: 499px) {
   .shell[data-layout='compact'] {
-    padding-left: var(--shell-bar-inline, 0);
+    padding-inline-start: var(--shell-bar-inline, 0);
   }
 
   .shell[data-layout='compact'] .shell-main {
@@ -849,12 +859,13 @@ html:has(.shell[data-layout='compact']) {
   }
 
   .shell-bar {
-    inset: var(--shell-bar-top, 0) auto 0 0;
+    inset-block: var(--shell-bar-top, 0) 0;
+    inset-inline: 0 auto;
     min-width: calc(var(--shell-bar-rail-w) + env(safe-area-inset-left));
     grid-template-columns: minmax(0, 1fr);
     grid-auto-rows: minmax(var(--shell-hit), 1fr);
     padding: 0;
-    padding-left: env(safe-area-inset-left);
+    padding-inline-start: env(safe-area-inset-left);
     box-shadow: var(--shell-hairline) 0 0 var(--shell-bd);
   }
 
@@ -892,7 +903,7 @@ html:has(.shell[data-layout='compact']) {
 }
 
 .shell-sb[data-compact='true'] .shell-sb-top {
-  padding-right: calc(var(--shell-hd-btn-h) + var(--shell-space-xs));
+  padding-inline-end: calc(var(--shell-hd-btn-h) + var(--shell-space-xs));
 }
 
 .shell-sb-top {
@@ -974,19 +985,19 @@ html:has(.shell[data-layout='compact']) {
 
 .shell-item[aria-current='page'] .shell-ic,
 .shell-item[data-active='true'] .shell-ic {
-  color: var(--shell-pri);
+  color: var(--shell-focus, var(--shell-pri));
 }
 
-/* The indicator touches the sidebar's straight left edge. The indicator has no radius. */
+/* The indicator touches the sidebar's straight outer edge. The indicator has no radius. */
 .shell-sb > .shell-sb-scroll .shell-list > li > .shell-item[aria-current='page']::before,
 .shell-sb > .shell-sb-scroll .shell-list > li > .shell-item[data-active='true']::before {
   content: '';
   position: absolute;
   top: var(--shell-space-md);
   bottom: var(--shell-space-md);
-  left: calc(-1 * var(--shell-pad));
+  inset-inline-start: calc(-1 * var(--shell-pad));
   width: var(--shell-indicator);
-  background: var(--shell-pri);
+  background: var(--shell-focus, var(--shell-pri));
 }
 
 .shell-ic {
@@ -1075,7 +1086,7 @@ html:has(.shell[data-layout='compact']) {
 /* Agent status dot */
 .shell-st {
   position: absolute;
-  right: calc(-1 * var(--shell-focus-offset));
+  inset-inline-end: calc(-1 * var(--shell-focus-offset));
   bottom: calc(-1 * var(--shell-focus-offset));
   width: var(--shell-dot);
   height: var(--shell-dot);
@@ -1152,8 +1163,24 @@ html:has(.shell[data-layout='compact']) {
   height: var(--shell-logo);
   border-radius: var(--shell-radius);
   background: var(--shell-pri);
-  color: var(--shell-bg);
+  color: var(--shell-pri-fg, var(--shell-bg));
   font-weight: 700;
+}
+
+.shell-logo-img {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  width: auto;
+  max-width: min(var(--shell-logo-max-w), 100%);
+  height: var(--shell-logo);
+  max-height: var(--shell-logo);
+  border-radius: var(--shell-radius);
+  object-fit: contain;
+}
+
+.shell-sb[data-variant='rail'] .shell-logo-img {
+  max-width: var(--shell-logo);
 }
 
 .shell-ws-t {
@@ -1176,7 +1203,7 @@ html:has(.shell[data-layout='compact']) {
 
 .shell-ws-i {
   display: inline-flex;
-  margin-left: auto;
+  margin-inline-start: auto;
   color: var(--shell-tx3);
 }
 
@@ -1395,7 +1422,7 @@ html:has(.shell[data-layout='compact']) {
 
 .shell-fly-ai > svg {
   flex: none;
-  color: var(--shell-pri);
+  color: var(--shell-focus, var(--shell-pri));
 }
 
 /* ---------- Odak perdesi (D1–D5) ---------- */
@@ -1468,7 +1495,7 @@ html:has(.shell[data-layout='compact']) {
 
 .shell-hd-crumbs li + li::before {
   content: '/';
-  margin-right: var(--shell-space-sm);
+  margin-inline-end: var(--shell-space-sm);
   color: var(--shell-tx3);
 }
 
@@ -1481,8 +1508,7 @@ html:has(.shell[data-layout='compact']) {
 .shell-hd-crumbs a::before {
   content: '';
   position: absolute;
-  top: 50%;
-  left: 50%;
+  inset: 50% auto auto 50%;
   width: max(100%, var(--hit-min-target));
   height: max(100%, var(--hit-min-target));
   transform: translate(-50%, -50%);
@@ -1694,10 +1720,10 @@ html:has(.shell[data-layout='compact']) {
   justify-content: center;
   min-width: var(--shell-tag-h);
   height: var(--shell-tag-h);
-  margin-left: var(--shell-space-sm);
+  margin-inline-start: var(--shell-space-sm);
   border-radius: var(--shell-radius);
   background: var(--shell-pri);
-  color: var(--shell-bg);
+  color: var(--shell-pri-fg, var(--shell-bg));
   font-size: var(--shell-fs-min);
   font-weight: 600;
 }
@@ -1824,7 +1850,7 @@ html:has(.shell[data-layout='compact']) {
   inset-inline: var(--shell-space-ml);
   bottom: var(--shell-focus-offset);
   height: var(--shell-focus-line);
-  background: var(--shell-pri);
+  background: var(--shell-focus, var(--focus-indicator-color));
   opacity: 0;
   pointer-events: none;
 }
@@ -1876,6 +1902,13 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
   gap: var(--shell-space-lg);
   min-width: 0;
   padding: var(--shell-space-xl) var(--shell-space-2xl) var(--shell-space-2xl);
+}
+
+/* "Page not found" and "the page did not load": one short centred column. */
+.shell-status {
+  align-items: center;
+  padding-block: calc(2 * var(--shell-space-2xl));
+  text-align: center;
 }
 
 .shell-table {
@@ -1984,198 +2017,34 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
   background: var(--shell-bg-e);
 }
 
-/* ---------- Home page: Pending (draft AJA-880, screen 2 "Home page") ---------- */
-/* Mock-up AJA-880: each section is a card on the page's grey surface (AJA-4347).
-   The card has no border. Separation comes from the surface tone and spacing. */
 .shell-home .shell-body {
   gap: var(--shell-space-xl);
 }
-
-.shell-home-sec {
+.shell-home-section {
   display: flex;
   flex-direction: column;
-  gap: var(--shell-space-md);
-  min-width: 0;
-  padding: var(--shell-space-xl);
-  border-radius: var(--shell-radius);
-  background: var(--shell-bg-c);
+  gap: var(--shell-space-sm);
 }
-
-.shell-home-h {
+.shell-home-heading {
   margin: 0;
+  color: var(--shell-tx);
   font-size: var(--shell-fs-md);
-  font-weight: 600;
+  font-weight: var(--shell-hd-title-fw);
   line-height: calc(var(--shell-fs-md) + var(--shell-lh-add));
 }
-
-.shell-home-pending,
-.shell-home-list,
-.shell-home-kpis {
+.shell-home-list {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-
-/* A straight line separates rows. Row corners are not rounded. */
-.shell-home-item {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--shell-space-lg);
-  align-items: center;
-  padding: var(--shell-space-lg) 0;
-}
-
-.shell-home-item + .shell-home-item {
-  border-top: var(--shell-hairline) solid var(--shell-bd);
-}
-
-.shell-home-text {
-  min-width: 0;
-}
-
-.shell-home-who,
-.shell-home-done {
-  margin: 0;
-  font-size: var(--shell-fs);
-  font-weight: 600;
-  line-height: calc(var(--shell-fs) + var(--shell-lh-add));
-}
-
-.shell-home-done {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--shell-space-md);
-  align-items: center;
-  grid-column: 1 / -1;
-}
-
-.shell-home-meta {
-  margin: 0;
-  color: var(--shell-tx2);
-  font-size: var(--shell-fs-min);
-  line-height: calc(var(--shell-fs-min) + var(--shell-lh-add));
-}
-
-.shell-home-act {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--shell-space-md);
-}
-
-.shell-home-err {
-  grid-column: 1 / -1;
-  margin: 0;
-  color: var(--shell-err);
-  font-size: var(--shell-fs);
-}
-
-/* Status label: no border, tinted background. Text keeps the main text colour (contrast). */
-.shell-home-tag {
+.shell-home-list a {
   display: inline-flex;
   align-items: center;
-  padding: 0 var(--shell-space-md);
-  border-radius: var(--shell-radius);
-  font-size: var(--shell-fs-min);
-  font-weight: 600;
-  line-height: calc(var(--shell-fs-min) + var(--shell-lh-add));
-  white-space: nowrap;
+  min-height: var(--hit-target);
+  font-size: var(--shell-fs-md);
   color: var(--shell-tx);
+  text-decoration: underline;
 }
-
-.shell-home-tag[data-tone='ok'] {
-  background: color-mix(in srgb, var(--shell-ok) 22%, var(--shell-bg-c));
-}
-
-.shell-home-tag[data-tone='err'] {
-  background: color-mix(in srgb, var(--shell-err) 22%, var(--shell-bg-c));
-}
-
-.shell-home-tag[data-tone='warn'] {
-  background: color-mix(in srgb, var(--shell-warn) 26%, var(--shell-bg-c));
-}
-
-.shell-home-list li {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--shell-space-md);
-  align-items: baseline;
-  padding: var(--shell-space-md) 0;
-}
-
-.shell-home-recent {
-  flex-wrap: nowrap;
-}
-
-.shell-home-recent-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-/* Decorative icon (draft AJA-880): size comes from the menu icon token. Screen readers skip it. */
-.shell-home-ic {
-  flex: none;
-  font-size: var(--shell-item-icon);
-  align-self: center;
-}
-
-.shell-home-ic[data-tone='warn'] {
-  color: var(--shell-warn);
-}
-
-.shell-home-h:has(> .shell-home-ic) {
-  display: flex;
-  gap: var(--shell-space-md);
-  align-items: center;
-}
-
-.shell-home-pair {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--shell-space-xl);
-}
-
-.shell-home-kpis {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--shell-home-kpi-min)), 1fr));
-  gap: var(--shell-space-lg);
-}
-
-.shell-home-kpis li {
-  display: flex;
-  flex-direction: column;
-  gap: var(--shell-space-2xs);
-  padding: var(--shell-space-lg);
-  border-radius: var(--shell-radius);
-  background: var(--shell-bg-e);
-}
-
-.shell-home-kpis strong {
-  font-size: var(--shell-fs-lg);
-  line-height: calc(var(--shell-fs-lg) + var(--shell-lh-add));
-}
-
-/* In a narrow container the buttons move below the text. */
-@container (max-width: 599px) {
-  .shell-home-item {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-@container (min-width: 900px) {
-  .shell-home-pair {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-/* Coarse pointer: the button's touch area is a central token (`--hit-target`, 48 px). */
-@media (any-pointer: coarse) {
-  .shell-home .ant-btn {
-    min-width: var(--hit-target);
-    min-height: var(--hit-target);
-  }
-}
-
 /* ---------- G-137 help tab and panel ---------- */
 /* The content column leaves room on the right equal to the tab, so the tab does not cover content. */
 .shell-main {
@@ -2191,7 +2060,7 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
   all: unset;
   position: fixed;
   top: 50%;
-  right: 0;
+  inset-inline-end: 0;
   z-index: var(--shell-z-dim);
   box-sizing: border-box;
   display: inline-flex;
@@ -2200,7 +2069,7 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
   gap: var(--shell-space-xs);
   width: var(--shell-help-tab-w);
   padding: var(--shell-space-md) 0;
-  /* The tab sticks to the right edge. Only the inner-edge corners are rounded; there is no accent line. */
+  /* The tab sticks to the inline-end edge. Only the inner-edge corners are rounded; there is no accent line. */
   border-start-start-radius: var(--shell-radius);
   border-end-start-radius: var(--shell-radius);
   background: var(--shell-bg-el);
@@ -2213,14 +2082,13 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
 }
 
 /* Touch layer. The tab's visible width is narrow; the touch area equals `--hit-target`
-   (44 px for a fine pointer, 48 px on a touch screen). The layer grows inwards: the tab sticks to
-   the right edge. The layer is tied to the physical right edge. In right-to-left text it does not
-   leave the screen either. */
+   (44 px for a fine pointer, 48 px on a touch screen). Both the tab and its touch layer anchor
+   to `inset-inline-end: 0`, so the touch layer always grows inwards in both LTR and RTL. */
 .shell-help-tab::before {
   content: '';
   position: absolute;
   inset-block-start: 50%;
-  right: 0;
+  inset-inline-end: 0;
   width: max(100%, var(--hit-target));
   min-height: var(--hit-target);
   height: 100%;
@@ -2232,8 +2100,7 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
 }
 
 .shell-help-tab::after {
-  left: var(--shell-space-sm);
-  right: var(--shell-space-sm);
+  inset-inline: var(--shell-space-sm);
 }
 
 .shell-help-tab svg {
@@ -2247,12 +2114,12 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
 }
 
 .shell[data-help='dock'] .shell-help-tab {
-  right: var(--shell-help-w);
+  inset-inline-end: var(--shell-help-w);
 }
 
-/* On a wide screen the AI panel is the right column. The tab does not overlap the panel; it moves to its left. */
+/* On a wide screen the AI panel is the inline-end column. The tab moves inwards beside it. */
 .shell[data-layout='wide'][data-assist='open'][data-assist-mode='dock'] .shell-help-tab {
-  right: var(--shell-assist-w);
+  inset-inline-end: var(--shell-assist-w);
 }
 
 /* On a tablet the panel opens as a dialog over the page (AJA-4341). The tab is already
@@ -2328,8 +2195,7 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
 }
 
 .shell-help-page::after {
-  left: var(--shell-space-ml);
-  right: var(--shell-space-ml);
+  inset-inline: var(--shell-space-ml);
 }
 
 /* The visible marker stays small; the touch area equals `--hit-target` (44 px for a fine pointer,
@@ -2352,8 +2218,7 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
 }
 
 .shell-help-mark::after {
-  left: var(--shell-space-sm);
-  right: var(--shell-space-sm);
+  inset-inline: var(--shell-space-sm);
 }
 
 /* ---------- Hareket azaltma ---------- */
@@ -2376,7 +2241,8 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
 
 .shell-table:focus-visible,
 .shell-kanban:focus-visible {
-  box-shadow: inset 0 calc(-1 * var(--shell-focus-line)) 0 var(--shell-pri);
+  box-shadow: inset 0 calc(-1 * var(--shell-focus-line)) 0
+    var(--shell-focus, var(--focus-indicator-color));
 }
 
 @media (forced-colors: active) {
@@ -2444,7 +2310,7 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
   padding: 0 var(--shell-space-sm);
   border-radius: var(--shell-radius);
   background: var(--shell-pri);
-  color: var(--shell-bg);
+  color: var(--shell-pri-fg, var(--shell-bg));
   font-size: var(--shell-fs-min);
   font-variant-numeric: tabular-nums;
   font-weight: 600;
@@ -2498,4 +2364,38 @@ span.shell-search-hit {
   margin: 0;
   color: var(--shell-tx2);
   font-size: var(--shell-fs-min);
+}
+
+.shell-push-open {
+  width: auto;
+  min-width: var(--shell-hd-btn-h);
+}
+
+.shell-push-dialog {
+  box-sizing: border-box;
+  width: min(var(--shell-assist-w), calc(100% - var(--shell-space-lg)));
+  padding: var(--shell-space-md);
+  background: var(--shell-bg);
+  color: var(--shell-tx);
+  font: inherit;
+  border: none;
+  border-radius: var(--shell-radius);
+}
+
+.shell-push-dialog header,
+.shell-push-dialog label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--shell-space-sm);
+  flex-wrap: wrap;
+}
+
+.shell-push-retry {
+  width: auto;
+  min-height: var(--hit-target);
+  height: auto;
+  padding-inline: var(--shell-space-sm);
+  font-size: var(--shell-fs);
+  color: var(--shell-pri);
 }

@@ -1,10 +1,6 @@
 import type { ComponentType } from 'react';
 
-import {
-  HR_SETTINGS_DOCTYPE,
-  TENANT_BRANDING_DOCTYPE,
-  TENANT_SETTINGS_DOCTYPE,
-} from './settings/doctypes';
+import { TENANT_BRANDING_DOCTYPE, TENANT_SETTINGS_DOCTYPE } from './settings/doctypes';
 
 export interface ModuleRegistration {
   id: string;
@@ -13,7 +9,6 @@ export interface ModuleRegistration {
   /**
    * DocType names the page reads. The menu shows the page only if all are readable (G-94).
    * The server reports read permission. The code holds no role names.
-   * Example: the "Leave requests" page reads `Leave Application` records.
    */
   requires?: readonly string[];
   /**
@@ -34,8 +29,12 @@ export interface ModuleRegistration {
  * Tenant pages are then hidden from the reseller.
  */
 export const RESELLER_LINK_DOCTYPE = 'Reseller Customer Link';
-/** Leave page addresses. The home page and the leave list open the form at `create`. */
-export const LEAVE_PATHS = { list: '/hr', create: '/hr/new' } as const;
+/**
+ * Billing permission (CW-P34). It is not a DocType. It is `allow_billing` of the person's Press role.
+ * The shell counts this name as readable only if Press says so (`loadBillingAccess`).
+ * The shell does not ask the definition endpoint about this name.
+ */
+export const BILLING_ACCESS = 'billing:allow_billing';
 
 /** Tenant pages are hidden for a reseller account. */
 const TENANT_ONLY = [RESELLER_LINK_DOCTYPE] as const;
@@ -65,21 +64,32 @@ export const moduleRegistrations: readonly ModuleRegistration[] = [
     load: () => import('./ai-providers/Page'),
   },
   {
-    id: 'hr',
-    path: LEAVE_PATHS.list,
-    label: { en: 'Leave requests', tr: 'İzin talepleri' },
-    requires: ['Leave Application'],
+    // Sub-page under Administration (G-97 part 2). The chunk downloads only when this page opens.
+    id: 'customization',
+    path: '/administration/customization',
+    label: { en: 'Customisation', tr: 'Özelleştirme' },
+    // The gate checks read permission on these two types (`./customization/model.ts`, `CUSTOMIZATION_DOCTYPES`).
+    // The server does not grant `Property Setter` read access to `Tenant Admin` (AJA-2516).
+    requires: ['Custom Field', 'Workspace'],
     excludes: TENANT_ONLY,
-    load: () => import('./hr/Page'),
+    load: () => import('./customization/Page'),
   },
   {
-    // New leave request form. The code downloads only when the form opens.
-    id: 'hr-new',
-    path: LEAVE_PATHS.create,
-    label: { en: 'New leave request', tr: 'Yeni izin talebi' },
-    requires: ['Leave Application'],
+    // Installed module list, activation checks, setup and removal preview (CW-P33).
+    id: 'app-modules',
+    path: '/administration/modules',
+    label: { en: 'Modules', tr: 'Modüller' },
     excludes: TENANT_ONLY,
-    load: () => import('./hr/NewLeavePage'),
+    load: () => import('./app-modules/Page'),
+  },
+  {
+    // Applications that sign people in through the identity service. The menu hides the page from
+    // reseller accounts, like "Administration". The server refuses everyone else who may not use it.
+    id: 'identity',
+    path: '/identity',
+    label: { en: 'Identity', tr: 'Kimlik' },
+    excludes: TENANT_ONLY,
+    load: () => import('./identity/Page'),
   },
   {
     id: 'site-plan',
@@ -114,15 +124,6 @@ export const moduleRegistrations: readonly ModuleRegistration[] = [
     load: () => import('./settings/SettingsRecord').then((m) => ({ default: m.BrandingPage })),
   },
   {
-    // App settings type (G-97). Example: the settings of the HR app.
-    id: 'settings-hr',
-    path: '/settings/hr',
-    label: { en: 'HR settings', tr: 'İK ayarları' },
-    requires: [HR_SETTINGS_DOCTYPE],
-    excludes: TENANT_ONLY,
-    load: () => import('./settings/SettingsRecord').then((m) => ({ default: m.HrSettingsPage })),
-  },
-  {
     // G-97 part 3: import, export and the KVKK personal data request.
     // The server returns the record type list by permission. The KVKK request is open to every tenant user.
     // A reseller account does not transfer tenant data; the page does not appear in the reseller menu.
@@ -131,6 +132,16 @@ export const moduleRegistrations: readonly ModuleRegistration[] = [
     label: { en: 'Data transfer', tr: 'Veri aktarımı' },
     excludes: TENANT_ONLY,
     load: () => import('./data-transfer/Page'),
+  },
+  {
+    // Invoices from Press (CW-P34): the invoice list, the upcoming invoice and the PDF link.
+    // Only a person whose Press role allows billing sees the page.
+    id: 'billing',
+    path: '/billing',
+    label: { en: 'Invoices', tr: 'Faturalar' },
+    requires: [BILLING_ACCESS],
+    excludes: TENANT_ONLY,
+    load: () => import('./billing/Page'),
   },
   {
     // The reseller's linked customers (G-169, G-170). A tenant account cannot read the link record.

@@ -21,7 +21,7 @@ const MSW_MARKERS = ['setupWorker', '[MSW]', 'mockServiceWorker'];
 const DEMO_ROUTE = /\/_demo\/[\w-]+/;
 
 /** Chunk names of the demo pages. The production output must contain no files with these names. */
-const DEMO_CHUNK = /^(DemoPage|ControlsDemoPage)-/;
+const DEMO_CHUNK = /^(DemoPage|ControlsDemoPage|DialogDemoPage)-/;
 
 /**
  * Example domain names (`*.example.test`). The mock server and e2e values use them.
@@ -128,12 +128,19 @@ describe('üretim derlemesi (vite build)', () => {
   });
 
   it('örnek alan adlarını içermez', () => {
-    for (const name of [...assetFiles(outDir, '.js'), ...readdirSync(outDir)]) {
-      const path = name.endsWith('.js') ? join(outDir, 'assets', name) : join(outDir, name);
+    const scripts = assetFiles(outDir, '.js').map((name) => join('assets', name));
+    for (const name of [...scripts, ...readdirSync(outDir)]) {
+      const path = join(outDir, name);
       if (!statSync(path).isFile()) continue;
       const text = readFileSync(path, 'utf8');
       expect(text.match(SAMPLE_HOST)?.[0], `${name}: örnek alan adı`).toBeUndefined();
     }
+  });
+
+  it('ships the push worker separately from the initial page', () => {
+    expect(existsSync(join(outDir, 'panel-push.js'))).toBe(true);
+    expect(initialAssets(outDir)).not.toContain('panel-push.js');
+    expect(readFileSync(join(outDir, 'index.html'), 'utf8')).not.toContain('panel-push.js');
   });
 
   it('deneme sayfasını ve sahte sunucuyu içermez', () => {
@@ -187,6 +194,35 @@ describe('üretim derlemesi (vite build)', () => {
     const total = js.reduce((sum, name) => sum + statSync(join(outDir, 'assets', name)).size, 0);
     const initialBytes = initial.reduce((sum, p) => sum + statSync(join(outDir, p)).size, 0);
     expect(initialBytes).toBeLessThan(total);
+  });
+
+  it('parçalar birbirini döngüyle çağırmaz (panel boş açılmaz)', () => {
+    // A cycle between chunks can run one of them before React is ready. The page then stays blank.
+    // Known cycle: the AI page and Ant Design X. They load after the shell and use each other only
+    // inside functions. Do not add names here. Fix the chunk groups in vite.config.ts instead.
+    const known = /^(AiStudioPage|LocalizedXProvider|antd-x)-/;
+    const imports = new Map(
+      assetFiles(outDir, '.js').map((name) => {
+        const text = readFileSync(join(outDir, 'assets', name), 'utf8');
+        return [
+          name,
+          [...text.matchAll(/(?:from|import)\s*["']\.\/([^"']+\.js)["']/g)].map((m) => m[1]!),
+        ] as const;
+      }),
+    );
+    const reaches = (start: string): boolean => {
+      const seen = new Set<string>();
+      const queue = [...(imports.get(start) ?? [])];
+      for (let name = queue.pop(); name !== undefined; name = queue.pop()) {
+        if (name === start) return true;
+        if (seen.has(name)) continue;
+        seen.add(name);
+        queue.push(...(imports.get(name) ?? []));
+      }
+      return false;
+    };
+    expect([...imports.values()].flat().length).toBeGreaterThan(0);
+    expect([...imports.keys()].filter((name) => reaches(name) && !known.test(name))).toEqual([]);
   });
 
   it('giriş ekranı tablo kodunu indirmez (antd-initial parçası yalnız giriş modüllerini taşır)', () => {

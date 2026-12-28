@@ -1,82 +1,74 @@
-import { Alert, Drawer, Modal } from 'antd';
-import { useEffect, useId, useState, type ReactNode } from 'react';
-import { Button, Input } from '@/components/controls';
-import { useCompactLayout } from '@/shell/layout/useMedia';
-import { useModule } from '../context';
-import { Section } from '../shared';
-import { useBillingCopy, usePaymentCopy } from './messages';
-import type { PaymentClient, PaymentSummary } from './model';
+/**
+ * Payment methods, credit balance, bank transfer, budget and consent history (CW-P36, G-96).
+ *
+ * Card data comes from the Press calls `get_payment_methods`, `set_as_default` and
+ * `remove_payment_method`. The panel never takes a card number: a new card is added on the
+ * iyzico page. Bank details and the `PRS-` reference come from the server.
+ *
+ * Cards and consents are lists on every screen. A tap on a card opens the shared bottom sheet.
+ */
+import { Alert } from 'antd';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+
+import { useFormat, useMessage, type MessageKey } from '@/app/locale';
+import { BottomSheet, Button, Input } from '@/components/controls';
+import { ActionDialog } from '@/components/dialog';
+
+import { failureKind, useRead } from '../data';
+import { ResourceView, Section } from '../shared';
+import {
+  isIyzicoCheckout,
+  type PaymentClient,
+  type PaymentSummary,
+  type StoredCard,
+} from './model';
+
+export const PAYMENTS_ANCHOR = 'billing-payments';
 
 interface Row {
   id: string;
   label: string;
-  detail: ReactNode;
+  /** The sheet content. `close` closes the sheet before another dialog opens. */
+  detail: (close: () => void) => ReactNode;
 }
 
-function PaymentRows({ headers, rows }: { headers: [string, string]; rows: Row[] }) {
-  const compact = useCompactLayout();
-  const copy = usePaymentCopy();
-  const [selected, select] = useState<string>();
-  const current = rows.find((row) => row.id === selected);
-  if (!rows.length) return <p>{copy.empty}</p>;
+/** Each row opens its actions in the shared bottom sheet. */
+function Rows({ rows, empty }: { rows: Row[]; empty: string }) {
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  const [selected, select] = useState<string | null>(null);
+  const shown = rows.find((row) => row.id === selected);
+  const close = useCallback(() => select(null), []);
+  if (!rows.length) return <p>{empty}</p>;
   return (
     <>
-      {compact ? (
-        <ul className="module-stack payment-list">
-          {rows.map((row) => (
-            <li key={row.id}>
-              <Button block onClick={() => select(row.id)}>
-                {row.label}
-              </Button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <div className="module-scroll">
-          <table className="module-table">
-            <thead>
-              <tr>
-                {headers.map((text) => (
-                  <th key={text} scope="col">
-                    {text}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.id}>
-                  <th scope="row">{row.label}</th>
-                  <td>{row.detail}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      <Drawer
-        placement="bottom"
-        rootClassName="payment-sheet"
-        height="80dvh"
-        open={!!current}
-        onClose={() => select(undefined)}
-        title={current?.label}
-        closable={false}
-      >
-        <div className="module-stack">
-          {current?.detail}
-          <Button onClick={() => select(undefined)}>{copy.close}</Button>
-        </div>
-      </Drawer>
+      <ul className="billing-invoice-list">
+        {rows.map((row) => (
+          <li key={row.id}>
+            <button
+              type="button"
+              className="billing-invoice-row billing-invoice-name"
+              onClick={(event) => {
+                trigger.current = event.currentTarget;
+                select(row.id);
+              }}
+            >
+              {row.label}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <BottomSheet open={!!shown} title={shown?.label ?? ''} onClose={close} returnFocus={trigger}>
+        {shown?.detail(close)}
+      </BottomSheet>
     </>
   );
 }
 
 function Transfer({ transfer }: { transfer: PaymentSummary['transfer'] }) {
-  const copy = usePaymentCopy();
-  const [result, setResult] = useState<'copied' | 'copyFailed'>();
-  async function copyCode() {
-    setResult(undefined);
+  const m = useMessage();
+  const [result, setResult] = useState<'copied' | 'copyFailed' | null>(null);
+  async function copy() {
+    setResult(null);
     try {
       await navigator.clipboard.writeText(transfer.reference);
       setResult('copied');
@@ -84,242 +76,260 @@ function Transfer({ transfer }: { transfer: PaymentSummary['transfer'] }) {
       setResult('copyFailed');
     }
   }
+  const details: [string, string][] = [
+    [m('billing.payment.transfer.bank'), transfer.bank],
+    [m('billing.payment.transfer.recipient'), transfer.beneficiary],
+    [m('billing.payment.transfer.iban'), transfer.iban],
+    [m('billing.payment.transfer.reference'), transfer.reference],
+  ];
   return (
-    <details className="payment-transfer">
-      <summary>{copy.transfer}</summary>
+    <details className="billing-transfer">
+      <summary>{m('billing.payment.transfer.title')}</summary>
       <div className="module-stack">
-        <dl className="billing-summary payment-bank">
-          {[
-            [copy.bank, transfer.bank],
-            [copy.recipient, transfer.beneficiary],
-            [copy.iban, transfer.iban],
-          ].map(([name, value]) => (
+        <dl className="billing-details">
+          {details.map(([name, value]) => (
             <div key={name}>
               <dt>{name}</dt>
-              <dd>{value}</dd>
+              <dd>
+                <bdi>{value}</bdi>
+              </dd>
             </div>
           ))}
         </dl>
-        <p>{copy.instructions}</p>
-        <bdi>{transfer.reference}</bdi>
-        <Button onClick={() => void copyCode()}>{copy.copy}</Button>
-        <p role="status">{result && copy[result]}</p>
+        <p>{m('billing.payment.transfer.help')}</p>
+        <div className="module-actions">
+          <Button onClick={() => void copy()}>{m('billing.payment.transfer.copy.action')}</Button>
+        </div>
+        <p role="status" aria-live="polite">
+          {result === 'copied' && m('billing.payment.transfer.copied')}
+          {result === 'copyFailed' && m('billing.payment.transfer.copyFailed')}
+        </p>
       </div>
     </details>
   );
 }
 
-async function loadPayments(client: PaymentClient): Promise<PaymentSummary> {
+/** A status line: a success is announced politely, a failure as an alert. */
+type Status = { key: MessageKey; ok?: true } | null;
+
+async function load(client: PaymentClient, signal: AbortSignal) {
+  const options = { signal };
   const [summary, cards] = await Promise.all([
-    client.loadBillingSummary(),
-    client.get_payment_methods(),
+    client.paymentSummary(options),
+    client.listPaymentMethods(options),
   ]);
-  return { ...summary, cards };
+  return { summary, cards };
 }
 
-export function Payments({ client }: { client: PaymentClient }) {
-  const copy = usePaymentCopy();
+/** The suspension warning. It sits at the top of the page and leads to the payment section. */
+export function SuspendedNotice() {
+  const m = useMessage();
+  return (
+    <Alert
+      type="warning"
+      role="alert"
+      message={
+        <>
+          {m('billing.payment.suspended')}{' '}
+          <a
+            href={`#${PAYMENTS_ANCHOR}`}
+            // Focus moves the reader to the section. The browser scrolls it into view.
+            onClick={() => document.getElementById(PAYMENTS_ANCHOR)?.focus()}
+          >
+            {m('billing.payment.suspended.action')}
+          </a>
+        </>
+      }
+    />
+  );
+}
+
+export function Payments({
+  client,
+  onSuspended,
+}: {
+  client: PaymentClient;
+  onSuspended: (suspended: boolean) => void;
+}) {
+  const m = useMessage();
+  const format = useFormat();
   const budgetId = useId();
-  const billingCopy = useBillingCopy();
-  const locale = useModule()?.locale ?? 'en';
-  const [data, setData] = useState<PaymentSummary>();
-  const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState<'saved' | 'error' | 'invalid'>();
-  const [remove, setRemove] = useState<Pick<Row, 'id' | 'label'>>();
-  const [attempt, retry] = useState(0);
-  useEffect(() => {
-    let active = true;
-    loadPayments(client).then(
-      (value) => {
-        if (active) setData(value);
-      },
-      () => {
-        if (active) setFailed(true);
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [client, attempt]);
-  if (failed)
-    return (
-      <div role="alert">
-        {copy.failed}{' '}
-        <Button
-          onClick={() => {
-            setData(undefined);
-            setFailed(false);
-            retry(attempt + 1);
-          }}
-        >
-          {billingCopy.retry}
-        </Button>
-      </div>
-    );
-  if (!data) return <p role="status">{copy.loading}</p>;
-  async function run(action: () => Promise<void>, budget = false) {
+  const [status, setStatus] = useState<Status>(null);
+  const [removing, setRemoving] = useState<StoredCard | null>(null);
+  const read = useCallback((signal: AbortSignal) => load(client, signal), [client]);
+  const { state, refresh } = useRead(read, 'billing-payments');
+  const suspended = state.status === 'ready' && state.data.summary.suspended;
+  useEffect(() => onSuspended(suspended), [onSuspended, suspended]);
+
+  async function run(action: () => Promise<void>, done: Status = null) {
     if (busy) return;
     setBusy(true);
-    setStatus(undefined);
+    setStatus(null);
     try {
       await action();
-      setRemove(undefined);
-      try {
-        setData(await loadPayments(client));
-      } catch {
-        setFailed(true);
-        return;
-      }
-      if (budget) setStatus('saved');
-    } catch {
-      setRemove(undefined);
-      setStatus('error');
+      refresh();
+      setStatus(done);
+    } catch (error) {
+      setStatus({ key: `modules.common.${failureKind(error, true)}` });
     } finally {
+      setRemoving(null);
       setBusy(false);
     }
   }
+
   async function addCard() {
-    const url = new URL(await client.startCardRegistration());
-    if (
-      url.protocol !== 'https:' ||
-      !(url.hostname === 'iyzico.com' || url.hostname.endsWith('.iyzico.com')) ||
-      url.username ||
-      url.password ||
-      url.port
-    )
-      throw new Error('Invalid checkout origin');
-    window.location.assign(url.href);
+    const url = await client.startCardRegistration();
+    if (!isIyzicoCheckout(url)) throw new Error('invalid_checkout');
+    window.location.assign(url);
   }
-  const cards = data.cards.map(({ id, last4, isDefault }) => {
-    const label = ['••••', last4.slice(-4), isDefault ? copy.default : ''].join(' ').trim();
-    return {
-      id,
-      label,
-      detail: (
-        <div className="module-actions">
-          {!isDefault && (
-            <Button disabled={busy} onClick={() => void run(() => client.set_as_default(id))}>
-              {copy.make}
-            </Button>
-          )}
-          <Button disabled={busy} onClick={() => setRemove({ id, label })}>
-            {copy.remove}
-          </Button>
-        </div>
-      ),
-    };
-  });
+
+  const cardName = (card: StoredCard) =>
+    m(card.isDefault ? 'billing.payment.card.nameDefault' : 'billing.payment.card.name', {
+      last4: card.last4.slice(-4),
+    });
+
+  const body = (
+    <ResourceView state={state} retry={refresh}>
+      {({ summary, cards }) => {
+        const cardRows: Row[] = cards.map((card) => ({
+          id: card.id,
+          label: cardName(card),
+          detail: (close) => (
+            <div className="module-actions">
+              {!card.isDefault && (
+                <Button
+                  disabled={busy}
+                  onClick={() => void run(() => client.setDefaultPaymentMethod(card.id))}
+                >
+                  {m('billing.payment.card.default.action')}
+                </Button>
+              )}
+              <Button
+                disabled={busy}
+                onClick={() => {
+                  // The sheet traps focus, so it closes before the confirmation opens.
+                  close();
+                  setRemoving(card);
+                }}
+              >
+                {m('billing.payment.card.remove.action')}
+              </Button>
+            </div>
+          ),
+        }));
+        return (
+          <>
+            <Rows rows={cardRows} empty={m('billing.payment.cards.empty')} />
+            <div className="module-actions">
+              <Button disabled={busy} onClick={() => void run(addCard)}>
+                {m('billing.payment.card.add.action')}
+              </Button>
+            </div>
+            <Transfer transfer={summary.transfer} />
+            <Section title={m('billing.payment.credit.title')}>
+              <p className="billing-number-text">
+                {format.currency(summary.credit, summary.currency)}
+              </p>
+              <p>
+                {m('billing.payment.budget.current', {
+                  limit: format.currency(summary.limitTry, 'TRY'),
+                  warning: format.currency(summary.warningTry, 'TRY'),
+                })}
+              </p>
+              <form
+                className="module-stack"
+                noValidate
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const form = new FormData(event.currentTarget);
+                  const [limit, warning] = ['limit', 'warning'].map((name) =>
+                    form.get(name) === '' ? NaN : Number(form.get(name)),
+                  );
+                  // NaN fails every comparison, so an empty or broken value is refused too.
+                  if (!(
+                    limit !== undefined &&
+                    warning !== undefined &&
+                    warning >= 0 &&
+                    warning <= limit
+                  )) {
+                    setStatus({ key: 'billing.payment.budget.invalid' });
+                    return;
+                  }
+                  void run(() => client.saveBudget(limit, warning), {
+                    key: 'billing.payment.budget.saved',
+                    ok: true,
+                  });
+                }}
+              >
+                {(['limit', 'warning'] as const).map((name) => (
+                  <div key={name} className="module-stack billing-field">
+                    <label htmlFor={budgetId + name}>{m(`billing.payment.budget.${name}`)}</label>
+                    <Input
+                      id={budgetId + name}
+                      name={name}
+                      type="number"
+                      inputMode="decimal"
+                      min={0}
+                      step="0.01"
+                      defaultValue={name === 'limit' ? summary.limitTry : summary.warningTry}
+                      disabled={busy}
+                    />
+                  </div>
+                ))}
+                <div className="module-actions">
+                  <Button htmlType="submit" disabled={busy}>
+                    {m('billing.payment.budget.save.action')}
+                  </Button>
+                </div>
+              </form>
+            </Section>
+            <Section title={m('billing.payment.consents.title')}>
+              {summary.consents.length ? (
+                <ul className="billing-invoice-list">
+                  {summary.consents.map(({ kind, version, acceptedAt }) => (
+                    <li
+                      key={kind + version + acceptedAt}
+                      className="billing-invoice-row billing-static-row"
+                    >
+                      <span>{m(`billing.payment.consents.${kind}`, { version })}</span>
+                      <time dateTime={acceptedAt}>{format.documentDateTime(acceptedAt)}</time>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p>{m('billing.payment.consents.empty')}</p>
+              )}
+            </Section>
+          </>
+        );
+      }}
+    </ResourceView>
+  );
+
   return (
-    <>
-      {data.suspended && (
-        <Alert
-          type="warning"
-          role="alert"
-          message={
-            <>
-              {copy.suspended} <a href="#payments">{copy.go}</a>
-            </>
-          }
-        />
-      )}
-      <div id="payments" tabIndex={-1} className="module-stack">
-        <Section title={copy.methods}>
-          <PaymentRows headers={[copy.card, copy.actions]} rows={cards} />
-          <Modal
-            title={copy.confirm}
-            open={!!remove}
-            okText={copy.yes}
-            cancelText={copy.cancel}
-            confirmLoading={busy}
-            onCancel={() => {
-              if (!busy) setRemove(undefined);
-            }}
-            onOk={() => {
-              if (remove) void run(() => client.remove_payment_method(remove.id));
-            }}
-          >
-            {remove?.label}
-          </Modal>
-          <div>
-            <Button disabled={busy} onClick={() => void run(addCard)}>
-              {copy.add}
-            </Button>
-          </div>
-          <Transfer transfer={data.transfer} />
-        </Section>
-        <Section title={copy.credit}>
-          <p>
-            {new Intl.NumberFormat(locale, {
-              style: 'currency',
-              currency: data.currency,
-              currencyDisplay: 'code',
-            }).format(data.credit)}
-          </p>
-          <form
-            className="module-stack payment-budget"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const form = new FormData(event.currentTarget);
-              const limit = Number(form.get('limit'));
-              const warning = Number(form.get('warning'));
-              if (
-                !Number.isFinite(limit) ||
-                !Number.isFinite(warning) ||
-                warning < 0 ||
-                warning > limit
-              ) {
-                setStatus('invalid');
-                return;
-              }
-              void run(() => client.saveBudget(limit, warning), true);
-            }}
-          >
-            <div className="module-stack billing-field">
-              <label htmlFor={budgetId + '-limit'}>{copy.limit}</label>
-              <Input
-                id={budgetId + '-limit'}
-                name="limit"
-                type="number"
-                required
-                min={0}
-                step="0.01"
-                defaultValue={data.limitTry}
-                disabled={busy}
-              />
-            </div>
-            <div className="module-stack billing-field">
-              <label htmlFor={budgetId + '-warning'}>{copy.warning}</label>
-              <Input
-                id={budgetId + '-warning'}
-                name="warning"
-                type="number"
-                required
-                min={0}
-                step="0.01"
-                defaultValue={data.warningTry}
-                disabled={busy}
-              />
-            </div>
-            <Button htmlType="submit" disabled={busy}>
-              {copy.save}
-            </Button>
-          </form>
-          {status && <p role={status === 'saved' ? 'status' : 'alert'}>{copy[status]}</p>}
-        </Section>
-        <Section title={copy.history}>
-          <PaymentRows
-            headers={[copy.document, copy.date]}
-            rows={data.consents.map(({ kind, version, acceptedAt }) => ({
-              id: JSON.stringify([kind, version, acceptedAt]),
-              label: [copy[kind], version].join(' '),
-              detail: (
-                <time dateTime={acceptedAt}>{new Date(acceptedAt).toLocaleString(locale)}</time>
-              ),
-            }))}
-          />
-        </Section>
-      </div>
-    </>
+    <div id={PAYMENTS_ANCHOR} tabIndex={-1} className="module-stack billing-payments">
+      <Section title={m('billing.payment.title')}>
+        {body}
+        {status && <p role={status.ok ? 'status' : 'alert'}>{m(status.key)}</p>}
+      </Section>
+      <ActionDialog
+        title={m('billing.payment.card.remove.title', { last4: removing?.last4.slice(-4) ?? '' })}
+        open={removing !== null}
+        confirmLabel={m('billing.payment.card.remove.confirm')}
+        cancelLabel={m('billing.payment.card.remove.cancel')}
+        danger
+        loading={busy}
+        onCancel={() => {
+          if (!busy) setRemoving(null);
+        }}
+        onConfirm={() => {
+          const card = removing;
+          if (card) void run(() => client.removePaymentMethod(card.id));
+        }}
+      >
+        {removing?.isDefault && <p>{m('billing.payment.card.remove.defaultNote')}</p>}
+      </ActionDialog>
+    </div>
   );
 }

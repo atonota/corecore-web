@@ -11,7 +11,13 @@ import { designSource as controlSizeConfig } from '@/design/source';
 import { theme as antdTheme, type ThemeConfig } from 'antd';
 import type { CSSProperties } from 'react';
 import { radiusGlobalTokens, withRadius } from '@/design/radius';
-import { danger, focusIndicator, hitTarget, primary as accessiblePrimary } from '@/design/tokens';
+import {
+  danger,
+  focusIndicator,
+  hitTarget,
+  placeholder,
+  primary as accessiblePrimary,
+} from '@/design/tokens';
 
 export type RecordThemeMode = 'light' | 'dark';
 
@@ -77,6 +83,7 @@ export function buildRecordAntdTheme(mode: RecordThemeMode): ThemeConfig {
             colorBorder: darkPalette.border,
             colorBorderSecondary: darkPalette.borderSecondary,
             colorSplit: darkPalette.borderSecondary,
+            colorTextPlaceholder: placeholder.dark,
           }
         : {}),
     },
@@ -125,6 +132,8 @@ export function buildRecordAntdTheme(mode: RecordThemeMode): ThemeConfig {
             : {}),
         },
         InputNumber: {
+          // Border and prefix of a wrong number, in the readable error colour of the message.
+          colorError: danger[mode].color,
           activeBorderColor: isDark ? darkPalette.border : BASE_ANTD_TOKENS.colorBorder,
           controlHeight: sizes.md.input.height,
           controlHeightSM: sizes.sm.input.height,
@@ -193,6 +202,10 @@ export function buildRecordCssVariables(mode: RecordThemeMode): CSSProperties {
     '--rv-color-panel': resolved.colorBgContainer,
     '--rv-color-elevated': resolved.colorBgElevated,
     '--rv-color-input': isDark ? darkPalette.input : resolved.colorBgContainer,
+    // A signature is ink on paper. The image is saved for good, so both colours are the light
+    // theme's in both themes.
+    '--rv-signature-paper': controlSizeConfig.lightPalette.input,
+    '--rv-signature-ink': BASE_ANTD_TOKENS.colorText,
     '--rv-color-border': resolved.colorBorder,
     '--rv-color-border-secondary': resolved.colorBorderSecondary,
     '--rv-color-text': resolved.colorText,

@@ -3,6 +3,7 @@ import { useId } from 'react';
 import type { QueueBlock } from '../types';
 import { useGenuiStrings } from '../useGenuiStrings';
 import { RISK_TONE } from './SurfaceLabels';
+import { ServerText } from './ServerText';
 
 /** Decision queue: items waiting for the user's decision. Read-only. */
 export function QueueView({ block }: { block: QueueBlock }) {
@@ -20,8 +21,14 @@ export function QueueView({ block }: { block: QueueBlock }) {
         <ul aria-label={text.queue.list}>
           {block.items.map((item) => (
             <li key={item.id}>
-              <span className="genui-queue-title">{item.title}</span>
-              {item.detail && <span className="genui-muted-text">{item.detail}</span>}
+              <span className="genui-queue-title">
+                <ServerText>{item.title}</ServerText>
+              </span>
+              {item.detail && (
+                <span className="genui-muted-text">
+                  <ServerText>{item.detail}</ServerText>
+                </span>
+              )}
               <span className={`genui-badge is-${RISK_TONE[item.risk]}`}>
                 {text.riskLabels[item.risk]}
               </span>

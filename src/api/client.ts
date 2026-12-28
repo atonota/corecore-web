@@ -10,7 +10,6 @@ import type { ApiConfig } from './config';
 import type { CsrfStore } from './csrf';
 import { ApiError, toApiError } from './errors';
 import type { DocumentListQuery, DocumentPage, DocumentApiPaths } from './document-api';
-import type { paths as HrmsPaths } from './generated/hrms_tr';
 import type { paths as AccessPaths } from './generated/platform_core-access';
 import type { paths as AiPaths } from './generated/platform_core-ai';
 import type { paths as CollectionPaths } from './generated/platform_core-collection';
@@ -21,7 +20,10 @@ import {
   type GroupSummary,
   type GroupSummaryQuery,
 } from './group-summary';
-import type { paths as IdentityPaths } from './generated/platform_core-identity';
+import type {
+  components as IdentityComponents,
+  paths as IdentityPaths,
+} from './generated/platform_core-identity';
 import type { paths as MobilePaths } from './generated/platform_core-mobile';
 import type { paths as GatewayPaths } from './generated/platform_core-model-gateway';
 import type { paths as ShellPaths } from './generated/platform_core-shell';
@@ -33,16 +35,9 @@ import {
   isInstallationPage,
   isRevoked,
   type AccessSummary,
-  type LeaveApplication,
-  type HomeSummary,
-  type LeaveName,
   type PermissionExplanation,
   type PermissionType,
   isAccessSummary,
-  isLeaveApplication,
-  isLeaveList,
-  isHomeSummary,
-  isLeaveName,
   isPermissionExplanation,
   type ApprovalOutcome,
   type ComponentHelp,
@@ -51,6 +46,7 @@ import {
   isFieldHelp,
   type Bootstrap,
   type CompletionRequest,
+  type GatewayCompletion,
   type CompletionResult,
   type DocTypeMeta,
   type Guard,
@@ -148,38 +144,6 @@ async function settle<T>(pending: Promise<T>, userSignal: AbortSignal | undefine
   } catch (error) {
     throw toReadError(error, userSignal);
   }
-}
-
-export interface LeaveListQuery {
-  /** Fields to read. If omitted, Frappe returns only `name`. */
-  fields?: (
-    | 'name'
-    | 'employee'
-    | 'employee_name'
-    | 'leave_type'
-    | 'from_date'
-    | 'to_date'
-    | 'status'
-    | 'docstatus'
-    | 'modified'
-    | 'total_leave_days'
-    | 'leave_balance'
-  )[];
-  /** Equality filter or name-membership filter. Example: `[['name', 'in', ['A', 'B']]]`. */
-  filters?:
-    | {
-        name?: string;
-        employee?: string;
-        leave_type?: string;
-        status?: 'Open' | 'Approved' | 'Rejected' | 'Cancelled';
-        docstatus?: 0 | 1 | 2;
-      }
-    | ['name', 'in', string[]][];
-  orderBy?: 'modified desc, name asc' | 'name asc';
-  /** Number of records to skip. */
-  start?: number;
-  /** Page size. Between 1 and 100. Default 20. */
-  pageLength?: number;
 }
 
 /** `set_role_permission` body. `permissions` carries only the changed rights. */
@@ -340,6 +304,33 @@ function isDocumentPath(path: string): boolean {
   return DOCUMENT_PATH.test(resolved);
 }
 
+export type ConsentRecord = IdentityComponents['schemas']['ConsentPreference'];
+export type Purposes = ConsentRecord['purposes'];
+export const closedPurposes: Purposes = {
+  performance: false,
+  product_analytics: false,
+  advertising_measurement: false,
+  personalization: false,
+};
+
+function isConsent(value: unknown): value is ConsentRecord {
+  if (
+    !isRecord(value) ||
+    typeof value.consent_id !== 'string' ||
+    !/^[A-Za-z0-9_-]{22,64}$/.test(value.consent_id) ||
+    typeof value.has_record !== 'boolean'
+  )
+    return false;
+  const purposes = value.purposes;
+  return (
+    isRecord(purposes) &&
+    Object.keys(closedPurposes).every((key) => typeof purposes[key] === 'boolean') &&
+    [value.updated_at, value.withdrawn_at].every(
+      (time) => time === null || typeof time === 'string',
+    )
+  );
+}
+
 export function createApiClient({ config, csrf, onSessionExpired }: ApiClientDeps) {
   let sessionExpiredNotified = false;
 
@@ -385,7 +376,6 @@ export function createApiClient({ config, csrf, onSessionExpired }: ApiClientDep
   const ai = make<AiPaths>(methodRoot);
   const shell = make<ShellPaths>(config.siteUrl);
   const gateway = make<GatewayPaths>(config.siteUrl, config.modelTimeoutMs);
-  const hrms = make<HrmsPaths>(`${config.siteUrl}/api`);
   const access = make<AccessPaths>(methodRoot);
   const mobile = make<MobilePaths>(methodRoot);
   const collection = make<CollectionPaths>(methodRoot);
@@ -525,6 +515,36 @@ export function createApiClient({ config, csrf, onSessionExpired }: ApiClientDep
   }
 
   return {
+    consent(action: 'read' | 'withdraw' | Purposes, id?: string, signal?: AbortSignal) {
+      const identifier = id ? { consent_id: id } : {};
+      const options = { ...(signal ? { signal } : {}), notifySessionExpired: false };
+      if (action === 'read')
+        return unwrap(
+          identity.GET('/platform_core.identity.consent_preferences.get_preferences', {
+            ...signalOf(options),
+            cache: 'no-store',
+            params: { query: identifier },
+          }),
+          isConsent,
+          options,
+        );
+      if (action === 'withdraw')
+        return unwrap(
+          identity.POST('/platform_core.identity.consent_preferences.withdraw_consent', {
+            body: identifier,
+          }),
+          isConsent,
+          options,
+        );
+      return unwrap(
+        identity.POST('/platform_core.identity.consent_preferences.save_preferences', {
+          body: { ...identifier, preferences: action },
+        }),
+        isConsent,
+        options,
+      );
+    },
+
     /**
      * Returns the name of the signed-in user.
      * This endpoint probes the session. With no session it errors but does not start a redirect to sign-in.
@@ -683,92 +703,6 @@ export function createApiClient({ config, csrf, onSessionExpired }: ApiClientDep
           body: { proposal_id: proposalId, outcome },
         }),
         isProposal,
-        options,
-      );
-    },
-
-    /** Reads leave applications page by page. Frappe applies record and field permissions. */
-    listLeaveApplications(
-      query: LeaveListQuery = {},
-      options: RequestOptions = {},
-    ): Promise<LeaveApplication[]> {
-      const pageLength = query.pageLength ?? 20;
-      // Contract: limit_start is at least 0, limit_page_length is between 1 and 100.
-      const invalid = pagingError(query.start ?? 0, pageLength, { maxLimit: 100 });
-      if (invalid) return Promise.reject(invalid);
-      return unwrap(
-        hrms.GET('/resource/Leave%20Application', {
-          ...signalOf(options),
-          params: {
-            query: {
-              ...(query.fields ? { fields: JSON.stringify(query.fields) } : {}),
-              ...(query.filters ? { filters: JSON.stringify(query.filters) } : {}),
-              ...(query.orderBy ? { order_by: query.orderBy } : {}),
-              limit_start: query.start ?? 0,
-              limit_page_length: pageLength,
-            },
-          },
-        }),
-        isLeaveList,
-        { ...options, envelope: 'data' },
-      );
-    },
-
-    getLeaveApplication(name: string, options: RequestOptions = {}): Promise<LeaveApplication> {
-      return unwrap(
-        hrms.GET('/resource/Leave%20Application/{name}', {
-          ...signalOf(options),
-          params: { path: { name } },
-        }),
-        isLeaveApplication,
-        { ...options, envelope: 'data' },
-      );
-    },
-
-    /** Approves the application. `version` is the `modified` value of the record read. A stale version gives `conflict`. */
-    approveLeave(name: string, version: string, options: RequestOptions = {}): Promise<LeaveName> {
-      return unwrap(
-        hrms.POST('/method/hrms_tr.api.approve_leave', {
-          ...signalOf(options),
-          body: { name, version },
-        }),
-        isLeaveName,
-        options,
-      );
-    },
-
-    /** Rejects an open application. `version` is the `modified` value of the record read. A stale version gives `conflict`. */
-    rejectLeave(name: string, version: string, options: RequestOptions = {}): Promise<LeaveName> {
-      return unwrap(
-        hrms.POST('/method/hrms_tr.api.reject_leave', {
-          ...signalOf(options),
-          body: { name, version },
-        }),
-        isLeaveName,
-        options,
-      );
-    },
-
-    /**
-     * Reads the four parts of the home page: pending approvals, problem records,
-     * recent changes and summary counts. A malformed response gives `invalid_response`.
-     */
-    getHomeSummary(options: RequestOptions = {}): Promise<HomeSummary> {
-      return unwrap(
-        hrms.GET('/method/hrms_tr.api.get_home_summary', signalOf(options)),
-        isHomeSummary,
-        options,
-      );
-    },
-
-    /** Cancels an approved application. `version` is the `modified` value of the record read. */
-    cancelLeave(name: string, version: string, options: RequestOptions = {}): Promise<LeaveName> {
-      return unwrap(
-        hrms.POST('/method/hrms_tr.api.cancel_leave', {
-          ...signalOf(options),
-          body: { name, version },
-        }),
-        isLeaveName,
         options,
       );
     },
@@ -1095,7 +1029,8 @@ export function createApiClient({ config, csrf, onSessionExpired }: ApiClientDep
       return unwrap(
         gateway.POST('/api/method/platform_core.api.model.complete', {
           ...signalOf(options),
-          body: request,
+          // The server fills the fields that carry a default, so the request is complete.
+          body: request as GatewayCompletion,
         }),
         isCompletionResult,
         options,
