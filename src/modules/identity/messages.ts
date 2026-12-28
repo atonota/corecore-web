@@ -87,7 +87,7 @@ const en = {
   uncertain: 'The result is unknown. Check the list. If the record is not there, add it again.',
   uncertainWait: 'The result is unknown. The list will be read again soon.',
   uncertainStill: 'The result is still unknown.',
-  uncertainRetry: 'Press "Try again" in the list.',
+  uncertainRetry: 'Select "Try again" in the list.',
   addressAbsent: 'The address is not in the list. You can add it again.',
   invitationAbsent: 'The invitation is not in the list. You can invite the person again.',
   uncertainOrganization:
