@@ -74,6 +74,11 @@ const BUNDLED_LOADERS: Readonly<Record<string, () => Promise<Catalog<MessageKey>
   [TR_CATALOG]: () => import('./tr').then((m) => m.tr),
 };
 
+const BASE_LOADERS: typeof BUNDLED_LOADERS = {
+  [SOURCE_CATALOG]: () => import('./base-en-GB').then((m) => m.base),
+  [TR_CATALOG]: () => import('./base-tr').then((m) => m.base),
+};
+const fullCatalogs = new Set<string>();
 const bundledCatalogs: Record<string, Catalog<MessageKey>> = {};
 const bundledPromises = new Map<string, Promise<Catalog<MessageKey>>>();
 
@@ -139,9 +144,12 @@ export function catalogNameFor(locale: string): string | undefined {
 }
 
 /** True when the language's own text chunk is in memory. A screen opens only after this. */
-export function isCatalogReady(localeOrLanguage: string): boolean {
+export function isCatalogReady(localeOrLanguage: string, includeModules = true): boolean {
   const name = catalogNameFor(localeOrLanguage);
-  return name === undefined || bundledCatalogs[name] !== undefined;
+  return (
+    name === undefined ||
+    (includeModules ? fullCatalogs.has(name) : bundledCatalogs[name] !== undefined)
+  );
 }
 
 /**
@@ -149,28 +157,33 @@ export function isCatalogReady(localeOrLanguage: string): boolean {
  */
 export async function loadBundledCatalog(
   localeOrLanguage: string,
+  includeModules = true,
 ): Promise<Catalog<MessageKey> | undefined> {
   const name = catalogNameFor(localeOrLanguage);
   if (!name) return undefined;
   const existing = bundledCatalogs[name];
-  if (existing) return existing;
-  let pending = bundledPromises.get(name);
+  if (existing && (!includeModules || fullCatalogs.has(name))) return existing;
+  const cacheKey = includeModules ? name : 'base:' + name;
+  let pending = bundledPromises.get(cacheKey);
   if (!pending) {
-    const loader = BUNDLED_LOADERS[name];
+    const loader = (includeModules ? BUNDLED_LOADERS : BASE_LOADERS)[name];
     if (!loader) return undefined;
     pending = loader().then(
       (loaded) => {
+        // A late login response must never replace the signed-in catalogue.
+        if (fullCatalogs.has(name)) return bundledCatalogs[name] ?? loaded;
+        if (includeModules) fullCatalogs.add(name);
         bundledCatalogs[name] = loaded;
         notifyCatalogListeners();
         return loaded;
       },
       (error: unknown) => {
         // The next call asks for the chunk again. A failed request must not stick.
-        bundledPromises.delete(name);
+        bundledPromises.delete(cacheKey);
         throw error;
       },
     );
-    bundledPromises.set(name, pending);
+    bundledPromises.set(cacheKey, pending);
   }
   return pending;
 }

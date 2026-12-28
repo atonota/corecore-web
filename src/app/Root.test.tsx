@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 
 import { createPlatformSession } from '@/auth';
 import { SAMPLE_CSRF_TOKEN, sampleBootstrap, sampleLocaleFormats } from '@/mocks/fixtures';
+import { getActiveTenantTerms } from '@/app/locale';
 import { mockState, resetMockState } from '@/mocks/handlers';
 import { mockServer } from '@/mocks/node';
 
@@ -21,6 +22,7 @@ vi.mock('./App', async () => {
           <output aria-label="Saat dilimi ve para birimi">
             {timeZone} {currencyCode}
           </output>
+          <output aria-label="Profile language">{viewData?.profileLanguageCode}</output>
         </ViewDataProvider>
       );
     },
@@ -155,13 +157,89 @@ it('Türkçe seçimi profil kaydına sitenin tr kodunu gönderir', async () => {
   expect(mockState.userLanguage).toBe('tr');
 });
 
-it('dil listesi sitenin açmadığı Almancayı göstermez', async () => {
+it('dil kaydedilince kurumun yeni dildeki terimleri hemen gelir', async () => {
+  mockState.userLanguage = 'en';
+  mockState.termOverrides = [
+    {
+      language: 'en',
+      source_text: 'Customer',
+      context: null,
+      translated_text: 'Patient',
+    },
+    {
+      language: 'tr',
+      source_text: 'Customer',
+      context: null,
+      translated_text: 'Hasta',
+    },
+  ];
   render(<Root session={session()} engines={false} />);
+  const terms = () => getActiveTenantTerms()?.overrides.map((item) => item.translated_text);
+  await waitFor(() => expect(terms()).toEqual(['Patient']));
+  const select = await screen.findByRole('combobox', { name: 'Language' });
+  await waitFor(() => expect(select).toBeEnabled());
+  fireEvent.mouseDown(select);
+  fireEvent.click(
+    await screen.findByText('Türkçe', { selector: '.ant-select-item-option-content span' }),
+  );
+  await waitFor(() => expect(terms()).toEqual(['Hasta']));
+  expect(document.documentElement.lang).toBe('tr-TR');
+});
+
+it('the shell sees the new profile language only after the server saved it', async () => {
+  const platform = session();
+  let saved: () => void = () => undefined;
+  vi.spyOn(platform.api, 'requestDocument').mockReturnValue(
+    new Promise((resolve) => {
+      saved = () => resolve({ ok: true, status: 200, etag: undefined, body: { data: {} } });
+    }),
+  );
+  render(<Root session={platform} engines={false} />);
+  const select = await screen.findByRole('combobox', { name: 'Dil' });
+  await waitFor(() => expect(select).toBeEnabled());
+  // The shell reads the server menu and the help again when this value changes.
+  expect(screen.getByLabelText('Profile language')).toHaveTextContent('tr');
+  fireEvent.mouseDown(select);
+  fireEvent.click(
+    await screen.findByText('English (UK)', { selector: '.ant-select-item-option-content span' }),
+  );
+  await waitFor(() => expect(platform.api.requestDocument).toHaveBeenCalledTimes(1));
+  expect(screen.getByLabelText('Profile language')).toHaveTextContent('tr');
+  await act(async () => saved());
+  await waitFor(() => expect(screen.getByLabelText('Profile language')).toHaveTextContent('en'));
+});
+
+it('dil listesi, site Almancayı açık gönderse de Almancayı göstermez', async () => {
+  const platform = session();
+  vi.spyOn(platform.api, 'getBootstrap').mockResolvedValue({
+    ...sampleBootstrap,
+    languages: [...sampleBootstrap.languages, { code: 'de', name: 'Deutsch' }],
+  });
+  render(<Root session={platform} engines={false} />);
   fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Dil' }));
   const selector = '.ant-select-item-option-content span';
   expect(await screen.findByText('English (UK)', { selector })).toBeVisible();
   expect(screen.getByText('Türkçe', { selector })).toBeVisible();
   expect(screen.queryByText('Deutsch', { selector })).toBeNull();
+});
+
+it.each([
+  // The server already picked German for the screen. The user's own profile is the next choice.
+  ['tr', 'tr-TR', 'Dil'],
+  ['de', 'en-GB', 'Language'],
+])('açılış dili de-DE, profil %s ise ekran %s olur', async (language, lang, label) => {
+  const platform = session();
+  vi.spyOn(platform.api, 'getBootstrap').mockResolvedValue({
+    ...sampleBootstrap,
+    user: { ...sampleBootstrap.user, language },
+    locale: { language_tag: 'de-DE' },
+  } as typeof sampleBootstrap);
+  const save = vi.spyOn(platform.api, 'requestDocument');
+  render(<Root session={platform} engines={false} />);
+  await waitFor(() => expect(screen.getByRole('combobox', { name: label })).toBeEnabled());
+  expect(document.documentElement.lang).toBe(lang);
+  // The saved profile is not changed without the user's own choice.
+  expect(save).not.toHaveBeenCalled();
 });
 
 it('örnek sunucu sitede açık olmayan dilin kaydını reddeder', async () => {

@@ -10,7 +10,7 @@ export function ChartView({ block }: { block: ChartBlock }) {
   const format = useFormat();
   const mark = useReplyLang();
   const max = Math.max(...block.bars.map((bar) => bar.value), 1);
-  // Numbers follow the user's language. Example: in `de-DE` 1234.5 is written "1.234,5".
+  // Numbers follow the user's language. Example: in `tr-TR` 1234.5 is written "1.234,5".
   const bars = block.bars.map((bar) => ({ ...bar, text: format.number(bar.value) }));
   // The accessible name holds only server text, so all of it is in the reply language (WCAG 3.1.2).
   // Its list word and numbers follow that language too: a German voice reads "1.234,5" and "und".

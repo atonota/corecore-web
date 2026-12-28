@@ -100,8 +100,12 @@ function UserLanguage({
           ? { ...current, profileCode: code }
           : current,
       );
+      // Tenant terms come in the profile language. The old ones no longer fit the screen.
+      void loadUserLocale(session.api, user, signal).then((locale) => {
+        if (!signal.aborted && locale !== undefined) setTerms(locale.terms ?? null);
+      });
     },
-    [session, user],
+    [session, setTerms, user],
   );
   useEffect(() => {
     const ctrl = new AbortController();
@@ -116,7 +120,8 @@ function UserLanguage({
       .then((locale) => {
         if (ctrl.signal.aborted) return;
         if (locale !== undefined) {
-          setLanguage(locale.language);
+          // The boot language can be one the panel does not offer. Then the user's own profile is next.
+          setLanguage(locale.language, locale.profileLanguageCode);
           setTerms(locale.terms ?? null);
           setSiteLanguages({
             session,
@@ -130,6 +135,7 @@ function UserLanguage({
             region: locale.region,
             measurement_system: locale.measurement_system,
             trend_colors: locale.trend_colors,
+            country: locale.country,
           });
           // The server's regional density suggestion (CC-P275). The user's own choice still wins.
           setDensityHint(locale.density_hint);
@@ -149,6 +155,8 @@ function UserLanguage({
       stopListening();
       setCatalogSource(null);
       setTerms(null);
+      // The next user must not see this user's country format, time zone or currency.
+      setFormatting({});
     };
   }, [
     session,
@@ -300,6 +308,7 @@ export function Root({
   return (
     <AppProviders
       {...(initialThemeChoice ? { initialThemeChoice } : {})}
+      includeModules={signedInUser !== null}
       deferCatalogLoad={deferCatalogLoad}
       engines={engines}
     >

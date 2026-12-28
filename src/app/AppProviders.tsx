@@ -90,6 +90,8 @@ export interface AppProvidersProps {
   initialTerms?: TenantTerms | null;
   /** Remote source for versioned message catalogues (CC-P286). */
   catalogSource?: CatalogRemoteSource | null;
+  /** Signed-out screens only need shared control and language labels. */
+  includeModules?: boolean;
   /**
    * Defers loading the bundled language chunk until session language discovery settles.
    * If given, the children render before the text arrives and use `TextGate` themselves.
@@ -110,6 +112,7 @@ export function AppProviders({
   initialFormatting,
   initialTerms,
   catalogSource,
+  includeModules = true,
   deferCatalogLoad,
   engines = true,
 }: AppProvidersProps) {
@@ -133,6 +136,7 @@ export function AppProviders({
       initialFormatting={initialFormatting}
       {...(initialTerms !== undefined ? { initialTerms } : {})}
       {...(catalogSource !== undefined ? { catalogSource } : {})}
+      includeModules={includeModules}
       deferCatalogLoad={deferCatalogLoad}
       renderBeforeText
     >

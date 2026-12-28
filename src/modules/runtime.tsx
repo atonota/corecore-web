@@ -15,6 +15,7 @@ import type {
 import type { DocTypeMeta, Realtime } from '../api';
 import type { AppModulesClient } from './app-modules/model';
 import type { BillingClient } from './billing/model';
+import type { IdentityClient } from './identity/model';
 import type { PlanMarketClient } from './site-plan/plan-market';
 import { ModuleContext } from './context';
 import type { ImportFailure, ImportPreview, ImportStatus } from './data-transfer/model';
@@ -85,6 +86,11 @@ export interface ModuleClient {
    * it downloads only when the `/administration/modules` page opens.
    */
   appModules?: () => Promise<AppModulesClient>;
+  /**
+   * Loads the client of the "Identity" page: organizations, applications, invitations and usage.
+   * The client code is not in the first load; it downloads only when the page calls it.
+   */
+  identity?: () => Promise<IdentityClient>;
   /**
    * Loads the payment method client of a market (CW-P29). The client code is not in the first load;
    * it downloads only when the plan screen calls it.

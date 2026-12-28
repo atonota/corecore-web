@@ -7,6 +7,7 @@ import { adminMockState } from './admin';
 import { appModulesMockState } from './app-modules';
 import { PANEL_ROLE_PROFILES } from './fixtures';
 import { type LogoutOutcome, mockState } from './handlers';
+import { resetIdentityState } from './identity';
 
 export const MOCK_SCENARIO_KEY = 'atonota.mock-senaryo';
 
@@ -93,6 +94,25 @@ const SCENARIOS: Record<string, () => void> = {
   /** The boot data asks for a red rise and a green fall, as in `JP` (CC-P275, CW-P11). */
   'artis-kirmizi': () => {
     mockState.trendColors = { increase: 'red', decrease: 'green' };
+  },
+  // States of the "Identity" page (`./identity.ts`).
+  'kimlik-kurulmamis': () => resetIdentityState('not-configured'),
+  'kimlik-hesap-yok': () => resetIdentityState('no-account'),
+  'kimlik-yeniden-giris': () => resetIdentityState('sign-in-again'),
+  'kimlik-oturum-bitti': () => resetIdentityState('session-ended'),
+  'kimlik-kayitta-oturum-bitti': () => resetIdentityState('session-ends-on-write'),
+  'kimlik-kurum-yok': () => resetIdentityState('no-organization'),
+  /** The two sensitive writes are refused: the last sign-in is older than 300 seconds. */
+  'kimlik-eski-giris': () => resetIdentityState('stale-sign-in'),
+  /** A new application is saved, but the reply says that the service is down. */
+  'kimlik-sonuc-bilinmiyor': () => resetIdentityState('unknown-result'),
+  /** The shell permission check never answers (CW-P63). */
+  'erisim-bekliyor': () => {
+    mockState.accessCheck = 'hold';
+  },
+  /** The first shell permission check fails with 500. The retry succeeds (CW-P63). */
+  'erisim-hatasi': () => {
+    mockState.accessCheck = 'fail-once';
   },
   /** Right-to-left pseudo language. Accepted only in the e2e build. */
   'dil-sahte-rtl': () => {

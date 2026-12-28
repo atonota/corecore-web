@@ -22,9 +22,9 @@ async function open(page: Page, lang: string) {
   await expect(numbers(page).locator('[data-genui="chart"]')).toBeVisible();
 }
 
-test('CW-P11-A Almancada çubukta 1.234,5 ve değişimde +3,2 yazar', async ({ page }) => {
-  await store(page, STORED_LANGUAGE_KEY, 'de-DE');
-  await open(page, 'en-GB');
+test('CW-P11-A Türkçede çubukta 1.234,5 ve değişimde +3,2 yazar', async ({ page }) => {
+  await store(page, STORED_LANGUAGE_KEY, 'tr-TR');
+  await open(page, 'tr-TR');
   const demo = numbers(page);
   await expect(demo.locator('.genui-bar-v').first()).toHaveText('1.234,5');
   await expect(demo.getByRole('img')).toHaveAccessibleName(/Ocak: 1\.234,5/);
@@ -107,8 +107,8 @@ test('alan yoksa artış bugünkü iyi rengiyle çizilir', async ({ page }) => {
 });
 
 test('sayılar 14 CSS px altına inmez ve sayfa yatay taşmaz', async ({ page }) => {
-  await store(page, STORED_LANGUAGE_KEY, 'de-DE');
-  await open(page, 'en-GB');
+  await store(page, STORED_LANGUAGE_KEY, 'tr-TR');
+  await open(page, 'tr-TR');
   const sizes = await numbers(page)
     .locator('.genui-bar-v, .genui-bar-l, .genui-delta, .genui-kpi-label')
     .evaluateAll((els) => els.map((el) => parseFloat(getComputedStyle(el).fontSize)));

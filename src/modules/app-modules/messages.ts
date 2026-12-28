@@ -1,7 +1,9 @@
+import { useMemo } from 'react';
+
 import { useLanguage } from '@/app/locale/language-context';
+import { translate } from '@/app/locale/messages';
 
 import { useModule } from '../context';
-import { moduleMessages } from '../messages';
 
 const en = {
   title: 'Modules',
@@ -115,9 +117,37 @@ const tr: typeof en = {
 
 const appModulesCatalog = { en, tr };
 
+const SHARED_TEXTS = [
+  'active',
+  'conflict',
+  'csrf',
+  'doctype',
+  'expired',
+  'failure',
+  'forbidden',
+  'formCancel',
+  'inactive',
+  'invalid',
+  'loading',
+  'notFound',
+  'processing',
+  'rateLimited',
+  'readOnlySection',
+  'requestRejected',
+  'retry',
+  'statusUnknown',
+  'unavailable',
+  'uncertain',
+] as const;
+
 export function useAppModulesCopy() {
   const env = useModule();
   const appLanguage = useLanguage();
   const language = env?.locale ?? appLanguage;
-  return { ...moduleMessages[language], mod: appModulesCatalog[language] };
+  return useMemo(() => {
+    const shared = Object.fromEntries(
+      SHARED_TEXTS.map((key) => [key, translate(language, `modules.common.${key}`)]),
+    ) as Record<(typeof SHARED_TEXTS)[number], string>;
+    return { ...shared, mod: appModulesCatalog[language] };
+  }, [language]);
 }

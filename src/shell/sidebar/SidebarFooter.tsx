@@ -5,11 +5,16 @@ import { useEffect, useRef, useState } from 'react';
 import { readConsent, saveConsent, subscribeConsent, VENDOR_IDS } from '@/analytics/consent';
 import { readAnalyticsSettings, SETTINGS_KEYS } from '@/analytics/settings';
 
-import { useFormat, type Formatter, type SaveLanguage } from '@/app/locale';
+import {
+  useFormat,
+  type Formatter,
+  type MessageKey,
+  type SaveLanguage,
+  useMessage,
+} from '@/app/locale';
 import { useLanguageChoice } from '@/app/locale/useLanguageChoice';
 import { rtlIconProps } from '@/design/icon-direction';
 
-import { t } from '../messages';
 import { sampleUser } from '../sampleData';
 import type { ShellAccount, ShellCredit } from '../view-data';
 import { useViewData } from '../view-data';
@@ -57,6 +62,7 @@ function validCredit(credit: ShellCredit | null): credit is ShellCredit {
 
 /** AI credit ring. The numbers come from the server. */
 function CreditRing({ rail, credit }: { rail: boolean; credit: ShellCredit }) {
+  const m = useMessage();
   const format = useFormat();
   const percent = Math.min(100, Math.round((credit.used / credit.total) * 100));
   const r = 15;
@@ -68,7 +74,7 @@ function CreditRing({ rail, credit }: { rail: boolean; credit: ShellCredit }) {
         height="36"
         viewBox="0 0 36 36"
         role="img"
-        aria-label={t.footer.creditRing(percent)}
+        aria-label={m('shell.footer.creditRing', { percent })}
       >
         <circle cx="18" cy="18" r={r} fill="none" strokeWidth="3" className="shell-ring-track" />
         <circle
@@ -85,9 +91,12 @@ function CreditRing({ rail, credit }: { rail: boolean; credit: ShellCredit }) {
       </svg>
       {!rail && (
         <span className="shell-ws-t">
-          <b>{t.footer.credit}</b>
+          <b>{m('shell.footer.credit')}</b>
           <small>
-            {t.footer.creditValue(format.number(credit.used), format.number(credit.total))}
+            {m('shell.footer.creditValue', {
+              used: format.number(credit.used),
+              total: format.number(credit.total),
+            })}
           </small>
         </span>
       )}
@@ -149,6 +158,12 @@ export function SidebarFooter({ rail, credit = null }: SidebarFooterProps) {
   );
 }
 
+/** A toast keeps the element it was opened with. The text is read here, so it follows the language. */
+function ToastText({ textKey }: { textKey: MessageKey }) {
+  const m = useMessage();
+  return <span aria-hidden="true">{m(textKey)}</span>;
+}
+
 function isMeasuring(): boolean {
   const settings = readAnalyticsSettings();
   const consent = readConsent();
@@ -156,7 +171,7 @@ function isMeasuring(): boolean {
 }
 
 /**
- * Panel consent withdrawal action (CW-P44, G-135).
+ * Panel consent withdrawal action (CW-P43, CW-P44, G-135).
  * Appears while at least one configured vendor has consent and closes all connections immediately.
  * In compact rail mode a visual toast confirms withdrawal while the `status` region announces it once.
  */
@@ -177,6 +192,7 @@ function focusSiblingControl(container: HTMLElement | null) {
 }
 
 function ConsentWithdraw({ rail }: { rail: boolean }) {
+  const m = useMessage();
   const [active, setActive] = useState(isMeasuring);
   const [done, setDone] = useState(false);
   const rootRef = useRef<HTMLElement | null>(null);
@@ -218,7 +234,7 @@ function ConsentWithdraw({ rail }: { rail: boolean }) {
             <CheckCircle />
           </span>
         ),
-        content: <span aria-hidden="true">{t.footer.consentWithdrawn}</span>,
+        content: <ToastText textKey="shell.footer.consentWithdrawn" />,
       });
     }
   };
@@ -236,7 +252,7 @@ function ConsentWithdraw({ rail }: { rail: boolean }) {
               icon={<XCircle aria-hidden="true" />}
               onClick={withdraw}
               style={{ color: 'inherit', justifyContent: 'center' }}
-              aria-label={t.footer.consentWithdraw}
+              aria-label={m('shell.footer.consentWithdraw')}
             />
           </div>
         ) : null}
@@ -247,7 +263,7 @@ function ConsentWithdraw({ rail }: { rail: boolean }) {
           className="shell-vh"
           role="status"
         >
-          {done ? t.footer.consentWithdrawn : ''}
+          {done ? m('shell.footer.consentWithdrawn') : ''}
         </span>
       </>
     );
@@ -269,11 +285,11 @@ function ConsentWithdraw({ rail }: { rail: boolean }) {
           onClick={withdraw}
           style={{ color: 'inherit', justifyContent: 'flex-start' }}
         >
-          {t.footer.consentWithdraw}
+          {m('shell.footer.consentWithdraw')}
         </Button>
       ) : null}
       <span className={!done ? 'shell-vh' : undefined} role="status">
-        {done ? t.footer.consentWithdrawn : ''}
+        {done ? m('shell.footer.consentWithdrawn') : ''}
       </span>
     </div>
   );
@@ -288,6 +304,7 @@ type SignOutPhase = 'idle' | 'pending' | 'failed';
  * In both modes the screen reader hears the text once, from the `alert` region next to the button.
  */
 function SignOutButton({ rail, signOut }: { rail: boolean; signOut: () => Promise<void> }) {
+  const m = useMessage();
   const [phase, setPhase] = useState<SignOutPhase>('idle');
   const busy = useRef(false);
   // Uses its own holder, so the toast appears even without the antd `App` wrapper.
@@ -316,7 +333,7 @@ function SignOutButton({ rail, signOut }: { rail: boolean; signOut: () => Promis
                 <XCircle />
               </span>
             ),
-            content: <span aria-hidden="true">{t.footer.signOutError}</span>,
+            content: <ToastText textKey="shell.footer.signOutError" />,
           });
         }
       },
@@ -334,16 +351,16 @@ function SignOutButton({ rail, signOut }: { rail: boolean; signOut: () => Promis
         onClick={run}
         // Text colour comes from the footer card's surface.
         style={{ color: 'inherit', justifyContent: rail ? 'center' : 'flex-start' }}
-        {...(rail ? { 'aria-label': t.footer.signOut } : {})}
+        {...(rail ? { 'aria-label': m('shell.footer.signOut') } : {})}
       >
-        {rail ? null : t.footer.signOut}
+        {rail ? null : m('shell.footer.signOut')}
       </Button>
       <span className="shell-vh" role="status">
-        {phase === 'pending' ? t.footer.signingOut : ''}
+        {phase === 'pending' ? m('shell.footer.signingOut') : ''}
       </span>
       {phase === 'failed' ? (
         <p role="alert" className={rail ? 'shell-vh' : undefined} style={{ margin: 0 }}>
-          {t.footer.signOutError}
+          {m('shell.footer.signOutError')}
         </p>
       ) : null}
     </div>

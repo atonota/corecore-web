@@ -1,14 +1,25 @@
 /**
- * Consent store for measurement vendors (CW-P44, G-135).
+ * Consent store for measurement vendors (CW-P43, CW-P44, G-135).
  * Without an explicit stored `true` choice, no vendor script loads and no request is sent.
  * Choices sync across tabs via the `storage` event.
  */
 export type ConsentPurpose = 'analytics' | 'marketing';
 
-export const VENDOR_IDS = ['google-ads', 'meta-pixel', 'criteo', 'adroll'] as const;
+export const VENDOR_IDS = [
+  'yandex-metrica',
+  'ga4',
+  'gtm',
+  'google-ads',
+  'meta-pixel',
+  'criteo',
+  'adroll',
+] as const;
 export type VendorId = (typeof VENDOR_IDS)[number];
 
 export const VENDOR_PURPOSES: Readonly<Record<VendorId, ConsentPurpose>> = {
+  'yandex-metrica': 'analytics',
+  ga4: 'analytics',
+  gtm: 'marketing',
   'google-ads': 'marketing',
   'meta-pixel': 'marketing',
   criteo: 'marketing',
@@ -79,7 +90,7 @@ export function choicesForPurpose(
   return next;
 }
 
-/** Saves consent for all vendors of a purpose (for example `marketing`). */
+/** Saves consent for all vendors of a purpose (for example `analytics` or `marketing`). */
 export function savePurposeConsent(purpose: ConsentPurpose, allowed: boolean): void {
   saveConsent(choicesForPurpose(purpose, allowed));
 }

@@ -1,3 +1,4 @@
+import { LanguageProvider } from '@/app/locale';
 // The "Linked accounts" section on the account page (G-160).
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -33,9 +34,11 @@ function linked(
 
 function renderPage(client: ModuleClient) {
   render(
-    <ModuleProvider value={{ tenant: SITE, user: 'example-user', mode: 'example', client }}>
-      <AccountPage />
-    </ModuleProvider>,
+    <LanguageProvider initialLanguage="tr">
+      <ModuleProvider value={{ tenant: SITE, user: 'example-user', mode: 'example', client }}>
+        <AccountPage />
+      </ModuleProvider>
+    </LanguageProvider>,
   );
   return screen.findByRole('region', { name: 'Bağlı hesaplar' });
 }

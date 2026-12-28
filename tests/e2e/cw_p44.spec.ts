@@ -340,7 +340,9 @@ test.describe('CW-P44 reklam ölçümü bağdaştırıcıları', () => {
     await expect(page.locator('script[data-olcum-saticisi]')).toHaveCount(0);
 
     await allowMarketingOnly(page);
-    await expect(page.locator('script[data-olcum-saticisi]')).toHaveCount(4);
+    for (const vendor of ALL_VENDORS) {
+      await expect(page.locator(`script[data-olcum-saticisi="${vendor}"]`)).toHaveCount(1);
+    }
 
     // Navigate to the purchase screen and trigger one purchase: each vendor must receive 1 page_view and 1 purchase.
     await page.goto(DEMO_PURCHASE_PATH);

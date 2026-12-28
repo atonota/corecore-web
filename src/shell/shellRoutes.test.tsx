@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Sparkle } from '@phosphor-icons/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
@@ -7,10 +7,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@ant-design/x', () => import('./testing/antdXMock'));
 vi.mock('./pages/reloadPage', () => ({ reloadPage: vi.fn() }));
 
+import { LanguageProvider } from '@/app/locale';
+
 import { reloadPage } from './pages/reloadPage';
 import type { RouteEntry } from './routes';
 import { aiStudioRoute, collectionRoutes, lazyRoutes, shellFeatures } from './routes';
 import { buildShellRoutes } from './shellRoutes';
+import { render } from './testing/turkish';
 
 function page(text: string) {
   return () => Promise.resolve({ default: () => <p>{text}</p> });
@@ -20,7 +23,12 @@ function mount(path: string, lazy: RouteEntry[], collection: RouteEntry[] = []) 
   const router = createMemoryRouter(buildShellRoutes(lazy, collection), {
     initialEntries: [path],
   });
-  render(<RouterProvider router={router} />);
+  // The status pages speak the panel language, so the test names it.
+  render(
+    <LanguageProvider initialLanguage="tr">
+      <RouterProvider router={router} />
+    </LanguageProvider>,
+  );
   return router;
 }
 
