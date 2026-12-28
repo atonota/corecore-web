@@ -56,6 +56,9 @@ async function overflow(page: Page): Promise<{ worst: number; offenders: string[
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) continue;
       if (fixed.some((layer) => layer.contains(el))) continue;
+      // A screen reader only box (clipped to nothing) is not seen and cannot scroll the page.
+      const style = getComputedStyle(el);
+      if (style.clip === 'rect(0px, 0px, 0px, 0px)' || style.clipPath === 'inset(50%)') continue;
       // A table scrolls inside its own box: `[data-scroll-x]` or the antd table content box.
       const scroller = el.closest('[data-scroll-x], .ant-table-content, .ant-table-body');
       if (scroller && scroller !== el) continue;
