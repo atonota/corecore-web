@@ -125,6 +125,8 @@ export function createModuleClient(api: ApiClient): ModuleClient {
       import('./data-transfer/client').then((m) => m.createDataTransferClient(api)),
     // The billing client is a separate chunk. It loads only when the billing details page opens.
     billing: () => import('./billing/client').then((m) => m.createBillingClient(api)),
+    // The identity client is a separate chunk. It loads only when the "Identity" page opens.
+    identity: () => import('./identity/client').then((m) => m.createIdentityClient(api)),
     // The payment method client is a separate chunk. It loads only when the plan screen asks for methods.
     planMarket: () =>
       import('./site-plan/payment-methods-client').then((m) => m.createPlanMarketClient(api)),

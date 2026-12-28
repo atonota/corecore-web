@@ -96,6 +96,10 @@ export interface paths {
      *     When `shell_field_sensitivity` marks a field as sensitive, restricted roles receive
      *     only the permitted trailing digits in the returned rows and cannot filter or sort by
      *     that field (CC-164).
+     *     When a first-page list search (`search` or a non-empty `like` filter with `limit_start`
+     *     equal to 0) returns zero rows, the active company site's zero-result list search counter
+     *     for the user's open language increments by one without recording the user or search text
+     *     (CC-P318).
      *     The request accepts the current browser session cookie.
      */
     get: operations['listCollectionRecords'];
@@ -262,7 +266,7 @@ export interface components {
       name: string;
       /** @description The `schema_version` that getSharedSchema returned when the form was built. */
       schema_version?: string;
-      /** @description Changed fields. Keys are field names; values are text, numbers, booleans or null. When a linked province field changes without a new district, the previous district is cleared; when the site district catalogue is active, the district must belong to the selected province (CC-161). Phone fields are stored in canonical E.164 format for the session region; incomplete phone numbers answer 400 without adding digits (CC-162). */
+      /** @description Changed fields. Keys are field names; values are text, numbers, booleans or null. When a linked province field changes without a new district, the previous district is cleared; when the site district catalogue is active, the district must belong to the selected province (CC-161). Phone fields are stored in canonical E.164 format for the session region across supported countries; incomplete phone numbers answer 400 without adding digits (CC-162, CC-P266). */
       values: {
         [key: string]: string | number | boolean | null;
       };
@@ -419,9 +423,21 @@ export interface operations {
           'application/json': components['schemas']['Error'];
         };
       };
-      /** @description The account exceeded 120 exports per 60 seconds. */
+      /**
+       * @description The account exceeded 120 requests per 60 seconds, or the company exceeded its limit.
+       *     Too many requests. A request over a limit gets 429 and runs nothing.
+       *     The per-user limit still applies. CC-P199 adds a company limit that all users of the company share.
+       *     `platform_core.api.collection.export_list`: the default company limit is 60 requests per 60 seconds.
+       *     The counter key is the company site that the site guard verified, never a client field.
+       *     Each company has its own counter, so one company never uses up another company's share.
+       *     site_config key `company_request_limits` may set this endpoint's limit by its dotted path.
+       *     Otherwise `company_request_limit` may change every company limit at once.
+       *     A company over its limit gets a `Retry-After` header with the seconds until its window ends.
+       */
       429: {
         headers: {
+          /** @description Seconds until the company may send again. */
+          'Retry-After'?: number;
           [name: string]: unknown;
         };
         content: {
@@ -562,9 +578,21 @@ export interface operations {
           'application/json': components['schemas']['Error'];
         };
       };
-      /** @description The account exceeded 120 requests per 60 seconds. */
+      /**
+       * @description The account exceeded 120 requests per 60 seconds, or the company exceeded its limit.
+       *     Too many requests. A request over a limit gets 429 and runs nothing.
+       *     The per-user limit still applies. CC-P199 adds a company limit that all users of the company share.
+       *     `platform_core.api.collection.group_summary`: the default company limit is 600 requests per 60 seconds.
+       *     The counter key is the company site that the site guard verified, never a client field.
+       *     Each company has its own counter, so one company never uses up another company's share.
+       *     site_config key `company_request_limits` may set this endpoint's limit by its dotted path.
+       *     Otherwise `company_request_limit` may change every company limit at once.
+       *     A company over its limit gets a `Retry-After` header with the seconds until its window ends.
+       */
       429: {
         headers: {
+          /** @description Seconds until the company may send again. */
+          'Retry-After'?: number;
           [name: string]: unknown;
         };
         content: {
@@ -609,6 +637,8 @@ export interface operations {
         order_by?: string;
         /** @description Parent DocType. Required for a child table and refused otherwise. */
         parent?: string;
+        /** @description Optional text searched in the title field (or `name` when there is no title field). */
+        search?: string;
       };
       header?: never;
       path?: never;
@@ -697,9 +727,21 @@ export interface operations {
           'application/json': components['schemas']['Error'];
         };
       };
-      /** @description The account exceeded 120 requests per 60 seconds. */
+      /**
+       * @description The account exceeded 120 requests per 60 seconds, or the company exceeded its limit.
+       *     Too many requests. A request over a limit gets 429 and runs nothing.
+       *     The per-user limit still applies. CC-P199 adds a company limit that all users of the company share.
+       *     `platform_core.api.collection.list_records`: the default company limit is 1200 requests per 60 seconds.
+       *     The counter key is the company site that the site guard verified, never a client field.
+       *     Each company has its own counter, so one company never uses up another company's share.
+       *     site_config key `company_request_limits` may set this endpoint's limit by its dotted path.
+       *     Otherwise `company_request_limit` may change every company limit at once.
+       *     A company over its limit gets a `Retry-After` header with the seconds until its window ends.
+       */
       429: {
         headers: {
+          /** @description Seconds until the company may send again. */
+          'Retry-After'?: number;
           [name: string]: unknown;
         };
         content: {
@@ -987,7 +1029,7 @@ export interface operations {
           };
         };
       };
-      /** @description Invalid parameters, invalid field value (such as a malformed date) or a field that cannot be saved this way. */
+      /** @description Invalid parameters, invalid field value (such as a malformed date or text exceeding the field's perceived character limit) or a field that cannot be saved this way. */
       400: {
         headers: {
           [name: string]: unknown;

@@ -657,7 +657,13 @@ export interface operations {
   approveProposal: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /**
+         * @description Name of the approved support request that this decision belongs to (CW-P42).
+         *     The rules are in `start_support_session` of the identity contract.
+         */
+        'X-Support-Session'?: string;
+      };
       path?: never;
       cookie?: never;
     };
@@ -689,7 +695,7 @@ export interface operations {
         };
         content?: never;
       };
-      /** @description The request did not come from a human session, the session has no CSRF token, or the proposal belongs to another user and the session user may not give its second approval. Another user's proposal is not returned in the response. */
+      /** @description `X-Support-Session` names no open approved session of this site. The request did not come from a human session, the session has no CSRF token, or the proposal belongs to another user and the session user may not give its second approval. Another user's proposal is not returned in the response. */
       403: {
         headers: {
           [name: string]: unknown;
@@ -1112,7 +1118,13 @@ export interface operations {
   rejectProposal: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /**
+         * @description Name of the approved support request that this decision belongs to (CW-P42).
+         *     The rules are in `start_support_session` of the identity contract.
+         */
+        'X-Support-Session'?: string;
+      };
       path?: never;
       cookie?: never;
     };

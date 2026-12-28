@@ -7,6 +7,7 @@ import { adminMockState } from './admin';
 import { customizationMockState } from './customization';
 import { PANEL_ROLE_PROFILES } from './fixtures';
 import { type LogoutOutcome, mockState } from './handlers';
+import { resetIdentityState } from './identity';
 
 export const MOCK_SCENARIO_KEY = 'atonota.mock-senaryo';
 
@@ -109,6 +110,17 @@ const SCENARIOS: Record<string, () => void> = {
   'artis-kirmizi': () => {
     mockState.trendColors = { increase: 'red', decrease: 'green' };
   },
+  // States of the "Identity" page (`./identity.ts`).
+  'kimlik-kurulmamis': () => resetIdentityState('not-configured'),
+  'kimlik-hesap-yok': () => resetIdentityState('no-account'),
+  'kimlik-yeniden-giris': () => resetIdentityState('sign-in-again'),
+  'kimlik-oturum-bitti': () => resetIdentityState('session-ended'),
+  'kimlik-kayitta-oturum-bitti': () => resetIdentityState('session-ends-on-write'),
+  'kimlik-kurum-yok': () => resetIdentityState('no-organization'),
+  /** The two sensitive writes are refused: the last sign-in is older than 300 seconds. */
+  'kimlik-eski-giris': () => resetIdentityState('stale-sign-in'),
+  /** A new application is saved, but the reply says that the service is down. */
+  'kimlik-sonuc-bilinmiyor': () => resetIdentityState('unknown-result'),
   /** Right-to-left pseudo language. Accepted only in the e2e build. */
   'dil-sahte-rtl': () => {
     mockState.userLanguage = 'ar-XB';

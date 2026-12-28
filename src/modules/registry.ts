@@ -69,6 +69,15 @@ export const moduleRegistrations: readonly ModuleRegistration[] = [
     load: () => import('./customization/Page'),
   },
   {
+    // Applications that sign people in through the identity service. The menu hides the page from
+    // reseller accounts, like "Administration". The server refuses everyone else who may not use it.
+    id: 'identity',
+    path: '/identity',
+    label: { en: 'Identity', tr: 'Kimlik' },
+    excludes: TENANT_ONLY,
+    load: () => import('./identity/Page'),
+  },
+  {
     id: 'site-plan',
     path: '/site-plan',
     label: { en: 'Site and plan', tr: 'Site ve plan' },

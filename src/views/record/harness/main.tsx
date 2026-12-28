@@ -8,13 +8,17 @@ import { preloadBundledCatalogs } from '@/app/locale/messages';
 import '@fontsource-variable/outfit';
 import '@fontsource/jetbrains-mono/400.css';
 
-import { StrictMode, useState } from 'react';
+import { StrictMode, useEffect, useState } from 'react';
 
-import { resolveLanguage, textMatches } from '@/app/locale';
+import { ThemeModeProvider } from '@/app/ThemeModeProvider';
+import { LanguageProvider, resolveLanguage, textMatches } from '@/app/locale';
+import { readCountry } from '@/app/locale/country-formats';
+import { useSetLanguage } from '@/app/locale/language-context';
 import { sampleBootstrap } from '@/mocks/fixtures';
 
 import { createRoot } from 'react-dom/client';
 import { EMPTY_LEAVE_CONTEXT, LEAVE_CONTEXT, LEAVE_META } from './leaveFixture';
+import { COUNTRY_RECORD, countryMeta } from './countryFixture';
 import { CHECKBOX_META } from './checkboxFixture';
 import { HARNESS_META, HARNESS_RECORD } from './expenseFixture';
 
@@ -34,10 +38,30 @@ const HARNESS_LANGUAGE = resolveLanguage(
   new URLSearchParams(window.location.search).get('lang') ?? sampleBootstrap.user.language,
 );
 
+/** Gives the language of the page to the provider, as the app does after the user's choice. */
+function ProviderLanguage({ language }: { language: string }) {
+  const setLanguage = useSetLanguage();
+  useEffect(() => setLanguage(language), [language, setLanguage]);
+  return null;
+}
+
 export function HarnessApp() {
+  // A test changes the language of the open form with the event `harness:language`. There is no
+  // button for it, because a click would move the focus out of the field.
+  const [language, setLanguage] = useState(HARNESS_LANGUAGE);
+  useEffect(() => {
+    const change = (event: Event) =>
+      setLanguage(resolveLanguage((event as CustomEvent<string>).detail));
+    window.addEventListener('harness:language', change);
+    return () => window.removeEventListener('harness:language', change);
+  }, []);
   const params = new URLSearchParams(window.location.search);
-  const themeMode = params.get('theme') === 'dark' ? 'dark' : 'light';
+  // `?theme=system` has no fixed theme: the form follows the provider, as in the app.
+  const followsApp = params.get('theme') === 'system';
+  const themeMode = followsApp ? undefined : params.get('theme') === 'dark' ? 'dark' : 'light';
   const scenario = params.get('scenario') ?? 'ready';
+  const isCountry = scenario === 'country';
+  const [saved, setSaved] = useState('');
   const isLeave = scenario === 'leave' || scenario === 'leave-prefill';
   // Host-supplied defaults for a new record. No network request is made.
   const getLeaveContext = async (): Promise<NewRecordContext> => {
@@ -74,7 +98,13 @@ export function HarnessApp() {
 
   const adapter: RecordDataAdapter = {
     getDocTypeMeta: async () =>
-      scenario === 'checkbox' ? CHECKBOX_META : isLeave ? LEAVE_META : HARNESS_META,
+      isCountry
+        ? countryMeta(language === 'tr' ? 'tr' : 'en')
+        : scenario === 'checkbox'
+          ? CHECKBOX_META
+          : isLeave
+            ? LEAVE_META
+            : HARNESS_META,
     getNewRecordContext: scenario === 'leave-prefill' ? getLeaveContext : undefined,
     getRecord: async () => {
       if (scenario === 'error') {
@@ -90,13 +120,16 @@ export function HarnessApp() {
           message: 'Bu kaydı görüntüleme yetkiniz bulunmuyor.',
         });
       }
-      return HARNESS_RECORD;
+      return isCountry ? COUNTRY_RECORD : HARNESS_RECORD;
     },
-    saveRecord: async (saveParams) => ({
-      ...HARNESS_RECORD,
-      ...saveParams.data,
-      modified: '2026-11-22 10:15:00.000001',
-    }),
+    saveRecord: async (saveParams) => {
+      setSaved(JSON.stringify(saveParams.data));
+      return {
+        ...(isCountry ? COUNTRY_RECORD : HARNESS_RECORD),
+        ...saveParams.data,
+        modified: '2026-11-22 10:15:00.000001',
+      };
+    },
     searchLink: async ({ txt }) => {
       if (linkFailOnce) {
         setLinkFailOnce(false);
@@ -113,15 +146,29 @@ export function HarnessApp() {
     },
   };
 
-  return (
-    <main data-assist-calls={assistCalls}>
-      {scenario === 'checkbox' ? (
+  const page = (
+    <main data-assist-calls={assistCalls} data-saved={saved}>
+      {isCountry ? (
+        <LanguageProvider
+          initialLanguage={HARNESS_LANGUAGE}
+          initialFormatting={{ country: readCountry(JSON.parse(params.get('formats') ?? 'null')) }}
+        >
+          <ProviderLanguage language={language} />
+          <RecordView
+            doctype="Demo Invoice"
+            name="DEMO-0001"
+            adapter={adapter}
+            themeMode={themeMode}
+            locale={language}
+          />
+        </LanguageProvider>
+      ) : scenario === 'checkbox' ? (
         <RecordView
           doctype={CHECKBOX_META.schema.name}
           createMode
           adapter={adapter}
           themeMode={themeMode}
-          locale={HARNESS_LANGUAGE}
+          locale={language}
           breadcrumbs={[]}
         />
       ) : isLeave ? (
@@ -132,7 +179,7 @@ export function HarnessApp() {
           createMode
           adapter={adapter}
           themeMode={themeMode}
-          locale={HARNESS_LANGUAGE}
+          locale={language}
           breadcrumbs={[]}
           {...(params.get('assist') === '1'
             ? { onAssistField: () => setAssistCalls((count) => count + 1) }
@@ -144,7 +191,7 @@ export function HarnessApp() {
           {...(scenario === 'empty' ? {} : { name: `HR-EXP-000${currentIndex}` })}
           adapter={adapter}
           themeMode={themeMode}
-          locale={HARNESS_LANGUAGE}
+          locale={language}
           navigator={{
             currentIndex,
             totalCount: 1284,
@@ -154,6 +201,7 @@ export function HarnessApp() {
       )}
     </main>
   );
+  return followsApp ? <ThemeModeProvider>{page}</ThemeModeProvider> : page;
 }
 
 const root = document.getElementById('root');

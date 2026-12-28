@@ -96,6 +96,7 @@ const moduleIcons: Record<string, Icon> = {
   administration: ShieldCheck,
   'ai-providers': PlugsConnected,
   customization: SlidersHorizontal,
+  identity: UsersThree,
   'site-plan': Buildings,
   'ai-operations': Robot,
   customers: UsersThree,

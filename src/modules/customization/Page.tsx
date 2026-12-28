@@ -18,7 +18,7 @@ import {
   useState,
 } from 'react';
 
-import { localeBundle, textMatches } from '@/app/locale';
+import { localeBundle, textMatches, useMessage } from '@/app/locale';
 import { ThemeModeContext } from '@/app/theme-mode';
 import { PlainInput as Input } from '@/components/controls';
 import { duration } from '@/design/motion';
@@ -33,7 +33,6 @@ import {
 
 import { useModule } from '../context';
 import { failureKind, useRead, type FailureKind, type Resource } from '../data';
-import { useCopy } from '../messages';
 import { ModuleFrame, ResourceView, Section } from '../shared';
 import type { CustomizationClient, WorkspaceRow } from './client';
 import { useCustomizationCopy, type CustomizationCopy } from './messages';
@@ -851,13 +850,15 @@ function SideMenu({
 
 function NoticeLine({ notice }: { notice: Notice | undefined }) {
   const c = useCustomizationCopy();
-  const copy = useCopy();
+  const m = useMessage();
   return (
     <>
       <p role="status" className="customization-status">
         {notice?.kind === 'done' ? c[notice.text] : ''}
       </p>
-      {notice?.kind === 'error' && <Alert role="alert" type="error" message={copy[notice.error]} />}
+      {notice?.kind === 'error' && (
+        <Alert role="alert" type="error" message={m(`modules.common.${notice.error}`)} />
+      )}
       {notice?.kind === 'refused' && <Alert role="alert" type="error" message={c.refused} />}
     </>
   );

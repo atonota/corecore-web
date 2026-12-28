@@ -4,6 +4,7 @@
 import { http, HttpResponse, matchRequestUrl, type JsonBodyType } from 'msw';
 
 import { TOOL_RESULT_PREFIX } from '@/api/ai-protocol';
+import { identityHandlers, resetIdentityState } from './identity';
 import { resetSettingsState, settingsHandlers } from './settings';
 import { resetUserAdminState, userAdminHandlers } from './user-admin';
 import { GROUP_SUMMARY_PATH } from '@/api/group-summary';
@@ -265,6 +266,7 @@ export function resetMockState(): void {
   resetUserAdminState();
   resetCustomizationState();
   resetSettingsState();
+  resetIdentityState();
   resetDataTransferState();
   connectionSecrets.clear();
   gatewayCalls.save = [];
@@ -721,6 +723,8 @@ export const handlers = [
   ...dataTransferHandlers(guard, message, apiError),
   // G-98 user management. Comes before the generic record endpoints.
   ...userAdminHandlers(guard, message, apiError, listRows),
+  // "Identity" page (`./identity.ts`).
+  ...identityHandlers(guard, message, apiError),
   // G-97 settings pages (`./settings.ts`). They precede the generic schema and record endpoints.
   ...settingsHandlers(
     guard,

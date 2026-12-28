@@ -136,7 +136,7 @@ test.describe('Ö5: "Sayfa bulunamadı" alt metni yeterli kontrast verir', () =>
       await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
       await settle(page);
       const r = await new AxeBuilder({ page })
-        .include('.ant-result')
+        .include('.shell-status')
         .withRules(['color-contrast'])
         .analyze();
       expect(r.violations.map((v) => v.nodes.map((n) => n.target.join(' ')))).toEqual([]);

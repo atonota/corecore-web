@@ -127,7 +127,7 @@ test.describe('CW-P19 versioned message catalogues and tenant terms', () => {
     await expect(page.getByRole('heading', { name: 'Linked patients' })).toBeVisible();
 
     // Open phone drawer if compact so shell navigation links are visible at 320 px too.
-    const menuButton = page.getByRole('button', { name: 'Menü', exact: true });
+    const menuButton = page.getByRole('button', { name: 'Menu', exact: true });
     if (await menuButton.isVisible()) {
       await menuButton.click();
     }

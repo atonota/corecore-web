@@ -1,6 +1,6 @@
 # Panel modülleri
 
-Bu klasör altı sayfanın kayıtlarını ve ekranlarını içerir.
+Bu klasör on sayfanın kayıtlarını ve ekranlarını içerir.
 Kabuk, `moduleRegistrations` listesini okur.
 Kabuk, seçilen sayfanın `load()` işlevini çağırır.
 Sayfa kodu ancak bu çağrıyla yüklenir.
@@ -10,6 +10,20 @@ Hesap değişince sağlayıcı ekran durumunu sıfırlar.
 Bekleyen okuma ve yazma istekleri iptal edilir.
 İptal, sunucunun yazmayı geri aldığı anlamına gelmez.
 Ekranlar yazmayı kendiliğinden yinelemez.
+
+## Ekran metinleri
+
+Modül metinleri ortak ileti kataloğundadır. Katalog `src/app/locale/messages/` klasöründedir.
+
+- İngilizce metin `en-GB.ts` dosyasındadır. Türkçe metin `tr.ts` dosyasındadır.
+- Anahtar `modules.` ile başlar. Örnek anahtar: `modules.settings.save`.
+- Bileşen metni `useMessage()` ile okur. Örnek: `m('modules.settings.save')`.
+- Dil, dil bağlamından gelir. `ModuleProvider` dili seçmez.
+- Bir dilin kataloğu yoksa metin İngilizce görünür. Örneğin `de-DE` seçilince İngilizce metin görünür.
+- Değer alan metin ICU biçimindedir. Örnek: `m('modules.users.removed', { role })`.
+- Cümle parçalardan kurulmaz. Her cümle katalogda tam yazılır.
+
+Fatura, veri aktarımı, model sağlayıcı ve bağlı hesap metinleri henüz kendi dosyalarındadır.
 
 ## Bağlantılar
 
@@ -42,6 +56,30 @@ Sayfa `/administration/ai-providers` adresindedir. Sayfa Yönetim bölümünün 
 - Kayıttan sonra odak "Bağlantıyı dene" düğmesine gider. Form kapanınca odak "API ekle" düğmesine döner.
 - Sağlayıcı uçları `src/api/provider-client.ts` dosyasındadır. Bu dosya ilk yüke girmez. Modül istemcisi onu `aiProviders()` çağrısında yükler.
 - Ekran metinleri `ai-providers/messages.ts` dosyasındadır.
+
+## Kimlik
+
+Sayfa `/identity` adresindedir. Kod `identity/` klasöründedir.
+
+- Tarayıcı yalnız kendi sitesini çağırır. Kimlik hizmetini sitenin sunucusu çağırır.
+- Uçlar `platform_core.api.identity_console` altındadır. Sözleşme `platform_core-identity-console.openapi.json` dosyasıdır.
+- Menü sayfayı bayi hesaplarına göstermez. Diğer yetki kararlarını sunucu verir. Sunucu 403 dönerse sayfa veri göstermez.
+- `can_manage` değeri `false` ise sayfa yazma eylemlerini göstermez.
+- Kurum değişince eski veri ekrandan kalkar. Geç gelen eski yanıt ekrana yazılmaz.
+- Yazma sonucu bilinmiyorsa sayfa listeyi yeniden okur. Sayfa yazmayı yinelemez.
+- Davet e-posta göndermez. Var olan davette sunucu davetin durumunu döner.
+- Dönüş adresi eklemek ve davet etmek yeni bir giriş ister. Giriş 300 saniyeden eskiyse sunucu kayıt yapmaz.
+- Bu durumda sayfa "Yeniden giriş yap" bağlantısını gösterir. Bağlantı yalnız bu sitenin giriş adresini açar.
+- Girişten sonra aynı kurum ve uygulama açılır. Numaralar dönüş yolunda durur. Sayfa numarayı yalnız gelen listede varsa kullanır.
+- Yazılan değer girişte kaybolmaz. `draft.ts` değeri yalnız tarayıcı sekmesinde tutar. Değer sayfa adresine yazılmaz.
+- Sayfa değeri bir kez kullanır ve hemen siler. Başka bir hesap değeri görmez.
+- Seçili kurum ve uygulama sayfa adresinde durur. Geri tuşu listeye döner. Yenileme açık uygulamayı korur.
+- Davet formu kapalıdır. Kimlik hizmetinde daveti kabul edecek ekran yoktur. Ekran hazır olunca `model.ts` içindeki `INVITES_OPEN` değerini `true` yapın.
+- `address.ts` dönüş adresini göndermeden önce denetler. Kural kimlik hizmetinin kuralıyla aynıdır. Son kararı sunucu verir.
+- Bir uygulamada en çok 50 dönüş adresi olur.
+- Bölüm İngilizce ve Türkçe konuşur. `messages.test.tsx` her metnin iki dilini ve İngilizce sayfaları denetler.
+- Sunucu bir sır gönderse bile istemci o alanı ekrana geçirmez.
+- Sahte sunucu `src/mocks/identity.ts` dosyasıdır. Durumlar `kimlik-` ile başlayan senaryolarla açılır.
 
 ## Özelleştirme
 
