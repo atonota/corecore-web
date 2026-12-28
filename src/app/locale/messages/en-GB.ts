@@ -799,8 +799,9 @@ export const enGB = {
   'shell.nav.toSolid': 'Switch to wide view',
   'shell.page.accountKindError':
     'The account type could not be checked. Reseller pages are hidden for now. Refresh the page and try again.',
+  'shell.page.assistantReceived': 'Your question was received.',
   'shell.page.assistantText':
-    'Your question was received. This version does not have the assistant reply. The reply surface comes with a later update.',
+    'This version does not have the assistant reply. The reply surface comes with a later update.',
   'shell.page.checkFailed': 'We could not check your permission for this page.',
   'shell.page.checkingAccess': 'Checking your permission for this page.',
   'shell.page.decrease': 'Decrease',

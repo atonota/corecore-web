@@ -778,8 +778,8 @@ export const tr: Catalog<MessageKey> = {
   'shell.nav.toSolid': 'Geniş görünüme geç',
   'shell.page.accountKindError':
     'Hesap türü denetlenemedi. Bayi sayfaları şimdilik gizli. Sayfayı yenileyip yeniden deneyin.',
-  'shell.page.assistantText':
-    'Sorunuz alındı. Asistan yanıtı bu sürümde yok. Yanıt yüzeyi sonraki işte gelecek.',
+  'shell.page.assistantReceived': 'Sorunuz alındı.',
+  'shell.page.assistantText': 'Asistan yanıtı bu sürümde yok. Yanıt yüzeyi sonraki işte gelecek.',
   'shell.page.checkFailed': 'Bu sayfa için yetkinizi denetleyemedik.',
   'shell.page.checkingAccess': 'Sayfa yetkiniz denetleniyor.',
   'shell.page.decrease': 'Azalt',
