@@ -1,6 +1,6 @@
 import { ArrowClockwise } from '@phosphor-icons/react';
 import { Button, theme } from 'antd';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 
 import { scopedKey } from '@/api/request-order';
@@ -22,6 +22,14 @@ import { useViewData } from '../view-data';
 type Loaded =
   | { key: string; status: 'ready'; definition: CollectionDefinition }
   | { key: string; status: 'error' };
+
+/** The list reloads when its definition is a new object, so a renamed one stays the same object. */
+function useRenamed(definition: CollectionDefinition | null, label: string) {
+  return useMemo(
+    () => (definition && label !== definition.label ? { ...definition, label } : definition),
+    [definition, label],
+  );
+}
 
 /**
  * List route. Only the `views-collection` task's `CollectionView` component
@@ -69,6 +77,14 @@ export default function CollectionRoute() {
     return () => ctrl.abort();
   }, [data, module, doctype, key, profileLanguage]);
 
+  // If the response is not for this address, the definition counts as loading. A stale response does not overwrite the new page.
+  const current = loaded?.key === key ? loaded : null;
+  const definition = current?.status === 'ready' ? current.definition : null;
+  const localizedDefinition = useRenamed(
+    definition,
+    definition ? applyTenantTerms(definition.label, { terms, intl, context: 'shell' }) : '',
+  );
+
   if (!data) {
     return (
       <div className="shell-page">
@@ -79,8 +95,6 @@ export default function CollectionRoute() {
     );
   }
 
-  // If the response is not for this address, the definition counts as loading. A stale response does not overwrite the new page.
-  const current = loaded?.key === key ? loaded : null;
   // Before the definition arrives, the page header is the type name from the address. Without a name the generic title is used.
   const rawTitle = data.title?.({ module, doctype }) || m('collection.header.eyebrow');
   const title = applyTenantTerms(rawTitle, { terms, intl, context: 'shell' });
@@ -96,7 +110,7 @@ export default function CollectionRoute() {
     );
   }
 
-  if (current.status === 'error') {
+  if (!localizedDefinition) {
     return (
       <div className="shell-page">
         <div className="shell-body">
@@ -114,16 +128,6 @@ export default function CollectionRoute() {
       </div>
     );
   }
-
-  const localizedLabel = applyTenantTerms(current.definition.label, {
-    terms,
-    intl,
-    context: 'shell',
-  });
-  const localizedDefinition =
-    localizedLabel === current.definition.label
-      ? current.definition
-      : { ...current.definition, label: localizedLabel };
 
   return (
     <div className="shell-page">

@@ -1,10 +1,13 @@
 import { act, screen, waitFor } from '@testing-library/react';
+import { useEffect } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 
+import { useSetTenantTerms } from '@/app/locale';
 import type { CollectionSource } from '@/views/collection';
 import { sampleDefinition } from '@/views/collection/sample';
 
+import { ShareContext } from '../screen-share/share-context';
 import type { ShellViewData } from '../view-data';
 import { ViewDataProvider } from '../view-data';
 import CollectionRoute from './CollectionRoute';
@@ -141,11 +144,11 @@ describe('CollectionRoute', () => {
       ),
     });
     const answers = [
-      Promise.resolve(named('Başlık')),
-      Promise.reject(new Error('x')),
-      Promise.resolve(named('Title')),
+      () => Promise.resolve(named('Başlık')),
+      () => Promise.reject(new Error('x')),
+      () => Promise.resolve(named('Title')),
     ];
-    const loadDefinition = vi.fn(() => answers[loadDefinition.mock.calls.length - 1]!);
+    const loadDefinition = vi.fn(() => answers[loadDefinition.mock.calls.length - 1]!());
     const collection = { loadDefinition, source: sampleSource };
     const tree = (profileLanguageCode?: string) => (
       <MemoryRouter initialEntries={['/satis/teklif']}>
@@ -169,5 +172,45 @@ describe('CollectionRoute', () => {
     expect(screen.getByRole('columnheader', { name: /Başlık/ })).toBeInTheDocument();
     expect(await screen.findByRole('columnheader', { name: /Title/ })).toBeInTheDocument();
     expect(loadDefinition).toHaveBeenCalledTimes(3);
+  });
+
+  it('loads the list once while a tenant term renames it and support sharing is on', async () => {
+    const list = vi.fn(sampleSource.list);
+    const setPart = vi.fn();
+    const collection = {
+      loadDefinition: () => Promise.resolve(sampleDefinition),
+      source: { list },
+    };
+    function Terms() {
+      const setTerms = useSetTenantTerms();
+      useEffect(() => {
+        setTerms({
+          language: 'tr',
+          version: '1',
+          overrides: [
+            { source_text: 'Örnek kayıtlar', translated_text: 'Dosyalar', context: null },
+          ],
+        });
+      }, [setTerms]);
+      return null;
+    }
+    render(
+      <ShareContext.Provider value={{ setPart }}>
+        <Terms />
+        <MemoryRouter initialEntries={['/satis/teklif']}>
+          <ViewDataProvider value={{ collection }}>
+            <Routes>
+              <Route path="/:module/:doctype" element={<CollectionRoute />} />
+            </Routes>
+          </ViewDataProvider>
+        </MemoryRouter>
+      </ShareContext.Provider>,
+    );
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dosyalar' })).toBeInTheDocument();
+    expect(await screen.findByText('ORNEK-0001')).toBeInTheDocument();
+    // Time for a repeated load to show itself.
+    await act(() => new Promise((done) => setTimeout(done, 300)));
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('ORNEK-0001')).toBeInTheDocument();
   });
 });
