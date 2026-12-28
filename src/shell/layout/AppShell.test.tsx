@@ -109,22 +109,17 @@ function renderShell(viewData: ShellViewData | null = null, language: 'tr' | 'en
 
 describe('AppShell', () => {
   it.each([
-    ['example', 'Deneme'],
-    ['live', 'Canlı'],
-  ] as const)('labels the supplied %s environment', (mode, label) => {
+    ['example', undefined, 'Deneme'],
+    ['example', false, 'Deneme'],
+    ['live', false, 'Canlı'],
+    ['live', true, 'Deneme'],
+    ['live', undefined, 'Doğrulanıyor'],
+  ] as const)('data mode %s with trial site %s is labelled %s', (mode, testSite, label) => {
     mockCompact(false);
-    renderShell({ modules: { tenant: 'example.test', user: 'example', mode } });
-    expect(screen.getByRole('banner', { name: 'Kimlik şeridi' })).toHaveTextContent(label);
-  });
-  it('labels a trial site as a test even though its data mode is live', () => {
-    mockCompact(false);
-    renderShell({
-      modules: { tenant: 'example.test', user: 'example', mode: 'live' },
-      testSite: true,
-    });
-    const identity = screen.getByRole('banner', { name: 'Kimlik şeridi' });
-    expect(identity).toHaveTextContent('OrtamDeneme');
-    expect(identity).not.toHaveTextContent('Canlı');
+    renderShell({ modules: { tenant: 'example.test', user: 'example', mode }, testSite });
+    expect(screen.getByRole('banner', { name: 'Kimlik şeridi' })).toHaveTextContent(
+      `Ortam${label}Kip`,
+    );
   });
   it.each([true, false])('shows tenant, environment and command mode (compact: %s)', (compact) => {
     mockCompact(compact);

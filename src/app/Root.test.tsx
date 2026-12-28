@@ -25,7 +25,7 @@ vi.mock('./App', async () => {
           <output aria-label="Profile language">{viewData?.profileLanguageCode}</output>
           <output aria-label="Environment">
             {viewData?.modules &&
-              `${viewData.modules.mode} ${viewData.testSite ? 'test' : 'plain'}`}
+              `${viewData.modules.mode} ${{ true: 'test', false: 'plain', undefined: 'unknown' }[`${viewData.testSite}`]}`}
           </output>
         </ViewDataProvider>
       );
@@ -352,6 +352,12 @@ it.each([
     ...(value ? { environment: value } : {}),
   } as typeof sampleBootstrap);
   render(<Root session={platform} engines={false} />);
+  // The profile language is filled only after the boot data is processed.
+  await waitFor(() =>
+    expect(screen.getByLabelText('Profile language')).toHaveTextContent(
+      sampleBootstrap.user.language,
+    ),
+  );
   await waitFor(() => expect(screen.getByLabelText('Environment')).toHaveTextContent(shown));
 });
 

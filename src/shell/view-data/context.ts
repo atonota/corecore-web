@@ -235,7 +235,10 @@ export interface ShellViewData {
   notifications?: ShellNotificationData;
   /** Same-origin tenant logo path (`/files/...`) from bootstrap branding (G-67). */
   logoUrl?: string | null | undefined;
-  /** True on a trial site. Only the label changes; module pages keep their data mode. */
+  /**
+   * True on a trial site. Only the label changes; module pages keep their data mode.
+   * Undefined until the server answers. Then the shell does not call the site live.
+   */
   testSite?: boolean | undefined;
 }
 

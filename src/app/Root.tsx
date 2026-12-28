@@ -219,6 +219,8 @@ function SignedIn({
   testSite: boolean | undefined;
 }) {
   const locale = useLanguage();
+  // The menu's reply is newer than the boot reply. It also arrives when the boot request failed.
+  const [menuTestSite, setMenuTestSite] = useState<boolean>();
   const [fullName, setFullName] = useState<string | undefined>(undefined);
   useEffect(() => {
     const ctrl = new AbortController();
@@ -262,7 +264,7 @@ function SignedIn({
   const base = useMemo(() => {
     const workspaces = workspaceFromSite(session.config.siteUrl);
     return {
-      ...createShellViewData(session.api, session.config.siteUrl),
+      ...createShellViewData(session.api, session.config.siteUrl, undefined, setMenuTestSite),
       ...(workspaces ? { workspaces } : {}),
     };
   }, [session]);
@@ -276,7 +278,7 @@ function SignedIn({
       ...(languageCodes ? { languageCodes } : {}),
       ...(profileLanguageCode !== undefined ? { profileLanguageCode } : {}),
       ...(logoUrl ? { logoUrl } : {}),
-      testSite,
+      testSite: menuTestSite ?? testSite,
     }),
     [
       base,
@@ -288,6 +290,7 @@ function SignedIn({
       languageCodes,
       profileLanguageCode,
       logoUrl,
+      menuTestSite,
       testSite,
     ],
   );

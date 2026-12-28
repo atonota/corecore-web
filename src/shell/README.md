@@ -335,11 +335,20 @@ Ekran genişliği tek başına dokunmatik giriş anlamına gelmez.
 
 Kimlik şeridi kiracıyı, ortamı ve kipi gösterir.
 Kiracı adı açık çalışma alanından gelir.
-Ortam, uygulamanın verdiği `modules.mode` alanından gelir.
-Sunucu açılış verisinde `environment: "test"` gönderirse şerit “Deneme” yazar.
-Uygulama bu bilgiyi `testSite` alanıyla verir. Sayfaların veri kipi değişmez.
-`example` değeri “Deneme”, `live` değeri “Canlı” olarak görünür.
-Bu alan gelmediyse şerit “Doğrulanıyor” yazar.
+
+Ortam yazısı sunucunun açılış yanıtından gelir. Uygulama sonucu `testSite` alanıyla kabuğa verir.
+Dört durum vardır:
+
+| Sunucunun yanıtı                             | `testSite`  | Şeritteki yazı |
+| -------------------------------------------- | ----------- | -------------- |
+| `environment: "test"`                        | `true`      | “Deneme”       |
+| `environment: "live"`                        | `false`     | “Canlı”        |
+| Yanıt geldi ama alan yok (eski sunucu)       | `false`     | “Canlı”        |
+| Yanıt henüz gelmedi ya da uygulama okuyamadı | `undefined` | “Doğrulanıyor” |
+
+Yanıt geç gelirse kabuk yazıyı düzeltir. İlk istek düşerse kabuk sekmeye dönüşte menüyü yeniden ister. Yazı da bu yanıtla düzelir.
+Panel örnek veriyle çalışıyorsa (`modules.mode` değeri `example`) yazı her durumda “Deneme” olur.
+`testSite` yalnız yazıyı değiştirir. Sayfaların veri kipi değişmez.
 Kabuk ortamı adresten veya derleme türünden tahmin etmez.
 Kip, komut alanındaki seçimi gösterir.
 Dar menüye geçince kip korunur.
