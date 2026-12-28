@@ -3,7 +3,7 @@
   "info": {
     "title": "Platform Core shell API",
     "version": "0.1.0",
-    "description": "Read-only shell contract for Frappe 16. Effective permissions are checked for every request. Observed image frappe/erpnext:v16.55.0 contains Frappe 16.56.0 and the new Sidebar model."
+    "description": "Shell contract for Frappe 16. Effective permissions are checked for every request. Observed image frappe/erpnext:v16.55.0 contains Frappe 16.56.0 and the new Sidebar model."
   },
   "security": [
     {
@@ -11,11 +11,312 @@
     }
   ],
   "paths": {
+    "/api/method/platform_core.api.meta.read_translation": {
+      "get": {
+        "operationId": "readTranslation",
+        "summary": "Read a field in the current user language",
+        "description": "Try the regional tag, then its base language. Return the source if neither exists. A stale translation is returned with stale set to true.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "doctype",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 140
+            }
+          },
+          {
+            "in": "query",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 140
+            }
+          },
+          {
+            "in": "query",
+            "name": "fieldname",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 140
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Translated or original value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "object",
+                      "properties": {
+                        "value": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "stale": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "value",
+                        "stale"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Source access denied."
+          },
+          "417": {
+            "description": "Invalid parameters."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        }
+      }
+    },
+    "/api/method/platform_core.api.meta.write_translation": {
+      "post": {
+        "operationId": "writeTranslation",
+        "summary": "Save a translation for a writable source field",
+        "description": "Requires read and write access to the source record and field. Saves the translated text and a digest of the current source text for the selected language.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "doctype": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 140
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 140
+                  },
+                  "fieldname": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 140
+                  },
+                  "language": {
+                    "type": "string"
+                  },
+                  "translated_value": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "doctype",
+                  "name",
+                  "fieldname",
+                  "language",
+                  "translated_value"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Translation saved."
+          },
+          "403": {
+            "description": "Source access denied."
+          },
+          "417": {
+            "description": "Invalid parameters."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        }
+      }
+    },
+    "/api/method/platform_core.api.wall_clock.recalculate_wall_clock_events": {
+      "post": {
+        "operationId": "recalculateWallClockEvents",
+        "summary": "Recalculate future wall-time events under the server TZDB",
+        "description": "CC-P260. A PLT Wall Clock Event keeps the wall time the user chose, its IANA time zone and the UTC instant calculated from them. After a TZDB release changes the rules of a time zone, this endpoint calculates the UTC instant of every event at or after now again from its wall time. The wall time and the time zone never change. In preview mode, the default, the response lists only the events whose UTC instant would change and nothing is written. With apply set to 1 the endpoint writes the new UTC instant of those events only. A wall time that the new rules skip takes the offset before the change. A wall time that the new rules repeat takes the stored fold, or the first instant. A row that cannot be read, such as an unknown time zone, is listed in skipped and left alone. Only the System Manager may call it. The same work runs by hand with bench --site <site> recalculate-wall-clock-events [--apply]. No scheduled job runs it. Each signed-in account is limited to 10 requests per 60 seconds. The request accepts the current browser session cookie and its CSRF token.",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "apply": {
+                    "type": [
+                      "boolean",
+                      "integer",
+                      "string"
+                    ],
+                    "enum": [
+                      false,
+                      true,
+                      0,
+                      1,
+                      "0",
+                      "1",
+                      "false",
+                      "true"
+                    ],
+                    "default": 0,
+                    "description": "0 or false lists the changes and writes nothing. 1 or true writes the new UTC instants. Any other value is refused."
+                  }
+                }
+              },
+              "example": {
+                "apply": 0
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The changed events of the current site under the server TZDB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "Frappe v1 method response envelope.",
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/WallClockRecalculation"
+                    }
+                  }
+                },
+                "example": {
+                  "message": {
+                    "mode": "preview",
+                    "tzdb_version": "2026f",
+                    "changes": [
+                      {
+                        "event": "a1b2c3d4e5",
+                        "time_zone": "Europe/Istanbul",
+                        "wall_time": "2027-09-06T10:00:00",
+                        "previous_at": "2027-09-06T07:00:00+00:00",
+                        "at": "2027-09-06T06:00:00+00:00"
+                      }
+                    ],
+                    "skipped": [],
+                    "written": 0
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No session or the user is not a System Manager."
+          },
+          "417": {
+            "description": "The apply value is not 0, 1, true or false."
+          },
+          "429": {
+            "description": "Too many requests from this account."
+          }
+        }
+      }
+    },
+    "/api/method/platform_core.api.shell.record_preview_image": {
+      "get": {
+        "operationId": "recordPreviewImage",
+        "summary": "Get the generic record preview image",
+        "description": "Serves the same static PNG to every caller. The image contains no record data. This endpoint accepts guest requests.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Generic preview image.",
+            "headers": {
+              "Cache-Control": {"schema": {"type": "string", "const": "public, max-age=3600"}},
+              "X-Content-Type-Options": {"schema": {"type": "string", "const": "nosniff"}}
+            },
+            "content": {
+              "image/png": {
+                "schema": {"type": "string", "format": "binary"}
+              }
+            }
+          },
+          "429": {
+            "description": "The caller exceeded the preview request limit."
+          }
+        }
+      }
+    },
+    "/api/method/platform_core.api.locale.suggest_locale": {
+      "get": {
+        "operationId": "suggestLocale",
+        "summary": "Suggest a language and region to a guest",
+        "description": "CC-P272. Builds an optional language and region suggestion from the Accept-Language header and the visitor region of a GeoRegionProvider. The endpoint never redirects, never sets a language and never changes a language path prefix. The page shows the suggestion and the visitor decides. A search engine bot, or a request without a User-Agent, always gets the same empty reply. The language is the first open language in quality order, then the closest open relative of a requested language, then the language of the default locale. The region is the provider region, then the region of the chosen Accept-Language tag, then the region of the default locale. The product provider reads the country header named in the site setting geo_region_header, only from the addresses in geo_region_peers. A module can replace it with the geo_region_provider hook. A site may list its open languages in the open_languages setting; otherwise contracts/locales.json applies. This endpoint accepts guest requests and returns no site record and no session data.",
+        "security": [],
+        "parameters": [
+          {"name": "Accept-Language", "in": "header", "required": false, "schema": {"type": "string"}, "description": "Languages of the visitor in quality order (RFC 9110, section 12.5.4)."},
+          {"name": "User-Agent", "in": "header", "required": false, "schema": {"type": "string"}, "description": "A search engine bot gets an empty suggestion."}
+        ],
+        "responses": {
+          "200": {
+            "description": "The suggestion and its reason, or an empty suggestion for a bot. Never a redirect.",
+            "headers": {
+              "Cache-Control": {"schema": {"type": "string", "const": "private, no-store"}},
+              "Vary": {"schema": {"type": "string", "const": "Accept-Language, User-Agent, Cookie"}}
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["message"],
+                  "properties": {"message": {"$ref": "#/components/schemas/LocaleSuggestionReply"}}
+                },
+                "examples": {
+                  "visitorInAustria": {"summary": "CC-P272-A: Accept-Language de-DE and region AT", "value": {"message": {"suggestion": {"locale": "de-AT", "language": "de", "region": "AT"}, "reason": {"language": "accept_language", "region": "geo_region"}}}},
+                  "searchBot": {"summary": "CC-P272-B: a search engine bot", "value": {"message": {"suggestion": null, "reason": null}}},
+                  "closedLanguage": {"summary": "CC-P272-C: Azerbaijani is not open, Turkish is closest", "value": {"message": {"suggestion": {"locale": "tr-AZ", "language": "tr", "region": "AZ"}, "reason": {"language": "closest_open_language", "region": "geo_region"}}}}
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The caller exceeded the suggestion request limit."
+          }
+        }
+      }
+    },
     "/api/method/platform_core.api.meta.validate_mobile_policy": {
       "get": {
         "operationId": "validateMobilePolicy",
         "summary": "Validate site metadata policy as a System Manager",
-        "description": "Checks the site's mobile metadata and field privacy settings. Returns whether the settings are valid and lists any configuration errors.",
+        "description": "Checks the site's mobile metadata, field privacy and field read purpose settings. Returns whether the settings are valid and lists any configuration errors.",
         "responses": {
           "200": {
             "description": "Policy validation result.",
@@ -56,6 +357,147 @@
           },
           "417": {
             "description": "The request supplied an unsupported query parameter.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exc_type": "ValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/method/platform_core.api.meta.count_unnormalized_text": {
+      "get": {
+        "operationId": "countUnnormalizedText",
+        "summary": "Count legacy plain-text fields and records outside Unicode NFC as a System Manager",
+        "description": "Scans stored Data, Small Text, Text and Long Text columns without changing any record or returning any field content. Code, Password and JSON columns are excluded. Returns only the count of affected fields, the count of affected records and per-field record counts. The hand-started command bench --site <site> count-unnormalized-text produces the same report.",
+        "parameters": [
+          {
+            "name": "doctype",
+            "in": "query",
+            "required": false,
+            "description": "Optional DocType name to scan. When omitted, every readable non-virtual DocType on the site is scanned.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 140
+            }
+          },
+          {
+            "name": "_lang",
+            "in": "query",
+            "required": false,
+            "description": "Optional Frappe display language for error messages.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read-only count report of unnormalized plain-text fields and records.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Private, no-store.",
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["message"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "message": {
+                      "type": "object",
+                      "required": ["field_count", "record_count", "fields"],
+                      "additionalProperties": false,
+                      "properties": {
+                        "field_count": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Number of plain-text fields holding at least one non-NFC value."
+                        },
+                        "record_count": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Number of distinct records holding at least one non-NFC plain-text value."
+                        },
+                        "fields": {
+                          "type": "array",
+                          "description": "Per-field counts without any record identifier or stored text.",
+                          "items": {
+                            "type": "object",
+                            "required": ["doctype", "fieldname", "fieldtype", "record_count"],
+                            "additionalProperties": false,
+                            "properties": {
+                              "doctype": {
+                                "type": "string",
+                                "minLength": 1,
+                                "description": "DocType holding the plain-text field."
+                              },
+                              "fieldname": {
+                                "type": "string",
+                                "minLength": 1,
+                                "description": "Field name in the DocType schema."
+                              },
+                              "fieldtype": {
+                                "type": "string",
+                                "enum": ["Data", "Small Text", "Text", "Long Text"],
+                                "description": "Plain-text Frappe field type."
+                              },
+                              "record_count": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "description": "Number of records where this field is not in Unicode NFC form."
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Frappe rejected an expired or invalid session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "session_expired": 1
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "System Manager permission required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exc_type": "PermissionError"
+                }
+              }
+            }
+          },
+          "417": {
+            "description": "The request supplied an unsupported query parameter or an unknown DocType.",
             "content": {
               "application/json": {
                 "schema": {
@@ -156,7 +598,8 @@
                       "rounding_method": "Commercial Rounding",
                       "date_format": "dd.mm.yyyy",
                       "time_format": "HH:mm",
-                      "first_day_of_the_week": "Monday"
+                      "first_day_of_the_week": "Monday",
+                      "tzdb_version": "2026f"
                     },
                     "languages": [
                       {
@@ -168,6 +611,21 @@
                         "name": "Türkçe"
                       }
                     ],
+                    "branding": {
+                      "logo_url": "/files/tenant-logo.png",
+                      "primary_color": "#0a7d5a"
+                    },
+                    "terms": {
+                      "language": "tr",
+                      "version": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                      "overrides": [
+                        {
+                          "source_text": "Customer",
+                          "context": null,
+                          "translated_text": "Hasta"
+                        }
+                      ]
+                    },
                     "meta_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
                     "perm_version": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
                   }
@@ -254,12 +712,594 @@
         }
       }
     },
+    "/api/method/platform_core.api.meta.check_number": {
+      "get": {
+        "operationId": "checkNumberLimits",
+        "summary": "Compare a value with the limits of a number field",
+        "description": "Uses the same DocType read and field permission checks as getDocType. The field must be a visible Int, Long Int, Float, Currency or Percent field. The lower and upper limits come from the field definition: min_value and max_value, set with a Property Setter on the field. A missing limit means no limit, and a limit itself is accepted. The value is only compared, never written. Every record save refuses a value outside the same limits through the validate hook with HTTP 417 and changes nothing. Unknown request parameters are rejected. Each signed-in account is limited to 240 requests per 60 seconds.",
+        "parameters": [
+          {
+            "name": "doctype",
+            "in": "query",
+            "required": true,
+            "description": "Exact DocType name. A non-empty string of at most 140 characters.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 140
+            }
+          },
+          {
+            "name": "fieldname",
+            "in": "query",
+            "required": true,
+            "description": "Name of a visible number field of the DocType.",
+            "schema": {
+              "type": "string",
+              "maxLength": 140
+            }
+          },
+          {
+            "name": "number",
+            "in": "query",
+            "required": true,
+            "description": "The number to compare, as decimal text. NaN, infinity and numbers with more than 30 digits before or after the decimal point are rejected.",
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "surface",
+            "in": "query",
+            "description": "Public shell requests use web. Mobile metadata is only available inside the verified mobile API route; a request parameter cannot widen scope.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "web",
+                "mobile"
+              ],
+              "default": "web"
+            }
+          },
+          {
+            "name": "_lang",
+            "in": "query",
+            "description": "Optional Frappe display language for messages.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Comparison result. Nothing is written.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Private, no-store.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "Frappe v1 method response envelope.",
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "message": {
+                      "type": "object",
+                      "description": "Fixed-key comparison result.",
+                      "required": [
+                        "doctype",
+                        "fieldname",
+                        "value",
+                        "minimum",
+                        "maximum",
+                        "accepted"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "doctype": {
+                          "type": "string",
+                          "description": "DocType name."
+                        },
+                        "fieldname": {
+                          "type": "string",
+                          "description": "Field name."
+                        },
+                        "value": {
+                          "type": "number",
+                          "description": "The compared value."
+                        },
+                        "minimum": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "description": "Lower limit from the definition. Null when there is none."
+                        },
+                        "maximum": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "description": "Upper limit from the definition. Null when there is none."
+                        },
+                        "accepted": {
+                          "type": "boolean",
+                          "description": "True when the value is within both limits. The limits themselves are accepted."
+                        }
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "message": {
+                    "doctype": "Sample Record",
+                    "fieldname": "score",
+                    "value": 10,
+                    "minimum": 0,
+                    "maximum": 10,
+                    "accepted": true
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No session, no DocType read permission or a hidden DocType."
+          },
+          "417": {
+            "description": "Invalid or unknown request parameter, a field that is not a readable number field, or a value that is not a valid number."
+          }
+        }
+      }
+    },
+    "/api/method/platform_core.api.meta.calculate": {
+      "post": {
+        "operationId": "calculateReadOnlyFields",
+        "summary": "Calculate the read-only fields of a form without saving",
+        "description": "CC-84. Uses the same DocType read and field permission checks as getDocType. An installed app declares each calculation with the read_only_calculations hook: the DocType, a target field that the DocType marks as read-only, the calculation type and the number source fields. The server chooses the calculation handler by its type. The core provides the sum type; an app adds a type with the read_only_calculation_handlers hook. The result is built from the source values. A value sent for a calculated field is never used. An empty source value counts as zero. A calculation whose target or source field the user cannot read gives no result. An unknown calculation type is refused. Nothing is saved. Unknown request parameters are rejected. Each signed-in account is limited to 240 requests per 60 seconds. The request accepts the current browser session cookie and its CSRF token.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "doctype",
+                  "values"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "doctype": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 140,
+                    "description": "Exact DocType name."
+                  },
+                  "values": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "maxProperties": 100,
+                    "description": "Form values by field name. Each value is a string, number, boolean or null. A source value must be a number, number text or empty. A form-encoded request sends this object as JSON text.",
+                    "additionalProperties": {
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean",
+                        "null"
+                      ]
+                    }
+                  },
+                  "surface": {
+                    "type": "string",
+                    "enum": [
+                      "web",
+                      "mobile"
+                    ],
+                    "default": "web",
+                    "description": "Public shell requests use web. A request parameter cannot widen scope."
+                  }
+                }
+              },
+              "example": {
+                "doctype": "Sample Record",
+                "values": {
+                  "first_number": 2,
+                  "second_number": 3,
+                  "total": 999
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Calculated values for the current user. Nothing is saved.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Private, no-store.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "Frappe v1 method response envelope.",
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "message": {
+                      "type": "object",
+                      "required": [
+                        "doctype",
+                        "values"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "doctype": {
+                          "type": "string",
+                          "description": "DocType name."
+                        },
+                        "values": {
+                          "type": "object",
+                          "description": "Server result for each calculated read-only field, by field name.",
+                          "additionalProperties": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "message": {
+                    "doctype": "Sample Record",
+                    "values": {
+                      "total": 5
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The values are not a JSON object of plain values, or a source value is not a number."
+          },
+          "403": {
+            "description": "No session, no DocType read permission or a hidden DocType."
+          },
+          "417": {
+            "description": "Invalid or unknown request parameter, or an invalid calculation declaration."
+          }
+        }
+      }
+    },
+    "/api/method/platform_core.api.meta.get_schema": {
+      "get": {
+        "operationId": "getSharedSchema",
+        "summary": "Read the shared schema of a DocType",
+        "description": "Uses the same DocType read, field permission and field read purpose checks as getDocType. Returns a fixed-key definition object: the DocType name, the schema version and its visible fields permitted for the requested purpose in DocType order. A form sends the schema version back with a save. Each field has exactly fieldname, fieldtype and label. Hidden fields, such as system fields, never appear. Unknown request parameters are rejected. Each signed-in account is limited to 240 requests per 60 seconds.",
+        "parameters": [
+          {
+            "name": "doctype",
+            "in": "query",
+            "required": true,
+            "description": "Exact DocType name. A non-empty string of at most 140 characters.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 140
+            }
+          },
+          {
+            "name": "surface",
+            "in": "query",
+            "description": "Public shell requests use web. Mobile metadata is only available inside the verified mobile API route; a request parameter cannot widen scope.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "web",
+                "mobile"
+              ],
+              "default": "web"
+            }
+          },
+          {
+            "name": "purpose",
+            "in": "query",
+            "description": "Read purpose checked against the field policy separately from record access: display for screen views or export for external exports.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "display",
+                "export"
+              ],
+              "default": "display"
+            }
+          },
+          {
+            "name": "_lang",
+            "in": "query",
+            "description": "Optional Frappe display language for the labels.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Shared schema for the current user.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Private, no-store.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "Frappe v1 method response envelope.",
+                  "required": [
+                    "message"
+                  ],
+                  "properties": {
+                    "message": {
+                      "type": "object",
+                      "description": "Fixed-key definition object.",
+                      "required": [
+                        "doctype",
+                        "schema_version",
+                        "fields"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "doctype": {
+                          "type": "string",
+                          "description": "DocType name."
+                        },
+                        "schema_version": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{64}$",
+                          "description": "SHA-256 token of the stored field structure in DocType order. It is the same for every user. Labels and descriptions are not part of it. The form sends it to saveCollectionRecord as schema_version (CC-85)."
+                        },
+                        "fields": {
+                          "type": "array",
+                          "description": "Visible fields in DocType order.",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "fieldname",
+                              "fieldtype",
+                              "label"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "fieldname": {
+                                "type": "string",
+                                "description": "Field name."
+                              },
+                              "fieldtype": {
+                                "type": "string",
+                                "description": "Frappe field type."
+                              },
+                              "label": {
+                                "type": "string",
+                                "description": "Translated label. Empty when the field has no label."
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "example": {
+                  "message": {
+                    "doctype": "Sample Record",
+                    "schema_version": "5f2c0e8a9b7d4c3e1a6f0b2d8e4c7a9f1b3d5e7c9a0b2c4d6e8f0a1b3c5d7e9f",
+                    "fields": [
+                      {
+                        "fieldname": "title",
+                        "fieldtype": "Data",
+                        "label": "Title"
+                      },
+                      {
+                        "fieldname": "amount",
+                        "fieldtype": "Currency",
+                        "label": "Amount"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No session, no DocType read permission or a hidden DocType."
+          },
+          "417": {
+            "description": "Invalid or unknown request parameter."
+          }
+        }
+      }
+    },
+    "/api/method/platform_core.api.meta.validate_required": {
+      "post": {
+        "operationId": "validateRequiredFields",
+        "summary": "Check the required fields of a form without saving",
+        "description": "CC-79. Uses the same DocType read and field permission checks as getDocType. The required flag of each visible field comes from the DocType definition. A missing value, null and text that holds only spaces count as empty. Hidden fields, layout fields and child tables are not checked. Nothing is saved. Unknown request parameters are rejected. Each signed-in account is limited to 240 requests per 60 seconds. The request accepts the current browser session cookie and its CSRF token.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "doctype",
+                  "values"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "doctype": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 140,
+                    "description": "Exact DocType name."
+                  },
+                  "values": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "maxProperties": 100,
+                    "description": "Form values by field name. Each value is a string, number, boolean or null. A form-encoded request sends this object as JSON text.",
+                    "additionalProperties": {
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean",
+                        "null"
+                      ]
+                    }
+                  },
+                  "surface": {
+                    "type": "string",
+                    "enum": [
+                      "web",
+                      "mobile"
+                    ],
+                    "default": "web",
+                    "description": "Public shell requests use web. A request parameter cannot widen scope."
+                  }
+                }
+              },
+              "example": {
+                "doctype": "Sample Record",
+                "values": {
+                  "title": "   "
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Check result for the current user. Nothing is saved.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Private, no-store.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "Frappe v1 method response envelope.",
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "message": {
+                      "type": "object",
+                      "required": [
+                        "doctype",
+                        "valid",
+                        "errors"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "doctype": {
+                          "type": "string",
+                          "description": "DocType name."
+                        },
+                        "valid": {
+                          "type": "boolean",
+                          "description": "True when every checked required field has a value."
+                        },
+                        "errors": {
+                          "type": "array",
+                          "description": "One entry for each empty required field, in DocType order.",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "fieldname",
+                              "label",
+                              "message"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "fieldname": {
+                                "type": "string",
+                                "description": "Name of the required field."
+                              },
+                              "label": {
+                                "type": "string",
+                                "description": "Translated label, or the field name when the field has no label."
+                              },
+                              "message": {
+                                "type": "string",
+                                "description": "Translated message that names the field."
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "message": {
+                    "doctype": "Sample Record",
+                    "valid": false,
+                    "errors": [
+                      {
+                        "fieldname": "title",
+                        "label": "Title",
+                        "message": "Title is required."
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The values are not a JSON object of plain values."
+          },
+          "403": {
+            "description": "No session, no DocType read permission or a hidden DocType."
+          },
+          "417": {
+            "description": "Invalid or unknown request parameter."
+          }
+        }
+      }
+    },
     "/api/method/platform_core.api.meta.get_doctype": {
       "get": {
         "operationId": "getDocType",
         "x-max-response-bytes": 262144,
         "summary": "Read an effective DocType definition",
-        "description": "Checks DocType read permission and filters fields for the current user. The uncompressed JSON response including its envelope is at most 262144 bytes. Oversized data returns HTTP 200 with truncated set to true and only summary metadata. Authorization is rechecked before 304. Unknown request parameters are rejected. Each signed-in account is limited to 240 requests per 60 seconds.",
+        "description": "Checks DocType read permission and filters fields for the current user and the requested read purpose from the field policy. The uncompressed JSON response including its envelope is at most 262144 bytes. Oversized data returns HTTP 200 with truncated set to true and only summary metadata. Authorization is rechecked before 304. Unknown request parameters are rejected. Each signed-in account is limited to 240 requests per 60 seconds.",
         "parameters": [
           {
             "name": "doctype",
@@ -292,6 +1332,19 @@
                 "mobile"
               ],
               "default": "web"
+            }
+          },
+          {
+            "name": "purpose",
+            "in": "query",
+            "description": "Read purpose checked against the field policy separately from record access: display for screen views or export for external exports.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "display",
+                "export"
+              ],
+              "default": "display"
             }
           },
           {
@@ -746,7 +1799,7 @@
       },
       "Bootstrap": {
         "type": "object",
-        "description": "Initial, read-only shell data. Subscription, branding and frontend rendering are outside this checkpoint.",
+        "description": "Initial, read-only shell data, including the brand of this tenant site. Subscription and frontend rendering are outside this checkpoint.",
         "if": {
           "required": ["truncated"]
         },
@@ -766,7 +1819,9 @@
           "meta_hash",
           "perm_version",
           "formatting",
-          "languages"
+          "languages",
+          "branding",
+          "terms"
         ],
         "properties": {
           "user": {
@@ -814,6 +1869,12 @@
             "items": {
               "$ref": "#/components/schemas/Language"
             }
+          },
+          "branding": {
+            "$ref": "#/components/schemas/Branding"
+          },
+          "terms": {
+            "$ref": "#/components/schemas/Terms"
           },
           "truncated": {
             "type": "boolean",
@@ -1473,7 +2534,8 @@
           "rounding_method",
           "date_format",
           "time_format",
-          "first_day_of_the_week"
+          "first_day_of_the_week",
+          "tzdb_version"
         ],
         "properties": {
           "time_zone": {
@@ -1489,7 +2551,7 @@
           },
           "number_format": {
             "type": "string",
-            "description": "Site number formatting pattern."
+            "description": "Number formatting pattern of the user language: the Language record first, then the site setting (CC-P334)."
           },
           "rounding_method": {
             "type": "string",
@@ -1515,6 +2577,94 @@
               "Saturday"
             ],
             "description": "First day of the week for the response language. The Language record overrides System Settings."
+          },
+          "tzdb_version": {
+            "$ref": "#/components/schemas/TzdbVersion"
+          }
+        }
+      },
+      "Branding": {
+        "type": "object",
+        "description": "Brand of the tenant site that serves this request, from its PLT Tenant Branding record. A site returns only its own brand. The request cannot name another tenant. Null values mean the tenant has not defined them and the panel keeps the product default. The short response keeps this object.",
+        "additionalProperties": false,
+        "required": [
+          "logo_url",
+          "primary_color"
+        ],
+        "properties": {
+          "logo_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null,
+            "pattern": "^/files/(?!.*\\.\\.)[^\\x00-\\x1f\\x7f\\\\?#%]+$",
+            "description": "Same-origin path of the tenant logo, a public file of this site. Never an absolute address or a private file. Never contains a percent sign, so a percent-encoded parent folder cannot leave /files/. Null when no logo is defined."
+          },
+          "primary_color": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null,
+            "pattern": "^#[0-9a-f]{6}$",
+            "description": "Primary color as lower-case #rrggbb. The panel checks its contrast before use. Null when no color is defined."
+          }
+        }
+      },
+      "Terms": {
+        "type": "object",
+        "description": "The tenant's own terms of the user's language (CC-P304). Each term is a Frappe Translation record of this site, written by a Tenant Admin through platform_core.api.customization.set_term_override. Records of the parent language come first, records of the language itself replace them, as in Frappe. A site returns only its own terms. The endpoint and the Translation record guard refuse a critical message of contracts/critical_messages.json. A record written before the guard existed is still returned, because Frappe still uses it. The short response keeps this object.",
+        "additionalProperties": false,
+        "required": [
+          "language",
+          "version",
+          "overrides"
+        ],
+        "properties": {
+          "language": {
+            "type": "string",
+            "description": "Language code of the terms. It matches user.language of the same response."
+          },
+          "version": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "Opaque SHA-256 digest of the records read. A new, a changed and a deleted term each give a new value. The panel replaces its terms when the value changes. No build runs."
+          },
+          "overrides": {
+            "type": "array",
+            "maxItems": 400,
+            "description": "The terms ordered by source text and context. At most 200 records of each language are read, the parent language and the language itself.",
+            "items": {
+              "$ref": "#/components/schemas/TermOverride"
+            }
+          }
+        }
+      },
+      "TermOverride": {
+        "type": "object",
+        "description": "One tenant text that replaces the product text of one source text.",
+        "additionalProperties": false,
+        "required": [
+          "source_text",
+          "context",
+          "translated_text"
+        ],
+        "properties": {
+          "source_text": {
+            "type": "string",
+            "description": "The English source text of the product, such as Customer. Frappe uses it as the key."
+          },
+          "context": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Frappe translation context. Null means the term replaces the text in every context."
+          },
+          "translated_text": {
+            "type": "string",
+            "description": "The tenant's text, such as Hasta."
           }
         }
       },
@@ -1537,9 +2687,36 @@
           }
         }
       },
+      "LocaleSuggestionReply": {
+        "type": "object",
+        "description": "CC-P272 suggestion. Both fields are null for a search engine bot. The reply has no redirect target.",
+        "additionalProperties": false,
+        "required": ["suggestion", "reason"],
+        "properties": {
+          "suggestion": {
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "required": ["locale", "language", "region"],
+            "properties": {
+              "locale": {"type": "string", "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$", "description": "BCP 47 tag of the suggested language and region, for example de-AT."},
+              "language": {"type": "string", "pattern": "^[a-z]{2,3}$", "description": "An open language of the site."},
+              "region": {"type": ["string", "null"], "pattern": "^[A-Z]{2}$", "description": "A country listed in contracts/locales.json."}
+            }
+          },
+          "reason": {
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "required": ["language", "region"],
+            "properties": {
+              "language": {"type": "string", "enum": ["accept_language", "closest_open_language", "default_language"], "description": "Why this language was chosen."},
+              "region": {"type": ["string", "null"], "enum": ["geo_region", "accept_language", "default_locale", null], "description": "Why this region was chosen."}
+            }
+          }
+        }
+      },
       "Locale": {
         "type": "object",
-        "description": "Language, region, time zone, currency, billing country, measurement system and market of the session. Each value is a separate field. Choosing a language does not open a market. The response language of the shell stays in user.language and the site time zone stays in formatting.time_zone.",
+        "description": "Language, region, time zone, currency, billing country, measurement system, text direction, trend colours, display density and market of the session. Each value is a separate field. Choosing a language does not open a market. The response language of the shell stays in user.language and the site time zone stays in formatting.time_zone.",
         "additionalProperties": false,
         "required": [
           "language_tag",
@@ -1547,17 +2724,28 @@
           "region",
           "time_zone",
           "transaction_currency",
+          "display_currency",
+          "settlement_currency",
+          "reporting_currency",
           "billing_country",
           "measurement_system",
+          "text_direction",
+          "trend_colors",
+          "density_hint",
           "selected_market",
-          "open_markets"
+          "open_markets",
+          "formatting_preferences",
+          "content_language",
+          "jurisdiction",
+          "fallback_chain",
+          "formats"
         ],
         "properties": {
           "language_tag": {
             "type": "string",
-            "pattern": "^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?$",
+            "pattern": "^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?(-u(-[a-z0-9][a-z](-[a-z0-9]{3,8})+)+)?$",
             "default": "en-GB",
-            "description": "Full BCP 47 language tag of the interface, such as en-GB or de-DE. Built from language and region. The default is en-GB when the user and the tenant have no setting."
+            "description": "Full BCP 47 language tag of the interface, such as en-GB or de-DE. The first layer with a language wins, in this order: the session (`_lang` of the request), the user (User.language), the department (apps add it with the locale_layer_resolvers hook, the core leaves it empty), the tenant (System Settings.language), the system (default_language in the site configuration) and en-GB. The session layer counts only when its language is in open_languages of contracts/locales.json. A closed session language is skipped and the next layer is used. Accept-Language is never read for a signed-in user."
           },
           "language": {
             "type": "string",
@@ -1588,6 +2776,33 @@
             "default": null,
             "description": "ISO 4217 currency for prices and payments, such as EUR. The tenant setting comes first, then the currency of the selected market. Null when neither is set. With null the client shows no price and offers no priced action."
           },
+          "display_currency": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-Z]{3}$",
+            "default": null,
+            "description": "ISO 4217 currency shown on reference price surfaces, such as TRY. Reads the tenant display_currency setting first; when empty, falls back to transaction_currency. Null when transaction_currency is also null."
+          },
+          "settlement_currency": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-Z]{3}$",
+            "default": null,
+            "description": "ISO 4217 currency in which payments are collected and settled, such as EUR. Reads the tenant settlement_currency setting first; when empty, falls back to transaction_currency. Null when transaction_currency is also null."
+          },
+          "reporting_currency": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-Z]{3}$",
+            "default": null,
+            "description": "ISO 4217 currency used for financial reporting amounts on issued invoices, such as TRY. Reads the tenant reporting_currency setting first; when empty, falls back to transaction_currency. Null when transaction_currency is also null."
+          },
           "billing_country": {
             "type": [
               "string",
@@ -1604,7 +2819,52 @@
               "imperial"
             ],
             "default": "metric",
-            "description": "Measurement system for quantities. The default is metric."
+            "description": "Measurement system for quantities. The user's own choice comes first. Then the system of the user's country from measurement_systems in contracts/locales.json, such as metric for TR and imperial for US. The interface language and region never decide. When the country is unknown, the value is metric. The SDK type platform_core.sdk.quantity.Quantity shows stored quantities with the display profile of this system from contracts/units.json. A country can replace the profile, such as miles with kilograms in GB. The stored entered value never changes."
+          },
+          "text_direction": {
+            "type": "string",
+            "enum": [
+              "ltr",
+              "rtl"
+            ],
+            "default": "ltr",
+            "description": "Writing direction of language_tag. The script of the language decides. The script subtag comes first, such as Arab in az-Arab. Then the usual script of the language. Languages written in a right-to-left script give rtl, such as Arabic, Hebrew, Persian and Urdu (ar, he, fa, ur). Other languages give ltr. The server writes this value to the dir attribute of the root element of the emails and PDF documents it produces."
+          },
+          "trend_colors": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "increase",
+              "decrease"
+            ],
+            "description": "Colours of a rising and a falling value in charts and number changes. The region decides: the user's country, then the region of language_tag. In CN, JP and KR a rise is red and a fall is green. In every other region a rise is green and a fall is red. The client must also show the direction with a sign or an arrow, not only with colour.",
+            "properties": {
+              "increase": {
+                "type": "string",
+                "enum": [
+                  "red",
+                  "green"
+                ],
+                "description": "Colour of a rising value, such as red in JP."
+              },
+              "decrease": {
+                "type": "string",
+                "enum": [
+                  "red",
+                  "green"
+                ],
+                "description": "Colour of a falling value, such as green in JP."
+              }
+            }
+          },
+          "density_hint": {
+            "type": "string",
+            "enum": [
+              "comfortable",
+              "compact"
+            ],
+            "default": "comfortable",
+            "description": "Suggested screen density. The user's own choice comes first. Then the default of the region: the user's country, then the region of language_tag. CN, JP and KR give compact. Every other region gives comfortable. The client may follow the hint. It never shrinks text below the minimum size."
           },
           "selected_market": {
             "type": [
@@ -1622,8 +2882,322 @@
               "type": "string",
               "pattern": "^[A-Z]{2}$"
             }
+          },
+          "formatting_preferences": {
+            "type": "object",
+            "description": "Unicode display preferences. User formatting_preferences JSON overrides individual tag keys. ca only changes display. Calendar days remain Gregorian YYYY-MM-DD.",
+            "additionalProperties": false,
+            "properties": {
+              "hc": {
+                "type": "string",
+                "enum": [
+                  "h11",
+                  "h12",
+                  "h23",
+                  "h24"
+                ]
+              },
+              "fw": {
+                "type": "string",
+                "enum": [
+                  "mon",
+                  "tue",
+                  "wed",
+                  "thu",
+                  "fri",
+                  "sat",
+                  "sun"
+                ]
+              },
+              "nu": {
+                "type": "string",
+                "pattern": "^[a-z0-9]{3,8}$"
+              },
+              "ca": {
+                "type": "string",
+                "pattern": "^[a-z0-9]{3,8}(-[a-z0-9]{3,8})*$"
+              },
+              "ms": {
+                "type": "string",
+                "enum": [
+                  "metric",
+                  "ussystem",
+                  "uksystem"
+                ]
+              }
+            }
+          },
+          "content_language": {
+            "type": "string",
+            "pattern": "^[a-z]{2,3}$",
+            "description": "User content language. Defaults to the interface language."
+          },
+          "jurisdiction": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-Z]{2}$",
+            "description": "Legal jurisdiction selected by the user, independent of billing country."
+          },
+          "fallback_chain": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "default": [
+              "en-GB",
+              "en-001",
+              "en"
+            ],
+            "description": "Language tags to try for a translation, in order. The first item is language_tag. Then come its CLDR parent locales, then en-GB. For example de-AT gives [\"de-AT\", \"de\", \"en-GB\"]. Labels and notification emails use the same chain.",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?$"
+            }
+          },
+          "formats": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "locale",
+              "date_format",
+              "time_format",
+              "hour_cycle",
+              "number_format",
+              "currency",
+              "first_day_of_the_week",
+              "paper_size"
+            ],
+            "default": {
+              "locale": "en-GB",
+              "date_format": "dd/mm/yyyy",
+              "time_format": "HH:mm",
+              "hour_cycle": "h23",
+              "number_format": "#,###.##",
+              "currency": "GBP",
+              "first_day_of_the_week": "Monday",
+              "paper_size": "A4"
+            },
+            "description": "Default regional formats of language_tag (CC-P334). The one table is locale_formats in contracts/locales.json. A tag without a row uses the default locale of its language, such as de-DE for de-AT, then en-GB. For example de-CH gives dd.mm.yyyy and #'###.##, and en-US gives a week from Sunday on Letter paper. The currency is a display default. It never changes transaction_currency. These are the table defaults. The effective date, time and number formats of the session are in Formatting, which Frappe reads from the Language record; migrate fills that record from this table, and an administrator may change it.",
+            "properties": {
+              "locale": {
+                "type": "string",
+                "pattern": "^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?$",
+                "description": "Locale of the table row that gave these formats."
+              },
+              "date_format": {
+                "type": "string",
+                "enum": [
+                  "dd.mm.yyyy",
+                  "dd/mm/yyyy",
+                  "mm/dd/yyyy",
+                  "yyyy-mm-dd"
+                ],
+                "description": "Frappe date format of the locale."
+              },
+              "time_format": {
+                "type": "string",
+                "enum": [
+                  "HH:mm"
+                ],
+                "description": "Frappe time format. Frappe offers 24-hour formats only. hour_cycle tells how the locale shows the clock."
+              },
+              "hour_cycle": {
+                "type": "string",
+                "enum": [
+                  "h12",
+                  "h23"
+                ],
+                "description": "BCP 47 hour cycle: h12 for a 12-hour clock, h23 for a 24-hour clock."
+              },
+              "number_format": {
+                "type": "string",
+                "enum": [
+                  "#,###.##",
+                  "#.###,##",
+                  "# ###,##",
+                  "#'###.##"
+                ],
+                "description": "Frappe number format: the group mark and the decimal mark."
+              },
+              "currency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$",
+                "description": "ISO 4217 code of the region's usual currency."
+              },
+              "first_day_of_the_week": {
+                "type": "string",
+                "enum": [
+                  "Monday",
+                  "Sunday"
+                ],
+                "description": "First day of the week, as Frappe names it."
+              },
+              "paper_size": {
+                "type": "string",
+                "enum": [
+                  "A4",
+                  "Letter"
+                ],
+                "description": "Default paper size. Letter in the United States and Canada, A4 elsewhere."
+              }
+            }
           }
         }
+      },
+      "WallClockEvent": {
+        "type": "object",
+        "description": "One future event kept as wall time and IANA time zone (CC-P260). at is calculated from them. Each occurrence of a repeating event is calculated again from its own wall time, so a weekly 09:00 Europe/London meeting stays at 09:00 and its UTC instant moves by one hour when summer time ends.",
+        "required": [
+          "wall_time",
+          "time_zone",
+          "at",
+          "fold",
+          "repeat"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "wall_time": {
+            "$ref": "#/components/schemas/WallTime"
+          },
+          "time_zone": {
+            "type": "string",
+            "pattern": "^(UTC|[A-Za-z_]+(/[A-Za-z0-9_+-]+)+)$",
+            "description": "IANA time zone of the wall time, such as Europe/London."
+          },
+          "at": {
+            "$ref": "#/components/schemas/Instant",
+            "description": "UTC instant calculated from wall_time and time_zone under the server TZDB."
+          },
+          "fold": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "enum": [
+              0,
+              1,
+              null
+            ],
+            "description": "When the clocks go back and the wall time happens twice: 0 is the first instant, 1 is the second. Null when the wall time happens once."
+          },
+          "repeat": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "weekly",
+              null
+            ],
+            "description": "Repeat rule. Null for a one-off event. weekly repeats on the same weekday at the same wall time."
+          }
+        }
+      },
+      "WallTime": {
+        "type": "string",
+        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?$",
+        "description": "Local date and time without a time zone offset, such as 2027-10-25T09:00:00. It is read in the time zone named next to it."
+      },
+      "WallClockChange": {
+        "type": "object",
+        "description": "One event whose UTC instant changes under the server TZDB.",
+        "required": [
+          "event",
+          "time_zone",
+          "wall_time",
+          "previous_at",
+          "at"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "event": {
+            "type": "string",
+            "description": "Name of the PLT Wall Clock Event record."
+          },
+          "time_zone": {
+            "type": "string",
+            "description": "IANA time zone of the event. It does not change."
+          },
+          "wall_time": {
+            "$ref": "#/components/schemas/WallTime"
+          },
+          "previous_at": {
+            "$ref": "#/components/schemas/Instant",
+            "description": "Stored UTC instant before the recalculation."
+          },
+          "at": {
+            "$ref": "#/components/schemas/Instant",
+            "description": "UTC instant under the server TZDB."
+          }
+        }
+      },
+      "WallClockRecalculation": {
+        "type": "object",
+        "description": "Result of one recalculation of future wall-time events (CC-P260).",
+        "required": [
+          "mode",
+          "tzdb_version",
+          "changes",
+          "skipped",
+          "written"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "preview",
+              "apply"
+            ],
+            "description": "preview wrote nothing. apply wrote the changed events."
+          },
+          "tzdb_version": {
+            "$ref": "#/components/schemas/TzdbVersion"
+          },
+          "changes": {
+            "type": "array",
+            "description": "Events at or after now whose UTC instant changes, ordered by the stored UTC instant. Events whose instant stays are not listed.",
+            "items": {
+              "$ref": "#/components/schemas/WallClockChange"
+            }
+          },
+          "skipped": {
+            "type": "array",
+            "description": "Rows that could not be read and were left alone, such as a row with an unknown time zone.",
+            "items": {
+              "type": "object",
+              "required": [
+                "event",
+                "reason"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "event": {
+                  "type": "string",
+                  "description": "Name of the PLT Wall Clock Event record."
+                },
+                "reason": {
+                  "type": "string",
+                  "description": "Why the row was skipped."
+                }
+              }
+            }
+          },
+          "written": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Number of events written. Always 0 in preview mode."
+          }
+        }
+      },
+      "TzdbVersion": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "pattern": "^[0-9]{4}[a-z]+$",
+        "description": "Release of the IANA time zone database (TZDB) that the server uses, such as 2026f. Null when the server cannot read the release name."
       },
       "CalendarDate": {
         "type": "string",

@@ -1,12 +1,14 @@
 import { ArrowCounterClockwise, CheckCircle, Warning, XCircle } from '@phosphor-icons/react';
 import { Alert, Button, Checkbox } from 'antd';
 import { PlainInput as Input } from '@/components/controls';
+import { rtlIconProps } from '@/design/icon-direction';
 import { useEffect, useId, useState } from 'react';
 
 import type { ConfirmBlock, GenUIActionHandler, GenUIDecision } from '../types';
 import { useGenuiStrings } from '../useGenuiStrings';
 import { ChangeTable } from './ChangeTable';
 import { useDecision } from './useDecision';
+import { ServerText } from './ServerText';
 
 /** A browser timeout cannot exceed this number (about 24.8 days). */
 const MAX_TIMEOUT_MS = 2_147_483_647;
@@ -85,7 +87,7 @@ export function ConfirmView({
         {decision === 'approved' && block.undoProposal === true && (
           <Button
             className="genui-undo"
-            icon={<ArrowCounterClockwise aria-hidden />}
+            icon={<ArrowCounterClockwise aria-hidden {...rtlIconProps('ArrowCounterClockwise')} />}
             disabled={busy}
             onClick={() =>
               onAction({
@@ -111,9 +113,13 @@ export function ConfirmView({
         <span className="genui-warn" aria-hidden>
           <Warning />
         </span>
-        <strong>{block.title}</strong>
+        <strong>
+          <ServerText>{block.title}</ServerText>
+        </strong>
       </header>
-      <p className="genui-summary">{block.summary}</p>
+      <p className="genui-summary">
+        <ServerText>{block.summary}</ServerText>
+      </p>
       <dl className="genui-facts">
         <dt>{text.riskLevel}</dt>
         <dd>
@@ -122,7 +128,9 @@ export function ConfirmView({
         {block.target && (
           <>
             <dt>{text.targetRecord}</dt>
-            <dd>{block.target.label}</dd>
+            <dd>
+              <ServerText>{block.target.label}</ServerText>
+            </dd>
           </>
         )}
       </dl>

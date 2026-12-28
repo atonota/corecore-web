@@ -51,7 +51,7 @@ function row(role: string, permlevel: number, rights: string[]): Row {
 function initialState() {
   const permissions = new Map<string, Row[]>([
     [
-      'Leave Application',
+      'Tenant Settings',
       [
         row('Örnek Satış Rolü', 0, ['read', 'write', 'create']),
         row('Örnek Satış Rolü', 1, ['read']),

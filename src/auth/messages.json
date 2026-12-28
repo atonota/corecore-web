@@ -1,6 +1,7 @@
 {
   "en": {
     "checking": "Checking your session.",
+    "text_not_loaded": "The panel text did not load. Check your connection and try again.",
     "redirecting": "Going to the sign-in page.",
     "login_title": "Sign in",
     "login_body": "Sign in to open the panel.",
@@ -13,6 +14,7 @@
   },
   "tr": {
     "checking": "Oturum denetleniyor.",
+    "text_not_loaded": "Panelin metinleri yüklenemedi. Bağlantınızı denetleyin ve yeniden deneyin.",
     "redirecting": "Giriş sayfasına gidiliyor.",
     "login_title": "Oturum açın",
     "login_body": "Paneli açmak için oturum açın.",
