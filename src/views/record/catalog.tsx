@@ -28,7 +28,7 @@ import {
   SignatureField,
 } from './fields/SpecializedFields';
 import { formatRecordMessage } from './messages';
-import { decimalSeparatorOf, numberGrouping } from './numberFormat';
+import { decimalSeparatorOf } from './numberFormat';
 import { useRecordOverrides } from './overrides';
 import { deriveSelectChoices } from './selectChoices';
 import type {
@@ -214,7 +214,8 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
     min: field.non_negative === true ? 0 : undefined,
     onChange: (next: UnreadNumber | null) => onChange(field.fieldname, next),
   };
-  const integerInput = useNumberInput({ ...numberField, precision: 0 });
+  // A whole number may be a year: 2026 is not shown as 2.026.
+  const integerInput = useNumberInput({ ...numberField, precision: 0, grouping: 'read' });
   // The country's format wins over the site's format in `formatting`.
   const floatInput = useNumberInput({
     ...numberField,
@@ -467,7 +468,6 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             aria-invalid={a11y.ariaInvalid}
             style={{ width: '100%', fontVariantNumeric: 'tabular-nums' }}
             decimalSeparator={decimalSeparatorOf(formatting?.number_format)}
-            {...numberGrouping(formatting?.number_format, prec)}
             {...(prec !== undefined ? { precision: prec } : {})}
             {...(field.non_negative === true ? { min: 0 } : {})}
             {...(entry.canonicalType === 'Percent' ? { addonAfter: '%' } : {})}
@@ -496,7 +496,6 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             aria-invalid={a11y.ariaInvalid}
             style={{ width: '100%', fontVariantNumeric: 'tabular-nums' }}
             decimalSeparator={decimalSeparatorOf(formatting?.number_format)}
-            {...numberGrouping(formatting?.number_format, currencyPrecision)}
             precision={currencyPrecision}
             {...(field.non_negative === true ? { min: 0 } : {})}
             // The fragment keeps the prefix node when the code is unknown, so the box is not rebuilt

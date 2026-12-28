@@ -78,16 +78,24 @@ function show(target: DocField, code: NumberFormatCode | undefined, formatting?:
 
 describe('kayıt formunda ülke sayı biçimi', () => {
   it.each([
-    ['Currency', 'currency', '#.###,##', '1.234,56', 1234.56, '1234,56'],
-    ['Currency', 'currency', '#,###.##', '1,234.56', 1234.56, '1234.56'],
-    ['Float', 'float', '#.###,##', '1.234,567', 1234.567, '1234,567'],
+    ['Currency', 'currency', '#.###,##', '1.234,56', 1234.56, '1.234,56'],
+    ['Currency', 'currency', '#.###,##', '1234567,5', 1234567.5, '1.234.567,50'],
+    ['Currency', 'currency', '#,###.##', '1,234.56', 1234.56, '1,234.56'],
+    ['Float', 'float', '#.###,##', '1.234,567', 1234.567, '1.234,567'],
+    ['Float', 'float', '#,##,###.##', '1234567.5', 1234567.5, '12,34,567.5'],
     ['Percent', 'percent', '#.###,##', '12,5', 12.5, '12,5'],
+    ['Percent', 'percent', '#.###,##', '1250,5', 1250.5, '1.250,5'],
+    // A whole number may be a year, so it has no thousands mark.
     ['Int', 'int', '#.###,##', '1.234', 1234, '1234'],
+    ['Int', 'int', '#.###,##', '2026', 2026, '2026'],
+    ['Duration', 'duration', '#.###,##', '86400', 86400, '86400'],
   ] as const)('%s (%s), %s: %s', async (type, component, code, typed, value, shown) => {
     const user = userEvent.setup();
     const onChange = show(field(type, component), code);
     const input = screen.getByRole('spinbutton');
     await user.type(input, typed);
+    // The text stays as typed until the user leaves the field.
+    expect(input).toHaveValue(typed);
     await user.tab();
     expect(onChange).toHaveBeenLastCalledWith(value);
     expect(input).toHaveValue(shown);
@@ -198,6 +206,52 @@ async function openForm(
   return { amount, saveRecord, user: userEvent.setup() };
 }
 const save = () => screen.getByRole('button', { name: /^Save/ });
+
+describe('kayıtlı sayıda binlik ayırıcı (G-69)', () => {
+  it.each([
+    ['Türkiye', '#.###,##', '1.234.567,50', '1234567,50'],
+    ['ABD', '#,###.##', '1,234,567.50', '1234567.50'],
+    ['Hindistan', '#,##,###.##', '12,34,567.50', '1234567.50'],
+  ] as const)(
+    '%s: alan %s ile %s gösterir, odakta %s; girip çıkmak formu değiştirmez',
+    async (_country, code, shown, plain) => {
+      const { amount, saveRecord, user } = await openForm(code, { amount: 1234567.5 });
+      expect(amount).toHaveValue(shown);
+      await user.click(amount);
+      expect(amount).toHaveValue(plain);
+      await user.tab();
+      expect(amount).toHaveValue(shown);
+      expect(screen.queryByText(/unsaved change/)).toBeNull();
+      await user.type(amount, '{End}{Backspace}{Backspace}25');
+      await user.tab();
+      await user.click(save());
+      await waitFor(() =>
+        expect(saveRecord.mock.calls[0]?.[0].data).toEqual({ amount: 1234567.25 }),
+      );
+    },
+  );
+
+  it('alt tablo hücresi gruplanır, tam sayı ve koordinat gruplanmaz', async () => {
+    await openForm('#.###,##', {
+      count: 2026,
+      factor: 1234.5,
+      rows: [{ name: 'r1', cost: 9876.5 }],
+    });
+    const box = (name: RegExp) => screen.getByRole('spinbutton', { name });
+    expect(box(/Cost/)).toHaveValue('9.876,50');
+    expect(box(/Factor/)).toHaveValue('1.234,5');
+    expect(box(/Count/)).toHaveValue('2026');
+    expect(box(/Latitude/)).toHaveValue('');
+  });
+
+  it('salt okunur kayıt sayıyı gruplu gösterir, odakta da', async () => {
+    const { amount, user } = await openForm('#.###,##', { amount: 1234567.5, docstatus: 1 });
+    expect(amount).toHaveAttribute('readonly');
+    expect(amount).toHaveValue('1.234.567,50');
+    await user.click(amount);
+    expect(amount).toHaveValue('1.234.567,50');
+  });
+});
 const EXAMPLE = {
   '#,###.##': '1,234.56',
   '#.###,##': '1.234,56',
