@@ -1,19 +1,14 @@
 import { CheckCircle, Lightning, XCircle } from '@phosphor-icons/react';
 import { Alert, Button, Checkbox, Form, Select, Tag } from 'antd';
 import { PlainInput as Input } from '@/components/controls';
-import { useState } from 'react';
+import { useState, type ReactElement } from 'react';
 
-import type {
-  FieldChange,
-  FormBlock,
-  FormField,
-  FormValues,
-  GenUIActionHandler,
-  GenUIDecision,
-} from '../types';
+import type { FormBlock, FormField, FormValues, GenUIActionHandler, GenUIDecision } from '../types';
+import { useReplyLang } from '../reply-language';
 import { useGenuiStrings } from '../useGenuiStrings';
-import { ChangeTable } from './ChangeTable';
+import { ChangeTable, type ShownChange } from './ChangeTable';
 import { useDecision } from './useDecision';
+import { ServerText } from './ServerText';
 
 function initialValues(fields: FormField[]): FormValues {
   const values: FormValues = {};
@@ -31,11 +26,12 @@ function display(field: FormField, value: string | string[] | undefined): string
   return labels.join(', ');
 }
 
-function diff(fields: FormField[], before: FormValues, after: FormValues): FieldChange[] {
+function diff(fields: FormField[], before: FormValues, after: FormValues): ShownChange[] {
   return fields.map((field) => ({
     field: field.label,
     before: display(field, before[field.name]),
     after: display(field, after[field.name]),
+    typed: field.kind === 'text' && after[field.name] !== before[field.name],
   }));
 }
 
@@ -53,11 +49,33 @@ function FieldControl({
   id?: string;
 }) {
   const options = field.options ?? [];
+  const mark = useReplyLang();
   switch (field.kind) {
     case 'select':
-      return <Select {...control} options={options} disabled={disabled} />;
+      // Option labels stay plain strings: antd builds the option names from them.
+      // The list opens outside the card, so it carries its own mark. An empty list shows a UI text.
+      return (
+        <Select
+          {...control}
+          {...mark}
+          options={options}
+          disabled={disabled}
+          {...(mark.lang && options.length > 0
+            ? { popupRender: (menu: ReactElement) => <div {...mark}>{menu}</div> }
+            : {})}
+        />
+      );
     case 'checks':
-      return <Checkbox.Group {...control} options={options} disabled={disabled} />;
+      return (
+        <Checkbox.Group
+          {...control}
+          options={options.map(({ value, label }) => ({
+            value,
+            label: <ServerText>{label}</ServerText>,
+          }))}
+          disabled={disabled}
+        />
+      );
     default:
       return <Input {...control} disabled={disabled} />;
   }
@@ -80,6 +98,7 @@ export function FormView({
   decided?: GenUIDecision | undefined;
 }) {
   const text = useGenuiStrings();
+  const mark = useReplyLang();
   const [form] = Form.useForm<FormValues>();
   const [initial] = useState(() => initialValues(block.fields));
   const [pending, setPending] = useState<FormValues | null>(null);
@@ -112,7 +131,9 @@ export function FormView({
     <section data-genui="form" className="genui-card genui-form">
       <header className="genui-card-h">
         <Lightning aria-hidden />
-        <strong>{block.title}</strong>
+        <strong>
+          <ServerText>{block.title}</ServerText>
+        </strong>
         <Tag bordered={false} className="genui-tag">
           {tag}
         </Tag>
@@ -130,7 +151,8 @@ export function FormView({
             <Form.Item
               key={field.name}
               name={field.name}
-              label={field.label}
+              // A plain string keeps antd's label tooltip.
+              label={mark.lang ? <ServerText>{field.label}</ServerText> : field.label}
               rules={
                 field.required ? [{ required: true, message: text.form.required(field.label) }] : []
               }

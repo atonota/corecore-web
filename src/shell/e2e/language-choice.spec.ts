@@ -149,16 +149,30 @@ test.describe('dil seçimi (AJA-1772)', () => {
 test.describe('tarayıcı dili kayıtlı seçimi ezmez', () => {
   test.use({ locale: 'tr-TR' });
 
-  test('profil de-DE, tarayıcı tr-TR ise arayüz Almanca açılır', async ({ page }) => {
+  test('profil de-DE, tarayıcı tr-TR ise arayüz İngilizce açılır, hata çıkmaz', async ({
+    page,
+  }) => {
     await page.addInitScript(({ key, value }) => sessionStorage.setItem(key, value), {
       key: STORED_LANGUAGE_KEY,
       value: 'de-DE',
+    });
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    const catalogs = new Set<string | null>();
+    page.on('request', (request) => {
+      const url = new URL(request.url());
+      if (url.pathname.endsWith('get_message_catalog'))
+        catalogs.add(url.searchParams.get('locale'));
     });
     await page.goto(DEMO);
     expect(await page.evaluate(() => navigator.language)).toBe('tr-TR');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en-GB');
     await languageSelect(page);
-    await expect(page.locator('.shell-foot .ant-select-selection-item')).toHaveText('Deutsch');
+    await expect(page.locator('.shell-foot .ant-select-selection-item')).toHaveText('English (UK)');
+    await openList(page);
+    await expect(page.locator('.ant-select-item-option')).toHaveText(['English (UK)', 'Türkçe']);
+    expect([...catalogs]).toEqual(['en-GB']);
+    expect(errors).toEqual([]);
   });
 });
 
