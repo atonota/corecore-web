@@ -1,7 +1,7 @@
 /** Operator mode and Customer 360 texts (CW-P37). Spread into the source catalogue `en-GB.ts`. */
 export const operatorEnGB = {
   'operator.collection.note':
-    'Press computes the stage from the stored invoices and sites. Collection actions come later.',
+    'The site manager computes the stage from the stored invoices and sites. Collection actions come later.',
   'operator.collection.stage': 'Collection stage',
   'operator.collection.stage.clear': 'No open invoice',
   'operator.collection.stage.open': 'Open invoice, not late',

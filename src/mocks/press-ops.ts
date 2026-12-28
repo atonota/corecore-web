@@ -5,8 +5,11 @@
 // wraps it in MSW handlers. The real Press server is never reached. All names are made up.
 import { http, HttpResponse } from 'msw';
 
-/** The Press role the operator endpoints require (`billingOperatorSession`). */
-export const PRESS_OPS_ROLE = 'Press Ops Billing';
+/**
+ * The operator role of the sample session. The sample Press server accepts only this role, as
+ * the real one accepts only its billing operator role (`billingOperatorSession`).
+ */
+export const SESSION_OPERATOR_ROLE = 'platform-operator';
 
 export const OPS_METHODS = {
   search: 'press_tr.api.ops.search_customers',
@@ -163,7 +166,7 @@ export function answerPressOps(
   body: unknown,
   roles: readonly string[],
 ): PressOpsAnswer {
-  if (!roles.includes(PRESS_OPS_ROLE)) return fail(403, 'PermissionError');
+  if (!roles.includes(SESSION_OPERATOR_ROLE)) return fail(403, 'PermissionError');
   const input = isRecord(body) ? body : {};
   if (method === OPS_METHODS.search) return search(input);
   if (method === OPS_METHODS.overview) {

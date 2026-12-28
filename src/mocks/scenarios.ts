@@ -10,7 +10,7 @@ import { PANEL_ROLE_PROFILES } from './fixtures';
 import { type LogoutOutcome, mockState } from './handlers';
 import { resetIdentityState } from './identity';
 import { pressBillingState } from './press-billing';
-import { PRESS_OPS_ROLE } from './press-ops';
+import { SESSION_OPERATOR_ROLE } from './press-ops';
 
 export const MOCK_SCENARIO_KEY = 'atonota.mock-senaryo';
 
@@ -69,7 +69,7 @@ const SCENARIOS: Record<string, () => void> = {
   'rol-reseller-assistant': () => setRole('Reseller Assistant'),
   /** A platform operator with the Press operator role (CW-P37). No tenant type is readable. */
   'rol-operator': () => {
-    mockState.roles = ['Website User', PRESS_OPS_ROLE];
+    mockState.roles = ['Website User', SESSION_OPERATOR_ROLE];
     mockState.readableDocTypes = new Set();
   },
   /** The first help request gets a server error (500). Later requests get a response. */

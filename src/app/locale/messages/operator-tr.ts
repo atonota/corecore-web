@@ -1,7 +1,7 @@
-/** Operatör kipi ve Müşteri 360 metinleri (CW-P37). `tr.ts` kataloğuna yayılır. */
+/** Operator mode and Customer 360 texts in Turkish (CW-P37). Spread into the `tr.ts` catalogue. */
 export const operatorTr = {
   'operator.collection.note':
-    'Press aşamayı kayıtlı faturalardan ve sitelerden hesaplar. Tahsilat işlemleri sonra gelir.',
+    'Site yöneticisi aşamayı kayıtlı faturalardan ve sitelerden hesaplar. Tahsilat işlemleri sonra gelir.',
   'operator.collection.stage': 'Tahsilat aşaması',
   'operator.collection.stage.clear': 'Açık fatura yok',
   'operator.collection.stage.open': 'Açık fatura var, gecikme yok',

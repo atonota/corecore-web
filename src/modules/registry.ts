@@ -40,7 +40,7 @@ export const BILLING_ACCESS = 'billing:allow_billing';
  * person's roles hold the operator role (`operator/model.ts`, `OPERATOR_ROLE`).
  * The shell does not ask the definition endpoint about this name.
  */
-export const OPERATOR_ACCESS = 'operator:press_ops_billing';
+export const OPERATOR_ACCESS = 'operator:ops_billing';
 
 /** Tenant pages are hidden for a reseller account. */
 const TENANT_ONLY = [RESELLER_LINK_DOCTYPE] as const;

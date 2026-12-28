@@ -10,7 +10,7 @@ import type { ApiClient, DocumentRequest, DocumentResponse } from '@/api';
 import { ApiError } from '@/api';
 import { LanguageProvider } from '@/app/locale';
 import { createShellViewData } from '@/app/view-data';
-import { answerPressOps, OPS_METHODS, PRESS_OPS_ROLE } from '@/mocks/press-ops';
+import { answerPressOps, OPS_METHODS, SESSION_OPERATOR_ROLE } from '@/mocks/press-ops';
 import { ShellAccessContext, type ShellAccess } from '@/shell/access';
 import { buildShellNav, moduleAllowed, requiredDocTypes } from '@/shell/nav';
 import { operatorNav } from '@/shell/operator-mode';
@@ -30,7 +30,7 @@ afterEach(() => {
 });
 
 /** A stand-in for the shared API client. Press answers with the fake operator server. */
-function fakeApi(roles: readonly string[] = [PRESS_OPS_ROLE]) {
+function fakeApi(roles: readonly string[] = [SESSION_OPERATOR_ROLE]) {
   const requestDocument = vi.fn(async (request: DocumentRequest): Promise<DocumentResponse> => {
     const method = request.path.replace('/api/method/', '');
     const answer = answerPressOps(method, request.body, roles);
@@ -80,8 +80,8 @@ describe('CW-P37 operatör kipi kaydı', () => {
     expect(requiredDocTypes).not.toContain(OPERATOR_ACCESS);
   });
 
-  it('operatör rolü Press uçlarının istediği roldür', () => {
-    expect(OPERATOR_ROLE).toBe(PRESS_OPS_ROLE);
+  it('operatör rolü panel oturumunun rolüdür', () => {
+    expect(OPERATOR_ROLE).toBe(SESSION_OPERATOR_ROLE);
     expect(isOperator(['Website User', OPERATOR_ROLE])).toBe(true);
     expect(isOperator(['Tenant Admin', 'System Manager'])).toBe(false);
     expect(isOperator(undefined)).toBe(false);

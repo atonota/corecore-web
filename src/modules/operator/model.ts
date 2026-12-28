@@ -10,10 +10,13 @@
 import type { RequestOptions } from '../runtime';
 
 /**
- * The operator role. Keycloak gives it in `realm_access.roles`; the session carries it to the
- * effective roles of the boot data. It is the role that `billingOperatorSession` requires.
+ * The operator role in the panel session. Keycloak gives it in `realm_access.roles` to members of
+ * the `/platform-operator` group (contracts.md, O-86); the session carries it to the effective
+ * roles of the boot data. The site manager still checks its own billing operator role
+ * (`billingOperatorSession`) on every operator call. The role name carries no service name, so
+ * the production bundle stays neutral (`scripts/check-dist-names.mjs`).
  */
-export const OPERATOR_ROLE = 'Press Ops Billing';
+export const OPERATOR_ROLE = 'platform-operator';
 
 /** `true` only if the roles hold the operator role. Without role data the mode stays off. */
 export function isOperator(roles: readonly string[] | undefined): boolean {
@@ -78,7 +81,7 @@ export interface CustomerOverview {
   supportRecords: SupportRecord[];
 }
 
-/** Read-only operator client. The live client is `press-client.ts`. */
+/** Read-only operator client. The live client is `ops-client.ts`. */
 export interface OperatorClient {
   /** Searches teams by name. `query` has at least two letters or digits. Pages hold 20 rows. */
   searchCustomers(

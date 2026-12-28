@@ -174,8 +174,7 @@ export function createModuleClient(
     // CW-P37: the operator client is a separate chunk. It exists only when the live setting is on.
     ...(options.operator
       ? {
-          operator: () =>
-            import('./operator/press-client').then((m) => m.createOperatorClient(api)),
+          operator: () => import('./operator/ops-client').then((m) => m.createOperatorClient(api)),
         }
       : {}),
   };
