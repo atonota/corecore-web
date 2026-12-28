@@ -4,9 +4,6 @@ import type { ModuleEnvironment } from '@/modules';
 // The login screen does not download the registry list (initial load budget). Test: `src/modules/e2e/ilk-yuk.spec.ts`.
 import { createModuleClient } from '@/modules/client';
 
-import { createShellHomeData } from './home-client';
-import { homeDataForModules, registerHomeData } from './home-data';
-
 export interface ShellModuleEnvironmentInput extends Omit<ModuleEnvironment, 'client' | 'mode'> {
   /** The session's shared API client (`createPlatformSession().api`). */
   api: ApiClient;
@@ -24,19 +21,15 @@ export function createShellModuleEnvironment({
   ...rest
 }: ShellModuleEnvironmentInput): ModuleEnvironment {
   const env: ModuleEnvironment = { ...rest, mode, client: createModuleClient(api) };
-  // The home page ("Bekleyenler", pending items) uses the same client. See `home-data.ts`.
-  registerHomeData(env, createShellHomeData(api));
   return env;
 }
 
-/** Keeps the module and home page links while the language changes. */
+/** Keeps the module links while the language changes. */
 export function withModuleLocale(
   env: ModuleEnvironment,
   locale: NonNullable<ModuleEnvironment['locale']>,
 ): ModuleEnvironment {
   if (env.locale === locale) return env;
   const localized = { ...env, locale };
-  const home = homeDataForModules(env);
-  if (home) registerHomeData(localized, home);
   return localized;
 }

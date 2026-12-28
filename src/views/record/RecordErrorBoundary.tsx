@@ -48,7 +48,6 @@ class RecordErrorBoundaryInner extends Component<
           </div>
           <p className="rv-field-help">{formatRecordMessage(locale, 'errorBoundaryDescription')}</p>
           <Button
-            size="middle"
             type="primary"
             icon={<ArrowClockwise weight="regular" />}
             onClick={this.handleReset}

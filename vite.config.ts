@@ -9,8 +9,10 @@ import { resolveBase } from './vite/base-path.ts';
 import { devBackendPlugin, devBackendProxy, readDevBackend } from './vite/dev-backend.ts';
 import { e2eEnvPlugin } from './vite/e2e-env.ts';
 import { mockWorkerPlugin } from './vite/mock-worker-plugin.ts';
+import { fakeVendorPlugin } from './vite/sahte-satici.ts';
 import { runtimeDesignSource } from './vite/runtime-design-source.ts';
 import { SECURITY_HEADERS } from './vite/security-headers.ts';
+import { unusedAssetsPlugin } from './vite/unused-assets-plugin.ts';
 
 /**
  * e2e build (`vite build --mode e2e`): each feature's standalone harness pages are bundled too.
@@ -52,8 +54,10 @@ export default defineConfig(({ mode }) => {
     // `.env` file. Values come from the `loadEnv` result; `.env.e2e.local` is read as well.
     plugins: [
       react(),
+      unusedAssetsPlugin(),
       mockWorkerPlugin(),
       e2eEnvPlugin(),
+      fakeVendorPlugin(),
       devBackendPlugin(backend, env['VITE_CSRF_META_NAME'] || undefined),
     ],
     define: {
@@ -106,6 +110,14 @@ export default defineConfig(({ mode }) => {
                     // base packages; the base packages never import `antd`. So the chunks form no cycle.
                     // Do not split with `maxSize`: it cut between modules that import each other, the
                     // chunks imported each other in a cycle and the page stayed blank (AJA-3891).
+                    // Our own locale and design code on the first page is one file. As several small files
+                    // it was 1 KB larger: each file is compressed alone and has its own HTTP headers.
+                    {
+                      name: 'app-initial',
+                      test: /\/src\/(app\/locale|design)\//,
+                      tags: ['$initial' as const],
+                      includeDependenciesRecursively: false,
+                    },
                     {
                       name: 'antd-initial-base',
                       test: /node_modules\/(@rc-component|rc-[\w-]+|@ant-design\/(cssinjs|cssinjs-utils|colors|fast-color|icons|react-slick))\//,

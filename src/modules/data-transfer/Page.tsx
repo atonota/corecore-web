@@ -7,18 +7,19 @@
 // 3. My personal data: KVKK personal data download request (`Personal Data Download Request`).
 //
 // There is no fake progress. The import result is read only when the user asks to show the result.
-import { Alert, Button, Select } from 'antd';
+import { Alert, Button, Checkbox, Select } from 'antd';
 import { useId, useMemo, useState } from 'react';
-import { localeBundle, textMatches } from '@/app/locale';
+import { localeBundle, textMatches, useLocale, useMessage } from '@/app/locale';
 import { useModule } from '../context';
 import { failureKind, useMutation, useRead, type FailureKind } from '../data';
-import { useCopy } from '../messages';
 import type { DataTransferClient } from '../runtime';
 import { ModuleFrame, ResourceView, Section } from '../shared';
 import { fileName, saveTextFile } from './download';
 import { useDataTransferCopy } from './messages';
 import {
   SKIP_COLUMN,
+  csvSeparator,
+  type CsvSeparator,
   exportColumns,
   templateColumns,
   toCsv,
@@ -59,8 +60,8 @@ function useDoctypes(purpose: 'import' | 'export') {
 }
 
 function Failure({ error }: { error: FailureKind }) {
-  const copy = useCopy();
-  return <Alert role="alert" type="error" message={copy[error]} />;
+  const m = useMessage();
+  return <Alert role="alert" type="error" message={m(`modules.common.${error}`)} />;
 }
 
 function DoctypeSelect({
@@ -358,6 +359,11 @@ function ExportSection() {
   const t = useDataTransferCopy();
   const client = useClient();
   const { state, refresh } = useDoctypes('export');
+  const locale = useLocale();
+  const separatorId = useId();
+  const [override, setOverride] = useState<CsvSeparator>();
+  const separator = override ?? csvSeparator(locale);
+  const [bom, setBom] = useState(true);
   const [doctype, setDoctype] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<
@@ -376,7 +382,7 @@ function ExportSection() {
         columns.map((column) => column.fieldname),
         {},
       );
-      saveTextFile(fileName(doctype), toCsv(columns, rows));
+      saveTextFile(fileName(doctype), toCsv(columns, rows, separator), bom);
       setOutcome({ kind: 'done', rows: rows.length, truncated });
     } catch (error) {
       setOutcome({ kind: 'error', error: failureKind(error) });
@@ -402,6 +408,26 @@ function ExportSection() {
             />
             {doctype && (
               <div className="module-actions">
+                <div className="data-transfer-field">
+                  <label htmlFor={separatorId}>{t.separator}</label>
+                  <Select<CsvSeparator>
+                    id={separatorId}
+                    value={separator}
+                    disabled={busy}
+                    options={[
+                      { value: ',', label: t.comma },
+                      { value: ';', label: t.semicolon },
+                    ]}
+                    onChange={setOverride}
+                  />
+                </div>
+                <Checkbox
+                  checked={bom}
+                  disabled={busy}
+                  onChange={(event) => setBom(event.target.checked)}
+                >
+                  {t.bom}
+                </Checkbox>
                 <Button type="primary" loading={spinner(busy)} onClick={() => void run()}>
                   {busy ? t.exporting : t.exportButton}
                 </Button>
@@ -427,7 +453,7 @@ function ExportSection() {
 
 function PersonalDataSection() {
   const t = useDataTransferCopy();
-  const copy = useCopy();
+  const m = useMessage();
   const env = useModule();
   const client = useClient();
   const { state, run } = useMutation();
@@ -454,7 +480,9 @@ function PersonalDataSection() {
           <Alert type="success" message={t.personalDone} />
         </div>
       )}
-      {state.status === 'error' && <Alert role="alert" type="error" message={copy[state.error]} />}
+      {state.status === 'error' && (
+        <Alert role="alert" type="error" message={m(`modules.common.${state.error}`)} />
+      )}
     </Section>
   );
 }

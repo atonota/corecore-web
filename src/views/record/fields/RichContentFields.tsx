@@ -1,6 +1,7 @@
 import { Code, ListBullets, TextB, TextHOne, TextItalic } from '@phosphor-icons/react';
 import { Button, Segmented } from 'antd';
 import { PlainInput as Input } from '@/components/controls';
+import { rtlIconProps } from '@/design/icon-direction';
 import { type ReactNode, useState } from 'react';
 
 import { stripHtmlTagsSafe } from '../adapter';
@@ -187,7 +188,6 @@ export function RichEditorField(props: RichEditorFieldProps) {
     <div className="rv-signature-pad">
       <div className="rv-editor-toolbar">
         <Segmented<'write' | 'preview'>
-          size="small"
           value={tab}
           onChange={(next) => setTab(next)}
           options={[
@@ -198,35 +198,30 @@ export function RichEditorField(props: RichEditorFieldProps) {
         {tab === 'write' ? (
           <div className="rv-editor-buttons">
             <Button
-              size="small"
               type="default"
               icon={<TextB weight="regular" />}
               aria-label={formatRecordMessage(locale, 'formatBold')}
               onClick={() => onChange(`${value}**metin**`)}
             />
             <Button
-              size="small"
               type="default"
               icon={<TextItalic weight="regular" />}
               aria-label={formatRecordMessage(locale, 'formatItalic')}
               onClick={() => onChange(`${value}_metin_`)}
             />
             <Button
-              size="small"
               type="default"
               icon={<TextHOne weight="regular" />}
               aria-label={formatRecordMessage(locale, 'formatHeading')}
               onClick={() => appendToken('### ')}
             />
             <Button
-              size="small"
               type="default"
-              icon={<ListBullets weight="regular" />}
+              icon={<ListBullets weight="regular" {...rtlIconProps('ListBullets')} />}
               aria-label={formatRecordMessage(locale, 'formatList')}
               onClick={() => appendToken('- ')}
             />
             <Button
-              size="small"
               type="default"
               icon={<Code weight="regular" />}
               aria-label={formatRecordMessage(locale, 'formatCode')}

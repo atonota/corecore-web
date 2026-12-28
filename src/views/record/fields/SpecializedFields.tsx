@@ -8,6 +8,9 @@ import {
   UploadSimple,
 } from '@phosphor-icons/react';
 import { Button, ColorPicker, InputNumber, Rate, Segmented, Upload } from 'antd';
+import { isReducedDataActive } from '@/adaptive/reduced-data';
+import { UnreadNumber } from '@/app/locale/unread-number';
+import { useNumberInput } from '@/app/locale/useNumberInput';
 import { PlainInput as Input } from '@/components/controls';
 import {
   type PointerEvent,
@@ -57,6 +60,15 @@ export function AttachField(props: AttachFieldProps) {
   const filePath = typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
   const safeUrl = filePath ? isSafeAttachmentUrl(filePath) : false;
   const actionTextId = `${a11y.controlId}-action-text`;
+  // Reduced-data mode (CW-P25): the image downloads only when the user asks for it.
+  const [previewRequested, setPreviewRequested] = useState(false);
+  const showPreview = previewRequested || !isReducedDataActive();
+  const showImageId = `${a11y.controlId}-show-image`;
+  const previewRef = useRef<HTMLImageElement>(null);
+  // The button disappears when pressed. Focus moves to the image, so it does not fall to the page.
+  useLayoutEffect(() => {
+    if (previewRequested) previewRef.current?.focus();
+  }, [previewRequested]);
 
   if (readOnly && uploading) {
     setUploading(false);
@@ -113,7 +125,6 @@ export function AttachField(props: AttachFieldProps) {
               id={a11y.controlId}
               aria-labelledby={`${a11y.labelId} ${actionTextId}`}
               aria-describedby={a11y.ariaDescribedBy}
-              size="middle"
               loading={uploading}
               icon={isImage ? <ImageSquare weight="regular" /> : <UploadSimple weight="regular" />}
             >
@@ -140,7 +151,6 @@ export function AttachField(props: AttachFieldProps) {
 
         {filePath && !readOnly ? (
           <Button
-            size="middle"
             type="text"
             danger
             icon={<Trash weight="regular" />}
@@ -162,7 +172,23 @@ export function AttachField(props: AttachFieldProps) {
       ) : null}
 
       {isImage && filePath && safeUrl ? (
-        <img src={filePath} alt="" className="rv-attach-preview" />
+        showPreview ? (
+          <img
+            ref={previewRef}
+            src={filePath}
+            alt=""
+            className="rv-attach-preview"
+            tabIndex={previewRequested ? -1 : undefined}
+          />
+        ) : (
+          <Button
+            id={showImageId}
+            aria-labelledby={`${showImageId} ${a11y.labelId}`}
+            onClick={() => setPreviewRequested(true)}
+          >
+            {formatRecordMessage(locale, 'attachShowImage')}
+          </Button>
+        )
       ) : null}
     </div>
   );
@@ -422,6 +448,11 @@ export function SignatureField(props: SignatureFieldProps) {
       return;
     }
     const tokens = readSignatureThemeTokens(padRef.current);
+    // Canvas and standalone SVG do not inherit the page's language styles.
+    const upright =
+      padRef.current?.matches(':lang(ja), :lang(zh), :lang(ko)') ||
+      /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(cleanText);
+    const fontStyle = upright ? 'normal' : 'italic';
     const padWidth = padRef.current ? Math.round(padRef.current.getBoundingClientRect().width) : 0;
     const width =
       padWidth > 0
@@ -444,7 +475,7 @@ export function SignatureField(props: SignatureFieldProps) {
           ctx.clearRect(0, 0, offscreen.width, offscreen.height);
           ctx.scale(dpr, dpr);
           ctx.fillStyle = tokens.strokeColor;
-          ctx.font = `italic ${tokens.fontSizePx}px ${tokens.fontFamily}`;
+          ctx.font = `${fontStyle} ${tokens.fontSizePx}px ${tokens.fontFamily}`;
           ctx.textBaseline = 'middle';
           ctx.fillText(cleanText, tokens.paddingXPx, Math.round(height / 2));
           const png = offscreen.toDataURL('image/png');
@@ -462,7 +493,7 @@ export function SignatureField(props: SignatureFieldProps) {
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;');
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><text x="${tokens.paddingXPx}" y="${Math.round(height / 2)}" fill="${tokens.strokeColor}" font-size="${tokens.fontSizePx}" font-style="italic">${escapedText}</text></svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><text x="${tokens.paddingXPx}" y="${Math.round(height / 2)}" fill="${tokens.strokeColor}" font-size="${tokens.fontSizePx}" font-style="${fontStyle}">${escapedText}</text></svg>`;
     onChange(`data:image/svg+xml;utf8,${encodeURIComponent(svg)}`);
   };
 
@@ -498,7 +529,6 @@ export function SignatureField(props: SignatureFieldProps) {
       {!readOnly ? (
         <div className="rv-editor-toolbar">
           <Segmented<'draw' | 'type'>
-            size="small"
             value={signMode}
             onChange={handleModeChange}
             options={[
@@ -528,15 +558,10 @@ export function SignatureField(props: SignatureFieldProps) {
             <Input
               id={a11y.controlId}
               aria-label={formatRecordMessage(locale, 'signatureTextLabel')}
-              size="middle"
               value={typedName}
               onChange={(e) => setTypedName(e.target.value)}
             />
-            <Button
-              size="middle"
-              onClick={handleApplyTypedSignature}
-              disabled={typedName.trim().length === 0}
-            >
+            <Button onClick={handleApplyTypedSignature} disabled={typedName.trim().length === 0}>
               {formatRecordMessage(locale, 'signatureApplyAction')}
             </Button>
           </div>
@@ -561,7 +586,7 @@ export function SignatureField(props: SignatureFieldProps) {
               </span>
             ) : null}
             {hasSignature ? (
-              <Button size="small" icon={<Eraser weight="regular" />} onClick={handleClear}>
+              <Button icon={<Eraser weight="regular" />} onClick={handleClear}>
                 {formatRecordMessage(locale, 'signatureClear')}
               </Button>
             ) : null}
@@ -572,12 +597,25 @@ export function SignatureField(props: SignatureFieldProps) {
   );
 }
 
+type Coordinate = number | UnreadNumber | null;
+
 interface ParsedCoordinates {
-  lat: number | null;
-  lng: number | null;
+  lat: Coordinate;
+  lng: Coordinate;
+}
+
+/** A point with an unclear coordinate. Both coordinates stay, and the form is not saved. */
+class UnreadPoint extends UnreadNumber {
+  constructor(
+    readonly point: ParsedCoordinates,
+    { text, problem, rule, settled }: UnreadNumber,
+  ) {
+    super(text, problem, rule, settled);
+  }
 }
 
 function parseGeoJsonPoint(raw: unknown): ParsedCoordinates {
+  if (raw instanceof UnreadPoint) return raw.point;
   if (typeof raw !== 'string' || raw.trim().length === 0) {
     return { lat: null, lng: null };
   }
@@ -609,7 +647,12 @@ function parseGeoJsonPoint(raw: unknown): ParsedCoordinates {
   return { lat: null, lng: null };
 }
 
-function formatGeoJsonPoint(lat: number | null, lng: number | null): string | null {
+function formatGeoJsonPoint(lat: Coordinate, lng: Coordinate): string | UnreadPoint | null {
+  if (lat instanceof UnreadNumber) {
+    const first = !lat.settled && lng instanceof UnreadNumber ? lng : lat;
+    return new UnreadPoint({ lat, lng }, first);
+  }
+  if (lng instanceof UnreadNumber) return new UnreadPoint({ lat, lng }, lng);
   if (lat === null && lng === null) {
     return null;
   }
@@ -630,18 +673,50 @@ function formatGeoJsonPoint(lat: number | null, lng: number | null): string | nu
   });
 }
 
+const GEO_STEP = 0.0001;
+const LAT_RANGE = { min: -90, max: 90 };
+const LNG_RANGE = { min: -180, max: 180 };
+
 export interface GeolocationFieldProps {
   value: unknown;
   readOnly: boolean;
   locale: RecordLocale;
   a11y: FieldControlA11yProps;
-  onChange: (nextValue: string | null) => void;
+  onChange: (nextValue: string | UnreadNumber | null) => void;
 }
 
 export function GeolocationField(props: GeolocationFieldProps) {
   const { value, readOnly, locale, a11y, onChange } = props;
   const { lat, lng } = parseGeoJsonPoint(value);
   const [geoError, setGeoError] = useState<string | null>(null);
+  // A coordinate has no thousands mark: a pasted 52.520 is 52.52, not 52520.
+  const numberField = { step: GEO_STEP, grouping: false };
+  const setLat = (next: Coordinate) => {
+    setGeoError(null);
+    onChange(formatGeoJsonPoint(next, lng));
+  };
+  const setLng = (next: Coordinate) => {
+    setGeoError(null);
+    onChange(formatGeoJsonPoint(lat, next));
+  };
+  const latLabel = formatRecordMessage(locale, 'geolocationLatitude');
+  const lngLabel = formatRecordMessage(locale, 'geolocationLongitude');
+  const latInput = useNumberInput({
+    ...numberField,
+    ...LAT_RANGE,
+    label: latLabel,
+    value: lat,
+    onChange: setLat,
+  });
+  const lngInput = useNumberInput({
+    ...numberField,
+    ...LNG_RANGE,
+    label: lngLabel,
+    value: lng,
+    onChange: setLng,
+  });
+  const invalid = (value: Coordinate) =>
+    value instanceof UnreadNumber && (value.settled || a11y.ariaInvalid);
   const latId = `${a11y.controlId}-lat`;
   const lngId = `${a11y.controlId}-lng`;
 
@@ -650,47 +725,48 @@ export function GeolocationField(props: GeolocationFieldProps) {
       <div className="rv-geo-grid">
         <div className="rv-field">
           <label htmlFor={latId} className="rv-field-help">
-            {formatRecordMessage(locale, 'geolocationLatitude')}
+            {latLabel}
           </label>
           <InputNumber<number>
             id={latId}
-            size="middle"
             style={{ width: '100%' }}
-            min={-90}
-            max={90}
-            step={0.0001}
+            {...LAT_RANGE}
+            step={GEO_STEP}
             disabled={readOnly}
-            value={lat}
-            onChange={(nextLat) => {
-              setGeoError(null);
-              onChange(formatGeoJsonPoint(typeof nextLat === 'number' ? nextLat : null, lng));
-            }}
+            value={lat instanceof UnreadNumber ? null : lat}
+            {...latInput}
+            {...(invalid(lat) && {
+              status: 'error' as const,
+              'aria-invalid': true,
+              'aria-describedby': a11y.ariaDescribedBy,
+            })}
+            onChange={(next) => setLat(typeof next === 'number' ? next : null)}
           />
         </div>
         <div className="rv-field">
           <label htmlFor={lngId} className="rv-field-help">
-            {formatRecordMessage(locale, 'geolocationLongitude')}
+            {lngLabel}
           </label>
           <InputNumber<number>
             id={lngId}
-            size="middle"
             style={{ width: '100%' }}
-            min={-180}
-            max={180}
-            step={0.0001}
+            {...LNG_RANGE}
+            step={GEO_STEP}
             disabled={readOnly}
-            value={lng}
-            onChange={(nextLng) => {
-              setGeoError(null);
-              onChange(formatGeoJsonPoint(lat, typeof nextLng === 'number' ? nextLng : null));
-            }}
+            value={lng instanceof UnreadNumber ? null : lng}
+            {...lngInput}
+            {...(invalid(lng) && {
+              status: 'error' as const,
+              'aria-invalid': true,
+              'aria-describedby': a11y.ariaDescribedBy,
+            })}
+            onChange={(next) => setLng(typeof next === 'number' ? next : null)}
           />
         </div>
       </div>
       {!readOnly && typeof navigator !== 'undefined' && 'geolocation' in navigator ? (
         <div>
           <Button
-            size="small"
             icon={<Crosshair weight="regular" />}
             onClick={() => {
               setGeoError(null);
@@ -744,7 +820,6 @@ export function BarcodeField(props: BarcodeFieldProps) {
         aria-labelledby={a11y.labelId}
         aria-describedby={a11y.ariaDescribedBy}
         aria-invalid={a11y.ariaInvalid}
-        size="middle"
         readOnly={readOnly}
         prefix={<BarcodeIcon weight="regular" />}
         placeholder={formatRecordMessage(locale, 'barcodePlaceholder')}
@@ -797,7 +872,6 @@ export function ColorField(props: ColorFieldProps) {
         aria-labelledby={a11y.labelId}
         aria-describedby={a11y.ariaDescribedBy}
         aria-invalid={a11y.ariaInvalid}
-        size="middle"
         readOnly={readOnly}
         className="rv-color-input"
         placeholder={formatRecordMessage(locale, 'colorPlaceholder')}
@@ -853,7 +927,6 @@ export function ButtonField(props: ButtonFieldProps) {
   return (
     <div>
       <Button
-        size="middle"
         type="default"
         icon={<Lightning weight="regular" />}
         disabled={disabled}

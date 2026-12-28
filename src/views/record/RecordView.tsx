@@ -20,9 +20,12 @@ import {
   useState,
 } from 'react';
 
+import { rtlIconProps } from '@/design/icon-direction';
 import { HelpDoctype, HelpMarker } from '@/shell/help';
+import { isMaskedField, maskValues, type SharedScalar } from '@/shell/screen-share/mask';
 
 import { RecordApiError } from './adapter';
+import { evaluateFieldState } from './conditions';
 import { CatalogField } from './catalog';
 import { CATALOG_VERSION } from './catalogRegistry';
 import { dynamicLinkDependents, normalizeDynamicLinkTarget } from './dynamicLink';
@@ -59,7 +62,7 @@ import type {
   SiteFormatting,
 } from './types';
 import { useFetchFrom } from './useFetchFrom';
-import { computeDirtyFields, validateRecordDraft } from './validation';
+import { computeDirtyFields, describeLostText, validateRecordDraft } from './validation';
 
 /**
  * Measures container width against central `RECORD_PHONE_MAX_WIDTH_PX` token (Review 3 Minor 9).
@@ -222,6 +225,20 @@ export interface RecordViewProps {
    * panel. The form does not change the field. If omitted, the button is hidden.
    */
   onAssistField?: ((request: RecordAssistRequest) => void) | undefined;
+  /**
+   * Receives the form's masked draft for a support share (CW-P41). Hidden field values are
+   * removed before the call. If omitted, no share state is built.
+   */
+  onScreenState?: ((state: RecordShareState) => void) | undefined;
+}
+
+/** The form's part of the shared screen state. `draft` holds only unmasked fields. */
+export interface RecordShareState {
+  doctype: string;
+  /** `null` if the record name is masked. */
+  name: string | null;
+  draft: Record<string, SharedScalar>;
+  masked: string[];
 }
 
 function RecordSectionCard(props: {
@@ -284,9 +301,14 @@ function RecordSectionCard(props: {
           </h2>
           {section.collapsible ? (
             <Button
-              size="small"
               type="text"
-              icon={collapsed ? <CaretRight weight="regular" /> : <CaretDown weight="regular" />}
+              icon={
+                collapsed ? (
+                  <CaretRight weight="regular" {...rtlIconProps('CaretRight')} />
+                ) : (
+                  <CaretDown weight="regular" />
+                )
+              }
               aria-expanded={!collapsed}
               aria-label={formatRecordMessage(locale, 'sectionCollapseToggle', {
                 label: sectionLabel,
@@ -369,6 +391,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
     onCreateNew,
     onSignIn,
     onAssistField,
+    onScreenState,
     isPhoneViewport,
   } = props;
 
@@ -415,6 +438,8 @@ function RecordViewBody(props: RecordViewBodyProps) {
     });
     return () => observer.disconnect();
   }, [validationAttempt]);
+  // Set by a save that unclear text in a hidden or locked field stopped. Only then its message shows.
+  const [lostTextStop, setLostTextStop] = useState<{ focus: boolean } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [conflict, setConflict] = useState<RecordConflictInfo | null>(null);
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
@@ -698,6 +723,26 @@ function RecordViewBody(props: RecordViewBodyProps) {
     currentDoc.current = effectiveDoc;
   }, [effectiveDoc]);
 
+  // CW-P41: the masked draft for a support share. Masking happens here, at the source.
+  // Only fields on screen are shared. A hidden field or one whose condition is false is left out.
+  const shareState = useMemo<RecordShareState | undefined>(() => {
+    if (!onScreenState || !readyMeta) return undefined;
+    const { schema } = readyMeta;
+    const maskFields = schema.support_mask_fields ?? [];
+    const shown = schema.fields.filter(
+      (field) => evaluateFieldState(field, { doc: effectiveDoc }).visible,
+    );
+    const { values, masked } = maskValues(effectiveDoc, shown, maskFields);
+    const nameMasked = isMaskedField(
+      { fieldname: 'name', fieldtype: 'Data', sensitivity: schema.sensitivity },
+      maskFields,
+    );
+    return { doctype, name: nameMasked ? null : (name ?? null), draft: values, masked };
+  }, [onScreenState, readyMeta, effectiveDoc, doctype, name]);
+  useEffect(() => {
+    if (shareState) onScreenState?.(shareState);
+  }, [shareState, onScreenState]);
+
   const dirtyFields = useMemo(() => {
     if (!readyMeta || !baseRecord) {
       return [];
@@ -719,6 +764,25 @@ function RecordViewBody(props: RecordViewBodyProps) {
     });
   }, [effectiveDoc, isPhoneViewport, locale, readyMeta]);
 
+  // Unclear number text in a field that is hidden or locked now. It stops every save.
+  const lostText = useMemo(() => {
+    if (!readyMeta || !baseRecord) return [];
+    const shown = layout.tabs
+      .flatMap((tab) => tab.sections)
+      .flatMap((section) => section.columns)
+      .flatMap((column) => column.fields)
+      .map((field) => field.fieldname);
+    return describeLostText(readyMeta, effectiveDoc, locale, baseRecord, new Set(shown));
+  }, [baseRecord, effectiveDoc, layout, locale, readyMeta]);
+  // A save, a reload, a discard or a correction ends the stop. New text needs its own save first.
+  if (lostTextStop && lostText.length === 0) setLostTextStop(null);
+  const lostTextRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Without another wrong field there is no field to focus, so the message gets the focus.
+    if (lostTextStop?.focus) lostTextRef.current?.focus();
+  }, [lostTextStop]);
+
+  // Shows the errors. The result says whether one of the fields on the form has an error.
   const showValidationErrors = useCallback(
     (errors: Record<string, string>) => {
       setFieldErrors(errors);
@@ -734,10 +798,11 @@ function RecordViewBody(props: RecordViewBodyProps) {
             fieldname: firstInvalid.fieldname,
             sequence: previous.sequence + 1,
           }));
-          return;
+          return true;
         }
       }
       setValidationAttempt((previous) => ({ fieldname: '', sequence: previous.sequence + 1 }));
+      return false;
     },
     [layout],
   );
@@ -766,8 +831,8 @@ function RecordViewBody(props: RecordViewBodyProps) {
       baseRecord: record,
     });
 
-    if (Object.keys(validationErrors).length > 0) {
-      showValidationErrors(validationErrors);
+    if (Object.keys(validationErrors).length > 0 || lostText.length > 0) {
+      setLostTextStop({ focus: !showValidationErrors(validationErrors) });
       return;
     }
 
@@ -889,6 +954,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
     doctype,
     effectiveDoc,
     locale,
+    lostText,
     onSaved,
     screenState,
     showValidationErrors,
@@ -1096,13 +1162,12 @@ function RecordViewBody(props: RecordViewBodyProps) {
 
           <div className="rv-header-actions">
             {isDirty ? (
-              <Button size="middle" disabled={isSaving} onClick={handleDiscard}>
+              <Button disabled={isSaving} onClick={handleDiscard}>
                 {formatRecordMessage(locale, 'discardAction')}
               </Button>
             ) : null}
             {canEdit ? (
               <Button
-                size="middle"
                 type="primary"
                 htmlType="submit"
                 icon={<FloppyDisk weight="regular" />}
@@ -1162,7 +1227,6 @@ function RecordViewBody(props: RecordViewBodyProps) {
               ) : null}
               <div className="rv-banner-actions">
                 <Button
-                  size="small"
                   type="primary"
                   onClick={() => {
                     if (conflict.latestRecord) {
@@ -1180,7 +1244,6 @@ function RecordViewBody(props: RecordViewBodyProps) {
                 </Button>
                 {conflict.latestRecord ? (
                   <Button
-                    size="small"
                     onClick={() => {
                       cancelFetches();
                       if (conflict.latestRecord) {
@@ -1211,6 +1274,24 @@ function RecordViewBody(props: RecordViewBodyProps) {
               </p>
             ) : null}
           </div>
+
+          {lostTextStop ? (
+            <div
+              ref={lostTextRef}
+              className="rv-banner rv-banner--error"
+              role="alert"
+              tabIndex={-1}
+            >
+              {lostText.map((sentence) => (
+                <span key={sentence}>{sentence}</span>
+              ))}
+              <span>
+                {formatRecordMessage(locale, 'unreadHelp', {
+                  discard: formatRecordMessage(locale, 'discardAction'),
+                })}
+              </span>
+            </div>
+          ) : null}
 
           {actionError ? (
             <div className="rv-banner rv-banner--error" role="alert">

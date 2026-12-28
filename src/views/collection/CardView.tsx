@@ -57,14 +57,16 @@ export function CardView({
           )}
           <div className="collection-card-body">
             {lead && (
-              <strong className="collection-card-lead">{displayCell(row, lead, format)}</strong>
+              <strong className="collection-card-lead">
+                {displayCell(row, lead, format, text)}
+              </strong>
             )}
             {rest.length > 0 && (
               <dl className="collection-card-fields">
                 {rest.map((field) => (
                   <div key={field.fieldname}>
                     <dt>{field.label}</dt>
-                    <dd>{displayCell(row, field, format)}</dd>
+                    <dd>{displayCell(row, field, format, text)}</dd>
                   </div>
                 ))}
               </dl>
