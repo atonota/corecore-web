@@ -12,8 +12,11 @@ export const enGB = {
     'This panel is not connected to the model gateway yet. So the assistant cannot answer.',
   'aiStudio.notConnected.next': 'When the connection is set up, the chat opens on this page.',
   'aiStudio.notConnected.title': 'AI Studio is not connected',
+  'collection.bulk.actionsUnavailable':
+    'Bulk actions are not connected yet. Selecting records does not change them.',
   'collection.bulk.approve': 'Approve',
-  'collection.bulk.approveSelected': 'Approve selected',
+  'collection.bulk.approveUnavailable':
+    'Bulk approval is not connected yet. You can delete the selected records or clear the selection.',
   'collection.bulk.cancel': 'Cancel',
   'collection.bulk.clearSelection': 'Clear selection',
   'collection.bulk.delete': 'Delete',
@@ -26,15 +29,10 @@ export const enGB = {
     '{count, plural, one {# record will be deleted: {names}.} other {# records will be deleted: {names}.}}',
   'collection.bulk.deleted': '{count, plural, one {# record deleted.} other {# records deleted.}}',
   'collection.bulk.deleting': 'Deleting the records.',
-  'collection.bulk.notConnected':
-    'The records did not change. The approval action is not connected yet.',
   'collection.bulk.previewAck': 'I have read the preview.',
   'collection.bulk.previewRegion': 'Bulk action preview',
-  'collection.bulk.previewSummary':
-    '{count, plural, one {# record will be approved: {names}.} other {# records will be approved: {names}.}}',
   'collection.bulk.previewTitle': 'Preview.',
   'collection.bulk.region': 'Bulk actions',
-  'collection.bulk.risk': 'Risk level: R2 Medium. It changes many records.',
   'collection.bulk.selectedCount':
     '{count, plural, one {# record selected} other {# records selected}}',
   'collection.sheet.close': 'Close',
