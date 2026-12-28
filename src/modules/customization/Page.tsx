@@ -423,6 +423,8 @@ function AddFieldForm({
       doctype={CUSTOM_FIELD_DOCTYPE}
       createMode
       title={c.newField}
+      // The form opens inside this page. A path would only show the technical type name.
+      breadcrumbs={[]}
       saveActionLabel={c.saveField}
       adapter={adapter}
       locale={locale}

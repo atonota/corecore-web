@@ -43,6 +43,8 @@ export interface NavGroup {
   kind: 'group';
   id: string;
   label: string;
+  /** First URL segment of the group's lists. Sample groups have none. */
+  module?: string;
   icon: Icon;
   badge?: number;
   children: NavLeaf[];
