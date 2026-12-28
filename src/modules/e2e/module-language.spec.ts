@@ -38,8 +38,7 @@ async function choose(page: Page, name: string) {
 /** Checks the language shown in the language box. On a phone the box is in the menu drawer. */
 async function expectChosen(page: Page, name: string) {
   const drawer = page.getByRole('dialog', { name: /^(Menü|Menu)$/ });
-  if (isCompact(page))
-    await page.getByRole('button', { name: /^(Menüyü aç|Open menu)$/ }).click();
+  if (isCompact(page)) await page.getByRole('button', { name: /^(Menüyü aç|Open menu)$/ }).click();
   await expect(page.locator('.shell-lang .ant-select-selection-item')).toHaveText(name);
   if (isCompact(page)) {
     await page.keyboard.press('Escape');
