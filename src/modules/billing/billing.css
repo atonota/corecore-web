@@ -160,3 +160,27 @@
 .billing-invoice-amount-label {
   color: var(--module-muted);
 }
+
+/* Payments (CW-P36). Cards and consents reuse the invoice list rows. */
+.billing-payments {
+  scroll-margin-block-start: var(--space-md);
+}
+.billing-payments:focus {
+  outline: none;
+}
+.billing-transfer {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.billing-transfer > summary {
+  min-height: var(--hit-target);
+  padding-block: var(--space-sm);
+  font-weight: var(--font-weight-md);
+  cursor: pointer;
+}
+.billing-number-text {
+  font-variant-numeric: tabular-nums;
+}
+.billing-static-row {
+  cursor: auto;
+}

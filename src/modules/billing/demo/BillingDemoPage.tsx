@@ -3,6 +3,8 @@
  * The fake client represents CC-P265, CC-P282, CC-P291 and CC-P294 and writes its requests to
  * `window.__billingRequests`.
  * `?tax=unavailable` shows the state where the tax service is down.
+ * `?suspended=1` shows a suspended team (CW-P36). The fake payment client stands in for the Press
+ * card calls (CC-P206), the spending limit (CC-P217) and the consent records (CC-P214).
  * `?lang=<tag>` sets the full BCP 47 UI language tag (for example `fr-CH` or `ru-RU`). The buttons set it too.
  *
  * The fake server picks the terms like the backend (CC-P294): the asked language, then its base
@@ -20,6 +22,9 @@ import {
   baseLanguage,
   textSha256,
   type BillingClient,
+  type PaymentClient,
+  type PaymentSummary,
+  type StoredCard,
   type TaxIdResult,
   type TermsQuery,
   type TermsText,
@@ -136,6 +141,51 @@ function fakeClient(tax: TaxIdResult): BillingClient {
   };
 }
 
+/** Sample payment data. Bank details are placeholders; real ones come from the server. */
+function fakePayments(suspended: boolean): PaymentClient {
+  let cards: StoredCard[] = [
+    { id: 'card-a', last4: '4242', isDefault: true },
+    { id: 'card-b', last4: '5678', isDefault: false },
+  ];
+  const summary: PaymentSummary = {
+    suspended,
+    credit: 1250,
+    currency: 'TRY',
+    limitTry: 5000,
+    warningTry: 4000,
+    transfer: {
+      bank: 'Example Bank',
+      beneficiary: 'Example Company',
+      iban: 'EXAMPLE-ACCOUNT',
+      reference: 'PRS-4821',
+    },
+    consents: [
+      { kind: 'terms', version: '1', acceptedAt: '2026-11-27T09:30:00Z' },
+      { kind: 'privacy', version: '2', acceptedAt: '2026-11-27T09:30:00Z' },
+    ],
+  };
+  return {
+    listPaymentMethods: async () => cards.map((card) => ({ ...card })),
+    paymentSummary: async () => ({ ...summary }),
+    setDefaultPaymentMethod: async (id) => {
+      record('set_as_default', id);
+      cards = cards.map((card) => ({ ...card, isDefault: card.id === id }));
+    },
+    removePaymentMethod: async (id) => {
+      record('remove_payment_method', id);
+      cards = cards.filter((card) => card.id !== id);
+    },
+    saveBudget: async (limitTry, warningTry) => {
+      record('saveBudget', { limitTry, warningTry });
+      Object.assign(summary, { limitTry, warningTry });
+    },
+    startCardRegistration: async () => {
+      record('startCardRegistration', null);
+      throw new Error('offline_demo');
+    },
+  };
+}
+
 export default function BillingDemoPage() {
   const params = useMemo(() => new URLSearchParams(window.location.search), []);
   const [languageTag, setLanguageTag] = useState<string>(params.get('lang') || TURKISH);
@@ -148,7 +198,10 @@ export default function BillingDemoPage() {
   const client = useMemo(() => {
     const tax = params.get('tax');
     const result: TaxIdResult = tax === 'invalid' || tax === 'unavailable' ? tax : 'valid';
-    const billing = fakeClient(result);
+    const billing: BillingClient = {
+      ...fakeClient(result),
+      ...fakePayments(params.has('suspended')),
+    };
     return { billing: () => Promise.resolve(billing) };
   }, [params]);
 
