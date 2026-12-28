@@ -26,6 +26,9 @@ class SharedTypeCheckCall(unittest.TestCase):
         self.assertRegex(self.text, r"(?m)^on:\n  pull_request:$")
         self.assertNotIn("pull_request_target", self.text)
 
+    def test_title_and_description_edits_do_not_start_it(self):
+        self.assertIn("types: [opened, reopened, synchronize]", self.text)
+
     def test_nothing_from_the_pull_request_runs(self):
         self.assertNotIn("steps:", self.text)
         self.assertNotIn("run:", self.text)
