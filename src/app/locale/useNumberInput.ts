@@ -18,24 +18,34 @@ export interface NumberInputOptions extends NumberRule {
 
 /** What `readNumber` gives for unclear text. The country's code is lazy, so the value is repeated here. */
 const UNREAD = 'NaN';
-const decimals = (value: string) => value.split('.')[1]?.length ?? 0;
 
-/** Whether a JavaScript number keeps every digit. It always keeps 15 digits, and some longer numbers. */
+/**
+ * The digits of a decimal without the zeros around them, and the power of ten behind them.
+ * Every way to write one number gives the same result: `.5`, `0.50` and `5e-1` are 5 and -1.
+ */
+function decimalOf(text: string): { digits: string; power: number } {
+  const [number = '', power = '0'] = text.replace(/^-/, '').split('e');
+  const [whole = '', fraction = ''] = number.split('.');
+  const all = (whole + fraction).replace(/^0+/, '');
+  const digits = all.replace(/0+$/, '');
+  return {
+    digits,
+    power: digits ? Number(power) - fraction.length + all.length - digits.length : 0,
+  };
+}
+/** Digits after the decimal mark, without zeros at the end: 12.500 has one digit. */
+const decimals = (value: string) => Math.max(0, -decimalOf(value).power);
+
+/** Whether a JavaScript number keeps the value of the text. */
 function isExact(read: string): boolean {
-  const plain = read
-    .replace(/^(-?)0+(?=\d)/, '$1')
-    .replace(/(\.\d*?)0+$/, '$1')
-    .replace(/\.$/, '');
-  const digits = plain.replace(/\D/g, '').replace(/^0+|0+$/g, '');
-  const number = Number(plain);
-  return Number.isFinite(number) && (digits.length <= 15 || String(number) === plain);
+  const text = decimalOf(read);
+  const kept = decimalOf(String(Number(read)));
+  return text.digits === kept.digits && text.power === kept.power;
 }
 
 /** Finds the limit that a plain decimal such as `1234.56` breaks. */
 function problemOf(read: string, { min, max, precision }: NumberRule): NumberProblem | undefined {
-  // Zeros at the end do not change the number: 12.500 has one digit.
-  const digits = decimals(read.includes('.') ? read.replace(/0+$/, '') : read);
-  const wrong = precision !== undefined && digits > precision;
+  const wrong = precision !== undefined && decimals(read) > precision;
   if (precision === 0 && (wrong || read === UNREAD)) return 'record.validationInteger';
   if (read === UNREAD) return 'record.validationNumber';
   if (wrong) return 'record.validationDigits';
@@ -75,7 +85,7 @@ export function useNumberInput({
     ) => {
       const plain = String(number ?? '');
       if (plain === UNREAD) return input;
-      if (!/^-?\d+(?:\.\d+)?$/.test(plain)) return plain;
+      if (!/^-?\d+(?:\.\d+)?(?:e-\d+)?$/.test(plain)) return plain;
       if (userTyping && input !== '' && Number(read(input)) === Number(plain)) return input;
       const digits = precision ?? Math.max(decimals(plain), decimals(String(step)));
       // `Intl` reads the decimal text itself, so 1.005 with 2 digits is 1.01, as in antd.

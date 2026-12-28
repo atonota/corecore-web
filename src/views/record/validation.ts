@@ -46,6 +46,13 @@ function areValuesEqualForField(field: DocField, left: unknown, right: unknown):
   return Object.is(left, right);
 }
 
+/** Whether a value, or a cell of its table rows, is unclear number text. */
+function holdsUnread(value: unknown): boolean {
+  if (Array.isArray(value))
+    return value.some((row) => Object.values((row ?? {}) as object).some(holdsUnread));
+  return value instanceof UnreadNumber;
+}
+
 export function computeDirtyFields(
   fields: readonly DocField[],
   baseRecord: Readonly<Record<string, unknown>>,
@@ -65,11 +72,12 @@ export function computeDirtyFields(
       isExistingRecord,
       baseValue: baseRecord[field.fieldname],
     });
-    if (evaluated.readOnly) {
-      continue;
-    }
     const baseVal = baseRecord[field.fieldname];
     const draftVal = draftValues[field.fieldname];
+    // Unclear text in a locked field is still the user's change: it stops the save.
+    if (evaluated.readOnly && !holdsUnread(draftVal)) {
+      continue;
+    }
     if (!areValuesEqualForField(field, baseVal, draftVal)) {
       dirty.push(field.fieldname);
     }
@@ -301,4 +309,75 @@ export function validateRecordDraft(
   }
 
   return errors;
+}
+
+/**
+ * Unclear number text that `validateRecordDraft` does not report, because the user cannot edit its
+ * field now. One sentence for each text says where it is. The save must stop while there is one:
+ * the server would never get the text, and the form would lose it.
+ * `shown` has the names of the fields in the layout. A hidden section or tab hides its fields too.
+ */
+export function describeLostText(
+  meta: DocTypeMeta,
+  draftValues: Readonly<Record<string, unknown>>,
+  locale: RecordLocale,
+  baseRecord: Readonly<Record<string, unknown>>,
+  shown: ReadonlySet<string>,
+): string[] {
+  const lost: string[] = [];
+  // `set_only_once` locks a field that has a saved value.
+  const isExistingRecord = Boolean(baseRecord['name']);
+  const add = (cell: unknown, visible: boolean, readOnly: boolean, label: string) => {
+    if (cell instanceof UnreadNumber && !(visible && !readOnly))
+      lost.push(
+        formatRecordMessage(locale, visible ? 'unreadLocked' : 'unreadHidden', {
+          label,
+          text: cell.text,
+        }),
+      );
+  };
+  for (const [name, value] of Object.entries(draftValues)) {
+    if (!holdsUnread(value)) continue;
+    const field = meta.schema.fields.find(({ fieldname }) => fieldname === name);
+    const state =
+      field &&
+      evaluateFieldState(field, {
+        doc: draftValues,
+        isExistingRecord,
+        baseValue: baseRecord[name],
+      });
+    const visible = state?.visible === true && shown.has(name);
+    const readOnly = state?.readOnly === true;
+    const label = field?.label ?? name;
+    add(value, visible, readOnly, label);
+    if (!Array.isArray(value)) continue;
+    const columns = meta.child_tables[field?.options ?? '']?.fields;
+    const baseRows = indexBaseRows(baseRecord[name]);
+    value.forEach((row: Record<string, unknown>, index) => {
+      const baseRow = baseRows.get(String(row?.['name']));
+      for (const [key, cell] of Object.entries(row ?? {})) {
+        const column = columns?.find(({ fieldname }) => fieldname === key);
+        const cellState =
+          column &&
+          evaluateFieldState(column, {
+            doc: row,
+            parent: draftValues,
+            parentReadOnly: readOnly,
+            isExistingRecord: isExistingRecord && baseRow !== undefined,
+            baseValue: baseRow?.[key],
+          });
+        add(
+          cell,
+          visible && cellState?.visible === true,
+          cellState?.readOnly === true,
+          formatRecordMessage(locale, 'unreadCell', {
+            table: label,
+            row: index + 1,
+            label: column?.label ?? key,
+          }),
+        );
+      }
+    });
+  }
+  return lost;
 }

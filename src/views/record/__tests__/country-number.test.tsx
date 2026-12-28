@@ -132,6 +132,7 @@ const FORM_FIELDS: DocField[] = [
   { ...field('Int', 'int'), fieldname: 'count', label: 'Count' },
   { ...field('Currency', 'currency'), fieldname: 'price', label: 'Price', non_negative: true },
   { ...field('Float', 'float'), fieldname: 'rate', label: 'Rate', precision: '3' },
+  { ...field('Float', 'float'), fieldname: 'factor', label: 'Factor' },
   { ...field('Geolocation', 'geolocation'), fieldname: 'place', label: 'Place' },
   {
     ...field('Table', 'table'),
@@ -453,6 +454,7 @@ describe('okunan ama kurala uymayan sayı', () => {
     ['1234567890123,45', 1234567890123.45],
     ['100000000000000000000', 1e20],
     ['0000000000000000001,50', 1.5],
+    [',50', 0.5],
   ])('sayı olarak tam saklanan %s kabul edilir', async (text, value) => {
     const { amount, saveRecord, user } = await openForm('#.###,##');
     await user.clear(amount);
@@ -461,6 +463,42 @@ describe('okunan ama kurala uymayan sayı', () => {
     expect(amount).not.toHaveAttribute('aria-invalid', 'true');
     await user.click(save());
     await waitFor(() => expect(saveRecord.mock.calls[0]?.[0].data).toEqual({ amount: value }));
+  });
+
+  // `Factor` has no digit limit. A number has one result, however it is written.
+  it.each([
+    [',1234567890123456', 0.1234567890123456],
+    ['0,1234567890123456', 0.1234567890123456],
+    ['-,1234567890123456', -0.1234567890123456],
+    ['0,00000012', 1.2e-7],
+    [',00000012', 1.2e-7],
+    ['0,0000001234567890123456', 1.234567890123456e-7],
+    ['0,12345678901234567', undefined],
+    [',12345678901234567', undefined],
+    ['0,000000123456789012345678', undefined],
+  ])('basamak sınırı olmayan alanda %s', async (text, value) => {
+    const { saveRecord, user } = await openForm('#.###,##');
+    const factor = screen.getByRole('spinbutton', { name: /Factor/ });
+    await user.type(factor, text);
+    await user.tab();
+    await user.click(save());
+    if (value === undefined) {
+      expect(factor).toHaveValue(text);
+      expect(factor).toHaveAccessibleDescription(TOO_LONG('Factor'));
+      expect(saveRecord).not.toHaveBeenCalled();
+    } else
+      await waitFor(() => expect(saveRecord.mock.calls[0]?.[0].data).toEqual({ factor: value }));
+  });
+
+  it('kayıtlı çok küçük sayı ülkenin işaretiyle görünür ve değişmez', async () => {
+    const { user } = await openForm('#.###,##', { factor: 1.2e-7 });
+    const factor = screen.getByRole('spinbutton', { name: /Factor/ });
+    expect(factor).toHaveValue('0,00000012');
+    await user.click(factor);
+    await user.tab();
+    expect(factor).toHaveValue('0,00000012');
+    expect(factor).not.toHaveAttribute('aria-invalid', 'true');
+    expect(screen.queryByText(/unsaved change/)).toBeNull();
   });
 
   it('dokunulmayan çok uzun kayıtlı sayı değişmez', async () => {

@@ -344,6 +344,11 @@ export const tr: Catalog<MessageKey> = {
   'record.unauthorizedPermissionDescription': 'Bu kaydı görüntüleme yetkiniz bulunmuyor.',
   'record.unauthorizedSessionDescription': 'Oturum süresi doldu. Lütfen yeniden giriş yapın.',
   'record.unauthorizedTitle': 'Erişim izni yok',
+  'record.unreadCell': '{table}, {row}. satır, {label}',
+  'record.unreadHelp':
+    'Kayıt kaydedilmedi. Alanı yeniden açın ve yazıyı düzeltin. “{discard}” düğmesi bütün değişiklikleri geri alır.',
+  'record.unreadHidden': '{label} alanı gizli, ama içinde “{text}” yazısı duruyor.',
+  'record.unreadLocked': '{label} alanı kilitli, ama içinde “{text}” yazısı duruyor.',
   'record.unsavedChangesCount': '{count, plural, other {# kaydedilmemiş değişiklik}}',
   'record.unsavedNavigationConfirm': 'Vazgeç ve geç',
   'record.unsavedNavigationPrompt':

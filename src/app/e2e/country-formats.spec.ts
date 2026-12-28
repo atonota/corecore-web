@@ -138,7 +138,23 @@ async function signIn(page: Page, language: string, locale: Record<string, unkno
           return json({
             message: {
               catalog_version: 2,
-              child_tables: {},
+              child_tables: {
+                Visit: {
+                  name: 'Visit',
+                  module: 'Accounts',
+                  sensitivity: 'standard',
+                  title_field: null,
+                  search_fields: '',
+                  sort_field: null,
+                  fields: [
+                    field('at', 'Datetime', 'date-time-picker', 'At'),
+                    {
+                      ...field('cost', 'Currency', 'number', 'Cost'),
+                      depends_on: { field: 'paid', op: 'truthy', scope: 'parent' },
+                    },
+                  ],
+                },
+              },
               meta_hash: 'a'.repeat(64),
               perm_version: 'b'.repeat(64),
               mobile_cache_allowed: false,
@@ -157,6 +173,17 @@ async function signIn(page: Page, language: string, locale: Record<string, unkno
                   field('spent', 'Duration', 'duration', 'Spent'),
                   field('total', 'Float', 'number', 'Total'),
                   { ...field('fee', 'Currency', 'number', 'Fee'), in_list_view: false },
+                  { ...field('paid', 'Check', 'checkbox', 'Paid'), in_list_view: false },
+                  {
+                    ...field('tax', 'Currency', 'number', 'Tax'),
+                    in_list_view: false,
+                    depends_on: { field: 'paid', op: 'truthy', scope: 'doc' },
+                  },
+                  {
+                    ...field('visits', 'Table', 'table', 'Visits'),
+                    in_list_view: false,
+                    options: 'Visit',
+                  },
                 ],
               },
             },
@@ -174,6 +201,9 @@ async function signIn(page: Page, language: string, locale: Record<string, unkno
               sent: '2026-12-28 22:58:58',
               start: '22:58:58',
               total: 1234567.5,
+              paid: 1,
+              tax: 5,
+              visits: [{ name: 'V-1', at: '2026-12-28 22:58:58', cost: 7 }],
             },
           });
         if (request.url.includes('/api/v2/document/Invoice'))
@@ -287,8 +317,13 @@ for (const hasTouch of [true, false]) {
         await page.setViewportSize({ width, height: 900 });
         await signIn(page, 'en', { language_tag: 'en-GB', region: 'US' });
         await page.goto('/accounts/invoice/INV-1');
-        for (const type of ['date', 'datetime-local', 'time']) {
-          const input = page.locator(`.rv-root input[type="${type}"]`);
+        for (const type of ['date', 'datetime-local', 'time', 'cell']) {
+          // The cell is the date and time in a row of a table.
+          const input = page.locator(
+            type === 'cell'
+              ? '.rv-table-scroll input[type="datetime-local"]'
+              : `.rv-root input[type="${type}"]:not(.rv-table-scroll *)`,
+          );
           await expect(input).toBeVisible();
           const size = await input.evaluate(measureBox);
           await testInfo.attach(type, { body: JSON.stringify(size) });
@@ -343,3 +378,58 @@ for (const name of ['Total', 'Fee'])
     await tabInto();
     await expect.poll(shadow).toBe(right);
   });
+
+test('unclear text in a field that is hidden now stops the save and is not lost', async ({
+  page,
+}, testInfo) => {
+  await signIn(page, 'en', { language_tag: 'en-GB', region: 'US' });
+  // The form sends its requests through this shim, so it counts the writes.
+  await page.addInitScript(() => {
+    const send = window.fetch;
+    window.fetch = (input, init) => {
+      const { method, url } = new Request(input, init);
+      if (/^(?:POST|PUT)$/.test(method) && url.includes('/Invoice'))
+        document.documentElement.dataset['writes'] = 'yes';
+      return send(input, init);
+    };
+  });
+  await page.goto('/accounts/invoice/INV-1');
+  const boxes = ['Tax', 'Cost'].map((name) => page.getByRole('spinbutton', { name }));
+  for (const box of boxes) {
+    await box.fill('1,2345');
+    await box.press('Tab');
+  }
+  const paid = page.getByRole('checkbox', { name: 'Paid' });
+  await paid.focus();
+  await page.keyboard.press('Space');
+  for (const box of boxes) await expect(box).toHaveCount(0);
+  await page.getByRole('button', { name: 'Save' }).focus();
+  await page.keyboard.press('Enter');
+  const alert = page.locator('.rv-root').getByRole('alert');
+  await expect(alert).toContainText('Tax is hidden, but it still contains the text “1,2345”.');
+  await expect(alert).toContainText('Visits, row 1, Cost is hidden');
+  await expect(alert).toBeFocused();
+  // The app header and the record header do not cover the message.
+  const covered = await alert.evaluate((node) => {
+    const { x, y, width, height } = node.getBoundingClientRect();
+    return [8, height - 8].map(
+      (at) => !node.contains(document.elementFromPoint(x + width / 2, y + at)),
+    );
+  });
+  expect.soft(covered).toEqual([false, false]);
+  expect(await alert.evaluate((node) => getComputedStyle(node).outlineStyle)).toBe('none');
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    ),
+  ).toBeLessThanOrEqual(0);
+  await testInfo.attach('hidden-text', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
+  });
+  await paid.focus();
+  await page.keyboard.press('Space');
+  await expect(alert).toHaveCount(0);
+  for (const box of boxes) await expect(box).toHaveValue('1,2345');
+  await expect(page.locator('html')).not.toHaveAttribute('data-writes', 'yes');
+});

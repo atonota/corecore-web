@@ -355,6 +355,11 @@ export const enGB = {
   'record.unauthorizedPermissionDescription': 'You do not have permission to view this record.',
   'record.unauthorizedSessionDescription': 'Your session has expired. Please sign in again.',
   'record.unauthorizedTitle': 'Access denied',
+  'record.unreadCell': '{table}, row {row}, {label}',
+  'record.unreadHelp':
+    'The record was not saved. Show or unlock the field and correct the text. “{discard}” undoes all changes.',
+  'record.unreadHidden': '{label} is hidden, but it still contains the text “{text}”.',
+  'record.unreadLocked': '{label} is locked, but it still contains the text “{text}”.',
   'record.unsavedChangesCount': '{count, plural, one {# unsaved change} other {# unsaved changes}}',
   'record.unsavedNavigationConfirm': 'Discard and continue',
   'record.unsavedNavigationPrompt':
