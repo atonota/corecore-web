@@ -20,6 +20,7 @@ import {
 import { readTranslateChoice } from './locale/messages/translate-mode';
 import { onCatalogRevalidate } from './locale/messages/remote-catalog';
 import { usableModuleEnvironment, type ModuleEnvironmentKey } from './module-environment';
+import { DEFAULT_TENANT_BRANDING, useSetTenantBranding } from './tenant-branding';
 import type { ThemeModeChoice } from './theme-mode';
 import {
   createShellViewData,
@@ -84,6 +85,7 @@ function UserLanguage({
 }) {
   const setLanguage = useSetLanguage();
   const setFormatting = useSetFormatting();
+  const setBranding = useSetTenantBranding();
   const setTerms = useSetTenantTerms();
   const setCatalogSource = useSetCatalogSource();
   const setDensityHint = useSetDensityHint();
@@ -92,6 +94,7 @@ function UserLanguage({
     user: string;
     codes: readonly string[];
     profileCode: string;
+    logoUrl: string | null;
   }>();
   const activeLanguages =
     siteLanguages?.session === session && siteLanguages.user === user ? siteLanguages : undefined;
@@ -126,12 +129,14 @@ function UserLanguage({
         if (locale !== undefined) {
           // The boot language can be one the panel does not offer. Then the user's own profile is next.
           setLanguage(locale.language, locale.profileLanguageCode);
+          setBranding(locale.branding);
           setTerms(locale.terms ?? null);
           setSiteLanguages({
             session,
             user,
             codes: locale.languageCodes,
             profileCode: locale.profileLanguageCode,
+            logoUrl: locale.branding.logoUrl,
           });
           setFormatting({
             time_zone: locale.time_zone,
@@ -159,6 +164,7 @@ function UserLanguage({
       stopListening();
       setCatalogSource(null);
       setTerms(null);
+      setBranding(DEFAULT_TENANT_BRANDING);
       // The next user must not see this user's country format, time zone or currency.
       setFormatting({});
     };
@@ -167,6 +173,7 @@ function UserLanguage({
     user,
     setLanguage,
     setFormatting,
+    setBranding,
     setTerms,
     setCatalogSource,
     setDensityHint,
@@ -191,6 +198,7 @@ function UserLanguage({
           saveLanguage={saveLanguage}
           languageCodes={activeLanguages?.codes}
           profileLanguageCode={activeLanguages?.profileCode}
+          logoUrl={activeLanguages?.logoUrl}
         />
       )}
     </TextGate>
@@ -205,6 +213,7 @@ function SignedIn({
   saveLanguage,
   languageCodes,
   profileLanguageCode,
+  logoUrl,
 }: {
   session: PlatformSession;
   user: string;
@@ -212,6 +221,7 @@ function SignedIn({
   saveLanguage: SaveLanguage;
   languageCodes: readonly string[] | undefined;
   profileLanguageCode: string | undefined;
+  logoUrl: string | null | undefined;
 }) {
   const locale = useLanguage();
   const [fullName, setFullName] = useState<string | undefined>(undefined);
@@ -270,8 +280,19 @@ function SignedIn({
       saveLanguage,
       ...(languageCodes ? { languageCodes } : {}),
       ...(profileLanguageCode !== undefined ? { profileLanguageCode } : {}),
+      ...(logoUrl ? { logoUrl } : {}),
     }),
-    [base, modules, user, fullName, session, saveLanguage, languageCodes, profileLanguageCode],
+    [
+      base,
+      modules,
+      user,
+      fullName,
+      session,
+      saveLanguage,
+      languageCodes,
+      profileLanguageCode,
+      logoUrl,
+    ],
   );
   return <AppContent viewData={viewData} />;
 }
@@ -310,7 +331,7 @@ export function Root({
         engines={engines}
       >
         <Suspense fallback={null}>
-          <ProductPage tag={tag} />
+          <ProductPage tag={tag} consent={session.api.consent} />
         </Suspense>
       </AppProviders>
     );

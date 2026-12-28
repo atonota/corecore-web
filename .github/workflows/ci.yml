@@ -41,8 +41,8 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: node scripts/tr-comments-gate.mjs --base "$BASE_SHA"
-      # The copy must be byte-for-byte identical to the file on metafrappe/backend main. If the source cannot be fetched, the step fails.
-      - name: Kural kopyası metafrappe/backend ile aynı mı
+      # The copy must be byte-for-byte identical to the file on atonota/corecore main. If the source cannot be fetched, the step fails.
+      - name: Kural kopyası atonota/corecore ile aynı mı
         run: node scripts/standards-gate.mjs
       # Test for the browser install script (AJA-1715). The test was moved from the backend repository.
       - name: Tarayıcı kurulum betiği testi

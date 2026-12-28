@@ -1,12 +1,12 @@
 // Billing form, tax number status and terms acceptance (AJA-1785, AJA-1733, CW-P17).
-// Contract: metafrappe/backend `contracts/billing_identity.schema.json` and
+// Contract: atonota/corecore `contracts/billing_identity.schema.json` and
 // `contracts/terms_acceptance.schema.json` (AJA-1776).
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LanguageProvider } from '@/app/locale';
 import { ModuleProvider, type ModuleEnvironment } from '../runtime';
 import { serverCountryFormat } from './demo/fake-billing-server';
-import type { BillingClient, TermsText } from './model';
+import type { BillingDetailsClient, TermsText } from './model';
 import BillingPage from './Page';
 
 afterEach(cleanup);
@@ -28,7 +28,7 @@ const terms: Record<'en' | 'tr', TermsText> = {
   },
 };
 
-function fakeClient(overrides: Partial<BillingClient> = {}): BillingClient {
+function fakeClient(overrides: Partial<BillingDetailsClient> = {}): BillingDetailsClient {
   return {
     getCountryFormat: vi.fn((country: string) => Promise.resolve(serverCountryFormat(country))),
     saveBillingDraft: vi.fn().mockResolvedValue({ tax_id_check: null }),
@@ -45,7 +45,7 @@ function fakeClient(overrides: Partial<BillingClient> = {}): BillingClient {
   };
 }
 
-function env(billing: BillingClient, locale: 'en' | 'tr'): ModuleEnvironment {
+function env(billing: BillingDetailsClient, locale: 'en' | 'tr'): ModuleEnvironment {
   return {
     tenant: 'example-site',
     user: 'example-user',
@@ -55,7 +55,7 @@ function env(billing: BillingClient, locale: 'en' | 'tr'): ModuleEnvironment {
   };
 }
 
-function renderPage(billing: BillingClient, locale: 'en' | 'tr' = 'tr') {
+function renderPage(billing: BillingDetailsClient, locale: 'en' | 'tr' = 'tr') {
   const view = render(
     <LanguageProvider initialLanguage={locale}>
       <ModuleProvider value={env(billing, locale)}>

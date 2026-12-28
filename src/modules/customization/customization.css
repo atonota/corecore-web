@@ -1,0 +1,40 @@
+/* Customisation page. Values come from shared module and design tokens. */
+.customization-label {
+  font-weight: 600;
+}
+.customization-meta {
+  color: var(--module-muted);
+}
+.customization-meta code {
+  font-family: var(--font-code);
+  font-kerning: none;
+  overflow-wrap: break-word;
+}
+.customization-picker,
+.customization-form {
+  max-width: var(--form-max-width);
+  min-width: 0;
+}
+.customization-picker label,
+.customization-form label {
+  overflow-wrap: break-word;
+}
+.customization-select {
+  width: 100%;
+  max-width: 100%;
+}
+.customization-panel h3 {
+  margin: 0;
+  font-size: var(--module-font);
+  overflow-wrap: break-word;
+}
+.customization-status:empty {
+  display: none;
+}
+.customization-note {
+  font-weight: 600;
+  overflow-wrap: break-word;
+}
+.customization-error {
+  color: var(--customization-error);
+}
