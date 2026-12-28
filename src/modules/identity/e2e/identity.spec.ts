@@ -273,6 +273,21 @@ test('yeniden girişten sonra aynı uygulama açılır', async ({ page }) => {
   await expect(page.locator('main')).not.toContainText(/gizli/);
 });
 
+test('hatadan sonra panelde başka sayfaya giden kişi eski değeri görmez', async ({ page }) => {
+  await open(page, 'kimlik-eski-giris');
+  await openShop(page);
+  await page.getByLabel('Yeni adres').fill('https://yeni.example.test/donus');
+  await page.getByRole('button', { name: 'Adresi ekle' }).click();
+  await expect(page.getByText(/Kayıt yapılmadı/)).toBeVisible();
+  const kept = () => page.evaluate(() => sessionStorage.getItem('identity.draft'));
+  expect(await kept()).toContain('yeni.example.test');
+  await page.getByRole('link', { name: 'Bekleyenler' }).filter({ visible: true }).first().click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Kimlik' })).toHaveCount(0);
+  expect(await kept()).toBeNull();
+  await page.goBack();
+  await expect(page.getByLabel('Yeni adres')).toHaveValue('');
+});
+
 test('davetler görünür, davet formu kapalıdır', async ({ page }) => {
   await open(page);
   await openShop(page);

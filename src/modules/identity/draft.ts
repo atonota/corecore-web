@@ -1,5 +1,6 @@
 /**
- * Keeps one typed value while a write runs and while the person signs in again. The value stays in
+ * Keeps one typed value for one purpose: the person signs in again. `Page.tsx` deletes it as soon
+ * as the person goes to another place of the panel. The value stays in
  * this browser tab and never goes into the address of the page. Without browser storage the value
  * is lost and the page works as before.
  */
@@ -29,6 +30,16 @@ export function saveDraft(draft: Draft): void {
   if (!draft.user) return;
   try {
     sessionStorage.setItem(KEY, JSON.stringify(draft));
+  } catch {
+    // Storage is closed.
+  }
+}
+
+/** The person changed the environment after an error. Without a kept value nothing happens. */
+export function amendDraft(environment: Environment): void {
+  try {
+    const kept = sessionStorage.getItem(KEY);
+    if (kept) sessionStorage.setItem(KEY, JSON.stringify({ ...JSON.parse(kept), environment }));
   } catch {
     // Storage is closed.
   }

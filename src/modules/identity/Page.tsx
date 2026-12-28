@@ -17,7 +17,15 @@ import { useRead } from '../data';
 import type { RequestOptions } from '../runtime';
 import { ModuleFrame, Section } from '../shared';
 import { emailProblem, newAddressProblem } from './address';
-import { dropDraft, readDraft, saveDraft, type Draft, type Field, type Place } from './draft';
+import {
+  amendDraft,
+  dropDraft,
+  readDraft,
+  saveDraft,
+  type Draft,
+  type Field,
+  type Place,
+} from './draft';
 import { useUsageFormat } from './format';
 import { useText } from './messages';
 import {
@@ -216,8 +224,8 @@ interface ValueFormProps<T> {
   saved: (result: T) => void;
   /** The page closes the form after a success. Until then the form stays busy. */
   closes?: boolean;
-  /** Reads the list again after an unknown result. The write is never repeated. */
-  reread: (value: string) => void;
+  /** Reads the list again when it may be old. The write is never repeated. */
+  reread: (value: string, problem?: Problem) => void;
   cancel?: () => void;
   children?: ReactNode;
 }
@@ -257,19 +265,15 @@ function ValueForm<T>({
   }>({});
   const request = useRef<AbortController>();
   const input = useRef<InputRef>(null);
-  // The address of the page when the running write started.
-  const from = useRef('');
-  useEffect(
-    () => () => {
-      if (!request.current) return;
-      request.current.abort();
-      // The person went to another page. The sign-in of an ended session keeps the address.
-      if (from.current !== location.href) dropDraft();
-    },
-    [],
-  );
+  useEffect(() => () => request.current?.abort(), []);
   const { phase, problem } = state;
   const wrong = !!problem && isValueProblem(problem);
+  // An error belongs to the choice it was sent with.
+  const [sent, setSent] = useState(environment);
+  if (sent !== environment) {
+    setSent(environment);
+    if (problem) setState({});
+  }
 
   async function submit() {
     if (request.current) return;
@@ -283,7 +287,6 @@ function ValueForm<T>({
     const controller = (request.current = new AbortController());
     setState({ phase: 'busy' });
     // When the session has ended, the panel leaves this page before the form can keep anything.
-    from.current = location.href;
     saveDraft({ user, ...place, field, value: text, environment });
     try {
       const result = await send(text, { signal: controller.signal });
@@ -302,7 +305,7 @@ function ValueForm<T>({
       const found = problemOf(error, true);
       if (!isOpenEnded(found)) forget();
       setState({ problem: found, signIn: freshSignIn(error, site, place) });
-      if (found === 'uncertain') reread(text);
+      if (found === 'uncertain' || found === 'conflict') reread(text, found);
     }
     request.current = undefined;
   }
@@ -362,7 +365,17 @@ function ValueForm<T>({
         <Button htmlType="submit" type="primary" loading={working(phase === 'busy')}>
           {action}
         </Button>
-        {cancel && <Button onClick={cancel}>{c.cancel}</Button>}
+        {cancel && (
+          <Button
+            onClick={() => {
+              cancel();
+              // The server may have saved the running write.
+              if (request.current) reread(value);
+            }}
+          >
+            {c.cancel}
+          </Button>
+        )}
       </div>
     </form>
   );
@@ -539,7 +552,6 @@ function OrganizationView({
   draft,
   forget,
   invitesOpen,
-  restart,
 }: {
   connect: Connect;
   organization: Organization;
@@ -551,7 +563,6 @@ function OrganizationView({
   /** Deletes the kept value. */
   forget: () => void;
   invitesOpen: boolean;
-  restart: () => void;
 }) {
   const c = useText();
   const format = useUsageFormat();
@@ -646,7 +657,10 @@ function OrganizationView({
               <Select<Environment>
                 id={id}
                 value={environment}
-                onChange={setEnvironment}
+                onChange={(next) => {
+                  setEnvironment(next);
+                  amendDraft(next);
+                }}
                 aria-describedby={`${id}-hint ${id}-choice`}
                 options={(['test', 'live'] as const).map((value) => ({ value, label: c[value] }))}
               />
@@ -679,9 +693,10 @@ function OrganizationView({
         <Answered
           from={{
             ...applications,
+            // The open form and its value stay. A failed list hides the usage, so both are read.
             refresh: () => {
-              focusTitle();
-              restart();
+              applications.refresh();
+              if (usage.problem) usage.refresh();
             },
           }}
         >
@@ -762,13 +777,24 @@ function Identity({ connect, invitesOpen }: { connect: Connect; invitesOpen: boo
     setDraft(undefined);
   };
   const show = (organization: string, application?: string) => {
-    forget();
     setParams({ organization, ...(application ? { application } : {}) });
   };
+  // The one rule of the kept value: it lives only for a sign-in. Every other way out of this place
+  // (menu, back, forward, list, organization) changes the address of the page first, and then the
+  // value goes. A sign-in and a sign-out leave the address as it is.
+  const returning = useRef(false);
+  useEffect(() => {
+    const here = location.href;
+    return () => {
+      if (location.href !== here && !returning.current) forget();
+      returning.current = false;
+    };
+  }, [params]);
   // The kept value is used once. It leaves the browser storage as soon as the page opens.
   useEffect(() => {
     dropDraft();
     if (!draft?.organization || chosen) return;
+    returning.current = true;
     // After a sign-out the person comes back through the menu. The value opens its own place.
     const { organization, application } = draft;
     setParams({ organization, ...(application && { application }) }, { replace: true });
@@ -815,7 +841,9 @@ function Identity({ connect, invitesOpen }: { connect: Connect; invitesOpen: boo
                     focusTitle();
                     all.refresh();
                   }}
-                  reread={(value) => {
+                  reread={(value, found) => {
+                    // The person has no organization, so there is no list with this name.
+                    if (found === 'conflict') return;
                     focusTitle();
                     // This form goes away while the list is read. The new one gets the name.
                     setDraft({ user, ...NOWHERE, field: 'organization', value });
@@ -858,7 +886,6 @@ function Identity({ connect, invitesOpen }: { connect: Connect; invitesOpen: boo
                 draft={draft?.organization === current.organization ? draft : undefined}
                 forget={forget}
                 invitesOpen={invitesOpen}
-                restart={all.refresh}
               />
             </>
           );

@@ -328,8 +328,9 @@ describe('writes', () => {
     expect(await screen.findByText(/Bu kayıt zaten var/)).toBeVisible();
     await user.type(name, '2{Enter}');
     expect(await screen.findByText(/değeri kabul etmedi/)).toBeVisible();
-    // A definite refusal changes nothing, so the list is not read again.
-    expect(identity.listApplications).toHaveBeenCalledTimes(1);
+    // "The record exists" means that the list on the screen may be old, so it is read again once.
+    // A refused value changes nothing and reads nothing.
+    expect(identity.listApplications).toHaveBeenCalledTimes(2);
   });
 
   it('adds a return address and invites a person', async () => {
@@ -875,6 +876,159 @@ describe('what is kept and what is forgotten', () => {
       locale,
     });
     expect(await screen.findByText(text)).toBeVisible();
+  });
+});
+
+describe('the kept value lives only for a sign-in', () => {
+  const VALUE = 'https://b.example.test/x';
+  const EXPIRED = () => new ApiError({ kind: 'session_expired', status: 401 });
+  const ERRORS: [string, () => unknown][] = [
+    ['stale', () => refusal(403, 'ReauthenticationRequired')],
+    ['csrf', () => refusal(403, 'CSRFTokenError')],
+    ['signIn', () => refusal(409, 'IdentityConsoleSignInAgain')],
+    ['uncertain', () => new ApiError({ kind: 'timeout', status: 0 })],
+  ];
+  /** The person types an address in one application and gets the error. */
+  async function fail(error: () => unknown) {
+    const user = open(fakeClient({ addReturnAddress: () => Promise.reject(error()) }));
+    await user.click(await button(/Mağaza/));
+    await user.type(await screen.findByLabelText('Yeni adres'), `${VALUE}{Enter}`);
+    await screen.findByRole('alert');
+    expect(sessionStorage).toHaveLength(1);
+    return user;
+  }
+
+  it.each(ERRORS)(
+    'forgets it when the person opens another page after: %s',
+    async (_name, error) => {
+      await fail(error);
+      // The router changes the address, then it removes the page.
+      window.history.pushState(null, '', '/baska');
+      cleanup();
+      expect(sessionStorage).toHaveLength(0);
+      window.history.replaceState(null, '', '/');
+      open(fakeClient());
+      expect(await button(/Mağaza/)).toBeVisible();
+      expect(window.location.search).toBe('');
+    },
+  );
+
+  it.each(ERRORS)(
+    'forgets it when the person goes back to the list after: %s',
+    async (_name, error) => {
+      await fail(error);
+      act(() => window.history.back());
+      expect(await button(/Mağaza/)).toBeVisible();
+      expect(sessionStorage).toHaveLength(0);
+      act(() => window.history.forward());
+      expect(await screen.findByLabelText('Yeni adres')).toHaveValue('');
+    },
+  );
+
+  it.each(ERRORS.slice(0, 3))(
+    'keeps it when the panel leaves for the sign-in after: %s',
+    async (_name, error) => {
+      await fail(error);
+      cleanup();
+      expect(sessionStorage).toHaveLength(1);
+    },
+  );
+
+  it.each([
+    ['the same address', '/?organization=o1&application=c1'],
+    ['the menu', '/'],
+  ])('uses it once after a way back to %s, also without a new write', async (_name, url) => {
+    await fail(EXPIRED);
+    cleanup();
+    window.history.replaceState(null, '', '/?organization=o1');
+    window.history.pushState(null, '', url);
+    open(fakeClient());
+    expect(await screen.findByLabelText('Yeni adres')).toHaveValue(VALUE);
+    act(() => window.history.back());
+    expect(await button(/Mağaza/)).toBeVisible();
+    act(() => window.history.forward());
+    expect(await screen.findByLabelText('Yeni adres')).toHaveValue('');
+  });
+
+  it('forgets it when the person chooses another organization', async () => {
+    const identity = fakeClient({
+      listOrganizations: () => Promise.resolve(listing(ONE, TWO)),
+      registerApplication: () => Promise.reject(refusal(409, 'IdentityConsoleSignInAgain')),
+    });
+    const user = open(identity);
+    await user.click(await button('Uygulama ekle'));
+    await user.type(screen.getByLabelText('Uygulama adı'), 'Yeni{Enter}');
+    await screen.findByRole('alert');
+    expect(sessionStorage).toHaveLength(1);
+    await user.click(screen.getByRole('combobox', { name: 'Kurum' }));
+    await user.click(await screen.findByText('İkinci'));
+    await waitFor(() => expect(sessionStorage).toHaveLength(0));
+  });
+
+  it.each([
+    ['Test', 'Canlı'],
+    ['Canlı', 'Test'],
+  ])('follows a change of the environment after an error: %s to %s', async (first, second) => {
+    const choose = async (user: ReturnType<typeof open>, name: string) => {
+      await user.click(screen.getByRole('combobox'));
+      const options = await screen.findAllByTitle(name);
+      await user.click(options[options.length - 1]!);
+    };
+    const user = open(
+      fakeClient({
+        registerApplication: () => Promise.reject(refusal(409, 'IdentityConsoleSignInAgain')),
+      }),
+    );
+    await user.click(await button('Uygulama ekle'));
+    if (first !== 'Test') await choose(user, first);
+    await user.type(screen.getByLabelText('Uygulama adı'), 'Yeni{Enter}');
+    expect(await screen.findByRole('alert')).toBeVisible();
+    await choose(user, second);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    cleanup();
+    open(fakeClient());
+    expect(await screen.findByLabelText('Uygulama adı')).toHaveValue('Yeni');
+    expect(document.querySelector('.ant-select-selection-item')).toHaveTextContent(second);
+  });
+});
+
+describe('the list next to an open form', () => {
+  it('is read again when the person cancels a running write', async () => {
+    const identity = fakeClient({ registerApplication: () => new Promise<never>(() => undefined) });
+    const user = open(identity);
+    await user.click(await button('Uygulama ekle'));
+    await user.type(screen.getByLabelText('Uygulama adı'), 'Yeni{Enter}');
+    await user.click(await button('İptal'));
+    await waitFor(() => expect(identity.listApplications).toHaveBeenCalledTimes(2));
+    expect(sessionStorage).toHaveLength(0);
+  });
+
+  it('is not read again when nothing was sent', async () => {
+    const identity = fakeClient();
+    const user = open(identity);
+    await user.click(await button('Uygulama ekle'));
+    await user.click(await button('İptal'));
+    expect(await button('Uygulama ekle')).toHaveFocus();
+    expect(identity.listApplications).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the form and its value when only the list is tried again', async () => {
+    const listApplications = vi
+      .fn<IdentityClient['listApplications']>()
+      .mockResolvedValueOnce([SHOP])
+      .mockRejectedValueOnce(refusal(503, 'IdentityServiceUnavailable'))
+      .mockResolvedValue([SHOP]);
+    const identity = fakeClient({
+      listApplications,
+      registerApplication: () => Promise.reject(new ApiError({ kind: 'timeout', status: 0 })),
+    });
+    const user = open(identity);
+    await user.click(await button('Uygulama ekle'));
+    await user.type(screen.getByLabelText('Uygulama adı'), 'Yeni{Enter}');
+    await user.click(await button('Yeniden dene'));
+    expect(await button(/Mağaza/)).toBeVisible();
+    expect(screen.getByLabelText('Uygulama adı')).toHaveValue('Yeni');
+    expect(identity.listOrganizations).toHaveBeenCalledTimes(1);
   });
 });
 
