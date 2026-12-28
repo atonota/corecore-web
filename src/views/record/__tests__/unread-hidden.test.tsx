@@ -212,7 +212,41 @@ describe('gizlenen ya da kilitlenen alandaki anlaşılmayan metin', () => {
     await user.click(save());
     expect(saveRecord).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('alert')).toHaveTextContent('Once is locked');
+    // The user cannot unlock this field, so the message must not ask only for that.
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'If you can show or unlock the field, correct the text. If you cannot, “Discard” undoes all changes.',
+    );
   });
+
+  it.each(['kayıt', 'sunucu sürümü'] as const)(
+    'önceki durdurma %s sonrasında unutulur: ileti Kaydet beklenmeden çıkmaz',
+    async (way) => {
+      const { saveRecord, user } = await open();
+      const hideWrongAmount = async () => {
+        const amount = inputs(/Amount/)[0]!;
+        await user.clear(amount);
+        await user.type(amount, '1,2345');
+        await user.click(box(/Show/));
+      };
+      await hideWrongAmount();
+      await user.click(save());
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+      await user.click(box(/Show/));
+      await user.clear(inputs(/Amount/)[0]!);
+      await user.type(inputs(/Amount/)[0]!, '12');
+      if (way === 'sunucu sürümü')
+        saveRecord.mockRejectedValueOnce(
+          new RecordApiError({ code: 'conflict', message: 'Changed' }),
+        );
+      await user.click(save());
+      if (way === 'kayıt') await screen.findByText('Up to date');
+      else await user.click(await screen.findByRole('button', { name: /server version/i }));
+      await hideWrongAmount();
+      expect(screen.queryByRole('alert')).toBeNull();
+      await user.click(save());
+      expect(screen.getByRole('alert')).toHaveTextContent('Amount is hidden');
+    },
+  );
 
   it('ileti Türkçedir', async () => {
     const { user } = await open({ locale: 'tr' });

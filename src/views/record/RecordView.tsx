@@ -607,7 +607,6 @@ function RecordViewBody(props: RecordViewBodyProps) {
   );
 
   const handleDiscard = useCallback(() => {
-    setLostTextStop(null);
     setDraftEdits({});
     setFieldErrors({});
     setActionError(null);
@@ -678,6 +677,8 @@ function RecordViewBody(props: RecordViewBodyProps) {
       .map((field) => field.fieldname);
     return describeLostText(readyMeta, effectiveDoc, locale, baseRecord, new Set(shown));
   }, [baseRecord, effectiveDoc, layout, locale, readyMeta]);
+  // A save, a reload, a discard or a correction ends the stop. New text needs its own save first.
+  if (lostTextStop && lostText.length === 0) setLostTextStop(null);
   const lostTextRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // Without another wrong field there is no field to focus, so the message gets the focus.
@@ -1169,7 +1170,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
             ) : null}
           </div>
 
-          {lostTextStop && lostText.length > 0 ? (
+          {lostTextStop ? (
             <div
               ref={lostTextRef}
               className="rv-banner rv-banner--error"

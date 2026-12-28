@@ -87,7 +87,8 @@ export function useNumberInput({
       if (plain === UNREAD) return input;
       if (!/^-?\d+(?:\.\d+)?(?:e-\d+)?$/.test(plain)) return plain;
       if (userTyping && input !== '' && Number(read(input)) === Number(plain)) return input;
-      const digits = precision ?? Math.max(decimals(plain), decimals(String(step)));
+      // `Intl` throws for more than 100 digits. The stored number stays as it is.
+      const digits = precision ?? Math.min(100, Math.max(decimals(plain), decimals(String(step))));
       // `Intl` reads the decimal text itself, so 1.005 with 2 digits is 1.01, as in antd.
       return writeNumber(FALLBACK_LOCALE, plain as unknown as number, {
         useGrouping: false,

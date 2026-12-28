@@ -357,7 +357,7 @@ export const enGB = {
   'record.unauthorizedTitle': 'Access denied',
   'record.unreadCell': '{table}, row {row}, {label}',
   'record.unreadHelp':
-    'The record was not saved. Show or unlock the field and correct the text. “{discard}” undoes all changes.',
+    'The record was not saved. If you can show or unlock the field, correct the text. If you cannot, “{discard}” undoes all changes.',
   'record.unreadHidden': '{label} is hidden, but it still contains the text “{text}”.',
   'record.unreadLocked': '{label} is locked, but it still contains the text “{text}”.',
   'record.unsavedChangesCount': '{count, plural, one {# unsaved change} other {# unsaved changes}}',

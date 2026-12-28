@@ -490,6 +490,16 @@ describe('okunan ama kurala uymayan sayı', () => {
       await waitFor(() => expect(saveRecord.mock.calls[0]?.[0].data).toEqual({ factor: value }));
   });
 
+  // `Intl` writes at most 100 digits after the mark and throws for more.
+  it('100 basamaktan küçük kayıtlı sayı formu düşürmez ve değişmez', async () => {
+    const { user } = await openForm('#.###,##', { factor: 1e-120 });
+    const factor = screen.getByRole('spinbutton', { name: /Factor/ });
+    await user.click(factor);
+    await user.tab();
+    expect(factor).not.toHaveAttribute('aria-invalid', 'true');
+    expect(screen.queryByText(/unsaved change/)).toBeNull();
+  });
+
   it('kayıtlı çok küçük sayı ülkenin işaretiyle görünür ve değişmez', async () => {
     const { user } = await openForm('#.###,##', { factor: 1.2e-7 });
     const factor = screen.getByRole('spinbutton', { name: /Factor/ });

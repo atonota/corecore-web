@@ -379,6 +379,33 @@ for (const name of ['Total', 'Fee'])
     await expect.poll(shadow).toBe(right);
   });
 
+test('a long text without spaces stays inside the message', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await signIn(page, 'en', { language_tag: 'en-GB', region: 'US' });
+  await page.goto('/accounts/invoice/INV-1');
+  const tax = page.getByRole('spinbutton', { name: 'Tax' });
+  await tax.fill('1234567890'.repeat(4));
+  await tax.press('Tab');
+  await page.getByRole('checkbox', { name: 'Paid' }).focus();
+  await page.keyboard.press('Space');
+  await page.getByRole('button', { name: 'Save' }).click();
+  const alert = page.locator('.rv-root').getByRole('alert');
+  await expect(alert).toContainText('1234567890'.repeat(4));
+  const extra = await alert.evaluate((node) =>
+    [node, ...node.children, document.documentElement].map((element) =>
+      Math.max(0, element.scrollWidth - element.clientWidth),
+    ),
+  );
+  // An inline child has no client width, so only the box and the page count.
+  expect([extra[0], extra.at(-1)]).toEqual([0, 0]);
+  const right = await alert.evaluate((node) => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    return range.getBoundingClientRect().right - node.getBoundingClientRect().right;
+  });
+  expect(right).toBeLessThanOrEqual(0);
+});
+
 test('unclear text in a field that is hidden now stops the save and is not lost', async ({
   page,
 }, testInfo) => {
