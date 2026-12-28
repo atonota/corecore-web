@@ -71,34 +71,67 @@ describe('unused assets', () => {
     expect(askedWeights(`const theme = 'light'; <Bell weight="fill" />`)).toEqual([]);
   });
 
-  // Every place that asks for the filled drawing must name a listed icon directly. A filled icon
-  // that arrives through a variable has no name here, so it is reported as well.
-  const filledIcons = (code: string) => {
-    const tags = [...code.matchAll(/<([\w.]+)\s(?:(?!<)[^])*?\bweight=(?:\{[^}]*\}|"\w+")/g)]
-      .filter(([tag]) => /["'`]fill["'`]/.test(tag.slice(tag.lastIndexOf('weight='))))
-      .map(([, name]) => name!.replace(/Icon$/, ''));
-    const asked = [...code.matchAll(/\bweight\b[^;\n]{0,80}?["'`]fill["'`]/g)].length;
-    return { tags, asked };
+  /** Library icon name behind each local name in a file: `Table as TableIcon` is `Table`. */
+  const importedIcons = (code: string) => {
+    const icons = new Map<string, string>();
+    for (const [, list] of code.matchAll(/import \{([^}]+)\} from '@phosphor-icons\/react'/g))
+      for (const part of list!.split(',')) {
+        const [icon, local] = part.trim().split(' as ');
+        if (icon) icons.set((local ?? icon).trim(), icon.trim().replace(/Icon$/, ''));
+      }
+    return icons;
   };
+
+  /**
+   * `icons`: the library icons a file fills. `asked`: how often the file writes the word `'fill'`.
+   * The two counts differ when the filled drawing is asked for through a variable or a prop object.
+   */
+  const filledIcons = (code: string) => {
+    const imported = importedIcons(code);
+    const icons = [...code.matchAll(/<([\w.]+)\s(?:(?!<)[^])*?\bweight=(\{[^}]*\}|"\w+")/g)]
+      .filter(([, , weight]) => /["'`]fill["'`]/.test(weight!))
+      .map(([, name]) => imported.get(name!) ?? `${name} (not an icon import)`);
+    return { icons, asked: [...code.matchAll(/["'`]fill["'`]/g)].length };
+  };
+
+  /** `weight` values that are neither a plain string nor a choice between plain strings. */
+  const hiddenWeights = (code: string) =>
+    [...code.matchAll(/\bweight=(\{[^}]*\})/g)]
+      .map(([, value]) => value!)
+      .filter((value) => !/^\{(?:[^?]+\?\s*'\w+'\s*:\s*)?'\w+'\}$/.test(value));
 
   it('keeps the filled drawing of every icon the panel fills, and of no other icon', () => {
     const filled = new Set<string>();
     for (const file of globSync('src/**/*.{ts,tsx}')) {
       if (/\.(?:test|spec)\.tsx?$/.test(file)) continue;
-      const { tags, asked } = filledIcons(read(file));
-      expect(tags, `${file}: every filled icon is written as a tag`).toHaveLength(asked);
-      for (const name of tags) filled.add(name);
+      const { icons, asked } = filledIcons(read(file));
+      expect(icons, `${file}: every filled icon is written as a tag`).toHaveLength(asked);
+      expect(hiddenWeights(read(file)), `${file}: every weight is written in place`).toEqual([]);
+      for (const icon of icons) filled.add(icon);
     }
     expect([...filled].sort()).toEqual([...FILLED_ICONS].sort());
+    for (const icon of FILLED_ICONS)
+      expect(globSync(`node_modules/@phosphor-icons/react/dist/defs/${icon}.es.js`)).toHaveLength(
+        1,
+      );
   });
 
-  it('sees a filled icon that is not written as a tag', () => {
-    expect(filledIcons(`<Star aria-hidden weight={on ? 'fill' : 'regular'} />`)).toEqual({
-      tags: ['Star'],
-      asked: 1,
-    });
-    const hidden = filledIcons(`createElement(Bell, { weight: 'fill' })`);
-    expect(hidden.tags).not.toHaveLength(hidden.asked);
+  it('sees a filled icon in every form it can be written', () => {
+    const from = (names: string) => `import { ${names} } from '@phosphor-icons/react';\n`;
+    expect(
+      filledIcons(`${from('Star')}<Star aria-hidden weight={on ? 'fill' : 'regular'} />`),
+    ).toEqual({ icons: ['Star'], asked: 1 });
+    // The tag says `Star`, the drawing is the bell.
+    expect(filledIcons(`${from('Bell as Star')}<Star weight="fill" />`).icons).toEqual(['Bell']);
+    for (const hidden of [
+      `createElement(Bell, { weight: 'fill' })`,
+      `const shape = on ? 'fill' : 'regular'; <Bell weight={shape} />`,
+    ]) {
+      const { icons, asked } = filledIcons(from('Bell') + hidden);
+      expect(icons, hidden).not.toHaveLength(asked);
+    }
+    expect(hiddenWeights(`<Bell weight={shape} />`)).toHaveLength(1);
+    expect(hiddenWeights(`<Bell weight={on ? 'fill' : 'regular'} />`)).toEqual([]);
   });
 
   it('fails when the icon library changes its file format', () => {
