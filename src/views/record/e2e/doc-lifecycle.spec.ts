@@ -174,3 +174,37 @@ test('a conflict without a draft has one way on, and it fits', async ({ page }, 
   await expect(alert).toHaveCount(0);
   await expectTitleFocus(page);
 });
+
+for (const result of ['forbidden', 'conflict']) {
+  test(`the ${result} banner comes into view below the sticky header`, async ({ page }) => {
+    await open(page, `&result=${result}`);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await confirmWithKeyboard(page, 'Onayla', 'Kaydı onayla');
+    const alert = page.getByRole('alert');
+    await expect(alert).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    const place = await alert.evaluate((el) => ({
+      top: el.getBoundingClientRect().top,
+      header: document.querySelector('.rv-header')?.getBoundingClientRect().bottom ?? 0,
+      screen: window.innerHeight,
+    }));
+    expect(place.top).toBeGreaterThanOrEqual(place.header - 1);
+    expect(place.top).toBeLessThan(place.screen);
+  });
+}
+
+test('Save keeps the focus while it runs, then the title has it', async ({ page }) => {
+  await open(page, '&hold=1');
+  await page.getByRole('textbox', { name: /Çalışan Adı/ }).fill('Yeni Kişi');
+  const save = button(page, 'Kayde');
+  // The header is before the field, so the way back is shorter.
+  for (let i = 0; i < 12 && !(await save.evaluate((el) => el === document.activeElement)); i += 1) {
+    await page.keyboard.press(`Shift+${tabKey(page)}`);
+  }
+  await page.keyboard.press('Enter');
+  await expect(save).toHaveClass(/ant-btn-loading/);
+  await expect(save).toBeFocused();
+  await page.evaluate(() => window.dispatchEvent(new Event('harness:finish')));
+  await expect(page.getByRole('status').filter({ hasText: 'Kayıt kaydedildi.' })).toHaveCount(1);
+  await expectTitleFocus(page);
+});

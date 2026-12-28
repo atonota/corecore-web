@@ -189,13 +189,13 @@ export default function RecordRoute({ api, tenant, module, doctype, name }: Reco
   }, [sharing, share, module, doctype, pageDoctype, recordName]);
   useScreenSharePart('record', shared);
   // "Amend" saves a copy under a new name. The address moves to the copy, and Back returns to the
-  // cancelled record. A normal save keeps the name, so the address and the open form stay.
+  // cancelled record. A normal save never moves the address.
   const navigate = useNavigate();
   const openCopy = useCallback(
     (saved: RecordDocument) => {
-      if (saved.name !== recordName) void navigate(routes.record(module, doctype, saved.name));
+      void navigate(routes.record(module, doctype, saved.name));
     },
-    [navigate, module, doctype, recordName],
+    [navigate, module, doctype],
   );
   return (
     <RecordView
@@ -205,7 +205,7 @@ export default function RecordRoute({ api, tenant, module, doctype, name }: Reco
       locale={locale}
       adapter={adapter}
       renderRecordLink={renderRecordLink}
-      onSaved={openCopy}
+      onAmended={openCopy}
       onScreenState={sharing ? reportShare : undefined}
     />
   );

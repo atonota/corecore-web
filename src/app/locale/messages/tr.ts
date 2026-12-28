@@ -662,6 +662,8 @@ export const tr: Catalog<MessageKey> = {
   'record.actionForbidden': 'Bu işlem için yetkiniz yok.',
   'record.submitResult': 'Kayıt onaylandı.',
   'record.cancelResult': 'Kayıt iptal edildi.',
+  'record.saveResult': 'Kayıt kaydedildi.',
+  'record.uploadWaitAction': 'Dosya yükleniyor',
   'record.amendResult': 'Yeni taslak oluşturuldu.',
   'record.amendAction': 'Değiştir',
   'record.keepAction': 'Vazgeç',

@@ -145,6 +145,7 @@ Kopya oluşunca panel yeni kaydın adresini açar. Geri tuşu iptal edilen kayd�
 
 İşlem sürerken form alanları kilitlenir.
 İşlem bitince odak kayıt başlığına gider. Ekran okuyucu sonucu okur.
+Dosya yüklenirken "Kaydet" ve "Onayla" bekler. Düğme "Dosya yükleniyor" yazar.
 Sunucu 403 dönerse form açık kalır. Form "Bu işlem için yetkiniz yok." yazar.
 Kayıt sunucuda değiştiyse ve taslak yoksa form yalnız "Sunucu sürümünü yükle" düğmesini gösterir.
 

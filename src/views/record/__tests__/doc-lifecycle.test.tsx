@@ -299,6 +299,87 @@ describe('RecordView after a lifecycle action', () => {
     expect(screen.getByLabelText(/Açıklama/)).toHaveValue('Yıllık izin ek');
   });
 
+  it('Save keeps the focus while it runs, then the title takes it and the result is announced', async () => {
+    const user = userEvent.setup();
+    const wait = deferred<RecordDocument>();
+    const adapter = createAdapter(DRAFT, { saveRecord: vi.fn(() => wait.promise) }, false);
+    render(<RecordView doctype="Leave Application" name="HR-LAP-1" adapter={adapter} />);
+    await user.type(await screen.findByLabelText(/Açıklama/), ' ek');
+    const button = screen.getByRole('button', { name: 'Kaydet' });
+    await user.click(button);
+    expect(button).toBeEnabled();
+    expect(button).toHaveClass('ant-btn-loading');
+    expect(button).toHaveFocus();
+    await user.click(button);
+    expect(adapter.saveRecord).toHaveBeenCalledOnce();
+    await act(async () => wait.resolve({ ...DRAFT, description: 'Yıllık izin ek' }));
+    // The button stays on the page but is disabled now, so it cannot keep the focus.
+    expect(title()).toHaveFocus();
+    expect(screen.getByRole('status')).toHaveTextContent('Kayıt kaydedildi.');
+  });
+
+  it('Save does not take the focus from a field the user types in', async () => {
+    const user = userEvent.setup();
+    const wait = deferred<RecordDocument>();
+    const adapter = createAdapter(DRAFT, { saveRecord: vi.fn(() => wait.promise) });
+    render(<RecordView doctype="Leave Application" name="HR-LAP-1" adapter={adapter} />);
+    await user.type(await screen.findByLabelText(/Açıklama/), ' ek');
+    await user.click(screen.getByRole('button', { name: 'Kaydet' }));
+    const nameInput = screen.getByLabelText(/Çalışan Adı/);
+    await user.click(nameInput);
+    await act(async () => wait.resolve({ ...DRAFT, description: 'Yıllık izin ek' }));
+    expect(await screen.findByText('Kayıt kaydedildi.')).toBeInTheDocument();
+    expect(nameInput).toHaveFocus();
+  });
+
+  it.each([
+    ['an error', FORBIDDEN],
+    ['a conflict', () => new RecordApiError({ code: 'conflict', message: 'x' })],
+  ])('%s brings its banner into view below the sticky header', async (_, error) => {
+    const scrolled: { element: Element; margin: string; options: unknown }[] = [];
+    const original = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
+    Element.prototype.scrollIntoView = function (this: HTMLElement, options) {
+      scrolled.push({ element: this, margin: this.style.scrollMarginBlockStart, options });
+    };
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(120);
+    try {
+      await start(ACTIONS[0], { submitRecord: fail(error) });
+      const alert = await screen.findByRole('alert');
+      const call = scrolled.find((entry) => entry.element === alert);
+      expect(call?.margin).toBe('120px');
+      // An instant step is no motion, so it also fits `prefers-reduced-motion`.
+      expect(call?.options).toEqual({ block: 'nearest', behavior: 'instant' });
+    } finally {
+      height.mockRestore();
+      if (original) Object.defineProperty(Element.prototype, 'scrollIntoView', original);
+      else Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    }
+  });
+
+  it('a record saved from the new form reads its own server version after a conflict', async () => {
+    const user = userEvent.setup();
+    const getRecord = vi
+      .fn(async (): Promise<RecordDocument> => ({ ...DRAFT, description: 'Sunucudaki metin' }))
+      .mockRejectedValueOnce(new RecordApiError({ code: 'network', message: 'x' }));
+    const adapter = createAdapter(DRAFT, {
+      getRecord,
+      submitRecord: fail(() => new RecordApiError({ code: 'conflict', message: 'x' })),
+    });
+    render(
+      <ConfigProvider theme={{ token: { motion: false } }}>
+        <RecordView doctype="Leave Application" createMode adapter={adapter} />
+      </ConfigProvider>,
+    );
+    await user.type(await screen.findByLabelText(/Açıklama/), 'Yeni');
+    await user.click(screen.getByRole('button', { name: 'Kaydet' }));
+    await user.click(await screen.findByRole('button', { name: 'Onayla' }));
+    await confirmDialog(user, 'Kaydı onayla');
+    await user.click(await screen.findByRole('button', { name: 'Sunucu sürümünü yükle' }));
+    expect(await screen.findByDisplayValue('Sunucudaki metin')).toBeInTheDocument();
+    expect(getRecord).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'HR-LAP-1-1' }));
+    await waitFor(() => expect(title()).toHaveFocus());
+  });
+
   it('an ended session still opens the sign-in state', async () => {
     await start(ACTIONS[0], {
       submitRecord: fail(() => new RecordApiError({ code: 'session_expired', message: 'x' })),

@@ -61,7 +61,7 @@ export function LifecycleHarness({
         adapter={adapter}
         locale={locale}
         themeMode={themeMode}
-        onSaved={(record) => setName(record.name)}
+        onAmended={(record) => setName(record.name)}
       />
     </AppProviders>
   );

@@ -25,6 +25,7 @@ import {
 
 import { formatRecordMessage } from '../messages';
 import type { DocField, RecordLocale } from '../types';
+import { useUploadWait } from '../uploadWait';
 import type { FieldControlA11yProps } from './FieldShell';
 
 function isSafeAttachmentUrl(rawUrl: string): boolean {
@@ -56,6 +57,7 @@ export interface AttachFieldProps {
 export function AttachField(props: AttachFieldProps) {
   const { value, isImage, readOnly, locale, a11y, upload, onChange } = props;
   const [uploading, setUploading] = useState(false);
+  useUploadWait(uploading);
   const [uploadFailed, setUploadFailed] = useState(false);
   const mountedRef = useRef(true);
   const uploadSequenceRef = useRef(0);

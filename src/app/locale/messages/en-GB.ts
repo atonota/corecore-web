@@ -679,6 +679,8 @@ export const enGB = {
   'record.actionForbidden': 'You do not have permission for this action.',
   'record.submitResult': 'Record submitted.',
   'record.cancelResult': 'Record cancelled.',
+  'record.saveResult': 'Record saved.',
+  'record.uploadWaitAction': 'Uploading file',
   'record.amendResult': 'New draft created.',
   'record.amendAction': 'Amend',
   'record.keepAction': 'Keep as is',

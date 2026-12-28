@@ -73,6 +73,8 @@ async function chooseCountry(option: string) {
   fireEvent.click(items[items.length - 1]!);
 }
 
+const termsTitle = () => screen.getByRole('heading', { name: 'Terms of use' });
+
 async function acceptShownText() {
   fireEvent.click(screen.getByRole('checkbox', { name: /I have read the terms/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Accept the terms' }));
@@ -242,6 +244,57 @@ describe('CW-P16 terms by billing country and UI language', () => {
     await screen.findByText(GB_TEXT);
     expect(signals).toHaveLength(1);
     expect(signals[0]!.aborted).toBe(true);
+  });
+
+  it('the tick cannot change while the acceptance is sent, then the focus goes to the section title', async () => {
+    let finish: () => void = () => undefined;
+    const billing = fakeClient(async () => published('DE', 'de-DE', DE_TEXT));
+    const answer = billing.acceptTerms;
+    billing.acceptTerms = vi.fn(async (...args: Parameters<typeof answer>) => {
+      await new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      return answer(...args);
+    });
+    renderPage(billing, 'de-DE');
+    await chooseCountry('Germany');
+    await screen.findByText(/Sie nutzen den Dienst/);
+    fireEvent.click(screen.getByRole('checkbox', { name: /I have read the terms/ }));
+    const button = screen.getByRole('button', { name: 'Accept the terms' });
+    button.focus();
+    fireEvent.click(button);
+    await waitFor(() => expect(billing.acceptTerms).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole('checkbox', { name: /I have read the terms/ })).toBeDisabled();
+    expect(button).toHaveFocus();
+    await act(async () => finish());
+    expect(await screen.findByText(/You accepted version 2026-12-01/)).toBeInTheDocument();
+    expect(termsTitle()).toHaveFocus();
+  });
+
+  it('the focus goes to the section title after a mismatch, a reload and a retry', async () => {
+    const wrong = { ...published('DE', 'de-DE', DE_TEXT), text_sha256: sha256('other text') };
+    const billing = fakeClient(async () => wrong);
+    vi.mocked(billing.getTerms).mockRejectedValueOnce(new Error('network'));
+    renderPage(billing, 'de-DE');
+    await chooseCountry('Germany');
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    // A first load moves no focus: the user is still in the country field.
+    expect(termsTitle()).not.toHaveFocus();
+    retry.focus();
+    fireEvent.click(retry);
+    await screen.findByText(/Sie nutzen den Dienst/);
+    expect(termsTitle()).toHaveFocus();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /I have read the terms/ }));
+    const button = screen.getByRole('button', { name: 'Accept the terms' });
+    button.focus();
+    fireEvent.click(button);
+    const reload = await screen.findByRole('button', { name: 'Load the terms again' });
+    await waitFor(() => expect(termsTitle()).toHaveFocus());
+    reload.focus();
+    fireEvent.click(reload);
+    await screen.findByRole('checkbox', { name: /I have read the terms/ });
+    expect(termsTitle()).toHaveFocus();
   });
 
   it('asks for the billing country before it loads the terms', async () => {

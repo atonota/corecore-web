@@ -9,6 +9,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import { Button, Checkbox, Input, Radio, Select } from '@/components/controls';
 
 import { useMessage } from '@/app/locale';
+import { focusIsLost } from '@/components/dialog/focus-return';
 
 import { useModule } from '../context';
 import { ModuleFrame, Section } from '../shared';
@@ -467,6 +468,16 @@ function TermsPanel({ client, country }: { client: BillingDetailsClient; country
   });
   const accept: AcceptState = acceptFor.key === shownKey ? acceptFor.state : { phase: 'idle' };
   const body = useRef<HTMLParagraphElement | null>(null);
+  // The pressed button leaves the page with its result. The section title takes the lost focus.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const ended = accept.phase === 'done' || accept.phase === 'mismatch';
+  useEffect(() => {
+    if (ended && focusIsLost()) heading.current?.focus();
+  }, [ended]);
+  const loadAgain = () => {
+    heading.current?.focus();
+    setAttempt((count) => count + 1);
+  };
   // The key of the showing on the screen. A pending acceptance checks it before it changes state.
   // A new showing cancels the pending acceptance request of the old one.
   const current = useRef<string | null>(null);
@@ -533,13 +544,13 @@ function TermsPanel({ client, country }: { client: BillingDetailsClient; country
     );
   }
   return (
-    <Section title={copy.termsSection}>
+    <Section title={copy.termsSection} headingRef={heading}>
       {terms.phase === 'loading' && <p role="status">{copy.termsLoading}</p>}
       {terms.phase === 'failed' && (
         <div className="module-stack">
           <Alert role="alert" type="error" message={copy.termsFailed} />
           <div className="module-actions">
-            <Button onClick={() => setAttempt((count) => count + 1)}>{copy.retry}</Button>
+            <Button onClick={loadAgain}>{copy.retry}</Button>
           </div>
         </div>
       )}
@@ -581,7 +592,7 @@ function TermsPanel({ client, country }: { client: BillingDetailsClient; country
             <div className="module-stack">
               <Alert role="alert" type="error" message={copy.digestMismatch} />
               <div className="module-actions">
-                <Button onClick={() => setAttempt((count) => count + 1)}>{copy.reload}</Button>
+                <Button onClick={loadAgain}>{copy.reload}</Button>
               </div>
             </div>
           ) : (
@@ -589,6 +600,7 @@ function TermsPanel({ client, country }: { client: BillingDetailsClient; country
               <Checkbox
                 id={`${id}-agree`}
                 checked={agreed}
+                disabled={accept.phase === 'sending'}
                 onChange={(event) => setAgreedTo(event.target.checked ? shownKey : null)}
               >
                 {copy.agree}

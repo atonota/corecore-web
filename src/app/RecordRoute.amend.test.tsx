@@ -37,7 +37,7 @@ const META = {
   mobile_cache_allowed: false,
 };
 
-function openRecord(name: string) {
+function openRecord(name: string, savedName?: string) {
   const store = new Map<string, Record<string, unknown>>([
     ['V 1', { name: 'V 1', title: 'Eski', docstatus: 2, modified: 'v1' }],
     ['V 2', { name: 'V 2', title: 'Taslak kayıt', docstatus: 0, modified: 'v1' }],
@@ -51,7 +51,11 @@ function openRecord(name: string) {
       return ok({ data: store.get('V 1-1') });
     }
     const key = decodeURIComponent(request.path.split('/').pop() ?? '');
-    if (request.method === 'PUT') store.set(key, { ...store.get(key), ...body, modified: 'v2' });
+    if (request.method === 'PUT') {
+      store.set(key, { ...store.get(key), ...body, modified: 'v2' });
+      // The server may answer with the name in another form. That is still the same record.
+      return ok({ data: { ...store.get(key), name: savedName ?? key } });
+    }
     return ok({ data: store.get(key) });
   });
   const api = { requestDocument } as Pick<ApiClient, 'requestDocument'>;
@@ -89,8 +93,8 @@ describe('RecordRoute address after a save', () => {
     expect(await screen.findByRole('button', { name: 'Değiştir' })).toBeInTheDocument();
   });
 
-  it('keeps the address after a normal save', async () => {
-    const { router, user } = openRecord('V 2');
+  it.each([undefined, 'v 2'])('keeps the address after a normal save (%s)', async (savedName) => {
+    const { router, user } = openRecord('V 2', savedName);
     const key = await screen.findByLabelText(/Başlık/);
     const before = router.state.location.key;
     await user.type(key, ' yeni');

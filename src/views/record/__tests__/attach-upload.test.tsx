@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { CatalogField } from '../catalog';
 import { AttachField } from '../fields/SpecializedFields';
+import { RecordView } from '../RecordView';
 import type { DocField, DocTypeMeta, RecordDataAdapter } from '../types';
 
 const META: DocTypeMeta = {
@@ -50,6 +51,80 @@ async function selectAttachmentFile(container: HTMLElement, file: File): Promise
   }
   await user.upload(fileInput, file);
 }
+
+describe('Save and Submit wait for a running upload', () => {
+  const meta: DocTypeMeta = {
+    ...META,
+    schema: {
+      ...META.schema,
+      is_submittable: true,
+      fields: [
+        {
+          fieldname: 'files_section',
+          fieldtype: 'Section Break',
+          label: 'Ekler',
+          collapsible: true,
+          read_only: false,
+          component: 'section',
+          sensitivity: 'standard',
+        },
+        ATTACH_FIELD,
+        { ...ATTACH_FIELD, fieldname: 'note', fieldtype: 'Data', label: 'Not', component: 'input' },
+      ],
+    },
+  };
+  const record = { name: 'EXP-1', modified: 'v1', docstatus: 0 as const, receipt: null, note: '' };
+
+  async function open() {
+    let finish: (url: string) => void = () => undefined;
+    let fail: (reason: Error) => void = () => undefined;
+    const uploadFile = vi.fn(
+      () =>
+        new Promise<string>((resolve, reject) => {
+          finish = resolve;
+          fail = reject;
+        }),
+    );
+    const adapter: RecordDataAdapter = {
+      ...createStubAdapter(uploadFile),
+      getDocTypeMeta: vi.fn(async () => meta),
+      getRecord: vi.fn(async () => record),
+      submitRecord: vi.fn(),
+    };
+    const { container } = render(
+      <RecordView doctype="Expense Claim" name="EXP-1" adapter={adapter} />,
+    );
+    expect(await screen.findByRole('button', { name: 'Onayla' })).toBeEnabled();
+    await selectAttachmentFile(container, new File(['x'], 'a.pdf', { type: 'application/pdf' }));
+    await waitFor(() => expect(uploadFile).toHaveBeenCalledOnce());
+    return { adapter, finish: (url: string) => finish(url), fail: () => fail(new Error('x')) };
+  }
+  const waiting = () => screen.findByRole('button', { name: 'Dosya yükleniyor' });
+
+  it('Submit waits, and Save opens when the file has arrived', async () => {
+    const { finish } = await open();
+    expect(await waiting()).toBeDisabled();
+    await act(async () => finish('/files/a.pdf'));
+    expect(await screen.findByRole('button', { name: 'Kaydet' })).toBeEnabled();
+  });
+
+  it('Enter in a field does not save during the upload', async () => {
+    const { adapter, fail } = await open();
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/Not/), 'metin{Enter}');
+    expect(await waiting()).toBeDisabled();
+    expect(adapter.saveRecord).not.toHaveBeenCalled();
+    await act(async () => fail());
+    expect(await screen.findByRole('button', { name: 'Kaydet' })).toBeEnabled();
+  });
+
+  it('a field that leaves the page ends the wait', async () => {
+    await open();
+    expect(await waiting()).toBeDisabled();
+    await userEvent.setup().click(screen.getByRole('button', { name: /Ekler/ }));
+    expect(await screen.findByRole('button', { name: 'Onayla' })).toBeEnabled();
+  });
+});
 
 describe('AttachField adapter upload (G-69)', () => {
   it('passes the selected file, doctype, and fieldname to adapter.uploadFile', async () => {
