@@ -7,10 +7,13 @@ import { closedRecord } from './closedRecord';
 export function RecordLink({
   name,
   to,
+  describedBy,
   children,
 }: {
   name: string;
   to: string;
+  /** Id of the row's title. The link itself shows only the record name. */
+  describedBy?: string | undefined;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLAnchorElement>(null);
@@ -25,7 +28,13 @@ export function RecordLink({
     ref.current?.focus();
   }, [name]);
   return (
-    <NavLink end ref={ref} className="collection-record-link" to={to}>
+    <NavLink
+      end
+      ref={ref}
+      aria-describedby={describedBy}
+      className="collection-record-link"
+      to={to}
+    >
       {children}
     </NavLink>
   );

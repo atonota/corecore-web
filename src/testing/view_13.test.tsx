@@ -159,7 +159,7 @@ describe('VIEW-13 kayıt yerleşimi', () => {
       'page',
     );
     expect(screen.getByRole('region', { name: 'Kayıt ORNEK-0001' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Kapat' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Kapat' })).toHaveAttribute('href', LIST);
     expect(document.querySelector('.collection-shell')).toBeNull();
   });
 

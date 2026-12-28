@@ -30,6 +30,7 @@ import { recordChanges } from '@/views/collection';
 import {
   type CachedSchema,
   createDocumentRecordAdapter,
+  type LeaveState,
   type RecordDataAdapter,
   type RecordDocument,
   type RecordLinkTarget,
@@ -114,16 +115,28 @@ function ModuleRecordLink({
 /**
  * Asks before a move inside the app drops the unsaved draft (VIEW-13): a link, "Close" or browser Back.
  * A new query on the same record is not a move. Closing the tab or reloading the page is not covered.
+ * While a save runs there is no question: a saved record lets the move go on, a failed save ends it.
  * `useBlocker` needs the app's data router. Under a plain router (some tests) the guard is not built.
  */
-function LeaveGuard() {
+function LeaveGuard({ dirty, saving, failed }: LeaveState) {
   const locale = useLanguage();
   const box = useRef<HTMLDivElement>(null);
   const before = useRef<HTMLElement | null>(null);
   const blocker = useBlocker(
-    ({ currentLocation, nextLocation }) => currentLocation.pathname !== nextLocation.pathname,
+    ({ currentLocation, nextLocation }) =>
+      dirty && currentLocation.pathname !== nextLocation.pathname,
   );
-  const asks = blocker.state === 'blocked';
+  // The move that waits for a running save. Another move is a new location, so an old error does not end it.
+  const [waiting, setWaiting] = useState(blocker.location);
+  if (saving && blocker.location && waiting !== blocker.location) setWaiting(blocker.location);
+  const waited = waiting === blocker.location;
+  const ends = !dirty || (waited && failed);
+  const asks = blocker.state === 'blocked' && !saving && !ends;
+  useEffect(() => {
+    if (blocker.state !== 'blocked' || saving || !ends) return;
+    if (waited && !dirty) blocker.proceed();
+    else blocker.reset();
+  }, [blocker, dirty, ends, saving, waited]);
   useEffect(() => {
     if (!asks) return undefined;
     before.current = document.activeElement as HTMLElement | null;
@@ -148,13 +161,15 @@ function LeaveGuard() {
             ? last
             : box.current?.closest<HTMLElement>('[tabindex]')
           )?.focus();
-          blocker.reset();
+          blocker.reset?.();
         }}
-        onLeave={() => blocker.proceed()}
+        onLeave={() => blocker.proceed?.()}
       />
     </div>
   );
 }
+
+const leaveGuard = (state: LeaveState) => <LeaveGuard {...state} />;
 
 export interface RecordRouteProps extends RecordAddress {
   /** The session's shared API client. Site root, CSRF store and session expiry handling come from here. */
@@ -292,7 +307,7 @@ export default function RecordRoute({ api, tenant, module, doctype, name }: Reco
       adapter={adapter}
       renderRecordLink={renderRecordLink}
       onAmended={openCopy}
-      leaveGuard={guarded ? <LeaveGuard /> : undefined}
+      leaveGuard={guarded ? leaveGuard : undefined}
       onScreenState={sharing ? reportShare : undefined}
     />
   );

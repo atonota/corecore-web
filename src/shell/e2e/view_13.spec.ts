@@ -31,6 +31,19 @@ const pressRow = async (page: Page, name: string) => {
 const skipNarrow = (page: Page) =>
   test.skip((page.viewportSize()?.width ?? 0) < 1440, 'Yan panel yalnız geniş ekranda vardır.');
 
+/** The answer to a save comes two seconds late. `fail`: the server refuses it. */
+async function slowSave(page: Page, fail: boolean): Promise<void> {
+  await page.addInitScript((refuse) => {
+    const send = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      const request = new Request(input, init);
+      if (request.method !== 'PUT') return send(request);
+      await new Promise((done) => setTimeout(done, 2000));
+      return refuse ? new Response('{}', { status: 500 }) : send(request);
+    };
+  }, fail);
+}
+
 async function openRecord(page: Page): Promise<void> {
   await page.goto(RECORD);
   await expect(record(page).getByRole('textbox', { name: /Örnek başlık/ })).toHaveValue(
@@ -201,7 +214,7 @@ test.describe('VIEW-13 kayıt yan paneli', () => {
         expect((await list(page).boundingBox())?.width).toBeGreaterThanOrEqual(340);
         expect((await record(page).boundingBox())?.width).toBeGreaterThanOrEqual(500);
       }
-      if (width === 768) await expect(list(page)).toHaveCount(0);
+      if (width === 768) await expect(list(page)).toBeHidden();
       expect(await overflowX(page)).toBeLessThanOrEqual(0);
     }
     expect(sides).toBeGreaterThanOrEqual(2);
@@ -343,7 +356,7 @@ test.describe('VIEW-13 kayıt yan paneli', () => {
     [320, 568],
     [844, 390],
   ] as const) {
-    test(`taslak sorusu formu kapatmaz, Kaydet soruyu bitirir (${width}x${height})`, async ({
+    test(`taslak sorusu formu kapatmaz, Kaydet sonrası istenen yere gidilir (${width}x${height})`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height });
@@ -369,6 +382,8 @@ test.describe('VIEW-13 kayıt yan paneli', () => {
           )
           .toBe(true);
       }
+      // Only the question has buttons that answer it.
+      await expect(record(page).getByRole('button', { name: 'Vazgeç', exact: true })).toBeHidden();
       // The form is still reachable: nothing stays fixed above it.
       await expect(record(page).locator('.rv-header')).toHaveCSS('position', 'static');
       // With larger text the buttons wrap inside the question.
@@ -381,11 +396,129 @@ test.describe('VIEW-13 kayıt yan paneli', () => {
       expect(await overflowX(page)).toBeLessThanOrEqual(0);
       await large.evaluate((style) => (style as HTMLElement).remove());
       await record(page).getByRole('button', { name: 'Kaydet' }).click();
-      await expect(stay).toHaveCount(0);
-      await expect(title(page)).toHaveValue('Örnek taslak');
-      expect(address(page)).toBe(`${LIST}/ORNEK-0003${QUERY}`);
-      await page.goBack();
       await expect.poll(() => address(page)).toBe(`${LIST}${QUERY}`);
     });
   }
+
+  for (const fail of [false, true]) {
+    test(`kayıt sürerken soru çıkmaz, ${fail ? 'hata olunca kişi kayıtta kalır' : 'başarılı olunca geçilir'}`, async ({
+      page,
+    }) => {
+      await slowSave(page, fail);
+      await openRecord(page);
+      await title(page).fill('Örnek taslak');
+      const stay = record(page).getByRole('button', { name: 'Düzenlemeye devam edin' });
+      await record(page).getByRole('button', { name: 'Kaydet' }).click();
+      await record(page).getByRole('link', { name: 'Kapat' }).click();
+      await page.waitForTimeout(700);
+      await expect(stay).toHaveCount(0);
+      expect(address(page)).toBe(`${LIST}/ORNEK-0003${QUERY}`);
+      if (!fail) {
+        await expect.poll(() => address(page)).toBe(`${LIST}${QUERY}`);
+        await expect(page.getByText('Örnek taslak').first()).toBeVisible();
+        return;
+      }
+      await expect(record(page).getByRole('alert').first()).toBeVisible();
+      await expect(stay).toHaveCount(0);
+      await expect(title(page)).toHaveValue('Örnek taslak');
+      expect(address(page)).toBe(`${LIST}/ORNEK-0003${QUERY}`);
+      // The failed save does not lock the page: the next move asks, and a failed save ends the question.
+      await record(page).getByRole('link', { name: 'Kapat' }).click();
+      await expect(stay).toBeFocused();
+      await record(page).getByRole('button', { name: 'Kaydet' }).click();
+      await expect(stay).toHaveCount(0);
+      await page.waitForTimeout(2500);
+      await expect(stay).toHaveCount(0);
+      await expect(title(page)).toHaveValue('Örnek taslak');
+      await record(page).getByRole('link', { name: 'Kapat' }).click();
+      await record(page).getByRole('button', { name: 'Değişiklikleri silin' }).click();
+      await expect.poll(() => address(page)).toBe(`${LIST}${QUERY}`);
+    });
+  }
+
+  for (const [width, height] of [
+    [320, 568],
+    [768, 1024],
+  ] as const) {
+    test(`Kapat her genişlikte sorguyla listeye döner, taslakta önce sorar (${width})`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await openRecord(page);
+      const close = record(page).getByRole('link', { name: 'Kapat' });
+      await expect(close).toHaveAttribute('href', `${LIST}${QUERY}`);
+      await title(page).fill('Örnek taslak');
+      await close.click();
+      await expect(
+        record(page).getByRole('button', { name: 'Düzenlemeye devam edin' }),
+      ).toBeFocused();
+      await record(page).getByRole('button', { name: 'Değişiklikleri silin' }).click();
+      await expect.poll(() => address(page)).toBe(`${LIST}${QUERY}`);
+      expect(await overflowX(page)).toBeLessThanOrEqual(0);
+    });
+  }
+
+  test('yer daralınca yan listenin seçimi ve yazılmış araması kalır, odak kayda geçer', async ({
+    page,
+  }) => {
+    skipNarrow(page);
+    await openRecord(page);
+    await list(page).getByRole('button', { name: 'Seç', exact: true }).click();
+    await list(page)
+      .getByRole('checkbox', { name: /ORNEK-0004/ })
+      .check();
+    await list(page)
+      .getByRole('button', { name: /Süzgeç/ })
+      .click();
+    const search = list(page).getByRole('textbox', { name: 'Kayıt ara' });
+    await search.fill('yarım');
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await expect(list(page)).toBeHidden();
+    await expect(record(page)).toBeFocused();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(search).toHaveValue('yarım');
+    await expect(list(page).getByRole('checkbox', { name: /ORNEK-0004/ })).toBeChecked();
+    await expect(list(page).getByRole('link', { name: 'ORNEK-0003' })).toBeInViewport();
+  });
+
+  test('dar ekranda hiç açılmayan liste yüklenmez', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await openRecord(page);
+    await expect(list(page)).toHaveCount(0);
+  });
+
+  test('yan listedeki bağlantının açıklaması kaydın başlığıdır', async ({ page }) => {
+    skipNarrow(page);
+    await openRecord(page);
+    await expect(list(page).getByRole('link', { name: 'ORNEK-0002' })).toHaveAccessibleDescription(
+      'Örnek veri 2',
+    );
+  });
+
+  for (const open of ['Asistan', 'Menü', 'Yardım']) {
+    test(`telefonda ${open} açıkken Geri soruyu ulaşılır açar`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(`${LIST}${QUERY}`);
+      await page.getByRole('link', { name: 'ORNEK-0003' }).first().click(FIRST_LOAD);
+      await title(page).fill('Örnek taslak');
+      await page.getByRole('button', { name: open, exact: true }).last().click();
+      await expect(page.locator('.shell-main')).toHaveAttribute('inert');
+      await page.goBack();
+      const stay = record(page).getByRole('button', { name: 'Düzenlemeye devam edin' });
+      await expect(stay).toBeFocused();
+      await stay.click();
+      await expect(title(page)).toHaveValue('Örnek taslak');
+    });
+  }
+
+  test('telefonda menü bağlantısı da soruyu ulaşılır açar', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openRecord(page);
+    await title(page).fill('Örnek taslak');
+    await page.getByRole('button', { name: 'Menü', exact: true }).click();
+    await page.locator('#shell-drawer').getByRole('link', { name: 'AI Studio' }).click();
+    await expect(
+      record(page).getByRole('button', { name: 'Düzenlemeye devam edin' }),
+    ).toBeFocused();
+  });
 });

@@ -4,7 +4,7 @@ import { useLanguage } from '@/app/locale';
 import { UnreadNumber } from '@/app/locale/unread-number';
 import { useNumberInput } from '@/app/locale/useNumberInput';
 import { PlainInput as Input } from '@/components/controls';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import { useMessage } from '@/app/locale';
@@ -44,18 +44,33 @@ export default function RecordPage() {
     };
   }, [name, arrived]);
   const side = layout === 'side';
-  // The record keeps its place in the tree in both layouts. Narrowing or widening the screen only adds or
-  // removes the list, so the same record and its unsaved draft stay (VIEW-13).
+  // The list loads when it is first shown. Later a narrow screen only hides it, so its selection and typed
+  // search stay. The record keeps its place in the tree, so its unsaved draft stays (VIEW-13).
+  const [opened, setOpened] = useState(side);
+  if (side && !opened) setOpened(true);
+  const list = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!side && list.current?.contains(document.activeElement))
+      record.current?.focus({ preventScroll: true });
+    // A hidden box loses its scroll place.
+    if (side)
+      list.current
+        ?.querySelector('[aria-current="page"]')
+        ?.closest('li, tr')
+        ?.scrollIntoView?.({ block: 'nearest' });
+  }, [side]);
   return (
     <div ref={split} className="shell-record-split" data-record-layout={layout}>
-      {side ? (
+      {opened ? (
         <div
+          ref={list}
+          hidden={!side}
           className="shell-record-split-list"
           data-record-part="list"
           role="region"
           aria-label={m('collection.header.eyebrow')}
         >
-          <CollectionRoute embedded />
+          <CollectionRoute embedded hidden={!side} />
         </div>
       ) : null}
       <div
@@ -66,14 +81,12 @@ export default function RecordPage() {
         aria-label={name}
         tabIndex={-1}
       >
-        {side ? (
-          <Link
-            className="shell-record-split-close"
-            to={`${routes.collection(module, doctype)}${search}`}
-          >
-            {m('collection.sheet.close')}
-          </Link>
-        ) : null}
+        <Link
+          className="shell-record-split-close"
+          to={`${routes.collection(module, doctype)}${search}`}
+        >
+          {m('collection.sheet.close')}
+        </Link>
         <RecordContent search={search} />
       </div>
     </div>

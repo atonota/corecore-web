@@ -11,6 +11,13 @@ export interface InternalRecordNavigatorProps extends RecordNavigatorProps {
   onDiscardBeforeNavigate?: (() => void) | undefined;
 }
 
+/** State of the form for the app's question before a move (VIEW-13). `failed`: the last save has an open error. */
+export interface LeaveState {
+  dirty: boolean;
+  saving: boolean;
+  failed: boolean;
+}
+
 /** Question before a move that drops the unsaved draft. The navigator and the record route share it. */
 export function UnsavedGuard({
   locale,

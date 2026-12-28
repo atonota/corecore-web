@@ -25,7 +25,14 @@ type Loaded =
  * `embedded`: the list sits beside an open record (VIEW-13). The record owns the page's h1, so the list
  * draws its titles one level lower.
  */
-export default function CollectionRoute({ embedded = false }: { embedded?: boolean }) {
+export default function CollectionRoute({
+  embedded = false,
+  hidden = false,
+}: {
+  embedded?: boolean;
+  /** The list is off the screen, so the support share does not send it. */
+  hidden?: boolean;
+}) {
   const m = useMessage();
   const { module = '', doctype = '' } = useParams();
   // The list query travels with the record address, so a shared record link and Back keep the list as it was.
@@ -41,7 +48,7 @@ export default function CollectionRoute({ embedded = false }: { embedded?: boole
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   // CW-P41: the list gives its masked state to the support share. Without a share, none is built.
-  const sharing = useScreenShareActive();
+  const sharing = useScreenShareActive() && !hidden;
   const [share, setShare] = useState<SharedListState | null>(null);
   // The open organisation is part of the key. A late definition of the old organisation never matches.
   const key = scopedKey(workspace ?? '', `${module}/${doctype}/${attempt}`);

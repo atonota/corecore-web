@@ -1,5 +1,5 @@
 import { Checkbox } from 'antd';
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 
 import { useFormat } from '@/app/locale';
 
@@ -39,8 +39,9 @@ export function CardView({
   const [openName, setOpenName] = useState<string>();
   const triggers = useRef(new Map<string, HTMLButtonElement>());
   const openRow = rows.find((row) => row.name === openName);
-  const leadText = (row: CollectionRow) => (
-    <strong className="collection-card-lead">
+  const id = useId();
+  const leadText = (row: CollectionRow, index: number) => (
+    <strong id={id + index} className="collection-card-lead">
       {lead ? displayCell(row, lead, format, text) : row.name}
     </strong>
   );
@@ -63,7 +64,7 @@ export function CardView({
         data-view="list"
         aria-label={text('collection.cards.label', { label: title })}
       >
-        {rows.map((row) => (
+        {rows.map((row, index) => (
           <li
             key={row.name}
             className="collection-card"
@@ -89,7 +90,7 @@ export function CardView({
               {/* The button's touch layer covers the whole item. The checkbox and the link sit above it.
                   The button has no `collection-hit` class: that layer would make the button its own anchor. */}
               {beside ? (
-                leadText(row)
+                leadText(row, index)
               ) : (
                 <button
                   type="button"
@@ -103,7 +104,7 @@ export function CardView({
                     setOpenName(row.name);
                   }}
                 >
-                  {leadText(row)}
+                  {leadText(row, index)}
                 </button>
               )}
               {rest.length > 0 && (
@@ -118,7 +119,7 @@ export function CardView({
               )}
               <p className="collection-card-name">
                 {recordHref ? (
-                  <RecordLink name={row.name} to={recordHref(row.name)}>
+                  <RecordLink name={row.name} to={recordHref(row.name)} describedBy={id + index}>
                     {row.name}
                   </RecordLink>
                 ) : (
