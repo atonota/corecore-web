@@ -21,7 +21,7 @@ export default defineConfig({
   retries: process.env['CI'] ? 1 : 0,
   // CI runners have 4 cores. The default uses half of them, so a WebKit shard with seven
   // widths does not fit the 25-minute job limit. One worker per core keeps it inside.
-  workers: process.env['CI'] ? '100%' : undefined,
+  ...(process.env['CI'] ? { workers: '100%' } : {}),
   reporter: process.env['CI']
     ? [['list'], ['html', { open: 'never' }], ['./scripts/journey-report.ts']]
     : [['list'], ['./scripts/journey-report.ts']],
