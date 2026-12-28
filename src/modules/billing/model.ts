@@ -1,6 +1,12 @@
 /**
  * Billing party, address and tax number check, and terms acceptance (AJA-1785, AJA-1733, CW-P17).
  *
+ * Source contracts are in the `atonota/corecore` repository (AJA-1776):
+ * - `contracts/billing_identity.schema.json`: the billing country selects the address format.
+ *   The screen language never selects it.
+ * - `contracts/terms_acceptance.schema.json`: an acceptance is a new record. It keeps the version
+ *   and the language of the text that the user saw.
+ *
  * Address fields, required fields, subdivisions, postal code rules and tax number rules come from
  * the server (`CC-P265`, `CC-P282`, `CC-P291`). Product code keeps no copy of country address or
  * tax rules.
