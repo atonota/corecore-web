@@ -134,7 +134,7 @@ describe('Veri aktarımı sayfası', () => {
   it('dışa aktarımda yalnız okunabilir alanları dosyaya yazar', async () => {
     const save = vi.spyOn(download, 'saveTextFile').mockImplementation(() => undefined);
     const client = fake();
-    renderPage(client, 'de-DE');
+    renderPage(client, 'tr-TR');
     const section = await screen.findByRole('region', { name: 'Dışa aktar' });
     await choose('Dışa aktarılacak kayıt türü', 'Employee');
     fireEvent.click(within(section).getByRole('button', { name: 'CSV indir' }));

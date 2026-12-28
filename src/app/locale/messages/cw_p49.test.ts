@@ -132,7 +132,7 @@ describe('CW-P49 sayfa dili varyantı izler', () => {
     ['en-CA', 'en-CA'],
     ['en-AU', 'en-AU'],
     ['en-GB', 'en-GB'],
-    ['de-DE', 'en-GB'],
+    ['tr-TR', 'tr-TR'],
   ] as const)('%s seçilince <html lang> %s olur', (locale, lang) => {
     expect(documentLanguageFromLocale(locale).lang).toBe(lang);
   });

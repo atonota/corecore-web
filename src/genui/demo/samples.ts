@@ -102,7 +102,7 @@ export const SURFACE_STATES: RawBlock[] = [
 
 /**
  * Chart and indicator samples (CW-P11). Numbers are raw, as from the server.
- * The screen writes them in the user's language. Example: 1234.5 is "1.234,5" in `de-DE`.
+ * The screen writes them in the user's language. Example: 1234.5 is "1.234,5" in `tr-TR`.
  */
 export const NUMBER_SAMPLES: RawBlock[] = [
   {

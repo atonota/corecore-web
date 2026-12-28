@@ -1,5 +1,6 @@
 import type { ScopeBlock } from '../types';
 import { useGenuiStrings } from '../useGenuiStrings';
+import { ServerText } from './ServerText';
 
 /** Scope strip: tenant, environment, mode and scope are always visible. */
 export function ScopeView({ block }: { block: ScopeBlock }) {
@@ -13,7 +14,9 @@ export function ScopeView({ block }: { block: ScopeBlock }) {
         </div>
         <div>
           <dt>{text.scope.environment}</dt>
-          <dd>{block.environment}</dd>
+          <dd>
+            <ServerText>{block.environment}</ServerText>
+          </dd>
         </div>
         <div>
           <dt>{text.scope.mode}</dt>
@@ -22,7 +25,9 @@ export function ScopeView({ block }: { block: ScopeBlock }) {
         {block.scope && (
           <div>
             <dt>{text.scope.scope}</dt>
-            <dd>{block.scope}</dd>
+            <dd>
+              <ServerText>{block.scope}</ServerText>
+            </dd>
           </div>
         )}
       </dl>

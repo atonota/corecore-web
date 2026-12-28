@@ -9,4 +9,5 @@ export { LoginScreen } from './LoginScreen';
 export type { LoginScreenProps } from './LoginScreen';
 export { createPlatformSession } from './session';
 export type { PlatformSession, PlatformSessionDeps } from './session';
+export { TextGate } from './TextGate';
 export { useAuthState } from './useAuthState';

@@ -47,6 +47,9 @@ const HARDCODED_FORMAT_LOCALE =
  */
 const SAMPLE_DATA = ['mocks/', 'ai/agent/mockTransport.ts'];
 
+/** Types generated from the backend contracts. They hold no runtime code; their comments quote locales. */
+const GENERATED_TYPES = 'api/generated/';
+
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
@@ -108,6 +111,7 @@ describe('sabit dil yalnız eşleme dosyasındadır', () => {
       .map((path) => relative(SRC, path))
       .filter((path) => ![LOCALE_MAP, LOCALE_LIST, PSEUDO_LOCALES, VARIANT_LIST].includes(path))
       .filter((path) => !SAMPLE_DATA.some((dir) => path.startsWith(dir)))
+      .filter((path) => !path.startsWith(GENERATED_TYPES))
       .filter((path) => HARDCODED_FORMAT_LOCALE.test(readFileSync(join(SRC, path), 'utf8')));
     expect(offenders).toEqual([]);
   });
