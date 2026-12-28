@@ -164,6 +164,8 @@ function useShellNav(): {
   // The page gate waits for the response. The connection the response came from is stored.
   // If there is no connection or permission endpoint, the gate does not wait and decides with an empty set.
   const [probedFrom, setProbedFrom] = useState<unknown>(null);
+  // The connection whose last permission check failed (CW-P63). The home page shows a retry instead of a guess.
+  const [probeFailedFrom, setProbeFailedFrom] = useState<unknown>(null);
   // Is this a reseller account (AJA-945)? The decision comes from the customer list endpoint. The response source is stored too.
   // If the endpoint returns another error, the account is not treated as a reseller. The shell shows an error note instead.
   const [accountKind, setAccountKind] = useState<{
@@ -211,11 +213,14 @@ function useShellNav(): {
         if (ctrl.signal.aborted) return;
         setProbed(readable);
         setProbedFrom(navigation);
+        setProbeFailedFrom(null);
       },
       // If permission data does not arrive, the set stays as it is: empty on first load, the old set on a refetch.
       // With an empty set the menu hides pages that need permission.
       () => {
-        if (!ctrl.signal.aborted) setProbedFrom(navigation);
+        if (ctrl.signal.aborted) return;
+        setProbedFrom(navigation);
+        setProbeFailedFrom(navigation);
       },
     );
     navigation.loadAccountKind?.(ctrl.signal).then(
@@ -266,8 +271,14 @@ function useShellNav(): {
         (!navigation?.loadReadable || probedFrom === navigation) &&
         (!navigation?.loadAccountKind || kind !== null),
       readable,
+      failed: navigation !== undefined && probeFailedFrom === navigation,
+      retry: () => {
+        setProbeFailedFrom(null);
+        setProbedFrom(null);
+        setRefresh((n) => n + 1);
+      },
     }),
-    [navigation, probedFrom, kind, readable],
+    [navigation, probedFrom, probeFailedFrom, kind, readable],
   );
   return {
     access,

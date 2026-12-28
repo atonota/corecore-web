@@ -4,6 +4,7 @@
 import { http, HttpResponse, matchRequestUrl, type JsonBodyType } from 'msw';
 
 import { TOOL_RESULT_PREFIX } from '@/api/ai-protocol';
+import { identityHandlers, resetIdentityState } from './identity';
 import { resetSettingsState, settingsHandlers } from './settings';
 import { resetUserAdminState, userAdminHandlers } from './user-admin';
 import { GROUP_SUMMARY_PATH } from '@/api/group-summary';
@@ -177,6 +178,11 @@ export const mockState: {
    * `undefined` sends no `locale` field, like an old server.
    */
   densityHint: 'comfortable' | 'compact' | undefined;
+  /**
+   * Definition endpoint answer for the shell permission check (CW-P63).
+   * `hold` never answers. `fail-once` answers 500 to the first request for each type.
+   */
+  accessCheck: 'ok' | 'hold' | 'fail-once';
 } = {
   unreadNotifications: 0,
   branding: { logo_url: null, primary_color: null },
@@ -207,6 +213,7 @@ export const mockState: {
   termsVersion: 1,
   densityHint: undefined,
   guardian: { country: 'SE', age: 14, guardian_consent_required: false, status: 'not_required' },
+  accessCheck: 'ok',
 };
 
 function enabledProviders(): { alias: string; display_name: string }[] {
@@ -260,9 +267,12 @@ export function resetMockState(): void {
   mockState.termOverrides = [];
   mockState.termsVersion = 1;
   mockState.densityHint = undefined;
+  mockState.accessCheck = 'ok';
+  accessCheckFailed.clear();
   resetAdminMockState();
   resetUserAdminState();
   resetSettingsState();
+  resetIdentityState();
   resetDataTransferState();
   connectionSecrets.clear();
   gatewayCalls.save = [];
@@ -712,11 +722,24 @@ function sampleModel(body: CompletionBody) {
   });
 }
 
+/** Types whose definition request already failed once in the `fail-once` check (CW-P63). */
+const accessCheckFailed = new Set<string>();
+
 export const handlers = [
+  // CW-P63 permission check delay or error. Comes before every definition endpoint handler.
+  http.get('*/api/method/platform_core.api.meta.get_doctype', async ({ request }) => {
+    if (mockState.accessCheck === 'hold') return new Promise<never>(() => undefined);
+    const doctype = new URL(request.url).searchParams.get('doctype') ?? '';
+    if (mockState.accessCheck !== 'fail-once' || accessCheckFailed.has(doctype)) return undefined;
+    accessCheckFailed.add(doctype);
+    return apiError(500, 'InternalServerError');
+  }),
   // G-97 part 3 data transfer (`./data-transfer.ts`). Comes before the generic record endpoints.
   ...dataTransferHandlers(guard, message, apiError),
   // G-98 user management. Comes before the generic record endpoints.
   ...userAdminHandlers(guard, message, apiError, listRows),
+  // "Identity" page (`./identity.ts`).
+  ...identityHandlers(guard, message, apiError),
   // G-97 settings pages (`./settings.ts`). They precede the generic schema and record endpoints.
   ...settingsHandlers(
     guard,

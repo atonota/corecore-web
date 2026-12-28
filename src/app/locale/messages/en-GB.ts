@@ -602,6 +602,8 @@ export const enGB = {
   'record.linkSearching': 'Searching on server...',
   'record.linkSelectTargetFirst': 'Select linked document type first',
   'record.loadingRecord': 'Loading record...',
+  'record.metaRefreshFailed':
+    'The field names did not load in the new language. What you wrote is still in the form.',
   'record.missingVersionError': 'Record version (modified) is required before saving.',
   'record.navigatorPosition': '{current} / {total}',
   'record.networkError': 'Could not reach the server. Check your connection and retry.',
@@ -735,7 +737,12 @@ export const enGB = {
   'shell.help.tasksEmpty': 'This page has no frequent tasks.',
   'shell.help.title': 'Help',
   'shell.help.tour': 'Tour',
-  'shell.home.empty': 'You have no pending work.',
+  'shell.home.checkFailed': 'We could not check which sections you can open.',
+  'shell.home.checking': 'Checking which sections you can open.',
+  'shell.home.noSections': 'No section is open to you yet. Ask your administrator for access.',
+  'shell.home.noWorkSource':
+    'Pending work is not listed here yet. Open a section to see its records.',
+  'shell.home.sections': 'Sections you can open',
   'shell.home.title': 'Pending',
   'shell.nav.aiAction': 'Ask AI about {name}',
   'shell.nav.closeMenu': 'Close menu',

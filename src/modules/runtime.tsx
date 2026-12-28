@@ -14,6 +14,7 @@ import type {
 } from '../api';
 import type { DocTypeMeta } from '../api';
 import type { BillingClient } from './billing/model';
+import type { IdentityClient } from './identity/model';
 import type { PlanMarketClient } from './site-plan/plan-market';
 import { ModuleContext } from './context';
 import type { ImportFailure, ImportPreview, ImportStatus } from './data-transfer/model';
@@ -79,6 +80,11 @@ export interface ModuleClient {
    * it downloads only when the billing details page calls it.
    */
   billing?: () => Promise<BillingClient>;
+  /**
+   * Loads the client of the "Identity" page: organizations, applications, invitations and usage.
+   * The client code is not in the first load; it downloads only when the page calls it.
+   */
+  identity?: () => Promise<IdentityClient>;
   /**
    * Loads the payment method client of a market (CW-P29). The client code is not in the first load;
    * it downloads only when the plan screen calls it.
