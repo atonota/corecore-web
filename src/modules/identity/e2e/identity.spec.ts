@@ -26,6 +26,12 @@ async function openShop(page: Page) {
   await addressesRead(page);
 }
 
+/** The form for a new application. The usage is the last answer of the list. */
+async function openForm(page: Page) {
+  await expect(page.getByText('1.240')).toBeVisible();
+  await page.getByRole('button', { name: 'Uygulama ekle' }).click();
+}
+
 /**
  * `fill` moves the focus, writes the value and sends the event in one step. In WebKit a drawing
  * that waits at that moment writes the old value back first, and the new value is lost. A key press
@@ -171,10 +177,13 @@ for (const [name, scenario, detail] of [
 
 test('uygulama ve dönüş adresi eklenir', async ({ page }) => {
   await open(page);
-  await page.getByRole('button', { name: 'Uygulama ekle' }).click();
+  await openForm(page);
   await page.getByLabel('Uygulama adı').fill('Yeni örnek uygulama');
   await page.getByRole('button', { name: 'Ekle', exact: true }).dblclick();
   await expect(page.getByText('Uygulama eklendi. Şimdi dönüş adresini ekleyin.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Uygulamalara dön' })).toBeFocused();
+  // The answers are on the screen, so `fill` is safe. See `addressesRead`.
+  await expect(page.getByText('Henüz dönüş adresi yok.')).toBeVisible();
 
   const address = page.getByLabel('Yeni adres');
   for (const [value, reason] of [
@@ -204,7 +213,7 @@ test('ekleme sırasında liste araya girmez, ikinci dokunuş başka uygulama aç
   page,
 }) => {
   await open(page);
-  await page.getByRole('button', { name: 'Uygulama ekle' }).click();
+  await openForm(page);
   await page.getByLabel('Uygulama adı').fill('Yeni örnek uygulama');
   // Every state of the page between the first tap and the new application.
   await page.evaluate(() => {
@@ -465,7 +474,7 @@ test('oturum bitince panel kendisi girişe götürür', async ({ page }) => {
 
 test('sonucu bilinmeyen kayıt yinelenmez, liste yeniden okunur', async ({ page }) => {
   await open(page, 'kimlik-sonuc-bilinmiyor');
-  await page.getByRole('button', { name: 'Uygulama ekle' }).click();
+  await openForm(page);
   await page.getByLabel('Uygulama adı').fill('Yanıtı kaybolan');
   await page.getByRole('button', { name: 'Ekle', exact: true }).click();
   await expect(page.getByText(/sonucu bilinmiyor/)).toBeVisible();
