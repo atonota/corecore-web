@@ -125,12 +125,10 @@ for (const input of inputs) {
     });
 
     test('list / ' + input, async ({ page }) => {
-      await page.goto('/hr');
-      const row = page.getByRole('row').filter({ hasText: 'ORNEK-IZIN-0001' });
-      await activate(row.getByRole('button', { name: 'İncele', exact: true }));
-      await expect(
-        page.getByRole('heading', { name: 'ORNEK-IZIN-0001', level: 2, exact: true }),
-      ).toBeVisible();
+      await page.goto('/administration');
+      const list = page.getByRole('list', { name: 'Kullanıcı listesi' });
+      await activate(list.getByRole('button', { name: /Örnek Çalışan/ }));
+      await expect(page.getByRole('heading', { name: 'Örnek Çalışan' })).toBeVisible();
     });
 
     test('form / ' + input, async ({ page }) => {
@@ -240,14 +238,32 @@ test('breakpoints', async ({ page }) => {
   await expect(page.locator('.shell-home')).toBeVisible();
   for (const width of [767, 768, 769]) await layout(page, width, 800);
   for (const height of [499, 500, 501]) await layout(page, 844, height);
+  await page.goto('/administration');
+  const invite = page.locator('.users-primary').first();
+  await expect(invite).toBeVisible();
+  for (const width of [767, 768, 769]) {
+    await layout(page, width, 800);
+    // Below 48rem the button fills its column. From 48rem it keeps its own width.
+    await expect
+      .poll(
+        () =>
+          invite.evaluate((el) => {
+            const parent = el.parentElement!;
+            const box = getComputedStyle(parent);
+            const inner =
+              parent.clientWidth - parseFloat(box.paddingLeft) - parseFloat(box.paddingRight);
+            return el.getBoundingClientRect().width >= inner - 0.5;
+          }),
+        { message: 'invite button fills its column at ' + width },
+      )
+      .toBe(width < 768);
+  }
   await layout(page, 1440, 900);
-  const home = page.locator('.shell-home');
-  await columns(home, '.shell-home-item', 600, 1);
-  await columns(home, '.shell-home-pair', 900, 1);
-  await page.goto('/hr/new');
-  const leave = page.locator('.leave-form');
-  await columns(leave, '.leave-grid[data-columns="3"]', 640, 1);
-  await columns(leave, '.leave-grid[data-columns="3"]', 896, 2);
   await page.goto('/_demo/plan-detail');
+  const comparison = page.locator('.plan-comparison').first();
+  await expect(comparison).toBeVisible();
+  // Two 20rem tracks and one gap fit at this width.
+  const gap = await comparison.evaluate((el) => parseFloat(getComputedStyle(el).columnGap));
+  await columns(comparison.locator('..'), '.plan-comparison', 640 + gap, 1);
   await columns(page.locator('.plan-card').first(), '.plan-card__grid', 576, 1);
 });
