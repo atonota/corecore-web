@@ -9,9 +9,9 @@ import type { CatalogRemoteSource } from './messages/remote-catalog';
 import type { TenantTerms } from './messages/tenant-terms';
 
 export interface LanguageState {
-  /** Full locale tag. Example: `de-DE`. Formats and Ant Design use it. */
+  /** Full locale tag. Example: `tr-TR`. Formats and Ant Design use it. */
   locale: LocaleTag;
-  /** Requested BCP 47 tag before collapsing to `UI_LOCALES`, used for regional variant inheritance. */
+  /** Requested BCP 47 tag before collapsing to `UI_LOCALES`, used for regional variant inheritance. Same language as `locale`. */
   requestedTag: string;
   /** Text catalogue language of the locale. */
   language: AppLanguage;
@@ -38,6 +38,8 @@ export interface LanguageState {
   setCatalogSource: (source: CatalogRemoteSource | null | undefined) => void;
   /** True once the first language's text is in memory. It stays true when the language changes. */
   textReady: boolean;
+  /** The chosen language whose text did not load. `undefined` while loading and after success. */
+  failedLanguage: AppLanguage | undefined;
 }
 
 /**
@@ -58,13 +60,14 @@ export const LanguageContext = createContext<LanguageState>({
   catalogSource: undefined,
   setCatalogSource: () => undefined,
   textReady: true,
+  failedLanguage: undefined,
 });
 
 function useLanguageState(): LanguageState {
   return useContext(LanguageContext);
 }
 
-/** The current full locale tag. Example: `de-DE`. */
+/** The current full locale tag. Example: `tr-TR`. */
 export function useLocale(): LocaleTag {
   return useLanguageState().locale;
 }
@@ -117,6 +120,11 @@ export function useCatalogSiteUrl(): string | undefined {
 /** True once the first language's text is in memory. */
 export function useTextReady(): boolean {
   return useLanguageState().textReady;
+}
+
+/** The chosen language whose text did not load. The screen keeps the old language. */
+export function useFailedLanguage(): AppLanguage | undefined {
+  return useLanguageState().failedLanguage;
 }
 
 /** Setter for the remote versioned message catalogue source. */
