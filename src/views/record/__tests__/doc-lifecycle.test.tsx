@@ -1,5 +1,6 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { ConfigProvider } from 'antd';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { ApiClient, DocumentRequest, DocumentResponse } from '@/api';
@@ -226,6 +227,182 @@ describe('RecordView document lifecycle buttons (G-71)', () => {
     const description = screen.getByLabelText(/Açıklama/);
     await waitFor(() => expect(description).toHaveAttribute('aria-invalid', 'true'));
     expect(description).toHaveAccessibleDescription(/Açıklama alanı zorunludur/);
+  });
+});
+
+function deferred<T>() {
+  let resolve: (value: T) => void = () => undefined;
+  let reject: (reason: unknown) => void = () => undefined;
+  const promise = new Promise<T>((ok, fail) => {
+    resolve = ok;
+    reject = fail;
+  });
+  return { promise, resolve, reject };
+}
+
+const FORBIDDEN = () =>
+  new RecordApiError({
+    code: 'unauthorized',
+    status: 403,
+    message: 'Bu kaydı görüntüleme yetkiniz bulunmuyor.',
+  });
+const fail = (error: () => RecordApiError) =>
+  vi.fn(async () => {
+    throw error();
+  });
+const title = () => screen.getByRole('heading', { level: 1 });
+const fields = () => document.querySelector('.rv-fields');
+
+/** The three actions: the record they start from, the way to run them and the adapter call. */
+const ACTIONS = [
+  { call: 'submitRecord', docstatus: 0, button: 'Onayla', confirm: 'Kaydı onayla' },
+  { call: 'cancelRecord', docstatus: 1, button: 'İptal et', confirm: 'Kaydı iptal et' },
+  { call: 'saveRecord', docstatus: 2, button: 'Değiştir', confirm: undefined },
+] as const;
+type Action = (typeof ACTIONS)[number];
+
+async function start(action: Action, override: Partial<RecordDataAdapter>) {
+  const user = userEvent.setup();
+  const adapter = createAdapter({ ...DRAFT, docstatus: action.docstatus }, override);
+  // jsdom fires no animation events. Without motion the dialog runs its close step at once.
+  const view = (locale: 'tr' | 'en') => (
+    <ConfigProvider theme={{ token: { motion: false } }}>
+      <RecordView doctype="Leave Application" name="HR-LAP-1" adapter={adapter} locale={locale} />
+    </ConfigProvider>
+  );
+  const { rerender } = render(view('tr'));
+  await user.click(await screen.findByRole('button', { name: action.button }));
+  if (action.confirm) await confirmDialog(user, action.confirm);
+  return { user, adapter, setLocale: (locale: 'tr' | 'en') => rerender(view(locale)) };
+}
+
+describe('RecordView after a lifecycle action', () => {
+  it.each(ACTIONS)('$button: a 403 keeps the form and names the action', async (action) => {
+    const { setLocale } = await start(action, { [action.call]: fail(FORBIDDEN) });
+    expect(await screen.findByText('Bu işlem için yetkiniz yok.')).toHaveRole('generic');
+    expect(screen.getByRole('alert')).toHaveTextContent('Bu işlem için yetkiniz yok.');
+    expect(screen.getByLabelText(/Açıklama/)).toBeInTheDocument();
+    expect(screen.queryByText('Bu kaydı görüntüleme yetkiniz bulunmuyor.')).toBeNull();
+    // The dialog is gone and the button has the focus, so the user can go on.
+    await waitFor(() => expect(screen.getByRole('button', { name: action.button })).toHaveFocus());
+    setLocale('en');
+    expect(await screen.findByText('You do not have permission for this action.')).toBeVisible();
+  });
+
+  it('a 403 on save keeps the draft', async () => {
+    const user = userEvent.setup();
+    const adapter = createAdapter(DRAFT, { saveRecord: fail(FORBIDDEN) });
+    render(<RecordView doctype="Leave Application" name="HR-LAP-1" adapter={adapter} />);
+    await user.type(await screen.findByLabelText(/Açıklama/), ' ek');
+    await user.click(screen.getByRole('button', { name: 'Kaydet' }));
+    expect(await screen.findByText('Bu işlem için yetkiniz yok.')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Açıklama/)).toHaveValue('Yıllık izin ek');
+  });
+
+  it('an ended session still opens the sign-in state', async () => {
+    await start(ACTIONS[0], {
+      submitRecord: fail(() => new RecordApiError({ code: 'session_expired', message: 'x' })),
+    });
+    expect(await screen.findByText(/Oturum süresi doldu/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Açıklama/)).toBeNull();
+  });
+
+  it.each([
+    [ACTIONS[0], 'Kayıt onaylandı.'],
+    [ACTIONS[1], 'Kayıt iptal edildi.'],
+    [ACTIONS[2], 'Yeni taslak oluşturuldu.'],
+  ] as const)('$button: success moves the focus to the title and is announced', async (a, text) => {
+    await start(a, {});
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(text));
+    await waitFor(() => expect(title()).toHaveFocus());
+    expect(title()).toHaveAttribute('tabindex', '-1');
+    // The dialog's own close step must not take the focus back.
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(title()).toHaveFocus();
+  });
+
+  it.each(ACTIONS)('$button: shows progress and locks the fields while it runs', async (action) => {
+    const wait = deferred<RecordDocument>();
+    await start(action, { [action.call]: vi.fn(() => wait.promise) });
+    const button = screen.getByRole('button', { name: new RegExp(action.button) });
+    await waitFor(() => expect(button).toHaveClass('ant-btn-loading'));
+    // A disabled button loses the focus, so progress alone blocks the second click.
+    expect(button).toBeEnabled();
+    expect(fields()).toHaveAttribute('inert');
+    await act(async () => wait.reject(FORBIDDEN()));
+    expect(fields()).not.toHaveAttribute('inert');
+    expect(button).not.toHaveClass('ant-btn-loading');
+  });
+
+  it('a conflict without a draft offers only the server version', async () => {
+    const latest = { ...DRAFT, modified: 'v2', description: 'Sunucudaki metin' };
+    const getRecord = vi
+      .fn(async (): Promise<RecordDocument> => latest)
+      .mockResolvedValueOnce(DRAFT);
+    const { user } = await start(ACTIONS[0], {
+      getRecord,
+      submitRecord: fail(() => new RecordApiError({ code: 'conflict', message: 'x' })),
+    });
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Devam etmek için sunucu sürümünü yükleyin.');
+    expect(alert).not.toHaveTextContent(/Taslağınız/);
+    expect(within(alert).getAllByRole('button')).toHaveLength(1);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.click(within(alert).getByRole('button', { name: 'Sunucu sürümünü yükle' }));
+    expect(await screen.findByDisplayValue('Sunucudaki metin')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(title()).toHaveFocus();
+  });
+
+  it('a conflict reads the record again when its new version did not arrive', async () => {
+    const getRecord = vi
+      .fn(async (): Promise<RecordDocument> => ({ ...DRAFT, description: 'Sunucudaki metin' }))
+      .mockResolvedValueOnce(DRAFT)
+      .mockRejectedValueOnce(new RecordApiError({ code: 'network', message: 'x' }));
+    const { user } = await start(ACTIONS[0], {
+      getRecord,
+      submitRecord: fail(() => new RecordApiError({ code: 'conflict', message: 'x' })),
+    });
+    const alert = await screen.findByRole('alert');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.click(within(alert).getByRole('button', { name: 'Sunucu sürümünü yükle' }));
+    expect(await screen.findByDisplayValue('Sunucudaki metin')).toBeInTheDocument();
+    await waitFor(() => expect(title()).toHaveFocus());
+  });
+
+  it('a conflict with a draft still offers to keep the draft', async () => {
+    const user = userEvent.setup();
+    const adapter = createAdapter(DRAFT, {
+      saveRecord: fail(() => new RecordApiError({ code: 'conflict', message: 'x' })),
+    });
+    render(<RecordView doctype="Leave Application" name="HR-LAP-1" adapter={adapter} />);
+    await user.type(await screen.findByLabelText(/Açıklama/), ' ek');
+    await user.click(screen.getByRole('button', { name: 'Kaydet' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Taslağınız form içinde korundu.');
+    expect(within(alert).getAllByRole('button')).toHaveLength(2);
+  });
+
+  it('keeps the form definition of a language chosen while the action runs', async () => {
+    const wait = deferred<RecordDocument>();
+    const getDocTypeMeta = vi.fn(async ({ language }: { language?: string | undefined }) => {
+      const meta = makeMeta(true);
+      if (language !== 'en') return meta;
+      const translated = meta.schema.fields.map((field) =>
+        field.fieldname === 'description' ? { ...field, label: 'Description' } : field,
+      );
+      return { ...meta, schema: { ...meta.schema, fields: translated } };
+    });
+    const { setLocale } = await start(ACTIONS[0], {
+      getDocTypeMeta,
+      submitRecord: vi.fn(() => wait.promise),
+    });
+    setLocale('en');
+    expect(await screen.findByLabelText(/Description/)).toBeInTheDocument();
+    await act(async () => wait.resolve({ ...DRAFT, docstatus: 1 }));
+    expect(await screen.findByText('Submitted')).toBeInTheDocument();
+    expect(screen.getByText('Description')).toBeInTheDocument();
+    expect(screen.queryByText('Açıklama')).toBeNull();
   });
 });
 

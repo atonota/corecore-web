@@ -13,6 +13,7 @@ import {
 import { Button, ConfigProvider, Tabs } from 'antd';
 import {
   type CSSProperties,
+  type MutableRefObject,
   type RefObject,
   useCallback,
   useContext,
@@ -26,6 +27,7 @@ import {
 
 import { ThemeModeContext } from '@/app/theme-mode';
 import { ActionDialog } from '@/components/dialog';
+import { focusIsLost } from '@/components/dialog/focus-return';
 import { rtlIconProps } from '@/design/icon-direction';
 import { HelpDoctype, HelpMarker } from '@/shell/help';
 import { isMaskedField, maskValues, type SharedScalar } from '@/shell/screen-share/mask';
@@ -389,11 +391,28 @@ const ACTION_ERROR_TEXT: Partial<Record<RecordErrorCode, RecordMessageKey>> = {
   rate_limited: 'rateLimitedError',
   server_error: 'errorDefaultDescription',
   session_expired: 'unauthorizedSessionDescription',
-  unauthorized: 'unauthorizedPermissionDescription',
+  unauthorized: 'actionForbidden',
 };
+
+type LifecycleKind = 'submit' | 'cancel' | 'amend';
+
+/** Result of a finished action. It is read out in the live region of the form. */
+const LIFECYCLE_RESULT_TEXT: Record<LifecycleKind, RecordMessageKey> = {
+  submit: 'submitResult',
+  cancel: 'cancelResult',
+  amend: 'amendResult',
+};
+
+/** A record that opens after an action. Its title gets the focus once the form is on screen. */
+interface RecordArrival {
+  name: string;
+  result?: LifecycleKind | undefined;
+}
 
 interface RecordViewBodyProps extends RecordViewProps {
   isPhoneViewport: boolean;
+  /** Lives outside the body: the body is built again when the address moves to the amended copy. */
+  arrivalRef: MutableRefObject<RecordArrival | null>;
 }
 
 function RecordViewBody(props: RecordViewBodyProps) {
@@ -414,6 +433,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
     onAssistField,
     onScreenState,
     isPhoneViewport,
+    arrivalRef,
   } = props;
 
   const [screenState, setScreenState] = useState<RecordScreenState>(() =>
@@ -466,12 +486,27 @@ function RecordViewBody(props: RecordViewBodyProps) {
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
   const [activeTabKey, setActiveTabKey] = useState<string | undefined>(undefined);
   const [isSaving, setIsSaving] = useState(false);
+  const [runningAction, setRunningAction] = useState<LifecycleKind | null>(null);
+  const [actionResult, setActionResult] = useState<LifecycleKind | null>(null);
 
   const requestSeqRef = useRef(0);
   const savingLockRef = useRef(false);
   const contextRef = useRef<NewRecordContext | undefined>(undefined);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const refreshBannerRef = useRef<HTMLDivElement>(null);
+  // The pressed button leaves the page after a finished action. The title takes the lost focus.
+  const [titleFocusRequest, setTitleFocusRequest] = useState(0);
+  useEffect(() => {
+    if (titleFocusRequest > 0 && focusIsLost()) titleRef.current?.focus();
+  }, [titleFocusRequest]);
+  useEffect(() => {
+    const arrival = arrivalRef.current;
+    if (screenState.status !== 'ready' || !arrival || arrival.name !== name) return;
+    arrivalRef.current = null;
+    // The live region is on the page now, so a text that is added here is read out.
+    if (arrival.result) setActionResult(arrival.result);
+    setTitleFocusRequest((n) => n + 1);
+  }, [arrivalRef, name, screenState.status]);
   // Failed reads of the form definition in the new language, and whether the user is trying again.
   const [metaRefresh, setMetaRefresh] = useState({ failures: 0, retrying: false });
 
@@ -848,9 +883,8 @@ function RecordViewBody(props: RecordViewBodyProps) {
           });
         } else if (err.code === 'session_expired') {
           setScreenState({ status: 'unauthorized', reason: 'session_expired' });
-        } else if (err.code === 'unauthorized') {
-          setScreenState({ status: 'unauthorized', reason: 'permission_denied' });
         } else {
+          // A 403 refuses the action, not the record on screen. The form and the draft stay.
           setActionError({ message: err.message, code: err.code, locale });
         }
       } else {
@@ -869,6 +903,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
       return;
     }
     const { meta, record } = screenState;
+    setActionResult(null);
     // Review 3 Finding 2: Once saved, record.name is populated so the view exits new-record mode.
     if (
       record.docstatus === 1 ||
@@ -977,14 +1012,16 @@ function RecordViewBody(props: RecordViewBodyProps) {
     setLifecycleOpen(true);
   };
   const runLifecycleAction = useCallback(
-    async (kind: 'submit' | 'cancel' | 'amend') => {
+    async (kind: LifecycleKind) => {
       if (screenState.status !== 'ready' || savingLockRef.current) {
         return;
       }
       const { meta, record } = screenState;
       savingLockRef.current = true;
       setIsSaving(true);
+      setRunningAction(kind);
       setActionError(null);
+      setActionResult(null);
       try {
         let raw: RecordDocument;
         if (kind === 'submit') {
@@ -1010,11 +1047,19 @@ function RecordViewBody(props: RecordViewBodyProps) {
           }
           throw validationErr;
         }
-        setScreenState({ status: 'ready', meta, record: next });
+        // The form definition may have changed its language during the action.
+        setScreenState((prev) => ({
+          status: 'ready',
+          meta: prev.status === 'ready' ? prev.meta : meta,
+          record: next,
+        }));
         setDraftEdits({});
         setFieldErrors({});
         setConflict(null);
+        setActionResult(kind);
+        setTitleFocusRequest((n) => n + 1);
         if (kind === 'amend') {
+          arrivalRef.current = { name: next.name, result: kind };
           onSaved?.(next);
         }
       } catch (err) {
@@ -1022,9 +1067,10 @@ function RecordViewBody(props: RecordViewBodyProps) {
       } finally {
         savingLockRef.current = false;
         setIsSaving(false);
+        setRunningAction(null);
       }
     },
-    [adapter, doctype, handleActionError, locale, onSaved, screenState],
+    [adapter, arrivalRef, doctype, handleActionError, locale, onSaved, screenState],
   );
 
   const handleFieldAction = useCallback(
@@ -1122,8 +1168,11 @@ function RecordViewBody(props: RecordViewBodyProps) {
   );
   const canEdit = !isRecordReadOnly && hasWritableFields;
   const isDirty = dirtyCount > 0;
+  // The adapter's 403 text speaks of viewing the record. After an action that would be wrong.
   const actionErrorKey =
-    actionError && actionError.locale !== locale ? ACTION_ERROR_TEXT[actionError.code] : undefined;
+    actionError && (actionError.locale !== locale || actionError.code === 'unauthorized')
+      ? ACTION_ERROR_TEXT[actionError.code]
+      : undefined;
   const isSubmittable = meta.schema.is_submittable === true;
   // A dirty draft is saved first. Submit is offered only for an unchanged saved draft.
   const showSubmit =
@@ -1156,6 +1205,21 @@ function RecordViewBody(props: RecordViewBodyProps) {
             className: 'rv-pill rv-pill--primary',
             text: formatRecordMessage(locale, 'statusDraft'),
           };
+
+  const loadServerVersion = () => {
+    const latest = conflict?.latestRecord;
+    if (!latest) {
+      // The new version did not arrive with the conflict. The whole record is read again.
+      if (name) arrivalRef.current = { name };
+      handleRetry();
+      return;
+    }
+    setScreenState({ status: 'ready', meta, record: latest });
+    setDraftEdits({});
+    setFieldErrors({});
+    setConflict(null);
+    setTitleFocusRequest((n) => n + 1);
+  };
 
   const renderSections = (sections: readonly LayoutSection[]) =>
     sections.map((sec) => (
@@ -1277,7 +1341,9 @@ function RecordViewBody(props: RecordViewBodyProps) {
               <Button
                 type="primary"
                 icon={<SealCheck weight="regular" />}
-                disabled={isSaving}
+                // While it runs the button is not disabled, so it keeps the focus.
+                loading={runningAction === 'submit'}
+                disabled={isSaving && runningAction !== 'submit'}
                 onClick={() => confirmLifecycleAction('submit')}
               >
                 {formatRecordMessage(locale, 'submitAction')}
@@ -1287,7 +1353,9 @@ function RecordViewBody(props: RecordViewBodyProps) {
               <Button
                 danger
                 icon={<Prohibit weight="regular" />}
-                disabled={isSaving}
+                // While it runs the button is not disabled, so it keeps the focus.
+                loading={runningAction === 'cancel'}
+                disabled={isSaving && runningAction !== 'cancel'}
                 onClick={() => confirmLifecycleAction('cancel')}
               >
                 {formatRecordMessage(locale, 'cancelDocAction')}
@@ -1297,8 +1365,8 @@ function RecordViewBody(props: RecordViewBodyProps) {
               <Button
                 type="primary"
                 icon={<PencilSimple weight="regular" />}
-                loading={isSaving}
-                disabled={isSaving}
+                loading={runningAction === 'amend'}
+                disabled={isSaving && runningAction !== 'amend'}
                 onClick={() => {
                   void runLifecycleAction('amend');
                 }}
@@ -1371,7 +1439,12 @@ function RecordViewBody(props: RecordViewBodyProps) {
                 <WarningCircle weight="regular" />
                 <strong>{formatRecordMessage(locale, 'conflictTitle')}</strong>
               </div>
-              <span>{formatRecordMessage(locale, 'conflictDescription')}</span>
+              <span>
+                {formatRecordMessage(
+                  locale,
+                  isDirty ? 'conflictDescription' : 'conflictNoDraftDescription',
+                )}
+              </span>
               {conflict.latestRecord?.modified ? (
                 <span className="rv-field-help">
                   {formatRecordMessage(locale, 'conflictServerVersion', {
@@ -1380,36 +1453,22 @@ function RecordViewBody(props: RecordViewBodyProps) {
                 </span>
               ) : null}
               <div className="rv-banner-actions">
-                <Button
-                  type="primary"
-                  onClick={() => {
-                    if (conflict.latestRecord) {
-                      setScreenState({
-                        status: 'ready',
-                        meta,
-                        record: conflict.latestRecord,
-                      });
-                    }
-                    setConflict(null);
-                  }}
-                >
-                  {formatRecordMessage(locale, 'conflictKeepDraft')}
-                </Button>
-                {conflict.latestRecord ? (
+                {isDirty ? (
                   <Button
+                    type="primary"
                     onClick={() => {
                       if (conflict.latestRecord) {
-                        setScreenState({
-                          status: 'ready',
-                          meta,
-                          record: conflict.latestRecord,
-                        });
+                        setScreenState({ status: 'ready', meta, record: conflict.latestRecord });
                       }
-                      setDraftEdits({});
-                      setFieldErrors({});
                       setConflict(null);
+                      setTitleFocusRequest((n) => n + 1);
                     }}
                   >
+                    {formatRecordMessage(locale, 'conflictKeepDraft')}
+                  </Button>
+                ) : null}
+                {conflict.latestRecord || !isDirty ? (
+                  <Button type={isDirty ? 'default' : 'primary'} onClick={loadServerVersion}>
                     {formatRecordMessage(locale, 'conflictReloadServer')}
                   </Button>
                 ) : null}
@@ -1424,6 +1483,10 @@ function RecordViewBody(props: RecordViewBodyProps) {
                   count: Object.keys(fieldErrors).length,
                 })}
               </p>
+            ) : actionResult ? (
+              <span className="rv-visually-hidden">
+                {formatRecordMessage(locale, LIFECYCLE_RESULT_TEXT[actionResult])}
+              </span>
             ) : null}
           </div>
 
@@ -1453,23 +1516,26 @@ function RecordViewBody(props: RecordViewBodyProps) {
             </div>
           ) : null}
 
-          {layout.hasExplicitTabs ? (
-            <Tabs
-              {...(activeTabKey !== undefined ? { activeKey: activeTabKey } : {})}
-              onChange={(nextKey) => setActiveTabKey(nextKey)}
-              items={layout.tabs.map((tab) => ({
-                key: tab.key,
-                label: tab.label,
-                children: <div className="rv-column">{renderSections(tab.sections)}</div>,
-              }))}
-            />
-          ) : (
-            layout.tabs.map((tab) => (
-              <div key={tab.key} className="rv-column">
-                {renderSections(tab.sections)}
-              </div>
-            ))
-          )}
+          {/* A finished action replaces the record. Text typed while it runs would be lost. */}
+          <div className="rv-fields rv-column" {...(runningAction ? { inert: '' } : {})}>
+            {layout.hasExplicitTabs ? (
+              <Tabs
+                {...(activeTabKey !== undefined ? { activeKey: activeTabKey } : {})}
+                onChange={(nextKey) => setActiveTabKey(nextKey)}
+                items={layout.tabs.map((tab) => ({
+                  key: tab.key,
+                  label: tab.label,
+                  children: <div className="rv-column">{renderSections(tab.sections)}</div>,
+                }))}
+              />
+            ) : (
+              layout.tabs.map((tab) => (
+                <div key={tab.key} className="rv-column">
+                  {renderSections(tab.sections)}
+                </div>
+              ))
+            )}
+          </div>
         </div>
       </HelpDoctype.Provider>
     </form>
@@ -1484,6 +1550,7 @@ export function RecordView(props: RecordViewProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const isKeyboardModality = useKeyboardFocusModality();
   const isPhoneContainer = useIsPhoneContainer(rootRef);
+  const arrivalRef = useRef<RecordArrival | null>(null);
   const [boundaryResetCount, setBoundaryResetCount] = useState(0);
 
   const antdThemeConfig = useMemo(() => buildRecordAntdTheme(themeMode), [themeMode]);
@@ -1508,7 +1575,12 @@ export function RecordView(props: RecordViewProps) {
           onReset={() => setBoundaryResetCount((n) => n + 1)}
         >
           <RecordLinkProvider value={props.renderRecordLink}>
-            <RecordViewBody key={recordIdentityKey} {...props} isPhoneViewport={isPhoneContainer} />
+            <RecordViewBody
+              key={recordIdentityKey}
+              {...props}
+              isPhoneViewport={isPhoneContainer}
+              arrivalRef={arrivalRef}
+            />
           </RecordLinkProvider>
         </RecordErrorBoundary>
       </div>

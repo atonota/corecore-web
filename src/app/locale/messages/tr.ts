@@ -583,6 +583,8 @@ export const tr: Catalog<MessageKey> = {
   'record.conflictDescription':
     'Bu kayıt başka bir işlemle güncellendi. Taslağınız form içinde korundu.',
   'record.conflictKeepDraft': 'Taslağımı koru',
+  'record.conflictNoDraftDescription':
+    'Bu kayıt başka bir işlemle güncellendi. Devam etmek için sunucu sürümünü yükleyin.',
   'record.conflictReloadServer': 'Sunucu sürümünü yükle',
   'record.conflictServerVersion': 'Sunucudaki son sürüm: {version}',
   'record.conflictTitle': 'Kayıt sunucuda değişti',
@@ -657,6 +659,10 @@ export const tr: Catalog<MessageKey> = {
   'record.cancelConfirmBody':
     'İptal edilen kayıt düzenlenemez. “Değiştir” düğmesi yeni bir taslak açar.',
   'record.cancelConfirmAction': 'Kaydı iptal et',
+  'record.actionForbidden': 'Bu işlem için yetkiniz yok.',
+  'record.submitResult': 'Kayıt onaylandı.',
+  'record.cancelResult': 'Kayıt iptal edildi.',
+  'record.amendResult': 'Yeni taslak oluşturuldu.',
   'record.amendAction': 'Değiştir',
   'record.keepAction': 'Vazgeç',
   'record.statusDraft': 'Taslak',

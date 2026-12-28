@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 
 import { Button } from '@/components/controls/SurfaceControls';
 import { Switch } from '@/components/controls/Switch';
+import { focusIsLost } from '@/components/dialog/focus-return';
 import { rtlIconProps } from '@/design/icon-direction';
 
 import { useMessage } from '@/app/locale';
@@ -199,6 +200,14 @@ export const HelpPanel = forwardRef<HTMLElement, HelpPanelProps>(function HelpPa
   // After "Try again" the button stays in place until the request ends. Focus is not lost.
   const [retrying, setRetrying] = useState(false);
   if (retrying && !server.loading) setRetrying(false);
+  // A successful retry removes the button. The topic title takes the focus that would be lost.
+  const topicRef = useRef<HTMLHeadingElement>(null);
+  const retried = useRef(false);
+  useEffect(() => {
+    if (!retried.current || server.loading) return;
+    retried.current = false;
+    if (!server.failed && focusIsLost()) topicRef.current?.focus();
+  }, [server.loading, server.failed]);
   const showRetry = server.failed || (retrying && server.loading);
   const canRequest = target.kind === 'field' && !!server.answer?.requestHelp && !!onRequestHelp;
 
@@ -230,7 +239,7 @@ export const HelpPanel = forwardRef<HTMLElement, HelpPanelProps>(function HelpPa
       <div className="shell-help-body">
         {target.kind !== 'page' && (
           <section className="shell-help-sec" aria-labelledby={`${titleId}-field`}>
-            <h3 id={`${titleId}-field`} className="shell-help-h">
+            <h3 ref={topicRef} id={`${titleId}-field`} className="shell-help-h" tabIndex={-1}>
               {target.kind === 'field' ? target.label : m(target.labelKey)}
             </h3>
             {text && (
@@ -254,6 +263,7 @@ export const HelpPanel = forwardRef<HTMLElement, HelpPanelProps>(function HelpPa
                 )}
                 <Button
                   onClick={() => {
+                    retried.current = true;
                     setRetrying(true);
                     server.retry();
                   }}

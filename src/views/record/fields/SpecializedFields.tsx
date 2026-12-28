@@ -146,7 +146,12 @@ export function AttachField(props: AttachFieldProps) {
             </span>
           )
         ) : readOnly ? (
-          <span className="rv-readonly-box" role="textbox" aria-readonly="true">
+          <span
+            className="rv-readonly-box"
+            role="textbox"
+            aria-readonly="true"
+            aria-labelledby={a11y.labelId}
+          >
             {formatRecordMessage(locale, 'readOnlyEmpty')}
           </span>
         ) : null}

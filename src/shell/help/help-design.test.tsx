@@ -134,6 +134,24 @@ describe('F3: hata durumunda "Yeniden dene" düğmesi', () => {
     expect(retry).toHaveFocus();
     resolve(answer());
     expect(await p.findByText('Kaydı bu formda düzenlersiniz.')).toBeInTheDocument();
+    // The button is gone. The focus is on the topic title, not on the page.
+    const topic = p.getByRole('heading', { name: 'Kayıt formu' });
+    await waitFor(() => expect(topic).toHaveFocus());
+    expect(topic).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('istek yine başarısız olursa odak düğmede kalır', async () => {
+    localStorage.setItem(SELF_HELP_KEY, 'on');
+    mockMedia();
+    const loadComponent = vi.fn(() => Promise.reject(new Error('ağ')));
+    renderShell(fakeHelp({ loadComponent }));
+    await userEvent.click(compMark());
+    const p = within(await panelReady());
+    const retry = await p.findByRole('button', { name: 'Yeniden dene' });
+    await userEvent.click(retry);
+    await waitFor(() => expect(loadComponent).toHaveBeenCalledTimes(2));
+    expect(await p.findByRole('alert')).toBeInTheDocument();
+    expect(retry).toHaveFocus();
   });
 });
 

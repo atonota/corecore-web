@@ -138,10 +138,17 @@ Alan gelmezse form onay düğmelerini göstermez.
 
 "Onayla" ve "İptal et" önce bir onay penceresi açar.
 Kullanıcı "Vazgeç" derse kayıt değişmez.
-Onay isteği `frappe.client.submit` yöntemine gider. İstek kaydın `modified` değerini taşır.
-İptal isteği `frappe.client.cancel` yöntemine gider.
+Onay ve iptal isteği kaydın kendi adresine gider. İstek kaydın `modified` değerini taşır.
 "Değiştir" iptal edilen kaydın kopyasını yeni taslak olarak kaydeder.
 Yeni taslak `amended_from` alanıyla eski kayda bağlanır.
+Kopya oluşunca panel yeni kaydın adresini açar. Geri tuşu iptal edilen kaydı açar.
+
+İşlem sürerken form alanları kilitlenir.
+İşlem bitince odak kayıt başlığına gider. Ekran okuyucu sonucu okur.
+Sunucu 403 dönerse form açık kalır. Form "Bu işlem için yetkiniz yok." yazar.
+Kayıt sunucuda değiştiyse ve taslak yoksa form yalnız "Sunucu sürümünü yükle" düğmesini gösterir.
+
+Deneme adresi `?scenario=lifecycle` değeridir. `&result=forbidden` ve `&result=conflict` hata verir.
 
 ## Sunucu alan hatası
 

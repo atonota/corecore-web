@@ -597,6 +597,8 @@ export const enGB = {
   'record.conflictDescription':
     'Another change was saved on the server. Your draft is preserved in the form.',
   'record.conflictKeepDraft': 'Keep my draft',
+  'record.conflictNoDraftDescription':
+    'Another change was saved on the server. Load the server version to continue.',
   'record.conflictReloadServer': 'Load server version',
   'record.conflictServerVersion': 'Latest server version: {version}',
   'record.conflictTitle': 'Record changed on server',
@@ -674,6 +676,10 @@ export const enGB = {
   'record.cancelConfirmBody':
     'A cancelled record cannot be edited. You can amend it as a new draft.',
   'record.cancelConfirmAction': 'Yes, cancel the record',
+  'record.actionForbidden': 'You do not have permission for this action.',
+  'record.submitResult': 'Record submitted.',
+  'record.cancelResult': 'Record cancelled.',
+  'record.amendResult': 'New draft created.',
   'record.amendAction': 'Amend',
   'record.keepAction': 'Keep as is',
   'record.statusDraft': 'Draft',

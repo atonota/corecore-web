@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 import type { ApiClient } from '@/api';
 import { type SchemaCache, type SchemaScope, sharedSchemaCache } from '@/api/schema-cache';
@@ -14,6 +14,7 @@ import {
   type CachedSchema,
   createDocumentRecordAdapter,
   type RecordDataAdapter,
+  type RecordDocument,
   type RecordLinkTarget,
   type RecordShareState,
   RecordView,
@@ -187,6 +188,15 @@ export default function RecordRoute({ api, tenant, module, doctype, name }: Reco
     return { ...share, route };
   }, [sharing, share, module, doctype, pageDoctype, recordName]);
   useScreenSharePart('record', shared);
+  // "Amend" saves a copy under a new name. The address moves to the copy, and Back returns to the
+  // cancelled record. A normal save keeps the name, so the address and the open form stay.
+  const navigate = useNavigate();
+  const openCopy = useCallback(
+    (saved: RecordDocument) => {
+      if (saved.name !== recordName) void navigate(routes.record(module, doctype, saved.name));
+    },
+    [navigate, module, doctype, recordName],
+  );
   return (
     <RecordView
       key={contextKey}
@@ -195,6 +205,7 @@ export default function RecordRoute({ api, tenant, module, doctype, name }: Reco
       locale={locale}
       adapter={adapter}
       renderRecordLink={renderRecordLink}
+      onSaved={openCopy}
       onScreenState={sharing ? reportShare : undefined}
     />
   );
