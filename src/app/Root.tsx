@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import { AuthGate, CheckingScreen, type PlatformSession } from '@/auth';
+import { AuthGate, CheckingScreen, TextGate, type PlatformSession } from '@/auth';
 import { productTag } from '@/auth/product/path';
 import { useAuthState } from '@/auth/useAuthState';
 import type { ModuleEnvironment } from '@/modules';
@@ -15,7 +15,6 @@ import {
   useSetFormatting,
   useSetLanguage,
   useSetTenantTerms,
-  useTextReady,
   type SaveLanguage,
 } from './locale';
 import { MISSING_KEYS_PATH, startMissingKeyReporter } from './locale/messages';
@@ -84,7 +83,6 @@ function UserLanguage({
   const setFormatting = useSetFormatting();
   const setTerms = useSetTenantTerms();
   const setCatalogSource = useSetCatalogSource();
-  const textReady = useTextReady();
   const setDensityHint = useSetDensityHint();
   const [siteLanguages, setSiteLanguages] = useState<{
     session: PlatformSession;
@@ -103,8 +101,12 @@ function UserLanguage({
           ? { ...current, profileCode: code }
           : current,
       );
+      // Tenant terms come in the profile language. The old ones no longer fit the screen.
+      void loadUserLocale(session.api, user, signal).then((locale) => {
+        if (!signal.aborted && locale !== undefined) setTerms(locale.terms ?? null);
+      });
     },
-    [session, user],
+    [session, setTerms, user],
   );
   // CW-P20: keys that fell back to `en-GB` are counted. The counts go to the server
   // in one beacon request when the page closes. Only the key, locale tag and count are sent.
@@ -125,7 +127,8 @@ function UserLanguage({
       .then((locale) => {
         if (ctrl.signal.aborted) return;
         if (locale !== undefined) {
-          setLanguage(locale.language);
+          // The boot language can be one the panel does not offer. Then the user's own profile is next.
+          setLanguage(locale.language, locale.profileLanguageCode);
           setTerms(locale.terms ?? null);
           setSiteLanguages({
             session,
@@ -170,18 +173,19 @@ function UserLanguage({
     onReady,
   ]);
   // The panel opens when the user's own language text is in memory.
-  if (!textReady) return <CheckingScreen />;
   return (
-    children ?? (
-      <SignedIn
-        session={session}
-        user={user}
-        dataMode={dataMode}
-        saveLanguage={saveLanguage}
-        languageCodes={activeLanguages?.codes}
-        profileLanguageCode={activeLanguages?.profileCode}
-      />
-    )
+    <TextGate waiting={<CheckingScreen />}>
+      {children ?? (
+        <SignedIn
+          session={session}
+          user={user}
+          dataMode={dataMode}
+          saveLanguage={saveLanguage}
+          languageCodes={activeLanguages?.codes}
+          profileLanguageCode={activeLanguages?.profileCode}
+        />
+      )}
+    </TextGate>
   );
 }
 

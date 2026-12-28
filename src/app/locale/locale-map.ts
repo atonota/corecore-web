@@ -3,12 +3,11 @@
  * Components get the language from the `useLanguage` and `useLocaleBundle` hooks (IC-12).
  * When a new language is added, only this file and `language.ts` change.
  */
-import deDE from 'antd/locale/de_DE';
-import enGB from 'antd/locale/en_GB';
-import fiFI from 'antd/locale/fi_FI';
-import trTR from 'antd/locale/tr_TR';
+// The ES module files. The bundler wraps the CommonJS files under `antd/locale` once more, and every text is lost.
+import enGB from 'antd/es/locale/en_GB';
+import fiFI from 'antd/es/locale/fi_FI';
+import trTR from 'antd/es/locale/tr_TR';
 import type { Locale as AntdLocale } from 'antd/es/locale';
-import 'dayjs/locale/de';
 import 'dayjs/locale/en-gb';
 import 'dayjs/locale/fi';
 import 'dayjs/locale/tr';
@@ -36,7 +35,6 @@ export interface LocaleBundle {
 const X_FIELDS: Record<LocaleTag, Partial<XLocale>> = {
   'en-GB': {},
   'tr-TR': {},
-  'de-DE': {},
   'fi-FI': {},
 };
 
@@ -48,7 +46,6 @@ const X_FIELDS: Record<LocaleTag, Partial<XLocale>> = {
 const ANTD: Record<LocaleTag, AntdLocale> = {
   'en-GB': enGB,
   'tr-TR': trTR,
-  'de-DE': deDE,
   'fi-FI': fiFI,
 };
 
@@ -56,7 +53,6 @@ const ANTD: Record<LocaleTag, AntdLocale> = {
 const DAYJS: Record<LocaleTag, string> = {
   'en-GB': 'en-gb',
   'tr-TR': 'tr',
-  'de-DE': 'de',
   'fi-FI': 'fi',
 };
 

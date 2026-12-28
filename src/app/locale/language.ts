@@ -31,15 +31,12 @@ export function resolveLanguage(raw: string | null | undefined): AppLanguage {
  * Each language's name is written in that language.
  * `tag` is the full locale tag used for formats.
  * `language` is the text catalogue language; its default tag (`defaultLocaleOf`) is written to `<html lang>` (IC-14).
- * There is no German catalogue yet.
- * Until the translation work adds one, choosing German makes dates, numbers
- * and Ant Design text German.
- * The app's own text comes from the English catalogue (IC-16).
+ * The product owner keeps two languages: English and Turkish.
+ * A saved language outside this list gives the next valid choice. See `resolveLocale`.
  */
 export const UI_LOCALES = [
   { tag: 'en-GB', name: 'English (UK)', language: 'en' },
   { tag: 'tr-TR', name: 'Türkçe', language: 'tr' },
-  { tag: 'de-DE', name: 'Deutsch', language: 'en' },
   // Finnish has no catalogue yet. Its text falls back to English and each fallback is counted (CW-P20).
   { tag: 'fi-FI', name: 'Suomi', language: 'en' },
 ] as const satisfies readonly { tag: string; name: string; language: AppLanguage }[];
@@ -51,7 +48,7 @@ export const FALLBACK_LOCALE: LocaleTag = 'en-GB';
 
 /**
  * Maps a raw language value to a supported locale tag. Case does not matter.
- * Example: `de` gives `de-DE`, `en-US` gives `en-GB`. An unsupported language returns `undefined`.
+ * Example: `tr` gives `tr-TR`, `en-US` gives `en-GB`. An unsupported language returns `undefined`.
  */
 export function matchLocale(raw: string | null | undefined): LocaleTag | undefined {
   const code = (raw ?? '').trim().replace('_', '-').toLowerCase();
@@ -74,7 +71,7 @@ export function resolveLocale(
   return matchLocale(profile) ?? matchLocale(tenant) ?? FALLBACK_LOCALE;
 }
 
-/** The text catalogue of a language. Example: `en` for `de-DE` until a German catalogue exists. */
+/** The text catalogue of a language. Example: `en` for `en-GB`. */
 export function catalogLanguage(tag: LocaleTag): AppLanguage {
   return UI_LOCALES.find((entry) => entry.tag === tag)?.language ?? FALLBACK_LANGUAGE;
 }
@@ -102,22 +99,8 @@ export function openLanguageCodes(bootstrap: unknown): string[] {
   });
 }
 
-/** Public product routes are independent of authenticated tenant settings. */
-export const PRODUCT_TAGS = {
-  tr: 'tr-TR',
-  en: 'en-GB',
-  de: 'de-DE',
-  ru: 'ru-RU',
-  fr: 'fr-FR',
-  es: 'es-ES',
-  it: 'it-IT',
-  pt: 'pt-BR',
-  nl: 'nl-NL',
-  pl: 'pl-PL',
-  uk: 'uk-UA',
-  ar: 'ar-SA',
-  ja: 'ja-JP',
-  ko: 'ko-KR',
-  zh: 'zh-CN',
-  hi: 'hi-IN',
-} as const;
+/** Languages of the public product page. They do not depend on the settings of a signed-in tenant. */
+export const PRODUCT_TAGS = { tr: 'tr-TR', en: 'en-GB' } as const satisfies Record<
+  AppLanguage,
+  LocaleTag
+>;
