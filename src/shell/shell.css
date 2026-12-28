@@ -672,6 +672,13 @@ html:has(.shell[data-layout='compact']) {
   );
 }
 
+/* On a portrait phone the bar covers the bottom edge. Focused content stops above it. */
+@media not ((orientation: landscape) and (max-height: 499px)) {
+  html:has(.shell[data-layout='compact']) {
+    scroll-padding-bottom: var(--shell-bar-block, 0);
+  }
+}
+
 .shell-topbar {
   position: sticky;
   top: 0;
@@ -1908,6 +1915,14 @@ html[data-focus-mode='keyboard'] .shell-hd-chip-x:focus-visible::after {
 
   .shell-hd-saved {
     flex: 1 1 100%;
+  }
+}
+
+/* Narrowest container: the room for the help tab is also the end margin. Two margins would leave
+   a long message taller than the free screen area. */
+@container (max-width: 299px) {
+  .shell-main .shell-body {
+    padding-inline-end: 0;
   }
 }
 
