@@ -15,6 +15,13 @@ import {
   customizationScenarioHandlers,
   resetCustomizationState,
 } from './customization';
+import {
+  appModulesHandlers,
+  isOpenModuleDoctype,
+  mockInstalledApps,
+  mockModuleSidebars,
+  resetAppModulesState,
+} from './app-modules';
 import { supportShareHandlers } from './support-share';
 import { dataTransferHandlers, resetDataTransferState } from './data-transfer';
 import type { components as CollectionComponents } from '@/api/generated/platform_core-collection';
@@ -277,6 +284,7 @@ export function resetMockState(): void {
   mockState.accessCheck = 'ok';
   accessCheckFailed.clear();
   resetAdminMockState();
+  resetAppModulesState();
   resetUserAdminState();
   resetCustomizationState();
   resetSettingsState();
@@ -786,6 +794,7 @@ export const handlers = [
     listRows,
     readable: () => mockState.readableDocTypes,
   }),
+  ...appModulesHandlers({ guard, message, apiError, roles: () => mockState.roles }),
   // CW-P41 sample account type with hidden fields. Comes before the generic schema endpoint.
   ...supportShareHandlers({ guard, message }),
   http.get('*/api/method/frappe.auth.get_logged_user', () =>
@@ -954,6 +963,8 @@ export const handlers = [
     };
     return message({
       ...sampleBootstrap,
+      installed_apps: mockInstalledApps(),
+      sidebars: [...sampleBootstrap.sidebars, ...mockModuleSidebars(mockState.roles)],
       ...(Object.keys(localePatch).length > 0 ? { locale: localePatch } : {}),
       user: { ...sampleBootstrap.user, roles: mockState.roles, language: mockState.userLanguage },
       branding: { ...mockState.branding },
@@ -1126,7 +1137,10 @@ export const handlers = [
     if (denied) return denied;
     const doctype = new URL(request.url).searchParams.get('doctype');
     // Menu permission probe (G-94): for module types, only readability matters.
-    if (doctype && mockState.readableDocTypes.has(doctype)) {
+    if (
+      doctype &&
+      (mockState.readableDocTypes.has(doctype) || isOpenModuleDoctype(doctype, mockState.roles))
+    ) {
       return message({
         ...sampleDocTypeMeta,
         schema: { ...sampleDocTypeMeta.schema, name: doctype },

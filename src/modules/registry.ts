@@ -69,6 +69,14 @@ export const moduleRegistrations: readonly ModuleRegistration[] = [
     load: () => import('./customization/Page'),
   },
   {
+    // Installed module list, activation checks, setup and removal preview (CW-P33).
+    id: 'app-modules',
+    path: '/administration/modules',
+    label: { en: 'Modules', tr: 'Modüller' },
+    excludes: TENANT_ONLY,
+    load: () => import('./app-modules/Page'),
+  },
+  {
     // Applications that sign people in through the identity service. The menu hides the page from
     // reseller accounts, like "Administration". The server refuses everyone else who may not use it.
     id: 'identity',

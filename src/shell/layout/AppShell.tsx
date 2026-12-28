@@ -175,6 +175,7 @@ function useShellNav(): {
   // G-94: the menu is fetched again when the user comes back to the tab.
   // Example: the user activates an app in the store tab, or an admin changes the role. The menu follows the new data.
   const [refresh, setRefresh] = useState(0);
+  const refreshNav = useCallback(() => setRefresh((n) => n + 1), []);
   useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState === 'visible') setRefresh((n) => n + 1);
@@ -271,6 +272,7 @@ function useShellNav(): {
         (!navigation?.loadReadable || probedFrom === navigation) &&
         (!navigation?.loadAccountKind || kind !== null),
       readable,
+      refresh: refreshNav,
       failed: navigation !== undefined && probeFailedFrom === navigation,
       retry: () => {
         setProbeFailedFrom(null);
@@ -278,7 +280,7 @@ function useShellNav(): {
         setRefresh((n) => n + 1);
       },
     }),
-    [navigation, probedFrom, probeFailedFrom, kind, readable],
+    [navigation, probedFrom, probeFailedFrom, kind, readable, refreshNav],
   );
   return {
     access,

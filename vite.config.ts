@@ -129,6 +129,40 @@ export default defineConfig(({ mode }) => {
                       test: /node_modules\/antd\//,
                       tags: ['$initial' as const],
                     },
+                    // Lazy vendor packages mirror the exact package boundaries of `antd-initial*`
+                    // above (so every `$initial` module is already claimed, initial load stays
+                    // untouched, base packages never import `antd`, and every chunk stays well
+                    // under `singleJsGzipBytes`).
+                    {
+                      name: 'u1',
+                      test: /node_modules\/(?:@babel\/runtime|@ant-design\/(cssinjs|cssinjs-utils|colors|fast-color|icons|icons-svg|react-slick)|(?!.*(?:upload|select|picker|table|field-form|form|virtual-list|tree|cascader))(?:@rc-component|rc-[\w-]+|antd\/es\/(?:dropdown|menu|switch)))\//,
+                      includeDependenciesRecursively: false,
+                    },
+                    {
+                      name: 'u2',
+                      test: /node_modules\/(?!.*upload)(?:@rc-component\/|rc-)(?:select|picker|table|field-form|form|virtual-list|tree|cascader)/,
+                      includeDependenciesRecursively: false,
+                    },
+                    {
+                      name: 'u3',
+                      test: /node_modules\/(?:(?:@rc-component\/|rc-)upload|antd\/es\/(?:upload|table|select|date-picker|time-picker|calendar|color-picker|cascader|tree|tree-select))\//,
+                      includeDependenciesRecursively: false,
+                    },
+                    {
+                      name: 'u4',
+                      test: /node_modules\/antd\//,
+                      includeDependenciesRecursively: false,
+                    },
+                    {
+                      name: 'v1',
+                      test: /src\/(?:analytics\/|app\/RecordRoute\.tsx$|views\/(?:collection|record)\/)/,
+                      includeDependenciesRecursively: false,
+                    },
+                    {
+                      name: 'm1',
+                      test: /src\/(?:api\/(?:login|provider|reseller|tour|request-order)(?:-client)?\.ts$|modules\/(?:(?:access|contracts|context|data|shared)\.tsx?$|administration\/users-client\.ts$|(?:account|administration|ai-operations|ai-providers|app-modules|billing|data-transfer|reseller|settings|site-plan)\/))/,
+                      includeDependenciesRecursively: false,
+                    },
                   ]),
             ],
           },

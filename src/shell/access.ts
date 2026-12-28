@@ -10,6 +10,8 @@ export interface ShellAccess {
   ready: boolean;
   /** DocType names the user can read. */
   readable: ReadonlySet<string>;
+  /** Re-reads the menu groups and permissions without reloading the page. */
+  refresh?: () => void;
   /** The last permission check failed. `readable` may be empty or stale (CW-P63). */
   failed?: boolean;
   /** Asks the server for permission information again. */

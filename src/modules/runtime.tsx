@@ -13,7 +13,8 @@ import type {
   ProviderCatalog,
   SavedConnection,
 } from '../api';
-import type { DocTypeMeta } from '../api';
+import type { DocTypeMeta, Realtime } from '../api';
+import type { AppModulesClient } from './app-modules/model';
 import type { BillingClient } from './billing/model';
 import type { IdentityClient } from './identity/model';
 import type { PlanMarketClient } from './site-plan/plan-market';
@@ -87,6 +88,11 @@ export interface ModuleClient {
    * it downloads only when the billing details page calls it.
    */
   billing?: () => Promise<BillingClient>;
+  /**
+   * Loads the application module management client (CW-P33). The client code stays out of the first load;
+   * it downloads only when the `/administration/modules` page opens.
+   */
+  appModules?: () => Promise<AppModulesClient>;
   /**
    * Loads the client of the "Identity" page: organizations, applications, invitations and usage.
    * The client code is not in the first load; it downloads only when the page calls it.
@@ -254,6 +260,10 @@ export interface ModuleEnvironment {
   siteManagerOrigin?: string;
   /** Only a trusted server state, never a URL query or local success guess. */
   accountDeletionStatus?: unknown;
+  /** Refreshes the shell navigation menu without reloading the browser page. */
+  refreshNavigation?: () => void;
+  /** Optional realtime channel for real server job events. */
+  realtime?: Pick<Realtime, 'onAgentJob'>;
 }
 export function ModuleProvider({
   value,

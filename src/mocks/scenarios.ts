@@ -5,6 +5,7 @@
 // The mock server reads this name on start. This file is bundled only with the mock server.
 import { adminMockState } from './admin';
 import { customizationMockState } from './customization';
+import { appModulesMockState } from './app-modules';
 import { PANEL_ROLE_PROFILES } from './fixtures';
 import { type LogoutOutcome, mockState } from './handlers';
 import { resetIdentityState } from './identity';
@@ -146,6 +147,10 @@ const SCENARIOS: Record<string, () => void> = {
       logo_url: '/files/kiraci-logo.svg',
       primary_color: '#ffeb3b',
     };
+  },
+  /** Exposes open module sidebars in `get_bootstrap` for module activation tests (CW-P33). */
+  'moduller-acik': () => {
+    appModulesMockState.exposeSidebars = true;
   },
 };
 
