@@ -18,6 +18,7 @@ import { isReducedDataActive } from '@/adaptive/reduced-data';
 import { isDemoEnabled, isDemoPath } from '@/app/demo-mode';
 import { useLanguage, useTenantTerms, useMessage } from '@/app/locale';
 import { ThemeModeContext } from '@/app/theme-mode';
+import { readableTextOn } from '@/design';
 import { RESELLER_LINK_DOCTYPE } from '@/modules';
 
 import { type ShellAccess, ShellAccessContext } from '../access';
@@ -117,6 +118,8 @@ function useThemeVars(): CSSProperties {
     '--shell-tx2': token.colorTextSecondary,
     '--shell-tx3': token.colorTextTertiary,
     '--shell-pri': token.colorPrimary,
+    '--shell-pri-fg': readableTextOn(token.colorPrimary),
+    '--shell-focus': token.colorLink,
     '--shell-ok': token.colorSuccess,
     '--shell-warn': token.colorWarning,
     '--shell-err': token.colorError,
@@ -380,8 +383,10 @@ export function AppShell({ children, assistant }: AppShellProps) {
   const { access, accountKindFailed, nav, agents, quickActions, demo } = useShellNav();
   const language = useLanguage();
   const text = workspaceMessages[language];
-  const liveWorkspaces = useViewData()?.workspaces;
-  const moduleEnvironment = useViewData()?.modules?.mode;
+  const viewData = useViewData();
+  const liveWorkspaces = viewData?.workspaces;
+  const moduleEnvironment = viewData?.modules?.mode;
+  const logoUrl = demo ? null : (viewData?.logoUrl ?? null);
   const workspaces = demo ? DEMO_WORKSPACES : liveWorkspaces;
   const credit = useShellCredit(demo);
   const isDrawer = compact;
@@ -753,6 +758,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
                 tenant={ws?.name}
                 environment={demo ? 'example' : moduleEnvironment}
                 mode={commandMode}
+                logoUrl={logoUrl}
               />
               <UnreadNotifications />
               {/* The panel opens only on click, touch, Enter and Space. Mouse hover does not open it. */}
@@ -810,6 +816,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
                 grouped={!demo}
                 commandMode={commandMode}
                 onCommandModeChange={setCommandMode}
+                logoUrl={logoUrl}
               />
             </div>
             <main ref={mainRef} className="shell-main" id="main">

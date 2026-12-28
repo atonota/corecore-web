@@ -17,6 +17,7 @@ import { capitalizeCode, foldCode } from './locale/code';
 import type { CountryRules } from './locale/country-formats';
 import { readBootLocale, type MeasurementSystem, type TrendColors } from './locale/market';
 import { openLanguageCodes } from './locale/language';
+import { readBootBranding, type TenantBranding } from './tenant-branding';
 import { readBootTerms, type TenantTerms } from './locale/messages';
 import { recordCatalogError } from './locale/messages/remote-catalog';
 
@@ -372,6 +373,8 @@ export interface UserLocale {
   region?: string;
   /** Measurement system from the `locale` field. Absent on old servers. */
   measurement_system?: MeasurementSystem;
+  /** Tenant branding from the `branding` field (G-63, G-67). */
+  branding: TenantBranding;
   /** Colours of a rise and a fall from the `locale` field (CC-P275). Absent on old servers. */
   trend_colors?: TrendColors;
   /** Tenant terminology overrides from the `terms` field (CC-P304). Absent on old servers. */
@@ -406,6 +409,7 @@ export async function loadUserLocale(
               () => undefined,
             )
           : undefined;
+      const branding = readBootBranding((bootstrap as { branding?: unknown }).branding);
       const terms = readBootTerms(bootstrap, (reason) =>
         recordCatalogError({ locale: bootstrap.user.language || 'unknown', reason }),
       );
@@ -417,6 +421,7 @@ export async function loadUserLocale(
         currency: locale.transaction_currency ?? bootstrap.formatting.currency,
         ...(locale.region ? { region: locale.region } : {}),
         ...(locale.measurement_system ? { measurement_system: locale.measurement_system } : {}),
+        branding,
         ...(locale.trend_colors ? { trend_colors: locale.trend_colors } : {}),
         terms,
         ...(locale.density_hint ? { density_hint: locale.density_hint } : {}),

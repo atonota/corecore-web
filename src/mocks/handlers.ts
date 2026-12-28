@@ -152,6 +152,8 @@ export const mockState: {
   languageSaveRejected: boolean;
   /** Unread `Notification Log` count of the sample user (G-93). */
   unreadNotifications: number;
+  /** Tenant branding fields returned by `get_bootstrap` (G-63, G-67). */
+  branding: { logo_url: string | null; primary_color: string | null };
   /**
    * Rise and fall colours in the boot data `locale` field (CC-P275).
    * `null` stands for an old server that does not send the field.
@@ -182,13 +184,8 @@ export const mockState: {
    */
   accessCheck: 'ok' | 'hold' | 'fail-once';
 } = {
-  accessCheck: 'ok',
-  trendColors: null,
   unreadNotifications: 0,
-  messageCatalogs: new Map(),
-  termOverrides: [],
-  termsVersion: 1,
-  densityHint: undefined,
+  branding: { logo_url: null, primary_color: null },
   userLanguage: storedUserLanguage(),
   languageSaveRejected: false,
   roles: [...sampleBootstrap.user.roles],
@@ -205,12 +202,18 @@ export const mockState: {
   aiAccounts: new Map(sampleAiAccounts.map((item) => [item.name, { ...item }])),
   aiConnections: new Map(sampleAiConnections.map((item) => [item.name, { ...item }])),
   providerBusy: false,
-  guardian: { country: 'SE', age: 14, guardian_consent_required: false, status: 'not_required' },
   signedIn: true,
   proposals: new Map<string, ReturnType<typeof sampleProposal>>(),
   records: sampleRecords(),
   deleteDenied: new Set<string>(),
   installations: sampleInstallations.map((item) => ({ ...item })),
+  trendColors: null,
+  messageCatalogs: new Map(),
+  termOverrides: [],
+  termsVersion: 1,
+  densityHint: undefined,
+  guardian: { country: 'SE', age: 14, guardian_consent_required: false, status: 'not_required' },
+  accessCheck: 'ok',
 };
 
 function enabledProviders(): { alias: string; display_name: string }[] {
@@ -258,6 +261,7 @@ export function resetMockState(): void {
   mockState.userLanguage = sampleBootstrap.user.language;
   mockState.languageSaveRejected = false;
   mockState.unreadNotifications = 0;
+  mockState.branding = { logo_url: null, primary_color: null };
   mockState.trendColors = null;
   mockState.messageCatalogs.clear();
   mockState.termOverrides = [];
@@ -933,6 +937,7 @@ export const handlers = [
       ...sampleBootstrap,
       ...(Object.keys(localePatch).length > 0 ? { locale: localePatch } : {}),
       user: { ...sampleBootstrap.user, roles: mockState.roles, language: mockState.userLanguage },
+      branding: { ...mockState.branding },
       ...termsPatch,
     });
   }),
@@ -983,6 +988,20 @@ export const handlers = [
       { headers: { ETag: etag, 'Cache-Control': 'private, no-cache' } },
     );
   }),
+
+  // Sample wide tenant logo served from `/files/` for G-67 browser tests.
+  http.get(
+    '*/files/kiraci-logo.svg',
+    () =>
+      new HttpResponse(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="48" viewBox="0 0 240 48">' +
+          '<rect width="240" height="48" rx="8" fill="#0a7d5a"/>' +
+          '<circle cx="28" cy="24" r="12" fill="#ffffff"/>' +
+          '<rect x="52" y="16" width="160" height="16" rx="4" fill="#ffffff"/>' +
+          '</svg>',
+        { headers: { 'Content-Type': 'image/svg+xml; charset=utf-8' } },
+      ),
+  ),
 
   // Mock-only control endpoint for bumping the server catalogue version in e2e and dev:e2e runs.
   http.post('*/api/method/platform_core.api.shell.set_mock_catalog', async ({ request }) => {
