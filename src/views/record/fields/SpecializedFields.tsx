@@ -673,11 +673,8 @@ function formatGeoJsonPoint(
     const text = writeActiveNumber(localeBundle(locale).intl, written, {
       maximumFractionDigits: 20,
     });
-    const label = formatRecordMessage(
-      locale,
-      lat === null ? 'geolocationLatitude' : 'geolocationLongitude',
-    );
-    return new UnreadPoint({ lat, lng }, new UnreadNumber(text, MISSING, { label }));
+    const labelKey = lat === null ? 'record.geolocationLatitude' : 'record.geolocationLongitude';
+    return new UnreadPoint({ lat, lng }, new UnreadNumber(text, MISSING, { labelKey }));
   }
   return JSON.stringify({
     type: 'FeatureCollection',
@@ -709,15 +706,15 @@ export interface GeolocationFieldProps {
 export function GeolocationField(props: GeolocationFieldProps) {
   const { value, readOnly, locale, a11y, onChange } = props;
   const { lat, lng } = parseGeoJsonPoint(value);
-  const [geoError, setGeoError] = useState<string | null>(null);
+  const [geoError, setGeoError] = useState(false);
   // A coordinate has no thousands mark: a pasted 52.520 is 52.52, not 52520.
   const numberField = { step: GEO_STEP, grouping: false };
   const setLat = (next: Coordinate) => {
-    setGeoError(null);
+    setGeoError(false);
     onChange(formatGeoJsonPoint(next, lng, locale));
   };
   const setLng = (next: Coordinate) => {
-    setGeoError(null);
+    setGeoError(false);
     onChange(formatGeoJsonPoint(lat, next, locale));
   };
   const latLabel = formatRecordMessage(locale, 'geolocationLatitude');
@@ -725,14 +722,14 @@ export function GeolocationField(props: GeolocationFieldProps) {
   const latInput = useNumberInput({
     ...numberField,
     ...LAT_RANGE,
-    label: latLabel,
+    labelKey: 'record.geolocationLatitude',
     value: lat,
     onChange: setLat,
   });
   const lngInput = useNumberInput({
     ...numberField,
     ...LNG_RANGE,
-    label: lngLabel,
+    labelKey: 'record.geolocationLongitude',
     value: lng,
     onChange: setLng,
   });
@@ -793,13 +790,13 @@ export function GeolocationField(props: GeolocationFieldProps) {
           <Button
             icon={<Crosshair weight="regular" />}
             onClick={() => {
-              setGeoError(null);
+              setGeoError(false);
               navigator.geolocation.getCurrentPosition(
                 (pos) => {
                   onChange(formatGeoJsonPoint(pos.coords.latitude, pos.coords.longitude, locale));
                 },
                 () => {
-                  setGeoError(formatRecordMessage(locale, 'geolocationPermissionDenied'));
+                  setGeoError(true);
                 },
               );
             }}
@@ -810,7 +807,7 @@ export function GeolocationField(props: GeolocationFieldProps) {
       ) : null}
       {geoError ? (
         <p className="rv-field-error" role="alert">
-          {geoError}
+          {formatRecordMessage(locale, 'geolocationPermissionDenied')}
         </p>
       ) : null}
     </div>

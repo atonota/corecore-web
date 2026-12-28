@@ -592,6 +592,7 @@ export const tr: Catalog<MessageKey> = {
   'record.linkSearching': 'Sunucuda aranıyor...',
   'record.linkSelectTargetFirst': 'Önce bağlı belge türünü seçin',
   'record.loadingRecord': 'Kayıt yükleniyor...',
+  'record.metaRefreshFailed': 'Alan adları yeni dilde yüklenemedi. Yazdıklarınız formda duruyor.',
   'record.missingVersionError': 'Kaydetmeden önce kayıt sürümü (modified) gereklidir.',
   'record.navigatorPosition': '{current} / {total}',
   'record.networkError': 'Sunucuya ulaşılamadı. Bağlantınızı kontrol edip yeniden deneyin.',
