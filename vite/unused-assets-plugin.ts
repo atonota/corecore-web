@@ -1,19 +1,35 @@
+import { fileURLToPath } from 'node:url';
+
 import type { Plugin } from 'vite';
 
 /** Icon weights the panel draws. `unused-assets-plugin.node.test.ts` fails if a component uses another weight. */
-export const ICON_WEIGHTS = ['fill', 'regular'] as const;
+const ICON_WEIGHTS = ['fill', 'regular'] as const;
 
-const ICON_DEFINITION = /\/@phosphor-icons\/react\/dist\/defs\/\w+\.es\.js$/;
+/** Icons the panel also draws filled. The other icons keep only the regular drawing. */
+export const FILLED_ICONS: readonly string[] = [
+  'CheckCircle',
+  'Star',
+  'ThumbsDown',
+  'ThumbsUp',
+  'XCircle',
+];
+
+const ICON_DEFINITION = /\/@phosphor-icons\/react\/dist\/defs\/(\w+)\.es\.js$/;
 const FONT_STYLESHEET = /\/@fontsource(?:-variable)?\/[^?]+\.css$/;
 
+/** The drawings one icon needs. */
+export const usedWeights = (icon: string): readonly string[] =>
+  FILLED_ICONS.includes(icon) ? ICON_WEIGHTS : ['regular'];
+
 /** The library ships six drawings of each icon in one map. Keeps only the ones the panel draws. */
-export function keepUsedWeights(code: string): string {
+export function keepUsedWeights(code: string, icon: string): string {
+  const used = usedWeights(icon);
   const kept = code.replace(
     /^ {2}\[\n {4}"(\w+)",\n[\s\S]*?\n {2}\],?\n/gm,
-    (entry, weight: string) => ((ICON_WEIGHTS as readonly string[]).includes(weight) ? entry : ''),
+    (entry, weight: string) => (used.includes(weight) ? entry : ''),
   );
   const left = [...kept.matchAll(/^ {4}"(\w+)",$/gm)].map((match) => match[1]).sort();
-  if (left.join() !== [...ICON_WEIGHTS].sort().join()) {
+  if (left.join() !== [...used].sort().join()) {
     throw new Error(
       `The icon library changed its file format. Weights found: ${left.join() || 'none'}.`,
     );
@@ -29,14 +45,28 @@ export function dropLegacyFonts(code: string): string {
   );
 }
 
+const replacement = (name: string) =>
+  fileURLToPath(new URL(`./replacements/${name}.ts`, import.meta.url));
+const FILTER_MENU = /\/antd\/es\/table\/hooks\/useFilter\/FilterDropdown\.js$/;
+
+/** The small file that stands in for a library file the panel never runs, or null. */
+export function replacementFor(source: string, importer: string | undefined): string | null {
+  if (source === 'resize-observer-polyfill') return replacement('native-resize-observer');
+  if (source === '../../../tree' && importer && FILTER_MENU.test(importer))
+    return replacement('no-filter-tree');
+  return null;
+}
+
 /** Keeps library files that no screen uses out of the production bundle. */
 export function unusedAssetsPlugin(): Plugin {
   return {
     name: 'unused-assets',
     apply: 'build',
     enforce: 'pre',
+    resolveId: (source, importer) => replacementFor(source, importer),
     transform(code, id) {
-      if (ICON_DEFINITION.test(id)) return { code: keepUsedWeights(code), map: null };
+      const icon = ICON_DEFINITION.exec(id)?.[1];
+      if (icon) return { code: keepUsedWeights(code, icon), map: null };
       if (FONT_STYLESHEET.test(id)) return { code: dropLegacyFonts(code), map: null };
       return null;
     },
