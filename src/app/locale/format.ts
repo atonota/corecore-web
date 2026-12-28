@@ -8,6 +8,7 @@ import type { CountryRules } from './country-formats';
 import {
   formatPersonName,
   formatPhone,
+  resolveCountryCode,
   resolvePersonNameOrder,
   toE164Phone,
   type PersonNameOrder,
@@ -32,6 +33,7 @@ export {
   isValidEmail,
   normalizeEmailInput,
   parseEmailAddress,
+  resolveCountryCode,
   resolvePersonNameOrder,
   toAsciiDomain,
   toE164Phone,
@@ -51,8 +53,10 @@ export interface SiteFormatting {
   time_zone?: string | null | undefined;
   /** The site's default currency. Example: `TRY`. If absent, the amount is written as a plain number. */
   currency?: string | null | undefined;
-  /** The region in the `locale` field. Example: `GB`. Used for the distance unit, phone and name rules. */
+  /** The region subtag of the UI language in the `locale` field. Example: `GB`. Used for the distance unit fallback. */
   region?: string | null | undefined;
+  /** ISO 3166-1 alpha-2 country of the user or company. Used for phone and person name rules, never derived from the UI language. */
+  country_code?: string | null | undefined;
   /** The measurement system in the `locale` field. It takes precedence over the region. */
   measurement_system?: MeasurementSystem | null | undefined;
   /** Site number format pattern from bootstrap `formatting`. */
@@ -78,6 +82,7 @@ export interface FormatSettings {
   timeZone?: string | null | undefined;
   currency?: string | null | undefined;
   region?: string | null | undefined;
+  countryCode?: string | null | undefined;
   measurementSystem?: MeasurementSystem | null | undefined;
   nameOrder?: ServerNameOrder | null | undefined;
   phoneFormat?: PhoneDisplayStyle | 'local' | null | undefined;
@@ -132,6 +137,8 @@ export interface Formatter {
   distance: (kilometres: number) => string;
   /** Active region code from the server boot data, if set. */
   region: string | undefined;
+  /** Active ISO 3166-1 alpha-2 country of the user or company, never derived from the UI language. */
+  countryCode: string | undefined;
   /** Person name field order from the server country rule (`given_first` or `family_first`). */
   nameOrder: PersonNameOrder;
   /** Formats non-empty person name parts using the server country order. */
@@ -394,15 +401,17 @@ export function createFormatter(settings: FormatSettings): Formatter {
     typeof settings.region === 'string' && /^[A-Z]{2}$/i.test(settings.region.trim())
       ? settings.region.trim().toUpperCase()
       : undefined;
+  const activeCountryCode = resolveCountryCode(settings.countryCode);
   const resolvedNameOrder = resolvePersonNameOrder({
     nameOrder: settings.nameOrder,
-    region: activeRegion,
+    region: activeCountryCode,
     language: settings.locale ?? settings.language,
   });
   const basePhoneOptions = {
-    region: activeRegion,
+    region: activeCountryCode,
     phoneFormat: settings.phoneFormat,
     phoneRule: settings.phoneRule,
+    language: settings.language,
   };
 
   return {
@@ -447,11 +456,12 @@ export function createFormatter(settings: FormatSettings): Formatter {
         maximumFractionDigits: 1,
       }),
     region: activeRegion,
+    countryCode: activeCountryCode,
     nameOrder: resolvedNameOrder,
     personName: (parts) =>
       formatPersonName(parts, {
         nameOrder: resolvedNameOrder,
-        region: activeRegion,
+        region: activeCountryCode,
         language: settings.locale ?? settings.language,
       }),
     phone: (value, style) =>

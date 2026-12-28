@@ -16,7 +16,7 @@ import { normalizeDynamicLinkTarget } from './dynamicLink';
 import { ChildTableField, TableMultiSelectField } from './fields/ChildTableField';
 import { type FieldControlA11yProps, FieldShell } from './fields/FieldShell';
 import { isOptionalPersonSurname } from './layout';
-import { phoneOptionsFromFormatting } from './validation';
+import { isEmailDocField, isPhoneDocField, phoneOptionsFromFormatting } from './validation';
 import { LinkField } from './fields/LinkField';
 import { LinkValue } from './fields/LinkValue';
 import { RichEditorField, SafeFormattedView } from './fields/RichContentFields';
@@ -164,15 +164,31 @@ export interface CatalogFieldProps {
 
 function PhoneInputControl(props: {
   a11y: FieldControlA11yProps;
+  cellLabel?: { 'aria-label': string } | false;
   field: DocField;
   strVal: string;
+  locale: RecordLocale;
+  doc: Readonly<Record<string, unknown>>;
+  parentDoc: Readonly<Record<string, unknown>> | undefined;
   formatting: SiteFormatting | undefined;
   readOnly: boolean;
   compactCell: boolean;
   onChange: (fieldname: string, nextValue: unknown) => void;
 }) {
-  const { a11y, field, strVal, formatting, readOnly, compactCell, onChange } = props;
-  const phoneOptions = phoneOptionsFromFormatting(formatting);
+  const {
+    a11y,
+    cellLabel,
+    field,
+    strVal,
+    locale,
+    doc,
+    parentDoc,
+    formatting,
+    readOnly,
+    compactCell,
+    onChange,
+  } = props;
+  const phoneOptions = phoneOptionsFromFormatting(formatting, { locale, doc, parentDoc });
   const formatted = strVal ? formatPhone(strVal, phoneOptions) : '';
   const [activeDraft, setActiveDraft] = useState<{ boundValue: string; text: string } | null>(null);
 
@@ -184,6 +200,7 @@ function PhoneInputControl(props: {
   return (
     <Input
       id={a11y.controlId}
+      {...cellLabel}
       aria-labelledby={a11y.labelId}
       aria-describedby={a11y.ariaDescribedBy}
       aria-invalid={a11y.ariaInvalid}
@@ -191,7 +208,6 @@ function PhoneInputControl(props: {
       type="tel"
       inputMode="tel"
       readOnly={readOnly}
-      {...(typeof field.length === 'number' && field.length > 0 ? { maxLength: field.length } : {})}
       value={displayed}
       onFocus={() => {
         if (!readOnly) {
@@ -438,12 +454,16 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
 
       case 'Data':
       case 'Phone': {
-        if (entry.canonicalType === 'Phone' || field.options === 'Phone') {
+        if (isPhoneDocField(field)) {
           return (
             <PhoneInputControl
               a11y={a11y}
+              cellLabel={cellLabel}
               field={field}
               strVal={strVal}
+              locale={locale}
+              doc={doc}
+              parentDoc={parentDoc}
               formatting={formatting}
               readOnly={state.readOnly}
               compactCell={compactCell}
@@ -451,11 +471,12 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             />
           );
         }
-        const isEmail = field.options === 'Email';
+        const isEmail = isEmailDocField(field);
         const isUrl = field.options === 'URL';
         return (
           <Input
             id={a11y.controlId}
+            {...cellLabel}
             aria-labelledby={a11y.labelId}
             aria-describedby={a11y.ariaDescribedBy}
             aria-invalid={a11y.ariaInvalid}

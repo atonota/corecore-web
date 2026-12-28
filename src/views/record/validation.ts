@@ -1,4 +1,9 @@
-import { isValidEmail, toE164Phone, type PhoneFormatOptions } from '@/app/locale/international';
+import {
+  isValidEmail,
+  resolveCountryCode,
+  toE164Phone,
+  type PhoneFormatOptions,
+} from '@/app/locale/international';
 
 import { indexBaseRows } from './childBase';
 import { evaluateFieldState, isDocumentTruthy } from './conditions';
@@ -87,21 +92,59 @@ export function computeDirtyFields(
   return dirty;
 }
 
-export function isPhoneDocField(field: Pick<DocField, 'fieldtype' | 'options'>): boolean {
-  return field.fieldtype === 'Phone' || (field.fieldtype === 'Data' && field.options === 'Phone');
+export function isPhoneDocField(
+  field: Pick<DocField, 'fieldtype' | 'options' | 'component'>,
+): boolean {
+  return (
+    field.fieldtype === 'Phone' ||
+    (field.fieldtype === 'Data' && (field.options === 'Phone' || field.component === 'phone'))
+  );
 }
 
-export function isEmailDocField(field: Pick<DocField, 'fieldtype' | 'options'>): boolean {
-  return field.fieldtype === 'Data' && field.options === 'Email';
+export function isEmailDocField(
+  field: Pick<DocField, 'fieldtype' | 'options' | 'component'>,
+): boolean {
+  return field.fieldtype === 'Data' && (field.options === 'Email' || field.component === 'email');
+}
+
+const RECORD_COUNTRY_KEYS = [
+  'user_country',
+  'company_country',
+  'country',
+  'country_code',
+  'billing_country',
+] as const;
+
+export function resolveRecordCountry(
+  ...docs: (Readonly<Record<string, unknown>> | undefined)[]
+): string | undefined {
+  for (const doc of docs) {
+    if (!doc) continue;
+    for (const key of RECORD_COUNTRY_KEYS) {
+      if (Object.hasOwn(doc, key)) {
+        const resolved = resolveCountryCode(doc[key]);
+        if (resolved) return resolved;
+      }
+    }
+  }
+  return undefined;
 }
 
 export function phoneOptionsFromFormatting(
   formatting: SiteFormatting | undefined,
+  context?: {
+    locale?: RecordLocale | undefined;
+    doc?: Readonly<Record<string, unknown>> | undefined;
+    parentDoc?: Readonly<Record<string, unknown>> | undefined;
+  },
 ): PhoneFormatOptions {
+  const sessionCountry = resolveCountryCode(formatting?.country_code);
+  const recordCountry = resolveRecordCountry(context?.doc, context?.parentDoc);
   return {
-    region: formatting?.region,
+    region: sessionCountry ?? recordCountry,
     phoneFormat: formatting?.phone_format,
     phoneRule: formatting?.phone_rule,
+    language: context?.locale,
   };
 }
 
@@ -167,6 +210,12 @@ export function validateRecordDraft(
   options?: ValidateDraftOptions,
 ): Record<string, string> {
   const errors: Record<string, string> = {};
+  const isExistingRecord =
+    options?.isExistingRecord ??
+    Boolean(
+      typeof options?.baseRecord?.['name'] === 'string' &&
+      options.baseRecord['name'].trim().length > 0,
+    );
 
   for (const field of meta.schema.fields) {
     if (isLayoutBreakFieldType(field.fieldtype) || NON_DATA_FIELDTYPES.has(field.fieldtype)) {
@@ -175,7 +224,7 @@ export function validateRecordDraft(
 
     const state = evaluateFieldState(field, {
       doc: draftValues,
-      isExistingRecord: options?.isExistingRecord,
+      isExistingRecord,
       baseValue: options?.baseRecord?.[field.fieldname],
     });
 
@@ -236,7 +285,17 @@ export function validateRecordDraft(
 
     if (typeof rawValue === 'string') {
       if (isPhoneDocField(field)) {
-        const e164 = toE164Phone(rawValue, phoneOptionsFromFormatting(options?.formatting));
+        const isUntouchedExisting =
+          isExistingRecord &&
+          options?.baseRecord !== undefined &&
+          areValuesEqualForField(field, options.baseRecord[field.fieldname], rawValue);
+        if (isUntouchedExisting) {
+          continue;
+        }
+        const e164 = toE164Phone(
+          rawValue,
+          phoneOptionsFromFormatting(options?.formatting, { locale, doc: draftValues }),
+        );
         if (e164 === null) {
           errors[field.fieldname] = formatRecordMessage(locale, 'validationPhone', { label });
           continue;
@@ -270,6 +329,10 @@ export function validateRecordDraft(
     if (field.fieldtype === 'Table' && field.options && Array.isArray(rawValue)) {
       const childSchema = meta.child_tables[field.options];
       if (childSchema) {
+        const isUntouchedTable =
+          isExistingRecord &&
+          options?.baseRecord !== undefined &&
+          areValuesEqualForField(field, options.baseRecord[field.fieldname], rawValue);
         // The form finds the saved row by its name. A row without a saved row is a new row.
         const baseRows = indexBaseRows(options?.baseRecord?.[field.fieldname]);
         for (let rowIndex = 0; rowIndex < rawValue.length; rowIndex += 1) {
@@ -290,7 +353,7 @@ export function validateRecordDraft(
             const childState = evaluateFieldState(childField, {
               doc: rowRecord,
               parent: draftValues,
-              isExistingRecord: options?.isExistingRecord === true && baseRow !== undefined,
+              isExistingRecord: isExistingRecord && baseRow !== undefined,
               baseValue: baseRow?.[childField.fieldname],
             });
             if (childState.visible && !childState.readOnly && childState.required) {
@@ -329,6 +392,51 @@ export function validateRecordDraft(
                 },
               );
               break;
+            }
+            if (
+              childState.visible &&
+              !childState.readOnly &&
+              typeof cell === 'string' &&
+              cell !== '' &&
+              isPhoneDocField(childField)
+            ) {
+              const isUntouchedCell =
+                isUntouchedTable ||
+                (isExistingRecord &&
+                  baseRow !== undefined &&
+                  areValuesEqualForField(childField, baseRow[childField.fieldname], cell));
+              if (!isUntouchedCell) {
+                const childLabel = childField.label ?? childField.fieldname;
+                const childE164 = toE164Phone(
+                  cell,
+                  phoneOptionsFromFormatting(options?.formatting, {
+                    locale,
+                    doc: rowRecord,
+                    parentDoc: draftValues,
+                  }),
+                );
+                if (childE164 === null) {
+                  errors[field.fieldname] = formatRecordMessage(locale, 'validationChildRow', {
+                    row: rowIndex + 1,
+                    message: formatRecordMessage(locale, 'validationPhone', { label: childLabel }),
+                  });
+                  break;
+                }
+                if (
+                  typeof childField.length === 'number' &&
+                  childField.length > 0 &&
+                  childE164.length > childField.length
+                ) {
+                  errors[field.fieldname] = formatRecordMessage(locale, 'validationChildRow', {
+                    row: rowIndex + 1,
+                    message: formatRecordMessage(locale, 'validationMaxLength', {
+                      label: childLabel,
+                      max: childField.length,
+                    }),
+                  });
+                  break;
+                }
+              }
             }
           }
           if (errors[field.fieldname]) {

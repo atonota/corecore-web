@@ -7,7 +7,7 @@
 
 import { isDensityProfile, type DensityProfile } from '@/design/density';
 
-import type { PhoneDisplayStyle, ServerNameOrder } from './international';
+import { resolveCountryCode, type PhoneDisplayStyle, type ServerNameOrder } from './international';
 
 export type MeasurementSystem = 'metric' | 'imperial';
 
@@ -37,6 +37,10 @@ export interface BootLocale {
   transaction_currency: string | null;
   /** Billing country. `null` if there is no billing address. */
   billing_country: string | null;
+  /** User's own country field when supplied by the server. */
+  user_country?: string | undefined;
+  /** Company's own country field when supplied by the server. */
+  company_country?: string | undefined;
   measurement_system: MeasurementSystem;
   /** Colours of a rise and a fall. Old servers do not send this field. */
   trend_colors?: TrendColors;
@@ -107,8 +111,12 @@ export function readBootLocale(raw: unknown): Partial<BootLocale> {
   if (language) out.language = language;
   const region = text(value['region'])?.toUpperCase();
   if (region && /^[A-Z]{2}$/.test(region)) out.region = region;
-  const billingCountry = text(value['billing_country'])?.toUpperCase();
-  if (billingCountry && /^[A-Z]{2}$/.test(billingCountry)) out.billing_country = billingCountry;
+  const billingCountry = resolveCountryCode(value['billing_country']);
+  if (billingCountry) out.billing_country = billingCountry;
+  const userCountry = resolveCountryCode(value['user_country'] ?? value['country']);
+  if (userCountry) out.user_country = userCountry;
+  const companyCountry = resolveCountryCode(value['company_country']);
+  if (companyCountry) out.company_country = companyCountry;
   const timeZone = text(value['time_zone']);
   if (timeZone && knownTimeZone(timeZone)) out.time_zone = timeZone;
   const currency = text(value['transaction_currency'])?.toUpperCase();

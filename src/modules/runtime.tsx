@@ -233,6 +233,7 @@ export interface ModuleEnvironment {
   mode: 'example' | 'live';
   locale?: 'en' | 'tr';
   region?: string | undefined;
+  countryCode?: string | null | undefined;
   nameOrder?: 'auto' | 'given_first' | 'family_first' | undefined;
   /** Full BCP 47 language tag of the active UI language, such as `ru-RU`. */
   languageTag?: string;

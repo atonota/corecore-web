@@ -171,6 +171,7 @@ export function LanguageProvider({
         prev.time_zone === next.time_zone &&
         prev.currency === next.currency &&
         prev.region === next.region &&
+        prev.country_code === next.country_code &&
         prev.measurement_system === next.measurement_system &&
         prev.number_format === next.number_format &&
         prev.rounding_method === next.rounding_method &&

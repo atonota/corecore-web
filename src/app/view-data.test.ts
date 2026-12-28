@@ -17,6 +17,7 @@ import {
   createShellViewData,
   doctypeFromSlug,
   loadShellAccount,
+  loadUserLocale,
   moduleSlug,
   saveUserLanguage,
 } from './view-data';
@@ -542,5 +543,104 @@ describe('createShellViewData yardım bağlantısı (G-138)', () => {
     });
     expect(getComponentHelp).toHaveBeenCalledWith('record-form', { signal });
     await expect(data.help?.loadComponent('yok', signal)).resolves.toBeNull();
+  });
+});
+
+describe('loadUserLocale ülke çözümlemesi (CW-P18)', () => {
+  const baseBootstrap = {
+    formatting: {
+      currency: 'TRY',
+      number_format: '#.###,##',
+      rounding_method: "Banker's Rounding",
+      time_zone: 'Europe/Istanbul',
+      date_format: 'dd.mm.yyyy',
+      time_format: 'HH:mm',
+      first_day_of_the_week: 'Monday',
+      tzdb_version: null,
+    },
+    installed_apps: ['frappe'],
+    languages: [
+      { code: 'en', name: 'English' },
+      { code: 'tr', name: 'Türkçe' },
+    ],
+    meta_hash: 'b'.repeat(64),
+    perm_version: 'c'.repeat(64),
+    sidebars: [],
+    terms: { language: 'en', overrides: [], version: 'f'.repeat(64) },
+    user: {
+      full_name: 'Örnek Kişi',
+      language: 'en-GB',
+      name: 'kisi@example.test',
+      roles: ['Employee'],
+    },
+    workspaces: [],
+  };
+
+  it('arayüz dili en-GB olsa da country_code değerini kullanıcı ya da şirket ülkesinden okur', async () => {
+    const withBillingCountry = vi.fn().mockResolvedValue({
+      ...baseBootstrap,
+      locale: {
+        language_tag: 'en-GB',
+        language: 'en',
+        region: 'GB',
+        time_zone: 'Europe/Istanbul',
+        transaction_currency: 'TRY',
+        billing_country: 'TR',
+        measurement_system: 'metric',
+        selected_market: 'TR',
+        open_markets: ['TR'],
+      },
+    });
+    const localeFromCompany = await loadUserLocale(
+      { getBootstrap: withBillingCountry } as never,
+      'kisi@example.test',
+    );
+    expect(localeFromCompany?.region).toBe('GB');
+    expect(localeFromCompany?.country_code).toBe('TR');
+
+    const withUserAndCompany = vi.fn().mockResolvedValue({
+      ...baseBootstrap,
+      user: { ...baseBootstrap.user, country: 'Türkiye' },
+      company: { country: 'Germany' },
+      locale: {
+        language_tag: 'en-GB',
+        language: 'en',
+        region: 'GB',
+        time_zone: 'Europe/Istanbul',
+        transaction_currency: 'TRY',
+        billing_country: 'DE',
+        measurement_system: 'metric',
+        selected_market: 'TR',
+        open_markets: ['TR'],
+      },
+    });
+    const localeFromUser = await loadUserLocale(
+      { getBootstrap: withUserAndCompany } as never,
+      'kisi@example.test',
+    );
+    expect(localeFromUser?.country_code).toBe('TR');
+  });
+
+  it('kullanıcı ve şirket ülkesi yoksa en-GB dil bölgesini ülke kodu olarak uydurmaz', async () => {
+    const withoutCountry = vi.fn().mockResolvedValue({
+      ...baseBootstrap,
+      locale: {
+        language_tag: 'en-GB',
+        language: 'en',
+        region: 'GB',
+        time_zone: 'Europe/London',
+        transaction_currency: 'GBP',
+        billing_country: null,
+        measurement_system: 'metric',
+        selected_market: 'TR',
+        open_markets: ['TR'],
+      },
+    });
+    const loaded = await loadUserLocale(
+      { getBootstrap: withoutCountry } as never,
+      'kisi@example.test',
+    );
+    expect(loaded?.region).toBe('GB');
+    expect(loaded?.country_code).toBeNull();
   });
 });

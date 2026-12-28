@@ -129,6 +129,7 @@ export interface SiteFormatting {
   number_format?: string | null | undefined;
   rounding_method?: string | null | undefined;
   region?: string | null | undefined;
+  country_code?: string | null | undefined;
   name_order?: ServerNameOrder | null | undefined;
   phone_format?: PhoneDisplayStyle | 'local' | null | undefined;
   phone_rule?: Partial<PhoneRegionRule> | null | undefined;

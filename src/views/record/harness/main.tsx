@@ -121,6 +121,13 @@ const CW_P18_RECORD: RecordDocument = {
   email_id: 'kullanıcı@örnek.com.tr',
 };
 
+const CW_P18_LEGACY_PHONE_RECORD: RecordDocument = {
+  ...CW_P18_RECORD,
+  name: 'CNT-0099',
+  first_name: 'Örnek',
+  phone: '212-555',
+};
+
 /** Gives the language of the page to the provider, as the app does after the user's choice. */
 function ProviderLanguage({ language }: { language: string }) {
   const setLanguage = useSetLanguage();
@@ -147,9 +154,12 @@ export function HarnessApp() {
   const [saved, setSaved] = useState('');
   const isLeave = scenario === 'leave' || scenario === 'leave-prefill';
   const isCwP18 = scenario === 'cw-p18';
+  const cwP18CountryParam = params.get('country') ?? params.get('region');
+  const cwP18CountryCode = cwP18CountryParam === 'none' ? null : (cwP18CountryParam ?? 'CH');
   const cwP18Formatting: SiteFormatting | undefined = isCwP18
     ? {
-        region: params.get('region') ?? 'CH',
+        region: params.get('uiRegion') ?? 'GB',
+        country_code: cwP18CountryCode,
         phone_format: params.get('phoneFormat') === 'national' ? 'national' : 'international',
         ...(params.get('nameOrder') === 'family_first' || params.get('nameOrder') === 'given_first'
           ? { name_order: params.get('nameOrder') as 'family_first' | 'given_first' }
@@ -217,7 +227,7 @@ export function HarnessApp() {
         });
       }
       if (isCwP18) {
-        return CW_P18_RECORD;
+        return params.get('legacyPhone') === '1' ? CW_P18_LEGACY_PHONE_RECORD : CW_P18_RECORD;
       }
       return isCountry ? COUNTRY_RECORD : HARNESS_RECORD;
     },
@@ -228,7 +238,13 @@ export function HarnessApp() {
         setSaved(payload);
       }
       return {
-        ...(isCountry ? COUNTRY_RECORD : isCwP18 ? CW_P18_RECORD : HARNESS_RECORD),
+        ...(isCountry
+          ? COUNTRY_RECORD
+          : isCwP18
+            ? params.get('legacyPhone') === '1'
+              ? CW_P18_LEGACY_PHONE_RECORD
+              : CW_P18_RECORD
+            : HARNESS_RECORD),
         ...saveParams.data,
         modified: '2026-11-22 10:15:00.000001',
       };
@@ -268,7 +284,14 @@ export function HarnessApp() {
       ) : isCwP18 ? (
         <RecordView
           doctype="Contact"
-          {...(params.get('mode') === 'edit' ? { name: CW_P18_RECORD.name } : { createMode: true })}
+          {...(params.get('mode') === 'edit'
+            ? {
+                name:
+                  params.get('legacyPhone') === '1'
+                    ? CW_P18_LEGACY_PHONE_RECORD.name
+                    : CW_P18_RECORD.name,
+              }
+            : { createMode: true })}
           adapter={adapter}
           themeMode={themeMode}
           locale={language}

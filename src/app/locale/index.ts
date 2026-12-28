@@ -21,6 +21,7 @@ export {
   normalizeEmailInput,
   parseDocumentDatetime,
   parseEmailAddress,
+  resolveCountryCode,
   resolvePersonNameOrder,
   toAsciiDomain,
   toE164Phone,

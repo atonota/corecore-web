@@ -14,7 +14,11 @@ import type { DensityProfile } from '@/design/density';
 import type { CollectionSource } from '@/views/collection/source';
 import { capitalizeCode, foldCode } from './locale/code';
 
-import type { PhoneDisplayStyle, ServerNameOrder } from './locale/international';
+import {
+  resolveCountryCode,
+  type PhoneDisplayStyle,
+  type ServerNameOrder,
+} from './locale/international';
 import type { CountryRules } from './locale/country-formats';
 import { readBootLocale, type MeasurementSystem, type TrendColors } from './locale/market';
 import { openLanguageCodes } from './locale/language';
@@ -369,8 +373,10 @@ export interface UserLocale {
   languageCodes: readonly string[];
   time_zone: string;
   currency: string | null;
-  /** Region from the `locale` field. Absent on old servers. */
+  /** Region subtag of the UI language from the `locale` field. Absent on old servers. */
   region?: string;
+  /** ISO 3166-1 alpha-2 country of the user or company. Never derived from the UI language. */
+  country_code: string | null;
   /** Measurement system from the `locale` field. Absent on old servers. */
   measurement_system?: MeasurementSystem;
   /** Person name order from the `locale` field. Absent on old servers. */
@@ -403,7 +409,34 @@ export async function loadUserLocale(
       // Each new value wins over its old field. A missing value falls back to the old field.
       const raw = (bootstrap as { locale?: { formats?: unknown } | null }).locale;
       const locale = readBootLocale(raw);
-      const region = locale.region ?? locale.billing_country ?? undefined;
+      const region = locale.region ?? undefined;
+      const bootRecord = bootstrap as unknown as Record<string, unknown>;
+      const userRecord = bootstrap.user as unknown as Record<string, unknown>;
+      const rawCompany = bootRecord['company'];
+      const companyRecord =
+        typeof rawCompany === 'object' && rawCompany !== null
+          ? (rawCompany as Record<string, unknown>)
+          : undefined;
+      const rawDefaults = bootRecord['defaults'] ?? bootRecord['sysdefaults'];
+      const defaultsRecord =
+        typeof rawDefaults === 'object' && rawDefaults !== null
+          ? (rawDefaults as Record<string, unknown>)
+          : undefined;
+      const formattingRecord = bootstrap.formatting as unknown as Record<string, unknown>;
+      // Phone and person name rules follow the user's or company's country field, never the UI language (`locale.region`).
+      const countryCode =
+        resolveCountryCode(userRecord['country']) ??
+        resolveCountryCode(userRecord['country_code']) ??
+        locale.user_country ??
+        resolveCountryCode(companyRecord?.['country']) ??
+        resolveCountryCode(companyRecord?.['country_code']) ??
+        resolveCountryCode(bootRecord['company_country']) ??
+        resolveCountryCode(bootRecord['country']) ??
+        locale.company_country ??
+        resolveCountryCode(defaultsRecord?.['country']) ??
+        resolveCountryCode(formattingRecord['country']) ??
+        locale.billing_country ??
+        null;
       // The first page does not download the country's code. If it does not arrive, the UI language decides.
       const country =
         raw?.formats || locale.region
@@ -422,6 +455,7 @@ export async function loadUserLocale(
         time_zone: locale.time_zone ?? bootstrap.formatting.time_zone,
         currency: locale.transaction_currency ?? bootstrap.formatting.currency,
         ...(region ? { region } : {}),
+        country_code: countryCode,
         ...(locale.measurement_system ? { measurement_system: locale.measurement_system } : {}),
         ...(locale.name_order ? { name_order: locale.name_order } : {}),
         ...(locale.phone_format ? { phone_format: locale.phone_format } : {}),

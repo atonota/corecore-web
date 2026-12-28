@@ -167,7 +167,7 @@ function InviteForm({ admin, close }: { admin: UserAdminClient; close: () => voi
   const send = useMutation();
   const nameOrder = resolvePersonNameOrder({
     nameOrder: env?.nameOrder,
-    region: env?.region ?? format.region,
+    region: env?.countryCode !== undefined ? env.countryCode : format.countryCode,
     language: env?.locale ?? format.language,
   });
 

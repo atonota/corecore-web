@@ -94,3 +94,39 @@ test('CW-P18-B: record form displays stored E.164 phone in server national or in
   );
   await expect(page.getByLabel(/^Telefon/)).toHaveValue('+41 44 668 18 00');
 });
+
+test('CW-P18-B follow-up: uses user/company country over en-GB UI region, accepts real phone formats, rejects single digit and ignores untouched legacy phone', async ({
+  page,
+}) => {
+  await page.goto(
+    '/src/views/record/harness/?scenario=cw-p18&lang=en&uiRegion=GB&country=TR&phoneFormat=national',
+  );
+  await page.getByLabel(/^Ad/).fill('Örnek');
+  const phoneInput = page.getByLabel(/^Telefon/);
+  await phoneInput.fill('0212 555 01 23 dahili 104');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.locator('main')).toHaveAttribute('data-last-saved', /"\+902125550123;ext=104"/);
+  await expect(phoneInput).toHaveValue('0212 555 01 23 ext. 104');
+  await expectRecordDesign(page);
+
+  await page.goto(
+    '/src/views/record/harness/?scenario=cw-p18&country=none&phoneFormat=international',
+  );
+  await page.getByLabel(/^Ad/).fill('Örnek');
+  await page.getByLabel(/^Telefon/).fill('5');
+  await page.getByRole('button', { name: 'Kaydet' }).click();
+  await expect(page.getByLabel(/^Telefon/)).toHaveAttribute('aria-invalid', 'true');
+  await expectRecordDesign(page);
+
+  await page.goto(
+    '/src/views/record/harness/?scenario=cw-p18&mode=edit&legacyPhone=1&country=TR&phoneFormat=national',
+  );
+  await expect(page.getByLabel(/^Telefon/)).toHaveValue('212-555');
+  await page.getByLabel(/^Ad/).fill('Örnek Güncel');
+  await page.getByRole('button', { name: 'Kaydet' }).click();
+  await expect(page.locator('main')).toHaveAttribute(
+    'data-last-saved',
+    '{"first_name":"Örnek Güncel"}',
+  );
+  await expectRecordDesign(page);
+});

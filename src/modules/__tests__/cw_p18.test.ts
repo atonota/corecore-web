@@ -46,7 +46,7 @@ describe('CW-P18 module forms international person name and Unicode e-mail', () 
   it('CW-P18-A & CW-P18-C: user invitation orders name fields by country rule, includes reading, saves a single name and accepts Unicode e-mail', async () => {
     const admin = fakeUserAdmin();
     const client: ModuleClient = { userAdmin: () => Promise.resolve(admin) };
-    const initialFormatting = { region: 'JP' } as SiteFormatting;
+    const initialFormatting = { region: 'GB', country_code: 'JP' } as SiteFormatting;
 
     render(
       createElement(LanguageProvider, {
@@ -58,6 +58,7 @@ describe('CW-P18 module forms international person name and Unicode e-mail', () 
             user: 'yonetici@example.test',
             mode: 'example',
             locale: 'tr',
+            region: 'GB',
             client,
           },
           children: createElement(AdministrationPage),

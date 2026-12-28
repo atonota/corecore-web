@@ -133,6 +133,7 @@ function UserLanguage({
             time_zone: locale.time_zone,
             currency: locale.currency,
             region: locale.region,
+            country_code: locale.country_code,
             measurement_system: locale.measurement_system,
             name_order: locale.name_order,
             phone_format: locale.phone_format,

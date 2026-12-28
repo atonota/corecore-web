@@ -33,6 +33,7 @@ import { HelpDoctype, HelpMarker } from '@/shell/help';
 import { isMaskedField, maskValues, type SharedScalar } from '@/shell/screen-share/mask';
 
 import { RecordApiError } from './adapter';
+import { indexBaseRows } from './childBase';
 import { evaluateFieldState } from './conditions';
 import { CatalogField } from './catalog';
 import { CATALOG_VERSION } from './catalogRegistry';
@@ -75,6 +76,7 @@ import {
   isEmailDocField,
   isPhoneDocField,
   phoneOptionsFromFormatting,
+  resolveRecordCountry,
   describeLostText,
   validateRecordDraft,
 } from './validation';
@@ -744,11 +746,12 @@ function RecordViewBody(props: RecordViewBodyProps) {
     const current = validateRecordDraft(readyMeta, effectiveDoc, locale, {
       isExistingRecord: baseRecord.name.length > 0,
       baseRecord,
+      formatting,
     });
     return Object.fromEntries(
       Object.entries(fieldErrors).map(([key, text]) => [key, current[key] ?? text]),
     );
-  }, [baseRecord, effectiveDoc, fieldErrors, locale, readyMeta]);
+  }, [baseRecord, effectiveDoc, fieldErrors, formatting, locale, readyMeta]);
 
   const dirtySet = useMemo(() => new Set(dirtyFields), [dirtyFields]);
   const dirtyCount = dirtyFields.length;
@@ -757,10 +760,10 @@ function RecordViewBody(props: RecordViewBodyProps) {
     () =>
       resolvePersonNameOrder({
         nameOrder: formatting?.name_order,
-        region: formatting?.region,
+        region: formatting?.country_code ?? resolveRecordCountry(effectiveDoc),
         language: locale,
       }),
-    [formatting?.name_order, formatting?.region, locale],
+    [effectiveDoc, formatting?.country_code, formatting?.name_order, locale],
   );
 
   const layout = useMemo(() => {
@@ -852,14 +855,63 @@ function RecordViewBody(props: RecordViewBodyProps) {
     setIsSaving(true);
     setActionError(null);
 
-    const phoneOptions = phoneOptionsFromFormatting(formatting);
+    const phoneOptions = phoneOptionsFromFormatting(formatting, {
+      locale,
+      doc: effectiveDoc,
+    });
     const fieldByName = new Map(meta.schema.fields.map((field) => [field.fieldname, field]));
     const normalizeSavedValue = (fieldname: string, val: unknown): unknown => {
-      if (typeof val !== 'string' || val === '') return val;
       const field = fieldByName.get(fieldname);
       if (!field) return val;
-      if (isPhoneDocField(field)) return toE164Phone(val, phoneOptions) ?? val;
-      if (isEmailDocField(field)) return normalizeEmailInput(val);
+      if (typeof val === 'string' && val !== '') {
+        if (isPhoneDocField(field)) return toE164Phone(val, phoneOptions) ?? val;
+        if (isEmailDocField(field)) return normalizeEmailInput(val);
+        return val;
+      }
+      if (field.fieldtype === 'Table' && field.options && Array.isArray(val)) {
+        const childSchema = meta.child_tables[field.options];
+        if (!childSchema) return val;
+        const baseRows = indexBaseRows(record[fieldname]);
+        return val.map((rowItem: unknown) => {
+          if (typeof rowItem !== 'object' || rowItem === null) return rowItem;
+          const rowRecord = rowItem as Record<string, unknown>;
+          const rowName = rowRecord['name'];
+          const baseRow = typeof rowName === 'string' ? baseRows.get(rowName) : undefined;
+          let changed = false;
+          const nextRow: Record<string, unknown> = { ...rowRecord };
+          for (const childField of childSchema.fields) {
+            const cell = rowRecord[childField.fieldname];
+            if (typeof cell !== 'string' || cell === '') continue;
+            if (isPhoneDocField(childField)) {
+              const isUntouchedCell =
+                !isNewRecord &&
+                baseRow !== undefined &&
+                Object.is(baseRow[childField.fieldname], cell);
+              if (isUntouchedCell) continue;
+              const normalizedCell =
+                toE164Phone(
+                  cell,
+                  phoneOptionsFromFormatting(formatting, {
+                    locale,
+                    doc: rowRecord,
+                    parentDoc: effectiveDoc,
+                  }),
+                ) ?? cell;
+              if (normalizedCell !== cell) {
+                nextRow[childField.fieldname] = normalizedCell;
+                changed = true;
+              }
+            } else if (isEmailDocField(childField)) {
+              const normalizedEmail = normalizeEmailInput(cell);
+              if (normalizedEmail !== cell) {
+                nextRow[childField.fieldname] = normalizedEmail;
+                changed = true;
+              }
+            }
+          }
+          return changed ? nextRow : rowItem;
+        });
+      }
       return val;
     };
 

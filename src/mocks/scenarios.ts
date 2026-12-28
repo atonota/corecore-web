@@ -102,7 +102,7 @@ const SCENARIOS: Record<string, () => void> = {
     mockState.bootLocale = {
       language_tag: 'tr-TR',
       language: 'tr',
-      region: 'JP',
+      region: 'TR',
       time_zone: 'Asia/Tokyo',
       transaction_currency: 'TRY',
       billing_country: 'JP',
