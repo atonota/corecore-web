@@ -1,5 +1,8 @@
 import { Minus, Plus } from '@phosphor-icons/react';
 import { Button, Form, InputNumber, Space } from 'antd';
+import { useLanguage } from '@/app/locale';
+import { UnreadNumber } from '@/app/locale/unread-number';
+import { useNumberInput } from '@/app/locale/useNumberInput';
 import { PlainInput as Input } from '@/components/controls';
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -13,7 +16,7 @@ import type { SampleRow } from '../sampleData';
 import { findGroup, findLeaf, sampleRows } from '../sampleData';
 import { useViewData } from '../view-data';
 
-type Draft = Pick<SampleRow, 'title' | 'party' | 'amount'>;
+type Draft = Pick<SampleRow, 'title' | 'party'> & { amount: number | UnreadNumber };
 
 export default function RecordPage() {
   const m = useMessage();
@@ -83,6 +86,13 @@ function RecordForm({ row, index, total, crumbs, onGo, onViewChange }: RecordFor
   const initial: Draft = { title: row.title, party: row.party, amount: row.amount };
   const [saved, setSaved] = useState<Draft>(initial);
   const [draft, setDraft] = useState<Draft>(initial);
+  const locale = useLanguage();
+  const { amount } = draft;
+  const setAmount = (next: number | UnreadNumber | null) =>
+    setDraft({ ...draft, amount: next ?? 0 });
+  const unread = amount instanceof UnreadNumber;
+  const amountError = unread && amount.settled;
+  const numberInput = useNumberInput({ value: amount, onChange: setAmount, min: 0 });
   const changes = (Object.keys(draft) as (keyof Draft)[]).filter(
     (k) => draft[k] !== saved[k],
   ).length;
@@ -93,7 +103,9 @@ function RecordForm({ row, index, total, crumbs, onGo, onViewChange }: RecordFor
           kind: 'dirty',
           changes,
           onDiscard: () => setDraft(saved),
-          onSave: () => setSaved(draft),
+          onSave: () => {
+            if (!unread) setSaved(draft);
+          },
         }
       : { kind: 'normal', syncedAt: '10:42' };
 
@@ -129,27 +141,42 @@ function RecordForm({ row, index, total, crumbs, onGo, onViewChange }: RecordFor
               onChange={(e) => setDraft({ ...draft, party: e.target.value })}
             />
           </Form.Item>
-          <Form.Item label={m('shell.form.amount')} htmlFor="rec-amount">
+          <Form.Item
+            label={m('shell.form.amount')}
+            htmlFor="rec-amount"
+            {...(amountError && {
+              validateStatus: 'error',
+              help: (
+                <span id="rec-amount-error">{amount.message(locale, m('shell.form.amount'))}</span>
+              ),
+            })}
+          >
             {/* antd's own arrows have English names and are small. Buttons named in the open language are used (K4). */}
             <Space.Compact block>
               <InputNumber<number>
                 id="rec-amount"
                 className="shell-wide"
-                value={draft.amount}
+                value={unread ? null : amount}
                 min={0}
+                {...numberInput}
                 controls={false}
-                onChange={(v) => setDraft({ ...draft, amount: v ?? 0 })}
+                {...(amountError && {
+                  'aria-invalid': true,
+                  'aria-describedby': 'rec-amount-error',
+                })}
+                onChange={setAmount}
               />
               <Button
                 aria-label={m('shell.page.decrease')}
                 icon={<Minus aria-hidden="true" />}
-                disabled={draft.amount <= 0}
-                onClick={() => setDraft({ ...draft, amount: Math.max(0, draft.amount - 1) })}
+                disabled={unread || amount <= 0}
+                onClick={() => !unread && setAmount(Math.max(0, amount - 1))}
               />
               <Button
                 aria-label={m('shell.page.increase')}
                 icon={<Plus aria-hidden="true" />}
-                onClick={() => setDraft({ ...draft, amount: draft.amount + 1 })}
+                disabled={unread}
+                onClick={() => !unread && setAmount(amount + 1)}
               />
             </Space.Compact>
           </Form.Item>

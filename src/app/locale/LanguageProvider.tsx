@@ -32,6 +32,7 @@ import {
   type TenantTerms,
 } from './messages';
 import { onCatalogRevalidate } from './messages/remote-catalog';
+import { setActiveCountry } from './number-format';
 
 /** The pseudo language is accepted only in the e2e build. The condition is constant at build time. */
 const PSEUDO_ALLOWED = import.meta.env.MODE === 'e2e';
@@ -166,7 +167,8 @@ export function LanguageProvider({
         prev.region === next.region &&
         prev.measurement_system === next.measurement_system &&
         prev.trend_colors?.increase === next.trend_colors?.increase &&
-        prev.trend_colors?.decrease === next.trend_colors?.decrease
+        prev.trend_colors?.decrease === next.trend_colors?.decrease &&
+        prev.country === next.country
           ? prev
           : next,
       ),
@@ -192,6 +194,9 @@ export function LanguageProvider({
       prev?.siteUrl === next?.siteUrl && prev?.credentials === next?.credentials ? prev : next,
     );
   }, []);
+
+  const { country } = formatting;
+  useEffect(() => country?.applyPaperSize(), [country]);
 
   // Sync active tenant terms and site URL to the module-level store for non-hook callers.
   useEffect(() => {
@@ -271,7 +276,8 @@ export function LanguageProvider({
   // The Day.js locale is a global setting. It is set before children render,
   // so the date picker gets the right language on first render.
   // Repeating the call with the same language changes nothing.
-  dayjs.locale(localeBundle(locale).dayjs);
+  dayjs.locale(localeBundle(locale, country).dayjs);
+  setActiveCountry(country);
   return (
     <LanguageContext.Provider value={value}>
       {opened || renderBeforeText ? children : null}

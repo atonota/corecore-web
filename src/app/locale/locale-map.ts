@@ -7,9 +7,11 @@
 import enGB from 'antd/es/locale/en_GB';
 import trTR from 'antd/es/locale/tr_TR';
 import type { Locale as AntdLocale } from 'antd/es/locale';
+import dayjs from 'dayjs';
 import 'dayjs/locale/en-gb';
 import 'dayjs/locale/tr';
 
+import type { CountryRules } from './country-formats';
 import { UI_LOCALES, defaultLocaleOf, type AppLanguage, type LocaleTag } from './language';
 
 /**
@@ -58,9 +60,13 @@ const BUNDLES = Object.fromEntries(
 /**
  * The antd, Ant Design X, Day.js and `Intl` objects of a locale tag.
  * A catalogue language uses its own default tag. Example: `en-GB` for `en`.
+ * `country` puts the date formats of the user's country into the calendars. Without it the language decides.
  */
-export function localeBundle(locale: AppLanguage | LocaleTag): LocaleBundle {
-  return BUNDLES[
-    locale in BUNDLES ? (locale as LocaleTag) : defaultLocaleOf(locale as AppLanguage)
-  ];
+export function localeBundle(
+  locale: AppLanguage | LocaleTag,
+  country?: CountryRules | null,
+): LocaleBundle {
+  const bundle =
+    BUNDLES[locale in BUNDLES ? (locale as LocaleTag) : defaultLocaleOf(locale as AppLanguage)];
+  return country?.bundle(bundle, dayjs) ?? bundle;
 }
