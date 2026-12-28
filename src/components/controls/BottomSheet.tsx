@@ -1,17 +1,5 @@
-/**
- * Bottom sheet (CW-P34). A modal window that opens from the bottom edge and takes 80% of the
- * screen height. Other screens use it too. Example: a phone list opens a row's details in it.
- *
- * Behaviour:
- * - Focus moves into the sheet when it opens. Tab and Shift+Tab stay inside the sheet.
- * - Escape, the close button and a tap on the backdrop close the sheet.
- * - After closing, the focus returns to `returnFocus`. Without it, it returns to the element
- *   that had the focus before the sheet opened.
- * - Motion uses the central motion tokens. With `prefers-reduced-motion` the sheet does not move.
- */
 import { X } from '@phosphor-icons/react';
 import {
-  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
@@ -22,96 +10,157 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 
-import { useMessage } from '@/app/locale';
+import { useLanguage } from '@/app/locale';
+import { duration } from '@/design/motion';
 
-import { Button } from './SurfaceControls';
 import './controls.css';
+import messages from './messages.json';
+import { Button } from './SurfaceControls';
 
 export interface BottomSheetProps {
   open: boolean;
-  /** Title of the sheet. It is also the dialog's accessible name. */
   title: string;
   onClose: () => void;
-  /** The element that gets the focus back after closing. Example: the tapped list row. */
   returnFocus?: RefObject<HTMLElement | null>;
   children: ReactNode;
 }
 
 const FOCUSABLE =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+const REDUCED = '(prefers-reduced-motion: reduce)';
 
-const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
+const instant = () => typeof window.matchMedia === 'function' && window.matchMedia(REDUCED).matches;
 
-/** `true` if the closing animation will not run. Then the sheet closes at once. */
-function closesAtOnce(panel: HTMLElement | null): boolean {
-  if (!panel) return true;
-  if (typeof window.matchMedia === 'function' && window.matchMedia(REDUCED_MOTION).matches) {
-    return true;
-  }
-  const name = getComputedStyle(panel).animationName;
-  return !name || name === 'none';
+function moving(el: HTMLElement | null): boolean {
+  if (!el || instant() || !Number.parseFloat(getComputedStyle(el).transitionDuration)) return false;
+  return typeof el.getAnimations === 'function'
+    ? el.getAnimations().some((a) => a.playState === 'running')
+    : true;
 }
 
 export function BottomSheet({ open, title, onClose, returnFocus, children }: BottomSheetProps) {
-  const m = useMessage();
+  const language = useLanguage();
   const titleId = useId();
+  const layer = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const opener = useRef<HTMLElement | null>(null);
-  const [closing, setClosing] = useState(false);
-  // A parent can close the sheet during the closing motion. The next opening starts fresh.
-  const [wasOpen, setWasOpen] = useState(open);
-  if (wasOpen !== open) {
-    setWasOpen(open);
-    if (!open) setClosing(false);
+  const [scrollable, setScrollable] = useState(false);
+  const [phase, setPhase] = useState<'closed' | 'open' | 'closing'>(open ? 'open' : 'closed');
+  const [entered, setEntered] = useState(() => open && instant());
+  const [prevOpen, setPrevOpen] = useState(open);
+  const [frozen, setFrozen] = useState<{ title: string; children: ReactNode }>({ title, children });
+
+  if (open && (frozen.title !== title || frozen.children !== children)) {
+    setFrozen({ title, children });
+  }
+  if (prevOpen !== open) {
+    setPrevOpen(open);
+    if (open) {
+      setPhase('open');
+      setEntered(instant());
+    } else if (phase !== 'closed') {
+      setEntered(false);
+      setScrollable(false);
+      setPhase(instant() ? 'closed' : 'closing');
+    }
   }
 
-  // The opener is read before the sheet takes the focus.
+  useEffect(() => {
+    if (!open || entered) return undefined;
+    void panel.current?.getBoundingClientRect();
+    const frame = window.requestAnimationFrame(() => setEntered(true));
+    return () => window.cancelAnimationFrame(frame);
+  }, [open, entered]);
+
+  useEffect(() => {
+    if (phase !== 'closing') return undefined;
+    const el = panel.current;
+    const finish = () => setPhase('closed');
+    if (!moving(el)) {
+      const id = window.setTimeout(finish, 0);
+      return () => window.clearTimeout(id);
+    }
+    const id = window.setTimeout(finish, duration.mid);
+    const onEnd = (e: TransitionEvent) => {
+      if (e.target === el && e.propertyName === 'transform' && !moving(el)) finish();
+    };
+    el?.addEventListener('transitionend', onEnd);
+    el?.addEventListener('transitioncancel', onEnd);
+    return () => {
+      window.clearTimeout(id);
+      el?.removeEventListener('transitionend', onEnd);
+      el?.removeEventListener('transitioncancel', onEnd);
+    };
+  }, [phase]);
+
+  const openRef = useRef(open);
   useLayoutEffect(() => {
-    if (!open) return undefined;
+    openRef.current = open;
+  }, [open]);
+
+  useLayoutEffect(() => {
+    const surface = layer.current;
+    if (!open) {
+      surface?.setAttribute('aria-hidden', 'true');
+      surface?.setAttribute('inert', '');
+      return undefined;
+    }
+    surface?.removeAttribute('aria-hidden');
+    surface?.removeAttribute('inert');
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const inerted: HTMLElement[] = [];
+    for (const sibling of Array.from(document.body.children)) {
+      if (sibling instanceof HTMLElement && sibling !== surface && !sibling.inert) {
+        sibling.inert = true;
+        inerted.push(sibling);
+      }
+    }
     heading.current?.focus();
     const target = returnFocus;
     return () => {
+      for (const sibling of inerted) sibling.inert = false;
       const back = target?.current ?? opener.current;
-      if (back?.isConnected) back.focus();
+      const restore = () => {
+        if (!openRef.current && back?.isConnected) {
+          void back.getBoundingClientRect();
+          back.focus();
+        }
+      };
+      restore();
+      queueMicrotask(restore);
     };
   }, [open, returnFocus]);
 
-  const requestClose = useCallback(() => {
-    if (closing) return;
-    if (closesAtOnce(panel.current)) {
-      onClose();
-      return;
-    }
-    // The closing animation runs first. `onAnimationEnd` then closes the sheet.
-    setClosing(true);
-  }, [closing, onClose]);
-
-  // The key listener is on the document. A click on plain text inside the sheet can move the focus
-  // to the page body. Escape and Tab still work then.
-  const close = useRef(requestClose);
+  const closeRef = useRef(onClose);
   useLayoutEffect(() => {
-    close.current = requestClose;
-  }, [requestClose]);
+    closeRef.current = onClose;
+  }, [onClose]);
+
   useEffect(() => {
     if (!open) return undefined;
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key === 'Escape') {
-        // An open inner layer gets the Escape first. Example: an open Select inside the sheet.
         const active = document.activeElement;
-        const innerOpen =
-          active instanceof HTMLElement &&
-          panel.current?.contains(active) &&
-          active.getAttribute('aria-expanded') === 'true';
-        if (event.isComposing || innerOpen) return;
+        if (
+          event.isComposing ||
+          (active instanceof HTMLElement &&
+            panel.current?.contains(active) &&
+            active.getAttribute('aria-expanded') === 'true')
+        ) {
+          return;
+        }
+        event.preventDefault();
         event.stopPropagation();
-        close.current();
+        closeRef.current();
         return;
       }
       const root = panel.current;
       if (event.key !== 'Tab' || !root) return;
-      const items = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE));
+      const items = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+        (el) => !el.hidden && el.closest('[hidden],[inert],[aria-hidden="true"]') === null,
+      );
       const first = items[0];
       const last = items.at(-1);
       const active = document.activeElement;
@@ -121,10 +170,21 @@ export function BottomSheet({ open, title, onClose, returnFocus, children }: Bot
       } else if (!root.contains(active)) {
         event.preventDefault();
         (event.shiftKey ? last : first).focus();
-      } else if (event.shiftKey && (active === first || active === heading.current)) {
+      } else if (
+        event.shiftKey &&
+        (active === first ||
+          active === heading.current ||
+          (active instanceof Node &&
+            Boolean(first.compareDocumentPosition(active) & Node.DOCUMENT_POSITION_PRECEDING)))
+      ) {
         event.preventDefault();
         last.focus();
-      } else if (!event.shiftKey && active === last) {
+      } else if (
+        !event.shiftKey &&
+        (active === last ||
+          (active instanceof Node &&
+            Boolean(last.compareDocumentPosition(active) & Node.DOCUMENT_POSITION_FOLLOWING)))
+      ) {
         event.preventDefault();
         first.focus();
       }
@@ -133,37 +193,60 @@ export function BottomSheet({ open, title, onClose, returnFocus, children }: Bot
     return () => document.removeEventListener('keydown', onKeyDown, true);
   }, [open]);
 
-  if (!open) return null;
+  useEffect(() => {
+    const el = body.current;
+    if (!open || !el || typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(() => {
+      const next = el.scrollHeight > el.clientHeight + 1;
+      setScrollable((prev) => (prev === next ? prev : next));
+    });
+    observer.observe(el);
+    if (el.firstElementChild) observer.observe(el.firstElementChild);
+    return () => observer.disconnect();
+  }, [open]);
+
+  if (!open && phase === 'closed') return null;
+  const shown = open ? { title, children } : frozen;
+
   return createPortal(
-    <div className="atonota-sheet-layer" data-closing={closing || undefined}>
-      <div className="atonota-sheet-backdrop" aria-hidden="true" onClick={requestClose} />
+    <div
+      ref={layer}
+      className="atonota-sheet-layer"
+      data-open={(open && entered) || undefined}
+      data-closing={!open || undefined}
+    >
+      <div
+        className="atonota-sheet-backdrop"
+        aria-hidden="true"
+        onClick={() => open && onClose()}
+      />
       <div
         ref={panel}
         className="atonota-sheet"
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        onAnimationEnd={(event) => {
-          if (!closing || event.target !== event.currentTarget) return;
-          setClosing(false);
-          onClose();
-        }}
       >
         <div className="atonota-sheet-head">
           <h2 id={titleId} ref={heading} tabIndex={-1} className="atonota-sheet-title">
-            {title}
+            {shown.title}
           </h2>
           <Button
             type="text"
             className="atonota-sheet-close"
-            aria-label={m('controls.sheet.close')}
+            aria-label={messages[language]['controls.sheet.close']}
             icon={<X aria-hidden="true" />}
-            onClick={requestClose}
+            onClick={() => open && onClose()}
           />
         </div>
-        {/* The body can scroll. It is in the Tab order, so the arrow keys can scroll it. */}
-        <div className="atonota-sheet-body" tabIndex={0}>
-          {children}
+        <div
+          ref={body}
+          className="atonota-sheet-body"
+          tabIndex={scrollable ? 0 : undefined}
+          role={scrollable ? 'region' : undefined}
+          aria-labelledby={scrollable ? titleId : undefined}
+        >
+          {shown.children}
         </div>
       </div>
     </div>,

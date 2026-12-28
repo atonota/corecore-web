@@ -18,6 +18,7 @@ import { isReducedDataActive } from '@/adaptive/reduced-data';
 import { isDemoEnabled, isDemoPath } from '@/app/demo-mode';
 import { useLanguage, useTenantTerms, useMessage } from '@/app/locale';
 import { ThemeModeContext } from '@/app/theme-mode';
+import { readableTextOn } from '@/design';
 import { BILLING_ACCESS, RESELLER_LINK_DOCTYPE } from '@/modules';
 
 import { type ShellAccess, ShellAccessContext } from '../access';
@@ -117,6 +118,8 @@ function useThemeVars(): CSSProperties {
     '--shell-tx2': token.colorTextSecondary,
     '--shell-tx3': token.colorTextTertiary,
     '--shell-pri': token.colorPrimary,
+    '--shell-pri-fg': readableTextOn(token.colorPrimary),
+    '--shell-focus': token.colorLink,
     '--shell-ok': token.colorSuccess,
     '--shell-warn': token.colorWarning,
     '--shell-err': token.colorError,
@@ -170,12 +173,14 @@ function useShellNav(): {
     kind: AccountKind | 'failed';
   } | null>(null);
   // CW-P34: Press's answer about the billing permission and the connection it came from.
-  const [billingAccess, setBillingAccess] = useState<{ from: unknown; allowed: boolean } | null>(
-    null,
-  );
+  const [billingAccess, setBillingAccess] = useState<{
+    from: unknown;
+    allowed: boolean | 'failed';
+  } | null>(null);
   // G-94: the menu is fetched again when the user comes back to the tab.
   // Example: the user activates an app in the store tab, or an admin changes the role. The menu follows the new data.
   const [refresh, setRefresh] = useState(0);
+  const refreshNav = useCallback(() => setRefresh((n) => n + 1), []);
   useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState === 'visible') setRefresh((n) => n + 1);
@@ -246,14 +251,16 @@ function useShellNav(): {
       () => {
         if (ctrl.signal.aborted) return;
         setBillingAccess((known) =>
-          known?.from === navigation ? known : { from: navigation, allowed: false },
+          known?.from === navigation && known.allowed !== 'failed'
+            ? known
+            : { from: navigation, allowed: 'failed' },
         );
       },
     );
     return () => ctrl.abort();
   }, [navigation, refresh]);
   const billingAllowed =
-    !!navigation && billingAccess?.from === navigation && billingAccess.allowed;
+    !!navigation && billingAccess?.from === navigation && billingAccess.allowed === true;
   const kind = navigation && accountKind?.from === navigation ? accountKind.kind : null;
   // The server's sidebar groups have passed Frappe's permission filter (`resolve_sidebar`).
   // DocTypes in a group are therefore treated as readable. Module pages are probed via the definition endpoint.
@@ -285,17 +292,25 @@ function useShellNav(): {
     () => ({
       ready:
         (!navigation?.loadReadable || probedFrom === navigation) &&
-        (!navigation?.loadAccountKind || kind !== null) &&
-        (!navigation?.loadBillingAccess || billingAccess?.from === navigation),
+        (!navigation?.loadAccountKind || kind !== null),
+      billing: !navigation?.loadBillingAccess
+        ? ('off' as const)
+        : billingAccess?.from === navigation
+          ? billingAccess.allowed === 'failed'
+            ? ('failed' as const)
+            : ('known' as const)
+          : ('pending' as const),
       readable,
+      refresh: refreshNav,
       failed: navigation !== undefined && probeFailedFrom === navigation,
       retry: () => {
         setProbeFailedFrom(null);
         setProbedFrom(null);
+        setBillingAccess((known) => (known?.allowed === 'failed' ? null : known));
         setRefresh((n) => n + 1);
       },
     }),
-    [navigation, probedFrom, probeFailedFrom, kind, billingAccess, readable],
+    [navigation, probedFrom, probeFailedFrom, kind, billingAccess, readable, refreshNav],
   );
   return {
     access,
@@ -400,8 +415,10 @@ export function AppShell({ children, assistant }: AppShellProps) {
   const { access, accountKindFailed, nav, agents, quickActions, demo } = useShellNav();
   const language = useLanguage();
   const text = workspaceMessages[language];
-  const liveWorkspaces = useViewData()?.workspaces;
-  const moduleEnvironment = useViewData()?.modules?.mode;
+  const viewData = useViewData();
+  const liveWorkspaces = viewData?.workspaces;
+  const moduleEnvironment = viewData?.modules?.mode;
+  const logoUrl = demo ? null : (viewData?.logoUrl ?? null);
   const workspaces = demo ? DEMO_WORKSPACES : liveWorkspaces;
   const credit = useShellCredit(demo);
   const isDrawer = compact;
@@ -773,6 +790,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
                 tenant={ws?.name}
                 environment={demo ? 'example' : moduleEnvironment}
                 mode={commandMode}
+                logoUrl={logoUrl}
               />
               <UnreadNotifications />
               {/* The panel opens only on click, touch, Enter and Space. Mouse hover does not open it. */}
@@ -830,6 +848,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
                 grouped={!demo}
                 commandMode={commandMode}
                 onCommandModeChange={setCommandMode}
+                logoUrl={logoUrl}
               />
             </div>
             <main ref={mainRef} className="shell-main" id="main">

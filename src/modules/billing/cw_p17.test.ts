@@ -242,7 +242,7 @@ describe('CW-P17 billing form for 13 target markets', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Taslağı kaydet' }));
     await waitFor(() => expect(billing.saveBillingDraft).toHaveBeenCalledTimes(1));
-    const [saved] = vi.mocked(billing.saveBillingDraft).mock.calls[0]!;
+    const [saved] = vi.mocked(billing.saveBillingDraft!).mock.calls[0]!;
     expect(saved.billing_address).toEqual({
       billing_country: 'US',
       line1: '100 Main Street',
@@ -281,7 +281,7 @@ describe('CW-P17 billing form for 13 target markets', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Taslağı kaydet' }));
 
     await waitFor(() => expect(billing.saveBillingDraft).toHaveBeenCalledTimes(1));
-    const [saved] = vi.mocked(billing.saveBillingDraft).mock.calls[0]!;
+    const [saved] = vi.mocked(billing.saveBillingDraft!).mock.calls[0]!;
     expect(saved.billing_address).toMatchObject({
       billing_country: 'CA',
       region: 'ON',

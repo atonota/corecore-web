@@ -1,6 +1,12 @@
 /**
  * Billing party, address and tax number check, and terms acceptance (AJA-1785, AJA-1733, CW-P17).
  *
+ * Source contracts are in the `atonota/corecore` repository (AJA-1776):
+ * - `contracts/billing_identity.schema.json`: the billing country selects the address format.
+ *   The screen language never selects it.
+ * - `contracts/terms_acceptance.schema.json`: an acceptance is a new record. It keeps the version
+ *   and the language of the text that the user saw.
+ *
  * Address fields, required fields, subdivisions, postal code rules and tax number rules come from
  * the server (`CC-P265`, `CC-P282`, `CC-P291`). Product code keeps no copy of country address or
  * tax rules.
@@ -134,7 +140,7 @@ export interface TermsAcceptance extends TermsAcceptanceInput {
   accepted_at: string;
 }
 
-/** Billing details and terms calls (AJA-1785, CW-P17). They go to the panel's backend. */
+/** Billing details and terms calls (AJA-1785, CW-P17). */
 export interface BillingDetailsClient {
   /** Reads the address fields, required fields, subdivisions, postal code rule and tax number rule of a country. */
   getCountryFormat: (country: string, options: RequestOptions) => Promise<CountryBillingFormat>;
@@ -158,8 +164,7 @@ export interface InvoiceClient {
 
 /**
  * The page shows a section only if the client has its calls.
- * The details calls go to the panel's backend. The invoice calls go to Press; the shared client
- * adds them only when the live invoice setting is on (CW-P34).
+ * The live Press client has the invoice calls only. The demo client has all calls.
  */
 export type BillingClient = Partial<BillingDetailsClient> & Partial<InvoiceClient>;
 

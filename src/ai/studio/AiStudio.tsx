@@ -12,7 +12,7 @@ import {
   ThumbsUp,
   UploadSimple,
 } from '@phosphor-icons/react';
-import { App, Button, Drawer, Tag } from 'antd';
+import { App, Button, Tag } from 'antd';
 import type { GetProp } from 'antd';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
@@ -20,6 +20,7 @@ import type { KeyboardEvent } from 'react';
 import { useLanguage } from '@/app/locale';
 import { rtlIconProps } from '@/design/icon-direction';
 
+import { SidePanel } from '@/components/dialog';
 import type { GenUIAction, GenUIActionResult } from '@/genui';
 import { useGenuiVars } from '@/genui/useGenuiVars';
 
@@ -465,7 +466,7 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
 
       {!wide && (
         <>
-          <Drawer
+          <SidePanel
             title={t.conversations}
             placement="left"
             open={leftOpen}
@@ -475,8 +476,8 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
             rootStyle={vars}
           >
             {left}
-          </Drawer>
-          <Drawer
+          </SidePanel>
+          <SidePanel
             title={t.workspace}
             placement="right"
             open={rightOpen}
@@ -486,7 +487,7 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
             rootStyle={vars}
           >
             {right}
-          </Drawer>
+          </SidePanel>
         </>
       )}
     </div>

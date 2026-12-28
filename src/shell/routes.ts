@@ -29,6 +29,7 @@ import {
   Robot,
   Rows,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkle,
   SquaresFour,
   UserCircle,
@@ -94,6 +95,7 @@ const moduleIcons: Record<string, Icon> = {
   account: UserCircle,
   administration: ShieldCheck,
   'ai-providers': PlugsConnected,
+  customization: SlidersHorizontal,
   identity: UsersThree,
   'site-plan': Buildings,
   'ai-operations': Robot,
@@ -154,6 +156,12 @@ export const lazyRoutes: RouteEntry[] = [
           load: () => import('@/components/controls/demo/ControlsDemoPage'),
         },
         {
+          path: '/_demo/dialog',
+          label: 'Pencere denemesi',
+          icon: SquaresFour,
+          load: () => import('@/components/dialog/demo/DialogDemoPage'),
+        },
+        {
           path: '/_demo/dil',
           label: 'Dil denemesi',
           icon: Flask,
@@ -182,6 +190,12 @@ export const lazyRoutes: RouteEntry[] = [
           label: 'Tur denemesi',
           icon: Flask,
           load: () => import('./tour/demo/TourDemoPage'),
+        },
+        {
+          path: '/_demo/tax-status',
+          label: 'Vergi durumu denemesi',
+          icon: Flask,
+          load: () => import('@/modules/pricing/demo/TaxStatusDemoPage'),
         },
         {
           path: '/_demo/billing',

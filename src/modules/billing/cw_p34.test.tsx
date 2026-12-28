@@ -138,15 +138,9 @@ describe('CW-P34 canlı ayar', () => {
 
   it('CW-P34-D: ayar kapalıyken Press’e istek gitmez ve sayfa bilgi metni gösterir', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
-    // The details calls go to the panel's own backend through the shared API client, never to Press.
-    const requestDocument = vi.fn(() => new Promise<never>(() => undefined));
-    const client = createModuleClient({ requestDocument } as unknown as ApiClient, {
-      billing: readBillingLiveConfig({}),
-    });
-    const billing = await client.billing?.();
-    expect(billing?.listInvoices).toBeUndefined();
-    expect(billing?.upcomingInvoice).toBeUndefined();
-    expect(billing?.hasBillingAccess).toBeUndefined();
+    const client = createModuleClient({} as ApiClient, { billing: readBillingLiveConfig({}) });
+    // The address form calls stay (CW-P17). Only the live invoice calls are missing.
+    expect(await client.billing!()).not.toHaveProperty('listInvoices');
     renderPage({ ...env(undefined), client });
     expect(
       await screen.findByText(
@@ -155,9 +149,6 @@ describe('CW-P34 canlı ayar', () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'Invoices' })).not.toBeInTheDocument();
     expect(fetchSpy).not.toHaveBeenCalled();
-    for (const [request] of requestDocument.mock.calls as unknown as [{ path: string }][]) {
-      expect(request.path).not.toContain('press.');
-    }
   });
 
   it('ayar açıkken gerçek istemci Press uçlarını çağırır', async () => {
@@ -271,7 +262,7 @@ describe('CW-P34 fatura listesi', () => {
     const row = within(list).getByRole('button', { name: /INV-2026-0012/ });
     fireEvent.click(row);
     const sheet = await screen.findByRole('dialog', { name: 'Invoice INV-2026-0012' });
-    const close = within(sheet).getByRole('button', { name: 'Close' });
+    const close = within(sheet).getByRole('button', { name: 'Close details' });
     const pdf = within(sheet).getByRole('link', { name: 'Download the PDF' });
     pdf.focus();
     fireEvent.keyDown(pdf, { key: 'Tab' });

@@ -95,7 +95,7 @@ function createAdminClient(api: ApiClient): AdminClient {
 /** The shared client owns transport, CSRF, authentication, validation and error translation. */
 export interface ModuleClientOptions {
   /**
-   * Live invoice setting (CW-P34). Without it the client has no `billing` entry and the panel sends
+   * Live invoice setting (CW-P34). Without it the client has no invoice calls and the panel sends
    * no request to Press. The default reads the build's environment.
    */
   billing?: BillingLiveConfig | undefined;
@@ -124,6 +124,7 @@ export function createModuleClient(
     // The linked account client is a separate chunk. It loads only when the account page opens.
     linkedAccounts: () => import('../api/login-client').then((m) => m.createLoginClient(api)),
     // The record form of the settings pages uses the shared client (G-97).
+    consent: api.consent,
     records: api,
     // The provider client is a separate chunk. It loads only when the page opens (load budget).
     aiProviders: () => import('../api/provider-client').then((m) => m.createProviderClient(api)),
@@ -132,12 +133,16 @@ export function createModuleClient(
     // The user admin client is a separate chunk. It loads only when the "Administration" page opens.
     userAdmin: () =>
       import('./administration/users-client').then((m) => m.createUserAdminClient(api)),
+    // Load the customization client only when the customization page opens.
+    customization: () =>
+      import('./customization/client').then((m) => m.createCustomizationClient(api)),
     // The data transfer client is a separate chunk. It loads only when the data transfer page opens.
     dataTransfer: () =>
       import('./data-transfer/client').then((m) => m.createDataTransferClient(api)),
-    // The billing client is a separate chunk. It loads only when the billing page opens.
-    // The details calls go to the panel's backend. The live invoice client (CW-P34) is another
-    // chunk; it joins only when the live setting is on. Otherwise no request goes to Press.
+    // The module management client loads only when `/administration/modules` opens.
+    appModules: () => import('./app-modules/client').then((m) => m.createAppModulesClient(api)),
+    // The billing clients are separate chunks. They load only when the billing page opens.
+    // The live invoice calls (CW-P34) join the details calls only when the live setting is on.
     billing: async () => {
       const [details, invoices] = await Promise.all([
         import('./billing/client').then((m) => m.createBillingClient(api)),

@@ -1,3 +1,4 @@
+import type { CustomizationClient } from './customization/client';
 import { Fragment, type ReactNode } from 'react';
 import type {
   AiConnectionListing,
@@ -12,7 +13,8 @@ import type {
   ProviderCatalog,
   SavedConnection,
 } from '../api';
-import type { DocTypeMeta } from '../api';
+import type { DocTypeMeta, Realtime } from '../api';
+import type { AppModulesClient } from './app-modules/model';
 import type { BillingClient } from './billing/model';
 import type { IdentityClient } from './identity/model';
 import type { PlanMarketClient } from './site-plan/plan-market';
@@ -59,6 +61,7 @@ export interface ModuleClient {
    * Request path of the record form (G-97). Settings pages draw the form from the type's schema with `RecordView`.
    * The request goes through the session's shared API client. The server checks permission on every request.
    */
+  consent?: ApiClient['consent'];
   records?: Pick<ApiClient, 'requestDocument'>;
   /**
    * Loads the reseller client (G-169, G-170). The client code is not in the initial load;
@@ -70,6 +73,11 @@ export interface ModuleClient {
    * The client code is not in the initial load; it downloads only when "Administration" calls it.
    */
   userAdmin?: () => Promise<UserAdminClient>;
+  /**
+   * Loads the customization client for adding and hiding fields, naming, and sidebar changes (G-97 part 2).
+   * The customization page loads this client on demand.
+   */
+  customization?: () => Promise<CustomizationClient>;
   /**
    * Loads the data transfer client (G-97 part 3): import, export and KVKK request.
    * The client code is not in the first load; it downloads only when the data transfer page calls it.
@@ -83,6 +91,11 @@ export interface ModuleClient {
    * the page shows an information text.
    */
   billing?: () => Promise<BillingClient>;
+  /**
+   * Loads the application module management client (CW-P33). The client code stays out of the first load;
+   * it downloads only when the `/administration/modules` page opens.
+   */
+  appModules?: () => Promise<AppModulesClient>;
   /**
    * Loads the client of the "Identity" page: organizations, applications, invitations and usage.
    * The client code is not in the first load; it downloads only when the page calls it.
@@ -124,8 +137,11 @@ export interface DataTransferClient {
     name: string,
     options: RequestOptions,
   ) => Promise<{ status: ImportStatus; failures: ImportFailure[] }>;
-  /** Opens a KVKK personal data download request for the signed-in user. */
-  requestPersonalData: (user: string, options: RequestOptions) => Promise<{ name: string }>;
+  /**
+   * Opens a KVKK personal data download request for the signed-in user.
+   * The server reads the user from the session.
+   */
+  requestPersonalData: (options: RequestOptions) => Promise<{ name: string }>;
 }
 /**
  * Reseller endpoints. The shared client checks responses against the contract.
@@ -247,6 +263,10 @@ export interface ModuleEnvironment {
   siteManagerOrigin?: string;
   /** Only a trusted server state, never a URL query or local success guess. */
   accountDeletionStatus?: unknown;
+  /** Refreshes the shell navigation menu without reloading the browser page. */
+  refreshNavigation?: () => void;
+  /** Optional realtime channel for real server job events. */
+  realtime?: Pick<Realtime, 'onAgentJob'>;
 }
 export function ModuleProvider({
   value,
