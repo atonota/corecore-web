@@ -876,6 +876,34 @@ describe('a write that the service finishes late', () => {
     );
   });
 
+  it('reads nothing late when the server refused the application in the meantime', async () => {
+    const identity = fakeClient({
+      addReturnAddress: lost(),
+      getApplication: reads(refusal(403, 'PermissionError')),
+    });
+    await send(identity);
+    expect(screen.queryByText('Mağaza')).not.toBeInTheDocument();
+    await pass(LATER * 2);
+    expect(identity.getApplication).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText('Mağaza')).not.toBeInTheDocument();
+  });
+
+  it('still reads the list when the request itself takes longer than the wait', async () => {
+    let fail: ((error: Error) => void) | undefined;
+    const identity = fakeClient({
+      addReturnAddress: vi.fn(() => new Promise<void>((_done, reject) => (fail = reject))),
+      getApplication: reads([OLD], [OLD, NEW], [OLD, NEW]),
+    });
+    await send(identity);
+    await pass(LATER + 1000);
+    fail?.(refusal(503, 'IdentityServiceUnavailable'));
+    await pass(1);
+    await pass(1);
+    expect(screen.queryByText(WAIT)).not.toBeInTheDocument();
+    expect(screen.getByText('Adres eklendi.')).toBeVisible();
+    expect(identity.addReturnAddress).toHaveBeenCalledTimes(1);
+  });
+
   it('reads nothing late when the application was closed', async () => {
     const identity = fakeClient({ addReturnAddress: lost(), getApplication: reads([OLD]) });
     await send(identity);

@@ -72,7 +72,7 @@ const en = {
   copyAddress: 'Copy invitation page address',
   addressCopied: 'The address was copied.',
   addressNotCopied:
-    'Could not copy. The address is selected now. On a computer use the Ctrl+C keys. On a Mac use the Command+C keys.',
+    'Could not copy. The address is selected now. On a computer use Ctrl+C or Command+C.',
   alreadyAccepted: 'This person has already accepted the invitation.',
   Invited: 'Waiting',
   Accepted: 'Accepted',
@@ -176,7 +176,7 @@ const tr: Record<keyof typeof en, string> = {
   copyAddress: 'Kabul adresini kopyala',
   addressCopied: 'Adres kopyalandı.',
   addressNotCopied:
-    "Adres kopyalanamadı. Adres şimdi seçili. Bilgisayarda Ctrl+C tuşlarına basın. Mac'te Command+C tuşlarına basın.",
+    'Adres kopyalanamadı. Adres şimdi seçili. Bilgisayarda Ctrl+C ya da Command+C tuşlarına basın.',
   alreadyAccepted: 'Bu kişi daveti zaten kabul etti.',
   Invited: 'Bekliyor',
   Accepted: 'Kabul edildi',
@@ -226,16 +226,11 @@ export const SHARED_TEXTS = [
   'retry',
   'cancel',
   'unavailable',
-  'conflict',
   'csrf',
   'expired',
   'failure',
-  'forbidden',
   'invalid',
   'notFound',
-  'rateLimited',
-  'requestRejected',
-  'uncertain',
 ] as const;
 
 /** The page's own texts over the shared module texts. */
