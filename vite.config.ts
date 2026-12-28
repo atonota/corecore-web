@@ -167,9 +167,11 @@ export default defineConfig(({ mode }) => {
                       includeDependenciesRecursively: false,
                     },
                     // The first load reads the billing live setting and the consent panel. They stay out.
+                    // The plan screen's idempotent action (CW-P35) joins it, or it would land in the page's
+                    // entry chunk and the two chunks would import each other.
                     {
                       name: 'account-pages',
-                      test: /src\/modules\/(?:billing|settings|site-plan)\/(?!live-config|.*onsent)/,
+                      test: /src\/(?:modules\/(?:billing|settings|site-plan)\/(?!live-config|.*onsent)|modules\/idempotent-action|api\/idempotency)/,
                       includeDependenciesRecursively: false,
                     },
                     // The two AI module pages share their model code.

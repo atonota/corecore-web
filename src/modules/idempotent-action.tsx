@@ -20,6 +20,8 @@ export function IdempotentAction<T>({
   runner,
   send,
   onDone,
+  disabled = false,
+  quietDone = false,
 }: {
   /** The storage name. `idempotencyKeyName(team, action, form)` builds it. */
   name: string;
@@ -27,6 +29,10 @@ export function IdempotentAction<T>({
   runner: IdempotentRunner;
   send: (key: string) => Promise<T>;
   onDone?: (value: T) => void;
+  /** The button stays closed, for example until a required box is ticked. */
+  disabled?: boolean;
+  /** The caller writes its own result text, so the generic "done" notice is not shown. */
+  quietDone?: boolean;
 }) {
   const m = useMessage();
   const [pending, setPending] = useState(false);
@@ -40,7 +46,7 @@ export function IdempotentAction<T>({
   }, []);
 
   const press = useCallback(() => {
-    if (pending) return;
+    if (pending || disabled) return;
     setPending(true);
     setOutcome(null);
     const settle = (result: ActionOutcome<T>) => {
@@ -56,19 +62,24 @@ export function IdempotentAction<T>({
       },
       (error: unknown) => settle({ status: 'uncertain', error }),
     );
-  }, [name, onDone, pending, runner, send]);
+  }, [disabled, name, onDone, pending, runner, send]);
 
   return (
     <div className="module-stack">
       <Button
         type="primary"
         onClick={press}
+        disabled={disabled}
         aria-disabled={pending || undefined}
         aria-busy={pending || undefined}
       >
         {pending ? m('modules.common.processing') : label}
       </Button>
-      <div aria-live="polite">{outcome && <OutcomeNotice outcome={outcome} />}</div>
+      <div aria-live="polite">
+        {outcome && !(quietDone && outcome.status === 'done') && (
+          <OutcomeNotice outcome={outcome} />
+        )}
+      </div>
     </div>
   );
 }
