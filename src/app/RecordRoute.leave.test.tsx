@@ -105,15 +105,15 @@ describe('RecordRoute: leaving with an unsaved draft', () => {
     expect(
       await screen.findByText('Kaydedilmemiş değişiklikleriniz var.', { exact: false }),
     ).toBeInTheDocument();
-    const stay = screen.getByRole('button', { name: 'Düzenlemeye devam et' });
+    const stay = screen.getByRole('button', { name: 'Düzenlemeye devam edin' });
     expect(stay).toHaveFocus();
     await user.click(stay);
-    expect(screen.queryByRole('button', { name: 'Vazgeç ve geç' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Değişiklikleri silin' })).toBeNull();
     expect(screen.getByLabelText(/Başlık/)).toHaveValue('Metin A taslak');
     expect(other).toHaveFocus();
 
     await user.click(other);
-    await user.click(await screen.findByRole('button', { name: 'Vazgeç ve geç' }));
+    await user.click(await screen.findByRole('button', { name: 'Değişiklikleri silin' }));
     await waitFor(() => expect(where()).toBe(B));
     await waitFor(() => expect(screen.getByLabelText(/Başlık/)).toHaveValue('Metin B'));
   });
@@ -125,7 +125,7 @@ describe('RecordRoute: leaving with an unsaved draft', () => {
     expect(where()).toBe('/demo/visit/A?page=3');
     await act(() => router.navigate(-2));
     expect(where()).toBe('/demo/visit/A?page=3');
-    await user.click(await screen.findByRole('button', { name: 'Vazgeç ve geç' }));
+    await user.click(await screen.findByRole('button', { name: 'Değişiklikleri silin' }));
     await waitFor(() => expect(where()).toBe(LIST));
   });
 

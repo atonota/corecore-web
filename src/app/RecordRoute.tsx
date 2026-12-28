@@ -26,6 +26,7 @@ import {
 } from '@/shell/screen-share';
 import { useDocumentTitle } from '@/shell/useDocumentTitle';
 import type { RecordAddress } from '@/shell/view-data';
+import { recordChanges } from '@/views/collection';
 import {
   type CachedSchema,
   createDocumentRecordAdapter,
@@ -124,9 +125,16 @@ function LeaveGuard() {
   );
   const asks = blocker.state === 'blocked';
   useEffect(() => {
-    if (!asks) return;
+    if (!asks) return undefined;
     before.current = document.activeElement as HTMLElement | null;
-    box.current?.querySelector('button')?.focus();
+    box.current?.querySelector('button')?.focus({ preventScroll: true });
+    // The whole question comes into view, not only the button with the focus. After browser Back the
+    // router returns to this address, and the browser then restores the old scroll place. So it is shown again.
+    const show = () => box.current?.scrollIntoView?.({ block: 'nearest' });
+    const showAgain = () => requestAnimationFrame(() => requestAnimationFrame(show));
+    show();
+    window.addEventListener('popstate', showAgain);
+    return () => window.removeEventListener('popstate', showAgain);
   }, [asks]);
   if (!asks) return null;
   return (
@@ -198,7 +206,13 @@ export default function RecordRoute({ api, tenant, module, doctype, name }: Reco
             schemaScope: bootstrapScope(getBootstrap, tenant),
           }
         : {};
-    return createDocumentRecordAdapter({ api, locale, ...cached });
+    // Every write of the form (save, submit, cancel, action) reloads the list beside it (VIEW-13).
+    const requestDocument: typeof api.requestDocument = async (request) => {
+      const response = await api.requestDocument(request);
+      if (response.ok && request.method !== 'GET') recordChanges.forEach((tell) => tell());
+      return response;
+    };
+    return createDocumentRecordAdapter({ api: { requestDocument }, locale, ...cached });
   }, [api, tenant, locale]);
   const pageDoctype = doctypeFromSlug(doctype);
   const renderRecordLink = useCallback(
@@ -234,6 +248,17 @@ export default function RecordRoute({ api, tenant, module, doctype, name }: Reco
     [contextKey],
   );
   const recordName = decode(name);
+  // The list beside the record deleted it. The form is built again, and the server answers "not found".
+  const [deletions, setDeletions] = useState(0);
+  useEffect(() => {
+    const check = (deleted?: readonly string[]) => {
+      if (deleted?.includes(recordName)) setDeletions((n) => n + 1);
+    };
+    recordChanges.add(check);
+    return () => {
+      recordChanges.delete(check);
+    };
+  }, [recordName]);
   useDocumentTitle(`${recordName} - ${useDisplayNames().doctype(pageDoctype)}`);
   // A state of the previous record is never sent with this record's address.
   // If the record name is masked, the route carries the `:name` placeholder instead of the name.
@@ -260,7 +285,7 @@ export default function RecordRoute({ api, tenant, module, doctype, name }: Reco
   );
   return (
     <RecordView
-      key={contextKey}
+      key={`${contextKey}::${deletions}`}
       doctype={pageDoctype}
       name={recordName}
       locale={locale}

@@ -128,6 +128,7 @@ export default function CollectionRoute({ embedded = false }: { embedded?: boole
           source={data.source}
           mode={isDarkColor(token.colorBgLayout) ? 'dark' : 'light'}
           recordHref={(name) => `${routes.record(module, doctype, name)}${search}`}
+          beside={embedded}
           workspace={workspace}
           onScreenState={sharing ? setShare : undefined}
         />

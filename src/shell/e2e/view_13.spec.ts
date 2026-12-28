@@ -23,6 +23,11 @@ const FIRST_LOAD = { timeout: 20_000 };
 
 const address = (page: Page) => new URL(page.url()).pathname + new URL(page.url()).search;
 const title = (page: Page) => record(page).getByRole('textbox', { name: /Örnek başlık/ });
+/** Presses the empty right edge of a row in the side list, beside its texts. */
+const pressRow = async (page: Page, name: string) => {
+  const row = list(page).locator('li', { hasText: name });
+  await row.click({ position: { x: ((await row.boundingBox())?.width ?? 20) - 10, y: 10 } });
+};
 const skipNarrow = (page: Page) =>
   test.skip((page.viewportSize()?.width ?? 0) < 1440, 'Yan panel yalnız geniş ekranda vardır.');
 
@@ -102,33 +107,38 @@ test.describe('VIEW-13 kayıt yan paneli', () => {
     expect(await overflowX(page)).toBeLessThanOrEqual(0);
   });
 
-  test('yan listedeki pencereden kayıt açılınca pencere kapanır, odak kayda geçer', async ({
-    page,
-  }) => {
+  test('yan listede satırın boş yüzeyi kaydı yanda açar, odak kayda geçer', async ({ page }) => {
     skipNarrow(page);
     await openRecord(page);
-    await list(page).getByRole('button', { name: 'Örnek veri 2', exact: true }).click();
-    const sheet = page.getByRole('dialog', { name: 'Örnek veri 2' });
-    await sheet.getByRole('link', { name: 'Kaydı aç' }).focus();
-    await page.keyboard.press('Enter');
+    await pressRow(page, 'ORNEK-0002');
     await expect.poll(() => address(page)).toBe(`${LIST}/ORNEK-0002${QUERY}`);
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(title(page)).toHaveValue('Örnek veri 2');
     await expect(record(page)).toBeFocused();
   });
 
-  test('kaydedilmemiş taslak varken pencere, Kapat ve Geri önce sorar', async ({ page }) => {
+  test('klavyeyle açılan kayda tek adımda ulaşılır, bölgelerin adı vardır', async ({ page }) => {
+    skipNarrow(page);
+    await openRecord(page);
+    await list(page).getByRole('link', { name: 'ORNEK-0002' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('region', { name: 'ORNEK-0002', exact: true })).toBeFocused();
+    await expect(page.getByRole('region', { name: 'Kayıtlar', exact: true })).toBeVisible();
+    // Safari's Tab key passes over links, so the next stop is a control of the record in each browser.
+    await page.keyboard.press('Tab');
+    await expect(record(page).locator(':focus')).toHaveCount(1);
+  });
+
+  test('kaydedilmemiş taslak varken yan liste, Kapat ve Geri önce sorar', async ({ page }) => {
     skipNarrow(page);
     await page.goto(`${LIST}${QUERY}`);
     await page.getByRole('link', { name: 'ORNEK-0003' }).first().click(FIRST_LOAD);
     await expect(title(page)).toHaveValue('Örnek veri 3', FIRST_LOAD);
     await title(page).fill('Örnek taslak');
     const here = `${LIST}/ORNEK-0003${QUERY}`;
-    const stay = record(page).getByRole('button', { name: 'Düzenlemeye devam et' });
+    const stay = record(page).getByRole('button', { name: 'Düzenlemeye devam edin' });
 
-    await list(page).getByRole('button', { name: 'Örnek veri 2', exact: true }).click();
-    await page.getByRole('link', { name: 'Kaydı aç' }).click();
-    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await pressRow(page, 'ORNEK-0002');
     await expect(stay).toBeFocused();
     await expect(stay).toBeInViewport();
     await stay.click();
@@ -142,7 +152,7 @@ test.describe('VIEW-13 kayıt yan paneli', () => {
     await expect(title(page)).toHaveValue('Örnek taslak');
 
     await page.goBack();
-    await record(page).getByRole('button', { name: 'Vazgeç ve geç' }).click();
+    await record(page).getByRole('button', { name: 'Değişiklikleri silin' }).click();
     await expect.poll(() => address(page)).toBe(`${LIST}${QUERY}`);
   });
 
@@ -241,4 +251,141 @@ test.describe('VIEW-13 kayıt yan paneli', () => {
     await record(page).getByRole('link', { name: 'Kapat' }).click();
     await expect(page).toHaveTitle('Örnek Kayıt - corecore');
   });
+
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`açık satırın bağlantısı her durumda 4,5:1 kontrast verir (${scheme})`, async ({
+      page,
+    }) => {
+      skipNarrow(page);
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+      await openRecord(page);
+      const link = list(page).getByRole('link', { name: 'ORNEK-0003' });
+      await expect(link).toHaveAttribute('aria-current', 'page');
+      const ratio = () =>
+        link.evaluate((element) => {
+          // A canvas pixel gives the drawn colour, with any transparency mixed into the row surface.
+          const context = document.createElement('canvas').getContext('2d', {
+            willReadFrequently: true,
+          });
+          if (!context) return 0;
+          const paint = (color: string) => {
+            context.fillStyle = color;
+            context.fillRect(0, 0, 1, 1);
+            const [r = 0, g = 0, b = 0] = [...context.getImageData(0, 0, 1, 1).data].map(
+              (value) => {
+                const part = value / 255;
+                return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
+              },
+            );
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          };
+          const surface = paint(
+            getComputedStyle(element.closest('li, tr') ?? element).backgroundColor,
+          );
+          const text = paint(getComputedStyle(element).color);
+          return (Math.max(surface, text) + 0.05) / (Math.min(surface, text) + 0.05);
+        });
+      // The colour change may still be running, so the lowest value of a short time counts.
+      const settled = async () => {
+        await page.waitForTimeout(400);
+        return ratio();
+      };
+      expect(await settled()).toBeGreaterThanOrEqual(4.5);
+      await link.hover();
+      expect(await settled()).toBeGreaterThanOrEqual(4.5);
+      await page.mouse.down();
+      expect(await settled()).toBeGreaterThanOrEqual(4.5);
+      await page.mouse.up();
+    });
+  }
+
+  test('kaydedince yan listedeki satır yenilenir, seçim ve kaydırma yeri kalır', async ({
+    page,
+  }) => {
+    skipNarrow(page);
+    await page.goto(`${LIST}/ORNEK-0012${QUERY}`);
+    await expect(title(page)).toHaveValue('Örnek veri 12', FIRST_LOAD);
+    await list(page).getByRole('button', { name: 'Seç', exact: true }).click();
+    const box = list(page).getByRole('checkbox', { name: /ORNEK-0011/ });
+    await box.check();
+    const row = list(page).locator('li', { hasText: 'ORNEK-0012' });
+    await row.scrollIntoViewIfNeeded();
+    const before = await row.boundingBox();
+    await title(page).fill('Yeni örnek başlık');
+    await page.getByRole('button', { name: 'Kaydet' }).click();
+    await expect(row).toContainText('Yeni örnek başlık');
+    await expect(box).toBeChecked();
+    expect((await row.boundingBox())?.y).toBe(before?.y);
+    await expect(record(page).getByRole('heading', { level: 1 })).toBeFocused();
+  });
+
+  test('açık kayıt yan listeden silinince kayıt bölümü kaydın bulunmadığını söyler', async ({
+    page,
+  }) => {
+    skipNarrow(page);
+    await openRecord(page);
+    await list(page).getByRole('button', { name: 'Seç', exact: true }).click();
+    await list(page)
+      .getByRole('checkbox', { name: /ORNEK-0003/ })
+      .check();
+    await list(page).getByRole('button', { name: 'Seçilenleri sil' }).click();
+    await list(page).locator('.collection-preview').getByRole('checkbox').check();
+    await list(page).locator('.collection-preview-actions button').first().click();
+    await expect(list(page).getByRole('link', { name: 'ORNEK-0003' })).toHaveCount(0);
+    await expect(title(page)).toHaveCount(0);
+    await expect(record(page)).toContainText('İstenen kayıt bulunamadı');
+    await expect(list(page).locator('.collection-bulk-status')).toContainText('1');
+    await record(page).getByRole('link', { name: 'Kapat' }).click();
+    await expect.poll(() => address(page)).toBe(`${LIST}${QUERY}`);
+  });
+
+  for (const [width, height] of [
+    [320, 568],
+    [844, 390],
+  ] as const) {
+    test(`taslak sorusu formu kapatmaz, Kaydet soruyu bitirir (${width}x${height})`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto(`${LIST}${QUERY}`);
+      await page.getByRole('link', { name: 'ORNEK-0003' }).first().click(FIRST_LOAD);
+      await title(page).fill('Örnek taslak');
+      // The question comes while the reader is at the end of the form.
+      await record(page)
+        .locator('form')
+        .evaluate((form) => form.scrollIntoView({ block: 'end' }));
+      await page.goBack();
+      const stay = record(page).getByRole('button', { name: 'Düzenlemeye devam edin' });
+      const drop = record(page).getByRole('button', { name: 'Değişiklikleri silin' });
+      // `ratio` does not see a bar above the button, so the point near the lower edge is checked too.
+      for (const button of [stay, drop]) {
+        await expect(button).toBeInViewport({ ratio: 1 });
+        await expect
+          .poll(() =>
+            button.evaluate((element) => {
+              const box = element.getBoundingClientRect();
+              return element.contains(document.elementFromPoint(box.x + 20, box.bottom - 4));
+            }),
+          )
+          .toBe(true);
+      }
+      // The form is still reachable: nothing stays fixed above it.
+      await expect(record(page).locator('.rv-header')).toHaveCSS('position', 'static');
+      // With larger text the buttons wrap inside the question.
+      const large = await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+      const ask = await record(page).locator('.rv-unsaved-guard').boundingBox();
+      const wide = await stay.boundingBox();
+      expect((wide?.x ?? 0) + (wide?.width ?? 0)).toBeLessThan(
+        (ask?.x ?? 0) + (ask?.width ?? 0) - 8,
+      );
+      expect(await overflowX(page)).toBeLessThanOrEqual(0);
+      await large.evaluate((style) => (style as HTMLElement).remove());
+      await record(page).getByRole('button', { name: 'Kaydet' }).click();
+      await expect(stay).toHaveCount(0);
+      await expect(title(page)).toHaveValue('Örnek taslak');
+      expect(address(page)).toBe(`${LIST}/ORNEK-0003${QUERY}`);
+      await page.goBack();
+      await expect.poll(() => address(page)).toBe(`${LIST}${QUERY}`);
+    });
+  }
 });

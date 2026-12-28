@@ -7,7 +7,7 @@ import { useCollectionText } from './messages';
 import { displayCell } from './presentation';
 import { RecordLink } from './RecordLink';
 import { RecordSheet } from './RecordSheet';
-import type { ViewProps } from './types';
+import type { CollectionRow, ViewProps } from './types';
 
 /**
  * Phone list (CW-P1). On a phone every table row is one list item. There is no sideways scrolling table.
@@ -23,11 +23,14 @@ export function CardView({
   selected,
   onSelect,
   recordHref,
+  beside = false,
 }: ViewProps & {
   selecting: boolean;
   selected: string[];
   onSelect: (names: string[]) => void;
   recordHref?: ((name: string) => string) | undefined;
+  /** Beside an open record the whole item is the record link, and there is no sheet (VIEW-13). */
+  beside?: boolean | undefined;
 }) {
   const format = useFormat();
   const text = useCollectionText();
@@ -36,6 +39,11 @@ export function CardView({
   const [openName, setOpenName] = useState<string>();
   const triggers = useRef(new Map<string, HTMLButtonElement>());
   const openRow = rows.find((row) => row.name === openName);
+  const leadText = (row: CollectionRow) => (
+    <strong className="collection-card-lead">
+      {lead ? displayCell(row, lead, format, text) : row.name}
+    </strong>
+  );
   return (
     <>
       {selecting && (
@@ -59,6 +67,7 @@ export function CardView({
           <li
             key={row.name}
             className="collection-card"
+            data-beside={beside}
             data-selecting={selecting}
             data-selected={selected.includes(row.name)}
           >
@@ -79,22 +88,24 @@ export function CardView({
             <div className="collection-card-body">
               {/* The button's touch layer covers the whole item. The checkbox and the link sit above it.
                   The button has no `collection-hit` class: that layer would make the button its own anchor. */}
-              <button
-                type="button"
-                className="collection-card-open"
-                aria-haspopup="dialog"
-                ref={(element) => {
-                  if (element) triggers.current.set(row.name, element);
-                  else triggers.current.delete(row.name);
-                }}
-                onClick={() => {
-                  setOpenName(row.name);
-                }}
-              >
-                <strong className="collection-card-lead">
-                  {lead ? displayCell(row, lead, format, text) : row.name}
-                </strong>
-              </button>
+              {beside ? (
+                leadText(row)
+              ) : (
+                <button
+                  type="button"
+                  className="collection-card-open"
+                  aria-haspopup="dialog"
+                  ref={(element) => {
+                    if (element) triggers.current.set(row.name, element);
+                    else triggers.current.delete(row.name);
+                  }}
+                  onClick={() => {
+                    setOpenName(row.name);
+                  }}
+                >
+                  {leadText(row)}
+                </button>
+              )}
               {rest.length > 0 && (
                 <dl className="collection-card-fields">
                   {rest.map((field) => (

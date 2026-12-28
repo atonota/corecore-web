@@ -35,8 +35,9 @@ export default function RecordPage() {
   const arrived = key !== 'default';
   useEffect(() => {
     closedRecord.name = '';
-    // The link that opened the record may be gone. A link in the side list keeps its focus.
-    if (arrived && document.activeElement === document.body)
+    // The opened record takes the focus, also from the side list. So the form is one step away, and
+    // "Close" gives the focus back to the row. A control inside the record keeps it.
+    if (arrived && !record.current?.contains(document.activeElement))
       record.current?.focus({ preventScroll: true });
     return () => {
       closedRecord.name = name;
@@ -48,7 +49,12 @@ export default function RecordPage() {
   return (
     <div ref={split} className="shell-record-split" data-record-layout={layout}>
       {side ? (
-        <div className="shell-record-split-list" data-record-part="list">
+        <div
+          className="shell-record-split-list"
+          data-record-part="list"
+          role="region"
+          aria-label={m('collection.header.eyebrow')}
+        >
           <CollectionRoute embedded />
         </div>
       ) : null}
@@ -56,6 +62,8 @@ export default function RecordPage() {
         ref={record}
         className="shell-record-split-record"
         data-record-part="record"
+        role="region"
+        aria-label={name}
         tabIndex={-1}
       >
         {side ? (
