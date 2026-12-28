@@ -4,13 +4,13 @@
  * The browser check is `src/shell/e2e/shell-language.spec.ts`. The source check is
  * `src/shell/shell-language.node.test.ts`.
  */
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { LanguageProvider, type AppLanguage, type SaveLanguage } from '@/app/locale';
+import { LanguageProvider, useLanguage, type AppLanguage, type SaveLanguage } from '@/app/locale';
 import { ThemeModeSwitch } from '@/app/ThemeModeSwitch';
 import { ThemeModeProvider } from '@/app/ThemeModeProvider';
 import type { CollectionDefinition, CollectionSource } from '@/views/collection';
@@ -18,7 +18,7 @@ import { createDefinition } from '@/views/collection';
 
 import { collectTexts, TEXT_ATTRIBUTES, turkishWords } from '../../tests/setup/turkish-text';
 import { PageHeader, type HeaderState } from './header/PageHeader';
-import { HelpMarker } from './help';
+import { HelpMarker, SELF_HELP_KEY } from './help';
 import { AppShell } from './layout/AppShell';
 import AssistantPage from './pages/AssistantPage';
 import CollectionRoute from './pages/CollectionRoute';
@@ -122,7 +122,13 @@ const markers = (
     <HelpMarker
       target={{ kind: 'field', label: 'Subject', fieldname: 'subject', doctype: 'Issue' }}
     />
-    <HelpMarker target={{ kind: 'component', label: 'Record form', componentId: 'record-form' }} />
+    <HelpMarker
+      target={{
+        kind: 'component',
+        componentId: 'record-form',
+        labelKey: 'record.helpComponentLabel',
+      }}
+    />
   </>
 );
 
@@ -131,6 +137,18 @@ describe('the detector', () => {
     'finds "%s"',
     (text) => expect(turkishWords(text)).not.toEqual([]),
   );
+  it.each([
+    'Bakmak ve onaylamak',
+    'Site ve plan',
+    'Marka',
+    'Genel ayarlar',
+    'Hesap',
+    'Okunmamış bildirim yok',
+    'Niyet',
+  ])('finds "%s" from the texts outside the catalogue', (text) =>
+    expect(turkishWords(text)).not.toEqual([]),
+  );
+  it('finds "ve" alone', () => expect(turkishWords('Site ve plan')).toEqual(['ve']));
   it.each(['Mode', 'Search', 'Ask', 'Assistant', 'Back', 'Environment', 'Record', 'Pending'])(
     'accepts "%s"',
     (text) => expect(turkishWords(text)).toEqual([]),
@@ -442,5 +460,168 @@ describe('language change without a reload', () => {
     expect(await screen.findByRole('dialog', { name: 'Asistan' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Yardım' })).toBeVisible();
     expect(screen.getByRole('navigation', { name: 'Ana gezinme' })).toBeVisible();
+  });
+
+  /** The shell with a user profile: a save changes the profile language, as `Root` does. */
+  function ProfileShell({
+    save = () => Promise.resolve(),
+    data,
+    children,
+  }: {
+    save?: () => Promise<void>;
+    data: (profile: () => string) => ShellViewData;
+    children?: ReactNode;
+  }) {
+    const [server] = useState(() => ({ language: 'tr' }));
+    const [profile, setProfile] = useState('tr');
+    const [viewData] = useState(() => data(() => server.language));
+    const saveLanguage: SaveLanguage = async (code) => {
+      await save();
+      server.language = code;
+      setProfile(code);
+    };
+    return (
+      <ViewDataProvider
+        value={{
+          ...viewData,
+          saveLanguage,
+          languageCodes: ['en', 'tr'],
+          profileLanguageCode: profile,
+        }}
+      >
+        <AppShell>{children}</AppShell>
+      </ViewDataProvider>
+    );
+  }
+
+  it('changes the open help panel: names, field description and server help, both ways', async () => {
+    mockScreen(false);
+    localStorage.setItem(SELF_HELP_KEY, 'on');
+    function Markers() {
+      const english = useLanguage() === 'en';
+      return (
+        <>
+          <HelpMarker
+            target={{
+              kind: 'field',
+              fieldname: 'subject',
+              label: english ? 'Subject' : 'Konu',
+              description: english ? 'A short name.' : 'Kısa bir ad.',
+            }}
+          />
+          <HelpMarker
+            target={{
+              kind: 'component',
+              componentId: 'record-form',
+              labelKey: 'record.helpComponentLabel',
+            }}
+          />
+        </>
+      );
+    }
+    show(
+      <ProfileShell
+        data={(profile) =>
+          shellData({
+            help: {
+              loadField: () => Promise.resolve(null),
+              loadComponent: () =>
+                Promise.resolve({
+                  ...answer,
+                  content: profile() === 'en' ? 'Save the form.' : 'Formu kaydedin.',
+                }),
+            },
+          })
+        }
+      >
+        <Markers />
+      </ProfileShell>,
+      'tr',
+    );
+    const user = userEvent.setup();
+    const panel = () => within(document.getElementById('shell-help') as HTMLElement);
+    // The panel replaces its empty placeholder when its code arrives, so each try finds it again.
+    const shows = (name: string) =>
+      waitFor(() => expect(panel().getByRole('heading', { name })).toBeVisible(), {
+        timeout: 10_000,
+      });
+
+    await user.click(screen.getByRole('button', { name: /^Konu/ }));
+    await shows('Konu');
+    expect(panel().getByText('Kısa bir ad.')).toBeVisible();
+    await choose('English (UK)');
+    await shows('Subject');
+    expect(panel().getByText('A short name.')).toBeVisible();
+    expect(turkishOnScreen()).toEqual([]);
+    await choose('Türkçe');
+    await shows('Konu');
+    expect(panel().getByText('Kısa bir ad.')).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: /^Kayıt formu/ }));
+    await shows('Kayıt formu');
+    expect(await panel().findByText('Formu kaydedin.')).toBeVisible();
+    await choose('English (UK)');
+    await shows('Record form');
+    expect(await panel().findByText('Save the form.')).toBeVisible();
+    expect(turkishOnScreen()).toEqual([]);
+    await choose('Türkçe');
+    await shows('Kayıt formu');
+    expect(await panel().findByText('Formu kaydedin.')).toBeVisible();
+  }, 20_000);
+
+  it('reads the server menu again once, after the save, and keeps the old menu until then', async () => {
+    mockScreen(false);
+    const asked: string[] = [];
+    const loadReadable = vi.fn((names: readonly string[]) => Promise.resolve(new Set(names)));
+    const saves: (() => void)[] = [];
+    const replies: (() => void)[] = [];
+    show(
+      <ProfileShell
+        save={() => new Promise((resolve) => saves.push(resolve))}
+        data={(profile) =>
+          shellData({
+            navigation: {
+              loadSidebars: () => {
+                const language = profile();
+                asked.push(language);
+                const label = language === 'en' ? 'Sales' : 'Satış';
+                const group = {
+                  id: 'sales',
+                  label,
+                  module: 'sales',
+                  links: [{ label: `${label} 1`, doctype: 'Quotation' }],
+                };
+                return new Promise((resolve) => replies.push(() => resolve([group])));
+              },
+              loadReadable,
+              loadAccountKind: () => Promise.resolve('tenant'),
+            },
+          })
+        }
+      />,
+      'tr',
+    );
+    const reply = () => act(async () => replies.at(-1)?.());
+    await reply();
+    expect(await screen.findByRole('link', { name: 'Satış 1' })).toBeVisible();
+
+    for (const [name, code, before, after] of [
+      ['English (UK)', 'en', 'Satış', 'Sales'],
+      ['Türkçe', 'tr', 'Sales', 'Satış'],
+    ] as const) {
+      const count = asked.length;
+      await choose(name);
+      // The save is still running. The server would answer in the old language now.
+      expect(asked).toHaveLength(count);
+      await act(async () => saves.at(-1)?.());
+      expect(asked.slice(count)).toEqual([code]);
+      expect(screen.getByRole('link', { name: `${before} 1` })).toBeVisible();
+      await reply();
+      expect(await screen.findByRole('link', { name: `${after} 1` })).toBeVisible();
+      expect(screen.queryByRole('link', { name: `${before} 1` })).toBeNull();
+      expect(asked).toHaveLength(count + 1);
+    }
+    // The permission answer does not depend on the language.
+    expect(loadReadable).toHaveBeenCalledTimes(1);
   });
 });

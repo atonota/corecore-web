@@ -406,7 +406,7 @@ export const enGB = {
   'shell.form.title': 'Title',
   'shell.header.activeFilters': 'Active filters',
   'shell.header.clearFilters': 'Clear',
-  'shell.header.crumbs': 'Location',
+  'shell.header.crumbs': 'Breadcrumb',
   'shell.header.filter': 'Filter',
   'shell.header.more': 'More actions',
   'shell.header.removeFilter': 'Remove the {name} filter',

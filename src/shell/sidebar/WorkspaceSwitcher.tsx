@@ -78,6 +78,7 @@ export function WorkspaceSwitcher({ rail, data }: WorkspaceSwitcherProps) {
   return (
     <div className="shell-ws" data-static="true">
       <span className="shell-logo" aria-hidden="true" translate="no">
+        {/* ui-text-gate: allow sahip=shell-sidebar neden=Logo letter is the same in every language */}
         A
       </span>
       {ws &&
@@ -300,6 +301,7 @@ function WorkspaceMenu({ rail, data }: { rail: boolean; data: ShellWorkspaceData
         {...(rail ? { 'aria-label': m('shell.workspace.label', { name: ws.name }) } : {})}
       >
         <span className="shell-logo" aria-hidden="true" translate="no">
+          {/* ui-text-gate: allow sahip=shell-sidebar neden=Logo letter is the same in every language */}
           A
         </span>
         {!rail && (

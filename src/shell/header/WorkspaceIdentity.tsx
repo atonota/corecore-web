@@ -30,8 +30,10 @@ export function WorkspaceIdentity({ tenant, environment, mode }: WorkspaceIdenti
     <>
       <span className="shell-brand">
         <span className="shell-logo" aria-hidden="true" translate="no">
+          {/* ui-text-gate: allow sahip=shell-header neden=Brand monogram is the same in every language */}
           c
         </span>
+        {/* ui-text-gate: allow sahip=shell-header neden=Product name is the same in every language */}
         <span>corecore</span>
       </span>
       <dl className="shell-identity-fields">

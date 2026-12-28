@@ -1040,7 +1040,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
               target={{
                 kind: 'component',
                 componentId: RECORD_FORM_HELP_ID,
-                label: formatRecordMessage(locale, 'helpComponentLabel'),
+                labelKey: 'record.helpComponentLabel',
               }}
             />
             <span className={docstatusBadge.className}>{docstatusBadge.text}</span>

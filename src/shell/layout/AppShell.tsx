@@ -29,7 +29,7 @@ import {
   type AssistPanelMode,
 } from '../assist';
 import { FocusDimProvider } from '../focus-dim';
-import type { HelpApi, HelpTarget } from '../help/context';
+import { refreshTarget, type HelpApi, type HelpTarget } from '../help/context';
 import { HelpContext, readSelfHelp, writeSelfHelp } from '../help/context';
 import { HelpBoundary } from '../help/HelpBoundary';
 import { HelpMarker } from '../help/HelpMarker';
@@ -148,7 +148,8 @@ function useShellNav(): {
   quickActions: QuickAction[];
   demo: boolean;
 } {
-  const navigation = useViewData()?.navigation;
+  const viewData = useViewData();
+  const navigation = viewData?.navigation;
   const language = useLanguage();
   const terms = useTenantTerms();
   const { pathname } = useLocation();
@@ -176,6 +177,16 @@ function useShellNav(): {
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, []);
+  // The server writes the group names in the profile language. The profile code changes only after
+  // the save succeeds, so the menu is never asked for too early. The first code is not a change:
+  // the menu was already asked for in that language.
+  const profileLanguage = viewData?.profileLanguageCode;
+  const [menuLanguage, setMenuLanguage] = useState(profileLanguage);
+  const [menuRefresh, setMenuRefresh] = useState(0);
+  if (profileLanguage !== undefined && profileLanguage !== menuLanguage) {
+    setMenuLanguage(profileLanguage);
+    if (menuLanguage !== undefined) setMenuRefresh((n) => n + 1);
+  }
   useEffect(() => {
     if (!navigation) return undefined;
     const ctrl = new AbortController();
@@ -187,6 +198,11 @@ function useShellNav(): {
       },
       () => undefined,
     );
+    return () => ctrl.abort();
+  }, [navigation, refresh, menuRefresh]);
+  useEffect(() => {
+    if (!navigation) return undefined;
+    const ctrl = new AbortController();
     navigation.loadReadable?.(requiredDocTypes, ctrl.signal).then(
       (readable) => {
         if (ctrl.signal.aborted) return;
@@ -490,7 +506,14 @@ export function AppShell({ children, assistant }: AppShellProps) {
     writeSelfHelp(on);
   }, []);
 
-  const helpApi = useMemo<HelpApi>(() => ({ selfHelp, open: openHelp }), [selfHelp, openHelp]);
+  const helpApi = useMemo<HelpApi>(
+    () => ({
+      selfHelp,
+      open: openHelp,
+      refresh: (next) => setHelpTarget((open) => refreshTarget(open, next)),
+    }),
+    [selfHelp, openHelp],
+  );
 
   const changeVariant = (v: SidebarVariant) => {
     setVariant(v);

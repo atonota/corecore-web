@@ -30,19 +30,26 @@ interface ServerHelp {
   answer: ShellHelpAnswer | null;
 }
 
-/** The topic to ask the server about. Page help and fields without a doctype are not asked. */
-function requestOf(target: HelpTarget, help: ShellHelpData | undefined) {
+/**
+ * The topic to ask the server about. Page help and fields without a doctype are not asked.
+ * The server answers in the profile language, so the language is part of the key.
+ */
+function requestOf(
+  target: HelpTarget,
+  help: ShellHelpData | undefined,
+  profileLanguage: string | undefined,
+) {
   if (!help) return null;
   if (target.kind === 'component') {
     return {
-      key: `c:${target.componentId}`,
+      key: `${profileLanguage}:c:${target.componentId}`,
       load: (signal: AbortSignal) => help.loadComponent(target.componentId, signal),
     };
   }
   if (target.kind === 'field' && target.doctype) {
     const query = { doctype: target.doctype, fieldname: target.fieldname };
     return {
-      key: `f:${query.doctype}:${query.fieldname}`,
+      key: `${profileLanguage}:f:${query.doctype}:${query.fieldname}`,
       load: (signal: AbortSignal) => help.loadField(query, signal),
     };
   }
@@ -79,8 +86,9 @@ function targetText(
  * So the shell increments `attempt` on every open request.
  */
 function useServerHelp(target: HelpTarget, open: boolean, attempt: number): ServerHelp {
-  const help = useViewData()?.help;
-  const request = requestOf(target, help);
+  const viewData = useViewData();
+  const help = viewData?.help;
+  const request = requestOf(target, help, viewData?.profileLanguageCode);
   const key = request?.key ?? null;
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   // Topic and source of the last successful request. Reopening the same topic does not repeat it.
@@ -191,7 +199,7 @@ export const HelpPanel = forwardRef<HTMLElement, HelpPanelProps>(function HelpPa
         {target.kind !== 'page' && (
           <section className="shell-help-sec" aria-labelledby={`${titleId}-field`}>
             <h3 id={`${titleId}-field`} className="shell-help-h">
-              {target.label}
+              {target.kind === 'field' ? target.label : m(target.labelKey)}
             </h3>
             {text && <p className="shell-muted">{text}</p>}
             {canRequest && (

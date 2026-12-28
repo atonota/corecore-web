@@ -16,6 +16,9 @@ import { join } from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
+import { enGB } from '@/app/locale/messages/en-GB';
+import { tr } from '@/app/locale/messages/tr';
+
 import { turkishWords } from '../../tests/setup/turkish-text';
 
 const ROOT = join(import.meta.dirname, '..', '..');
@@ -145,6 +148,15 @@ describe('shell texts exist in both languages', () => {
   it('has no allowed file without a reason to stay', () => {
     for (const file of Object.keys(ALLOWED))
       expect(checkSource(file, readFileSync(join(ROOT, file), 'utf8')), file).not.toEqual([]);
+  });
+});
+
+describe('the catalogue', () => {
+  it('has a Turkish text for every shell and AI Studio key', () => {
+    const keys = Object.keys(enGB).filter((key) => /^(?:shell|aiStudio)\./.test(key));
+    expect(keys.length).toBeGreaterThan(100);
+    // A missing text is not an error at runtime: the Turkish screen shows the English text.
+    expect(keys.filter((key) => !(tr as Record<string, string>)[key]?.trim())).toEqual([]);
   });
 });
 

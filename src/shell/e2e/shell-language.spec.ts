@@ -25,6 +25,7 @@ const SHELL_SAMPLE = new Set(sampleTexts(Object.values(sampleData)));
 /**
  * Names the mock server sends inside a sentence, for example "Search Örnek Kayıt...". The name goes
  * and the rest of the sentence is still checked.
+ * lang-ok: the example is a sample record name.
  */
 const MOCK_NAMES =
   /(?:Gizli )?Örnek Kayıt|Örnek (?:başlık|veri \d+(?: için açıklama)?)|(?:İlgili|Kaynak|Gizli) kayıt|Açıklama|İkinci satır|ORNEK-\d+/g;
@@ -221,4 +222,41 @@ test('the shell follows a language change without a reload, in both directions',
   await expect(page.getByRole('navigation', { name: 'Ana gezinme' })).toBeVisible();
   await expect(page.locator('.shell-identity')).toContainText('KipSor');
   expect(await page.evaluate(() => 'sameDocument' in window)).toBe(true);
+});
+
+test('Tab, Shift+Tab and Escape work in the English menu, assistant and help', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await open(page, LIST);
+  await expect(page.getByText('ORNEK-0001').first()).toBeVisible(FIRST_LOAD);
+  const panels = [
+    [page.getByRole('button', { name: 'Open menu' }), page.getByRole('dialog', { name: 'Menu' })],
+    [
+      page.getByRole('button', { name: 'Assistant', exact: true }),
+      page.getByRole('dialog', { name: 'Assistant' }),
+    ],
+    [page.locator('.shell-help-tab'), page.getByRole('dialog', { name: 'Help' })],
+  ] as const;
+  for (const [opener, dialog] of panels) {
+    await opener.focus();
+    await page.keyboard.press('Enter');
+    await expect(dialog).toBeVisible(FIRST_LOAD);
+    await expect
+      .poll(() => dialog.evaluate((node) => node.contains(document.activeElement)))
+      .toBe(true);
+    // After the last control the focus leaves the page for the browser. Then the body is active.
+    const behind = () =>
+      dialog.evaluate((node) => {
+        const active = document.activeElement;
+        return active !== document.body && !node.contains(active);
+      });
+    for (const key of [...Array<string>(40).fill('Tab'), ...Array<string>(40).fill('Shift+Tab')]) {
+      await page.keyboard.press(key);
+      expect(await behind()).toBe(false);
+    }
+    // Escape is tried with the focus in the panel. The assistant panel listens only there.
+    await dialog.getByRole('button').first().focus();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(opener).toBeFocused();
+  }
 });
