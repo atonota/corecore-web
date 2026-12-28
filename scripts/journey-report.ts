@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Reporter, Suite, TestCase, FullConfig, TestResult } from '@playwright/test/reporter';
 import matrix from '../playwright.config';
-import { checks, type Status } from './journey-matrix';
+import { checks, demoChecks, type Status } from './journey-matrix';
 
 interface Check {
   title: string;
@@ -22,6 +22,11 @@ export function rows(tests: Check[]) {
   const byTitle = new Map(tests.map((t) => [t.title, status(t)]));
   return Object.fromEntries(checks.map((key) => [key, byTitle.get(key) ?? 'not_run']));
 }
+
+/** Where each check ran. A pass on a demo page does not prove the real service. */
+export const sources = Object.fromEntries(
+  checks.map((key) => [key, demoChecks.includes(key.split(' / ')[0] ?? '') ? 'demo' : 'panel']),
+);
 
 export default class JourneyReport implements Reporter {
   private projects: Record<string, TestCase[]> = {};
@@ -48,7 +53,7 @@ export default class JourneyReport implements Reporter {
     mkdirSync(dir, { recursive: true });
     writeFileSync(
       join(dir, 'journeys.json'),
-      JSON.stringify({ projects, realDevices }, null, 2) + '\n',
+      JSON.stringify({ sources, projects, realDevices }, null, 2) + '\n',
     );
   }
 }

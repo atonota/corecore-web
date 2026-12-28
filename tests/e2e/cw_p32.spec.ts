@@ -28,8 +28,10 @@ async function visibleFocus(target: Locator) {
       async () => {
         const { line, shadow } = await target.evaluate((el, color) => {
           // The menu draws the line in `::after`, the shared button in `::before`.
+          // The shared number field draws it in `::before` of its own frame.
+          const frame = el.closest('.ant-input-number') ?? el;
           const drawn = (pseudo: string) => {
-            const bar = getComputedStyle(el, pseudo);
+            const bar = getComputedStyle(frame, pseudo);
             return (
               bar.content !== 'none' &&
               bar.display !== 'none' &&

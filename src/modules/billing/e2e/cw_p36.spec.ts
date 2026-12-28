@@ -153,7 +153,7 @@ test('a failed "make default" is shown in the open sheet and in view', async ({ 
   const action = sheet.getByRole('button', { name: 'Varsayılan yapın' });
   await action.press('Enter');
   const alert = sheet.getByRole('alert');
-  await expect(alert).toContainText('İşlemin sonucu bilinmiyor.');
+  await expect(alert).toContainText('Yeniden denemeden önce son durumu kontrol edin.');
   await expect(alert).toBeInViewport({ ratio: 1 });
   await expect(action).toBeFocused();
 });
@@ -212,3 +212,126 @@ test('the budget form is not wider than the other form of the page', async ({ pa
   expect(await width(budget)).toBeLessThanOrEqual(max);
   expect(await width(budget)).toBe(await width(page.locator('form').last()));
 });
+
+for (const [lang, field, save, text, amount] of [
+  ['tr', 'Bütçe uyarısı (TRY)', 'Bütçeyi kaydedin', '3.000', 3000],
+  ['tr', 'Bütçe uyarısı (TRY)', 'Bütçeyi kaydedin', '3.000,50', 3000.5],
+  ['tr', 'Bütçe uyarısı (TRY)', 'Bütçeyi kaydedin', '3000', 3000],
+  ['tr', 'Bütçe uyarısı (TRY)', 'Bütçeyi kaydedin', '3000,5', 3000.5],
+  ['en-GB', 'Budget alert (TRY)', 'Save budget', '3,000.50', 3000.5],
+] as const) {
+  test(`the typed budget ${text} is sent as ${amount} (${lang})`, async ({ page }) => {
+    await page.goto(`/_demo/billing?app=${lang}`);
+    const input = page.getByLabel(field);
+    await input.click({ timeout: 20_000 });
+    await input.press('ControlOrMeta+a');
+    await input.pressSequentially(text);
+    await page.getByRole('button', { name: save }).click();
+    await expect
+      .poll(() => page.evaluate(() => window.__billingRequests ?? []))
+      .toEqual([{ method: 'saveBudget', body: { limitTry: 5000, warningTry: amount } }]);
+  });
+}
+
+test('an unclear amount is not sent, and the field explains it', async ({ page }) => {
+  await page.goto('/_demo/billing');
+  const input = page.getByLabel('Harcama sınırı (TRY)');
+  await input.click({ timeout: 20_000 });
+  await input.press('ControlOrMeta+a');
+  await input.pressSequentially('5.00');
+  await input.press('Enter');
+  await expect(input).toBeFocused();
+  await expect(input).toHaveAttribute('aria-invalid', 'true');
+  await expect(input).toHaveAccessibleDescription(/geçerli bir sayı olmalıdır\. Örnek: 1\.234,56/);
+  expect(await page.evaluate(() => window.__billingRequests ?? [])).toEqual([]);
+});
+
+test('an unknown result can be checked without losing the typed budget', async ({ page }) => {
+  await page.goto('/_demo/billing?fail=1');
+  const input = page.getByLabel('Bütçe uyarısı (TRY)');
+  await input.fill('1234', { timeout: 20_000 });
+  const name = 'Son dört hanesi 5678 olan kart';
+  await page.getByRole('button', { name, exact: true }).click();
+  const sheet = page.getByRole('dialog', { name });
+  await sheet.getByRole('button', { name: 'Varsayılan yapın' }).click();
+  await sheet.getByRole('button', { name: 'Son durumu gösterin' }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByRole('status').filter({ hasText: 'Son durum bu.' })).toBeVisible();
+  await expect(page.getByRole('button', { name, exact: true })).toBeFocused();
+  await expect(input).toHaveValue('1.234,00');
+});
+
+test('the gap between parts is larger than the gap inside a part', async ({ page }) => {
+  await page.goto('/_demo/billing');
+  const root = page.locator('#billing-payments');
+  await expect(root.locator('form')).toBeVisible({ timeout: 20_000 });
+  const gaps = await root.evaluate((el) => {
+    const gap = (node: Element) => parseFloat(getComputedStyle(node).rowGap);
+    return {
+      page: gap(el.closest('.billing-page') ?? el),
+      between: gap(el),
+      inside: Math.max(...[...el.querySelectorAll(':scope > section')].map(gap)),
+      parts: el.querySelectorAll(':scope > section').length,
+    };
+  });
+  expect(gaps.parts).toBe(4);
+  expect(gaps.between).toBeGreaterThan(gaps.inside);
+  expect(gaps.page).toBeGreaterThan(gaps.inside);
+});
+
+test('the whole payment section fits the screen with 200% text', async ({ page }) => {
+  await page.goto('/_demo/billing');
+  const root = page.locator('#billing-payments');
+  await expect(root.locator('form')).toBeVisible({ timeout: 20_000 });
+  await root.locator('summary').click();
+  await page.getByLabel('Harcama sınırı (TRY)').fill('5.00');
+  await page.getByRole('button', { name: 'Bütçeyi kaydedin' }).click();
+  await root.evaluate((el) => {
+    // The sizes are read first, so a child of a grown element does not grow twice.
+    const sizes = [...el.querySelectorAll<HTMLElement>('*')].map(
+      (node) => [node, parseFloat(getComputedStyle(node).fontSize)] as const,
+    );
+    for (const [node, size] of sizes) node.style.fontSize = `${size * 2}px`;
+  });
+  await expect
+    .poll(() =>
+      root.evaluate((el) => {
+        const edge = document.documentElement.clientWidth;
+        const wide = [...el.querySelectorAll<HTMLElement>('*')].filter((node) => {
+          const box = node.getBoundingClientRect();
+          // The touch area of a button is larger than the button, so its text is measured.
+          const text = document.createRange();
+          text.selectNodeContents(node);
+          const end = text.getBoundingClientRect().right;
+          return box.width > 0 && (Math.max(box.right, end) > edge + 0.5 || end > box.right + 1);
+        });
+        return [
+          document.documentElement.scrollWidth - edge,
+          ...wide.map((node) => `${node.tagName} ${node.textContent}`),
+        ];
+      }),
+    )
+    .toEqual([0]);
+});
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`the payment section has enough contrast in the ${scheme} theme`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+    await page.goto('/_demo/billing?suspended=1');
+    const root = page.locator('#billing-payments');
+    await expect(root.locator('form')).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
+    await root.locator('summary').click();
+    await page.getByLabel('Harcama sınırı (TRY)').fill('5.00');
+    await page.getByRole('button', { name: 'Bütçeyi kaydedin' }).click();
+    await expect(root.locator('[aria-invalid="true"]')).toBeVisible();
+    const axe = () => new AxeBuilder({ page }).withRules(['color-contrast']);
+    const section = await axe().include('.billing-page').analyze();
+    expect(section.violations).toEqual([]);
+    expect(section.passes.map((rule) => rule.id)).toContain('color-contrast');
+
+    await root.locator('.billing-invoice-name').first().click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    expect((await axe().include('[role="dialog"]').analyze()).violations).toEqual([]);
+  });
+}

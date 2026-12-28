@@ -1,7 +1,9 @@
 // @vitest-environment node
+import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import config, { webkitFocusMatch } from '../../playwright.config';
-import { rows } from '../../scripts/journey-report';
+import { checks } from '../../scripts/journey-matrix';
+import { rows, sources } from '../../scripts/journey-report';
 
 test('WebKit covers every Chromium viewport', () => {
   const projects = config.projects ?? [];
@@ -71,4 +73,17 @@ test('only a completed passing attempt is green', () => {
     'payment / keyboard': 'not_run',
     'form / mouse': 'not_applicable',
   });
+});
+
+test('the report names every check that opens a demo page', () => {
+  const spec = readFileSync('tests/e2e/cw_p32.spec.ts', 'utf8');
+  const demo = spec
+    .split(/\n\s*test\((?=')/)
+    .filter((body) => body.includes("goto('/_demo/"))
+    .map((body) => /^'([\w-]+)/.exec(body)?.[1]);
+  expect(demo).toContain('payment');
+  for (const check of checks) {
+    const name = check.split(' / ')[0];
+    expect(sources[check], check).toBe(demo.includes(name) ? 'demo' : 'panel');
+  }
 });

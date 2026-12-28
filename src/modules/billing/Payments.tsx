@@ -7,13 +7,18 @@
  *
  * Cards and consents are lists on every screen. A tap on a card opens the shared bottom sheet.
  */
+import { CaretRight } from '@phosphor-icons/react';
 import { Alert } from 'antd';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 
-import { useFormat, useMessage, type MessageKey } from '@/app/locale';
-import { BottomSheet, Button, Input } from '@/components/controls';
+import { useFormat, useLanguage, useLocale, useMessage, type MessageKey } from '@/app/locale';
+import { readCountry } from '@/app/locale/country-formats';
+import { UnreadNumber } from '@/app/locale/unread-number';
+import { useNumberInput } from '@/app/locale/useNumberInput';
+import { BottomSheet, Button, InputNumber } from '@/components/controls';
 import { ActionDialog } from '@/components/dialog';
 import { focusIsLost } from '@/components/dialog/focus-return';
+import { rtlIconProps } from '@/design/icon-direction';
 import { duration } from '@/design/motion';
 
 import { failureKind, useRead } from '../data';
@@ -75,13 +80,85 @@ function Transfer({ transfer }: { transfer: PaymentSummary['transfer'] }) {
 /**
  * The result of an action. A success is announced politely, a failure as an alert.
  * `at` names the place of the action: a card id, `ADD` or `BUDGET`.
+ * `draft` is the budget form of that moment. After an edit a success no longer fits the form.
  */
-type Status = { at: string; key: MessageKey; ok?: true } | null;
+type Status = { at: string; key: MessageKey; ok?: true; draft?: Draft } | null;
 
 const ADD = ':add';
 const BUDGET = ':budget';
 
 type BudgetField = 'limit' | 'warning';
+type Amount = number | UnreadNumber | null;
+type Draft = Partial<Record<BudgetField, Amount>>;
+
+function BudgetInput({
+  id,
+  label,
+  value,
+  error,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: Amount;
+  error: MessageKey | undefined;
+  onChange: (next: Amount) => void;
+}) {
+  const m = useMessage();
+  const locale = useLocale();
+  const language = useLanguage();
+  const rule = { min: 0, precision: 2 };
+  const input = useNumberInput({ ...rule, value, onChange, fallback: readCountry({ locale }) });
+  const text =
+    value instanceof UnreadNumber
+      ? (error || value.settled) && value.message(language, label)
+      : error && m(error);
+  return (
+    <div className="module-stack billing-field">
+      <label htmlFor={id}>{label}</label>
+      <InputNumber<number>
+        id={id}
+        inputMode="decimal"
+        value={typeof value === 'number' ? value : null}
+        {...rule}
+        {...input}
+        controls={false}
+        onChange={onChange}
+        {...(text && {
+          status: 'error' as const,
+          'aria-invalid': true,
+          'aria-describedby': `${id}-error`,
+        })}
+      />
+      {text && (
+        <p id={`${id}-error`} className="billing-error">
+          {text}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** A failure. After an unknown result a button reads the current state again. */
+function Problem({
+  status,
+  onCheck,
+}: {
+  status: NonNullable<Status>;
+  onCheck: (at: string) => void;
+}) {
+  const m = useMessage();
+  return (
+    <>
+      <p role="alert" className="billing-error">
+        {m(status.key)}
+      </p>
+      {status.key === 'billing.payment.uncertain' && (
+        <Button onClick={() => onCheck(status.at)}>{m('billing.payment.uncertain.action')}</Button>
+      )}
+    </>
+  );
+}
 
 /** The suspension warning. It sits at the top of the page and leads to the payment section. */
 export function SuspendedNotice() {
@@ -123,10 +200,16 @@ export function Payments({
   const budgetId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
-  /** One action runs at a time. The action buttons show the wait but keep the focus. */
-  const [busy, setBusy] = useState(false);
-  const waiting = busy && { delay: duration.mid };
+  const save = useRef<HTMLButtonElement>(null);
+  /** The place of the running action. One action runs at a time, and only its button shows the wait. */
+  const [busy, setBusy] = useState<string | null>(null);
+  /** The other buttons say that they do nothing now, but they keep the focus. */
+  const wait = (at: string) =>
+    busy === at
+      ? { loading: { delay: duration.mid } }
+      : busy !== null && { 'aria-disabled': true as const };
   const [status, setStatus] = useState<Status>(null);
+  const [draft, setDraft] = useState<Draft>({});
   const [invalid, setInvalid] = useState<Partial<Record<BudgetField, MessageKey>>>({});
   /** The card in the bottom sheet, and the card in the removal dialog. */
   const [picked, setPicked] = useState<StoredCard | null>(null);
@@ -142,24 +225,45 @@ export function Payments({
     [client],
   );
   const { state, refresh } = useRead(read, 'billing-payments', true);
-  const suspended = state.status === 'ready' ? state.data.summary.suspended : null;
+  const summary = state.status === 'ready' ? state.data.summary : null;
+  const suspended = summary && summary.suspended;
   const failed = state.status === 'error';
   // Only a finished read changes the warning. Another client starts without one.
   useEffect(() => {
     if (suspended !== null) onSuspended(suspended);
   }, [onSuspended, suspended]);
-  useEffect(() => () => onSuspended(false), [onSuspended, client]);
+  useEffect(
+    () => () => {
+      onSuspended(false);
+      setDraft({});
+    },
+    [onSuspended, client],
+  );
   // A failed read after an action removes the focused control.
   const acted = useRef(false);
   const later = useRef<number>();
   useEffect(() => {
     if (failed && acted.current && focusIsLost()) heading.current?.focus();
   }, [failed]);
+  /** The user asked for the current state after an unknown result. */
+  const checking = useRef(false);
+  useEffect(() => {
+    if (!checking.current || state.status === 'loading') return;
+    checking.current = false;
+    const read = state.status === 'ready';
+    later.current = window.setTimeout(() => {
+      setStatus((now) =>
+        read && now ? { ...now, key: 'billing.payment.uncertain.checked' } : null,
+      );
+      if (focusIsLost()) heading.current?.focus();
+    }, duration.mid);
+  }, [state]);
 
   async function run(at: string, action: () => Promise<void>, done?: MessageKey) {
-    if (busy) return;
+    if (busy !== null) return;
     window.clearTimeout(later.current);
-    setBusy(true);
+    checking.current = false;
+    setBusy(at);
     setStatus(null);
     try {
       await action();
@@ -170,7 +274,10 @@ export function Payments({
       setRemoving(null);
       refresh();
       // An open layer makes the page inert. Text that comes after it closes is announced.
-      later.current = window.setTimeout(() => setStatus({ at, key: done, ok: true }), duration.mid);
+      later.current = window.setTimeout(
+        () => setStatus({ at, key: done, ok: true, draft }),
+        duration.mid,
+      );
     } catch (error) {
       const kind = failureKind(error, true);
       setStatus({
@@ -183,7 +290,7 @@ export function Payments({
               : 'billing.payment.card.add.failed',
       });
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
@@ -193,24 +300,38 @@ export function Payments({
     window.location.assign(url);
   }
 
-  function saveBudget(form: HTMLFormElement) {
-    const data = new FormData(form);
-    // An empty field reads as NaN. NaN fails every comparison, so it is refused.
-    const value = (name: BudgetField) => Number(data.get(name) || NaN);
-    const limit = value('limit');
-    const warning = value('warning');
+  const amountOf = (summary: PaymentSummary, name: BudgetField): Amount => {
+    const typed = draft[name];
+    return typed === undefined ? summary[`${name}Try`] : typed;
+  };
+
+  function changeBudget(name: BudgetField, next: Amount) {
+    setDraft((now) => ({ ...now, [name]: next }));
+    // The error about both amounts goes when either of them changes.
+    setInvalid(({ limit, warning }) => ({
+      ...(name !== 'limit' && limit && { limit }),
+      ...(name !== 'warning' && warning === 'billing.payment.budget.amount' && { warning }),
+    }));
+    if (inBudget) setStatus(null);
+  }
+
+  function saveBudget(summary: PaymentSummary) {
+    const limit = amountOf(summary, 'limit');
+    const warning = amountOf(summary, 'warning');
     const errors: typeof invalid = {};
-    if (!(limit >= 0)) errors.limit = 'billing.payment.budget.amount';
-    if (!(warning >= 0)) errors.warning = 'billing.payment.budget.amount';
-    else if (warning > limit) errors.warning = 'billing.payment.budget.invalid';
-    setInvalid(errors);
-    const first = errors.limit ? 'limit' : errors.warning && 'warning';
-    if (first) {
-      setStatus(null);
-      document.getElementById(budgetId + first)?.focus();
-    } else {
-      void run(BUDGET, () => client.saveBudget(limit, warning), 'billing.payment.budget.saved');
+    if (typeof limit !== 'number') errors.limit = 'billing.payment.budget.amount';
+    if (typeof warning !== 'number') errors.warning = 'billing.payment.budget.amount';
+    if (typeof limit === 'number' && typeof warning === 'number') {
+      if (warning <= limit) {
+        setInvalid({});
+        void run(BUDGET, () => client.saveBudget(limit, warning), 'billing.payment.budget.saved');
+        return;
+      }
+      errors.warning = 'billing.payment.budget.invalid';
     }
+    setInvalid(errors);
+    setStatus(null);
+    document.getElementById(budgetId + (errors.limit ? 'limit' : 'warning'))?.focus();
   }
 
   const cardName = (card: StoredCard) =>
@@ -219,19 +340,13 @@ export function Payments({
     });
   const layer = picked ?? removing;
   const problem = (shown: boolean) =>
-    shown &&
-    status &&
-    !status.ok && (
-      <p role="alert" className="billing-error">
-        {m(status.key)}
-      </p>
-    );
+    shown && status && !status.ok && <Problem status={status} onCheck={showCurrent} />;
   const inBudget = status?.at === BUDGET;
   const inLayer = problem(status?.at === layer?.id);
   /** The live region stays on the page, so a screen reader notices its new text. */
   const success = (shown: boolean) => (
     <p role="status" className="billing-result">
-      {shown && status?.ok && m(status.key)}
+      {shown && status?.ok && (!inBudget || status.draft === draft) && m(status.key)}
     </p>
   );
   function closeLayer() {
@@ -239,6 +354,16 @@ export function Payments({
     setRemoving(null);
     // The late result of another card stays for the page.
     if (status?.at === layer?.id) setStatus(null);
+  }
+
+  /** Reads again without a page reload. The button leaves the page, so the focus moves first. */
+  function showCurrent(at: string) {
+    if (layer) closeLayer();
+    else (inBudget ? save : heading).current?.focus();
+    setStatus({ at, key: 'modules.common.loading', ok: true, draft });
+    acted.current = true;
+    checking.current = true;
+    refresh();
   }
 
   const body = (
@@ -250,7 +375,7 @@ export function Payments({
         refresh();
       }}
     >
-      {({ summary, cards }) => (
+      {({ summary: { transfer }, cards }) => (
         <>
           {cards.length ? (
             <ul className="billing-invoice-list">
@@ -265,7 +390,8 @@ export function Payments({
                       setPicked(card);
                     }}
                   >
-                    {cardName(card)}
+                    <span>{cardName(card)}</span>
+                    <CaretRight aria-hidden="true" {...rtlIconProps('CaretRight')} />
                   </button>
                 </li>
               ))}
@@ -274,12 +400,26 @@ export function Payments({
             <p>{m('billing.payment.cards.empty')}</p>
           )}
           <div className="module-actions">
-            <Button loading={waiting} onClick={() => void run(ADD, addCard)}>
+            <Button {...wait(ADD)} onClick={() => void run(ADD, addCard)}>
               {m('billing.payment.card.add.action')}
             </Button>
             {problem(!layer && !inBudget)}
           </div>
-          <Transfer transfer={summary.transfer} />
+          <Transfer transfer={transfer} />
+        </>
+      )}
+    </ResourceView>
+  );
+
+  return (
+    <div id={PAYMENTS_ANCHOR} className="module-stack billing-payments">
+      <Section title={m('billing.payment.title')} headingRef={heading}>
+        {/* Outside the read, so a success stays when the next read fails. */}
+        {success(!layer && (!inBudget || state.status !== 'ready'))}
+        {body}
+      </Section>
+      {summary && (
+        <>
           <Section title={m('billing.payment.credit.title')}>
             <p className="billing-number-text">
               {format.currency(summary.credit, summary.currency)}
@@ -297,39 +437,21 @@ export function Payments({
               noValidate
               onSubmit={(event) => {
                 event.preventDefault();
-                saveBudget(event.currentTarget);
+                saveBudget(summary);
               }}
             >
-              {(['limit', 'warning'] as const).map((name) => {
-                const id = budgetId + name;
-                const error = invalid[name];
-                return (
-                  <div key={name} className="module-stack billing-field">
-                    <label htmlFor={id}>{m(`billing.payment.budget.${name}`)}</label>
-                    <Input
-                      id={id}
-                      name={name}
-                      type="number"
-                      inputMode="decimal"
-                      min={0}
-                      step="0.01"
-                      defaultValue={name === 'limit' ? summary.limitTry : summary.warningTry}
-                      {...(error && {
-                        status: 'error' as const,
-                        'aria-invalid': true,
-                        'aria-describedby': `${id}-error`,
-                      })}
-                    />
-                    {error && (
-                      <p id={`${id}-error`} className="billing-error">
-                        {m(error)}
-                      </p>
-                    )}
-                  </div>
-                );
-              })}
+              {(['limit', 'warning'] as const).map((name) => (
+                <BudgetInput
+                  key={name}
+                  id={budgetId + name}
+                  label={m(`billing.payment.budget.${name}`)}
+                  value={amountOf(summary, name)}
+                  error={invalid[name]}
+                  onChange={(next) => changeBudget(name, next)}
+                />
+              ))}
               <div className="module-actions">
-                <Button htmlType="submit" loading={waiting}>
+                <Button ref={save} htmlType="submit" {...wait(BUDGET)}>
                   {m('billing.payment.budget.save.action')}
                 </Button>
                 {problem(inBudget)}
@@ -358,16 +480,6 @@ export function Payments({
           </Section>
         </>
       )}
-    </ResourceView>
-  );
-
-  return (
-    <div id={PAYMENTS_ANCHOR} className="module-stack billing-payments">
-      <Section title={m('billing.payment.title')} headingRef={heading}>
-        {/* Outside the read, so a success stays when the next read fails. */}
-        {success(!layer && (!inBudget || state.status !== 'ready'))}
-        {body}
-      </Section>
       <BottomSheet
         open={!!picked}
         title={picked ? cardName(picked) : ''}
@@ -378,7 +490,7 @@ export function Payments({
           <div className="billing-table-actions">
             {!picked.isDefault && (
               <Button
-                loading={waiting}
+                {...wait(picked.id)}
                 onClick={() =>
                   void run(
                     picked.id,
@@ -391,8 +503,9 @@ export function Payments({
               </Button>
             )}
             <Button
-              disabled={busy}
+              aria-disabled={busy !== null}
               onClick={() => {
+                if (busy !== null) return;
                 // The sheet traps focus, so it closes before the confirmation opens.
                 closeLayer();
                 setRemoving(picked);
@@ -410,9 +523,9 @@ export function Payments({
         confirmLabel={m('billing.payment.card.remove.action')}
         cancelLabel={m('modules.common.cancel')}
         danger
-        loading={busy}
+        loading={busy !== null}
         onCancel={() => {
-          if (!busy) closeLayer();
+          if (busy === null) closeLayer();
         }}
         onConfirm={() => {
           const card = removing;
@@ -429,7 +542,7 @@ export function Payments({
         }}
       >
         {removing?.isDefault && <p>{m('billing.payment.card.remove.defaultNote')}</p>}
-        {inLayer}
+        {inLayer && <div className="billing-table-actions">{inLayer}</div>}
       </ActionDialog>
     </div>
   );

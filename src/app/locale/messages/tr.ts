@@ -253,7 +253,9 @@ export const tr: Catalog<MessageKey> = {
   'billing.payment.suspended.action': 'Ödeme bölümüne gidin',
   'billing.payment.cards.empty': 'Kayıtlı kartınız yok.',
   'billing.payment.uncertain':
-    'İşlemin sonucu bilinmiyor. Sayfayı yenileyin ve son durumu kontrol edin.',
+    'İşlemin sonucu bilinmiyor. Yeniden denemeden önce son durumu kontrol edin.',
+  'billing.payment.uncertain.action': 'Son durumu gösterin',
+  'billing.payment.uncertain.checked': 'Son durum bu.',
   'billing.payment.card.name': 'Son dört hanesi {last4} olan kart',
   'billing.payment.card.nameDefault': 'Son dört hanesi {last4} olan kart, varsayılan',
   'billing.payment.card.default.action': 'Varsayılan yapın',
@@ -282,8 +284,7 @@ export const tr: Catalog<MessageKey> = {
   'billing.payment.budget.save.action': 'Bütçeyi kaydedin',
   'billing.payment.budget.saved': 'Bütçe kaydedildi.',
   'billing.payment.budget.amount': 'Sıfır ya da daha büyük bir tutar yazın.',
-  'billing.payment.budget.invalid':
-    'Uyarı tutarı sıfırdan küçük olamaz. Tutar harcama sınırını aşamaz.',
+  'billing.payment.budget.invalid': 'Uyarı tutarı harcama sınırını aşamaz.',
   'billing.payment.consents.title': 'Onay geçmişi',
   'billing.payment.consents.empty': 'Henüz onay kaydı yok.',
   'billing.payment.consents.terms': 'Kullanım koşulları, sürüm {version}',

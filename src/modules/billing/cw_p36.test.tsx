@@ -103,7 +103,7 @@ describe('CW-P36 payment methods', () => {
     fireEvent.change(screen.getByLabelText('Budget alert (TRY)'), { target: { value: '6000' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save budget' }));
     expect(
-      await screen.findByText('Enter an alert amount from zero up to your spending limit.'),
+      await screen.findByText('The alert amount cannot be more than the spending limit.'),
     ).toBeInTheDocument();
     expect(window.__billingRequests).toEqual([{ method: 'set_as_default', body: 'card-b' }]);
 
@@ -203,7 +203,9 @@ describe('CW-P36 payment feedback', () => {
     openPayments({ setDefaultPaymentMethod: offline });
     const sheet = await openCard('Card ending in 5678');
     fireEvent.click(sheet.getByRole('button', { name: 'Make default' }));
-    expect(await sheet.findByRole('alert')).toHaveTextContent('Reload the page');
+    expect(await sheet.findByRole('alert')).toHaveTextContent(
+      'Check the current state before you try again.',
+    );
     expect(screen.getAllByRole('alert')).toHaveLength(1);
 
     // The message belongs to this attempt. It does not wait in the next sheet or on the page.
@@ -223,7 +225,9 @@ describe('CW-P36 payment feedback', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     fail();
-    expect(await screen.findByRole('alert')).toHaveTextContent('Reload the page');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Check the current state before you try again.',
+    );
   });
 
   it('keeps the removal dialog open with its error', async () => {
@@ -234,13 +238,17 @@ describe('CW-P36 payment feedback', () => {
       await screen.findByRole('dialog', { name: 'Remove the card ending in 5678?' }),
     );
     fireEvent.click(dialog.getByRole('button', { name: 'Remove card' }));
-    expect(await dialog.findByRole('alert')).toHaveTextContent('Reload the page');
+    expect(await dialog.findByRole('alert')).toHaveTextContent(
+      'Check the current state before you try again.',
+    );
   });
 
   it('keeps the content, the warning and the focus while the cards are read again', async () => {
     const reads = openPayments({}, true);
     const sheet = await openCard('Card ending in 5678');
-    const row = screen.getByText('Card ending in 5678', { selector: 'li > button' });
+    const row = screen
+      .getByText('Card ending in 5678', { selector: 'li > button *' })
+      .closest('button');
     const warning = screen.getByText(/Your team is suspended/);
     reads.hold();
     fireEvent.click(sheet.getByRole('button', { name: 'Make default' }));
@@ -350,16 +358,132 @@ describe('CW-P36 payment feedback', () => {
     expect(screen.getByRole('alert')).toBeInTheDocument();
   });
 
-  it('shows the wait on the other buttons while an action runs', async () => {
-    openPayments({ saveBudget: () => new Promise(() => undefined) });
+  it('shows the wait only on the used button and starts nothing else', async () => {
+    const startCardRegistration = vi.fn(() => new Promise<string>(() => undefined));
+    openPayments({ saveBudget: () => new Promise(() => undefined), startCardRegistration });
     const save = await screen.findByRole('button', { name: 'Save budget' }, { timeout: 3000 });
     const add = screen.getByRole('button', { name: 'Add a card with iyzico' });
-    add.focus();
     fireEvent.click(save);
-    await waitFor(() => expect(add).toHaveClass('ant-btn-loading'));
-    expect(save).toHaveClass('ant-btn-loading');
+    await waitFor(() => expect(save).toHaveClass('ant-btn-loading'));
+    add.focus();
+    fireEvent.click(add);
+    expect(add).not.toHaveClass('ant-btn-loading');
+    expect(add).toHaveAttribute('aria-disabled', 'true');
     expect(add).toBeEnabled();
     expect(add).toHaveFocus();
+    expect(startCardRegistration).not.toHaveBeenCalled();
+
+    const sheet = await openCard('Card ending in 5678');
+    const remove = sheet.getByRole('button', { name: 'Remove card' });
+    expect(remove).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(remove);
+    expect(screen.queryByRole('dialog', { name: /^Remove the card/ })).toBeNull();
+  });
+
+  it.each([
+    ['en-GB', '3,000.50', 3000.5],
+    ['en-GB', '3,000', 3000],
+    ['tr', '3.000', 3000],
+    ['tr', '3.000,50', 3000.5],
+    ['tr', '3000', 3000],
+    ['tr', '3000,5', 3000.5],
+  ])('in %s the typed amount "%s" is saved as %s', async (lang, text, amount) => {
+    window.history.replaceState(null, '', `/_demo/billing?app=${lang}`);
+    render(<BillingDemoPage />);
+    const names =
+      lang === 'tr'
+        ? (['Bütçe uyarısı (TRY)', 'Bütçeyi kaydedin', 'Bütçe kaydedildi.'] as const)
+        : (['Budget alert (TRY)', 'Save budget', 'Budget saved.'] as const);
+    const field = await screen.findByLabelText(names[0], {}, { timeout: 3000 });
+    fireEvent.change(field, { target: { value: text } });
+    fireEvent.click(screen.getByRole('button', { name: names[1] }));
+    await screen.findByText(names[2]);
+    expect(window.__billingRequests).toEqual([
+      { method: 'saveBudget', body: { limitTry: 5000, warningTry: amount } },
+    ]);
+  });
+
+  it.each(['3.00', '1.23.4', 'abc', '-5', '10,555'])(
+    'in Turkish the text "%s" is not saved and its field says why',
+    async (text) => {
+      window.history.replaceState(null, '', '/_demo/billing?app=tr');
+      render(<BillingDemoPage />);
+      const field = await screen.findByLabelText('Harcama sınırı (TRY)', {}, { timeout: 3000 });
+      fireEvent.change(field, { target: { value: text } });
+      fireEvent.click(screen.getByRole('button', { name: 'Bütçeyi kaydedin' }));
+      await waitFor(() => expect(field).toHaveAttribute('aria-invalid', 'true'));
+      expect(field).toHaveAccessibleDescription(/^Harcama sınırı \(TRY\) alanı/);
+      expect(field).toHaveFocus();
+      expect(field).toHaveValue(text);
+      expect(screen.getByLabelText('Bütçe uyarısı (TRY)')).not.toHaveAttribute('aria-invalid');
+      expect(window.__billingRequests ?? []).toEqual([]);
+    },
+  );
+
+  it('takes the old error and the old success away when a field changes', async () => {
+    openPayments();
+    const warning = await screen.findByLabelText('Budget alert (TRY)', {}, { timeout: 3000 });
+    const limit = screen.getByLabelText('Spending limit (TRY)');
+    const save = screen.getByRole('button', { name: 'Save budget' });
+    fireEvent.change(warning, { target: { value: '6000' } });
+    fireEvent.click(save);
+    await waitFor(() => expect(warning).toHaveAttribute('aria-invalid', 'true'));
+    // The error compares both amounts, so a new limit clears it too.
+    fireEvent.change(limit, { target: { value: '7000' } });
+    expect(warning).not.toHaveAttribute('aria-invalid');
+    fireEvent.click(save);
+    await screen.findByText('Budget saved.');
+    fireEvent.change(warning, { target: { value: '10' } });
+    expect(screen.queryByText('Budget saved.')).toBeNull();
+  });
+
+  it('keeps the typed budget and shows the current cards after an unknown result', async () => {
+    let cards = [
+      { id: 'a', last4: '4242', isDefault: true },
+      { id: 'b', last4: '5678', isDefault: false },
+    ];
+    openPayments({
+      listPaymentMethods: () => Promise.resolve(cards),
+      // The server did the work, but its answer was lost.
+      setDefaultPaymentMethod: (id) => {
+        cards = cards.map((card) => ({ ...card, isDefault: card.id === id }));
+        return offline();
+      },
+    });
+    const field = await screen.findByLabelText('Budget alert (TRY)', {}, { timeout: 3000 });
+    fireEvent.change(field, { target: { value: '1234' } });
+    const sheet = await openCard('Card ending in 5678');
+    fireEvent.click(sheet.getByRole('button', { name: 'Make default' }));
+    fireEvent.click(await sheet.findByRole('button', { name: 'Show the current state' }));
+    const row = await screen.findByRole('button', { name: 'Card ending in 5678, default' });
+    expect(await screen.findByText('This is the current state.')).toHaveAttribute('role', 'status');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(row).toHaveFocus();
+    expect(field).toBeInTheDocument();
+    expect(field).toHaveValue('1,234.00');
+  });
+
+  it('keeps the focus in the form when its unknown result is checked', async () => {
+    openPayments({ saveBudget: offline });
+    const save = await screen.findByRole('button', { name: 'Save budget' }, { timeout: 3000 });
+    fireEvent.click(save);
+    fireEvent.click(await screen.findByRole('button', { name: 'Show the current state' }));
+    expect(await screen.findByText('This is the current state.')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(save).toHaveFocus();
+  });
+
+  it('shows that a card opens, but not a consent', async () => {
+    openBilling();
+    const row = await screen.findByRole(
+      'button',
+      { name: 'Card ending in 5678' },
+      { timeout: 3000 },
+    );
+    expect(row.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    expect(
+      screen.getByText('Terms of use, version 1').closest('li')?.querySelector('svg'),
+    ).toBeNull();
   });
 
   it('ties a budget error to its field and explains an empty field', async () => {
@@ -371,7 +495,7 @@ describe('CW-P36 payment feedback', () => {
     fireEvent.click(save);
     await waitFor(() => expect(warning).toHaveAttribute('aria-invalid', 'true'));
     expect(warning).toHaveAccessibleDescription(
-      'Enter an alert amount from zero up to your spending limit.',
+      'The alert amount cannot be more than the spending limit.',
     );
     expect(warning).toHaveFocus();
     expect(limit).not.toHaveAttribute('aria-invalid');
@@ -396,6 +520,15 @@ describe('CW-P36 payment feedback', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Use the same button again');
     expect(alert.parentElement).toContainElement(add);
+  });
+
+  it('puts the other parts next to the payment methods, not inside them', async () => {
+    openPayments();
+    await screen.findByRole('button', { name: 'Save budget' }, { timeout: 3000 });
+    const methods = screen.getByRole('region', { name: 'Payment methods' });
+    for (const name of ['Credit balance', 'Spending limit and budget alert', 'Consent history'])
+      expect(methods).not.toContainElement(screen.getByRole('region', { name }));
+    expect(within(methods).getByText('Bank transfer and EFT')).toBeInTheDocument();
   });
 
   it('gives the spending limit its own heading', async () => {
