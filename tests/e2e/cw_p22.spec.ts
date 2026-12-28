@@ -294,6 +294,24 @@ test.describe('CW-P22 longer text on the critical journeys', () => {
   }
 });
 
+test('settings: a long chosen option shrinks into the screen, not out of it', async ({
+  page,
+}, testInfo) => {
+  await open(page, journey('settings'), 'en-GB');
+  // A list keeps its chosen text on one line. Its column must still shrink to the screen.
+  const chosen = page.locator('main .ant-select-selection-item');
+  await expect(chosen.first()).toBeVisible();
+  // Every list on the screen gets the long text, for example the density list (CW-P26).
+  await chosen.evaluateAll((items) => {
+    for (const el of items)
+      el.textContent = 'Ehrenamtlichenkoordinationsbeauftragte '.repeat(3).trim();
+  });
+  await settle(page);
+  await screenshot(page, testInfo, 'settings-long-option');
+  const result = await overflow(page);
+  expect(result.worst, result.offenders.join('; ')).toBeLessThanOrEqual(0);
+});
+
 test.describe('CW-P22 pseudo locale on the main screens', () => {
   for (const j of JOURNEYS) {
     test(`${j.id}: catalogue rule (${j.catalogue.status})`, async ({ page }, testInfo) => {
