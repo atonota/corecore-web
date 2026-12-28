@@ -142,7 +142,8 @@ export interface CopiedChanges {
  * what it copied is emptied too, and no read is needed for that.
  *
  * A field that is copied only while it is empty keeps the value it has. It is not emptied
- * either.
+ * either. Such a field is a guarded field. `isOwnCopy` names the fields whose value the form itself copied into the draft. Such
+ * a value is not kept: it belongs to the record that the link field pointed to before.
  *
  * `answeredLink` is the link field whose record was read. Copy rules can lead back to it. The
  * emptying then leaves it alone: the values of its own record were just copied.
@@ -153,12 +154,15 @@ export function copiedChanges(
   doc: Readonly<Record<string, unknown>>,
   fetched: Readonly<Record<string, unknown>>,
   answeredLink = '',
+  isOwnCopy: (fieldName: string) => boolean = () => false,
 ): CopiedChanges {
   // The object has no prototype, so a target such as `__proto__` becomes an own entry.
   const values = Object.create(null) as Record<string, unknown>;
   const staleLinks = new Set<string>();
   const keptFields = new Set(
-    fields.filter((field) => keepsItsValue(field, doc)).map((field) => field.fieldname),
+    fields
+      .filter((field) => keepsItsValue(field, doc) && !isOwnCopy(field.fieldname))
+      .map((field) => field.fieldname),
   );
   const pending = Object.entries(fetched).filter(([fieldName]) => !keptFields.has(fieldName));
   const copiedFields = new Set(pending.map(([fieldName]) => fieldName));
@@ -195,6 +199,21 @@ export function copiedChanges(
       staleLinks.add(fieldName);
       if (normalizeDynamicLinkTarget(nextValue) === '') {
         emptyCopiesOf(fieldName);
+      } else {
+        // The server copies the values of the new record when it saves, but only into the
+        // guarded fields that are empty. So the older copy must leave those fields.
+        for (const { target } of plan.get(fieldName) ?? []) {
+          const field = fields.find((candidate) => candidate.fieldname === target);
+          if (
+            field &&
+            keepsItsValue(field, doc) &&
+            isOwnCopy(target) &&
+            !Object.hasOwn(values, target)
+          ) {
+            values[target] = '';
+            pending.push([target, '']);
+          }
+        }
       }
     }
     // A copied value stays. A dynamic link is emptied once, so a chain of dynamic links that

@@ -24,6 +24,8 @@ export interface UseFetchFromParams {
   fields: readonly DocField[];
   /** Returns the record with the draft, as it is when an answer arrives. */
   readDoc: () => Readonly<Record<string, unknown>>;
+  /** True when the form itself copied the value that the draft has for this field. */
+  isOwnCopy?: ((fieldName: string) => boolean) | undefined;
   onFetched: FetchedValuesListener;
 }
 
@@ -58,17 +60,20 @@ export function useFetchFrom({
   adapter,
   fields,
   readDoc,
+  isOwnCopy,
   onFetched,
 }: UseFetchFromParams): FetchFromControls {
   const plan = useMemo(() => buildFetchPlan(fields), [fields]);
   const runningReads = useRef(new Map<string, AbortController>());
   const listener = useRef(onFetched);
   const docReader = useRef(readDoc);
+  const ownCopyCheck = useRef(isOwnCopy);
 
   useLayoutEffect(() => {
     listener.current = onFetched;
     docReader.current = readDoc;
-  }, [onFetched, readDoc]);
+    ownCopyCheck.current = isOwnCopy;
+  }, [isOwnCopy, onFetched, readDoc]);
 
   const cancelFetches = useCallback(() => {
     for (const controller of runningReads.current.values()) {
@@ -105,7 +110,14 @@ export function useFetchFrom({
           if (linkedRecordKey(linkField, formDoc) !== requestedRecord) {
             return;
           }
-          const changes = copiedChanges(fields, plan, formDoc, fetched, linkFieldName);
+          const changes = copiedChanges(
+            fields,
+            plan,
+            formDoc,
+            fetched,
+            linkFieldName,
+            ownCopyCheck.current,
+          );
           for (const staleLink of changes.staleLinks) {
             runningReads.current.get(staleLink)?.abort();
             runningReads.current.delete(staleLink);

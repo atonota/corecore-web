@@ -272,6 +272,23 @@ describe('copiedChanges', () => {
     expect(empty.values['customer_name']).toBe('Grace');
   });
 
+  it('empties its own guarded copy when a copied value changes the link to another record', () => {
+    const guardedFields = fields.map((field) =>
+      field.fieldname === 'customer_name' ? { ...field, fetch_if_empty: true } : field,
+    );
+    const guardedPlan = buildFetchPlan(guardedFields);
+    const changesWith = (isOwnCopy: (fieldName: string) => boolean) => ({
+      ...copiedChanges(guardedFields, guardedPlan, formDoc, { customer: 'CUST-B' }, '', isOwnCopy)
+        .values,
+    });
+
+    expect(changesWith((name) => name === 'customer_name')).toEqual({
+      customer: 'CUST-B',
+      customer_name: '',
+    });
+    expect(changesWith(() => false)).toEqual({ customer: 'CUST-B' });
+  });
+
   it('keeps the dynamic link when the copied document type is the one it has', () => {
     expect(changesOf({ party_type: 'Project', customer_name: 'Grace' })).toEqual({
       values: { party_type: 'Project', customer_name: 'Grace' },

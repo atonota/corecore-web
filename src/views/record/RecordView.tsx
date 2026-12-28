@@ -658,6 +658,11 @@ function RecordViewBody(props: RecordViewBodyProps) {
   // G-69: The record that each copied value of the draft came from. A value that the user
   // writes has no entry. An entry counts only while its value is in the draft.
   const copySources = useRef(new Map<string, CopySource>());
+  const isOwnCopy = useCallback(
+    (fieldName: string) =>
+      copySources.current.has(fieldName) && Object.hasOwn(currentDraft.current, fieldName),
+    [],
+  );
 
   // G-69: The values that a link field copies from its linked record go into the draft. So do
   // the fields that these values empty, for example a dynamic link whose document type changed.
@@ -686,6 +691,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
     adapter,
     fields: fetchFields,
     readDoc: readCurrentDoc,
+    isOwnCopy,
     onFetched: applyFetchedValues,
   });
 

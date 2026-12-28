@@ -883,6 +883,40 @@ describe('record form copies values from a linked record (G-69)', () => {
     expect(screen.getByLabelText('Müşteri adı')).toHaveValue('Elle yazılan ad');
   });
 
+  it('replaces and empties its own copy in a field that is copied only when it is empty', async () => {
+    const user = userEvent.setup();
+    const meta = formMetaWith({ musteri_adi: { fetch_if_empty: true } });
+    const adapter = createAdapter(readCustomer, meta);
+    await renderForm(adapter);
+
+    await chooseCustomer(user, 'Birinci müşteri');
+    await waitFor(() => expect(screen.getByLabelText('Müşteri adı')).toHaveValue('Birinci Ltd'));
+    await chooseCustomer(user, 'İkinci müşteri');
+    await waitFor(() => expect(screen.getByLabelText('Müşteri adı')).toHaveValue('İkinci AŞ'));
+
+    const link = screen.getByRole('combobox', { name: /Müşteri/ }).closest('.ant-select');
+    const clearButton = link?.querySelector('.ant-select-clear');
+    if (!clearButton) {
+      throw new Error('the link field has no clear button');
+    }
+    fireEvent.mouseDown(clearButton);
+    await waitFor(() => expect(screen.getByLabelText('Müşteri adı')).toHaveValue(''));
+  });
+
+  it('keeps the stored value of a field that is copied only when it is empty', async () => {
+    const user = userEvent.setup();
+    const meta = formMetaWith({ musteri_adi: { fetch_if_empty: true } });
+    const adapter = createAdapter(readCustomer, meta);
+    const stored = { ...FORM_RECORD, musteri_adi: 'Kayıttaki ad' };
+    serveFormRecords(adapter, readCustomer, stored, stored);
+    await renderForm(adapter);
+
+    await chooseCustomer(user, 'Birinci müşteri');
+
+    await waitFor(() => expect(screen.getByLabelText('Müşteri grubu')).toHaveValue('Toptan'));
+    expect(screen.getByLabelText('Müşteri adı')).toHaveValue('Kayıttaki ad');
+  });
+
   it('ignores the answer when the kept draft lies over another document type by then', async () => {
     const adapter = await keepDraftOverNewerRecord(NEWER_TYPE);
 
