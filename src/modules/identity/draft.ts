@@ -1,0 +1,60 @@
+/**
+ * Keeps one typed value while a write runs and while the person signs in again. The value stays in
+ * this browser tab and never goes into the address of the page. Without browser storage the value
+ * is lost and the page works as before.
+ */
+const KEY = 'identity.draft';
+
+export type Field = 'organization' | 'application' | 'address' | 'email';
+
+/** The open organization and application. An empty text means that none was open. */
+export interface Place {
+  organization: string;
+  application: string;
+}
+
+export interface Draft extends Place {
+  user: string;
+  /** The field of the value. */
+  field: Field;
+  value: string;
+}
+
+export function saveDraft(draft: Draft): void {
+  // Without a known person nobody could check who gets the value back.
+  if (!draft.user) return;
+  try {
+    sessionStorage.setItem(KEY, JSON.stringify(draft));
+  } catch {
+    // Storage is closed.
+  }
+}
+
+/**
+ * The value for this person. Another account never gets it. An address of the page that names
+ * another place does not get it either. An address without a place takes the place of the value.
+ */
+export function readDraft(params: URLSearchParams, user: string): Draft | undefined {
+  try {
+    const draft = JSON.parse(sessionStorage.getItem(KEY) ?? '') as Draft;
+    const [organization, application] = ['organization', 'application'].map((name) =>
+      params.get(name),
+    );
+    const here =
+      (!organization && !application) ||
+      (organization === draft.organization && (application ?? '') === draft.application);
+    return here && !!user && draft.user === user && typeof draft.value === 'string'
+      ? draft
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function dropDraft(): void {
+  try {
+    sessionStorage.removeItem(KEY);
+  } catch {
+    // Storage is closed.
+  }
+}

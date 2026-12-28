@@ -1,0 +1,850 @@
+/**
+ * The "Identity" page: organizations, applications, return addresses, invitations and usage.
+ * The server decides who may see and change what. `can_manage` only hides actions that the
+ * server would refuse.
+ */
+import { Alert, Button } from 'antd';
+import type { InputRef } from 'antd';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router-dom';
+
+import { PlainInput as Input, Select } from '@/components/controls';
+import { useViewData } from '@/shell/view-data/useViewData';
+
+import { useModule } from '../context';
+import { useRead } from '../data';
+import type { RequestOptions } from '../runtime';
+import { ModuleFrame, Section } from '../shared';
+import { emailProblem, newAddressProblem } from './address';
+import { dropDraft, readDraft, saveDraft, type Draft, type Field, type Place } from './draft';
+import { useUsageFormat } from './format';
+import { useText } from './messages';
+import {
+  INVITES_OPEN,
+  type Application,
+  type Environment,
+  type IdentityClient,
+  type Organization,
+} from './model';
+import { freshSignIn, isOpenEnded, isValueProblem, problemOf, type Problem } from './problem';
+import './identity.css';
+
+/** After a new read the pressed button may be gone. The page title keeps the focus then. */
+function focusTitle() {
+  const title = document.querySelector<HTMLElement>('.module-page h1');
+  if (title) title.tabIndex = -1;
+  title?.focus();
+}
+
+/**
+ * The second click of a double click belongs to the screen before. Without this rule it would
+ * press what the first click has just brought under the pointer.
+ */
+const once =
+  (action: () => void) =>
+  ({ detail }: { detail: number }) => {
+    if (detail < 2) action();
+  };
+
+const NOWHERE: Place = { organization: '', application: '' };
+
+/** Loads the client. The import is cached, so only the first call downloads it. */
+type Connect = () => Promise<IdentityClient>;
+
+interface Answer<T> {
+  value?: T;
+  problem?: Problem;
+  refresh: () => void;
+}
+
+/**
+ * One read. `useRead` drops the old data at once when the key changes and never shows a late
+ * reply. Without a request the answer stays empty. With `keep` the old answer stays while the
+ * same record is read again, so the page does not jump. `ask` names the record: another
+ * organization or application has another `ask`. A refusal drops the old answer.
+ */
+function useAnswer<T>(
+  key: string,
+  ask: ((options: RequestOptions) => Promise<T>) | null,
+  keep = false,
+): Answer<T> {
+  const load = useMemo(
+    () =>
+      ask &&
+      ((signal: AbortSignal): Promise<{ value: T } | { problem: Problem }> =>
+        ask({ signal }).then(
+          (value) => ({ value }),
+          (error: unknown) => ({ problem: problemOf(error) }),
+        )),
+    [ask],
+  );
+  const { state, refresh } = useRead(load, key);
+  const answer = state.status === 'ready' ? state.data : undefined;
+  const [kept, setKept] = useState<{ load: typeof load; answer: typeof answer }>();
+  if (keep && answer && answer !== kept?.answer) setKept({ load, answer });
+  const old = kept?.load === load && kept?.answer && 'value' in kept.answer ? kept.answer : {};
+  return { ...(answer ?? old), refresh };
+}
+
+/** This box is on the page before its text, so a screen reader reads the text when it comes. */
+function Announced({ children }: { children?: ReactNode }) {
+  return (
+    <div role="status" className="identity-live">
+      {children && <Alert role="none" type="success" message={children} />}
+    </div>
+  );
+}
+
+interface TroubleProps {
+  problem: Problem;
+  retry?: () => void;
+  /** Address of the identity service. `null` when it is not safe to open. */
+  service?: string | null;
+  /** Fresh sign-in address of this site. */
+  signIn?: string | undefined;
+  /** The typed value is kept over the sign-in. */
+  kept?: boolean;
+}
+
+/** The text of a problem and the one action that helps. */
+function Trouble({ problem, retry, service, signIn, kept }: TroubleProps) {
+  const c = useText();
+  const signOut = useViewData()?.signOut;
+  const [leaving, setLeaving] = useState<'busy' | 'failed'>();
+  const again = problem === 'signIn' || problem === 'stale';
+  const canRetry = retry && !again && problem !== 'setup' && problem !== 'forbidden';
+  const canSignOut = again && !signIn && signOut;
+  return (
+    <>
+      <Alert
+        role="alert"
+        type={problem === 'setup' || problem === 'noAccount' ? 'info' : 'error'}
+        message={c[problem]}
+      />
+      {problem === 'stale' && <p>{signIn ? c.staleReturn : c.staleSignOut}</p>}
+      {again && !signIn && kept && <p>{c.signOutReturn}</p>}
+      {service === null && <p>{c.badAddress}</p>}
+      {leaving === 'failed' && <p role="alert">{c.signOutFailed}</p>}
+      {(service || signIn || canSignOut || canRetry) && (
+        <div className="module-actions">
+          {service && (
+            <Button type="primary" href={service} target="_blank" rel="noopener noreferrer">
+              {c.openService}
+            </Button>
+          )}
+          {signIn && <Button href={signIn}>{c.signInAgain}</Button>}
+          {canSignOut && (
+            <Button
+              loading={leaving === 'busy'}
+              onClick={() => {
+                setLeaving('busy');
+                canSignOut().catch(() => setLeaving('failed'));
+              }}
+            >
+              {c.signOut}
+            </Button>
+          )}
+          {canRetry && <Button onClick={retry}>{c.retry}</Button>}
+        </div>
+      )}
+    </>
+  );
+}
+
+function Answered<T>({
+  from: { value, problem, refresh },
+  children,
+}: {
+  from: Answer<T>;
+  children: (value: T) => ReactNode;
+}) {
+  const c = useText();
+  // This box stays while the content changes, so it can hold the focus after "try again".
+  const box = useRef<HTMLDivElement>(null);
+  return (
+    <div ref={box} tabIndex={-1} className="module-stack">
+      {problem ? (
+        <Trouble
+          problem={problem}
+          retry={() => {
+            box.current?.focus();
+            refresh();
+          }}
+        />
+      ) : value === undefined ? (
+        <p role="status">{c.loading}</p>
+      ) : (
+        children(value)
+      )}
+    </div>
+  );
+}
+
+interface ValueFormProps<T> {
+  label: string;
+  field: Field;
+  /** What the field is for. */
+  about?: string;
+  /** An example and the conditions. They are read with the field. */
+  hint?: string;
+  type?: 'email' | 'url';
+  max?: number;
+  /** Finds a fault before the request. The server still decides. */
+  check?: (value: string) => Problem | undefined;
+  action: string;
+  /** The text after a success. */
+  done?: (result: T) => string;
+  /** For the way back from a fresh sign-in. */
+  place: Place;
+  /** The value from before a fresh sign-in. */
+  draft?: Draft | undefined;
+  send: (value: string, options: RequestOptions) => Promise<T>;
+  saved: (result: T) => void;
+  /** The page closes the form after a success. Until then the form stays busy. */
+  closes?: boolean;
+  /** Reads the list again after an unknown result. The write is never repeated. */
+  reread: (value: string) => void;
+  cancel?: () => void;
+  children?: ReactNode;
+}
+
+/** One text field and one write. A second click or Enter sends nothing while the first runs. */
+function ValueForm<T>({
+  label,
+  field,
+  about,
+  hint,
+  type,
+  max = 140,
+  check,
+  action,
+  done,
+  place,
+  draft,
+  send,
+  saved,
+  closes,
+  reread,
+  cancel,
+  children,
+}: ValueFormProps<T>) {
+  const c = useText();
+  const { tenant: site = '', user = '' } = useModule() ?? {};
+  const id = useId();
+  const start = draft?.field === field ? draft.value : '';
+  const [value, setValue] = useState(start);
+  const [state, setState] = useState<{
+    phase?: 'busy';
+    done?: string | undefined;
+    problem?: Problem;
+    signIn?: string | undefined;
+  }>({});
+  const request = useRef<AbortController>();
+  const input = useRef<InputRef>(null);
+  useEffect(() => () => request.current?.abort(), []);
+  const { phase, problem } = state;
+  const wrong = !!problem && isValueProblem(problem);
+
+  async function submit() {
+    if (request.current) return;
+    const text = value.trim();
+    const fault = text ? check?.(text) : 'empty';
+    if (fault) {
+      setState({ problem: fault });
+      input.current?.focus();
+      return;
+    }
+    const controller = (request.current = new AbortController());
+    setState({ phase: 'busy' });
+    // When the session has ended, the panel leaves this page before the form can keep anything.
+    saveDraft({ user, ...place, field, value: text });
+    try {
+      const result = await send(text, { signal: controller.signal });
+      dropDraft();
+      // The form was closed or another organization was chosen.
+      if (controller.signal.aborted) return;
+      if (closes) {
+        saved(result);
+        return;
+      }
+      setValue('');
+      setState({ done: done?.(result) });
+      saved(result);
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      const found = problemOf(error, true);
+      if (!isOpenEnded(found)) dropDraft();
+      setState({ problem: found, signIn: freshSignIn(error, site, place) });
+      if (found === 'uncertain') reread(text);
+    }
+    request.current = undefined;
+  }
+
+  return (
+    <form
+      className="module-stack identity-form"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        void submit();
+      }}
+    >
+      <div className="module-stack identity-field">
+        <label htmlFor={id}>{label}</label>
+        <Input
+          ref={input}
+          id={id}
+          type={type ?? 'text'}
+          // The form that a button opens has a cancel action. A kept value also gets the focus.
+          autoFocus={!!cancel || !!start}
+          autoComplete="off"
+          maxLength={max}
+          readOnly={phase === 'busy'}
+          value={value}
+          {...(wrong ? { status: 'error' as const } : {})}
+          aria-invalid={wrong}
+          aria-describedby={[problem && 'problem', about && 'about', hint && 'hint']
+            .filter(Boolean)
+            .map((part) => `${id}-${part}`)
+            .join(' ')}
+          onChange={(event) => {
+            setValue(event.target.value);
+            setState({});
+            if (problem) dropDraft();
+          }}
+        />
+        {about && (
+          <div id={`${id}-about`} className="identity-muted">
+            {about}
+          </div>
+        )}
+        {hint && (
+          <div id={`${id}-hint`} className="identity-muted">
+            {hint}
+          </div>
+        )}
+      </div>
+      {children}
+      {problem && (
+        <div id={`${id}-problem`} className="module-stack">
+          <Trouble problem={problem} signIn={state.signIn} kept />
+        </div>
+      )}
+      <Announced>{state.done}</Announced>
+      <div className="module-actions">
+        <Button htmlType="submit" type="primary" loading={phase === 'busy'}>
+          {action}
+        </Button>
+        {cancel && <Button onClick={cancel}>{c.cancel}</Button>}
+      </div>
+    </form>
+  );
+}
+
+/** A part of the open application. Space, not a frame, keeps it apart from the part above. */
+function Part({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="module-stack identity-part" aria-label={title}>
+      <h3>{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+/** One application. A refused record shows nothing, not even its name. */
+function Detail({
+  connect,
+  organization: { organization, can_manage },
+  shown: { client_id, application_name, environment },
+  draft,
+  focus,
+  invitesOpen,
+  added,
+  back,
+}: {
+  connect: Connect;
+  organization: Organization;
+  shown: Application;
+  draft: Draft | undefined;
+  /** The person opened the application here, so the focus comes along. */
+  focus: boolean;
+  invitesOpen: boolean;
+  /** Runs after a new address. */
+  added: () => void;
+  back: () => void;
+}) {
+  const c = useText();
+  const detail = useAnswer(
+    'application',
+    useCallback(
+      async (options: RequestOptions) =>
+        (await connect()).getApplication(organization, client_id, options),
+      [connect, organization, client_id],
+    ),
+    true,
+  );
+  const list = useCallback(
+    async (options: RequestOptions) => (await connect()).listInvitations(client_id, options),
+    [connect, client_id],
+  );
+  const invitations = useAnswer('invitations', can_manage ? list : null, true);
+  const refused = detail.problem === 'forbidden';
+  const place = { organization, application: client_id };
+  return (
+    <>
+      <div>
+        {/* A kept value takes the focus to its own field. */}
+        <Button autoFocus={focus && !draft} onClick={once(back)}>
+          {c.back}
+        </Button>
+      </div>
+      <Section title={refused ? c.application : application_name}>
+        {!refused && (
+          <dl className="module-context">
+            <div>
+              <dt>{c.environment}</dt>
+              <dd>{c[environment]}</dd>
+            </div>
+            <div>
+              <dt>{c.clientId}</dt>
+              <dd className="module-identifier">{client_id}</dd>
+              <dd className="identity-muted">{c.clientIdHint}</dd>
+            </div>
+          </dl>
+        )}
+        <Part title={c.addresses}>
+          <Answered from={detail}>
+            {({ redirect_uris }) =>
+              redirect_uris.length ? (
+                <ul className="module-records">
+                  {redirect_uris.map((address) => (
+                    <li key={address} className="module-identifier">
+                      {address}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p>{c.noAddresses}</p>
+              )
+            }
+          </Answered>
+          {can_manage && !refused && (
+            <ValueForm
+              label={c.address}
+              field="address"
+              about={c.addressAbout}
+              hint={c.addressHint}
+              type="url"
+              max={2048}
+              check={(value) => newAddressProblem(value, detail.value?.redirect_uris)}
+              action={c.addAddress}
+              done={() => c.addressAdded}
+              place={place}
+              draft={draft}
+              send={async (value, options) =>
+                (await connect()).addReturnAddress(client_id, value, options)
+              }
+              saved={() => {
+                added();
+                detail.refresh();
+              }}
+              reread={detail.refresh}
+            />
+          )}
+        </Part>
+        {can_manage && !refused && (
+          <Part title={c.invitations}>
+            <Answered from={invitations}>
+              {(rows) =>
+                rows.length ? (
+                  <ul className="module-records">
+                    {rows.map(({ email, status }) => (
+                      <li key={email}>
+                        <div>{email}</div>
+                        <span className="identity-muted">{c[status]}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p>{c.noInvitations}</p>
+                )
+              }
+            </Answered>
+            {invitesOpen ? (
+              <ValueForm
+                label={c.email}
+                field="email"
+                about={c.emailAbout}
+                hint={c.emailHint}
+                type="email"
+                max={254}
+                check={emailProblem}
+                action={c.invite}
+                done={(status) => (status === 'Accepted' ? c.alreadyAccepted : c.invited)}
+                place={place}
+                draft={draft}
+                send={async (value, options) =>
+                  (await connect()).inviteMember(client_id, value, options)
+                }
+                saved={invitations.refresh}
+                reread={invitations.refresh}
+              />
+            ) : (
+              <p className="identity-closed">{c.invitesClosed}</p>
+            )}
+          </Part>
+        )}
+      </Section>
+    </>
+  );
+}
+
+/** The applications and the usage of one organization. A new organization mounts it again. */
+function OrganizationView({
+  connect,
+  organization,
+  application,
+  show,
+  draft,
+  forget,
+  invitesOpen,
+  restart,
+}: {
+  connect: Connect;
+  organization: Organization;
+  /** The application in the address of the page. It opens only if the server listed it. */
+  application: string | null;
+  /** Writes the place into the address of the page. */
+  show: (application?: string) => void;
+  draft: Draft | undefined;
+  /** Deletes the kept value. */
+  forget: () => void;
+  invitesOpen: boolean;
+  restart: () => void;
+}) {
+  const c = useText();
+  const format = useUsageFormat();
+  const people = { one: c.person, other: c.people };
+  const id = useId();
+  const { organization: key, can_manage } = organization;
+  const applications = useAnswer(
+    'applications',
+    useCallback(
+      async (options: RequestOptions) => (await connect()).listApplications(key, options),
+      [connect, key],
+    ),
+    true,
+  );
+  const usage = useAnswer(
+    'usage',
+    useCallback(
+      async (options: RequestOptions) => (await connect()).getUsage(key, options),
+      [connect, key],
+    ),
+  );
+  // The new application is known from the server's reply before the list is read again.
+  const [created, setCreated] = useState<Application>();
+  const shown = [...(applications.value ?? []), ...(created ? [created] : [])].find(
+    (item) => item.client_id === application,
+  );
+  // The control that gets the focus back when a form or an application closes. The browser's
+  // back button closes an application too, so an open one is remembered here.
+  const [last, setLast] = useState<string>();
+  if (shown && last !== shown.client_id) setLast(shown.client_id);
+  const [adding, setAdding] = useState(draft?.field === 'application');
+  // The form closes together with the opening of the new application. If it closed before that,
+  // the list would show for a moment and the second tap of a double tap would open another row.
+  if (shown && adding) setAdding(false);
+  // After a reload the browser keeps the focus. Only an opening on this page moves it.
+  const [opened, setOpened] = useState(false);
+  // The new application until its next step is done.
+  const [fresh, setFresh] = useState<string>();
+  const [environment, setEnvironment] = useState<Environment>('test');
+  const news = <Announced>{fresh && shown?.client_id === fresh && c.applicationAdded}</Announced>;
+  if (shown)
+    return (
+      <>
+        {news}
+        <Detail
+          key={shown.client_id}
+          connect={connect}
+          organization={organization}
+          shown={shown}
+          draft={draft?.application === shown.client_id ? draft : undefined}
+          focus={opened}
+          invitesOpen={invitesOpen}
+          added={() => setFresh(undefined)}
+          back={() => show()}
+        />
+      </>
+    );
+  return (
+    <>
+      {news}
+      <Section title={c.applications}>
+        {adding ? (
+          <ValueForm
+            label={c.applicationName}
+            field="application"
+            place={{ organization: key, application: '' }}
+            draft={draft}
+            closes
+            action={c.add}
+            send={async (name, options) =>
+              (await connect()).registerApplication(key, name, environment, options)
+            }
+            saved={(added) => {
+              setCreated(added);
+              setFresh(added.client_id);
+              setOpened(true);
+              show(added.client_id);
+              applications.refresh();
+            }}
+            reread={applications.refresh}
+            cancel={() => {
+              forget();
+              setLast('add');
+              setAdding(false);
+            }}
+          >
+            <div className="module-stack identity-field">
+              <label htmlFor={id}>{c.environment}</label>
+              <Select<Environment>
+                id={id}
+                value={environment}
+                onChange={setEnvironment}
+                aria-describedby={`${id}-hint ${id}-choice`}
+                options={(['test', 'live'] as const).map((value) => ({ value, label: c[value] }))}
+              />
+              <div id={`${id}-hint`} className="identity-muted">
+                {c.environmentShort}
+              </div>
+              <div id={`${id}-choice`} className="identity-muted">
+                {c.environmentHint}
+              </div>
+            </div>
+          </ValueForm>
+        ) : (
+          can_manage &&
+          applications.value && (
+            <div>
+              <Button
+                type="primary"
+                autoFocus={last === 'add'}
+                onClick={() => {
+                  setLast(undefined);
+                  setEnvironment('test');
+                  setAdding(true);
+                }}
+              >
+                {c.addApplication}
+              </Button>
+            </div>
+          )
+        )}
+        <Answered
+          from={{
+            ...applications,
+            refresh: () => {
+              focusTitle();
+              restart();
+            },
+          }}
+        >
+          {(rows) =>
+            rows.length ? (
+              <ul className="module-records">
+                {rows.map((row) => (
+                  <li key={row.client_id}>
+                    <button
+                      type="button"
+                      className="identity-row"
+                      autoFocus={last === row.client_id}
+                      onClick={once(() => {
+                        setCreated(undefined);
+                        setFresh(undefined);
+                        setOpened(true);
+                        show(row.client_id);
+                      })}
+                    >
+                      <span>{row.application_name}</span>{' '}
+                      <span className="identity-muted">{c[row.environment]}</span>{' '}
+                      <span className="identity-open">{c.open}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p>{c.noApplications}</p>
+            )
+          }
+        </Answered>
+      </Section>
+      {/* One problem is said once: with a failed list the usage stays hidden. */}
+      {!applications.problem && (
+        <Section title={c.usage}>
+          <Answered from={usage}>
+            {(numbers) => (
+              <dl className="module-context">
+                {(
+                  [
+                    [c.month, format.month(numbers.month)],
+                    [c.activeUsers, format.count(numbers.active_users)],
+                    [c.freeLimit, format.people(numbers.free_limit, people)],
+                    [c.freeRemaining, format.people(numbers.free_remaining, people)],
+                  ] as const
+                ).map(([label, shown]) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>{shown}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </Answered>
+        </Section>
+      )}
+    </>
+  );
+}
+
+function Identity({ connect, invitesOpen }: { connect: Connect; invitesOpen: boolean }) {
+  const c = useText();
+  const id = useId();
+  const all = useAnswer(
+    'organizations',
+    useCallback(
+      async (options: RequestOptions) => (await connect()).listOrganizations(options),
+      [connect],
+    ),
+  );
+  // The address of the page holds the place, so reload and the browser's back button work.
+  const [params, setParams] = useSearchParams();
+  const chosen = params.get('organization');
+  const user = useModule()?.user ?? '';
+  const [draft, setDraft] = useState(() => readDraft(params, user));
+  const forget = () => {
+    dropDraft();
+    setDraft(undefined);
+  };
+  const show = (organization: string, application?: string) => {
+    forget();
+    setParams({ organization, ...(application ? { application } : {}) });
+  };
+  // The kept value is used once. It leaves the browser storage as soon as the page opens.
+  useEffect(() => {
+    dropDraft();
+    if (!draft?.organization || chosen) return;
+    // After a sign-out the person comes back through the menu. The value opens its own place.
+    const { organization, application } = draft;
+    setParams({ organization, ...(application && { application }) }, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the page opens
+  }, []);
+  // The new list replaces the form, so the page keeps the unknown result.
+  const [unsure, setUnsure] = useState(false);
+  return (
+    <>
+      {unsure && !all.value?.organizations.length && (
+        <Alert role="alert" type="error" message={c.uncertainOrganization} />
+      )}
+      <Answered from={all}>
+        {({ account_ready, service_url, organizations }) => {
+          if (!account_ready)
+            return (
+              <Trouble
+                problem="noAccount"
+                service={service_url}
+                retry={() => {
+                  focusTitle();
+                  all.refresh();
+                }}
+              />
+            );
+          const current =
+            organizations.find((item) => item.organization === chosen) ?? organizations[0];
+          if (!current)
+            return (
+              <>
+                <p>{c.noOrganization}</p>
+                <ValueForm
+                  label={c.organizationName}
+                  field="organization"
+                  place={NOWHERE}
+                  draft={draft}
+                  action={c.createOrganization}
+                  send={async (name, options) => {
+                    setUnsure(false);
+                    await (await connect()).createOrganization(name, options);
+                  }}
+                  saved={() => {
+                    focusTitle();
+                    all.refresh();
+                  }}
+                  reread={(value) => {
+                    focusTitle();
+                    // This form goes away while the list is read. The new one gets the name.
+                    setDraft({ user, ...NOWHERE, field: 'organization', value });
+                    setUnsure(true);
+                    all.refresh();
+                  }}
+                />
+              </>
+            );
+          return (
+            <>
+              {organizations.length > 1 ? (
+                <div className="module-stack identity-field identity-form">
+                  <label htmlFor={id}>{c.organization}</label>
+                  <Select<string>
+                    id={id}
+                    className="identity-organization"
+                    value={current.organization}
+                    onChange={(value) => show(value)}
+                    optionRender={({ label }) => <span className="identity-choice">{label}</span>}
+                    options={organizations.map((item) => ({
+                      value: item.organization,
+                      label: item.organization_name,
+                    }))}
+                  />
+                </div>
+              ) : (
+                <dl>
+                  <dt>{c.organization}</dt>
+                  <dd>{current.organization_name}</dd>
+                </dl>
+              )}
+              {!current.can_manage && <p>{c.readOnly}</p>}
+              <OrganizationView
+                key={current.organization}
+                connect={connect}
+                organization={current}
+                application={current.organization === chosen ? params.get('application') : null}
+                show={(application) => show(current.organization, application)}
+                draft={draft?.organization === current.organization ? draft : undefined}
+                forget={forget}
+                invitesOpen={invitesOpen}
+                restart={all.refresh}
+              />
+            </>
+          );
+        }}
+      </Answered>
+    </>
+  );
+}
+
+export default function IdentityPage({ invitesOpen = INVITES_OPEN }: { invitesOpen?: boolean }) {
+  const c = useText();
+  const connect = useModule()?.client?.identity;
+  return (
+    <ModuleFrame title={c.title}>
+      <div className="module-stack identity-page">
+        {connect ? (
+          <Identity connect={connect} invitesOpen={invitesOpen} />
+        ) : (
+          <Alert type="info" message={c.unavailable} />
+        )}
+      </div>
+    </ModuleFrame>
+  );
+}
