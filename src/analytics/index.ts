@@ -1,5 +1,5 @@
 /**
- * Measurement public entry point (CW-P44, G-135).
+ * Measurement public entry point (CW-P43, CW-P44, G-135).
  * Rules:
  * - Without explicit consent, no vendor code loads and no request leaves the browser.
  * - Every event carries a sanitized route template and a random UUID v4 `event_id`.
@@ -7,12 +7,16 @@
  */
 export type { ConnectContext, VendorAdapter, VendorConnection } from './adapter';
 export {
+  GA4_LAYER,
   GOOGLE_ADS_LAYER,
   adrollAdapter,
   criteoAdapter,
+  ga4Adapter,
   googleAdsAdapter,
+  gtmAdapter,
   metaPixelAdapter,
   vendorAdapters,
+  yandexMetricaAdapter,
 } from './adapters';
 export {
   resetAnalyticsForTests,
@@ -22,6 +26,7 @@ export {
   trackPurchase,
   type AnalyticsHandle,
   type PurchaseParams,
+  type StartOptions,
 } from './client';
 export {
   CONSENT_STORAGE_KEY,
@@ -52,6 +57,7 @@ export {
   ANALYTICS_SETTINGS_META,
   SETTINGS_KEYS,
   VENDOR_DESCRIPTORS,
+  isAllowedScriptBase,
   parseAnalyticsSettings,
   readAnalyticsSettings,
   type AnalyticsSettings,
