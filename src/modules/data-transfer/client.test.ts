@@ -1,8 +1,8 @@
-// G-97 parça 3: kişisel veri talebi yeni sunucu ucunu çağırır (AJA-6468, AJA-2493).
-// Frappe, `Personal Data Download Request` türünde `All` rolüne yalnız okuma verir.
-// Panel bu yüzden `/api/resource` ile kayıt açamaz ve 403 alır.
-// Arayüz `platform_core.api.privacy.request_personal_data` ucunu boş gövdeyle çağırır.
-// Kişiyi sunucu oturumdan alır. Arayüz `user` alanını göndermez.
+// G-97 part 3: the personal data request calls the new server endpoint (AJA-6468, AJA-2493).
+// Frappe gives the `All` role read access only on `Personal Data Download Request`.
+// So the panel cannot create a record through `/api/resource` and gets 403.
+// The panel calls `platform_core.api.privacy.request_personal_data` with an empty body.
+// The server takes the person from the session. The panel does not send the `user` field.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { createApiClient, createCsrfStore, readApiConfig } from '@/api';
@@ -28,7 +28,7 @@ interface Seen {
   body: string;
 }
 
-/** Sahte sunucuya giden istekleri kaydeder. Gövdeler okunduktan sonra listeyi döner. */
+/** Records the requests sent to the mock server. Returns the list once the bodies are read. */
 function record(): () => Promise<Seen[]> {
   const pending: Promise<Seen>[] = [];
   mockServer.events.on('request:start', ({ request }) => {

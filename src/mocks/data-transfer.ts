@@ -159,7 +159,7 @@ export function dataTransferHandlers(guard: Guard, message: Message, apiError: A
       );
     }),
 
-    // Sunucu ucu kişiyi oturumdan alır. Gövdede alan varsa 400 döner ve kayıt açmaz.
+    // The endpoint takes the person from the session. A body with fields returns 400 and creates no record.
     http.post(
       '*/api/method/platform_core.api.privacy.request_personal_data',
       async ({ request }) => {

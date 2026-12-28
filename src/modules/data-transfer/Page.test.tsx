@@ -164,7 +164,7 @@ describe('Veri aktarımı sayfası', () => {
       ),
     ).toBeTruthy();
     expect(client.requestPersonalData).toHaveBeenCalledTimes(1);
-    // Kişiyi sunucu oturumdan alır. Arayüz kullanıcı adını göndermez.
+    // The server takes the person from the session. The panel does not send a user name.
     expect(client.requestPersonalData).toHaveBeenCalledWith(expect.anything());
     expect(vi.mocked(client.requestPersonalData).mock.calls[0]).toHaveLength(1);
   });
