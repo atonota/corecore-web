@@ -661,14 +661,6 @@ function invoicesOf(client: BillingClient): InvoiceClient | null {
 }
 
 /**
- * Until the Press access path is decided, only the demo client has the payment calls (CW-P36).
- * A production build without the live setting has no such client, so it leaves the section out.
- */
-// The render checks this constant directly, so the minifier drops the section code too.
-const PAYMENTS_BUILT =
-  import.meta.env.MODE !== 'production' || import.meta.env.VITE_BILLING_LIVE === 'on';
-
-/**
  * The payment section works only with a client that has the payment calls.
  * `PaymentClient` comes as a whole, so one call stands for all of them.
  */
@@ -691,7 +683,7 @@ export default function BillingPage() {
   return (
     <ModuleFrame title={copy.title}>
       <div className="module-stack billing-page">
-        {PAYMENTS_BUILT && payments && suspended && <SuspendedNotice />}
+        {payments && suspended && <SuspendedNotice />}
         {loaded === undefined && <p role="status">{m('billing.page.loading')}</p>}
         {/* CW-P34-D: without the live setting there are no invoice calls. No request goes to Press. */}
         {(loaded === null || (client && !invoices)) && (
@@ -708,7 +700,7 @@ export default function BillingPage() {
           </div>
         )}
         {invoices && <InvoicesSection client={invoices} />}
-        {PAYMENTS_BUILT && payments && <Payments client={payments} onSuspended={setSuspended} />}
+        {payments && <Payments client={payments} onSuspended={setSuspended} />}
         {details && (
           <>
             <p>{copy.intro}</p>
