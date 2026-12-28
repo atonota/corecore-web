@@ -602,6 +602,8 @@ export const enGB = {
   'record.linkSearching': 'Searching on server...',
   'record.linkSelectTargetFirst': 'Select linked document type first',
   'record.loadingRecord': 'Loading record...',
+  'record.metaRefreshFailed':
+    'The field names did not load in the new language. What you wrote is still in the form.',
   'record.missingVersionError': 'Record version (modified) is required before saving.',
   'record.navigatorPosition': '{current} / {total}',
   'record.networkError': 'Could not reach the server. Check your connection and retry.',
