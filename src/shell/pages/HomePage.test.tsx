@@ -15,7 +15,8 @@ it('ana sayfa yalnız yetkili modüllere bağlantı verir', () => {
       </ShellAccessContext.Provider>
     </MemoryRouter>,
   );
-  expect(screen.getByText('Bekleyen işiniz yok.')).toBeVisible();
+  expect(screen.queryByText('Bekleyen işiniz yok.')).toBeNull();
+  expect(screen.getByRole('heading', { level: 2, name: 'Açabileceğiniz bölümler' })).toBeVisible();
   expect(screen.getByRole('link', { name: 'Genel ayarlar' })).toHaveAttribute('href', '/settings');
   expect(screen.queryByRole('link', { name: 'Marka' })).toBeNull();
 });

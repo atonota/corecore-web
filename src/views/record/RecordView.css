@@ -587,10 +587,15 @@
   height: var(--rv-signature-h);
   border-radius: var(--rv-radius);
   border: 1px solid var(--rv-color-border);
-  background-color: var(--rv-color-input);
-  color: var(--rv-color-text);
   touch-action: none;
   cursor: crosshair;
+}
+
+/* The paper stays light in the dark theme and in forced colours, because the ink is always dark. */
+.rv-signature-canvas,
+.rv-signature-image {
+  background-color: var(--rv-signature-paper);
+  forced-color-adjust: none;
 }
 
 .rv-barcode-preview {
@@ -726,13 +731,19 @@
 }
 
 /* The visible controls retain their central size tokens; touch surfaces need room. */
-.rv-root[data-rv-viewport='phone'] :is(.ant-btn, .ant-input, .ant-select, .ant-select-selector) {
+.rv-root[data-rv-viewport='phone']
+  :is(.ant-btn, .ant-input, .ant-input-number-input, .ant-select, .ant-select-selector) {
   min-height: var(--rv-hit-target);
 }
 @media (any-pointer: coarse) {
-  .rv-root :is(.ant-btn, .ant-input, .ant-select, .ant-select-selector) {
+  .rv-root :is(.ant-btn, .ant-input, .ant-input-number-input, .ant-select, .ant-select-selector) {
     min-height: var(--rv-hit-target);
   }
+}
+
+/* An amount without a known currency has no code, so it keeps no room for one. */
+.rv-root .ant-input-number-prefix:empty {
+  margin: 0;
 }
 
 /*
