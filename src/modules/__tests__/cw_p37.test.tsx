@@ -19,13 +19,13 @@ import { ViewDataProvider, type ShellViewData } from '@/shell/view-data';
 
 import { createModuleClient } from '../client';
 import { isOperator, OPERATOR_ROLE } from '../operator/model';
-import { readOperatorLive } from '../operator/live-config';
 import OperatorPage from '../operator/Page';
 import { moduleRegistrations, OPERATOR_ACCESS } from '../registry';
 import { ModuleProvider, type ModuleEnvironment } from '../runtime';
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllEnvs();
   vi.restoreAllMocks();
 });
 
@@ -67,7 +67,8 @@ function renderPage(environment: ModuleEnvironment, path = '/operator') {
 
 function liveEnv(roles?: readonly string[]) {
   const { api, requestDocument } = fakeApi(roles);
-  const client = createModuleClient(api, { billing: undefined, operator: true });
+  vi.stubEnv('VITE_OPERATOR_LIVE', 'on');
+  const client = createModuleClient(api);
   return { environment: env(client), requestDocument };
 }
 
@@ -88,12 +89,16 @@ describe('CW-P37 operatör kipi kaydı', () => {
   });
 
   it('canlı ayar varsayılan olarak kapalıdır', () => {
-    expect(readOperatorLive({})).toBe(false);
-    expect(readOperatorLive({ VITE_OPERATOR_LIVE: 'off' })).toBe(false);
-    expect(readOperatorLive({ VITE_OPERATOR_LIVE: 'on' })).toBe(true);
+    vi.stubEnv('VITE_OPERATOR_LIVE', undefined);
     const { api, requestDocument } = fakeApi();
     expect(createModuleClient(api, { billing: undefined })).not.toHaveProperty('operator');
     expect(requestDocument).not.toHaveBeenCalled();
+  });
+
+  it('kapalı ayarı istemci seçenekleriyle aşmaz', () => {
+    vi.stubEnv('VITE_OPERATOR_LIVE', 'off');
+    const { api } = fakeApi();
+    expect(createModuleClient(api, { operator: true })).not.toHaveProperty('operator');
   });
 
   it('ayar kapalıyken sayfa bilgi metni gösterir ve Press’e istek gitmez', async () => {
@@ -183,6 +188,19 @@ describe('CW-P37 operatör kipinde menü', () => {
 });
 
 describe('CW-P37-B operatör bir müşteri açar', () => {
+  it.each([
+    'q=example&start=10001',
+    'q=example&start=-1',
+    'q=example&start=1.5',
+    'q=' + 'a'.repeat(141),
+    'q=𐐀',
+  ])('adresteki geçersiz aramayı göndermez (%s)', async (params) => {
+    const { environment, requestDocument } = liveEnv();
+    renderPage(environment, '/operator?' + params);
+    await screen.findByRole('searchbox');
+    expect(requestDocument).not.toHaveBeenCalled();
+  });
+
   it('arama sonucu takım adını ve site sayısını gösterir', async () => {
     const { environment, requestDocument } = liveEnv();
     renderPage(environment);

@@ -2,7 +2,7 @@
  * Live operator client for Press (CW-P37). Paths come from `contracts/openapi/press_tr.openapi.yaml`.
  * Calls go through the shared API client (`requestDocument`), so the session cookie, the CSRF
  * header and the session expiry rule stay central. Both calls only read.
- * `../client.ts` loads this file only when the live setting is on (`live-config.ts`).
+ * `../client.ts` loads this file only when the live setting is on.
  */
 import type { ApiClient } from '@/api';
 

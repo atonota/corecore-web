@@ -81,6 +81,7 @@ test('CW-P37-B: operatör bir müşteri açar, beş bölüm görünür ve yazma 
   await useScenario(page, 'rol-operator');
   const calls = watchOperatorCalls(page);
   const customer = await openCustomer(page);
+  await expect(page.getByRole('navigation', { name: 'Alt menü' })).toHaveCount(0);
   // The strip names the mode on every operator page.
   await expect(page.getByRole('note', { name: 'Operatör kipi' })).toBeVisible();
   for (const name of ['Takım', 'Siteler', 'Abonelik ve modüller', 'Tahsilat', 'Destek kayıtları']) {
@@ -147,6 +148,7 @@ test('CW-P37-C: 320 px genişlikte site satırına dokununca alttan %80 pencere 
   await page.keyboard.press('Escape');
   await expect(sheet).toHaveCount(0);
   await expect(row).toBeFocused();
+  await expect(page.getByRole('note', { name: 'Operatör kipi' })).toBeInViewport();
 });
 
 test('hareket azaltıldığında site penceresi hareket etmeden açılır', async ({ page }) => {

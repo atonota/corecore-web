@@ -94,7 +94,7 @@ export interface ModuleClient {
   billing?: () => Promise<BillingClient>;
   /**
    * Loads the read-only Press operator client (CW-P37). `createModuleClient` adds it only when the
-   * live operator setting is on (`operator/live-config.ts`). Otherwise the page shows an information text.
+   * live operator setting is on. Otherwise the page shows an information text.
    */
   operator?: () => Promise<OperatorClient>;
   /**

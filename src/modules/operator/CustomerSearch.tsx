@@ -15,7 +15,7 @@ import { SEARCH_PAGE_SIZE, type OperatorClient } from './model';
 
 /** Press needs at least two letters or digits. The percent sign and backslash do not count. */
 function searchable(query: string): boolean {
-  return query.replace(/[^\p{L}\p{N}]/gu, '').length >= 2;
+  return query.length <= 140 && /[\p{L}\p{N}].*[\p{L}\p{N}]/su.test(query);
 }
 
 const QUERY_KEY = 'q';
@@ -66,7 +66,7 @@ function Results({
             <Pager
               label={m('operator.search.pages')}
               start={start}
-              hasNext={page.hasNextPage}
+              hasNext={page.hasNextPage && start + SEARCH_PAGE_SIZE <= 10000}
               change={(next) => {
                 const p = new URLSearchParams(params);
                 p.set(START_KEY, String(Math.max(0, next - (next % SEARCH_PAGE_SIZE))));
@@ -85,7 +85,9 @@ export function CustomerSearch({ client }: { client: OperatorClient }) {
   const id = useId();
   const [params, setParams] = useSearchParams();
   const query = params.get(QUERY_KEY) ?? '';
-  const start = Math.max(0, Number.parseInt(params.get(START_KEY) ?? '0', 10) || 0);
+  // AI contract: validate the URL before calling Press, including on direct navigation.
+  const start = Number(params.get(START_KEY));
+  const validPage = Number.isInteger(start) && start >= 0 && start <= 10000;
   const [draft, setDraft] = useState(query);
   const ready = searchable(draft.trim());
   return (
@@ -117,7 +119,7 @@ export function CustomerSearch({ client }: { client: OperatorClient }) {
           </Button>
         </div>
       </form>
-      {searchable(query) && <Results client={client} query={query} start={start} />}
+      {validPage && searchable(query) && <Results client={client} query={query} start={start} />}
     </Section>
   );
 }

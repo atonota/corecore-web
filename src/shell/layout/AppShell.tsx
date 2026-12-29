@@ -838,18 +838,22 @@ export function AppShell({ children, assistant }: AppShellProps) {
                   <List aria-hidden="true" />
                 </button>
               )}
-              <WorkspaceIdentity
-                tenant={ws?.name}
-                environment={
-                  demo || viewData?.testSite
-                    ? 'example'
-                    : viewData?.testSite === undefined && moduleEnvironment === 'live'
-                      ? undefined
-                      : moduleEnvironment
-                }
-                mode={viewData?.search ? commandMode : 'menu'}
-                logoUrl={logoUrl}
-              />
+              {operatorMode ? (
+                <OperatorBanner />
+              ) : (
+                <WorkspaceIdentity
+                  tenant={ws?.name}
+                  environment={
+                    demo || viewData?.testSite
+                      ? 'example'
+                      : viewData?.testSite === undefined && moduleEnvironment === 'live'
+                        ? undefined
+                        : moduleEnvironment
+                  }
+                  mode={viewData?.search ? commandMode : 'menu'}
+                  logoUrl={logoUrl}
+                />
+              )}
               <UnreadNotifications />
               {/* The panel opens only on click, touch, Enter and Space. Mouse hover does not open it. */}
               <button
@@ -910,7 +914,6 @@ export function AppShell({ children, assistant }: AppShellProps) {
               />
             </div>
             <main ref={mainRef} className="shell-main" id="main">
-              {operatorMode && <OperatorBanner />}
               <OfflineNotice />
               {accountKindFailed && (
                 <div className="shell-hd-err" role="alert">
@@ -978,7 +981,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
               <Question aria-hidden="true" />
               <span className="shell-help-tab-t">{m('shell.help.title')}</span>
             </button>
-            {isDrawer && (
+            {isDrawer && !operatorMode && (
               <BottomBar
                 ref={barRef}
                 open={drawerOpen}

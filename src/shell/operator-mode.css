@@ -1,6 +1,7 @@
 /* Operator mode strip (CW-P37). Values come from shared tokens. The ink colour on the tint
    background gives at least 4.5:1 in both themes. */
 .shell-operator-bar {
+  flex: 1 1 auto;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -19,4 +20,7 @@
 }
 .shell-operator-bar a {
   color: var(--color-link);
+}
+.shell[data-layout='compact'] .shell-operator-bar > span {
+  display: none;
 }

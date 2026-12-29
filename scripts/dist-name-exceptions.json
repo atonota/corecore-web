@@ -48,15 +48,5 @@
     "digest": "bdced6af18d072b9a4d2280ee7883497a568f5a0a9db6633430c6e32010e614f",
     "issue": "CW-P34",
     "purpose": "billing permission path"
-  },
-  {
-    "digest": "b39f12ed3888a70d0c898a02f8749991432d31584004fe9f07c153eb667ce60e",
-    "issue": "CW-P37",
-    "purpose": "operator customer search path"
-  },
-  {
-    "digest": "f0d5d602ec732f15b6ad9dd2c3a35c7520cd1e3eb56c32ed404e919c95f08b7a",
-    "issue": "CW-P37",
-    "purpose": "operator customer overview path"
   }
 ]

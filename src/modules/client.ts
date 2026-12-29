@@ -1,6 +1,5 @@
 import type { ApiClient } from '../api';
 import { buildBillingLiveConfig, type BillingLiveConfig } from './billing/live-config';
-import { buildOperatorLive } from './operator/live-config';
 import type { AdminClient, ModuleClient } from './runtime';
 
 export const USER_PERMISSION_DOCTYPE = 'User Permission';
@@ -115,8 +114,8 @@ export interface ModuleClientOptions {
   /** Tests pass a stand-in for Press. The product uses the browser's `fetch`. */
   fetch?: typeof fetch;
   /**
-   * Live operator setting (CW-P37). Without it the client has no operator calls and the panel sends
-   * no request to the Press operator endpoints. The default reads the build's environment.
+   * AI contract (CW-P37): callers may disable reads. Only the build can enable them.
+   * The static guard lets Vite omit the live client when the access path is undecided.
    */
   operator?: boolean | undefined;
 }
@@ -125,7 +124,6 @@ export function createModuleClient(
   api: ApiClient,
   options: ModuleClientOptions = {
     billing: buildBillingLiveConfig(),
-    operator: buildOperatorLive(),
   },
 ): ModuleClient {
   const billing = options.billing;
@@ -184,7 +182,7 @@ export function createModuleClient(
     planMarket: () =>
       import('./site-plan/payment-methods-client').then((m) => m.createPlanMarketClient(api)),
     // CW-P37: the operator client is a separate chunk. It exists only when the live setting is on.
-    ...(options.operator
+    ...(import.meta.env.VITE_OPERATOR_LIVE === 'on' && options.operator !== false
       ? {
           operator: () => import('./operator/ops-client').then((m) => m.createOperatorClient(api)),
         }
