@@ -12,6 +12,12 @@ const CODES = {
   // The session does not carry the identity of this person.
   IdentityLinkMissing: 'signIn',
   ReauthenticationRequired: 'stale',
+  // The service refused the invitation for a known reason. Nothing new was saved.
+  IdentityConsoleMailFailed: 'mailFailed',
+  IdentityConsoleSenderLimit: 'senderLimit',
+  IdentityConsolePersonLimit: 'personLimit',
+  IdentityConsoleMailRefused: 'mailRefused',
+  IdentityConsoleApplicationDisabled: 'applicationDisabled',
 } as const;
 
 export type Problem =
@@ -24,7 +30,7 @@ export type Problem =
 
 /** The typed value itself is wrong. In the other cases the value may be right. */
 export const isValueProblem = (problem: Problem) =>
-  /^(empty|conflict|requestRejected|emailInvalid|address.+)$/.test(problem);
+  /^(empty|conflict|requestRejected|emailInvalid|mailRefused|address.+)$/.test(problem);
 
 /** The person signs in again or the result is unknown, so the typed value is still needed. */
 export const isOpenEnded = (problem: Problem) =>

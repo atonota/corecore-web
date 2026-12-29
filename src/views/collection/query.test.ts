@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applySavedView, isSavedViewActive, readQuery, toListRequest, writeQuery } from './query';
+import { activeSavedView, applySavedView, readQuery, toListRequest, writeQuery } from './query';
 import { sampleDefinition } from './sample';
 import type { SavedView } from './types';
 
@@ -70,15 +70,64 @@ describe('collection URL state', () => {
 
   it('marks the view whose query matches when the address names none', () => {
     const clean = readQuery(new URLSearchParams(), sampleDefinition, savedViews);
-    expect(savedViews.map((view) => isSavedViewActive(clean, view))).toEqual([false, false, true]);
+    expect(activeSavedView(clean, savedViews)?.id).toBe('tumu');
     const pending = readQuery(
       new URLSearchParams('filter=status&value=A%C3%A7%C4%B1k'),
       sampleDefinition,
       savedViews,
     );
-    expect(isSavedViewActive(pending, savedViews[0]!)).toBe(true);
-    const named = { ...clean, saved: 'tutar' };
-    expect(savedViews.map((view) => isSavedViewActive(named, view))).toEqual([false, true, false]);
+    expect(activeSavedView(pending, savedViews)?.id).toBe('bekleyen');
+  });
+
+  it('applies the query of a saved view the address only names', () => {
+    const query = readQuery(
+      new URLSearchParams('saved=tutar&page=2&size=50'),
+      sampleDefinition,
+      savedViews,
+    );
+    expect(query).toMatchObject({
+      saved: 'tutar',
+      sort: 'amount',
+      direction: 'desc',
+      page: 2,
+      size: 50,
+    });
+    expect(activeSavedView(query, savedViews)?.id).toBe('tutar');
+  });
+
+  it('does not mark a named view whose query differs from the address', () => {
+    const query = readQuery(
+      new URLSearchParams('saved=tutar&sort=name&direction=asc'),
+      sampleDefinition,
+      savedViews,
+    );
+    expect(query).toMatchObject({ sort: 'name', direction: 'asc' });
+    expect(activeSavedView(query, savedViews)?.id).toBe('tumu');
+    const searched = { ...query, search: 'x' };
+    expect(activeSavedView(searched, savedViews)).toBeUndefined();
+  });
+
+  it('does not mark a named view whose filter field the list no longer has', () => {
+    const gone: SavedView = { id: 'eski', label: 'Eski', query: { filter: 'gizli', value: 'x' } };
+    const query = readQuery(new URLSearchParams('saved=eski'), sampleDefinition, [
+      ...savedViews,
+      gone,
+    ]);
+    expect(query.filter).toBe('');
+    expect(activeSavedView(query, [...savedViews, gone])?.id).toBe('tumu');
+  });
+
+  it('marks one view when two have the same query, and the address decides which', () => {
+    const twin: SavedView = {
+      id: 'benim',
+      label: 'Benim',
+      query: { sort: 'name', direction: 'asc' },
+    };
+    const views = [...savedViews, twin];
+    const read = (search: string) =>
+      activeSavedView(readQuery(new URLSearchParams(search), sampleDefinition, views), views)?.id;
+    expect(read('')).toBe('tumu');
+    expect(read('saved=benim&sort=name&direction=asc')).toBe('benim');
   });
 
   it('keeps unrelated address fields when writing', () => {

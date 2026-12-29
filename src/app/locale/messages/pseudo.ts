@@ -40,9 +40,15 @@ const PSEUDO_MODE = 'e2e';
 const RLO = '‮';
 const PDF = '‬';
 
-/** Share of extra length. Translations are often 30 to 40 per cent longer than English. */
-const EXPANSION = 0.4;
+/**
+ * Share of extra length (CW-P22). Translations are often 35 to 45 per cent longer than English.
+ * A text of 10 or more letters grows inside this band. Markers and direction marks are not counted.
+ * A shorter text cannot hit the band in whole letters. It grows by a space and at least one letter.
+ */
+export const PSEUDO_EXPANSION = { min: 0.35, max: 0.45 } as const;
+const EXPANSION = (PSEUDO_EXPANSION.min + PSEUDO_EXPANSION.max) / 2;
 const PADDING_WORDS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+const PADDING_SOURCE = PADDING_WORDS.join(' ');
 
 const PLAIN = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const ACCENTED = 'àƀçđéƒĝĥîĵķļḿñöþɋŕšţûṽŵẋýžÀƁÇĐÉƑĜĤÎĴĶĻḾÑÖÞɊŔŠŢÛṼŴẊÝŽ';
@@ -52,17 +58,18 @@ function accent(text: string): string {
   return [...text].map((char) => LETTERS.get(char) ?? char).join('');
 }
 
-/** Padding words for a text of the given length. A short text still gets one word. */
+/**
+ * Padding for a text of the given length. The space before the padding counts as extra length.
+ * Example: a text of 15 letters gets 6 extra characters: a space and `one t`... ending in a letter.
+ */
 function padding(length: number): string {
-  const target = Math.max(3, Math.ceil(length * EXPANSION));
-  const words: string[] = [];
-  let size = 0;
-  for (let index = 0; size < target; index += 1) {
-    const word = PADDING_WORDS[index % PADDING_WORDS.length] ?? '';
-    words.push(word);
-    size += word.length + 1;
-  }
-  return words.join(' ');
+  const extra = Math.max(2, Math.round(length * EXPANSION));
+  const size = extra - 1;
+  let out = '';
+  while (out.length < size) out += `${out ? ' ' : ''}${PADDING_SOURCE}`;
+  out = out.slice(0, size);
+  // The padding never ends with a space: the last space becomes a letter.
+  return out.endsWith(' ') ? `${out.slice(0, -1)}o` : out;
 }
 
 /**
@@ -100,7 +107,8 @@ function mapText(message: string, map: (text: string) => string): { out: string;
 
 /**
  * Turns a source message into a pseudo message. Variables, plural forms and `#` stay as they are.
- * Example: `Save` becomes `⟦Šàṽé one⟧`.
+ * Example: `Save` becomes `⟦Šàṽé ö⟧` and `Search the menu` becomes `⟦Šéàŕçĥ ţĥé ḿéñû öñé ţ⟧`.
+ * lang-ok: accented pseudo text sample, not Turkish.
  */
 export function pseudoMessage(message: string, kind: PseudoKind): string {
   const wrap = (text: string) => {

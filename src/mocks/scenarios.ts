@@ -7,7 +7,7 @@ import { adminMockState } from './admin';
 import { setAiSaveHold } from './ai-save-hold';
 import { customizationMockState } from './customization';
 import { appModulesMockState } from './app-modules';
-import { PANEL_ROLE_PROFILES } from './fixtures';
+import { PANEL_ROLE_PROFILES, SAMPLE_PRODUCTS } from './fixtures';
 import { type LogoutOutcome, mockState } from './handlers';
 import { resetIdentityState } from './identity';
 import { pressBillingState } from './press-billing';
@@ -143,6 +143,25 @@ const SCENARIOS: Record<string, () => void> = {
   'kimlik-sonuc-bilinmiyor': () => resetIdentityState('unknown-result'),
   /** A return address or an invitation is saved some seconds after the reply "service is down". */
   'kimlik-gec-kayit': () => resetIdentityState('late-save'),
+  'kimlik-eposta-siniri': () => resetIdentityState('mail-limit'),
+  /** All workspace products are open for the sample user. */
+  'urunler-acik': () => {
+    mockState.products = SAMPLE_PRODUCTS.map((item) => ({ ...item }));
+  },
+  /** The product list comes 2 seconds late. */
+  'urunler-gec': () => {
+    mockState.products = SAMPLE_PRODUCTS.map((item) => ({ ...item }));
+    mockState.productsReply = 'late';
+  },
+  /** The first product list request fails with 500. The retry succeeds. */
+  'urunler-hata': () => {
+    mockState.products = SAMPLE_PRODUCTS.map((item) => ({ ...item }));
+    mockState.productsReply = 'fail-once';
+  },
+  /** The product module is closed or not installed: the server answers with 403. */
+  'urunler-kapali': () => {
+    mockState.products = null;
+  },
   /** The shell permission check never answers (CW-P63). */
   'erisim-bekliyor': () => {
     mockState.accessCheck = 'hold';
