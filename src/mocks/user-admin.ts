@@ -29,7 +29,29 @@ const PROFILES: Record<string, string[]> = {
 const NO_SERVICE_EMAIL = 'hizmet.yok@example.test';
 // The preview passes for this address. Then the send answers 503 (AJA-3681).
 const SEND_DOWN_EMAIL = 'gonderim.yok@example.test';
-const DIGEST = 'e'.repeat(64);
+// The preview of these addresses waits until the test calls `/__mock/davet/birak` (CW-P69).
+const HELD_EMAIL = 'bekleyen.onizleme@example.test';
+// Like `HELD_EMAIL`, then the held preview answers 503.
+const HELD_FAILING_EMAIL = 'bekleyen.hata@example.test';
+let releaseHeldPreviews: (() => void)[] = [];
+
+/** Like the server, the digest belongs to the previewed input. A changed input does not match. */
+function digestOf(body: Record<string, unknown>): string {
+  const text = [
+    'email',
+    'first_name',
+    'last_name',
+    'second_last_name',
+    'title',
+    'pronunciation',
+    'name_order',
+  ]
+    .map((key) => String(body[key] ?? (key === 'name_order' ? 'auto' : '')))
+    .join('|');
+  let hash = 0;
+  for (const char of text) hash = (hash * 31 + (char.codePointAt(0) ?? 0)) >>> 0;
+  return hash.toString(16).padStart(8, '0').repeat(8);
+}
 
 function sampleUsers(): Map<string, SampleTenantUser> {
   const rows: SampleTenantUser[] = [
@@ -58,14 +80,32 @@ function sampleUsers(): Map<string, SampleTenantUser> {
   return new Map(rows.map((row) => [row.name, row]));
 }
 
-export const userAdminState: {
-  users: Map<string, SampleTenantUser>;
-  previewedBody: string | null;
-} = { users: sampleUsers(), previewedBody: null };
+/**
+ * A fault of the next role profile write (CW-P77). `lost-response`: the write is saved, then the
+ * connection drops. `not-applied`: the write answers 500 and saves nothing. `rights-removed`: the
+ * write answers 500, then the reads of that user answer 403. `read-fails`: the write answers 500,
+ * then the next record read answers 500 once. Each fault hits one write only.
+ */
+export type AssignFault =
+  'none' | 'lost-response' | 'not-applied' | 'rights-removed' | 'read-fails';
+
+export const userAdminState = {
+  users: sampleUsers(),
+  previewedBody: null as string | null,
+  assignFault: 'none' as AssignFault,
+  /** Users whose reads answer 403 after `rights-removed`. */
+  revoked: new Set<string>(),
+  /** Record reads that answer 500 after `read-fails`. */
+  failingReads: 0,
+};
 
 export function resetUserAdminState(): void {
   userAdminState.users = sampleUsers();
   userAdminState.previewedBody = null;
+  releaseHeldPreviews = [];
+  userAdminState.assignFault = 'none';
+  userAdminState.revoked = new Set();
+  userAdminState.failingReads = 0;
 }
 
 const roles = (profiles: string[]) =>
@@ -105,7 +145,13 @@ export function userAdminHandlers(
     http.get('*/api/resource/User/:name', ({ request, params }) => {
       const denied = guard(request, { write: false });
       if (denied) return denied;
-      const user = userAdminState.users.get(String(params.name));
+      const name = String(params.name);
+      if (userAdminState.revoked.has(name)) return apiError(403, 'PermissionError');
+      if (userAdminState.failingReads > 0) {
+        userAdminState.failingReads -= 1;
+        return apiError(500, 'InternalServerError');
+      }
+      const user = userAdminState.users.get(name);
       return user
         ? HttpResponse.json({ data: asRecord(user) })
         : apiError(404, 'DoesNotExistError');
@@ -114,8 +160,9 @@ export function userAdminHandlers(
     http.get('*/api/method/platform_core.api.identity.get_user_role_profiles', ({ request }) => {
       const denied = guard(request, { write: false });
       if (denied) return denied;
-      const user = userAdminState.users.get(new URL(request.url).searchParams.get('user') ?? '');
-      if (!user) return apiError(403, 'PermissionError');
+      const name = new URL(request.url).searchParams.get('user') ?? '';
+      const user = userAdminState.users.get(name);
+      if (!user || userAdminState.revoked.has(name)) return apiError(403, 'PermissionError');
       return message({
         user: user.name,
         role_profiles: [...user.role_profiles].sort(),
@@ -133,6 +180,13 @@ export function userAdminHandlers(
         : apiError(404, 'DoesNotExistError');
     }),
 
+    // Mock-only test endpoint that releases the held invitation previews.
+    http.post('*/__mock/davet/birak', () => {
+      const waiting = releaseHeldPreviews;
+      releaseHeldPreviews = [];
+      for (const release of waiting) release();
+      return HttpResponse.json({ released: waiting.length });
+    }),
     http.post('*/api/method/platform_core.api.identity.invite_user', async ({ request }) => {
       const denied = guard(request, { write: true });
       if (denied) return denied;
@@ -173,17 +227,22 @@ export function userAdminHandlers(
         pronunciation: body?.['pronunciation'] ?? '',
         name_order: nameOrder ?? 'auto',
       });
+      const digest = digestOf(body ?? {});
       if (body?.['dry_run'] === true) {
         userAdminState.previewedBody = fingerprint;
+        if (email === HELD_EMAIL || email === HELD_FAILING_EMAIL) {
+          await new Promise<void>((release) => releaseHeldPreviews.push(release));
+          if (email === HELD_FAILING_EMAIL) return apiError(503, 'IdentityServiceUnavailable');
+        }
         return message({
           display_name: displayName,
           dry_run: true,
           subject: null,
-          preview_digest: DIGEST,
+          preview_digest: digest,
           previews: [{ operation: 'create_user', target: email, destructive: false }],
         });
       }
-      if (body?.['dry_run'] !== false || body['preview_digest'] !== DIGEST)
+      if (body?.['dry_run'] !== false || body['preview_digest'] !== digest)
         return apiError(400, 'InvalidInput');
       if (userAdminState.previewedBody !== null && userAdminState.previewedBody !== fingerprint) {
         return apiError(409, 'IdentityConflict');
@@ -213,7 +272,15 @@ export function userAdminHandlers(
         // `user_admin.set_user_role_profiles` refuses a profile with a protected or desk role.
         if (profiles.some((name) => PROFILES[String(name)]?.includes('System Manager')))
           return apiError(403, 'PermissionError');
+        const fault = userAdminState.assignFault;
+        userAdminState.assignFault = 'none';
+        if (fault === 'rights-removed') userAdminState.revoked.add(user.name);
+        if (fault === 'read-fails') userAdminState.failingReads = 1;
+        if (fault !== 'none' && fault !== 'lost-response')
+          return apiError(500, 'InternalServerError');
         user.role_profiles = profiles.map(String);
+        // The write is saved, but the answer never reaches the browser.
+        if (fault === 'lost-response') return HttpResponse.error();
         return message({
           user: user.name,
           role_profiles: user.role_profiles,

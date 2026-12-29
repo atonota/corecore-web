@@ -1,9 +1,8 @@
 import { Link } from 'react-router-dom';
 
-import { useLanguage } from '@/app/locale';
+import { useMessage } from '@/app/locale';
 
 import { useDisplayNames } from '../display-names';
-import { statusMessages } from '../status/statusMessages';
 import type { ShellSearchHit } from '../view-data';
 
 /** State of a global search. `idle` means no search was sent yet. */
@@ -24,32 +23,32 @@ interface SearchResultsProps {
  * The list shows only what the server returned. A hit without an address is plain text.
  */
 export function SearchResults({ state, onOpen }: SearchResultsProps) {
-  const text = statusMessages[useLanguage()];
+  const m = useMessage();
   const names = useDisplayNames();
   if (state.kind === 'idle') return null;
   if (state.kind === 'loading') {
     return (
       <p className="shell-search-note" role="status">
-        {text.searching}
+        {m('shell.status.searching')}
       </p>
     );
   }
   if (state.kind === 'failed') {
     return (
       <p className="shell-search-note" role="alert">
-        {text.searchFailed}
+        {m('shell.status.searchFailed')}
       </p>
     );
   }
   if (state.hits.length === 0) {
     return (
       <p className="shell-search-note" role="status">
-        {text.noResults}
+        {m('shell.status.noResults')}
       </p>
     );
   }
   return (
-    <ul className="shell-search" aria-label={text.results}>
+    <ul className="shell-search" aria-label={m('shell.status.results')}>
       {state.hits.map((hit) => (
         <li key={`${hit.doctype}\u0000${hit.name}`}>
           {hit.href ? (

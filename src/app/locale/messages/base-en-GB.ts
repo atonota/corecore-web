@@ -1,4 +1,6 @@
 export const base = {
+  'collection.action.leaveDraft': 'Leave this form and discard the new record?',
+  'collection.action.newRecord': 'New record',
   'controls.dropdown.noResults': 'No results.',
   'controls.dropdown.searchLabel': 'Search the menu',
   'controls.switch.status.off': 'Off',

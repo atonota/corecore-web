@@ -1,4 +1,5 @@
 import { consentHandlers, resetConsent } from './consent';
+import { aiSaveHoldHandlers, holdAiSave, resetAiSaveHold } from './ai-save-hold';
 // Contract-compliant mock endpoints (SZ-12). Development and tests do not connect to a real
 // backend.
 // Addresses have the form `*/api/method/...`, so they work on every origin.
@@ -276,6 +277,7 @@ export function resetMockState(): void {
   mockState.aiAccounts = new Map(sampleAiAccounts.map((item) => [item.name, { ...item }]));
   mockState.aiConnections = new Map(sampleAiConnections.map((item) => [item.name, { ...item }]));
   mockState.providerBusy = false;
+  resetAiSaveHold();
   mockState.roles = [...sampleBootstrap.user.roles];
   mockState.readableDocTypes = new Set(MENU_READABLE_DOCTYPES);
   mockState.customerRequests = [];
@@ -1618,6 +1620,7 @@ export const handlers = [
     );
   }),
 
+  ...aiSaveHoldHandlers,
   // Provider catalogue, connection save and live check (model gateway contract).
   http.post('*/api/method/platform_core.api.model.provider_catalog', ({ request }) => {
     return guard(request, { write: true }) ?? message(sampleProviderCatalog);
@@ -1634,6 +1637,8 @@ export const handlers = [
     const definition = catalogProvider(body.provider);
     if (!definition) return gatewayError(400, 'unknown_provider');
     const fields = body.fields as Record<string, string>;
+    // CW-P75 hold scenarios: the answer waits for the test, the write still happens once.
+    const hold = await holdAiSave();
 
     let provider = [...mockState.aiProviders.values()].find(
       (item) => item.catalog_provider === definition.id,
@@ -1676,6 +1681,7 @@ export const handlers = [
       if (field.kind === 'secret' && value) connectionSecrets.set(api.name, value);
       if (field.name === 'base_url' && value) connectionSecrets.set(`${api.name}:base_url`, value);
     }
+    if (hold === 'unknown') return gatewayError(503, 'gateway_unavailable');
     return message({
       provider: provider.name,
       account: accountName,
