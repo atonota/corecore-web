@@ -69,11 +69,30 @@ function sampleUsers(): Map<string, SampleTenantUser> {
   return new Map(rows.map((row) => [row.name, row]));
 }
 
-export const userAdminState = { users: sampleUsers() };
+/**
+ * A fault of the next role profile write (CW-P77). `lost-response`: the write is saved, then the
+ * connection drops. `not-applied`: the write answers 500 and saves nothing. `rights-removed`: the
+ * write answers 500, then the reads of that user answer 403. `read-fails`: the write answers 500,
+ * then the next record read answers 500 once. Each fault hits one write only.
+ */
+export type AssignFault =
+  'none' | 'lost-response' | 'not-applied' | 'rights-removed' | 'read-fails';
+
+export const userAdminState = {
+  users: sampleUsers(),
+  assignFault: 'none' as AssignFault,
+  /** Users whose reads answer 403 after `rights-removed`. */
+  revoked: new Set<string>(),
+  /** Record reads that answer 500 after `read-fails`. */
+  failingReads: 0,
+};
 
 export function resetUserAdminState(): void {
   userAdminState.users = sampleUsers();
   releaseHeldPreviews = [];
+  userAdminState.assignFault = 'none';
+  userAdminState.revoked = new Set();
+  userAdminState.failingReads = 0;
 }
 
 const roles = (profiles: string[]) =>
@@ -113,7 +132,13 @@ export function userAdminHandlers(
     http.get('*/api/resource/User/:name', ({ request, params }) => {
       const denied = guard(request, { write: false });
       if (denied) return denied;
-      const user = userAdminState.users.get(String(params.name));
+      const name = String(params.name);
+      if (userAdminState.revoked.has(name)) return apiError(403, 'PermissionError');
+      if (userAdminState.failingReads > 0) {
+        userAdminState.failingReads -= 1;
+        return apiError(500, 'InternalServerError');
+      }
+      const user = userAdminState.users.get(name);
       return user
         ? HttpResponse.json({ data: asRecord(user) })
         : apiError(404, 'DoesNotExistError');
@@ -122,8 +147,9 @@ export function userAdminHandlers(
     http.get('*/api/method/platform_core.api.identity.get_user_role_profiles', ({ request }) => {
       const denied = guard(request, { write: false });
       if (denied) return denied;
-      const user = userAdminState.users.get(new URL(request.url).searchParams.get('user') ?? '');
-      if (!user) return apiError(403, 'PermissionError');
+      const name = new URL(request.url).searchParams.get('user') ?? '';
+      const user = userAdminState.users.get(name);
+      if (!user || userAdminState.revoked.has(name)) return apiError(403, 'PermissionError');
       return message({
         user: user.name,
         role_profiles: [...user.role_profiles].sort(),
@@ -190,7 +216,15 @@ export function userAdminHandlers(
         // `user_admin.set_user_role_profiles` refuses a profile with a protected or desk role.
         if (profiles.some((name) => PROFILES[String(name)]?.includes('System Manager')))
           return apiError(403, 'PermissionError');
+        const fault = userAdminState.assignFault;
+        userAdminState.assignFault = 'none';
+        if (fault === 'rights-removed') userAdminState.revoked.add(user.name);
+        if (fault === 'read-fails') userAdminState.failingReads = 1;
+        if (fault !== 'none' && fault !== 'lost-response')
+          return apiError(500, 'InternalServerError');
         user.role_profiles = profiles.map(String);
+        // The write is saved, but the answer never reaches the browser.
+        if (fault === 'lost-response') return HttpResponse.error();
         return message({
           user: user.name,
           role_profiles: user.role_profiles,
