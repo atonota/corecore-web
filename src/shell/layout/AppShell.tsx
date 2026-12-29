@@ -31,7 +31,7 @@ import {
   type AssistPanelMode,
 } from '../assist';
 import { FocusDimProvider } from '../focus-dim';
-import { isOperatorPath, operatorNav, useOperatorAccess } from '../operator-mode';
+import { operatorNav, useOperatorMode } from '../operator-mode';
 import { OperatorBanner } from '../OperatorBanner';
 import { refreshTarget, type HelpApi, type HelpTarget } from '../help/context';
 import { HelpContext, readSelfHelp, writeSelfHelp } from '../help/context';
@@ -277,9 +277,7 @@ function useShellNav(): {
     );
     return () => ctrl.abort();
   }, [navigation, refresh]);
-  const operator = useOperatorAccess(navigation, refresh);
-  const waiting = operator === 'pending' && isOperatorPath(pathname);
-  const operatorMode = operator === true && isOperatorPath(pathname);
+  const { operator, waiting, operatorMode } = useOperatorMode(navigation, refresh);
   const billingAllowed =
     !!navigation && billingAccess?.from === navigation && billingAccess.allowed === true;
   const kind = navigation && accountKind?.from === navigation ? accountKind.kind : null;

@@ -60,7 +60,21 @@ async function openCustomer(page: Page) {
   const results = page.getByRole('list', { name: 'Arama sonuçları' });
   const hit = results.getByRole('link', { name: /Örnek Yazılım A\.Ş\./ });
   await expect(hit).toContainText('2 site');
-  await hit.click();
+  await hit.evaluate((link) => link.scrollIntoView({ block: 'center' }));
+  await hit.focus();
+  await page.keyboard.press('Enter');
+  const heading = page.getByRole('heading', { name: 'Müşteri 360' });
+  await expect(heading).toBeInViewport();
+  await expect
+    .poll(() =>
+      heading.evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        return el.contains(
+          document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2),
+        );
+      }),
+    )
+    .toBe(true);
   return page.getByRole('region', { name: 'Müşteri 360' });
 }
 
@@ -101,7 +115,8 @@ test('CW-P37-B: operatör bir müşteri açar, beş bölüm görünür ve yazma 
 
 test('operatör kipinde menüde kiracı sayfaları görünmez', async ({ page }) => {
   await useScenario(page, 'rol-operator');
-  await page.goto('/operator');
+  await page.goto('/%4Fperator?q=örnek');
+  await expect(page.getByRole('searchbox')).toBeVisible();
   await expect(page.getByRole('note', { name: 'Operatör kipi' })).toBeVisible();
   if (isCompact(page)) {
     await page.getByRole('button', { name: 'Menüyü aç' }).click();
@@ -169,6 +184,9 @@ test('geniş ekranda siteler tablodur ve tablo kendi kutusunda kayar', async ({ 
   await page.goto('/operator?customer=team-ornek-yazilim');
   const table = page.getByRole('table', { name: 'Siteler' });
   await expect(table).toBeVisible();
+  await page.mouse.move(600, 400);
+  await page.mouse.wheel(0, 2000);
+  await expect(page.getByRole('heading', { name: 'Destek kayıtları' })).toBeInViewport();
   await table.getByRole('button', { name: 'Ayrıntı: site-a.example.test' }).click();
   await expect(page.getByRole('dialog', { name: 'site-a.example.test sitesi' })).toBeVisible();
   await page.keyboard.press('Escape');

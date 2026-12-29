@@ -96,6 +96,9 @@ export interface OperatorClient {
 export const SEARCH_PAGE_SIZE = 20;
 
 export class OperatorResponseError extends Error {
+  /** AI contract: invalid operator data uses the shared response validation message. */
+  readonly kind = 'invalid_response';
+
   constructor(field: string) {
     super(`The operator response has no valid ${field}.`);
     this.name = 'OperatorResponseError';

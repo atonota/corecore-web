@@ -9,6 +9,7 @@ import type { ApiClient } from '@/api';
 import type { RequestOptions } from '../runtime';
 import {
   OperatorNotFoundError,
+  OperatorResponseError,
   parseCustomerOverview,
   parseCustomerSearch,
   SEARCH_PAGE_SIZE,
@@ -42,7 +43,14 @@ export function createOperatorClient(api: Pick<ApiClient, 'requestDocument'>): O
       parseCustomerSearch(
         await call(OPERATOR_PATHS.search, { query, start, limit: SEARCH_PAGE_SIZE }, options),
       ),
-    customerOverview: async (team, options) =>
-      parseCustomerOverview(await call(OPERATOR_PATHS.overview, { team }, options)),
+    // AI contract: accept a contract-sized team key and return only that team's overview.
+    customerOverview: async (team, options) => {
+      if (!team.trim() || Array.from(team).length > 140) throw new OperatorNotFoundError();
+      const overview = parseCustomerOverview(
+        await call(OPERATOR_PATHS.overview, { team }, options),
+      );
+      if (overview.team.name !== team) throw new OperatorResponseError('team.name');
+      return overview;
+    },
   };
 }

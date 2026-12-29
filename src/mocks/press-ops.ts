@@ -122,12 +122,15 @@ function search(body: Record<string, unknown>): PressOpsAnswer {
   const start = body['start'] ?? 0;
   const letters = query.replace(/[%\\]/g, '').replace(/[^\p{L}\p{N}]/gu, '');
   if (
-    letters.length < 2 ||
-    query.length > 140 ||
+    Array.from(letters).length < 2 ||
+    Array.from(query).length > 140 ||
     typeof limit !== 'number' ||
+    !Number.isInteger(limit) ||
     limit < 1 ||
     limit > 50 ||
     typeof start !== 'number' ||
+    !Number.isInteger(start) ||
+    start > 10000 ||
     start < 0
   ) {
     return fail(417, 'ValidationError');
@@ -171,7 +174,8 @@ export function answerPressOps(
   if (method === OPS_METHODS.search) return search(input);
   if (method === OPS_METHODS.overview) {
     const team = input['team'];
-    if (typeof team !== 'string' || team.length === 0) return fail(417, 'ValidationError');
+    if (typeof team !== 'string' || !team.trim() || Array.from(team).length > 140)
+      return fail(417, 'ValidationError');
     if (!Object.hasOwn(sampleOperatorCustomers, team)) return fail(404, 'DoesNotExistError');
     return { status: 200, body: { message: sampleOperatorCustomers[team as SampleTeam] } };
   }

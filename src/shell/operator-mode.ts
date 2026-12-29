@@ -6,6 +6,7 @@
  * The mode only shapes the screen. Press still checks the operator role on every request.
  */
 import { useEffect, useState } from 'react';
+import { useMatch } from 'react-router-dom';
 
 import type { NavEntry } from './sampleData';
 import type { ShellNavigationData } from './view-data';
@@ -33,21 +34,35 @@ export function operatorNav(entries: readonly NavEntry[]): NavEntry[] {
  */
 export type OperatorAccess = 'off' | 'pending' | boolean;
 
-export function useOperatorAccess(
+function useOperatorAccess(
   navigation: ShellNavigationData | undefined,
   refresh: number,
 ): OperatorAccess {
-  const [answer, setAnswer] = useState<{ from: unknown; allowed: boolean } | null>(null);
+  // AI contract: an earlier role grant cannot authorize a new permission check.
+  const [answer, setAnswer] = useState<{ from: unknown; refresh: number; allowed: boolean } | null>(
+    null,
+  );
   const load = navigation?.loadOperatorAccess;
   useEffect(() => {
     if (!load) return undefined;
     const ctrl = new AbortController();
     load(ctrl.signal).then(
-      (allowed) => !ctrl.signal.aborted && setAnswer({ from: load, allowed }),
-      () => !ctrl.signal.aborted && setAnswer({ from: load, allowed: false }),
+      (allowed) => !ctrl.signal.aborted && setAnswer({ from: load, refresh, allowed }),
+      () => !ctrl.signal.aborted && setAnswer({ from: load, refresh, allowed: false }),
     );
     return () => ctrl.abort();
   }, [load, refresh]);
   if (!load) return 'off';
-  return answer?.from === load ? answer.allowed : 'pending';
+  return answer?.from === load && answer.refresh === refresh ? answer.allowed : 'pending';
+}
+
+/** AI contract: follow router decoding and case rules. Only operator pages wait for the role. */
+export function useOperatorMode(navigation: ShellNavigationData | undefined, refresh: number) {
+  const operator = useOperatorAccess(navigation, refresh);
+  const matched = useMatch(`${OPERATOR_PATH}/*`) !== null;
+  return {
+    operator,
+    waiting: matched && operator === 'pending',
+    operatorMode: matched && operator === true,
+  };
 }

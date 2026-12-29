@@ -4,7 +4,7 @@
  * The view only reads. Collection, credit and refund buttons come with the collection work.
  */
 import { Alert } from 'antd';
-import { useCallback } from 'react';
+import { useCallback, useLayoutEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
 import { useMessage, type MessageKey } from '@/app/locale';
@@ -134,10 +134,18 @@ export function CustomerView({ client, team }: { client: OperatorClient; team: s
     [client, team],
   );
   const read = useRead(load, `operator-customer:${team}`);
+  // AI contract: start each team's overview above the fold, even after a long search.
+  const backLink = useRef<HTMLAnchorElement>(null);
+  useLayoutEffect(() => {
+    if (read.state.status === 'loading') return;
+    backLink.current?.closest('section')?.scrollIntoView?.({ block: 'start' });
+  }, [team, read.state.status]);
   return (
     <>
       <p>
-        <Link to={`?${back.toString()}`}>{m('operator.customer.back')}</Link>
+        <Link ref={backLink} to={`?${back.toString()}`}>
+          {m('operator.customer.back')}
+        </Link>
       </p>
       {read.state.status === 'error' && read.state.error === 'notFound' ? (
         <Alert role="alert" type="warning" message={m('operator.customer.notFound')} />

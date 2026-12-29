@@ -109,9 +109,36 @@ function renderShell(viewData: ShellViewData | null = null, language: 'tr' | 'en
 }
 
 describe('AppShell', () => {
+  it('suspends operator access while the role is checked again', async () => {
+    mockCompact(false);
+    const loadOperatorAccess = vi
+      .fn(() => new Promise<boolean>(() => undefined))
+      .mockResolvedValueOnce(true);
+    function PageGate() {
+      const access = useShellAccess();
+      return <button onClick={access?.refresh}>{String(access?.ready)}</button>;
+    }
+    render(
+      <MemoryRouter initialEntries={['/operator']}>
+        <ViewDataProvider
+          value={{ navigation: { loadSidebars: async () => [], loadOperatorAccess } }}
+        >
+          <AppShell>
+            <PageGate />
+          </AppShell>
+        </ViewDataProvider>
+      </MemoryRouter>,
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'true' }));
+    expect(loadOperatorAccess).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('button', { name: 'false' })).toBeVisible();
+  });
+
   it.each([
     ['/administration/customization', true],
     ['/operator', false],
+    ['/Operator', false],
+    ['/%6fperator', false],
   ] as const)('only operator routes wait for the operator role at %s', async (path, ready) => {
     mockCompact(false);
     const loadOperatorAccess = vi.fn(() => new Promise<boolean>(() => undefined));

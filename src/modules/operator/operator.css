@@ -81,3 +81,8 @@
   min-width: var(--table-col-min-title);
   font-weight: var(--font-weight-md);
 }
+
+/* Only the operator module scrolls here. On phones the document scrolls below the sticky bar. */
+.shell[data-layout='wide']:has(.shell-operator-bar) .shell-main > .module-page {
+  overflow-y: auto;
+}

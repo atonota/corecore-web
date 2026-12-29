@@ -10,7 +10,12 @@ import type { ApiClient, DocumentRequest, DocumentResponse } from '@/api';
 import { ApiError } from '@/api';
 import { LanguageProvider } from '@/app/locale';
 import { createShellViewData } from '@/app/view-data';
-import { answerPressOps, OPS_METHODS, SESSION_OPERATOR_ROLE } from '@/mocks/press-ops';
+import {
+  answerPressOps,
+  OPS_METHODS,
+  sampleOperatorCustomers,
+  SESSION_OPERATOR_ROLE,
+} from '@/mocks/press-ops';
 import { ShellAccessContext, type ShellAccess } from '@/shell/access';
 import { buildShellNav, moduleAllowed, requiredDocTypes } from '@/shell/nav';
 import { operatorNav } from '@/shell/operator-mode';
@@ -201,6 +206,16 @@ describe('CW-P37-B operatör bir müşteri açar', () => {
     expect(requestDocument).not.toHaveBeenCalled();
   });
 
+  it.each([{ start: 10001 }, { start: 1.5 }, { limit: 1.5 }, { query: '𐐀' }])(
+    'sahte sunucu sözleşme dışı aramayı reddeder (%j)',
+    (input) => {
+      expect(
+        answerPressOps(OPS_METHODS.search, { query: 'ex', ...input }, [SESSION_OPERATOR_ROLE])
+          .status,
+      ).toBe(417);
+    },
+  );
+
   it('arama sonucu takım adını ve site sayısını gösterir', async () => {
     const { environment, requestDocument } = liveEnv();
     renderPage(environment);
@@ -253,6 +268,26 @@ describe('CW-P37-B operatör bir müşteri açar', () => {
     }
     const methods = requestDocument.mock.calls.map(([r]) => r.path);
     expect(methods).toEqual([`/api/method/${OPS_METHODS.overview}`]);
+  });
+
+  it('başka takımın yanıtını seçilen müşterinin sayfasında göstermez', async () => {
+    const { environment, requestDocument } = liveEnv();
+    requestDocument.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      etag: undefined,
+      body: { message: sampleOperatorCustomers['team-ornek-yazilim'] },
+    });
+    renderPage(environment, '/operator?customer=team-ornek-lojistik');
+    expect(await screen.findByText('The server response could not be verified.')).toBeVisible();
+    expect(screen.queryByText('Örnek Yazılım A.Ş.')).not.toBeInTheDocument();
+  });
+
+  it('sözleşme sınırını aşan takım adını sunucuya göndermez', async () => {
+    const { environment, requestDocument } = liveEnv();
+    renderPage(environment, '/operator?customer=' + 'a'.repeat(141));
+    expect(await screen.findByText('This customer was not found.')).toBeVisible();
+    expect(requestDocument).not.toHaveBeenCalled();
   });
 
   it('olmayan müşteri için bulunamadı metni görünür', async () => {
