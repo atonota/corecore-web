@@ -276,3 +276,30 @@ test('products that come 2 seconds late do not move the administration group', a
   await expect(products).toHaveCount(1);
   expect((await settings.boundingBox())?.y).toBe(before?.y);
 });
+
+test('a product link asks before it drops an unsaved record change', async ({ page }) => {
+  await page.route('**/mail', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<title>mail</title>' }),
+  );
+  await page.addInitScript(() => sessionStorage.setItem('atonota.mock-senaryo', 'urunler-acik'));
+  await page.goto(`/ornek/${encodeURIComponent('örnek-kayıt')}/ORNEK-0003`);
+  const title = page.getByRole('main').getByRole('textbox', { name: /Örnek başlık/ });
+  await expect(title).toHaveValue('Örnek veri 3', { timeout: 20_000 });
+  await title.fill('Yarım kalan değişiklik');
+  const openMail = async () => {
+    const menu = page.getByRole('button', { name: 'Menüyü aç' });
+    if (await menu.isVisible()) await menu.click();
+    const nav = page.getByRole('navigation', { name: 'Ana gezinme' });
+    await nav.getByRole('link', { name: 'Posta' }).click({ noWaitAfter: true });
+  };
+  // The click waits for the answer, so the answer is given in the listener.
+  const questions: string[] = [];
+  page.on('dialog', (dialog) => {
+    questions.push(dialog.type());
+    void dialog.dismiss();
+  });
+  await openMail();
+  await expect.poll(() => questions).toEqual(['beforeunload']);
+  await expect(title).toHaveValue('Yarım kalan değişiklik');
+  expect(new URL(page.url()).pathname).toContain('ORNEK-0003');
+});
