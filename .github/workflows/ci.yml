@@ -18,6 +18,32 @@ env:
   CI: true
 
 jobs:
+  unit:
+    name: Vitest (${{ matrix.part }})
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'karacaismail' && github.actor == 'karacaismail' && github.base_ref == 'main' && vars.B3D_CI == '1' && 'b3d-ci-v1' || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'karacaismail' && github.actor == 'karacaismail' && github.base_ref == 'main' && vars.B3D_CI == '1' && '["1/4","2/4","3/4","4/4"]' || '["all"]') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - env:
+          PART: ${{ matrix.part }}
+        run: |
+          if [ "$PART" = all ]; then
+            npm test
+          else
+            npm test -- --shard="$PART"
+          fi
+
   checks:
     name: Lint, typecheck ve birim testleri
     runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'karacaismail' && github.actor == 'karacaismail' && github.base_ref == 'main' && vars.B3D_CI == '1' && 'b3d-ci-v1' || 'ubuntu-latest' }}
@@ -51,8 +77,6 @@ jobs:
         run: npm run lint
       - name: Typecheck
         run: npm run typecheck
-      - name: Birim testleri
-        run: npm test
       - name: Derleme
         run: npm run build
       - name: Panel paketindeki adları denetle
@@ -74,7 +98,7 @@ jobs:
     name: Playwright (${{ matrix.browser }} ${{ matrix.shard }}/${{ matrix.total }})
     runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'karacaismail' && github.actor == 'karacaismail' && github.base_ref == 'main' && vars.B3D_CI == '1' && 'b3d-ci-v1' || 'ubuntu-latest' }}
     timeout-minutes: 25
-    needs: checks
+    needs: [checks, unit]
     strategy:
       fail-fast: false
       matrix:
@@ -131,7 +155,7 @@ jobs:
     name: Playwright
     runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'karacaismail' && github.actor == 'karacaismail' && github.base_ref == 'main' && vars.B3D_CI == '1' && 'b3d-ci-v1' || 'ubuntu-latest' }}
     timeout-minutes: 10
-    needs: [checks, e2e]
+    needs: [checks, unit, e2e]
     if: ${{ always() }}
     steps:
       - name: Depoyu al
@@ -161,9 +185,11 @@ jobs:
       - name: Parça sonuçlarını denetle
         if: ${{ always() }}
         env:
+          UNIT: ${{ needs.unit.result }}
           CHECKS: ${{ needs.checks.result }}
           E2E: ${{ needs.e2e.result }}
         run: |
           echo "checks=$CHECKS e2e=$E2E"
+          test "$UNIT" = success
           test "$CHECKS" = success
           test "$E2E" = success

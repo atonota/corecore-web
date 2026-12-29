@@ -10,7 +10,7 @@ WORKFLOW = Path(__file__).resolve().parents[2] / ".github/workflows/ci.yml"
 class RoutingTests(unittest.TestCase):
     def test_owner_only_with_hosted_fallback(self):
         text = WORKFLOW.read_text(encoding="utf-8")
-        targets = {"checks", "e2e", "e2e-result"}
+        targets = {"checks", "e2e", "e2e-result", "unit"}
         sections = re.split(
             r"^  ([a-z][a-z0-9-]*):\s*\n",
             text.split("\njobs:\n", 1)[1],
@@ -18,6 +18,11 @@ class RoutingTests(unittest.TestCase):
         )
         jobs = dict(zip(sections[1::2], sections[2::2]))
         self.assertFalse(targets - jobs.keys())
+        self.assertIn('["1/4","2/4","3/4","4/4"]', jobs["unit"])
+        self.assertIn('npm test -- --shard="$PART"', jobs["unit"])
+        self.assertIn("needs: [checks, unit]", jobs["e2e"])
+        self.assertIn("needs.unit.result", jobs["e2e-result"])
+        self.assertIn('test "$UNIT" = success', jobs["e2e-result"])
         for name, body in jobs.items():
             with self.subTest(job=name):
                 route = body.split("runs-on:", 1)[1].splitlines()[0].strip()
