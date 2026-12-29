@@ -2,10 +2,12 @@ import { Alert } from 'antd';
 import { useMemo } from 'react';
 
 import { useFormatting } from '@/app/locale';
+import { useLocale } from '@/app/locale/language-context';
 import { useLanguage, useMessage, type MessageKey } from '@/app/locale';
 import { createDocumentRecordAdapter, RecordView } from '@/views/record';
 
 import { useModule } from '../context';
+import { Consent } from './Consent';
 import { DensitySetting } from './DensitySetting';
 import { TENANT_BRANDING_DOCTYPE, TENANT_SETTINGS_DOCTYPE } from './doctypes';
 
@@ -37,6 +39,8 @@ export function SettingsRecord({
       doctype={doctype}
       name={doctype}
       title={m(titleKey)}
+      // The type has one record and the title names it. A path would only repeat the technical type name.
+      breadcrumbs={[]}
       saveActionLabel={m('modules.settings.save')}
       locale={locale}
       formatting={formatting}
@@ -47,8 +51,11 @@ export function SettingsRecord({
 
 // The two settings pages live in one chunk. Separate chunks needlessly grow the total JS limit.
 export function GeneralPage() {
+  const request = useModule()?.client?.consent;
+  const tag = useLocale();
   return (
     <>
+      {request && <Consent request={request} tag={tag} />}
       <SettingsRecord doctype={TENANT_SETTINGS_DOCTYPE} titleKey="modules.settings.general" />
       {/* The density is the user's own display choice, not a tenant field (CW-P26). */}
       <DensitySetting />

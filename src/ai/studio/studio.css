@@ -309,6 +309,19 @@
   margin: var(--ai-gap-md) auto;
 }
 
+/* The library sizes these boxes by their text. In a narrow column they shrink and the text wraps. */
+.ai-welcome
+  :is(
+    .ant-prompts,
+    .ant-prompts-list,
+    .ant-prompts-item,
+    .ant-prompts-content,
+    .ant-prompts-nested
+  ) {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .ai-welcome .ant-prompts-item {
   transition:
     transform var(--motion-duration-focus-dim) var(--motion-easing-standard),

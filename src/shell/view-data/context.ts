@@ -64,6 +64,12 @@ export interface ShellNavigationData {
    * If the endpoint returns 403, the account is a tenant account. On any other error the promise is rejected.
    */
   loadAccountKind?: (signal: AbortSignal) => Promise<AccountKind>;
+  /**
+   * Asks Press whether the person's role allows billing (`allow_billing`, CW-P34).
+   * Absent when the live invoice setting is off. Then the menu does not show the invoices page.
+   * A rejected promise also keeps the page hidden.
+   */
+  loadBillingAccess?: (signal: AbortSignal) => Promise<boolean>;
 }
 
 /** Account type. `reseller` is a reseller account, `tenant` is a tenant account. */
@@ -154,6 +160,11 @@ export interface ShellHelpData {
   ) => Promise<ShellHelpAnswer | null>;
   /** Reads component help. Returns `null` if the component has no help. */
   loadComponent: (componentId: string, signal: AbortSignal) => Promise<ShellHelpAnswer | null>;
+  /**
+   * General support link (G-138, AJA-6226 F8). The tenant setting gives it. The code has no fixed address.
+   * A topic without help shows this link as the "Support request" row. Without it there is no row.
+   */
+  supportUrl?: string | null;
 }
 
 /** A global search hit (G-93). Fields come from Frappe's `global_search.search` endpoint. */
@@ -222,6 +233,13 @@ export interface ShellViewData {
   search?: ShellSearchData;
   /** Unread notifications (G-93). If absent, the counter is hidden. */
   notifications?: ShellNotificationData;
+  /** Same-origin tenant logo path (`/files/...`) from bootstrap branding (G-67). */
+  logoUrl?: string | null | undefined;
+  /**
+   * True on a trial site. Only the label changes; module pages keep their data mode.
+   * Undefined until the server answers. Then the shell does not call the site live.
+   */
+  testSite?: boolean | undefined;
 }
 
 /** AI Studio transport and the source name shown on screen (AX-7). */

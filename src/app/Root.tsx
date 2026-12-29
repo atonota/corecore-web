@@ -19,6 +19,7 @@ import {
 } from './locale';
 import { onCatalogRevalidate } from './locale/messages/remote-catalog';
 import { usableModuleEnvironment, type ModuleEnvironmentKey } from './module-environment';
+import { DEFAULT_TENANT_BRANDING, useSetTenantBranding } from './tenant-branding';
 import type { ThemeModeChoice } from './theme-mode';
 import {
   createShellViewData,
@@ -80,6 +81,7 @@ function UserLanguage({
 }) {
   const setLanguage = useSetLanguage();
   const setFormatting = useSetFormatting();
+  const setBranding = useSetTenantBranding();
   const setTerms = useSetTenantTerms();
   const setCatalogSource = useSetCatalogSource();
   const setDensityHint = useSetDensityHint();
@@ -88,6 +90,8 @@ function UserLanguage({
     user: string;
     codes: readonly string[];
     profileCode: string;
+    logoUrl: string | null;
+    testSite: boolean | undefined;
   }>();
   const activeLanguages =
     siteLanguages?.session === session && siteLanguages.user === user ? siteLanguages : undefined;
@@ -122,12 +126,15 @@ function UserLanguage({
         if (locale !== undefined) {
           // The boot language can be one the panel does not offer. Then the user's own profile is next.
           setLanguage(locale.language, locale.profileLanguageCode);
+          setBranding(locale.branding);
           setTerms(locale.terms ?? null);
           setSiteLanguages({
             session,
             user,
             codes: locale.languageCodes,
             profileCode: locale.profileLanguageCode,
+            logoUrl: locale.branding.logoUrl,
+            testSite: locale.testSite,
           });
           setFormatting({
             time_zone: locale.time_zone,
@@ -143,10 +150,12 @@ function UserLanguage({
           // The server's regional density suggestion (CC-P275). The user's own choice still wins.
           setDensityHint(locale.density_hint);
         }
-        setCatalogSource({
-          siteUrl: session.config.siteUrl,
-          credentials: session.config.credentials,
-        });
+        // Frappe answers 417 for a missing method. So only a server that reports the endpoint is asked.
+        if (locale?.messageCatalog)
+          setCatalogSource({
+            siteUrl: session.config.siteUrl,
+            credentials: session.config.credentials,
+          });
       })
       .finally(() => {
         if (!ctrl.signal.aborted) onReady?.(user);
@@ -158,6 +167,7 @@ function UserLanguage({
       stopListening();
       setCatalogSource(null);
       setTerms(null);
+      setBranding(DEFAULT_TENANT_BRANDING);
       // The next user must not see this user's country format, time zone or currency.
       setFormatting({});
     };
@@ -166,6 +176,7 @@ function UserLanguage({
     user,
     setLanguage,
     setFormatting,
+    setBranding,
     setTerms,
     setCatalogSource,
     setDensityHint,
@@ -182,6 +193,8 @@ function UserLanguage({
           saveLanguage={saveLanguage}
           languageCodes={activeLanguages?.codes}
           profileLanguageCode={activeLanguages?.profileCode}
+          logoUrl={activeLanguages?.logoUrl}
+          testSite={activeLanguages?.testSite}
         />
       )}
     </TextGate>
@@ -196,6 +209,8 @@ function SignedIn({
   saveLanguage,
   languageCodes,
   profileLanguageCode,
+  logoUrl,
+  testSite,
 }: {
   session: PlatformSession;
   user: string;
@@ -203,8 +218,12 @@ function SignedIn({
   saveLanguage: SaveLanguage;
   languageCodes: readonly string[] | undefined;
   profileLanguageCode: string | undefined;
+  logoUrl: string | null | undefined;
+  testSite: boolean | undefined;
 }) {
   const locale = useLanguage();
+  // The menu's reply is newer than the boot reply. It also arrives when the boot request failed.
+  const [menuTestSite, setMenuTestSite] = useState<boolean>();
   const [fullName, setFullName] = useState<string | undefined>(undefined);
   useEffect(() => {
     const ctrl = new AbortController();
@@ -248,7 +267,7 @@ function SignedIn({
   const base = useMemo(() => {
     const workspaces = workspaceFromSite(session.config.siteUrl);
     return {
-      ...createShellViewData(session.api, session.config.siteUrl),
+      ...createShellViewData(session.api, session.config.siteUrl, undefined, setMenuTestSite),
       ...(workspaces ? { workspaces } : {}),
     };
   }, [session]);
@@ -261,8 +280,22 @@ function SignedIn({
       saveLanguage,
       ...(languageCodes ? { languageCodes } : {}),
       ...(profileLanguageCode !== undefined ? { profileLanguageCode } : {}),
+      ...(logoUrl ? { logoUrl } : {}),
+      testSite: menuTestSite ?? testSite,
     }),
-    [base, modules, user, fullName, session, saveLanguage, languageCodes, profileLanguageCode],
+    [
+      base,
+      modules,
+      user,
+      fullName,
+      session,
+      saveLanguage,
+      languageCodes,
+      profileLanguageCode,
+      logoUrl,
+      menuTestSite,
+      testSite,
+    ],
   );
   return <AppContent viewData={viewData} />;
 }
@@ -301,7 +334,7 @@ export function Root({
         engines={engines}
       >
         <Suspense fallback={null}>
-          <ProductPage tag={tag} />
+          <ProductPage tag={tag} consent={session.api.consent} />
         </Suspense>
       </AppProviders>
     );

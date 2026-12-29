@@ -1,3 +1,4 @@
+import { consentHandlers, resetConsent } from './consent';
 // Contract-compliant mock endpoints (SZ-12). Development and tests do not connect to a real
 // backend.
 // Addresses have the form `*/api/method/...`, so they work on every origin.
@@ -5,12 +6,27 @@ import { http, HttpResponse, matchRequestUrl, type JsonBodyType } from 'msw';
 
 import { TOOL_RESULT_PREFIX } from '@/api/ai-protocol';
 import { isValidEmail } from '@/app/locale/international';
+import { identityHandlers, resetIdentityState } from './identity';
 import { resetSettingsState, settingsHandlers } from './settings';
 import { resetUserAdminState, userAdminHandlers } from './user-admin';
 import { GROUP_SUMMARY_PATH } from '@/api/group-summary';
 import { adminHandlers, resetAdminMockState } from './admin';
+import {
+  customizationHandlers,
+  customizationScenarioHandlers,
+  resetCustomizationState,
+} from './customization';
+import {
+  appModulesHandlers,
+  isOpenModuleDoctype,
+  mockInstalledApps,
+  mockModuleSidebars,
+  resetAppModulesState,
+} from './app-modules';
 import { supportShareHandlers } from './support-share';
 import { dataTransferHandlers, resetDataTransferState } from './data-transfer';
+import { pressBillingHandlers, resetPressBillingState } from './press-billing';
+import { billingDetailsHandlers } from './billing-details';
 import type { components as CollectionComponents } from '@/api/generated/platform_core-collection';
 
 import {
@@ -154,6 +170,8 @@ export const mockState: {
   unreadNotifications: number;
   /** Optional `locale` object returned in the mock bootstrap response for country scenarios. */
   bootLocale: Record<string, unknown> | undefined;
+  /** Tenant branding fields returned by `get_bootstrap` (G-63, G-67). */
+  branding: { logo_url: string | null; primary_color: string | null };
   /**
    * Rise and fall colours in the boot data `locale` field (CC-P275).
    * `null` stands for an old server that does not send the field.
@@ -178,6 +196,11 @@ export const mockState: {
    * `undefined` sends no `locale` field, like an old server.
    */
   densityHint: 'comfortable' | 'compact' | undefined;
+  /**
+   * Definition endpoint answer for the shell permission check (CW-P63).
+   * `hold` never answers. `fail-once` answers 500 to the first request for each type.
+   */
+  accessCheck: 'ok' | 'hold' | 'fail-once';
 } = {
   bootLocale: undefined,
   trendColors: null,
@@ -208,6 +231,8 @@ export const mockState: {
   records: sampleRecords(),
   deleteDenied: new Set<string>(),
   installations: sampleInstallations.map((item) => ({ ...item })),
+  branding: { logo_url: null, primary_color: null },
+  accessCheck: 'ok',
 };
 
 function enabledProviders(): { alias: string; display_name: string }[] {
@@ -232,7 +257,9 @@ function sampleRecords(): Map<string, CollectionRow> {
 }
 
 export function resetMockState(): void {
+  resetConsent();
   mockState.signedIn = true;
+  resetPressBillingState();
   mockState.gatewayFailure = undefined;
   mockState.logoutOutcome = 'ok';
   mockState.helpFailures = 0;
@@ -256,14 +283,20 @@ export function resetMockState(): void {
   mockState.languageSaveRejected = false;
   mockState.unreadNotifications = 0;
   mockState.bootLocale = undefined;
+  mockState.branding = { logo_url: null, primary_color: null };
   mockState.trendColors = null;
   mockState.messageCatalogs.clear();
   mockState.termOverrides = [];
   mockState.termsVersion = 1;
   mockState.densityHint = undefined;
+  mockState.accessCheck = 'ok';
+  accessCheckFailed.clear();
   resetAdminMockState();
+  resetAppModulesState();
   resetUserAdminState();
+  resetCustomizationState();
   resetSettingsState();
+  resetIdentityState();
   resetDataTransferState();
   connectionSecrets.clear();
   gatewayCalls.save = [];
@@ -713,11 +746,31 @@ function sampleModel(body: CompletionBody) {
   });
 }
 
+/** Types whose definition request already failed once in the `fail-once` check (CW-P63). */
+const accessCheckFailed = new Set<string>();
+
 export const handlers = [
+  // CW-P63 permission check delay or error. Comes before every definition endpoint handler.
+  http.get('*/api/method/platform_core.api.meta.get_doctype', async ({ request }) => {
+    if (mockState.accessCheck === 'hold') return new Promise<never>(() => undefined);
+    const doctype = new URL(request.url).searchParams.get('doctype') ?? '';
+    if (mockState.accessCheck !== 'fail-once' || accessCheckFailed.has(doctype)) return undefined;
+    accessCheckFailed.add(doctype);
+    return apiError(500, 'InternalServerError');
+  }),
+  // G-97 part 2 slow-save scenario; overrides the DocType list only when that scenario is active.
+  ...customizationScenarioHandlers({ guard, listRows, apiError }),
+  ...consentHandlers,
+  // CW-P34 Press invoice endpoints (`./press-billing.ts`). They answer only the sample Press origin.
+  ...pressBillingHandlers,
+  // CW-P17 billing details endpoints of the panel backend (`./billing-details.ts`).
+  ...billingDetailsHandlers,
   // G-97 part 3 data transfer (`./data-transfer.ts`). Comes before the generic record endpoints.
   ...dataTransferHandlers(guard, message, apiError),
   // G-98 user management. Comes before the generic record endpoints.
   ...userAdminHandlers(guard, message, apiError, listRows),
+  // "Identity" page (`./identity.ts`).
+  ...identityHandlers(guard, message, apiError),
   // G-97 settings pages (`./settings.ts`). They precede the generic schema and record endpoints.
   ...settingsHandlers(
     guard,
@@ -745,6 +798,15 @@ export const handlers = [
   }),
   // G-62 and G-98 admin endpoints (`./admin.ts`). They come before the generic record handlers.
   ...adminHandlers({ guard, message, apiError }),
+  // G-97 part 2 customisation endpoints (`./customization.ts`). Comes before generic metadata and record endpoints.
+  ...customizationHandlers({
+    guard,
+    message,
+    apiError,
+    listRows,
+    readable: () => mockState.readableDocTypes,
+  }),
+  ...appModulesHandlers({ guard, message, apiError, roles: () => mockState.roles }),
   // CW-P41 sample account type with hidden fields. Comes before the generic schema endpoint.
   ...supportShareHandlers({ guard, message }),
   http.get('*/api/method/frappe.auth.get_logged_user', () =>
@@ -915,8 +977,13 @@ export const handlers = [
     const hasLocale = mockState.bootLocale !== undefined || Object.keys(localePatch).length > 0;
     return message({
       ...sampleBootstrap,
+      // This server has the catalogue endpoint. The panel asks for it only when this flag is set.
+      message_catalog: true,
+      installed_apps: mockInstalledApps(),
+      sidebars: [...sampleBootstrap.sidebars, ...mockModuleSidebars(mockState.roles)],
       ...(hasLocale ? { locale: localePatch as JsonBodyType } : {}),
       user: { ...sampleBootstrap.user, roles: mockState.roles, language: mockState.userLanguage },
+      branding: { ...mockState.branding },
       ...termsPatch,
     });
   }),
@@ -967,6 +1034,20 @@ export const handlers = [
       { headers: { ETag: etag, 'Cache-Control': 'private, no-cache' } },
     );
   }),
+
+  // Sample wide tenant logo served from `/files/` for G-67 browser tests.
+  http.get(
+    '*/files/kiraci-logo.svg',
+    () =>
+      new HttpResponse(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="48" viewBox="0 0 240 48">' +
+          '<rect width="240" height="48" rx="8" fill="#0a7d5a"/>' +
+          '<circle cx="28" cy="24" r="12" fill="#ffffff"/>' +
+          '<rect x="52" y="16" width="160" height="16" rx="4" fill="#ffffff"/>' +
+          '</svg>',
+        { headers: { 'Content-Type': 'image/svg+xml; charset=utf-8' } },
+      ),
+  ),
 
   // Mock-only control endpoint for bumping the server catalogue version in e2e and dev:e2e runs.
   http.post('*/api/method/platform_core.api.shell.set_mock_catalog', async ({ request }) => {
@@ -1072,7 +1153,10 @@ export const handlers = [
     if (denied) return denied;
     const doctype = new URL(request.url).searchParams.get('doctype');
     // Menu permission probe (G-94): for module types, only readability matters.
-    if (doctype && mockState.readableDocTypes.has(doctype)) {
+    if (
+      doctype &&
+      (mockState.readableDocTypes.has(doctype) || isOpenModuleDoctype(doctype, mockState.roles))
+    ) {
       return message({
         ...sampleDocTypeMeta,
         schema: { ...sampleDocTypeMeta.schema, name: doctype },

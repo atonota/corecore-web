@@ -8,14 +8,17 @@ import HomePage from './HomePage';
 it('ana sayfa yalnız yetkili modüllere bağlantı verir', () => {
   render(
     <MemoryRouter>
-      <ShellAccessContext.Provider value={{ ready: true, readable: new Set(['Tenant Settings']) }}>
+      <ShellAccessContext.Provider
+        value={{ ready: true, readable: new Set(['PLT Tenant Settings']) }}
+      >
         <LanguageProvider initialLanguage="tr">
           <HomePage />
         </LanguageProvider>
       </ShellAccessContext.Provider>
     </MemoryRouter>,
   );
-  expect(screen.getByText('Bekleyen işiniz yok.')).toBeVisible();
+  expect(screen.queryByText('Bekleyen işiniz yok.')).toBeNull();
+  expect(screen.getByRole('heading', { level: 2, name: 'Açabileceğiniz bölümler' })).toBeVisible();
   expect(screen.getByRole('link', { name: 'Genel ayarlar' })).toHaveAttribute('href', '/settings');
   expect(screen.queryByRole('link', { name: 'Marka' })).toBeNull();
 });

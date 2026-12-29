@@ -1,6 +1,8 @@
 /**
- * Lightweight measurement event bus (CW-P44, G-135).
- * Holds zero vendor code; dynamically imports `./runtime` only after explicit consent.
+ * Lightweight measurement event bus (CW-P43, CW-P44, G-135).
+ * Holds zero vendor code; dynamically imports `./runtime` only after explicit consent to at least
+ * one configured vendor. Without a runtime, only the current page view is kept so a vendor that
+ * receives consent later still learns the current page once.
  */
 import { readConsent, subscribeConsent } from './consent';
 import {
@@ -64,6 +66,7 @@ export function trackPurchase(route: string, params: PurchaseParams = {}): void 
 
 export interface AnalyticsHandle {
   (): void;
+  /** Resolves when the pending runtime load has finished. */
   ready(): Promise<void>;
 }
 
@@ -72,7 +75,7 @@ export interface StartOptions {
   settings?: AnalyticsSettings;
 }
 
-/** Activates measurement for the current surface. */
+/** Activates measurement for the current surface. Starting again stops the previous instance. */
 export function startAnalytics({
   surface: nextSurface,
   settings = readAnalyticsSettings(),

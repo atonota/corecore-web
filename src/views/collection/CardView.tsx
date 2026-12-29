@@ -1,88 +1,150 @@
 import { Checkbox } from 'antd';
-import { Link } from 'react-router-dom';
+import { useId, useRef, useState } from 'react';
 
 import { useFormat } from '@/app/locale';
 
 import { useCollectionText } from './messages';
 import { displayCell } from './presentation';
-import type { ViewProps } from './types';
+import { RecordLink } from './RecordLink';
+import { RecordSheet } from './RecordSheet';
+import type { CollectionRow, ViewProps } from './types';
 
 /**
- * Phone card row. Each record becomes one card.
- * The first field is shown in bold at the top of the card. The other fields are listed as name and value.
- * The record name sits at the end of the card. If `recordHref` is given, the record name becomes a link.
+ * Phone list (CW-P1). On a phone every table row is one list item. There is no sideways scrolling table.
+ * The first field is shown in bold at the top of the item. The other fields are listed as name and value.
+ * The record name sits at the end of the item. If `recordHref` is given, the record name becomes a link.
+ * A tap anywhere on the item, or Enter on its button, opens a bottom sheet with every field of the row.
  */
 export function CardView({
   definition,
+  title = definition.label,
   rows,
   selecting,
   selected,
   onSelect,
   recordHref,
+  beside = false,
 }: ViewProps & {
   selecting: boolean;
   selected: string[];
   onSelect: (names: string[]) => void;
   recordHref?: ((name: string) => string) | undefined;
+  /** Beside an open record the whole item is the record link, and there is no sheet (VIEW-13). */
+  beside?: boolean | undefined;
 }) {
   const format = useFormat();
   const text = useCollectionText();
   const fields = definition.columns.filter((field) => field.fieldname !== 'name');
   const [lead, ...rest] = fields;
+  const [openName, setOpenName] = useState<string>();
+  const triggers = useRef(new Map<string, HTMLButtonElement>());
+  const openRow = rows.find((row) => row.name === openName);
+  const id = useId();
+  const leadText = (row: CollectionRow, index: number) => (
+    <strong id={id + index} className="collection-card-lead">
+      {lead ? displayCell(row, lead, format, text) : row.name}
+    </strong>
+  );
   return (
-    <ul
-      className="collection-cards"
-      aria-label={text('collection.cards.label', { label: definition.label })}
-    >
-      {rows.map((row) => (
-        <li
-          key={row.name}
-          className="collection-card"
-          data-selecting={selecting}
-          data-selected={selected.includes(row.name)}
+    <>
+      {selecting && (
+        <Checkbox
+          className="collection-checkbox collection-hit collection-select-page"
+          checked={rows.length > 0 && selected.length === rows.length}
+          indeterminate={selected.length > 0 && selected.length < rows.length}
+          onChange={(event) => {
+            onSelect(event.target.checked ? rows.map((row) => row.name) : []);
+          }}
         >
-          {selecting && (
-            <Checkbox
-              className="collection-checkbox collection-hit"
-              aria-label={text('collection.row.select', { name: row.name })}
-              checked={selected.includes(row.name)}
-              onChange={(event) => {
-                onSelect(
-                  event.target.checked
-                    ? [...selected, row.name]
-                    : selected.filter((name) => name !== row.name),
-                );
-              }}
-            />
-          )}
-          <div className="collection-card-body">
-            {lead && (
-              <strong className="collection-card-lead">
-                {displayCell(row, lead, format, text)}
-              </strong>
+          {text('collection.table.selectPage')}
+        </Checkbox>
+      )}
+      <ul
+        className="collection-cards"
+        data-view="list"
+        aria-label={text('collection.cards.label', { label: title })}
+      >
+        {rows.map((row, index) => (
+          <li
+            key={row.name}
+            className="collection-card"
+            data-beside={beside}
+            data-selecting={selecting}
+            data-selected={selected.includes(row.name)}
+          >
+            {selecting && (
+              <Checkbox
+                className="collection-checkbox collection-hit"
+                aria-label={text('collection.row.select', { name: row.name })}
+                checked={selected.includes(row.name)}
+                onChange={(event) => {
+                  onSelect(
+                    event.target.checked
+                      ? [...selected, row.name]
+                      : selected.filter((name) => name !== row.name),
+                  );
+                }}
+              />
             )}
-            {rest.length > 0 && (
-              <dl className="collection-card-fields">
-                {rest.map((field) => (
-                  <div key={field.fieldname}>
-                    <dt>{field.label}</dt>
-                    <dd>{displayCell(row, field, format, text)}</dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-            <p className="collection-card-name">
-              {recordHref ? (
-                <Link className="collection-record-link" to={recordHref(row.name)}>
-                  {row.name}
-                </Link>
+            <div className="collection-card-body">
+              {/* The button's touch layer covers the whole item. The checkbox and the link sit above it.
+                  The button has no `collection-hit` class: that layer would make the button its own anchor. */}
+              {beside ? (
+                leadText(row, index)
               ) : (
-                row.name
+                <button
+                  type="button"
+                  className="collection-card-open"
+                  aria-haspopup="dialog"
+                  ref={(element) => {
+                    if (element) triggers.current.set(row.name, element);
+                    else triggers.current.delete(row.name);
+                  }}
+                  onClick={() => {
+                    setOpenName(row.name);
+                  }}
+                >
+                  {leadText(row, index)}
+                </button>
               )}
-            </p>
-          </div>
-        </li>
-      ))}
-    </ul>
+              {rest.length > 0 && (
+                <dl className="collection-card-fields">
+                  {rest.map((field) => (
+                    <div key={field.fieldname}>
+                      <dt>{field.label}</dt>
+                      <dd>{displayCell(row, field, format, text)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+              <p className="collection-card-name">
+                {recordHref ? (
+                  <RecordLink name={row.name} to={recordHref(row.name)} describedBy={id + index}>
+                    {row.name}
+                  </RecordLink>
+                ) : (
+                  row.name
+                )}
+              </p>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {openRow && (
+        <RecordSheet
+          key={openRow.name}
+          definition={definition}
+          row={openRow}
+          recordHref={recordHref}
+          onClose={(opened) => {
+            const trigger = triggers.current.get(openRow.name);
+            setOpenName(undefined);
+            // Focus goes back to the row that opened the sheet. An opened record takes it instead.
+            if (opened) trigger?.blur();
+            else trigger?.focus();
+          }}
+        />
+      )}
+    </>
   );
 }

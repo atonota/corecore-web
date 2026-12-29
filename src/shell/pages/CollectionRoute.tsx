@@ -1,47 +1,45 @@
 import { ArrowClockwise } from '@phosphor-icons/react';
 import { Button, theme } from 'antd';
-import { useEffect, useMemo, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useLocation, useParams } from 'react-router-dom';
 
 import { scopedKey } from '@/api/request-order';
-import {
-  applyTenantTerms,
-  localeBundle,
-  useLanguage,
-  useTenantTerms,
-  useMessage,
-} from '@/app/locale';
+import { useMessage } from '@/app/locale';
 import type { CollectionDefinition } from '@/views/collection';
 import { CollectionView } from '@/views/collection';
 
+import { useDisplayNames } from '../display-names';
 import { isDarkColor } from '../focus-dim/isDarkColor';
 import { routes } from '../paths';
 import { type SharedListState, useScreenShareActive, useScreenSharePart } from '../screen-share';
+import { useDocumentTitle } from '../useDocumentTitle';
 import { useViewData } from '../view-data';
 
 type Loaded =
   | { key: string; status: 'ready'; definition: CollectionDefinition }
   | { key: string; status: 'error' };
 
-/** The list reloads when its definition is a new object, so a renamed one stays the same object. */
-function useRenamed(definition: CollectionDefinition | null, label: string) {
-  return useMemo(
-    () => (definition && label !== definition.label ? { ...definition, label } : definition),
-    [definition, label],
-  );
-}
-
 /**
  * List route. Only the `views-collection` task's `CollectionView` component
  * renders the collection. The shell only fetches the definition and provides the page header.
+ * `embedded`: the list sits beside an open record (VIEW-13). The record owns the page's h1, so the list
+ * draws its titles one level lower.
  */
-export default function CollectionRoute() {
+export default function CollectionRoute({
+  embedded = false,
+  hidden = false,
+}: {
+  embedded?: boolean;
+  /** The list is off the screen, so the support share does not send it. */
+  hidden?: boolean;
+}) {
   const m = useMessage();
   const { module = '', doctype = '' } = useParams();
+  // The list query travels with the record address, so a shared record link and Back keep the list as it was.
+  const { search } = useLocation();
+  const Title = embedded ? 'h2' : 'h1';
   const viewData = useViewData();
-  const language = useLanguage();
-  const terms = useTenantTerms();
-  const intl = localeBundle(language).intl;
+  const names = useDisplayNames();
   const data = viewData?.collection;
   const workspace = viewData?.workspaces?.current;
   // The server writes the column names in the profile language. The code changes only after the save succeeds.
@@ -50,7 +48,7 @@ export default function CollectionRoute() {
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   // CW-P41: the list gives its masked state to the support share. Without a share, none is built.
-  const sharing = useScreenShareActive();
+  const sharing = useScreenShareActive() && !hidden;
   const [share, setShare] = useState<SharedListState | null>(null);
   // The open organisation is part of the key. A late definition of the old organisation never matches.
   const key = scopedKey(workspace ?? '', `${module}/${doctype}/${attempt}`);
@@ -80,10 +78,11 @@ export default function CollectionRoute() {
   // If the response is not for this address, the definition counts as loading. A stale response does not overwrite the new page.
   const current = loaded?.key === key ? loaded : null;
   const definition = current?.status === 'ready' ? current.definition : null;
-  const localizedDefinition = useRenamed(
-    definition,
-    definition ? applyTenantTerms(definition.label, { terms, intl, context: 'shell' }) : '',
-  );
+  // Before the definition arrives, the title is the type name from the address. Without a name the generic title is used.
+  const title = definition
+    ? names.doctype(definition.doctype, definition.label)
+    : names.doctype(data?.title?.({ module, doctype }) || m('collection.header.eyebrow'));
+  useDocumentTitle(embedded ? null : title);
 
   if (!data) {
     return (
@@ -95,26 +94,22 @@ export default function CollectionRoute() {
     );
   }
 
-  // Before the definition arrives, the page header is the type name from the address. Without a name the generic title is used.
-  const rawTitle = data.title?.({ module, doctype }) || m('collection.header.eyebrow');
-  const title = applyTenantTerms(rawTitle, { terms, intl, context: 'shell' });
-
   if (!current) {
     return (
       <div className="shell-page" aria-busy="true">
         <div className="shell-body">
-          <h1 className="shell-vh">{title}</h1>
+          <Title className="shell-vh">{title}</Title>
           <p role="status">{m('shell.state.loading')}</p>
         </div>
       </div>
     );
   }
 
-  if (!localizedDefinition) {
+  if (!definition) {
     return (
       <div className="shell-page">
         <div className="shell-body">
-          <h1 className="shell-h1">{title}</h1>
+          <Title className="shell-h1">{title}</Title>
           <div className="shell-hd-err" role="alert">
             <span>{m('shell.page.definitionError')}</span>
             <Button
@@ -133,12 +128,14 @@ export default function CollectionRoute() {
     <div className="shell-page">
       <div className="shell-body">
         {/* The CollectionView heading is at h2 level. The shell provides the page's h1. */}
-        <h1 className="shell-vh">{localizedDefinition.label}</h1>
+        {!embedded && <h1 className="shell-vh">{title}</h1>}
         <CollectionView
-          definition={localizedDefinition}
+          definition={definition}
+          title={title}
           source={data.source}
           mode={isDarkColor(token.colorBgLayout) ? 'dark' : 'light'}
-          recordHref={(name) => routes.record(module, doctype, name)}
+          recordHref={(name) => `${routes.record(module, doctype, name)}${search}`}
+          beside={embedded}
           workspace={workspace}
           onScreenState={sharing ? setShare : undefined}
         />

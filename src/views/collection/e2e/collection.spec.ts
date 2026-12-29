@@ -1,7 +1,7 @@
 import { expect, test } from '../../../../tests/setup/playwright-fixtures';
 import AxeBuilder from '@axe-core/playwright';
 import designSource from '../../../../design/source/control-size-config.json' with { type: 'json' };
-import { isPhone, openPhoneTools, showTable } from './phone-helpers';
+import { isPhone, openPhoneTools } from './phone-helpers';
 test('expanded input and select targets work without covering their centers', async ({
   page,
 }, testInfo) => {
@@ -71,16 +71,12 @@ test('table preserves readability, keyboard focus, selection and URL history', a
 }, testInfo) => {
   await page.goto(preview + '?experimentalViews=1');
   await expect(page.getByText('ORNEK-0001', { exact: true })).toBeVisible();
-  // On a phone the table opens with the "Table" button. Search opens with the "Filter" button.
+  // On a phone the rows are list items and there is no table (CW-P1). Search opens with the "Filter" button.
   await openPhoneTools(page);
-  await showTable(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   const scroller = page.getByRole('region', { name: 'Kayıt tablosu yatay kaydırma' });
-  // On a narrow phone the table scrolls inside its own container. On a wide screen it may fit.
-  if ((page.viewportSize()?.width ?? 0) <= 400)
-    expect(await scroller.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(
-      true,
-    );
+  if (isPhone(page)) await expect(scroller).toHaveCount(0);
+  else await expect(scroller).toBeVisible();
   const fontSizes = await page
     .locator('.collection')
     .evaluate((root) =>
@@ -103,9 +99,9 @@ test('table preserves readability, keyboard focus, selection and URL history', a
     await page.keyboard.press('Tab');
   }
   await expect(page.getByRole('combobox', { name: 'Görünüm', exact: true })).toBeFocused();
-  // On a phone the order is Filter, Sort, Select and Table. On a wide screen only Select exists.
+  // On a phone the order is Filter, Sort and Select. On a wide screen only Select exists.
   if (!tabSkipsControls) {
-    const order = isPhone(page) ? [/^Süzgeç/, /^Sırala$/, /^Seç$/, /^Tablo$/] : [/^Seç$/];
+    const order = isPhone(page) ? [/^Süzgeç/, /^Sırala$/, /^Seç$/] : [/^Seç$/];
     for (const name of order) {
       await page.keyboard.press('Tab');
       await expect(page.getByRole('button', { name })).toBeFocused();
@@ -286,8 +282,10 @@ test('default gate prevents summary rendering and downloads from a shared URL', 
   });
   await page.goto(preview + '?view=pivot');
   await expect(page.getByText('ORNEK-0001', { exact: true })).toBeVisible();
-  await showTable(page);
-  await expect(page.locator('[data-view="table"]')).toBeVisible();
+  // A phone shows the table rows as a list (CW-P1).
+  await expect(
+    page.locator(isPhone(page) ? '[data-view="list"]' : '[data-view="table"]'),
+  ).toBeVisible();
   await expect(
     page.getByText('İstenen görünüm şu anda kapalı. Tablo gösteriliyor.', { exact: true }),
   ).toBeVisible();

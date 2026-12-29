@@ -115,7 +115,7 @@ describe('menü yalnız yetkili sayfaları gösterir (G-94)', () => {
   it('modüller okuma yetkisi gereken DocType adlarını bildirir', () => {
     const requires = (id: string) => moduleRegistrations.find((m) => m.id === id)?.requires;
     expect(requires('ai-providers')).toEqual(AI);
-    expect(requiredDocTypes).toEqual(expect.arrayContaining(['Tenant Settings', ...AI]));
+    expect(requiredDocTypes).toEqual(expect.arrayContaining(['PLT Tenant Settings', ...AI]));
     expect(new Set(requiredDocTypes).size).toBe(requiredDocTypes.length);
   });
 
@@ -128,7 +128,7 @@ describe('menü yalnız yetkili sayfaları gösterir (G-94)', () => {
   });
 
   it('yetkisi olan hesap iki bağlantıyı görmeye devam eder', () => {
-    const names = labels(buildShellNav([], new Set(['Tenant Settings', ...AI])));
+    const names = labels(buildShellNav([], new Set(['PLT Tenant Settings', ...AI])));
     expect(names).toContain('Genel ayarlar');
     expect(names).toContain('Yapay zekâ sağlayıcıları');
   });
@@ -146,7 +146,7 @@ describe('menü yalnız yetkili sayfaları gösterir (G-94)', () => {
         label: 'İK',
         module: 'hr',
         links: [
-          { label: 'İzinler', doctype: 'Tenant Settings' },
+          { label: 'İzinler', doctype: 'PLT Tenant Settings' },
           { label: 'Çalışanlar', doctype: 'Employee' },
         ],
       },
@@ -164,7 +164,7 @@ describe('menü yalnız yetkili sayfaları gösterir (G-94)', () => {
         label: 'İK',
         module: 'hr',
         links: [
-          { label: 'İzinler', doctype: 'Tenant Settings' },
+          { label: 'İzinler', doctype: 'PLT Tenant Settings' },
           { label: 'Çalışanlar', doctype: 'Employee' },
         ],
       },
@@ -177,7 +177,12 @@ describe('menü yalnız yetkili sayfaları gösterir (G-94)', () => {
 
 describe('bayi menüsü ve "Müşteriler" sayfası (G-169, G-170)', () => {
   const LINK = 'Reseller Customer Link';
-  const TENANT = new Set(['Tenant Settings', 'PLT AI API', 'PLT AI Account', 'PLT AI Provider']);
+  const TENANT = new Set([
+    'PLT Tenant Settings',
+    'PLT AI API',
+    'PLT AI Account',
+    'PLT AI Provider',
+  ]);
   const RESELLER = new Set([LINK]);
   const modulePaths = new Set(moduleRegistrations.map((m) => m.path));
   const moduleLabels = (entries: NavEntry[]) =>
@@ -202,6 +207,8 @@ describe('bayi menüsü ve "Müşteriler" sayfası (G-169, G-170)', () => {
       'Hesap',
       'Yönetim',
       'Yapay zekâ sağlayıcıları',
+      'Modüller',
+      'Kimlik',
       'Site ve plan',
       'Yapay zekâ işlemleri',
       'Genel ayarlar',
@@ -213,7 +220,7 @@ describe('bayi menüsü ve "Müşteriler" sayfası (G-169, G-170)', () => {
     // The customer list endpoint identifies a reseller account. The definition endpoint returns 403 for this type in both reseller roles.
     expect(requiredDocTypes).not.toContain(LINK);
     expect(requiredDocTypes).toEqual(
-      expect.arrayContaining(['Tenant Settings', 'PLT AI API', 'PLT AI Account']),
+      expect.arrayContaining(['PLT Tenant Settings', 'PLT AI API', 'PLT AI Account']),
     );
   });
 
@@ -230,8 +237,8 @@ describe('bayi menüsü ve "Müşteriler" sayfası (G-169, G-170)', () => {
 
   it('ayar sayfaları yalnız kendi ayar türü okunabilirse açılır (G-97)', () => {
     const pages: [string, string][] = [
-      ['/settings', 'Tenant Settings'],
-      ['/settings/branding', 'Tenant Branding'],
+      ['/settings', 'PLT Tenant Settings'],
+      ['/settings/branding', 'PLT Tenant Branding'],
     ];
     for (const [path, doctype] of pages) {
       // Unauthorised user: the server does not treat this type as readable. The page does not open and is not in the menu.
