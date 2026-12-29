@@ -4,12 +4,14 @@
 //   await page.addInitScript(() => sessionStorage.setItem('atonota.mock-senaryo', 'cikis-hatasi'));
 // The mock server reads this name on start. This file is bundled only with the mock server.
 import { adminMockState } from './admin';
+import { setAiSaveHold } from './ai-save-hold';
 import { customizationMockState } from './customization';
 import { appModulesMockState } from './app-modules';
-import { PANEL_ROLE_PROFILES } from './fixtures';
+import { PANEL_ROLE_PROFILES, SAMPLE_PRODUCTS } from './fixtures';
 import { type LogoutOutcome, mockState } from './handlers';
 import { resetIdentityState } from './identity';
 import { pressBillingState } from './press-billing';
+import { type AssignFault, userAdminState } from './user-admin';
 
 export const MOCK_SCENARIO_KEY = 'atonota.mock-senaryo';
 
@@ -48,6 +50,10 @@ const SCENARIOS: Record<string, () => void> = {
   'dil-kaydi-red': () => {
     mockState.languageSaveRejected = true;
   },
+  /** CW-P75: the provider save waits for `/__mock/saglayici/birak`, then succeeds. */
+  'saglayici-kayit-bekler': () => setAiSaveHold('hold'),
+  /** CW-P75: the provider save waits, writes the record, then answers 503 (outcome unknown). */
+  'saglayici-kayit-belirsiz': () => setAiSaveHold('unknown'),
   /** The provider save and test endpoints return a rate limit (429 `gateway_busy`). */
   'saglayici-mesgul': () => {
     mockState.providerBusy = true;
@@ -80,6 +86,14 @@ const SCENARIOS: Record<string, () => void> = {
    */
   'rol-matrisi-eksik-tur': () => {
     adminMockState.missingDoctypes.add('Reseller Customer Link');
+  },
+  /** Role permission writes wait 3 seconds, so the test can try to leave a pending save (CW-P70). */
+  'rol-kaydi-yavas': () => {
+    adminMockState.roleWriteDelayMs = 3000;
+  },
+  /** The first role permission write of "Custom Field" fails with 503 (CW-P70). */
+  'rol-satiri-hata': () => {
+    adminMockState.failFirstWrite.add('Custom Field');
   },
   /**
    * In developer mode, the server rejects sidebar writes with HTTP 403 (AJA-2534).
@@ -129,6 +143,25 @@ const SCENARIOS: Record<string, () => void> = {
   'kimlik-sonuc-bilinmiyor': () => resetIdentityState('unknown-result'),
   /** A return address or an invitation is saved some seconds after the reply "service is down". */
   'kimlik-gec-kayit': () => resetIdentityState('late-save'),
+  'kimlik-eposta-siniri': () => resetIdentityState('mail-limit'),
+  /** All workspace products are open for the sample user. */
+  'urunler-acik': () => {
+    mockState.products = SAMPLE_PRODUCTS.map((item) => ({ ...item }));
+  },
+  /** The product list comes 2 seconds late. */
+  'urunler-gec': () => {
+    mockState.products = SAMPLE_PRODUCTS.map((item) => ({ ...item }));
+    mockState.productsReply = 'late';
+  },
+  /** The first product list request fails with 500. The retry succeeds. */
+  'urunler-hata': () => {
+    mockState.products = SAMPLE_PRODUCTS.map((item) => ({ ...item }));
+    mockState.productsReply = 'fail-once';
+  },
+  /** The product module is closed or not installed: the server answers with 403. */
+  'urunler-kapali': () => {
+    mockState.products = null;
+  },
   /** The shell permission check never answers (CW-P63). */
   'erisim-bekliyor': () => {
     mockState.accessCheck = 'hold';
@@ -159,7 +192,16 @@ const SCENARIOS: Record<string, () => void> = {
   'moduller-acik': () => {
     appModulesMockState.exposeSidebars = true;
   },
+  // The next role profile write fails in one of four ways (CW-P77, `./user-admin.ts`).
+  'rol-profili-yanit-kaybi': () => setAssignFault('lost-response'),
+  'rol-profili-uygulanmadi': () => setAssignFault('not-applied'),
+  'rol-profili-yetki-kalkti': () => setAssignFault('rights-removed'),
+  'rol-profili-okuma-hatasi': () => setAssignFault('read-fails'),
 };
+
+function setAssignFault(fault: AssignFault): void {
+  userAdminState.assignFault = fault;
+}
 
 function setRole(role: string): void {
   const profile = PANEL_ROLE_PROFILES[role];

@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 
 import { useSetTenantTerms } from '@/app/locale';
-import type { CollectionSource } from '@/views/collection';
+import type { CollectionSource, SavedView } from '@/views/collection';
 import { sampleDefinition } from '@/views/collection/sample';
 
 import { ShareContext } from '../screen-share/share-context';
@@ -13,12 +13,13 @@ import { ViewDataProvider } from '../view-data';
 import CollectionRoute from './CollectionRoute';
 import { render } from '../testing/turkish';
 
-/** Local source that does not call the mock server. Returns a single sample row. */
+const sampleRows = [{ name: 'ORNEK-0001', title: 'Örnek veri 1', status: 'Açık', amount: 25 }];
+/** Local source that does not call the mock server. It has one sample row and obeys `limit_start`. */
 const sampleSource: CollectionSource = {
-  list: () =>
+  list: ({ limit_start: from, limit_page_length: size }) =>
     Promise.resolve({
-      data: [{ name: 'ORNEK-0001', title: 'Örnek veri 1', status: 'Açık', amount: 25 }],
-      hasNextPage: false,
+      data: sampleRows.slice(from, from + size),
+      hasNextPage: sampleRows.length > from + size,
     }),
 };
 
@@ -82,6 +83,93 @@ describe('CollectionRoute', () => {
     });
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Yeniden dene' })).toBeInTheDocument();
+  });
+
+  it('kayıtlı görünümleri sunucudan alır ve "Tümü" ile birlikte gösterir (G-70)', async () => {
+    const loadSavedViews = vi.fn(() =>
+      Promise.resolve([{ id: 'v1', label: 'Açıklar', query: { filter: 'status', value: 'Açık' } }]),
+    );
+    mount({
+      collection: {
+        loadDefinition: () => Promise.resolve(sampleDefinition),
+        loadSavedViews,
+        source: sampleSource,
+      },
+    });
+    expect(await screen.findByRole('radio', { name: 'Açıklar' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Tümü' })).toBeChecked();
+    expect(loadSavedViews).toHaveBeenCalledWith(sampleDefinition.doctype, expect.any(AbortSignal));
+  });
+
+  it('kayıtlı görünüm okunamazsa liste yalnız "Tümü" ile açılır', async () => {
+    mount({
+      collection: {
+        loadDefinition: () => Promise.resolve(sampleDefinition),
+        loadSavedViews: () => Promise.reject(new Error('x')),
+        source: sampleSource,
+      },
+    });
+    expect(await screen.findByText('ORNEK-0001')).toBeInTheDocument();
+    expect(screen.getAllByRole('radio').map((r) => r.getAttribute('value'))).toEqual(['tumu']);
+  });
+
+  describe('address that only names a saved view (G-70)', () => {
+    const path = '/satis/teklif?saved=v1';
+    const open = (loadSavedViews?: () => Promise<readonly SavedView[]>, at = path) => {
+      const list = vi.fn(sampleSource.list);
+      mount(
+        {
+          collection: {
+            loadDefinition: () => Promise.resolve(sampleDefinition),
+            ...(loadSavedViews ? { loadSavedViews } : {}),
+            source: { list },
+          },
+        },
+        at,
+      );
+      return list;
+    };
+
+    it('sends only the request of the view, after the views arrive', async () => {
+      let release: (views: readonly SavedView[]) => void = () => undefined;
+      const list = open(
+        () =>
+          new Promise((resolve) => {
+            release = resolve;
+          }),
+      );
+      expect(await screen.findByText('Kayıtlar yükleniyor.')).toBeInTheDocument();
+      await act(() => new Promise((done) => setTimeout(done, 50)));
+      expect(list).not.toHaveBeenCalled();
+      await act(async () => {
+        release([{ id: 'v1', label: 'Açıklar', query: { filter: 'status', value: 'Açık' } }]);
+        await Promise.resolve();
+      });
+      expect(await screen.findByText('ORNEK-0001')).toBeInTheDocument();
+      expect(list.mock.calls.map(([request]) => request.filters)).toEqual([
+        [['status', '=', 'Açık']],
+      ]);
+      expect(screen.getByRole('radio', { name: 'Açıklar' })).toBeChecked();
+    });
+
+    it('opens the unfiltered list with a message when the read fails', async () => {
+      const list = open(() => Promise.reject(new Error('x')));
+      expect(await screen.findByText('ORNEK-0001')).toBeInTheDocument();
+      expect(screen.getByText('Kayıtlı görünümler yüklenemedi.')).toHaveAttribute('role', 'status');
+      expect(list.mock.calls.map(([request]) => request.filters)).toEqual([[]]);
+    });
+
+    it('does not wait when the data source has no saved views', async () => {
+      open();
+      expect(await screen.findByText('ORNEK-0001')).toBeInTheDocument();
+      expect(screen.getByText('Kayıtlı görünüm bulunamadı.')).toBeInTheDocument();
+    });
+
+    it('shows no message about a failed read when the address names no view', async () => {
+      open(() => Promise.reject(new Error('x')), '/satis/teklif');
+      expect(await screen.findByText('ORNEK-0001')).toBeInTheDocument();
+      expect(screen.queryByText('Kayıtlı görünümler yüklenemedi.')).not.toBeInTheDocument();
+    });
   });
 
   it('sayfa değişince eski tanım isteği iptal edilir (RE-7)', async () => {

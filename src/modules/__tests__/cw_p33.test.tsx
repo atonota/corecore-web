@@ -530,7 +530,8 @@ describe('CW-P33 module management page (/administration/modules)', { timeout: 1
     await user.click(removeBtn);
 
     const preview = await screen.findByRole('region', { name: /notes kaldırma önizlemesi/i });
-    expect(await within(preview).findByText('Note')).toBeInTheDocument();
+    // The menu names `Note` as "Notlar". `Note Tag` has no display name.
+    expect(await within(preview).findByText('Notlar')).toBeInTheDocument();
     expect(within(preview).getByText('Note Tag')).toBeInTheDocument();
     expect(preview).toHaveTextContent('2 kayıt türü');
     expect(preview).toHaveTextContent('7 kayıt');

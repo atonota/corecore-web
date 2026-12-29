@@ -114,7 +114,7 @@ function ModuleRecordLink({
 
 /**
  * Asks before a move inside the app drops the unsaved draft (VIEW-13): a link, "Close" or browser Back.
- * A new query on the same record is not a move. Closing the tab or reloading the page is not covered.
+ * A new query on the same record is not a move. Closing the tab or reloading shows the browser's own warning.
  * While a save runs there is no question: a saved record lets the move go on, a failed save ends it.
  * `useBlocker` needs the app's data router. Under a plain router (some tests) the guard is not built.
  */
@@ -137,6 +137,12 @@ function LeaveGuard({ dirty, saving, failed }: LeaveState) {
     if (waited && !dirty) blocker.proceed();
     else blocker.reset();
   }, [blocker, dirty, ends, saving, waited]);
+  useEffect(() => {
+    if (!dirty) return undefined;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
   useEffect(() => {
     if (!asks) return undefined;
     before.current = document.activeElement as HTMLElement | null;
@@ -274,7 +280,8 @@ export default function RecordRoute({ api, tenant, module, doctype, name }: Reco
       recordChanges.delete(check);
     };
   }, [recordName]);
-  useDocumentTitle(`${recordName} - ${useDisplayNames().doctype(pageDoctype)}`);
+  const names = useDisplayNames();
+  useDocumentTitle(`${names.record(pageDoctype, recordName)} - ${names.title(pageDoctype)}`);
   // A state of the previous record is never sent with this record's address.
   // If the record name is masked, the route carries the `:name` placeholder instead of the name.
   const shared = useMemo<SharedRecordState | null>(() => {

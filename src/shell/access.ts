@@ -5,6 +5,8 @@
  */
 import { createContext, useContext } from 'react';
 
+import type { ShellProduct } from './products';
+
 export interface ShellAccess {
   /** The server has responded, or permission information will never arrive. */
   ready: boolean;
@@ -18,6 +20,8 @@ export interface ShellAccess {
   readable: ReadonlySet<string>;
   /** Re-reads the menu groups and permissions without reloading the page. */
   refresh?: () => void;
+  /** Open workspace products, the same list as in the menu. `null` until the server answers. */
+  products?: readonly ShellProduct[] | null;
   /** The last permission check failed. `readable` may be empty or stale (CW-P63). */
   failed?: boolean;
   /** Asks the server for permission information again. */

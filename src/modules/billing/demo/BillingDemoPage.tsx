@@ -3,14 +3,19 @@
  * The fake client represents CC-P265, CC-P282, CC-P291 and CC-P294 and writes its requests to
  * `window.__billingRequests`.
  * `?tax=unavailable` shows the state where the tax service is down.
+ * `?suspended=1` shows a suspended team (CW-P36). The fake payment client stands in for the Press
+ * card calls (CC-P206), the spending limit (CC-P217) and the consent records (CC-P214).
+ * `?fail=1` makes the payment writes fail.
  * `?lang=<tag>` sets the full BCP 47 UI language tag (for example `fr-CH` or `ru-RU`). The buttons set it too.
+ * The page sits in the shell page frame, so the body scrolls on wide screens (CW-P22).
+ * `?app=<tag>` sets the language of the shared texts, which the signed-in app takes from the profile.
  *
  * The fake server picks the terms like the backend (CC-P294): the asked language, then its base
  * language, then the fallback text in British English. Sample texts are not legal texts.
  */
 import { useEffect, useMemo, useState } from 'react';
 
-import { FALLBACK_LOCALE, UI_LOCALES, resolveLanguage } from '@/app/locale';
+import { FALLBACK_LOCALE, LanguageProvider, UI_LOCALES, resolveLanguage } from '@/app/locale';
 import { preloadBundledCatalogs } from '@/app/locale/messages';
 import { Button } from '@/components/controls';
 
@@ -20,6 +25,9 @@ import {
   baseLanguage,
   textSha256,
   type BillingClient,
+  type PaymentClient,
+  type PaymentSummary,
+  type StoredCard,
   type TaxIdResult,
   type TermsQuery,
   type TermsText,
@@ -136,6 +144,55 @@ function fakeClient(tax: TaxIdResult): BillingClient {
   };
 }
 
+/** Sample payment data. Bank details are placeholders; real ones come from the server. */
+function fakePayments(suspended: boolean, fail: boolean): PaymentClient {
+  const write = (method: string, body: unknown) => {
+    record(method, body);
+    if (fail) throw new Error('offline_demo');
+  };
+  let cards: StoredCard[] = [
+    { id: 'card-a', last4: '4242', isDefault: true },
+    { id: 'card-b', last4: '5678', isDefault: false },
+  ];
+  const summary: PaymentSummary = {
+    suspended,
+    credit: 1250,
+    currency: 'TRY',
+    limitTry: 5000,
+    warningTry: 4000,
+    transfer: {
+      bank: 'Example Bank',
+      beneficiary: 'Example Company',
+      iban: 'EXAMPLE-ACCOUNT',
+      reference: 'PRS-4821',
+    },
+    consents: [
+      { kind: 'terms', version: '1', acceptedAt: '2026-11-27T09:30:00Z' },
+      { kind: 'privacy', version: '2', acceptedAt: '2026-11-27T09:30:00Z' },
+    ],
+  };
+  return {
+    listPaymentMethods: async () => cards.map((card) => ({ ...card })),
+    paymentSummary: async () => ({ ...summary }),
+    setDefaultPaymentMethod: async (id) => {
+      write('set_as_default', id);
+      cards = cards.map((card) => ({ ...card, isDefault: card.id === id }));
+    },
+    removePaymentMethod: async (id) => {
+      write('remove_payment_method', id);
+      cards = cards.filter((card) => card.id !== id);
+    },
+    saveBudget: async (limitTry, warningTry) => {
+      write('saveBudget', { limitTry, warningTry });
+      Object.assign(summary, { limitTry, warningTry });
+    },
+    startCardRegistration: async () => {
+      record('startCardRegistration', null);
+      throw new Error('offline_demo');
+    },
+  };
+}
+
 export default function BillingDemoPage() {
   const params = useMemo(() => new URLSearchParams(window.location.search), []);
   const [languageTag, setLanguageTag] = useState<string>(params.get('lang') || TURKISH);
@@ -148,50 +205,58 @@ export default function BillingDemoPage() {
   const client = useMemo(() => {
     const tax = params.get('tax');
     const result: TaxIdResult = tax === 'invalid' || tax === 'unavailable' ? tax : 'valid';
-    const billing = fakeClient(result);
+    const billing: BillingClient = {
+      ...fakeClient(result),
+      ...fakePayments(params.has('suspended'), params.has('fail')),
+    };
     return { billing: () => Promise.resolve(billing) };
   }, [params]);
 
+  const app = params.get('app');
+  const page = <BillingPage />;
+  // Without the shell page frame the lower part was cut on wide screens (CW-P22).
   return (
-    <div lang={languageTag}>
-      <div className="module-actions" style={{ padding: 'var(--space-md)' }}>
-        <Button
-          aria-pressed={languageTag === TURKISH}
-          onClick={() => setLanguageTag(TURKISH)}
-          lang="tr"
+    <div className="shell-page" lang={languageTag}>
+      <div className="shell-body">
+        <div className="module-actions" style={{ padding: 'var(--space-md)' }}>
+          <Button
+            aria-pressed={languageTag === TURKISH}
+            onClick={() => setLanguageTag(TURKISH)}
+            lang="tr"
+          >
+            {/* ui-text-gate: allow sahip=AJA-5185 neden=A language name is written in its own language in every UI language */}
+            Türkçe
+          </Button>
+          <Button
+            aria-pressed={languageTag === FALLBACK_LOCALE}
+            onClick={() => setLanguageTag(FALLBACK_LOCALE)}
+            lang="en"
+          >
+            {/* ui-text-gate: allow sahip=AJA-5185 neden=A language name is written in its own language in every UI language */}
+            English (UK)
+          </Button>
+          <Button
+            aria-pressed={languageTag === RU_TAG}
+            onClick={() => setLanguageTag(RU_TAG)}
+            lang="ru"
+          >
+            {/* ui-text-gate: allow sahip=AJA-5185 neden=A language name is written in its own language in every UI language */}
+            Русский
+          </Button>
+        </div>
+        <ModuleProvider
+          value={{
+            tenant: 'example-site',
+            user: 'example-user',
+            mode: 'example',
+            locale,
+            languageTag,
+            client,
+          }}
         >
-          {/* ui-text-gate: allow sahip=AJA-5185 neden=A language name is written in its own language in every UI language */}
-          Türkçe
-        </Button>
-        <Button
-          aria-pressed={languageTag === FALLBACK_LOCALE}
-          onClick={() => setLanguageTag(FALLBACK_LOCALE)}
-          lang="en"
-        >
-          {/* ui-text-gate: allow sahip=AJA-5185 neden=A language name is written in its own language in every UI language */}
-          English (UK)
-        </Button>
-        <Button
-          aria-pressed={languageTag === RU_TAG}
-          onClick={() => setLanguageTag(RU_TAG)}
-          lang="ru"
-        >
-          {/* ui-text-gate: allow sahip=AJA-5185 neden=A language name is written in its own language in every UI language */}
-          Русский
-        </Button>
+          {app ? <LanguageProvider initialLanguage={app}>{page}</LanguageProvider> : page}
+        </ModuleProvider>
       </div>
-      <ModuleProvider
-        value={{
-          tenant: 'example-site',
-          user: 'example-user',
-          mode: 'example',
-          locale,
-          languageTag,
-          client,
-        }}
-      >
-        <BillingPage />
-      </ModuleProvider>
     </div>
   );
 }

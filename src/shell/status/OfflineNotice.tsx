@@ -1,8 +1,7 @@
 import { WifiSlash } from '@phosphor-icons/react';
 
-import { useLanguage } from '@/app/locale';
+import { useMessage } from '@/app/locale';
 
-import { statusMessages } from './statusMessages';
 import { useOnline } from './useOnline';
 
 /**
@@ -12,12 +11,12 @@ import { useOnline } from './useOnline';
  */
 export function OfflineNotice() {
   const online = useOnline();
-  const text = statusMessages[useLanguage()];
+  const m = useMessage();
   if (online) return null;
   return (
     <div className="shell-hd-err shell-offline" role="status">
       <WifiSlash aria-hidden="true" />
-      <span>{text.offline}</span>
+      <span>{m('shell.status.offline')}</span>
     </div>
   );
 }

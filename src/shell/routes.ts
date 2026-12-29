@@ -41,7 +41,7 @@ import { createElement, lazy } from 'react';
 
 import { DEMO_PATH_PREFIX } from '@/app/demo-mode';
 
-import type { AppLanguage } from '@/app/locale';
+import type { AppLanguage, MessageKey } from '@/app/locale';
 import type { ModuleRegistration } from '@/modules';
 import { moduleRegistrations } from '@/modules';
 import type { RouteObject } from 'react-router-dom';
@@ -51,6 +51,8 @@ export interface RouteEntry {
   label: string;
   /** The menu label in each language (AJA-3611). The menu follows the account's language. */
   labels?: Readonly<Record<AppLanguage, string>>;
+  /** Catalogue key of a shell page's menu label (CW-P2). It wins over `labels`. */
+  labelKey?: MessageKey;
   icon: Icon;
   load: () => Promise<{ default: ComponentType }>;
 }
@@ -125,6 +127,7 @@ export const lazyRoutes: RouteEntry[] = [
     path: '/',
     label: 'Bekleyenler',
     labels: { en: 'Pending', tr: 'Bekleyenler' },
+    labelKey: 'shell.home.title',
     icon: House,
     load: () => import('./pages/HomePage'),
   },
@@ -132,6 +135,7 @@ export const lazyRoutes: RouteEntry[] = [
     path: '/asistan',
     label: 'Asistan',
     labels: { en: 'Assistant', tr: 'Asistan' },
+    labelKey: 'shell.assist.title',
     icon: Sparkle,
     load: () => import('./pages/AssistantPage'),
   },

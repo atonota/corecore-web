@@ -1,16 +1,16 @@
 import { ArrowClockwise } from '@phosphor-icons/react';
 import { Button, theme } from 'antd';
 import { useEffect, useState } from 'react';
-import { useLocation, useParams } from 'react-router-dom';
+import { useNavigate, useLocation, useParams, useSearchParams } from 'react-router-dom';
 
 import { scopedKey } from '@/api/request-order';
 import { useMessage } from '@/app/locale';
-import type { CollectionDefinition } from '@/views/collection';
+import type { CollectionDefinition, SavedView } from '@/views/collection';
 import { CollectionView } from '@/views/collection';
 
 import { useDisplayNames } from '../display-names';
 import { isDarkColor } from '../focus-dim/isDarkColor';
-import { routes } from '../paths';
+import { queryKeys, routes } from '../paths';
 import { type SharedListState, useScreenShareActive, useScreenSharePart } from '../screen-share';
 import { useDocumentTitle } from '../useDocumentTitle';
 import { useViewData } from '../view-data';
@@ -41,6 +41,10 @@ export default function CollectionRoute({
   const viewData = useViewData();
   const names = useDisplayNames();
   const data = viewData?.collection;
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const creating = params.get(queryKeys.create) === '1';
+  const creation = data?.creation;
   const workspace = viewData?.workspaces?.current;
   // The server writes the column names in the profile language. The code changes only after the save succeeds.
   const profileLanguage = viewData?.profileLanguageCode;
@@ -55,7 +59,7 @@ export default function CollectionRoute({
   // A state of the previous list is never sent once the address changes.
   const listed =
     loaded?.key === key && loaded.status === 'ready' ? loaded.definition.doctype : null;
-  useScreenSharePart('list', sharing && share?.doctype === listed ? share : null);
+  useScreenSharePart('list', sharing && !creating && share?.doctype === listed ? share : null);
 
   useEffect(() => {
     if (!data) return undefined;
@@ -78,11 +82,55 @@ export default function CollectionRoute({
   // If the response is not for this address, the definition counts as loading. A stale response does not overwrite the new page.
   const current = loaded?.key === key ? loaded : null;
   const definition = current?.status === 'ready' ? current.definition : null;
+  const [access, setAccess] = useState<{
+    source: typeof creation;
+    key: string;
+    allowed: boolean;
+  }>();
+  const accessKey = JSON.stringify([key, listed, creating, viewData?.account?.user]);
+  useEffect(() => {
+    if (!creation || !listed) return;
+    const controller = new AbortController();
+    const update = (allowed: boolean) => {
+      if (!controller.signal.aborted) setAccess({ source: creation, key: accessKey, allowed });
+    };
+    void creation.allowed(listed, controller.signal).then(update, () => update(false));
+    return () => controller.abort();
+  }, [accessKey, creation, listed]);
+  const allowed =
+    creation && access?.source === creation && access.key === accessKey
+      ? access.allowed
+      : undefined;
   // Before the definition arrives, the title is the type name from the address. Without a name the generic title is used.
   const title = definition
-    ? names.doctype(definition.doctype, definition.label)
-    : names.doctype(data?.title?.({ module, doctype }) || m('collection.header.eyebrow'));
+    ? names.title(definition.doctype, definition.label)
+    : names.title(data?.title?.({ module, doctype }) || m('collection.header.eyebrow'));
   useDocumentTitle(embedded ? null : title);
+
+  // Saved views are read after the definition. A failure leaves only the view of all records (G-70).
+  // The list learns whether the read is still running. An address that only names a view waits for it.
+  const ready = loaded?.key === key && loaded.status === 'ready' ? loaded.definition : null;
+  const loadSavedViews = data?.loadSavedViews;
+  const [views, setViews] = useState<{ key: string; list: readonly SavedView[] | null } | null>(
+    null,
+  );
+  useEffect(() => {
+    if (!ready || !loadSavedViews) return undefined;
+    const ctrl = new AbortController();
+    loadSavedViews(ready.doctype, ctrl.signal).then(
+      (list) => {
+        if (!ctrl.signal.aborted) setViews({ key, list });
+      },
+      () => {
+        if (ctrl.signal.aborted) return;
+        // After a language change the views that are already known stay.
+        setViews((known) => (known?.key === key && known.list ? known : { key, list: null }));
+      },
+    );
+    return () => ctrl.abort();
+  }, [ready, loadSavedViews, key]);
+  const read = views?.key === key ? views : null;
+  const savedViewsStatus = !loadSavedViews || read?.list ? 'ready' : read ? 'error' : 'loading';
 
   if (!data) {
     return (
@@ -124,9 +172,34 @@ export default function CollectionRoute({
     );
   }
 
+  if (creating) {
+    return (
+      <div className="shell-page">
+        <div className="shell-body">
+          {creation && allowed === undefined ? (
+            <p role="status">{m('shell.state.loading')}</p>
+          ) : creation && allowed ? (
+            <creation.Form key={accessKey} module={module} doctype={doctype} />
+          ) : (
+            <p role="alert">{m('record.unauthorizedTitle')}</p>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="shell-page">
       <div className="shell-body">
+        {allowed && (
+          <Button
+            type="primary"
+            style={{ alignSelf: 'flex-start' }}
+            onClick={() => void navigate(routes.newRecord(module, doctype))}
+          >
+            {m('collection.action.newRecord')}
+          </Button>
+        )}
         {/* The CollectionView heading is at h2 level. The shell provides the page's h1. */}
         {!embedded && <h1 className="shell-vh">{title}</h1>}
         <CollectionView
@@ -136,6 +209,8 @@ export default function CollectionRoute({
           mode={isDarkColor(token.colorBgLayout) ? 'dark' : 'light'}
           recordHref={(name) => `${routes.record(module, doctype, name)}${search}`}
           beside={embedded}
+          savedViews={read?.list ?? undefined}
+          savedViewsStatus={savedViewsStatus}
           workspace={workspace}
           onScreenState={sharing ? setShare : undefined}
         />
