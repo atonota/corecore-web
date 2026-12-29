@@ -666,7 +666,7 @@ html[data-focus-mode='keyboard'] .shell-assist-mode:has(input:focus-visible) {
   z-index: var(--shell-z-topbar);
 }
 
-.shell-cmd :is(.ant-segmented, .ant-sender, textarea, .ant-btn) {
+.shell-cmd :is(.ant-segmented, .ant-btn) {
   font-size: var(--shell-fs-min);
 }
 
@@ -1271,6 +1271,12 @@ html:has(.shell[data-layout='compact']) {
   box-shadow: inset 0 0 0 var(--shell-hairline) var(--shell-pri);
 }
 
+.shell-cmd-box p,
+.shell-cmd-box .ant-input {
+  margin: 0;
+  font-size: var(--font-body);
+}
+
 .shell-sender {
   border: 0;
   background: transparent;
@@ -1278,7 +1284,7 @@ html:has(.shell[data-layout='compact']) {
 }
 
 .shell-chips :is(.ant-prompts-list) {
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: var(--shell-space-sm);
 }
 

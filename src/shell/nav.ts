@@ -282,7 +282,7 @@ export function groupNavigation(
   return sections.filter((section) => section.children.length > 0);
 }
 
-/** Quick action. With `to` it goes to the page. With `prompt` it sends the request to the assistant. */
+/** Quick action. With `to` it goes to the page. The command box previews `prompt` locally. */
 export interface QuickAction {
   key: string;
   label: string;
