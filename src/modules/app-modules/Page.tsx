@@ -14,6 +14,7 @@ import { createPortal } from 'react-dom';
 
 import { ApiError } from '@/api';
 import { BottomSheet, Button, Checkbox, Select } from '@/components/controls';
+import { useDisplayNames } from '@/shell/display-names';
 import type { TourDefinition } from '@/shell/tour/model';
 import { createMemoryTourStore, type TourStore } from '@/shell/tour/store';
 import { TourPanel, TourRestartButton } from '@/shell/tour/TourPanel';
@@ -191,6 +192,7 @@ export default function AppModulesPage() {
   const env = useModule();
   const copy = useAppModulesCopy();
   const { mod } = copy;
+  const names = useDisplayNames();
   const compact = useCompactLayout();
   const knownRoles = env?.profile?.roles;
   const getProfile = env?.client?.getProfile;
@@ -737,7 +739,7 @@ export default function AppModulesPage() {
                   <tbody>
                     {preview.data.doctypes.map((row) => (
                       <tr key={row.doctype}>
-                        <td>{row.doctype}</td>
+                        <td>{names.doctype(row.doctype)}</td>
                         <td>{row.records}</td>
                       </tr>
                     ))}

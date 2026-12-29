@@ -9,7 +9,8 @@
 // There is no fake progress. The import result is read only when the user asks to show the result.
 import { Alert, Button, Checkbox, Select } from 'antd';
 import { useId, useMemo, useState } from 'react';
-import { localeBundle, textMatches, useLocale, useMessage } from '@/app/locale';
+import { localeBundle, useLocale, useMessage } from '@/app/locale';
+import { typeMatches, useDisplayNames } from '@/shell/display-names';
 import { useModule } from '../context';
 import { failureKind, useMutation, useRead, type FailureKind } from '../data';
 import type { DataTransferClient } from '../runtime';
@@ -78,6 +79,7 @@ function DoctypeSelect({
   const t = useDataTransferCopy();
   const intl = localeBundle(useModule()?.locale ?? 'tr').intl;
   const id = useId();
+  const names = useDisplayNames();
   if (doctypes.length === 0) return <Alert type="info" message={t.noDoctypes} />;
   return (
     <div className="data-transfer-field">
@@ -86,11 +88,11 @@ function DoctypeSelect({
         id={id}
         {...(value ? { value } : {})}
         placeholder={t.doctypePlaceholder}
-        options={doctypes.map((doctype) => ({ value: doctype, label: doctype }))}
+        options={names.options(doctypes)}
         onChange={onChange}
         showSearch
         // antd's own filter ignores the user's language (GILT 10).
-        filterOption={(input, option) => textMatches(String(option?.label ?? ''), input, intl)}
+        filterOption={(input, option) => typeMatches(input, option, intl)}
       />
     </div>
   );
