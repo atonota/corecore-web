@@ -1509,13 +1509,14 @@ function RecordViewBody(props: RecordViewBodyProps) {
   const isNewRecord = record.name.length === 0;
   const titleField = meta.schema.title_field;
   const rawTitle = titleField ? effectiveDoc[titleField] : undefined;
+  const shownName = names.record(meta.schema.name, record.name);
   const displayTitle =
     title ??
-    (typeof rawTitle === 'string' && rawTitle.trim().length > 0
+    (typeof rawTitle === 'string' && rawTitle.trim().length > 0 && rawTitle.trim() !== record.name
       ? rawTitle.trim()
       : !isNewRecord
-        ? record.name
-        : names.doctype(meta.schema.name));
+        ? shownName
+        : names.title(meta.schema.name));
 
   const isRecordReadOnly = record.docstatus === 1 || record.docstatus === 2;
   const hasWritableFields = meta.schema.fields.some(
@@ -1542,9 +1543,10 @@ function RecordViewBody(props: RecordViewBodyProps) {
   const crumbItems =
     breadcrumbs ??
     [
-      meta.schema.module && names.module(meta.schema.module, meta.schema.name),
-      names.doctype(meta.schema.name),
-      record.name,
+      // The raw module name would only flash before the menu data arrives.
+      names.known && meta.schema.module && names.module(meta.schema.module, meta.schema.name),
+      names.title(meta.schema.name),
+      shownName,
     ].filter((item): item is string => typeof item === 'string' && item.length > 0);
 
   const docstatusBadge =

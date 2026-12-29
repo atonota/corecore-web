@@ -10,6 +10,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useMessage } from '@/app/locale';
 import { closedRecord } from '@/views/collection';
 
+import { useDisplayNames } from '../display-names';
 import { PageHeader } from '../header/PageHeader';
 import type { HeaderState } from '../header/PageHeader';
 import { routes } from '../paths';
@@ -26,6 +27,7 @@ export default function RecordPage() {
   const { module = '', doctype = '', name = '' } = useParams();
   const { search, key } = useLocation();
   const m = useMessage();
+  const names = useDisplayNames();
   const split = useRef<HTMLDivElement>(null);
   const record = useRef<HTMLDivElement>(null);
   const room = useRecordRoom(split);
@@ -78,7 +80,7 @@ export default function RecordPage() {
         className="shell-record-split-record"
         data-record-part="record"
         role="region"
-        aria-label={name}
+        aria-label={names.record(doctype, name)}
         tabIndex={-1}
       >
         <Link

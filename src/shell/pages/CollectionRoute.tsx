@@ -80,8 +80,8 @@ export default function CollectionRoute({
   const definition = current?.status === 'ready' ? current.definition : null;
   // Before the definition arrives, the title is the type name from the address. Without a name the generic title is used.
   const title = definition
-    ? names.doctype(definition.doctype, definition.label)
-    : names.doctype(data?.title?.({ module, doctype }) || m('collection.header.eyebrow'));
+    ? names.title(definition.doctype, definition.label)
+    : names.title(data?.title?.({ module, doctype }) || m('collection.header.eyebrow'));
   useDocumentTitle(embedded ? null : title);
 
   if (!data) {
