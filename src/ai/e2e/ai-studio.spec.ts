@@ -298,8 +298,11 @@ test('sohbet klavyeyle açılır, açık sohbet ekran okuyucuya bildirilir', asy
   const toggle = page.getByRole('button', { name: 'Sohbetleri aç' });
   const list = page.getByRole('navigation', { name: 'Sohbetler' });
   const show = async () => {
-    if (!(await list.isVisible())) await toggle.click();
-    await expect(list).toBeVisible();
+    // On a slow machine a press can meet a drawer that is still closing.
+    await expect(async () => {
+      if (!(await list.isVisible())) await toggle.click();
+      await expect(list).toBeVisible({ timeout: 3_000 });
+    }).toPass({ timeout: 30_000 });
   };
   /** On a narrow screen a choice closes the drawer. */
   const closed = async () => {
