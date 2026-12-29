@@ -1,17 +1,11 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ComponentProps } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { ShellSearchData } from '../view-data';
 import { ViewDataProvider } from '../view-data/ViewDataProvider';
-import { CommandBox as Box } from './CommandBox';
-import { useCommandDraft } from './commandDraft';
-
-function CommandBox(props: Omit<ComponentProps<typeof Box>, 'draft'>) {
-  return <Box draft={useCommandDraft(undefined)} {...props} />;
-}
+import { CommandBox } from './CommandBox';
 
 function Where() {
   const location = useLocation();
@@ -33,7 +27,7 @@ function renderBox(search: ShellSearchData | undefined, onSubmitted = vi.fn()) {
 }
 
 async function submit(text: string) {
-  const box = screen.getByRole('textbox');
+  const box = screen.getByRole('searchbox');
   await userEvent.type(box, text);
   fireEvent.keyDown(box, { key: 'Enter' });
 }
@@ -42,7 +36,7 @@ describe('Komut alanı global arama (G-93)', () => {
   it('IME yazımı bittiğinde son metni bir kez arar', async () => {
     const search = vi.fn<ShellSearchData['search']>().mockResolvedValue([]);
     renderBox({ search });
-    const input = screen.getByRole('textbox');
+    const input = screen.getByRole('searchbox');
     fireEvent.compositionStart(input);
     fireEvent.change(input, { target: { value: 'にほん' } });
     fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
@@ -124,9 +118,10 @@ describe('Komut alanı global arama (G-93)', () => {
     expect(signal?.aborted).toBe(true);
   });
 
-  it('arama bağlantısı yoksa istek asistana gider', async () => {
+  it('offers navigation without collecting a query when search is unavailable', () => {
     renderBox(undefined);
-    await submit('izin');
-    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/asistan'));
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(screen.getByText(/Choose a page from the menu/)).toBeVisible();
+    expect(screen.getByTestId('where')).toHaveTextContent('/');
   });
 });

@@ -1,7 +1,9 @@
 // G-62 and G-98 mock endpoints: role list, permission rows, user permissions, access rules and
 // Permission Log. The shape comes from `contracts/openapi/platform_core-access.openapi.yaml`.
 // The data is rebuilt on every page load. Person names are sample labels.
-import { http, HttpResponse, type JsonBodyType } from 'msw';
+import { delay, http, HttpResponse, type JsonBodyType } from 'msw';
+import { SAMPLE_COLLECTION_DOCTYPE } from './fixtures';
+import { userAdminState } from './user-admin';
 
 type Guard = (request: Request, options: { write: boolean }) => Response | undefined;
 interface Helpers {
@@ -33,10 +35,52 @@ const MISSING_DOCTYPES = ['Olmayan Kayıt Türü'];
  * Types the role permission endpoint answers with 404. A scenario can add a type (AJA-3947).
  * The 404 check runs before the 403 check. `resetMockState` restores the list.
  */
-export const adminMockState = { missingDoctypes: new Set(MISSING_DOCTYPES) };
+export const adminMockState = {
+  missingDoctypes: new Set(MISSING_DOCTYPES),
+  /** Delay (ms) of each role permission write. A scenario sets it (CW-P70). */
+  roleWriteDelayMs: 0,
+  /** Types whose first role permission write answers with 503. A scenario sets them (CW-P70). */
+  failFirstWrite: new Set<string>(),
+};
 
 export function resetAdminMockState(): void {
   adminMockState.missingDoctypes = new Set(MISSING_DOCTYPES);
+  adminMockState.roleWriteDelayMs = 0;
+  adminMockState.failFirstWrite = new Set();
+}
+
+/** CW-P66: a sample type with two branches of the same title. Only the technical name differs. */
+export const SAMPLE_BRANCH_DOCTYPE = 'Örnek Şube';
+const BRANCHES = [
+  { value: 'SUBE-0001', label: SAMPLE_BRANCH_DOCTYPE, description: 'İstanbul' },
+  { value: 'SUBE-0002', label: SAMPLE_BRANCH_DOCTYPE, description: 'Ankara' },
+];
+/**
+ * Types the link search lists for "DocType" (`frappe.desk.search.search_link`). "Customer" has no
+ * readable records here: its own search answers 403, so the form asks for the name by hand.
+ */
+const SEARCHABLE_DOCTYPES = [
+  SAMPLE_BRANCH_DOCTYPE,
+  SAMPLE_COLLECTION_DOCTYPE,
+  'Custom Field',
+  'Customer',
+];
+
+interface LinkRow {
+  value: string;
+  label?: string;
+  description?: string;
+}
+/** Rows of the link search for the types this file serves. Other types go to the next handler. */
+function linkRows(doctype: string): LinkRow[] | undefined {
+  if (doctype === 'DocType') return SEARCHABLE_DOCTYPES.map((value) => ({ value }));
+  if (doctype === 'User')
+    return [...userAdminState.users.values()].map((user) => ({
+      value: user.name,
+      label: user.full_name,
+    }));
+  if (doctype === SAMPLE_BRANCH_DOCTYPE) return BRANCHES;
+  return undefined;
 }
 
 function row(role: string, permlevel: number, rights: string[]): Row {
@@ -87,6 +131,25 @@ export function adminHandlers({ guard, message, apiError }: Helpers) {
     HttpResponse.json({ data: rows as JsonBodyType, has_next_page: false });
 
   return [
+    // CW-P66: link search for the permission forms. The sample record type and every other type
+    // stay with the shared handler in `handlers.ts`.
+    http.get('*/api/method/frappe.desk.search.search_link', ({ request }) => {
+      const url = new URL(request.url);
+      const rows = linkRows(url.searchParams.get('doctype') ?? '');
+      // No return value: MSW moves on to the next handler for this address.
+      if (!rows) return undefined;
+      const denied = guard(request, { write: false });
+      if (denied) return denied;
+      const txt = (url.searchParams.get('txt') ?? '').trim().toLocaleLowerCase('tr');
+      const length = Math.min(Math.max(Number(url.searchParams.get('page_length')) || 10, 1), 50);
+      return message(
+        rows
+          .filter((item) =>
+            `${item.value} ${item.label ?? ''}`.toLocaleLowerCase('tr').includes(txt),
+          )
+          .slice(0, length),
+      );
+    }),
     http.get('*/api/v2/document/Role', ({ request }) => {
       const denied = guard(request, { write: false });
       if (denied) return denied;
@@ -126,6 +189,9 @@ export function adminHandlers({ guard, message, apiError }: Helpers) {
       if (CLOSED_ROLES.has(body.role)) {
         return apiError(403, 'PermissionError');
       }
+      if (adminMockState.roleWriteDelayMs > 0) await delay(adminMockState.roleWriteDelayMs);
+      if (adminMockState.failFirstWrite.delete(body.doctype))
+        return apiError(503, 'ServiceUnavailable');
       const level = body.permlevel ?? 0;
       const rows = state.permissions.get(body.doctype) ?? [];
       let target = rows.find((item) => item.role === body.role && item.permlevel === level);

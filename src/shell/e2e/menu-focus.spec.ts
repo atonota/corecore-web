@@ -145,37 +145,42 @@ test.describe('menüden klavyeyle açılan sayfa', () => {
     ['dar şerit', openRailCommand],
     ['telefon', openPhoneCommand],
   ] as const) {
-    test(`komut kutusu (${name}): yazıp Enter ile açılan sayfa odağı alır`, async ({ page }) => {
+    test(`komut kutusu (${name}): sayfa açan hazır eylem klavyeyle çalışır ve odağı taşır`, async ({
+      page,
+      browserName,
+    }) => {
+      // Real quick actions come from the server menu of the open modules.
+      await page.addInitScript(() =>
+        sessionStorage.setItem('atonota.mock-senaryo', 'moduller-acik'),
+      );
       await open(page);
-      const box = command(page).getByRole('textbox');
-      await box.fill('Örnek soru');
-      await box.press('Enter');
-      await pathIs(page, '/asistan');
-      await expect(page.getByText('Örnek soru')).toBeVisible();
+      const action = command(page).getByRole('button', { name: 'Notlar', exact: true });
+      if (browserName === 'chromium') {
+        await command(page).getByRole('searchbox').focus();
+        for (let i = 0; i < 4; i += 1) {
+          await page.keyboard.press('Tab');
+          if (await action.evaluate((el) => el === document.activeElement)) break;
+        }
+        await expect(action).toBeFocused();
+        await page.keyboard.press('Enter');
+      } else await action.press('Enter');
+      await expect.poll(() => new URL(page.url()).pathname).not.toBe('/');
       await expect(main(page)).toBeFocused();
       // Focus stays after the menu has finished closing.
       await page.waitForTimeout(600);
       await expect(main(page)).toBeFocused();
     });
 
-    test(`komut kutusu (${name}): hazır eylem klavyeyle çalışır ve odağı taşır`, async ({
+    test(`komut kutusu (${name}): örnek gösteren hazır eylem sayfa açmaz ve odağı tutar`, async ({
       page,
-      browserName,
     }) => {
       await open(page, '/_demo/shell');
-      const action = command(page).locator('.shell-chips button').first();
-      if (browserName === 'chromium') {
-        await command(page).getByRole('textbox').focus();
-        await page.keyboard.press('Tab');
-        for (let i = 0; i < 4; i += 1) {
-          if (await action.evaluate((el) => el === document.activeElement)) break;
-          await page.keyboard.press('Tab');
-        }
-        await expect(action).toBeFocused();
-        await page.keyboard.press('Enter');
-      } else await action.press('Enter');
-      await expect.poll(() => new URL(page.url()).pathname).not.toBe('/_demo/shell');
-      await expect(main(page)).toBeFocused();
+      const action = command(page).getByRole('button', { name: 'Örnek · Yeni teklif' });
+      await action.press('Enter');
+      await expect(command(page).getByRole('status')).toHaveText('Örnek · Yeni teklif');
+      await expect(action).toBeFocused();
+      await pathIs(page, '/_demo/shell');
+      await expect(main(page)).not.toHaveAttribute('tabindex');
     });
   }
 
@@ -201,31 +206,12 @@ test.describe('menüden klavyeyle açılan sayfa', () => {
     for (const gap of boxes.flat()) expect(gap).toBeGreaterThanOrEqual(-0.5);
   });
 
-  test('komut kutusu: asistan açıkken yeni soru da odağı içeriğe geçirir', async ({ page }) => {
-    await openPhoneCommand(page, '/asistan');
-    const box = command(page).getByRole('textbox');
-    await box.fill('İkinci soru');
-    await box.press('Enter');
-    await expect(page.getByText('İkinci soru')).toBeVisible();
-    await expect(main(page)).toBeFocused();
-  });
-
-  test('komut kutusu: gönder düğmesine fareyle basınca odak içeriğe geçmez', async ({ page }) => {
-    await openPhoneCommand(page);
-    await command(page).getByRole('textbox').fill('Örnek soru');
-    await command(page).locator('.ant-sender-actions-btn').click();
-    await pathIs(page, '/asistan');
-    // The address changes before the page is drawn. The answer page must be there first.
-    await expect(page.getByText('Örnek soru')).toBeVisible();
-    await expect(main(page)).not.toHaveAttribute('tabindex');
-  });
-
   test('alt çubuk: arama odağı alanda tutar, sonuç Enter ile açılınca içeriğe geçer', async ({
     page,
   }) => {
     await page.goto('/');
     await bar(page).getByRole('button', { name: 'Ara', exact: true }).press('Enter');
-    const box = command(page).getByRole('textbox');
+    const box = command(page).getByRole('searchbox');
     await expect(box).toBeFocused();
     await box.fill('örnek veri');
     await box.press('Enter');
@@ -238,6 +224,20 @@ test.describe('menüden klavyeyle açılan sayfa', () => {
     await expect(page).toHaveURL(/\/ORNEK-0001$/);
     // The record view focuses its own region inside the content. The shell leaves it there.
     await expect(main(page).getByRole('region', { name: 'ORNEK-0001' })).toBeFocused();
+  });
+
+  test('alt çubuk: arama bağlantısı yoksa "Ara" odağı menüde tutar, Escape geri verir', async ({
+    page,
+  }) => {
+    await page.goto('/src/shell/identity/harness/');
+    const opener = bar(page).getByRole('button', { name: 'Ara', exact: true });
+    await opener.press('Enter');
+    const menuDialog = page.getByRole('dialog', { name: 'Menü' });
+    await expect(menuDialog).toBeVisible();
+    await expect(command(page).getByRole('searchbox')).toHaveCount(0);
+    await expect(menuDialog.locator('[data-drawer-close]')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(opener).toBeFocused();
   });
 
   test('alt çubuk: bağlantı Enter ile odağı taşır, fareyle ve Menü düğmesiyle taşımaz', async ({
@@ -261,57 +261,6 @@ test.describe('menüden klavyeyle açılan sayfa', () => {
     await page.keyboard.press('Escape');
     await expect(opener).toBeFocused();
   });
-
-  for (const [name, width] of [
-    ['dar şerit', 1280],
-    ['telefon', 320],
-  ] as const) {
-    test(`komut kutusu (${name}): taslak sorusunda kalınca soru durur, çıkınca gider ve kutu boşalır`, async ({
-      page,
-    }) => {
-      const box = command(page).getByRole('textbox');
-      const reopen = async () => {
-        if (width === 320) {
-          await page.getByRole('button', { name: 'Menüyü aç' }).press('Enter');
-          await expect(page.getByRole('dialog', { name: 'Menü' })).toBeVisible();
-        } else {
-          await main(page).locator('h1').first().click();
-          await page.getByRole('button', { name: 'Komut alanı', exact: true }).focus();
-        }
-        await expect(box).toBeVisible();
-      };
-      if (width === 320) await openPhoneCommand(page, RECORD);
-      else await openRailCommand(page, RECORD);
-      if (width === 320) await page.keyboard.press('Escape');
-      const title = page.getByRole('textbox', { name: /Örnek başlık/ });
-      await expect(title).toHaveValue('Örnek veri 3');
-      await title.fill('Yeni başlık');
-      await reopen();
-      await box.fill('Bu kaydı özetler misiniz?');
-      await box.press('Enter');
-      await page.getByRole('button', { name: 'Düzenlemeye devam edin' }).press('Enter');
-      await expect(page.locator('[data-leave-question]')).toHaveCount(0);
-      await expect(title).toHaveValue('Yeni başlık');
-      await expect(main(page)).not.toBeFocused();
-
-      await reopen();
-      await expect(box).toHaveValue('Bu kaydı özetler misiniz?');
-      await box.press('Enter');
-      await page.getByRole('button', { name: 'Değişiklikleri silin' }).press('Enter');
-      await pathIs(page, '/asistan');
-      await expect(page.getByRole('blockquote')).toHaveText('Bu kaydı özetler misiniz?');
-      await expect(main(page)).toBeFocused();
-
-      await reopen();
-      await expect(box).toHaveValue('');
-      // With the assistant open a new question empties the box, too.
-      await box.fill('İkinci soru');
-      await box.press('Enter');
-      await expect(page.getByRole('blockquote')).toHaveText('İkinci soru');
-      await reopen();
-      await expect(box).toHaveValue('');
-    });
-  }
 
   test('hazır eylem ve alt çubuk: tek odak göstergesi alt çizgidir, yüksek kontrastta iç çizgidir', async ({
     page,

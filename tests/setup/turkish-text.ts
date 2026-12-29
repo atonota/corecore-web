@@ -5,17 +5,15 @@
  * Three rules find a word:
  * 1. It has a letter that English does not use. Example: "Menüyü".
  * 2. It is in the fixed list. These short shell words have no Turkish letter. Example: "Kip", "Ara".
- * 3. It is in a Turkish text of the interface and in no English one. The texts are the catalogue, the
- *    two-language tables of the shell and the module names. New texts there join by themselves.
+ * 3. It is in a Turkish text of the interface and in no English one. The texts are the catalogue and
+ *    the module names. New texts there join by themselves.
  * lang-ok: the examples are Turkish words.
  */
+import { demoEnGB } from '../../src/app/locale/messages/demo-en-GB';
+import { demoTr } from '../../src/app/locale/messages/demo-tr';
 import { enGB } from '../../src/app/locale/messages/en-GB';
 import { tr } from '../../src/app/locale/messages/tr';
-import { themeModeMessages } from '../../src/app/themeModeMessages';
 import { moduleRegistrations } from '../../src/modules/registry';
-import { sampleMessages } from '../../src/shell/assist/sampleMessages';
-import { statusMessages } from '../../src/shell/status/statusMessages';
-import { workspaceMessages } from '../../src/shell/workspaceMessages';
 
 const TURKISH_LETTER = /[çğıöşüâîûÇĞİÖŞÜ]/;
 
@@ -39,16 +37,10 @@ const withoutSyntax = (message: string) =>
     .replace(/\b(?:zero|one|two|few|many|other|male|female)\s*\{/g, ' ')
     .replace(/\{\w+(?:,\s*list)?\}/g, ' ');
 
-/** Every text of a table, also inside lists. A counted text is a function: it is read with a number. */
-function tableTexts(value: unknown): string[] {
-  if (typeof value === 'string') return [value];
-  if (typeof value === 'function') return [String((value as (count: string) => unknown)('1'))];
-  return value && typeof value === 'object' ? Object.values(value).flatMap(tableTexts) : [];
-}
-const TABLES = [workspaceMessages, statusMessages, themeModeMessages, sampleMessages];
 const textsOf = (language: 'en' | 'tr') => [
-  ...Object.values(language === 'en' ? enGB : tr).map(withoutSyntax),
-  ...TABLES.flatMap((table) => tableTexts(table[language])),
+  ...Object.values(language === 'en' ? { ...enGB, ...demoEnGB } : { ...tr, ...demoTr }).map(
+    withoutSyntax,
+  ),
   ...moduleRegistrations.map(({ label }) => label[language]),
 ];
 

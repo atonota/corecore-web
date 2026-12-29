@@ -116,19 +116,16 @@ Kod `layout/MenuFocus.tsx` dosyasındadır. Tarayıcı testi `e2e/menu-focus.spe
 
 Kişi sayfa yüklenirken Tab, ok tuşu ya da fareyle başka yere geçerse odak yeni yerinde kalır.
 
-Komut kutusunda kural üç yolla çalışır:
+Komut kutusunda kural iki yolla çalışır:
 
-- Kullanıcı metni yazar ve Enter ile gönderir.
-- Kullanıcı hazır eylem düğmesine klavyeyle basar.
+- Kullanıcı sayfa açan hazır eylem düğmesine klavyeyle basar.
 - Kullanıcı arama sonucunu Enter ile açar.
 
 Ekran klavyesindeki Enter de klavye sayılır.
-Yalnız arama yapınca sayfa değişmez ve odak yazı alanında kalır.
+Yalnız arama yapınca sayfa değişmez ve odak arama alanında kalır.
+Örnek gösteren hazır eylem sayfa açmaz ve odağı taşımaz.
 Alt çubuktaki "Ara" ve "Menü" düğmeleri panel açar. Bu düğmeler odağı içeriğe taşımaz.
-
-Soru, asistan sayfası bu soruyla açılınca kutudan silinir.
-Taslak sorusu geçişi durdurursa soru kutuda kalır. Menü kapanıp açılınca da kalır.
-Çalışma alanı değişirse kutu boşalır. Metin yalnız bellekte durur. Kod `sidebar/commandDraft.ts` dosyasındadır.
+"Ara" odağı arama alanına verir. Arama bağlantısı yoksa alan çizilmez ve odak menünün kapatma düğmesine gider.
 
 Bağlantı olmayan bir kontrol sayfa açacaksa `navigate` çağrısından hemen önce `expectPage(adres)` çağırın.
 Bu işlev `layout/pageRequest.ts` dosyasındadır. İkinci bir odak düzeneği kurmayın.
@@ -531,7 +528,7 @@ Bu bölüm 2 Aralık 2026 Çarşamba günü yazıldı. Kaynak iş AJA-6427 kayd�
 - İzin süzgeci sunucuda kalır. Panel sonuçları kendi başına süzmez.
 - Panel her sonucun türünü tanım ucuna sorar. Tanım ucu okunamaz tür için 403 verir. Panel bu türün sonucunu göstermez.
 - Sonuç kayıt sayfasına bağlantı olur. Türün modülü bilinmezse sonuç düz metin kalır.
-- Arama bağlantısı yoksa metin eskisi gibi asistana gider.
+- Arama bağlantısı yoksa menüden bir sayfa seçebilirsiniz. Soru ve işlem örnekleri metninizi göndermez.
 
 ### Testler
 

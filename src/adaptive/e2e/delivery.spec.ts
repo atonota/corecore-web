@@ -28,7 +28,7 @@ import {
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const PROJECTS = ['chromium-desktop', 'webkit-desktop', 'iphone-13'];
-const COMMAND_PLACEHOLDER = 'Bir şey sorun ya da / yazın';
+const COMMAND_PLACEHOLDER = 'Kayıtlarda ara';
 const TYPED = 'Örnek metin korunur';
 const ACCESS_FORM_PATH = 'administration';
 const RECORD_LABEL = 'Kayıt';

@@ -67,3 +67,38 @@
 .module-page .ant-tabs-nav-more {
   font-size: var(--module-font);
 }
+/* CW-P66: hints under the pickers and the summary before saving. Text stays at 14 px or more. */
+.admin-hint {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-min);
+  overflow-wrap: break-word;
+}
+.admin-option {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+.admin-option code {
+  font-family: var(--font-code);
+  font-size: var(--font-min);
+}
+.admin-summary {
+  background: var(--color-bg-panel-alt);
+  padding: var(--space-md);
+  border-radius: var(--r-panel);
+}
+.admin-summary h3,
+.admin-summary dl,
+.admin-summary dd,
+.admin-summary p {
+  margin: 0;
+}
+.admin-summary dt {
+  color: var(--color-text-secondary);
+}
+.admin-summary dd {
+  overflow-wrap: break-word;
+}
