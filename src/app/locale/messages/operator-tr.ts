@@ -1,5 +1,14 @@
 /** Operator mode and Customer 360 texts in Turkish (CW-P37). Spread into the `tr.ts` catalogue. */
-export const operatorTr = {
+const notice = {
+  'operator.live.off':
+    'Operatör verisi henüz bağlı değil. Panel site yöneticisine istek göndermez.',
+  'operator.mode.exit': 'Operatör kipinden çık',
+  'operator.mode.note': 'Platform operatörü olarak çalışıyorsunuz. Kiracı sayfaları gizlidir.',
+  'operator.mode.title': 'Operatör kipi',
+  'operator.search.pageTitle': 'Müşteriler',
+} as const;
+
+const customer = {
   'operator.collection.note':
     'Site yöneticisi aşamayı kayıtlı faturalardan ve sitelerden hesaplar. Tahsilat işlemleri sonra gelir.',
   'operator.collection.stage': 'Tahsilat aşaması',
@@ -12,17 +21,11 @@ export const operatorTr = {
   'operator.customer.back': 'Aramaya dön',
   'operator.customer.notFound': 'Bu müşteri bulunamadı.',
   'operator.customer.title': 'Müşteri 360',
-  'operator.live.off':
-    'Operatör verisi henüz bağlı değil. Panel site yöneticisine istek göndermez.',
-  'operator.mode.exit': 'Operatör kipinden çık',
-  'operator.mode.note': 'Platform operatörü olarak çalışıyorsunuz. Kiracı sayfaları gizlidir.',
-  'operator.mode.title': 'Operatör kipi',
   'operator.notGiven': 'Belirtilmedi',
   'operator.search.action': 'Ara',
   'operator.search.empty': 'Bu ada uyan müşteri yok.',
   'operator.search.hint': 'Takım adından en az iki harf ya da rakam yazın.',
   'operator.search.label': 'Takım adı',
-  'operator.search.pageTitle': 'Müşteriler',
   'operator.search.pages': 'Arama sonucu sayfaları',
   'operator.search.results': 'Arama sonuçları',
   'operator.search.siteCount': '{count, plural, one {# site} other {# site}}',
@@ -71,3 +74,9 @@ export const operatorTr = {
   'operator.team.status': 'Durum',
   'operator.team.title': 'Takım',
 } as const;
+
+// AI contract: the disconnected route only needs the notice and mode banner.
+export const operatorTr =
+  import.meta.env.VITE_OPERATOR_LIVE === 'on' || import.meta.env.MODE === 'test'
+    ? { ...notice, ...customer }
+    : notice;

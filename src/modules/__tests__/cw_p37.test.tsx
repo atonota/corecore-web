@@ -100,6 +100,12 @@ describe('CW-P37 operatör kipi kaydı', () => {
     expect(requestDocument).not.toHaveBeenCalled();
   });
 
+  it('kapalı ayarda kayıtlı rota yalnız bağlantı uyarısını yükler', async () => {
+    vi.stubEnv('VITE_OPERATOR_LIVE', 'off');
+    const page = await moduleRegistrations.find((entry) => entry.id === 'operator')!.load();
+    expect(page.default).toBe((await import('../operator/Disconnected')).default);
+  });
+
   it('kapalı ayarı istemci seçenekleriyle aşmaz', () => {
     vi.stubEnv('VITE_OPERATOR_LIVE', 'off');
     const { api } = fakeApi();

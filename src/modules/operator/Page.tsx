@@ -3,7 +3,6 @@
  * read-only Customer 360 view of that team. Data comes only from the Press operator endpoints.
  * The shell opens this page only for the operator role; Press checks the role on every request.
  */
-import { Alert } from 'antd';
 import { useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
@@ -14,6 +13,7 @@ import { useRead } from '../data';
 import { ModuleFrame, ResourceView } from '../shared';
 import { CustomerView } from './CustomerView';
 import { CustomerSearch } from './CustomerSearch';
+import Disconnected from './Disconnected';
 import './operator.css';
 
 export default function OperatorPage() {
@@ -27,22 +27,19 @@ export default function OperatorPage() {
     return loadClient();
   }, [loadClient]);
   const client = useRead(loadClient ? load : null, 'operator-client');
+  if (!loadClient) return <Disconnected />;
   const title = team ? m('operator.customer.title') : m('operator.search.pageTitle');
   return (
     <ModuleFrame title={title} showContext={false}>
-      {!loadClient ? (
-        <Alert type="info" message={m('operator.live.off')} />
-      ) : (
-        <ResourceView state={client.state} retry={client.refresh}>
-          {(operator) =>
-            team ? (
-              <CustomerView client={operator} team={team} />
-            ) : (
-              <CustomerSearch client={operator} />
-            )
-          }
-        </ResourceView>
-      )}
+      <ResourceView state={client.state} retry={client.refresh}>
+        {(operator) =>
+          team ? (
+            <CustomerView client={operator} team={team} />
+          ) : (
+            <CustomerSearch client={operator} />
+          )
+        }
+      </ResourceView>
     </ModuleFrame>
   );
 }

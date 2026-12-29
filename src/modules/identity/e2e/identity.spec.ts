@@ -464,8 +464,21 @@ test('yazı iki kat büyüyünce davet iletileri taşmaz', async ({ page }) => {
   await openShop(page);
   await invite('yeni@example.test');
   await expect(page.getByText(/Davet kaydedildi/)).toBeVisible();
+  // The second invitation of the same person has the longest text.
+  await invite('yeni@example.test');
+  await expect(page.getByText(/Yeni e-posta göndermedik/)).toBeVisible();
   await page.getByRole('button', { name: 'Kabul adresini kopyala' }).click();
   await expect(page.getByText('Adres kopyalandı.')).toBeVisible();
+  await expectWhole();
+  // A refused e-mail, with a fresh page in the usual size.
+  await open(page, 'kimlik-eposta-siniri');
+  await openShop(page);
+  await expect(page.getByText('E-posta gönderilemedi. Kişiyi yeniden davet edin.')).toBeVisible();
+  await invite('yeni@example.test');
+  await expect(page.getByText(/24 saatlik e-posta sınırınız doldu/)).toBeVisible();
+  await expect(page.getByText(/sonucu bilinmiyor/)).toHaveCount(0);
+  await expectReadable(page);
+  await expectAccessible(page);
   await expectWhole();
   // The unknown result, with a fresh page in the usual size.
   await open(page, 'kimlik-gec-kayit');
@@ -497,7 +510,7 @@ test('yeniden girişten sonra yazılan e-posta kendi alanındadır', async ({ pa
 
 for (const [name, label, action, value, done] of [
   ['adres', 'Yeni adres', 'Adresi ekle', 'https://yeni.example.test/donus', 'Adres eklendi.'],
-  ['davet', 'E-posta adresi', 'Davet et', 'yeni@example.test', /Davet kaydedildi/],
+  ['davet', 'E-posta adresi', 'Davet et', 'yeni@example.test', /Davet listede var/],
 ] as const) {
   test(`geç kaydedilen ${name} sonradan okunur, yazma yinelenmez`, async ({ page }) => {
     // The clock of the page is moved by hand. The mock server runs on the same clock.

@@ -1,5 +1,5 @@
 import { base } from './base-en-GB';
-import { operatorEnGB } from './operator-en-GB';
+import { operatorEnGB, type CustomerMessageKey } from './operator-en-GB';
 import type { DemoMessageKey } from './demo-en-GB';
 /**
  * Source catalogue: British English (Decision 44, AJA-1407).
@@ -936,6 +936,17 @@ export const enGB = {
   'shell.page.notFound': 'Page not found',
   'shell.page.notFoundText': 'The address may be wrong. Go back to the home page.',
   'shell.page.sample': 'The data on this page is sample data.',
+  'shell.products.calendar': 'Calendar',
+  'shell.products.draw': 'Draw',
+  'shell.products.drive': 'Drive',
+  'shell.products.failed': 'Office tools could not be loaded.',
+  'shell.products.loading': 'Loading office tools.',
+  'shell.products.mail': 'Mail',
+  'shell.products.meet': 'Meet',
+  'shell.products.sheets': 'Sheets',
+  'shell.products.slides': 'Slides',
+  'shell.products.title': 'Office tools',
+  'shell.products.writer': 'Writer',
   'shell.share.approve': 'Approve sharing',
   'shell.share.cursor': 'Support agent’s cursor',
   'shell.share.cursorLabel': 'Support',
@@ -1241,4 +1252,4 @@ export const enGB = {
 } as const;
 
 /** Product keys and the keys of the demo pages (`demo-en-GB.ts`). */
-export type MessageKey = keyof typeof enGB | DemoMessageKey;
+export type MessageKey = keyof typeof enGB | DemoMessageKey | CustomerMessageKey;

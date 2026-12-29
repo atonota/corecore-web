@@ -33,7 +33,7 @@ import {
   type Application,
   type Environment,
   type IdentityClient,
-  type Invitation,
+  type InviteResult,
   type Organization,
 } from './model';
 import { freshSignIn, isOpenEnded, isValueProblem, problemOf, type Problem } from './problem';
@@ -251,8 +251,8 @@ interface Listed {
   problem?: Problem | undefined;
   /** The text of the success when the list has the value. */
   done: (value: string) => string | undefined;
-  /** The text when the last read does not have the value. */
-  absent: string;
+  /** The text when the last read does not prove the write. */
+  absent: string | ((value: string) => string);
   /** Runs when the late answer shows the value. */
   found?: () => void;
   /** The list keeps the open writes when they must outlive the form. */
@@ -418,7 +418,9 @@ function ValueForm<T>({
   const openText = waiting
     ? c.uncertainWait
     : !listed?.problem
-      ? listed?.absent
+      ? typeof listed?.absent === 'function'
+        ? listed.absent(value.trim())
+        : listed?.absent
       : canReadAgain(listed.problem)
         ? `${c.uncertainStill} ${c.uncertainRetry}`
         : c.uncertainStill;
@@ -582,7 +584,7 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** No e-mail is sent, so the person who invites passes this address on. */
+/** The e-mail carries this address too. It can get lost, so the person who invites can pass it on. */
 function AcceptPage({ address }: { address: string | null }) {
   const c = useText();
   const [copied, setCopied] = useState<boolean>();
@@ -662,12 +664,22 @@ function Detail({
   const invitations = useAnswer('invitations', can_manage ? list : null, true);
   const refused = detail.problem === 'forbidden';
   const place = { organization, application: client_id };
-  const inviteText = (status: Invitation['status']) =>
-    status === 'Accepted' ? c.alreadyAccepted : invitationUrl ? c.invited : c.invitedOnly;
+  const inviteText = ({ status, email_queued }: InviteResult) => {
+    if (status === 'Accepted') return c.alreadyAccepted;
+    if (email_queued === false) return c.invitedRecently;
+    // An unknown result, and a service that does not say it, promise no e-mail.
+    if (email_queued === null) return invitationUrl ? c.invitedListed : c.invitedListedOnly;
+    return invitationUrl ? c.invited : c.invitedOnly;
+  };
+  // The service keeps the address in lower-case letters.
+  const invitedRow = (email: string) =>
+    invitations.value?.find((item) => item.email === foldCode(email));
   const invitedText = (email: string) => {
-    // The service keeps the address in lower-case letters.
-    const row = invitations.value?.find((item) => item.email === foldCode(email));
-    return row && inviteText(row.status);
+    const row = invitedRow(email);
+    // The failure can be older than this write, so it proves nothing. The late read decides.
+    if (row?.email_failed) return undefined;
+    // The list proves the invitation. It does not say that a new e-mail is on its way.
+    return row && inviteText({ status: row.status, email_queued: null });
   };
   return (
     <>
@@ -745,10 +757,11 @@ function Detail({
               {(rows) =>
                 rows.length ? (
                   <ul className="module-records">
-                    {rows.map(({ email, status }) => (
+                    {rows.map(({ email, status, email_failed }) => (
                       <li key={email}>
                         <div>{email}</div>
                         <span className="identity-muted">{c[status]}</span>
+                        {email_failed && <div>{c.emailFailed}</div>}
                       </li>
                     ))}
                   </ul>
@@ -775,7 +788,12 @@ function Detail({
               }
               saved={invitations.refresh}
               reread={invitations.refresh}
-              listed={{ ...invitations, done: invitedText, absent: c.invitationAbsent }}
+              listed={{
+                ...invitations,
+                done: invitedText,
+                absent: (email) =>
+                  invitedRow(email)?.email_failed ? c.emailFailed : c.invitationAbsent,
+              }}
             />
             <AcceptPage address={invitationUrl} />
           </Part>

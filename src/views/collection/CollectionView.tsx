@@ -37,7 +37,14 @@ import {
 } from './collection-tokens';
 import type { CollectionRowHeight } from './collection-tokens';
 import { createCollectionCache } from './query-cache';
-import { applySavedView, isSavedViewActive, readQuery, toListRequest, writeQuery } from './query';
+import {
+  activeSavedView,
+  applySavedView,
+  namesOnlySavedView,
+  readQuery,
+  toListRequest,
+  writeQuery,
+} from './query';
 import { listShareState } from './share';
 import { toGroupSummaryRequest } from './summary';
 import { useGroupSummary } from './use-group-summary';
@@ -46,6 +53,7 @@ import type {
   CollectionQuery,
   CollectionSource,
   CollectionSummarySource,
+  ListRequest,
   SavedView,
   ViewType,
 } from './types';
@@ -144,6 +152,12 @@ export interface CollectionViewProps {
    */
   savedViews?: readonly SavedView[] | undefined;
   /**
+   * State of the read that brings `savedViews`. Default is `ready`: the given views are final.
+   * While it is `loading`, an address that only names a view sends no list request.
+   * On `error` the list opens without the named view and says so.
+   */
+  savedViewsStatus?: 'loading' | 'ready' | 'error' | undefined;
+  /**
    * Table row height: `sm` 36, `md` 42, `lg` 48 px. Default is `md`.
    * On a touch screen (`any-pointer: coarse`) the row is at least `lg`.
    */
@@ -165,16 +179,24 @@ export function CollectionView({
   beside,
   workspace = '',
   savedViews: givenSavedViews,
+  savedViewsStatus = 'ready',
   rowHeight = 'md',
   onScreenState,
 }: CollectionViewProps) {
   const text = useCollectionText();
   // If no saved views are given, the list offers only the "All" view.
+  // If the given views have no unfiltered view, "All" is added first. The user can return to the unfiltered list.
   const allLabel = text('collection.savedView.all');
-  const savedViews = useMemo<readonly SavedView[]>(
-    () => givenSavedViews ?? [{ id: 'tumu', label: allLabel, query: {} }],
-    [givenSavedViews, allLabel],
-  );
+  const [allView, savedViews] = useMemo<[SavedView, readonly SavedView[]]>(() => {
+    // A server view may already use this ID. Two options never share one ID.
+    let id = 'tumu';
+    while (givenSavedViews?.some((view) => view.id === id)) id += '-';
+    const all: SavedView = { id, label: allLabel, query: {} };
+    if (!givenSavedViews) return [all, [all]];
+    return givenSavedViews.some((view) => Object.keys(view.query).length === 0)
+      ? [all, givenSavedViews]
+      : [all, [all, ...givenSavedViews]];
+  }, [givenSavedViews, allLabel]);
   const rootRef = useRef<HTMLDivElement>(null);
   const narrow = useNarrow(rootRef);
   // On a phone, "Filter" and "Sort" open their own areas.
@@ -205,13 +227,26 @@ export function CollectionView({
         : { ...requestedQuery, view: 'table' as const },
     [requestedQuery, enableExperimentalCollectionViews],
   );
-  const [draft, setDraft] = useState<{ search: string; base: string }>({
+  // The address only names a view that is not known yet. The query is unknown, so nothing is requested.
+  const waiting = savedViewsStatus === 'loading' && namesOnlySavedView(params);
+  const savedName = params.get('saved');
+  const savedViewMissing =
+    savedViewsStatus !== 'loading' &&
+    Boolean(savedName) &&
+    ![allView, ...savedViews].some((view) => view.id === savedName);
+  // A draft without a base was typed during the wait. It gets its base when the wait ends.
+  const [draft, setDraft] = useState<{ search: string; base: string | null }>({
     search: query.search,
     base: query.search,
   });
-  const search = draft.base === query.search ? draft.search : query.search;
-  const request = useMemo(() => toListRequest(definition, query), [definition, query]);
-  const key = scopedKey(workspace, JSON.stringify(request));
+  if (!waiting && draft.base === null)
+    setDraft({ base: query.search, search: draft.search || query.search });
+  const search = draft.base === null || draft.base === query.search ? draft.search : query.search;
+  const activeView = waiting ? undefined : activeSavedView(query, savedViews);
+  // The request is rebuilt from its text. A new query object with equal content starts no new request.
+  const requestText = JSON.stringify(toListRequest(definition, query));
+  const request = useMemo(() => JSON.parse(requestText) as ListRequest, [requestText]);
+  const key = scopedKey(workspace, requestText);
   const cache = useMemo(
     () => createCollectionCache({ source, definition, workspace }),
     [source, definition, workspace],
@@ -227,17 +262,20 @@ export function CollectionView({
     };
   }, [cache]);
   const subscribe = useCallback(
-    (listener: () => void) => cache.subscribe(key, request, listener),
-    [cache, key, request],
+    (listener: () => void) => (waiting ? () => undefined : cache.subscribe(key, request, listener)),
+    [cache, key, request, waiting],
   );
-  const snapshot = useCallback(() => cache.snapshot(key), [cache, key]);
+  const snapshot = useCallback(
+    () => (waiting ? undefined : cache.snapshot(key)),
+    [cache, key, waiting],
+  );
   const current = useSyncExternalStore(subscribe, snapshot, () => undefined);
   const summaryRequest = useMemo(
     () =>
-      query.view === 'pivot' || query.view === 'report'
+      !waiting && (query.view === 'pivot' || query.view === 'report')
         ? toGroupSummaryRequest(definition, query)
         : undefined,
-    [definition, query],
+    [definition, query, waiting],
   );
   const summary = useGroupSummary(summarySource, summaryRequest, workspace);
   const [selection, setSelection] = useState<{
@@ -316,8 +354,9 @@ export function CollectionView({
       recordChanges.forEach((tell) => tell(gone));
     }
   }
-  function navigate(next: CollectionQuery) {
-    setDraft({ base: next.search, search: next.search });
+  function navigate(next: Partial<CollectionQuery>) {
+    const base = next.search ?? query.search;
+    setDraft({ base, search: base });
     setParams(writeQuery(params, next));
   }
   function update(patch: Partial<CollectionQuery>) {
@@ -325,7 +364,10 @@ export function CollectionView({
     const custom = ['search', 'sort', 'direction', 'filter', 'value'].some(
       (field) => field in patch,
     );
-    navigate({ ...query, page: 1, ...(custom ? { saved: '' } : {}), ...patch });
+    // Otherwise the other fields stay as they are. So a view that is not known yet still applies later.
+    // A view that is missing or could not be read leaves the address. The page number is not its own.
+    const saved = savedViewsStatus === 'loading' ? (savedName ?? '') : query.saved;
+    navigate({ ...(custom ? { ...query, saved: '' } : { saved }), page: 1, ...patch });
   }
   const ime = useImeSearch((value) => update({ search: value }));
   const { pathname } = useLocation();
@@ -407,15 +449,27 @@ export function CollectionView({
                   type="radio"
                   name={titleId + '-saved'}
                   value={view.id}
-                  checked={isSavedViewActive(query, view)}
+                  checked={view === activeView}
                   onChange={() => {
-                    navigate(applySavedView(query, view));
+                    const next = applySavedView(query, view);
+                    // Leaving the wait gives up the named view, so no view name stays in the address.
+                    navigate(waiting && view === allView ? { ...next, saved: '' } : next);
                   }}
                 />
                 <span>{view.label}</span>
               </label>
             ))}
           </fieldset>
+          {savedName && (
+            <p role="status" className="collection-saved-status">
+              {savedViewMissing &&
+                text(
+                  savedViewsStatus === 'error'
+                    ? 'collection.savedView.failed'
+                    : 'collection.savedView.missing',
+                )}
+            </p>
+          )}
           {(!narrow || enableExperimentalCollectionViews) && (
             <label className="collection-view-type">
               <span>{text('collection.viewType.label')}</span>
@@ -491,7 +545,7 @@ export function CollectionView({
               <p role="status" className="collection-filter-count">
                 {activeTags.length
                   ? text('collection.filters.activeCount', { count: activeTags.length })
-                  : text('collection.filters.none')}
+                  : !waiting && text('collection.filters.none')}
               </p>
               {activeTags.length > 0 && (
                 <>
@@ -536,7 +590,7 @@ export function CollectionView({
                   value={search}
                   maxLength={200}
                   onChange={(event) => {
-                    setDraft({ base: query.search, search: event.target.value });
+                    setDraft({ base: waiting ? null : query.search, search: event.target.value });
                   }}
                 />
               </label>

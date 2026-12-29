@@ -164,6 +164,9 @@ export const moduleRegistrations: readonly ModuleRegistration[] = [
     path: '/operator',
     label: { en: 'Operator', tr: 'Operatör' },
     requires: [OPERATOR_ACCESS],
-    load: () => import('./operator/Page'),
+    load: () =>
+      import.meta.env.VITE_OPERATOR_LIVE === 'on'
+        ? import('./operator/Page')
+        : import('./operator/Disconnected'),
   },
 ];

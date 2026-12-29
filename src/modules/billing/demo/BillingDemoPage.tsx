@@ -7,6 +7,7 @@
  * card calls (CC-P206), the spending limit (CC-P217) and the consent records (CC-P214).
  * `?fail=1` makes the payment writes fail.
  * `?lang=<tag>` sets the full BCP 47 UI language tag (for example `fr-CH` or `ru-RU`). The buttons set it too.
+ * The page sits in the shell page frame, so the body scrolls on wide screens (CW-P22).
  * `?app=<tag>` sets the language of the shared texts, which the signed-in app takes from the profile.
  *
  * The fake server picks the terms like the backend (CC-P294): the asked language, then its base
@@ -213,46 +214,49 @@ export default function BillingDemoPage() {
 
   const app = params.get('app');
   const page = <BillingPage />;
+  // Without the shell page frame the lower part was cut on wide screens (CW-P22).
   return (
-    <div lang={languageTag}>
-      <div className="module-actions" style={{ padding: 'var(--space-md)' }}>
-        <Button
-          aria-pressed={languageTag === TURKISH}
-          onClick={() => setLanguageTag(TURKISH)}
-          lang="tr"
+    <div className="shell-page" lang={languageTag}>
+      <div className="shell-body">
+        <div className="module-actions" style={{ padding: 'var(--space-md)' }}>
+          <Button
+            aria-pressed={languageTag === TURKISH}
+            onClick={() => setLanguageTag(TURKISH)}
+            lang="tr"
+          >
+            {/* ui-text-gate: allow sahip=AJA-5185 neden=A language name is written in its own language in every UI language */}
+            Türkçe
+          </Button>
+          <Button
+            aria-pressed={languageTag === FALLBACK_LOCALE}
+            onClick={() => setLanguageTag(FALLBACK_LOCALE)}
+            lang="en"
+          >
+            {/* ui-text-gate: allow sahip=AJA-5185 neden=A language name is written in its own language in every UI language */}
+            English (UK)
+          </Button>
+          <Button
+            aria-pressed={languageTag === RU_TAG}
+            onClick={() => setLanguageTag(RU_TAG)}
+            lang="ru"
+          >
+            {/* ui-text-gate: allow sahip=AJA-5185 neden=A language name is written in its own language in every UI language */}
+            Русский
+          </Button>
+        </div>
+        <ModuleProvider
+          value={{
+            tenant: 'example-site',
+            user: 'example-user',
+            mode: 'example',
+            locale,
+            languageTag,
+            client,
+          }}
         >
-          {/* ui-text-gate: allow sahip=AJA-5185 neden=A language name is written in its own language in every UI language */}
-          Türkçe
-        </Button>
-        <Button
-          aria-pressed={languageTag === FALLBACK_LOCALE}
-          onClick={() => setLanguageTag(FALLBACK_LOCALE)}
-          lang="en"
-        >
-          {/* ui-text-gate: allow sahip=AJA-5185 neden=A language name is written in its own language in every UI language */}
-          English (UK)
-        </Button>
-        <Button
-          aria-pressed={languageTag === RU_TAG}
-          onClick={() => setLanguageTag(RU_TAG)}
-          lang="ru"
-        >
-          {/* ui-text-gate: allow sahip=AJA-5185 neden=A language name is written in its own language in every UI language */}
-          Русский
-        </Button>
+          {app ? <LanguageProvider initialLanguage={app}>{page}</LanguageProvider> : page}
+        </ModuleProvider>
       </div>
-      <ModuleProvider
-        value={{
-          tenant: 'example-site',
-          user: 'example-user',
-          mode: 'example',
-          locale,
-          languageTag,
-          client,
-        }}
-      >
-        {app ? <LanguageProvider initialLanguage={app}>{page}</LanguageProvider> : page}
-      </ModuleProvider>
     </div>
   );
 }

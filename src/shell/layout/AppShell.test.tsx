@@ -285,6 +285,114 @@ describe('AppShell', () => {
     expect(loadSidebars).toHaveBeenCalledWith(expect.any(AbortSignal), expect.any(Function));
   });
 
+  it('hides workspace products in operator mode', async () => {
+    mockCompact(false);
+    const navigation = {
+      loadSidebars: async () => [],
+      loadProducts: async () => [{ id: 'mail' as const, path: '/mail' }],
+      loadOperatorAccess: async () => true,
+    };
+    render(
+      <LanguageProvider initialLanguage="tr">
+        <MemoryRouter initialEntries={['/operator']}>
+          <ViewDataProvider value={{ navigation }}>
+            <AppShell>
+              <p>İçerik</p>
+            </AppShell>
+          </ViewDataProvider>
+        </MemoryRouter>
+      </LanguageProvider>,
+    );
+    expect(await screen.findByRole('note', { name: 'Operatör kipi' })).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Posta' })).not.toBeInTheDocument();
+  });
+
+  it.each([true, false])('shows the products of the server (compact: %s)', async (compact) => {
+    mockCompact(compact);
+    const loadProducts = vi.fn().mockResolvedValue([{ id: 'mail', path: '/mail' }]);
+    renderShell({ navigation: { loadSidebars: async () => [], loadProducts } });
+    if (compact) await userEvent.setup().click(screen.getByRole('button', { name: 'Menüyü aç' }));
+    expect(await screen.findByRole('link', { name: 'Posta' })).toHaveAttribute('href', '/mail');
+    expect(loadProducts).toHaveBeenCalledWith(expect.any(AbortSignal));
+  });
+
+  it.each([
+    ['an empty list', () => Promise.resolve([])],
+    ['no answer', () => new Promise<never>(() => undefined)],
+  ])('keeps the panel working without the product group on %s', async (_name, loadProducts) => {
+    mockCompact(false);
+    const loadReadable = async () => new Set(['PLT Tenant Settings']);
+    renderShell({ navigation: { loadSidebars: async () => [], loadReadable, loadProducts } });
+    expect(await screen.findByRole('link', { name: 'Genel ayarlar' })).toBeInTheDocument();
+    expect(screen.getByText('İçerik')).toBeInTheDocument();
+    expect(screen.queryByText('Ofis araçları')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  const headings = () =>
+    within(screen.getByRole('navigation', { name: 'Ana gezinme' }))
+      .getAllByRole('heading', { level: 2 })
+      .map((heading) => heading.textContent);
+  const settings = async () => new Set(['PLT Tenant Settings']);
+
+  it('says that the first product list failed and offers a retry', async () => {
+    mockCompact(false);
+    const user = userEvent.setup();
+    let answer: (items: { id: 'mail'; path: string }[]) => void = () => undefined;
+    const loadProducts = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('network'))
+      .mockRejectedValueOnce(new Error('network'))
+      .mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    const loadSidebars = vi.fn().mockResolvedValue([]);
+    renderShell({ navigation: { loadSidebars, loadReadable: settings, loadProducts } });
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Ofis araçları yüklenemedi.');
+    expect(await screen.findByRole('link', { name: 'Genel ayarlar' })).toBeInTheDocument();
+    // The second failure keeps the message and the button.
+    const retry = within(alert).getByRole('button', { name: 'Yeniden dene' });
+    await user.click(retry);
+    await waitFor(() => expect(loadProducts).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(alert).toHaveTextContent('Ofis araçları yüklenemedi.'));
+    await user.click(retry);
+    expect(alert).toHaveTextContent('Ofis araçları yükleniyor.');
+    expect(retry).toHaveFocus();
+    act(() => answer([{ id: 'mail', path: '/mail' }]));
+    expect(await screen.findByRole('link', { name: 'Posta' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    // The button is gone. Focus goes to the page, not to the start of the document.
+    expect(screen.getByRole('main')).toHaveFocus();
+    // Only the product list is asked for again. The group that comes late goes to the end.
+    expect(loadSidebars).toHaveBeenCalledTimes(1);
+    expect(headings()).toEqual(['Bakmak ve onaylamak', 'Yönetim', 'Ofis araçları']);
+  });
+
+  it('keeps the old group without a message when a later request fails', async () => {
+    mockCompact(false);
+    const loadProducts = vi
+      .fn()
+      .mockResolvedValueOnce([{ id: 'mail', path: '/mail' }])
+      .mockRejectedValue(new Error('network'));
+    renderShell({ navigation: { loadSidebars: async () => [], loadProducts } });
+    await screen.findByRole('link', { name: 'Posta' });
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await waitFor(() => expect(loadProducts).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole('link', { name: 'Posta' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('puts the products before the administration group when they come in time', async () => {
+    mockCompact(false);
+    const loadProducts = async () => [{ id: 'mail' as const, path: '/mail' }];
+    renderShell({
+      navigation: { loadSidebars: async () => [], loadReadable: settings, loadProducts },
+    });
+    await screen.findByRole('link', { name: 'Genel ayarlar' });
+    expect(headings()).toEqual(['Bakmak ve onaylamak', 'Ofis araçları', 'Yönetim']);
+  });
+
   // G-94: After an app is activated or the role changes, the menu is fetched again.
   // The user comes back to the tab (for example from the app store). The menu follows the new server data.
   it('sekmeye dönünce menü yeniden çekilir; kurulu uygulama ve rol değişince menü değişir (G-94)', async () => {

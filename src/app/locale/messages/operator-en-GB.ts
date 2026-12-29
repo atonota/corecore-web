@@ -1,5 +1,14 @@
 /** Operator mode and Customer 360 texts (CW-P37). Spread into the source catalogue `en-GB.ts`. */
-export const operatorEnGB = {
+const notice = {
+  'operator.live.off':
+    'Operator data is not connected yet. The panel sends no request to the site manager.',
+  'operator.mode.exit': 'Leave operator mode',
+  'operator.mode.note': 'You work as a platform operator. Tenant pages are hidden.',
+  'operator.mode.title': 'Operator mode',
+  'operator.search.pageTitle': 'Customers',
+} as const;
+
+const customer = {
   'operator.collection.note':
     'The site manager computes the stage from the stored invoices and sites. Collection actions come later.',
   'operator.collection.stage': 'Collection stage',
@@ -12,17 +21,11 @@ export const operatorEnGB = {
   'operator.customer.back': 'Back to the search',
   'operator.customer.notFound': 'This customer was not found.',
   'operator.customer.title': 'Customer 360',
-  'operator.live.off':
-    'Operator data is not connected yet. The panel sends no request to the site manager.',
-  'operator.mode.exit': 'Leave operator mode',
-  'operator.mode.note': 'You work as a platform operator. Tenant pages are hidden.',
-  'operator.mode.title': 'Operator mode',
   'operator.notGiven': 'Not given',
   'operator.search.action': 'Search',
   'operator.search.empty': 'No customer matches this name.',
   'operator.search.hint': 'Type at least two letters or digits of the team name.',
   'operator.search.label': 'Team name',
-  'operator.search.pageTitle': 'Customers',
   'operator.search.pages': 'Search result pages',
   'operator.search.results': 'Search results',
   'operator.search.siteCount': '{count, plural, one {# site} other {# sites}}',
@@ -70,3 +73,11 @@ export const operatorEnGB = {
   'operator.team.status': 'Status',
   'operator.team.title': 'Team',
 } as const;
+
+export type CustomerMessageKey = keyof typeof customer;
+
+// AI contract: the disconnected route only needs the notice and mode banner.
+export const operatorEnGB =
+  import.meta.env.VITE_OPERATOR_LIVE === 'on' || import.meta.env.MODE === 'test'
+    ? { ...notice, ...customer }
+    : notice;

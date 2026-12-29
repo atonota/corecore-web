@@ -24,11 +24,11 @@ const SHELL_SAMPLE = new Set(sampleTexts(Object.values(sampleData)));
 
 /**
  * Names the mock server sends inside a sentence, for example "Search Örnek Kayıt...". The name goes
- * and the rest of the sentence is still checked.
+ * and the rest of the sentence is still checked. The last one is the name a person gave a saved view.
  * lang-ok: the example is a sample record name.
  */
 const MOCK_NAMES =
-  /(?:Gizli )?Örnek Kayıt|Örnek (?:başlık|veri \d+(?: için açıklama)?)|(?:İlgili|Kaynak|Gizli) kayıt|Açıklama|İkinci satır|ORNEK-\d+/g;
+  /(?:Gizli )?Örnek Kayıt|Örnek (?:başlık|veri \d+(?: için açıklama)?)|(?:İlgili|Kaynak|Gizli) kayıt|Açıklama|İkinci satır|ORNEK-\d+|Başlığa göre tersten/g;
 /** The mock server's module name. */
 const MOCK_MODULE = 'Örnek';
 
