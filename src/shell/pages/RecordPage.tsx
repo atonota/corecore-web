@@ -4,21 +4,98 @@ import { useLanguage } from '@/app/locale';
 import { UnreadNumber } from '@/app/locale/unread-number';
 import { useNumberInput } from '@/app/locale/useNumberInput';
 import { PlainInput as Input } from '@/components/controls';
-import { useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import { useMessage } from '@/app/locale';
+import { closedRecord } from '@/views/collection';
 
+import { useDisplayNames } from '../display-names';
 import { PageHeader } from '../header/PageHeader';
 import type { HeaderState } from '../header/PageHeader';
 import { routes } from '../paths';
 import type { SampleRow } from '../sampleData';
 import { findGroup, findLeaf, sampleRows } from '../sampleData';
 import { useViewData } from '../view-data';
+import CollectionRoute from './CollectionRoute';
+import { recordLayout, useRecordCompact, useRecordRoom } from './recordLayout';
+import './record-split.css';
 
 type Draft = Pick<SampleRow, 'title' | 'party'> & { amount: number | UnreadNumber };
 
 export default function RecordPage() {
+  const { module = '', doctype = '', name = '' } = useParams();
+  const { search, key } = useLocation();
+  const m = useMessage();
+  const names = useDisplayNames();
+  const split = useRef<HTMLDivElement>(null);
+  const record = useRef<HTMLDivElement>(null);
+  const room = useRecordRoom(split);
+  const compact = useRecordCompact();
+  const layout = recordLayout(compact || !room, Boolean(useViewData()?.collection));
+  // The first page of the visit has the key `default`. It leaves the focus at the top of the page.
+  const arrived = key !== 'default';
+  useEffect(() => {
+    closedRecord.name = '';
+    // The opened record takes the focus, also from the side list. So the form is one step away, and
+    // "Close" gives the focus back to the row. A control inside the record keeps it.
+    if (arrived && !record.current?.contains(document.activeElement))
+      record.current?.focus({ preventScroll: true });
+    return () => {
+      closedRecord.name = name;
+    };
+  }, [name, arrived]);
+  const side = layout === 'side';
+  // The list loads when it is first shown. Later a narrow screen only hides it, so its selection and typed
+  // search stay. The record keeps its place in the tree, so its unsaved draft stays (VIEW-13).
+  const [opened, setOpened] = useState(side);
+  if (side && !opened) setOpened(true);
+  const list = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!side && list.current?.contains(document.activeElement))
+      record.current?.focus({ preventScroll: true });
+    // A hidden box loses its scroll place.
+    if (side)
+      list.current
+        ?.querySelector('[aria-current="page"]')
+        ?.closest('li, tr')
+        ?.scrollIntoView?.({ block: 'nearest' });
+  }, [side]);
+  return (
+    <div ref={split} className="shell-record-split" data-record-layout={layout}>
+      {opened ? (
+        <div
+          ref={list}
+          hidden={!side}
+          className="shell-record-split-list"
+          data-record-part="list"
+          role="region"
+          aria-label={m('collection.header.eyebrow')}
+        >
+          <CollectionRoute embedded hidden={!side} />
+        </div>
+      ) : null}
+      <div
+        ref={record}
+        className="shell-record-split-record"
+        data-record-part="record"
+        role="region"
+        aria-label={names.record(doctype, name)}
+        tabIndex={-1}
+      >
+        <Link
+          className="shell-record-split-close"
+          to={`${routes.collection(module, doctype)}${search}`}
+        >
+          {m('collection.sheet.close')}
+        </Link>
+        <RecordContent search={search} />
+      </div>
+    </div>
+  );
+}
+
+function RecordContent({ search }: { search: string }): ReactNode {
   const m = useMessage();
   const { module = '', doctype = '', name = '' } = useParams();
   const navigate = useNavigate();
@@ -60,12 +137,12 @@ export default function RecordPage() {
       total={rows.length}
       crumbs={[
         ...(group ? [{ label: group.label }] : []),
-        { label: leaf?.label ?? doctype, to: routes.collection(module, doctype) },
+        { label: leaf?.label ?? doctype, to: `${routes.collection(module, doctype)}${search}` },
         { label: row.name },
       ]}
       onGo={(i) => {
         const r = rows[i - 1];
-        if (r) navigate(routes.record(module, doctype, r.name));
+        if (r) navigate(`${routes.record(module, doctype, r.name)}${search}`);
       }}
       onViewChange={(v) => v !== 'form' && navigate(routes.collection(module, doctype, v))}
     />

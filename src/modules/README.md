@@ -54,6 +54,11 @@ Sayfa `/administration/ai-providers` adresindedir. Sayfa Yönetim bölümünün 
 - Denemede 429 yanıtı "Çok sık denendi" iletisiyle görünür. Kayıtta aynı yanıt "Çok sık kaydedildi" iletisiyle görünür.
 - Kayıt yanıtı bazen gelmez. Örneğin zaman aşımında ya da 5xx yanıtında yanıt gelmez. Sunucu kaydı yazmış olabilir. Bu durumda ekran "İşlem sonucu bilinmiyor" der ve listeyi yeniden okur. Ekran "yeniden deneyin" demez, çünkü her kayıt yeni bir bağlantı açar.
 - Kayıttan sonra odak "Bağlantıyı dene" düğmesine gider. Form kapanınca odak "API ekle" düğmesine döner.
+- Kayıt sürerken alanlar salt okunur kalır. Açılır listeler açılmaz. İkinci kayıt isteği gitmez (CW-P75).
+- Bekleyen kayıt, kayıt sonucu ve belirsiz sonuç bağlantının adını, sağlayıcısını ve hesabını gösterir.
+- Kayıt sonucu ile bağlantı denemesi ayrı iletilerdir. Kayıttan sonra "Bağlantı henüz denenmedi." iletisi ayrı satırda görünür.
+- Kayıt sürerken formu kapatabilirsiniz. Eski kaydın yanıtı yalnız listeyi yeniler. Yeni taslağı silmez ve onun başarısı gibi görünmez.
+- Tarayıcı testi kaydı `saglayici-kayit-bekler` ve `saglayici-kayit-belirsiz` senaryolarıyla bekletir. Test kaydı `/__mock/saglayici/birak` ucuyla bırakır.
 - Sağlayıcı uçları `src/api/provider-client.ts` dosyasındadır. Bu dosya ilk yüke girmez. Modül istemcisi onu `aiProviders()` çağrısında yükler.
 - Ekran metinleri `ai-providers/messages.ts` dosyasındadır.
 
@@ -67,6 +72,7 @@ Sayfa `/identity` adresindedir. Kod `identity/` klasöründedir.
 - `can_manage` değeri `false` ise sayfa yazma eylemlerini göstermez.
 - Kurum değişince eski veri ekrandan kalkar. Geç gelen eski yanıt ekrana yazılmaz.
 - Yazma sonucu bilinmiyorsa sayfa listeyi yeniden okur. Sayfa yazmayı yinelemez.
+- Kimlik hizmeti kaydı geç yazabilir. Bu yüzden sayfa dönüş adresi ve davet listesini 8 saniye sonra bir kez daha okur. Kayıt listedeyse sayfa başarıyı bildirir. Kayıt listede yoksa kişi yeniden ekleyebilir. Kişi beklerken aynı değeri yeniden gönderemez, başka bir değeri gönderebilir. Değer değişse de sayfa listeyi yine okur.
 - Davet e-posta göndermez. Var olan davette sunucu davetin durumunu döner.
 - Dönüş adresi eklemek ve davet etmek yeni bir giriş ister. Giriş 300 saniyeden eskiyse sunucu kayıt yapmaz.
 - Bu durumda sayfa "Yeniden giriş yap" bağlantısını gösterir. Bağlantı yalnız bu sitenin giriş adresini açar.
@@ -74,12 +80,41 @@ Sayfa `/identity` adresindedir. Kod `identity/` klasöründedir.
 - Yazılan değer girişte kaybolmaz. `draft.ts` değeri yalnız tarayıcı sekmesinde tutar. Değer sayfa adresine yazılmaz.
 - Sayfa değeri bir kez kullanır ve hemen siler. Başka bir hesap değeri görmez.
 - Seçili kurum ve uygulama sayfa adresinde durur. Geri tuşu listeye döner. Yenileme açık uygulamayı korur.
-- Davet formu kapalıdır. Kimlik hizmetinde daveti kabul edecek ekran yoktur. Ekran hazır olunca `model.ts` içindeki `INVITES_OPEN` değerini `true` yapın.
+- Davet formunu yalnız kurumun sahibi görür. Sayfa kabul adresini gösterir. Tam adresi sunucu `invitation_url` alanında verir. Sahip bu adresi kişiye kendisi gönderir. Alan boşsa sayfa adres göstermez.
 - `address.ts` dönüş adresini göndermeden önce denetler. Kural kimlik hizmetinin kuralıyla aynıdır. Son kararı sunucu verir.
 - Bir uygulamada en çok 50 dönüş adresi olur.
 - Bölüm İngilizce ve Türkçe konuşur. `messages.test.tsx` her metnin iki dilini ve İngilizce sayfaları denetler.
 - Sunucu bir sır gönderse bile istemci o alanı ekrana geçirmez.
 - Sahte sunucu `src/mocks/identity.ts` dosyasıdır. Durumlar `kimlik-` ile başlayan senaryolarla açılır.
+
+## Özelleştirme
+
+Sayfa `/administration/customization` adresindedir. Sayfa Yönetim bölümünün alt sayfasıdır.
+
+Kurallar AJA-2516 ve AJA-2633 kararlarındadır. Ön uç işi AJA-2534 işidir.
+
+- Kiracı yöneticisi bir belge türü seçer. Sayfa o türün alanlarını listeler.
+- "Alan ekle" düğmesi `Custom Field` formunu açar. Belge türü formda kilitlidir.
+- Alan adı `custom_` önekiyle gider. Ad boşsa adı sunucu kurar.
+- "Yeniden adlandır" ve "Gizle" düğmeleri sunucu uçlarını çağırır.
+- Uçlar `set_field_property` ve `list_field_properties` uçlarıdır.
+- Ekran `Property Setter` kayıt yoluna yazmaz.
+- Hangi alanın değişeceğini sunucu söyler. Ekran sunucunun kararını izler.
+- Sunucunun listesinde olmayan alan değiştirilemez.
+- Uygulamanın kurduğu alan sistem alanıdır. Bu alanda `is_system_generated` değeri 1 olur.
+- Kenar menüsü `list_workspaces` ucundan okunur.
+- Menü formunda yalnız iki alan vardır: "Menüde gizle" ve "Sıra".
+- Menü kaydı `set_workspace_layout` ucuna gider. Ekran `Workspace` kayıt yoluna yazmaz.
+- "Uygulamanın ayarına dön" düğmesi `reset_workspace_layout` ucunu çağırır.
+- Operatörün kurduğu sayfa kilitlidir. Bu sayfada düğme yoktur.
+- Sunucu bir yazmayı 403 ile reddederse ekran anlaşılır bir hata gösterir.
+- Ekran gizlemenin güvenlik ayarı olmadığını yazar.
+- Sayfa `Custom Field` ve `Workspace` türlerini okuyabilen kişiye açılır.
+- Kapı `Property Setter` okuma iznine bakmaz. Sunucu bu izni yöneticiye vermez.
+- Yetkiyi sunucu her istekte yine denetler.
+- İstemci `customization/client.ts` dosyasındadır. Bu dosya ilk yüke girmez.
+- Uçların sözleşmesi arka uç deposundadır: `contracts/platform_core-customization.openapi.yaml`.
+- Bu sözleşme ön uç kopyasına henüz eşitlenmedi. Tipler istemci dosyasında yazılıdır.
 
 ## Veri aktarımı
 
@@ -98,6 +133,8 @@ Sayfa `/data-transfer` adresindedir. Sayfa G-97 kaleminin 3. parçasıdır (AJA-
 - Dışa aktarım en çok 5000 kayıt indirir. Fazlası varsa ekran bunu söyler.
 - Formül gibi başlayan hücreye başta tek tırnak eklenir. Örnek: `=TOPLA(A1)` değeri `'=TOPLA(A1)` olur.
 - "Kişisel verilerim" bölümü KVKK talebini açar. Talep `Personal Data Download Request` kaydıdır.
+- Arayüz talebi `platform_core.api.privacy.request_personal_data` ucuyla açar. Gövde boştur.
+- Arayüz `/api/resource` yolunu kullanmaz. Frappe panel hesabına bu yolda kayıt açma izni vermez.
 - Talep yalnız oturumdaki kullanıcı için açılır. Dosya hazır olunca Frappe e-postayla bağlantı gönderir.
 - İstemci `data-transfer/client.ts` dosyasındadır. Bu dosya ilk yüke girmez.
 

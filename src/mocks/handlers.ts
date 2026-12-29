@@ -1,3 +1,5 @@
+import { consentHandlers, resetConsent } from './consent';
+import { aiSaveHoldHandlers, holdAiSave, resetAiSaveHold } from './ai-save-hold';
 // Contract-compliant mock endpoints (SZ-12). Development and tests do not connect to a real
 // backend.
 // Addresses have the form `*/api/method/...`, so they work on every origin.
@@ -9,8 +11,22 @@ import { resetSettingsState, settingsHandlers } from './settings';
 import { resetUserAdminState, userAdminHandlers } from './user-admin';
 import { GROUP_SUMMARY_PATH } from '@/api/group-summary';
 import { adminHandlers, resetAdminMockState } from './admin';
+import {
+  customizationHandlers,
+  customizationScenarioHandlers,
+  resetCustomizationState,
+} from './customization';
+import {
+  appModulesHandlers,
+  isOpenModuleDoctype,
+  mockInstalledApps,
+  mockModuleSidebars,
+  resetAppModulesState,
+} from './app-modules';
 import { supportShareHandlers } from './support-share';
 import { dataTransferHandlers, resetDataTransferState } from './data-transfer';
+import { pressBillingHandlers, resetPressBillingState } from './press-billing';
+import { billingDetailsHandlers } from './billing-details';
 import type { components as CollectionComponents } from '@/api/generated/platform_core-collection';
 
 import {
@@ -152,6 +168,8 @@ export const mockState: {
   languageSaveRejected: boolean;
   /** Unread `Notification Log` count of the sample user (G-93). */
   unreadNotifications: number;
+  /** Tenant branding fields returned by `get_bootstrap` (G-63, G-67). */
+  branding: { logo_url: string | null; primary_color: string | null };
   /**
    * Rise and fall colours in the boot data `locale` field (CC-P275).
    * `null` stands for an old server that does not send the field.
@@ -182,13 +200,8 @@ export const mockState: {
    */
   accessCheck: 'ok' | 'hold' | 'fail-once';
 } = {
-  accessCheck: 'ok',
-  trendColors: null,
   unreadNotifications: 0,
-  messageCatalogs: new Map(),
-  termOverrides: [],
-  termsVersion: 1,
-  densityHint: undefined,
+  branding: { logo_url: null, primary_color: null },
   userLanguage: storedUserLanguage(),
   languageSaveRejected: false,
   roles: [...sampleBootstrap.user.roles],
@@ -205,12 +218,18 @@ export const mockState: {
   aiAccounts: new Map(sampleAiAccounts.map((item) => [item.name, { ...item }])),
   aiConnections: new Map(sampleAiConnections.map((item) => [item.name, { ...item }])),
   providerBusy: false,
-  guardian: { country: 'SE', age: 14, guardian_consent_required: false, status: 'not_required' },
   signedIn: true,
   proposals: new Map<string, ReturnType<typeof sampleProposal>>(),
   records: sampleRecords(),
   deleteDenied: new Set<string>(),
   installations: sampleInstallations.map((item) => ({ ...item })),
+  trendColors: null,
+  messageCatalogs: new Map(),
+  termOverrides: [],
+  termsVersion: 1,
+  densityHint: undefined,
+  guardian: { country: 'SE', age: 14, guardian_consent_required: false, status: 'not_required' },
+  accessCheck: 'ok',
 };
 
 function enabledProviders(): { alias: string; display_name: string }[] {
@@ -235,7 +254,9 @@ function sampleRecords(): Map<string, CollectionRow> {
 }
 
 export function resetMockState(): void {
+  resetConsent();
   mockState.signedIn = true;
+  resetPressBillingState();
   mockState.gatewayFailure = undefined;
   mockState.logoutOutcome = 'ok';
   mockState.helpFailures = 0;
@@ -252,12 +273,14 @@ export function resetMockState(): void {
   mockState.aiAccounts = new Map(sampleAiAccounts.map((item) => [item.name, { ...item }]));
   mockState.aiConnections = new Map(sampleAiConnections.map((item) => [item.name, { ...item }]));
   mockState.providerBusy = false;
+  resetAiSaveHold();
   mockState.roles = [...sampleBootstrap.user.roles];
   mockState.readableDocTypes = new Set(MENU_READABLE_DOCTYPES);
   mockState.customerRequests = [];
   mockState.userLanguage = sampleBootstrap.user.language;
   mockState.languageSaveRejected = false;
   mockState.unreadNotifications = 0;
+  mockState.branding = { logo_url: null, primary_color: null };
   mockState.trendColors = null;
   mockState.messageCatalogs.clear();
   mockState.termOverrides = [];
@@ -266,7 +289,9 @@ export function resetMockState(): void {
   mockState.accessCheck = 'ok';
   accessCheckFailed.clear();
   resetAdminMockState();
+  resetAppModulesState();
   resetUserAdminState();
+  resetCustomizationState();
   resetSettingsState();
   resetIdentityState();
   resetDataTransferState();
@@ -730,6 +755,13 @@ export const handlers = [
     accessCheckFailed.add(doctype);
     return apiError(500, 'InternalServerError');
   }),
+  // G-97 part 2 slow-save scenario; overrides the DocType list only when that scenario is active.
+  ...customizationScenarioHandlers({ guard, listRows, apiError }),
+  ...consentHandlers,
+  // CW-P34 Press invoice endpoints (`./press-billing.ts`). They answer only the sample Press origin.
+  ...pressBillingHandlers,
+  // CW-P17 billing details endpoints of the panel backend (`./billing-details.ts`).
+  ...billingDetailsHandlers,
   // G-97 part 3 data transfer (`./data-transfer.ts`). Comes before the generic record endpoints.
   ...dataTransferHandlers(guard, message, apiError),
   // G-98 user management. Comes before the generic record endpoints.
@@ -763,6 +795,15 @@ export const handlers = [
   }),
   // G-62 and G-98 admin endpoints (`./admin.ts`). They come before the generic record handlers.
   ...adminHandlers({ guard, message, apiError }),
+  // G-97 part 2 customisation endpoints (`./customization.ts`). Comes before generic metadata and record endpoints.
+  ...customizationHandlers({
+    guard,
+    message,
+    apiError,
+    listRows,
+    readable: () => mockState.readableDocTypes,
+  }),
+  ...appModulesHandlers({ guard, message, apiError, roles: () => mockState.roles }),
   // CW-P41 sample account type with hidden fields. Comes before the generic schema endpoint.
   ...supportShareHandlers({ guard, message }),
   http.get('*/api/method/frappe.auth.get_logged_user', () =>
@@ -931,8 +972,13 @@ export const handlers = [
     };
     return message({
       ...sampleBootstrap,
+      // This server has the catalogue endpoint. The panel asks for it only when this flag is set.
+      message_catalog: true,
+      installed_apps: mockInstalledApps(),
+      sidebars: [...sampleBootstrap.sidebars, ...mockModuleSidebars(mockState.roles)],
       ...(Object.keys(localePatch).length > 0 ? { locale: localePatch } : {}),
       user: { ...sampleBootstrap.user, roles: mockState.roles, language: mockState.userLanguage },
+      branding: { ...mockState.branding },
       ...termsPatch,
     });
   }),
@@ -983,6 +1029,20 @@ export const handlers = [
       { headers: { ETag: etag, 'Cache-Control': 'private, no-cache' } },
     );
   }),
+
+  // Sample wide tenant logo served from `/files/` for G-67 browser tests.
+  http.get(
+    '*/files/kiraci-logo.svg',
+    () =>
+      new HttpResponse(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="48" viewBox="0 0 240 48">' +
+          '<rect width="240" height="48" rx="8" fill="#0a7d5a"/>' +
+          '<circle cx="28" cy="24" r="12" fill="#ffffff"/>' +
+          '<rect x="52" y="16" width="160" height="16" rx="4" fill="#ffffff"/>' +
+          '</svg>',
+        { headers: { 'Content-Type': 'image/svg+xml; charset=utf-8' } },
+      ),
+  ),
 
   // Mock-only control endpoint for bumping the server catalogue version in e2e and dev:e2e runs.
   http.post('*/api/method/platform_core.api.shell.set_mock_catalog', async ({ request }) => {
@@ -1088,7 +1148,10 @@ export const handlers = [
     if (denied) return denied;
     const doctype = new URL(request.url).searchParams.get('doctype');
     // Menu permission probe (G-94): for module types, only readability matters.
-    if (doctype && mockState.readableDocTypes.has(doctype)) {
+    if (
+      doctype &&
+      (mockState.readableDocTypes.has(doctype) || isOpenModuleDoctype(doctype, mockState.roles))
+    ) {
       return message({
         ...sampleDocTypeMeta,
         schema: { ...sampleDocTypeMeta.schema, name: doctype },
@@ -1550,6 +1613,7 @@ export const handlers = [
     );
   }),
 
+  ...aiSaveHoldHandlers,
   // Provider catalogue, connection save and live check (model gateway contract).
   http.post('*/api/method/platform_core.api.model.provider_catalog', ({ request }) => {
     return guard(request, { write: true }) ?? message(sampleProviderCatalog);
@@ -1566,6 +1630,8 @@ export const handlers = [
     const definition = catalogProvider(body.provider);
     if (!definition) return gatewayError(400, 'unknown_provider');
     const fields = body.fields as Record<string, string>;
+    // CW-P75 hold scenarios: the answer waits for the test, the write still happens once.
+    const hold = await holdAiSave();
 
     let provider = [...mockState.aiProviders.values()].find(
       (item) => item.catalog_provider === definition.id,
@@ -1608,6 +1674,7 @@ export const handlers = [
       if (field.kind === 'secret' && value) connectionSecrets.set(api.name, value);
       if (field.name === 'base_url' && value) connectionSecrets.set(`${api.name}:base_url`, value);
     }
+    if (hold === 'unknown') return gatewayError(503, 'gateway_unavailable');
     return message({
       provider: provider.name,
       account: accountName,

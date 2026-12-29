@@ -68,6 +68,7 @@ export function createIdentityClient(api: ApiClient): IdentityClient {
       return {
         account_ready: flag(message['account_ready']),
         service_url: httpsAddress(message['service_url']),
+        invitation_url: httpsAddress(message['invitation_url']),
         organizations: list(message['organizations'], (row): Organization => ({
           organization: text(row['organization']),
           organization_name: text(row['organization_name']),

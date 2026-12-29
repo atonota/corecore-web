@@ -29,6 +29,7 @@ import {
   Robot,
   Rows,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkle,
   SquaresFour,
   UserCircle,
@@ -40,7 +41,7 @@ import { createElement, lazy } from 'react';
 
 import { DEMO_PATH_PREFIX } from '@/app/demo-mode';
 
-import type { AppLanguage } from '@/app/locale';
+import type { AppLanguage, MessageKey } from '@/app/locale';
 import type { ModuleRegistration } from '@/modules';
 import { moduleRegistrations } from '@/modules';
 import type { RouteObject } from 'react-router-dom';
@@ -50,6 +51,8 @@ export interface RouteEntry {
   label: string;
   /** The menu label in each language (AJA-3611). The menu follows the account's language. */
   labels?: Readonly<Record<AppLanguage, string>>;
+  /** Catalogue key of a shell page's menu label (CW-P2). It wins over `labels`. */
+  labelKey?: MessageKey;
   icon: Icon;
   load: () => Promise<{ default: ComponentType }>;
 }
@@ -94,10 +97,13 @@ const moduleIcons: Record<string, Icon> = {
   account: UserCircle,
   administration: ShieldCheck,
   'ai-providers': PlugsConnected,
+  customization: SlidersHorizontal,
   identity: UsersThree,
   'site-plan': Buildings,
   'ai-operations': Robot,
   customers: UsersThree,
+  // The invoices page uses an icon already in the bundle.
+  billing: FileText,
   // Settings pages use an icon already in the bundle. A new icon would exceed the total JS limit.
   settings: Wrench,
   'settings-branding': Wrench,
@@ -121,6 +127,7 @@ export const lazyRoutes: RouteEntry[] = [
     path: '/',
     label: 'Bekleyenler',
     labels: { en: 'Pending', tr: 'Bekleyenler' },
+    labelKey: 'shell.home.title',
     icon: House,
     load: () => import('./pages/HomePage'),
   },
@@ -128,6 +135,7 @@ export const lazyRoutes: RouteEntry[] = [
     path: '/asistan',
     label: 'Asistan',
     labels: { en: 'Assistant', tr: 'Asistan' },
+    labelKey: 'shell.assist.title',
     icon: Sparkle,
     load: () => import('./pages/AssistantPage'),
   },
@@ -150,6 +158,12 @@ export const lazyRoutes: RouteEntry[] = [
           label: 'Kontrol denemesi',
           icon: SquaresFour,
           load: () => import('@/components/controls/demo/ControlsDemoPage'),
+        },
+        {
+          path: '/_demo/dialog',
+          label: 'Pencere denemesi',
+          icon: SquaresFour,
+          load: () => import('@/components/dialog/demo/DialogDemoPage'),
         },
         {
           path: '/_demo/dil',
@@ -180,6 +194,12 @@ export const lazyRoutes: RouteEntry[] = [
           label: 'Tur denemesi',
           icon: Flask,
           load: () => import('./tour/demo/TourDemoPage'),
+        },
+        {
+          path: '/_demo/tax-status',
+          label: 'Vergi durumu denemesi',
+          icon: Flask,
+          load: () => import('@/modules/pricing/demo/TaxStatusDemoPage'),
         },
         {
           path: '/_demo/billing',

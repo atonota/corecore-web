@@ -1,15 +1,14 @@
-import { Prompts, Sender } from '@ant-design/x';
+import { Prompts } from '@ant-design/x';
 import { useImeSearch } from '@/components/controls/useImeSearch';
 import { LocalizedXProvider } from '@/app/locale/LocalizedXProvider';
-import { Segmented } from 'antd';
-import { useEffect, useRef, useState } from 'react';
+import { Input, Segmented } from 'antd';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { useMessage } from '@/app/locale';
 
 import { COMMAND_MODE_KEYS, type CommandMode } from '../commandMode';
 import type { QuickAction } from '../nav';
-import { routes } from '../paths';
 import { useViewData } from '../view-data';
 import { SearchResults, type SearchState } from './SearchResults';
 
@@ -23,26 +22,37 @@ interface CommandBoxProps {
   onModeChange?: ((mode: CommandMode) => void) | undefined;
 }
 
-/**
- * Command box. A submitted request goes to the assistant page.
- * This version produces no reply. No fake reply is shown.
- * In "Ara" mode the text goes to the global search (G-93) if the shell has a search connection.
- * The hits appear below the field. The permission filter stays on the server.
- */
-export function CommandBox({
+/** Scope private drafts, examples and pending requests to the current session. */
+export function CommandBox(props: CommandBoxProps) {
+  const data = useViewData();
+  const scope = JSON.stringify([
+    data?.workspaces?.current,
+    data?.modules?.tenant,
+    data?.modules?.user,
+    data?.account?.user,
+    !!data?.search,
+  ]);
+  return <CommandSession key={scope} {...props} />;
+}
+
+/** Only record search has a transport. Example modes never consume or send a draft. */
+function CommandSession({
   actions = [],
   onSubmitted,
   mode: controlledMode,
   onModeChange,
 }: CommandBoxProps) {
   const m = useMessage();
-  const [localMode, setLocalMode] = useState<CommandMode>('ask');
+  const [localMode, setLocalMode] = useState<CommandMode>('search');
   const mode = controlledMode ?? localMode;
   const setMode = (next: CommandMode) => {
+    setExample('');
     setLocalMode(next);
     onModeChange?.(next);
   };
   const [value, setValue] = useState('');
+  const notice = useId();
+  const [example, setExample] = useState('');
   const navigate = useNavigate();
   const search = useViewData()?.search;
   const [found, setFound] = useState<SearchState>({ kind: 'idle' });
@@ -69,24 +79,11 @@ export function CommandBox({
     );
   };
 
-  const submit = (text: string) => {
-    const q = text.trim();
-    if (!q) return;
-    if (searching) {
-      // The text stays in the field so the user can refine the search.
-      runSearch(q);
-      return;
-    }
-    setValue('');
-    navigate(routes.assistant(), { state: { q, mode } });
-    onSubmitted?.();
-  };
-
   const ime = useImeSearch((text) => {
-    if (searching) submit(text);
+    if (searching && text.trim()) runSearch(text.trim());
   });
 
-  // A page action opens the page. A request action sends the request to the assistant.
+  // Navigation stays usable without a model. Sample prompts only show a local preview.
   const runAction = (action: QuickAction | undefined) => {
     if (!action) return;
     if (action.to) {
@@ -94,39 +91,68 @@ export function CommandBox({
       onSubmitted?.();
       return;
     }
-    if (action.prompt) submit(action.prompt);
+    if (action.prompt) {
+      setMode('do');
+      setExample(action.prompt);
+    }
   };
 
   return (
     <LocalizedXProvider>
       <section className="shell-cmd" aria-label={m('shell.command.label')}>
         <div className="shell-cmd-box" {...ime.composition}>
-          <Segmented<CommandMode>
-            block
-            aria-label={m('shell.command.modeLabel')}
-            value={mode}
-            onChange={setMode}
-            options={[
-              { value: 'ask', label: m(COMMAND_MODE_KEYS.ask) },
-              { value: 'do', label: m(COMMAND_MODE_KEYS.do) },
-              { value: 'search', label: m(COMMAND_MODE_KEYS.search) },
-            ]}
-          />
-          <Sender
-            className="shell-sender"
-            value={value}
-            onChange={(v) => setValue(v)}
-            onSubmit={(text) => {
-              if (!ime.composing.current) submit(text);
-            }}
-            placeholder={m('shell.command.placeholder')}
-          />
+          <p id={notice}>{m(search ? 'shell.command.notice' : 'shell.command.offline')}</p>
+          {search && (
+            <Segmented<CommandMode>
+              block
+              aria-label={m('shell.command.modeLabel')}
+              value={mode}
+              onChange={setMode}
+              options={[
+                { value: 'search', label: m(COMMAND_MODE_KEYS.search) },
+                { value: 'ask', label: m(COMMAND_MODE_KEYS.ask) },
+                { value: 'do', label: m(COMMAND_MODE_KEYS.do) },
+              ]}
+            />
+          )}
+          {searching && (
+            <Input.Search
+              className="shell-sender"
+              value={value}
+              aria-label={m('shell.command.placeholder')}
+              aria-describedby={notice}
+              onChange={(event) => setValue(event.target.value)}
+              onSearch={ime.onSearch}
+              enterButton={m(COMMAND_MODE_KEYS.search)}
+              placeholder={m('shell.command.placeholder')}
+            />
+          )}
+          {mode !== 'search' && (
+            <p role="status">
+              {example ? (
+                <>
+                  {m('shell.command.example')} · {example}
+                </>
+              ) : (
+                m(mode === 'ask' ? 'shell.command.sampleQuestion' : 'shell.command.sampleTask')
+              )}
+            </p>
+          )}
         </div>
         {searching && <SearchResults state={found} onOpen={onSubmitted} />}
         {actions.length > 0 && (
           <div className="shell-chips" role="group" aria-label={m('shell.command.suggestions')}>
             <Prompts
-              items={actions.map((a) => ({ key: a.key, label: a.label }))}
+              items={actions.map((a) => ({
+                key: a.key,
+                label: a.prompt ? (
+                  <>
+                    {m('shell.command.example')} · {a.label}
+                  </>
+                ) : (
+                  a.label
+                ),
+              }))}
               onItemClick={({ data }) => runAction(actions.find((a) => a.key === data.key))}
             />
           </div>

@@ -143,7 +143,7 @@ describe('AI providers page', () => {
     expect(within(draft).queryByRole('button', { name: 'Bağlantıyı dene' })).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
-    expect(await screen.findByText('Bağlantı kaydedildi. Bağlantı henüz denenmedi.')).toBeVisible();
+    expect(await screen.findByText('Bağlantı kaydedildi.')).toBeVisible();
     expect(fake.providers.saveProviderConnection).toHaveBeenCalledWith(
       {
         provider: 'anthropic',
@@ -176,7 +176,7 @@ describe('AI providers page', () => {
     renderPage(client({ checkProviderConnection: vi.fn().mockReturnValue(pending) }));
     await fillAnthropic('k');
     fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
-    await screen.findByText('Bağlantı kaydedildi. Bağlantı henüz denenmedi.');
+    await screen.findByText('Bağlantı kaydedildi.');
     const form = screen.getByRole('region', { name: 'Yeni bağlantı' });
     const button = within(form).getByRole('button', { name: 'Bağlantıyı dene' });
     fireEvent.click(button);
@@ -314,7 +314,7 @@ describe('AI providers page', () => {
     renderPage(client());
     await fillAnthropic('k');
     fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
-    await screen.findByText('Bağlantı kaydedildi. Bağlantı henüz denenmedi.');
+    await screen.findByText('Bağlantı kaydedildi.');
     const form = screen.getByRole('region', { name: 'Yeni bağlantı' });
     await waitFor(() =>
       expect(within(form).getByRole('button', { name: 'Bağlantıyı dene' })).toHaveFocus(),
@@ -365,7 +365,12 @@ describe('SavedPanel focus', () => {
         <ModuleProvider
           value={{ tenant: 'example-site', user: 'example-user', mode: 'example', client: {} }}
         >
-          <SavedPanel label="Birincil" state={undefined} onCheck={vi.fn()} canCheck={canCheck} />
+          <SavedPanel
+            target={{ connection: 'Birincil', provider: 'Anthropic', account: 'Ana hesap' }}
+            state={undefined}
+            onCheck={vi.fn()}
+            canCheck={canCheck}
+          />
         </ModuleProvider>
       </LanguageProvider>,
     );
@@ -374,7 +379,7 @@ describe('SavedPanel focus', () => {
   it('moves focus to the panel itself when the check is not offered', async () => {
     renderPanel(false);
     expect(screen.queryByRole('button', { name: 'Bağlantıyı dene' })).toBeNull();
-    const message = screen.getByText('Bağlantı kaydedildi. Bağlantı henüz denenmedi.');
+    const message = screen.getByText('Bağlantı kaydedildi.');
     const panel = message.closest<HTMLElement>('[tabindex="-1"]');
     expect(panel).not.toBeNull();
     await waitFor(() => expect(panel).toHaveFocus());

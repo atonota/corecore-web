@@ -1,11 +1,11 @@
 /**
- * Screen texts of the billing page (AJA-1785, CW-P4, CW-P17).
+ * Screen texts of the billing page (AJA-1785, CW-P4, CW-P16, CW-P17).
  * English and Turkish texts live in the shared catalogue under the `billing.` prefix, and
  * billing error texts are listed as critical messages (`critical-messages.json`).
  * Russian copy is kept here for 13-market verification until a Russian UI catalogue is opened.
- * Country names are not in the catalogue; `Intl.DisplayNames` formats them in the active language.
- * Field labels follow the server's country format, and error sentences match the backend's keys
- * (`platform_core/billing_identity.py`, `MESSAGE_KEYS`).
+ * Country and language names are not in the catalogue; `Intl.DisplayNames` formats them in the
+ * active language. Field labels follow the server's country format, and error sentences match the
+ * backend's keys (`platform_core/billing_identity.py`, `MESSAGE_KEYS`).
  */
 import { useMemo } from 'react';
 
@@ -62,7 +62,11 @@ export interface BillingCopy {
   retry: string;
   version: string;
   language: string;
-  languages: Record<'en' | 'tr', string>;
+  termsNeedCountry: string;
+  /** The country has no text in the asked language. Names come from `Intl.DisplayNames`. */
+  otherLanguage: (asked: string, shown: string) => string;
+  digestMismatch: string;
+  reload: string;
   agree: string;
   accept: string;
   accepting: string;
@@ -126,93 +130,107 @@ const ERROR_KEYS: Record<keyof typeof FIELD_ERRORS, MessageKey> = {
   tax_id_invalid: 'billing.error.taxIdInvalid',
 };
 
-const ru: BillingCopy = {
-  title: 'Платёжные данные',
-  intro: 'Поля адреса зависят от страны плательщика. Язык экрана их не меняет.',
-  billingSection: 'Платёжный адрес',
-  partyKind: 'Плательщик',
-  kinds: { person: 'Частное лицо', company: 'Компания' },
-  name: 'Имя или название компании',
-  nameHelp: 'Укажите полное имя в одном поле. Однословное имя тоже подходит.',
-  taxLabels: {
-    default: 'Налоговый номер',
-    vkn_tckn: 'Налоговый номер (VKN / TCKN)',
-    inn: 'ИНН',
-    vat: 'Номер НДС (VAT)',
-    ein: 'EIN',
-    bn: 'BN (GST/HST)',
-    uid: 'UID',
-    mva: 'MVA',
-    alv: 'Номер НДС (ALV)',
-    tva: 'Номер НДС (TVA)',
-    ust_idnr: 'USt-IdNr.',
-    nif: 'NIF / CIF',
-    abn: 'ABN',
-  },
-  country: 'Страна или регион',
-  countryPlaceholder: 'Выберите страну или регион',
-  subdivisionPlaceholder: 'Выберите из списка',
-  formatLoading: 'Загрузка формата страны.',
-  formatFailed: 'Не удалось загрузить формат страны.',
-  fields: {
-    line1: 'Улица и дом',
-    line2: 'Адресная строка 2',
-    district: 'Район',
-    province: 'Провинция',
-    city: 'Город',
-    region: 'Регион',
-    postal_code: 'Почтовый индекс',
-  },
-  regionLabels: {
-    region: 'Регион',
-    state: 'Штат',
-    province: 'Провинция',
-  },
-  postalCodeLabels: {
-    postal_code: 'Почтовый индекс',
-    zip: 'ZIP-код',
-  },
-  optional: '(необязательно)',
-  save: 'Сохранить черновик',
-  saving: 'Сохранение',
-  saved: 'Черновик сохранён.',
-  saveFailed: 'Сервер не сохранил черновик. Введённые данные остались в форме. Повторите попытку.',
-  savedSummary: 'Сохранённый плательщик',
-  tax: {
-    valid: 'Налоговый номер подтверждён.',
-    invalid: 'Налоговый номер неверен. Проверьте номер и сохраните снова.',
-    unavailable:
-      'Сейчас проверить налоговый номер не удалось. Черновик сохранён. Сохраните позже для проверки.',
-  },
-  errors: {
-    'Enter the name or the company title.': 'Введите имя или название компании.',
-    'Choose the billing country.': 'Выберите страну плательщика.',
-    'Enter the street address.': 'Введите улицу и номер дома.',
-    'Enter the second address line.': 'Введите вторую строку адреса.',
-    'Enter the district.': 'Введите район.',
-    'Enter the province.': 'Введите провинцию.',
-    'Enter the city.': 'Введите город.',
-    'Enter the region.': 'Введите регион.',
-    'Enter the postal code.': 'Введите почтовый индекс.',
-    'Enter a valid postal code for the selected billing country.':
-      'Введите корректный почтовый индекс для выбранной страны.',
-    'Enter a valid tax number for the selected billing country.':
-      'Введите корректный налоговый номер для выбранной страны.',
-  },
-  termsSection: 'Условия использования',
-  termsLoading: 'Загрузка условий.',
-  termsFailed: 'Не удалось загрузить условия.',
-  retry: 'Повторить',
-  version: 'Версия',
-  language: 'Язык',
-  languages: { en: 'Английский', tr: 'Турецкий' },
-  agree: 'Я прочитал(а) условия и принимаю их.',
-  accept: 'Принять условия',
-  accepting: 'Принятие',
-  accepted: (version, language) =>
-    `Вы приняли версию ${version} условий. Язык текста: ${language}.`,
-  acceptFailed: 'Принятие не было записано. Повторите попытку.',
-};
+/**
+ * The product offers only English and Turkish (`UI_LOCALES`), and only demo pages set
+ * `languageTag`. So the Russian copy is reachable only in development, tests and the e2e build.
+ * The production bundle drops it (CW-P36 size budget).
+ */
+const ru: BillingCopy | null =
+  import.meta.env.MODE === 'production'
+    ? null
+    : {
+        title: 'Платёжные данные',
+        intro: 'Поля адреса зависят от страны плательщика. Язык экрана их не меняет.',
+        billingSection: 'Платёжный адрес',
+        partyKind: 'Плательщик',
+        kinds: { person: 'Частное лицо', company: 'Компания' },
+        name: 'Имя или название компании',
+        nameHelp: 'Укажите полное имя в одном поле. Однословное имя тоже подходит.',
+        taxLabels: {
+          default: 'Налоговый номер',
+          vkn_tckn: 'Налоговый номер (VKN / TCKN)',
+          inn: 'ИНН',
+          vat: 'Номер НДС (VAT)',
+          ein: 'EIN',
+          bn: 'BN (GST/HST)',
+          uid: 'UID',
+          mva: 'MVA',
+          alv: 'Номер НДС (ALV)',
+          tva: 'Номер НДС (TVA)',
+          ust_idnr: 'USt-IdNr.',
+          nif: 'NIF / CIF',
+          abn: 'ABN',
+        },
+        country: 'Страна или регион',
+        countryPlaceholder: 'Выберите страну или регион',
+        subdivisionPlaceholder: 'Выберите из списка',
+        formatLoading: 'Загрузка формата страны.',
+        formatFailed: 'Не удалось загрузить формат страны.',
+        fields: {
+          line1: 'Улица и дом',
+          line2: 'Адресная строка 2',
+          district: 'Район',
+          province: 'Провинция',
+          city: 'Город',
+          region: 'Регион',
+          postal_code: 'Почтовый индекс',
+        },
+        regionLabels: {
+          region: 'Регион',
+          state: 'Штат',
+          province: 'Провинция',
+        },
+        postalCodeLabels: {
+          postal_code: 'Почтовый индекс',
+          zip: 'ZIP-код',
+        },
+        optional: '(необязательно)',
+        save: 'Сохранить черновик',
+        saving: 'Сохранение',
+        saved: 'Черновик сохранён.',
+        saveFailed:
+          'Сервер не сохранил черновик. Введённые данные остались в форме. Повторите попытку.',
+        savedSummary: 'Сохранённый плательщик',
+        tax: {
+          valid: 'Налоговый номер подтверждён.',
+          invalid: 'Налоговый номер неверен. Проверьте номер и сохраните снова.',
+          unavailable:
+            'Сейчас проверить налоговый номер не удалось. Черновик сохранён. Сохраните позже для проверки.',
+        },
+        errors: {
+          'Enter the name or the company title.': 'Введите имя или название компании.',
+          'Choose the billing country.': 'Выберите страну плательщика.',
+          'Enter the street address.': 'Введите улицу и номер дома.',
+          'Enter the second address line.': 'Введите вторую строку адреса.',
+          'Enter the district.': 'Введите район.',
+          'Enter the province.': 'Введите провинцию.',
+          'Enter the city.': 'Введите город.',
+          'Enter the region.': 'Введите регион.',
+          'Enter the postal code.': 'Введите почтовый индекс.',
+          'Enter a valid postal code for the selected billing country.':
+            'Введите корректный почтовый индекс для выбранной страны.',
+          'Enter a valid tax number for the selected billing country.':
+            'Введите корректный налоговый номер для выбранной страны.',
+        },
+        termsSection: 'Условия использования',
+        termsLoading: 'Загрузка условий.',
+        termsFailed: 'Не удалось загрузить условия.',
+        retry: 'Повторить',
+        version: 'Версия',
+        language: 'Язык',
+        termsNeedCountry: 'Выберите страну плательщика, чтобы увидеть условия.',
+        otherLanguage: (asked, shown) =>
+          `Условия недоступны на языке: ${asked}. Текст ниже на языке: ${shown}.`,
+        digestMismatch:
+          'Текст на экране не совпадает с опубликованным текстом. Принятие не записано. Загрузите условия снова.',
+        reload: 'Загрузить условия снова',
+        agree: 'Я прочитал(а) условия и принимаю их.',
+        accept: 'Принять условия',
+        accepting: 'Принятие',
+        accepted: (version, language) =>
+          `Вы приняли версию ${version} условий. Язык текста: ${language}.`,
+        acceptFailed: 'Принятие не было записано. Повторите попытку.',
+      };
 
 function mapKeys<K extends string>(
   keys: Record<K, MessageKey>,
@@ -225,7 +243,7 @@ function mapKeys<K extends string>(
 
 /** The page texts in a language. English and Turkish read from the shared catalogue. */
 export function billingCopy(language: BillingCatalogLanguage): BillingCopy {
-  if (language === 'ru' && !hasPseudoLocale) return ru;
+  if (language === 'ru' && ru && !hasPseudoLocale) return ru;
   const appLanguage: AppLanguage = language === 'tr' ? 'tr' : 'en';
   const m = (key: MessageKey, values?: Record<string, string>) =>
     translate(appLanguage, key, values);
@@ -269,7 +287,10 @@ export function billingCopy(language: BillingCatalogLanguage): BillingCopy {
     retry: m('billing.retry.action'),
     version: m('billing.terms.version'),
     language: m('billing.terms.language'),
-    languages: { en: m('billing.language.en'), tr: m('billing.language.tr') },
+    termsNeedCountry: m('billing.terms.needCountry'),
+    otherLanguage: (asked, shown) => m('billing.terms.otherLanguage', { asked, shown }),
+    digestMismatch: m('billing.error.digestMismatch'),
+    reload: m('billing.terms.reload.action'),
     agree: m('billing.terms.agree'),
     accept: m('billing.terms.accept.action'),
     accepting: m('billing.terms.accept.status.accepting'),
@@ -278,7 +299,7 @@ export function billingCopy(language: BillingCatalogLanguage): BillingCopy {
   };
 }
 
-/** Active BCP 47 tag for `Intl.DisplayNames` and catalogue resolution. */
+/** Active BCP 47 tag requested by the UI (for example `de-DE`, `fi-FI`, `ru-RU`, `tr-TR`). */
 export function useBillingDisplayLocale(): string {
   const env = useModule();
   const appLocale = useLocale();
@@ -293,10 +314,34 @@ export function resolveBillingCatalog(tag: string): BillingCatalogLanguage {
   return 'en';
 }
 
+/**
+ * BCP 47 tag of the active screen catalogue (IC-16). When the requested tag has no UI catalogue yet
+ * (such as `de-DE` or `fi-FI`), the screen copy and `Intl.DisplayNames` stay in British English so
+ * the form does not mix two languages.
+ */
+export function useBillingScreenLocale(): string {
+  const displayLocale = useBillingDisplayLocale();
+  const catalog = resolveBillingCatalog(displayLocale);
+  return catalog === 'ru' ? displayLocale : localeBundle(catalog).intl;
+}
+
 /** The default fallback language is British English (Decision 44). */
 export function useBillingCopy(): BillingCopy {
   const catalog = resolveBillingCatalog(useBillingDisplayLocale());
   return useMemo(() => billingCopy(catalog), [catalog]);
+}
+
+/**
+ * Name of the base language of a tag in the screen language. Example: `en-GB` gives "English"
+ * on an English screen and the Turkish name on a Turkish screen. An unknown tag stays as it is.
+ */
+export function languageName(tag: string, screenLanguage: string): string {
+  const base = tag.split(/[-_]/)[0] ?? tag;
+  try {
+    return new Intl.DisplayNames(screenLanguage, { type: 'language' }).of(base) ?? tag;
+  } catch {
+    return tag;
+  }
 }
 
 /** Localized country or region name from `Intl.DisplayNames`. */

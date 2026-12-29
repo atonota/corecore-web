@@ -9,6 +9,7 @@ import type { InputRef } from 'antd';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
+import { foldCode } from '@/app/locale/code';
 import { PlainInput as Input, Select } from '@/components/controls';
 import { useViewData } from '@/shell/view-data/useViewData';
 
@@ -29,10 +30,10 @@ import {
 import { useUsageFormat } from './format';
 import { useText } from './messages';
 import {
-  INVITES_OPEN,
   type Application,
   type Environment,
   type IdentityClient,
+  type Invitation,
   type Organization,
 } from './model';
 import { freshSignIn, isOpenEnded, isValueProblem, problemOf, type Problem } from './problem';
@@ -71,6 +72,8 @@ type Connect = () => Promise<IdentityClient>;
 interface Answer<T> {
   value?: T;
   problem?: Problem;
+  /** True until the newest read ends. The old answer can stay during that time. */
+  busy: boolean;
   refresh: () => void;
 }
 
@@ -78,12 +81,13 @@ interface Answer<T> {
  * One read. `useRead` drops the old data at once when the key changes and never shows a late
  * reply. Without a request the answer stays empty. With `keep` the old answer stays while the
  * same record is read again, so the page does not jump. `ask` names the record: another
- * organization or application has another `ask`. A refusal drops the old answer.
+ * organization or application has another `ask`. A refusal drops the old answer. With `failed`
+ * the old answer also stays next to a problem that can pass.
  */
 function useAnswer<T>(
   key: string,
   ask: ((options: RequestOptions) => Promise<T>) | null,
-  keep = false,
+  keep: boolean | 'failed' = false,
 ): Answer<T> {
   const load = useMemo(
     () =>
@@ -109,9 +113,18 @@ function useAnswer<T>(
   }, [again]);
   const answer = state.status === 'ready' ? state.data : undefined;
   const [kept, setKept] = useState<{ load: typeof load; answer: typeof answer }>();
-  if (keep && answer && answer !== kept?.answer) setKept({ load, answer });
   const old = kept?.load === load && kept?.answer && 'value' in kept.answer ? kept.answer : {};
-  return { ...(answer ?? old), refresh };
+  const passing =
+    keep === 'failed' && 'value' in old && !!answer && 'problem' in answer
+      ? canReadAgain(answer.problem)
+      : false;
+  if (keep && answer && !passing && answer !== kept?.answer) setKept({ load, answer });
+  return {
+    ...(passing || !answer ? old : {}),
+    ...answer,
+    busy: state.status === 'loading',
+    refresh,
+  };
 }
 
 /** This box is on the page before its text, so a screen reader reads the text when it comes. */
@@ -127,6 +140,8 @@ interface TroubleProps {
   problem: Problem;
   /** Another text than the usual one of the problem. */
   text?: string | undefined;
+  /** Neither a success nor an error is known yet. */
+  open?: boolean;
   retry?: () => void;
   /** Address of the identity service. `null` when it is not safe to open. */
   service?: string | null;
@@ -136,19 +151,24 @@ interface TroubleProps {
   kept?: boolean;
 }
 
+const needsSignIn = (problem: Problem) => /^(signIn|stale|csrf)$/.test(problem);
+/** Only then a list with this problem has a "try again" button. */
+const canReadAgain = (problem: Problem) =>
+  !needsSignIn(problem) && problem !== 'setup' && problem !== 'forbidden';
+
 /** The text of a problem and the one action that helps. */
-function Trouble({ problem, text, retry, service, signIn, kept }: TroubleProps) {
+function Trouble({ problem, text, open, retry, service, signIn, kept }: TroubleProps) {
   const c = useText();
   const signOut = useViewData()?.signOut;
   const [leaving, setLeaving] = useState<'busy' | 'failed'>();
-  const again = problem === 'signIn' || problem === 'stale' || problem === 'csrf';
-  const canRetry = retry && !again && problem !== 'setup' && problem !== 'forbidden';
+  const again = needsSignIn(problem);
+  const canRetry = retry && canReadAgain(problem);
   const canSignOut = again && !signIn && signOut;
   return (
     <>
       <Alert
         role="alert"
-        type={problem === 'setup' || problem === 'noAccount' ? 'info' : 'error'}
+        type={open || problem === 'setup' || problem === 'noAccount' ? 'info' : 'error'}
         message={text ?? c[problem]}
       />
       {signIn && <p>{c.staleReturn}</p>}
@@ -186,7 +206,7 @@ function Answered<T>({
   from: { value, problem, refresh },
   children,
 }: {
-  from: Answer<T>;
+  from: Omit<Answer<T>, 'busy'>;
   children: (value: T) => ReactNode;
 }) {
   const c = useText();
@@ -194,7 +214,7 @@ function Answered<T>({
   const box = useRef<HTMLDivElement>(null);
   return (
     <div ref={box} tabIndex={-1} className="module-stack">
-      {problem ? (
+      {problem && (
         <Trouble
           problem={problem}
           retry={() => {
@@ -202,13 +222,41 @@ function Answered<T>({
             refresh();
           }}
         />
-      ) : value === undefined ? (
-        <p role="status">{c.loading}</p>
-      ) : (
-        children(value)
       )}
+      {/* An old answer keeps its place, so the focus in it stays when a later read fails. */}
+      {value !== undefined ? children(value) : !problem && <p role="status">{c.loading}</p>}
     </div>
   );
+}
+
+/**
+ * After an unknown result the page reads the list once more, this long after the request. The
+ * site's server stops waiting after 5 seconds, but the identity service can still save the record:
+ * the longest measured time was 10.5 seconds from the request.
+ */
+const LATE_READ_MS = 13_000;
+
+/** The service compares the names of applications in this way too. */
+const nameKey = (name: string) => foldCode(name.normalize('NFC').trim());
+
+/** A write whose result is not known yet. `timer` starts its late read of the list. */
+interface Write {
+  end: number;
+  timer: ReturnType<typeof setTimeout>;
+}
+
+/** The list next to a form. It tells later whether a write with an unknown result was saved. */
+interface Listed {
+  busy: boolean;
+  problem?: Problem | undefined;
+  /** The text of the success when the list has the value. */
+  done: (value: string) => string | undefined;
+  /** The text when the last read does not have the value. */
+  absent: string;
+  /** Runs when the late answer shows the value. */
+  found?: () => void;
+  /** The list keeps the open writes when they must outlive the form. */
+  writes?: Map<string, Write>;
 }
 
 interface ValueFormProps<T> {
@@ -239,6 +287,8 @@ interface ValueFormProps<T> {
   closes?: boolean;
   /** Reads the list again. It runs once for every write that ends without a success. */
   reread: () => void;
+  /** With a list the form finds out by itself how an unknown result ended. */
+  listed?: Listed;
   /** Runs before that read when the write failed. */
   failed?: (value: string, problem: Problem) => void;
   cancel?: () => void;
@@ -264,6 +314,7 @@ function ValueForm<T>({
   saved,
   closes,
   reread,
+  listed,
   failed,
   cancel,
   children,
@@ -279,6 +330,8 @@ function ValueForm<T>({
     done?: string | undefined;
     problem?: Problem;
     signIn?: string | undefined;
+    /** The list showed the value after an unknown result. */
+    foundLate?: string;
   }>(kept?.problem ? { problem: kept.problem } : {});
   const request = useRef<AbortController>();
   const input = useRef<InputRef>(null);
@@ -289,17 +342,86 @@ function ValueForm<T>({
     unfinished.current?.();
     unfinished.current = undefined;
   };
+  // Each write has its own late read, so a second write never takes the read of the first one
+  // away. With a map from the list that read also comes after the form has closed.
+  const own = useRef(new Map<string, Write>());
+  const writes = listed?.writes ?? own.current;
   useEffect(() => {
     // The kept value is used once: here, when its own form is on the screen.
     if (start) dropDraft();
+    const open = own.current;
     return () => {
       request.current?.abort();
       readList();
+      open.forEach(({ timer }) => clearTimeout(timer));
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the form opens and closes
   }, []);
-  const { phase, problem } = state;
+  const { phase } = state;
+  // A write with an unknown result. It lives apart from the texts of the form: the list is read
+  // late even when the person has gone on with another value.
+  const [pending, setPending] = useState<{
+    value: string;
+    key: string;
+    /** The late read has started. */
+    late?: boolean;
+    /** The person changed the field after the write, so the field is no longer ours to empty. */
+    changed?: boolean;
+  }>();
+  // The same name in the other environment is another application.
+  const waitKey = (text: string) => `${environment} ${listed?.writes ? nameKey(text) : text}`;
+  const isPending = (text: string) => pending?.value === text && pending.key === waitKey(text);
+  /** The result is known, so this write needs no late read any more. */
+  const answered = (key: string) => {
+    clearTimeout(writes.get(key)?.timer);
+    writes.delete(key);
+  };
+  const readLate = (key: string, end: number) => {
+    answered(key);
+    const timer = setTimeout(
+      () => {
+        writes.delete(key);
+        setPending((now) => (now?.key === key ? { ...now, late: true } : now));
+        reread();
+      },
+      Math.max(0, end - performance.now()),
+    );
+    writes.set(key, { end, timer });
+  };
+  /** Waits for the late read of a write with an unknown result. */
+  const waitFor = (text: string, key: string, end: number) => {
+    setState({});
+    setPending({ value: text, key });
+    readLate(key, end);
+  };
+  const matches = !!pending && !phase && isPending(value.trim());
+  const found = matches && !listed?.busy ? listed?.done(pending.value) : undefined;
+  if (pending && found) {
+    // A changed field belongs to the person again, even when the same value is back in it.
+    if (!pending.changed) setValue('');
+    setState({ done: found, foundLate: pending.key });
+    setPending(undefined);
+  } else if (pending?.late && !matches) setPending(undefined);
+  useEffect(() => {
+    if (!state.foundLate) return;
+    answered(state.foundLate);
+    // The other form can keep its own value for a sign-in at this moment.
+    dropDraft(field);
+    listed?.found?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the list shows the value
+  }, [state.foundLate]);
+  const open = matches && !found;
+  /** The same value cannot be sent again before the late read has ended. */
+  const waiting = open && (!pending.late || !!listed?.busy);
+  const problem = open ? 'uncertain' : state.problem;
   const wrong = !!problem && isValueProblem(problem);
+  const openText = waiting
+    ? c.uncertainWait
+    : !listed?.problem
+      ? listed?.absent
+      : canReadAgain(listed.problem)
+        ? `${c.uncertainStill} ${c.uncertainRetry}`
+        : c.uncertainStill;
   // An error belongs to the choice it was sent with.
   const [sent, setSent] = useState(environment);
   if (sent !== environment) {
@@ -308,17 +430,28 @@ function ValueForm<T>({
   }
 
   async function submit() {
-    if (request.current) return;
+    if (request.current || waiting) return;
     const text = value.trim();
+    if (isPending(text)) setPending(undefined);
     const fault = text ? check?.(text) : 'empty';
     if (fault) {
       setState({ problem: fault });
       input.current?.focus();
       return;
     }
+    // The form was closed, or another name was sent, before the result of this one was known.
+    const key = waitKey(text);
+    const start = performance.now();
+    const last = writes.get(key)?.end ?? 0;
+    if (last > start) {
+      waitFor(text, key, last);
+      return;
+    }
     const controller = (request.current = new AbortController());
     unfinished.current = reread;
     setState({ phase: 'busy' });
+    const end = start + LATE_READ_MS;
+    if (listed) readLate(key, end);
     // When the session has ended, the panel leaves this page before the form can keep anything.
     saveDraft({ user, ...place, field, value: text, environment });
     try {
@@ -327,6 +460,7 @@ function ValueForm<T>({
       // The form was closed or another organization was chosen.
       if (controller.signal.aborted) return;
       unfinished.current = undefined;
+      answered(key);
       if (closes) {
         saved(result);
         return;
@@ -338,7 +472,12 @@ function ValueForm<T>({
       if (controller.signal.aborted) return;
       const found = problemOf(error, true);
       if (!isOpenEnded(found)) forget();
-      setState({ problem: found, signIn: freshSignIn(error, site, place) });
+      if (listed && found === 'uncertain') {
+        waitFor(text, key, end);
+      } else {
+        answered(key);
+        setState({ problem: found, signIn: freshSignIn(error, site, place) });
+      }
       if (found === 'uncertain' || found === 'conflict') {
         failed?.(text, found);
         readList();
@@ -378,6 +517,7 @@ function ValueForm<T>({
           onChange={(event) => {
             setValue(event.target.value);
             setState({});
+            setPending((now) => now && { ...now, changed: true });
             forget();
           }}
         />
@@ -397,10 +537,13 @@ function ValueForm<T>({
         <div id={`${id}-problem`} className="module-stack">
           <Trouble
             problem={problem}
-            // The person has no list to look at yet.
+            open={open}
+            // A new organization has no list to look at yet.
             text={
               field !== 'organization'
-                ? undefined
+                ? open
+                  ? openText
+                  : undefined
                 : problem === 'conflict'
                   ? c.conflictOrganization
                   : problem === 'uncertain'
@@ -414,7 +557,13 @@ function ValueForm<T>({
       )}
       <Announced>{state.done}</Announced>
       <div className="module-actions">
-        <Button htmlType="submit" type="primary" loading={working(phase === 'busy')}>
+        <Button
+          htmlType="submit"
+          type="primary"
+          loading={working(phase === 'busy' || waiting)}
+          // antd ignores a click on a busy button but does not tell a screen reader.
+          aria-disabled={phase === 'busy' || waiting}
+        >
           {action}
         </Button>
         {cancel && <Button onClick={cancel}>{c.cancel}</Button>}
@@ -433,6 +582,44 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+/** No e-mail is sent, so the person who invites passes this address on. */
+function AcceptPage({ address }: { address: string | null }) {
+  const c = useText();
+  const [copied, setCopied] = useState<boolean>();
+  const text = useRef<HTMLElement>(null);
+  if (!address) return <p className="identity-accept">{c.acceptUnknown}</p>;
+  const copy = async () => {
+    // The old text goes first, so a screen reader reads the result of a second copy too.
+    setCopied(undefined);
+    try {
+      await navigator.clipboard.writeText(address);
+      setCopied(true);
+    } catch {
+      // The person copies it by hand. Without a mouse the address is hard to select.
+      if (text.current) window.getSelection()?.selectAllChildren(text.current);
+      setCopied(false);
+    }
+  };
+  return (
+    <div className="module-stack identity-accept">
+      <dl className="module-context">
+        <div>
+          <dt>{c.acceptLabel}</dt>
+          <dd ref={text} className="module-identifier">
+            {address}
+          </dd>
+        </div>
+      </dl>
+      <p>{c.acceptAbout}</p>
+      <Announced>{copied && c.addressCopied}</Announced>
+      {copied === false && <Alert role="alert" type="error" message={c.addressNotCopied} />}
+      <div className="module-actions">
+        <Button onClick={() => void copy()}>{c.copyAddress}</Button>
+      </div>
+    </div>
+  );
+}
+
 /** One application. A refused record shows nothing, not even its name. */
 function Detail({
   connect,
@@ -441,7 +628,7 @@ function Detail({
   draft,
   forget,
   focus,
-  invitesOpen,
+  invitationUrl,
   added,
   back,
 }: {
@@ -452,7 +639,8 @@ function Detail({
   forget: () => void;
   /** The person opened the application here, so the focus comes along. */
   focus: boolean;
-  invitesOpen: boolean;
+  /** The page where an invited person accepts. `null` when it is not known. */
+  invitationUrl: string | null;
   /** Runs after a new address. */
   added: () => void;
   back: () => void;
@@ -474,6 +662,13 @@ function Detail({
   const invitations = useAnswer('invitations', can_manage ? list : null, true);
   const refused = detail.problem === 'forbidden';
   const place = { organization, application: client_id };
+  const inviteText = (status: Invitation['status']) =>
+    status === 'Accepted' ? c.alreadyAccepted : invitationUrl ? c.invited : c.invitedOnly;
+  const invitedText = (email: string) => {
+    // The service keeps the address in lower-case letters.
+    const row = invitations.value?.find((item) => item.email === foldCode(email));
+    return row && inviteText(row.status);
+  };
   return (
     <>
       <div>
@@ -534,6 +729,13 @@ function Detail({
                 detail.refresh();
               }}
               reread={detail.refresh}
+              listed={{
+                ...detail,
+                done: (value) =>
+                  detail.value?.redirect_uris.includes(value) ? c.addressAdded : undefined,
+                absent: c.addressAbsent,
+                found: added,
+              }}
             />
           )}
         </Part>
@@ -555,29 +757,27 @@ function Detail({
                 )
               }
             </Answered>
-            {invitesOpen ? (
-              <ValueForm
-                label={c.email}
-                field="email"
-                about={c.emailAbout}
-                hint={c.emailHint}
-                type="email"
-                max={254}
-                check={emailProblem}
-                action={c.invite}
-                done={(status) => (status === 'Accepted' ? c.alreadyAccepted : c.invited)}
-                place={place}
-                draft={draft}
-                forget={forget}
-                send={async (value, options) =>
-                  (await connect()).inviteMember(client_id, value, options)
-                }
-                saved={invitations.refresh}
-                reread={invitations.refresh}
-              />
-            ) : (
-              <p className="identity-closed">{c.invitesClosed}</p>
-            )}
+            <ValueForm
+              label={c.email}
+              field="email"
+              about={c.emailAbout}
+              hint={c.emailHint}
+              type="email"
+              max={254}
+              check={emailProblem}
+              action={c.invite}
+              done={inviteText}
+              place={place}
+              draft={draft}
+              forget={forget}
+              send={async (value, options) =>
+                (await connect()).inviteMember(client_id, value, options)
+              }
+              saved={invitations.refresh}
+              reread={invitations.refresh}
+              listed={{ ...invitations, done: invitedText, absent: c.invitationAbsent }}
+            />
+            <AcceptPage address={invitationUrl} />
           </Part>
         )}
       </Section>
@@ -593,7 +793,7 @@ function OrganizationView({
   show,
   draft,
   forget,
-  invitesOpen,
+  invitationUrl,
 }: {
   connect: Connect;
   organization: Organization;
@@ -604,7 +804,7 @@ function OrganizationView({
   draft: Draft | undefined;
   /** Deletes the kept value. */
   forget: () => void;
-  invitesOpen: boolean;
+  invitationUrl: string | null;
 }) {
   const c = useText();
   const format = useUsageFormat();
@@ -617,7 +817,7 @@ function OrganizationView({
       async (options: RequestOptions) => (await connect()).listApplications(key, options),
       [connect, key],
     ),
-    true,
+    'failed',
   );
   const usage = useAnswer(
     'usage',
@@ -626,9 +826,10 @@ function OrganizationView({
       [connect, key],
     ),
   );
+  const [writes] = useState(() => new Map<string, Write>());
   // The new application is known from the server's reply before the list is read again.
-  const [created, setCreated] = useState<Application>();
-  const shown = [...(applications.value ?? []), ...(created ? [created] : [])].find(
+  const [known, setKnown] = useState<Application>();
+  const shown = [...(applications.value ?? []), ...(known ? [known] : [])].find(
     (item) => item.client_id === application,
   );
   // The control that gets the focus back when a form or an application closes. The browser's
@@ -657,7 +858,7 @@ function OrganizationView({
           draft={draft?.application === shown.client_id ? draft : undefined}
           forget={forget}
           focus={opened}
-          invitesOpen={invitesOpen}
+          invitationUrl={invitationUrl}
           added={() => setFresh(undefined)}
           back={() => show()}
         />
@@ -681,13 +882,26 @@ function OrganizationView({
               (await connect()).registerApplication(key, name, environment, options)
             }
             saved={(added) => {
-              setCreated(added);
+              setKnown(added);
               setFresh(added.client_id);
               setOpened(true);
               show(added.client_id);
               applications.refresh();
             }}
             reread={applications.refresh}
+            listed={{
+              ...applications,
+              done: (name) =>
+                applications.value?.some(
+                  (item) =>
+                    item.environment === environment &&
+                    nameKey(item.application_name) === nameKey(name),
+                )
+                  ? c.applicationFound
+                  : undefined,
+              absent: c.applicationAbsent,
+              writes,
+            }}
             cancel={() => {
               forget();
               setLast('add');
@@ -699,6 +913,7 @@ function OrganizationView({
                 <label htmlFor={id}>{c.environment}</label>
                 <Select<Environment>
                   id={id}
+                  className="identity-select"
                   value={environment}
                   onChange={(next) => {
                     setEnvironment(next);
@@ -757,7 +972,7 @@ function OrganizationView({
                       className="identity-row"
                       autoFocus={last === row.client_id}
                       onClick={once(() => {
-                        setCreated(undefined);
+                        setKnown(undefined);
                         setFresh(undefined);
                         setOpened(true);
                         show(row.client_id);
@@ -776,8 +991,8 @@ function OrganizationView({
           }
         </Answered>
       </Section>
-      {/* One problem is said once: with a failed list the usage stays hidden. */}
-      {!applications.problem && (
+      {/* One problem is said once: without a list the usage stays hidden. */}
+      {(!applications.problem || applications.value) && (
         <Section title={c.usage}>
           <Answered from={usage}>
             {(numbers) => (
@@ -804,7 +1019,7 @@ function OrganizationView({
   );
 }
 
-function Identity({ connect, invitesOpen }: { connect: Connect; invitesOpen: boolean }) {
+function Identity({ connect }: { connect: Connect }) {
   const c = useText();
   const id = useId();
   const all = useAnswer(
@@ -850,7 +1065,7 @@ function Identity({ connect, invitesOpen }: { connect: Connect; invitesOpen: boo
   return (
     <>
       <Answered from={all}>
-        {({ account_ready, service_url, organizations }) => {
+        {({ account_ready, service_url, invitation_url, organizations }) => {
           if (!account_ready)
             return (
               <Trouble
@@ -898,7 +1113,7 @@ function Identity({ connect, invitesOpen }: { connect: Connect; invitesOpen: boo
                   <label htmlFor={id}>{c.organization}</label>
                   <Select<string>
                     id={id}
-                    className="identity-organization"
+                    className="identity-select"
                     value={current.organization}
                     onChange={(value) => show(value)}
                     optionRender={({ label }) => <span className="identity-choice">{label}</span>}
@@ -923,7 +1138,7 @@ function Identity({ connect, invitesOpen }: { connect: Connect; invitesOpen: boo
                 show={(application) => show(current.organization, application)}
                 draft={draft?.organization === current.organization ? draft : undefined}
                 forget={forget}
-                invitesOpen={invitesOpen}
+                invitationUrl={invitation_url}
               />
             </>
           );
@@ -933,17 +1148,13 @@ function Identity({ connect, invitesOpen }: { connect: Connect; invitesOpen: boo
   );
 }
 
-export default function IdentityPage({ invitesOpen = INVITES_OPEN }: { invitesOpen?: boolean }) {
+export default function IdentityPage() {
   const c = useText();
   const connect = useModule()?.client?.identity;
   return (
     <ModuleFrame title={c.title}>
       <div className="module-stack identity-page">
-        {connect ? (
-          <Identity connect={connect} invitesOpen={invitesOpen} />
-        ) : (
-          <Alert type="info" message={c.unavailable} />
-        )}
+        {connect ? <Identity connect={connect} /> : <Alert type="info" message={c.unavailable} />}
       </div>
     </ModuleFrame>
   );

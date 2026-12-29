@@ -22,6 +22,7 @@ import { EMPTY_LEAVE_CONTEXT, LEAVE_CONTEXT, LEAVE_META } from './leaveFixture';
 import { COUNTRY_RECORD, countryMeta } from './countryFixture';
 import { CHECKBOX_META } from './checkboxFixture';
 import { HARNESS_META, HARNESS_RECORD } from './expenseFixture';
+import { LifecycleHarness } from './LifecycleHarness';
 
 import {
   RecordApiError,
@@ -65,7 +66,7 @@ export function HarnessApp() {
     window.addEventListener('harness:language', change);
     return () => window.removeEventListener('harness:language', change);
   }, []);
-  const params = new URLSearchParams(window.location.search);
+  const [params] = useState(() => new URLSearchParams(window.location.search));
   // `?theme=system` has no fixed theme: the form follows the provider, as in the app.
   const followsApp = params.get('theme') === 'system';
   const themeMode = followsApp ? undefined : params.get('theme') === 'dark' ? 'dark' : 'light';
@@ -172,6 +173,8 @@ export function HarnessApp() {
             locale={language}
           />
         </LanguageProvider>
+      ) : scenario === 'lifecycle' ? (
+        <LifecycleHarness params={params} locale={language} themeMode={themeMode} />
       ) : scenario === 'checkbox' ? (
         <RecordView
           doctype={CHECKBOX_META.schema.name}

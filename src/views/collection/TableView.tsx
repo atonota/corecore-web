@@ -1,14 +1,16 @@
 import { Checkbox } from 'antd';
-import { Link } from 'react-router-dom';
 
 import { useFormat } from '@/app/locale';
+import { useDisplayNames } from '@/shell/display-names';
 
 import { fieldLabel, useCollectionText } from './messages';
 import { displayCell } from './presentation';
 import { isNumeric } from './model';
+import { RecordLink } from './RecordLink';
 import type { ViewProps } from './types';
 export function TableView({
   definition,
+  title = definition.label,
   rows,
   selecting,
   selected,
@@ -24,6 +26,7 @@ export function TableView({
 }) {
   const text = useCollectionText();
   const format = useFormat();
+  const names = useDisplayNames();
   return (
     <div
       className="collection-scroll"
@@ -33,7 +36,7 @@ export function TableView({
     >
       <table className="collection-table" data-view="table">
         <caption className="collection-sr-only">
-          {text('collection.table.caption', { label: definition.label })}
+          {text('collection.table.caption', { label: title })}
         </caption>
         <thead>
           <tr>
@@ -71,7 +74,9 @@ export function TableView({
                 <td className="collection-selection">
                   <Checkbox
                     className="collection-checkbox collection-hit"
-                    aria-label={text('collection.row.select', { name: row.name })}
+                    aria-label={text('collection.row.select', {
+                      name: names.record(definition.doctype, row.name),
+                    })}
                     checked={selected.includes(row.name)}
                     onChange={(event) => {
                       onSelect(
@@ -89,11 +94,11 @@ export function TableView({
                   className={isNumeric(field) ? 'collection-number' : 'collection-text'}
                 >
                   {recordHref && field.fieldname === 'name' ? (
-                    <Link className="collection-record-link" to={recordHref(row.name)}>
-                      {displayCell(row, field, format, text)}
-                    </Link>
+                    <RecordLink name={row.name} to={recordHref(row.name)}>
+                      {displayCell(row, field, format, text, names.record)}
+                    </RecordLink>
                   ) : (
-                    displayCell(row, field, format, text)
+                    displayCell(row, field, format, text, names.record)
                   )}
                 </td>
               ))}

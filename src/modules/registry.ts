@@ -29,6 +29,12 @@ export interface ModuleRegistration {
  * Tenant pages are then hidden from the reseller.
  */
 export const RESELLER_LINK_DOCTYPE = 'Reseller Customer Link';
+/**
+ * Billing permission (CW-P34). It is not a DocType. It is `allow_billing` of the person's Press role.
+ * The shell counts this name as readable only if Press says so (`loadBillingAccess`).
+ * The shell does not ask the definition endpoint about this name.
+ */
+export const BILLING_ACCESS = 'billing:allow_billing';
 
 /** Tenant pages are hidden for a reseller account. */
 const TENANT_ONLY = [RESELLER_LINK_DOCTYPE] as const;
@@ -56,6 +62,25 @@ export const moduleRegistrations: readonly ModuleRegistration[] = [
     requires: ['PLT AI API', 'PLT AI Account', 'PLT AI Provider'],
     excludes: TENANT_ONLY,
     load: () => import('./ai-providers/Page'),
+  },
+  {
+    // Sub-page under Administration (G-97 part 2). The chunk downloads only when this page opens.
+    id: 'customization',
+    path: '/administration/customization',
+    label: { en: 'Customisation', tr: 'Özelleştirme' },
+    // The gate checks read permission on these two types (`./customization/model.ts`, `CUSTOMIZATION_DOCTYPES`).
+    // The server does not grant `Property Setter` read access to `Tenant Admin` (AJA-2516).
+    requires: ['Custom Field', 'Workspace'],
+    excludes: TENANT_ONLY,
+    load: () => import('./customization/Page'),
+  },
+  {
+    // Installed module list, activation checks, setup and removal preview (CW-P33).
+    id: 'app-modules',
+    path: '/administration/modules',
+    label: { en: 'Modules', tr: 'Modüller' },
+    excludes: TENANT_ONLY,
+    load: () => import('./app-modules/Page'),
   },
   {
     // Applications that sign people in through the identity service. The menu hides the page from
@@ -107,6 +132,16 @@ export const moduleRegistrations: readonly ModuleRegistration[] = [
     label: { en: 'Data transfer', tr: 'Veri aktarımı' },
     excludes: TENANT_ONLY,
     load: () => import('./data-transfer/Page'),
+  },
+  {
+    // Invoices from Press (CW-P34): the invoice list, the upcoming invoice and the PDF link.
+    // Only a person whose Press role allows billing sees the page.
+    id: 'billing',
+    path: '/billing',
+    label: { en: 'Invoices', tr: 'Faturalar' },
+    requires: [BILLING_ACCESS],
+    excludes: TENANT_ONLY,
+    load: () => import('./billing/Page'),
   },
   {
     // The reseller's linked customers (G-169, G-170). A tenant account cannot read the link record.

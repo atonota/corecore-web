@@ -27,6 +27,7 @@ import { rtlIconProps } from '@/design/icon-direction';
 import { BulkActions } from './BulkActions';
 import { fieldLabel, useCollectionText } from './messages';
 import { CardView } from './CardView';
+import { recordChanges } from './closedRecord';
 import { CollectionState } from './CollectionState';
 import { TableView } from './TableView';
 import {
@@ -111,6 +112,8 @@ function useNarrow(ref: RefObject<HTMLElement | null>) {
 }
 export interface CollectionViewProps {
   definition: CollectionDefinition;
+  /** Title shown instead of `definition.label`. A new title does not load the list again. */
+  title?: string | undefined;
   source: CollectionSource;
   mode?: 'dark' | 'light';
   /**
@@ -128,6 +131,8 @@ export interface CollectionViewProps {
    * The shell owns the address contract. The view does not build addresses.
    */
   recordHref?: ((name: string) => string) | undefined;
+  /** The list sits beside an open record (VIEW-13). A press on a card then opens the record, not a sheet. */
+  beside?: boolean | undefined;
   /**
    * Open organisation (workspace) ID. A change discards every pending request and cached page
    * of the old organisation. A late response or error of the old organisation is not shown.
@@ -151,11 +156,13 @@ export interface CollectionViewProps {
 }
 export function CollectionView({
   definition,
+  title = definition.label,
   source,
   mode = 'dark',
   summarySource,
   enableExperimentalCollectionViews = false,
   recordHref,
+  beside,
   workspace = '',
   savedViews: givenSavedViews,
   rowHeight = 'md',
@@ -210,6 +217,15 @@ export function CollectionView({
     [source, definition, workspace],
   );
   useEffect(() => () => cache.dispose(), [cache]);
+  useEffect(() => {
+    const reload = (deleted?: readonly string[]) => {
+      if (!deleted) cache.refresh();
+    };
+    recordChanges.add(reload);
+    return () => {
+      recordChanges.delete(reload);
+    };
+  }, [cache]);
   const subscribe = useCallback(
     (listener: () => void) => cache.subscribe(key, request, listener),
     [cache, key, request],
@@ -244,6 +260,7 @@ export function CollectionView({
   const titleId = useId();
   const contentId = useId();
   const selectId = useId();
+  const bulkNoteId = useId();
   const filterPanelId = useId();
   const filterFieldsId = useId();
   const sortFieldsId = useId();
@@ -293,7 +310,11 @@ export function CollectionView({
     setSelection({ key: scope, names: failed, source, definition });
     // If no records remain, the selection bar closes. Focus returns to the select button.
     if (!failed.length) focusSelect.current = true;
-    if (deleted) cache.refresh();
+    if (deleted) {
+      cache.refresh();
+      const gone = names.filter((name) => !failed.includes(name));
+      recordChanges.forEach((tell) => tell(gone));
+    }
   }
   function navigate(next: CollectionQuery) {
     setDraft({ base: next.search, search: next.search });
@@ -371,7 +392,7 @@ export function CollectionView({
         <header className="collection-header">
           <div>
             <p className="collection-eyebrow">{text('collection.header.eyebrow')}</p>
-            <h2 id={titleId}>{definition.label}</h2>
+            <h2 id={titleId}>{title}</h2>
             {definition.sensitivity === 'restricted' && (
               <p>{text('collection.header.restricted')}</p>
             )}
@@ -449,6 +470,7 @@ export function CollectionView({
               <Button
                 id={selectId}
                 aria-pressed={selecting}
+                aria-describedby={selecting ? bulkNoteId : undefined}
                 onClick={() => {
                   // When the mode closes, the selection is cleared too.
                   if (selecting) setSelection({ key: scope, names: [], source, definition });
@@ -590,6 +612,7 @@ export function CollectionView({
           {selecting && query.view === 'table' && (
             <BulkActions
               selected={selected}
+              noteId={bulkNoteId}
               onClear={() => {
                 setSelection({ key: scope, names: [], source, definition });
                 document.getElementById(selectId)?.focus();
@@ -628,7 +651,9 @@ export function CollectionView({
                   <HeavyView definition={definition} rows={page.data} summary={summary} />
                 ) : showCards ? (
                   <CardView
+                    beside={beside}
                     definition={definition}
+                    title={title}
                     rows={page.data}
                     recordHref={recordHref}
                     selecting={selecting}
@@ -640,6 +665,7 @@ export function CollectionView({
                 ) : (
                   <TableView
                     definition={definition}
+                    title={title}
                     rows={page.data}
                     recordHref={recordHref}
                     selecting={selecting}

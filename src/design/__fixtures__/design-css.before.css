@@ -1,5 +1,15 @@
 :root {
-  --font-ui: 'Outfit Variable', Outfit, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-ui: 'Outfit Variable', Outfit, 'Onest Variable', Onest, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-ui-greek: 'Outfit Variable', Outfit, 'Onest Variable', Onest, system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Helvetica Neue', 'DejaVu Sans', sans-serif;
+  --font-ui-arabic: 'Outfit Variable', Outfit, 'Onest Variable', Onest, system-ui, -apple-system, 'SF Arabic', 'Geeza Pro', 'Segoe UI', Tahoma, 'Noto Sans Arabic', sans-serif;
+  --font-ui-hebrew: 'Outfit Variable', Outfit, 'Onest Variable', Onest, system-ui, -apple-system, 'SF Hebrew', 'Arial Hebrew', 'Segoe UI', 'Noto Sans Hebrew', sans-serif;
+  --font-ui-devanagari: 'Outfit Variable', Outfit, 'Onest Variable', Onest, system-ui, -apple-system, 'Kohinoor Devanagari', 'Nirmala UI', 'Noto Sans Devanagari', Mangal, sans-serif;
+  --font-ui-thai: 'Outfit Variable', Outfit, 'Onest Variable', Onest, system-ui, -apple-system, 'Sukhumvit Set', Thonburi, 'Leelawadee UI', 'Noto Sans Thai', Tahoma, sans-serif;
+  --font-ui-ja: 'Outfit Variable', Outfit, 'Onest Variable', Onest, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Yu Gothic', Meiryo, 'Noto Sans CJK JP', 'Noto Sans JP', sans-serif;
+  --font-ui-zh-hans: 'Outfit Variable', Outfit, 'Onest Variable', Onest, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans SC', sans-serif;
+  --font-ui-zh-hant: 'Outfit Variable', Outfit, 'Onest Variable', Onest, 'PingFang TC', 'PingFang HK', 'Microsoft JhengHei UI', 'Microsoft JhengHei', 'Noto Sans CJK TC', 'Noto Sans TC', sans-serif;
+  --font-ui-ko: 'Outfit Variable', Outfit, 'Onest Variable', Onest, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans CJK KR', 'Noto Sans KR', sans-serif;
+  --letter-spacing-cursive: 0;
   --font-code: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --font-min: 14px;
   --font-default: 16px;
@@ -92,6 +102,8 @@
   --topbar-height: 50px;
   --sidebar-width: 288px;
   --sidebar-rail-width: 68px;
+  --help-panel-width: 280px;
+  --content-min-width: 600px;
   --card-padding: 24px;
   --menu-width: 240px;
   --assist-width: 416px;

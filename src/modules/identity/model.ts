@@ -4,12 +4,6 @@
  */
 import type { RequestOptions } from '../runtime';
 
-/**
- * Off: the identity service has no page where the invited person can accept. The endpoint is
- * there, but no page calls it. Turn this on when that page is ready.
- */
-export const INVITES_OPEN = false;
-
 export type Environment = 'test' | 'live';
 
 export interface Organization {
@@ -23,6 +17,8 @@ export interface Organizations {
   account_ready: boolean;
   /** Address of the identity service. `null` when the server sent an address that is not HTTPS. */
   service_url: string | null;
+  /** The page where an invited person accepts. `null` when the server sent no HTTPS address. */
+  invitation_url: string | null;
   organizations: Organization[];
 }
 export interface Application {

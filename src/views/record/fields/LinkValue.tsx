@@ -1,3 +1,5 @@
+import { useDisplayNames } from '@/shell/display-names';
+
 import { formatRecordMessage } from '../messages';
 import { useRecordLinkRenderer } from '../recordLink';
 import type { RecordLocale } from '../types';
@@ -19,9 +21,10 @@ export function LinkValue({ targetDoctype, value, locale, a11y }: LinkValueProps
   const renderLink = useRecordLinkRenderer();
   const name = value?.trim() ?? '';
   const target = targetDoctype.trim();
+  const shown = useDisplayNames().record(target, name);
   const link =
     name !== '' && target !== '' && renderLink
-      ? renderLink({ doctype: target, name }, <span className="rv-link-value-text">{name}</span>)
+      ? renderLink({ doctype: target, name }, <span className="rv-link-value-text">{shown}</span>)
       : null;
   return (
     <div
@@ -31,7 +34,7 @@ export function LinkValue({ targetDoctype, value, locale, a11y }: LinkValueProps
       aria-describedby={a11y.ariaDescribedBy}
       className="rv-readonly-box rv-link-value"
     >
-      {name === '' ? formatRecordMessage(locale, 'readOnlyEmpty') : (link ?? name)}
+      {name === '' ? formatRecordMessage(locale, 'readOnlyEmpty') : (link ?? shown)}
     </div>
   );
 }

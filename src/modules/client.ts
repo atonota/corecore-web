@@ -1,8 +1,11 @@
 import type { ApiClient } from '../api';
+import { buildBillingLiveConfig, type BillingLiveConfig } from './billing/live-config';
 import type { AdminClient, ModuleClient } from './runtime';
 
 export const USER_PERMISSION_DOCTYPE = 'User Permission';
 export const ACCESS_RULE_DOCTYPE = 'PLT Access Rule';
+/** Number of link search results the permission forms show at once (CW-P66). */
+const LINK_PAGE = 20;
 const resource = (doctype: string, name?: string) =>
   `/api/resource/${encodeURIComponent(doctype)}${name === undefined ? '' : `/${encodeURIComponent(name)}`}`;
 
@@ -88,11 +91,35 @@ function createAdminClient(api: ApiClient): AdminClient {
         body: values,
         signal: options.signal,
       }),
+    searchLink: async ({ doctype, txt }, options) => {
+      const response = await api.requestDocument({
+        method: 'GET',
+        path: '/api/method/frappe.desk.search.search_link',
+        query: { doctype, txt, page_length: String(LINK_PAGE) },
+        signal: options.signal,
+      });
+      if (!response.ok) throw response.error;
+      return response.body;
+    },
   };
 }
 
 /** The shared client owns transport, CSRF, authentication, validation and error translation. */
-export function createModuleClient(api: ApiClient): ModuleClient {
+export interface ModuleClientOptions {
+  /**
+   * Live invoice setting (CW-P34). Without it the client has no invoice calls and the panel sends
+   * no request to Press. The default reads the build's environment.
+   */
+  billing?: BillingLiveConfig | undefined;
+  /** Tests pass a stand-in for Press. The product uses the browser's `fetch`. */
+  fetch?: typeof fetch;
+}
+
+export function createModuleClient(
+  api: ApiClient,
+  options: ModuleClientOptions = { billing: buildBillingLiveConfig() },
+): ModuleClient {
+  const billing = options.billing;
   return {
     getGuardianConsent: ({ signal }) => guardianConsent(api, signal),
     requestGuardianConsent: (email, { signal }) => guardianConsent(api, signal, email),
@@ -109,6 +136,7 @@ export function createModuleClient(api: ApiClient): ModuleClient {
     // The linked account client is a separate chunk. It loads only when the account page opens.
     linkedAccounts: () => import('../api/login-client').then((m) => m.createLoginClient(api)),
     // The record form of the settings pages uses the shared client (G-97).
+    consent: api.consent,
     records: api,
     // The provider client is a separate chunk. It loads only when the page opens (load budget).
     aiProviders: () => import('../api/provider-client').then((m) => m.createProviderClient(api)),
@@ -117,11 +145,30 @@ export function createModuleClient(api: ApiClient): ModuleClient {
     // The user admin client is a separate chunk. It loads only when the "Administration" page opens.
     userAdmin: () =>
       import('./administration/users-client').then((m) => m.createUserAdminClient(api)),
+    // Load the customization client only when the customization page opens.
+    customization: () =>
+      import('./customization/client').then((m) => m.createCustomizationClient(api)),
     // The data transfer client is a separate chunk. It loads only when the data transfer page opens.
     dataTransfer: () =>
       import('./data-transfer/client').then((m) => m.createDataTransferClient(api)),
-    // The billing client is a separate chunk. It loads only when the billing details page opens.
-    billing: () => import('./billing/client').then((m) => m.createBillingClient(api)),
+    // The module management client loads only when `/administration/modules` opens.
+    appModules: () => import('./app-modules/client').then((m) => m.createAppModulesClient(api)),
+    // The billing clients are separate chunks. They load only when the billing page opens.
+    // The live invoice calls (CW-P34) join the details calls only when the live setting is on.
+    billing: async () => {
+      const [details, invoices] = await Promise.all([
+        import('./billing/client').then((m) => m.createBillingClient(api)),
+        billing
+          ? import('./billing/invoice-client').then((m) =>
+              m.createInvoiceClient({
+                origin: billing.origin,
+                ...(options.fetch ? { fetch: options.fetch } : {}),
+              }),
+            )
+          : undefined,
+      ]);
+      return { ...details, ...invoices };
+    },
     // The identity client is a separate chunk. It loads only when the "Identity" page opens.
     identity: () => import('./identity/client').then((m) => m.createIdentityClient(api)),
     // The payment method client is a separate chunk. It loads only when the plan screen asks for methods.
