@@ -86,7 +86,7 @@ test('the role matrix saves a change after a before and after review', async ({ 
   await expect(dialog).toBeVisible();
   await expect(dialog).not.toHaveClass(/ant-zoom-/);
   await page.getByRole('button', { name: 'Değişiklikleri kaydet' }).click();
-  await expect(page.getByText('Değişiklikler kaydedildi.')).toBeVisible();
+  await expect(page.getByText(`${ROLE} rolündeki değişiklikler kaydedildi.`)).toBeVisible();
   expect(writes).toEqual(['POST']);
   // The panel re-reads the matrix from the server. The server also keeps the change.
   await expect(box).toBeChecked();

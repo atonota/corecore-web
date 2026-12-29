@@ -473,10 +473,21 @@ export const tr: Catalog<MessageKey> = {
   'modules.log.status.added': 'Eklendi',
   'modules.log.status.removed': 'Silindi',
   'modules.log.status.updated': 'Değiştirildi',
+  'modules.matrix.discardAndSwitch': 'Değişiklikleri sil ve {role} rolünü aç',
+  'modules.matrix.discardDraft': '{role} değişikliklerini sil',
   'modules.matrix.doctypeLevel': '{doctype} (Alan düzeyi {level})',
+  'modules.matrix.failed':
+    '{role} rolündeki bazı değişiklikler kaydedilmedi. Yeniden kaydederseniz yalnız bu satırlar gönderilir.',
   'modules.matrix.label': 'Rol matrisi: {role}',
   'modules.matrix.noDoctypes': 'Gösterilecek kayıt türü yok.',
+  'modules.matrix.saved': '{role} rolündeki değişiklikler kaydedildi.',
+  'modules.matrix.saving':
+    '{role} rolünün değişiklikleri kaydediliyor. Kayıt bitince başka rol seçebilirsiniz.',
   'modules.matrix.scrolls': 'Tablo sağa kayar.',
+  'modules.matrix.stayOnRole': '{role} rolünde kal',
+  'modules.matrix.switchBody':
+    '{role} rolünde kaydedilmemiş {n} değişiklik var. {next} rolünü açarsanız bu değişiklikler silinir.',
+  'modules.matrix.switchTitle': '{role} rolündeki kaydedilmemiş değişiklikler silinsin mi?',
   'modules.plan.billingAmount': 'Faturadaki tutar:',
   'modules.plan.demoMarket': 'Pazar',
   'modules.plan.demoSelectedId': 'Seçilen kimlik:',
