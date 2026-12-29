@@ -96,6 +96,19 @@ describe('CW-P77 role profile assignment after a failure', () => {
     expect(admin.setRoleProfiles).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ['forbidden', 403, 'Bu işlem için yetkiniz yok.'],
+    ['rate_limited', 429, 'Kısa sürede çok istek gönderdiniz. Biraz bekleyip tekrar deneyin.'],
+  ] as const)('says why the server refused the write: %s', async (kind, status, text) => {
+    const admin = fakeClient({
+      setRoleProfiles: vi.fn().mockRejectedValue(new ApiError({ kind, status })),
+    });
+    renderPage(admin);
+    const dialog = await assignOnce();
+    expect(await within(dialog).findByText(text)).toBeInTheDocument();
+    expect(admin.setRoleProfiles).toHaveBeenCalledTimes(1);
+  });
+
   it('B: offers one more write only after a fresh read and a new confirmation', async () => {
     // Another administrator changed the roles meanwhile. The new difference uses them.
     const getUser = vi

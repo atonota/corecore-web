@@ -109,6 +109,35 @@ describe('CW-P66 user permission form', () => {
     });
   });
 
+  it('A: a chosen type keeps its technical name when another type has that display name', async () => {
+    const admin = fakeAdmin();
+    render(
+      <LanguageProvider initialLanguage="tr">
+        <DisplayNamesContext.Provider
+          value={displayNamesFrom([], 'tr', null, { Customer: 'Custom Field' })}
+        >
+          <ModuleProvider
+            value={{ tenant: 'example-site', user: 'yonetici', mode: 'example', client: { admin } }}
+          >
+            <PermissionsAndRules />
+          </ModuleProvider>
+        </DisplayNamesContext.Provider>
+      </LanguageProvider>,
+    );
+    fireEvent.click(await screen.findByRole('tab', { name: 'Erişim kuralları' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Kural ekle' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Başlık'), { target: { value: 'Örnek' } });
+    await choose(dialog, 'Kayıt türü', 'Custom Field');
+    await choose(dialog, 'Kuralın rolü', ROLE);
+    await choose(dialog, 'Kapsam', 'Bütün kayıtlar');
+    fireEvent.click(within(dialog).getByRole('button', { name: /kaydet/i }));
+    await waitFor(() => expect(admin.createAccessRule).toHaveBeenCalled());
+    expect(vi.mocked(admin.createAccessRule).mock.calls[0]?.[0]).toMatchObject({
+      document_type: 'Custom Field',
+    });
+  });
+
   it('B: a new record type clears the old value and says so', async () => {
     const admin = fakeAdmin();
     const dialog = await openUserPermission(admin);

@@ -35,6 +35,8 @@ function Field({ id, label, children }: { id: string; label: string; children: R
 interface Picked {
   value: string;
   text: string;
+  /** The user wrote the name by hand, so it can be a display name. */
+  typed?: boolean;
 }
 const NONE: Picked = { value: '', text: '' };
 const USER_DOCTYPE = 'User';
@@ -105,10 +107,16 @@ function UserPermissionForm({
             admin.createUserPermission(
               {
                 user: user.value.trim(),
-                allow: names.find(allow.value),
+                allow: allow.typed ? names.find(allow.value) : allow.value,
                 for_value: forValue.value.trim(),
                 apply_to_all_doctypes: applyAll ? 1 : 0,
-                ...(applyAll ? {} : { applicable_for: names.find(applicableFor.value) }),
+                ...(applyAll
+                  ? {}
+                  : {
+                      applicable_for: applicableFor.typed
+                        ? names.find(applicableFor.value)
+                        : applicableFor.value,
+                    }),
                 hide_descendants: hideDescendants ? 1 : 0,
                 is_default: isDefault ? 1 : 0,
               },
@@ -135,12 +143,12 @@ function UserPermissionForm({
           id={`${id}-allow`}
           doctype={DOCTYPE_DOCTYPE}
           value={allow.value}
-          onChange={(value, text) => {
+          onChange={(value, text, typed) => {
             if (value.trim() !== allow.value.trim() && forValue.value.trim()) {
               setCleared(forValue.value.trim());
               setForValue(NONE);
             }
-            setAllow({ value, text });
+            setAllow({ value, text, typed });
           }}
           search={search}
           example={m('modules.picker.exampleDoctype')}
@@ -177,7 +185,7 @@ function UserPermissionForm({
             id={`${id}-for`}
             doctype={DOCTYPE_DOCTYPE}
             value={applicableFor.value}
-            onChange={(value, text) => setApplicableFor({ value, text })}
+            onChange={(value, text, typed) => setApplicableFor({ value, text, typed })}
             search={search}
             example={m('modules.picker.exampleDoctype')}
           />
@@ -396,7 +404,10 @@ function AccessRuleForm({
   );
   const [title, setTitle] = useState('');
   const [active, setActive] = useState(true);
-  const [documentType, setDocumentType] = useState('');
+  const [documentChoice, setDocumentChoice] = useState<Picked>(NONE);
+  const documentType = documentChoice.typed
+    ? names.find(documentChoice.value)
+    : documentChoice.value;
   const [role, setRole] = useState<string>();
   const [scope, setScope] = useState<Scope>();
   const [operations, setOperations] = useState<Set<string>>(new Set());
@@ -413,7 +424,7 @@ function AccessRuleForm({
               {
                 title: title.trim(),
                 is_active: active ? 1 : 0,
-                document_type: names.find(documentType),
+                document_type: documentType,
                 role,
                 scope,
                 ...Object.fromEntries(
@@ -448,8 +459,8 @@ function AccessRuleForm({
         <LinkPicker
           id={`${id}-doctype`}
           doctype={DOCTYPE_DOCTYPE}
-          value={documentType}
-          onChange={setDocumentType}
+          value={documentChoice.value}
+          onChange={(value, text, typed) => setDocumentChoice({ value, text, typed })}
           search={search}
           example={m('modules.picker.exampleDoctype')}
         />
@@ -496,10 +507,7 @@ function AccessRuleForm({
       </fieldset>
       <ChoiceSummary
         rows={[
-          [
-            m('modules.common.doctype'),
-            documentType.trim() && names.doctype(names.find(documentType)),
-          ],
+          [m('modules.common.doctype'), documentType.trim() && names.doctype(documentType)],
           [m('modules.rule.role'), role ? names.role(role) : ''],
           [
             m('modules.summary.operations'),

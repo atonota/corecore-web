@@ -30,8 +30,11 @@ export interface LinkPickerProps {
   doctype: string;
   /** The chosen technical name. An empty string means no choice. */
   value: string;
-  /** Gets the technical name and its readable text for the summary. */
-  onChange: (value: string, text: string) => void;
+  /**
+   * Gets the technical name and its readable text for the summary. `typed` is true when the user
+   * wrote the name by hand. A chosen row is exact and must not be looked up again.
+   */
+  onChange: (value: string, text: string, typed: boolean) => void;
   search: LinkSearch;
   /** Example of the expected format. It is shown when the search is not available. */
   example: string;
@@ -94,7 +97,7 @@ export function LinkPicker({
           value={value}
           placeholder={example}
           aria-describedby={hintId}
-          onChange={(event) => onChange(event.target.value, event.target.value.trim())}
+          onChange={(event) => onChange(event.target.value, event.target.value.trim(), true)}
         />
         <p id={hintId} className="admin-hint">
           {m('modules.picker.manualHint', { example })}
@@ -138,7 +141,7 @@ export function LinkPicker({
           const row = shown.find((entry) => entry.value === next);
           setChosen(row);
           setTxt('');
-          onChange(next, row ? linkText(row) : next);
+          onChange(next, row ? linkText(row) : next, false);
         }}
       />
       <p id={hintId} className="admin-hint">

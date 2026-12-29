@@ -6,7 +6,7 @@ import { useMessage } from '@/app/locale';
 import { useDisplayNames } from '@/shell/display-names';
 
 import type { UserAdminClient, UserRecord } from '../runtime';
-import { failureKind, useMutation, useRead } from '../data';
+import { failureKind, type FailureKind, useMutation, useRead } from '../data';
 import { ResourceView } from '../shared';
 
 /** The answer of an assignment: the profiles and the roles the user has now. */
@@ -63,7 +63,8 @@ function AssignButton({
   focus: boolean;
   send: (signal: AbortSignal) => Promise<Assigned>;
   done: (result: Assigned) => void;
-  failed: () => void;
+  /** Gets the reason of the refused write, so the check can show it. */
+  failed: (reason: FailureKind) => void;
 }) {
   const assign = useMutation();
   const ref = useRef<HTMLButtonElement>(null);
@@ -90,9 +91,17 @@ function AssignButton({
       loading={assign.state.status === 'pending'}
       onClick={async () => {
         if (assign.state.status !== 'idle') return;
-        const result = await assign.run(send);
+        let reason: FailureKind = 'uncertain';
+        const result = await assign.run(async (signal) => {
+          try {
+            return await send(signal);
+          } catch (error) {
+            reason = failureKind(error, true);
+            throw error;
+          }
+        });
         if (result) done(result);
-        else if (mounted.current) failed();
+        else if (mounted.current) failed(reason);
       }}
     >
       {label}
@@ -135,6 +144,7 @@ export function RoleProfileDialog({
   const [current, setCurrent] = useState<UserRecord>(user);
   const [review, setReview] = useState(0);
   const [check, setCheck] = useState<Check>({ status: 'idle' });
+  const [reason, setReason] = useState<FailureKind>('uncertain');
   const sent = useRef<string[]>([]);
   const reading = useRef<AbortController | null>(null);
   useEffect(() => () => reading.current?.abort(), []);
@@ -213,7 +223,13 @@ export function RoleProfileDialog({
             <Alert type="success" role="status" message={m('modules.users.assignApplied')} />
           )}
           {check.status === 'notApplied' && (
-            <Alert type="warning" role="status" message={m('modules.users.assignNotApplied')} />
+            <Alert
+              type="warning"
+              role="status"
+              message={m('modules.users.assignNotApplied')}
+              // A lost answer has no reason to show. The fresh read already says what happened.
+              description={reason === 'uncertain' ? undefined : m(`modules.common.${reason}`)}
+            />
           )}
         </div>
         {check.status === 'forbidden' && (
@@ -281,7 +297,10 @@ export function RoleProfileDialog({
               return admin.setRoleProfiles(user.name, sent.current, { signal });
             }}
             done={done}
-            failed={() => void verify()}
+            failed={(kind) => {
+              setReason(kind);
+              void verify();
+            }}
           />
         )}
       </div>
