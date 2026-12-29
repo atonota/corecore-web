@@ -4,6 +4,7 @@ import { appendUnique } from '../../api/request-order';
 import { useModule } from '../context';
 import { useRead } from '../data';
 import { useMessage, type MessageKey } from '@/app/locale';
+import { useDisplayNames } from '@/shell/display-names';
 import { DateValue } from '../shared';
 import { parsePermissionLogs, type PermissionLogEntry } from './contracts';
 import { AdminResource } from './shared';
@@ -16,10 +17,16 @@ const LOG_STATUS: Record<'Added' | 'Updated' | 'Removed', MessageKey> = {
   Removed: 'modules.log.status.removed',
 };
 
+/** Changed fields whose value is the name of a record type. */
+const TYPE_FIELDS = new Set(['allow', 'applicable_for', 'document_type', 'parent']);
+
 const PAGE = 20;
 
 function PermissionLogList({ admin }: { admin: AdminClient }) {
   const m = useMessage();
+  const names = useDisplayNames();
+  const shown = (field: string, value: string) =>
+    TYPE_FIELDS.has(field) ? names.doctype(value) : field === 'role' ? names.role(value) : value;
   const [pages, setPages] = useState(1);
   // Pages are read in order. "Older records" adds one more page.
   const load = useCallback(
@@ -55,7 +62,9 @@ function PermissionLogList({ admin }: { admin: AdminClient }) {
                   </p>
                   <p>{entry.changedBy ?? m('modules.common.systemUser')}</p>
                   <p>
-                    {entry.forDoctype}: {entry.forDocument} ({m(LOG_STATUS[entry.status])})
+                    {names.doctype(entry.forDoctype)}:{' '}
+                    {names.record(entry.forDoctype, entry.forDocument)} (
+                    {m(LOG_STATUS[entry.status])})
                   </p>
                   {entry.changes.length > 0 && (
                     <details>
@@ -66,11 +75,11 @@ function PermissionLogList({ admin }: { admin: AdminClient }) {
                             <dt>{change.field}</dt>
                             <dd>
                               {m('modules.common.before')}:{' '}
-                              {change.from || m('modules.common.nullValue')}
+                              {shown(change.field, change.from) || m('modules.common.nullValue')}
                             </dd>
                             <dd>
                               {m('modules.common.after')}:{' '}
-                              {change.to || m('modules.common.nullValue')}
+                              {shown(change.field, change.to) || m('modules.common.nullValue')}
                             </dd>
                           </div>
                         ))}
