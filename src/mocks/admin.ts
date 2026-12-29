@@ -1,7 +1,7 @@
 // G-62 and G-98 mock endpoints: role list, permission rows, user permissions, access rules and
 // Permission Log. The shape comes from `contracts/openapi/platform_core-access.openapi.yaml`.
 // The data is rebuilt on every page load. Person names are sample labels.
-import { http, HttpResponse, type JsonBodyType } from 'msw';
+import { delay, http, HttpResponse, type JsonBodyType } from 'msw';
 
 type Guard = (request: Request, options: { write: boolean }) => Response | undefined;
 interface Helpers {
@@ -33,10 +33,18 @@ const MISSING_DOCTYPES = ['Olmayan Kayıt Türü'];
  * Types the role permission endpoint answers with 404. A scenario can add a type (AJA-3947).
  * The 404 check runs before the 403 check. `resetMockState` restores the list.
  */
-export const adminMockState = { missingDoctypes: new Set(MISSING_DOCTYPES) };
+export const adminMockState = {
+  missingDoctypes: new Set(MISSING_DOCTYPES),
+  /** Delay (ms) of each role permission write. A scenario sets it (CW-P70). */
+  roleWriteDelayMs: 0,
+  /** Types whose first role permission write answers with 503. A scenario sets them (CW-P70). */
+  failFirstWrite: new Set<string>(),
+};
 
 export function resetAdminMockState(): void {
   adminMockState.missingDoctypes = new Set(MISSING_DOCTYPES);
+  adminMockState.roleWriteDelayMs = 0;
+  adminMockState.failFirstWrite = new Set();
 }
 
 function row(role: string, permlevel: number, rights: string[]): Row {
@@ -126,6 +134,9 @@ export function adminHandlers({ guard, message, apiError }: Helpers) {
       if (CLOSED_ROLES.has(body.role)) {
         return apiError(403, 'PermissionError');
       }
+      if (adminMockState.roleWriteDelayMs > 0) await delay(adminMockState.roleWriteDelayMs);
+      if (adminMockState.failFirstWrite.delete(body.doctype))
+        return apiError(503, 'ServiceUnavailable');
       const level = body.permlevel ?? 0;
       const rows = state.permissions.get(body.doctype) ?? [];
       let target = rows.find((item) => item.role === body.role && item.permlevel === level);

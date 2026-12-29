@@ -86,6 +86,14 @@ const SCENARIOS: Record<string, () => void> = {
   'rol-matrisi-eksik-tur': () => {
     adminMockState.missingDoctypes.add('Reseller Customer Link');
   },
+  /** Role permission writes wait 3 seconds, so the test can try to leave a pending save (CW-P70). */
+  'rol-kaydi-yavas': () => {
+    adminMockState.roleWriteDelayMs = 3000;
+  },
+  /** The first role permission write of "Custom Field" fails with 503 (CW-P70). */
+  'rol-satiri-hata': () => {
+    adminMockState.failFirstWrite.add('Custom Field');
+  },
   /**
    * In developer mode, the server rejects sidebar writes with HTTP 403 (AJA-2534).
    */

@@ -528,10 +528,21 @@ export const enGB = {
   'modules.log.status.added': 'Added',
   'modules.log.status.removed': 'Removed',
   'modules.log.status.updated': 'Updated',
+  'modules.matrix.discardAndSwitch': 'Discard changes and open {role}',
+  'modules.matrix.discardDraft': 'Discard changes to {role}',
   'modules.matrix.doctypeLevel': '{doctype} (Field level {level})',
+  'modules.matrix.failed':
+    'Some changes to {role} were not saved. Save again to send only these rows.',
   'modules.matrix.label': 'Role matrix: {role}',
   'modules.matrix.noDoctypes': 'There is no record type to show.',
+  'modules.matrix.saved': 'Changes to {role} were saved.',
+  'modules.matrix.saving':
+    'Saving the changes to {role}. You can choose another role when saving ends.',
   'modules.matrix.scrolls': 'The table scrolls sideways.',
+  'modules.matrix.stayOnRole': 'Stay on {role}',
+  'modules.matrix.switchBody':
+    '{role} has {n, plural, one {# unsaved change} other {# unsaved changes}}. If you open {next}, they are deleted.',
+  'modules.matrix.switchTitle': 'Discard the unsaved changes to {role}?',
   'modules.plan.billingAmount': 'Amount on the invoice:',
   'modules.plan.demoMarket': 'Market',
   'modules.plan.demoSelectedId': 'Selected ID:',

@@ -69,7 +69,11 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
   const [changes, setChanges] = useState<Map<ChangeKey, boolean>>(new Map());
   const [reviewing, setReviewing] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [outcome, setOutcome] = useState<{ saved: boolean; failed: string[] }>();
+  // A save result belongs to the role it started on. Another role never shows it.
+  const [outcome, setOutcome] = useState<{ role: string; saved: boolean; failed: string[] }>();
+  // The role the admin asked to open while the current role still has unsaved changes.
+  const [pendingRole, setPendingRole] = useState<string>();
+  const roleRef = useRef<string>();
   const loadRoles = useCallback(
     async (signal: AbortSignal) => parseRoles(await admin.listRoles({ signal })),
     [admin],
@@ -175,8 +179,13 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
     [changes],
   );
 
+  /**
+   * Sends the draft of the role it started on. Successful rows leave the draft; failed rows
+   * stay for a retry on the same role. A result that returns after a role switch is dropped.
+   */
   async function save() {
     if (!role || saving) return;
+    const savedRole = role;
     setSaving(true);
     const groups = new Map<
       string,
@@ -193,14 +202,18 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
       groups.set(key, group);
     }
     const results = await Promise.allSettled(
-      [...groups.values()].map((group) => admin.setRolePermission({ role, ...group }, {})),
+      [...groups.values()].map((group) =>
+        admin.setRolePermission({ role: savedRole, ...group }, {}),
+      ),
     );
+    setSaving(false);
+    if (roleRef.current !== savedRole) return;
     const failed: string[] = [];
-    const remaining = new Map(changes);
+    const sent: [ChangeKey, boolean][] = [];
     [...groups.values()].forEach((group, index) => {
       if (results[index]?.status === 'fulfilled') {
-        for (const right of Object.keys(group.permissions))
-          remaining.delete(keyOf(group.doctype, group.permlevel, right as Right));
+        for (const [right, after] of Object.entries(group.permissions))
+          sent.push([keyOf(group.doctype, group.permlevel, right as Right), after]);
       } else
         failed.push(
           m('modules.common.rowFailed', {
@@ -209,18 +222,34 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
           }),
         );
     });
-    setChanges(remaining);
-    setSaving(false);
+    setChanges((current) => {
+      const next = new Map(current);
+      // Remove only the value that was sent. A newer edit of the same box stays in the draft.
+      for (const [key, after] of sent) if (next.get(key) === after) next.delete(key);
+      return next;
+    });
     setReviewing(false);
-    setOutcome({ saved: failed.length === 0, failed });
+    setOutcome({ role: savedRole, saved: failed.length === 0, failed });
     matrix.refresh();
   }
 
-  function chooseRole(next: string) {
+  function openRole(next: string) {
+    roleRef.current = next;
     setRole(next);
     setChanges(new Map());
     setOutcome(undefined);
+    setReviewing(false);
+    setPendingRole(undefined);
   }
+
+  /** With unsaved changes the admin decides first. The draft is never deleted silently. */
+  function chooseRole(next: string) {
+    if (saving || next === role) return;
+    if (changes.size > 0) setPendingRole(next);
+    else openRole(next);
+  }
+
+  const shownOutcome = outcome && outcome.role === role ? outcome : undefined;
 
   return (
     <AdminResource state={roles.state} retry={roles.refresh}>
@@ -231,6 +260,7 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
             id={`${id}-role`}
             value={role ?? null}
             onChange={chooseRole}
+            disabled={saving}
             options={roleOptions}
           />
           {role && readOnly && <p>{m('modules.common.standardRole')}</p>}
@@ -347,62 +377,87 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
               )}
             </AdminResource>
           )}
-          {outcome?.saved && (
-            <Alert role="status" type="success" message={m('modules.common.saved')} />
+          {role && shownOutcome?.saved && (
+            <Alert role="status" type="success" message={m('modules.matrix.saved', { role: names.role(role) })} />
           )}
-          {outcome && outcome.failed.length > 0 && (
+          {role && shownOutcome && shownOutcome.failed.length > 0 && (
             <Alert
               role="alert"
               type="error"
-              message={m('modules.common.uncertain')}
+              message={m('modules.matrix.failed', { role: names.role(role) })}
               description={
                 <ul>
-                  {outcome.failed.map((line) => (
+                  {shownOutcome.failed.map((line) => (
                     <li key={line}>{line}</li>
                   ))}
                 </ul>
               }
             />
           )}
-          {changes.size > 0 && (
+          {role && changes.size > 0 && (
             <div className="admin-bar">
               <p>{m('modules.common.changesCount', { n: changes.size })}</p>
               <div className="module-actions">
-                <Button onClick={() => setChanges(new Map())}>{m('modules.common.discard')}</Button>
-                <Button type="primary" onClick={() => setReviewing(true)}>
+                <Button disabled={saving} onClick={() => setChanges(new Map())}>
+                  {m('modules.matrix.discardDraft', { role: names.role(role) })}
+                </Button>
+                <Button type="primary" disabled={saving} onClick={() => setReviewing(true)}>
                   {m('modules.common.save')}
                 </Button>
               </div>
             </div>
           )}
-          <ActionDialog
-            open={reviewing}
-            title={m('modules.common.reviewChanges')}
-            onCancel={() => setReviewing(false)}
-            cancelLabel={m('modules.common.keepEditing')}
-            confirmLabel={m('modules.common.saveChanges')}
-            loading={saving}
-            onConfirm={() => void save()}
-          >
-            <ul>
-              {changeList.map((change) => (
-                <li key={keyOf(change.doctype, change.level, change.right)}>
-                  {m('modules.common.changeLine', {
-                    doctype:
-                      change.level > 0
-                        ? m('modules.matrix.doctypeLevel', {
-                            doctype: names.doctype(change.doctype),
-                            level: change.level,
-                          })
-                        : names.doctype(change.doctype),
-                    right: m(`modules.common.${change.right}`),
-                    before: change.after ? m('modules.common.off') : m('modules.common.on'),
-                    after: change.after ? m('modules.common.on') : m('modules.common.off'),
-                  })}
-                </li>
-              ))}
-            </ul>
-          </ActionDialog>
+          {role && pendingRole && (
+            <ActionDialog
+              open
+              title={m('modules.matrix.switchTitle', { role: names.role(role) })}
+              onCancel={() => setPendingRole(undefined)}
+              cancelLabel={m('modules.matrix.stayOnRole', { role: names.role(role) })}
+              confirmLabel={m('modules.matrix.discardAndSwitch', { role: names.role(pendingRole) })}
+              danger
+              onConfirm={() => openRole(pendingRole)}
+            >
+              <p>{m('modules.matrix.switchBody', {
+                  role: names.role(role),
+                  n: changes.size,
+                  next: names.role(pendingRole),
+                })}</p>
+            </ActionDialog>
+          )}
+          {reviewing && (
+            <ActionDialog
+              open
+              title={m('modules.common.reviewChanges')}
+              // While the request waits, the review stays open so its result has a place.
+              onCancel={() => {
+                if (!saving) setReviewing(false);
+              }}
+              cancelLabel={m('modules.common.keepEditing')}
+              confirmLabel={m('modules.common.saveChanges')}
+              loading={saving}
+              onConfirm={() => void save()}
+            >
+              {role && saving && <p role="status">{m('modules.matrix.saving', { role: names.role(role) })}</p>}
+              <ul>
+                {changeList.map((change) => (
+                  <li key={keyOf(change.doctype, change.level, change.right)}>
+                    {m('modules.common.changeLine', {
+                      doctype:
+                        change.level > 0
+                          ? m('modules.matrix.doctypeLevel', {
+                              doctype: names.doctype(change.doctype),
+                              level: change.level,
+                            })
+                          : names.doctype(change.doctype),
+                      right: m(`modules.common.${change.right}`),
+                      before: change.after ? m('modules.common.off') : m('modules.common.on'),
+                      after: change.after ? m('modules.common.on') : m('modules.common.off'),
+                    })}
+                  </li>
+                ))}
+              </ul>
+            </ActionDialog>
+          )}
         </div>
       )}
     </AdminResource>
