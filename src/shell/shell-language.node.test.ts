@@ -33,7 +33,6 @@ const ALLOWED: Readonly<Record<string, string>> = {
   'src/views/collection/sample.ts': 'Sample records of the preview page.',
   'src/views/collection/api-source.ts':
     'Text of an error object. The list reads only the error kind and shows a catalogue text.',
-  'src/shell/pages/DemoPage.tsx': 'Demo page. The sample filters are data.',
   'src/app/FoundationPage.tsx': 'Demo page of the foundation task.',
   'src/app/LocaleDemoPage.tsx': 'Demo page. The language list writes "Türkçe" in Turkish.',
 };
