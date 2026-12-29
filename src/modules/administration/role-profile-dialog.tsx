@@ -162,32 +162,39 @@ export function RoleProfileDialog({
   const refreshRoles = roles.refresh;
 
   /** Reads the user again and decides what the failed write left behind. */
-  const verify = useCallback(async () => {
-    reading.current?.abort();
-    const controller = new AbortController();
-    reading.current = controller;
-    setCheck({ status: 'checking' });
-    try {
-      const fresh = await admin.getUser(user.name, { signal: controller.signal });
-      if (controller.signal.aborted) return;
-      if (fresh.roleProfiles === undefined || fresh.roles === undefined)
-        setCheck({ status: 'forbidden' });
-      else if (hasProfiles(fresh.roleProfiles, sent.current))
-        setCheck({
-          status: 'applied',
-          result: { roleProfiles: fresh.roleProfiles, roles: fresh.roles },
-        });
-      else {
-        setCurrent(fresh);
-        setReview((value) => value + 1);
-        refreshRoles();
-        setCheck({ status: 'notApplied' });
+  const verify = useCallback(
+    async (kind: FailureKind) => {
+      reading.current?.abort();
+      const controller = new AbortController();
+      reading.current = controller;
+      setCheck({ status: 'checking' });
+      try {
+        const fresh = await admin.getUser(user.name, { signal: controller.signal });
+        if (controller.signal.aborted) return;
+        if (fresh.roleProfiles === undefined || fresh.roles === undefined)
+          setCheck({ status: 'forbidden' });
+        else if (hasProfiles(fresh.roleProfiles, sent.current))
+          setCheck({
+            status: 'applied',
+            result: { roleProfiles: fresh.roleProfiles, roles: fresh.roles },
+          });
+        else if (kind === 'forbidden') {
+          // The server refused this account. Another confirmation would get the same answer.
+          setCurrent(fresh);
+          setCheck({ status: 'forbidden' });
+        } else {
+          setCurrent(fresh);
+          setReview((value) => value + 1);
+          refreshRoles();
+          setCheck({ status: 'notApplied' });
+        }
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        setCheck({ status: failureKind(error) === 'forbidden' ? 'forbidden' : 'failed' });
       }
-    } catch (error) {
-      if (controller.signal.aborted) return;
-      setCheck({ status: failureKind(error) === 'forbidden' ? 'forbidden' : 'failed' });
-    }
-  }, [admin, refreshRoles, user.name]);
+    },
+    [admin, refreshRoles, user.name],
+  );
 
   const applied = check.status === 'applied' ? check.result : undefined;
   // Closing after a confirmed write updates the record like a successful answer.
@@ -279,7 +286,10 @@ export function RoleProfileDialog({
           </ResourceView>
         )}
         {check.status === 'failed' && (
-          <FocusButton label={m('modules.users.assignCheckAgain')} onClick={() => void verify()} />
+          <FocusButton
+            label={m('modules.users.assignCheckAgain')}
+            onClick={() => void verify(reason)}
+          />
         )}
         {(check.status === 'applied' || check.status === 'forbidden') && (
           <FocusButton label={m('modules.users.assignClose')} onClick={leave} />
@@ -299,7 +309,7 @@ export function RoleProfileDialog({
             done={done}
             failed={(kind) => {
               setReason(kind);
-              void verify();
+              void verify(kind);
             }}
           />
         )}

@@ -96,16 +96,31 @@ describe('CW-P77 role profile assignment after a failure', () => {
     expect(admin.setRoleProfiles).toHaveBeenCalledTimes(1);
   });
 
-  it.each([
-    ['forbidden', 403, 'Bu işlem için yetkiniz yok.'],
-    ['rate_limited', 429, 'Kısa sürede çok istek gönderdiniz. Biraz bekleyip tekrar deneyin.'],
-  ] as const)('says why the server refused the write: %s', async (kind, status, text) => {
+  it('says why the server refused the write and offers a new confirmation', async () => {
     const admin = fakeClient({
-      setRoleProfiles: vi.fn().mockRejectedValue(new ApiError({ kind, status })),
+      setRoleProfiles: vi
+        .fn()
+        .mockRejectedValue(new ApiError({ kind: 'rate_limited', status: 429 })),
     });
     renderPage(admin);
     const dialog = await assignOnce();
-    expect(await within(dialog).findByText(text)).toBeInTheDocument();
+    expect(
+      await within(dialog).findByText(
+        'Kısa sürede çok istek gönderdiniz. Biraz bekleyip tekrar deneyin.',
+      ),
+    ).toBeInTheDocument();
+    expect(admin.setRoleProfiles).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes writing when the server refuses the write for a missing right', async () => {
+    const admin = fakeClient({
+      setRoleProfiles: vi.fn().mockRejectedValue(new ApiError({ kind: 'forbidden', status: 403 })),
+    });
+    renderPage(admin);
+    const dialog = await assignOnce();
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
+    expect(within(dialog).queryByText(/yeniden onaylayın/)).toBeNull();
+    expect(within(dialog).queryByRole('button', { name: /ata$/ })).toBeNull();
     expect(admin.setRoleProfiles).toHaveBeenCalledTimes(1);
   });
 
