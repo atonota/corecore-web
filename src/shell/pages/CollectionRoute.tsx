@@ -1,35 +1,23 @@
 import { ArrowClockwise } from '@phosphor-icons/react';
 import { Button, theme } from 'antd';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { scopedKey } from '@/api/request-order';
-import {
-  applyTenantTerms,
-  localeBundle,
-  useLanguage,
-  useTenantTerms,
-  useMessage,
-} from '@/app/locale';
+import { useMessage } from '@/app/locale';
 import type { CollectionDefinition } from '@/views/collection';
 import { CollectionView } from '@/views/collection';
 
+import { useDisplayNames } from '../display-names';
 import { isDarkColor } from '../focus-dim/isDarkColor';
 import { queryKeys, routes } from '../paths';
 import { type SharedListState, useScreenShareActive, useScreenSharePart } from '../screen-share';
+import { useDocumentTitle } from '../useDocumentTitle';
 import { useViewData } from '../view-data';
 
 type Loaded =
   | { key: string; status: 'ready'; definition: CollectionDefinition }
   | { key: string; status: 'error' };
-
-/** The list reloads when its definition is a new object, so a renamed one stays the same object. */
-function useRenamed(definition: CollectionDefinition | null, label: string) {
-  return useMemo(
-    () => (definition && label !== definition.label ? { ...definition, label } : definition),
-    [definition, label],
-  );
-}
 
 /**
  * List route. Only the `views-collection` task's `CollectionView` component
@@ -39,9 +27,7 @@ export default function CollectionRoute() {
   const m = useMessage();
   const { module = '', doctype = '' } = useParams();
   const viewData = useViewData();
-  const language = useLanguage();
-  const terms = useTenantTerms();
-  const intl = localeBundle(language).intl;
+  const names = useDisplayNames();
   const data = viewData?.collection;
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -103,10 +89,11 @@ export default function CollectionRoute() {
     creation && access?.source === creation && access.key === accessKey
       ? access.allowed
       : undefined;
-  const localizedDefinition = useRenamed(
-    definition,
-    definition ? applyTenantTerms(definition.label, { terms, intl, context: 'shell' }) : '',
-  );
+  // Before the definition arrives, the title is the type name from the address. Without a name the generic title is used.
+  const title = definition
+    ? names.doctype(definition.doctype, definition.label)
+    : names.doctype(data?.title?.({ module, doctype }) || m('collection.header.eyebrow'));
+  useDocumentTitle(title);
 
   if (!data) {
     return (
@@ -117,10 +104,6 @@ export default function CollectionRoute() {
       </div>
     );
   }
-
-  // Before the definition arrives, the page header is the type name from the address. Without a name the generic title is used.
-  const rawTitle = data.title?.({ module, doctype }) || m('collection.header.eyebrow');
-  const title = applyTenantTerms(rawTitle, { terms, intl, context: 'shell' });
 
   if (!current) {
     return (
@@ -133,7 +116,7 @@ export default function CollectionRoute() {
     );
   }
 
-  if (!localizedDefinition) {
+  if (!definition) {
     return (
       <div className="shell-page">
         <div className="shell-body">
@@ -181,9 +164,10 @@ export default function CollectionRoute() {
           </Button>
         )}
         {/* The CollectionView heading is at h2 level. The shell provides the page's h1. */}
-        <h1 className="shell-vh">{localizedDefinition.label}</h1>
+        <h1 className="shell-vh">{title}</h1>
         <CollectionView
-          definition={localizedDefinition}
+          definition={definition}
+          title={title}
           source={data.source}
           mode={isDarkColor(token.colorBgLayout) ? 'dark' : 'light'}
           recordHref={(name) => routes.record(module, doctype, name)}
