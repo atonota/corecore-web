@@ -13,6 +13,7 @@ import {
 import { Button, ConfigProvider, Tabs } from 'antd';
 import {
   type CSSProperties,
+  type ReactElement,
   type MutableRefObject,
   type RefObject,
   useCallback,
@@ -29,6 +30,7 @@ import { ThemeModeContext } from '@/app/theme-mode';
 import { ActionDialog } from '@/components/dialog';
 import { focusIsLost } from '@/components/dialog/focus-return';
 import { rtlIconProps } from '@/design/icon-direction';
+import { useDisplayNames } from '@/shell/display-names';
 import { HelpDoctype, HelpMarker } from '@/shell/help';
 import { isMaskedField, maskValues, type SharedScalar } from '@/shell/screen-share/mask';
 
@@ -47,7 +49,7 @@ import { buildFormLayout, isLayoutBreakFieldType, type LayoutSection } from './l
 import { formatRecordMessage, type RecordMessageKey } from './messages';
 import { applyNewRecordContext, formatLeaveBalance, prefillSourceNote } from './prefill';
 import { RecordErrorBoundary } from './RecordErrorBoundary';
-import { RecordNavigator } from './RecordNavigator';
+import { type LeaveState, RecordNavigator } from './RecordNavigator';
 import { RecordLinkProvider, type RecordLinkRenderer } from './recordLink';
 import {
   EmptyRecordState,
@@ -233,6 +235,8 @@ export interface RecordViewProps {
   onSaved?: ((record: RecordDocument) => void) | undefined;
   /** "Amend" saved a copy under a new name. The app opens the address of the copy. */
   onAmended?: ((record: RecordDocument) => void) | undefined;
+  /** Drawn in the header. The app's router asks here before it leaves an unsaved draft. */
+  leaveGuard?: ((state: LeaveState) => ReactElement) | undefined;
   onCreateNew?: (() => void) | undefined;
   onSignIn?: (() => void) | undefined;
   /**
@@ -453,6 +457,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
     navigator: navigatorCfg,
     onSaved,
     onAmended,
+    leaveGuard,
     onCreateNew,
     onSignIn,
     onAssistField,
@@ -465,6 +470,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
     !name && !createMode ? { status: 'empty', reason: 'no_record' } : { status: 'loading' },
   );
   const [reloadNonce, setReloadNonce] = useState(0);
+  const names = useDisplayNames();
 
   // RE-5: Server record stays in screenState; only user draft overrides live in draftEdits.
   // Review 3 Blocker 1: Keying RecordViewBody by record identity resets local state on navigation
@@ -553,7 +559,10 @@ function RecordViewBody(props: RecordViewBodyProps) {
   useEffect(() => {
     if (titleFocusRequest === 0) return;
     // After a save without further edits the Save button stays, but it is disabled.
-    if (focusIsLost() || document.activeElement?.matches(':disabled')) titleRef.current?.focus();
+    // Safari gives a pressed button no focus: it goes to the page part around the form.
+    const active = document.activeElement;
+    if (focusIsLost() || active?.matches(':disabled') || active?.contains(titleRef.current))
+      titleRef.current?.focus();
   }, [titleFocusRequest]);
   useEffect(() => {
     const arrival = arrivalRef.current;
@@ -1412,7 +1421,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
       ? rawTitle.trim()
       : !isNewRecord
         ? record.name
-        : meta.schema.name);
+        : names.doctype(meta.schema.name));
 
   const isRecordReadOnly = record.docstatus === 1 || record.docstatus === 2;
   const hasWritableFields = meta.schema.fields.some(
@@ -1438,9 +1447,11 @@ function RecordViewBody(props: RecordViewBodyProps) {
 
   const crumbItems =
     breadcrumbs ??
-    [meta.schema.module, meta.schema.name, record.name].filter(
-      (item): item is string => typeof item === 'string' && item.length > 0,
-    );
+    [
+      meta.schema.module && names.module(meta.schema.module, meta.schema.name),
+      names.doctype(meta.schema.name),
+      record.name,
+    ].filter((item): item is string => typeof item === 'string' && item.length > 0);
 
   const docstatusBadge =
     record.docstatus === 1
@@ -1583,7 +1594,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
 
           <div className="rv-header-actions">
             {isDirty ? (
-              <Button disabled={isSaving} onClick={handleDiscard}>
+              <Button className="rv-discard" disabled={isSaving} onClick={handleDiscard}>
                 {formatRecordMessage(locale, 'discardAction')}
               </Button>
             ) : null}
@@ -1656,6 +1667,11 @@ function RecordViewBody(props: RecordViewBodyProps) {
             />
           </div>
         ) : null}
+        {leaveGuard?.({
+          dirty: isDirty,
+          saving: isSaving,
+          failed: Boolean(actionError ?? conflict) || Object.keys(fieldErrors).length > 0,
+        })}
       </header>
 
       {/* Field help markers ask the server for help with this document type (G-138). */}

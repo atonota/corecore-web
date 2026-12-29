@@ -742,9 +742,9 @@ export const enGB = {
   'record.unreadHidden': '{label} is hidden, but it still contains the text “{text}”.',
   'record.unreadLocked': '{label} is locked, but it still contains the text “{text}”.',
   'record.unsavedChangesCount': '{count, plural, one {# unsaved change} other {# unsaved changes}}',
-  'record.unsavedNavigationConfirm': 'Discard and continue',
+  'record.unsavedNavigationConfirm': 'Delete changes',
   'record.unsavedNavigationPrompt':
-    'You have unsaved changes. Discard them and open the other record?',
+    'You have unsaved changes. If you leave this page, your changes will be deleted.',
   'record.unsavedNavigationStay': 'Keep editing',
   'record.unsupportedFieldDescription':
     'This field type is not in the approved catalog for this version and is protected as read-only.',

@@ -5,10 +5,40 @@ import { useState } from 'react';
 import { rtlIconProps } from '@/design/icon-direction';
 
 import { formatRecordInteger, formatRecordMessage } from './messages';
-import type { RecordNavigatorProps } from './types';
+import type { RecordLocale, RecordNavigatorProps } from './types';
 
 export interface InternalRecordNavigatorProps extends RecordNavigatorProps {
   onDiscardBeforeNavigate?: (() => void) | undefined;
+}
+
+/** State of the form for the app's question before a move (VIEW-13). `failed`: the last save has an open error. */
+export interface LeaveState {
+  dirty: boolean;
+  saving: boolean;
+  failed: boolean;
+}
+
+/** Question before a move that drops the unsaved draft. The navigator and the record route share it. */
+export function UnsavedGuard({
+  locale,
+  onStay,
+  onLeave,
+}: {
+  locale: RecordLocale;
+  onStay: () => void;
+  onLeave: () => void;
+}) {
+  return (
+    <div className="rv-unsaved-guard" role="alert">
+      <span>{formatRecordMessage(locale, 'unsavedNavigationPrompt')}</span>
+      <div className="rv-banner-actions">
+        <Button onClick={onStay}>{formatRecordMessage(locale, 'unsavedNavigationStay')}</Button>
+        <Button danger onClick={onLeave}>
+          {formatRecordMessage(locale, 'unsavedNavigationConfirm')}
+        </Button>
+      </div>
+    </div>
+  );
 }
 
 export function RecordNavigator(props: InternalRecordNavigatorProps) {
@@ -66,25 +96,15 @@ export function RecordNavigator(props: InternalRecordNavigatorProps) {
       </nav>
 
       {pendingTarget !== null ? (
-        <div className="rv-unsaved-guard" role="alert">
-          <span>{formatRecordMessage(locale, 'unsavedNavigationPrompt')}</span>
-          <div className="rv-banner-actions">
-            <Button onClick={() => setPendingTarget(null)}>
-              {formatRecordMessage(locale, 'unsavedNavigationStay')}
-            </Button>
-            <Button
-              danger
-              onClick={() => {
-                const target = pendingTarget;
-                setPendingTarget(null);
-                onDiscardBeforeNavigate?.();
-                onNavigate?.(target);
-              }}
-            >
-              {formatRecordMessage(locale, 'unsavedNavigationConfirm')}
-            </Button>
-          </div>
-        </div>
+        <UnsavedGuard
+          locale={locale}
+          onStay={() => setPendingTarget(null)}
+          onLeave={() => {
+            setPendingTarget(null);
+            onDiscardBeforeNavigate?.();
+            onNavigate?.(pendingTarget);
+          }}
+        />
       ) : null}
     </div>
   );

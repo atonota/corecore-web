@@ -30,7 +30,8 @@ test.describe('kayıt sayfası: bağlantı alanı', () => {
 
   test('salt okunur bağlantı hedef kaydı açar; klavyeyle Enter çalışır', async ({ page }) => {
     await openRecord(page);
-    const link = page.getByRole('link', { name: 'ORNEK-0002' });
+    // On a wide screen the list beside the record (VIEW-13) has its own ORNEK-0002 link.
+    const link = page.locator('.rv-root').getByRole('link', { name: 'ORNEK-0002' });
     await expect(link).toBeVisible();
     await link.focus();
     await page.keyboard.press('Enter');
