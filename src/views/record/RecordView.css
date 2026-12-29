@@ -461,8 +461,10 @@
  * `scroll-margin` on the fields is not enough: Chromium ignores it for a text caret.
  * WebKit ignores this padding for some fields. `useHeaderHeight` moves the page for them.
  * On a narrow screen the page scrolls and shell.css adds its own strip. On a wide screen `.shell-body` scrolls.
+ * The page around it gets no room there: the focus on the title after a save would move it.
  */
-:is(html, .shell-body):has(.rv-header) {
+html:not(:has(.shell-body)):has(.rv-header),
+.shell-body:has(.rv-header) {
   scroll-padding-top: var(--record-header-block, 0px);
 }
 
