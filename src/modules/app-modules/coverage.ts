@@ -15,15 +15,16 @@ type SidebarItem = NonNullable<CoverageSidebar['data']['items']>[number];
 /** Owner of a menu that names no app. The page shows it in the user's language. */
 export const CORE_OWNER = 'core';
 
-/** `module` is a whole package the site has closed. The server refuses all of its paths. */
-export type CoverageKind = 'menu' | 'screen' | 'action' | 'module';
+/** `module` is a whole package the site has closed. `workspace` is one without a menu row. */
+export type CoverageKind = 'menu' | 'workspace' | 'screen' | 'action' | 'module';
 /**
  * `covered`: the panel has a counterpart and the server allowed it.
  * `missing`: the server offers the path but the panel has no counterpart.
  * `unauthorized`: the server refused the path for this person or site.
+ * `closed`: the site closed the whole package, so the server refuses all of its paths.
  * `untested`: the panel has a counterpart, but no server answer proves the journey yet.
  */
-export type CoverageStatus = 'covered' | 'missing' | 'unauthorized' | 'untested';
+export type CoverageStatus = 'covered' | 'missing' | 'unauthorized' | 'closed' | 'untested';
 
 export interface CoverageRow {
   /** Installed app that owns the path. */
@@ -32,13 +33,24 @@ export interface CoverageRow {
   /** Stable id: `<sidebar>/<target>` for a menu row, the declared id for others. */
   id: string;
   title: string;
+  /** Name of the menu group, for a menu row. */
+  group?: string;
   status: CoverageStatus;
 }
 
 export interface CoverageMatrix {
   core: CoverageRow[];
   external: CoverageRow[];
+  /** The server left the menu out, because the reply was over its size limit. */
+  menuCut?: boolean;
 }
+
+/**
+ * The server's answer about one DocType. `cut` means that reading is allowed, but the definition
+ * is over the size limit. The list page always refuses such a definition (`createDefinition`).
+ * So the panel has no working screen for the type, and the row is `missing`, not `untested`.
+ */
+export type TypeAnswer = boolean | 'cut';
 
 /** Panel counterparts of package screens (`<app>/<screen id>`) and actions (`<app>/<tool>`). */
 export interface PanelSurfaces {
@@ -60,14 +72,15 @@ export interface CoverageInput {
   sidebars: readonly CoverageSidebar[];
   /** Installed apps of the site. The menu drops the groups of other apps. Empty means unknown. */
   installedApps?: readonly string[];
+  /** Workspaces the user can open. The panel has no screen for them. */
+  workspaces?: Bootstrap['workspaces'];
+  menuCut?: boolean;
   /** The server's read answer per DocType. A missing key means the server was not asked or did not answer. */
-  permissions: ReadonlyMap<string, boolean>;
+  permissions: ReadonlyMap<string, TypeAnswer>;
   surfaces: PanelSurfaces;
 }
 
 const truthy = (v: number | boolean | null | undefined) => v === true || v === 1;
-const fromServer = (allowed: boolean | undefined): CoverageStatus =>
-  allowed === true ? 'covered' : allowed === false ? 'unauthorized' : 'untested';
 
 /** Row kinds that only divide the menu. They are not paths, even with a link in the data. */
 const DIVIDERS: ReadonlySet<string> = new Set(['Section Break', 'Spacer']);
@@ -78,6 +91,8 @@ interface MenuPath {
   title: string;
   /** Set only for a list link. */
   doctype?: string;
+  /** Set only for a workspace link. */
+  workspace?: string;
 }
 
 /** The visible paths of a menu. A `URL` row keeps its target in `url`, not in `link_to`. */
@@ -92,6 +107,7 @@ function menuPaths(sidebar: CoverageSidebar): MenuPath[] {
         target,
         title: item.label?.trim() || target,
         ...(item.link_type === 'DocType' && name ? { doctype: name } : {}),
+        ...(item.link_type === 'Workspace' && name ? { workspace: name } : {}),
       },
     ];
   });
@@ -107,7 +123,11 @@ export function measureCoverage(input: CoverageInput): CoverageMatrix {
     ...input.manifest.apps.map((a) => a.name),
     ...input.manifest.closed_apps.map((a) => a.name),
   ]);
-  const matrix: CoverageMatrix = { core: [], external: [] };
+  const matrix: CoverageMatrix = {
+    core: [],
+    external: [],
+    ...(input.menuCut ? { menuCut: true } : {}),
+  };
   const add = (row: CoverageRow) =>
     (packages.has(row.owner) ? matrix.external : matrix.core).push(row);
 
@@ -120,15 +140,26 @@ export function measureCoverage(input: CoverageInput): CoverageMatrix {
   const menuStatus = (doctype: string | undefined): CoverageStatus => {
     // The panel opens only DocType lists from the menu. Any other link has no screen here.
     if (!doctype) return 'missing';
-    const answer = fromServer(input.permissions.get(doctype));
-    return answer === 'unauthorized' || opened.has(doctype) ? answer : 'missing';
+    const answer = input.permissions.get(doctype);
+    if (answer === false) return 'unauthorized';
+    if (answer === 'cut' || !opened.has(doctype)) return 'missing';
+    return answer ? 'covered' : 'untested';
   };
+  const listed = new Set<string>();
   for (const sidebar of input.sidebars) {
+    const group = sidebar.data.label?.trim() || sidebar.name;
     const owner = sidebar.data.app?.trim() || CORE_OWNER;
-    for (const { target, title, doctype } of menuPaths(sidebar)) {
+    for (const { target, title, doctype, workspace } of menuPaths(sidebar)) {
+      if (workspace) listed.add(workspace);
       const status = menuStatus(doctype);
-      add({ owner, kind: 'menu', id: `${sidebar.name}/${target}`, title, status });
+      add({ owner, kind: 'menu', id: `${sidebar.name}/${target}`, title, group, status });
     }
+  }
+  for (const { app, name, title } of input.workspaces ?? []) {
+    // A workspace with a menu row is already counted there.
+    if (listed.has(name)) continue;
+    const owner = app?.trim() || CORE_OWNER;
+    add({ owner, kind: 'workspace', id: name, title: title.trim() || name, status: 'missing' });
   }
   for (const app of input.manifest.apps) {
     for (const screen of app.screens) {
@@ -159,7 +190,7 @@ export function measureCoverage(input: CoverageInput): CoverageMatrix {
       kind: 'module',
       id: closed.name,
       title: closed.name,
-      status: 'unauthorized',
+      status: 'closed',
     });
   }
   return matrix;
@@ -170,8 +201,9 @@ export function coverageGaps(matrix: CoverageMatrix): CoverageRow[] {
   return [...matrix.core, ...matrix.external].filter((row) => row.status === 'missing');
 }
 
-/** Fails when any authorized path has no panel counterpart. Tests and release checks call this. */
+/** Fails when any authorized path has no panel counterpart, or when the menu was not measured. Tests and release checks call this. */
 export function assertCoverage(matrix: CoverageMatrix): void {
+  if (matrix.menuCut) throw new Error('coverage_menu_cut');
   const gaps = coverageGaps(matrix);
   if (gaps.length > 0) {
     const list = gaps.map((r) => `${r.owner}:${r.kind}:${r.id}`).join(', ');

@@ -50,7 +50,7 @@ export type Resource<T> =
   | { status: 'error'; error: FailureKind }
   | { status: 'ready'; data: T };
 /**
- * Reads data for a module screen. `pending` is true while a read runs, also behind kept data. Request order rules come from `api/request-order` (AJA-1773):
+ * Reads data for a module screen. Request order rules come from `api/request-order` (AJA-1773):
  * the last request wins, an organisation or user change invalidates pending requests, and an
  * old response or error never reaches the screen.
  * With `keep`, the last data of the same organisation, user and loader stays until the new read ends.
@@ -101,7 +101,7 @@ export function useRead<T>(
         ? result.state
         : { status: 'loading' };
   const refresh = useCallback(() => setRevision((value) => value + 1), []);
-  return { state, refresh, pending: load !== null && result?.key !== requestKey };
+  return { state, refresh };
 }
 export function useMutation() {
   const request = useRef<AbortController | null>(null);

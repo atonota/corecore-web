@@ -105,7 +105,7 @@ describe('VIEW-20 coverage matrix', () => {
       ['notes', 'menu', 'Notlar/Note', 'covered'],
       ['notes', 'screen', 'overview', 'missing'],
       ['notes', 'action', 'notes_list', 'missing'],
-      ['tasks', 'module', 'tasks', 'unauthorized'],
+      ['tasks', 'module', 'tasks', 'closed'],
     ]);
   });
 
@@ -187,16 +187,70 @@ describe('VIEW-20 coverage matrix', () => {
   });
 });
 
+type Workspace = Bootstrap['workspaces'][number];
+const workspace = (name: string, over: Partial<Workspace> = {}): Workspace => ({
+  app: null,
+  icon: null,
+  module: null,
+  name,
+  parent_page: null,
+  title: name,
+  ...over,
+});
+
+describe('VIEW-20 workspaces, cut replies and groups', () => {
+  it('counts a workspace without a menu row as a gap, and one with a row only once', () => {
+    const matrix = measureCoverage(
+      input({
+        sidebars: [
+          sidebar('Ana', 'Home', [
+            { link_type: 'Workspace', link_to: 'Satış Alanı', label: 'Satış alanı' },
+            { link_type: 'Workspace', link_to: 'Saklı Alan', hidden: 1 },
+          ]),
+        ],
+        workspaces: [
+          workspace('Satış Alanı'),
+          workspace('Saklı Alan'),
+          workspace('Not Alanı', { app: 'notes', title: 'Not alanı' }),
+        ],
+      }),
+    );
+    expect(pick(matrix.core)).toEqual([
+      ['sample_core', 'menu', 'Ana/Satış Alanı', 'missing'],
+      ['core', 'workspace', 'Saklı Alan', 'missing'],
+    ]);
+    expect(pick(matrix.external)[0]).toEqual(['notes', 'workspace', 'Not Alanı', 'missing']);
+  });
+
+  it('counts a type whose definition the list page refuses as a gap', async () => {
+    const { api } = companyApi({ readable: ['Sample Order', 'Note'], cut: ['Note'] });
+    const matrix = await createAppModulesClient(api).measureCoverage?.();
+    expect(matrix?.external[0]).toMatchObject({ id: 'Notlar/Note', status: 'missing' });
+    expect(matrix?.core[0]?.status).toBe('covered');
+  });
+
+  it('marks the matrix and fails the gate when the server cut the menu off', async () => {
+    const { api } = companyApi({ readable: [], menuCut: true });
+    const matrix = await createAppModulesClient(api).measureCoverage?.();
+    expect(matrix?.menuCut).toBe(true);
+    expect(() => assertCoverage({ core: [], external: [], menuCut: true })).toThrow(/menu_cut/);
+  });
+});
+
 /** A stand-in for the shared API client of one company. */
 function companyApi(company: {
   bootstrap?: Error;
   manifest?: Error;
   readable: readonly string[];
   failing?: readonly string[];
+  /** Types whose definition is over the server's size limit. */
+  cut?: readonly string[];
+  menuCut?: boolean;
 }) {
   const getDocType = vi.fn(async (doctype: string) => {
     if (company.failing?.includes(doctype)) throw new ApiError({ kind: 'network', status: 0 });
     if (!company.readable.includes(doctype)) throw new ApiError({ kind: 'forbidden', status: 403 });
+    if (company.cut?.includes(doctype)) return { status: 'fresh', meta: { truncated: true } };
     return { status: 'not_modified' as const, etag: undefined };
   });
   const api = {
@@ -207,7 +261,10 @@ function companyApi(company: {
     ),
     getBootstrap: vi.fn(async () => {
       if (company.bootstrap) throw company.bootstrap;
-      return { sidebars } as unknown as Bootstrap;
+      const reply = company.menuCut
+        ? { sidebars: [], workspaces: [], installed_apps: [], truncated: true }
+        : { sidebars };
+      return reply as unknown as Bootstrap;
     }),
     getDocType,
   } as unknown as Pick<ApiClient, 'requestDocument' | 'getBootstrap' | 'getDocType'>;
@@ -280,7 +337,7 @@ describe('VIEW-20 coverage page', () => {
     expect(within(external).getByText('notes_list').closest('li')).toHaveTextContent(
       'Karşılığı yok',
     );
-    expect(within(external).getByText('tasks').closest('li')).toHaveTextContent('Yetkisiz');
+    expect(within(external).getByText('tasks').closest('li')).toHaveTextContent('Kapalı');
   });
 
   it('shows the refusal and retries when the role may not read the manifest', async () => {
@@ -343,6 +400,79 @@ describe('VIEW-20 coverage page', () => {
     const gaps = await screen.findByRole('region', { name: 'Karşılığı olmayan yollar' });
     expect(gaps).toHaveTextContent('Ölçülecek yol yok.');
     expect(gaps).not.toHaveTextContent('her yolun');
+  });
+
+  it('says that the menu could not be measured instead of claiming a result', async () => {
+    openWith(() => Promise.resolve({ core: [], external: [], menuCut: true }));
+    const gaps = await screen.findByRole('region', { name: 'Karşılığı olmayan yollar' });
+    expect(gaps).toHaveTextContent(
+      'Menü ölçülemedi. Sunucu menüyü çok büyük olduğu için göndermedi.',
+    );
+    expect(screen.getByRole('region', { name: 'Çekirdek' })).toHaveTextContent('Menü ölçülemedi.');
+    expect(document.body).not.toHaveTextContent('Ölçülecek yol yok.');
+    expect(document.body).not.toHaveTextContent('her yolun');
+  });
+
+  it('does not claim full coverage from the covered rows when the menu was cut off', async () => {
+    openWith(() => Promise.resolve({ core: [row()], external: [], menuCut: true }));
+    const gaps = await screen.findByRole('region', { name: 'Karşılığı olmayan yollar' });
+    expect(gaps).toHaveTextContent('Menü ölçülemedi.');
+    expect(gaps).not.toHaveTextContent('her yolun');
+  });
+
+  it('says that no path is allowed when every path is refused or closed', async () => {
+    const core = [row({ status: 'unauthorized' }), row({ id: 'tasks', status: 'closed' })];
+    openWith(() => Promise.resolve({ core, external: [] }));
+    const gaps = await screen.findByRole('region', { name: 'Karşılığı olmayan yollar' });
+    expect(gaps).toHaveTextContent('İzin verilen yol yok.');
+  });
+
+  it('names the menu group of a menu row', async () => {
+    const { api } = companyApi({ readable: ['Sample Order'] });
+    openPage({ appModules: () => Promise.resolve(createAppModulesClient(api)) });
+    const core = await screen.findByRole('list', { name: 'Çekirdek' });
+    expect(within(core).getByText('Kasa').closest('li')).toHaveTextContent(
+      'sample_core · Menü · Satış',
+    );
+  });
+
+  it('keeps the old result, marked as old, when measuring again fails', async () => {
+    const network = new ApiError({ kind: 'network', status: 0 });
+    let finish: (matrix: CoverageMatrix) => void = () => undefined;
+    const measure = vi
+      .fn<() => Promise<CoverageMatrix>>()
+      .mockResolvedValueOnce({ core: [row({ title: 'Eski yol' })], external: [] })
+      .mockRejectedValueOnce(network)
+      .mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+    openWith(measure);
+    await screen.findByText('Eski yol');
+    await userEvent.click(screen.getByRole('button', { name: 'Yeniden ölç' }));
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(screen.getByText('Eski yol')).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Yeni ölçüm yapılamadı. Ekrandaki sonuç eski.',
+    );
+    // The old result also stays during the retry.
+    await userEvent.click(screen.getByRole('button', { name: 'Yeniden dene' }));
+    expect(screen.getByText('Eski yol')).toBeVisible();
+    await waitFor(() => expect(measure).toHaveBeenCalledTimes(3));
+    finish({ core: [row({ title: 'Yeni yol' })], external: [] });
+    expect(await screen.findByText('Yeni yol')).toBeVisible();
+    expect(screen.queryByText('Eski yol')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('removes the old result when the server takes the permission away', async () => {
+    const measure = vi
+      .fn<() => Promise<CoverageMatrix>>()
+      .mockResolvedValueOnce({ core: [row({ title: 'Eski yol' })], external: [] })
+      .mockRejectedValue(new ApiError({ kind: 'forbidden', status: 403 }));
+    openWith(measure);
+    await screen.findByText('Eski yol');
+    await userEvent.click(screen.getByRole('button', { name: 'Yeniden ölç' }));
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(screen.queryByText('Eski yol')).toBeNull();
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
 
   it('keeps the button, the focus and the old result while it measures again', async () => {

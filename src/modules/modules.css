@@ -123,6 +123,10 @@
   color: var(--ant-color-text-disabled);
   cursor: not-allowed;
 }
+/* A status that wraps stays close to its own row. */
+.coverage-row {
+  row-gap: 0;
+}
 /* The notice sits under the button, so a phone shows it without scrolling. */
 .coverage-action {
   min-width: 0;

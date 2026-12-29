@@ -144,15 +144,19 @@ Sayfa `/administration/coverage` adresindedir. Sayfa Yönetim bölümünün alt 
 
 - Sayfa sunucunun izin verdiği yolları paneldeki ekran ve işlemlerle karşılaştırır.
 - Çekirdek menüler ve dış paketler ayrı listelerde görünür. Paket adı modül listesinden gelir.
-- Her satırın dört durumu vardır: kapsanıyor, karşılığı yok, yetkisiz ve sınanmadı.
+- Her satırın beş durumu vardır: kapsanıyor, karşılığı yok, yetkisiz, kapalı ve sınanmadı.
 - Menüdeki DocType bağlantısı yalnız tanım ucu izin verirse kapsanmış sayılır. 403 ve 404 yetkisiz sayılır. Öteki hatalar sınanmadı sayılır.
 - DocType dışındaki menü bağlantısının panelde ekranı yoktur. Örneğin `URL` satırı "karşılığı yok" olur. Ayraç satırları ölçülmez.
 - Panel bazı türleri menüden atar. Örneğin `Item-Price` adının adresi başka bir türü açar. Bu satır da "karşılığı yok" olur. Kuralı menü ve ölçüm birlikte kullanır: `toShellSidebars` ve `src/shell/menu-groups.ts`.
 - Paket ekranı ve işlemi `PANEL_PACKAGE_SURFACES` listesinde kayıtlı değilse "karşılığı yok" olur. Kayıtlı olsa da sunucu kanıtı olmadan "sınanmadı" kalır.
-- Site modülü kapattıysa modül satırı "yetkisiz" olur.
+- Site modülü kapattıysa modül satırı "kapalı" olur.
+- Menüde satırı olmayan çalışma alanı "karşılığı yok" olur. Menüde satırı olan çalışma alanı bir kez sayılır.
+- Sunucu tür tanımını çok büyük olduğu için kısaltırsa satır "karşılığı yok" olur. Liste sayfası bu tanımı hep reddeder.
+- Sunucu menüyü çok büyük olduğu için göndermezse sayfa menünün ölçülemediğini yazar. `assertCoverage` hata verir.
 - Karşılığı olmayan yollar sayfanın başında ayrıca listelenir. `assertCoverage` bu yollarda hata verir.
 - Sınanmayan yol varsa sayfa sayısını yazar. Sayfa bu durumda "her yolun karşılığı var" demez.
 - "Yeniden ölç" düğmesi ölçüm sürerken yerinde kalır. Eski sonuç yeni sonuç gelene kadar görünür.
+- Yeni ölçüm hata verirse eski sonuç kalır ve sayfa sonucun eski olduğunu yazar. Yetki ya da oturum biterse eski sonuç kalkar.
 - Sayfa kayıt verisi okumaz. Modül listesi, açılış verisi ve tanım ucu yanıtını kullanır.
 - Model `app-modules/coverage.ts`, test `src/testing/view_20.test.tsx` dosyasındadır.
 

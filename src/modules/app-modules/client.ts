@@ -6,7 +6,7 @@ import { ApiError, type ApiClient } from '@/api';
 import { createTourClient } from '@/api/tour-client';
 
 import type { RequestOptions } from '../runtime';
-import { measureCoverage, menuDoctypes, PANEL_PACKAGE_SURFACES } from './coverage';
+import { measureCoverage, menuDoctypes, PANEL_PACKAGE_SURFACES, type TypeAnswer } from './coverage';
 import {
   parseApprovalCheck,
   parseInstallCheck,
@@ -60,8 +60,8 @@ async function readPermissions(
   api: Pick<ApiClient, 'getDocType'>,
   doctypes: readonly string[],
   signal: AbortSignal | undefined,
-): Promise<Map<string, boolean>> {
-  const answers = new Map<string, boolean>();
+): Promise<Map<string, TypeAnswer>> {
+  const answers = new Map<string, TypeAnswer>();
   for (let i = 0; i < doctypes.length; i += PROBE_BATCH) {
     const batch = doctypes.slice(i, i + PROBE_BATCH);
     const results = await Promise.allSettled(
@@ -70,8 +70,10 @@ async function readPermissions(
     if (signal?.aborted) throw signal.reason;
     batch.forEach((doctype, index) => {
       const result = results[index];
-      if (result?.status === 'fulfilled') answers.set(doctype, true);
-      else if (
+      if (result?.status === 'fulfilled') {
+        const { value } = result;
+        answers.set(doctype, value.status === 'fresh' && value.meta.truncated ? 'cut' : true);
+      } else if (
         result?.reason instanceof ApiError &&
         (result.reason.kind === 'forbidden' || result.reason.kind === 'not_found')
       )
@@ -94,7 +96,9 @@ export function createAppModulesClient(
           async measureCoverage(options?: RequestOptions) {
             // The manifest comes first: a role that may not read it gets no matrix and no probes.
             const manifest = await getManifest(options);
-            const { sidebars, installed_apps } = await getBootstrap(options ?? {});
+            const { sidebars, installed_apps, workspaces, truncated } = await getBootstrap(
+              options ?? {},
+            );
             const permissions = await readPermissions(
               { getDocType },
               menuDoctypes(sidebars),
@@ -104,6 +108,8 @@ export function createAppModulesClient(
               manifest,
               sidebars,
               installedApps: installed_apps ?? [],
+              workspaces,
+              menuCut: truncated === true,
               permissions,
               surfaces: PANEL_PACKAGE_SURFACES,
             });

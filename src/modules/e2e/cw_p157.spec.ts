@@ -42,11 +42,12 @@ test('CW-P157: coverage matrices keep core and packages apart', async ({ page })
   await expect(external.getByRole('listitem').filter({ hasText: 'Notlar' })).toContainText(
     'Kapsanıyor',
   );
-  await expect(external.getByRole('listitem').filter({ hasText: 'tasks' })).toContainText(
-    'Yetkisiz',
-  );
-  // The sample boot data has no core menu. The core matrix stays a separate, empty region.
-  await expect(page.getByRole('region', { name: 'Çekirdek' })).toContainText('Ölçülecek yol yok.');
+  await expect(external.getByRole('listitem').filter({ hasText: 'tasks' })).toContainText('Kapalı');
+  // The sample core has no menu row. Its only path is a workspace that the panel cannot open.
+  const workspaces = page.getByRole('list', { name: 'Çekirdek' }).getByRole('listitem');
+  await expect(workspaces).toHaveCount(1);
+  await expect(workspaces).toContainText('Örnek Çalışma Alanı');
+  await expect(workspaces).toContainText('Karşılığı yok');
 
   const measured = await layout(page);
   expect(measured.overflow).toBeLessThanOrEqual(0);
@@ -67,16 +68,17 @@ test('CW-P157: coverage matrices keep core and packages apart', async ({ page })
   });
 });
 
-/** Adds core menu rows to the boot data. While `holdBootstrap` is set, the reply waits. */
+/** Adds core menu rows to the boot data. While `holdBootstrap` is set, the reply waits. With `failBootstrap` it fails. */
 async function addCoreMenu(page: Page) {
   await page.addInitScript(() => {
-    const state = window as unknown as { holdBootstrap?: boolean };
+    const state = window as unknown as { holdBootstrap?: boolean; failBootstrap?: boolean };
     const original = window.fetch.bind(window);
     window.fetch = async (...args: Parameters<typeof fetch>) => {
       const reply = await original(...args);
       const url = args[0] instanceof Request ? args[0].url : String(args[0]);
       if (!url.includes('get_bootstrap') || !reply.ok) return reply;
       while (state.holdBootstrap) await new Promise((resolve) => setTimeout(resolve, 50));
+      if (state.failBootstrap) throw new TypeError('network');
       const body = (await reply.json()) as { message: { sidebars: unknown[] } };
       const note = { type: 'Link', link_type: 'DocType', link_to: 'Note' };
       body.message.sidebars.push({
@@ -111,8 +113,8 @@ test('CW-P157: a URL row is a gap and measuring again keeps the button and the r
   const gaps = page.getByRole('list', { name: 'Karşılığı olmayan yollar' });
   await expect(gaps.getByText('Yardım sitesi')).toBeVisible({ timeout: 30_000 });
   const core = page.getByRole('list', { name: 'Çekirdek' });
-  await expect(core.getByRole('listitem')).toHaveCount(3);
-  await expect(core.getByRole('listitem').first()).toContainText('Çekirdek · Menü');
+  await expect(core.getByRole('listitem')).toHaveCount(4);
+  await expect(core.getByRole('listitem').first()).toContainText('Çekirdek · Menü · Genel');
   await expect(core).not.toContainText('Ayraç satırı');
 
   await page.evaluate(() => Object.assign(window, { holdBootstrap: true }));
@@ -137,6 +139,14 @@ test('CW-P157: a URL row is a gap and measuring again keeps the button and the r
 
   await page.evaluate(() => Object.assign(window, { holdBootstrap: false }));
   await expect(page.getByText('Ölçüm yenilendi.')).toBeVisible();
+  await expect(refresh).toBeFocused();
+
+  // A failed measurement keeps the old result and says that it is old.
+  await page.evaluate(() => Object.assign(window, { failBootstrap: true }));
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.getByText('Yeni ölçüm yapılamadı. Ekrandaki sonuç eski.')).toBeInViewport();
+  await expect(gaps.getByText('Yardım sitesi')).toBeVisible();
   await expect(refresh).toBeFocused();
 });
 
