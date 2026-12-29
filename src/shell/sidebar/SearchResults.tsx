@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 
 import { useLanguage } from '@/app/locale';
 
+import { useDisplayNames } from '../display-names';
 import { statusMessages } from '../status/statusMessages';
 import type { ShellSearchHit } from '../view-data';
 
@@ -24,6 +25,7 @@ interface SearchResultsProps {
  */
 export function SearchResults({ state, onOpen }: SearchResultsProps) {
   const text = statusMessages[useLanguage()];
+  const names = useDisplayNames();
   if (state.kind === 'idle') return null;
   if (state.kind === 'loading') {
     return (
@@ -53,12 +55,12 @@ export function SearchResults({ state, onOpen }: SearchResultsProps) {
           {hit.href ? (
             <Link className="shell-item shell-search-hit" to={hit.href} onClick={onOpen}>
               <span className="shell-search-title">{hit.title}</span>
-              <span className="shell-search-meta">{hit.doctype}</span>
+              <span className="shell-search-meta">{names.doctype(hit.doctype)}</span>
             </Link>
           ) : (
             <span className="shell-search-hit">
               <span className="shell-search-title">{hit.title}</span>
-              <span className="shell-search-meta">{hit.doctype}</span>
+              <span className="shell-search-meta">{names.doctype(hit.doctype)}</span>
             </span>
           )}
         </li>
