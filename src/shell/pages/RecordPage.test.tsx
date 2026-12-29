@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { RecordAddress, ShellViewData } from '../view-data';
 import { ViewDataProvider } from '../view-data';
 import RecordPage from './RecordPage';
-import { renderInTurkish as render } from '@/shell/testing/renderInTurkish';
+import { render } from '../testing/turkish';
 
 function mount(data: ShellViewData | null, path: string) {
   return render(

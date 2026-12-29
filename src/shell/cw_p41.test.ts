@@ -7,7 +7,6 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 
 import type { ApiClient } from '@/api';
-import { LanguageProvider } from '@/app/locale';
 import RecordRoute from '@/app/RecordRoute';
 import { createDefinition } from '@/views/collection/model';
 import { listShareState } from '@/views/collection/share';
@@ -96,15 +95,9 @@ function setup(status: 'approved' | 'idle' = 'approved') {
     session.approve();
   }
   const wrap = (children: ReactNode) =>
-    createElement(LanguageProvider, {
-      initialLanguage: 'tr',
-      allowPseudo: false,
-      children: createElement(
-        ScreenShareProvider,
-        { enabled: true, session, openChannel: () => channel },
-        [children],
-      ),
-    });
+    createElement(ScreenShareProvider, { enabled: true, session, openChannel: () => channel }, [
+      children,
+    ]);
   return { channel, session, wrap };
 }
 
@@ -311,15 +304,11 @@ describe('CW-P41 shared screen state', () => {
     session.approve();
     mountList(
       (children) =>
-        createElement(LanguageProvider, {
-          initialLanguage: 'tr',
-          allowPseudo: false,
-          children: createElement(
-            ScreenShareProvider,
-            { enabled: false, session, openChannel: () => channel },
-            [children],
-          ),
-        }),
+        createElement(
+          ScreenShareProvider,
+          { enabled: false, session, openChannel: () => channel },
+          [children],
+        ),
       listSource(),
     );
     await screen.findByText('HESAP-0001');

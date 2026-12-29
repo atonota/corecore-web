@@ -14,9 +14,9 @@ export default function AgentPage() {
     <div className="shell-page">
       <div className="shell-body">
         <h1 className="shell-h1">{a.name}</h1>
-        <p>{m(`shell.agents.status.${a.status}`)}</p>
+        <p>{m(`shell.agent.${a.status}`)}</p>
         <p>{a.task}</p>
-        <p className="shell-muted">{m('shell.agents.lastEvent', { when: a.lastEvent })}</p>
+        <p className="shell-muted">{m('shell.agent.lastEvent', { when: a.lastEvent })}</p>
       </div>
     </div>
   );

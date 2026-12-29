@@ -7,7 +7,7 @@ import type { TourDefinition, TourProgress } from './model';
 import { createMemoryTourStore, type TourStore } from './store';
 import { TourPanel, TourRestartButton } from './TourPanel';
 import { useTour } from './useTour';
-import { renderInTurkish as render } from '@/shell/testing/renderInTurkish';
+import { render } from '../testing/turkish';
 
 const tour: TourDefinition = {
   id: 'leave-application',

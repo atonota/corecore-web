@@ -12,7 +12,7 @@ import { FocusDimProvider } from '../focus-dim';
 import { routeNav } from '../nav';
 import { sampleAgents, sampleNav, sampleWorkspaces } from '../sampleData';
 import { Sidebar } from './Sidebar';
-import { renderInTurkish as render } from '@/shell/testing/renderInTurkish';
+import { render } from '../testing/turkish';
 
 function setup(variant: 'solid' | 'rail' = 'solid') {
   const user = userEvent.setup();

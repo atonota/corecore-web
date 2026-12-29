@@ -40,7 +40,7 @@ export default function DemoPage() {
       <PageHeader
         title={m('shell.demo.title')}
         crumbs={[
-          { label: m('shell.pages.home'), to: routes.home() },
+          { label: m('shell.page.home'), to: routes.home() },
           { label: m('shell.demo.title') },
         ]}
         view={view}
@@ -57,7 +57,7 @@ export default function DemoPage() {
           : {})}
       />
       <div className="shell-body">
-        <p className="shell-muted">{m('shell.pages.sample')}</p>
+        <p className="shell-muted">{m('shell.page.sample')}</p>
         <p>
           {m('shell.demo.linkBefore')} <Link to={routes.assistant()}>{m('shell.demo.link')}</Link>{' '}
           {m('shell.demo.linkAfter')}

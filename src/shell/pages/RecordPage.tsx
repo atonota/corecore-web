@@ -1,11 +1,13 @@
 import { Minus, Plus } from '@phosphor-icons/react';
 import { Button, Form, InputNumber, Space } from 'antd';
-import { useLanguage, useMessage } from '@/app/locale';
+import { useLanguage } from '@/app/locale';
 import { UnreadNumber } from '@/app/locale/unread-number';
 import { useNumberInput } from '@/app/locale/useNumberInput';
 import { PlainInput as Input } from '@/components/controls';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+
+import { useMessage } from '@/app/locale';
 import { closedRecord } from '@/views/collection';
 
 import { PageHeader } from '../header/PageHeader';
@@ -119,7 +121,7 @@ function RecordContent({ search }: { search: string }): ReactNode {
     return (
       <div className="shell-page">
         <div className="shell-body">
-          <h1>{m('shell.pages.notFound')}</h1>
+          <h1>{m('shell.page.notFound')}</h1>
         </div>
       </div>
     );
@@ -198,16 +200,16 @@ function RecordForm({ row, index, total, crumbs, onGo, onViewChange }: RecordFor
         }}
       />
       <div className="shell-body">
-        <p className="shell-muted">{m('shell.pages.sample')}</p>
+        <p className="shell-muted">{m('shell.page.sample')}</p>
         <Form layout="vertical" className="shell-form">
-          <Form.Item label={m('shell.record.field.title')} htmlFor="rec-title">
+          <Form.Item label={m('shell.form.title')} htmlFor="rec-title">
             <Input
               id="rec-title"
               value={draft.title}
               onChange={(e) => setDraft({ ...draft, title: e.target.value })}
             />
           </Form.Item>
-          <Form.Item label={m('shell.record.field.party')} htmlFor="rec-party">
+          <Form.Item label={m('shell.form.person')} htmlFor="rec-party">
             <Input
               id="rec-party"
               value={draft.party}
@@ -215,14 +217,12 @@ function RecordForm({ row, index, total, crumbs, onGo, onViewChange }: RecordFor
             />
           </Form.Item>
           <Form.Item
-            label={m('shell.record.field.amount')}
+            label={m('shell.form.amount')}
             htmlFor="rec-amount"
             {...(amountError && {
               validateStatus: 'error',
               help: (
-                <span id="rec-amount-error">
-                  {amount.message(locale, m('shell.record.field.amount'))}
-                </span>
+                <span id="rec-amount-error">{amount.message(locale, m('shell.form.amount'))}</span>
               ),
             })}
           >
@@ -242,13 +242,13 @@ function RecordForm({ row, index, total, crumbs, onGo, onViewChange }: RecordFor
                 onChange={setAmount}
               />
               <Button
-                aria-label={m('shell.pages.decrease')}
+                aria-label={m('shell.page.decrease')}
                 icon={<Minus aria-hidden="true" />}
                 disabled={unread || amount <= 0}
                 onClick={() => !unread && setAmount(Math.max(0, amount - 1))}
               />
               <Button
-                aria-label={m('shell.pages.increase')}
+                aria-label={m('shell.page.increase')}
                 icon={<Plus aria-hidden="true" />}
                 disabled={unread}
                 onClick={() => !unread && setAmount(amount + 1)}

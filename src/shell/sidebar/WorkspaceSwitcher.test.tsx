@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { sampleWorkspaces } from '../sampleData';
 import { WorkspaceSwitcher } from './WorkspaceSwitcher';
-import { renderInTurkish as render } from '@/shell/testing/renderInTurkish';
+import { render } from '../testing/turkish';
 
 /** Sample workspaces of the demo page. More than one workspace builds a dropdown. */
 const data = { items: sampleWorkspaces, current: 'a' };

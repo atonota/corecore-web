@@ -2,33 +2,44 @@ import { ArrowCounterClockwise, Check, FileText } from '@phosphor-icons/react';
 import { Button } from 'antd';
 import { useId, useState } from 'react';
 
-import { useMessage, type MessageKey } from '@/app/locale';
+import { useFormat, useMessage, type MessageKey } from '@/app/locale';
 import { rtlIconProps } from '@/design/icon-direction';
 
-type ModeKey = 'ask' | 'search' | 'draft' | 'act';
+const MODE_KEYS = ['ask', 'search', 'draft', 'act'] as const;
+type ModeKey = (typeof MODE_KEYS)[number];
 
-const MODE_KEYS: readonly ModeKey[] = ['ask', 'search', 'draft', 'act'];
-
-/** Sample tool events. */
+/** Sample tool events: tool name and event text. The sample is made up; nothing came from a server. */
 const EVENTS: readonly { tool: MessageKey; text: MessageKey }[] = [
-  { tool: 'shell.assist.sample.tool.read', text: 'shell.assist.sample.event.read' },
-  { tool: 'shell.assist.sample.tool.balance', text: 'shell.assist.sample.event.balance' },
-  { tool: 'shell.assist.sample.tool.proposal', text: 'shell.assist.sample.event.proposal' },
+  { tool: 'shell.assist.sample.event.read.tool', text: 'shell.assist.sample.event.read.text' },
+  {
+    tool: 'shell.assist.sample.event.balance.tool',
+    text: 'shell.assist.sample.event.balance.text',
+  },
+  {
+    tool: 'shell.assist.sample.event.proposal.tool',
+    text: 'shell.assist.sample.event.proposal.text',
+  },
 ];
 
-const FACTS = ['risk', 'target', 'undo'] as const;
+/** Facts of the sample change proposal. */
+const FACTS: readonly { term: MessageKey; value: MessageKey }[] = [
+  { term: 'shell.assist.sample.fact.risk.term', value: 'shell.assist.sample.fact.risk.value' },
+  { term: 'shell.assist.sample.fact.target.term', value: 'shell.assist.sample.fact.target.value' },
+  { term: 'shell.assist.sample.fact.undo.term', value: 'shell.assist.sample.fact.undo.value' },
+];
 
-/** A table cell: a catalogue text, or a number that has no words. */
-type Cell = { key: MessageKey } | { number: string };
-
-/** Sample before and after rows. */
-const DIFF_ROWS: readonly { field: MessageKey; before: Cell; after: Cell }[] = [
+/** Before and after rows. A number has no words, so it is not a catalogue text. */
+const DIFF_ROWS: readonly {
+  field: MessageKey;
+  before: MessageKey | number;
+  after: MessageKey | number;
+}[] = [
   {
     field: 'shell.assist.sample.diff.endDate.field',
-    before: { key: 'shell.assist.sample.diff.endDate.before' },
-    after: { key: 'shell.assist.sample.diff.endDate.after' },
+    before: 'shell.assist.sample.diff.endDate.before',
+    after: 'shell.assist.sample.diff.endDate.after',
   },
-  { field: 'shell.assist.sample.diff.days.field', before: { number: '5' }, after: { number: '4' } },
+  { field: 'shell.assist.sample.diff.days.field', before: 5, after: 4 },
 ];
 
 /**
@@ -39,8 +50,9 @@ const DIFF_ROWS: readonly { field: MessageKey; before: Cell; after: Cell }[] = [
  */
 export function AssistSample() {
   const m = useMessage();
+  const format = useFormat();
   const ids = useId();
-  const cell = (c: Cell) => ('key' in c ? m(c.key) : c.number);
+  const cell = (c: MessageKey | number) => (typeof c === 'number' ? format.number(c) : m(c));
   const [mode, setMode] = useState<ModeKey>('act');
 
   return (
@@ -51,10 +63,10 @@ export function AssistSample() {
       </p>
       <ol className="shell-assist-steps" aria-label={m('shell.assist.sample.stepsLabel')}>
         <li className="shell-assist-step">
-          <h3>{m('shell.assist.sample.steps.intent')}</h3>
+          <h3>{m('aiStudio.step.intent')}</h3>
           <div role="radiogroup" aria-labelledby={`${ids}-mode`} className="shell-assist-modes">
             <span id={`${ids}-mode`} className="shell-assist-modes-label">
-              {m('shell.assist.sample.modeLabel')}
+              {m('aiStudio.mode.label')}
             </span>
             {MODE_KEYS.map((key) => (
               <label key={key} className="shell-assist-mode">
@@ -66,14 +78,14 @@ export function AssistSample() {
                   checked={mode === key}
                   onChange={() => setMode(key)}
                 />
-                {m(`shell.assist.sample.modes.${key}`)}
+                {m(`aiStudio.mode.${key}`)}
               </label>
             ))}
           </div>
           <p className="shell-assist-msg">{m('shell.assist.sample.intentText')}</p>
         </li>
         <li className="shell-assist-step">
-          <h3>{m('shell.assist.sample.steps.plan')}</h3>
+          <h3>{m('aiStudio.step.plan')}</h3>
           <p className="shell-muted">{m('shell.assist.sample.planNote')}</p>
           <ul className="shell-assist-events">
             {EVENTS.map((e) => (
@@ -87,7 +99,7 @@ export function AssistSample() {
           </ul>
         </li>
         <li className="shell-assist-step">
-          <h3>{m('shell.assist.sample.steps.preview')}</h3>
+          <h3>{m('aiStudio.step.preview')}</h3>
           <div
             className="shell-assist-review"
             role="group"
@@ -98,9 +110,9 @@ export function AssistSample() {
             </p>
             <dl>
               {FACTS.map((f) => (
-                <div key={f}>
-                  <dt>{m(`shell.assist.sample.fact.${f}.term`)}</dt>
-                  <dd>{m(`shell.assist.sample.fact.${f}.value`)}</dd>
+                <div key={f.term}>
+                  <dt>{m(f.term)}</dt>
+                  <dd>{m(f.value)}</dd>
                 </div>
               ))}
             </dl>
@@ -137,21 +149,21 @@ export function AssistSample() {
           </div>
         </li>
         <li className="shell-assist-step">
-          <h3>{m('shell.assist.sample.steps.approval')}</h3>
+          <h3>{m('aiStudio.step.approval')}</h3>
           <p className="shell-muted">{m('shell.assist.sample.approvalText')}</p>
           <div className="shell-assist-row">
             <Button type="primary" disabled>
-              {m('shell.assist.sample.approve')}
+              {m('collection.bulk.approve')}
             </Button>
-            <Button disabled>{m('shell.assist.sample.reject')}</Button>
+            <Button disabled>{m('shell.share.decline')}</Button>
           </div>
         </li>
         <li className="shell-assist-step">
-          <h3>{m('shell.assist.sample.steps.apply')}</h3>
+          <h3>{m('aiStudio.step.apply')}</h3>
           <p className="shell-muted">{m('shell.assist.sample.applyText')}</p>
         </li>
         <li className="shell-assist-step">
-          <h3>{m('shell.assist.sample.steps.undo')}</h3>
+          <h3>{m('aiStudio.step.undo')}</h3>
           <p className="shell-muted">{m('shell.assist.sample.undoText')}</p>
           <div className="shell-assist-row">
             <Button

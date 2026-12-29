@@ -1,12 +1,13 @@
 import { Prompts, Sender } from '@ant-design/x';
-import { useMessage } from '@/app/locale';
 import { useImeSearch } from '@/components/controls/useImeSearch';
 import { LocalizedXProvider } from '@/app/locale/LocalizedXProvider';
 import { Segmented } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import type { CommandMode } from '../commandMode';
+import { useMessage } from '@/app/locale';
+
+import { COMMAND_MODE_KEYS, type CommandMode } from '../commandMode';
 import type { QuickAction } from '../nav';
 import { routes } from '../paths';
 import { useViewData } from '../view-data';
@@ -106,9 +107,9 @@ export function CommandBox({
             value={mode}
             onChange={setMode}
             options={[
-              { value: 'ask', label: m('shell.command.modes.ask') },
-              { value: 'do', label: m('shell.command.modes.do') },
-              { value: 'search', label: m('shell.command.modes.search') },
+              { value: 'ask', label: m(COMMAND_MODE_KEYS.ask) },
+              { value: 'do', label: m(COMMAND_MODE_KEYS.do) },
+              { value: 'search', label: m(COMMAND_MODE_KEYS.search) },
             ]}
           />
           <Sender

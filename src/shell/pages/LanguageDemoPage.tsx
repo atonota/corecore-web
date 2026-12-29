@@ -22,7 +22,7 @@ export default function LanguageDemoPage() {
       <PageHeader
         title={m('shell.languageDemo.title')}
         crumbs={[
-          { label: m('shell.pages.home'), to: routes.home() },
+          { label: m('shell.page.home'), to: routes.home() },
           { label: m('shell.languageDemo.title') },
         ]}
         view="report"

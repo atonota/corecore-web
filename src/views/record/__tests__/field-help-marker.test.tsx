@@ -6,7 +6,7 @@ import { HelpContext } from '@/shell/help';
 
 import { CatalogField } from '../catalog';
 import type { DocField, DocTypeMeta, RecordDataAdapter } from '../types';
-import { renderInTurkish as render } from '@/shell/testing/renderInTurkish';
+import { render } from '@/shell/testing/turkish';
 
 /**
  * PR #40 review, minor note 7 (AJA-2668).

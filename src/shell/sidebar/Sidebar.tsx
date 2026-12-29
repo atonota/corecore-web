@@ -3,7 +3,7 @@ import { Tooltip } from 'antd';
 import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 
-import { useLanguage, useMessage, useTenantTerms } from '@/app/locale';
+import { useLanguage, useTenantTerms, useMessage } from '@/app/locale';
 
 import type { QuickAction } from '../nav';
 import { groupNavigation, localizeNav } from '../nav';
@@ -282,7 +282,7 @@ export function Sidebar({
   };
 
   const renderAgent = (a: Agent) => {
-    const statusText = m(`shell.agents.status.${a.status}`);
+    const statusText = m(`shell.agent.${a.status}`);
     const content: FlyoutContent = {
       title: a.name,
       wide: true,
@@ -293,7 +293,7 @@ export function Sidebar({
             {statusText}
           </p>
           <p>{a.task}</p>
-          <p className="shell-muted">{m('shell.agents.lastEvent', { when: a.lastEvent })}</p>
+          <p className="shell-muted">{m('shell.agent.lastEvent', { when: a.lastEvent })}</p>
         </div>
       ),
       items: [
@@ -307,7 +307,7 @@ export function Sidebar({
               onClick={handleNavigate}
               {...itemProps}
             >
-              <span className="shell-lb">{m('shell.agents.open')}</span>
+              <span className="shell-lb">{m('shell.agent.open')}</span>
             </NavLink>
           ),
         },

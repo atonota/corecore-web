@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AppShell } from '../layout/AppShell';
-import { renderInTurkish as render } from '@/shell/testing/renderInTurkish';
+import { render } from '../testing/turkish';
 
 /**
  * ProPR finding 2 (AJA-2947): on a phone the app does not lock if the panel chunk is late.

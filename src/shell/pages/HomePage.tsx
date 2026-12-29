@@ -2,10 +2,8 @@ import { ArrowClockwise, WarningCircle } from '@phosphor-icons/react';
 import { Button } from 'antd';
 import { useId } from 'react';
 import { Link } from 'react-router-dom';
-
 import { useLanguage, useMessage } from '@/app/locale';
 import { moduleRegistrations } from '@/modules';
-
 import { useShellAccess } from '../access';
 import { PageHeader } from '../header/PageHeader';
 import { moduleAllowed } from '../nav';

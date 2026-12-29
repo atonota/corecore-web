@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ViewDataProvider } from '../view-data';
 import { AppShell } from './AppShell';
-import { renderInTurkish as render } from '@/shell/testing/renderInTurkish';
+import { render } from '../testing/turkish';
 
 const original = window.matchMedia;
 const originalViewport = Object.getOwnPropertyDescriptor(window, 'visualViewport');

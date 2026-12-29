@@ -11,7 +11,7 @@ import { ShareContext } from '../screen-share/share-context';
 import type { ShellViewData } from '../view-data';
 import { ViewDataProvider } from '../view-data';
 import CollectionRoute from './CollectionRoute';
-import { renderInTurkish as render } from '@/shell/testing/renderInTurkish';
+import { render } from '../testing/turkish';
 
 /** Local source that does not call the mock server. Returns a single sample row. */
 const sampleSource: CollectionSource = {

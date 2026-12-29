@@ -33,11 +33,11 @@ const SHARED = [
   'modules.common.mode',
   'modules.common.example',
   'modules.common.live',
-  'shell.pages.notFound',
-  'shell.pages.notFoundText',
-  'shell.pages.goHome',
-  'shell.pages.loadError',
-  'shell.pages.loadErrorText',
+  'shell.page.notFound',
+  'shell.page.notFoundText',
+  'shell.page.goHome',
+  'shell.page.loadError',
+  'shell.page.loadErrorText',
   'collection.state.retry',
 ] as const;
 

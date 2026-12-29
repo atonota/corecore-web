@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { FocusDimProvider } from './FocusDimProvider';
 import { useFocusDim } from './useFocusDim';
-import { renderInTurkish as render } from '@/shell/testing/renderInTurkish';
+import { render } from '../testing/turkish';
 
 function Dialog({ open }: { open: boolean }) {
   useFocusDim(open);

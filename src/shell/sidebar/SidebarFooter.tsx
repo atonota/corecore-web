@@ -6,11 +6,11 @@ import { readConsent, saveConsent, subscribeConsent, VENDOR_IDS } from '@/analyt
 import { readAnalyticsSettings, SETTINGS_KEYS } from '@/analytics/settings';
 
 import {
-  type Formatter,
-  type SaveLanguage,
   useFormat,
-  useMessage,
+  type Formatter,
   type MessageKey,
+  type SaveLanguage,
+  useMessage,
 } from '@/app/locale';
 import { useLanguageChoice } from '@/app/locale/useLanguageChoice';
 import { rtlIconProps } from '@/design/icon-direction';

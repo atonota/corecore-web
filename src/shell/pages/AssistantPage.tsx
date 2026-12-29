@@ -14,10 +14,10 @@ export default function AssistantPage() {
   return (
     <div className="shell-page">
       <div className="shell-body">
-        <h1 className="shell-h1">{m('shell.pages.assistant')}</h1>
+        <h1 className="shell-h1">{m('shell.assist.title')}</h1>
         {q && <blockquote className="shell-quote">{q}</blockquote>}
         {q && <p role="status">{m('shell.page.assistantReceived')}</p>}
-        <p>{m('shell.pages.assistantText')}</p>
+        <p>{m('shell.page.assistantText')}</p>
       </div>
     </div>
   );

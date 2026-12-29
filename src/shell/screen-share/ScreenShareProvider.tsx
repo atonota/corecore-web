@@ -16,7 +16,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 
-import { useMessage, type MessageKey } from '@/app/locale';
+import { useMessage } from '@/app/locale';
 
 import type { OperatorPresence, ScreenShareChannel, SharedScreenState } from './channel';
 import { type Parts, ShareContext, type ShareContextValue } from './share-context';
@@ -178,7 +178,7 @@ export function ScreenShareProvider({
         : status === 'ended' && !wasLive
           ? 'declined'
           : status;
-  const announcement = mode === null ? '' : barText(mode, m);
+  const announcement = mode === null ? '' : m(`shell.share.${mode}`);
 
   return (
     <ShareContext.Provider value={enabled ? context : null}>
@@ -205,16 +205,6 @@ export function ScreenShareProvider({
 }
 
 type BarMode = 'pending' | 'live' | 'ended' | 'declined';
-
-function barText(mode: BarMode, m: (key: MessageKey) => string): string {
-  const keys: Record<BarMode, MessageKey> = {
-    pending: 'shell.screenShare.pending',
-    live: 'shell.screenShare.live',
-    ended: 'shell.screenShare.ended',
-    declined: 'shell.screenShare.declined',
-  };
-  return m(keys[mode]);
-}
 
 /** After the band closes, focus goes to the main content, not to the page body. */
 function focusMain() {
@@ -268,27 +258,27 @@ function SupportShareBar({
     <section
       ref={barRef}
       className="share-bar"
-      aria-label={m('shell.screenShare.region')}
+      aria-label={m('shell.share.region')}
       data-mode={mode}
     >
-      <p className="share-bar-text">{barText(mode, m)}</p>
+      <p className="share-bar-text">{m(`shell.share.${mode}`)}</p>
       <div className="share-bar-actions">
         {mode === 'live' && (
           <Button ref={nextFocus} onClick={press(() => session.end())}>
-            {m('shell.screenShare.end')}
+            {m('shell.share.end')}
           </Button>
         )}
         {mode === 'pending' && (
           <>
             <Button type="primary" onClick={press(() => session.approve())}>
-              {m('shell.screenShare.approve')}
+              {m('shell.share.approve')}
             </Button>
-            <Button onClick={press(() => session.end())}>{m('shell.screenShare.decline')}</Button>
+            <Button onClick={press(() => session.end())}>{m('shell.share.decline')}</Button>
           </>
         )}
         {(mode === 'ended' || mode === 'declined') && (
           <Button ref={nextFocus} onClick={onDismiss}>
-            {m('shell.screenShare.dismiss')}
+            {m('shell.share.dismiss')}
           </Button>
         )}
       </div>
@@ -342,12 +332,12 @@ function OperatorCursor({ presence }: { presence: OperatorPresence }) {
         className="share-cursor"
         data-testid="share-operator-cursor"
         role="img"
-        aria-label={m('shell.screenShare.cursor')}
+        aria-label={m('shell.share.cursor')}
         style={cursorStyle}
       >
         <Cursor aria-hidden="true" />
         <span className="share-cursor-label" aria-hidden="true">
-          {m('shell.screenShare.cursorLabel')}
+          {m('shell.share.cursorLabel')}
         </span>
       </div>
     </div>

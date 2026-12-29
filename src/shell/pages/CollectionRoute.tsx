@@ -81,14 +81,14 @@ export default function CollectionRoute({
   // Before the definition arrives, the title is the type name from the address. Without a name the generic title is used.
   const title = definition
     ? names.doctype(definition.doctype, definition.label)
-    : names.doctype(data?.title?.({ module, doctype }) || m('shell.pages.records'));
+    : names.doctype(data?.title?.({ module, doctype }) || m('collection.header.eyebrow'));
   useDocumentTitle(embedded ? null : title);
 
   if (!data) {
     return (
       <div className="shell-page">
         <div className="shell-body">
-          <p role="status">{m('shell.pages.noDataSource')}</p>
+          <p role="status">{m('shell.page.noDataSource')}</p>
         </div>
       </div>
     );
@@ -99,7 +99,7 @@ export default function CollectionRoute({
       <div className="shell-page" aria-busy="true">
         <div className="shell-body">
           <Title className="shell-vh">{title}</Title>
-          <p role="status">{m('shell.header.state.loading')}</p>
+          <p role="status">{m('shell.state.loading')}</p>
         </div>
       </div>
     );
@@ -111,12 +111,12 @@ export default function CollectionRoute({
         <div className="shell-body">
           <Title className="shell-h1">{title}</Title>
           <div className="shell-hd-err" role="alert">
-            <span>{m('shell.pages.definitionError')}</span>
+            <span>{m('shell.page.definitionError')}</span>
             <Button
               icon={<ArrowClockwise aria-hidden="true" />}
               onClick={() => setAttempt((n) => n + 1)}
             >
-              {m('shell.header.state.retry')}
+              {m('collection.state.retry')}
             </Button>
           </div>
         </div>

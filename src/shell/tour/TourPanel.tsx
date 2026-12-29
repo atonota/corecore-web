@@ -10,8 +10,9 @@
 import { Button } from 'antd';
 import { useEffect, useId, type KeyboardEvent } from 'react';
 
-import { useMessage } from '@/app/locale';
 import { usePrefersReducedMotion } from '@/app/use-reduced-motion';
+
+import { useMessage } from '@/app/locale';
 
 import { resolveTarget } from './model';
 import type { TourController } from './useTour';
@@ -63,8 +64,8 @@ function useOutsideEscape(tour: TourController) {
 }
 
 export function TourPanel({ tour }: { tour: TourController }) {
-  const reduced = usePrefersReducedMotion();
   const m = useMessage();
+  const reduced = usePrefersReducedMotion();
   const titleId = useId();
   const bodyId = useId();
   useTargetHighlight(tour, reduced);
@@ -139,8 +140,8 @@ export function TourPanel({ tour }: { tour: TourController }) {
 
 /** Button that restarts the tour. The page shows it in its own header or help area. */
 export function TourRestartButton({ tour }: { tour: TourController }) {
-  const { restart, bindRestart } = tour;
   const m = useMessage();
+  const { restart, bindRestart } = tour;
   return (
     <Button ref={bindRestart} onClick={restart}>
       {m('shell.tour.restart')}

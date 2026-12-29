@@ -8,7 +8,7 @@ import { useModule } from '@/modules/context';
 import { lazyRoutes, menuEntries, modulePage, moduleRoutes, routeRegistry } from './routes';
 import type { ShellViewData } from './view-data';
 import { createShellModuleEnvironment, ViewDataProvider } from './view-data';
-import { renderInTurkish as render } from '@/shell/testing/renderInTurkish';
+import { render } from './testing/turkish';
 
 function EnvProbe() {
   const env = useModule();

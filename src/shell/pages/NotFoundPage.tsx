@@ -10,9 +10,9 @@ export default function NotFoundPage() {
   const navigate = useNavigate();
   const m = useMessage();
   return (
-    <StatusPage title={m('shell.pages.notFound')} text={m('shell.pages.notFoundText')}>
+    <StatusPage title={m('shell.page.notFound')} text={m('shell.page.notFoundText')}>
       <Button type="primary" onClick={() => navigate(routes.home())}>
-        {m('shell.pages.goHome')}
+        {m('shell.page.goHome')}
       </Button>
     </StatusPage>
   );

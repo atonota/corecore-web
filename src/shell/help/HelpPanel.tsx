@@ -2,11 +2,13 @@ import { ArrowSquareOut, ChatCircleText, WarningCircle, X } from '@phosphor-icon
 import { forwardRef, useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 
-import { useMessage } from '@/app/locale';
+import { Button } from '@/components/controls/SurfaceControls';
 import { Switch } from '@/components/controls/Switch';
 import { focusIsLost } from '@/components/dialog/focus-return';
 import { rtlIconProps } from '@/design/icon-direction';
-import { Button } from '@/components/controls/SurfaceControls';
+
+import { useMessage } from '@/app/locale';
+
 import type { QuickAction } from '../nav';
 import type { ShellHelpAnswer, ShellHelpData } from '../view-data/context';
 import { useViewData } from '../view-data/useViewData';

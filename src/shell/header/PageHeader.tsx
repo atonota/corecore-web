@@ -142,7 +142,7 @@ export function PageHeader(p: PageHeaderProps) {
             <WarningCircle aria-hidden="true" />
             <span>{state.message}</span>
             <Button icon={<ArrowClockwise aria-hidden="true" />} onClick={state.onRetry}>
-              {m('shell.header.state.retry')}
+              {m('collection.state.retry')}
             </Button>
           </div>
         )}
@@ -163,9 +163,9 @@ function StateLine({ state }: { state: HeaderState }) {
       body = (
         <>
           <CheckCircle aria-hidden="true" />
-          <span className="shell-vh">{m('shell.header.state.normal', { at: state.syncedAt })}</span>
+          <span className="shell-vh">{m('shell.state.normal', { at: state.syncedAt })}</span>
           <span aria-hidden="true">
-            {m('shell.header.state.normalShort')} · {state.syncedAt}
+            {m('record.upToDateStatus')} · {state.syncedAt}
           </span>
         </>
       );
@@ -174,7 +174,7 @@ function StateLine({ state }: { state: HeaderState }) {
       body = (
         <>
           <span className="shell-pulse" aria-hidden="true" />
-          <span>{m('shell.header.state.live', { s: state.secondsAgo })}</span>
+          <span>{m('shell.state.live', { seconds: state.secondsAgo })}</span>
         </>
       );
       break;
@@ -182,29 +182,29 @@ function StateLine({ state }: { state: HeaderState }) {
       body = (
         <>
           <ArrowClockwise className="shell-spin" aria-hidden="true" />
-          <span>{m('shell.header.state.loading')}</span>
+          <span>{m('shell.state.loading')}</span>
         </>
       );
       break;
     case 'empty':
-      body = <span>{m('shell.header.state.empty')}</span>;
+      body = <span>{m('shell.state.empty')}</span>;
       break;
     case 'error':
       body = (
         <>
           <WarningCircle aria-hidden="true" />
-          <span>{m('shell.header.state.error')}</span>
+          <span>{m('shell.state.error')}</span>
         </>
       );
       break;
     case 'selection':
-      body = <span>{m('shell.header.state.selection', { n: state.count })}</span>;
+      body = <span>{m('collection.bulk.selectedCount', { count: state.count })}</span>;
       break;
     case 'dirty':
       body = (
         <>
           <span className="shell-dot" aria-hidden="true" />
-          <span>{m('shell.header.state.dirty', { n: state.changes })}</span>
+          <span>{m('shell.state.dirty', { count: state.changes })}</span>
         </>
       );
       break;
@@ -223,13 +223,13 @@ function Actions(p: PageHeaderProps) {
   if (state.kind === 'selection') {
     return (
       <div className="shell-hd-act" data-kind="bulk">
-        <Button icon={<Export aria-hidden="true" />}>{m('shell.header.state.bulkExport')}</Button>
+        <Button icon={<Export aria-hidden="true" />}>{m('dataTransfer.exportTitle')}</Button>
         <Button danger icon={<Trash aria-hidden="true" />}>
-          {m('shell.header.state.bulkDelete')}
+          {m('collection.bulk.delete')}
         </Button>
         <Button
           type="text"
-          aria-label={m('shell.header.state.clearSelection')}
+          aria-label={m('collection.bulk.clearSelection')}
           icon={<X aria-hidden="true" />}
           onClick={state.onClear}
         />
@@ -240,9 +240,9 @@ function Actions(p: PageHeaderProps) {
   if (state.kind === 'dirty') {
     return (
       <div className="shell-hd-act" data-kind="dirty">
-        <Button onClick={state.onDiscard}>{m('shell.header.state.discard')}</Button>
+        <Button onClick={state.onDiscard}>{m('record.discardAction')}</Button>
         <Button type="primary" onClick={state.onSave}>
-          {m('shell.header.state.save')}
+          {m('record.saveAction')}
         </Button>
       </div>
     );
@@ -286,19 +286,19 @@ function Toolbar(p: PageHeaderProps) {
         p.record && (
           <div className="shell-hd-pager">
             <Button
-              aria-label={m('shell.header.prev')}
+              aria-label={m('record.previousRecord')}
               icon={<CaretLeft aria-hidden="true" {...rtlIconProps('CaretLeft')} />}
               disabled={p.record.index <= 1}
               onClick={p.record.onPrev}
             />
             <span>
-              {m('shell.header.recordPos', {
-                i: format.number(p.record.index),
-                n: format.number(p.record.total),
+              {m('record.navigatorPosition', {
+                current: format.number(p.record.index),
+                total: format.number(p.record.total),
               })}
             </span>
             <Button
-              aria-label={m('shell.header.next')}
+              aria-label={m('record.nextRecord')}
               icon={<CaretRight aria-hidden="true" {...rtlIconProps('CaretRight')} />}
               disabled={p.record.index >= p.record.total}
               onClick={p.record.onNext}
@@ -310,7 +310,7 @@ function Toolbar(p: PageHeaderProps) {
           {p.savedViews && p.savedViews.length > 0 && (
             <Select
               className="shell-hd-saved"
-              aria-label={m('shell.header.savedViews')}
+              aria-label={m('collection.savedView.legend')}
               options={p.savedViews}
               value={p.savedView ?? p.savedViews[0]?.value ?? null}
               onChange={(v: string) => p.onSavedViewChange?.(v)}
@@ -321,7 +321,7 @@ function Toolbar(p: PageHeaderProps) {
             type="search"
             className="shell-hd-search"
             aria-label={m('shell.header.search')}
-            placeholder={m('shell.header.searchPlaceholder')}
+            placeholder={m('collection.search.submit')}
             prefix={<MagnifyingGlass aria-hidden="true" />}
             value={p.search ?? ''}
             onChange={(e) => p.onSearchChange?.(e.target.value)}

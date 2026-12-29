@@ -7,6 +7,7 @@ import { SAMPLE_CSRF_TOKEN, sampleBootstrap } from '@/mocks/fixtures';
 import { resetMockState } from '@/mocks/handlers';
 import { mockServer } from '@/mocks/node';
 import { displayCell } from '@/views/collection/presentation';
+import { translate, type MessageKey, type MessageValues } from './messages';
 
 import type { CollectionField } from '@/views/collection/types';
 
@@ -14,7 +15,7 @@ import { AppProviders } from '../AppProviders';
 import { Root } from '../Root';
 
 import { createFormatter } from './format';
-import { translate, useFormat, type MessageKey, type MessageValues } from './index';
+import { useFormat } from './index';
 
 const enText = (key: MessageKey, values?: MessageValues) => translate('en', key, values);
 

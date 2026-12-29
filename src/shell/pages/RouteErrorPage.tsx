@@ -19,9 +19,9 @@ export function RouteErrorPage() {
   const m = useMessage();
   if (isRouteErrorResponse(error) && error.status === 404) return <NotFoundPage />;
   return (
-    <StatusPage title={m('shell.pages.loadError')} text={m('shell.pages.loadErrorText')}>
+    <StatusPage title={m('shell.page.loadError')} text={m('shell.page.loadErrorText')}>
       <Button type="primary" icon={<ArrowClockwise aria-hidden="true" />} onClick={reloadPage}>
-        {m('shell.header.state.retry')}
+        {m('collection.state.retry')}
       </Button>
     </StatusPage>
   );

@@ -2,8 +2,9 @@ import { ArrowClockwise, WarningCircle } from '@phosphor-icons/react';
 import { Button } from 'antd';
 import type { ComponentType } from 'react';
 
-import { useMessage } from '@/app/locale';
 import { ModuleProvider } from '@/modules';
+
+import { useMessage } from '@/app/locale';
 
 import { useShellAccess } from '../access';
 import { moduleAllowed } from '../nav';
@@ -32,11 +33,11 @@ export function ModuleBoundary({ page: Page, path }: { page: ComponentType; path
   const m = useMessage();
   const env = useViewData()?.modules;
   const access = useShellAccess();
-  if (!env) return <Note text={m('shell.pages.noModuleEnvironment')} />;
-  if (access && !access.ready) return <Note text={m('shell.pages.checkingAccess')} />;
+  if (!env) return <Note text={m('shell.page.noModuleEnvironment')} />;
+  if (access && !access.ready) return <Note text={m('shell.page.checkingAccess')} />;
   if (access && path !== undefined && !moduleAllowed(path, access.readable)) {
     if (path === BILLING_PATH && access.billing === 'pending')
-      return <Note text={m('shell.pages.checkingAccess')} />;
+      return <Note text={m('shell.page.checkingAccess')} />;
     // The person is not refused here: the invoices are not connected in this build (CW-P34-D).
     if (path === BILLING_PATH && access.billing === 'off')
       return <Note text={m('billing.live.off')} />;
@@ -49,14 +50,14 @@ export function ModuleBoundary({ page: Page, path }: { page: ComponentType; path
               <span>{m('shell.page.checkFailed')}</span>
               {access.retry && (
                 <Button icon={<ArrowClockwise aria-hidden="true" />} onClick={access.retry}>
-                  {m('shell.header.state.retry')}
+                  {m('collection.state.retry')}
                 </Button>
               )}
             </div>
           </div>
         </div>
       );
-    return <Note text={m('shell.pages.denied')} />;
+    return <Note text={m('shell.page.denied')} />;
   }
   const refresh = env.refreshNavigation ?? access?.refresh;
   const value =

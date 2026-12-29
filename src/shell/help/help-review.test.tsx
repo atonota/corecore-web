@@ -7,7 +7,7 @@ import { AppShell } from '../layout/AppShell';
 import type { ShellHelpAnswer, ShellHelpData, ShellViewData } from '../view-data';
 import { ViewDataProvider } from '../view-data';
 import { HelpMarker, SELF_HELP_KEY } from './index';
-import { renderInTurkish as render } from '@/shell/testing/renderInTurkish';
+import { render } from '../testing/turkish';
 
 /**
  * Findings of the PR #40 review (AJA-2668).

@@ -13,7 +13,7 @@ import { reloadPage } from './pages/reloadPage';
 import type { RouteEntry } from './routes';
 import { aiStudioRoute, collectionRoutes, lazyRoutes, shellFeatures } from './routes';
 import { buildShellRoutes } from './shellRoutes';
-import { renderInTurkish as render } from '@/shell/testing/renderInTurkish';
+import { render } from './testing/turkish';
 
 function page(text: string) {
   return () => Promise.resolve({ default: () => <p>{text}</p> });

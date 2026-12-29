@@ -53,6 +53,7 @@ export const routeNav: NavEntry[] = menuEntries(routeRegistry).map((r): NavEntry
     id: `route-${r.path}`,
     label: r.label,
     ...(r.labels ? { labels: r.labels } : {}),
+    ...(r.labelKey ? { labelKey: r.labelKey } : {}),
     to: r.path,
     icon: r.icon,
     ...(requires.length > 0 ? { requires } : {}),
@@ -164,8 +165,22 @@ export function localizeLeaf(
   language: AppLanguage,
   terms: TenantTerms | null | undefined = getActiveTenantTerms(),
 ): NavLeaf {
-  const baseLabel = leaf.labels?.[language] ?? leaf.label;
   const intl = localeBundle(language).intl;
+  if (leaf.labelKey) {
+    // `translate` already applies the active tenant terms. Other terms are applied here, once.
+    const text = translate(language, leaf.labelKey);
+    const label =
+      terms && terms !== getActiveTenantTerms()
+        ? applyTenantTerms(text, {
+            terms,
+            intl,
+            context: 'shell',
+            sourceText: translate('en', leaf.labelKey),
+          })
+        : text;
+    return label !== leaf.label ? { ...leaf, label } : leaf;
+  }
+  const baseLabel = leaf.labels?.[language] ?? leaf.label;
   const label = applyTenantTerms(baseLabel, {
     terms,
     intl,
@@ -230,16 +245,12 @@ export function groupNavigation(
   terms: TenantTerms | null | undefined = getActiveTenantTerms(),
 ): NavigationSection[] {
   const intl = localeBundle(language).intl;
+  // `translate` already applies the active tenant terms. Other terms are applied here, once.
   const sectionLabel = (key: 'shell.workspace.review' | 'shell.workspace.management') => {
-    const base = translate(language, key);
+    const text = translate(language, key);
     return terms && terms !== getActiveTenantTerms()
-      ? applyTenantTerms(base, {
-          terms,
-          intl,
-          context: 'shell',
-          sourceText: translate('en', key),
-        })
-      : base;
+      ? applyTenantTerms(text, { terms, intl, context: 'shell', sourceText: translate('en', key) })
+      : text;
   };
   const leaves = localizeNav(entries, language, terms).flatMap((entry) =>
     entry.kind === 'link' ? [entry] : entry.children,

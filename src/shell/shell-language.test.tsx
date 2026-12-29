@@ -223,9 +223,9 @@ describe('English shell', () => {
     }
     show(<Page />);
     const dialog = await screen.findByRole('dialog', { name: 'Tour: Leave request' });
-    expectEnglish('Step 1 of 2', 'Step 1 of 2: Welcome', 'Back', 'Next', 'Snooze', 'Skip the tour');
+    expectEnglish('Step 1 of 2', 'Step 1 of 2: Welcome', 'Back', 'Next', 'Later', 'Skip tour');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
-    expectEnglish('Finish', 'Restart the tour');
+    expectEnglish('Finish', 'Restart tour');
   });
 
   it('writes every state of the screen share in English', async () => {

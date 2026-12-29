@@ -38,7 +38,6 @@ import { ConsentPanel } from '@/auth/product/ConsentPanel';
 import { PanelMeasurement } from '@/shell/layout/PanelMeasurement';
 import { panelRouteTemplate } from '@/shell/layout/panelRouteTemplate';
 import { SidebarFooter } from '@/shell/sidebar/SidebarFooter';
-import { renderInTurkish } from '@/shell/testing/renderInTurkish';
 import { ViewDataProvider } from '@/shell/view-data';
 import { render } from '@/shell/testing/turkish';
 
@@ -531,7 +530,7 @@ describe('CW-P44 kabul ölçütleri (ürün giriş noktalarından)', () => {
     document.head.append(meta);
     savePurposeConsent('marketing', true);
 
-    renderInTurkish(createElement(SidebarFooter, { rail: false }));
+    render(createElement(SidebarFooter, { rail: false }));
     fireEvent.click(screen.getByRole('button', { name: 'Ölçüm iznini geri al' }));
     expect(screen.getByRole('status')).toHaveTextContent(/Ölçüm izni geri alındı/);
 
@@ -549,7 +548,7 @@ describe('CW-P44 kabul ölçütleri (ürün giriş noktalarından)', () => {
     document.head.append(meta);
     savePurposeConsent('marketing', true);
 
-    renderInTurkish(
+    render(
       createElement(ViewDataProvider, {
         value: {
           account: { fullName: 'Deneme Kullanıcı', user: 'deneme@example.test' },

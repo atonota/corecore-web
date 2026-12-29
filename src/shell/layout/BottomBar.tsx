@@ -82,7 +82,7 @@ export const BottomBar = forwardRef<HTMLElement, BottomBarProps>(function Bottom
     >
       <NavLink to={routes.home()} end className="shell-bar-item" data-nav-link="">
         <Tray aria-hidden="true" />
-        <span>{m('shell.bottomBar.pending')}</span>
+        <span>{m('shell.home.title')}</span>
       </NavLink>
       <button
         type="button"
@@ -93,11 +93,11 @@ export const BottomBar = forwardRef<HTMLElement, BottomBarProps>(function Bottom
         onClick={onSearch}
       >
         <MagnifyingGlass aria-hidden="true" />
-        <span>{m('shell.bottomBar.search')}</span>
+        <span>{m('aiStudio.mode.search')}</span>
       </button>
       <NavLink to={routes.assistant()} className="shell-bar-item" data-nav-link="">
         <Sparkle aria-hidden="true" />
-        <span>{m('shell.bottomBar.assistant')}</span>
+        <span>{m('shell.assist.title')}</span>
       </NavLink>
       <button
         type="button"
@@ -108,7 +108,7 @@ export const BottomBar = forwardRef<HTMLElement, BottomBarProps>(function Bottom
         onClick={onMenu}
       >
         <List aria-hidden="true" />
-        <span>{m('shell.bottomBar.menu')}</span>
+        <span>{m('shell.nav.drawer')}</span>
       </button>
     </nav>
   );

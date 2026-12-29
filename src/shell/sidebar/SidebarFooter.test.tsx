@@ -6,7 +6,7 @@ import { LanguageProvider, type SaveLanguage } from '@/app/locale';
 import { sampleUser } from '../sampleData';
 import { ViewDataProvider } from '../view-data';
 import { SidebarFooter } from './SidebarFooter';
-import { renderInTurkish as render } from '@/shell/testing/renderInTurkish';
+import { render } from '../testing/turkish';
 
 describe('SidebarFooter kullanıcı kartı', () => {
   it('oturumdaki kişiyi gösterir, örnek kişiyi göstermez', () => {

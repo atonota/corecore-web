@@ -1,8 +1,15 @@
 import { useState } from 'react';
 
-import { useMessage } from '@/app/locale';
+import { useMessage, type MessageKey } from '@/app/locale';
 
-import type { CommandMode } from '../sidebar/CommandBox';
+import { COMMAND_MODE_KEYS, type CommandMode } from '../commandMode';
+
+/** Name of each environment. Without boot data the environment is still being checked. */
+const ENVIRONMENT_KEYS = {
+  example: 'shell.workspace.example',
+  live: 'shell.workspace.live',
+  pending: 'shell.workspace.pending',
+} as const satisfies Record<string, MessageKey>;
 
 interface WorkspaceIdentityProps {
   tenant?: string | undefined;
@@ -27,11 +34,11 @@ export function WorkspaceIdentity({ tenant, environment, mode, logoUrl }: Worksp
           />
         ) : (
           <span className="shell-logo" aria-hidden="true" translate="no">
-            {/* ui-text-gate: allow sahip=CW-P2 neden=The logo letter is a picture, not a word to translate */}
+            {/* ui-text-gate: allow sahip=shell-header neden=Brand monogram is the same in every language */}
             c
           </span>
         )}
-        {/* ui-text-gate: allow sahip=CW-P2 neden=The product name is the same in every language */}
+        {/* ui-text-gate: allow sahip=shell-header neden=Product name is the same in every language */}
         <span translate="no">corecore</span>
       </span>
       <dl className="shell-identity-fields">
@@ -41,11 +48,11 @@ export function WorkspaceIdentity({ tenant, environment, mode, logoUrl }: Worksp
         </div>
         <div className="shell-environment" data-environment={environment ?? 'pending'}>
           <dt>{m('shell.workspace.environment')}</dt>
-          <dd>{m(`shell.workspace.${environment ?? 'pending'}`)}</dd>
+          <dd>{m(ENVIRONMENT_KEYS[environment ?? 'pending'])}</dd>
         </div>
         <div>
           <dt>{m('shell.workspace.mode')}</dt>
-          <dd>{m(`shell.command.modes.${mode}`)}</dd>
+          <dd>{m(COMMAND_MODE_KEYS[mode])}</dd>
         </div>
       </dl>
     </>

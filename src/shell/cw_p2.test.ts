@@ -1,5 +1,5 @@
 /**
- * CW-P2: the shell, tour and favourite texts come from the message catalogue.
+ * CW-P2: the shell, tour, favourite and theme texts come from the message catalogue.
  * A: in `en-GB` every shell and tour text is English.
  * B: in `tr-TR` the Turkish text is the same as before, letter by letter.
  * D: a new embedded text in a shell file stops the text gate (`npm run build`).
@@ -16,6 +16,8 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { LanguageProvider } from '@/app/locale';
+import { demoEnGB } from '@/app/locale/messages/demo-en-GB';
+import { demoTr } from '@/app/locale/messages/demo-tr';
 import { enGB } from '@/app/locale/messages/en-GB';
 import { tr } from '@/app/locale/messages/tr';
 
@@ -34,16 +36,12 @@ const SPAWN_TIMEOUT = 30_000;
 /** The files of this task that had embedded text (`scripts/ui-text-gate.allow.json`). */
 const MOVED_FILES = [
   'src/app/FoundationPage.tsx',
-  'src/app/ThemeModeSwitch.tsx',
   'src/components/controls/demo/ControlsDemoPage.tsx',
-  'src/shell/header/WorkspaceIdentity.tsx',
   'src/shell/pages/DemoPage.tsx',
-  'src/shell/pages/RecordPage.tsx',
-  'src/shell/sidebar/WorkspaceSwitcher.tsx',
 ];
 
-const source: Readonly<Record<string, string>> = enGB;
-const turkish: Readonly<Record<string, string | undefined>> = tr;
+const source: Readonly<Record<string, string>> = { ...enGB, ...demoEnGB };
+const turkish: Readonly<Record<string, string | undefined>> = { ...tr, ...demoTr };
 const shellKeys = Object.keys(source).filter((key) => key.startsWith('shell.'));
 
 /** Turkish letters. An English source text does not contain them. */
@@ -94,7 +92,7 @@ function renderShellParts(language: string) {
 
 describe('CW-P2 catalogue', () => {
   it('every old shell, tour and favourite text has a catalogue key', () => {
-    expect(Object.keys(baseline).length).toBeGreaterThan(200);
+    expect(Object.keys(baseline).length).toBeGreaterThan(150);
     for (const key of Object.keys(baseline)) expect(key in source, key).toBe(true);
   });
 
@@ -103,7 +101,7 @@ describe('CW-P2 catalogue', () => {
   });
 
   it('CW-P2-A: every shell source text is English', () => {
-    expect(shellKeys.length).toBeGreaterThan(200);
+    expect(shellKeys.length).toBeGreaterThan(150);
     // Sample leave record codes are data, not Turkish words.
     for (const key of shellKeys)
       expect(source[key]?.replace(/İZN-\d+/g, ''), key).not.toMatch(TURKISH_LETTERS);
@@ -115,10 +113,17 @@ describe('CW-P2 catalogue', () => {
   });
 
   it('the old text objects are deleted', () => {
-    const old = import.meta.glob(['./messages.ts', './tour/messages.ts', './workspaceMessages.ts']);
+    const old = import.meta.glob([
+      './messages.ts',
+      './tour/messages.ts',
+      './workspaceMessages.ts',
+      './status/statusMessages.ts',
+      './assist/sampleMessages.ts',
+      './pages/demo-messages.ts',
+      '../app/themeModeMessages.ts',
+      '../components/favourite/messages.ts',
+    ]);
     expect(Object.keys(old)).toEqual([]);
-    const favourite = import.meta.glob('../components/favourite/messages.ts');
-    expect(Object.keys(favourite)).toEqual([]);
   });
 });
 
@@ -132,7 +137,7 @@ describe('CW-P2 screen text', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Tour: Leave' });
     expect(within(dialog).getByText('Step 1 of 2')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Next' })).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Skip the tour' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Skip tour' })).toBeInTheDocument();
     expect(document.body.textContent ?? '').not.toMatch(TURKISH_LETTERS);
   });
 

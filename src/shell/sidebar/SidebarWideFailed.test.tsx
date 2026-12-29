@@ -14,7 +14,7 @@ import { FocusDimProvider } from '../focus-dim';
 import { routeNav } from '../nav';
 import { sampleAgents, sampleNav, sampleWorkspaces } from '../sampleData';
 import { Sidebar } from './Sidebar';
-import { renderInTurkish as render } from '@/shell/testing/renderInTurkish';
+import { render } from '../testing/turkish';
 
 describe('geniş parça yüklenemezse', () => {
   it('kabuk çalışır, uyarı yoktur, kayıtta kişisel veri yoktur', async () => {

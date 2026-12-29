@@ -16,8 +16,10 @@ import { useLocation } from 'react-router-dom';
 
 import { isReducedDataActive } from '@/adaptive/reduced-data';
 import { isDemoEnabled, isDemoPath } from '@/app/demo-mode';
-import { useLanguage, useMessage, useTenantTerms } from '@/app/locale';
+import { useLanguage, useTenantTerms, useMessage } from '@/app/locale';
 import { ThemeModeContext } from '@/app/theme-mode';
+import { readableTextOn } from '@/design';
+import { BILLING_ACCESS, RESELLER_LINK_DOCTYPE } from '@/modules';
 
 import { type ShellAccess, ShellAccessContext } from '../access';
 import { type DisplayNames, DisplayNamesContext } from '../display-names';
@@ -28,28 +30,14 @@ import {
   AssistPanelContext,
   type AssistPanelMode,
 } from '../assist';
-
 import { FocusDimProvider } from '../focus-dim';
-
-import {
-  HelpContext,
-  readSelfHelp,
-  refreshTarget,
-  writeSelfHelp,
-  type HelpApi,
-  type HelpTarget,
-} from '../help/context';
-
+import { refreshTarget, type HelpApi, type HelpTarget } from '../help/context';
+import { HelpContext, readSelfHelp, writeSelfHelp } from '../help/context';
 import { HelpBoundary } from '../help/HelpBoundary';
-
 import { HelpMarker } from '../help/HelpMarker';
-
 import { isDarkColor } from '../focus-dim/isDarkColor';
-
 import { WorkspaceIdentity } from '../header/WorkspaceIdentity';
-
 import type { QuickAction } from '../nav';
-
 import {
   buildShellNav,
   displayNamesFrom,
@@ -59,9 +47,7 @@ import {
   requiredDocTypes,
   routeNav,
 } from '../nav';
-
 import type { NavEntry, NavGroup } from '../sampleData';
-
 import {
   sampleAgents,
   sampleCredit,
@@ -69,25 +55,13 @@ import {
   samplePrompts,
   sampleWorkspaces,
 } from '../sampleData';
-
 import type { SidebarVariant } from '../sidebar/Sidebar';
-
 import { Sidebar } from '../sidebar/Sidebar';
-
 import { OfflineNotice, UnreadNotifications } from '../status';
-
 import type { CommandMode } from '../sidebar/CommandBox';
-
 import { assistDockMinWidth, helpDockQuery, shellCssVars } from '../tokens';
-
 import type { AccountKind, ShellCredit, ShellWorkspaceData } from '../view-data';
-
 import { useViewData } from '../view-data';
-
-import { readableTextOn } from '@/design';
-
-import { BILLING_ACCESS, RESELLER_LINK_DOCTYPE } from '@/modules';
-
 import { BottomBar } from './BottomBar';
 import { type FocusSnapshot, restoreFocus, snapshotFocus } from './focusContinuity';
 import { useCompactLayout, useMedia } from './useMedia';
@@ -854,7 +828,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
                 ref={assistBtn}
                 type="button"
                 className="shell-iconbtn shell-assist-btn"
-                aria-label={m('shell.assist.open')}
+                aria-label={m('shell.assist.title')}
                 aria-expanded={assistOpen}
                 aria-controls={ASSIST_PANEL_ID}
                 onClick={(e) => toggleAssist(e.currentTarget)}
@@ -912,7 +886,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
               {accountKindFailed && (
                 <div className="shell-hd-err" role="alert">
                   <WarningCircle aria-hidden="true" />
-                  <span>{m('shell.pages.accountKindError')}</span>
+                  <span>{m('shell.page.accountKindError')}</span>
                 </div>
               )}
               {helpFailed && (
@@ -973,7 +947,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
               }}
             >
               <Question aria-hidden="true" />
-              <span className="shell-help-tab-t">{m('shell.help.tab')}</span>
+              <span className="shell-help-tab-t">{m('shell.help.title')}</span>
             </button>
             {isDrawer && (
               <BottomBar
