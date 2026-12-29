@@ -41,7 +41,7 @@ jobs:
           if [ "$PART" = all ]; then
             npm test
           else
-            npm test -- --shard="$PART"
+            npm test -- --shard="$PART" --maxWorkers=2
           fi
 
   checks:
@@ -161,6 +161,10 @@ jobs:
     needs: [checks, unit, e2e]
     if: ${{ always() }}
     steps:
+      - name: Require a browser run before collecting reports
+        env:
+          E2E: ${{ needs.e2e.result }}
+        run: test "$E2E" != skipped
       - name: Depoyu al
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Node kur
