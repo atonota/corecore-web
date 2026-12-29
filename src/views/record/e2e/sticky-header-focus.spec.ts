@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '../../../../tests/setup/playwright-fixtures';
+import { expect, test, type Locator, type Page } from '../../../../tests/setup/playwright-fixtures';
 
 const HARNESS = '/src/views/record/harness/';
 const APP = `/ornek/${encodeURIComponent('örnek-kayıt')}/ORNEK-0003`;
@@ -9,8 +9,27 @@ const settle = (page: Page) =>
     () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
   );
 
+/** Puts the top `hidden` pixels of the control under the header. Returns a visible point of it. */
+async function underHeader(control: Locator, hidden: number) {
+  // The web font changes the line heights when it arrives.
+  await control.page().evaluate(() => document.fonts.ready);
+  await settle(control.page());
+  await control.evaluate((el, by) => {
+    const edge = document.querySelector('.rv-header')?.getBoundingClientRect().height ?? 0;
+    window.scrollBy(0, el.getBoundingClientRect().top - edge + by);
+  }, hidden);
+  await settle(control.page());
+  return control.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    return { x: box.left + 40, y: box.bottom - 12, top: box.top };
+  });
+}
+
 /** Presses `key` 40 times. Returns the controls the header covers. */
 async function covered(page: Page, key: 'Tab' | 'Shift+Tab') {
+  // WebKit on macOS reaches the buttons only with Alt.
+  const webkit = page.context().browser()?.browserType().name() === 'webkit';
+  const press = webkit ? `Alt+${key}` : key;
   await page.evaluate((forward) => {
     const all = [
       ...document.querySelectorAll<HTMLElement>('.rv-body :is(button, input):not(:disabled)'),
@@ -20,7 +39,7 @@ async function covered(page: Page, key: 'Tab' | 'Shift+Tab') {
   const bad: string[] = [];
   let count = 0;
   for (let step = 0; step < 40; step += 1) {
-    await page.keyboard.press(key);
+    await page.keyboard.press(press);
     await settle(page);
     const now = await page.evaluate(() => {
       const el = document.activeElement;
@@ -61,28 +80,45 @@ test.describe('sabit başlık odaktaki alanı örtmez', () => {
       .locator('.rv-header')
       .evaluate((el: HTMLElement) => (el.style.paddingBlockEnd = '96px'));
     await expect(page.locator('.rv-root .rv-field').first()).toBeVisible();
-    expect((await covered(page, 'Shift+Tab')).bad).toEqual([]);
+    const seen = await covered(page, 'Shift+Tab');
+    expect(seen.count).toBeGreaterThan(20);
+    expect(seen.bad).toEqual([]);
   });
 
-  test('kısmen örtülü alana basınca sayfa parmağın altında oynamaz', async ({ page }) => {
+  for (const [how, hold] of [
+    ['kısa', 0],
+    ['uzun', 1200],
+  ] as const)
+    test(`kısmen örtülü alana ${how} basınca sayfa oynamaz`, async ({ page }) => {
+      await page.goto(HARNESS);
+      const field = page.locator('.rv-body textarea').first();
+      await expect(field).toBeVisible();
+      const place = await underHeader(field, 20);
+      await page.mouse.move(place.x, place.y);
+      await page.mouse.down();
+      if (hold) await page.waitForTimeout(hold);
+      await page.mouse.up();
+      await expect(field).toBeFocused();
+      await settle(page);
+      const { top } = await field.evaluate((el) => el.getBoundingClientRect());
+      expect(Math.abs(top - place.top)).toBeLessThanOrEqual(1);
+    });
+
+  test('telefon klavyesinin oku gibi, tuşsuz gelen odak da örtülmez', async ({ page }) => {
     await page.goto(HARNESS);
-    const field = page.locator('.rv-body textarea').first();
-    await expect(field).toBeVisible();
-    await field.evaluate((el) => {
-      const header = document.querySelector('.rv-header');
-      const edge = header?.getBoundingClientRect().height ?? 0;
-      window.scrollBy(0, el.getBoundingClientRect().top - edge + 20);
-    });
+    const pressed = page.locator('.rv-body textarea').first();
+    const next = page.locator('.rv-body .ant-input-number-input').first();
+    await expect(pressed).toBeVisible();
+    await pressed.click();
+    await underHeader(next, 20);
+    await next.evaluate((el: HTMLElement) => el.focus({ preventScroll: true }));
     await settle(page);
-    const place = await field.evaluate((el) => {
-      const box = el.getBoundingClientRect();
-      return { x: box.left + 40, y: box.bottom - 20, top: box.top };
-    });
-    await page.mouse.click(place.x, place.y);
-    await expect(field).toBeFocused();
-    await settle(page);
-    const { top } = await field.evaluate((el) => el.getBoundingClientRect());
-    expect(Math.abs(top - place.top)).toBeLessThanOrEqual(1);
+    const hidden = await next.evaluate(
+      (el) =>
+        (document.querySelector('.rv-header')?.getBoundingClientRect().bottom ?? 0) -
+        el.getBoundingClientRect().top,
+    );
+    expect(hidden).toBeLessThanOrEqual(0.5);
   });
 
   test('soru açıkken başlık sabit değildir, sayfa fazladan kaymaz', async ({ page }) => {

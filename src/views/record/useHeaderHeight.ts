@@ -1,8 +1,6 @@
 import { useEffect, type RefObject } from 'react';
 
 const PROPERTY = '--record-header-block';
-/** A touch gives the focus only after the finger leaves. A long press takes about this time. */
-const PRESS_MS = 1000;
 
 /** The nearest box that scrolls vertically, or the page. */
 function scrollerOf(element: Element): Element {
@@ -35,13 +33,17 @@ export function useHeaderHeight(headerRef: RefObject<HTMLElement | null>, screen
     observer.observe(header, { box: 'border-box' });
 
     let frame = 0;
-    let pressedAt = -Infinity;
-    const press = ({ timeStamp }: Event) => {
-      pressedAt = timeStamp;
+    let pressed: Element | null = null;
+    const press = ({ target }: Event) => {
+      const at = target instanceof Element ? target : null;
+      // A press on the label gives the focus to the field.
+      pressed = at?.closest('.rv-field') ?? at;
     };
-    const uncover = ({ target, timeStamp }: FocusEvent) => {
-      // A press must not move the page under the finger or the pointer.
-      if (timeStamp - pressedAt < PRESS_MS) return;
+    const uncover = ({ target }: FocusEvent) => {
+      // A press on this field must not move the page under the finger or the pointer.
+      const own = target instanceof Node && pressed?.contains(target);
+      pressed = null;
+      if (own) return;
       cancelAnimationFrame(frame);
       // The browser moves the page first.
       frame = requestAnimationFrame(() => {

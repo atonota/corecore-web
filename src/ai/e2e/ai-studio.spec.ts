@@ -311,10 +311,11 @@ test('sohbet klavyeyle açılır, açık sohbet ekran okuyucuya bildirilir', asy
   await list.getByRole('button', { name: 'Yeni sohbet' }).click();
   await closed();
   await show();
-  const first = list.getByRole('button', { name: 'İlk sohbetin sorusu' });
-  const empty = list.getByRole('button', { name: 'Boş sohbet' });
+  const first = list.getByRole('button', { name: 'İlk sohbetin sorusu', exact: true });
+  const empty = list.getByRole('button', { name: 'Boş sohbet', exact: true });
   const messages = page.getByRole('log').or(page.locator('.ai-messages')).first();
   await expect(empty).toHaveAttribute('aria-current', 'true');
+  await expect(list.getByRole('button', { name: 'Sohbet işlemleri: Boş sohbet' })).toBeVisible();
 
   for (const [key, chat] of [
     ['Enter', first],

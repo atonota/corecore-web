@@ -54,7 +54,7 @@ export function ConversationsPanel({
             <Button
               type="text"
               icon={<DotsThree aria-hidden />}
-              aria-label={t.conversationActions}
+              aria-label={`${t.conversationActions}: ${items.find(({ key }) => key === conversation.key)?.label ?? ''}`}
             />
           ),
           items: [
