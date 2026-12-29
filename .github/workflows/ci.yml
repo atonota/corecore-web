@@ -67,7 +67,7 @@ jobs:
       - name: Boyut sınırı
         run: npm run perf:budget
 
-  # Chromium is split into 6 shards and WebKit into 4 shards (AJA-5362).
+  # Chromium and WebKit are each split into 6 shards (AJA-5362).
   # Each shard has a 25-minute time limit. The measured target is at most 17 minutes 30 seconds.
   # If the shard count changes, check the total test count with `npx playwright test --list`.
   e2e:
@@ -85,10 +85,12 @@ jobs:
           - { browser: chromium, shard: 4, total: 6 }
           - { browser: chromium, shard: 5, total: 6 }
           - { browser: chromium, shard: 6, total: 6 }
-          - { browser: webkit, shard: 1, total: 4 }
-          - { browser: webkit, shard: 2, total: 4 }
-          - { browser: webkit, shard: 3, total: 4 }
-          - { browser: webkit, shard: 4, total: 4 }
+          - { browser: webkit, shard: 1, total: 6 }
+          - { browser: webkit, shard: 2, total: 6 }
+          - { browser: webkit, shard: 3, total: 6 }
+          - { browser: webkit, shard: 4, total: 6 }
+          - { browser: webkit, shard: 5, total: 6 }
+          - { browser: webkit, shard: 6, total: 6 }
     steps:
       - name: Depoyu al
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
