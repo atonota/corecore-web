@@ -21,6 +21,8 @@ type Mode =
   | 'unknown-result'
   /** The writes in an organization answer 503 and save the record `LATE_SAVE_MS` later. */
   | 'late-save'
+  /** The daily e-mail limit is reached, and an earlier e-mail did not leave. */
+  | 'mail-limit'
   | 'session-ended'
   /** The session is open for reading and ends at the next write. */
   | 'session-ends-on-write';
@@ -270,7 +272,13 @@ export function identityHandlers(
       if (denied) return denied;
       const item = find(query(request, 'client_id'));
       if (!item || !owned(item.organization)) return forbidden();
-      return message({ client_id: item.client_id, invitations: item.invitations });
+      return message({
+        client_id: item.client_id,
+        invitations: item.invitations.map((entry) => ({
+          ...entry,
+          email_failed: identityMockState.mode === 'mail-limit' && entry.status === 'Invited',
+        })),
+      });
     }),
     http.post(path('invite_member'), async ({ request }) => {
       const denied = refused(request, true) ?? stale(request);
@@ -280,15 +288,18 @@ export function identityHandlers(
       if (!item || !owned(item.organization)) return forbidden();
       const address = String(email).trim().toLowerCase();
       if (emailProblem(address)) return invalid();
+      if (identityMockState.mode === 'mail-limit')
+        return apiError(429, 'IdentityConsoleSenderLimit');
       // The real service returns an earlier invitation as it is. It gives no conflict.
       let invitation = item.invitations.find((entry) => entry.email === address);
+      const isNew = !invitation;
       if (!invitation) {
         const added = { email: address, status: 'Invited' };
         const late = save(() => item.invitations.push(added));
         if (late) return late;
         invitation = added;
       }
-      return message({ client_id: item.client_id, ...invitation });
+      return message({ client_id: item.client_id, ...invitation, email_queued: isNew });
     }),
     http.get(path('get_usage'), ({ request }) => {
       const denied = refused(request);
