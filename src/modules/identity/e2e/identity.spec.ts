@@ -475,7 +475,7 @@ test('yazı iki kat büyüyünce davet iletileri taşmaz', async ({ page }) => {
   await openShop(page);
   await expect(page.getByText('E-posta gönderilemedi. Kişiyi yeniden davet edin.')).toBeVisible();
   await invite('yeni@example.test');
-  await expect(page.getByText(/Bugünkü e-posta sınırınız doldu/)).toBeVisible();
+  await expect(page.getByText(/24 saatlik e-posta sınırınız doldu/)).toBeVisible();
   await expect(page.getByText(/sonucu bilinmiyor/)).toHaveCount(0);
   await expectReadable(page);
   await expectAccessible(page);

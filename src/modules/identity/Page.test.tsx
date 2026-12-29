@@ -968,19 +968,43 @@ describe('a write that the service finishes late', () => {
     expect(identity.getApplication).toHaveBeenCalledTimes(1);
   });
 
-  it('does not contradict the list when the last e-mail did not leave', async () => {
+  const LISTED = { email: 'kisi@example.test', status: 'Invited' as const, email_failed: false };
+  const FAILED = 'E-posta gönderilemedi. Kişiyi yeniden davet edin.';
+
+  it('does not take an old mail failure for the result of a new invitation', async () => {
     const row = { email: PERSON, status: 'Invited' as const, email_failed: true };
     const identity = fakeClient({
       inviteMember: lost(),
-      listInvitations: () =>
-        Promise.resolve([{ ...row, email: 'kisi@example.test', email_failed: false }, row]),
+      listInvitations: vi
+        .fn<IdentityClient['listInvitations']>()
+        .mockResolvedValueOnce([LISTED, row])
+        .mockResolvedValueOnce([LISTED, row])
+        .mockResolvedValue([LISTED, { ...row, email_failed: false }]),
     });
-    await send(identity, 'E-posta adresi', PERSON);
+    const field = await send(identity, 'E-posta adresi', PERSON);
+    expect(screen.getByText(WAIT)).toBeVisible();
+    expect(field).toHaveValue(PERSON);
     await pass(LATER);
-    expect(screen.getAllByText('E-posta gönderilemedi. Kişiyi yeniden davet edin.')).toHaveLength(
-      2,
-    );
-    expect(screen.queryByText(/bilmiyoruz/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Davet listede var/)).toBeVisible();
+    expect(screen.queryByText(FAILED)).not.toBeInTheDocument();
+    expect(field).toHaveValue('');
+  });
+
+  it('says that the e-mail failed when the late list says so, and not as a success', async () => {
+    const identity = fakeClient({
+      inviteMember: lost(),
+      listInvitations: () =>
+        Promise.resolve([
+          LISTED,
+          { email: PERSON, status: 'Invited' as const, email_failed: true },
+        ]),
+    });
+    const field = await send(identity, 'E-posta adresi', PERSON);
+    await pass(LATER);
+    // Once in the list and once at the form.
+    expect(screen.getAllByText(FAILED)).toHaveLength(2);
+    expect(document.querySelector('.ant-alert-success')).toBeNull();
+    expect(field).toHaveValue(PERSON);
   });
 
   it('counts the wait from the request, not from the unknown result', async () => {
