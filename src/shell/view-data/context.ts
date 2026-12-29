@@ -29,7 +29,7 @@ export interface ShellCollectionData {
   source: CollectionSource;
   /**
    * Reads the user's saved views of a DocType from the server (G-70).
-   * If absent or the request fails, the list offers only the "Tümü" view.
+   * If absent or the request fails, the list offers only the view of all records.
    */
   loadSavedViews?: (doctype: string, signal: AbortSignal) => Promise<readonly SavedView[]>;
   /**
