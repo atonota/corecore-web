@@ -559,6 +559,8 @@ export const enGB = {
   'modules.users.inviteNote':
     'The person gets an e-mail. The person opens the account with the link.',
   'modules.users.invitePreview': 'The invitation will do these steps:',
+  'modules.users.inviteRecipient': 'The invitation goes to {email}.',
+  'modules.users.inviteRecipientName': 'Full name: {name}',
   'modules.users.inviteSend': 'Send invitation',
   'modules.users.inviteSent': 'Invitation sent.',
   'modules.users.inviteTitle': 'Invite a user',
