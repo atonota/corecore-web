@@ -108,9 +108,12 @@ export default function CollectionRoute({
   useDocumentTitle(embedded ? null : title);
 
   // Saved views are read after the definition. A failure leaves only the "Tümü" view (G-70).
+  // The list learns whether the read is still running. An address that only names a view waits for it.
   const ready = loaded?.key === key && loaded.status === 'ready' ? loaded.definition : null;
   const loadSavedViews = data?.loadSavedViews;
-  const [views, setViews] = useState<{ key: string; list: readonly SavedView[] } | null>(null);
+  const [views, setViews] = useState<{ key: string; list: readonly SavedView[] | null } | null>(
+    null,
+  );
   useEffect(() => {
     if (!ready || !loadSavedViews) return undefined;
     const ctrl = new AbortController();
@@ -118,10 +121,16 @@ export default function CollectionRoute({
       (list) => {
         if (!ctrl.signal.aborted) setViews({ key, list });
       },
-      () => undefined,
+      () => {
+        if (ctrl.signal.aborted) return;
+        // After a language change the views that are already known stay.
+        setViews((known) => (known?.key === key && known.list ? known : { key, list: null }));
+      },
     );
     return () => ctrl.abort();
   }, [ready, loadSavedViews, key]);
+  const read = views?.key === key ? views : null;
+  const savedViewsStatus = !loadSavedViews || read?.list ? 'ready' : read ? 'error' : 'loading';
 
   if (!data) {
     return (
@@ -200,7 +209,8 @@ export default function CollectionRoute({
           mode={isDarkColor(token.colorBgLayout) ? 'dark' : 'light'}
           recordHref={(name) => `${routes.record(module, doctype, name)}${search}`}
           beside={embedded}
-          savedViews={views?.key === key ? views.list : undefined}
+          savedViews={read?.list ?? undefined}
+          savedViewsStatus={savedViewsStatus}
           workspace={workspace}
           onScreenState={sharing ? setShare : undefined}
         />

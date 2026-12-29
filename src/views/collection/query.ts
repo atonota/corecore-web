@@ -15,6 +15,10 @@ export const viewTypes: readonly ViewType[] = [
 ];
 /** The address fields a saved view sets. */
 const viewFields = ['search', 'sort', 'direction', 'filter', 'value'] as const;
+/** `true` if the address names a saved view and sets none of its fields. The query then depends on the view. */
+export function namesOnlySavedView(address: URLSearchParams) {
+  return Boolean(address.get('saved')) && !viewFields.some((field) => address.has(field));
+}
 function pageNumber(value: string | null) {
   const number = Number(value);
   return Number.isSafeInteger(number) && number > 0 && number <= 100000 ? number : 1;
@@ -26,10 +30,7 @@ export function readQuery(
   savedViews: readonly SavedView[] = [],
 ): CollectionQuery {
   const saved = savedViews.find((item) => item.id === address.get('saved'));
-  const params =
-    saved && !viewFields.some((field) => address.has(field))
-      ? writeQuery(address, saved.query)
-      : address;
+  const params = saved && namesOnlySavedView(address) ? writeQuery(address, saved.query) : address;
   const view = params.get('view');
   const size = Number(params.get('size'));
   const sort = params.get('sort') ?? 'name';

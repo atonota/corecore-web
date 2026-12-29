@@ -205,7 +205,7 @@ Uygulamada görünümler sunucudan gelir. Sunucu her kişinin görünümünü ay
 Kabuk önce liste tanımını okur. Sonra `loadSavedViews` ile görünümleri okur.
 Uç `platform_core.api.list_view.get_saved_views` olur. Sözleşme `atonota/corecore` deposundadır.
 Dosya `contracts/platform_core-list-view.openapi.yaml` dosyasıdır.
-İstek başarısız olursa liste yalnız "Tümü" görünümüyle açılır.
+İstek başarısız olursa liste yalnız "Tümü" görünümünü gösterir.
 Biçimi bozuk görünüm atlanır. Görünümü kaydetme ve silme sonraki işte gelir.
 
 ```ts
@@ -222,7 +222,14 @@ Seçili görünen görünümün sorgusu her zaman uygulanan sorgudur. En çok bi
 Birden çok görünüm uyarsa adresteki görünüm seçilir. Adreste görünüm yoksa ilk uyan görünüm seçilir.
 Adreste yalnız `saved` varsa liste o görünümün sorgusunu uygular.
 Adresteki süzgeç görünümün sorgusuna uymuyorsa liste o görünümü seçili göstermez.
-Görünümler henüz gelmediyse sayfa değişimi `saved` alanını silmez.
+
+Kabuk okumanın durumunu `savedViewsStatus` ile bildirir. Değerler `loading`, `ready` ve `error` olur.
+
+- Adreste yalnız `saved` varsa liste, okuma bitene kadar istek göndermez. Bu sırada hiçbir görünüm seçili değildir.
+- Kişi beklerken "Tümü"ye basarsa `saved` alanı kalkar. Liste süzgeçsiz açılır.
+- Kişinin beklerken yazdığı arama metni, görünüm gelince silinmez.
+- Görünüm bulunamazsa ya da okuma hata verirse kısa bir ileti çıkar. Liste adresteki öteki alanlarla açılır.
+- Adreste `saved` yoksa liste beklemez ve bu ileti çıkmaz.
 
 ## Adres durumu
 
