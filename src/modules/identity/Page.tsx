@@ -672,6 +672,7 @@ function Detail({
   const invitedText = (email: string) => {
     // The service keeps the address in lower-case letters.
     const row = invitations.value?.find((item) => item.email === foldCode(email));
+    if (row?.email_failed) return c.emailFailed;
     // The list proves the invitation. It does not say that a new e-mail is on its way.
     return row && inviteText({ status: row.status, email_queued: null });
   };

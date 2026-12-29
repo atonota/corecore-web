@@ -37,7 +37,7 @@ export interface Invitation {
 }
 export interface InviteResult {
   status: Invitation['status'];
-  /** False: an e-mail went out just before, so no new one follows. Null: the service does not say. */
+  /** False: an e-mail was queued or sent just before, so no new one follows. Null: the service does not say. */
   email_queued: boolean | null;
 }
 export interface Usage {

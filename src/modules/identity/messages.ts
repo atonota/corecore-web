@@ -72,13 +72,13 @@ const en = {
   invitedListedOnly:
     'The invitation is in the list. We do not know if the e-mail was sent. Invite the person again after 10 minutes.',
   invitedRecently:
-    'This person got an e-mail in the last 10 minutes. No new e-mail was sent. If the person did not get it, invite them again after 10 minutes.',
+    'We prepared an e-mail for this person in the last 10 minutes. No new e-mail was sent. If the person does not get it, invite them again after 10 minutes.',
   emailFailed: 'The e-mail could not be sent. Invite the person again.',
   mailFailed: 'The e-mail could not be sent. No new invitation was saved. Try again later.',
   senderLimit:
-    'You have reached the daily e-mail limit. No new invitation was saved. Try again tomorrow.',
+    'You have reached the daily e-mail limit. No new invitation was saved. Try again in 24 hours.',
   personLimit:
-    'This person has got too many invitation e-mails today. No new e-mail was sent. Try again tomorrow.',
+    'This person has got too many invitation e-mails today. No new e-mail was sent. Try again in 24 hours.',
   mailRefused:
     'We cannot send e-mail to this address. No new invitation was saved. Type another e-mail address of the person.',
   applicationDisabled: 'This application is closed. You cannot invite anyone to it.',
@@ -192,12 +192,13 @@ const tr: Record<keyof typeof en, string> = {
   invitedListedOnly:
     'Davet listede var. E-postanın gidip gitmediğini bilmiyoruz. Kişiyi 10 dakika sonra yeniden davet edin.',
   invitedRecently:
-    'Bu kişiye son 10 dakika içinde e-posta gitti. Yeni e-posta göndermedik. E-posta kişiye ulaşmazsa kişiyi 10 dakika sonra yeniden davet edin.',
+    'Bu kişi için son 10 dakika içinde bir e-posta hazırladık. Yeni e-posta göndermedik. E-posta kişiye ulaşmazsa kişiyi 10 dakika sonra yeniden davet edin.',
   emailFailed: 'E-posta gönderilemedi. Kişiyi yeniden davet edin.',
   mailFailed: 'E-posta gönderilemedi. Yeni davet kaydedilmedi. Biraz sonra yeniden deneyin.',
-  senderLimit: 'Bugünkü e-posta sınırınız doldu. Yeni davet kaydedilmedi. Yarın yeniden deneyin.',
+  senderLimit:
+    'Bugünkü e-posta sınırınız doldu. Yeni davet kaydedilmedi. 24 saat sonra yeniden deneyin.',
   personLimit:
-    'Bu kişiye bugün çok sayıda davet e-postası gitti. Yeni e-posta göndermedik. Yarın yeniden deneyin.',
+    'Bu kişiye bugün çok sayıda davet e-postası gitti. Yeni e-posta göndermedik. 24 saat sonra yeniden deneyin.',
   mailRefused:
     'Bu adrese e-posta gönderemiyoruz. Yeni davet kaydedilmedi. Kişinin başka bir e-posta adresini yazın.',
   applicationDisabled: 'Bu uygulama kapalı. Bu uygulamaya kimseyi davet edemezsiniz.',

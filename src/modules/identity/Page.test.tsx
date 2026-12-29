@@ -968,6 +968,21 @@ describe('a write that the service finishes late', () => {
     expect(identity.getApplication).toHaveBeenCalledTimes(1);
   });
 
+  it('does not contradict the list when the last e-mail did not leave', async () => {
+    const row = { email: PERSON, status: 'Invited' as const, email_failed: true };
+    const identity = fakeClient({
+      inviteMember: lost(),
+      listInvitations: () =>
+        Promise.resolve([{ ...row, email: 'kisi@example.test', email_failed: false }, row]),
+    });
+    await send(identity, 'E-posta adresi', PERSON);
+    await pass(LATER);
+    expect(screen.getAllByText('E-posta gönderilemedi. Kişiyi yeniden davet edin.')).toHaveLength(
+      2,
+    );
+    expect(screen.queryByText(/bilmiyoruz/)).not.toBeInTheDocument();
+  });
+
   it('counts the wait from the request, not from the unknown result', async () => {
     const addReturnAddress = vi.fn(
       () =>
