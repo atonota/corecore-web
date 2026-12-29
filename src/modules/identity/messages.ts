@@ -60,11 +60,16 @@ const en = {
   noInvitations: 'There are no invitations yet.',
   email: 'E-mail address',
   emailAbout: 'The person can manage the connection settings of this application.',
-  emailHint: 'No e-mail is sent. You must have signed in within the last 5 minutes to invite.',
+  emailHint:
+    'The person gets an e-mail. You must have signed in within the last 5 minutes to invite.',
   emailInvalid: 'Type the full e-mail address. Example: name@example.com',
   invite: 'Invite',
-  invitedOnly: 'The invitation is saved.',
-  invited: 'The invitation is saved. Send the invitation page address to the person yourself.',
+  invitedOnly: 'The invitation is saved. The person gets an e-mail in a few minutes.',
+  invited:
+    'The invitation is saved. The person gets an e-mail in a few minutes. If the person does not get it, send them the invitation page address yourself.',
+  invitedListed:
+    'The invitation is in the list. We do not know if the e-mail was sent. Send the invitation page address to the person yourself.',
+  invitedListedOnly: 'The invitation is in the list. We do not know if the e-mail was sent.',
   acceptLabel: 'Invitation page address',
   acceptAbout:
     'The person opens this address. Then they sign in with the invited e-mail address. After that they accept the invitation.',
@@ -164,11 +169,15 @@ const tr: Record<keyof typeof en, string> = {
   noInvitations: 'Henüz davet yok.',
   email: 'E-posta adresi',
   emailAbout: 'Kişi bu uygulamanın bağlantı ayarlarını yönetebilir.',
-  emailHint: 'E-posta gönderilmez. Davet için son 5 dakika içinde giriş yapmış olmanız gerekir.',
+  emailHint: 'Kişiye e-posta gider. Davet için son 5 dakika içinde giriş yapmış olmanız gerekir.',
   emailInvalid: 'E-posta adresini tam yazın. Örnek: ad@example.com',
   invite: 'Davet et',
-  invitedOnly: 'Davet kaydedildi.',
-  invited: 'Davet kaydedildi. Kabul adresini kişiye siz gönderin.',
+  invitedOnly: 'Davet kaydedildi. Kişiye birkaç dakika içinde e-posta gider.',
+  invited:
+    'Davet kaydedildi. Kişiye birkaç dakika içinde e-posta gider. E-posta kişiye ulaşmazsa kabul adresini kişiye siz gönderin.',
+  invitedListed:
+    'Davet listede var. E-postanın gidip gitmediğini bilmiyoruz. Kabul adresini kişiye siz gönderin.',
+  invitedListedOnly: 'Davet listede var. E-postanın gidip gitmediğini bilmiyoruz.',
   acceptLabel: 'Kabul adresi',
   acceptAbout:
     'Kişi bu adresi açar. Sonra davet ettiğiniz e-posta adresiyle giriş yapar. Ardından daveti kabul eder.',

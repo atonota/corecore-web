@@ -346,7 +346,7 @@ describe('writes', () => {
     await waitFor(() => expect(identity.getApplication).toHaveBeenCalledTimes(2));
     await user.type(screen.getByLabelText('E-posta adresi'), 'yeni@example.test');
     await user.click(await button('Davet et'));
-    expect(await screen.findByText(/Davet kaydedildi/)).toBeVisible();
+    expect(await screen.findByText(/Davet kaydedildi.*E-posta kişiye ulaşmazsa/)).toBeVisible();
     expect(identity.inviteMember).toHaveBeenCalledWith(
       'c1',
       'yeni@example.test',
@@ -592,7 +592,9 @@ describe('invitations', () => {
     ).not.toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/invitations|null/);
     await user.type(screen.getByLabelText('E-posta adresi'), 'a@example.test{Enter}');
-    expect(await screen.findByText('Davet kaydedildi.')).toBeVisible();
+    expect(
+      await screen.findByText('Davet kaydedildi. Kişiye birkaç dakika içinde e-posta gider.'),
+    ).toBeVisible();
   });
 
   it('checks the e-mail address before it sends an invitation', async () => {
@@ -601,7 +603,7 @@ describe('invitations', () => {
     await user.click(await button(/Mağaza/));
     const field = await screen.findByLabelText('E-posta adresi');
     expect(field).toHaveAccessibleDescription(
-      /^Kişi bu uygulamanın bağlantı ayarlarını yönetebilir. E-posta gönderilmez. .*son 5 dakika/,
+      /^Kişi bu uygulamanın bağlantı ayarlarını yönetebilir. Kişiye e-posta gider. .*son 5 dakika/,
     );
     await user.type(field, 'ad@example{Enter}');
     expect(
@@ -935,7 +937,8 @@ describe('a write that the service finishes late', () => {
   });
 
   it.each([
-    ['Invited', /Davet kaydedildi/],
+    // The list proves the invitation, not the e-mail.
+    ['Invited', /Davet listede var\. E-postanın gidip gitmediğini bilmiyoruz\./],
     ['Accepted', /zaten kabul etti/],
   ] as const)('does the same for an invitation: %s', async (status, text) => {
     const first = [{ email: 'kisi@example.test', status: 'Invited' as const }];
@@ -1838,7 +1841,7 @@ describe('opening and closing', () => {
       /bu adrese döner.*Örnek/,
     );
     expect(screen.getByLabelText('E-posta adresi')).toHaveAccessibleDescription(
-      /ayarlarını yönetebilir.*E-posta gönderilmez/,
+      /ayarlarını yönetebilir.*Kişiye e-posta gider/,
     );
   });
 });

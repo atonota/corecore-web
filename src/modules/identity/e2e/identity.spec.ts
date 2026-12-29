@@ -497,7 +497,7 @@ test('yeniden girişten sonra yazılan e-posta kendi alanındadır', async ({ pa
 
 for (const [name, label, action, value, done] of [
   ['adres', 'Yeni adres', 'Adresi ekle', 'https://yeni.example.test/donus', 'Adres eklendi.'],
-  ['davet', 'E-posta adresi', 'Davet et', 'yeni@example.test', /Davet kaydedildi/],
+  ['davet', 'E-posta adresi', 'Davet et', 'yeni@example.test', /Davet listede var/],
 ] as const) {
   test(`geç kaydedilen ${name} sonradan okunur, yazma yinelenmez`, async ({ page }) => {
     // The clock of the page is moved by hand. The mock server runs on the same clock.

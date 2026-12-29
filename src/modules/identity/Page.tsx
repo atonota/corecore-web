@@ -582,7 +582,7 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** No e-mail is sent, so the person who invites passes this address on. */
+/** The e-mail carries this address too. It can get lost, so the person who invites can pass it on. */
 function AcceptPage({ address }: { address: string | null }) {
   const c = useText();
   const [copied, setCopied] = useState<boolean>();
@@ -667,7 +667,9 @@ function Detail({
   const invitedText = (email: string) => {
     // The service keeps the address in lower-case letters.
     const row = invitations.value?.find((item) => item.email === foldCode(email));
-    return row && inviteText(row.status);
+    if (row?.status !== 'Invited') return row && inviteText(row.status);
+    // The list proves the invitation. It says nothing about the e-mail.
+    return invitationUrl ? c.invitedListed : c.invitedListedOnly;
   };
   return (
     <>
