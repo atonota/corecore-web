@@ -291,9 +291,9 @@ test.describe('AI Studio', () => {
   });
 });
 
-test('sohbet klavyeyle açılır, açık sohbet ekran okuyucuya bildirilir', async ({
-  page,
-}, testInfo) => {
+test('sohbet klavyeyle açılır, açık sohbet ekran okuyucuya bildirilir', async ({ page }) => {
+  // The engine decides, not the project name: the iPhone profile is WebKit too.
+  const webkit = page.context().browser()?.browserType().name() === 'webkit';
   await open(page);
   const toggle = page.getByRole('button', { name: 'Sohbetleri aç' });
   const list = page.getByRole('navigation', { name: 'Sohbetler' });
@@ -328,7 +328,7 @@ test('sohbet klavyeyle açılır, açık sohbet ekran okuyucuya bildirilir', asy
     // The real way there: Tab from the button above the list.
     await list.getByRole('button', { name: 'Yeni sohbet' }).focus();
     for (let step = 0; step < 6; step += 1) {
-      await page.keyboard.press(testInfo.project.name.startsWith('webkit') ? 'Alt+Tab' : 'Tab');
+      await page.keyboard.press(webkit ? 'Alt+Tab' : 'Tab');
       if (await chat.evaluate((el) => el === document.activeElement)) break;
     }
     await expect(chat).toBeFocused();
