@@ -1,0 +1,54 @@
+[data-consent] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  color: var(--color-text);
+  background: var(--color-bg-panel);
+  font-family: var(--font-ui);
+  font-size: max(1rem, var(--btn-fs-md));
+  line-height: 1.5;
+}
+.consent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+[data-consent] button,
+[data-consent] label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-block-size: max(var(--btn-h-md), var(--hit-target));
+  cursor: pointer;
+}
+[data-consent] button {
+  flex: 1 1 auto;
+  justify-content: center;
+  background: var(--color-bg-panel-alt);
+  color: inherit;
+  font: inherit;
+  border: none;
+  border-radius: var(--radius);
+  padding: var(--space-sm);
+  transition: background-color var(--motion-duration-fast) var(--motion-easing-standard);
+}
+.consent-actions button {
+  flex-basis: 50%;
+  min-inline-size: 0;
+}
+[data-consent] button:is(:hover, :active):enabled {
+  background: var(--color-tint);
+}
+[data-consent] button:disabled {
+  cursor: wait;
+  color: var(--color-text-secondary);
+}
+html[data-focus-mode='keyboard'] [data-consent] label:has(:focus-visible) {
+  text-decoration: underline var(--focus-indicator-color) var(--focus-indicator-size);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-consent] button {
+    transition: none;
+  }
+}

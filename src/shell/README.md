@@ -130,7 +130,7 @@ Gruplar açılış verisinden (`get_bootstrap`) gelir. Grupta yalnız DocType ba
 
 Menü, kullanıcının açamadığı sayfayı göstermez. Süzgeç `nav.ts` içindeki `permittedNav` işlevidir.
 
-1. Modül kaydı, sayfanın okuduğu DocType adlarını `requires` alanında yazar. Örneğin "Genel ayarlar" sayfası `Tenant Settings` türünü okur.
+1. Modül kaydı, sayfanın okuduğu DocType adlarını `requires` alanında yazar. Örneğin "Genel ayarlar" sayfası `PLT Tenant Settings` türünü okur.
 2. Kabuk bu türleri `viewData.navigation.loadReadable` ile sunucuya sorar.
 3. Uygulama girişi her tür için tanım ucunu (`get_doctype`) çağırır. Sunucu okuma yetkisi yoksa 403 verir.
 4. Sunucunun sidebar grupları Frappe'nin izin süzgecinden geçmiştir. Gruptaki türler okunabilir sayılır.
@@ -335,9 +335,21 @@ Ekran genişliği tek başına dokunmatik giriş anlamına gelmez.
 
 Kimlik şeridi kiracıyı, ortamı ve kipi gösterir.
 Kiracı adı açık çalışma alanından gelir.
-Ortam, uygulamanın verdiği `modules.mode` alanından gelir.
-`example` değeri “Deneme”, `live` değeri “Canlı” olarak görünür.
-Bu alan gelmediyse şerit “Doğrulanıyor” yazar.
+
+Ortam yazısı sunucunun açılış yanıtından gelir. Uygulama sonucu `testSite` alanıyla kabuğa verir.
+Beş durum vardır:
+
+| Sunucunun yanıtı                             | `testSite`  | Şeritteki yazı |
+| -------------------------------------------- | ----------- | -------------- |
+| `environment: "test"`                        | `true`      | “Deneme”       |
+| `environment: "live"`                        | `false`     | “Canlı”        |
+| Yanıt geldi ama alan yok (eski sunucu)       | `false`     | “Canlı”        |
+| Yanıtta tanınmayan bir ad var                | `undefined` | “Doğrulanıyor” |
+| Yanıt henüz gelmedi ya da uygulama okuyamadı | `undefined` | “Doğrulanıyor” |
+
+Yanıt geç gelirse kabuk yazıyı düzeltir. İlk istek düşerse kabuk sekmeye dönüşte menüyü yeniden ister. Yazı da bu yanıtla düzelir.
+Panel örnek veriyle çalışıyorsa (`modules.mode` değeri `example`) yazı her durumda “Deneme” olur.
+`testSite` yalnız yazıyı değiştirir. Sayfaların veri kipi değişmez.
 Kabuk ortamı adresten veya derleme türünden tahmin etmez.
 Kip, komut alanındaki seçimi gösterir.
 Dar menüye geçince kip korunur.

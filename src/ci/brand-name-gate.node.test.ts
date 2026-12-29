@@ -32,17 +32,24 @@ describe('brand name gate', () => {
   it('keeps code and path names', () => {
     const lower = OLD.toLowerCase();
     expect(findOldNames(`# ${lower}-web: ajan talimatları`)).toEqual([]);
+    expect(findOldNames(`Arka uç \`${lower}/corecore\` deposudur.`)).toEqual([]);
     expect(findOldNames(`Yol \`identity/keycloak/themes/${lower}/\` kalır.`)).toEqual([]);
   });
 
-  it('rejects the old name under any other themes/ path', () => {
+  it('rejects the old name under any other themes/ or repository path', () => {
+    const lower = OLD.toLowerCase();
     expect(findOldNames(`https://example.org/themes/${OLD_LOGIN}`)).toHaveLength(1);
-    expect(findOldNames(`src/themes/${OLD.toLowerCase()}/`)).toHaveLength(1);
+    expect(findOldNames(`src/themes/${lower}/`)).toHaveLength(1);
     expect(findOldNames(`identity/keycloak/themes/${OLD} Login`)).toHaveLength(1);
+    expect(findOldNames(`src/${lower}/corecore`)).toHaveLength(1);
+    expect(findOldNames(`${lower}/corecore-extra`)).toHaveLength(1);
+    expect(findOldNames(`${lower}/other`)).toHaveLength(1);
   });
 
-  it('rejects capitalized spellings of the kept path and package names', () => {
+  it('rejects capitalized spellings of the kept path, repository and package names', () => {
     expect(findOldNames(`identity/keycloak/themes/${OLD}/`)).toHaveLength(1);
+    expect(findOldNames(`${OLD}/corecore`)).toHaveLength(1);
+    expect(findOldNames(`${OLD.toLowerCase()}/Corecore`)).toHaveLength(1);
     expect(findOldNames(`${OLD}-web`)).toHaveLength(1);
   });
 

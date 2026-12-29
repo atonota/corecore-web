@@ -1,6 +1,8 @@
-import { Alert, Button, Checkbox, ConfigProvider, Modal, Select, Switch, Tabs, theme } from 'antd';
+import { Alert, Button, Checkbox, ConfigProvider, Select, Switch, Tabs, theme } from 'antd';
 import { PlainInput as Input } from '@/components/controls';
 import { useCallback, useId, useState, type ReactNode } from 'react';
+
+import { ActionDialog } from '@/components/dialog';
 import { useModule } from '../context';
 import { useMutation, useRead } from '../data';
 import { useMessage } from '@/app/locale';
@@ -207,10 +209,9 @@ function UserPermissions({ admin }: { admin: AdminClient }) {
           )
         }
       </AdminResource>
-      <Modal
+      <ActionDialog
         open={adding}
         title={m('modules.common.addPermission')}
-        footer={null}
         destroyOnHidden
         onCancel={() => setAdding(false)}
       >
@@ -222,19 +223,15 @@ function UserPermissions({ admin }: { admin: AdminClient }) {
             read.refresh();
           }}
         />
-      </Modal>
-      <Modal
+      </ActionDialog>
+      <ActionDialog
         open={removing !== undefined}
         title={m('modules.common.removePermission')}
         onCancel={() => setRemoving(undefined)}
-        footer={[
-          <Button key="cancel" onClick={() => setRemoving(undefined)}>
-            {m('modules.common.formCancel')}
-          </Button>,
-          <Button key="remove" danger type="primary" onClick={() => void remove()}>
-            {m('modules.common.removePermission')}
-          </Button>,
-        ]}
+        cancelLabel={m('modules.common.formCancel')}
+        confirmLabel={m('modules.common.removePermission')}
+        danger
+        onConfirm={() => void remove()}
       >
         {removing && (
           <p>
@@ -246,7 +243,7 @@ function UserPermissions({ admin }: { admin: AdminClient }) {
           </p>
         )}
         {removeError && <Alert role="alert" type="error" message={m('modules.common.uncertain')} />}
-      </Modal>
+      </ActionDialog>
     </div>
   );
 }
@@ -436,10 +433,9 @@ function AccessRules({ admin }: { admin: AdminClient }) {
           )
         }
       </AdminResource>
-      <Modal
+      <ActionDialog
         open={adding}
         title={m('modules.common.addRule')}
-        footer={null}
         destroyOnHidden
         onCancel={() => setAdding(false)}
       >
@@ -451,7 +447,7 @@ function AccessRules({ admin }: { admin: AdminClient }) {
             read.refresh();
           }}
         />
-      </Modal>
+      </ActionDialog>
     </div>
   );
 }
@@ -470,6 +466,9 @@ export default function PermissionsAndRules() {
     itemActiveColor: token.colorLinkActive,
     itemHoverColor: token.colorLinkHover,
     inkBarColor: token.colorLink,
+    // Both tabs stay in view on a 320 px screen, so antd does not add its overflow button.
+    // antd puts that button inside the tab list, where assistive technology does not expect it.
+    horizontalItemGutter: token.margin,
   };
   return (
     <ConfigProvider theme={{ components: { Tabs: tabs } }}>

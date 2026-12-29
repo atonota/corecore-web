@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   applyTermsToRecord,
   localeBundle,
@@ -13,9 +14,12 @@ interface WorkspaceIdentityProps {
   tenant?: string | undefined;
   environment: 'example' | 'live' | undefined;
   mode: CommandMode;
+  logoUrl?: string | null | undefined;
 }
 
-export function WorkspaceIdentity({ tenant, environment, mode }: WorkspaceIdentityProps) {
+export function WorkspaceIdentity({ tenant, environment, mode, logoUrl }: WorkspaceIdentityProps) {
+  const [failedLogo, setFailedLogo] = useState<string | null>(null);
+  const showLogo = Boolean(logoUrl && failedLogo !== logoUrl);
   const m = useMessage();
   const language = useLanguage();
   const terms = useTenantTerms();
@@ -29,10 +33,19 @@ export function WorkspaceIdentity({ tenant, environment, mode }: WorkspaceIdenti
   return (
     <>
       <span className="shell-brand">
-        <span className="shell-logo" aria-hidden="true" translate="no">
-          {/* ui-text-gate: allow sahip=shell-header neden=Brand monogram is the same in every language */}
-          c
-        </span>
+        {showLogo && logoUrl ? (
+          <img
+            className="shell-logo-img"
+            src={logoUrl}
+            alt=""
+            onError={() => setFailedLogo(logoUrl)}
+          />
+        ) : (
+          <span className="shell-logo" aria-hidden="true" translate="no">
+            {/* ui-text-gate: allow sahip=shell-header neden=Brand monogram is the same in every language */}
+            c
+          </span>
+        )}
         {/* ui-text-gate: allow sahip=shell-header neden=Product name is the same in every language */}
         <span>corecore</span>
       </span>

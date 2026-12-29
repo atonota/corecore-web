@@ -111,6 +111,8 @@ function useNarrow(ref: RefObject<HTMLElement | null>) {
 }
 export interface CollectionViewProps {
   definition: CollectionDefinition;
+  /** Title shown instead of `definition.label`. A new title does not load the list again. */
+  title?: string | undefined;
   source: CollectionSource;
   mode?: 'dark' | 'light';
   /**
@@ -151,6 +153,7 @@ export interface CollectionViewProps {
 }
 export function CollectionView({
   definition,
+  title = definition.label,
   source,
   mode = 'dark',
   summarySource,
@@ -174,10 +177,10 @@ export function CollectionView({
   }, [givenSavedViews, allLabel]);
   const rootRef = useRef<HTMLDivElement>(null);
   const narrow = useNarrow(rootRef);
-  // On a phone, "Filter" and "Sort" open their own areas. The list first appears as cards.
+  // On a phone, "Filter" and "Sort" open their own areas.
+  // Table rows are always list items on a phone. There is no sideways scrolling table (CW-P1).
   const [filterOpen, setFilterOpen] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
-  const [layout, setLayout] = useState<'cards' | 'table'>('cards');
   const filterPanelRef = useRef<HTMLDivElement>(null);
   const sortFieldsRef = useRef<HTMLDivElement>(null);
   const filterFieldsRef = useRef<HTMLDivElement>(null);
@@ -248,6 +251,7 @@ export function CollectionView({
   const titleId = useId();
   const contentId = useId();
   const selectId = useId();
+  const bulkNoteId = useId();
   const filterPanelId = useId();
   const filterFieldsId = useId();
   const sortFieldsId = useId();
@@ -360,7 +364,7 @@ export function CollectionView({
   const filterFields = definition.columns.filter(
     (field) => field.filterable && field.choices.length > 0,
   );
-  const showCards = narrow && layout === 'cards';
+  const showCards = narrow;
   const filtersHidden = narrow && !filterOpen;
   const sortHidden = narrow && !sortOpen;
   return (
@@ -375,7 +379,7 @@ export function CollectionView({
         <header className="collection-header">
           <div>
             <p className="collection-eyebrow">{text('collection.header.eyebrow')}</p>
-            <h2 id={titleId}>{definition.label}</h2>
+            <h2 id={titleId}>{title}</h2>
             {definition.sensitivity === 'restricted' && (
               <p>{text('collection.header.restricted')}</p>
             )}
@@ -453,6 +457,7 @@ export function CollectionView({
               <Button
                 id={selectId}
                 aria-pressed={selecting}
+                aria-describedby={selecting ? bulkNoteId : undefined}
                 onClick={() => {
                   // When the mode closes, the selection is cleared too.
                   if (selecting) setSelection({ key: scope, names: [], source, definition });
@@ -460,16 +465,6 @@ export function CollectionView({
                 }}
               >
                 {text('collection.toolbar.select')}
-              </Button>
-            )}
-            {narrow && query.view === 'table' && (
-              <Button
-                aria-pressed={layout === 'table'}
-                onClick={() => {
-                  setLayout(layout === 'table' ? 'cards' : 'table');
-                }}
-              >
-                {text('collection.toolbar.table')}
               </Button>
             )}
           </div>
@@ -604,6 +599,7 @@ export function CollectionView({
           {selecting && query.view === 'table' && (
             <BulkActions
               selected={selected}
+              noteId={bulkNoteId}
               onClear={() => {
                 setSelection({ key: scope, names: [], source, definition });
                 document.getElementById(selectId)?.focus();
@@ -643,6 +639,7 @@ export function CollectionView({
                 ) : showCards ? (
                   <CardView
                     definition={definition}
+                    title={title}
                     rows={page.data}
                     recordHref={recordHref}
                     selecting={selecting}
@@ -654,6 +651,7 @@ export function CollectionView({
                 ) : (
                   <TableView
                     definition={definition}
+                    title={title}
                     rows={page.data}
                     recordHref={recordHref}
                     selecting={selecting}

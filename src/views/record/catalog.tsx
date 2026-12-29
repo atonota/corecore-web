@@ -214,7 +214,12 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
     min: field.non_negative === true ? 0 : undefined,
     onChange: (next: UnreadNumber | null) => onChange(field.fieldname, next),
   };
-  const integerInput = useNumberInput({ ...numberField, precision: 0 });
+  // A whole number may be a year: 2026 is not shown as 2.026. A duration is never a year.
+  const integerInput = useNumberInput({
+    ...numberField,
+    precision: 0,
+    grouping: field.fieldtype === 'Duration' || 'read',
+  });
   // The country's format wins over the site's format in `formatting`.
   const floatInput = useNumberInput({
     ...numberField,
@@ -538,11 +543,12 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
       case 'Link':
       case 'Dynamic Link': {
         const dynamic = entry.canonicalType === 'Dynamic Link';
+        const options = normalizeDynamicLinkTarget(field.options);
         const rawTarget = dynamic
-          ? field.options && Object.hasOwn(doc, field.options)
-            ? doc[field.options]
+          ? Object.hasOwn(doc, options)
+            ? doc[options]
             : undefined
-          : field.options;
+          : options;
         const target = normalizeDynamicLinkTarget(rawTarget);
         const filters = resolveLinkFilters(field.link_filters, doc, parentDoc);
         const selectedValue = typeof value === 'string' ? value : null;

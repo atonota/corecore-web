@@ -2,6 +2,8 @@ import { ArrowClockwise } from '@phosphor-icons/react';
 import { Button, Select } from 'antd';
 import { useMemo } from 'react';
 
+import { useDisplayNames } from '@/shell/display-names';
+
 import { formatRecordMessage } from '../messages';
 import type { DocField, LinkSearchParams, RecordDataAdapter, RecordLocale } from '../types';
 import type { FieldControlA11yProps } from './FieldShell';
@@ -68,11 +70,14 @@ export function LinkField(props: LinkFieldProps) {
     return mapped;
   }, [normalizedValue, search.options, search.searchError]);
 
+  const names = useDisplayNames();
   const isDisabled = readOnly || targetDoctype.trim().length === 0;
   const placeholder =
     placeholderOverride ??
     (targetDoctype.trim().length > 0
-      ? formatRecordMessage(locale, 'linkSearchPlaceholder', { doctype: targetDoctype })
+      ? formatRecordMessage(locale, 'linkSearchPlaceholder', {
+          doctype: names.doctype(targetDoctype),
+        })
       : formatRecordMessage(locale, 'linkSelectTargetFirst'));
 
   const notFoundNode = search.searching

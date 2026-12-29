@@ -28,5 +28,25 @@
     "digest": "b2f5fe4dad7dcb5436cf124f22227b0b919eda4d73f7820dde49a39be2759371",
     "issue": "AJA-6427",
     "purpose": "unread notification count path"
+  },
+  {
+    "digest": "9df2372e19c060e80b87b5dcbcb938380a481105c5e1882ecdf5ce7a3553797c",
+    "issue": "CW-P34",
+    "purpose": "invoice list path"
+  },
+  {
+    "digest": "9dd4018b8e7d05a33b5af92ffec185840185dc9f04b870a7039aa713f691db12",
+    "issue": "CW-P34",
+    "purpose": "upcoming invoice path"
+  },
+  {
+    "digest": "448fcf1c121334e3ec6473acceb083ca1252e0a665de3d276fc71065abea5b0d",
+    "issue": "CW-P34",
+    "purpose": "invoice PDF path"
+  },
+  {
+    "digest": "bdced6af18d072b9a4d2280ee7883497a568f5a0a9db6633430c6e32010e614f",
+    "issue": "CW-P34",
+    "purpose": "billing permission path"
   }
 ]

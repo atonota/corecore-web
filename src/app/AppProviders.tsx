@@ -1,5 +1,5 @@
 import { App as AntdApp, ConfigProvider, theme as antdThemeApi } from 'antd';
-import { useEffect, useMemo, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { TextGate } from '@/auth/TextGate';
 import { buildAntdTheme } from '@/design/antd-theme';
@@ -20,6 +20,12 @@ import {
   type SiteFormatting,
   type TenantTerms,
 } from './locale';
+import {
+  DEFAULT_TENANT_BRANDING,
+  TenantBrandingContext,
+  useTenantBranding,
+  type TenantBranding,
+} from './tenant-branding';
 import { ThemeModeProvider } from './ThemeModeProvider';
 import { useThemeMode, type ThemeModeChoice } from './theme-mode';
 import { usePrefersReducedMotion } from './use-reduced-motion';
@@ -51,12 +57,18 @@ function ThemedProviders({ children }: { children: ReactNode }) {
   const csp = useCspConfig();
   const reducedMotion = usePrefersReducedMotion();
   const { antd: locale } = useLocaleBundle();
+  const branding = useTenantBranding();
   const direction = useTextDirection();
   // The component size comes from the density profile (CW-P26). Components do not pick it themselves.
   const componentSize = densityComponentSize[useDensity().profile];
+
+  useLayoutEffect(() => {
+    ensureDesignStyles(document, { primaryColor: branding.primaryColor });
+  }, [branding.primaryColor]);
+
   const theme = useMemo(
-    () => buildAntdTheme(resolved, { reducedMotion }),
-    [resolved, reducedMotion],
+    () => buildAntdTheme(resolved, { reducedMotion, primaryColor: branding.primaryColor }),
+    [resolved, reducedMotion, branding.primaryColor],
   );
 
   return (
@@ -86,6 +98,8 @@ export interface AppProvidersProps {
   initialLanguage?: string;
   /** Initial time zone and currency. Once the session opens, they come from the bootstrap data. Tests supply them here. */
   initialFormatting?: SiteFormatting;
+  /** Initial tenant branding. Once the session opens, branding comes from the bootstrap data (G-67). */
+  initialBranding?: TenantBranding | undefined;
   /** Initial tenant terminology overrides (CC-P304). */
   initialTerms?: TenantTerms | null;
   /** Remote source for versioned message catalogues (CC-P286). */
@@ -110,14 +124,22 @@ export function AppProviders({
   initialThemeChoice,
   initialLanguage,
   initialFormatting,
+  initialBranding,
   initialTerms,
   catalogSource,
   includeModules = true,
   deferCatalogLoad,
   engines = true,
 }: AppProvidersProps) {
+  const [branding, setBranding] = useState<TenantBranding>(
+    () => initialBranding ?? DEFAULT_TENANT_BRANDING,
+  );
+  const brandingContext = useMemo(() => ({ branding, setBranding }), [branding]);
+
   useEffect(() => {
-    ensureDesignStyles();
+    return () => {
+      ensureDesignStyles(document);
+    };
   }, []);
 
   useEffect(() => {
@@ -131,22 +153,24 @@ export function AppProviders({
   }, [engines]);
 
   return (
-    <LanguageProvider
-      initialLanguage={initialLanguage}
-      initialFormatting={initialFormatting}
-      {...(initialTerms !== undefined ? { initialTerms } : {})}
-      {...(catalogSource !== undefined ? { catalogSource } : {})}
-      includeModules={includeModules}
-      deferCatalogLoad={deferCatalogLoad}
-      renderBeforeText
-    >
-      <ThemeModeProvider {...(initialThemeChoice ? { initialChoice: initialThemeChoice } : {})}>
-        <DensityProvider>
-          <ThemedProviders>
-            {deferCatalogLoad === undefined ? <TextGate>{children}</TextGate> : children}
-          </ThemedProviders>
-        </DensityProvider>
-      </ThemeModeProvider>
-    </LanguageProvider>
+    <TenantBrandingContext.Provider value={brandingContext}>
+      <LanguageProvider
+        initialLanguage={initialLanguage}
+        initialFormatting={initialFormatting}
+        {...(initialTerms !== undefined ? { initialTerms } : {})}
+        {...(catalogSource !== undefined ? { catalogSource } : {})}
+        includeModules={includeModules}
+        deferCatalogLoad={deferCatalogLoad}
+        renderBeforeText
+      >
+        <ThemeModeProvider {...(initialThemeChoice ? { initialChoice: initialThemeChoice } : {})}>
+          <DensityProvider>
+            <ThemedProviders>
+              {deferCatalogLoad === undefined ? <TextGate>{children}</TextGate> : children}
+            </ThemedProviders>
+          </DensityProvider>
+        </ThemeModeProvider>
+      </LanguageProvider>
+    </TenantBrandingContext.Provider>
   );
 }

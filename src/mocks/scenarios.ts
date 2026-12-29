@@ -4,8 +4,12 @@
 //   await page.addInitScript(() => sessionStorage.setItem('atonota.mock-senaryo', 'cikis-hatasi'));
 // The mock server reads this name on start. This file is bundled only with the mock server.
 import { adminMockState } from './admin';
+import { customizationMockState } from './customization';
+import { appModulesMockState } from './app-modules';
 import { PANEL_ROLE_PROFILES } from './fixtures';
 import { type LogoutOutcome, mockState } from './handlers';
+import { resetIdentityState } from './identity';
+import { pressBillingState } from './press-billing';
 
 export const MOCK_SCENARIO_KEY = 'atonota.mock-senaryo';
 
@@ -53,6 +57,10 @@ const SCENARIOS: Record<string, () => void> = {
     mockState.signedIn = false;
     mockState.loginProviders = [];
   },
+  /** The person's Press role does not allow billing (CW-P34). The menu has no invoices link. */
+  'fatura-yetkisi-yok': () => {
+    pressBillingState.allowBilling = false;
+  },
   // Four panel roles (AJA-831). The scenario changes the boot data roles and the readable types.
   'rol-tenant-admin': () => setRole('Tenant Admin'),
   'rol-tenant-admin-assistant': () => setRole('Tenant Admin Assistant'),
@@ -72,6 +80,21 @@ const SCENARIOS: Record<string, () => void> = {
    */
   'rol-matrisi-eksik-tur': () => {
     adminMockState.missingDoctypes.add('Reseller Customer Link');
+  },
+  /**
+   * In developer mode, the server rejects sidebar writes with HTTP 403 (AJA-2534).
+   */
+  'ozellestirme-gelistirici-kipi': () => {
+    customizationMockState.setDeveloperMode(true);
+  },
+  /** Delay name and menu saves so the user can open another form while a save is pending. */
+  'ozellestirme-yavas-kayit': () => {
+    customizationMockState.setSlowWrites(true);
+  },
+  /** Delay saves and hold field writes until the test releases them. */
+  'ozellestirme-bekleyen-alan-kaydi': () => {
+    customizationMockState.setSlowWrites(true);
+    customizationMockState.setHoldFieldWrites(true);
   },
   /** The sample user has three unread notifications (G-93). */
   'uc-okunmamis-bildirim': () => {
@@ -93,9 +116,48 @@ const SCENARIOS: Record<string, () => void> = {
   'artis-kirmizi': () => {
     mockState.trendColors = { increase: 'red', decrease: 'green' };
   },
+  // States of the "Identity" page (`./identity.ts`).
+  'kimlik-kurulmamis': () => resetIdentityState('not-configured'),
+  'kimlik-hesap-yok': () => resetIdentityState('no-account'),
+  'kimlik-yeniden-giris': () => resetIdentityState('sign-in-again'),
+  'kimlik-oturum-bitti': () => resetIdentityState('session-ended'),
+  'kimlik-kayitta-oturum-bitti': () => resetIdentityState('session-ends-on-write'),
+  'kimlik-kurum-yok': () => resetIdentityState('no-organization'),
+  /** The two sensitive writes are refused: the last sign-in is older than 300 seconds. */
+  'kimlik-eski-giris': () => resetIdentityState('stale-sign-in'),
+  /** A new application is saved, but the reply says that the service is down. */
+  'kimlik-sonuc-bilinmiyor': () => resetIdentityState('unknown-result'),
+  /** A return address or an invitation is saved some seconds after the reply "service is down". */
+  'kimlik-gec-kayit': () => resetIdentityState('late-save'),
+  /** The shell permission check never answers (CW-P63). */
+  'erisim-bekliyor': () => {
+    mockState.accessCheck = 'hold';
+  },
+  /** The first shell permission check fails with 500. The retry succeeds (CW-P63). */
+  'erisim-hatasi': () => {
+    mockState.accessCheck = 'fail-once';
+  },
   /** Right-to-left pseudo language. Accepted only in the e2e build. */
   'dil-sahte-rtl': () => {
     mockState.userLanguage = 'ar-XB';
+  },
+  /** Tenant branding with a wide SVG logo and an emerald primary colour (G-67). */
+  'kiraci-markasi': () => {
+    mockState.branding = {
+      logo_url: '/files/kiraci-logo.svg',
+      primary_color: '#0a7d5a',
+    };
+  },
+  /** Tenant branding with a low-contrast bright yellow primary colour (G-67 contrast fallback). */
+  'kiraci-acik-renk': () => {
+    mockState.branding = {
+      logo_url: '/files/kiraci-logo.svg',
+      primary_color: '#ffeb3b',
+    };
+  },
+  /** Exposes open module sidebars in `get_bootstrap` for module activation tests (CW-P33). */
+  'moduller-acik': () => {
+    appModulesMockState.exposeSidebars = true;
   },
 };
 

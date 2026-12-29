@@ -148,14 +148,14 @@ describe('sahte sunucu: dört panel rolü (AJA-831, AJA-834)', () => {
     // resellers (AJA-945).
     expect(await metaStatus('Reseller Customer Link')).toBe(403);
     expect((await fetch(`${RESELLER}list_customers`)).status).toBe(200);
-    expect(await metaStatus('Tenant Settings')).toBe(403);
+    expect(await metaStatus('PLT Tenant Settings')).toBe(403);
     expect(await metaStatus('PLT AI API')).toBe(403);
   });
 
   it('kiracı yöneticisi bağ kaydını okuyamaz', async () => {
     applyMockScenario('rol-tenant-admin');
     expect(await metaStatus('Reseller Customer Link')).toBe(403);
-    expect(await metaStatus('Tenant Settings')).toBe(200);
+    expect(await metaStatus('PLT Tenant Settings')).toBe(200);
   });
 
   it('bayi uçları müşteri listesini ve site durumunu verir', async () => {
