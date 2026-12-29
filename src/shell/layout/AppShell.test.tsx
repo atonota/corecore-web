@@ -223,7 +223,7 @@ describe('AppShell', () => {
     ]);
     renderShell({ navigation: { loadSidebars } });
     expect(await screen.findByRole('link', { name: 'Teklifler' })).toBeInTheDocument();
-    expect(loadSidebars).toHaveBeenCalledWith(expect.any(AbortSignal));
+    expect(loadSidebars).toHaveBeenCalledWith(expect.any(AbortSignal), expect.any(Function));
   });
 
   // G-94: After an app is activated or the role changes, the menu is fetched again.

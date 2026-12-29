@@ -53,35 +53,53 @@ export type Resource<T> =
  * Reads data for a module screen. Request order rules come from `api/request-order` (AJA-1773):
  * the last request wins, an organisation or user change invalidates pending requests, and an
  * old response or error never reaches the screen.
+ * With `keep`, the last data of the same organisation, user and loader stays until the new read ends.
  */
-export function useRead<T>(load: ((signal: AbortSignal) => Promise<T>) | null, key: string) {
+export function useRead<T>(
+  load: ((signal: AbortSignal) => Promise<T>) | null,
+  key: string,
+  keep = false,
+) {
   const env = useModule();
   const [revision, setRevision] = useState(0);
-  const requestKey = scopedKey(
-    JSON.stringify([env?.tenant ?? '', env?.user ?? '']),
-    `${key}:${revision}`,
-  );
-  const [result, setResult] = useState<{ key: string; state: Resource<T> }>();
+  const scope = JSON.stringify([env?.tenant ?? '', env?.user ?? '']);
+  const requestKey = scopedKey(scope, `${key}:${revision}`);
+  const [result, setResult] = useState<{
+    key: string;
+    state: Resource<T>;
+    from: unknown[];
+  }>();
   const [gate] = useState(createLatestRequest);
   useEffect(() => {
     if (!load) return;
     const ticket = gate.begin(requestKey);
+    const from = [scope, load];
     void (async () => {
       try {
         const data = await load(ticket.signal);
-        if (ticket.isCurrent()) setResult({ key: requestKey, state: { status: 'ready', data } });
+        if (ticket.isCurrent())
+          setResult({ key: requestKey, state: { status: 'ready', data }, from });
       } catch (error) {
         if (ticket.isCurrent())
-          setResult({ key: requestKey, state: { status: 'error', error: failureKind(error) } });
+          setResult({
+            key: requestKey,
+            state: { status: 'error', error: failureKind(error) },
+            from,
+          });
       }
     })();
     return () => gate.cancel();
-  }, [gate, load, requestKey]);
+  }, [gate, load, requestKey, scope]);
   const state: Resource<T> = !load
     ? { status: 'unavailable' }
     : result?.key === requestKey
       ? result.state
-      : { status: 'loading' };
+      : keep &&
+          result?.state.status === 'ready' &&
+          result.from[0] === scope &&
+          result.from[1] === load
+        ? result.state
+        : { status: 'loading' };
   const refresh = useCallback(() => setRevision((value) => value + 1), []);
   return { state, refresh };
 }
