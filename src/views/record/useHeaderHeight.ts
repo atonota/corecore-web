@@ -2,10 +2,10 @@ import { useEffect, type RefObject } from 'react';
 
 const PROPERTY = '--record-header-block';
 
-/** The nearest box that scrolls vertically, or the page. */
+/** The nearest box that scrolls vertically, or the page. The header sticks to it. The focus moves a `hidden` box, too. */
 function scrollerOf(element: Element): Element {
   for (let at = element.parentElement; at; at = at.parentElement)
-    if (/auto|scroll/.test(getComputedStyle(at).overflowY)) return at;
+    if (/auto|scroll|hidden/.test(getComputedStyle(at).overflowY)) return at;
   return document.documentElement;
 }
 
@@ -51,7 +51,10 @@ export function useHeaderHeight(headerRef: RefObject<HTMLElement | null>, screen
         const scroller = scrollerOf(header);
         const box = target.getBoundingClientRect();
         const edge = header.getBoundingClientRect();
-        const covered = parseFloat(getComputedStyle(scroller).scrollPaddingTop) - box.top;
+        // The padding starts at the top edge of the box that scrolls, not at the screen edge.
+        const start =
+          scroller === document.documentElement ? 0 : scroller.getBoundingClientRect().top;
+        const covered = start + parseFloat(getComputedStyle(scroller).scrollPaddingTop) - box.top;
         // A panel taller than the free room stays where the browser put it.
         const fits = box.height < scroller.clientHeight - edge.height;
         if (fits && box.top < edge.bottom && covered > 0) scroller.scrollBy({ top: -covered });

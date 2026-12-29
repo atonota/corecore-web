@@ -562,8 +562,12 @@ function RecordViewBody(props: RecordViewBodyProps) {
     // After a save without further edits the Save button stays, but it is disabled.
     // Safari gives a pressed button no focus: it goes to the page part around the form.
     const active = document.activeElement;
-    if (focusIsLost() || active?.matches(':disabled') || active?.contains(titleRef.current))
-      titleRef.current?.focus();
+    if (focusIsLost() || active?.matches(':disabled') || active?.contains(titleRef.current)) {
+      const header = headerRef.current;
+      // A sticky title is always in view. The form stays where the user left it.
+      const preventScroll = header !== null && getComputedStyle(header).position === 'sticky';
+      titleRef.current?.focus({ preventScroll });
+    }
   }, [titleFocusRequest]);
   useEffect(() => {
     const arrival = arrivalRef.current;

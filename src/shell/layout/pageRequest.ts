@@ -4,6 +4,8 @@ export const pageRequest = {
   byKey: false,
   /** The address that takes the focus when it opens. */
   path: null as string | null,
+  /** The pressed link of the bottom bar. The bar stays on the screen, so the focus can move on in it. */
+  barLink: null as Element | null,
 };
 
 /**

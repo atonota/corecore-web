@@ -460,10 +460,12 @@
  * Focus moves the page. The sticky header must not cover the control that has it.
  * `scroll-margin` on the fields is not enough: Chromium ignores it for a text caret.
  * WebKit ignores this padding for some fields. `useHeaderHeight` moves the page for them.
- * On a narrow screen the page scrolls and shell.css adds its own strip. On a wide screen `.shell-body` scrolls.
- * The page around it gets no room there: the focus on the title after a save would move it.
+ * Only the box that scrolls the form gets the room. On a wide screen that is `.shell-body`, or `.shell-main` on a
+ * page without it (settings). On a narrow screen the page scrolls and shell.css sets the room.
+ * The page around a wide form gets none: the focus on the title after a save would move it.
  */
-html:not(:has(.shell-body)):has(.rv-header),
+html:not(:has(.shell)):has(.rv-header),
+.shell-main:not(:has(.shell-body)):has(.rv-header),
 .shell-body:has(.rv-header) {
   scroll-padding-top: var(--record-header-block, 0px);
 }

@@ -34,6 +34,7 @@ export function MenuFocus() {
         : at?.closest('.shell-fly-ai');
       pageRequest.byKey = pressed;
       pageRequest.path = pressed && ours ? (link?.pathname ?? routes.assistant()) : null;
+      pageRequest.barLink = link?.closest('.shell-bar') ? link : null;
     };
     // A slow page arrives later. Somebody who moves on while waiting keeps the new place.
     const onKey = (event: KeyboardEvent) => {
@@ -52,13 +53,17 @@ export function MenuFocus() {
 
   // The key changes with every move, also when the link of the open page is chosen again.
   useEffect(() => {
-    const { path } = pageRequest;
+    const { path, barLink } = pageRequest;
     pageRequest.path = null;
+    pageRequest.barLink = null;
     if (path === null || type === 'POP') return;
     // A link notes the full address. The other controls note the address without the panel's base path.
     if (path !== window.location.pathname && path !== pathname) return;
     // The new page may already have placed the focus itself. A later placement also wins.
-    if (document.getElementById(CONTENT_ID)?.contains(document.activeElement)) return;
+    const active = document.activeElement;
+    if (document.getElementById(CONTENT_ID)?.contains(active)) return;
+    // A screen reader moves the focus without a key press. The place chosen in the bar meanwhile wins.
+    if (barLink && active !== barLink && active !== document.body) return;
     focusContent();
   }, [key, type, pathname]);
 

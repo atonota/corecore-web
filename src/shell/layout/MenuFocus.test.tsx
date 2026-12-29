@@ -37,6 +37,10 @@ beforeEach(() => {
         <Link to="/alan">Alanlı</Link>
         <Link to="/yavas">Yavaş</Link>
       </div>
+      <nav className="shell-bar">
+        <Link to="/yavas">Çubuktaki yavaş</Link>
+        <button>Çubuktaki menü</button>
+      </nav>
       <main id="main">
         <MenuFocus />
         <Suspense fallback={null}>
@@ -114,6 +118,16 @@ describe('menüden klavyeyle açılan sayfa', () => {
     await act(async () => arrive());
     expect(await screen.findByText('Yavaş sayfa')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Grup' })).toHaveFocus();
+  });
+
+  it('sayfa beklenirken alt çubukta tuşsuz taşınan odak yerinde kalır', async () => {
+    link('Çubuktaki yavaş').focus();
+    await userEvent.keyboard('{Enter}');
+    const menu = screen.getByRole('button', { name: 'Çubuktaki menü' });
+    act(() => menu.focus());
+    await act(async () => arrive());
+    expect(await screen.findByText('Yavaş sayfa')).toBeInTheDocument();
+    expect(menu).toHaveFocus();
   });
 
   it('art arda iki seçimde odak son sayfayla gelir', async () => {

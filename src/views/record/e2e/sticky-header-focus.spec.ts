@@ -64,6 +64,7 @@ test.describe('sabit başlık odaktaki alanı örtmez', () => {
   for (const [name, url] of [
     ['kayıt formu', HARNESS],
     ['uygulama içinde', APP],
+    ['ayar sayfası', '/settings'],
   ] as const)
     for (const key of ['Tab', 'Shift+Tab'] as const)
       test(`${name}, ${key}`, async ({ page }) => {
@@ -73,6 +74,57 @@ test.describe('sabit başlık odaktaki alanı örtmez', () => {
         expect(seen.count).toBeGreaterThan(2);
         expect(seen.bad).toEqual([]);
       });
+
+  test('tarayıcı payı uygulamasa da uygulama içinde alan örtülmez', async ({ page }) => {
+    // A low window: the short sample form must have room to scroll.
+    await page.setViewportSize({ width: page.viewportSize()?.width ?? 320, height: 520 });
+    await page.goto(APP);
+    const field = page.locator('.rv-body').getByRole('textbox', { name: /Örnek başlık/ });
+    await expect(field).toBeVisible();
+    await settle(page);
+    const hidden = () =>
+      field.evaluate(
+        (el) =>
+          (document.querySelector('.rv-header')?.getBoundingClientRect().bottom ?? 0) -
+          el.getBoundingClientRect().top,
+      );
+    // The box around the form scrolls on a wide screen, the page on a narrow one.
+    // The first steps only bring the header to its sticky place.
+    await expect(async () => {
+      await field.evaluate(
+        (el, by) => {
+          const inner = el.closest('.shell[data-layout="wide"] .shell-body');
+          (inner ?? document.documentElement).scrollBy(0, by);
+        },
+        20 - (await hidden()),
+      );
+      await settle(page);
+      expect(await hidden()).toBeCloseTo(20, 0);
+    }).toPass({ timeout: 5_000 });
+    await field.evaluate((el: HTMLElement) => el.focus({ preventScroll: true }));
+    await settle(page);
+    expect(await hidden()).toBeLessThanOrEqual(0.5);
+  });
+
+  test('kaydedince form kullanıcının bıraktığı yerde kalır', async ({ page }) => {
+    await page.goto(APP);
+    const field = page.locator('.rv-body').getByRole('textbox', { name: /Örnek başlık/ });
+    await expect(field).toBeVisible();
+    await field.fill('Yeni örnek başlık');
+    await field.evaluate((el) => {
+      const inner = el.closest('.shell[data-layout="wide"] .shell-body');
+      (inner ?? document.documentElement).scrollTop = 200;
+    });
+    await settle(page);
+    const top = () => field.evaluate((el) => el.getBoundingClientRect().top);
+    const before = await top();
+    // `click()` moves the page to the button first. A user presses the button where it is.
+    const save = await page.getByRole('button', { name: 'Kaydet' }).first().boundingBox();
+    await page.mouse.click((save?.x ?? 0) + 10, (save?.y ?? 0) + 10);
+    await expect(page.locator('.rv-header-title')).toBeFocused();
+    await settle(page);
+    expect(Math.abs((await top()) - before)).toBeLessThanOrEqual(1);
+  });
 
   test('başlık uzayınca da örtmez', async ({ page }) => {
     await page.goto(HARNESS);
