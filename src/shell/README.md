@@ -105,7 +105,7 @@ Kullanıcı menüdeki bağlantıya Enter ile basarsa odak yeni sayfanın içeri�
 Böylece kullanıcı menünün kalan bağlantılarını geçmez.
 Aynı kural komut kutusunda ve telefondaki alt çubukta da geçerlidir.
 
-- Odak ancak istenen sayfa gerçekten açılınca taşınır. Taslak sorusu geçişi durdurursa odak menüde kalır.
+- Odak ancak istenen sayfa gerçekten açılınca taşınır. Taslak sorusu geçişi durdurursa odak içeriğe geçmez.
 - Açık sayfanın bağlantısı da odağı içeriğe taşır.
 - Kural dar şeritte, sağ alt menüde ve telefon çekmecesinde de geçerlidir.
 - Fare, dokunma, yeni sekme ve tarayıcının Geri düğmesi odağı taşımaz.
@@ -125,6 +125,10 @@ Komut kutusunda kural üç yolla çalışır:
 Ekran klavyesindeki Enter de klavye sayılır.
 Yalnız arama yapınca sayfa değişmez ve odak yazı alanında kalır.
 Alt çubuktaki "Ara" ve "Menü" düğmeleri panel açar. Bu düğmeler odağı içeriğe taşımaz.
+
+Soru, asistan sayfası bu soruyla açılınca kutudan silinir.
+Taslak sorusu geçişi durdurursa soru kutuda kalır. Menü kapanıp açılınca da kalır.
+Çalışma alanı değişirse kutu boşalır. Metin yalnız bellekte durur. Kod `sidebar/commandDraft.ts` dosyasındadır.
 
 Bağlantı olmayan bir kontrol sayfa açacaksa `navigate` çağrısından hemen önce `expectPage(adres)` çağırın.
 Bu işlev `layout/pageRequest.ts` dosyasındadır. İkinci bir odak düzeneği kurmayın.

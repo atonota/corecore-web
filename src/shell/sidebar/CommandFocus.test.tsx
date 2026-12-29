@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useEffect, useState } from 'react';
+import type { NavigateFunction } from 'react-router-dom';
 import { BrowserRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -9,6 +10,7 @@ import { MenuFocus } from '../layout/MenuFocus';
 import type { ShellSearchData } from '../view-data';
 import { ViewDataProvider } from '../view-data/ViewDataProvider';
 import { CommandBox } from './CommandBox';
+import { useCommandDraft } from './commandDraft';
 
 const actions = [
   { key: 'sayfa', label: 'Sayfa aç', to: '/iki?gorunum=kart' },
@@ -16,19 +18,25 @@ const actions = [
 ];
 
 const search = vi.fn<ShellSearchData['search']>();
-let go: (to: string) => void;
+let go: NavigateFunction;
+let openMenu: () => void;
+let enter: (workspace: string) => void;
 
 /** The menu holds the command box only while it is open, as in the rail and on the phone. */
 function Shell() {
   const [open, setOpen] = useState(true);
+  const [workspace, setWorkspace] = useState('a');
+  const draft = useCommandDraft(workspace);
   const navigate = useNavigate();
   useEffect(() => {
     go = navigate;
+    openMenu = () => setOpen(true);
+    enter = setWorkspace;
   }, [navigate]);
   return (
     <>
       <div id="shell-drawer">
-        {open && <CommandBox actions={actions} onSubmitted={() => setOpen(false)} />}
+        {open && <CommandBox draft={draft} actions={actions} onSubmitted={() => setOpen(false)} />}
       </div>
       <main id="main">
         <MenuFocus />
@@ -131,6 +139,49 @@ describe('komut kutusundan klavyeyle açılan sayfa', () => {
     await press(hit);
     expect(screen.getByText('İkinci sayfa')).toBeInTheDocument();
     expect(main()).toHaveFocus();
+  });
+});
+
+describe('komut kutusundaki soru', () => {
+  it('asistan bu soruyla açılınca silinir, asistan açıkken de', async () => {
+    for (const text of ['İlk soru', 'İkinci soru']) {
+      await userEvent.type(field(), `  ${text} {Enter}`);
+      act(() => openMenu());
+      expect(field()).toHaveValue('');
+    }
+  });
+
+  it('başka sayfa, sorusuz asistan ve başka soru ile silinmez', async () => {
+    await userEvent.type(field(), 'Yarım soru');
+    act(() => go('/iki'));
+    act(() => go('/asistan'));
+    act(() => go('/asistan', { state: { q: 'Başka soru' } }));
+    expect(field()).toHaveValue('Yarım soru');
+  });
+
+  it('Geri ve İleri ile asistana dönünce yeniden yazılan soru silinmez', async () => {
+    await userEvent.type(field(), 'Aynı soru{Enter}');
+    act(() => go(-1));
+    expect(await screen.findByText('İlk sayfa')).toBeInTheDocument();
+    act(() => openMenu());
+    await userEvent.type(field(), 'Aynı soru');
+    act(() => go(1));
+    expect(await screen.findByText('Asistan sayfası')).toBeInTheDocument();
+    expect(field()).toHaveValue('Aynı soru');
+  });
+
+  it('hazır eylem gönderilince yazılan soru silinmez', async () => {
+    await userEvent.type(field(), 'Yarım soru');
+    await userEvent.click(screen.getByText('Soru gönder'));
+    expect(screen.getByText('Asistan sayfası')).toBeInTheDocument();
+    act(() => openMenu());
+    expect(field()).toHaveValue('Yarım soru');
+  });
+
+  it('çalışma alanı değişince silinir', async () => {
+    await userEvent.type(field(), 'Yarım soru');
+    act(() => enter('b'));
+    expect(field()).toHaveValue('');
   });
 });
 

@@ -14,6 +14,7 @@ import { shellTokens } from '../tokens';
 import type { ShellCredit, ShellWorkspaceData } from '../view-data';
 import { CommandBox } from './CommandBox';
 import type { CommandMode } from './CommandBox';
+import { useCommandDraft } from './commandDraft';
 import type { FlyoutContent, OpenedBy } from './FlyoutItem';
 import { FlyoutItem } from './FlyoutItem';
 import { useWideKit } from '../layout/wideKit';
@@ -83,6 +84,7 @@ export function Sidebar({
   const location = useLocation();
   const navigate = useNavigate();
   const baseId = useId();
+  const draft = useCommandDraft(workspaces?.current);
 
   const clearTimers = () => {
     window.clearTimeout(openTimer.current);
@@ -347,6 +349,7 @@ export function Sidebar({
         {/* Mock-up AJA-880: the wide sidebar has no command field. The phone menu keeps it for "Ara". */}
         {compact && (
           <CommandBox
+            draft={draft}
             actions={quickActions}
             mode={commandMode}
             onModeChange={onCommandModeChange}
@@ -372,6 +375,7 @@ export function Sidebar({
                   wide: true,
                   body: (
                     <CommandBox
+                      draft={draft}
                       actions={quickActions}
                       mode={commandMode}
                       onModeChange={onCommandModeChange}

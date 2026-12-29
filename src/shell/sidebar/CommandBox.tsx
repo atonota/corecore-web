@@ -12,11 +12,14 @@ import { expectPage } from '../layout/pageRequest';
 import type { QuickAction } from '../nav';
 import { routes } from '../paths';
 import { useViewData } from '../view-data';
+import type { CommandDraft } from './commandDraft';
 import { SearchResults, type SearchState } from './SearchResults';
 
 export type { CommandMode };
 
 interface CommandBoxProps {
+  /** The text of the field. It outlives this box: see `useCommandDraft`. */
+  draft: CommandDraft;
   /** Quick actions. If the list is empty the section is not rendered. No made-up suggestions are shown. */
   actions?: readonly QuickAction[];
   onSubmitted?: () => void;
@@ -31,6 +34,7 @@ interface CommandBoxProps {
  * The hits appear below the field. The permission filter stays on the server.
  */
 export function CommandBox({
+  draft: [value, setValue],
   actions = [],
   onSubmitted,
   mode: controlledMode,
@@ -43,7 +47,6 @@ export function CommandBox({
     setLocalMode(next);
     onModeChange?.(next);
   };
-  const [value, setValue] = useState('');
   const navigate = useNavigate();
   const search = useViewData()?.search;
   const [found, setFound] = useState<SearchState>({ kind: 'idle' });
@@ -78,7 +81,7 @@ export function CommandBox({
       runSearch(q);
       return;
     }
-    setValue('');
+    // The text stays until the assistant page opens. A leave question may still stop the move.
     expectPage(routes.assistant());
     navigate(routes.assistant(), { state: { q, mode } });
     onSubmitted?.();

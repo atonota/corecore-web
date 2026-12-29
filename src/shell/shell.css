@@ -219,8 +219,9 @@ html[data-focus-mode='keyboard']
   html[data-focus-mode='keyboard'] .shell-chip:focus-visible {
     outline: var(--shell-focus-line) solid CanvasText;
   }
-  /* The list cuts off what lies outside the chip, so the line goes inside. */
-  html[data-focus-mode='keyboard'] .shell-chip:focus-visible {
+  /* The list cuts off what lies outside the chip, and the screen edge what lies outside the bottom bar.
+     So the line goes inside. */
+  html[data-focus-mode='keyboard'] :is(.shell-bar-item, .shell-chip):focus-visible {
     outline-offset: calc(-1 * var(--shell-focus-line));
   }
   .shell-item::after,
@@ -1333,7 +1334,7 @@ html:has(.shell[data-layout='compact']) {
   width: 100%;
   height: 100%;
   min-height: var(--hit-target);
-  padding: var(--shell-space-xs) 0;
+  padding: var(--shell-space-xs);
   border: 0;
   background: none;
   color: inherit;

@@ -1,6 +1,6 @@
 // A page opened from the menu with the keyboard takes the focus. Otherwise the rest of the menu
 // stays between the focus and the new page (WCAG 2.4.1).
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../../../tests/setup/playwright-fixtures';
 
 const RECORD = `/ornek/${encodeURIComponent('örnek-kayıt')}/ORNEK-0003`;
@@ -260,5 +260,119 @@ test.describe('menüden klavyeyle açılan sayfa', () => {
     await expect(page.getByRole('dialog', { name: 'Menü' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(opener).toBeFocused();
+  });
+
+  for (const [name, width] of [
+    ['dar şerit', 1280],
+    ['telefon', 320],
+  ] as const) {
+    test(`komut kutusu (${name}): taslak sorusunda kalınca soru durur, çıkınca gider ve kutu boşalır`, async ({
+      page,
+    }) => {
+      const box = command(page).getByRole('textbox');
+      const reopen = async () => {
+        if (width === 320) {
+          await page.getByRole('button', { name: 'Menüyü aç' }).press('Enter');
+          await expect(page.getByRole('dialog', { name: 'Menü' })).toBeVisible();
+        } else {
+          await main(page).locator('h1').first().click();
+          await page.getByRole('button', { name: 'Komut alanı', exact: true }).focus();
+        }
+        await expect(box).toBeVisible();
+      };
+      if (width === 320) await openPhoneCommand(page, RECORD);
+      else await openRailCommand(page, RECORD);
+      if (width === 320) await page.keyboard.press('Escape');
+      const title = page.getByRole('textbox', { name: /Örnek başlık/ });
+      await expect(title).toHaveValue('Örnek veri 3');
+      await title.fill('Yeni başlık');
+      await reopen();
+      await box.fill('Bu kaydı özetler misiniz?');
+      await box.press('Enter');
+      await page.getByRole('button', { name: 'Düzenlemeye devam edin' }).press('Enter');
+      await expect(page.locator('[data-leave-question]')).toHaveCount(0);
+      await expect(title).toHaveValue('Yeni başlık');
+      await expect(main(page)).not.toBeFocused();
+
+      await reopen();
+      await expect(box).toHaveValue('Bu kaydı özetler misiniz?');
+      await box.press('Enter');
+      await page.getByRole('button', { name: 'Değişiklikleri silin' }).press('Enter');
+      await pathIs(page, '/asistan');
+      await expect(page.getByRole('blockquote')).toHaveText('Bu kaydı özetler misiniz?');
+      await expect(main(page)).toBeFocused();
+
+      await reopen();
+      await expect(box).toHaveValue('');
+      // With the assistant open a new question empties the box, too.
+      await box.fill('İkinci soru');
+      await box.press('Enter');
+      await expect(page.getByRole('blockquote')).toHaveText('İkinci soru');
+      await reopen();
+      await expect(box).toHaveValue('');
+    });
+  }
+
+  test('hazır eylem ve alt çubuk: tek odak göstergesi alt çizgidir, yüksek kontrastta iç çizgidir', async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(browserName !== 'chromium', 'yüksek kontrast yalnız Chromium ile denenir');
+    const look = (el: Element) => {
+      const own = getComputedStyle(el);
+      const line = getComputedStyle(el, '::after');
+      return {
+        outline: own.outlineStyle,
+        width: own.outlineWidth,
+        offset: own.outlineOffset,
+        shadow: own.boxShadow,
+        line: line.display === 'none' ? 'none' : line.opacity,
+      };
+    };
+    const check = async (target: Locator) => {
+      await page.emulateMedia({ forcedColors: 'none' });
+      await target.focus();
+      expect(await target.evaluate(look)).toMatchObject({
+        outline: 'none',
+        shadow: 'none',
+        line: '1',
+      });
+      await page.emulateMedia({ forcedColors: 'active' });
+      expect(await target.evaluate(look)).toMatchObject({
+        outline: 'solid',
+        width: '2px',
+        offset: '-2px',
+        line: 'none',
+      });
+      await page.emulateMedia({ forcedColors: 'none' });
+    };
+    await page.goto('/_demo/shell');
+    await expect(page.locator('#main h1').first()).toBeVisible();
+    await page.keyboard.press('Tab');
+    await check(bar(page).getByRole('link', { name: 'Asistan' }));
+    await check(bar(page).getByRole('button', { name: 'Menü', exact: true }));
+    await page.getByRole('button', { name: 'Menüyü aç' }).press('Enter');
+    await check(command(page).locator('.shell-chips button').first());
+  });
+
+  test('hazır eylemler 320 px genişlikte tek sıradadır ve yazı kenara değmez', async ({ page }) => {
+    await openPhoneCommand(page, '/_demo/shell');
+    const chips = await command(page)
+      .locator('.shell-chips button')
+      .evaluateAll((els) =>
+        els.map((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const text = range.getBoundingClientRect();
+          const box = el.getBoundingClientRect();
+          return {
+            top: Math.round(box.top),
+            gap: Math.min(text.left - box.left, box.right - text.right),
+          };
+        }),
+      );
+    expect(new Set(chips.map((chip) => chip.top)).size).toBe(1);
+    // The 2 px high contrast line lies inside the chip. The text keeps clear of it.
+    for (const { gap } of chips) expect(gap).toBeGreaterThanOrEqual(3.5);
   });
 });

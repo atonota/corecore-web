@@ -1,11 +1,17 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ComponentProps } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { ShellSearchData } from '../view-data';
 import { ViewDataProvider } from '../view-data/ViewDataProvider';
-import { CommandBox } from './CommandBox';
+import { CommandBox as Box } from './CommandBox';
+import { useCommandDraft } from './commandDraft';
+
+function CommandBox(props: Omit<ComponentProps<typeof Box>, 'draft'>) {
+  return <Box draft={useCommandDraft(undefined)} {...props} />;
+}
 
 function Where() {
   const location = useLocation();
