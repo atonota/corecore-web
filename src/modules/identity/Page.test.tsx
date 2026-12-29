@@ -44,9 +44,11 @@ function fakeClient(overrides: Partial<IdentityClient> = {}): IdentityClient {
     ),
     addReturnAddress: vi.fn(() => Promise.resolve()),
     listInvitations: vi.fn(() =>
-      Promise.resolve([{ email: 'kisi@example.test', status: 'Invited' as const }]),
+      Promise.resolve([
+        { email: 'kisi@example.test', status: 'Invited' as const, email_failed: false },
+      ]),
     ),
-    inviteMember: vi.fn(() => Promise.resolve('Invited' as const)),
+    inviteMember: vi.fn(() => Promise.resolve({ status: 'Invited' as const, email_queued: true })),
     getUsage: vi.fn(() =>
       Promise.resolve({
         month: '2026-12',
@@ -346,7 +348,7 @@ describe('writes', () => {
     await waitFor(() => expect(identity.getApplication).toHaveBeenCalledTimes(2));
     await user.type(screen.getByLabelText('E-posta adresi'), 'yeni@example.test');
     await user.click(await button('Davet et'));
-    expect(await screen.findByText(/Davet kaydedildi/)).toBeVisible();
+    expect(await screen.findByText(/Davet kaydedildi.*E-posta kişiye ulaşmazsa/)).toBeVisible();
     expect(identity.inviteMember).toHaveBeenCalledWith(
       'c1',
       'yeni@example.test',
@@ -592,7 +594,9 @@ describe('invitations', () => {
     ).not.toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/invitations|null/);
     await user.type(screen.getByLabelText('E-posta adresi'), 'a@example.test{Enter}');
-    expect(await screen.findByText('Davet kaydedildi.')).toBeVisible();
+    expect(
+      await screen.findByText('Davet kaydedildi. Kişiye birkaç dakika içinde e-posta gider.'),
+    ).toBeVisible();
   });
 
   it('checks the e-mail address before it sends an invitation', async () => {
@@ -601,7 +605,7 @@ describe('invitations', () => {
     await user.click(await button(/Mağaza/));
     const field = await screen.findByLabelText('E-posta adresi');
     expect(field).toHaveAccessibleDescription(
-      /^Kişi bu uygulamanın bağlantı ayarlarını yönetebilir. E-posta gönderilmez. .*son 5 dakika/,
+      /^Kişi bu uygulamanın bağlantı ayarlarını yönetebilir. Kişiye e-posta gider. .*son 5 dakika/,
     );
     await user.type(field, 'ad@example{Enter}');
     expect(
@@ -613,7 +617,11 @@ describe('invitations', () => {
   });
 
   it('says that the person has already accepted', async () => {
-    const user = open(fakeClient({ inviteMember: () => Promise.resolve('Accepted') }));
+    const user = open(
+      fakeClient({
+        inviteMember: () => Promise.resolve({ status: 'Accepted' as const, email_queued: true }),
+      }),
+    );
     await user.click(await button(/Mağaza/));
     await user.type(await screen.findByLabelText('E-posta adresi'), 'a@example.test{Enter}');
     expect(await screen.findByText(/zaten kabul etti/)).toBeVisible();
@@ -852,7 +860,9 @@ describe('a write that the service finishes late', () => {
 
   it('names no "try again" when the list does not offer it', async () => {
     const down = refusal(503, 'IdentityServiceUnavailable');
-    const invited = [{ email: 'kisi@example.test', status: 'Invited' as const }];
+    const invited = [
+      { email: 'kisi@example.test', status: 'Invited' as const, email_failed: false },
+    ];
     const identity = fakeClient({
       inviteMember: lost(),
       listInvitations: vi
@@ -935,10 +945,11 @@ describe('a write that the service finishes late', () => {
   });
 
   it.each([
-    ['Invited', /Davet kaydedildi/],
+    // The list proves the invitation, not the e-mail.
+    ['Invited', /Davet listede var\. E-postanın gidip gitmediğini bilmiyoruz\./],
     ['Accepted', /zaten kabul etti/],
   ] as const)('does the same for an invitation: %s', async (status, text) => {
-    const first = [{ email: 'kisi@example.test', status: 'Invited' as const }];
+    const first = [{ email: 'kisi@example.test', status: 'Invited' as const, email_failed: false }];
     const identity = fakeClient({
       inviteMember: lost(),
       listInvitations: vi
@@ -946,7 +957,7 @@ describe('a write that the service finishes late', () => {
         .mockResolvedValueOnce(first)
         .mockResolvedValueOnce(first)
         // The service keeps the address in lower-case letters.
-        .mockResolvedValue([...first, { email: PERSON, status }]),
+        .mockResolvedValue([...first, { email: PERSON, status, email_failed: false }]),
     });
     const field = await send(identity, 'E-posta adresi', 'Yeni@Example.test');
     expect(screen.getByText(WAIT)).toBeVisible();
@@ -955,6 +966,45 @@ describe('a write that the service finishes late', () => {
     expect(field).toHaveValue('');
     expect(identity.inviteMember).toHaveBeenCalledTimes(1);
     expect(identity.getApplication).toHaveBeenCalledTimes(1);
+  });
+
+  const LISTED = { email: 'kisi@example.test', status: 'Invited' as const, email_failed: false };
+  const FAILED = 'E-posta gönderilemedi. Kişiyi yeniden davet edin.';
+
+  it('does not take an old mail failure for the result of a new invitation', async () => {
+    const row = { email: PERSON, status: 'Invited' as const, email_failed: true };
+    const identity = fakeClient({
+      inviteMember: lost(),
+      listInvitations: vi
+        .fn<IdentityClient['listInvitations']>()
+        .mockResolvedValueOnce([LISTED, row])
+        .mockResolvedValueOnce([LISTED, row])
+        .mockResolvedValue([LISTED, { ...row, email_failed: false }]),
+    });
+    const field = await send(identity, 'E-posta adresi', PERSON);
+    expect(screen.getByText(WAIT)).toBeVisible();
+    expect(field).toHaveValue(PERSON);
+    await pass(LATER);
+    expect(screen.getByText(/Davet listede var/)).toBeVisible();
+    expect(screen.queryByText(FAILED)).not.toBeInTheDocument();
+    expect(field).toHaveValue('');
+  });
+
+  it('says that the e-mail failed when the late list says so, and not as a success', async () => {
+    const identity = fakeClient({
+      inviteMember: lost(),
+      listInvitations: () =>
+        Promise.resolve([
+          LISTED,
+          { email: PERSON, status: 'Invited' as const, email_failed: true },
+        ]),
+    });
+    const field = await send(identity, 'E-posta adresi', PERSON);
+    await pass(LATER);
+    // Once in the list and once at the form.
+    expect(screen.getAllByText(FAILED)).toHaveLength(2);
+    expect(document.querySelector('.ant-alert-success')).toBeNull();
+    expect(field).toHaveValue(PERSON);
   });
 
   it('counts the wait from the request, not from the unknown result', async () => {
@@ -1838,7 +1888,7 @@ describe('opening and closing', () => {
       /bu adrese döner.*Örnek/,
     );
     expect(screen.getByLabelText('E-posta adresi')).toHaveAccessibleDescription(
-      /ayarlarını yönetebilir.*E-posta gönderilmez/,
+      /ayarlarını yönetebilir.*Kişiye e-posta gider/,
     );
   });
 });
@@ -1962,7 +2012,9 @@ describe('reading the same record again', () => {
       .mockReturnValue(new Promise(() => undefined));
     const listInvitations = vi
       .fn<IdentityClient['listInvitations']>()
-      .mockResolvedValueOnce([{ email: 'kisi@example.test', status: 'Invited' }])
+      .mockResolvedValueOnce([
+        { email: 'kisi@example.test', status: 'Invited', email_failed: false },
+      ])
       .mockReturnValue(new Promise(() => undefined));
     const second = { ...SHOP, client_id: 'c2', application_name: 'İkinci uygulama' };
     const user = open(

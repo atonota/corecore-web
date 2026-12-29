@@ -117,6 +117,8 @@ export function createIdentityClient(api: ApiClient): IdentityClient {
       return list(message['invitations'], (row): Invitation => ({
         email: text(row['email']),
         status: invitationStatus(row['status']),
+        // A site of an older version does not send this field.
+        email_failed: row['email_failed'] === true,
       }));
     },
     async inviteMember(client_id, email, { signal }) {
@@ -127,7 +129,11 @@ export function createIdentityClient(api: ApiClient): IdentityClient {
         signal,
         'client_id',
       );
-      return invitationStatus(message['status']);
+      const queued = message['email_queued'];
+      return {
+        status: invitationStatus(message['status']),
+        email_queued: typeof queued === 'boolean' ? queued : null,
+      };
     },
     async getUsage(organization, { signal }) {
       const message = await call('GET', 'get_usage', { organization }, signal, 'organization');
