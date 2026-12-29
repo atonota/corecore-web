@@ -276,7 +276,8 @@ export default function RecordRoute({ api, tenant, module, doctype, name }: Reco
       recordChanges.delete(check);
     };
   }, [recordName]);
-  useDocumentTitle(`${recordName} - ${useDisplayNames().doctype(pageDoctype)}`);
+  const names = useDisplayNames();
+  useDocumentTitle(`${names.record(pageDoctype, recordName)} - ${names.title(pageDoctype)}`);
   // A state of the previous record is never sent with this record's address.
   // If the record name is masked, the route carries the `:name` placeholder instead of the name.
   const shared = useMemo<SharedRecordState | null>(() => {
