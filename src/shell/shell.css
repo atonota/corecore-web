@@ -691,7 +691,7 @@ html[data-focus-mode='keyboard'] .shell-assist-mode:has(input:focus-visible) {
 html:has(.shell[data-layout='compact']) {
   scroll-padding-top: max(
     var(--shell-identity-height, var(--topbar-height)) + var(--share-bar-h, 0dvh),
-    var(--record-header-block, 0px)
+    var(--record-header-block, 0dvh)
   );
 }
 
