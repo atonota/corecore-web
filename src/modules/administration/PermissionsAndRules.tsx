@@ -1,10 +1,10 @@
 import { Alert, Button, Checkbox, ConfigProvider, Select, Switch, Tabs, theme } from 'antd';
 import { PlainInput as Input } from '@/components/controls';
-import { useCallback, useId, useState, type ReactNode } from 'react';
+import { useCallback, useId, useRef, useState, type ReactNode } from 'react';
 
 import { ActionDialog } from '@/components/dialog';
 import { useModule } from '../context';
-import { useMutation, useRead } from '../data';
+import { failureKind, type FailureKind, useMutation, useRead } from '../data';
 import { useMessage } from '@/app/locale';
 import type { AdminClient } from '../runtime';
 import {
@@ -157,7 +157,11 @@ function UserPermissions({ admin }: { admin: AdminClient }) {
   const m = useMessage();
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<UserPermissionEntry>();
-  const [removeError, setRemoveError] = useState(false);
+  // Only an explicit confirmation may delete. The synchronous lock also covers two
+  // events before React commits the disabled button. ModuleProvider scopes it to the account.
+  const requests = useRef(new Map<string, 'pending' | FailureKind>());
+  const [results, setResults] = useState(new Map<string, 'pending' | FailureKind>());
+  const pending = removing !== undefined && results.get(removing.name) === 'pending';
   const load = useCallback(
     async (signal: AbortSignal) =>
       parseUserPermissions(await admin.listUserPermissions({ signal })),
@@ -165,14 +169,20 @@ function UserPermissions({ admin }: { admin: AdminClient }) {
   );
   const read = useRead(load, 'user-permissions');
   async function remove() {
-    if (!removing) return;
+    if (!removing || requests.current.get(removing.name) === 'pending') return;
+    const { name } = removing;
+    requests.current.set(name, 'pending');
+    setResults(new Map(requests.current));
     try {
-      await admin.deleteUserPermission(removing.name, {});
-      setRemoving(undefined);
-      read.refresh();
-    } catch {
-      setRemoveError(true);
+      await admin.deleteUserPermission(name, {});
+      requests.current.delete(name);
+    } catch (error) {
+      requests.current.set(name, failureKind(error, true));
     }
+    setResults(new Map(requests.current));
+    setRemoving((current) => (current === removing ? undefined : current));
+    // Refresh on lost replies too. Only rows returned by the new read can be confirmed again.
+    read.refresh();
   }
   return (
     <div className="module-stack">
@@ -187,24 +197,42 @@ function UserPermissions({ admin }: { admin: AdminClient }) {
             <p>{m('modules.common.userPermissionsEmpty')}</p>
           ) : (
             <ul className="module-records">
-              {list.map((entry) => (
-                <li key={entry.name} className="module-record">
-                  <div>
-                    <p>{entry.user}</p>
-                    <p>
-                      {entry.allow}: {entry.forValue}
-                    </p>
-                    <p>
-                      {entry.applicableFor
-                        ? m('modules.common.onlyDoctype', { doctype: entry.applicableFor })
-                        : m('modules.common.allDoctypes')}
-                    </p>
-                  </div>
-                  <Button danger onClick={() => (setRemoveError(false), setRemoving(entry))}>
-                    {m('modules.common.remove')}
-                  </Button>
-                </li>
-              ))}
+              {list.map((entry) => {
+                const result = results.get(entry.name);
+                return (
+                  <li key={entry.name} className="module-record">
+                    <div>
+                      <p>{entry.user}</p>
+                      <p>
+                        {entry.allow}: {entry.forValue}
+                      </p>
+                      <p>
+                        {entry.applicableFor
+                          ? m('modules.common.onlyDoctype', { doctype: entry.applicableFor })
+                          : m('modules.common.allDoctypes')}
+                      </p>
+                      {result && result !== 'pending' && (
+                        <Alert
+                          role="alert"
+                          type="warning"
+                          message={m(
+                            `modules.common.${result === 'uncertain' ? 'failed' : result}`,
+                          )}
+                        />
+                      )}
+                    </div>
+                    <Button
+                      danger
+                      aria-disabled={result === 'pending'}
+                      onClick={() => {
+                        if (result !== 'pending') setRemoving(entry);
+                      }}
+                    >
+                      {m('modules.common.remove')}
+                    </Button>
+                  </li>
+                );
+              })}
             </ul>
           )
         }
@@ -231,6 +259,7 @@ function UserPermissions({ admin }: { admin: AdminClient }) {
         cancelLabel={m('modules.common.formCancel')}
         confirmLabel={m('modules.common.removePermission')}
         danger
+        confirmButtonProps={{ disabled: pending }}
         onConfirm={() => void remove()}
       >
         {removing && (
@@ -242,7 +271,7 @@ function UserPermissions({ admin }: { admin: AdminClient }) {
             })}
           </p>
         )}
-        {removeError && <Alert role="alert" type="error" message={m('modules.common.uncertain')} />}
+        <p role="status">{pending && m('modules.common.processing')}</p>
       </ActionDialog>
     </div>
   );
