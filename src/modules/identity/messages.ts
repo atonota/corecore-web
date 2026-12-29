@@ -78,7 +78,7 @@ const en = {
   senderLimit:
     'You have reached the limit of e-mails for 24 hours. No new invitation was saved. Try again in 24 hours.',
   personLimit:
-    'Too many invitation e-mails were prepared for this person in the last 24 hours. No new e-mail was sent. Try again in 24 hours.',
+    'Too many invitation e-mails were prepared for this person in the last 24 hours. No new invitation was saved. Try again in 24 hours.',
   mailRefused:
     'We cannot send e-mail to this address. No new invitation was saved. Type another e-mail address of the person.',
   applicationDisabled: 'This application is closed. You cannot invite anyone to it.',
@@ -198,7 +198,7 @@ const tr: Record<keyof typeof en, string> = {
   senderLimit:
     '24 saatlik e-posta sınırınız doldu. Yeni davet kaydedilmedi. 24 saat sonra yeniden deneyin.',
   personLimit:
-    'Son 24 saatte bu kişi için çok sayıda davet e-postası hazırlandı. Yeni e-posta göndermedik. 24 saat sonra yeniden deneyin.',
+    'Son 24 saatte bu kişi için çok sayıda davet e-postası hazırlandı. Yeni davet kaydedilmedi. 24 saat sonra yeniden deneyin.',
   mailRefused:
     'Bu adrese e-posta gönderemiyoruz. Yeni davet kaydedilmedi. Kişinin başka bir e-posta adresini yazın.',
   applicationDisabled: 'Bu uygulama kapalı. Bu uygulamaya kimseyi davet edemezsiniz.',

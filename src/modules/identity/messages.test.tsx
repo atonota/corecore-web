@@ -238,7 +238,7 @@ describe('the page in English', () => {
   it.each([
     ['MailFailed', 503, /could not be sent\. No new invitation was saved/],
     ['SenderLimit', 429, /limit of e-mails for 24 hours/],
-    ['PersonLimit', 429, /Too many invitation e-mails were prepared.*in 24 hours/],
+    ['PersonLimit', 429, /Too many invitation e-mails were prepared.*No new invitation was saved.*in 24 hours/],
     ['MailRefused', 400, /another e-mail address/],
     ['ApplicationDisabled', 400, /This application is closed/],
   ])('an invitation that was refused: %s', async (name, status, text) => {
