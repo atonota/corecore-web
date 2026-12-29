@@ -319,31 +319,51 @@ test.describe('yüksek kontrastta seçili kip', () => {
     await page.evaluate(() => (document.documentElement.dataset['focusMode'] = 'keyboard'));
     await expect(page.locator('.rv-root .ant-rate')).toBeVisible();
     await page.keyboard.press('Tab');
+    const { canvasText } = await look(page.locator('.rv-root').first());
     const seen = await page
       .locator('.rv-root')
       .first()
-      .evaluate((root) => {
-        const bad: string[] = [];
-        let count = 0;
+      .evaluate(async (root) => {
+        const kinds = new Set<string>();
+        const found: string[] = [];
         for (const el of root.querySelectorAll<HTMLElement>(
           'input, textarea, button, a[href], [tabindex="0"], [role="radio"]',
         )) {
           el.focus();
           if (document.activeElement !== el) continue;
-          count += 1;
-          const lines: string[] = [];
-          for (let at: Element | null = el; at && at !== root; at = at.parentElement) {
-            const own = getComputedStyle(at);
+          // The Select adds its focus class one draw later.
+          await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+          const box =
+            el.closest(
+              '.ant-select, .ant-checkbox-wrapper, .ant-input-number, .ant-input-affix-wrapper, .ant-segmented-item, .ant-rate-star',
+            ) ?? el;
+          // The library fades the colour of the line.
+          for (const fade of box.getAnimations({ subtree: true })) fade.finish();
+          kinds.add(box.className.split(' ')[0] || el.tagName);
+          const near = new Set<Element>([box, ...box.querySelectorAll('*')]);
+          for (let at: Element | null = box; at && at !== root; at = at.parentElement) near.add(at);
+          const lines = [...near]
+            .map((at) => getComputedStyle(at))
             // A clear native input lies over the drawn control.
-            if (own.outlineStyle !== 'none' && own.outlineWidth !== '0px' && own.opacity !== '0')
-              lines.push(at.className);
-          }
-          if (lines.length !== 1) bad.push(`${el.tagName} ${el.className}: ${lines.join(' + ')}`);
+            .filter((own) => own.outlineStyle !== 'none' && own.outlineWidth !== '0px')
+            .filter((own) => own.opacity !== '0')
+            .map((own) => `${own.outlineStyle} ${own.outlineWidth} ${own.outlineColor}`);
+          found.push(`${el.tagName} ${el.className}: ${lines.join(' + ')}`);
         }
-        return { count, bad };
+        return { kinds: [...kinds], found };
       });
-    expect(seen.count).toBeGreaterThan(5);
-    expect(seen.bad).toEqual([]);
+    expect(seen.kinds).toEqual(
+      expect.arrayContaining([
+        'ant-btn',
+        'ant-checkbox-wrapper',
+        'ant-input',
+        'ant-input-number',
+        'ant-rate-star',
+        'ant-segmented-item',
+        'ant-select',
+      ]),
+    );
+    expect(seen.found.filter((line) => !line.endsWith(`: solid 2px ${canvasText}`))).toEqual([]);
   });
 
   test('tümünü seç kutusunun kısmi durumu görünür', async ({ page }) => {
