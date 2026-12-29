@@ -132,7 +132,7 @@ test.describe('English shell', () => {
     if (isCompact(page)) {
       await expectFits(page, page.locator('.shell-cmd .ant-segmented-item'));
       await page.locator('.shell-cmd .ant-segmented-item').filter({ hasText: 'Search' }).click();
-      await expect(page.getByPlaceholder('Ask something or type /')).toBeVisible();
+      await expect(page.getByPlaceholder('Search records')).toBeVisible();
       await expectEnglish(page);
     }
   });
@@ -217,13 +217,13 @@ test('the shell follows a language change without a reload, in both directions',
   await expect(page.locator('html')).toHaveAttribute('lang', 'en-GB');
   await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
   if (compact) await expect(page.getByRole('dialog', { name: 'Menu' })).toBeVisible();
-  await expect(page.locator('.shell-identity')).toContainText('ModeAsk');
+  await expect(page.locator('.shell-identity')).toContainText('ModeSearch');
   await expectEnglish(page);
 
   await choose('Türkçe');
   await expect(page.locator('html')).toHaveAttribute('lang', 'tr-TR');
   await expect(page.getByRole('navigation', { name: 'Ana gezinme' })).toBeVisible();
-  await expect(page.locator('.shell-identity')).toContainText('KipSor');
+  await expect(page.locator('.shell-identity')).toContainText('KipAra');
   expect(await page.evaluate(() => 'sameDocument' in window)).toBe(true);
 });
 

@@ -13,7 +13,7 @@ import { workspaceMessages } from '../workspaceMessages';
 interface WorkspaceIdentityProps {
   tenant?: string | undefined;
   environment: 'example' | 'live' | undefined;
-  mode: CommandMode;
+  mode: CommandMode | 'menu';
   logoUrl?: string | null | undefined;
 }
 
@@ -60,7 +60,7 @@ export function WorkspaceIdentity({ tenant, environment, mode, logoUrl }: Worksp
         </div>
         <div>
           <dt>{text.mode}</dt>
-          <dd>{m(COMMAND_MODE_KEYS[mode])}</dd>
+          <dd>{m(mode === 'menu' ? 'shell.nav.drawer' : COMMAND_MODE_KEYS[mode])}</dd>
         </div>
       </dl>
     </>

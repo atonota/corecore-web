@@ -477,7 +477,7 @@ Bu bölüm 2 Aralık 2026 Çarşamba günü yazıldı. Kaynak iş AJA-6427 kayd�
 - İzin süzgeci sunucuda kalır. Panel sonuçları kendi başına süzmez.
 - Panel her sonucun türünü tanım ucuna sorar. Tanım ucu okunamaz tür için 403 verir. Panel bu türün sonucunu göstermez.
 - Sonuç kayıt sayfasına bağlantı olur. Türün modülü bilinmezse sonuç düz metin kalır.
-- Arama bağlantısı yoksa metin eskisi gibi asistana gider.
+- Arama bağlantısı yoksa menüden bir sayfa seçebilirsiniz. Soru ve işlem örnekleri metninizi göndermez.
 
 ### Testler
 
