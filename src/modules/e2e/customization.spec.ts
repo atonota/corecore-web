@@ -9,6 +9,8 @@ import { MOCK_SCENARIO_KEY } from '@/mocks/scenarios';
 const PATH = '/administration/customization';
 const TITLE = 'Özelleştirme';
 const DOCTYPE = 'Örnek Kayıt';
+/** The first load also reads the permission of the page. On a slow test machine it takes over five seconds. */
+const FIRST_LOAD = { timeout: 20_000 };
 
 /** Selects an antd Select option using only the keyboard: focus, ArrowDown and Enter. */
 async function chooseByKeyboard(page: Page, label: string, option: string) {
@@ -42,7 +44,7 @@ async function chooseByKeyboard(page: Page, label: string, option: string) {
 
 async function openDoctype(page: Page) {
   await page.goto(PATH);
-  await expect(page.getByRole('heading', { name: TITLE, level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: TITLE, level: 1 })).toBeVisible(FIRST_LOAD);
   await chooseByKeyboard(page, 'Belge türü', DOCTYPE);
   await expect(page.getByRole('list', { name: 'Alanlar', exact: true })).toBeVisible();
 }
