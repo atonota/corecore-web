@@ -877,10 +877,10 @@ const productTr: Catalog<MessageKey> = {
   'record.unreadHidden': '{label} alanı gizli, ama içinde “{text}” yazısı duruyor.',
   'record.unreadLocked': '{label} alanı kilitli, ama içinde “{text}” yazısı duruyor.',
   'record.unsavedChangesCount': '{count, plural, other {# kaydedilmemiş değişiklik}}',
-  'record.unsavedNavigationConfirm': 'Vazgeç ve geç',
+  'record.unsavedNavigationConfirm': 'Değişiklikleri silin',
   'record.unsavedNavigationPrompt':
-    'Kaydedilmemiş değişiklikleriniz var. Vazgeçip diğer kayda geçilsin mi?',
-  'record.unsavedNavigationStay': 'Düzenlemeye devam et',
+    'Kaydedilmemiş değişiklikleriniz var. Bu sayfadan ayrılırsanız değişiklikleriniz silinir.',
+  'record.unsavedNavigationStay': 'Düzenlemeye devam edin',
   'record.unsupportedFieldDescription':
     'Bu alan türü kurulu katalog sürümünde yer almıyor ve güvenli salt okunur görünümde korunuyor.',
   'record.unsupportedFieldTitle': 'Desteklenmeyen alan ({fieldtype})',

@@ -1,7 +1,7 @@
 import { ArrowClockwise } from '@phosphor-icons/react';
 import { Button, theme } from 'antd';
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useLocation, useParams } from 'react-router-dom';
 
 import { scopedKey } from '@/api/request-order';
 import { useMessage } from '@/app/locale';
@@ -22,10 +22,22 @@ type Loaded =
 /**
  * List route. Only the `views-collection` task's `CollectionView` component
  * renders the collection. The shell only fetches the definition and provides the page header.
+ * `embedded`: the list sits beside an open record (VIEW-13). The record owns the page's h1, so the list
+ * draws its titles one level lower.
  */
-export default function CollectionRoute() {
+export default function CollectionRoute({
+  embedded = false,
+  hidden = false,
+}: {
+  embedded?: boolean;
+  /** The list is off the screen, so the support share does not send it. */
+  hidden?: boolean;
+}) {
   const m = useMessage();
   const { module = '', doctype = '' } = useParams();
+  // The list query travels with the record address, so a shared record link and Back keep the list as it was.
+  const { search } = useLocation();
+  const Title = embedded ? 'h2' : 'h1';
   const viewData = useViewData();
   const names = useDisplayNames();
   const data = viewData?.collection;
@@ -36,7 +48,7 @@ export default function CollectionRoute() {
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   // CW-P41: the list gives its masked state to the support share. Without a share, none is built.
-  const sharing = useScreenShareActive();
+  const sharing = useScreenShareActive() && !hidden;
   const [share, setShare] = useState<SharedListState | null>(null);
   // The open organisation is part of the key. A late definition of the old organisation never matches.
   const key = scopedKey(workspace ?? '', `${module}/${doctype}/${attempt}`);
@@ -70,7 +82,7 @@ export default function CollectionRoute() {
   const title = definition
     ? names.doctype(definition.doctype, definition.label)
     : names.doctype(data?.title?.({ module, doctype }) || m('shell.pages.records'));
-  useDocumentTitle(title);
+  useDocumentTitle(embedded ? null : title);
 
   if (!data) {
     return (
@@ -86,7 +98,7 @@ export default function CollectionRoute() {
     return (
       <div className="shell-page" aria-busy="true">
         <div className="shell-body">
-          <h1 className="shell-vh">{title}</h1>
+          <Title className="shell-vh">{title}</Title>
           <p role="status">{m('shell.header.state.loading')}</p>
         </div>
       </div>
@@ -97,7 +109,7 @@ export default function CollectionRoute() {
     return (
       <div className="shell-page">
         <div className="shell-body">
-          <h1 className="shell-h1">{title}</h1>
+          <Title className="shell-h1">{title}</Title>
           <div className="shell-hd-err" role="alert">
             <span>{m('shell.pages.definitionError')}</span>
             <Button
@@ -116,13 +128,14 @@ export default function CollectionRoute() {
     <div className="shell-page">
       <div className="shell-body">
         {/* The CollectionView heading is at h2 level. The shell provides the page's h1. */}
-        <h1 className="shell-vh">{title}</h1>
+        {!embedded && <h1 className="shell-vh">{title}</h1>}
         <CollectionView
           definition={definition}
           title={title}
           source={data.source}
           mode={isDarkColor(token.colorBgLayout) ? 'dark' : 'light'}
-          recordHref={(name) => routes.record(module, doctype, name)}
+          recordHref={(name) => `${routes.record(module, doctype, name)}${search}`}
+          beside={embedded}
           workspace={workspace}
           onScreenState={sharing ? setShare : undefined}
         />
