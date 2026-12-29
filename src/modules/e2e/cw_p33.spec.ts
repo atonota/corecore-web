@@ -327,6 +327,11 @@ test('CW-P33: modules page supports 320px bottom sheet, compatibility check, men
     await page.waitForTimeout(40);
     const midFlight = await page.evaluate(async () => {
       const sheet = document.querySelector<HTMLElement>('.atonota-sheet');
+      // The opening keeps lifting the sheet between two reads on a slow machine. Hold it, so that only
+      // a jump caused by closing can change the position.
+      const opening = sheet?.getAnimations() ?? [];
+      for (const motion of opening) motion.pause();
+      await Promise.all(opening.map((motion) => motion.ready));
       const topBefore = sheet?.getBoundingClientRect().top ?? 0;
       document.dispatchEvent(
         new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
