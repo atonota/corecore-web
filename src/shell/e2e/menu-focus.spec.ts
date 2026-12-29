@@ -70,7 +70,10 @@ test.describe('menüden klavyeyle açılan sayfa', () => {
     await expect(menuLink(page, 'Hesap')).toBeFocused();
   });
 
-  test('taslak sorusu geçişi durdurunca odak taşınmaz; çıkınca taşınır', async ({ page }) => {
+  test('taslak sorusu geçişi durdurunca odak taşınmaz; çıkınca taşınır', async ({
+    page,
+    browserName,
+  }) => {
     await openWide(page, RECORD);
     const title = page.getByRole('textbox', { name: /Örnek başlık/ });
     await expect(title).toHaveValue('Örnek veri 3');
@@ -83,11 +86,14 @@ test.describe('menüden klavyeyle açılan sayfa', () => {
     await expect(link).toBeFocused();
     await expect(title).toHaveValue('Yeni başlık');
     await page.keyboard.press('Enter');
-    // Moving between the two answers is not leaving the question.
-    await page.getByRole('button', { name: 'Düzenlemeye devam edin' }).focus();
-    await page.keyboard.press('Tab');
-    await expect(page.getByRole('button', { name: 'Değişiklikleri silin' })).toBeFocused();
-    await page.keyboard.press('Enter');
+    const leave = page.getByRole('button', { name: 'Değişiklikleri silin' });
+    // Moving between the two answers is not leaving the question. WebKit on macOS skips buttons.
+    if (browserName === 'chromium') {
+      await page.getByRole('button', { name: 'Düzenlemeye devam edin' }).focus();
+      await page.keyboard.press('Tab');
+      await expect(leave).toBeFocused();
+    }
+    await leave.press('Enter');
     await pathIs(page, '/administration');
     await expect(main(page)).toBeFocused();
   });
