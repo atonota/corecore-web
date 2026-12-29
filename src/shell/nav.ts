@@ -141,7 +141,7 @@ export function buildShellNav(
 }
 
 export interface NavigationSection {
-  id: 'review' | 'management';
+  id: 'review' | 'products' | 'management';
   label: string;
   children: NavLeaf[];
 }

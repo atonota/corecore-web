@@ -6,6 +6,8 @@ import type { ModuleEnvironment } from '@/modules';
 import type { SaveLanguage } from '@/app/locale';
 import type { CollectionDefinition, CollectionSource } from '@/views/collection';
 
+import type { ShellProduct } from '../products';
+
 /** URL segments of the list route. Mapping is the provider's job. */
 export interface CollectionAddress {
   module: string;
@@ -70,6 +72,11 @@ export interface ShellNavigationData {
    * A rejected promise also keeps the page hidden.
    */
   loadBillingAccess?: (signal: AbortSignal) => Promise<boolean>;
+  /**
+   * Fetches the workspace products the user can open, for example mail and calendar.
+   * Returns an empty list if the server refuses the request. On any other failure the promise is rejected.
+   */
+  loadProducts?: (signal: AbortSignal) => Promise<ShellProduct[]>;
 }
 
 /** Account type. `reseller` is a reseller account, `tenant` is a tenant account. */

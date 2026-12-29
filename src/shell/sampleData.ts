@@ -33,6 +33,8 @@ export interface NavLeaf {
   badgeLabel?: string;
   /** The link starts a task, for example a new request. It is never marked as the current page. */
   action?: boolean;
+  /** A page outside the panel, on the same site. The browser loads it in full; the router does not. */
+  external?: boolean;
   /** DocType names read by the page the link opens. See `permittedNav`. */
   requires?: readonly string[];
   /** If one of these types is readable, the link is hidden. See `permittedNav`. */
