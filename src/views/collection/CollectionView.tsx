@@ -27,6 +27,7 @@ import { rtlIconProps } from '@/design/icon-direction';
 import { BulkActions } from './BulkActions';
 import { fieldLabel, useCollectionText } from './messages';
 import { CardView } from './CardView';
+import { recordChanges } from './closedRecord';
 import { CollectionState } from './CollectionState';
 import { TableView } from './TableView';
 import {
@@ -130,6 +131,8 @@ export interface CollectionViewProps {
    * The shell owns the address contract. The view does not build addresses.
    */
   recordHref?: ((name: string) => string) | undefined;
+  /** The list sits beside an open record (VIEW-13). A press on a card then opens the record, not a sheet. */
+  beside?: boolean | undefined;
   /**
    * Open organisation (workspace) ID. A change discards every pending request and cached page
    * of the old organisation. A late response or error of the old organisation is not shown.
@@ -159,6 +162,7 @@ export function CollectionView({
   summarySource,
   enableExperimentalCollectionViews = false,
   recordHref,
+  beside,
   workspace = '',
   savedViews: givenSavedViews,
   rowHeight = 'md',
@@ -213,6 +217,15 @@ export function CollectionView({
     [source, definition, workspace],
   );
   useEffect(() => () => cache.dispose(), [cache]);
+  useEffect(() => {
+    const reload = (deleted?: readonly string[]) => {
+      if (!deleted) cache.refresh();
+    };
+    recordChanges.add(reload);
+    return () => {
+      recordChanges.delete(reload);
+    };
+  }, [cache]);
   const subscribe = useCallback(
     (listener: () => void) => cache.subscribe(key, request, listener),
     [cache, key, request],
@@ -297,7 +310,11 @@ export function CollectionView({
     setSelection({ key: scope, names: failed, source, definition });
     // If no records remain, the selection bar closes. Focus returns to the select button.
     if (!failed.length) focusSelect.current = true;
-    if (deleted) cache.refresh();
+    if (deleted) {
+      cache.refresh();
+      const gone = names.filter((name) => !failed.includes(name));
+      recordChanges.forEach((tell) => tell(gone));
+    }
   }
   function navigate(next: CollectionQuery) {
     setDraft({ base: next.search, search: next.search });
@@ -634,6 +651,7 @@ export function CollectionView({
                   <HeavyView definition={definition} rows={page.data} summary={summary} />
                 ) : showCards ? (
                   <CardView
+                    beside={beside}
                     definition={definition}
                     title={title}
                     rows={page.data}

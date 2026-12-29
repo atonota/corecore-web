@@ -22,7 +22,8 @@ export function RecordSheet({
   definition: CollectionDefinition;
   row: CollectionRow;
   recordHref?: ((name: string) => string) | undefined;
-  onClose: () => void;
+  /** `opened`: the sheet closes because the user opened the record. */
+  onClose: (opened?: boolean) => void;
 }) {
   const text = useCollectionText();
   const format = useFormat();
@@ -113,7 +114,17 @@ export function RecordSheet({
         </dl>
         {recordHref && (
           <p className="collection-sheet-link">
-            <Link className="collection-record-link" to={recordHref(row.name)}>
+            <Link
+              className="collection-record-link"
+              to={recordHref(row.name)}
+              onClick={(event) => {
+                // A new tab or window leaves this page as it is.
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                // At once, without the slide: a question about a draft must not wait behind the sheet.
+                ref.current?.close?.();
+                onClose(true);
+              }}
+            >
               {text('collection.sheet.openRecord')}
             </Link>
           </p>
