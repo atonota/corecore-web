@@ -25,6 +25,23 @@ async function chooseByKeyboard(page: Page, label: string, option: string) {
   );
 }
 
+/** Searches a picker inside the dialog and picks the option with the keyboard (CW-P66). */
+async function searchAndChoose(page: Page, label: string, text: string, option: string) {
+  const input = page.getByRole('dialog').getByLabel(label, { exact: true });
+  await input.focus();
+  await input.fill(text);
+  const item = page.locator('.ant-select-item-option', { hasText: option }).last();
+  await expect(item).toBeVisible();
+  for (let step = 0; step < 10; step += 1) {
+    if ((await item.getAttribute('class'))?.includes('ant-select-item-option-active')) break;
+    await page.keyboard.press('ArrowDown');
+  }
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)')).toHaveCount(
+    0,
+  );
+}
+
 /** antd moves focus into the dialog when it opens. The keyboard test waits for that moment. */
 async function waitForDialogFocus(page: Page) {
   await expect
@@ -205,12 +222,13 @@ test('the account adds a user permission', async ({ page }) => {
   // (AJA-2778, AJA-4782). antd removes the motion classes when the motion ends.
   await expect(dialog).toBeVisible();
   await expect(dialog).not.toHaveClass(/ant-zoom-/);
-  await dialog.getByLabel('Kullanıcı', { exact: true }).fill('ornek.kisi@example.invalid');
-  await dialog.getByLabel('Kayıt türü', { exact: true }).fill('Company');
-  await dialog.getByLabel('Değer', { exact: true }).fill('Örnek A.Ş.');
+  await searchAndChoose(page, 'Kullanıcı', 'Örnek Kişi', 'ornek.kisi@example.test');
+  // The sample server refuses the search on "Customer". The value field asks for the name.
+  await searchAndChoose(page, 'Kayıt türü', 'Customer', 'Customer');
+  await dialog.getByLabel('Değer', { exact: true }).fill('CUST-0001');
   await dialog.getByRole('button', { name: 'İzni kaydet' }).click();
   await expect(dialog).toBeHidden();
-  await expect(section.getByText('Company: Örnek A.Ş.')).toBeVisible();
+  await expect(section.getByText('Customer: CUST-0001')).toBeVisible();
 });
 
 test('a second copy of a user permission says the permission exists (AJA-3611)', async ({
@@ -224,9 +242,10 @@ test('a second copy of a user permission says the permission exists (AJA-3611)',
     // Wait for the opening motion to end before the click (AJA-4782).
     await expect(dialog).toBeVisible();
     await expect(dialog).not.toHaveClass(/ant-zoom-/);
-    await dialog.getByLabel('Kullanıcı', { exact: true }).fill('ornek.kisi@example.invalid');
-    await dialog.getByLabel('Kayıt türü', { exact: true }).fill('Company');
-    await dialog.getByLabel('Değer', { exact: true }).fill('Örnek A.Ş.');
+    await searchAndChoose(page, 'Kullanıcı', 'Örnek Kişi', 'ornek.kisi@example.test');
+    // The sample server refuses the search on "Customer". The value field asks for the name.
+    await searchAndChoose(page, 'Kayıt türü', 'Customer', 'Customer');
+    await dialog.getByLabel('Değer', { exact: true }).fill('CUST-0001');
     await dialog.getByRole('button', { name: 'İzni kaydet' }).click();
     if (round === 1) await expect(dialog).toBeHidden();
   }
@@ -254,11 +273,13 @@ test('the account adds an access rule', async ({ page }) => {
   await expect(dialog).toBeVisible();
   await expect(dialog).not.toHaveClass(/ant-zoom-/);
   await dialog.getByLabel('Başlık', { exact: true }).fill('Satış ekibi izinleri');
-  await dialog.getByLabel('Kayıt türü', { exact: true }).fill('Custom Field');
+  await searchAndChoose(page, 'Kayıt türü', 'Custom', 'Custom Field');
   await chooseByKeyboard(page, 'Kuralın rolü', ROLE);
   await chooseByKeyboard(page, 'Kapsam', 'Ekibinin kayıtları');
   await dialog.getByRole('checkbox', { name: 'Okuma' }).check();
-  await expect(dialog.getByText('Önizleme henüz bağlı değil.')).toBeVisible();
+  await expect(dialog.getByRole('region', { name: 'Kaydetmeden önce özet' })).toContainText(
+    'Sınırlı: Ekibinin kayıtları',
+  );
   await dialog.getByRole('button', { name: 'Kuralı kaydet' }).click();
   await expect(dialog).toBeHidden();
   await expect(section.getByText('Satış ekibi izinleri')).toBeVisible();

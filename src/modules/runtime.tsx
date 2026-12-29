@@ -230,6 +230,15 @@ export interface AdminClient {
     values: Record<string, string | number>,
     options: RequestOptions,
   ) => Promise<unknown>;
+  /**
+   * Frappe link search (`frappe.desk.search.search_link`, CW-P66). The server returns only the
+   * records this account may read. It answers 403 when the account cannot read the type.
+   * The page checks the rows with `parseLinkOptions`.
+   */
+  searchLink: (
+    query: { doctype: string; txt: string },
+    options: RequestOptions,
+  ) => Promise<unknown>;
 }
 /** Linked account endpoints. The shared client checks responses against the contract. */
 export interface LinkedAccountsClient {
