@@ -148,13 +148,38 @@
   color: var(--rv-color-text);
 }
 
+/* No shadow is drawn here. The same selectors as above keep the line as strong as the underline rules. */
 @media (forced-colors: active) {
   .rv-root[data-rv-kbd='true'] :focus-visible,
-  .rv-root[data-rv-kbd='true'] .ant-input:focus,
-  .rv-root[data-rv-kbd='true'] .ant-input-affix-wrapper:focus-within,
-  .rv-root[data-rv-kbd='true'] .ant-select-focused .ant-select-selector {
+  .rv-root[data-rv-kbd='true'] .ant-btn.ant-btn:focus-visible,
+  .rv-root[data-rv-kbd='true'] .ant-checkbox-wrapper.ant-checkbox-wrapper:focus-within,
+  .rv-root[data-rv-kbd='true'] .ant-segmented .ant-segmented-item:focus-within,
+  .rv-root[data-rv-kbd='true'] .ant-rate .ant-rate-star > div:focus-visible,
+  .rv-root[data-rv-kbd='true'] .ant-color-picker-trigger.ant-color-picker-trigger:focus-visible,
+  .rv-root[data-rv-kbd='true'] .ant-input.ant-input-outlined:focus,
+  .rv-root[data-rv-kbd='true'] .ant-input-affix-wrapper.ant-input-outlined:focus-within,
+  .rv-root[data-rv-kbd='true'] .ant-input-textarea-affix-wrapper.ant-input-outlined:focus-within,
+  .rv-root[data-rv-kbd='true']
+    .ant-input-number-affix-wrapper.ant-input-number-outlined:focus-within,
+  .rv-root[data-rv-kbd='true'] .ant-input-number.ant-input-number-outlined.ant-input-number-focused,
+  .rv-root[data-rv-kbd='true']
+    .ant-select.ant-select-focused.ant-select-outlined:not(.ant-select-disabled):not(
+      .ant-select-customize-input
+    ):not(.ant-pagination-size-changer)
+    .ant-select-selector {
     outline: 2px solid CanvasText;
     box-shadow: none;
+  }
+
+  /* The frame around the field carries the line. */
+  .rv-root[data-rv-kbd='true'] .ant-input-affix-wrapper .ant-input.ant-input-outlined:focus,
+  .rv-root[data-rv-kbd='true'] .ant-input-affix-wrapper :focus-visible,
+  .rv-root[data-rv-kbd='true'] .ant-input-number-affix-wrapper :focus-visible,
+  .rv-root[data-rv-kbd='true'] .ant-input-number :focus-visible,
+  .rv-root[data-rv-kbd='true'] .ant-select :focus-visible,
+  .rv-root[data-rv-kbd='true'] .ant-checkbox-wrapper :focus-visible,
+  .rv-root[data-rv-kbd='true'] .ant-segmented-item :focus-visible {
+    outline: none;
   }
 }
 

@@ -395,7 +395,7 @@ function chosenContrastCss(): string {
     `  ${chosen.replace(root, focused)}:focus-within${notRow} { outline: 2px solid CanvasText; outline-offset: 0; box-shadow: inset 0 0 0 ${size} Canvas; }`,
     '  /* The screen edge cuts off an outline outside the bottom bar. So the line, the strip and the bar go inside. */',
     `  ${focused} .shell-bar-item[aria-current="page"]:focus-within { outline-offset: calc(${size} * -1); background-position-y: calc(100% - ${size} * 2.5); box-shadow: inset 0 0 0 calc(${size} * 2) Canvas; }`,
-    `  ${focused} .ant-conversations-item-active .ant-btn:focus-visible { outline-color: HighlightText; }`,
+    `  ${focused} .ant-conversations-item-active .ant-btn:focus-visible { outline-color: HighlightText; box-shadow: none; }`,
     '  /* The focus stays in the Select field. The row that Enter picks gets an underline, and with the keyboard a line, too. */',
     `  ${root} .ant-select-item-option-active { text-decoration: underline; }`,
     `  ${focused} :is(.ant-select-item-option-active, .ant-dropdown-menu-item:focus) { outline: 2px solid CanvasText; outline-offset: calc(${size} * -1); }`,

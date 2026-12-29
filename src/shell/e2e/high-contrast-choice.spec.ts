@@ -256,6 +256,7 @@ test.describe('yüksek kontrastta seçili kip', () => {
     expect((await look(row)).outline).toMatch(/^none/);
     const now = await look(button);
     expect(now.outline).toBe(`solid 2px ${now.highlightText}`);
+    await expect(button).toHaveCSS('box-shadow', 'none');
   });
 
   test('açılır menüde odak çizgisi kesilmez', async ({ page }) => {
@@ -310,6 +311,40 @@ test.describe('yüksek kontrastta seçili kip', () => {
         third.locator(`${part} svg`).evaluate((el) => getComputedStyle(el).width);
       expect(await width('.ant-rate-star-first')).toBe(await width('.ant-rate-star-second'));
     });
+
+  test('kayıt ekranında her alanın odağı tek çizgiyle görünür', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await visit(page, HARNESS);
+    // The shell of the app opens the keyboard mode. This page has no shell.
+    await page.evaluate(() => (document.documentElement.dataset['focusMode'] = 'keyboard'));
+    await expect(page.locator('.rv-root .ant-rate')).toBeVisible();
+    await page.keyboard.press('Tab');
+    const seen = await page
+      .locator('.rv-root')
+      .first()
+      .evaluate((root) => {
+        const bad: string[] = [];
+        let count = 0;
+        for (const el of root.querySelectorAll<HTMLElement>(
+          'input, textarea, button, a[href], [tabindex="0"], [role="radio"]',
+        )) {
+          el.focus();
+          if (document.activeElement !== el) continue;
+          count += 1;
+          const lines: string[] = [];
+          for (let at: Element | null = el; at && at !== root; at = at.parentElement) {
+            const own = getComputedStyle(at);
+            // A clear native input lies over the drawn control.
+            if (own.outlineStyle !== 'none' && own.outlineWidth !== '0px' && own.opacity !== '0')
+              lines.push(at.className);
+          }
+          if (lines.length !== 1) bad.push(`${el.tagName} ${el.className}: ${lines.join(' + ')}`);
+        }
+        return { count, bad };
+      });
+    expect(seen.count).toBeGreaterThan(5);
+    expect(seen.bad).toEqual([]);
+  });
 
   test('tümünü seç kutusunun kısmi durumu görünür', async ({ page }) => {
     await page.emulateMedia({ forcedColors: 'active' });
@@ -484,6 +519,8 @@ test.describe('yüksek kontrastta seçili olan her yer', () => {
           const chosen = page.locator(place.chosen).filter({ visible: true }).first();
           await expect(chosen).toBeVisible();
 
+          // The menu may draw its rows again while the page loads. A removed row has no style.
+          await expect.poll(async () => (await look(chosen)).ground).not.toBe('');
           const now = await look(chosen);
           expect(now.mark, 'renge bağlı olmayan işaret').toBe(true);
           expect(now.ground).toBe(now.highlight);
