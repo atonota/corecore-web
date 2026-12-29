@@ -13,6 +13,7 @@ import {
   type TrustedTypesTarget,
 } from '@/components/safe-html/default-policy';
 import { installCspNonce } from '@/design/csp-nonce';
+import { installTextareaMeasureStyle } from '@/design/textarea-measure';
 import { SampleDataNotice } from '@/mocks/SampleDataNotice';
 import { startApiMocks } from '@/mocks/start';
 import { mockWorkerOptions } from '@/mocks/worker-url';
@@ -39,6 +40,9 @@ installDefaultTrustedTypesPolicy(globalThis as TrustedTypesTarget, {
 
 // If the server supplied a CSP nonce, style and script elements added at runtime carry it.
 installCspNonce();
+
+// The text fields' hidden measurement box gets its style in a way the CSP allows.
+installTextareaMeasureStyle();
 
 // Fonts (CW-P25). Outfit is in the entry. The code font loads after start, in `unicode-range`
 // parts, and never in reduced-data mode (Save-Data or `prefers-reduced-data`).

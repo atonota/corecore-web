@@ -846,6 +846,7 @@ export const enGB = {
   'shell.nav.openMenu': 'Open menu',
   'shell.nav.sectionAgents': 'AI agents',
   'shell.nav.sectionMain': 'Navigation',
+  'shell.nav.skipToContent': 'Skip to content',
   'shell.nav.toRail': 'Switch to narrow view',
   'shell.nav.toSolid': 'Switch to wide view',
   'shell.page.accountKindError':

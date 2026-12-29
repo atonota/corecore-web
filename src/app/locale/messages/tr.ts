@@ -824,6 +824,7 @@ export const tr: Catalog<MessageKey> = {
   'shell.nav.openMenu': 'Menüyü aç',
   'shell.nav.sectionAgents': 'AI ajanları',
   'shell.nav.sectionMain': 'Gezinme',
+  'shell.nav.skipToContent': 'İçeriğe geç',
   'shell.nav.toRail': 'Dar görünüme geç',
   'shell.nav.toSolid': 'Geniş görünüme geç',
   'shell.page.accountKindError':
