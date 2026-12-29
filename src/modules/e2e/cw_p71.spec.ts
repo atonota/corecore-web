@@ -68,6 +68,10 @@ test('permission removal keeps the next dialog and verifies a lost reply', async
   await expect(dialog.getByRole('alert')).toHaveCount(0);
   await expect(confirm).toBeEnabled();
   await expect(page.locator('html')).toHaveAttribute('data-writes', 'A');
+  // The button colour fades in after the pending state. Measure contrast at rest.
+  await page.evaluate(() =>
+    Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => null))),
+  );
   const audit = await new AxeBuilder({ page })
     .include('[role="dialog"]')
     .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])

@@ -378,7 +378,11 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
             </AdminResource>
           )}
           {role && shownOutcome?.saved && (
-            <Alert role="status" type="success" message={m('modules.matrix.saved', { role: names.role(role) })} />
+            <Alert
+              role="status"
+              type="success"
+              message={m('modules.matrix.saved', { role: names.role(role) })}
+            />
           )}
           {role && shownOutcome && shownOutcome.failed.length > 0 && (
             <Alert
@@ -417,11 +421,13 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
               danger
               onConfirm={() => openRole(pendingRole)}
             >
-              <p>{m('modules.matrix.switchBody', {
+              <p>
+                {m('modules.matrix.switchBody', {
                   role: names.role(role),
                   n: changes.size,
                   next: names.role(pendingRole),
-                })}</p>
+                })}
+              </p>
             </ActionDialog>
           )}
           {reviewing && (
@@ -437,7 +443,9 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
               loading={saving}
               onConfirm={() => void save()}
             >
-              {role && saving && <p role="status">{m('modules.matrix.saving', { role: names.role(role) })}</p>}
+              {role && saving && (
+                <p role="status">{m('modules.matrix.saving', { role: names.role(role) })}</p>
+              )}
               <ul>
                 {changeList.map((change) => (
                   <li key={keyOf(change.doctype, change.level, change.right)}>

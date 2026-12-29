@@ -85,9 +85,9 @@ const EN_TAG = FALLBACK_LOCALE;
 const RU_TAG = ['ru', 'RU'].join('-');
 
 const DEMO_LANG_OPTIONS = [
-  { value: TR_TAG, label: 'Türkçe' },
-  { value: EN_TAG, label: 'English (UK)' },
-  { value: RU_TAG, label: 'Русский' },
+  { value: TR_TAG, label: 'Türkçe' }, // ui-text-gate: allow sahip=CW-P7 neden=Each language name is shown in its own language
+  { value: EN_TAG, label: 'English (UK)' }, // ui-text-gate: allow sahip=CW-P7 neden=Each language name is shown in its own language
+  { value: RU_TAG, label: 'Русский' }, // ui-text-gate: allow sahip=CW-P7 neden=Each language name is shown in its own language
 ];
 
 const DEMO_SAMPLES: Record<string, string> = {
@@ -240,7 +240,7 @@ function ControlsDemo({
       </section>
       <section className="controls-demo-row" data-testid="script-demo">
         <Select
-          aria-label="Deneme dili"
+          aria-label={m('localeDemo.language')}
           value={demoLang}
           options={DEMO_LANG_OPTIONS.map(({ value, label }) => ({
             value,
@@ -257,10 +257,12 @@ function ControlsDemo({
         </p>
         {demoLang === TR_TAG ? (
           <span lang={TR_TAG} data-testid="turkish-glyphs">
+            {/* ui-text-gate: allow sahip=CW-P7 neden=These letters are a sample for the font check */}
             İığş
           </span>
         ) : null}
         <p className="controls-demo-text" dir="rtl" lang="ar" data-testid="arabic-sample">
+          {/* ui-text-gate: allow sahip=CW-P7 neden=This sentence is a sample for the font check */}
           مرحبا بكم في لوحة التحكم
         </p>
       </section>

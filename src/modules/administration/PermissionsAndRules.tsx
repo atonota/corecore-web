@@ -496,8 +496,11 @@ function AccessRuleForm({
       </fieldset>
       <ChoiceSummary
         rows={[
-          [m('modules.common.doctype'), documentType.trim()],
-          [m('modules.rule.role'), role ?? ''],
+          [
+            m('modules.common.doctype'),
+            documentType.trim() && names.doctype(names.find(documentType)),
+          ],
+          [m('modules.rule.role'), role ? names.role(role) : ''],
           [
             m('modules.summary.operations'),
             RULE_OPERATIONS.filter((operation) => operations.has(operation))

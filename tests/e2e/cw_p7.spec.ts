@@ -89,7 +89,7 @@ test.describe('CW-P7 multi-script typography and Cyrillic fallback', () => {
     // Switch demo language to Русский via the branded Select control (also check keyboard focus has no ring).
     const scriptDemo = page.getByTestId('script-demo');
     await expect(scriptDemo).toBeVisible();
-    const combo = scriptDemo.getByRole('combobox', { name: 'Deneme dili' });
+    const combo = scriptDemo.getByRole('combobox', { name: /^(Dil|Language)$/ });
     const selector = scriptDemo.locator('.ant-select-selector');
     await page.getByRole('button', { name: 'İşlemler' }).focus();
     await page.keyboard.press('Tab');

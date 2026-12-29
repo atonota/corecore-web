@@ -10,7 +10,6 @@ import { DateValue, Pager, ResourceView, Section } from '../shared';
 import './users.css';
 import { RoleList, RoleProfileDialog } from './role-profile-dialog';
 import { foldCode } from '@/app/locale/code';
-import { useDisplayNames } from '@/shell/display-names';
 
 // The same shape the server checks (`user_admin.invite_user`). The server checks again.
 const EMAIL = /^[^@\s]{1,64}@[^@\s]{1,189}$/;

@@ -4,6 +4,8 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { LanguageProvider } from '@/app/locale';
+import { DisplayNamesContext } from '@/shell/display-names';
+import { displayNamesFrom } from '@/shell/nav';
 import { ApiError } from '../../api';
 import PermissionsAndRules from '../administration/PermissionsAndRules';
 import { ModuleProvider, type AdminClient } from '../runtime';
@@ -156,5 +158,29 @@ describe('CW-P66 access rule form', () => {
     expect(summary).not.toHaveTextContent('Sınırlı:');
     expect(summary).toHaveTextContent('Custom Field');
     expect(summary).toHaveTextContent(ROLE);
+  });
+
+  it('C: the rule summary shows the display name of the role', async () => {
+    const admin = fakeAdmin();
+    render(
+      <LanguageProvider initialLanguage="tr">
+        <DisplayNamesContext.Provider
+          value={displayNamesFrom([], 'tr', null, {}, { [ROLE]: 'Örnek rol adı' })}
+        >
+          <ModuleProvider
+            value={{ tenant: 'example-site', user: 'yonetici', mode: 'example', client: { admin } }}
+          >
+            <PermissionsAndRules />
+          </ModuleProvider>
+        </DisplayNamesContext.Provider>
+      </LanguageProvider>,
+    );
+    fireEvent.click(await screen.findByRole('tab', { name: 'Erişim kuralları' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Kural ekle' }));
+    const dialog = await screen.findByRole('dialog');
+    await choose(dialog, 'Kuralın rolü', 'Örnek rol adı');
+    const summary = within(dialog).getByRole('region', { name: 'Kaydetmeden önce özet' });
+    expect(summary).toHaveTextContent('Örnek rol adı');
+    expect(summary).not.toHaveTextContent(ROLE);
   });
 });
