@@ -3,12 +3,14 @@ import { Link, useNavigate } from 'react-router-dom';
 
 import type { ApiClient } from '@/api';
 import { type SchemaCache, type SchemaScope, sharedSchemaCache } from '@/api/schema-cache';
+import { useDisplayNames } from '@/shell/display-names';
 import { routes } from '@/shell/paths';
 import {
   type SharedRecordState,
   useScreenShareActive,
   useScreenSharePart,
 } from '@/shell/screen-share';
+import { useDocumentTitle } from '@/shell/useDocumentTitle';
 import type { RecordAddress } from '@/shell/view-data';
 import {
   type CachedSchema,
@@ -176,6 +178,7 @@ export default function RecordRoute({ api, tenant, module, doctype, name }: Reco
     [contextKey],
   );
   const recordName = decode(name);
+  useDocumentTitle(`${recordName} - ${useDisplayNames().doctype(pageDoctype)}`);
   // A state of the previous record is never sent with this record's address.
   // If the record name is masked, the route carries the `:name` placeholder instead of the name.
   const shared = useMemo<SharedRecordState | null>(() => {

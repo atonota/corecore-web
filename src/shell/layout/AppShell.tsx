@@ -20,7 +20,7 @@ import { useLanguage, useMessage, useTenantTerms } from '@/app/locale';
 import { ThemeModeContext } from '@/app/theme-mode';
 
 import { type ShellAccess, ShellAccessContext } from '../access';
-
+import { type DisplayNames, DisplayNamesContext } from '../display-names';
 import {
   ASSIST_PANEL_ID,
   AssistPanel,
@@ -52,6 +52,7 @@ import type { QuickAction } from '../nav';
 
 import {
   buildShellNav,
+  displayNamesFrom,
   navFromSidebars,
   permittedNav,
   quickActionsFrom,
@@ -175,6 +176,7 @@ function useShellNav(): {
   nav: NavEntry[];
   agents: typeof sampleAgents;
   quickActions: QuickAction[];
+  displayNames: DisplayNames;
   demo: boolean;
 } {
   const viewData = useViewData();
@@ -314,6 +316,10 @@ function useShellNav(): {
     () => (demo ? samplePrompts : quickActionsFrom(permittedGroups, undefined, language, terms)),
     [demo, permittedGroups, language, terms],
   );
+  const displayNames = useMemo(
+    () => displayNamesFrom(groups, language, terms),
+    [groups, language, terms],
+  );
   const access = useMemo(
     () => ({
       ready:
@@ -344,6 +350,7 @@ function useShellNav(): {
     nav,
     agents: demo ? sampleAgents : [],
     quickActions,
+    displayNames,
     demo,
   };
 }
@@ -438,7 +445,8 @@ export function AppShell({ children, assistant }: AppShellProps) {
   const mainRef = useRef<HTMLElement>(null);
   const topRef = useRef<HTMLElement>(null);
   const vars = useThemeVars();
-  const { access, accountKindFailed, nav, agents, quickActions, demo } = useShellNav();
+  const { access, accountKindFailed, nav, agents, quickActions, displayNames, demo } =
+    useShellNav();
   const viewData = useViewData();
   const liveWorkspaces = viewData?.workspaces;
   const moduleEnvironment = viewData?.modules?.mode;
@@ -782,7 +790,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
   // The top bar shows the open workspace's name. Without data the name is hidden.
   const ws = workspaces?.items.find((w) => w.id === workspaces.current) ?? workspaces?.items[0];
 
-  return (
+  const shell = (
     <FocusDimProvider>
       <AssistPanelContext.Provider value={assistApi}>
         <HelpContext.Provider value={helpApi}>
@@ -816,7 +824,13 @@ export function AppShell({ children, assistant }: AppShellProps) {
               )}
               <WorkspaceIdentity
                 tenant={ws?.name}
-                environment={demo ? 'example' : moduleEnvironment}
+                environment={
+                  demo || viewData?.testSite
+                    ? 'example'
+                    : viewData?.testSite === undefined && moduleEnvironment === 'live'
+                      ? undefined
+                      : moduleEnvironment
+                }
                 mode={commandMode}
                 logoUrl={logoUrl}
               />
@@ -961,4 +975,5 @@ export function AppShell({ children, assistant }: AppShellProps) {
       </AssistPanelContext.Provider>
     </FocusDimProvider>
   );
+  return <DisplayNamesContext.Provider value={displayNames}>{shell}</DisplayNamesContext.Provider>;
 }

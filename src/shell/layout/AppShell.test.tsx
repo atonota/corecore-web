@@ -109,12 +109,17 @@ function renderShell(viewData: ShellViewData | null = null, language: 'tr' | 'en
 
 describe('AppShell', () => {
   it.each([
-    ['example', 'Deneme'],
-    ['live', 'Canlı'],
-  ] as const)('labels the supplied %s environment', (mode, label) => {
+    ['example', undefined, 'Deneme'],
+    ['example', false, 'Deneme'],
+    ['live', false, 'Canlı'],
+    ['live', true, 'Deneme'],
+    ['live', undefined, 'Doğrulanıyor'],
+  ] as const)('data mode %s with trial site %s is labelled %s', (mode, testSite, label) => {
     mockCompact(false);
-    renderShell({ modules: { tenant: 'example.test', user: 'example', mode } });
-    expect(screen.getByRole('banner', { name: 'Kimlik şeridi' })).toHaveTextContent(label);
+    renderShell({ modules: { tenant: 'example.test', user: 'example', mode }, testSite });
+    expect(screen.getByRole('banner', { name: 'Kimlik şeridi' })).toHaveTextContent(
+      `Ortam${label}Kip`,
+    );
   });
   it.each([true, false])('shows tenant, environment and command mode (compact: %s)', (compact) => {
     mockCompact(compact);
@@ -142,7 +147,7 @@ describe('AppShell', () => {
     renderShell({
       navigation: {
         loadSidebars: vi.fn().mockResolvedValue([]),
-        loadReadable: vi.fn().mockResolvedValue(new Set(['Tenant Settings'])),
+        loadReadable: vi.fn().mockResolvedValue(new Set(['PLT Tenant Settings'])),
       },
     });
     const navigation = screen.getByRole('navigation', { name: 'Ana gezinme' });
@@ -172,7 +177,7 @@ describe('AppShell', () => {
       {
         navigation: {
           loadSidebars: vi.fn().mockResolvedValue([]),
-          loadReadable: vi.fn().mockResolvedValue(new Set(['Tenant Settings'])),
+          loadReadable: vi.fn().mockResolvedValue(new Set(['PLT Tenant Settings'])),
           loadAccountKind: vi.fn().mockResolvedValue('tenant'),
         },
       },
@@ -242,7 +247,7 @@ describe('AppShell', () => {
     const loadReadable = vi
       .fn()
       .mockResolvedValueOnce(new Set<string>())
-      .mockResolvedValue(new Set(['Tenant Settings']));
+      .mockResolvedValue(new Set(['PLT Tenant Settings']));
     renderShell({ navigation: { loadSidebars, loadReadable } });
     expect(await screen.findByRole('link', { name: 'Teklifler' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Genel ayarlar' })).not.toBeInTheDocument();
@@ -285,7 +290,7 @@ describe('AppShell', () => {
       .mockResolvedValue([hr]);
     const loadReadable = vi
       .fn()
-      .mockResolvedValueOnce(new Set(['Tenant Settings']))
+      .mockResolvedValueOnce(new Set(['PLT Tenant Settings']))
       .mockRejectedValueOnce(offline)
       .mockResolvedValue(new Set<string>());
     const loadAccountKind = vi
@@ -317,21 +322,21 @@ describe('AppShell', () => {
 
   it('menü yalnız sunucunun okumaya izin verdiği sayfaları gösterir (G-94)', async () => {
     mockCompact(false);
-    const loadReadable = vi.fn().mockResolvedValue(new Set(['Tenant Settings']));
+    const loadReadable = vi.fn().mockResolvedValue(new Set(['PLT Tenant Settings']));
     renderShell({ navigation: { loadSidebars: vi.fn().mockResolvedValue([]), loadReadable } });
     expect(await screen.findByRole('link', { name: 'Genel ayarlar' })).toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: 'Yapay zekâ sağlayıcıları' }),
     ).not.toBeInTheDocument();
     expect(loadReadable).toHaveBeenCalledWith(
-      expect.arrayContaining(['Tenant Settings', 'PLT AI API']),
+      expect.arrayContaining(['PLT Tenant Settings', 'PLT AI API']),
       expect.any(AbortSignal),
     );
   });
 
   describe('bayi hesabı (AJA-945, G-169, G-170)', () => {
     const TENANT_READABLE = new Set([
-      'Tenant Settings',
+      'PLT Tenant Settings',
       'PLT AI API',
       'PLT AI Account',
       'PLT AI Provider',
