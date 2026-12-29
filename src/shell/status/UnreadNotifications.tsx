@@ -1,10 +1,9 @@
 import { Bell } from '@phosphor-icons/react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 
-import { useFormat, useLanguage } from '@/app/locale';
+import { useFormat, useMessage } from '@/app/locale';
 
 import { useViewData } from '../view-data';
-import { statusMessages } from './statusMessages';
 
 /** The badge shows at most this number. The name always says the exact count. */
 const BADGE_MAX = 99;
@@ -21,7 +20,7 @@ export function UnreadNotifications() {
   const opener = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const format = useFormat();
-  const language = useLanguage();
+  const m = useMessage();
   const [count, setCount] = useState<number | null>(null);
   // Each `online` event starts a new read. The count may have changed while the connection was down.
   const [round, setRound] = useState(0);
@@ -46,20 +45,15 @@ export function UnreadNotifications() {
   }, [notifications, round]);
 
   if (!notifications) return null;
-  const text = language === 'en' ? statusMessages.en : statusMessages.tr;
   const shown = count && count > 0 ? format.number(count) : null;
-  const label = shown
-    ? language === 'en'
-      ? statusMessages.en.unread(shown, count === 1)
-      : statusMessages.tr.unread(shown)
-    : undefined;
+  const label = shown && count !== null ? m('shell.status.unread', { count }) : undefined;
   return (
     <>
       <button
         ref={opener}
         type="button"
         className="shell-iconbtn shell-push-open"
-        aria-label={text.settings}
+        aria-label={m('shell.status.settings')}
         aria-describedby={label ? 'shell-unread-count' : undefined}
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
@@ -79,7 +73,6 @@ export function UnreadNotifications() {
         <Suspense fallback={null}>
           <PushSettings
             service={notifications.push}
-            text={text}
             onClose={() => {
               setOpen(false);
               opener.current?.focus();

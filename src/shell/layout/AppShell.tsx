@@ -62,7 +62,6 @@ import type { CommandMode } from '../sidebar/CommandBox';
 import { assistDockMinWidth, helpDockQuery, shellCssVars } from '../tokens';
 import type { AccountKind, ShellCredit, ShellWorkspaceData } from '../view-data';
 import { useViewData } from '../view-data';
-import { workspaceMessages } from '../workspaceMessages';
 import { BottomBar } from './BottomBar';
 import { type FocusSnapshot, restoreFocus, snapshotFocus } from './focusContinuity';
 import { useCompactLayout, useMedia } from './useMedia';
@@ -436,8 +435,6 @@ export function AppShell({ children, assistant }: AppShellProps) {
   const vars = useThemeVars();
   const { access, accountKindFailed, nav, agents, quickActions, displayNames, demo } =
     useShellNav();
-  const language = useLanguage();
-  const text = workspaceMessages[language];
   const viewData = useViewData();
   const liveWorkspaces = viewData?.workspaces;
   const moduleEnvironment = viewData?.modules?.mode;
@@ -808,7 +805,11 @@ export function AppShell({ children, assistant }: AppShellProps) {
             data-assist-mode={assistMode}
             data-help={helpOpen ? helpMode : 'closed'}
           >
-            <header ref={topRef} className="shell-identity" aria-label={text.identity}>
+            <header
+              ref={topRef}
+              className="shell-identity"
+              aria-label={m('shell.workspace.identity')}
+            >
               {isDrawer && (
                 <button
                   ref={menuBtn}
@@ -847,7 +848,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
               >
                 <Sparkle aria-hidden="true" />
               </button>
-              <ThemeButton label={text.darkTheme} />
+              <ThemeButton label={m('shell.workspace.darkTheme')} />
             </header>
             {isDrawer && (
               <div

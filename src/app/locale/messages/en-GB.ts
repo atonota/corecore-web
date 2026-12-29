@@ -1,4 +1,5 @@
 import { base } from './base-en-GB';
+import type { DemoMessageKey } from './demo-en-GB';
 /**
  * Source catalogue: British English (Decision 44, AJA-1407).
  * Keys are written in English and ASCII. Format: `<area>.<part>.<name>`.
@@ -1154,6 +1155,88 @@ export const enGB = {
   'providers.saveConflict':
     'The server could not save the connection now. Wait a little, then try again.',
   'providers.loadFailed': 'The page part could not be loaded. Reload the page.',
+  // Shell, tour, favourite and theme texts (CW-P2).
+  'favourite.label': 'Favourite',
+  'shell.assist.sample.applyText':
+    'After the approval, the server does the work once. No work is done in this sample.',
+  'shell.assist.sample.approvalText':
+    'Only you give the approval. The approval buttons are off in this sample.',
+  'shell.assist.sample.badge': 'Sample',
+  'shell.assist.sample.diff.days.field': 'Number of days',
+  'shell.assist.sample.diff.endDate.after': '11 December 2026',
+  'shell.assist.sample.diff.endDate.before': '12 December 2026',
+  'shell.assist.sample.diff.endDate.field': 'End date',
+  'shell.assist.sample.diffCaption': 'Before and after',
+  'shell.assist.sample.diffHead.after': 'After',
+  'shell.assist.sample.diffHead.before': 'Before',
+  'shell.assist.sample.diffHead.field': 'Field',
+  'shell.assist.sample.diffScroll': 'Before and after table',
+  'shell.assist.sample.event.balance.text': '11 days of leave remain. Sample event.',
+  'shell.assist.sample.event.balance.tool': 'leave_balance.compute',
+  'shell.assist.sample.event.proposal.text': 'A change proposal was opened. Sample event.',
+  'shell.assist.sample.event.proposal.tool': 'proposal.open',
+  'shell.assist.sample.event.read.text': 'LVE-0041 was read. Sample event.',
+  'shell.assist.sample.event.read.tool': 'leave_request.read',
+  'shell.assist.sample.fact.risk.term': 'Risk level',
+  'shell.assist.sample.fact.risk.value': 'R1 Low',
+  'shell.assist.sample.fact.target.term': 'Target record',
+  'shell.assist.sample.fact.target.value': 'Leave request LVE-0041, Sample Person 3',
+  'shell.assist.sample.fact.undo.term': 'Can it be undone?',
+  'shell.assist.sample.fact.undo.value':
+    'It is not undone automatically. The “Propose undo” button opens a new proposal.',
+  'shell.assist.sample.intentText':
+    'Set the end date of the leave request for Sample Person 3 to 11 December 2026.',
+  'shell.assist.sample.note': 'Sample flow. The events did not come from the server.',
+  'shell.assist.sample.planNote':
+    'Tool events are added in order. The ones below are sample events.',
+  'shell.assist.sample.previewLabel': 'Change proposal',
+  'shell.assist.sample.previewTitle': 'The end date of request LVE-0041 moves one day earlier.',
+  'shell.assist.sample.source':
+    'Source: Leave request LVE-0041 and the leave balance of Sample Person 3. The records are samples.',
+  'shell.assist.sample.stepsLabel': 'Steps of the sample flow',
+  'shell.assist.sample.undoButton': 'Propose undo',
+  'shell.assist.sample.undoText': 'The server has no undo. So there is no “Undo” button.',
+  'shell.page.home': 'Home page',
+  'shell.status.browserFailed': 'The browser could not cancel the subscription.',
+  'shell.status.browserRemoved': 'The browser cancelled the subscription.',
+  'shell.status.close': 'Close',
+  'shell.status.denied':
+    'Notification permission was denied. Allow notifications in your browser settings.',
+  'shell.status.failed': 'Could not update notifications. Try again.',
+  'shell.status.install': 'On iPhone or iPad, add this app to your Home Screen and open it there.',
+  'shell.status.noResults': 'No records found.',
+  'shell.status.offline':
+    'You are offline. Saving and searching do not work. This notice goes away when the connection returns.',
+  'shell.status.push': 'Push notifications',
+  'shell.status.results': 'Search results',
+  'shell.status.retry': 'Retry removal',
+  'shell.status.searchFailed': 'Could not search. Check the connection and try again.',
+  'shell.status.searching': 'Searching.',
+  'shell.status.serverFailed': 'The server could not remove the subscription.',
+  'shell.status.serverRemoved': 'The server removed the subscription.',
+  'shell.status.settings': 'Notification settings',
+  'shell.status.title': 'New notification',
+  'shell.status.unavailable': 'The notification service is unavailable.',
+  'shell.status.unread':
+    '{count, plural, one {# unread notification} other {# unread notifications}}',
+  'shell.status.unsupported': 'This browser does not support push notifications.',
+  'shell.status.workerFailed': 'The browser could not remove the notification worker.',
+  'shell.workspace.darkTheme': 'Dark theme',
+  'shell.workspace.environment': 'Environment',
+  'shell.workspace.example': 'Test',
+  'shell.workspace.identity': 'Workspace identity',
+  'shell.workspace.live': 'Live',
+  'shell.workspace.management': 'Administration',
+  'shell.workspace.mode': 'Mode',
+  'shell.workspace.pending': 'Checking',
+  'shell.workspace.review': 'Review and approve',
+  'shell.workspace.tenant': 'Tenant',
+  'shell.workspace.unknownTenant': 'Not available',
+  'theme.mode.dark': 'Dark',
+  'theme.mode.label': 'Theme',
+  'theme.mode.light': 'Light',
+  'theme.mode.system': 'System',
 } as const;
 
-export type MessageKey = keyof typeof enGB;
+/** Product keys and the keys of the demo pages (`demo-en-GB.ts`). */
+export type MessageKey = keyof typeof enGB | DemoMessageKey;

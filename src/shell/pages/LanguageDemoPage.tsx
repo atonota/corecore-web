@@ -1,11 +1,10 @@
 import { useId } from 'react';
 
-import { useLanguage } from '@/app/locale';
+import { useMessage } from '@/app/locale';
 import { Input } from '@/components/controls';
 
 import { PageHeader } from '../header/PageHeader';
 import { routes } from '../paths';
-import { demoMessages } from './demo-messages';
 
 const noop = () => undefined;
 
@@ -17,29 +16,32 @@ const noop = () => undefined;
  */
 export default function LanguageDemoPage() {
   const id = useId();
-  const text = demoMessages[useLanguage()];
+  const m = useMessage();
   return (
     <div className="shell-page">
       <PageHeader
-        title={text.languageTitle}
-        crumbs={[{ label: text.home, to: routes.home() }, { label: text.languageTitle }]}
+        title={m('shell.languageDemo.title')}
+        crumbs={[
+          { label: m('shell.page.home'), to: routes.home() },
+          { label: m('shell.languageDemo.title') },
+        ]}
         view="report"
         onViewChange={noop}
         state={{ kind: 'normal', syncedAt: '10:42' }}
       />
       <div className="shell-body">
-        <p>{text.intro}</p>
+        <p>{m('shell.languageDemo.intro')}</p>
         <div className="shell-demo-field">
-          <label htmlFor={`${id}-filter`}>{text.filter}</label>
+          <label htmlFor={`${id}-filter`}>{m('shell.languageDemo.filter')}</label>
           <Input id={`${id}-filter`} type="search" />
         </div>
-        <form aria-label={text.form} className="shell-demo-form">
+        <form aria-label={m('shell.languageDemo.form')} className="shell-demo-form">
           <div className="shell-demo-field">
-            <label htmlFor={`${id}-subject`}>{text.subject}</label>
+            <label htmlFor={`${id}-subject`}>{m('shell.languageDemo.subject')}</label>
             <Input id={`${id}-subject`} />
           </div>
           <div className="shell-demo-field">
-            <label htmlFor={`${id}-draft`}>{text.draft}</label>
+            <label htmlFor={`${id}-draft`}>{m('shell.languageDemo.draft')}</label>
             <Input.TextArea id={`${id}-draft`} rows={3} />
           </div>
         </form>

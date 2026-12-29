@@ -3,7 +3,7 @@
  */
 import type { Icon } from '@phosphor-icons/react';
 
-import type { AppLanguage } from '@/app/locale';
+import type { AppLanguage, MessageKey } from '@/app/locale';
 import {
   Calculator,
   CheckSquare,
@@ -26,6 +26,8 @@ export interface NavLeaf {
   label: string;
   /** The label in each language. Without it, `label` is shown in every language (AJA-3611). */
   labels?: Readonly<Record<AppLanguage, string>>;
+  /** Catalogue key of the label (CW-P2). It wins over `labels`. */
+  labelKey?: MessageKey;
   to: string;
   icon: Icon;
   badge?: number;

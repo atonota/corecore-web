@@ -1,14 +1,15 @@
 import { useState } from 'react';
-import {
-  applyTermsToRecord,
-  localeBundle,
-  useLanguage,
-  useMessage,
-  useTenantTerms,
-} from '@/app/locale';
+
+import { useMessage, type MessageKey } from '@/app/locale';
 
 import { COMMAND_MODE_KEYS, type CommandMode } from '../commandMode';
-import { workspaceMessages } from '../workspaceMessages';
+
+/** Name of each environment. Without boot data the environment is still being checked. */
+const ENVIRONMENT_KEYS = {
+  example: 'shell.workspace.example',
+  live: 'shell.workspace.live',
+  pending: 'shell.workspace.pending',
+} as const satisfies Record<string, MessageKey>;
 
 interface WorkspaceIdentityProps {
   tenant?: string | undefined;
@@ -21,15 +22,6 @@ export function WorkspaceIdentity({ tenant, environment, mode, logoUrl }: Worksp
   const [failedLogo, setFailedLogo] = useState<string | null>(null);
   const showLogo = Boolean(logoUrl && failedLogo !== logoUrl);
   const m = useMessage();
-  const language = useLanguage();
-  const terms = useTenantTerms();
-  const text = applyTermsToRecord(
-    workspaceMessages[language],
-    workspaceMessages.en,
-    terms,
-    localeBundle(language).intl,
-    'shell',
-  );
   return (
     <>
       <span className="shell-brand">
@@ -47,19 +39,19 @@ export function WorkspaceIdentity({ tenant, environment, mode, logoUrl }: Worksp
           </span>
         )}
         {/* ui-text-gate: allow sahip=shell-header neden=Product name is the same in every language */}
-        <span>corecore</span>
+        <span translate="no">corecore</span>
       </span>
       <dl className="shell-identity-fields">
         <div>
-          <dt>{text.tenant}</dt>
-          <dd>{tenant || text.unknownTenant}</dd>
+          <dt>{m('shell.workspace.tenant')}</dt>
+          <dd>{tenant || m('shell.workspace.unknownTenant')}</dd>
         </div>
         <div className="shell-environment" data-environment={environment ?? 'pending'}>
-          <dt>{text.environment}</dt>
-          <dd>{text[environment ?? 'pending']}</dd>
+          <dt>{m('shell.workspace.environment')}</dt>
+          <dd>{m(ENVIRONMENT_KEYS[environment ?? 'pending'])}</dd>
         </div>
         <div>
-          <dt>{text.mode}</dt>
+          <dt>{m('shell.workspace.mode')}</dt>
           <dd>{m(mode === 'menu' ? 'shell.nav.drawer' : COMMAND_MODE_KEYS[mode])}</dd>
         </div>
       </dl>
