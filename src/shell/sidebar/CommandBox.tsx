@@ -8,6 +8,7 @@ import { useNavigate } from 'react-router-dom';
 import { useMessage } from '@/app/locale';
 
 import { COMMAND_MODE_KEYS, type CommandMode } from '../commandMode';
+import { expectPage } from '../layout/pageRequest';
 import type { QuickAction } from '../nav';
 import { routes } from '../paths';
 import { useViewData } from '../view-data';
@@ -78,6 +79,7 @@ export function CommandBox({
       return;
     }
     setValue('');
+    expectPage(routes.assistant());
     navigate(routes.assistant(), { state: { q, mode } });
     onSubmitted?.();
   };
@@ -90,6 +92,7 @@ export function CommandBox({
   const runAction = (action: QuickAction | undefined) => {
     if (!action) return;
     if (action.to) {
+      expectPage(action.to);
       navigate(action.to);
       onSubmitted?.();
       return;
@@ -126,7 +129,15 @@ export function CommandBox({
         {actions.length > 0 && (
           <div className="shell-chips" role="group" aria-label={m('shell.command.suggestions')}>
             <Prompts
-              items={actions.map((a) => ({ key: a.key, label: a.label }))}
+              // The library draws a plain box. The button inside makes it work with the keyboard, too.
+              items={actions.map((a) => ({
+                key: a.key,
+                label: (
+                  <button type="button" className="shell-chip">
+                    {a.label}
+                  </button>
+                ),
+              }))}
               onItemClick={({ data }) => runAction(actions.find((a) => a.key === data.key))}
             />
           </div>

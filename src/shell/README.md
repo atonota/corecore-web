@@ -103,6 +103,7 @@ Kod `layout/SkipLink.tsx` dosyasındadır. Tarayıcı testi `e2e/skip-link.spec.
 
 Kullanıcı menüdeki bağlantıya Enter ile basarsa odak yeni sayfanın içeriğine geçer.
 Böylece kullanıcı menünün kalan bağlantılarını geçmez.
+Aynı kural komut kutusunda ve telefondaki alt çubukta da geçerlidir.
 
 - Odak ancak istenen sayfa gerçekten açılınca taşınır. Taslak sorusu geçişi durdurursa odak menüde kalır.
 - Açık sayfanın bağlantısı da odağı içeriğe taşır.
@@ -114,7 +115,19 @@ Böylece kullanıcı menünün kalan bağlantılarını geçmez.
 Kod `layout/MenuFocus.tsx` dosyasındadır. Tarayıcı testi `e2e/menu-focus.spec.ts` dosyasıdır.
 
 Kişi sayfa yüklenirken Tab, ok tuşu ya da fareyle başka yere geçerse odak yeni yerinde kalır.
-Menüdeki komut kutusu ve telefondaki alt çubuk bu kurala girmez. Orada odağı “İçeriğe geç” bağlantısı taşır.
+
+Komut kutusunda kural üç yolla çalışır:
+
+- Kullanıcı metni yazar ve Enter ile gönderir.
+- Kullanıcı hazır eylem düğmesine klavyeyle basar.
+- Kullanıcı arama sonucunu Enter ile açar.
+
+Ekran klavyesindeki Enter de klavye sayılır.
+Yalnız arama yapınca sayfa değişmez ve odak yazı alanında kalır.
+Alt çubuktaki "Ara" ve "Menü" düğmeleri panel açar. Bu düğmeler odağı içeriğe taşımaz.
+
+Bağlantı olmayan bir kontrol sayfa açacaksa `navigate` çağrısından hemen önce `expectPage(adres)` çağırın.
+Bu işlev `layout/pageRequest.ts` dosyasındadır. İkinci bir odak düzeneği kurmayın.
 
 ## Metin alanının ölçüm kutusu
 
