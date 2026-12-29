@@ -12,6 +12,11 @@ export function foldCode(code: string): string {
   return code.trim().toLowerCase();
 }
 
+/** Converts a module or DocType name to a URL segment. Example: `Site Plan` -> `site-plan`. */
+export function codeSlug(name: string): string {
+  return foldCode(name).split(/\s+/).filter(Boolean).join('-');
+}
+
 /** Upper-cases the first letter of a code word with locale-independent rules. Example: `selling` -> `Selling`. */
 export function capitalizeCode(word: string): string {
   return word.charAt(0).toUpperCase() + word.slice(1);

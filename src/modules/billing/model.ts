@@ -193,7 +193,67 @@ export interface InvoiceClient {
  * The page shows a section only if the client has its calls.
  * The live Press client has the invoice calls only. The demo client has all calls.
  */
-export type BillingClient = Partial<BillingDetailsClient> & Partial<InvoiceClient>;
+export type BillingClient = Partial<BillingDetailsClient> &
+  Partial<InvoiceClient> &
+  Partial<PaymentClient>;
+
+/** A stored card. Press never sends the card number; the panel shows only the last four digits. */
+export interface StoredCard {
+  id: string;
+  last4: string;
+  isDefault: boolean;
+}
+
+/** Bank transfer instructions. Bank details always come from the server. */
+export interface TransferInstructions {
+  bank: string;
+  beneficiary: string;
+  iban: string;
+  /** The code that the customer writes in the transfer description. */
+  reference: `PRS-${string}`;
+}
+
+export interface ConsentRecord {
+  kind: 'terms' | 'privacy';
+  version: string;
+  acceptedAt: string;
+}
+
+/** Team billing summary: suspension (CC-P217), credit, transfer, budget and consents (CC-P214). */
+export interface PaymentSummary {
+  suspended: boolean;
+  credit: number;
+  currency: string;
+  transfer: TransferInstructions;
+  /** Spending limit in TRY. */
+  limitTry: number;
+  /** Budget alert threshold in TRY. */
+  warningTry: number;
+  consents: ConsentRecord[];
+}
+
+/**
+ * Payment method calls (CW-P36). The card calls follow the Press contract:
+ * `get_payment_methods`, `set_as_default` and `remove_payment_method` (CC-P206).
+ * The live Press access path is not decided yet, so the live client has none of these calls and
+ * the page shows no payment section. The panel never takes a card number: a new card is added on
+ * the iyzico page that `startCardRegistration` returns.
+ */
+export interface PaymentClient {
+  listPaymentMethods: (options: RequestOptions) => Promise<StoredCard[]>;
+  paymentSummary: (options: RequestOptions) => Promise<PaymentSummary>;
+  setDefaultPaymentMethod: (id: string) => Promise<void>;
+  removePaymentMethod: (id: string) => Promise<void>;
+  saveBudget: (limitTry: number, warningTry: number) => Promise<void>;
+  /** Returns the iyzico card registration page. */
+  startCardRegistration: () => Promise<string>;
+}
+
+/** Only an https iyzico page without credentials or a port may receive the customer. */
+export function isIyzicoCheckout(raw: string): boolean {
+  // The host must follow the scheme directly and end at a slash: no user, password or port.
+  return /^https:\/\/([a-z0-9-]+\.)*iyzico\.com\//i.test(raw);
+}
 
 export const TERMS_ID = 'terms-of-use';
 

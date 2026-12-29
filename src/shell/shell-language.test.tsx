@@ -161,7 +161,7 @@ describe('English shell', () => {
     show(<AppShell>content</AppShell>, 'en', shellData());
     await screen.findByText('AI credit');
     await screen.findByRole('link', { name: 'General settings' });
-    expectEnglish('Main navigation', 'Workspace identity', 'Mode', 'Ask', 'Assistant', 'Help');
+    expectEnglish('Main navigation', 'Workspace identity', 'Mode', 'Search', 'Assistant', 'Help');
   });
 
   it('writes the phone menu, the command field and the bottom bar in English', async () => {
@@ -175,7 +175,7 @@ describe('English shell', () => {
     const drawer = screen.getByRole('dialog', { name: 'Menu' });
     expect(within(drawer).getByRole('region', { name: 'Command field' })).toBeInTheDocument();
     await user.click(within(drawer).getByText('Search', { selector: '.ant-segmented-item-label' }));
-    expectEnglish('Close menu', 'Ask something or type /');
+    expectEnglish('Close menu', 'Search records');
   });
 
   it('writes the assistant panel in English', async () => {
@@ -449,11 +449,13 @@ describe('language change without a reload', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: 'Asistan' }));
     expect(screen.getByRole('dialog', { name: 'Asistan' })).toBeVisible();
-    expect(screen.getByRole('banner', { name: 'Kimlik şeridi' })).toHaveTextContent('KipSor');
+    expect(screen.getByRole('banner', { name: 'Kimlik şeridi' })).toHaveTextContent('KipAra');
 
     await choose('English (UK)');
     expect(await screen.findByRole('dialog', { name: 'Assistant' })).toBeVisible();
-    expect(screen.getByRole('banner', { name: 'Workspace identity' })).toHaveTextContent('ModeAsk');
+    expect(screen.getByRole('banner', { name: 'Workspace identity' })).toHaveTextContent(
+      'ModeSearch',
+    );
     expect(turkishOnScreen()).toEqual([]);
 
     await choose('Türkçe');

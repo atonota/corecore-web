@@ -79,7 +79,7 @@ test.describe('G-93 kabuk durum parçaları', () => {
     test.skip(!isCompact(page), 'Telefon menüsündeki komut alanı denenir.');
     await openHome(page);
     const command = await openSearch(page);
-    const box = command.getByRole('textbox');
+    const box = command.getByRole('searchbox');
     await box.fill('örnek veri');
     await box.press('Enter');
 
@@ -99,7 +99,7 @@ test.describe('G-93 kabuk durum parçaları', () => {
     test.skip(!isCompact(page), 'Telefon menüsündeki komut alanı denenir.');
     await openHome(page);
     const command = await openSearch(page);
-    const box = command.getByRole('textbox');
+    const box = command.getByRole('searchbox');
     await box.fill('bulunmayan-metin');
     await box.press('Enter');
     await expect(command.getByText('Kayıt bulunamadı.')).toBeVisible();

@@ -59,7 +59,7 @@ describe('CW-P63 home page', () => {
     const main = renderHome({
       navigation: {
         loadSidebars: sidebars(),
-        loadReadable: vi.fn().mockResolvedValue(new Set(['Tenant Settings'])),
+        loadReadable: vi.fn().mockResolvedValue(new Set(['PLT Tenant Settings'])),
       },
     });
     expect(await within(main).findByRole('link', { name: 'Genel ayarlar' })).toHaveAttribute(
@@ -90,7 +90,7 @@ describe('CW-P63 home page', () => {
     const loadReadable = vi
       .fn()
       .mockRejectedValueOnce(new Error('network'))
-      .mockResolvedValue(new Set(['Tenant Settings']));
+      .mockResolvedValue(new Set(['PLT Tenant Settings']));
     const main = renderHome({ navigation: { loadSidebars: sidebars(), loadReadable } });
     await vi.waitFor(() => expect(loadReadable).toHaveBeenCalledTimes(1));
     await act(async () => undefined);
@@ -108,7 +108,7 @@ describe('CW-P63 home page', () => {
       {
         navigation: {
           loadSidebars: sidebars(),
-          loadReadable: vi.fn().mockResolvedValue(new Set(['Tenant Settings'])),
+          loadReadable: vi.fn().mockResolvedValue(new Set(['PLT Tenant Settings'])),
         },
       },
       'en',

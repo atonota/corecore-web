@@ -319,8 +319,8 @@ export const MENU_READABLE_DOCTYPES: readonly string[] = [
   'Custom Field',
   'Workspace',
   // Settings pages (G-97). Only the tenant administrator can read them.
-  'Tenant Settings',
-  'Tenant Branding',
+  'PLT Tenant Settings',
+  'PLT Tenant Branding',
 ];
 
 /**

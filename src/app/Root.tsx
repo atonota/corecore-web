@@ -91,6 +91,7 @@ function UserLanguage({
     codes: readonly string[];
     profileCode: string;
     logoUrl: string | null;
+    testSite: boolean | undefined;
   }>();
   const activeLanguages =
     siteLanguages?.session === session && siteLanguages.user === user ? siteLanguages : undefined;
@@ -133,6 +134,7 @@ function UserLanguage({
             codes: locale.languageCodes,
             profileCode: locale.profileLanguageCode,
             logoUrl: locale.branding.logoUrl,
+            testSite: locale.testSite,
           });
           setFormatting({
             time_zone: locale.time_zone,
@@ -145,10 +147,12 @@ function UserLanguage({
           // The server's regional density suggestion (CC-P275). The user's own choice still wins.
           setDensityHint(locale.density_hint);
         }
-        setCatalogSource({
-          siteUrl: session.config.siteUrl,
-          credentials: session.config.credentials,
-        });
+        // Frappe answers 417 for a missing method. So only a server that reports the endpoint is asked.
+        if (locale?.messageCatalog)
+          setCatalogSource({
+            siteUrl: session.config.siteUrl,
+            credentials: session.config.credentials,
+          });
       })
       .finally(() => {
         if (!ctrl.signal.aborted) onReady?.(user);
@@ -187,6 +191,7 @@ function UserLanguage({
           languageCodes={activeLanguages?.codes}
           profileLanguageCode={activeLanguages?.profileCode}
           logoUrl={activeLanguages?.logoUrl}
+          testSite={activeLanguages?.testSite}
         />
       )}
     </TextGate>
@@ -202,6 +207,7 @@ function SignedIn({
   languageCodes,
   profileLanguageCode,
   logoUrl,
+  testSite,
 }: {
   session: PlatformSession;
   user: string;
@@ -210,8 +216,11 @@ function SignedIn({
   languageCodes: readonly string[] | undefined;
   profileLanguageCode: string | undefined;
   logoUrl: string | null | undefined;
+  testSite: boolean | undefined;
 }) {
   const locale = useLanguage();
+  // The menu's reply is newer than the boot reply. It also arrives when the boot request failed.
+  const [menuTestSite, setMenuTestSite] = useState<boolean>();
   const [fullName, setFullName] = useState<string | undefined>(undefined);
   useEffect(() => {
     const ctrl = new AbortController();
@@ -255,7 +264,7 @@ function SignedIn({
   const base = useMemo(() => {
     const workspaces = workspaceFromSite(session.config.siteUrl);
     return {
-      ...createShellViewData(session.api, session.config.siteUrl),
+      ...createShellViewData(session.api, session.config.siteUrl, undefined, setMenuTestSite),
       ...(workspaces ? { workspaces } : {}),
     };
   }, [session]);
@@ -269,6 +278,7 @@ function SignedIn({
       ...(languageCodes ? { languageCodes } : {}),
       ...(profileLanguageCode !== undefined ? { profileLanguageCode } : {}),
       ...(logoUrl ? { logoUrl } : {}),
+      testSite: menuTestSite ?? testSite,
     }),
     [
       base,
@@ -280,6 +290,8 @@ function SignedIn({
       languageCodes,
       profileLanguageCode,
       logoUrl,
+      menuTestSite,
+      testSite,
     ],
   );
   return <AppContent viewData={viewData} />;

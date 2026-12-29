@@ -54,6 +54,11 @@ Sayfa `/administration/ai-providers` adresindedir. Sayfa Yönetim bölümünün 
 - Denemede 429 yanıtı "Çok sık denendi" iletisiyle görünür. Kayıtta aynı yanıt "Çok sık kaydedildi" iletisiyle görünür.
 - Kayıt yanıtı bazen gelmez. Örneğin zaman aşımında ya da 5xx yanıtında yanıt gelmez. Sunucu kaydı yazmış olabilir. Bu durumda ekran "İşlem sonucu bilinmiyor" der ve listeyi yeniden okur. Ekran "yeniden deneyin" demez, çünkü her kayıt yeni bir bağlantı açar.
 - Kayıttan sonra odak "Bağlantıyı dene" düğmesine gider. Form kapanınca odak "API ekle" düğmesine döner.
+- Kayıt sürerken alanlar salt okunur kalır. Açılır listeler açılmaz. İkinci kayıt isteği gitmez (CW-P75).
+- Bekleyen kayıt, kayıt sonucu ve belirsiz sonuç bağlantının adını, sağlayıcısını ve hesabını gösterir.
+- Kayıt sonucu ile bağlantı denemesi ayrı iletilerdir. Kayıttan sonra "Bağlantı henüz denenmedi." iletisi ayrı satırda görünür.
+- Kayıt sürerken formu kapatabilirsiniz. Eski kaydın yanıtı yalnız listeyi yeniler. Yeni taslağı silmez ve onun başarısı gibi görünmez.
+- Tarayıcı testi kaydı `saglayici-kayit-bekler` ve `saglayici-kayit-belirsiz` senaryolarıyla bekletir. Test kaydı `/__mock/saglayici/birak` ucuyla bırakır.
 - Sağlayıcı uçları `src/api/provider-client.ts` dosyasındadır. Bu dosya ilk yüke girmez. Modül istemcisi onu `aiProviders()` çağrısında yükler.
 - Ekran metinleri `ai-providers/messages.ts` dosyasındadır.
 
@@ -75,7 +80,7 @@ Sayfa `/identity` adresindedir. Kod `identity/` klasöründedir.
 - Yazılan değer girişte kaybolmaz. `draft.ts` değeri yalnız tarayıcı sekmesinde tutar. Değer sayfa adresine yazılmaz.
 - Sayfa değeri bir kez kullanır ve hemen siler. Başka bir hesap değeri görmez.
 - Seçili kurum ve uygulama sayfa adresinde durur. Geri tuşu listeye döner. Yenileme açık uygulamayı korur.
-- Davet formunu yalnız kurumun sahibi görür. Sayfa kabul adresini gösterir. Adres `service_url` değerinden ve `/idpass-invitations` yolundan oluşur. Sahip bu adresi kişiye kendisi gönderir. `service_url` boşsa sayfa adres göstermez.
+- Davet formunu yalnız kurumun sahibi görür. Sayfa kabul adresini gösterir. Tam adresi sunucu `invitation_url` alanında verir. Sahip bu adresi kişiye kendisi gönderir. Alan boşsa sayfa adres göstermez.
 - `address.ts` dönüş adresini göndermeden önce denetler. Kural kimlik hizmetinin kuralıyla aynıdır. Son kararı sunucu verir.
 - Bir uygulamada en çok 50 dönüş adresi olur.
 - Bölüm İngilizce ve Türkçe konuşur. `messages.test.tsx` her metnin iki dilini ve İngilizce sayfaları denetler.
