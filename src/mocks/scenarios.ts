@@ -11,6 +11,7 @@ import { PANEL_ROLE_PROFILES } from './fixtures';
 import { type LogoutOutcome, mockState } from './handlers';
 import { resetIdentityState } from './identity';
 import { pressBillingState } from './press-billing';
+import { openSampleSupportRequest } from './press-support';
 import { type AssignFault, userAdminState } from './user-admin';
 
 export const MOCK_SCENARIO_KEY = 'atonota.mock-senaryo';
@@ -67,6 +68,10 @@ const SCENARIOS: Record<string, () => void> = {
   'fatura-yetkisi-yok': () => {
     pressBillingState.allowBilling = false;
   },
+  /** CW-P40: one pending support access request from a named operator. */
+  'destek-istegi': () => void openSampleSupportRequest(),
+  /** CW-P40: one pending support access request from an operator with no full name. */
+  'destek-istegi-adsiz': () => void openSampleSupportRequest({ operator_name: null }),
   // Four panel roles (AJA-831). The scenario changes the boot data roles and the readable types.
   'rol-tenant-admin': () => setRole('Tenant Admin'),
   'rol-tenant-admin-assistant': () => setRole('Tenant Admin Assistant'),

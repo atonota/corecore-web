@@ -29,6 +29,8 @@ interface ImportMetaEnv {
   readonly VITE_SITE_MANAGER_URL?: string;
   /** Live invoice client (CW-P34): "on" turns it on. Off by default. See src/modules/billing/live-config.ts */
   readonly VITE_BILLING_LIVE?: string;
+  /** Support access band (CW-P40): "on" turns it on. Off by default. See src/shell/support-access/config.ts */
+  readonly VITE_SUPPORT_ACCESS?: string;
 }
 
 interface ImportMeta {

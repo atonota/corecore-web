@@ -28,6 +28,8 @@ export const E2E_ENV = {
   // keeps the setting off.
   VITE_BILLING_LIVE: 'on',
   VITE_SITE_MANAGER_URL: 'https://press.example.test',
+  // CW-P40: the support access band is on only in e2e mode. It reads the same sample Press origin.
+  VITE_SUPPORT_ACCESS: 'on',
 } as const;
 
 export type E2eEnvKey = keyof typeof E2E_ENV;

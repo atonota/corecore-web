@@ -26,6 +26,7 @@ import {
 import { supportShareHandlers } from './support-share';
 import { dataTransferHandlers, resetDataTransferState } from './data-transfer';
 import { pressBillingHandlers, resetPressBillingState } from './press-billing';
+import { pressSupportHandlers, resetPressSupportState } from './press-support';
 import { billingDetailsHandlers } from './billing-details';
 import type { components as CollectionComponents } from '@/api/generated/platform_core-collection';
 
@@ -257,6 +258,7 @@ export function resetMockState(): void {
   resetConsent();
   mockState.signedIn = true;
   resetPressBillingState();
+  resetPressSupportState();
   mockState.gatewayFailure = undefined;
   mockState.logoutOutcome = 'ok';
   mockState.helpFailures = 0;
@@ -760,6 +762,8 @@ export const handlers = [
   ...consentHandlers,
   // CW-P34 Press invoice endpoints (`./press-billing.ts`). They answer only the sample Press origin.
   ...pressBillingHandlers,
+  // CW-P40 Press support access endpoints (`./press-support.ts`). Sample Press origin only.
+  ...pressSupportHandlers,
   // CW-P17 billing details endpoints of the panel backend (`./billing-details.ts`).
   ...billingDetailsHandlers,
   // G-97 part 3 data transfer (`./data-transfer.ts`). Comes before the generic record endpoints.

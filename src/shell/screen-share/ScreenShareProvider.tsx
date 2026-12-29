@@ -29,6 +29,11 @@ export interface ScreenShareProviderProps {
   session: SupportSession;
   /** Opens the channel when the session is approved. Called once per approved session. */
   openChannel: () => ScreenShareChannel;
+  /**
+   * Draws the share's own band. CW-P40 turns it off once the support access indicator drives the
+   * session, so the page has one band and one end button.
+   */
+  showBar?: boolean;
   children?: ReactNode;
 }
 
@@ -62,6 +67,7 @@ export function ScreenShareProvider({
   enabled,
   session,
   openChannel,
+  showBar = true,
   children,
 }: ScreenShareProviderProps) {
   const m = useMessage();
@@ -183,12 +189,12 @@ export function ScreenShareProvider({
   return (
     <ShareContext.Provider value={enabled ? context : null}>
       {/* One status region stays in the page, so every change is announced. */}
-      {enabled && (
+      {enabled && showBar && (
         <p className="share-vh" role="status">
           {announcement}
         </p>
       )}
-      {mode && (
+      {mode && showBar && (
         <SupportShareBar
           mode={mode}
           session={session}
