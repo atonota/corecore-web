@@ -23,6 +23,8 @@
   inset-block-start: 0;
   translate: 0 -100%;
   box-shadow: none;
+  /* Nothing can show it by accident. A transparent link still takes the focus. */
+  opacity: 0;
 }
 
 /* The shared bottom edge line, on top of the lift shadow. The corners are square, so the line is straight. */
