@@ -170,7 +170,7 @@ describe('pages use the menu name of a record type', () => {
 
   it('shows the menu names in the record path, the link search and the browser tab', async () => {
     const r = render(tree('/hr/leave-application/HR-LAP-0001', () => Promise.resolve(MENU['tr']!)));
-    const path = await main().findByRole('navigation');
+    const path = await main().findByRole('navigation', { name: 'Sayfa yolu' });
     await waitFor(() =>
       expect(path).toHaveTextContent('İnsan Kaynakları / İzin Talebi / HR-LAP-0001'),
     );
@@ -196,7 +196,7 @@ describe('pages use the menu name of a record type', () => {
     expect(
       await main().findByRole('heading', { level: 1, name: 'Leave requests' }),
     ).toBeInTheDocument();
-    expect(document.title).toBe('Leave requests - corecore');
+    await waitFor(() => expect(document.title).toBe('Leave requests - corecore'));
   });
 
   it('gives the page the same tenant term as the menu', async () => {
