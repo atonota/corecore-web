@@ -33,7 +33,7 @@ import {
   type Application,
   type Environment,
   type IdentityClient,
-  type Invitation,
+  type InviteResult,
   type Organization,
 } from './model';
 import { freshSignIn, isOpenEnded, isValueProblem, problemOf, type Problem } from './problem';
@@ -662,14 +662,18 @@ function Detail({
   const invitations = useAnswer('invitations', can_manage ? list : null, true);
   const refused = detail.problem === 'forbidden';
   const place = { organization, application: client_id };
-  const inviteText = (status: Invitation['status']) =>
-    status === 'Accepted' ? c.alreadyAccepted : invitationUrl ? c.invited : c.invitedOnly;
+  const inviteText = ({ status, email_queued }: InviteResult) => {
+    if (status === 'Accepted') return c.alreadyAccepted;
+    if (email_queued === false) return c.invitedRecently;
+    // An unknown result, and a service that does not say it, promise no e-mail.
+    if (email_queued === null) return invitationUrl ? c.invitedListed : c.invitedListedOnly;
+    return invitationUrl ? c.invited : c.invitedOnly;
+  };
   const invitedText = (email: string) => {
     // The service keeps the address in lower-case letters.
     const row = invitations.value?.find((item) => item.email === foldCode(email));
-    if (row?.status !== 'Invited') return row && inviteText(row.status);
-    // The list proves the invitation. It says nothing about the e-mail.
-    return invitationUrl ? c.invitedListed : c.invitedListedOnly;
+    // The list proves the invitation. It does not say that a new e-mail is on its way.
+    return row && inviteText({ status: row.status, email_queued: null });
   };
   return (
     <>
@@ -747,10 +751,11 @@ function Detail({
               {(rows) =>
                 rows.length ? (
                   <ul className="module-records">
-                    {rows.map(({ email, status }) => (
+                    {rows.map(({ email, status, email_failed }) => (
                       <li key={email}>
                         <div>{email}</div>
                         <span className="identity-muted">{c[status]}</span>
+                        {email_failed && <div>{c.emailFailed}</div>}
                       </li>
                     ))}
                   </ul>

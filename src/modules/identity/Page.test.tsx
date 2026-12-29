@@ -44,9 +44,11 @@ function fakeClient(overrides: Partial<IdentityClient> = {}): IdentityClient {
     ),
     addReturnAddress: vi.fn(() => Promise.resolve()),
     listInvitations: vi.fn(() =>
-      Promise.resolve([{ email: 'kisi@example.test', status: 'Invited' as const }]),
+      Promise.resolve([
+        { email: 'kisi@example.test', status: 'Invited' as const, email_failed: false },
+      ]),
     ),
-    inviteMember: vi.fn(() => Promise.resolve('Invited' as const)),
+    inviteMember: vi.fn(() => Promise.resolve({ status: 'Invited' as const, email_queued: true })),
     getUsage: vi.fn(() =>
       Promise.resolve({
         month: '2026-12',
@@ -615,7 +617,11 @@ describe('invitations', () => {
   });
 
   it('says that the person has already accepted', async () => {
-    const user = open(fakeClient({ inviteMember: () => Promise.resolve('Accepted') }));
+    const user = open(
+      fakeClient({
+        inviteMember: () => Promise.resolve({ status: 'Accepted' as const, email_queued: true }),
+      }),
+    );
     await user.click(await button(/Mağaza/));
     await user.type(await screen.findByLabelText('E-posta adresi'), 'a@example.test{Enter}');
     expect(await screen.findByText(/zaten kabul etti/)).toBeVisible();
@@ -854,7 +860,9 @@ describe('a write that the service finishes late', () => {
 
   it('names no "try again" when the list does not offer it', async () => {
     const down = refusal(503, 'IdentityServiceUnavailable');
-    const invited = [{ email: 'kisi@example.test', status: 'Invited' as const }];
+    const invited = [
+      { email: 'kisi@example.test', status: 'Invited' as const, email_failed: false },
+    ];
     const identity = fakeClient({
       inviteMember: lost(),
       listInvitations: vi
@@ -941,7 +949,7 @@ describe('a write that the service finishes late', () => {
     ['Invited', /Davet listede var\. E-postanın gidip gitmediğini bilmiyoruz\./],
     ['Accepted', /zaten kabul etti/],
   ] as const)('does the same for an invitation: %s', async (status, text) => {
-    const first = [{ email: 'kisi@example.test', status: 'Invited' as const }];
+    const first = [{ email: 'kisi@example.test', status: 'Invited' as const, email_failed: false }];
     const identity = fakeClient({
       inviteMember: lost(),
       listInvitations: vi
@@ -949,7 +957,7 @@ describe('a write that the service finishes late', () => {
         .mockResolvedValueOnce(first)
         .mockResolvedValueOnce(first)
         // The service keeps the address in lower-case letters.
-        .mockResolvedValue([...first, { email: PERSON, status }]),
+        .mockResolvedValue([...first, { email: PERSON, status, email_failed: false }]),
     });
     const field = await send(identity, 'E-posta adresi', 'Yeni@Example.test');
     expect(screen.getByText(WAIT)).toBeVisible();
@@ -1965,7 +1973,9 @@ describe('reading the same record again', () => {
       .mockReturnValue(new Promise(() => undefined));
     const listInvitations = vi
       .fn<IdentityClient['listInvitations']>()
-      .mockResolvedValueOnce([{ email: 'kisi@example.test', status: 'Invited' }])
+      .mockResolvedValueOnce([
+        { email: 'kisi@example.test', status: 'Invited', email_failed: false },
+      ])
       .mockReturnValue(new Promise(() => undefined));
     const second = { ...SHOP, client_id: 'c2', application_name: 'İkinci uygulama' };
     const user = open(

@@ -69,7 +69,19 @@ const en = {
     'The invitation is saved. The person gets an e-mail in a few minutes. If the person does not get it, send them the invitation page address yourself.',
   invitedListed:
     'The invitation is in the list. We do not know if the e-mail was sent. Send the invitation page address to the person yourself.',
-  invitedListedOnly: 'The invitation is in the list. We do not know if the e-mail was sent.',
+  invitedListedOnly:
+    'The invitation is in the list. We do not know if the e-mail was sent. Invite the person again after 10 minutes.',
+  invitedRecently:
+    'This person got an e-mail in the last 10 minutes. No new e-mail was sent. If the person did not get it, invite them again after 10 minutes.',
+  emailFailed: 'The e-mail could not be sent. Invite the person again.',
+  mailFailed: 'The e-mail could not be sent. No new invitation was saved. Try again later.',
+  senderLimit:
+    'You have reached the daily e-mail limit. No new invitation was saved. Try again tomorrow.',
+  personLimit:
+    'This person has got too many invitation e-mails today. No new e-mail was sent. Try again tomorrow.',
+  mailRefused:
+    'We cannot send e-mail to this address. No new invitation was saved. Type another e-mail address of the person.',
+  applicationDisabled: 'This application is closed. You cannot invite anyone to it.',
   acceptLabel: 'Invitation page address',
   acceptAbout:
     'The person opens this address. Then they sign in with the invited e-mail address. After that they accept the invitation.',
@@ -177,7 +189,18 @@ const tr: Record<keyof typeof en, string> = {
     'Davet kaydedildi. Kişiye birkaç dakika içinde e-posta gider. E-posta kişiye ulaşmazsa kabul adresini kişiye siz gönderin.',
   invitedListed:
     'Davet listede var. E-postanın gidip gitmediğini bilmiyoruz. Kabul adresini kişiye siz gönderin.',
-  invitedListedOnly: 'Davet listede var. E-postanın gidip gitmediğini bilmiyoruz.',
+  invitedListedOnly:
+    'Davet listede var. E-postanın gidip gitmediğini bilmiyoruz. Kişiyi 10 dakika sonra yeniden davet edin.',
+  invitedRecently:
+    'Bu kişiye son 10 dakika içinde e-posta gitti. Yeni e-posta göndermedik. E-posta kişiye ulaşmazsa kişiyi 10 dakika sonra yeniden davet edin.',
+  emailFailed: 'E-posta gönderilemedi. Kişiyi yeniden davet edin.',
+  mailFailed: 'E-posta gönderilemedi. Yeni davet kaydedilmedi. Biraz sonra yeniden deneyin.',
+  senderLimit: 'Bugünkü e-posta sınırınız doldu. Yeni davet kaydedilmedi. Yarın yeniden deneyin.',
+  personLimit:
+    'Bu kişiye bugün çok sayıda davet e-postası gitti. Yeni e-posta göndermedik. Yarın yeniden deneyin.',
+  mailRefused:
+    'Bu adrese e-posta gönderemiyoruz. Yeni davet kaydedilmedi. Kişinin başka bir e-posta adresini yazın.',
+  applicationDisabled: 'Bu uygulama kapalı. Bu uygulamaya kimseyi davet edemezsiniz.',
   acceptLabel: 'Kabul adresi',
   acceptAbout:
     'Kişi bu adresi açar. Sonra davet ettiğiniz e-posta adresiyle giriş yapar. Ardından daveti kabul eder.',

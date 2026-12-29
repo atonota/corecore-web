@@ -129,6 +129,7 @@ const SCENARIOS: Record<string, () => void> = {
   'kimlik-sonuc-bilinmiyor': () => resetIdentityState('unknown-result'),
   /** A return address or an invitation is saved some seconds after the reply "service is down". */
   'kimlik-gec-kayit': () => resetIdentityState('late-save'),
+  'kimlik-eposta-siniri': () => resetIdentityState('mail-limit'),
   /** The shell permission check never answers (CW-P63). */
   'erisim-bekliyor': () => {
     mockState.accessCheck = 'hold';

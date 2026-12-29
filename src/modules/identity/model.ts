@@ -32,6 +32,13 @@ export interface ApplicationDetail extends Application {
 export interface Invitation {
   email: string;
   status: 'Invited' | 'Accepted';
+  /** The last e-mail of a waiting invitation did not leave the service. */
+  email_failed: boolean;
+}
+export interface InviteResult {
+  status: Invitation['status'];
+  /** False: an e-mail went out just before, so no new one follows. Null: the service does not say. */
+  email_queued: boolean | null;
 }
 export interface Usage {
   /** Calendar month as `YYYY-MM`. */
@@ -64,10 +71,6 @@ export interface IdentityClient {
    * Needs a sign-in made in the last 300 seconds, like `addReturnAddress`.
    * Returns the state. An earlier invitation keeps its own, for example `Accepted`.
    */
-  inviteMember: (
-    clientId: string,
-    email: string,
-    options: RequestOptions,
-  ) => Promise<Invitation['status']>;
+  inviteMember: (clientId: string, email: string, options: RequestOptions) => Promise<InviteResult>;
   getUsage: (organization: string, options: RequestOptions) => Promise<Usage>;
 }
