@@ -116,7 +116,14 @@ test.describe('CW-P27 reply language and AI label', () => {
     });
     expect(texts.filter((text) => text.includes(PSEUDO_MARKERS.open)).length).toBeGreaterThan(10);
     // The user's own question is user content too: its bubble and the conversation name made from it.
-    const studioTexts = texts.filter((text) => !GERMAN_QUESTION.startsWith(text.trim()));
+    // The menu button of a conversation ends with that name. Only its own words are checked.
+    const isQuestion = (text: string) => GERMAN_QUESTION.startsWith(text.trim());
+    const studioTexts = texts
+      .filter((text) => !isQuestion(text))
+      .map((text) => {
+        const at = text.indexOf(': ');
+        return at > 0 && isQuestion(text.slice(at + 2)) ? text.slice(0, at) : text;
+      });
     expect(findEmbeddedText(studioTexts)).toEqual([]);
   });
 });

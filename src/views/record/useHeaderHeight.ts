@@ -9,6 +9,15 @@ function scrollerOf(element: Element): Element {
   return document.documentElement;
 }
 
+/** Is the middle of the element on the screen, with nothing above it? */
+export function isInView(element: Element): boolean {
+  const box = element.getBoundingClientRect();
+  // jsdom has no layout, so it cannot say what is on top.
+  if (!document.elementFromPoint) return true;
+  const hit = document.elementFromPoint(box.left + 1, box.top + box.height / 2);
+  return hit !== null && (element.contains(hit) || hit.contains(element));
+}
+
 /**
  * Keeps the sticky record header off a field that gets the focus without a press on it.
  * Tab does this, and so do the arrows of a phone keyboard.
@@ -49,7 +58,10 @@ export function useHeaderHeight(headerRef: RefObject<HTMLElement | null>, screen
       frame = requestAnimationFrame(() => {
         if (!(target instanceof Element) || header.contains(target)) return;
         const scroller = scrollerOf(header);
-        const box = target.getBoundingClientRect();
+        // The focus sits inside the drawn frame of these controls. The whole frame must be seen.
+        const frameBox =
+          target.closest('.ant-select, .ant-checkbox-wrapper, .ant-input-affix-wrapper') ?? target;
+        const box = frameBox.getBoundingClientRect();
         const edge = header.getBoundingClientRect();
         // The padding starts at the top edge of the box that scrolls, not at the screen edge.
         const start =
@@ -57,7 +69,7 @@ export function useHeaderHeight(headerRef: RefObject<HTMLElement | null>, screen
         const covered = start + parseFloat(getComputedStyle(scroller).scrollPaddingTop) - box.top;
         // A panel taller than the free room stays where the browser put it.
         const fits = box.height < scroller.clientHeight - edge.height;
-        if (fits && box.top < edge.bottom && covered > 0) scroller.scrollBy({ top: -covered });
+        if (fits && covered > 0) scroller.scrollBy({ top: -covered });
       });
     };
     root.addEventListener('pointerdown', press, true);

@@ -83,7 +83,7 @@ import type {
 import { UploadWaitProvider } from './uploadWait';
 import { useFetchFrom } from './useFetchFrom';
 import { computeDirtyFields, describeLostText, validateRecordDraft } from './validation';
-import { useHeaderHeight } from './useHeaderHeight';
+import { isInView, useHeaderHeight } from './useHeaderHeight';
 
 /**
  * Measures container width against central `RECORD_PHONE_MAX_WIDTH_PX` token (Review 3 Minor 9).
@@ -563,10 +563,12 @@ function RecordViewBody(props: RecordViewBodyProps) {
     // Safari gives a pressed button no focus: it goes to the page part around the form.
     const active = document.activeElement;
     if (focusIsLost() || active?.matches(':disabled') || active?.contains(titleRef.current)) {
-      const header = headerRef.current;
-      // A sticky title is always in view. The form stays where the user left it.
-      const preventScroll = header !== null && getComputedStyle(header).position === 'sticky';
-      titleRef.current?.focus({ preventScroll });
+      const title = titleRef.current;
+      // The form stays where the user left it while the sticky title is in view.
+      title?.focus({ preventScroll: true });
+      // On a low phone screen the identity strip covers the sticky title. Then the form starts below the strip.
+      if (title && !isInView(title))
+        title.closest('.rv-root')?.scrollIntoView({ block: 'start', behavior: 'instant' });
     }
   }, [titleFocusRequest]);
   useEffect(() => {

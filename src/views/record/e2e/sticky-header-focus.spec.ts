@@ -48,7 +48,9 @@ async function covered(page: Page, key: 'Tab' | 'Shift+Tab') {
       const frame =
         el.closest('.ant-select, .ant-checkbox-wrapper, .ant-input-affix-wrapper') ?? el;
       const box = frame.getBoundingClientRect();
-      const hidden = header.getBoundingClientRect().bottom - box.top;
+      // On a phone the identity strip sticks above the header and can be the taller one.
+      const strip = document.querySelector('.shell-identity')?.getBoundingClientRect().bottom ?? 0;
+      const hidden = Math.max(header.getBoundingClientRect().bottom, strip) - box.top;
       // A tab panel is taller than the screen, so its top edge may stay above.
       const tall = el.getAttribute('role') === 'tabpanel';
       return { bad: !tall && hidden > 0.5, name: `${el.tagName} ${el.className}: ${hidden}` };
@@ -107,6 +109,8 @@ test.describe('sabit başlık odaktaki alanı örtmez', () => {
   });
 
   test('kaydedince form kullanıcının bıraktığı yerde kalır', async ({ page }) => {
+    // On a phone the identity strip can cover the record name. Then the form moves to show it (next test).
+    test.skip((page.viewportSize()?.width ?? 0) < 1280, 'Form yalnız geniş ekranda yerinde kalır.');
     await page.goto(APP);
     const field = page.locator('.rv-body').getByRole('textbox', { name: /Örnek başlık/ });
     await expect(field).toBeVisible();
@@ -124,6 +128,34 @@ test.describe('sabit başlık odaktaki alanı örtmez', () => {
     await expect(page.locator('.rv-header-title')).toBeFocused();
     await settle(page);
     expect(Math.abs((await top()) - before)).toBeLessThanOrEqual(1);
+  });
+
+  test('kaydedince odak alan kayıt adı kimlik şeridinin altında kalmaz', async ({ page }) => {
+    const width = page.viewportSize()?.width ?? 320;
+    await page.setViewportSize({ width, height: width > 500 ? 390 : 568 });
+    await page.goto(APP);
+    const field = page.locator('.rv-body').getByRole('textbox', { name: /Örnek başlık/ });
+    await expect(field).toBeVisible();
+    await field.fill('Yeni örnek başlık');
+    await page.evaluate(() => (document.documentElement.scrollTop = 260));
+    await settle(page);
+    // The keyboard press on the button: it scrolls nothing.
+    await page
+      .getByRole('button', { name: 'Kaydet' })
+      .first()
+      .evaluate((el: HTMLElement) => {
+        el.focus({ preventScroll: true });
+        el.click();
+      });
+    const title = page.locator('.rv-header-title');
+    await expect(title).toBeFocused();
+    await settle(page);
+    const seen = await title.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.left + 1, box.top + box.height / 2);
+      return hit !== null && (el.contains(hit) || hit.contains(el));
+    });
+    expect(seen).toBe(true);
   });
 
   test('başlık uzayınca da örtmez', async ({ page }) => {
