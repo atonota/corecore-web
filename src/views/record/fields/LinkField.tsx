@@ -51,26 +51,27 @@ export function LinkField(props: LinkFieldProps) {
 
   const normalizedValue = typeof value === 'string' && value.length > 0 ? value : undefined;
 
+  const names = useDisplayNames();
   const selectOptions = useMemo(() => {
     if (search.searchError) {
       return [];
     }
     const mapped = search.options.map((opt) => ({
       value: opt.value,
-      label: opt.label ?? opt.value,
+      label:
+        opt.label && opt.label !== opt.value ? opt.label : names.record(targetDoctype, opt.value),
       description: opt.description,
     }));
     if (normalizedValue && !mapped.some((item) => item.value === normalizedValue)) {
       mapped.unshift({
         value: normalizedValue,
-        label: normalizedValue,
+        label: names.record(targetDoctype, normalizedValue),
         description: undefined,
       });
     }
     return mapped;
-  }, [normalizedValue, search.options, search.searchError]);
+  }, [names, normalizedValue, search.options, search.searchError, targetDoctype]);
 
-  const names = useDisplayNames();
   const isDisabled = readOnly || targetDoctype.trim().length === 0;
   const placeholder =
     placeholderOverride ??

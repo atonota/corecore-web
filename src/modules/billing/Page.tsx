@@ -14,6 +14,7 @@ import { focusIsLost } from '@/components/dialog/focus-return';
 import { useModule } from '../context';
 import { ModuleFrame, Section } from '../shared';
 import { InvoicesSection } from './InvoicesSection';
+import { Payments, SuspendedNotice } from './Payments';
 import {
   addressFieldLabel,
   countryName,
@@ -43,6 +44,7 @@ import {
   type DraftField,
   type FieldErrorKey,
   type InvoiceClient,
+  type PaymentClient,
   type SavedBilling,
   type TermsAcceptance,
   type TermsText,
@@ -665,6 +667,14 @@ function invoicesOf(client: BillingClient): InvoiceClient | null {
     : null;
 }
 
+/**
+ * The payment section works only with a client that has the payment calls.
+ * `PaymentClient` comes as a whole, so one call stands for all of them.
+ */
+function paymentsOf(client: BillingClient): PaymentClient | null {
+  return client.paymentSummary ? (client as PaymentClient) : null;
+}
+
 export default function BillingPage() {
   const copy = useBillingCopy();
   const m = useMessage();
@@ -673,11 +683,14 @@ export default function BillingPage() {
   const client = loaded === 'failed' ? null : loaded;
   const details = useMemo(() => (client ? detailsOf(client) : null), [client]);
   const invoices = useMemo(() => (client ? invoicesOf(client) : null), [client]);
+  const payments = useMemo(() => (client ? paymentsOf(client) : null), [client]);
+  const [suspended, setSuspended] = useState(false);
   const language = useBillingDisplayLocale();
   const [country, setCountry] = useState('');
   return (
     <ModuleFrame title={copy.title}>
       <div className="module-stack billing-page">
+        {payments && suspended && <SuspendedNotice />}
         {loaded === undefined && <p role="status">{m('billing.page.loading')}</p>}
         {/* CW-P34-D: without the live setting there are no invoice calls. No request goes to Press. */}
         {(loaded === null || (client && !invoices)) && (
@@ -694,6 +707,7 @@ export default function BillingPage() {
           </div>
         )}
         {invoices && <InvoicesSection client={invoices} />}
+        {payments && <Payments client={payments} onSuspended={setSuspended} />}
         {details && (
           <>
             <p>{copy.intro}</p>
