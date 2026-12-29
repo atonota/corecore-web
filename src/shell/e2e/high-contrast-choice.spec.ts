@@ -258,6 +258,16 @@ test.describe('yüksek kontrastta seçili kip', () => {
       expect(now.outline).toBe(`solid 2px ${now.highlightText}`);
       await expect(button).toHaveCSS('box-shadow', 'none');
     }
+
+    // The library's label cuts off everything outside the button, so the line must be inside.
+    const name = row.locator('.ai-conv-open');
+    await name.focus();
+    expect(
+      await name.evaluate((el) => {
+        const own = getComputedStyle(el);
+        return parseFloat(own.outlineOffset) + parseFloat(own.outlineWidth);
+      }),
+    ).toBeLessThanOrEqual(0);
   });
 
   test('açılır menüde odak çizgisi kesilmez', async ({ page }) => {

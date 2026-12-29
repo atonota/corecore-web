@@ -486,11 +486,10 @@ function RecordViewBody(props: RecordViewBodyProps) {
   useHeaderHeight(headerRef, screenState.status);
   const errorBannerRef = useRef<HTMLDivElement>(null);
   const conflictBannerRef = useRef<HTMLDivElement>(null);
-  // The user may be far down the form. The header is sticky and its height depends on the text, so
-  // the banner stops below it. This runs before the next effect: a wrong field still wins the view.
+  // The user may be far down the form. The scroll padding keeps the banner below the sticky header
+  // (`useHeaderHeight`). This runs before the next effect: a wrong field still wins the view.
   const showBanner = (banner: HTMLElement | null) => {
     if (!banner) return;
-    banner.style.scrollMarginBlockStart = `${headerRef.current?.offsetHeight ?? 0}px`;
     banner.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
   };
   useEffect(() => {

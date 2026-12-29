@@ -190,10 +190,10 @@ for (const result of ['forbidden', 'conflict']) {
     const place = await alert.evaluate((el) => ({
       top: el.getBoundingClientRect().top,
       header: document.querySelector('.rv-header')?.getBoundingClientRect().bottom ?? 0,
-      screen: window.innerHeight,
     }));
     expect(place.top).toBeGreaterThanOrEqual(place.header - 1);
-    expect(place.top).toBeLessThan(place.screen);
+    // Right below the header. A second room of the same height would push it down.
+    expect(place.top).toBeLessThan(place.header + 48);
   });
 }
 

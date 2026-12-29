@@ -13,6 +13,8 @@ export interface StudioStrings {
   /** Page heading. */
   title: string;
   newConversation: string;
+  /** Name of a chat without a question. The button that makes a chat has another name. */
+  emptyConversation: string;
   today: string;
   conversations: string;
   /** Name of the menu button on each conversation. */
@@ -107,6 +109,7 @@ type Keys<T> = {
 const KEYS: Keys<Omit<StudioStrings, ValueFields>> = {
   title: k('aiStudio.title'),
   newConversation: k('aiStudio.conversation.new'),
+  emptyConversation: k('aiStudio.conversation.empty'),
   today: k('aiStudio.conversation.today'),
   conversations: k('aiStudio.conversation.list'),
   conversationActions: k('aiStudio.conversation.actions'),

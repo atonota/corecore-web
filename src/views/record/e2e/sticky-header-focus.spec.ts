@@ -64,14 +64,37 @@ test.describe('sabit başlık odaktaki alanı örtmez', () => {
     expect((await covered(page, 'Shift+Tab')).bad).toEqual([]);
   });
 
-  test('fareyle tıklanan alan yerinden oynamaz', async ({ page }) => {
+  test('kısmen örtülü alana basınca sayfa parmağın altında oynamaz', async ({ page }) => {
     await page.goto(HARNESS);
-    const button = page.locator('.rv-body button:not(:disabled)').last();
-    await button.scrollIntoViewIfNeeded();
-    const before = await page.evaluate(() => scrollY);
-    await button.dispatchEvent('pointerdown');
-    await button.evaluate((el: HTMLElement) => el.focus({ preventScroll: true }));
+    const field = page.locator('.rv-body textarea').first();
+    await expect(field).toBeVisible();
+    await field.evaluate((el) => {
+      const header = document.querySelector('.rv-header');
+      const edge = header?.getBoundingClientRect().height ?? 0;
+      window.scrollBy(0, el.getBoundingClientRect().top - edge + 20);
+    });
     await settle(page);
-    expect(await page.evaluate(() => scrollY)).toBe(before);
+    const place = await field.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      return { x: box.left + 40, y: box.bottom - 20, top: box.top };
+    });
+    await page.mouse.click(place.x, place.y);
+    await expect(field).toBeFocused();
+    await settle(page);
+    const { top } = await field.evaluate((el) => el.getBoundingClientRect());
+    expect(Math.abs(top - place.top)).toBeLessThanOrEqual(1);
+  });
+
+  test('soru açıkken başlık sabit değildir, sayfa fazladan kaymaz', async ({ page }) => {
+    await page.goto(HARNESS);
+    const header = page.locator('.rv-header');
+    const room = () =>
+      page.evaluate(() => document.documentElement.style.getPropertyValue('--record-header-block'));
+    await expect.poll(room).not.toBe('0px');
+    await header.evaluate((el: HTMLElement) => {
+      el.style.position = 'static';
+      el.style.paddingBlockEnd = '40px';
+    });
+    await expect.poll(room).toBe('0px');
   });
 });

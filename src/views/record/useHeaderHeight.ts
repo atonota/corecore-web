@@ -1,6 +1,8 @@
 import { useEffect, type RefObject } from 'react';
 
 const PROPERTY = '--record-header-block';
+/** A touch gives the focus only after the finger leaves. A long press takes about this time. */
+const PRESS_MS = 1000;
 
 /** The nearest box that scrolls vertically, or the page. */
 function scrollerOf(element: Element): Element {
@@ -10,7 +12,8 @@ function scrollerOf(element: Element): Element {
 }
 
 /**
- * Keeps the sticky record header off the field that has the keyboard focus.
+ * Keeps the sticky record header off a field that gets the focus without a press on it.
+ * Tab does this, and so do the arrows of a phone keyboard.
  *
  * It writes the header height and a small gap to `--record-header-block` on the page. The scroll padding uses it
  * (RecordView.css, shell.css). The height follows wrapped and enlarged text, so no fixed number fits.
@@ -25,18 +28,24 @@ export function useHeaderHeight(headerRef: RefObject<HTMLElement | null>, screen
     const page = document.documentElement.style;
     const observer = new ResizeObserver(() => {
       const gap = parseFloat(getComputedStyle(root).getPropertyValue('--rv-space-md')) || 0;
-      page.setProperty(PROPERTY, `${header.offsetHeight + gap}px`);
+      // With an open question the header may scroll with the form. Then it covers nothing.
+      const sticks = getComputedStyle(header).position === 'sticky';
+      page.setProperty(PROPERTY, sticks ? `${header.offsetHeight + gap}px` : '0px');
     });
     observer.observe(header, { box: 'border-box' });
 
     let frame = 0;
-    const uncover = ({ target }: FocusEvent) => {
+    let pressedAt = -Infinity;
+    const press = ({ timeStamp }: Event) => {
+      pressedAt = timeStamp;
+    };
+    const uncover = ({ target, timeStamp }: FocusEvent) => {
+      // A press must not move the page under the finger or the pointer.
+      if (timeStamp - pressedAt < PRESS_MS) return;
       cancelAnimationFrame(frame);
       // The browser moves the page first.
       frame = requestAnimationFrame(() => {
-        // A click must not move the page under the pointer.
-        if (!(target instanceof Element) || root.dataset['rvKbd'] !== 'true') return;
-        if (header.contains(target)) return;
+        if (!(target instanceof Element) || header.contains(target)) return;
         const scroller = scrollerOf(header);
         const box = target.getBoundingClientRect();
         const edge = header.getBoundingClientRect();
@@ -46,11 +55,13 @@ export function useHeaderHeight(headerRef: RefObject<HTMLElement | null>, screen
         if (fits && box.top < edge.bottom && covered > 0) scroller.scrollBy({ top: -covered });
       });
     };
+    root.addEventListener('pointerdown', press, true);
     root.addEventListener('focusin', uncover);
     return () => {
       observer.disconnect();
       page.removeProperty(PROPERTY);
       cancelAnimationFrame(frame);
+      root.removeEventListener('pointerdown', press, true);
       root.removeEventListener('focusin', uncover);
     };
   }, [headerRef, screen]);

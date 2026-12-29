@@ -154,6 +154,7 @@ export const tr: Catalog<MessageKey> = {
   'aiStudio.conversation.delete': 'Sohbeti sil',
   'aiStudio.conversation.list': 'Sohbetler',
   'aiStudio.conversation.new': 'Yeni sohbet',
+  'aiStudio.conversation.empty': 'Boş sohbet',
   'aiStudio.conversation.open': 'Sohbetleri aç',
   'aiStudio.conversation.today': 'Bugün',
   'aiStudio.flow.label': 'Akış adımları',

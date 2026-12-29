@@ -291,7 +291,9 @@ test.describe('AI Studio', () => {
   });
 });
 
-test('sohbet klavyeyle açılır, açık sohbet ekran okuyucuya bildirilir', async ({ page }) => {
+test('sohbet klavyeyle açılır, açık sohbet ekran okuyucuya bildirilir', async ({
+  page,
+}, testInfo) => {
   await open(page);
   const toggle = page.getByRole('button', { name: 'Sohbetleri aç' });
   const list = page.getByRole('navigation', { name: 'Sohbetler' });
@@ -299,18 +301,44 @@ test('sohbet klavyeyle açılır, açık sohbet ekran okuyucuya bildirilir', asy
     if (!(await list.isVisible())) await toggle.click();
     await expect(list).toBeVisible();
   };
+  /** On a narrow screen a choice closes the drawer. */
+  const closed = async () => {
+    if ((await toggle.count()) > 0) await expect(list).toBeHidden();
+  };
   await ask(page, 'İlk sohbetin sorusu');
   await expect(page.getByText('İlk sohbetin sorusu').first()).toBeVisible();
   await show();
-  await list.getByRole('button', { name: 'Yeni sohbet' }).first().click();
+  await list.getByRole('button', { name: 'Yeni sohbet' }).click();
+  await closed();
   await show();
-
   const first = list.getByRole('button', { name: 'İlk sohbetin sorusu' });
-  await expect(first).not.toHaveAttribute('aria-current', 'true');
-  expect((await first.boundingBox())?.height).toBeGreaterThanOrEqual(40);
-  await first.focus();
-  await page.keyboard.press('Enter');
-  await show();
-  await expect(first).toHaveAttribute('aria-current', 'true');
-  await expect(list.locator('[aria-current]')).toHaveCount(1);
+  const empty = list.getByRole('button', { name: 'Boş sohbet' });
+  const messages = page.getByRole('log').or(page.locator('.ai-messages')).first();
+  await expect(empty).toHaveAttribute('aria-current', 'true');
+
+  for (const [key, chat] of [
+    ['Enter', first],
+    ['Space', empty],
+    ['Enter', first],
+  ] as const) {
+    // The real way there: Tab from the button above the list.
+    await list.getByRole('button', { name: 'Yeni sohbet' }).focus();
+    for (let step = 0; step < 6; step += 1) {
+      await page.keyboard.press(testInfo.project.name.startsWith('webkit') ? 'Alt+Tab' : 'Tab');
+      if (await chat.evaluate((el) => el === document.activeElement)) break;
+    }
+    await expect(chat).toBeFocused();
+    await page.keyboard.press(key);
+    await closed();
+    await expect(messages.getByText('İlk sohbetin sorusu')).toHaveCount(chat === first ? 1 : 0);
+    await show();
+    await expect(chat).toHaveAttribute('aria-current', 'true');
+    await expect(list.locator('[aria-current]')).toHaveCount(1);
+  }
+  const size = await first.evaluate((el) => ({
+    height: el.getBoundingClientRect().height,
+    target: parseFloat(getComputedStyle(el).minBlockSize),
+  }));
+  expect(size.target).toBeGreaterThanOrEqual(44);
+  expect(size.height).toBeGreaterThanOrEqual(size.target);
 });

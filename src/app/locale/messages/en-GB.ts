@@ -161,6 +161,7 @@ export const enGB = {
   'aiStudio.conversation.delete': 'Delete conversation',
   'aiStudio.conversation.list': 'Conversations',
   'aiStudio.conversation.new': 'New conversation',
+  'aiStudio.conversation.empty': 'Empty conversation',
   'aiStudio.conversation.open': 'Open conversations',
   'aiStudio.conversation.today': 'Today',
   'aiStudio.flow.label': 'Flow steps',
