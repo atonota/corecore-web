@@ -804,9 +804,16 @@ html:not(:has(.shell)):has(.rv-header),
   :is(.ant-btn, .ant-input, .ant-input-number-input, .ant-select, .ant-select-selector) {
   min-height: var(--rv-hit-target);
 }
+/* An icon button is square: it needs the touch width too (CW-P22). Example: the editor toolbar. */
+.rv-root[data-rv-viewport='phone'] .ant-btn-icon-only {
+  min-width: var(--rv-hit-target);
+}
 @media (any-pointer: coarse) {
   .rv-root :is(.ant-btn, .ant-input, .ant-input-number-input, .ant-select, .ant-select-selector) {
     min-height: var(--rv-hit-target);
+  }
+  .rv-root .ant-btn-icon-only {
+    min-width: var(--rv-hit-target);
   }
 }
 

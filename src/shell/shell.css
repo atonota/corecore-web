@@ -43,9 +43,13 @@
   --shell-avatar: 32px;
   --shell-skel-w: 32px;
   --shell-skel-h: 10px;
-  --shell-lh-tight: 18px;
+  /* No unit: the line grows with the text when the user makes the text bigger. */
+  --shell-lh-tight: 1.25;
   --shell-lh-dense: 16px;
   --shell-hit: 48px;
+  /* Shadow at the edge of a scrolling menu. It shows that more rows follow. */
+  --shell-scroll-cue: 12px;
+  --shell-scroll-cue-tint: 20%;
   --shell-z-topbar: 10;
 
   /* Layout thresholds. Chosen so content stays readable. */
@@ -923,16 +927,36 @@ html:has(.shell[data-layout='compact']) {
 }
 
 .shell-sb[data-compact='true'] {
+  padding-bottom: 0;
+}
+
+/* On a wide screen the wrapper adds no box. The menu and the footer stay direct flex items. */
+.shell-sb-body {
+  display: contents;
+}
+
+/* On a phone the menu and the footer scroll together. The header stays above, so no row passes
+   behind the close button. */
+.shell-sb[data-compact='true'] .shell-sb-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--shell-space-ml);
+  min-height: 0;
+  margin-inline: calc(-1 * var(--shell-pad));
+  padding: 0 var(--shell-pad) var(--shell-pad);
   overflow: auto;
   overscroll-behavior: contain;
 }
 
 .shell-sb[data-compact='true'] .shell-sb-scroll {
   flex: none;
+  background: none;
   overflow: visible;
 }
 
 .shell-sb[data-compact='true'] .shell-sb-top {
+  flex: none;
   padding-inline-end: calc(var(--shell-hd-btn-h) + var(--shell-space-xs));
 }
 
@@ -941,6 +965,22 @@ html:has(.shell[data-layout='compact']) {
   align-items: center;
   gap: var(--shell-space-xs);
   min-width: 0;
+}
+
+/* The part that scrolls: the menu on a wide screen, the menu with the footer on a phone. */
+.shell-sb-scroll,
+.shell-sb[data-compact='true'] .shell-sb-body {
+  /* The shadows stay at the edges. The covers move with the rows and hide the shadow at each end. */
+  --shell-cue: color-mix(in srgb, var(--shell-tx) var(--shell-scroll-cue-tint), transparent);
+  background:
+    linear-gradient(var(--shell-bg-c) 50%, transparent) top / 100% calc(2 * var(--shell-scroll-cue))
+      no-repeat local,
+    linear-gradient(transparent, var(--shell-bg-c) 50%) bottom / 100%
+      calc(2 * var(--shell-scroll-cue)) no-repeat local,
+    linear-gradient(var(--shell-cue), transparent) top / 100% var(--shell-scroll-cue) no-repeat
+      scroll,
+    linear-gradient(transparent, var(--shell-cue)) bottom / 100% var(--shell-scroll-cue) no-repeat
+      scroll;
 }
 
 .shell-sb-scroll {
@@ -961,7 +1001,7 @@ html:has(.shell[data-layout='compact']) {
   color: var(--shell-tx2);
   font-size: var(--shell-fs-min);
   font-weight: 600;
-  line-height: calc(var(--shell-fs-min) + var(--shell-lh-add));
+  line-height: calc(1em + var(--shell-lh-add));
 }
 
 .shell-list {
@@ -993,7 +1033,8 @@ html:has(.shell[data-layout='compact']) {
   color: var(--shell-tx2);
   font-size: var(--shell-item-fs);
   font-weight: var(--shell-item-fw);
-  line-height: calc(var(--shell-item-fs) + var(--shell-lh-add));
+  /* `em`: the line grows with the text when the user makes the text bigger. */
+  line-height: calc(1em + var(--shell-lh-add));
   cursor: pointer;
   transition:
     background-color var(--shell-fly-dur) var(--shell-ease),
@@ -1019,8 +1060,8 @@ html:has(.shell[data-layout='compact']) {
 }
 
 /* The indicator touches the sidebar's straight outer edge. The indicator has no radius. */
-.shell-sb > .shell-sb-scroll .shell-list > li > .shell-item[aria-current='page']::before,
-.shell-sb > .shell-sb-scroll .shell-list > li > .shell-item[data-active='true']::before {
+.shell-sb-scroll .shell-list > li > .shell-item[aria-current='page']::before,
+.shell-sb-scroll .shell-list > li > .shell-item[data-active='true']::before {
   content: '';
   position: absolute;
   top: var(--shell-space-md);
@@ -1752,6 +1793,10 @@ html:has(.shell[data-layout='compact']) {
 .shell-hd-err > span {
   flex: 1 1 var(--shell-err-basis);
   color: var(--shell-tx);
+}
+
+.shell-hd-err > .ant-btn {
+  min-height: var(--hit-target);
 }
 
 .shell-hd-tools {

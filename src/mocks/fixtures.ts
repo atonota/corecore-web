@@ -595,3 +595,15 @@ export const sampleFieldHelp: HelpComponents['schemas']['FieldHelp'] = {
   doc_url: 'https://docs.example.test/ornek-baslik',
   support_url: null,
 };
+
+/** Workspace products in the shape of the `list_products` module action. */
+export const SAMPLE_PRODUCTS = [
+  { id: 'mail', title: 'Mail', path: '/mail' },
+  { id: 'calendar', title: 'Calendar', path: '/calendar' },
+  { id: 'drive', title: 'Drive', path: '/drive' },
+  { id: 'writer', title: 'Writer', path: '/writer' },
+  { id: 'sheets', title: 'Sheets', path: '/sheets' },
+  { id: 'slides', title: 'Slides', path: '/slides' },
+  { id: 'draw', title: 'Draw', path: '/drive/recent?type=drawing' },
+  { id: 'meet', title: 'Meet', path: '/meet' },
+];
