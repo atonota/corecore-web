@@ -635,7 +635,7 @@ export const enGB = {
   'modules.supportReport.reasonHint':
     'Why does the support person need the report? Your reason is kept in the audit records.',
   'modules.supportReport.error.absent': 'The new permission is not in the list. Try again.',
-  'modules.supportReport.error.present': 'The permission is still open. Press “{button}” again.',
+  'modules.supportReport.error.present': 'The permission is still open. Select “{button}” again.',
   'modules.supportReport.formTitle': 'Give support a report permission',
   'modules.supportReport.lost':
     'You no longer have the right. An open permission ends when its time is over. To close it now, another company administrator is needed.',
