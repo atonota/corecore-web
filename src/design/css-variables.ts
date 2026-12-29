@@ -15,11 +15,13 @@ import {
 } from './radius';
 import type { ThemeMode } from './source';
 import {
+  cursiveLetterSpacing,
   brandTokensFor,
   danger,
   darkPalette,
   layer,
   layout,
+  scriptFontStacks,
   space,
   table,
   focusDim,
@@ -96,6 +98,16 @@ export function rootVariables(options: DesignCssOptions = {}): Record<string, st
   const { primary, focusIndicator } = brand;
   return {
     '--font-ui': fontFamily.ui,
+    '--font-ui-greek': scriptFontStacks.greek,
+    '--font-ui-arabic': scriptFontStacks.arabic,
+    '--font-ui-hebrew': scriptFontStacks.hebrew,
+    '--font-ui-devanagari': scriptFontStacks.devanagari,
+    '--font-ui-thai': scriptFontStacks.thai,
+    '--font-ui-ja': scriptFontStacks.ja,
+    '--font-ui-zh-hans': scriptFontStacks.zhHans,
+    '--font-ui-zh-hant': scriptFontStacks.zhHant,
+    '--font-ui-ko': scriptFontStacks.ko,
+    '--letter-spacing-cursive': cursiveLetterSpacing,
     '--font-code': fontFamily.code,
     '--font-min': px(typography.min),
     '--font-default': px(typography.default),

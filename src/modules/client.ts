@@ -5,6 +5,8 @@ import type { AdminClient, ModuleClient } from './runtime';
 
 export const USER_PERMISSION_DOCTYPE = 'User Permission';
 export const ACCESS_RULE_DOCTYPE = 'PLT Access Rule';
+/** Number of link search results the permission forms show at once (CW-P66). */
+const LINK_PAGE = 20;
 const resource = (doctype: string, name?: string) =>
   `/api/resource/${encodeURIComponent(doctype)}${name === undefined ? '' : `/${encodeURIComponent(name)}`}`;
 
@@ -90,6 +92,16 @@ function createAdminClient(api: ApiClient): AdminClient {
         body: values,
         signal: options.signal,
       }),
+    searchLink: async ({ doctype, txt }, options) => {
+      const response = await api.requestDocument({
+        method: 'GET',
+        path: '/api/method/frappe.desk.search.search_link',
+        query: { doctype, txt, page_length: String(LINK_PAGE) },
+        signal: options.signal,
+      });
+      if (!response.ok) throw response.error;
+      return response.body;
+    },
   };
 }
 

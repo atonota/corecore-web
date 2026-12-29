@@ -129,17 +129,17 @@ describe('AppShell', () => {
     const identity = screen.getByRole('banner', { name: 'Kimlik şeridi' });
     expect(identity).toHaveTextContent('KiracıÖrnek Şirket');
     expect(identity).toHaveTextContent('OrtamDoğrulanıyor');
-    expect(identity).toHaveTextContent('KipSor');
+    expect(identity).toHaveTextContent('KipMenü');
   });
 
   it('updates the identity mode from the actual command selection', async () => {
     // The command field lives in the phone menu (mock-up AJA-880, AJA-4347).
     mockCompact(true);
-    renderShell();
+    renderShell({ search: { search: async () => [] } });
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Menüyü aç' }));
-    await user.click(screen.getByText('Ara', { selector: '.ant-segmented-item-label' }));
-    expect(screen.getByRole('banner', { name: 'Kimlik şeridi' })).toHaveTextContent('KipAra');
+    await user.click(screen.getByText('Soru', { selector: '.ant-segmented-item-label' }));
+    expect(screen.getByRole('banner', { name: 'Kimlik şeridi' })).toHaveTextContent('KipSoru');
   });
 
   it('renders only nonempty task headings and keeps permitted links keyboard reachable', async () => {
@@ -223,7 +223,7 @@ describe('AppShell', () => {
     ]);
     renderShell({ navigation: { loadSidebars } });
     expect(await screen.findByRole('link', { name: 'Teklifler' })).toBeInTheDocument();
-    expect(loadSidebars).toHaveBeenCalledWith(expect.any(AbortSignal));
+    expect(loadSidebars).toHaveBeenCalledWith(expect.any(AbortSignal), expect.any(Function));
   });
 
   // G-94: After an app is activated or the role changes, the menu is fetched again.

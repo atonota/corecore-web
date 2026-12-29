@@ -6,48 +6,16 @@
  * invoice in the shared bottom sheet. Amounts without VAT and with VAT are shown separately.
  */
 import { Alert } from 'antd';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
 import { useFormat, useMessage, type MessageKey } from '@/app/locale';
 import { BottomSheet, Button, Link } from '@/components/controls';
 
+import { useRead } from '../data';
 import { Section } from '../shared';
 import type { Invoice, InvoiceStatus } from './invoices';
 import type { InvoiceClient } from './model';
-
-/** The inverse of the phone shell query (`src/shell/layout/useMedia.ts`). */
-const WIDE_QUERY = '(min-width: 768px) and (min-height: 500px)';
-
-function useWide(): boolean {
-  return useSyncExternalStore(
-    (changed) => {
-      const query = window.matchMedia(WIDE_QUERY);
-      query.addEventListener('change', changed);
-      return () => query.removeEventListener('change', changed);
-    },
-    () => window.matchMedia(WIDE_QUERY).matches,
-    () => false,
-  );
-}
-
-type Load<T> = { phase: 'loading' } | { phase: 'ready'; data: T } | { phase: 'failed' };
-
-/** Loads once per attempt. A new attempt or leaving the page cancels the old request. */
-function useLoad<T>(load: (signal: AbortSignal) => Promise<T>, attempt: number): Load<T> {
-  const [state, setState] = useState<{ attempt: number; load: Load<T> }>({
-    attempt: -1,
-    load: { phase: 'loading' },
-  });
-  useEffect(() => {
-    const controller = new AbortController();
-    load(controller.signal).then(
-      (data) => !controller.signal.aborted && setState({ attempt, load: { phase: 'ready', data } }),
-      () => !controller.signal.aborted && setState({ attempt, load: { phase: 'failed' } }),
-    );
-    return () => controller.abort();
-  }, [load, attempt]);
-  return state.attempt === attempt ? state.load : { phase: 'loading' };
-}
+import { useWide } from './use-wide';
 
 const STATUS_KEYS: Record<InvoiceStatus, MessageKey> = {
   paid: 'billing.invoice.status.paid',
@@ -222,19 +190,16 @@ type Opener = (invoice: Invoice, trigger: HTMLElement) => void;
 
 function Upcoming({ client }: { client: InvoiceClient }) {
   const { m, date } = useInvoiceText();
-  const [attempt, setAttempt] = useState(0);
-  const state = useLoad(
+  const { state, refresh } = useRead(
     useCallback((signal: AbortSignal) => client.upcomingInvoice({ signal }), [client]),
-    attempt,
+    'billing-upcoming',
   );
   return (
     <Section title={m('billing.upcoming.title')}>
-      {state.phase === 'loading' && <p role="status">{m('billing.upcoming.loading')}</p>}
-      {state.phase === 'failed' && (
-        <Failed text={m('billing.upcoming.failed')} retry={() => setAttempt((n) => n + 1)} />
-      )}
-      {state.phase === 'ready' && state.data === null && <p>{m('billing.upcoming.none')}</p>}
-      {state.phase === 'ready' && state.data && (
+      {state.status === 'loading' && <p role="status">{m('billing.upcoming.loading')}</p>}
+      {state.status === 'error' && <Failed text={m('billing.upcoming.failed')} retry={refresh} />}
+      {state.status === 'ready' && state.data === null && <p>{m('billing.upcoming.none')}</p>}
+      {state.status === 'ready' && state.data && (
         <dl className="billing-details">
           <div>
             <dt>{m('billing.invoice.number')}</dt>
@@ -266,10 +231,9 @@ function Failed({ text, retry }: { text: string; retry: () => void }) {
 export function InvoicesSection({ client }: { client: InvoiceClient }) {
   const m = useMessage();
   const wide = useWide();
-  const [attempt, setAttempt] = useState(0);
-  const state = useLoad(
+  const { state, refresh } = useRead(
     useCallback((signal: AbortSignal) => client.listInvoices({ signal }), [client]),
-    attempt,
+    'billing-invoices',
   );
   const [shown, setShown] = useState<Invoice | null>(null);
   const trigger = useRef<HTMLElement | null>(null);
@@ -281,12 +245,12 @@ export function InvoicesSection({ client }: { client: InvoiceClient }) {
     <>
       <Upcoming client={client} />
       <Section title={m('billing.invoices.title')}>
-        {state.phase === 'loading' && <p role="status">{m('billing.invoices.loading')}</p>}
-        {state.phase === 'failed' && (
-          <Failed text={m('billing.invoices.failed')} retry={() => setAttempt((n) => n + 1)} />
+        {state.status === 'loading' && <p role="status">{m('billing.invoices.loading')}</p>}
+        {state.status === 'error' && <Failed text={m('billing.invoices.failed')} retry={refresh} />}
+        {state.status === 'ready' && state.data.length === 0 && (
+          <p>{m('billing.invoices.empty')}</p>
         )}
-        {state.phase === 'ready' && state.data.length === 0 && <p>{m('billing.invoices.empty')}</p>}
-        {state.phase === 'ready' &&
+        {state.status === 'ready' &&
           state.data.length > 0 &&
           (wide ? (
             <InvoiceTable invoices={state.data} open={open} pdfUrl={client.invoicePdfUrl} />
