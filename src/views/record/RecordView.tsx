@@ -21,6 +21,7 @@ import {
 } from 'react';
 import { ThemeModeContext } from '@/app/theme-mode';
 import { ActionDialog } from '@/components/dialog';
+import { useDisplayNames } from '@/shell/display-names';
 import { HelpDoctype, HelpMarker } from '@/shell/help';
 import { type SharedScalar } from '@/shell/screen-share/mask';
 import { RecordApiError } from './adapter';
@@ -266,6 +267,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
     arrivalRef,
   } = props;
 
+  const names = useDisplayNames();
   const {
     screenState,
     setScreenState,
@@ -512,7 +514,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
       ? rawTitle.trim()
       : !isNewRecord
         ? record.name
-        : meta.schema.name);
+        : names.doctype(meta.schema.name));
 
   const isRecordReadOnly = record.docstatus === 1 || record.docstatus === 2;
   const hasWritableFields = meta.schema.fields.some(
@@ -538,9 +540,11 @@ function RecordViewBody(props: RecordViewBodyProps) {
 
   const crumbItems =
     breadcrumbs ??
-    [meta.schema.module, meta.schema.name, record.name].filter(
-      (item): item is string => typeof item === 'string' && item.length > 0,
-    );
+    [
+      meta.schema.module && names.module(meta.schema.module, meta.schema.name),
+      names.doctype(meta.schema.name),
+      record.name,
+    ].filter((item): item is string => typeof item === 'string' && item.length > 0);
 
   const docstatusBadge =
     record.docstatus === 1
