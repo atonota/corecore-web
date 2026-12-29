@@ -152,3 +152,28 @@ export function parseAccessRules(value: unknown): AccessRuleEntry[] {
     };
   });
 }
+
+/** One row of the Frappe link search (CW-P66). `value` is the technical name the server stores. */
+export interface LinkOption {
+  value: string;
+  /** Title of the record. `null` when the title is the technical name. */
+  label: string | null;
+  description: string | null;
+}
+/**
+ * Reads the `search_link` answer (`{ message: [{ value, label?, description? }] }`).
+ * A label equal to the value is dropped, so the picker does not repeat the same text.
+ */
+export function parseLinkOptions(value: unknown): LinkOption[] {
+  return list(object(value)['message']).map((item) => {
+    const row = object(item);
+    const name = text(row['value']);
+    const label = optionalText(row['label']);
+    const description = optionalText(row['description']);
+    return {
+      value: name,
+      label: label && label.trim() && label !== name ? label : null,
+      description: description && description.trim() ? description : null,
+    };
+  });
+}

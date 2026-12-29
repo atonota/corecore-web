@@ -13,6 +13,11 @@ export interface CollectionAddress {
 }
 
 export interface ShellCollectionData {
+  /** The session checks create access before either entry point renders. */
+  creation?: {
+    allowed: (doctype: string, signal: AbortSignal) => Promise<boolean>;
+    Form: ComponentType<CollectionAddress>;
+  };
   /** Fetches the collection definition for the DocType in the URL. Honours the abort signal. */
   loadDefinition: (
     address: CollectionAddress,
@@ -49,8 +54,17 @@ export interface ShellNavigationData {
    * Fetches the menu groups. Returns an empty list if there is no data or the server refuses the request.
    * On any other failure the promise is rejected. The shell then keeps the menu it has.
    * Examples: no network, a 500 reply, a 429 reply.
+   * `onTypeNames` gets the display names of the record types outside the menu, before the promise resolves.
+   * It also gets the display names of the roles, which are empty for a user who does not manage permissions.
+   * It gets `null` if the server refuses the request: then no display name is known.
    */
-  loadSidebars: (signal: AbortSignal) => Promise<ShellSidebar[]>;
+  loadSidebars: (
+    signal: AbortSignal,
+    onTypeNames?: (
+      names: Readonly<Record<string, string>> | null,
+      roles?: Readonly<Record<string, string>>,
+    ) => void,
+  ) => Promise<ShellSidebar[]>;
   /**
    * Returns which of the given DocType names the user can read (G-94).
    * The server makes the decision. If the server refuses the request, the type counts as unreadable.
@@ -234,7 +248,7 @@ export interface ShellViewData {
   modules?: ModuleEnvironment;
   /** Help content (G-138). Without it the panel draws no links. */
   help?: ShellHelpData;
-  /** Global search (G-93). If absent, the command field sends the text to the assistant. */
+  /** Global search (G-93). Without it the command field offers menu navigation only. */
   search?: ShellSearchData;
   /** Unread notifications (G-93). If absent, the counter is hidden. */
   notifications?: ShellNotificationData;

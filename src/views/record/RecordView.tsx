@@ -13,6 +13,7 @@ import {
 import { Button, ConfigProvider, Tabs } from 'antd';
 import {
   type CSSProperties,
+  type ReactElement,
   type MutableRefObject,
   type RefObject,
   useCallback,
@@ -48,7 +49,7 @@ import { buildFormLayout, isLayoutBreakFieldType, type LayoutSection } from './l
 import { formatRecordMessage, type RecordMessageKey } from './messages';
 import { applyNewRecordContext, formatLeaveBalance, prefillSourceNote } from './prefill';
 import { RecordErrorBoundary } from './RecordErrorBoundary';
-import { RecordNavigator } from './RecordNavigator';
+import { type LeaveState, RecordNavigator } from './RecordNavigator';
 import { RecordLinkProvider, type RecordLinkRenderer } from './recordLink';
 import {
   EmptyRecordState,
@@ -234,6 +235,8 @@ export interface RecordViewProps {
   onSaved?: ((record: RecordDocument) => void) | undefined;
   /** "Amend" saved a copy under a new name. The app opens the address of the copy. */
   onAmended?: ((record: RecordDocument) => void) | undefined;
+  /** Drawn in the header. The app's router asks here before it leaves an unsaved draft. */
+  leaveGuard?: ((state: LeaveState) => ReactElement) | undefined;
   onCreateNew?: (() => void) | undefined;
   onSignIn?: (() => void) | undefined;
   /**
@@ -454,6 +457,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
     navigator: navigatorCfg,
     onSaved,
     onAmended,
+    leaveGuard,
     onCreateNew,
     onSignIn,
     onAssistField,
@@ -555,7 +559,10 @@ function RecordViewBody(props: RecordViewBodyProps) {
   useEffect(() => {
     if (titleFocusRequest === 0) return;
     // After a save without further edits the Save button stays, but it is disabled.
-    if (focusIsLost() || document.activeElement?.matches(':disabled')) titleRef.current?.focus();
+    // Safari gives a pressed button no focus: it goes to the page part around the form.
+    const active = document.activeElement;
+    if (focusIsLost() || active?.matches(':disabled') || active?.contains(titleRef.current))
+      titleRef.current?.focus();
   }, [titleFocusRequest]);
   useEffect(() => {
     const arrival = arrivalRef.current;
@@ -1408,13 +1415,14 @@ function RecordViewBody(props: RecordViewBodyProps) {
   const isNewRecord = record.name.length === 0;
   const titleField = meta.schema.title_field;
   const rawTitle = titleField ? effectiveDoc[titleField] : undefined;
+  const shownName = names.record(meta.schema.name, record.name);
   const displayTitle =
     title ??
-    (typeof rawTitle === 'string' && rawTitle.trim().length > 0
+    (typeof rawTitle === 'string' && rawTitle.trim().length > 0 && rawTitle.trim() !== record.name
       ? rawTitle.trim()
       : !isNewRecord
-        ? record.name
-        : names.doctype(meta.schema.name));
+        ? shownName
+        : names.title(meta.schema.name));
 
   const isRecordReadOnly = record.docstatus === 1 || record.docstatus === 2;
   const hasWritableFields = meta.schema.fields.some(
@@ -1441,9 +1449,10 @@ function RecordViewBody(props: RecordViewBodyProps) {
   const crumbItems =
     breadcrumbs ??
     [
-      meta.schema.module && names.module(meta.schema.module, meta.schema.name),
-      names.doctype(meta.schema.name),
-      record.name,
+      // The raw module name would only flash before the menu data arrives.
+      names.known && meta.schema.module && names.module(meta.schema.module, meta.schema.name),
+      names.title(meta.schema.name),
+      shownName,
     ].filter((item): item is string => typeof item === 'string' && item.length > 0);
 
   const docstatusBadge =
@@ -1587,7 +1596,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
 
           <div className="rv-header-actions">
             {isDirty ? (
-              <Button disabled={isSaving} onClick={handleDiscard}>
+              <Button className="rv-discard" disabled={isSaving} onClick={handleDiscard}>
                 {formatRecordMessage(locale, 'discardAction')}
               </Button>
             ) : null}
@@ -1660,6 +1669,11 @@ function RecordViewBody(props: RecordViewBodyProps) {
             />
           </div>
         ) : null}
+        {leaveGuard?.({
+          dirty: isDirty,
+          saving: isSaving,
+          failed: Boolean(actionError ?? conflict) || Object.keys(fieldErrors).length > 0,
+        })}
       </header>
 
       {/* Field help markers ask the server for help with this document type (G-138). */}
