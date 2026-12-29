@@ -1,5 +1,5 @@
 import { Alert, Button, Checkbox } from 'antd';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   displayValue,
   parseApproval,
@@ -11,9 +11,18 @@ import {
 } from '../contracts';
 import { useMutation, useRead } from '../data';
 import { useMessage, type MessageKey } from '@/app/locale';
+import { useDisplayNames } from '@/shell/display-names';
 import { useModule } from '../context';
 import { DateValue, ModuleFrame, Pager, ResourceView, Section } from '../shared';
+import { proposalTitle } from './proposal-title';
 
+/** Focus the review or its source row even inside the scrolling panel. */
+function focusControl(control: HTMLElement | null) {
+  control?.focus({ preventScroll: true });
+  control?.scrollIntoView?.({ block: 'center' });
+}
+
+/** Read the selected ID in the current account. A fresh read discards all consent. */
 function ProposalReview({
   id,
   changed,
@@ -35,14 +44,38 @@ function ProposalReview({
     [get, id],
   );
   const read = useRead(get ? load : null, id);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const [notice, setNotice] = useState<MessageKey>();
+  useLayoutEffect(() => {
+    if (read.state.status === 'loading' || document.activeElement === closeButton.current)
+      focusControl(closeButton.current);
+  }, [read.state.status]);
+  function reconcile(message: MessageKey) {
+    setNotice(message);
+    read.refresh();
+    changed();
+  }
   return (
-    <section className="module-stack module-review" aria-label={m('modules.common.inspect')}>
-      <Button onClick={close}>{m('modules.common.close')}</Button>
+    <section
+      className="module-stack module-review proposal-review"
+      aria-label={m('modules.common.inspect')}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.stopPropagation();
+          close();
+        }
+      }}
+    >
+      <Button ref={closeButton} onClick={close}>
+        {m('modules.common.close')}
+      </Button>
       <ResourceView state={read.state} retry={read.refresh}>
         {(proposal) => (
           <ProposalDecision
             key={`${proposal.proposal_id}:${proposal.digest}`}
             proposal={proposal}
+            notice={notice}
+            reconcile={reconcile}
             changed={changed}
           />
         )}
@@ -77,13 +110,45 @@ function approvalMessage({
   }
 }
 
-function ProposalDecision({ proposal, changed }: { proposal: Proposal; changed: () => void }) {
+/** Report only the state returned by the latest read, including uncertain execution. */
+function reviewStatus(proposal: Proposal): MessageKey {
+  switch (proposal.result) {
+    case 'unknown':
+      return 'modules.proposal.unknown';
+    case 'succeeded':
+      return 'modules.proposal.success';
+    case 'failed':
+      return 'modules.proposal.runFailed';
+    default:
+      return proposalExpired(proposal)
+        ? 'modules.proposal.expired'
+        : `modules.common.${proposal.status}`;
+  }
+}
+
+/** One explicit decision per validated preview. Never replay a failed write. */
+function ProposalDecision({
+  proposal,
+  changed,
+  notice,
+  reconcile,
+}: {
+  proposal: Proposal;
+  changed: () => void;
+  notice: MessageKey | undefined;
+  reconcile: (message: MessageKey) => void;
+}) {
   const env = useModule();
   const m = useMessage();
+  const names = useDisplayNames();
   const action = useMutation();
   const [consent, setConsent] = useState(false);
   const [outcome, setOutcome] = useState<MessageKey>();
   const runnable = proposalCanRun(proposal);
+  useEffect(() => {
+    if (action.state.status === 'error') reconcile(`modules.common.${action.state.error}`);
+  }, [action.state, reconcile]);
+  const { target_doctype: type, target_name: target } = proposal;
   async function approve() {
     const method = env?.client?.approveProposal;
     if (!method || !consent || !proposalCanRun(proposal)) return;
@@ -96,6 +161,10 @@ function ProposalDecision({ proposal, changed }: { proposal: Proposal; changed: 
       return response;
     });
     if (!result) return;
+    if (result.deny_reason === 'digest_mismatch') {
+      reconcile(approvalMessage(result));
+      return;
+    }
     setOutcome(approvalMessage(result));
     changed();
   }
@@ -116,12 +185,21 @@ function ProposalDecision({ proposal, changed }: { proposal: Proposal; changed: 
   }
   return (
     <div className="module-stack">
-      <h2>{proposal.preview.summary}</h2>
+      <h2>{proposalTitle(proposal, names, m)}</h2>
+      {!runnable && <p role="status">{m(reviewStatus(proposal))}</p>}
+      {notice && runnable && !outcome && (
+        <Alert
+          role="alert"
+          type="warning"
+          message={m(notice)}
+          description={m('modules.common.reviewChanges')}
+        />
+      )}
       <dl>
         <dt>{m('modules.common.doctype')}</dt>
-        <dd>{proposal.target_doctype ?? m('modules.common.notProvided')}</dd>
+        <dd>{type ? names.doctype(type) : m('modules.common.notProvided')}</dd>
         <dt>{m('modules.common.record')}</dt>
-        <dd>{proposal.target_name ?? m('modules.common.notProvided')}</dd>
+        <dd>{target ? names.record(type ?? '', target) : m('modules.common.notProvided')}</dd>
         <dt>{m('modules.proposal.id')}</dt>
         <dd>{proposal.proposal_id}</dd>
         <dt>{m('modules.common.operation')}</dt>
@@ -138,47 +216,32 @@ function ProposalDecision({ proposal, changed }: { proposal: Proposal; changed: 
       {proposal.destructive && <Alert type="warning" message={m('modules.common.destructive')} />}
       {proposal.billable && <Alert type="warning" message={m('modules.common.billable')} />}
       {proposal.preview.changes.length > 0 && (
-        <div
-          className="module-scroll"
-          tabIndex={0}
-          role="region"
-          aria-label={m('modules.common.changeDetails')}
-        >
-          <table className="module-table">
-            <thead>
-              <tr>
-                <th scope="col">{m('modules.common.field')}</th>
-                <th scope="col">{m('modules.common.before')}</th>
-                <th scope="col">{m('modules.common.after')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {proposal.preview.changes.map((change, index) => (
-                <tr key={`${change.fieldname}:${index}`}>
-                  <th scope="row">{change.label}</th>
-                  <td className="module-value">
-                    {change.old === undefined
-                      ? m('modules.common.notProvided')
-                      : change.old === null
-                        ? m('modules.common.nullValue')
-                        : change.old === ''
-                          ? m('modules.common.emptyValue')
-                          : displayValue(change.old)}
-                  </td>
-                  <td className="module-value">
-                    {change.new === undefined
-                      ? m('modules.common.notProvided')
-                      : change.new === null
-                        ? m('modules.common.nullValue')
-                        : change.new === ''
-                          ? m('modules.common.emptyValue')
-                          : displayValue(change.new)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Section title={m('modules.common.changeDetails')}>
+          {proposal.preview.changes.map((change, index) => (
+            <div key={`${change.fieldname}:${index}`}>
+              <strong>{change.label}</strong>
+              <dl className="module-context">
+                {(['before', 'after'] as const).map((side) => {
+                  const value = side === 'before' ? change.old : change.new;
+                  return (
+                    <div key={side}>
+                      <dt>{m(`modules.common.${side}`)}</dt>
+                      <dd>
+                        {value === undefined
+                          ? m('modules.common.notProvided')
+                          : value === null
+                            ? m('modules.common.nullValue')
+                            : value === ''
+                              ? m('modules.common.emptyValue')
+                              : displayValue(value)}
+                      </dd>
+                    </div>
+                  );
+                })}
+              </dl>
+            </div>
+          ))}
+        </Section>
       )}
       {proposal.preview.details && (
         <Section title={m('modules.common.details')}>
@@ -187,12 +250,7 @@ function ProposalDecision({ proposal, changed }: { proposal: Proposal; changed: 
           </pre>
         </Section>
       )}
-      {proposal.result === 'unknown' ? (
-        <Alert type="warning" message={m('modules.proposal.unknown')} />
-      ) : (
-        !runnable && <Alert type="info" message={m('modules.proposal.expired')} />
-      )}
-      {runnable && (
+      {runnable && !outcome && (
         <>
           <Checkbox
             checked={consent}
@@ -219,9 +277,6 @@ function ProposalDecision({ proposal, changed }: { proposal: Proposal; changed: 
         </>
       )}
       {action.state.status === 'pending' && <p role="status">{m('modules.common.loading')}</p>}
-      {action.state.status === 'error' && (
-        <Alert role="alert" type="error" message={m(`modules.common.${action.state.error}`)} />
-      )}
       {outcome && <p role="status">{m(outcome)}</p>}
     </div>
   );
@@ -229,8 +284,12 @@ function ProposalDecision({ proposal, changed }: { proposal: Proposal; changed: 
 export default function AiOperationsPage() {
   const env = useModule();
   const m = useMessage();
+  const names = useDisplayNames();
   const [start, setStart] = useState(0);
   const [selected, setSelected] = useState<string>();
+  const returnId = useRef<string>();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const buttons = useRef(new Map<string, HTMLElement>());
   const list = env?.client?.listProposals;
   const load = useCallback(
     async (signal: AbortSignal) =>
@@ -238,12 +297,17 @@ export default function AiOperationsPage() {
     [list, start],
   );
   const read = useRead(list ? load : null, String(start));
+  useLayoutEffect(() => {
+    if (selected || !returnId.current || read.state.status === 'loading') return;
+    focusControl(buttons.current.get(returnId.current) ?? heading.current);
+    returnId.current = undefined;
+  }, [selected, read.state.status]);
   return (
     <ModuleFrame title={m('modules.common.ai')}>
       <Section title={m('modules.common.log')}>
         <p>{m('modules.common.logNote')}</p>
       </Section>
-      <Section title={m('modules.common.proposals')}>
+      <Section headingRef={heading} title={m('modules.common.proposals')}>
         <Button onClick={read.refresh}>{m('modules.common.refresh')}</Button>
         <ResourceView state={read.state} retry={read.refresh}>
           {(page) => (
@@ -255,7 +319,7 @@ export default function AiOperationsPage() {
                   {page.proposals.map((proposal) => (
                     <li key={proposal.proposal_id} className="module-record">
                       <div>
-                        <p>{proposal.preview.summary}</p>
+                        <p>{proposalTitle(proposal, names, m)}</p>
                         <p>
                           {proposal.result
                             ? m(`modules.common.${proposal.result}`)
@@ -265,7 +329,13 @@ export default function AiOperationsPage() {
                         </p>
                         <DateValue value={proposal.created_at} />
                       </div>
-                      <Button onClick={() => setSelected(proposal.proposal_id)}>
+                      <Button
+                        ref={(node) => {
+                          if (node) buttons.current.set(proposal.proposal_id, node);
+                          else buttons.current.delete(proposal.proposal_id);
+                        }}
+                        onClick={() => setSelected(proposal.proposal_id)}
+                      >
                         {m('modules.common.inspect')}
                       </Button>
                     </li>
@@ -290,7 +360,10 @@ export default function AiOperationsPage() {
           key={selected}
           id={selected}
           changed={read.refresh}
-          close={() => setSelected(undefined)}
+          close={() => {
+            returnId.current = selected;
+            setSelected(undefined);
+          }}
         />
       )}
     </ModuleFrame>

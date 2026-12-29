@@ -122,3 +122,24 @@
   font-family: var(--font-ui);
   font-size: var(--module-font);
 }
+
+.proposal-review,
+.proposal-review .module-context > div {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.proposal-review,
+.proposal-review .ant-btn,
+.proposal-review .ant-checkbox-wrapper {
+  line-height: normal;
+}
+.proposal-review .ant-btn {
+  align-self: flex-start;
+  max-width: calc(100% / (1 + var(--hit-expand)));
+  height: auto;
+  min-height: var(--control-h-md);
+  white-space: normal;
+}
+.proposal-review dd {
+  white-space: pre-wrap;
+}

@@ -3,6 +3,7 @@ import { useEffect, useId, useRef } from 'react';
 import { Link } from 'react-router-dom';
 
 import { useFormat } from '@/app/locale';
+import { useDisplayNames } from '@/shell/display-names';
 
 import { useCollectionText } from './messages';
 import { displayCell } from './presentation';
@@ -22,10 +23,12 @@ export function RecordSheet({
   definition: CollectionDefinition;
   row: CollectionRow;
   recordHref?: ((name: string) => string) | undefined;
-  onClose: () => void;
+  /** `opened`: the sheet closes because the user opened the record. */
+  onClose: (opened?: boolean) => void;
 }) {
   const text = useCollectionText();
   const format = useFormat();
+  const names = useDisplayNames();
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const closing = useRef(false);
@@ -83,7 +86,9 @@ export function RecordSheet({
     >
       <div className="collection-sheet-header">
         <h3 id={titleId} className="collection-sheet-title">
-          {lead ? displayCell(row, lead, format, text) : row.name}
+          {lead
+            ? displayCell(row, lead, format, text, names.record)
+            : names.record(definition.doctype, row.name)}
         </h3>
         <button
           type="button"
@@ -101,19 +106,29 @@ export function RecordSheet({
           {definition.columns.map((field) => (
             <div key={field.fieldname}>
               <dt>{field.label}</dt>
-              <dd>{displayCell(row, field, format, text)}</dd>
+              <dd>{displayCell(row, field, format, text, names.record)}</dd>
             </div>
           ))}
           {!hasName && (
             <div>
               <dt>{text('collection.sheet.recordName')}</dt>
-              <dd>{row.name}</dd>
+              <dd>{names.record(definition.doctype, row.name)}</dd>
             </div>
           )}
         </dl>
         {recordHref && (
           <p className="collection-sheet-link">
-            <Link className="collection-record-link" to={recordHref(row.name)}>
+            <Link
+              className="collection-record-link"
+              to={recordHref(row.name)}
+              onClick={(event) => {
+                // A new tab or window leaves this page as it is.
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                // At once, without the slide: a question about a draft must not wait behind the sheet.
+                ref.current?.close?.();
+                onClose(true);
+              }}
+            >
               {text('collection.sheet.openRecord')}
             </Link>
           </p>

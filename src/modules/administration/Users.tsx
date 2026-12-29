@@ -1,6 +1,5 @@
-import { Alert, Button, Select } from 'antd';
+import { Alert, Button } from 'antd';
 
-import { ActionDialog } from '@/components/dialog';
 import { PlainInput as Input } from '@/components/controls';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { InviteInput, InvitePreview, UserAdminClient, UserRecord } from '../runtime';
@@ -9,6 +8,7 @@ import { useMessage } from '@/app/locale';
 import { useModule } from '../context';
 import { DateValue, Pager, ResourceView, Section } from '../shared';
 import './users.css';
+import { RoleList, RoleProfileDialog } from './role-profile-dialog';
 import { foldCode } from '@/app/locale/code';
 
 // The same shape the server checks (`user_admin.invite_user`). The server checks again.
@@ -128,11 +128,19 @@ function UserList({
   );
 }
 
-/** One-shot request with its own abort. The invitation preview only reads. */
+/**
+ * One-shot request with its own abort. The invitation preview only reads.
+ * `cancel` drops the current request, so a stale answer never lands and a new one can start.
+ */
 function useRequest() {
   const controller = useRef<AbortController | null>(null);
   const [pending, setPending] = useState(false);
   useEffect(() => () => controller.current?.abort(), []);
+  function cancel() {
+    controller.current?.abort();
+    controller.current = null;
+    setPending(false);
+  }
   async function run<T>(action: (signal: AbortSignal) => Promise<T>) {
     if (controller.current) return { ok: false as const, error: undefined };
     const current = new AbortController();
@@ -140,6 +148,8 @@ function useRequest() {
     setPending(true);
     try {
       const value = await action(current.signal);
+      // A request cancelled by an edit may still answer. Its value belongs to the old form.
+      if (current.signal.aborted) return { ok: false as const, error: undefined };
       return { ok: true as const, value };
     } catch (error) {
       return { ok: false as const, error: current.signal.aborted ? undefined : error };
@@ -150,8 +160,12 @@ function useRequest() {
       }
     }
   }
-  return { pending, run };
+  return { pending, run, cancel };
 }
+
+/** The name the confirmation shows. Empty when the form has no name. */
+const fullName = (input: InviteInput) =>
+  [input.firstName, input.lastName].filter(Boolean).join(' ');
 
 function InviteForm({ admin, close }: { admin: UserAdminClient; close: () => void }) {
   const m = useMessage();
@@ -185,9 +199,13 @@ function InviteForm({ admin, close }: { admin: UserAdminClient; close: () => voi
     }
   }
 
+  // Every edit makes the old preview, its pending answer and its error stale (CW-P69).
   const change = (field: keyof InviteInput) => (event: { target: { value: string } }) => {
     setInput((value) => ({ ...value, [field]: event.target.value }));
+    request.cancel();
     setPreview(undefined);
+    setPreviewError(undefined);
+    setEmailError(undefined);
   };
 
   if (send.state.status === 'success')
@@ -273,6 +291,10 @@ function InviteForm({ admin, close }: { admin: UserAdminClient; close: () => voi
       </form>
       {preview && (
         <div className="module-stack module-review">
+          <p>{m('modules.users.inviteRecipient', { email: preview.input.email })}</p>
+          {fullName(preview.input) && (
+            <p>{m('modules.users.inviteRecipientName', { name: fullName(preview.input) })}</p>
+          )}
           <p>{m('modules.users.invitePreview')}</p>
           <ul>
             {preview.value.operations.map((item, index) => (
@@ -313,18 +335,6 @@ function InviteForm({ admin, close }: { admin: UserAdminClient; close: () => voi
         </div>
       )}
     </div>
-  );
-}
-
-function RoleList({ roles }: { roles: readonly string[] }) {
-  const m = useMessage();
-  if (roles.length === 0) return <p>{m('modules.common.empty')}</p>;
-  return (
-    <ul className="users-roles">
-      {roles.map((role) => (
-        <li key={role}>{role}</li>
-      ))}
-    </ul>
   );
 }
 
@@ -411,107 +421,5 @@ function UserRecordView({
         }}
       </ResourceView>
     </div>
-  );
-}
-
-function RoleProfileDialog({
-  admin,
-  user,
-  close,
-  done,
-}: {
-  admin: UserAdminClient;
-  user: UserRecord;
-  close: () => void;
-  done: (result: { roleProfiles: string[]; roles: string[] }) => void;
-}) {
-  const m = useMessage();
-  const id = useId();
-  const [selected, setSelected] = useState<string>();
-  const loadProfiles = useCallback(
-    (signal: AbortSignal) => admin.listRoleProfiles({ signal }),
-    [admin],
-  );
-  const profiles = useRead(loadProfiles, 'profiles');
-  const loadRoles = useCallback(
-    (signal: AbortSignal) => admin.getRoleProfile(selected ?? '', { signal }),
-    [admin, selected],
-  );
-  const roles = useRead(selected ? loadRoles : null, selected ?? '');
-  const assign = useMutation();
-  const before = user.roles;
-  return (
-    <ActionDialog
-      open
-      title={m('modules.users.roleProfileChange')}
-      onCancel={close}
-      destroyOnHidden
-      width="min(100%, 40rem)"
-    >
-      <div className="module-stack">
-        <ResourceView state={profiles.state} retry={profiles.refresh}>
-          {(names) => (
-            <div className="module-stack">
-              <label htmlFor={`${id}-profile`}>{m('modules.users.roleProfile')}</label>
-              <Select<string>
-                id={`${id}-profile`}
-                placeholder={m('modules.users.roleProfileSelect')}
-                value={selected ?? null}
-                onChange={setSelected}
-                options={names.map((value) => ({ value, label: value }))}
-              />
-            </div>
-          )}
-        </ResourceView>
-        {selected && (
-          <ResourceView state={roles.state} retry={roles.refresh}>
-            {(profile) => (
-              <div className="users-compare">
-                <div className="module-stack">
-                  <h4 className="users-subtitle">{m('modules.users.before')}</h4>
-                  {before ? <RoleList roles={before} /> : <p>{m('modules.users.unknownRoles')}</p>}
-                </div>
-                <div className="module-stack">
-                  <h4 className="users-subtitle">{m('modules.users.after')}</h4>
-                  <ul className="users-roles">
-                    {profile.roles.map((role) => (
-                      <li key={role}>
-                        <span>{role}</span>
-                        {before && !before.includes(role) && (
-                          <span> {m('modules.users.added')}</span>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                  {before
-                    ?.filter((role) => !profile.roles.includes(role))
-                    .map((role) => (
-                      <p key={role}>{m('modules.users.removed', { role })}</p>
-                    ))}
-                </div>
-              </div>
-            )}
-          </ResourceView>
-        )}
-        {assign.state.status === 'error' && (
-          <Alert type="error" role="alert" message={m(`modules.common.${assign.state.error}`)} />
-        )}
-        <Button
-          type="primary"
-          className="users-primary"
-          disabled={!selected || roles.state.status !== 'ready' || assign.state.status === 'error'}
-          loading={assign.state.status === 'pending'}
-          onClick={async () => {
-            if (!selected) return;
-            const result = await assign.run((signal) =>
-              admin.setRoleProfiles(user.name, [selected], { signal }),
-            );
-            if (result) done(result);
-          }}
-        >
-          {m('modules.users.roleProfileAssign')}
-        </Button>
-      </div>
-    </ActionDialog>
   );
 }

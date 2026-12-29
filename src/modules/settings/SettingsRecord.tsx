@@ -37,6 +37,8 @@ export function SettingsRecord({
       doctype={doctype}
       name={doctype}
       title={m(titleKey)}
+      // The type has one record and the title names it. A path would only repeat the technical type name.
+      breadcrumbs={[]}
       saveActionLabel={m('modules.settings.save')}
       locale={locale}
       adapter={adapter}

@@ -1,6 +1,9 @@
 import { X } from '@phosphor-icons/react';
 import { useEffect, useRef, useState } from 'react';
+
+import { useMessage } from '@/app/locale';
 import { Switch } from '@/components/controls/Switch';
+
 import {
   currentPush,
   disablePush,
@@ -9,15 +12,14 @@ import {
   type ActivePush,
   type PushService,
 } from './push';
-import type { statusMessages } from './statusMessages';
 
 interface Props {
   service: PushService | undefined;
-  text: (typeof statusMessages)['en' | 'tr'];
   onClose: () => void;
 }
 
-export default function PushSettings({ service, text, onClose }: Props) {
+export default function PushSettings({ service, onClose }: Props) {
+  const m = useMessage();
   const dialog = useRef<HTMLDialogElement>(null);
   const [active, setActive] = useState<ActivePush | null>(null);
   const [remaining, setRemaining] = useState<string[]>([]);
@@ -85,7 +87,7 @@ export default function PushSettings({ service, text, onClose }: Props) {
           ? await Notification.requestPermission()
           : Notification.permission;
       if (permission === 'denied') setDenied(true);
-      if (permission === 'granted') setActive(await enablePush(service, text.title));
+      if (permission === 'granted') setActive(await enablePush(service, m('shell.status.title')));
     } catch {
       setFailed(true);
     } finally {
@@ -93,13 +95,13 @@ export default function PushSettings({ service, text, onClose }: Props) {
     }
   }
   const reason = install
-    ? text.install
+    ? m('shell.status.install')
     : denied
-      ? text.denied
+      ? m('shell.status.denied')
       : !supported
-        ? text.unsupported
+        ? m('shell.status.unsupported')
         : !service
-          ? text.unavailable
+          ? m('shell.status.unavailable')
           : '';
   return (
     <dialog
@@ -109,20 +111,20 @@ export default function PushSettings({ service, text, onClose }: Props) {
       onClose={onClose}
     >
       <header>
-        <strong id="push-heading">{text.settings}</strong>
+        <strong id="push-heading">{m('shell.status.settings')}</strong>
         <button
           type="button"
           className="shell-iconbtn"
-          aria-label={text.close}
+          aria-label={m('shell.status.close')}
           onClick={() => dialog.current?.close()}
         >
           <X aria-hidden="true" />
         </button>
       </header>
       <label>
-        <span>{text.push}</span>
+        <span>{m('shell.status.push')}</span>
         <Switch
-          aria-label={text.push}
+          aria-label={m('shell.status.push')}
           aria-describedby="push-status"
           checked={!!active && (!remaining.length || remaining.includes('browser'))}
           disabled={busy || remaining.length > 0 || (!active && !!reason)}
@@ -132,12 +134,16 @@ export default function PushSettings({ service, text, onClose }: Props) {
       <p role="status" id="push-status">
         {remaining.length
           ? [
-              remaining.includes('server') ? text.serverFailed : text.serverRemoved,
-              remaining.includes('browser') ? text.browserFailed : text.browserRemoved,
-              remaining.includes('worker') ? text.workerFailed : '',
+              remaining.includes('server')
+                ? m('shell.status.serverFailed')
+                : m('shell.status.serverRemoved'),
+              remaining.includes('browser')
+                ? m('shell.status.browserFailed')
+                : m('shell.status.browserRemoved'),
+              remaining.includes('worker') ? m('shell.status.workerFailed') : '',
             ].join(' ')
           : failed
-            ? text.failed
+            ? m('shell.status.failed')
             : reason}
       </p>
       {remaining.length > 0 && (
@@ -147,7 +153,7 @@ export default function PushSettings({ service, text, onClose }: Props) {
           disabled={busy}
           onClick={change}
         >
-          {text.retry}
+          {m('shell.status.retry')}
         </button>
       )}
     </dialog>

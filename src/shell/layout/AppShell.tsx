@@ -22,6 +22,7 @@ import { readableTextOn } from '@/design';
 import { BILLING_ACCESS, RESELLER_LINK_DOCTYPE } from '@/modules';
 
 import { type ShellAccess, ShellAccessContext } from '../access';
+import { type DisplayNames, DisplayNamesContext } from '../display-names';
 import {
   ASSIST_PANEL_ID,
   AssistPanel,
@@ -39,6 +40,7 @@ import { WorkspaceIdentity } from '../header/WorkspaceIdentity';
 import type { QuickAction } from '../nav';
 import {
   buildShellNav,
+  displayNamesFrom,
   navFromSidebars,
   permittedNav,
   quickActionsFrom,
@@ -60,7 +62,6 @@ import type { CommandMode } from '../sidebar/CommandBox';
 import { assistDockMinWidth, helpDockQuery, shellCssVars } from '../tokens';
 import type { AccountKind, ShellCredit, ShellWorkspaceData } from '../view-data';
 import { useViewData } from '../view-data';
-import { workspaceMessages } from '../workspaceMessages';
 import { BottomBar } from './BottomBar';
 import { type FocusSnapshot, restoreFocus, snapshotFocus } from './focusContinuity';
 import { useCompactLayout, useMedia } from './useMedia';
@@ -149,6 +150,7 @@ function useShellNav(): {
   nav: NavEntry[];
   agents: typeof sampleAgents;
   quickActions: QuickAction[];
+  displayNames: DisplayNames;
   demo: boolean;
 } {
   const viewData = useViewData();
@@ -158,6 +160,9 @@ function useShellNav(): {
   const { pathname } = useLocation();
   const demo = DEMO_ENABLED && isDemoPath(pathname);
   const [groups, setGroups] = useState<NavGroup[]>([]);
+  // Names of the record types outside the menu. `null` until the menu data arrives.
+  const [typeNames, setTypeNames] = useState<Readonly<Record<string, string>> | null>(null);
+  const [roleNames, setRoleNames] = useState<Readonly<Record<string, string>>>({});
   // DocType names the server allows reading (G-94). The set is empty until the response arrives.
   // With an empty set, pages that need permission do not appear in the menu.
   const [probed, setProbed] = useState<ReadonlySet<string>>(() => new Set());
@@ -203,12 +208,22 @@ function useShellNav(): {
     const ctrl = new AbortController();
     // A failed refetch keeps the old menu. Example: the user comes back to the tab while the network is down.
     // The next return to the tab fetches again.
-    navigation.loadSidebars(ctrl.signal).then(
-      (sidebars) => {
-        if (!ctrl.signal.aborted) setGroups(navFromSidebars(sidebars));
-      },
-      () => undefined,
-    );
+    let names: Readonly<Record<string, string>> | null = {};
+    let roles: Readonly<Record<string, string>> = {};
+    navigation
+      .loadSidebars(ctrl.signal, (sent, sentRoles = {}) => {
+        names = sent;
+        roles = sentRoles;
+      })
+      .then(
+        (sidebars) => {
+          if (ctrl.signal.aborted) return;
+          setGroups(navFromSidebars(sidebars));
+          setTypeNames(names);
+          setRoleNames(roles);
+        },
+        () => undefined,
+      );
     return () => ctrl.abort();
   }, [navigation, refresh, menuRefresh]);
   useEffect(() => {
@@ -288,6 +303,11 @@ function useShellNav(): {
     () => (demo ? samplePrompts : quickActionsFrom(permittedGroups, undefined, language, terms)),
     [demo, permittedGroups, language, terms],
   );
+  const displayNames = useMemo(
+    // Without a menu connection there is nothing to wait for.
+    () => displayNamesFrom(groups, language, terms, navigation ? typeNames : {}, roleNames),
+    [groups, language, terms, navigation, typeNames, roleNames],
+  );
   const access = useMemo(
     () => ({
       ready:
@@ -318,6 +338,7 @@ function useShellNav(): {
     nav,
     agents: demo ? sampleAgents : [],
     quickActions,
+    displayNames,
     demo,
   };
 }
@@ -406,15 +427,14 @@ export function AppShell({ children, assistant }: AppShellProps) {
   const [opener, setOpener] = useState<'header' | 'menu' | 'search'>('header');
   const openerEl = useRef<HTMLElement | null>(null);
   const barRef = useRef<HTMLElement>(null);
-  const [commandMode, setCommandMode] = useState<CommandMode>('ask');
+  const [commandMode, setCommandMode] = useState<CommandMode>('search');
   const menuBtn = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
   const topRef = useRef<HTMLElement>(null);
   const vars = useThemeVars();
-  const { access, accountKindFailed, nav, agents, quickActions, demo } = useShellNav();
-  const language = useLanguage();
-  const text = workspaceMessages[language];
+  const { access, accountKindFailed, nav, agents, quickActions, displayNames, demo } =
+    useShellNav();
   const viewData = useViewData();
   const liveWorkspaces = viewData?.workspaces;
   const moduleEnvironment = viewData?.modules?.mode;
@@ -630,6 +650,20 @@ export function AppShell({ children, assistant }: AppShellProps) {
     }
   }, [assistOpen, assistModal, modalOpen, helpModal, isDrawer]);
 
+  // Browser Back closes a modal panel. The page behind it may ask about an unsaved draft (VIEW-13), and
+  // it takes the focus itself.
+  const modal = modalOpen || assistModal || helpModal;
+  useEffect(() => {
+    if (!modal) return undefined;
+    const close = () => {
+      setDrawerOpen(false);
+      setAssistOpen(false);
+      setHelpOpen(false);
+    };
+    window.addEventListener('popstate', close);
+    return () => window.removeEventListener('popstate', close);
+  }, [modal]);
+
   const closeDrawer = useCallback(() => {
     returnFocus.current = true;
     setDrawerOpen(false);
@@ -693,8 +727,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
     const d = drawerRef.current;
     if (!d || d.contains(document.activeElement)) return;
     // The "Ara" (search) button opens the command field. Other buttons open (focus) the close button.
-    const field =
-      opener === 'search' ? d.querySelector<HTMLElement>('.shell-sender textarea') : null;
+    const field = opener === 'search' ? d.querySelector<HTMLElement>('.shell-sender input') : null;
     (field ?? d.querySelector<HTMLElement>('[data-drawer-close]'))?.focus();
   }, [modalOpen, opener]);
 
@@ -758,7 +791,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
   // The top bar shows the open workspace's name. Without data the name is hidden.
   const ws = workspaces?.items.find((w) => w.id === workspaces.current) ?? workspaces?.items[0];
 
-  return (
+  const shell = (
     <FocusDimProvider>
       <AssistPanelContext.Provider value={assistApi}>
         <HelpContext.Provider value={helpApi}>
@@ -772,7 +805,11 @@ export function AppShell({ children, assistant }: AppShellProps) {
             data-assist-mode={assistMode}
             data-help={helpOpen ? helpMode : 'closed'}
           >
-            <header ref={topRef} className="shell-identity" aria-label={text.identity}>
+            <header
+              ref={topRef}
+              className="shell-identity"
+              aria-label={m('shell.workspace.identity')}
+            >
               {isDrawer && (
                 <button
                   ref={menuBtn}
@@ -795,7 +832,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
                       ? undefined
                       : moduleEnvironment
                 }
-                mode={commandMode}
+                mode={viewData?.search ? commandMode : 'menu'}
                 logoUrl={logoUrl}
               />
               <UnreadNotifications />
@@ -811,7 +848,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
               >
                 <Sparkle aria-hidden="true" />
               </button>
-              <ThemeButton label={text.darkTheme} />
+              <ThemeButton label={m('shell.workspace.darkTheme')} />
             </header>
             {isDrawer && (
               <div
@@ -939,4 +976,5 @@ export function AppShell({ children, assistant }: AppShellProps) {
       </AssistPanelContext.Provider>
     </FocusDimProvider>
   );
+  return <DisplayNamesContext.Provider value={displayNames}>{shell}</DisplayNamesContext.Provider>;
 }

@@ -54,6 +54,11 @@ Sayfa `/administration/ai-providers` adresindedir. Sayfa Yönetim bölümünün 
 - Denemede 429 yanıtı "Çok sık denendi" iletisiyle görünür. Kayıtta aynı yanıt "Çok sık kaydedildi" iletisiyle görünür.
 - Kayıt yanıtı bazen gelmez. Örneğin zaman aşımında ya da 5xx yanıtında yanıt gelmez. Sunucu kaydı yazmış olabilir. Bu durumda ekran "İşlem sonucu bilinmiyor" der ve listeyi yeniden okur. Ekran "yeniden deneyin" demez, çünkü her kayıt yeni bir bağlantı açar.
 - Kayıttan sonra odak "Bağlantıyı dene" düğmesine gider. Form kapanınca odak "API ekle" düğmesine döner.
+- Kayıt sürerken alanlar salt okunur kalır. Açılır listeler açılmaz. İkinci kayıt isteği gitmez (CW-P75).
+- Bekleyen kayıt, kayıt sonucu ve belirsiz sonuç bağlantının adını, sağlayıcısını ve hesabını gösterir.
+- Kayıt sonucu ile bağlantı denemesi ayrı iletilerdir. Kayıttan sonra "Bağlantı henüz denenmedi." iletisi ayrı satırda görünür.
+- Kayıt sürerken formu kapatabilirsiniz. Eski kaydın yanıtı yalnız listeyi yeniler. Yeni taslağı silmez ve onun başarısı gibi görünmez.
+- Tarayıcı testi kaydı `saglayici-kayit-bekler` ve `saglayici-kayit-belirsiz` senaryolarıyla bekletir. Test kaydı `/__mock/saglayici/birak` ucuyla bırakır.
 - Sağlayıcı uçları `src/api/provider-client.ts` dosyasındadır. Bu dosya ilk yüke girmez. Modül istemcisi onu `aiProviders()` çağrısında yükler.
 - Ekran metinleri `ai-providers/messages.ts` dosyasındadır.
 

@@ -1,4 +1,6 @@
 export const base = {
+  'collection.action.leaveDraft': 'Kaydetmeden çıkmak istiyor musunuz?',
+  'collection.action.newRecord': 'Yeni kayıt',
   'controls.dropdown.noResults': 'Sonuç yok.',
   'controls.dropdown.searchLabel': 'Menüde ara',
   'controls.switch.status.off': 'Kapalı',

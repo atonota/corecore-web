@@ -1,0 +1,55 @@
+/* VIEW-13 (CW-P150): on a wide screen the record opens beside its list. Without room for both the record is a full page. */
+.shell-record-split {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  gap: var(--space-md);
+}
+
+.shell-record-split-list,
+.shell-record-split-record {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.shell-record-split-list[hidden] {
+  display: none;
+}
+
+.shell-record-split-record {
+  flex: 3 1 0;
+}
+
+.shell-record-split[data-record-layout='side'] .shell-record-split-list {
+  flex: 2 1 0;
+  overflow: auto;
+}
+
+.shell-record-split-close {
+  align-self: flex-end;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--hit-target);
+  padding-inline: var(--space-md);
+}
+
+/* The opened record takes the keyboard focus. Its content would cover the central bottom line, so the
+   same single line is drawn at the top edge. High contrast mode keeps the central outline. */
+.shell-record-split-record {
+  position: relative;
+}
+
+html[data-focus-mode='keyboard'] .shell-record-split-record:focus-visible {
+  box-shadow: none;
+}
+
+html[data-focus-mode='keyboard'] .shell-record-split-record:focus-visible::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--focus-indicator-size);
+  background: var(--focus-indicator-color);
+}

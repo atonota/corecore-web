@@ -132,7 +132,7 @@ test.describe('English shell', () => {
     if (isCompact(page)) {
       await expectFits(page, page.locator('.shell-cmd .ant-segmented-item'));
       await page.locator('.shell-cmd .ant-segmented-item').filter({ hasText: 'Search' }).click();
-      await expect(page.getByPlaceholder('Ask something or type /')).toBeVisible();
+      await expect(page.getByPlaceholder('Search records')).toBeVisible();
       await expectEnglish(page);
     }
   });
@@ -217,29 +217,40 @@ test('the shell follows a language change without a reload, in both directions',
   await expect(page.locator('html')).toHaveAttribute('lang', 'en-GB');
   await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
   if (compact) await expect(page.getByRole('dialog', { name: 'Menu' })).toBeVisible();
-  await expect(page.locator('.shell-identity')).toContainText('ModeAsk');
+  await expect(page.locator('.shell-identity')).toContainText('ModeSearch');
   await expectEnglish(page);
 
   await choose('Türkçe');
   await expect(page.locator('html')).toHaveAttribute('lang', 'tr-TR');
   await expect(page.getByRole('navigation', { name: 'Ana gezinme' })).toBeVisible();
-  await expect(page.locator('.shell-identity')).toContainText('KipSor');
+  await expect(page.locator('.shell-identity')).toContainText('KipAra');
   expect(await page.evaluate(() => 'sameDocument' in window)).toBe(true);
 });
 
-test('Tab, Shift+Tab and Escape work in the English menu, assistant and help', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 740 });
-  await open(page, LIST);
-  await expect(page.getByText('ORNEK-0001').first()).toBeVisible(FIRST_LOAD);
-  const panels = [
-    [page.getByRole('button', { name: 'Open menu' }), page.getByRole('dialog', { name: 'Menu' })],
-    [
+// One test per panel. Together they came close to the time limit on a slow machine.
+const PANELS: [string, (page: Page) => readonly [Locator, Locator]][] = [
+  [
+    'menu',
+    (page) => [
+      page.getByRole('button', { name: 'Open menu' }),
+      page.getByRole('dialog', { name: 'Menu' }),
+    ],
+  ],
+  [
+    'assistant',
+    (page) => [
       page.getByRole('button', { name: 'Assistant', exact: true }),
       page.getByRole('dialog', { name: 'Assistant' }),
     ],
-    [page.locator('.shell-help-tab'), page.getByRole('dialog', { name: 'Help' })],
-  ] as const;
-  for (const [opener, dialog] of panels) {
+  ],
+  ['help', (page) => [page.locator('.shell-help-tab'), page.getByRole('dialog', { name: 'Help' })]],
+];
+for (const [panel, locate] of PANELS) {
+  test(`Tab, Shift+Tab and Escape work in the English ${panel}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    await open(page, LIST);
+    await expect(page.getByText('ORNEK-0001').first()).toBeVisible(FIRST_LOAD);
+    const [opener, dialog] = locate(page);
     await opener.focus();
     await page.keyboard.press('Enter');
     await expect(dialog).toBeVisible(FIRST_LOAD);
@@ -261,5 +272,5 @@ test('Tab, Shift+Tab and Escape work in the English menu, assistant and help', a
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(opener).toBeFocused();
-  }
-});
+  });
+}

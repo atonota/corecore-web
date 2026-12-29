@@ -14,6 +14,7 @@ import { focusIsLost } from '@/components/dialog/focus-return';
 import { useModule } from '../context';
 import { ModuleFrame, Section } from '../shared';
 import { InvoicesSection } from './InvoicesSection';
+import { Payments, SuspendedNotice } from './Payments';
 import {
   addressFieldLabel,
   countryName,
@@ -43,6 +44,7 @@ import {
   type DraftField,
   type FieldErrorKey,
   type InvoiceClient,
+  type PaymentClient,
   type SavedBilling,
   type TermsAcceptance,
   type TermsText,
@@ -145,6 +147,14 @@ function SelectField({
 }: SelectFieldProps) {
   const copy = useBillingCopy();
   const errorId = `${id}-error`;
+  // antd puts `aria-required` on the Select wrapper, where the role does not allow it.
+  // The combobox input is the element that needs it.
+  useEffect(() => {
+    const combobox = document.getElementById(id);
+    if (!combobox) return;
+    if (required) combobox.setAttribute('aria-required', 'true');
+    else combobox.removeAttribute('aria-required');
+  }, [id, required]);
   return (
     <div className="module-stack billing-field">
       <label htmlFor={id}>{label}</label>
@@ -154,7 +164,6 @@ function SelectField({
         value={value || null}
         placeholder={placeholder}
         options={options}
-        aria-required={required || undefined}
         {...(error
           ? {
               status: 'error' as const,
@@ -658,6 +667,14 @@ function invoicesOf(client: BillingClient): InvoiceClient | null {
     : null;
 }
 
+/**
+ * The payment section works only with a client that has the payment calls.
+ * `PaymentClient` comes as a whole, so one call stands for all of them.
+ */
+function paymentsOf(client: BillingClient): PaymentClient | null {
+  return client.paymentSummary ? (client as PaymentClient) : null;
+}
+
 export default function BillingPage() {
   const copy = useBillingCopy();
   const m = useMessage();
@@ -666,11 +683,14 @@ export default function BillingPage() {
   const client = loaded === 'failed' ? null : loaded;
   const details = useMemo(() => (client ? detailsOf(client) : null), [client]);
   const invoices = useMemo(() => (client ? invoicesOf(client) : null), [client]);
+  const payments = useMemo(() => (client ? paymentsOf(client) : null), [client]);
+  const [suspended, setSuspended] = useState(false);
   const language = useBillingDisplayLocale();
   const [country, setCountry] = useState('');
   return (
     <ModuleFrame title={copy.title}>
       <div className="module-stack billing-page">
+        {payments && suspended && <SuspendedNotice />}
         {loaded === undefined && <p role="status">{m('billing.page.loading')}</p>}
         {/* CW-P34-D: without the live setting there are no invoice calls. No request goes to Press. */}
         {(loaded === null || (client && !invoices)) && (
@@ -687,6 +707,7 @@ export default function BillingPage() {
           </div>
         )}
         {invoices && <InvoicesSection client={invoices} />}
+        {payments && <Payments client={payments} onSuspended={setSuspended} />}
         {details && (
           <>
             <p>{copy.intro}</p>

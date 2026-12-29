@@ -46,7 +46,7 @@ async function fill(page: Page, secret: string) {
 async function fillAndSave(page: Page, secret: string) {
   await fill(page, secret);
   await page.getByRole('button', { name: 'Kaydet' }).click();
-  await expect(page.getByText('Bağlantı kaydedildi. Bağlantı henüz denenmedi.')).toBeVisible();
+  await expect(page.getByText('Bağlantı kaydedildi.')).toBeVisible();
 }
 
 /** Does the focused element show the underline indicator? No surrounding ring (outline none). */
@@ -110,7 +110,7 @@ test('adds an API with the keyboard, saves, then checks it live', async ({ page,
   await page.keyboard.press('Tab');
   await expect(page.getByLabel(/^API anahtarı/)).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Bağlantı kaydedildi. Bağlantı henüz denenmedi.')).toBeVisible();
+  await expect(page.getByText('Bağlantı kaydedildi.')).toBeVisible();
   const request = await saveRequest;
   expect(request.headers()['x-frappe-csrf-token']).toBeTruthy();
   // After saving, the secret appears nowhere on the page.
