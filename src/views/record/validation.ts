@@ -172,6 +172,22 @@ function parseNumericDraftValue(rawValue: unknown): number {
   return Number.NaN;
 }
 
+/** Returns the error text of a phone value that has no E.164 form or is too long when stored. */
+function phoneProblem(
+  locale: RecordLocale,
+  field: DocField,
+  value: string,
+  phoneOptions: PhoneFormatOptions,
+): string | undefined {
+  const label = field.label ?? field.fieldname;
+  const e164 = toE164Phone(value, phoneOptions);
+  if (e164 === null) return formatRecordMessage(locale, 'validationPhone', { label });
+  if (typeof field.length === 'number' && field.length > 0 && e164.length > field.length) {
+    return formatRecordMessage(locale, 'validationMaxLength', { label, max: field.length });
+  }
+  return undefined;
+}
+
 /**
  * The server refuses a select value that is not one of the options. It skips the naming series
  * field, an empty value and a field without options. The form applies the same rule to the
@@ -292,21 +308,13 @@ export function validateRecordDraft(
         if (isUntouchedExisting) {
           continue;
         }
-        const e164 = toE164Phone(
+        const problem = phoneProblem(
+          locale,
+          field,
           rawValue,
           phoneOptionsFromFormatting(options?.formatting, { locale, doc: draftValues }),
         );
-        if (e164 === null) {
-          errors[field.fieldname] = formatRecordMessage(locale, 'validationPhone', { label });
-          continue;
-        }
-        if (typeof field.length === 'number' && field.length > 0 && e164.length > field.length) {
-          errors[field.fieldname] = formatRecordMessage(locale, 'validationMaxLength', {
-            label,
-            max: field.length,
-          });
-          continue;
-        }
+        if (problem) errors[field.fieldname] = problem;
         continue;
       }
       if (typeof field.length === 'number' && field.length > 0 && rawValue.length > field.length) {
@@ -406,8 +414,9 @@ export function validateRecordDraft(
                   baseRow !== undefined &&
                   areValuesEqualForField(childField, baseRow[childField.fieldname], cell));
               if (!isUntouchedCell) {
-                const childLabel = childField.label ?? childField.fieldname;
-                const childE164 = toE164Phone(
+                const problem = phoneProblem(
+                  locale,
+                  childField,
                   cell,
                   phoneOptionsFromFormatting(options?.formatting, {
                     locale,
@@ -415,24 +424,10 @@ export function validateRecordDraft(
                     parentDoc: draftValues,
                   }),
                 );
-                if (childE164 === null) {
+                if (problem) {
                   errors[field.fieldname] = formatRecordMessage(locale, 'validationChildRow', {
                     row: rowIndex + 1,
-                    message: formatRecordMessage(locale, 'validationPhone', { label: childLabel }),
-                  });
-                  break;
-                }
-                if (
-                  typeof childField.length === 'number' &&
-                  childField.length > 0 &&
-                  childE164.length > childField.length
-                ) {
-                  errors[field.fieldname] = formatRecordMessage(locale, 'validationChildRow', {
-                    row: rowIndex + 1,
-                    message: formatRecordMessage(locale, 'validationMaxLength', {
-                      label: childLabel,
-                      max: childField.length,
-                    }),
+                    message: problem,
                   });
                   break;
                 }

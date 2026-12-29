@@ -505,32 +505,24 @@ export async function loadUserLocale(
       const locale = readBootLocale(raw);
       const region = locale.region ?? undefined;
       const bootRecord = bootstrap as unknown as Record<string, unknown>;
-      const userRecord = bootstrap.user as unknown as Record<string, unknown>;
-      const rawCompany = bootRecord['company'];
-      const companyRecord =
-        typeof rawCompany === 'object' && rawCompany !== null
-          ? (rawCompany as Record<string, unknown>)
+      const field = (source: unknown, key: string): unknown =>
+        typeof source === 'object' && source !== null
+          ? (source as Record<string, unknown>)[key]
           : undefined;
-      const rawDefaults = bootRecord['defaults'] ?? bootRecord['sysdefaults'];
-      const defaultsRecord =
-        typeof rawDefaults === 'object' && rawDefaults !== null
-          ? (rawDefaults as Record<string, unknown>)
-          : undefined;
-      const formattingRecord = bootstrap.formatting as unknown as Record<string, unknown>;
+      const company = bootRecord['company'];
       // Phone and person name rules follow the user's or company's country field, never the UI language (`locale.region`).
       const countryCode =
-        resolveCountryCode(userRecord['country']) ??
-        resolveCountryCode(userRecord['country_code']) ??
-        locale.user_country ??
-        resolveCountryCode(companyRecord?.['country']) ??
-        resolveCountryCode(companyRecord?.['country_code']) ??
-        resolveCountryCode(bootRecord['company_country']) ??
-        resolveCountryCode(bootRecord['country']) ??
-        locale.company_country ??
-        resolveCountryCode(defaultsRecord?.['country']) ??
-        resolveCountryCode(formattingRecord['country']) ??
-        locale.billing_country ??
-        null;
+        [
+          field(bootstrap.user, 'country'),
+          field(bootstrap.user, 'country_code'),
+          locale.user_country,
+          field(company, 'country'),
+          field(company, 'country_code'),
+          locale.company_country,
+          locale.billing_country,
+        ]
+          .map(resolveCountryCode)
+          .find(Boolean) ?? null;
       // The first page does not download the country's code. If it does not arrive, the UI language decides.
       const country =
         raw?.formats || locale.region

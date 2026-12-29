@@ -91,7 +91,8 @@ test('CW-P69-A and C: a late preview of A does not open the send; B is sent with
   });
 
   // Keyboard: Tab reaches the confirm button with the bottom line, Shift+Tab goes back.
-  const last = page.getByLabel('Soyad');
+  // The pronunciation field (CW-P18) is the last field of the form.
+  const last = page.getByLabel('Okunuş');
   const confirm = page.getByRole('button', { name: 'Onayla ve gönder' });
   await last.focus();
   await page.keyboard.press('Tab');

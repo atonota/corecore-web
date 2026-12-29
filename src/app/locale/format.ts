@@ -6,13 +6,9 @@
  */
 import type { CountryRules } from './country-formats';
 import {
-  formatPersonName,
-  formatPhone,
   resolveCountryCode,
   resolvePersonNameOrder,
-  toE164Phone,
   type PersonNameOrder,
-  type PersonNameParts,
   type PhoneDisplayStyle,
   type PhoneRegionRule,
   type ServerNameOrder,
@@ -37,7 +33,6 @@ export {
   resolvePersonNameOrder,
   toAsciiDomain,
   toE164Phone,
-  toUnicodeDomain,
   type ParsedEmailAddress,
   type PersonNameOrder,
   type PersonNameParts,
@@ -135,18 +130,10 @@ export interface Formatter {
   distanceUnit: DistanceUnit;
   /** Road distance. The value is in kilometres. Example: in region `GB`, 42.195 -> "26.2 mi". */
   distance: (kilometres: number) => string;
-  /** Active region code from the server boot data, if set. */
-  region: string | undefined;
   /** Active ISO 3166-1 alpha-2 country of the user or company, never derived from the UI language. */
   countryCode: string | undefined;
   /** Person name field order from the server country rule (`given_first` or `family_first`). */
   nameOrder: PersonNameOrder;
-  /** Formats non-empty person name parts using the server country order. */
-  personName: (parts: PersonNameParts) => string;
-  /** Formats a phone number in the server's chosen style (`national` or `international`). */
-  phone: (value: string, style?: PhoneDisplayStyle) => string;
-  /** Normalizes a phone number to canonical E.164 form (`+41446681800`) or `null` if invalid. */
-  phoneE164: (value: string) => string | null;
   /** Lower case according to the user's language. In Turkish `I` becomes dotless i (U+0131). */
   lower: (text: string) => string;
   /** Upper case according to the user's language. In Turkish `i` becomes dotted capital I (U+0130). */
@@ -397,22 +384,12 @@ export function createFormatter(settings: FormatSettings): Formatter {
     region: settings.region,
     measurementSystem: settings.measurementSystem,
   });
-  const activeRegion =
-    typeof settings.region === 'string' && /^[A-Z]{2}$/i.test(settings.region.trim())
-      ? settings.region.trim().toUpperCase()
-      : undefined;
   const activeCountryCode = resolveCountryCode(settings.countryCode);
   const resolvedNameOrder = resolvePersonNameOrder({
     nameOrder: settings.nameOrder,
     region: activeCountryCode,
     language: settings.locale ?? settings.language,
   });
-  const basePhoneOptions = {
-    region: activeCountryCode,
-    phoneFormat: settings.phoneFormat,
-    phoneRule: settings.phoneRule,
-    language: settings.language,
-  };
 
   return {
     language: settings.language,
@@ -455,21 +432,8 @@ export function createFormatter(settings: FormatSettings): Formatter {
         unit,
         maximumFractionDigits: 1,
       }),
-    region: activeRegion,
     countryCode: activeCountryCode,
     nameOrder: resolvedNameOrder,
-    personName: (parts) =>
-      formatPersonName(parts, {
-        nameOrder: resolvedNameOrder,
-        region: activeCountryCode,
-        language: settings.locale ?? settings.language,
-      }),
-    phone: (value, style) =>
-      formatPhone(
-        value,
-        style === undefined ? basePhoneOptions : { ...basePhoneOptions, phoneFormat: style },
-      ),
-    phoneE164: (value) => toE164Phone(value, basePhoneOptions),
     lower: (text) => text.toLocaleLowerCase(intl),
     upper: (text) => text.toLocaleUpperCase(intl),
   };

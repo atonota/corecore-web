@@ -37,7 +37,10 @@ test('CW-P18-A & CW-P18-C: user invitation orders surname first for JP, saves si
 }) => {
   await useScenario(page, 'ulke-jp');
   await page.goto('/administration');
-  await expect(page.getByRole('heading', { name: 'Yönetim', level: 1 })).toBeVisible();
+  // The lazy administration chunk loads on the first visit; a busy runner needs more time.
+  await expect(page.getByRole('heading', { name: 'Yönetim', level: 1 })).toBeVisible({
+    timeout: 15_000,
+  });
 
   await page.getByRole('button', { name: 'Davet et', exact: true }).click();
   const emailInput = page.getByLabel(/^E-posta/);

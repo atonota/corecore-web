@@ -41,7 +41,6 @@ import { HelpDoctype, HelpMarker } from '@/shell/help';
 import { isMaskedField, maskValues, type SharedScalar } from '@/shell/screen-share/mask';
 
 import { RecordApiError } from './adapter';
-import { indexBaseRows } from './childBase';
 import { evaluateFieldState } from './conditions';
 import { CatalogField } from './catalog';
 import { CATALOG_VERSION } from './catalogRegistry';
@@ -1185,59 +1184,12 @@ function RecordViewBody(props: RecordViewBodyProps) {
       doc: effectiveDoc,
     });
     const fieldByName = new Map(meta.schema.fields.map((field) => [field.fieldname, field]));
+    // Phone fields go to the server in E.164 form; e-mail fields in their normalized form.
     const normalizeSavedValue = (fieldname: string, val: unknown): unknown => {
       const field = fieldByName.get(fieldname);
-      if (!field) return val;
-      if (typeof val === 'string' && val !== '') {
-        if (isPhoneDocField(field)) return toE164Phone(val, phoneOptions) ?? val;
-        if (isEmailDocField(field)) return normalizeEmailInput(val);
-        return val;
-      }
-      if (field.fieldtype === 'Table' && field.options && Array.isArray(val)) {
-        const childSchema = meta.child_tables[field.options];
-        if (!childSchema) return val;
-        const baseRows = indexBaseRows(record[fieldname]);
-        return val.map((rowItem: unknown) => {
-          if (typeof rowItem !== 'object' || rowItem === null) return rowItem;
-          const rowRecord = rowItem as Record<string, unknown>;
-          const rowName = rowRecord['name'];
-          const baseRow = typeof rowName === 'string' ? baseRows.get(rowName) : undefined;
-          let changed = false;
-          const nextRow: Record<string, unknown> = { ...rowRecord };
-          for (const childField of childSchema.fields) {
-            const cell = rowRecord[childField.fieldname];
-            if (typeof cell !== 'string' || cell === '') continue;
-            if (isPhoneDocField(childField)) {
-              const isUntouchedCell =
-                !isNewRecord &&
-                baseRow !== undefined &&
-                Object.is(baseRow[childField.fieldname], cell);
-              if (isUntouchedCell) continue;
-              const normalizedCell =
-                toE164Phone(
-                  cell,
-                  phoneOptionsFromFormatting(formatting, {
-                    locale,
-                    doc: rowRecord,
-                    parentDoc: effectiveDoc,
-                  }),
-                ) ?? cell;
-              if (normalizedCell !== cell) {
-                nextRow[childField.fieldname] = normalizedCell;
-                changed = true;
-              }
-            } else if (isEmailDocField(childField)) {
-              const normalizedEmail = normalizeEmailInput(cell);
-              if (normalizedEmail !== cell) {
-                nextRow[childField.fieldname] = normalizedEmail;
-                changed = true;
-              }
-            }
-          }
-          return changed ? nextRow : rowItem;
-        });
-      }
-      return val;
+      if (!field || typeof val !== 'string' || !val) return val;
+      if (isPhoneDocField(field)) return toE164Phone(val, phoneOptions) ?? val;
+      return isEmailDocField(field) ? normalizeEmailInput(val) : val;
     };
 
     const payload: Record<string, unknown> = {};

@@ -4,11 +4,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   LanguageProvider,
   createFormatter,
+  formatPersonName,
   formatPhone,
   parseEmailAddress,
   toAsciiDomain,
   toE164Phone,
-  toUnicodeDomain,
   type SiteFormatting as LocaleFormatting,
 } from '@/app/locale';
 import { loadUserLocale } from '@/app/view-data';
@@ -232,10 +232,18 @@ describe('CW-P18 record form international name, phone and e-mail fields', () =>
     });
     expect(formatter.countryCode).toBe('CH');
     expect(formatter.nameOrder).toBe('family_first');
-    expect(formatter.personName({ firstName: 'Örnek', lastName: 'Soyad' })).toBe('Soyad Örnek');
-    expect(formatter.phone('+41446681800')).toBe('044 668 18 00');
-    expect(formatter.phone('+41446681800', 'international')).toBe('+41 44 668 18 00');
-    expect(formatter.phoneE164('044 668 18 00')).toBe('+41446681800');
+    expect(
+      formatPersonName(
+        { firstName: 'Örnek', lastName: 'Soyad' },
+        { nameOrder: formatter.nameOrder },
+      ),
+    ).toBe('Soyad Örnek');
+    const chPhone = { region: formatter.countryCode, phoneFormat: 'national' as const };
+    expect(formatPhone('+41446681800', chPhone)).toBe('044 668 18 00');
+    expect(formatPhone('+41446681800', { ...chPhone, phoneFormat: 'international' })).toBe(
+      '+41 44 668 18 00',
+    );
+    expect(toE164Phone('044 668 18 00', chPhone)).toBe('+41446681800');
   });
 
   it('CW-P18-C: validates e-mail without browser type="email" and accepts Unicode addresses', async () => {
@@ -267,7 +275,7 @@ describe('CW-P18 record form international name, phone and e-mail fields', () =>
 
     expect(toAsciiDomain('şirket.com.tr')).toBe('xn--irket-idb.com.tr');
     expect(toAsciiDomain('faß.de')).toBe('xn--fa-hia.de');
-    expect(toUnicodeDomain('xn--fa-hia.de')).toBe('faß.de');
+    expect(toAsciiDomain('xn--fa-hia.de')).toBe('xn--fa-hia.de');
     expect(parseEmailAddress('kullanıcı@örnek.com.tr')).toEqual({
       local: 'kullanıcı',
       asciiDomain: 'xn--rnek-4qa.com.tr',

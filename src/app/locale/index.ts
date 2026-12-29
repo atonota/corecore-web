@@ -25,7 +25,6 @@ export {
   resolvePersonNameOrder,
   toAsciiDomain,
   toE164Phone,
-  toUnicodeDomain,
   type FormatSettings,
   type Formatter,
   type ParsedEmailAddress,
