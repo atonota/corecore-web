@@ -1,6 +1,11 @@
 import { useCallback, useSyncExternalStore } from 'react';
 
-import { FALLBACK_LANGUAGE, SUPPORTED_LANGUAGES, type AppLanguage } from '../language';
+import {
+  FALLBACK_LANGUAGE,
+  FINNISH_TEST_TAG,
+  SUPPORTED_LANGUAGES,
+  type AppLanguage,
+} from '../language';
 import {
   useCatalogSiteUrl,
   useLanguage,
@@ -11,7 +16,6 @@ import {
 import { localeBundle } from '../locale-map';
 
 import { CRITICAL_MESSAGES, criticalKeys } from './critical';
-import { e2eCatalogs } from './e2e-catalogs';
 import type { MessageKey } from './en-GB';
 import {
   formatMessage,
@@ -85,6 +89,14 @@ const BUNDLED_LOADERS: Readonly<Record<string, () => Promise<Catalog<MessageKey>
     Promise.all([import('./en-GB'), DEMO_TEXT ? import('./demo-en-GB') : null]).then(([m, demo]) =>
       demo ? { ...m.enGB, ...demo.demoEnGB } : m.enGB,
     ),
+  ...(import.meta.env.MODE === 'e2e'
+    ? {
+        [FINNISH_TEST_TAG]: async () => {
+          const { finnishCatalog } = await import('./e2e-catalogs');
+          return finnishCatalog(await loadBundledCatalog(SOURCE_CATALOG));
+        },
+      }
+    : {}),
   [TR_CATALOG]: () =>
     Promise.all([import('./tr'), DEMO_TEXT ? import('./demo-tr') : null]).then(([m, demo]) =>
       demo ? { ...m.tr, ...demo.demoTr } : m.tr,
@@ -98,7 +110,6 @@ const BASE_LOADERS: typeof BUNDLED_LOADERS = {
 const fullCatalogs = new Set<string>();
 const bundledCatalogs: Record<string, Catalog<MessageKey>> = {};
 const bundledPromises = new Map<string, Promise<Catalog<MessageKey>>>();
-const versions = new Map<string, string>();
 
 /** Product catalogues loaded in memory. Keys are the catalogue names (`en-GB`, `tr-TR`). */
 export const CATALOGS: Readonly<Record<string, Catalog<MessageKey>>> = bundledCatalogs;
@@ -108,7 +119,6 @@ const listeners = new Set<() => void>();
 
 function notifyCatalogListeners(): void {
   revision += 1;
-  versions.clear();
   for (const listener of listeners) listener();
 }
 
@@ -148,8 +158,11 @@ export function getActiveTenantTerms(): TenantTerms | null {
 
 export function setActiveCatalogSiteUrl(siteUrl: string | undefined): void {
   if (activeSiteUrl === siteUrl) return;
+  if (activeSiteUrl) {
+    missingKeys.drain();
+    recent.clear();
+  }
   activeSiteUrl = siteUrl;
-  versions.clear();
 }
 
 /**
@@ -194,13 +207,6 @@ export async function loadBundledCatalog(
         if (fullCatalogs.has(name)) return bundledCatalogs[name] ?? loaded;
         if (includeModules) fullCatalogs.add(name);
         bundledCatalogs[name] = loaded;
-        // Test catalogues exist only in the e2e build. The condition is constant at build time (CW-P20).
-        if (import.meta.env.MODE === 'e2e' && name === SOURCE_CATALOG) {
-          Object.assign(
-            bundledCatalogs,
-            e2eCatalogs(loaded as Readonly<Record<MessageKey, string>>),
-          );
-        }
         notifyCatalogListeners();
         return loaded;
       },
@@ -252,7 +258,7 @@ export async function syncServerCatalog(
  */
 export function resetRuntimeCatalogOverrides(): void {
   activeTenantTerms = null;
-  activeSiteUrl = undefined;
+  setActiveCatalogSiteUrl(undefined);
   clearServerBundles();
   clearCatalogErrors();
   notifyCatalogListeners();
@@ -278,8 +284,6 @@ export interface ShownMessage {
   key: MessageKey;
   locale: string;
   text: string;
-  /** In-app path of the page that last showed the text. Empty outside the shell. */
-  page: string;
 }
 
 let shownPage = '';
@@ -289,6 +293,7 @@ let shownPage = '';
  * before its children render. So a text is tied to the page where the user saw it.
  */
 export function setShownPage(path: string) {
+  if (shownPage !== path) recent.clear();
   shownPage = path;
 }
 
@@ -296,28 +301,21 @@ export function setShownPage(path: string) {
 const RECENT_LIMIT = 200;
 const recent = new Map<string, ShownMessage>();
 
-function remember(shown: Omit<ShownMessage, 'page'>) {
-  const id = `${shown.locale}\u0000${shown.key}`;
-  recent.delete(id);
-  recent.set(id, { ...shown, page: shownPage });
+function remember(shown: ShownMessage) {
+  recent.delete(shown.key);
+  recent.set(shown.key, shown);
   if (recent.size > RECENT_LIMIT) {
     const oldest = recent.keys().next().value;
     if (oldest !== undefined) recent.delete(oldest);
   }
+  return shown.text;
 }
 
-/**
- * Texts recently shown on screen, newest first. With `locale`, only texts of that language.
- * With `page`, only texts shown on that page, so a report never carries another page's path.
- * The report form lists them, so the user picks the wrong text and the report knows its key.
- */
-export function recentMessages(locale?: string, page?: string): ShownMessage[] {
-  return [...recent.values()]
-    .reverse()
-    .filter(
-      (shown) =>
-        (!locale || shown.locale === locale) && (page === undefined || shown.page === page),
-    );
+/** Only offer messages from this page and language. */
+export function recentMessages(locale: string, page = shownPage): ShownMessage[] {
+  return page === shownPage
+    ? [...recent.values()].reverse().filter((item) => item.locale === locale)
+    : [];
 }
 
 /** FNV-1a 32-bit hash. It is short and stable, not a security hash. */
@@ -330,31 +328,11 @@ function fnv1a(text: string): string {
   return (hash >>> 0).toString(16).padStart(8, '0');
 }
 
-/**
- * Version of the catalogue a language uses (CW-P20). The version is a hash of the catalogue content.
- * So the same text always has the same version, and any text change gives a new version.
- * A language without its own catalogue shows the source catalogue and gets its version.
- */
+/** Use the published version for server translations and a content hash for bundled text. */
 export function catalogVersion(locale: string): string {
-  const serverOverride = getCachedServerBundle(activeSiteUrl, locale);
-  const hasOwnServerMessages =
-    serverOverride !== undefined && Object.keys(serverOverride.messages).length > 0;
-  const name = locale in CATALOGS || hasOwnServerMessages ? locale : SOURCE_CATALOG;
-  let version = versions.get(name);
-  if (!version) {
-    const baseCatalog = CATALOGS[name] ?? CATALOGS[SOURCE_CATALOG] ?? {};
-    const serverCatalog = getCachedServerBundle(activeSiteUrl, name)?.messages;
-    const catalog =
-      serverCatalog && Object.keys(serverCatalog).length > 0
-        ? { ...baseCatalog, ...serverCatalog }
-        : baseCatalog;
-    const entries = Object.entries(catalog).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-    version = fnv1a(JSON.stringify(entries));
-    if (name in CATALOGS || hasOwnServerMessages) {
-      versions.set(name, version);
-    }
-  }
-  return version;
+  const bundle = getCachedServerBundle(activeSiteUrl, locale);
+  if (bundle && Object.keys(bundle.messages).length) return bundle.version;
+  return fnv1a(JSON.stringify(CATALOGS[locale] ?? CATALOGS[SOURCE_CATALOG] ?? {}));
 }
 
 /**
@@ -402,10 +380,9 @@ export function variantChainFor(requestedLocale: string): string[] {
 interface ResolveContext {
   readonly requestedLocale: string;
   readonly formatLocale: string;
-  readonly fallbackLocale?: string | undefined;
+  readonly fallbackLocale: string;
   readonly siteUrl?: string | undefined;
   readonly terms?: TenantTerms | null | undefined;
-  readonly onFallback?: ((locale: string, key: MessageKey) => void) | undefined;
 }
 
 function resolveLayeredMessage(
@@ -414,7 +391,7 @@ function resolveLayeredMessage(
   values?: MessageValues,
 ): string {
   const chain = variantChainFor(ctx.requestedLocale);
-  const fallbackLocale = ctx.fallbackLocale ?? ctx.requestedLocale;
+  const { fallbackLocale } = ctx;
   const allowTerms = !isCriticalMessageKey(key) && Boolean(ctx.terms?.overrides.length);
   const areaContext = key.split('.')[0] ?? null;
 
@@ -479,7 +456,7 @@ function resolveLayeredMessage(
             fallbackLocale !== SOURCE_CATALOG &&
             targetCatalogReady
           ) {
-            ctx.onFallback?.(fallbackLocale, key);
+            missingKeys.record(fallbackLocale, key);
           }
           return formatted;
         }
@@ -492,9 +469,6 @@ function resolveLayeredMessage(
   // If the primary language had a missing key and the fallback chunk was not fetched yet, fetch it lazily.
   if (!bundledCatalogs[SOURCE_CATALOG]) {
     void loadBundledCatalog(SOURCE_CATALOG);
-  }
-  if (fallbackLocale !== SOURCE_CATALOG && targetCatalogReady) {
-    ctx.onFallback?.(fallbackLocale, key);
   }
 
   return key;
@@ -524,13 +498,11 @@ export function translateIn(locale: string, key: MessageKey, values?: MessageVal
       fallbackLocale: locale,
       siteUrl: activeSiteUrl,
       terms: activeTenantTerms,
-      onFallback: missingKeys.record,
     },
     key,
     values,
   );
-  remember({ key, locale, text });
-  return text;
+  return remember({ key, locale, text });
 }
 
 /**
@@ -561,13 +533,11 @@ export function useMessage(): (key: MessageKey, values?: MessageValues) => strin
           fallbackLocale: uiLocale,
           siteUrl: siteUrl ?? activeSiteUrl,
           terms: terms ?? activeTenantTerms,
-          onFallback: missingKeys.record,
         },
         key,
         values,
       );
-      remember({ key, locale: uiLocale, text });
-      return text;
+      return remember({ key, locale: uiLocale, text });
     },
     [uiLocale, requestedTag, terms, siteUrl, snapshot, formatLocale],
   );

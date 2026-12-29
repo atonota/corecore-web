@@ -72,7 +72,7 @@ Kullanıcı yardım panelinde “Çeviri hatasını bildir” düğmesine basar.
 
 Bildirim şu bilgileri taşır: anahtar, dil, sayfa yolu, katalog sürümü ve not. Sayfa yolunda adres sorgusu yoktur.
 
-Katalog sürümü kataloğun içeriğinden hesaplanır. Metin değişince sürüm de değişir. Sunucu ucu `platform_core.api.locale.report_translation_issue` adresidir. Ucu CC-P312 işi yazar.
+Sunucu çeviri sağladığında bildirim sunucunun katalog sürümünü taşır. Yerel katalogda sürüm metinlerden hesaplanır. Sunucu ucu `platform_core.api.locale.report_translation_issue` adresidir. Ucu CC-P312 işi yazar.
 
 ## Katalog kapıları
 

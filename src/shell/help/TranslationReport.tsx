@@ -1,4 +1,4 @@
-import { Translate, WarningCircle } from '@phosphor-icons/react';
+import { WarningCircle } from '@phosphor-icons/react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useLocation } from 'react-router-dom';
 
@@ -13,33 +13,9 @@ export const REPORT_NOTE_MAX = 280;
 
 type Status = 'idle' | 'sending' | 'sent' | 'failed';
 
-/**
- * List options. Two keys can show the same text, for example two "Off" labels.
- * Each repeat then gets an order number, so the user can tell the options apart.
- * The technical key is never shown.
- */
-function optionsOf(
-  shown: readonly ShownMessage[],
-  repeat: (text: string, index: number) => string,
-) {
-  const total = new Map<string, number>();
-  for (const item of shown) total.set(item.text, (total.get(item.text) ?? 0) + 1);
-  const index = new Map<string, number>();
-  return shown.map((item) => {
-    if ((total.get(item.text) ?? 0) < 2) return { value: item.key, label: item.text };
-    const n = (index.get(item.text) ?? 0) + 1;
-    index.set(item.text, n);
-    return { value: item.key, label: repeat(item.text, n) };
-  });
-}
-
 /** The text the user selected on the page, if any. Read before the button takes focus. */
 function selectedText(): string {
-  try {
-    return window.getSelection()?.toString().trim() ?? '';
-  } catch {
-    return '';
-  }
+  return window.getSelection()?.toString().trim() ?? '';
 }
 
 /**
@@ -58,14 +34,13 @@ export function TranslationReport({
   const locale = useLocale();
   const { pathname } = useLocation();
   const formId = useId();
-  const textId = useId();
-  const noteId = useId();
-  const hintId = useId();
-  const errorId = useId();
-  const [open, setOpen] = useState(false);
-  const [options, setOptions] = useState<ShownMessage[]>([]);
+  const textId = formId + 't';
+  const noteId = formId + 'n';
+  const hintId = formId + 'h';
+  const errorId = formId + 'e';
+  const [options, setOptions] = useState<ShownMessage[]>();
+  const open = !!options;
   const [key, setKey] = useState<MessageKey | undefined>(undefined);
-  const [note, setNote] = useState('');
   const [status, setStatus] = useState<Status>('idle');
   const [invalid, setInvalid] = useState(false);
   // The user selected a text on the page, but it has no catalogue key in the list.
@@ -88,20 +63,18 @@ export function TranslationReport({
       : undefined;
     setKey(match?.key);
     setUnmatched(!!picked && !match);
-    setNote('');
     setInvalid(false);
     setStatus('idle');
-    setOpen(true);
   }
 
   /** Closes the form. Focus goes back to the report button, so keyboard users keep their place. */
   function close() {
     pending.current?.abort();
-    setOpen(false);
+    setOptions(undefined);
     toggle.current?.focus();
   }
 
-  async function submit(event: FormEvent) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (status === 'sending') return;
     if (!key) {
@@ -121,13 +94,13 @@ export function TranslationReport({
           locale,
           path: pathname,
           catalog_version: catalogVersion(locale),
-          note: note.trim(),
+          note: String(new FormData(event.currentTarget).get('note')).trim(),
         },
         controller.signal,
       );
       if (controller.signal.aborted) return;
       setStatus('sent');
-      setOpen(false);
+      setOptions(undefined);
       toggle.current?.focus();
     } catch {
       if (controller.signal.aborted) return;
@@ -149,7 +122,7 @@ export function TranslationReport({
         }}
         onClick={() => (open ? close() : start())}
       >
-        <Translate aria-hidden="true" />
+        <WarningCircle aria-hidden="true" />
         <span>{m('help.translationReport.action')}</span>
       </button>
 
@@ -166,47 +139,34 @@ export function TranslationReport({
           noValidate
           onSubmit={(event) => void submit(event)}
         >
-          <p className="shell-muted">{m('help.translationReport.intro')}</p>
-
           <div className="shell-help-field">
-            {options.length > 0 && (
-              <label htmlFor={textId} className="shell-help-label">
-                {m('help.translationReport.text')}
-              </label>
-            )}
-            {options.length > 0 ? (
-              <Select<MessageKey>
-                id={textId}
-                value={key ?? null}
-                placeholder={m('help.translationReport.placeholder')}
-                showSearch
-                // In the phone drawer the panel sits above the page layer. The list opens inside the
-                // panel, so it is not drawn under the drawer.
-                getPopupContainer={(node: HTMLElement) =>
-                  node.closest<HTMLElement>('#shell-help') ?? document.body
-                }
-                // Search compares case in the screen's language (GILT 10).
-                filterOption={(input, option) =>
-                  textMatches(String(option?.label ?? ''), input, locale)
-                }
-                {...(invalid ? { status: 'error' as const } : {})}
-                aria-invalid={invalid || undefined}
-                aria-describedby={invalid ? errorId : undefined}
-                onChange={(value) => {
-                  setKey(value);
-                  setInvalid(false);
-                  setUnmatched(false);
-                }}
-                options={optionsOf(options, (text, index) =>
-                  m('help.translationReport.repeat', { text, index }),
-                )}
-              />
-            ) : (
-              <p className="shell-muted">{m('help.translationReport.empty')}</p>
-            )}
-            {unmatched && options.length > 0 && (
-              <p className="shell-muted">{m('help.translationReport.noMatch')}</p>
-            )}
+            <label htmlFor={textId} className="shell-help-label">
+              {m('help.translationReport.text')}
+            </label>
+            <Select<MessageKey>
+              id={textId}
+              value={key ?? null}
+              showSearch
+              // In the phone drawer the panel sits above the page layer. The list opens inside the
+              // panel, so it is not drawn under the drawer.
+              getPopupContainer={(node: HTMLElement) =>
+                node.closest<HTMLElement>('#shell-help') ?? document.body
+              }
+              // Search compares case in the screen's language (GILT 10).
+              filterOption={(input, option) =>
+                textMatches(String(option?.label ?? ''), input, locale)
+              }
+              {...(invalid ? { status: 'error' as const } : {})}
+              aria-invalid={invalid || undefined}
+              aria-describedby={invalid ? errorId : undefined}
+              onChange={(value) => {
+                setKey(value);
+                setInvalid(false);
+                setUnmatched(false);
+              }}
+              options={options.map(({ key, text }) => ({ value: key, label: text }))}
+            />
+            {unmatched && <p className="shell-muted">{m('help.translationReport.noMatch')}</p>}
             {invalid && (
               <p id={errorId} className="shell-help-invalid" role="alert">
                 {m('help.translationReport.chooseFirst')}
@@ -220,12 +180,11 @@ export function TranslationReport({
             </label>
             <Input.TextArea
               id={noteId}
-              value={note}
+              name="note"
               maxLength={REPORT_NOTE_MAX}
               showCount
               autoSize={{ minRows: 2, maxRows: 5 }}
               aria-describedby={hintId}
-              onChange={(event) => setNote(event.target.value)}
             />
             <p id={hintId} className="shell-muted">
               {m('help.translationReport.noteHint')}
@@ -233,21 +192,17 @@ export function TranslationReport({
           </div>
 
           {status === 'failed' && (
-            <div className="shell-hd-err" role="alert">
-              <WarningCircle aria-hidden="true" />
-              <span>{m('help.translationReport.failed')}</span>
-            </div>
+            <p className="shell-help-invalid" role="alert">
+              {m('help.translationReport.failed')}
+            </p>
           )}
 
           <div className="shell-help-actions">
-            {/* With no text to choose there is nothing to send, so only "Cancel" is shown. */}
-            {options.length > 0 && (
-              <Button type="primary" htmlType="submit" loading={status === 'sending'}>
-                {m('help.translationReport.send')}
-              </Button>
-            )}
+            <Button type="primary" htmlType="submit" loading={status === 'sending'}>
+              {m('help.translationReport.send')}
+            </Button>
             <Button htmlType="button" onClick={close}>
-              {m('help.translationReport.cancel')}
+              {m('collection.bulk.cancel')}
             </Button>
           </div>
         </form>

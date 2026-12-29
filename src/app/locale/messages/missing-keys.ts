@@ -40,26 +40,11 @@ export function createMissingKeyLog(limit = MISSING_KEY_LIMIT): MissingKeyLog {
       else if (counts.size < limit) counts.set(id, { key, locale, count: 1 });
     },
     drain() {
-      const entries = [...counts.values()].map(({ key, locale, count }) => ({
-        key,
-        locale,
-        count,
-      }));
+      const entries = [...counts.values()];
       counts.clear();
       return entries;
     },
   };
-}
-
-/** Sends the record with a beacon. Returns `false` if the browser has no beacon or refused it. */
-function sendWithBeacon(url: string, entries: MissingKeyEntry[]): boolean {
-  if (typeof navigator === 'undefined' || typeof navigator.sendBeacon !== 'function') return false;
-  const body = new Blob([JSON.stringify({ entries })], { type: 'application/json' });
-  try {
-    return navigator.sendBeacon(url, body);
-  } catch {
-    return false;
-  }
 }
 
 /**
@@ -75,7 +60,15 @@ export function startMissingKeyReporter(
 ): () => void {
   const flush = () => {
     const entries = log.drain();
-    if (entries.length > 0) sendWithBeacon(url, entries);
+    if (!entries.length) return;
+    try {
+      navigator.sendBeacon(
+        url,
+        new Blob([JSON.stringify({ entries })], { type: 'application/json' }),
+      );
+    } catch {
+      // Reporting is optional when the browser blocks beacons.
+    }
   };
   const onVisibility = () => {
     if (target.document.visibilityState === 'hidden') flush();

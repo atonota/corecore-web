@@ -1,4 +1,3 @@
-import { matchLocale } from '../language';
 import type { Catalog } from './format-message';
 import type { MessageKey } from './en-GB';
 
@@ -18,13 +17,8 @@ export const E2E_FI_MISSING: readonly MessageKey[] = [
  * The `fi-FI` catalogue copies the source text and leaves out three keys.
  * So the missing key counter can be tested with a known number of keys.
  */
-export function e2eCatalogs(
-  source: Readonly<Record<MessageKey, string>>,
-): Record<string, Catalog<MessageKey>> {
-  const fi = Object.fromEntries(
+export function finnishCatalog(source: Catalog<MessageKey> = {}): Catalog<MessageKey> {
+  return Object.fromEntries(
     Object.entries(source).filter(([key]) => !E2E_FI_MISSING.includes(key as MessageKey)),
-  ) as Catalog<MessageKey>;
-  // The tag comes from the language list, so it is the same tag the language button chooses.
-  const tag = matchLocale('fi');
-  return tag ? { [tag]: fi } : {};
+  );
 }

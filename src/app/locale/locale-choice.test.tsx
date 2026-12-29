@@ -80,7 +80,6 @@ describe('dil seçenekleri kendi dilindeki adıyla görünür', () => {
     expect(UI_LOCALES.map(({ tag, name }) => [tag, name])).toEqual([
       ['en-GB', 'English (UK)'],
       ['tr-TR', 'Türkçe'],
-      ['fi-FI', 'Suomi'],
     ]);
   });
 });

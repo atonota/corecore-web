@@ -117,13 +117,13 @@ export function LanguageProvider({
   const urlPseudo = import.meta.env.MODE === 'e2e' ? activePseudoLocale : null;
   // Each language's text is its own chunk (CW-P19). The screen keeps the old language until the new
   // text is in memory. So no screen ever shows a message key, and text read outside a hook is right.
-  const targetCatalog = localeBundle(resolved.language).intl;
+  const targetCatalog = includeModules ? resolved.locale : localeBundle(resolved.language).intl;
   const targetReady = useSyncExternalStore(subscribeCatalog, () =>
     isCatalogReady(targetCatalog, includeModules),
   );
   const [shown, setShown] = useState(resolved);
   if (targetReady && shown !== resolved) setShown(resolved);
-  const textReady = isCatalogReady(shown.language, includeModules);
+  const textReady = isCatalogReady(includeModules ? shown.locale : shown.language, includeModules);
   const [opened, setOpened] = useState(textReady);
   if (textReady && !opened) setOpened(true);
   // The catalogue whose chunk did not arrive. Choosing a language clears it, so the load starts again.

@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 
 import { expect, test } from '../../../tests/setup/playwright-fixtures';
@@ -104,7 +105,7 @@ test.describe('CW-P20 eksik çeviri sayımı', () => {
 test.describe('CW-P20 çeviri hatası bildirimi', () => {
   test('CW-P20-B: bildirim anahtarı ve katalog sürümünü taşır', async ({ page }) => {
     await openInFinnish(page, '/');
-    await reportButton(page).click();
+    await reportButton(page).press('Enter');
     const form = panel(page).getByRole('form', { name: 'Report a translation error' });
     await expect(form).toBeVisible();
 
@@ -119,7 +120,7 @@ test.describe('CW-P20 çeviri hatası bildirimi', () => {
     const note = form.getByRole('textbox', { name: 'Short note' });
     await note.fill('Väärä sana');
     await expect(note).toHaveValue('Väärä sana');
-    await form.getByRole('button', { name: 'Send' }).click();
+    await form.getByRole('button', { name: 'Send' }).press('Enter');
 
     await expect(
       panel(page).getByRole('status').filter({ hasText: 'Your report was sent. Thank you.' }),
@@ -142,6 +143,8 @@ test.describe('CW-P20 çeviri hatası bildirimi', () => {
     await reportButton(page).click();
     const form = panel(page).getByRole('form', { name: 'Report a translation error' });
     await expect(form).toBeVisible();
+    const audit = await new AxeBuilder({ page }).include('.shell-help-report').analyze();
+    expect(audit.violations.map(({ id }) => id)).toEqual([]);
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );

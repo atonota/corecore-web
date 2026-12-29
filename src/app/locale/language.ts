@@ -26,6 +26,8 @@ export function resolveLanguage(raw: string | null | undefined): AppLanguage {
   return isSupported(base) ? base : FALLBACK_LANGUAGE;
 }
 
+export const FINNISH_TEST_TAG = 'fi-FI';
+
 /**
  * Languages offered in the language button (AJA-1772).
  * Each language's name is written in that language.
@@ -37,8 +39,9 @@ export function resolveLanguage(raw: string | null | undefined): AppLanguage {
 export const UI_LOCALES = [
   { tag: 'en-GB', name: 'English (UK)', language: 'en' },
   { tag: 'tr-TR', name: 'Türkçe', language: 'tr' },
-  // Finnish has no catalogue yet. Its text falls back to English and each fallback is counted (CW-P20).
-  { tag: 'fi-FI', name: 'Suomi', language: 'en' },
+  ...(import.meta.env.MODE === 'e2e'
+    ? ([{ tag: FINNISH_TEST_TAG, name: 'Suomi', language: 'en' }] as const)
+    : []),
 ] as const satisfies readonly { tag: string; name: string; language: AppLanguage }[];
 
 export type LocaleTag = (typeof UI_LOCALES)[number]['tag'];

@@ -8,10 +8,12 @@
  * so every key a `fi-FI` screen shows falls back to `en-GB`.
  */
 import { act, render, renderHook } from '@testing-library/react';
-import { createElement, type ReactNode } from 'react';
+import { createElement, useContext, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { LanguageContext } from '../language-context';
 import { LanguageProvider } from '../LanguageProvider';
+import { demoEnGB } from './demo-en-GB';
 import { enGB, type MessageKey } from './en-GB';
 import { createTranslator, type Catalog } from './format-message';
 import {
@@ -20,6 +22,8 @@ import {
   createMissingKeyLog,
   recentMessages,
   setShownPage,
+  setActiveCatalogSiteUrl,
+  translateIn,
   startMissingKeyReporter,
   useMessage,
 } from './index';
@@ -44,6 +48,16 @@ async function bodyOf(call: [string, (BodyInit | null | undefined)?]): Promise<u
 }
 
 function withLanguage(language: string) {
+  // Supply the test locale without adding it to the production language picker.
+  if (language === 'fi-FI') {
+    return function Finnish({ children }: { children: ReactNode }) {
+      const current = useContext(LanguageContext);
+      return createElement(LanguageContext.Provider, {
+        value: { ...current, locale: 'fi-FI', requestedTag: 'fi-FI' },
+        children,
+      });
+    };
+  }
   return ({ children }: { children: ReactNode }) =>
     createElement(LanguageProvider, { initialLanguage: language, children });
 }
@@ -74,7 +88,7 @@ describe('CW-P20-A: eksik anahtar sayılır ve tek istekte gider', () => {
         `${m(MISSING[0]!)} ${m(MISSING[1]!)} ${m(MISSING[2]!, { count: 2 })} ${m(MISSING[0]!)}`,
       );
     }
-    render(createElement(Screen), { wrapper: withLanguage('fi') });
+    render(createElement(Screen), { wrapper: withLanguage('fi-FI') });
     // The text still falls back to en-GB. The screen does not break.
     expect(document.body.textContent).toContain(enGB['controls.switch.status.on']);
     expect(beacon).not.toHaveBeenCalled();
@@ -107,15 +121,16 @@ describe('CW-P20-A: eksik anahtar sayılır ve tek istekte gider', () => {
 
   it('katalogda 3 anahtar eksikse yalnız o 3 anahtar fi-FI etiketiyle sayılır', () => {
     const log = createMissingKeyLog();
+    const source = { ...enGB, ...demoEnGB };
     const fi: Catalog<MessageKey> = Object.fromEntries(
-      Object.entries(enGB).filter(([key]) => !MISSING.includes(key as MessageKey)),
+      Object.entries(source).filter(([key]) => !MISSING.includes(key as MessageKey)),
     );
     const translate = createTranslator<MessageKey>({
       source: 'en-GB',
-      catalogs: { 'en-GB': enGB, 'fi-FI': fi },
+      catalogs: { 'en-GB': source, 'fi-FI': fi },
       onFallback: log.record,
     });
-    for (const key of Object.keys(enGB) as MessageKey[]) translate('fi-FI', key, { count: 1 });
+    for (const key of Object.keys(source) as MessageKey[]) translate('fi-FI', key, { count: 1 });
     translate('fi-FI', MISSING[0]!);
     expect(log.drain()).toEqual(
       expect.arrayContaining([
@@ -159,6 +174,21 @@ describe('CW-P20-C: kayıtta kişi verisi yoktur', () => {
 });
 
 describe('CW-P20-B: bildirim için katalog sürümü ve görünen metinler', () => {
+  it('site değişince önceki sitenin metinleri ve sayıları taşınmaz', () => {
+    stop = startMissingKeyReporter(ENDPOINT);
+    try {
+      setActiveCatalogSiteUrl('https://first.invalid');
+      translateIn('fi-FI', MISSING[0]!);
+      expect(recentMessages('fi-FI')).not.toHaveLength(0);
+      setActiveCatalogSiteUrl(URL_OF_SITE);
+      window.dispatchEvent(new Event('pagehide'));
+      expect(beacon).not.toHaveBeenCalled();
+      expect(recentMessages('fi-FI')).toEqual([]);
+    } finally {
+      setActiveCatalogSiteUrl(undefined);
+    }
+  });
+
   it('katalog sürümü kataloğun içeriğinden gelir ve dile göre değişir', () => {
     expect(catalogVersion('en-GB')).toMatch(/^[0-9a-f]{8}$/);
     expect(catalogVersion('tr-TR')).toMatch(/^[0-9a-f]{8}$/);
@@ -170,7 +200,7 @@ describe('CW-P20-B: bildirim için katalog sürümü ve görünen metinler', () 
   it('ekranda gösterilen metin anahtarı ve diliyle bilinir', () => {
     const { result } = renderHook(() => useMessage(), { wrapper: withLanguage('tr') });
     const text = result.current('controls.switch.status.on');
-    expect(recentMessages()).toContainEqual(
+    expect(recentMessages('tr-TR')).toContainEqual(
       expect.objectContaining({ key: 'controls.switch.status.on', locale: 'tr-TR', text }),
     );
   });

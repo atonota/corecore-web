@@ -21,6 +21,21 @@ import {
   saveUserLanguage,
 } from './view-data';
 
+it('CW-P20: rolün bildirim yetkisi yoksa 403 hatası forma döner', async () => {
+  const error = new ApiError({ kind: 'forbidden', status: 403 });
+  const requestDocument = vi.fn().mockResolvedValue({ ok: false, error });
+  const help = createShellViewData({ requestDocument } as never).help!;
+  const report = {
+    key: 'controls.switch.status.on',
+    locale: 'tr-TR',
+    path: '/',
+    catalog_version: '2',
+    note: '',
+  };
+  await expect(help.reportTranslation!(report, new AbortController().signal)).rejects.toBe(error);
+  expect(requestDocument).toHaveBeenCalledTimes(1);
+});
+
 describe('doctypeFromSlug', () => {
   it('adres parçasını DocType adına çevirir', () => {
     expect(doctypeFromSlug('sales-invoice')).toBe('Sales Invoice');
