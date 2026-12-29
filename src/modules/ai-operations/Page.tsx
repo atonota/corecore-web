@@ -11,8 +11,10 @@ import {
 } from '../contracts';
 import { useMutation, useRead } from '../data';
 import { useMessage, type MessageKey } from '@/app/locale';
+import { useDisplayNames } from '@/shell/display-names';
 import { useModule } from '../context';
 import { DateValue, ModuleFrame, Pager, ResourceView, Section } from '../shared';
+import { proposalTitle } from './proposal-title';
 
 /** Focus the review or its source row even inside the scrolling panel. */
 function focusControl(control: HTMLElement | null) {
@@ -138,10 +140,12 @@ function ProposalDecision({
 }) {
   const env = useModule();
   const m = useMessage();
+  const names = useDisplayNames();
   const action = useMutation();
   const [consent, setConsent] = useState(false);
   const [outcome, setOutcome] = useState<MessageKey>();
   const runnable = proposalCanRun(proposal);
+  const { target_doctype: type, target_name: target } = proposal;
   useEffect(() => {
     if (action.state.status === 'error') reconcile(`modules.common.${action.state.error}`);
   }, [action.state, reconcile]);
@@ -181,7 +185,7 @@ function ProposalDecision({
   }
   return (
     <div className="module-stack">
-      <h2>{proposal.preview.summary}</h2>
+      <h2>{proposalTitle(proposal, names, m)}</h2>
       {!runnable && <p role="status">{m(reviewStatus(proposal))}</p>}
       {notice && runnable && !outcome && (
         <Alert
@@ -193,9 +197,9 @@ function ProposalDecision({
       )}
       <dl>
         <dt>{m('modules.common.doctype')}</dt>
-        <dd>{proposal.target_doctype ?? m('modules.common.notProvided')}</dd>
+        <dd>{type ? names.doctype(type) : m('modules.common.notProvided')}</dd>
         <dt>{m('modules.common.record')}</dt>
-        <dd>{proposal.target_name ?? m('modules.common.notProvided')}</dd>
+        <dd>{target ? names.record(type ?? '', target) : m('modules.common.notProvided')}</dd>
         <dt>{m('modules.proposal.id')}</dt>
         <dd>{proposal.proposal_id}</dd>
         <dt>{m('modules.common.operation')}</dt>
@@ -280,6 +284,7 @@ function ProposalDecision({
 export default function AiOperationsPage() {
   const env = useModule();
   const m = useMessage();
+  const names = useDisplayNames();
   const [start, setStart] = useState(0);
   const [selected, setSelected] = useState<string>();
   const returnId = useRef<string>();
@@ -314,7 +319,7 @@ export default function AiOperationsPage() {
                   {page.proposals.map((proposal) => (
                     <li key={proposal.proposal_id} className="module-record">
                       <div>
-                        <p>{proposal.preview.summary}</p>
+                        <p>{proposalTitle(proposal, names, m)}</p>
                         <p>
                           {proposal.result
                             ? m(`modules.common.${proposal.result}`)

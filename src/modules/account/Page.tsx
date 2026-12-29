@@ -3,6 +3,7 @@ import { useCallback } from 'react';
 import { pressAccountDeletionUrl, readSiteManagerConfig } from '../../api';
 import { deletionState, parseProfile, safeIdentityUrl } from '../contracts';
 import { useMessage } from '@/app/locale';
+import { useDisplayNames } from '@/shell/display-names';
 import { useModule } from '../context';
 import { useRead } from '../data';
 import { ModuleFrame, ResourceView, Section } from '../shared';
@@ -50,6 +51,7 @@ function DeletionHandoff() {
 function AccountProfile() {
   const env = useModule();
   const m = useMessage();
+  const names = useDisplayNames();
   const get = env?.client?.getProfile;
   const load = useCallback(
     async (signal: AbortSignal) => {
@@ -72,7 +74,7 @@ function AccountProfile() {
       <dd>
         {profile.truncated
           ? m('modules.common.rolesTruncated')
-          : profile.roles.join(', ') || m('modules.common.notProvided')}
+          : profile.roles.map(names.role).join(', ') || m('modules.common.notProvided')}
       </dd>
     </dl>
   );
