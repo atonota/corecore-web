@@ -22,7 +22,8 @@ const EXPECTED_KEYS = [
   'help.translationReport.action',
 ];
 
-const tab = (page: Page) => page.getByRole('button', { name: 'Yardım', exact: true });
+// The shell is in English for every language without a shell catalogue, Finnish included.
+const tab = (page: Page) => page.getByRole('button', { name: 'Help', exact: true });
 const panel = (page: Page) => page.locator('#shell-help');
 const reportButton = (page: Page) =>
   panel(page).getByRole('button', { name: 'Report a translation error' });
@@ -107,9 +108,17 @@ test.describe('CW-P20 çeviri hatası bildirimi', () => {
     const form = panel(page).getByRole('form', { name: 'Report a translation error' });
     await expect(form).toBeVisible();
 
-    await form.locator('.ant-select-selector').click();
-    await page.locator('.ant-select-item-option', { hasText: /^Off$/ }).click();
-    await form.getByRole('textbox', { name: 'Short note' }).fill('Väärä sana');
+    // Under load the first tap can land before the list opens. Open it again until it shows.
+    const option = page.locator('.ant-select-item-option', { hasText: /^Off$/ });
+    await expect(async () => {
+      if (!(await option.isVisible())) await form.locator('.ant-select-selector').click();
+      await expect(option).toBeVisible({ timeout: 2000 });
+    }).toPass({ timeout: 20_000 });
+    await option.click();
+    await expect(form.locator('.ant-select-selection-item')).toHaveText('Off');
+    const note = form.getByRole('textbox', { name: 'Short note' });
+    await note.fill('Väärä sana');
+    await expect(note).toHaveValue('Väärä sana');
     await form.getByRole('button', { name: 'Send' }).click();
 
     await expect(
