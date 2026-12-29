@@ -10,6 +10,7 @@ import { useModule } from '../context';
 import { DateValue, Pager, ResourceView, Section } from '../shared';
 import './users.css';
 import { foldCode } from '@/app/locale/code';
+import { useDisplayNames } from '@/shell/display-names';
 
 // The same shape the server checks (`user_admin.invite_user`). The server checks again.
 const EMAIL = /^[^@\s]{1,64}@[^@\s]{1,189}$/;
@@ -318,11 +319,12 @@ function InviteForm({ admin, close }: { admin: UserAdminClient; close: () => voi
 
 function RoleList({ roles }: { roles: readonly string[] }) {
   const m = useMessage();
+  const names = useDisplayNames();
   if (roles.length === 0) return <p>{m('modules.common.empty')}</p>;
   return (
     <ul className="users-roles">
       {roles.map((role) => (
-        <li key={role}>{role}</li>
+        <li key={role}>{names.role(role)}</li>
       ))}
     </ul>
   );
@@ -426,6 +428,7 @@ function RoleProfileDialog({
   done: (result: { roleProfiles: string[]; roles: string[] }) => void;
 }) {
   const m = useMessage();
+  const display = useDisplayNames();
   const id = useId();
   const [selected, setSelected] = useState<string>();
   const loadProfiles = useCallback(
@@ -476,7 +479,7 @@ function RoleProfileDialog({
                   <ul className="users-roles">
                     {profile.roles.map((role) => (
                       <li key={role}>
-                        <span>{role}</span>
+                        <span>{display.role(role)}</span>
                         {before && !before.includes(role) && (
                           <span> {m('modules.users.added')}</span>
                         )}
@@ -486,7 +489,7 @@ function RoleProfileDialog({
                   {before
                     ?.filter((role) => !profile.roles.includes(role))
                     .map((role) => (
-                      <p key={role}>{m('modules.users.removed', { role })}</p>
+                      <p key={role}>{m('modules.users.removed', { role: display.role(role) })}</p>
                     ))}
                 </div>
               </div>

@@ -195,7 +195,7 @@ test('CW-P33: modules page supports 320px bottom sheet, compatibility check, men
 
     await notesSheet.getByRole('button', { name: 'Kaldır' }).click();
     const preview = notesSheet.getByRole('region', { name: /notes kaldırma önizlemesi/i });
-    await expect(preview).toContainText('Note');
+    await expect(preview).toContainText('Notlar');
     await expect(preview).toContainText('7 kayıt');
     if (viewport.height < 568) {
       await expect(notesSheet.locator('.atonota-sheet-body')).toHaveAttribute('role', 'region');
@@ -245,7 +245,7 @@ test('CW-P33: modules page supports 320px bottom sheet, compatibility check, men
 
     await notesRow.getByRole('button', { name: 'Kaldır' }).click();
     const preview = page.getByRole('region', { name: /notes kaldırma önizlemesi/i });
-    await expect(preview).toContainText('Note');
+    await expect(preview).toContainText('Notlar');
     await expect(preview).toContainText('7 kayıt');
     await expect(preview.getByRole('button', { name: 'Kaldırmayı onayla' })).toBeDisabled();
 
