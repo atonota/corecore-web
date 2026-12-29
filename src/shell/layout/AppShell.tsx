@@ -1,5 +1,5 @@
 import { List, Moon, Question, Sparkle, WarningCircle, X } from '@phosphor-icons/react';
-import { theme } from 'antd';
+import { Button, theme } from 'antd';
 import type { CSSProperties, ReactNode } from 'react';
 import {
   lazy,
@@ -49,6 +49,7 @@ import {
   requiredDocTypes,
   routeNav,
 } from '../nav';
+import type { ShellProduct } from '../products';
 import type { NavEntry, NavGroup } from '../sampleData';
 import {
   sampleAgents,
@@ -57,7 +58,7 @@ import {
   samplePrompts,
   sampleWorkspaces,
 } from '../sampleData';
-import type { SidebarVariant } from '../sidebar/Sidebar';
+import type { ProductsPlace, SidebarVariant } from '../sidebar/Sidebar';
 import { Sidebar } from '../sidebar/Sidebar';
 import { OfflineNotice, UnreadNotifications } from '../status';
 import type { CommandMode } from '../sidebar/CommandBox';
@@ -141,6 +142,26 @@ function useThemeVars(): CSSProperties {
 /** Demo pages exist only in the e2e build. The condition is fixed at build time. */
 const DEMO_ENABLED = isDemoEnabled(import.meta.env.MODE);
 
+const NO_PRODUCTS: readonly ShellProduct[] = [];
+/** Milliseconds. The administration group waits for the products no longer than this. */
+const PRODUCTS_WAIT = 500;
+
+interface ProductsState {
+  /** The connection the answer came from. */
+  from: unknown;
+  /** `null` until the server answers. */
+  items: ShellProduct[] | null;
+  /** No answer yet and the last request failed. */
+  failed: boolean;
+  /** The user asked again after a failure. */
+  retrying?: boolean;
+  /**
+   * The administration group was drawn before the products. The products then go to the end of the
+   * menu, so no link moves under the pointer. The place does not change until the next page load.
+   */
+  last: boolean;
+}
+
 /**
  * Menu data. The live menu comes from the route registry and the server's sidebar data.
  * Sample groups and sample agents appear only on the demo page (`/_demo/...`).
@@ -150,6 +171,10 @@ function useShellNav(): {
   access: ShellAccess;
   accountKindFailed: boolean;
   nav: NavEntry[];
+  products: readonly ShellProduct[];
+  productsPlace: ProductsPlace;
+  productsFailed: false | 'failed' | 'loading';
+  retryProducts: () => void;
   agents: typeof sampleAgents;
   quickActions: QuickAction[];
   displayNames: DisplayNames;
@@ -282,6 +307,52 @@ function useShellNav(): {
   const operatorMode = operator === true && isOperatorPath(pathname);
   const billingAllowed =
     !!navigation && billingAccess?.from === navigation && billingAccess.allowed === true;
+  // The products come on their own request. The page gate and the page do not wait for it.
+  // The answer is stored with its connection, so another account never sees it.
+  const [products, setProducts] = useState<ProductsState | null>(null);
+  const [productsTry, setProductsTry] = useState(0);
+  useEffect(() => {
+    if (!navigation?.loadProducts) return undefined;
+    const ctrl = new AbortController();
+    const settle = (items: ShellProduct[] | null) =>
+      setProducts((known) => {
+        const old = known?.from === navigation ? known : null;
+        // A failed refetch keeps the old group, like the menu.
+        if (!items && old?.items) return old;
+        return { from: navigation, items, failed: !items, last: old?.last ?? !items?.length };
+      });
+    // The administration group waits this long for the products. Later products go below it.
+    const timer = window.setTimeout(
+      () =>
+        setProducts((known) =>
+          known?.from === navigation
+            ? known
+            : { from: navigation, items: null, failed: false, last: true },
+        ),
+      PRODUCTS_WAIT,
+    );
+    navigation.loadProducts(ctrl.signal).then(
+      (items) => {
+        window.clearTimeout(timer);
+        if (!ctrl.signal.aborted) settle(items);
+      },
+      () => {
+        window.clearTimeout(timer);
+        if (!ctrl.signal.aborted) settle(null);
+      },
+    );
+    return () => {
+      window.clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [navigation, refresh, productsTry]);
+  const retryProducts = useCallback(() => {
+    setProducts((known) => known && { ...known, retrying: true });
+    setProductsTry((n) => n + 1);
+  }, []);
+  const known = !demo && !operatorMode && products?.from === navigation ? products : null;
+  const productItems =
+    demo || operatorMode || !navigation?.loadProducts ? NO_PRODUCTS : (known?.items ?? null);
   const kind = navigation && accountKind?.from === navigation ? accountKind.kind : null;
   // The server's sidebar groups have passed Frappe's permission filter (`resolve_sidebar`).
   // DocTypes in a group are therefore treated as readable. Module pages are probed via the definition endpoint.
@@ -336,6 +407,7 @@ function useShellNav(): {
           : ('pending' as const),
       readable,
       refresh: refreshNav,
+      products: productItems,
       failed: navigation !== undefined && probeFailedFrom === navigation,
       retry: () => {
         setProbeFailedFrom(null);
@@ -344,12 +416,26 @@ function useShellNav(): {
         setRefresh((n) => n + 1);
       },
     }),
-    [navigation, probedFrom, probeFailedFrom, kind, billingAccess, readable, refreshNav, waiting],
+    [
+      navigation,
+      probedFrom,
+      probeFailedFrom,
+      kind,
+      billingAccess,
+      readable,
+      refreshNav,
+      waiting,
+      productItems,
+    ],
   );
   return {
     access,
     accountKindFailed: kind === 'failed',
     nav,
+    products: productItems ?? NO_PRODUCTS,
+    productsPlace: known ? (known.last ? 'last' : 'before') : productItems ? 'before' : 'wait',
+    productsFailed: known?.failed ? (known.retrying ? 'loading' : 'failed') : false,
+    retryProducts,
     agents: demo ? sampleAgents : [],
     quickActions,
     displayNames,
@@ -448,8 +534,32 @@ export function AppShell({ children, assistant }: AppShellProps) {
   const mainRef = useRef<HTMLElement>(null);
   const topRef = useRef<HTMLElement>(null);
   const vars = useThemeVars();
-  const { access, accountKindFailed, nav, agents, quickActions, displayNames, demo, operatorMode } =
-    useShellNav();
+  const {
+    access,
+    accountKindFailed,
+    nav,
+    products,
+    productsPlace,
+    productsFailed,
+    retryProducts,
+    agents,
+    quickActions,
+    displayNames,
+    demo,
+    operatorMode,
+  } = useShellNav();
+  // The retry button goes away when the products arrive. Focus on it then moves to the page.
+  const retryPressed = useRef(false);
+  useLayoutEffect(() => {
+    if (productsFailed || !retryPressed.current) return;
+    retryPressed.current = false;
+    const main = mainRef.current;
+    if (!main || document.activeElement !== document.body) return;
+    // The page is a focus target only for this moment. A later click does not focus it.
+    main.tabIndex = -1;
+    main.focus({ preventScroll: true });
+    main.addEventListener('blur', () => main.removeAttribute('tabindex'), { once: true });
+  }, [productsFailed]);
   const viewData = useViewData();
   const liveWorkspaces = viewData?.workspaces;
   const moduleEnvironment = viewData?.modules?.mode;
@@ -901,6 +1011,8 @@ export function AppShell({ children, assistant }: AppShellProps) {
                 variant={variant}
                 onVariantChange={changeVariant}
                 nav={nav}
+                products={products}
+                productsPlace={productsPlace}
                 agents={agents}
                 workspaces={workspaces}
                 quickActions={quickActions}
@@ -919,6 +1031,27 @@ export function AppShell({ children, assistant }: AppShellProps) {
                 <div className="shell-hd-err" role="alert">
                   <WarningCircle aria-hidden="true" />
                   <span>{m('shell.page.accountKindError')}</span>
+                </div>
+              )}
+              {productsFailed && (
+                <div className="shell-hd-err" role="alert">
+                  <WarningCircle aria-hidden="true" />
+                  <span>
+                    {m(
+                      productsFailed === 'loading'
+                        ? 'shell.products.loading'
+                        : 'shell.products.failed',
+                    )}
+                  </span>
+                  <Button
+                    loading={productsFailed === 'loading'}
+                    onClick={() => {
+                      retryPressed.current = true;
+                      retryProducts();
+                    }}
+                  >
+                    {m('collection.state.retry')}
+                  </Button>
                 </div>
               )}
               {helpFailed && (

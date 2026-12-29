@@ -4,7 +4,9 @@ import type { ComponentType } from 'react';
 import type { AgentSource, AgentTransport } from '@/ai/agent/types';
 import type { ModuleEnvironment } from '@/modules';
 import type { SaveLanguage } from '@/app/locale';
-import type { CollectionDefinition, CollectionSource } from '@/views/collection';
+import type { CollectionDefinition, CollectionSource, SavedView } from '@/views/collection';
+
+import type { ShellProduct } from '../products';
 
 /** URL segments of the list route. Mapping is the provider's job. */
 export interface CollectionAddress {
@@ -25,6 +27,11 @@ export interface ShellCollectionData {
   ) => Promise<CollectionDefinition>;
   /** The source that forwards list requests to the server. */
   source: CollectionSource;
+  /**
+   * Reads the user's saved views of a DocType from the server (G-70).
+   * If absent or the request fails, the list offers only the view of all records.
+   */
+  loadSavedViews?: (doctype: string, signal: AbortSignal) => Promise<readonly SavedView[]>;
   /**
    * Display name of the type in the URL. Before the definition arrives (loading and error screens) this is the page header.
    * Example: `/satis/teklif` -> `Teklif`. If absent, the header is the generic "Records" title.
@@ -89,6 +96,11 @@ export interface ShellNavigationData {
    * `false` or a rejected promise keeps operator mode closed. No operator endpoint is called here.
    */
   loadOperatorAccess?: (signal: AbortSignal) => Promise<boolean>;
+  /**
+   * Fetches the workspace products the user can open, for example mail and calendar.
+   * Returns an empty list if the server refuses the request. On any other failure the promise is rejected.
+   */
+  loadProducts?: (signal: AbortSignal) => Promise<ShellProduct[]>;
 }
 
 /** Account type. `reseller` is a reseller account, `tenant` is a tenant account. */

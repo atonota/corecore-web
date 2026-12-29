@@ -100,12 +100,17 @@
   justify-content: center;
   min-height: var(--collection-hit);
   min-width: var(--collection-hit);
+  max-width: 100%;
   padding-inline: var(--collection-gap);
   border-radius: var(--collection-radius);
   background: var(--collection-surface);
   cursor: pointer;
   font-weight: 500;
   transition: background-color var(--collection-duration) var(--collection-ease);
+}
+.collection-saved-option span {
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 .collection-saved-option input {
   position: absolute;
@@ -117,6 +122,18 @@
 .collection-saved-option:has(input:checked) {
   background: var(--collection-selected);
   font-weight: 600;
+}
+/* The empty status stays in the page so a screen reader hears the text when it comes. It takes no room. */
+.collection-saved-status {
+  margin: 0;
+}
+.collection-saved-status:empty {
+  position: absolute;
+}
+/* On a wide list the text has its own row under the views. Otherwise it sits next to the view type. */
+.collection[data-layout='wide'] .collection-saved-status {
+  order: 1;
+  flex: 1 1 100%;
 }
 .collection-listbar {
   display: flex;

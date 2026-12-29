@@ -896,9 +896,10 @@ export function ColorField(props: ColorFieldProps) {
       <ColorPicker
         disabled={readOnly}
         allowClear
+        disabledAlpha
         value={hasValidHex ? value.trim() : null}
-        onClear={() => onChange('')}
-        onChange={(_color, cssHex) => onChange(cssHex)}
+        // Frappe accepts only `#rrggbb`. A pasted transparent colour gives eight digits; drop the last two.
+        onChange={(color) => onChange(color.cleared ? '' : color.toHexString().slice(0, 7))}
       />
       <Input
         id={a11y.controlId}
