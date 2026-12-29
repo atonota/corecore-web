@@ -56,6 +56,24 @@ describe('sahte sunucu senaryoları', () => {
     expect((await help()).status).toBe(200);
   });
 
+  it('"ozellestirme-yavas-kayit" senaryosu yetki denetimini bekletmez, formun şemasını bekletir', async () => {
+    expect(applyMockScenario('ozellestirme-yavas-kayit')).toBe(true);
+    const base = 'https://kiraci.example.test/api/method/platform_core.api.';
+    const schema = () => fetch(`${base}meta.get_doctype?doctype=Custom%20Field&surface=web`);
+    const waiting = (request: Promise<Response>) =>
+      Promise.race([
+        request.then(() => false),
+        new Promise<boolean>((resolve) => setTimeout(() => resolve(true), 1000)),
+      ]);
+    // The shell reads this schema for its permission check before it draws the page.
+    expect(await waiting(schema())).toBe(false);
+    // The open page lists the workspaces. After that only the add-field form reads the schema.
+    expect((await fetch(`${base}customization.list_workspaces`)).status).toBe(200);
+    const form = schema();
+    expect(await waiting(form)).toBe(true);
+    expect((await form).status).toBe(200);
+  });
+
   it('"oturum-kapali" senaryosunda oturum kapalı başlar', async () => {
     expect(applyMockScenario('oturum-kapali')).toBe(true);
     const response = await fetch(

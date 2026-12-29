@@ -9,8 +9,6 @@ import { MOCK_SCENARIO_KEY } from '@/mocks/scenarios';
 const PATH = '/administration/customization';
 const TITLE = 'Özelleştirme';
 const DOCTYPE = 'Örnek Kayıt';
-/** The first load also reads the permission of the page. On a slow test machine it takes over five seconds. */
-const FIRST_LOAD = { timeout: 20_000 };
 
 /** Selects an antd Select option using only the keyboard: focus, ArrowDown and Enter. */
 async function chooseByKeyboard(page: Page, label: string, option: string) {
@@ -42,9 +40,19 @@ async function chooseByKeyboard(page: Page, label: string, option: string) {
   );
 }
 
-async function openDoctype(page: Page) {
+/**
+ * The page code, the permission check and the page itself load one after another.
+ * WebKit on the CI runner can take longer than the default wait, so the first content gets more time.
+ */
+const FIRST_CONTENT = { timeout: 20_000 };
+
+async function openPage(page: Page) {
   await page.goto(PATH);
-  await expect(page.getByRole('heading', { name: TITLE, level: 1 })).toBeVisible(FIRST_LOAD);
+  await expect(page.getByRole('heading', { name: TITLE, level: 1 })).toBeVisible(FIRST_CONTENT);
+}
+
+async function openDoctype(page: Page) {
+  await openPage(page);
   await chooseByKeyboard(page, 'Belge türü', DOCTYPE);
   await expect(page.getByRole('list', { name: 'Alanlar', exact: true })).toBeVisible();
 }
@@ -122,7 +130,7 @@ test('yönetici alanı klavyeyle gizler ve yeniden gösterir (kabul ölçütü 2
 test('menü formunda yalnız gizlilik ve sıra görünür (AJA-2534 kabul ölçütü 3)', async ({
   page,
 }) => {
-  await page.goto(PATH);
+  await openPage(page);
   const menu = page.getByRole('list', { name: 'Çalışma alanları' });
   const row = menu.getByRole('listitem').filter({ hasText: 'İnsan kaynakları' });
   await row.getByRole('button', { name: 'Düzenle' }).click();
@@ -141,7 +149,7 @@ test('menü formunda yalnız gizlilik ve sıra görünür (AJA-2534 kabul ölç�
 });
 
 test('operatörün sayfası düzenlenmez', async ({ page }) => {
-  await page.goto(PATH);
+  await openPage(page);
   const row = page
     .getByRole('list', { name: 'Çalışma alanları' })
     .getByRole('listitem')
@@ -155,7 +163,7 @@ test('sunucunun 403 yanıtı anlaşılır hata olur (AJA-2534 kabul ölçütü 2
     MOCK_SCENARIO_KEY,
     'ozellestirme-gelistirici-kipi',
   ] as const);
-  await page.goto(PATH);
+  await openPage(page);
   const row = page
     .getByRole('list', { name: 'Çalışma alanları' })
     .getByRole('listitem')
@@ -169,7 +177,7 @@ test('sunucunun 403 yanıtı anlaşılır hata olur (AJA-2534 kabul ölçütü 2
 });
 
 test('gizleme notu ekranda okunur (AJA-2534 kabul ölçütü 4)', async ({ page }) => {
-  await page.goto(PATH);
+  await openPage(page);
   const note = page.getByText(
     'Gizlemek bir güvenlik ayarı değildir. Gizli alan sunucuda yine okunur.',
   );
@@ -225,7 +233,7 @@ async function slowWrites(page: Page) {
 
 test('geciken menü kaydı sonradan açılan başka menü formunu kapatmaz', async ({ page }) => {
   await slowWrites(page);
-  await page.goto(PATH);
+  await openPage(page);
   const menu = page.getByRole('list', { name: 'Çalışma alanları' });
   const second = page.getByRole('region', { name: 'Ana sayfa' });
   await afterResponse(page, '.customization.set_workspace_layout', async () => {
@@ -303,7 +311,7 @@ async function afterResponse(page: Page, endpoint: string, action: () => Promise
 
 test('geciken menü kaydı aynı menünün yeniden açılan formunu kapatmaz', async ({ page }) => {
   await slowWrites(page);
-  await page.goto(PATH);
+  await openPage(page);
   const menu = page.getByRole('list', { name: 'Çalışma alanları' });
   const edit = menu
     .getByRole('listitem')
@@ -347,7 +355,7 @@ test('alan ekleme formu klavyeyle kapanınca odak "Alan ekle" düğmesine döner
 });
 
 test('menü kaydından sonra odak aynı satırın "Düzenle" düğmesine döner', async ({ page }) => {
-  await page.goto(PATH);
+  await openPage(page);
   const menu = page.getByRole('list', { name: 'Çalışma alanları' });
   const edit = () =>
     menu
@@ -400,7 +408,7 @@ test('alan gizlemek açık yeni alan formundaki taslağı silmez', async ({ page
 
 test('eski menü isteğinin geç hatası son kaydın bildirimini değiştirmez', async ({ page }) => {
   await slowWrites(page);
-  await page.goto(PATH);
+  await openPage(page);
   const menu = page.getByRole('list', { name: 'Çalışma alanları' });
   const edit = (title: string) =>
     menu.getByRole('listitem').filter({ hasText: title }).getByRole('button', { name: 'Düzenle' });
@@ -513,7 +521,7 @@ test('alan formu açıkken başka satırın ad formu açılamaz', async ({ page 
 
 test('kaydı süren menü yanıt gelene kadar yeniden açılamaz', async ({ page }) => {
   await slowWrites(page);
-  await page.goto(PATH);
+  await openPage(page);
   const edit = page
     .getByRole('list', { name: 'Çalışma alanları' })
     .getByRole('listitem')
@@ -729,6 +737,6 @@ test('yetkisi olmayan kullanıcı sayfayı açamaz (kabul ölçütü 5)', async 
     'rol-tenant-admin-assistant',
   ] as const);
   await page.goto(PATH);
-  await expect(page.getByText(/Bu sayfayı açma yetkiniz yok/)).toBeVisible();
+  await expect(page.getByText(/Bu sayfayı açma yetkiniz yok/)).toBeVisible(FIRST_CONTENT);
   await expect(page.getByRole('heading', { name: TITLE, level: 1 })).toHaveCount(0);
 });
