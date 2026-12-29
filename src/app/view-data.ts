@@ -14,7 +14,7 @@ import type { DensityProfile } from '@/design/density';
 import type { CollectionSource } from '@/views/collection/source';
 import { buildBillingLiveConfig, type BillingLiveConfig } from '@/modules/billing/live-config';
 import { isOperator } from '@/modules/operator/model';
-import { capitalizeCode, foldCode } from './locale/code';
+import { capitalizeCode, codeSlug } from './locale/code';
 
 import type { CountryRules } from './locale/country-formats';
 import { readBootLocale, type MeasurementSystem, type TrendColors } from './locale/market';
@@ -57,8 +57,8 @@ type BootstrapSidebar = Bootstrap['sidebars'][number];
  */
 export function moduleSlug(name: string): string {
   // Locale-independent lowercasing (G-132): the Turkish rule would turn the leading `I` of `Integrations` into a dotless i (U+0131).
-  // `foldCode` is locale-independent. The URL segment does not vary with the user's language.
-  return foldCode(name).split(/\s+/).filter(Boolean).join('-');
+  // `codeSlug` is locale-independent. The URL segment does not vary with the user's language.
+  return codeSlug(name);
 }
 
 /**
@@ -66,8 +66,8 @@ export function moduleSlug(name: string): string {
  * Returns `undefined` if the segment cannot be converted back to the same name; no link is rendered then.
  */
 export function slugFromDoctype(doctype: string): string | undefined {
-  // `foldCode` is locale-independent. The URL segment does not vary with the user's language (G-132).
-  const slug = foldCode(doctype).split(/\s+/).filter(Boolean).join('-');
+  // `codeSlug` is locale-independent. The URL segment does not vary with the user's language (G-132).
+  const slug = codeSlug(doctype);
   return slug !== '' && doctypeFromSlug(slug) === doctype ? slug : undefined;
 }
 
@@ -204,7 +204,7 @@ export function createShellViewData(
           loadCollectionSource(),
         ]);
         if (result.status !== 'fresh') throw new Error('DocType bilgisi alınamadı.');
-        // The list title is the DocType's display name. The contract has no separate display name; the name is it.
+        // The contract has no display name. The list route shows the menu name (`useDisplayNames`).
         return module.createDefinition(result.meta, { label: result.meta.schema.name });
       },
       source,

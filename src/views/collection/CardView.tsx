@@ -17,6 +17,7 @@ import type { ViewProps } from './types';
  */
 export function CardView({
   definition,
+  title = definition.label,
   rows,
   selecting,
   selected,
@@ -52,7 +53,7 @@ export function CardView({
       <ul
         className="collection-cards"
         data-view="list"
-        aria-label={text('collection.cards.label', { label: definition.label })}
+        aria-label={text('collection.cards.label', { label: title })}
       >
         {rows.map((row) => (
           <li

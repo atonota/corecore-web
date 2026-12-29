@@ -22,6 +22,7 @@ import { readableTextOn } from '@/design';
 import { BILLING_ACCESS, OPERATOR_ACCESS, RESELLER_LINK_DOCTYPE } from '@/modules';
 
 import { type ShellAccess, ShellAccessContext } from '../access';
+import { type DisplayNames, DisplayNamesContext } from '../display-names';
 import {
   ASSIST_PANEL_ID,
   AssistPanel,
@@ -41,6 +42,7 @@ import { WorkspaceIdentity } from '../header/WorkspaceIdentity';
 import type { QuickAction } from '../nav';
 import {
   buildShellNav,
+  displayNamesFrom,
   navFromSidebars,
   permittedNav,
   quickActionsFrom,
@@ -151,6 +153,7 @@ function useShellNav(): {
   nav: NavEntry[];
   agents: typeof sampleAgents;
   quickActions: QuickAction[];
+  displayNames: DisplayNames;
   demo: boolean;
   operatorMode: boolean;
 } {
@@ -301,6 +304,10 @@ function useShellNav(): {
           : quickActionsFrom(permittedGroups, undefined, language, terms),
     [demo, permittedGroups, language, terms, operatorMode],
   );
+  const displayNames = useMemo(
+    () => displayNamesFrom(groups, language, terms),
+    [groups, language, terms],
+  );
   const access = useMemo(
     () => ({
       ready:
@@ -332,6 +339,7 @@ function useShellNav(): {
     nav,
     agents: demo ? sampleAgents : [],
     quickActions,
+    displayNames,
     demo,
     operatorMode,
   };
@@ -427,7 +435,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
   const mainRef = useRef<HTMLElement>(null);
   const topRef = useRef<HTMLElement>(null);
   const vars = useThemeVars();
-  const { access, accountKindFailed, nav, agents, quickActions, demo, operatorMode } =
+  const { access, accountKindFailed, nav, agents, quickActions, displayNames, demo, operatorMode } =
     useShellNav();
   const language = useLanguage();
   const text = workspaceMessages[language];
@@ -774,7 +782,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
   // The top bar shows the open workspace's name. Without data the name is hidden.
   const ws = workspaces?.items.find((w) => w.id === workspaces.current) ?? workspaces?.items[0];
 
-  return (
+  const shell = (
     <FocusDimProvider>
       <AssistPanelContext.Provider value={assistApi}>
         <HelpContext.Provider value={helpApi}>
@@ -956,4 +964,5 @@ export function AppShell({ children, assistant }: AppShellProps) {
       </AssistPanelContext.Provider>
     </FocusDimProvider>
   );
+  return <DisplayNamesContext.Provider value={displayNames}>{shell}</DisplayNamesContext.Provider>;
 }

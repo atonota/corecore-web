@@ -29,6 +29,7 @@ import { ThemeModeContext } from '@/app/theme-mode';
 import { ActionDialog } from '@/components/dialog';
 import { focusIsLost } from '@/components/dialog/focus-return';
 import { rtlIconProps } from '@/design/icon-direction';
+import { useDisplayNames } from '@/shell/display-names';
 import { HelpDoctype, HelpMarker } from '@/shell/help';
 import { isMaskedField, maskValues, type SharedScalar } from '@/shell/screen-share/mask';
 
@@ -465,6 +466,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
     !name && !createMode ? { status: 'empty', reason: 'no_record' } : { status: 'loading' },
   );
   const [reloadNonce, setReloadNonce] = useState(0);
+  const names = useDisplayNames();
 
   // RE-5: Server record stays in screenState; only user draft overrides live in draftEdits.
   // Review 3 Blocker 1: Keying RecordViewBody by record identity resets local state on navigation
@@ -1412,7 +1414,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
       ? rawTitle.trim()
       : !isNewRecord
         ? record.name
-        : meta.schema.name);
+        : names.doctype(meta.schema.name));
 
   const isRecordReadOnly = record.docstatus === 1 || record.docstatus === 2;
   const hasWritableFields = meta.schema.fields.some(
@@ -1438,9 +1440,11 @@ function RecordViewBody(props: RecordViewBodyProps) {
 
   const crumbItems =
     breadcrumbs ??
-    [meta.schema.module, meta.schema.name, record.name].filter(
-      (item): item is string => typeof item === 'string' && item.length > 0,
-    );
+    [
+      meta.schema.module && names.module(meta.schema.module, meta.schema.name),
+      names.doctype(meta.schema.name),
+      record.name,
+    ].filter((item): item is string => typeof item === 'string' && item.length > 0);
 
   const docstatusBadge =
     record.docstatus === 1

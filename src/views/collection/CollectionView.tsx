@@ -111,6 +111,8 @@ function useNarrow(ref: RefObject<HTMLElement | null>) {
 }
 export interface CollectionViewProps {
   definition: CollectionDefinition;
+  /** Title shown instead of `definition.label`. A new title does not load the list again. */
+  title?: string | undefined;
   source: CollectionSource;
   mode?: 'dark' | 'light';
   /**
@@ -151,6 +153,7 @@ export interface CollectionViewProps {
 }
 export function CollectionView({
   definition,
+  title = definition.label,
   source,
   mode = 'dark',
   summarySource,
@@ -372,7 +375,7 @@ export function CollectionView({
         <header className="collection-header">
           <div>
             <p className="collection-eyebrow">{text('collection.header.eyebrow')}</p>
-            <h2 id={titleId}>{definition.label}</h2>
+            <h2 id={titleId}>{title}</h2>
             {definition.sensitivity === 'restricted' && (
               <p>{text('collection.header.restricted')}</p>
             )}
@@ -632,6 +635,7 @@ export function CollectionView({
                 ) : showCards ? (
                   <CardView
                     definition={definition}
+                    title={title}
                     rows={page.data}
                     recordHref={recordHref}
                     selecting={selecting}
@@ -643,6 +647,7 @@ export function CollectionView({
                 ) : (
                   <TableView
                     definition={definition}
+                    title={title}
                     rows={page.data}
                     recordHref={recordHref}
                     selecting={selecting}

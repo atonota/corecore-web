@@ -26,6 +26,7 @@ import {
   RESELLER_LINK_DOCTYPE,
 } from '@/modules';
 
+import type { DisplayNames } from './display-names';
 import { routes } from './paths';
 import { isReservedSegment, menuEntries, routeRegistry } from './routes';
 import type { NavEntry, NavGroup, NavLeaf } from './sampleData';
@@ -120,6 +121,7 @@ export function navFromSidebars(sidebars: readonly ShellSidebar[]): NavGroup[] {
       id: `sidebar-${g.id}`,
       label: g.label,
       icon: Rows,
+      module: g.module,
       children: g.links.flatMap((l) => {
         if (seen.has(l.doctype)) return [];
         seen.add(l.doctype);
@@ -205,6 +207,29 @@ export function localizeNav(
       children: entry.children.map((leaf) => localizeLeaf(leaf, language, terms)),
     };
   });
+}
+
+/** Reads the display names from the menu groups, so a page and its menu link never differ. */
+export function displayNamesFrom(
+  menuGroups: readonly NavGroup[],
+  language: AppLanguage,
+  terms: TenantTerms | null | undefined = getActiveTenantTerms(),
+): DisplayNames {
+  const doctypes = new Map<string, string>();
+  const groups = new Map<string, string>();
+  const modules = new Map<string, string>();
+  for (const entry of localizeNav(menuGroups, language, terms)) {
+    if (entry.kind !== 'group') continue;
+    // Several groups can share a module. The first one names it.
+    if (entry.module && !modules.has(entry.module)) modules.set(entry.module, entry.label);
+    for (const leaf of entry.children) {
+      for (const doctype of leaf.requires ?? []) {
+        doctypes.set(doctype, leaf.label);
+        groups.set(doctype, entry.label);
+      }
+    }
+  }
+  return { doctypes, groups, modules };
 }
 
 /** Presentation only: callers supply the result of the existing permission filter. */
