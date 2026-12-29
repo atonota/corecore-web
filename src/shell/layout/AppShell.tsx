@@ -277,8 +277,8 @@ function useShellNav(): {
     );
     return () => ctrl.abort();
   }, [navigation, refresh]);
-  // CW-P37: the operator role comes from the boot data. Operator mode is on only on `/operator`.
   const operator = useOperatorAccess(navigation, refresh);
+  const waiting = operator === 'pending' && isOperatorPath(pathname);
   const operatorMode = operator === true && isOperatorPath(pathname);
   const billingAllowed =
     !!navigation && billingAccess?.from === navigation && billingAccess.allowed === true;
@@ -326,7 +326,7 @@ function useShellNav(): {
       ready:
         (!navigation?.loadReadable || probedFrom === navigation) &&
         (!navigation?.loadAccountKind || kind !== null) &&
-        operator !== 'pending',
+        !waiting,
       billing: !navigation?.loadBillingAccess
         ? ('off' as const)
         : billingAccess?.from === navigation
@@ -344,7 +344,7 @@ function useShellNav(): {
         setRefresh((n) => n + 1);
       },
     }),
-    [navigation, probedFrom, probeFailedFrom, kind, billingAccess, readable, refreshNav, operator],
+    [navigation, probedFrom, probeFailedFrom, kind, billingAccess, readable, refreshNav, waiting],
   );
   return {
     access,

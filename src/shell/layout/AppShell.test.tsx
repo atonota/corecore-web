@@ -8,6 +8,7 @@ vi.mock('@ant-design/x', () => import('../testing/antdXMock'));
 import { LanguageProvider } from '@/app/locale';
 import { ThemeModeProvider } from '@/app/ThemeModeProvider';
 
+import { useShellAccess } from '../access';
 import type { AccountKind, ShellViewData } from '../view-data';
 import { ViewDataProvider } from '../view-data';
 import { AppShell } from './AppShell';
@@ -108,6 +109,37 @@ function renderShell(viewData: ShellViewData | null = null, language: 'tr' | 'en
 }
 
 describe('AppShell', () => {
+  it.each([
+    ['/administration/customization', true],
+    ['/operator', false],
+  ] as const)('only operator routes wait for the operator role at %s', async (path, ready) => {
+    mockCompact(false);
+    const loadOperatorAccess = vi.fn(() => new Promise<boolean>(() => undefined));
+    const navigation = {
+      loadSidebars: async () => [],
+      loadReadable: async () => new Set(['Custom Field']),
+      loadOperatorAccess,
+    };
+    // AI contract: tenant access resolves independently while the operator gate stays closed.
+    function PageGate() {
+      const access = useShellAccess();
+      return access?.readable.has('Custom Field') ? <output>{String(access.ready)}</output> : null;
+    }
+    render(
+      <LanguageProvider initialLanguage="en">
+        <MemoryRouter initialEntries={[path]}>
+          <ViewDataProvider value={{ navigation }}>
+            <AppShell>
+              <PageGate />
+            </AppShell>
+          </ViewDataProvider>
+        </MemoryRouter>
+      </LanguageProvider>,
+    );
+    expect(await screen.findByText(String(ready))).toBeInTheDocument();
+    expect(loadOperatorAccess).toHaveBeenCalled();
+  });
+
   it.each([
     ['example', undefined, 'Deneme'],
     ['example', false, 'Deneme'],
