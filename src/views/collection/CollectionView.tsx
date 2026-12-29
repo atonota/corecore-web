@@ -37,7 +37,7 @@ import {
 } from './collection-tokens';
 import type { CollectionRowHeight } from './collection-tokens';
 import { createCollectionCache } from './query-cache';
-import { applySavedView, isSavedViewActive, readQuery, toListRequest, writeQuery } from './query';
+import { activeSavedView, applySavedView, readQuery, toListRequest, writeQuery } from './query';
 import { listShareState } from './share';
 import { toGroupSummaryRequest } from './summary';
 import { useGroupSummary } from './use-group-summary';
@@ -46,6 +46,7 @@ import type {
   CollectionQuery,
   CollectionSource,
   CollectionSummarySource,
+  ListRequest,
   SavedView,
   ViewType,
 } from './types';
@@ -141,6 +142,7 @@ export interface CollectionViewProps {
   /**
    * Saved views. Example: "Pending", "This month" and "All".
    * The selected view is kept in the `saved` field of the address.
+   * `undefined` means the views are not known yet. The address then keeps its `saved` field.
    */
   savedViews?: readonly SavedView[] | undefined;
   /**
@@ -173,7 +175,10 @@ export function CollectionView({
   // If the given views have no unfiltered view, "All" is added first. The user can return to the unfiltered list.
   const allLabel = text('collection.savedView.all');
   const savedViews = useMemo<readonly SavedView[]>(() => {
-    const all: SavedView = { id: 'tumu', label: allLabel, query: {} };
+    // A server view may already use this ID. Two options never share one ID.
+    let id = 'tumu';
+    while (givenSavedViews?.some((view) => view.id === id)) id += '-';
+    const all: SavedView = { id, label: allLabel, query: {} };
     if (!givenSavedViews) return [all];
     return givenSavedViews.some((view) => Object.keys(view.query).length === 0)
       ? givenSavedViews
@@ -214,8 +219,11 @@ export function CollectionView({
     base: query.search,
   });
   const search = draft.base === query.search ? draft.search : query.search;
-  const request = useMemo(() => toListRequest(definition, query), [definition, query]);
-  const key = scopedKey(workspace, JSON.stringify(request));
+  const activeView = activeSavedView(query, savedViews);
+  // The request is rebuilt from its text. A new query object with equal content starts no new request.
+  const requestText = JSON.stringify(toListRequest(definition, query));
+  const request = useMemo(() => JSON.parse(requestText) as ListRequest, [requestText]);
+  const key = scopedKey(workspace, requestText);
   const cache = useMemo(
     () => createCollectionCache({ source, definition, workspace }),
     [source, definition, workspace],
@@ -320,8 +328,9 @@ export function CollectionView({
       recordChanges.forEach((tell) => tell(gone));
     }
   }
-  function navigate(next: CollectionQuery) {
-    setDraft({ base: next.search, search: next.search });
+  function navigate(next: Partial<CollectionQuery>) {
+    const base = next.search ?? query.search;
+    setDraft({ base, search: base });
     setParams(writeQuery(params, next));
   }
   function update(patch: Partial<CollectionQuery>) {
@@ -329,7 +338,9 @@ export function CollectionView({
     const custom = ['search', 'sort', 'direction', 'filter', 'value'].some(
       (field) => field in patch,
     );
-    navigate({ ...query, page: 1, ...(custom ? { saved: '' } : {}), ...patch });
+    // Otherwise the other fields stay as they are. So a view that is not known yet still applies later.
+    const saved = givenSavedViews ? query.saved : (params.get('saved') ?? '');
+    navigate({ ...(custom ? { ...query, saved: '' } : { saved }), page: 1, ...patch });
   }
   const ime = useImeSearch((value) => update({ search: value }));
   const { pathname } = useLocation();
@@ -411,7 +422,7 @@ export function CollectionView({
                   type="radio"
                   name={titleId + '-saved'}
                   value={view.id}
-                  checked={isSavedViewActive(query, view)}
+                  checked={view === activeView}
                   onChange={() => {
                     navigate(applySavedView(query, view));
                   }}

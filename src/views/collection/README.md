@@ -218,7 +218,11 @@ const savedViews = [
 Görünüm seçilince arama, süzgeç ve sıralama baştan kurulur.
 Sayfa boyutu ve görünüm türü korunur.
 Kullanıcı süzgeci elle değiştirirse kayıtlı görünüm seçimi kalkar.
-Adreste görünüm yoksa, sorgusu birebir uyan görünüm seçili görünür.
+Seçili görünen görünümün sorgusu her zaman uygulanan sorgudur. En çok bir görünüm seçilidir.
+Birden çok görünüm uyarsa adresteki görünüm seçilir. Adreste görünüm yoksa ilk uyan görünüm seçilir.
+Adreste yalnız `saved` varsa liste o görünümün sorgusunu uygular.
+Adresteki süzgeç görünümün sorgusuna uymuyorsa liste o görünümü seçili göstermez.
+Görünümler henüz gelmediyse sayfa değişimi `saved` alanını silmez.
 
 ## Adres durumu
 

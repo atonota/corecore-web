@@ -7,6 +7,7 @@ import { sampleDocTypeMeta } from '@/mocks/fixtures';
 import CollectionRoute from '@/shell/pages/CollectionRoute';
 import { render } from '@/shell/testing/turkish';
 import { ViewDataProvider } from '@/shell/view-data';
+import { SAVED_VIEWS_PATH } from './saved-views';
 
 function session(tenant: string, create: boolean) {
   const api = {
@@ -46,5 +47,7 @@ it('only offers creation in the authorised session and refuses a direct URL afte
   expect(screen.queryByRole('button', { name: 'Yeni kayıt' })).toBeNull();
   await act(() => router.navigate('/demo/örnek-kayıt?new=1'));
   expect(await screen.findByRole('alert')).toHaveTextContent(/erişim/i);
-  expect(second.api.requestDocument).not.toHaveBeenCalled();
+  // The list may read its saved views (G-70). No record is read or created.
+  const paths = second.api.requestDocument.mock.calls.map(([sent]) => sent as { path: string });
+  expect(paths.filter(({ path }) => path !== SAVED_VIEWS_PATH)).toEqual([]);
 });

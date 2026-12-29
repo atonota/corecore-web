@@ -100,12 +100,17 @@
   justify-content: center;
   min-height: var(--collection-hit);
   min-width: var(--collection-hit);
+  max-width: 100%;
   padding-inline: var(--collection-gap);
   border-radius: var(--collection-radius);
   background: var(--collection-surface);
   cursor: pointer;
   font-weight: 500;
   transition: background-color var(--collection-duration) var(--collection-ease);
+}
+.collection-saved-option span {
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 .collection-saved-option input {
   position: absolute;

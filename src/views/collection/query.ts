@@ -13,16 +13,23 @@ export const viewTypes: readonly ViewType[] = [
   'gantt',
   'timesheet',
 ];
+/** The address fields a saved view sets. */
+const viewFields = ['search', 'sort', 'direction', 'filter', 'value'] as const;
 function pageNumber(value: string | null) {
   const number = Number(value);
   return Number.isSafeInteger(number) && number > 0 && number <= 100000 ? number : 1;
 }
+/** If the address only names a saved view, the query of that view is read. */
 export function readQuery(
-  params: URLSearchParams,
+  address: URLSearchParams,
   definition: CollectionDefinition,
   savedViews: readonly SavedView[] = [],
 ): CollectionQuery {
-  const saved = params.get('saved') ?? '';
+  const saved = savedViews.find((item) => item.id === address.get('saved'));
+  const params =
+    saved && !viewFields.some((field) => address.has(field))
+      ? writeQuery(address, saved.query)
+      : address;
   const view = params.get('view');
   const size = Number(params.get('size'));
   const sort = params.get('sort') ?? 'name';
@@ -41,7 +48,7 @@ export function readQuery(
     direction: params.get('direction') === 'desc' ? 'desc' : 'asc',
     filter: validFilter ? filter.fieldname : '',
     value: validFilter ? value : '',
-    saved: savedViews.some((item) => item.id === saved) ? saved : '',
+    saved: saved?.id ?? '',
   };
 }
 /** A saved view rebuilds search, filter and sort from scratch. Page size and view type stay. */
@@ -58,7 +65,8 @@ export function applySavedView(query: CollectionQuery, view: SavedView): Collect
     saved: view.id,
   };
 }
-export function writeQuery(previous: URLSearchParams, query: CollectionQuery) {
+/** Writes the given fields. Fields that are not given stay as they are in the address. */
+export function writeQuery(previous: URLSearchParams, query: Partial<CollectionQuery>) {
   const params = new URLSearchParams(previous);
   for (const [key, value] of Object.entries(query)) {
     if (value === '') params.delete(key);
@@ -88,11 +96,17 @@ export function toListRequest(
     limit_page_length: safe.size,
   };
 }
-/** If the address has no saved view, the view whose query matches exactly is counted as selected. */
-export function isSavedViewActive(query: CollectionQuery, view: SavedView): boolean {
-  if (query.saved) return query.saved === view.id;
-  const applied = applySavedView(query, view);
-  return (['search', 'sort', 'direction', 'filter', 'value'] as const).every(
-    (field) => applied[field] === query[field],
-  );
+/**
+ * Returns the one view shown as selected. Its query always equals the applied query.
+ * If more than one view matches, the view named in the address wins, then the first one.
+ */
+export function activeSavedView(
+  query: CollectionQuery,
+  views: readonly SavedView[],
+): SavedView | undefined {
+  const matches = views.filter((view) => {
+    const applied = applySavedView(query, view);
+    return viewFields.every((field) => applied[field] === query[field]);
+  });
+  return matches.find((view) => view.id === query.saved) ?? matches[0];
 }
