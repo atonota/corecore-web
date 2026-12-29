@@ -265,6 +265,53 @@ describe('menü verisi (navigation)', () => {
   });
 });
 
+describe('display names outside the menu (`doctype_names`)', () => {
+  const namesOf = async (bootstrap: object) => {
+    const data = createShellViewData({
+      getBootstrap: vi.fn().mockResolvedValue({ sidebars: [], ...bootstrap }),
+    } as never);
+    const onTypeNames = vi.fn();
+    await data.navigation?.loadSidebars(new AbortController().signal, onTypeNames);
+    expect(onTypeNames).toHaveBeenCalledTimes(1);
+    return onTypeNames.mock.calls[0]?.[0] as unknown;
+  };
+
+  it('passes the server names on', async () => {
+    await expect(namesOf({ doctype_names: { 'PLT Quota': ' Kota ' } })).resolves.toEqual({
+      'PLT Quota': 'Kota',
+    });
+  });
+
+  it.each([
+    ['missing', {}],
+    ['null', { doctype_names: null }],
+    ['a list', { doctype_names: ['Kota'] }],
+    ['a text', { doctype_names: 'Kota' }],
+    ['a map without texts', { doctype_names: { A: 1, B: null, C: '', D: { x: 'y' } } }],
+  ])('reads no name when the field is %s', async (_case, bootstrap) => {
+    await expect(namesOf(bootstrap)).resolves.toEqual({});
+  });
+
+  it('keeps the name of a link that the menu drops', async () => {
+    const items = [{ label: 'Müşteri', link_type: 'DocType', link_to: 'Customer', hidden: 1 }];
+    await expect(
+      namesOf({ sidebars: [{ name: 'Satış', data: { module: 'Selling', items } }] }),
+    ).resolves.toEqual({ Customer: 'Müşteri' });
+  });
+
+  it('reports no names when the server refuses the request', async () => {
+    const getBootstrap = vi
+      .fn()
+      .mockRejectedValue(new ApiError({ kind: 'forbidden', status: 403 }));
+    const onTypeNames = vi.fn();
+    await createShellViewData({ getBootstrap } as never).navigation?.loadSidebars(
+      new AbortController().signal,
+      onTypeNames,
+    );
+    expect(onTypeNames).toHaveBeenCalledWith(null);
+  });
+});
+
 // G-94: Only an explicit refusal from the server is an answer. Any other failure is not.
 // The shell must be able to tell such a failure apart from an empty menu or an empty permission set.
 // Example: a 500 or a 429 reply says nothing about what the user may open.
@@ -569,4 +616,28 @@ describe('createShellViewData yardım bağlantısı (G-138)', () => {
     expect(getComponentHelp).toHaveBeenCalledWith('record-form', { signal });
     await expect(data.help?.loadComponent('yok', signal)).resolves.toBeNull();
   });
+});
+
+describe('display names of the roles (`role_names`)', () => {
+  const rolesOf = async (bootstrap: object) => {
+    const data = createShellViewData({
+      getBootstrap: vi.fn().mockResolvedValue({ sidebars: [], ...bootstrap }),
+    } as never);
+    const onTypeNames = vi.fn();
+    await data.navigation?.loadSidebars(new AbortController().signal, onTypeNames);
+    return onTypeNames.mock.calls[0]?.[1] as unknown;
+  };
+
+  it('passes the server names on', async () => {
+    await expect(rolesOf({ role_names: { 'PLT AI Manager': ' AI Manager ' } })).resolves.toEqual({
+      'PLT AI Manager': 'AI Manager',
+    });
+  });
+
+  it.each([{}, { role_names: null }, { role_names: ['A'] }, { role_names: { A: 1 } }])(
+    'reads no name from %j',
+    async (bootstrap) => {
+      await expect(rolesOf(bootstrap)).resolves.toEqual({});
+    },
+  );
 });

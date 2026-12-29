@@ -2,6 +2,7 @@ import { Checkbox } from 'antd';
 import { useId, useRef, useState } from 'react';
 
 import { useFormat } from '@/app/locale';
+import { useDisplayNames } from '@/shell/display-names';
 
 import { useCollectionText } from './messages';
 import { displayCell } from './presentation';
@@ -33,6 +34,7 @@ export function CardView({
   beside?: boolean | undefined;
 }) {
   const format = useFormat();
+  const names = useDisplayNames();
   const text = useCollectionText();
   const fields = definition.columns.filter((field) => field.fieldname !== 'name');
   const [lead, ...rest] = fields;
@@ -42,7 +44,9 @@ export function CardView({
   const id = useId();
   const leadText = (row: CollectionRow, index: number) => (
     <strong id={id + index} className="collection-card-lead">
-      {lead ? displayCell(row, lead, format, text) : row.name}
+      {lead
+        ? displayCell(row, lead, format, text, names.record)
+        : names.record(definition.doctype, row.name)}
     </strong>
   );
   return (
@@ -75,7 +79,9 @@ export function CardView({
             {selecting && (
               <Checkbox
                 className="collection-checkbox collection-hit"
-                aria-label={text('collection.row.select', { name: row.name })}
+                aria-label={text('collection.row.select', {
+                  name: names.record(definition.doctype, row.name),
+                })}
                 checked={selected.includes(row.name)}
                 onChange={(event) => {
                   onSelect(
@@ -112,7 +118,7 @@ export function CardView({
                   {rest.map((field) => (
                     <div key={field.fieldname}>
                       <dt>{field.label}</dt>
-                      <dd>{displayCell(row, field, format, text)}</dd>
+                      <dd>{displayCell(row, field, format, text, names.record)}</dd>
                     </div>
                   ))}
                 </dl>
@@ -120,10 +126,10 @@ export function CardView({
               <p className="collection-card-name">
                 {recordHref ? (
                   <RecordLink name={row.name} to={recordHref(row.name)} describedBy={id + index}>
-                    {row.name}
+                    {names.record(definition.doctype, row.name)}
                   </RecordLink>
                 ) : (
-                  row.name
+                  names.record(definition.doctype, row.name)
                 )}
               </p>
             </div>

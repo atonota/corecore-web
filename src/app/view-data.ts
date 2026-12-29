@@ -51,6 +51,33 @@ const isTestSite = (bootstrap: Bootstrap): boolean | undefined => {
 type BootstrapSidebar = Bootstrap['sidebars'][number];
 
 /**
+ * Display names of the record types that the menu does not show, in the profile language.
+ * The generated types do not carry the optional `doctype_names` field yet. Old servers do not send it.
+ * The server leaves out every type of `sidebars`. The menu drops some of these links, for example a
+ * hidden one. Their names are read here, so no type loses its name.
+ */
+function readTypeNames(bootstrap: Bootstrap): Record<string, string> {
+  const links = (bootstrap.sidebars ?? []).flatMap((s) => s.data.items ?? []);
+  const { doctype_names: sent } = bootstrap as { doctype_names?: unknown };
+  return validNames([
+    ...links.map((l) => [l.link_type === 'DocType' ? l.link_to?.trim() : '', l.label] as const),
+    ...entriesOf(sent),
+  ]);
+}
+
+/** Display names of the roles (`role_names`). Old servers do not send the field. */
+const readRoleNames = (bootstrap: Bootstrap): Record<string, string> =>
+  validNames(entriesOf((bootstrap as { role_names?: unknown }).role_names));
+
+const entriesOf = (sent: unknown): [string, unknown][] =>
+  sent && typeof sent === 'object' && !Array.isArray(sent) ? Object.entries(sent) : [];
+
+const validNames = (rows: readonly (readonly [unknown, unknown])[]): Record<string, string> =>
+  Object.fromEntries(
+    rows.flatMap(([raw, name]) => (text(raw) && text(name) ? [[raw, name.trim()] as const] : [])),
+  );
+
+/**
  * Converts a module name to a URL segment. Example: `Selling` -> `selling`, `Site Plan` -> `site-plan`.
  * The menu group and record link use the same conversion, so the URL matches the group in the menu.
  */
@@ -129,6 +156,7 @@ function toShellSidebar(sidebar: BootstrapSidebar): ShellSidebar | null {
 const RESELLER_PROBE_PATH = '/api/method/platform_core.api.reseller.list_customers';
 
 // The record view is fetched in its own chunk; it loads only when the record route opens.
+const NewRecord = lazy(() => import('./NewRecord'));
 const RecordRoute = lazy(() => import('./RecordRoute'));
 
 /**
@@ -158,6 +186,7 @@ function isRefusal(error: unknown): boolean {
 export function createShellViewData(
   api: Pick<
     ApiClient,
+    | 'callMcp'
     | 'getDocType'
     | 'listDocuments'
     | 'requestDocument'
@@ -194,13 +223,43 @@ export function createShellViewData(
   };
   return {
     collection: {
+      creation: {
+        async allowed(doctype, signal) {
+          // A read-only schema tool runs as the session owner, without a model or a proposal.
+          const reply = await api.callMcp(
+            {
+              jsonrpc: '2.0',
+              id: 1,
+              method: 'tools/call',
+              params: { name: 'plt_get_doctype_schema', arguments: { doctype } },
+            },
+            { signal },
+          );
+          if (reply.status !== 'ok' || reply.response.error || reply.response.id !== 1)
+            return false;
+          const result = reply.response.result;
+          const schema = result?.['structuredContent'] as
+            | {
+                doctype?: unknown;
+                permissions?: { read?: unknown; create?: unknown };
+              }
+            | undefined;
+          return (
+            !result?.['isError'] &&
+            schema?.doctype === doctype &&
+            schema.permissions?.read === true &&
+            schema.permissions.create === true
+          );
+        },
+        Form: (address) => createElement(NewRecord, { ...address, api }),
+      },
       async loadDefinition({ doctype }, signal) {
         const [result, module] = await Promise.all([
           api.getDocType(doctypeFromSlug(doctype), undefined, { signal }),
           loadCollectionSource(),
         ]);
         if (result.status !== 'fresh') throw new Error('DocType bilgisi alınamadı.');
-        // The contract has no display name. The list route shows the menu name (`useDisplayNames`).
+        // The contract has no display name. The list route shows it (`useDisplayNames`).
         return module.createDefinition(result.meta, { label: result.meta.schema.name });
       },
       // Saved views come from the server per user (G-70). The parser is in the list chunk.
@@ -214,10 +273,11 @@ export function createShellViewData(
     navigation: {
       // The menu never shows made-up groups: with no data or a refused request the list is empty.
       // Any other failure is rejected instead, so the shell can keep the menu it already has.
-      async loadSidebars(signal) {
+      async loadSidebars(signal, onTypeNames) {
         try {
           const bootstrap = await api.getBootstrap({ signal });
           onTestSite?.(isTestSite(bootstrap));
+          onTypeNames?.(readTypeNames(bootstrap), readRoleNames(bootstrap));
           // G-94: a sidebar owned by an app that is not installed does not enter the menu.
           // A sidebar without an app name, or a response without an app list, is not filtered.
           const installed = new Set(bootstrap.installed_apps ?? []);
@@ -225,8 +285,9 @@ export function createShellViewData(
             .filter((s) => !s.data.app || installed.size === 0 || installed.has(s.data.app))
             .flatMap((s) => toShellSidebar(s) ?? []);
         } catch (error) {
-          if (isRefusal(error)) return [];
-          throw error;
+          if (!isRefusal(error)) throw error;
+          onTypeNames?.(null);
+          return [];
         }
       },
       // The definition endpoint returns 403 for a type without read permission (`platform_core.shell.metadata`).
