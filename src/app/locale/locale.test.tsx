@@ -12,7 +12,14 @@ import { mockServer } from '@/mocks/node';
 import { AppProviders } from '../AppProviders';
 import { Root } from '../Root';
 
-import { FALLBACK_LANGUAGE, localeBundle, resolveLanguage, useFormat, useLanguage } from './index';
+import {
+  FALLBACK_LANGUAGE,
+  UI_LOCALES,
+  localeBundle,
+  resolveLanguage,
+  useFormat,
+  useLanguage,
+} from './index';
 import { LocalizedXProvider } from './LocalizedXProvider';
 
 /** Visible text. The SVG `title` element inside the image is not counted. */
@@ -61,6 +68,22 @@ describe('resolveLanguage: açılış verisindeki dil', () => {
   });
 });
 
+describe('CW-P22: hedef dillerin biçim paketleri', () => {
+  it.each([
+    ['en-GB', 'en-gb', 'en-gb', 'en-GB'],
+    ['tr-TR', 'tr', 'tr', 'tr-TR'],
+  ] as const)('%s antd %s, Day.js %s ve Intl %s kullanır', (tag, antd, day, intl) => {
+    const bundle = localeBundle(tag);
+    expect(bundle.antd.locale).toBe(antd);
+    expect(bundle.dayjs).toBe(day);
+    expect(bundle.intl).toBe(intl);
+  });
+
+  it('panel yalnız İngilizce ve Türkçe sunar', () => {
+    expect(UI_LOCALES.map(({ tag }) => tag)).toEqual(['en-GB', 'tr-TR']);
+  });
+});
+
 describe('AppProviders: Ant Design ve Day.js aynı dili kullanır', () => {
   it('dil en olunca Ant Design ve Day.js İngilizce çalışır', () => {
     render(
@@ -76,7 +99,7 @@ describe('AppProviders: Ant Design ve Day.js aynı dili kullanır', () => {
 
   it.each([
     ['boşsa', ''],
-    ['desteklenmiyorsa', 'fr'],
+    ['desteklenmiyorsa', 'es'],
   ])('dil %s yedek dil en-GB olur', (_case, raw) => {
     render(
       <AppProviders engines={false} initialLanguage={raw}>

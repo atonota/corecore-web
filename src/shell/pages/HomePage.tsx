@@ -7,6 +7,7 @@ import { moduleRegistrations } from '@/modules';
 import { useShellAccess } from '../access';
 import { PageHeader } from '../header/PageHeader';
 import { moduleAllowed } from '../nav';
+import { productLeaves } from '../productNav';
 
 /**
  * Home page (CW-P63). The contract has no source for pending work.
@@ -22,6 +23,9 @@ export default function HomePage() {
   const links = access?.ready
     ? moduleRegistrations.filter(({ path }) => moduleAllowed(path, access.readable))
     : [];
+  // The same list as in the menu. Products come last, so a late answer moves no section link.
+  const products = access?.ready ? productLeaves(access.products ?? [], m) : [];
+  const empty = links.length + products.length === 0;
   const checking = access !== null && !access.ready;
   const failed = access?.ready === true && access.failed === true;
   return (
@@ -52,7 +56,7 @@ export default function HomePage() {
             )}
           </div>
         )}
-        {links.length > 0 && (
+        {!empty && (
           <section className="shell-home-section" aria-labelledby={headingId}>
             <h2 className="shell-home-heading" id={headingId}>
               {m('shell.home.sections')}
@@ -63,10 +67,15 @@ export default function HomePage() {
                   <Link to={path}>{label[language]}</Link>
                 </li>
               ))}
+              {products.map(({ id, to, label }) => (
+                <li key={id}>
+                  <a href={to}>{label}</a>
+                </li>
+              ))}
             </ul>
           </section>
         )}
-        {access?.ready && !failed && links.length === 0 && (
+        {access?.ready && !failed && empty && access.products !== null && (
           <p className="shell-muted">{m('shell.home.noSections')}</p>
         )}
       </div>

@@ -199,6 +199,14 @@ Toplu işlem içeriği sonraki işte gelir.
 Kayıtlı görünümler `savedViews` özelliğinden gelir.
 Örnek görünümler "Bekleyenler", "Bu ay" ve "Tümü" olabilir.
 Özellik verilmezse liste yalnız "Tümü" görünümünü gösterir.
+Verilen listede süzgeçsiz görünüm yoksa liste "Tümü" görünümünü başa ekler.
+
+Uygulamada görünümler sunucudan gelir. Sunucu her kişinin görünümünü ayrı saklar.
+Kabuk önce liste tanımını okur. Sonra `loadSavedViews` ile görünümleri okur.
+Uç `platform_core.api.list_view.get_saved_views` olur. Sözleşme `atonota/corecore` deposundadır.
+Dosya `contracts/platform_core-list-view.openapi.yaml` dosyasıdır.
+İstek başarısız olursa liste yalnız "Tümü" görünümünü gösterir.
+Biçimi bozuk görünüm atlanır. Görünümü kaydetme ve silme sonraki işte gelir.
 
 ```ts
 const savedViews = [
@@ -210,7 +218,18 @@ const savedViews = [
 Görünüm seçilince arama, süzgeç ve sıralama baştan kurulur.
 Sayfa boyutu ve görünüm türü korunur.
 Kullanıcı süzgeci elle değiştirirse kayıtlı görünüm seçimi kalkar.
-Adreste görünüm yoksa, sorgusu birebir uyan görünüm seçili görünür.
+Seçili görünen görünümün sorgusu her zaman uygulanan sorgudur. En çok bir görünüm seçilidir.
+Birden çok görünüm uyarsa adresteki görünüm seçilir. Adreste görünüm yoksa ilk uyan görünüm seçilir.
+Adreste yalnız `saved` varsa liste o görünümün sorgusunu uygular.
+Adresteki süzgeç görünümün sorgusuna uymuyorsa liste o görünümü seçili göstermez.
+
+Kabuk okumanın durumunu `savedViewsStatus` ile bildirir. Değerler `loading`, `ready` ve `error` olur.
+
+- Adreste yalnız `saved` varsa liste, okuma bitene kadar istek göndermez. Bu sırada hiçbir görünüm seçili değildir.
+- Kişi beklerken "Tümü"ye basarsa `saved` alanı kalkar. Liste süzgeçsiz açılır.
+- Kişinin beklerken yazdığı arama metni, görünüm gelince silinmez.
+- Görünüm bulunamazsa ya da okuma hata verirse kısa bir ileti çıkar. Liste adresteki öteki alanlarla açılır.
+- Adreste `saved` yoksa liste beklemez ve bu ileti çıkmaz.
 
 ## Adres durumu
 
