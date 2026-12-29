@@ -1,6 +1,10 @@
 """Sadece depo sahibinin iç dallarını sunucu testlerine yönlendir."""
 
+import json
+import os
 import re
+import subprocess
+import textwrap
 import unittest
 from pathlib import Path
 
@@ -8,6 +12,38 @@ WORKFLOW = Path(__file__).resolve().parents[2] / ".github/workflows/ci.yml"
 
 
 class RoutingTests(unittest.TestCase):
+    def test_complete_browser_matrix(self):
+        text = WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn("fromJSON(needs.checks.outputs.browsers)", text)
+        self.assertIn("--workers=${{ matrix.workers }}", text)
+        self.assertIn("timeout-minutes: 25", text)
+        code = textwrap.dedent(
+            text.split("node <<'NODE' >> \"$GITHUB_OUTPUT\"\n", 1)[1].split(
+                "\n          NODE", 1
+            )[0]
+        )
+        for env, sizes, workers in [
+            ("github-hosted", (8, 6), 3),
+            ("self-hosted", (24, 18), 2),
+        ]:
+            out = subprocess.check_output(
+                ["node", "-e", code], env={**os.environ, "TEST_HOST": env}, text=True
+            )
+            self.assertTrue(out.startswith("browsers="))
+            rows = json.loads(out.split("=", 1)[1])["include"]
+            self.assertEqual(len(rows), sum(sizes))
+            for browser, count in zip(["chromium", "webkit"], sizes):
+                selected = [r for r in rows if r["browser"] == browser]
+                self.assertEqual(
+                    [r["shard"] for r in selected], list(range(1, count + 1))
+                )
+                self.assertTrue(
+                    all(
+                        r["total"] == count and r["workers"] == workers
+                        for r in selected
+                    )
+                )
+
     def test_owner_only_with_hosted_fallback(self):
         text = WORKFLOW.read_text(encoding="utf-8")
         targets = {"checks", "e2e", "e2e-result", "unit"}

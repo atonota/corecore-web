@@ -45,6 +45,8 @@ jobs:
           fi
 
   checks:
+    outputs:
+      browsers: ${{ steps.shards.outputs.browsers }}
     name: Lint, typecheck ve birim testleri
     runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'karacaismail' && github.actor == 'karacaismail' && github.base_ref == 'main' && vars.B3D_CI == '1' && 'b3d-ci-v1' || 'ubuntu-latest' }}
     timeout-minutes: 15
@@ -91,9 +93,24 @@ jobs:
       - name: Boyut sınırı
         run: npm run perf:budget
 
-  # Chromium is split into 8 shards and WebKit into 6 (AJA-5362). A Chromium shard of 6 took over 24 minutes.
-  # Each shard has a 25-minute time limit. The measured target is at most 17 minutes 30 seconds.
-  # If the shard count changes, check the total test count with `npx playwright test --list`.
+      - name: Plan browser shards
+        id: shards
+        env:
+          TEST_HOST: ${{ runner.environment }}
+        run: |
+          node <<'NODE' >> "$GITHUB_OUTPUT"
+          const local = process.env.TEST_HOST === 'self-hosted';
+          const sizes = local ? { chromium: 24, webkit: 18 } : { chromium: 8, webkit: 6 };
+          const include = Object.entries(sizes).flatMap(([browser, total]) =>
+            Array.from({ length: total }, (_, i) => ({
+              browser, total, shard: i + 1, workers: local ? 2 : 3
+            }))
+          );
+          console.log('browsers=' + JSON.stringify({ include }));
+          NODE
+
+  # AJA-5362: keep the 25 minute cap and all browser projects.
+  # Validate the test count with `npx playwright test --list` when changing shard sizes.
   e2e:
     name: Playwright (${{ matrix.browser }} ${{ matrix.shard }}/${{ matrix.total }})
     runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'karacaismail' && github.actor == 'karacaismail' && github.base_ref == 'main' && vars.B3D_CI == '1' && 'b3d-ci-v1' || 'ubuntu-latest' }}
@@ -101,22 +118,7 @@ jobs:
     needs: [checks, unit]
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - { browser: chromium, shard: 1, total: 8 }
-          - { browser: chromium, shard: 2, total: 8 }
-          - { browser: chromium, shard: 3, total: 8 }
-          - { browser: chromium, shard: 4, total: 8 }
-          - { browser: chromium, shard: 5, total: 8 }
-          - { browser: chromium, shard: 6, total: 8 }
-          - { browser: chromium, shard: 7, total: 8 }
-          - { browser: chromium, shard: 8, total: 8 }
-          - { browser: webkit, shard: 1, total: 6 }
-          - { browser: webkit, shard: 2, total: 6 }
-          - { browser: webkit, shard: 3, total: 6 }
-          - { browser: webkit, shard: 4, total: 6 }
-          - { browser: webkit, shard: 5, total: 6 }
-          - { browser: webkit, shard: 6, total: 6 }
+      matrix: ${{ fromJSON(needs.checks.outputs.browsers) }}
     steps:
       - name: Depoyu al
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -140,6 +142,7 @@ jobs:
           npx playwright test
           --grep "${{ matrix.browser == 'chromium' && '^chromium-' || '^(webkit-|iphone-13)' }}"
           --shard=${{ matrix.shard }}/${{ matrix.total }}
+          --workers=${{ matrix.workers }}
           --reporter=list,blob
       - name: Parça raporunu sakla
         if: ${{ !cancelled() }}
