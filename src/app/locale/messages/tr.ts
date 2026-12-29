@@ -477,7 +477,7 @@ export const tr: Catalog<MessageKey> = {
   'modules.matrix.scrolls': 'Tablo sağa kayar.',
   'modules.picker.chooseTypeFirst': 'Önce kayıt türünü seçin.',
   'modules.picker.exampleDoctype': 'Customer',
-  'modules.picker.exampleUser': 'kisi@example.com',
+  'modules.picker.exampleUser': 'person@example.com',
   'modules.picker.exampleValue': 'CUST-0001',
   'modules.picker.manualHint':
     'Bu alanda arama kullanılamıyor. Teknik adı tam yazın. Örnek: {example}.',

@@ -2,6 +2,7 @@
 // "Explain access" form of the "Administration" page. The mock server is in `src/mocks/admin.ts`.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '../../../tests/setup/playwright-fixtures';
+import { searchAndChoose } from './pickers';
 import { MOCK_SCENARIO_KEY } from '../../mocks/scenarios';
 
 const PATH = '/administration';
@@ -20,23 +21,6 @@ async function chooseByKeyboard(page: Page, label: string, option: string) {
   }
   await page.keyboard.press('Enter');
   // Wait until the dropdown closing motion ends, so the panel does not skew the overflow check.
-  await expect(page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)')).toHaveCount(
-    0,
-  );
-}
-
-/** Searches a picker inside the dialog and picks the option with the keyboard (CW-P66). */
-async function searchAndChoose(page: Page, label: string, text: string, option: string) {
-  const input = page.getByRole('dialog').getByLabel(label, { exact: true });
-  await input.focus();
-  await input.fill(text);
-  const item = page.locator('.ant-select-item-option', { hasText: option }).last();
-  await expect(item).toBeVisible();
-  for (let step = 0; step < 10; step += 1) {
-    if ((await item.getAttribute('class'))?.includes('ant-select-item-option-active')) break;
-    await page.keyboard.press('ArrowDown');
-  }
-  await page.keyboard.press('Enter');
   await expect(page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)')).toHaveCount(
     0,
   );

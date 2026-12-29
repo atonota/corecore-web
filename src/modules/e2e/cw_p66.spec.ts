@@ -2,13 +2,12 @@
 // before saving. The sample server is `src/mocks/admin.ts`. All data is synthetic.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '../../../tests/setup/playwright-fixtures';
+import { OPEN_OPTION, searchAndChoose } from './pickers';
 import { isRingShadow, splitShadows } from '../../../tests/setup/odak-gostergesi';
 
 const SECTION = 'Kullanıcı izinleri ve kurallar';
 const BRANCH = 'Örnek Şube';
 const SUMMARY = 'Kaydetmeden önce özet';
-/** Options of the open dropdown. antd keeps closed dropdowns in the page, hidden. */
-const OPEN_OPTION = '.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option';
 
 async function openDialog(page: Page, tab: 'permissions' | 'rules') {
   await page.goto('/administration');
@@ -30,25 +29,6 @@ async function openDialog(page: Page, tab: 'permissions' | 'rules') {
   // Wait for the opening motion to end before the first click (AJA-4782).
   await expect(dialog).not.toHaveClass(/ant-zoom-/);
   return dialog;
-}
-
-/** Types into a picker and picks the option with the arrow keys and Enter. */
-async function searchAndChoose(page: Page, label: string, text: string | null, option: string) {
-  const input = page.getByRole('dialog').getByLabel(label, { exact: true });
-  await input.focus();
-  // A picker without search opens with the down arrow.
-  if (text === null) await page.keyboard.press('ArrowDown');
-  else await input.fill(text);
-  const item = page.locator(OPEN_OPTION, { hasText: option }).last();
-  await expect(item).toBeVisible();
-  for (let step = 0; step < 10; step += 1) {
-    if ((await item.getAttribute('class'))?.includes('ant-select-item-option-active')) break;
-    await page.keyboard.press('ArrowDown');
-  }
-  await page.keyboard.press('Enter');
-  await expect(page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)')).toHaveCount(
-    0,
-  );
 }
 
 async function overflow(page: Page) {
