@@ -290,3 +290,27 @@ test.describe('AI Studio', () => {
     expect(keySelect.shadow).toMatch(bottomBar);
   });
 });
+
+test('sohbet klavyeyle açılır, açık sohbet ekran okuyucuya bildirilir', async ({ page }) => {
+  await open(page);
+  const toggle = page.getByRole('button', { name: 'Sohbetleri aç' });
+  const list = page.getByRole('navigation', { name: 'Sohbetler' });
+  const show = async () => {
+    if (!(await list.isVisible())) await toggle.click();
+    await expect(list).toBeVisible();
+  };
+  await ask(page, 'İlk sohbetin sorusu');
+  await expect(page.getByText('İlk sohbetin sorusu').first()).toBeVisible();
+  await show();
+  await list.getByRole('button', { name: 'Yeni sohbet' }).first().click();
+  await show();
+
+  const first = list.getByRole('button', { name: 'İlk sohbetin sorusu' });
+  await expect(first).not.toHaveAttribute('aria-current', 'true');
+  expect((await first.boundingBox())?.height).toBeGreaterThanOrEqual(40);
+  await first.focus();
+  await page.keyboard.press('Enter');
+  await show();
+  await expect(first).toHaveAttribute('aria-current', 'true');
+  await expect(list.locator('[aria-current]')).toHaveCount(1);
+});

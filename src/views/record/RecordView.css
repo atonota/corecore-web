@@ -456,13 +456,22 @@
   color: var(--rv-color-text-secondary);
 }
 
+/*
+ * Focus moves the page. The sticky header must not cover the control that has it.
+ * `scroll-margin` on the fields is not enough: Chromium ignores it for a text caret.
+ * WebKit ignores this padding for some fields. `useHeaderHeight` moves the page for them.
+ * On a narrow screen the page scrolls and shell.css adds its own strip. On a wide screen `.shell-body` scrolls.
+ */
+:is(html, .shell-body):has(.rv-header) {
+  scroll-padding-top: var(--record-header-block, 0px);
+}
+
 /* Field shell */
 .rv-field {
   display: flex;
   flex-direction: column;
   gap: var(--rv-space-2xs);
   min-width: 0;
-  scroll-margin-top: calc(var(--rv-control-h-lg) * 4);
 }
 
 .rv-field-header {

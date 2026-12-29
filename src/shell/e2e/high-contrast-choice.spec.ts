@@ -241,7 +241,7 @@ test.describe('yüksek kontrastta seçili kip', () => {
     expect((await look(control)).ground).not.toBe(on.gray);
   });
 
-  test('açık sohbette odak satırda değil, üç nokta düğmesinde görünür', async ({ page }) => {
+  test('açık sohbette odak satırda değil, düğmede görünür', async ({ page }) => {
     await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
     await page.goto('/panel/ai');
     const list = page.getByRole('navigation', { name: 'Sohbetler' });
@@ -251,12 +251,13 @@ test.describe('yüksek kontrastta seçili kip', () => {
     const row = list.locator('.ant-conversations-item-active');
     await expect(row).toBeVisible();
     await page.keyboard.press('Tab');
-    const button = row.getByRole('button');
-    await button.focus();
-    expect((await look(row)).outline).toMatch(/^none/);
-    const now = await look(button);
-    expect(now.outline).toBe(`solid 2px ${now.highlightText}`);
-    await expect(button).toHaveCSS('box-shadow', 'none');
+    for (const button of await row.getByRole('button').all()) {
+      await button.focus();
+      expect((await look(row)).outline).toMatch(/^none/);
+      const now = await look(button);
+      expect(now.outline).toBe(`solid 2px ${now.highlightText}`);
+      await expect(button).toHaveCSS('box-shadow', 'none');
+    }
   });
 
   test('açılır menüde odak çizgisi kesilmez', async ({ page }) => {
