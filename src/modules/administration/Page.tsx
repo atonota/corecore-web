@@ -11,6 +11,7 @@ import { ModuleFrame, ResourceView, Section } from '../shared';
 import PermissionLog from './PermissionLog';
 import PermissionsAndRules from './PermissionsAndRules';
 import RolesSection from './RoleMatrix';
+import SupportReport from './SupportReport';
 import { UsersSection } from './Users';
 
 type Permission = 'read' | 'write' | 'create' | 'delete' | 'submit' | 'cancel';
@@ -40,7 +41,8 @@ export default function AdministrationPage() {
   );
   const read = useRead(query && explain ? load : null, JSON.stringify(query));
   // The assistant role sees only the users section on this page (G-168). The server still checks.
-  const readOnly = isReadOnly(useRoles());
+  const roles = useRoles();
+  const readOnly = isReadOnly(roles);
   return (
     <ModuleFrame title={m('modules.common.administration')}>
       <UsersSection />
@@ -54,6 +56,8 @@ export default function AdministrationPage() {
           <Section title={m('modules.common.permissionsAndRules')}>
             <PermissionsAndRules />
           </Section>
+          {/* The server lets only this role decide. Other people do not see the section. */}
+          {roles?.includes('Tenant Admin') && <SupportReport />}
           <Section title={m('modules.common.permissionLog')}>
             <PermissionLog />
           </Section>

@@ -588,6 +588,44 @@ export const tr: Catalog<MessageKey> = {
   'modules.settings.general': 'Genel ayarlar',
   'modules.settings.noClient': 'Ayar bağlantısı kurulmadı. Bu sayfa şimdilik açılamıyor.',
   'modules.settings.save': 'Ayarları kaydet',
+  'modules.supportReport.about':
+    'Destek çalışanı yalnız erişim raporunu okur. Siz izin vermezseniz raporu açamaz. Raporda girişler, dışarı alınan dosyalar ve değişen kayıtlar yazar.',
+  'modules.supportReport.action.give': 'İzin ver',
+  'modules.supportReport.action.replace': 'Yeni izin ver',
+  'modules.supportReport.action.revoke':
+    '{count, plural, one {İzni geri al} other {Bütün izinleri geri al}}',
+  'modules.supportReport.active': 'Destek çalışanı şu anda raporu okuyabilir.',
+  'modules.supportReport.empty': 'Açık izin yok. Destek çalışanı raporu okuyamaz.',
+  'modules.supportReport.ends':
+    'İzin, seçtiğiniz süre bitince kendiliğinden kapanır. En uzun süre 24 saattir. Destek çalışanı bu sürede eski kayıtları da okuyabilir. İzni istediğiniz an geri alabilirsiniz.',
+  'modules.supportReport.error.input': 'Bir gerekçe yazın. 1 ile 24 saat arasında bir süre seçin.',
+  'modules.supportReport.error.refused':
+    'Sunucu izni açmadı. Şirket yöneticisi olarak kendi hesabınızla giriş yapın. Sizin yerinize giriş yapan kişi izin veremez. Bu site için destek hesabı ayarlanmamış da olabilir.',
+  'modules.supportReport.error.revokeUnknown':
+    'İznin kapandığını doğrulayamadık. İzin listesini yeniden okuyun.',
+  'modules.supportReport.error.unknown':
+    'İznin açıldığını doğrulayamadık. İzin listesini yeniden okuyun. Yazdığınız gerekçe silinmez.',
+  'modules.supportReport.expired': 'İznin süresi doldu. Destek çalışanı artık raporu okuyamaz.',
+  'modules.supportReport.field.end': 'Bitiş zamanı',
+  'modules.supportReport.field.giver': 'İzni veren',
+  'modules.supportReport.field.reason': 'Gerekçe',
+  'modules.supportReport.field.support': 'Destek hesabı',
+  'modules.supportReport.field.time': 'İzin süresi',
+  'modules.supportReport.given': 'İzin verdiniz.',
+  'modules.supportReport.hidden':
+    'Destek çalışanı kişi adlarını ve bağlantı (IP) adreslerini görmez. Bu izin başka kayıt açmaz ve hiçbir şeyi değiştirmez.',
+  'modules.supportReport.hours': '{count, plural, one {# saat} other {# saat}}',
+  'modules.supportReport.reasonHint':
+    'Destek çalışanı raporu neden okuyacak? Gerekçeniz denetim kayıtlarında saklanır.',
+  'modules.supportReport.error.absent': 'Yeni izin listede görünmüyor. Yeniden deneyin.',
+  'modules.supportReport.error.present': 'İzin hâlâ açık. İzni yeniden geri alın.',
+  'modules.supportReport.formTitle': 'Destek çalışanına rapor izni ver',
+  'modules.supportReport.lost':
+    'Artık yetkiniz yok. Bu izinleri yalnız şirket yöneticisi görür ve değiştirir.',
+  'modules.supportReport.mayReplace': 'Açık bir izin varsa yeni izin onun yerine geçer.',
+  'modules.supportReport.replaces': 'Yeni izin, açık olan iznin yerine geçer.',
+  'modules.supportReport.revoked': 'İzin kapandı. Destek çalışanı artık raporu okuyamaz.',
+  'modules.supportReport.title': 'Destek çalışanına rapor izni',
   'modules.site.status.active': 'Çalışıyor',
   'modules.site.status.archived': 'Arşivlendi',
   'modules.site.status.pending': 'Kuruluyor',

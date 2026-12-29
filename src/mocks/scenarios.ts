@@ -3,7 +3,7 @@
 // So the test writes a scenario name to `sessionStorage` before the page opens. Example:
 //   await page.addInitScript(() => sessionStorage.setItem('atonota.mock-senaryo', 'cikis-hatasi'));
 // The mock server reads this name on start. This file is bundled only with the mock server.
-import { adminMockState } from './admin';
+import { adminMockState, sampleReportApproval } from './admin';
 import { setAiSaveHold } from './ai-save-hold';
 import { customizationMockState } from './customization';
 import { appModulesMockState } from './app-modules';
@@ -95,6 +95,17 @@ const SCENARIOS: Record<string, () => void> = {
   'rol-satiri-hata': () => {
     adminMockState.failFirstWrite.add('Custom Field');
   },
+  // Support report permission (CC-P361). The person is the company administrator.
+  /** Each write waits, so a test can press the button twice. */
+  'rapor-izni-yavas': () => setSupportReport({ delayMs: 800 }),
+  /** One permission is open for two hours. */
+  'rapor-izni-acik': () =>
+    setSupportReport({ approvals: [sampleReportApproval('Örnek giriş sorununu incele.', 7200)] }),
+  /** The open permission ends after a few seconds. */
+  'rapor-izni-bitiyor': () =>
+    setSupportReport({ approvals: [sampleReportApproval('Örnek giriş sorununu incele.', 6)] }),
+  /** The first write answers 503. Later writes work. */
+  'rapor-izni-belirsiz': () => setSupportReport({ status: 503 }),
   /**
    * In developer mode, the server rejects sidebar writes with HTTP 403 (AJA-2534).
    */
@@ -182,6 +193,11 @@ const SCENARIOS: Record<string, () => void> = {
 
 function setAssignFault(fault: AssignFault): void {
   userAdminState.assignFault = fault;
+}
+
+function setSupportReport(change: Partial<typeof adminMockState.supportReport>): void {
+  setRole('Tenant Admin');
+  Object.assign(adminMockState.supportReport, change);
 }
 
 function setRole(role: string): void {
