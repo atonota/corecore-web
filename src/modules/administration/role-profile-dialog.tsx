@@ -3,6 +3,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 
 import { ActionDialog } from '@/components/dialog';
 import { useMessage } from '@/app/locale';
+import { useDisplayNames } from '@/shell/display-names';
 
 import type { UserAdminClient, UserRecord } from '../runtime';
 import { failureKind, useMutation, useRead } from '../data';
@@ -33,11 +34,12 @@ function hasProfiles(current: readonly string[], sent: readonly string[]) {
 /** A plain list of role names. An empty list says so. */
 export function RoleList({ roles }: { roles: readonly string[] }) {
   const m = useMessage();
+  const names = useDisplayNames();
   if (roles.length === 0) return <p>{m('modules.common.empty')}</p>;
   return (
     <ul className="users-roles">
       {roles.map((role) => (
-        <li key={role}>{role}</li>
+        <li key={role}>{names.role(role)}</li>
       ))}
     </ul>
   );
@@ -126,6 +128,7 @@ export function RoleProfileDialog({
   done: (result: Assigned) => void;
 }) {
   const m = useMessage();
+  const display = useDisplayNames();
   const id = useId();
   const [selected, setSelected] = useState<string>();
   // The base of the difference. A check that finds no change replaces it with the fresh read.
@@ -242,7 +245,7 @@ export function RoleProfileDialog({
                   <ul className="users-roles">
                     {profile.roles.map((role) => (
                       <li key={role}>
-                        <span>{role}</span>
+                        <span>{display.role(role)}</span>
                         {before && !before.includes(role) && (
                           <span> {m('modules.users.added')}</span>
                         )}
@@ -252,7 +255,7 @@ export function RoleProfileDialog({
                   {before
                     ?.filter((role) => !profile.roles.includes(role))
                     .map((role) => (
-                      <p key={role}>{m('modules.users.removed', { role })}</p>
+                      <p key={role}>{m('modules.users.removed', { role: display.role(role) })}</p>
                     ))}
                 </div>
               </div>
