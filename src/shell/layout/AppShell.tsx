@@ -161,6 +161,9 @@ function useShellNav(): {
   const { pathname } = useLocation();
   const demo = DEMO_ENABLED && isDemoPath(pathname);
   const [groups, setGroups] = useState<NavGroup[]>([]);
+  // Names of the record types outside the menu. `null` until the menu data arrives.
+  const [typeNames, setTypeNames] = useState<Readonly<Record<string, string>> | null>(null);
+  const [roleNames, setRoleNames] = useState<Readonly<Record<string, string>>>({});
   // DocType names the server allows reading (G-94). The set is empty until the response arrives.
   // With an empty set, pages that need permission do not appear in the menu.
   const [probed, setProbed] = useState<ReadonlySet<string>>(() => new Set());
@@ -206,12 +209,22 @@ function useShellNav(): {
     const ctrl = new AbortController();
     // A failed refetch keeps the old menu. Example: the user comes back to the tab while the network is down.
     // The next return to the tab fetches again.
-    navigation.loadSidebars(ctrl.signal).then(
-      (sidebars) => {
-        if (!ctrl.signal.aborted) setGroups(navFromSidebars(sidebars));
-      },
-      () => undefined,
-    );
+    let names: Readonly<Record<string, string>> | null = {};
+    let roles: Readonly<Record<string, string>> = {};
+    navigation
+      .loadSidebars(ctrl.signal, (sent, sentRoles = {}) => {
+        names = sent;
+        roles = sentRoles;
+      })
+      .then(
+        (sidebars) => {
+          if (ctrl.signal.aborted) return;
+          setGroups(navFromSidebars(sidebars));
+          setTypeNames(names);
+          setRoleNames(roles);
+        },
+        () => undefined,
+      );
     return () => ctrl.abort();
   }, [navigation, refresh, menuRefresh]);
   useEffect(() => {
@@ -292,8 +305,9 @@ function useShellNav(): {
     [demo, permittedGroups, language, terms],
   );
   const displayNames = useMemo(
-    () => displayNamesFrom(groups, language, terms),
-    [groups, language, terms],
+    // Without a menu connection there is nothing to wait for.
+    () => displayNamesFrom(groups, language, terms, navigation ? typeNames : {}, roleNames),
+    [groups, language, terms, navigation, typeNames, roleNames],
   );
   const access = useMemo(
     () => ({
@@ -638,6 +652,20 @@ export function AppShell({ children, assistant }: AppShellProps) {
       target?.focus();
     }
   }, [assistOpen, assistModal, modalOpen, helpModal, isDrawer]);
+
+  // Browser Back closes a modal panel. The page behind it may ask about an unsaved draft (VIEW-13), and
+  // it takes the focus itself.
+  const modal = modalOpen || assistModal || helpModal;
+  useEffect(() => {
+    if (!modal) return undefined;
+    const close = () => {
+      setDrawerOpen(false);
+      setAssistOpen(false);
+      setHelpOpen(false);
+    };
+    window.addEventListener('popstate', close);
+    return () => window.removeEventListener('popstate', close);
+  }, [modal]);
 
   const closeDrawer = useCallback(() => {
     returnFocus.current = true;
