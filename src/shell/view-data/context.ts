@@ -177,6 +177,11 @@ export interface ShellHelpData {
   /** Reads component help. Returns `null` if the component has no help. */
   loadComponent: (componentId: string, signal: AbortSignal) => Promise<ShellHelpAnswer | null>;
   /**
+   * General support link (G-138, AJA-6226 F8). The tenant setting gives it. The code has no fixed address.
+   * A topic without help shows this link as the "Support request" row. Without it there is no row.
+   */
+  supportUrl?: string | null;
+  /**
    * Sends a wrong translation report (CW-P20). Rejects if the server refuses it.
    * Without it the panel draws no report button.
    */
@@ -251,6 +256,11 @@ export interface ShellViewData {
   notifications?: ShellNotificationData;
   /** Same-origin tenant logo path (`/files/...`) from bootstrap branding (G-67). */
   logoUrl?: string | null | undefined;
+  /**
+   * True on a trial site. Only the label changes; module pages keep their data mode.
+   * Undefined until the server answers. Then the shell does not call the site live.
+   */
+  testSite?: boolean | undefined;
 }
 
 /** AI Studio transport and the source name shown on screen (AX-7). */

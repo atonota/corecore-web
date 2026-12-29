@@ -125,3 +125,37 @@ Tarayıcı kapsamı Chromium ve WebKit olur. Firefox çalıştırılmaz.
 WebKit sonucu, gerçek Safari sonucu sayılmaz.
 
 Gerçek okurla denenmedi.
+
+## Belge yaşam döngüsü (G-71)
+
+Bazı kayıt türleri onaylanır. Sunucu bunu `is_submittable` alanıyla bildirir.
+Alan gelmezse form onay düğmelerini göstermez.
+
+1. Kaydedilmiş ve değişmemiş taslakta "Onayla" düğmesi görünür.
+2. Taslakta değişiklik varsa önce "Kaydet" görünür.
+3. Onaylı kayıtta "İptal et" düğmesi görünür.
+4. İptal edilen kayıtta "Değiştir" düğmesi görünür.
+
+"Onayla" ve "İptal et" önce bir onay penceresi açar.
+Kullanıcı "Vazgeç" derse kayıt değişmez.
+Onay ve iptal isteği kaydın kendi adresine gider. İstek kaydın `modified` değerini taşır.
+"Değiştir" iptal edilen kaydın kopyasını yeni taslak olarak kaydeder.
+Yeni taslak `amended_from` alanıyla eski kayda bağlanır.
+Kopya oluşunca panel yeni kaydın adresini açar. Geri tuşu iptal edilen kaydı açar.
+
+İşlem sürerken form alanları kilitlenir.
+İşlem bitince odak kayıt başlığına gider. Ekran okuyucu sonucu okur.
+Dosya yüklenirken "Kaydet" ve "Onayla" bekler. Düğme "Dosya yükleniyor" yazar.
+Sunucu 403 dönerse form açık kalır. Form "Bu işlem için yetkiniz yok." yazar.
+Kayıt sunucuda değiştiyse ve taslak yoksa form yalnız "Sunucu sürümünü yükle" düğmesini gösterir.
+
+Deneme adresi `?scenario=lifecycle` değeridir. `&result=forbidden` ve `&result=conflict` hata verir.
+
+## Sunucu alan hatası
+
+Sunucu bir değeri reddedebilir. Hata metni ilgili alanın altında görünür.
+
+- `MandatoryError` alan adlarını taşırsa form bu alanları işaretler.
+- Sunucu mesajı bir alanın etiketini içerirse mesaj o alanın altına gelir.
+- İki alan aynı etiketi taşırsa mesaj genel hata alanında kalır.
+- Alan bulunmazsa mesaj yalnız genel hata alanında görünür.

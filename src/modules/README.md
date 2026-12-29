@@ -75,7 +75,7 @@ Sayfa `/identity` adresindedir. Kod `identity/` klasöründedir.
 - Yazılan değer girişte kaybolmaz. `draft.ts` değeri yalnız tarayıcı sekmesinde tutar. Değer sayfa adresine yazılmaz.
 - Sayfa değeri bir kez kullanır ve hemen siler. Başka bir hesap değeri görmez.
 - Seçili kurum ve uygulama sayfa adresinde durur. Geri tuşu listeye döner. Yenileme açık uygulamayı korur.
-- Davet formunu yalnız kurumun sahibi görür. Sayfa kabul adresini gösterir. Adres `service_url` değerinden ve `/idpass-invitations` yolundan oluşur. Sahip bu adresi kişiye kendisi gönderir. `service_url` boşsa sayfa adres göstermez.
+- Davet formunu yalnız kurumun sahibi görür. Sayfa kabul adresini gösterir. Tam adresi sunucu `invitation_url` alanında verir. Sahip bu adresi kişiye kendisi gönderir. Alan boşsa sayfa adres göstermez.
 - `address.ts` dönüş adresini göndermeden önce denetler. Kural kimlik hizmetinin kuralıyla aynıdır. Son kararı sunucu verir.
 - Bir uygulamada en çok 50 dönüş adresi olur.
 - Bölüm İngilizce ve Türkçe konuşur. `messages.test.tsx` her metnin iki dilini ve İngilizce sayfaları denetler.

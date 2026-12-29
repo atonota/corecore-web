@@ -2,7 +2,9 @@ import { ArrowSquareOut, ChatCircleText, WarningCircle, X } from '@phosphor-icon
 import { forwardRef, useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 
+import { Button } from '@/components/controls/SurfaceControls';
 import { Switch } from '@/components/controls/Switch';
+import { focusIsLost } from '@/components/dialog/focus-return';
 import { rtlIconProps } from '@/design/icon-direction';
 
 import { useMessage } from '@/app/locale';
@@ -11,7 +13,7 @@ import type { QuickAction } from '../nav';
 import type { ShellHelpAnswer, ShellHelpData } from '../view-data/context';
 import { useViewData } from '../view-data/useViewData';
 import type { HelpTarget } from './context';
-import { helpLinks } from './links';
+import { helpLinks, safeHelpHref, type HelpLink } from './links';
 import { TranslationReport } from './TranslationReport';
 
 import './help-panel.css';
@@ -29,6 +31,8 @@ interface ServerHelp {
   loading: boolean;
   failed: boolean;
   answer: ShellHelpAnswer | null;
+  /** Sends a failed request again. */
+  retry: () => void;
 }
 
 /**
@@ -128,9 +132,31 @@ function useServerHelp(target: HelpTarget, open: boolean, attempt: number): Serv
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, help, open, retry]);
 
-  if (!key) return { loading: false, failed: false, answer: null };
-  if (loaded?.key !== key) return { loading: true, failed: false, answer: null };
-  return { loading: false, failed: loaded.failed, answer: loaded.answer };
+  const retryNow = () => {
+    setLoaded(null);
+    setRetry((n) => n + 1);
+  };
+  if (!key) return { loading: false, failed: false, answer: null, retry: retryNow };
+  if (loaded?.key !== key) return { loading: true, failed: false, answer: null, retry: retryNow };
+  return { loading: false, failed: loaded.failed, answer: loaded.answer, retry: retryNow };
+}
+
+/**
+ * Related links. The server gives the links of the topic.
+ * A topic without help gets the general support link as the "Support request" row (G-138, F8).
+ * The general link passes the same safety check.
+ */
+function relatedLinks(
+  target: HelpTarget,
+  server: ServerHelp,
+  hasText: boolean,
+  generalSupport: string | null | undefined,
+): HelpLink[] {
+  const links = server.answer ? helpLinks(server.answer) : [];
+  if (target.kind === 'page' || hasText || server.loading || server.failed) return links;
+  if (links.some((link) => link.key === 'support')) return links;
+  const href = safeHelpHref(generalSupport);
+  return href ? [...links, { key: 'support', href }] : links;
 }
 
 interface HelpPanelProps {
@@ -168,7 +194,22 @@ export const HelpPanel = forwardRef<HTMLElement, HelpPanelProps>(function HelpPa
   const links = tasks.filter((a): a is QuickAction & { to: string } => !!a.to);
   const server = useServerHelp(target, open, attempt);
   const text = target.kind === 'page' ? null : targetText(target, server, m);
-  const related = server.answer ? helpLinks(server.answer) : [];
+  const hasText =
+    !!server.answer?.content?.trim() || (target.kind === 'field' && !!target.description?.trim());
+  const generalSupport = useViewData()?.help?.supportUrl;
+  const related = relatedLinks(target, server, hasText, generalSupport);
+  // After "Try again" the button stays in place until the request ends. Focus is not lost.
+  const [retrying, setRetrying] = useState(false);
+  if (retrying && !server.loading) setRetrying(false);
+  // A successful retry removes the button. The topic title takes the focus that would be lost.
+  const topicRef = useRef<HTMLHeadingElement>(null);
+  const retried = useRef(false);
+  useEffect(() => {
+    if (!retried.current || server.loading) return;
+    retried.current = false;
+    if (!server.failed && focusIsLost()) topicRef.current?.focus();
+  }, [server.loading, server.failed]);
+  const showRetry = server.failed || (retrying && server.loading);
   const canRequest = target.kind === 'field' && !!server.answer?.requestHelp && !!onRequestHelp;
   const reportTranslation = useViewData()?.help?.reportTranslation;
 
@@ -200,20 +241,40 @@ export const HelpPanel = forwardRef<HTMLElement, HelpPanelProps>(function HelpPa
       <div className="shell-help-body">
         {target.kind !== 'page' && (
           <section className="shell-help-sec" aria-labelledby={`${titleId}-field`}>
-            <h3 id={`${titleId}-field`} className="shell-help-h">
+            <h3 ref={topicRef} id={`${titleId}-field`} className="shell-help-h" tabIndex={-1}>
               {target.kind === 'field' ? target.label : m(target.labelKey)}
             </h3>
-            {text && <p className="shell-muted">{text}</p>}
+            {text && (
+              <p className="shell-muted" role={server.loading && !hasText ? 'status' : undefined}>
+                {text}
+              </p>
+            )}
             {canRequest && (
               <button type="button" className="shell-item" onClick={onRequestHelp}>
                 <ChatCircleText aria-hidden="true" {...rtlIconProps('ChatCircleText')} />
                 <span>{m('shell.help.requestHelp')}</span>
               </button>
             )}
-            {server.failed && (
-              <div className="shell-hd-err" role="alert">
-                <WarningCircle aria-hidden="true" />
-                <span>{m('shell.help.answerFailed')}</span>
+            {showRetry && (
+              <div className="shell-help-retry">
+                {server.failed && (
+                  <div className="shell-hd-err" role="alert">
+                    <WarningCircle aria-hidden="true" />
+                    <span>{m('shell.help.answerFailed')}</span>
+                  </div>
+                )}
+                <Button
+                  // The loading icon has an English name. The label keeps the name of the button.
+                  aria-label={m('shell.help.retry')}
+                  loading={server.loading}
+                  onClick={() => {
+                    retried.current = true;
+                    setRetrying(true);
+                    server.retry();
+                  }}
+                >
+                  {m('shell.help.retry')}
+                </Button>
               </div>
             )}
           </section>
@@ -253,7 +314,9 @@ export const HelpPanel = forwardRef<HTMLElement, HelpPanelProps>(function HelpPa
           <h3 id={`${titleId}-page`} className="shell-help-h">
             {m('shell.help.pageHelp')}
           </h3>
-          <p className="shell-muted">{m('shell.help.pageEmpty')}</p>
+          <p className="shell-muted">
+            {m(selfHelp ? 'shell.help.pageEmptyModeOn' : 'shell.help.pageEmpty')}
+          </p>
         </section>
 
         {/* CW-P20: the report form mounts only while the panel is open. It lists texts shown on this page. */}

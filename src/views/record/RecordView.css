@@ -274,6 +274,27 @@
   background-color: var(--rv-color-warning-bg);
 }
 
+.rv-unsaved-guard .ant-btn {
+  height: auto;
+  max-width: 100%;
+  white-space: normal;
+}
+
+/* While the question is open, only its own buttons answer it. */
+.rv-header:has(.rv-unsaved-guard) .rv-discard {
+  display: none;
+}
+
+/* A narrow or low screen has no room for a fixed header with the question. So it scrolls with the form. */
+.rv-root[data-rv-viewport='phone'] .rv-header:has(.rv-unsaved-guard) {
+  position: static;
+}
+@media (max-height: 499px) {
+  .rv-root .rv-header:has(.rv-unsaved-guard) {
+    position: static;
+  }
+}
+
 /* Body & sections: strictly single-column on phone (320px+) */
 .rv-body {
   display: flex;
@@ -281,6 +302,16 @@
   gap: var(--rv-space-md);
   padding: var(--rv-space-sm);
   min-width: 0;
+}
+
+/* Text for screen readers only. */
+.rv-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .rv-banner {

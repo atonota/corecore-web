@@ -157,6 +157,17 @@ describe('identity client replies', () => {
     expect((await client.listOrganizations({})).service_url).toBe(expected);
   });
 
+  it.each([
+    ['https://id.example.test/invitations', 'https://id.example.test/invitations'],
+    ['http://id.example.test/invitations', null],
+    ['javascript:alert(1)', null],
+    // An older server does not send the field.
+    [undefined, null],
+  ])('address for accepting %s becomes %s', async (invitation_url, expected) => {
+    const { client } = setup({ account_ready: true, invitation_url, organizations: [] });
+    expect((await client.listOrganizations({})).invitation_url).toBe(expected);
+  });
+
   it('keeps only the contract fields, so an unexpected secret never reaches the screen', async () => {
     const { client } = setup({
       organization: 'o1',

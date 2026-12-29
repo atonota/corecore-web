@@ -8,7 +8,9 @@ import HomePage from './HomePage';
 it('ana sayfa yalnız yetkili modüllere bağlantı verir', () => {
   render(
     <MemoryRouter>
-      <ShellAccessContext.Provider value={{ ready: true, readable: new Set(['Tenant Settings']) }}>
+      <ShellAccessContext.Provider
+        value={{ ready: true, readable: new Set(['PLT Tenant Settings']) }}
+      >
         <LanguageProvider initialLanguage="tr">
           <HomePage />
         </LanguageProvider>

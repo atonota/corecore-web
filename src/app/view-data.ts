@@ -13,7 +13,7 @@ import type {
 import type { DensityProfile } from '@/design/density';
 import type { CollectionSource } from '@/views/collection/source';
 import { buildBillingLiveConfig, type BillingLiveConfig } from '@/modules/billing/live-config';
-import { capitalizeCode, foldCode } from './locale/code';
+import { capitalizeCode, codeSlug } from './locale/code';
 
 import type { CountryRules } from './locale/country-formats';
 import { readBootLocale, type MeasurementSystem, type TrendColors } from './locale/market';
@@ -47,6 +47,14 @@ export function doctypeFromSlug(slug: string): string {
 }
 
 type Bootstrap = Awaited<ReturnType<ApiClient['getBootstrap']>>;
+/**
+ * The generated types do not carry the optional `environment` field yet. Old servers do not send it.
+ * A name that the panel does not know stays undefined. So the shell does not call that site live.
+ */
+const isTestSite = (bootstrap: Bootstrap): boolean | undefined => {
+  const { environment = 'live' } = bootstrap as { environment?: unknown };
+  return environment === 'test' ? true : environment === 'live' ? false : undefined;
+};
 type BootstrapSidebar = Bootstrap['sidebars'][number];
 
 /**
@@ -55,8 +63,8 @@ type BootstrapSidebar = Bootstrap['sidebars'][number];
  */
 export function moduleSlug(name: string): string {
   // Locale-independent lowercasing (G-132): the Turkish rule would turn the leading `I` of `Integrations` into a dotless i (U+0131).
-  // `foldCode` is locale-independent. The URL segment does not vary with the user's language.
-  return foldCode(name).split(/\s+/).filter(Boolean).join('-');
+  // `codeSlug` is locale-independent. The URL segment does not vary with the user's language.
+  return codeSlug(name);
 }
 
 /**
@@ -64,8 +72,8 @@ export function moduleSlug(name: string): string {
  * Returns `undefined` if the segment cannot be converted back to the same name; no link is rendered then.
  */
 export function slugFromDoctype(doctype: string): string | undefined {
-  // `foldCode` is locale-independent. The URL segment does not vary with the user's language (G-132).
-  const slug = foldCode(doctype).split(/\s+/).filter(Boolean).join('-');
+  // `codeSlug` is locale-independent. The URL segment does not vary with the user's language (G-132).
+  const slug = codeSlug(doctype);
   return slug !== '' && doctypeFromSlug(slug) === doctype ? slug : undefined;
 }
 
@@ -170,6 +178,8 @@ export function createShellViewData(
   options: { billing?: BillingLiveConfig | undefined } = {
     billing: buildBillingLiveConfig(),
   },
+  /** Gets the site kind from every menu reply. So a late or repeated reply corrects the label. */
+  onTestSite?: (testSite: boolean | undefined) => void,
 ): ShellViewData {
   const billing = options.billing;
   function Record(address: RecordAddress) {
@@ -197,7 +207,7 @@ export function createShellViewData(
           loadCollectionSource(),
         ]);
         if (result.status !== 'fresh') throw new Error('DocType bilgisi alınamadı.');
-        // The list title is the DocType's display name. The contract has no separate display name; the name is it.
+        // The contract has no display name. The list route shows the menu name (`useDisplayNames`).
         return module.createDefinition(result.meta, { label: result.meta.schema.name });
       },
       source,
@@ -209,6 +219,7 @@ export function createShellViewData(
       async loadSidebars(signal) {
         try {
           const bootstrap = await api.getBootstrap({ signal });
+          onTestSite?.(isTestSite(bootstrap));
           // G-94: a sidebar owned by an app that is not installed does not enter the menu.
           // A sidebar without an app name, or a response without an app list, is not filtered.
           const installed = new Set(bootstrap.installed_apps ?? []);
@@ -415,6 +426,10 @@ export interface UserLocale {
   density_hint?: DensityProfile;
   /** Formats of the user's country. Absent if the server sends neither `formats` nor a region. */
   country?: CountryRules;
+  /** The server calls this site a trial site (`environment: "test"`). */
+  testSite: boolean | undefined;
+  /** The server has the message catalogue endpoint. Without this flag the panel does not ask for it. */
+  messageCatalog: boolean;
 }
 
 /**
@@ -458,6 +473,8 @@ export async function loadUserLocale(
         terms,
         ...(locale.density_hint ? { density_hint: locale.density_hint } : {}),
         ...(country ? { country } : {}),
+        testSite: isTestSite(bootstrap),
+        messageCatalog: (bootstrap as { message_catalog?: unknown }).message_catalog === true,
       };
     }
   } catch {

@@ -65,4 +65,18 @@ describe('CW-P1 phone list', () => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
   });
+
+  it('"open record" closes the sheet and leaves the row button without focus', () => {
+    mount();
+    const open = screen.getByRole('button', { name: 'Örnek veri 2' });
+    open.focus();
+    fireEvent.click(open);
+    // A new tab leaves this page as it is, so the sheet stays.
+    fireEvent.click(screen.getByRole('link', { name: 'Kaydı aç' }), { ctrlKey: true });
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    fireEvent.click(screen.getByRole('link', { name: 'Kaydı aç' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // The page of the record takes the focus from here.
+    expect(document.activeElement).toBe(document.body);
+  });
 });
