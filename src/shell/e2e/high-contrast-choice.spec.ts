@@ -226,6 +226,104 @@ test.describe('yüksek kontrastta seçili kip', () => {
     }
   });
 
+  test('açık ve kilitli anahtarın yazısı okunur', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await page.goto('/_demo/controls');
+    const control = page.locator('.ant-switch').first();
+    if ((await control.getAttribute('aria-checked')) !== 'true') await control.click();
+    await expect(control).toHaveAttribute('aria-checked', 'true');
+    const on = await look(control);
+    await expect.poll(async () => (await look(control)).ground).toBe(on.highlight);
+    // The library adds the same class to a locked control.
+    await control.evaluate((el) => el.classList.add('ant-switch-disabled'));
+    const text = control.locator('.ant-switch-inner-checked');
+    await expect.poll(async () => (await look(text)).text).toBe(on.gray);
+    expect((await look(control)).ground).not.toBe(on.gray);
+  });
+
+  test('açık sohbette odak satırda değil, üç nokta düğmesinde görünür', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+    await page.goto('/panel/ai');
+    const list = page.getByRole('navigation', { name: 'Sohbetler' });
+    await expect(page.locator('.ai-studio, .ai-scope').first()).toBeVisible();
+    if (!(await list.isVisible()))
+      await page.getByRole('button', { name: 'Sohbetleri aç' }).click();
+    const row = list.locator('.ant-conversations-item-active');
+    await expect(row).toBeVisible();
+    await page.keyboard.press('Tab');
+    const button = row.getByRole('button');
+    await button.focus();
+    expect((await look(row)).outline).toMatch(/^none/);
+    const now = await look(button);
+    expect(now.outline).toBe(`solid 2px ${now.highlightText}`);
+  });
+
+  test('açılır menüde odak çizgisi kesilmez', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+    await page.goto('/_demo/controls');
+    const open = page.getByRole('button', { name: 'selectable' });
+    await expect(open).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expect(page.locator('html')).toHaveAttribute('data-focus-mode', 'keyboard');
+    await open.focus();
+    await page.keyboard.press('Enter');
+    const items = page.locator('.ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item');
+    await expect(items.first()).toBeVisible();
+    for (const chosen of [false, true]) {
+      const item = items.first();
+      await item.evaluate(
+        (el, on) => el.classList.toggle('ant-dropdown-menu-item-selected', on),
+        chosen,
+      );
+      await item.focus();
+      const now = await look(item);
+      expect(now.outline).toBe(`solid 2px ${now.canvasText}`);
+      await expect(item).toHaveCSS('outline-offset', '-2px');
+      expect(now.mark).toBe(chosen);
+    }
+  });
+
+  test('puan alanında dolu ve boş yıldız ayrılır', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await visit(page, HARNESS);
+    const fill = (star: Locator) => star.evaluate((el) => getComputedStyle(el).fill);
+    const rate = page.locator('.ant-rate').first();
+    await expect(rate).toBeAttached();
+    const full = rate.locator('.ant-rate-star-full .ant-rate-star-second svg').first();
+    const empty = rate.locator('.ant-rate-star-zero .ant-rate-star-second svg').first();
+    await rate.locator('.ant-rate-star').nth(2).locator('.ant-rate-star-second').click();
+    await expect(full).toBeAttached();
+    const now = await look(rate);
+    expect(await fill(full)).toBe(now.canvasText);
+    expect(await fill(empty)).not.toBe(now.canvasText);
+    expect(await empty.evaluate((el) => getComputedStyle(el).stroke)).toBe(now.canvasText);
+  });
+
+  for (const forcedColors of ['none', 'active'] as const)
+    test(`yarım yıldız tam boyda çizilir, forced-colors ${forcedColors}`, async ({ page }) => {
+      await page.emulateMedia({ forcedColors });
+      await visit(page, HARNESS);
+      const third = page.locator('.ant-rate').first().locator('.ant-rate-star').nth(2);
+      await third.locator('.ant-rate-star-first').click({ position: { x: 2, y: 8 } });
+      await expect(third).toHaveClass(/ant-rate-star-half/);
+      const width = (part: string) =>
+        third.locator(`${part} svg`).evaluate((el) => getComputedStyle(el).width);
+      expect(await width('.ant-rate-star-first')).toBe(await width('.ant-rate-star-second'));
+    });
+
+  test('tümünü seç kutusunun kısmi durumu görünür', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await page.goto('/_demo/controls');
+    const box = page.locator('.ant-checkbox').first();
+    await box.evaluate((el) => el.classList.add('ant-checkbox-indeterminate'));
+    const sign = () =>
+      box
+        .locator('.ant-checkbox-inner')
+        .evaluate((el) => getComputedStyle(el, '::after').backgroundColor);
+    const { canvasText } = await look(box);
+    await expect.poll(sign).toBe(canvasText);
+  });
+
   test('devre dışı seçenek soluk sistem rengini alır', async ({ page }) => {
     await page.emulateMedia({ forcedColors: 'active' });
     await openCommand(page, 320);

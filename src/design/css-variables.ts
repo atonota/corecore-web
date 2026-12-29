@@ -379,6 +379,8 @@ function chosenContrastCss(): string {
   const disabled = ':is(.ant-segmented-item-disabled, .ant-radio-button-wrapper-disabled, .ant-dropdown-menu-item-disabled, .ant-select-item-option-disabled)';
   const focused = `${root}[data-focus-mode="keyboard"]`;
   const size = 'var(--focus-indicator-size)';
+  // A chat row takes no focus. The button inside it does.
+  const notRow = ':where(:not(.ant-conversations-item))';
   const look = (ground: string, ink: string) =>
     `background: linear-gradient(${ink}, ${ink}) 50% calc(100% - ${size}) / 50% calc(${size} * 1.5) no-repeat ${ground}; color: ${ink};`;
   return [
@@ -390,13 +392,14 @@ function chosenContrastCss(): string {
     `  ${chosen} * { background-color: transparent; color: inherit; }`,
     '  /* Only these two draw a line with `::before`. In a Segmented it is the clear touch layer over the text. */',
     `  ${root} :is(.shell-item, .ant-radio-button-wrapper)::before { background-color: CanvasText; }`,
-    `  ${chosen.replace(root, focused)}:focus-within { outline: 2px solid CanvasText; outline-offset: 0; box-shadow: inset 0 0 0 ${size} Canvas; }`,
+    `  ${chosen.replace(root, focused)}:focus-within${notRow} { outline: 2px solid CanvasText; outline-offset: 0; box-shadow: inset 0 0 0 ${size} Canvas; }`,
     '  /* The screen edge cuts off an outline outside the bottom bar. So the line, the strip and the bar go inside. */',
     `  ${focused} .shell-bar-item[aria-current="page"]:focus-within { outline-offset: calc(${size} * -1); background-position-y: calc(100% - ${size} * 2.5); box-shadow: inset 0 0 0 calc(${size} * 2) Canvas; }`,
+    `  ${focused} .ant-conversations-item-active .ant-btn:focus-visible { outline-color: HighlightText; }`,
     '  /* The focus stays in the Select field. The row that Enter picks gets an underline, and with the keyboard a line, too. */',
     `  ${root} .ant-select-item-option-active { text-decoration: underline; }`,
-    `  ${focused} .ant-select-item-option-active { outline: 2px solid CanvasText; outline-offset: calc(${size} * -1); }`,
-    `  ${focused} .ant-select-item-option-active.ant-select-item-option-selected { background-position-y: calc(100% - ${size} * 2); box-shadow: inset 0 0 0 calc(${size} * 2) Canvas; }`,
+    `  ${focused} :is(.ant-select-item-option-active, .ant-dropdown-menu-item:focus) { outline: 2px solid CanvasText; outline-offset: calc(${size} * -1); }`,
+    `  ${focused} :is(.ant-select-item-option-active.ant-select-item-option-selected, .ant-dropdown-menu-item.ant-dropdown-menu-item-selected:focus) { outline-offset: calc(${size} * -1); background-position-y: calc(100% - ${size} * 2); box-shadow: inset 0 0 0 calc(${size} * 2) Canvas; }`,
     '  /* The Switch loses its track and its handle. The place of the handle shows the state. */',
     `  ${root} .ant-switch { forced-color-adjust: none; background: Canvas; color: CanvasText; box-shadow: inset 0 0 0 1px CanvasText; }`,
     `  ${root} .ant-switch .ant-switch-inner > span.ant-switch-inner-unchecked { color: CanvasText; }`,
@@ -405,8 +408,13 @@ function chosenContrastCss(): string {
     `  ${root} .ant-switch.ant-switch-checked .ant-switch-inner > span.ant-switch-inner-checked { color: HighlightText; }`,
     `  ${root} .ant-switch.ant-switch-checked .ant-switch-handle::before { background-color: HighlightText; }`,
     `  ${root} .ant-switch.ant-switch-disabled { opacity: 1; background: Canvas; box-shadow: inset 0 0 0 1px GrayText; }`,
-    `  ${root} .ant-switch.ant-switch-disabled .ant-switch-inner > span { color: GrayText; }`,
+    `  ${root} .ant-switch.ant-switch-disabled.ant-switch-disabled .ant-switch-inner > span { color: GrayText; }`,
     `  ${root} .ant-switch.ant-switch-disabled .ant-switch-handle::before { background-color: GrayText; }`,
+    '  /* An empty star keeps only its outline. */',
+    `  ${root} .ant-rate-star svg { overflow: visible; fill: Canvas; stroke: CanvasText; stroke-width: 64; }`,
+    `  ${root} :is(.ant-rate-star-full .ant-rate-star-second, .ant-rate-star-half .ant-rate-star-first) svg { fill: CanvasText; }`,
+    `  ${root} .ant-checkbox-indeterminate .ant-checkbox-inner::after { background-color: CanvasText; }`,
+    `  ${root} .ant-checkbox-indeterminate.ant-checkbox-disabled .ant-checkbox-inner::after { background-color: GrayText; }`,
     '  /* These two draw their mark as a ground too. A system colour keeps it. The open tab is marked by thickness. */',
     `  ${root} .ant-radio-inner::after { background-color: CanvasText; }`,
     `  ${root} .ant-radio-disabled .ant-radio-inner::after { background-color: GrayText; }`,
@@ -458,6 +466,8 @@ function baseCss(): string {
     'code, kbd, pre, samp { font-family: var(--font-code); }',
     '*, *::before, *::after { box-sizing: border-box; }',
     'img, svg, video { max-width: 100%; height: auto; }',
+    '/* The half star shows one half of a full-size star. The rule above would shrink it into that half. */',
+    '.ant-rate-star-first svg { max-width: none; }',
     '/* Directional icons mirror horizontally in right-to-left layouts via the central token. */',
     `${RTL_ICON_SELECTOR} { scale: var(--icon-rtl-scale); }`,
     '/* Text links are underlined, so colour is not the only cue (WCAG 1.4.1). */',
