@@ -4,6 +4,7 @@
 //   await page.addInitScript(() => sessionStorage.setItem('atonota.mock-senaryo', 'cikis-hatasi'));
 // The mock server reads this name on start. This file is bundled only with the mock server.
 import { adminMockState } from './admin';
+import { setAiSaveHold } from './ai-save-hold';
 import { customizationMockState } from './customization';
 import { appModulesMockState } from './app-modules';
 import { PANEL_ROLE_PROFILES } from './fixtures';
@@ -48,6 +49,10 @@ const SCENARIOS: Record<string, () => void> = {
   'dil-kaydi-red': () => {
     mockState.languageSaveRejected = true;
   },
+  /** CW-P75: the provider save waits for `/__mock/saglayici/birak`, then succeeds. */
+  'saglayici-kayit-bekler': () => setAiSaveHold('hold'),
+  /** CW-P75: the provider save waits, writes the record, then answers 503 (outcome unknown). */
+  'saglayici-kayit-belirsiz': () => setAiSaveHold('unknown'),
   /** The provider save and test endpoints return a rate limit (429 `gateway_busy`). */
   'saglayici-mesgul': () => {
     mockState.providerBusy = true;
