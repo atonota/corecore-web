@@ -1,6 +1,5 @@
-import { Alert, Button, Select } from 'antd';
+import { Alert, Button } from 'antd';
 
-import { ActionDialog } from '@/components/dialog';
 import { PlainInput as Input } from '@/components/controls';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { InviteInput, InvitePreview, UserAdminClient, UserRecord } from '../runtime';
@@ -9,6 +8,7 @@ import { useMessage } from '@/app/locale';
 import { useModule } from '../context';
 import { DateValue, Pager, ResourceView, Section } from '../shared';
 import './users.css';
+import { RoleList, RoleProfileDialog } from './role-profile-dialog';
 import { foldCode } from '@/app/locale/code';
 
 // The same shape the server checks (`user_admin.invite_user`). The server checks again.
@@ -316,18 +316,6 @@ function InviteForm({ admin, close }: { admin: UserAdminClient; close: () => voi
   );
 }
 
-function RoleList({ roles }: { roles: readonly string[] }) {
-  const m = useMessage();
-  if (roles.length === 0) return <p>{m('modules.common.empty')}</p>;
-  return (
-    <ul className="users-roles">
-      {roles.map((role) => (
-        <li key={role}>{role}</li>
-      ))}
-    </ul>
-  );
-}
-
 function UserRecordView({
   admin,
   name,
@@ -411,107 +399,5 @@ function UserRecordView({
         }}
       </ResourceView>
     </div>
-  );
-}
-
-function RoleProfileDialog({
-  admin,
-  user,
-  close,
-  done,
-}: {
-  admin: UserAdminClient;
-  user: UserRecord;
-  close: () => void;
-  done: (result: { roleProfiles: string[]; roles: string[] }) => void;
-}) {
-  const m = useMessage();
-  const id = useId();
-  const [selected, setSelected] = useState<string>();
-  const loadProfiles = useCallback(
-    (signal: AbortSignal) => admin.listRoleProfiles({ signal }),
-    [admin],
-  );
-  const profiles = useRead(loadProfiles, 'profiles');
-  const loadRoles = useCallback(
-    (signal: AbortSignal) => admin.getRoleProfile(selected ?? '', { signal }),
-    [admin, selected],
-  );
-  const roles = useRead(selected ? loadRoles : null, selected ?? '');
-  const assign = useMutation();
-  const before = user.roles;
-  return (
-    <ActionDialog
-      open
-      title={m('modules.users.roleProfileChange')}
-      onCancel={close}
-      destroyOnHidden
-      width="min(100%, 40rem)"
-    >
-      <div className="module-stack">
-        <ResourceView state={profiles.state} retry={profiles.refresh}>
-          {(names) => (
-            <div className="module-stack">
-              <label htmlFor={`${id}-profile`}>{m('modules.users.roleProfile')}</label>
-              <Select<string>
-                id={`${id}-profile`}
-                placeholder={m('modules.users.roleProfileSelect')}
-                value={selected ?? null}
-                onChange={setSelected}
-                options={names.map((value) => ({ value, label: value }))}
-              />
-            </div>
-          )}
-        </ResourceView>
-        {selected && (
-          <ResourceView state={roles.state} retry={roles.refresh}>
-            {(profile) => (
-              <div className="users-compare">
-                <div className="module-stack">
-                  <h4 className="users-subtitle">{m('modules.users.before')}</h4>
-                  {before ? <RoleList roles={before} /> : <p>{m('modules.users.unknownRoles')}</p>}
-                </div>
-                <div className="module-stack">
-                  <h4 className="users-subtitle">{m('modules.users.after')}</h4>
-                  <ul className="users-roles">
-                    {profile.roles.map((role) => (
-                      <li key={role}>
-                        <span>{role}</span>
-                        {before && !before.includes(role) && (
-                          <span> {m('modules.users.added')}</span>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                  {before
-                    ?.filter((role) => !profile.roles.includes(role))
-                    .map((role) => (
-                      <p key={role}>{m('modules.users.removed', { role })}</p>
-                    ))}
-                </div>
-              </div>
-            )}
-          </ResourceView>
-        )}
-        {assign.state.status === 'error' && (
-          <Alert type="error" role="alert" message={m(`modules.common.${assign.state.error}`)} />
-        )}
-        <Button
-          type="primary"
-          className="users-primary"
-          disabled={!selected || roles.state.status !== 'ready' || assign.state.status === 'error'}
-          loading={assign.state.status === 'pending'}
-          onClick={async () => {
-            if (!selected) return;
-            const result = await assign.run((signal) =>
-              admin.setRoleProfiles(user.name, [selected], { signal }),
-            );
-            if (result) done(result);
-          }}
-        >
-          {m('modules.users.roleProfileAssign')}
-        </Button>
-      </div>
-    </ActionDialog>
   );
 }

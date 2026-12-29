@@ -544,6 +544,21 @@ export const enGB = {
   'modules.site.status.suspended': 'Stopped',
   'modules.users.added': '(new)',
   'modules.users.after': 'After',
+  'modules.users.assignAgain': 'Confirm and assign again',
+  'modules.users.assignApplied': 'The profile is already assigned. The request was not sent again.',
+  'modules.users.assignCheckAgain': 'Read the roles again',
+  'modules.users.assignCheckFailed':
+    'We could not read the current roles. The profile may or may not be assigned. So assigning is closed.',
+  'modules.users.assignCheckFailedNext':
+    'Read the roles again. Do not assign again before the check succeeds.',
+  'modules.users.assignChecking': 'Checking the current roles of this user.',
+  'modules.users.assignClose': 'Close',
+  'modules.users.assignForbidden':
+    'You can no longer change the role profile of this user. Your right may have been removed.',
+  'modules.users.assignForbiddenNext':
+    'Close the window. Ask another administrator to check your rights.',
+  'modules.users.assignNotApplied':
+    'The profile was not assigned. Review the current difference and confirm again.',
   'modules.users.backToList': 'Back to the list',
   'modules.users.backToUsers': 'Users',
   'modules.users.before': 'Before',

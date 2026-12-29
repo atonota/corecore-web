@@ -10,6 +10,7 @@ import { PANEL_ROLE_PROFILES } from './fixtures';
 import { type LogoutOutcome, mockState } from './handlers';
 import { resetIdentityState } from './identity';
 import { pressBillingState } from './press-billing';
+import { type AssignFault, userAdminState } from './user-admin';
 
 export const MOCK_SCENARIO_KEY = 'atonota.mock-senaryo';
 
@@ -159,7 +160,16 @@ const SCENARIOS: Record<string, () => void> = {
   'moduller-acik': () => {
     appModulesMockState.exposeSidebars = true;
   },
+  // The next role profile write fails in one of four ways (CW-P77, `./user-admin.ts`).
+  'rol-profili-yanit-kaybi': () => setAssignFault('lost-response'),
+  'rol-profili-uygulanmadi': () => setAssignFault('not-applied'),
+  'rol-profili-yetki-kalkti': () => setAssignFault('rights-removed'),
+  'rol-profili-okuma-hatasi': () => setAssignFault('read-fails'),
 };
+
+function setAssignFault(fault: AssignFault): void {
+  userAdminState.assignFault = fault;
+}
 
 function setRole(role: string): void {
   const profile = PANEL_ROLE_PROFILES[role];

@@ -531,6 +531,20 @@ export const tr: Catalog<MessageKey> = {
   'modules.site.status.suspended': 'Durduruldu',
   'modules.users.added': '(yeni)',
   'modules.users.after': 'Sonra',
+  'modules.users.assignAgain': 'Onayla ve yeniden ata',
+  'modules.users.assignApplied': 'Profil zaten atanmış. İstek yeniden gönderilmedi.',
+  'modules.users.assignCheckAgain': 'Rolleri yeniden oku',
+  'modules.users.assignCheckFailed':
+    'Güncel rolleri okuyamadık. Profil atanmış da olabilir, atanmamış da. Bu yüzden atama kapalı.',
+  'modules.users.assignCheckFailedNext':
+    'Rolleri yeniden okuyun. Denetim başarılı olmadan yeniden atamayın.',
+  'modules.users.assignChecking': 'Kullanıcının güncel rollerini denetliyoruz.',
+  'modules.users.assignClose': 'Kapat',
+  'modules.users.assignForbidden':
+    'Bu kullanıcının rol profilini artık değiştiremezsiniz. Yetkiniz kalkmış olabilir.',
+  'modules.users.assignForbiddenNext':
+    'Pencereyi kapatın. Yetkinizi başka bir yöneticiye denetletin.',
+  'modules.users.assignNotApplied': 'Profil atanmadı. Güncel farkı inceleyin ve yeniden onaylayın.',
   'modules.users.backToList': 'Listeye dön',
   'modules.users.backToUsers': 'Kullanıcılar',
   'modules.users.before': 'Önce',
