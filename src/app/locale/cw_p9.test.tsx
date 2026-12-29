@@ -7,6 +7,8 @@ import { SAMPLE_CSRF_TOKEN, sampleBootstrap } from '@/mocks/fixtures';
 import { resetMockState } from '@/mocks/handlers';
 import { mockServer } from '@/mocks/node';
 
+import { displayCell } from '@/views/collection/presentation';
+
 import { AppProviders } from '../AppProviders';
 import { Root } from '../Root';
 import { loadUserLocale } from '../view-data';
@@ -74,6 +76,32 @@ describe('CW-P9 biçim tercihi dil etiketinden okunur', () => {
     );
     expect(screen.getByRole('status', { name: 'Saat' })).toHaveTextContent(/^2:30\spm$/);
     expect(screen.getByRole('status', { name: 'Biçim dili' })).toHaveTextContent('en-GB');
+  });
+
+  it('uses the requested hour cycle in list timestamps without a country date pattern', () => {
+    const format = createFormatter({
+      language: 'en',
+      locale: 'en-GB',
+      timeZone: 'UTC',
+      preferences: readFormatPreferences('en-GB-u-hc-h12'),
+    });
+    const row = { name: '1', modified: SAVED };
+    const displayed = displayCell(
+      row,
+      {
+        fieldname: 'modified',
+        fieldtype: 'Datetime',
+        label: 'Modified',
+        component: null,
+        sensitivity: 'standard',
+        choices: [],
+        filterable: false,
+      },
+      format,
+      () => '',
+    );
+    expect(displayed).toMatch(/2:30\spm$/);
+    expect(row.modified).toBe(SAVED);
   });
 
   it('uzantısız en-GB saati 24 saat düzeninde yazar', () => {

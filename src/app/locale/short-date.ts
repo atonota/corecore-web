@@ -16,14 +16,15 @@ export function shortDate(format: Formatter, value: string): string {
 
 /**
  * Frappe datetime value as a short date and a time in the user's zone. Example: "12/27/2026 2:30 pm".
- * Without a country the value is returned as is, so the screen keeps the text it had.
+ * Without a country date pattern, explicit display preferences still apply.
  */
 export function shortDateTime(format: Formatter, value: string): string {
   if (format.preferences.calendar || format.preferences.numberingSystem)
     return format.documentDateTime(value);
-  const instant = format.parseDocumentDatetime(value);
   const write = format.country?.shortDate;
-  if (!instant || !write) return value;
+  if (!write) return format.preferences.hourCycle ? format.documentDateTime(value) : value;
+  const instant = format.parseDocumentDatetime(value);
+  if (!instant) return value;
   const parts = new Intl.DateTimeFormat(undefined, {
     ...(format.timeZone && { timeZone: format.timeZone }),
     calendar: 'gregory',
