@@ -10,6 +10,7 @@ import type {
   ShellViewData,
   ShellWorkspaceData,
 } from '@/shell/view-data';
+import { readProducts } from '@/shell/products';
 import type { DensityProfile } from '@/design/density';
 import type { CollectionSource } from '@/views/collection/source';
 import { buildBillingLiveConfig, type BillingLiveConfig } from '@/modules/billing/live-config';
@@ -154,6 +155,10 @@ function toShellSidebar(sidebar: BootstrapSidebar): ShellSidebar | null {
 
 /** The reseller's list of linked customers. The endpoint returns 200 only for reseller roles (G-169, G-170). */
 const RESELLER_PROBE_PATH = '/api/method/platform_core.api.reseller.list_customers';
+
+/** Module action endpoint. `suite_modules` lists the open products for users with the product role. */
+const MODULE_CALL_PATH = '/api/method/platform_core.api.app_modules.call';
+const LIST_PRODUCTS = { module: 'suite_modules', action: 'list_products', params: {} };
 
 // The record view is fetched in its own chunk; it loads only when the record route opens.
 const NewRecord = lazy(() => import('./NewRecord'));
@@ -328,6 +333,20 @@ export function createShellViewData(
               ),
           }
         : {}),
+      // A site without the module answers with 403. That is an answer: the menu has no products.
+      async loadProducts(signal) {
+        const response = await api.requestDocument({
+          method: 'POST',
+          path: MODULE_CALL_PATH,
+          body: LIST_PRODUCTS,
+          signal,
+        });
+        if (response.ok) {
+          return readProducts((response.body as { message?: unknown } | null)?.message);
+        }
+        if (isRefusal(response.error)) return [];
+        throw response.error;
+      },
     },
     record: { Component: Record },
     // Global search (G-93). The permission filter stays on the server.
