@@ -586,6 +586,8 @@ export const tr: Catalog<MessageKey> = {
   'modules.users.inviteConfirm': 'Onayla ve gönder',
   'modules.users.inviteNote': 'Kişiye bir e-posta gider. Kişi bağlantıyla hesabını açar.',
   'modules.users.invitePreview': 'Davet şu işlemleri yapacak:',
+  'modules.users.inviteRecipient': 'Davet {email} adresine gider.',
+  'modules.users.inviteRecipientName': 'Ad soyad: {name}',
   'modules.users.inviteSend': 'Daveti gönder',
   'modules.users.inviteSent': 'Davet gönderildi.',
   'modules.users.inviteTitle': 'Kullanıcı davet edin',

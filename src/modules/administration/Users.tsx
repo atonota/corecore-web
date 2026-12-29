@@ -129,11 +129,19 @@ function UserList({
   );
 }
 
-/** One-shot request with its own abort. The invitation preview only reads. */
+/**
+ * One-shot request with its own abort. The invitation preview only reads.
+ * `cancel` drops the current request, so a stale answer never lands and a new one can start.
+ */
 function useRequest() {
   const controller = useRef<AbortController | null>(null);
   const [pending, setPending] = useState(false);
   useEffect(() => () => controller.current?.abort(), []);
+  function cancel() {
+    controller.current?.abort();
+    controller.current = null;
+    setPending(false);
+  }
   async function run<T>(action: (signal: AbortSignal) => Promise<T>) {
     if (controller.current) return { ok: false as const, error: undefined };
     const current = new AbortController();
@@ -141,6 +149,8 @@ function useRequest() {
     setPending(true);
     try {
       const value = await action(current.signal);
+      // A request cancelled by an edit may still answer. Its value belongs to the old form.
+      if (current.signal.aborted) return { ok: false as const, error: undefined };
       return { ok: true as const, value };
     } catch (error) {
       return { ok: false as const, error: current.signal.aborted ? undefined : error };
@@ -151,8 +161,12 @@ function useRequest() {
       }
     }
   }
-  return { pending, run };
+  return { pending, run, cancel };
 }
+
+/** The name the confirmation shows. Empty when the form has no name. */
+const fullName = (input: InviteInput) =>
+  [input.firstName, input.lastName].filter(Boolean).join(' ');
 
 function InviteForm({ admin, close }: { admin: UserAdminClient; close: () => void }) {
   const m = useMessage();
@@ -186,9 +200,13 @@ function InviteForm({ admin, close }: { admin: UserAdminClient; close: () => voi
     }
   }
 
+  // Every edit makes the old preview, its pending answer and its error stale (CW-P69).
   const change = (field: keyof InviteInput) => (event: { target: { value: string } }) => {
     setInput((value) => ({ ...value, [field]: event.target.value }));
+    request.cancel();
     setPreview(undefined);
+    setPreviewError(undefined);
+    setEmailError(undefined);
   };
 
   if (send.state.status === 'success')
@@ -274,6 +292,10 @@ function InviteForm({ admin, close }: { admin: UserAdminClient; close: () => voi
       </form>
       {preview && (
         <div className="module-stack module-review">
+          <p>{m('modules.users.inviteRecipient', { email: preview.input.email })}</p>
+          {fullName(preview.input) && (
+            <p>{m('modules.users.inviteRecipientName', { name: fullName(preview.input) })}</p>
+          )}
           <p>{m('modules.users.invitePreview')}</p>
           <ul>
             {preview.value.operations.map((item, index) => (

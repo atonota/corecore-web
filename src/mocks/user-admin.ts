@@ -28,7 +28,19 @@ const PROFILES: Record<string, string[]> = {
 const NO_SERVICE_EMAIL = 'hizmet.yok@example.test';
 // The preview passes for this address. Then the send answers 503 (AJA-3681).
 const SEND_DOWN_EMAIL = 'gonderim.yok@example.test';
-const DIGEST = 'e'.repeat(64);
+// The preview of these addresses waits until the test calls `/__mock/davet/birak` (CW-P69).
+const HELD_EMAIL = 'bekleyen.onizleme@example.test';
+// Like `HELD_EMAIL`, then the held preview answers 503.
+const HELD_FAILING_EMAIL = 'bekleyen.hata@example.test';
+let releaseHeldPreviews: (() => void)[] = [];
+
+/** Like the server, the digest belongs to the previewed input. A changed input does not match. */
+function digestOf(body: Record<string, unknown>): string {
+  const text = ['email', 'first_name', 'last_name'].map((key) => String(body[key] ?? '')).join('|');
+  let hash = 0;
+  for (const char of text) hash = (hash * 31 + (char.codePointAt(0) ?? 0)) >>> 0;
+  return hash.toString(16).padStart(8, '0').repeat(8);
+}
 
 function sampleUsers(): Map<string, SampleTenantUser> {
   const rows: SampleTenantUser[] = [
@@ -61,6 +73,7 @@ export const userAdminState = { users: sampleUsers() };
 
 export function resetUserAdminState(): void {
   userAdminState.users = sampleUsers();
+  releaseHeldPreviews = [];
 }
 
 const roles = (profiles: string[]) =>
@@ -128,6 +141,13 @@ export function userAdminHandlers(
         : apiError(404, 'DoesNotExistError');
     }),
 
+    // Mock-only test endpoint that releases the held invitation previews.
+    http.post('*/__mock/davet/birak', () => {
+      const waiting = releaseHeldPreviews;
+      releaseHeldPreviews = [];
+      for (const release of waiting) release();
+      return HttpResponse.json({ released: waiting.length });
+    }),
     http.post('*/api/method/platform_core.api.identity.invite_user', async ({ request }) => {
       const denied = guard(request, { write: true });
       if (denied) return denied;
@@ -136,14 +156,19 @@ export function userAdminHandlers(
       if (!/^[^@\s]+@[^@\s]+$/.test(email)) return apiError(400, 'InvalidInput');
       if (userAdminState.users.has(email)) return apiError(409, 'IdentityConflict');
       if (email === NO_SERVICE_EMAIL) return apiError(503, 'IdentityServiceUnavailable');
+      const digest = digestOf(body ?? {});
+      if (body?.['dry_run'] === true && (email === HELD_EMAIL || email === HELD_FAILING_EMAIL)) {
+        await new Promise<void>((release) => releaseHeldPreviews.push(release));
+        if (email === HELD_FAILING_EMAIL) return apiError(503, 'IdentityServiceUnavailable');
+      }
       if (body?.['dry_run'] === true)
         return message({
           dry_run: true,
           subject: null,
-          preview_digest: DIGEST,
+          preview_digest: digest,
           previews: [{ operation: 'create_user', target: email, destructive: false }],
         });
-      if (body?.['dry_run'] !== false || body['preview_digest'] !== DIGEST)
+      if (body?.['dry_run'] !== false || body['preview_digest'] !== digest)
         return apiError(400, 'InvalidInput');
       if (email === SEND_DOWN_EMAIL) return apiError(503, 'IdentityServiceUnavailable');
       // The Website User is made at the first sign-in, so the list does not change here.
