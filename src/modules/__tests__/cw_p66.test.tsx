@@ -85,7 +85,7 @@ describe('CW-P66 user permission form', () => {
     const admin = fakeAdmin();
     const dialog = await openUserPermission(admin);
     fireEvent.mouseDown(within(dialog).getByLabelText('Kullanıcı'));
-    // Both users are called "Örnek Kişi". The technical name tells them apart.
+    // Both users share one title. The technical name tells them apart.
     expect(await screen.findByTitle('Örnek Kişi · ornek.kisi@example.test')).toBeTruthy();
     fireEvent.click(await screen.findByTitle('Örnek Kişi · ornek.kisi.2@example.test'));
     await choose(dialog, 'Kayıt türü', BRANCH);
