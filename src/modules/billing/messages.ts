@@ -130,98 +130,107 @@ const ERROR_KEYS: Record<keyof typeof FIELD_ERRORS, MessageKey> = {
   tax_id_invalid: 'billing.error.taxIdInvalid',
 };
 
-const ru: BillingCopy = {
-  title: 'Платёжные данные',
-  intro: 'Поля адреса зависят от страны плательщика. Язык экрана их не меняет.',
-  billingSection: 'Платёжный адрес',
-  partyKind: 'Плательщик',
-  kinds: { person: 'Частное лицо', company: 'Компания' },
-  name: 'Имя или название компании',
-  nameHelp: 'Укажите полное имя в одном поле. Однословное имя тоже подходит.',
-  taxLabels: {
-    default: 'Налоговый номер',
-    vkn_tckn: 'Налоговый номер (VKN / TCKN)',
-    inn: 'ИНН',
-    vat: 'Номер НДС (VAT)',
-    ein: 'EIN',
-    bn: 'BN (GST/HST)',
-    uid: 'UID',
-    mva: 'MVA',
-    alv: 'Номер НДС (ALV)',
-    tva: 'Номер НДС (TVA)',
-    ust_idnr: 'USt-IdNr.',
-    nif: 'NIF / CIF',
-    abn: 'ABN',
-  },
-  country: 'Страна или регион',
-  countryPlaceholder: 'Выберите страну или регион',
-  subdivisionPlaceholder: 'Выберите из списка',
-  formatLoading: 'Загрузка формата страны.',
-  formatFailed: 'Не удалось загрузить формат страны.',
-  fields: {
-    line1: 'Улица и дом',
-    line2: 'Адресная строка 2',
-    district: 'Район',
-    province: 'Провинция',
-    city: 'Город',
-    region: 'Регион',
-    postal_code: 'Почтовый индекс',
-  },
-  regionLabels: {
-    region: 'Регион',
-    state: 'Штат',
-    province: 'Провинция',
-  },
-  postalCodeLabels: {
-    postal_code: 'Почтовый индекс',
-    zip: 'ZIP-код',
-  },
-  optional: '(необязательно)',
-  save: 'Сохранить черновик',
-  saving: 'Сохранение',
-  saved: 'Черновик сохранён.',
-  saveFailed: 'Сервер не сохранил черновик. Введённые данные остались в форме. Повторите попытку.',
-  savedSummary: 'Сохранённый плательщик',
-  tax: {
-    valid: 'Налоговый номер подтверждён.',
-    invalid: 'Налоговый номер неверен. Проверьте номер и сохраните снова.',
-    unavailable:
-      'Сейчас проверить налоговый номер не удалось. Черновик сохранён. Сохраните позже для проверки.',
-  },
-  errors: {
-    'Enter the name or the company title.': 'Введите имя или название компании.',
-    'Choose the billing country.': 'Выберите страну плательщика.',
-    'Enter the street address.': 'Введите улицу и номер дома.',
-    'Enter the second address line.': 'Введите вторую строку адреса.',
-    'Enter the district.': 'Введите район.',
-    'Enter the province.': 'Введите провинцию.',
-    'Enter the city.': 'Введите город.',
-    'Enter the region.': 'Введите регион.',
-    'Enter the postal code.': 'Введите почтовый индекс.',
-    'Enter a valid postal code for the selected billing country.':
-      'Введите корректный почтовый индекс для выбранной страны.',
-    'Enter a valid tax number for the selected billing country.':
-      'Введите корректный налоговый номер для выбранной страны.',
-  },
-  termsSection: 'Условия использования',
-  termsLoading: 'Загрузка условий.',
-  termsFailed: 'Не удалось загрузить условия.',
-  retry: 'Повторить',
-  version: 'Версия',
-  language: 'Язык',
-  termsNeedCountry: 'Выберите страну плательщика, чтобы увидеть условия.',
-  otherLanguage: (asked, shown) =>
-    `Условия недоступны на языке: ${asked}. Текст ниже на языке: ${shown}.`,
-  digestMismatch:
-    'Текст на экране не совпадает с опубликованным текстом. Принятие не записано. Загрузите условия снова.',
-  reload: 'Загрузить условия снова',
-  agree: 'Я прочитал(а) условия и принимаю их.',
-  accept: 'Принять условия',
-  accepting: 'Принятие',
-  accepted: (version, language) =>
-    `Вы приняли версию ${version} условий. Язык текста: ${language}.`,
-  acceptFailed: 'Принятие не было записано. Повторите попытку.',
-};
+/**
+ * The product offers only English and Turkish (`UI_LOCALES`), and only demo pages set
+ * `languageTag`. So the Russian copy is reachable only in development, tests and the e2e build.
+ * The production bundle drops it (CW-P36 size budget).
+ */
+const ru: BillingCopy | null =
+  import.meta.env.MODE === 'production'
+    ? null
+    : {
+        title: 'Платёжные данные',
+        intro: 'Поля адреса зависят от страны плательщика. Язык экрана их не меняет.',
+        billingSection: 'Платёжный адрес',
+        partyKind: 'Плательщик',
+        kinds: { person: 'Частное лицо', company: 'Компания' },
+        name: 'Имя или название компании',
+        nameHelp: 'Укажите полное имя в одном поле. Однословное имя тоже подходит.',
+        taxLabels: {
+          default: 'Налоговый номер',
+          vkn_tckn: 'Налоговый номер (VKN / TCKN)',
+          inn: 'ИНН',
+          vat: 'Номер НДС (VAT)',
+          ein: 'EIN',
+          bn: 'BN (GST/HST)',
+          uid: 'UID',
+          mva: 'MVA',
+          alv: 'Номер НДС (ALV)',
+          tva: 'Номер НДС (TVA)',
+          ust_idnr: 'USt-IdNr.',
+          nif: 'NIF / CIF',
+          abn: 'ABN',
+        },
+        country: 'Страна или регион',
+        countryPlaceholder: 'Выберите страну или регион',
+        subdivisionPlaceholder: 'Выберите из списка',
+        formatLoading: 'Загрузка формата страны.',
+        formatFailed: 'Не удалось загрузить формат страны.',
+        fields: {
+          line1: 'Улица и дом',
+          line2: 'Адресная строка 2',
+          district: 'Район',
+          province: 'Провинция',
+          city: 'Город',
+          region: 'Регион',
+          postal_code: 'Почтовый индекс',
+        },
+        regionLabels: {
+          region: 'Регион',
+          state: 'Штат',
+          province: 'Провинция',
+        },
+        postalCodeLabels: {
+          postal_code: 'Почтовый индекс',
+          zip: 'ZIP-код',
+        },
+        optional: '(необязательно)',
+        save: 'Сохранить черновик',
+        saving: 'Сохранение',
+        saved: 'Черновик сохранён.',
+        saveFailed:
+          'Сервер не сохранил черновик. Введённые данные остались в форме. Повторите попытку.',
+        savedSummary: 'Сохранённый плательщик',
+        tax: {
+          valid: 'Налоговый номер подтверждён.',
+          invalid: 'Налоговый номер неверен. Проверьте номер и сохраните снова.',
+          unavailable:
+            'Сейчас проверить налоговый номер не удалось. Черновик сохранён. Сохраните позже для проверки.',
+        },
+        errors: {
+          'Enter the name or the company title.': 'Введите имя или название компании.',
+          'Choose the billing country.': 'Выберите страну плательщика.',
+          'Enter the street address.': 'Введите улицу и номер дома.',
+          'Enter the second address line.': 'Введите вторую строку адреса.',
+          'Enter the district.': 'Введите район.',
+          'Enter the province.': 'Введите провинцию.',
+          'Enter the city.': 'Введите город.',
+          'Enter the region.': 'Введите регион.',
+          'Enter the postal code.': 'Введите почтовый индекс.',
+          'Enter a valid postal code for the selected billing country.':
+            'Введите корректный почтовый индекс для выбранной страны.',
+          'Enter a valid tax number for the selected billing country.':
+            'Введите корректный налоговый номер для выбранной страны.',
+        },
+        termsSection: 'Условия использования',
+        termsLoading: 'Загрузка условий.',
+        termsFailed: 'Не удалось загрузить условия.',
+        retry: 'Повторить',
+        version: 'Версия',
+        language: 'Язык',
+        termsNeedCountry: 'Выберите страну плательщика, чтобы увидеть условия.',
+        otherLanguage: (asked, shown) =>
+          `Условия недоступны на языке: ${asked}. Текст ниже на языке: ${shown}.`,
+        digestMismatch:
+          'Текст на экране не совпадает с опубликованным текстом. Принятие не записано. Загрузите условия снова.',
+        reload: 'Загрузить условия снова',
+        agree: 'Я прочитал(а) условия и принимаю их.',
+        accept: 'Принять условия',
+        accepting: 'Принятие',
+        accepted: (version, language) =>
+          `Вы приняли версию ${version} условий. Язык текста: ${language}.`,
+        acceptFailed: 'Принятие не было записано. Повторите попытку.',
+      };
 
 function mapKeys<K extends string>(
   keys: Record<K, MessageKey>,
@@ -234,7 +243,7 @@ function mapKeys<K extends string>(
 
 /** The page texts in a language. English and Turkish read from the shared catalogue. */
 export function billingCopy(language: BillingCatalogLanguage): BillingCopy {
-  if (language === 'ru' && !hasPseudoLocale) return ru;
+  if (language === 'ru' && ru && !hasPseudoLocale) return ru;
   const appLanguage: AppLanguage = language === 'tr' ? 'tr' : 'en';
   const m = (key: MessageKey, values?: Record<string, string>) =>
     translate(appLanguage, key, values);

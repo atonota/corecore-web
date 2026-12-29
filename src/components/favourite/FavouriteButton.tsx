@@ -4,9 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 
 import { ApiError, userMessage, type ApiErrorKind } from '@/api';
 import type { FavouriteClient } from '@/api/favourite-client';
+import { useMessage } from '@/app/locale';
 import { useLanguage } from '@/app/locale/language-context';
-
-import { FAVOURITE_MESSAGES } from './messages';
 
 /**
  * The outcome of these errors is unknown: the server may have applied the change.
@@ -43,6 +42,7 @@ export interface FavouriteButtonProps {
  */
 export function FavouriteButton({ client, doctype, name, initial }: FavouriteButtonProps) {
   const language = useLanguage();
+  const m = useMessage();
   const [shown, setShown] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [reason, setReason] = useState<ApiError | null>(null);
@@ -92,7 +92,7 @@ export function FavouriteButton({ client, doctype, name, initial }: FavouriteBut
         icon={<Star weight={shown ? 'fill' : 'regular'} aria-hidden="true" />}
         onClick={() => void choose(!shown)}
       >
-        {FAVOURITE_MESSAGES[language].label}
+        {m('favourite.label')}
       </Button>
       <div role="alert">
         {reason ? (

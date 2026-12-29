@@ -97,7 +97,7 @@ describe('role matrix and closed record types (AJA-3608)', () => {
     fireEvent.click(within(matrix).getByRole('checkbox', { name: 'Custom Field, düzey 0, Silme' }));
     fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Değişiklikleri kaydet' }));
-    expect(await screen.findByText('Değişiklikler kaydedildi.')).toBeVisible();
+    expect(await screen.findByText(`${ROLE} rolündeki değişiklikler kaydedildi.`)).toBeVisible();
     expect(admin.setRolePermission).toHaveBeenCalledWith(
       { role: ROLE, doctype: 'Custom Field', permlevel: 0, permissions: { delete: true } },
       {},
