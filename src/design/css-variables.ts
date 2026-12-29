@@ -339,6 +339,26 @@ function segmentedRadiusCss(): string {
 }
 
 /**
+ * High contrast mode drops the ground and the shadow that mark the chosen Segmented item. So the item
+ * gets a filled system ground and a short bar, a mark that does not depend on colour. Both are
+ * backgrounds: nothing moves. On focus a strip of the page ground parts the fill from the outline.
+ */
+function segmentedContrastCss(): string {
+  const chosen = '.ant-segmented.ant-segmented .ant-segmented-item.ant-segmented-item-selected';
+  const size = 'var(--focus-indicator-size)';
+  const look = (ground: string, ink: string) =>
+    `background: linear-gradient(${ink}, ${ink}) 50% calc(100% - ${size}) / 50% calc(${size} * 1.5) no-repeat ${ground}; color: ${ink};`;
+  return [
+    '@media (forced-colors: active) {',
+    '  .ant-segmented.ant-segmented .ant-segmented-item.ant-segmented-item-disabled { color: GrayText; }',
+    `  ${chosen} { forced-color-adjust: none; box-shadow: none; ${look('Highlight', 'HighlightText')} }`,
+    `  ${chosen}.ant-segmented-item-disabled { ${look('GrayText', 'Canvas')} }`,
+    `  html[data-focus-mode="keyboard"] ${chosen}:focus-within { outline: 2px solid CanvasText; outline-offset: 0; box-shadow: inset 0 0 0 ${size} Canvas; }`,
+    '}',
+  ].join('\n');
+}
+
+/**
  * Dropdown opening motion (source: dropdown.animation). The Controls task uses this name.
  * The curve is the default curve; the duration is the short dropdown duration (AJA-997). There is no tilt.
  */
@@ -402,6 +422,7 @@ export function buildDesignCss(options: DesignCssOptions = {}): string {
     hitTargetCss(),
     popupRadiusCss(),
     segmentedRadiusCss(),
+    segmentedContrastCss(),
     dropdownMotionCss(),
     reducedMotionCss(),
     densityCss(),

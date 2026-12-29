@@ -281,6 +281,13 @@ html[data-focus-mode="keyboard"] .ant-checkbox-wrapper:focus-within, html[data-f
 .ant-segmented.ant-segmented-lg:not(.ant-segmented-shape-round) .ant-segmented-item, .ant-segmented.ant-segmented-lg:not(.ant-segmented-shape-round) .ant-segmented-thumb { border-radius: var(--r-control); }
 .ant-segmented.ant-segmented-sm:not(.ant-segmented-shape-round) { border-radius: var(--r-ring); }
 
+@media (forced-colors: active) {
+  .ant-segmented.ant-segmented .ant-segmented-item.ant-segmented-item-disabled { color: GrayText; }
+  .ant-segmented.ant-segmented .ant-segmented-item.ant-segmented-item-selected { forced-color-adjust: none; box-shadow: none; background: linear-gradient(HighlightText, HighlightText) 50% calc(100% - var(--focus-indicator-size)) / 50% calc(var(--focus-indicator-size) * 1.5) no-repeat Highlight; color: HighlightText; }
+  .ant-segmented.ant-segmented .ant-segmented-item.ant-segmented-item-selected.ant-segmented-item-disabled { background: linear-gradient(Canvas, Canvas) 50% calc(100% - var(--focus-indicator-size)) / 50% calc(var(--focus-indicator-size) * 1.5) no-repeat GrayText; color: Canvas; }
+  html[data-focus-mode="keyboard"] .ant-segmented.ant-segmented .ant-segmented-item.ant-segmented-item-selected:focus-within { outline: 2px solid CanvasText; outline-offset: 0; box-shadow: inset 0 0 0 var(--focus-indicator-size) Canvas; }
+}
+
 @keyframes atonota-dropdown-in {
   from { opacity: 0; transform: translateY(-4px); }
   to { opacity: 1; transform: none; }
