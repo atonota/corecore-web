@@ -78,6 +78,6 @@ export type CustomerMessageKey = keyof typeof customer;
 
 // AI contract: the disconnected route only needs the notice and mode banner.
 export const operatorEnGB =
-  import.meta.env.VITE_OPERATOR_LIVE === 'on' || import.meta.env.MODE === 'test'
+  import.meta.env?.MODE !== 'production' || import.meta.env.VITE_OPERATOR_LIVE === 'on'
     ? { ...notice, ...customer }
     : notice;

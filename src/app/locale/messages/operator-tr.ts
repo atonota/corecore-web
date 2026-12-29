@@ -77,6 +77,6 @@ const customer = {
 
 // AI contract: the disconnected route only needs the notice and mode banner.
 export const operatorTr =
-  import.meta.env.VITE_OPERATOR_LIVE === 'on' || import.meta.env.MODE === 'test'
+  import.meta.env?.MODE !== 'production' || import.meta.env.VITE_OPERATOR_LIVE === 'on'
     ? { ...notice, ...customer }
     : notice;
