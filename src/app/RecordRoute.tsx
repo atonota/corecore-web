@@ -1,5 +1,19 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import {
+  Link,
+  UNSAFE_DataRouterContext as DataRouterContext,
+  useBlocker,
+  useLocation,
+  useNavigate,
+} from 'react-router-dom';
 
 import type { ApiClient } from '@/api';
 import { type SchemaCache, type SchemaScope, sharedSchemaCache } from '@/api/schema-cache';
@@ -12,14 +26,17 @@ import {
 } from '@/shell/screen-share';
 import { useDocumentTitle } from '@/shell/useDocumentTitle';
 import type { RecordAddress } from '@/shell/view-data';
+import { recordChanges } from '@/views/collection';
 import {
   type CachedSchema,
   createDocumentRecordAdapter,
+  type LeaveState,
   type RecordDataAdapter,
   type RecordDocument,
   type RecordLinkTarget,
   type RecordShareState,
   RecordView,
+  UnsavedGuard,
 } from '@/views/record';
 
 import { useLanguage } from './locale';
@@ -88,9 +105,71 @@ function ModuleRecordLink({
     return () => controller.abort();
   }, [adapter, knownModule, doctype, language]);
   const module = knownModule ?? (resolved?.doctype === doctype ? resolved.module : undefined);
+  const { search } = useLocation();
   if (!module) return <>{children}</>;
-  return <Link to={routes.record(module, slug, name)}>{children}</Link>;
+  // A record of the same type belongs to the open list, so the list query stays (VIEW-13).
+  const query = knownModule ? search : '';
+  return <Link to={`${routes.record(module, slug, name)}${query}`}>{children}</Link>;
 }
+
+/**
+ * Asks before a move inside the app drops the unsaved draft (VIEW-13): a link, "Close" or browser Back.
+ * A new query on the same record is not a move. Closing the tab or reloading the page is not covered.
+ * While a save runs there is no question: a saved record lets the move go on, a failed save ends it.
+ * `useBlocker` needs the app's data router. Under a plain router (some tests) the guard is not built.
+ */
+function LeaveGuard({ dirty, saving, failed }: LeaveState) {
+  const locale = useLanguage();
+  const box = useRef<HTMLDivElement>(null);
+  const before = useRef<HTMLElement | null>(null);
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      dirty && currentLocation.pathname !== nextLocation.pathname,
+  );
+  // The move that waits for a running save. Another move is a new location, so an old error does not end it.
+  const [waiting, setWaiting] = useState(blocker.location);
+  if (saving && blocker.location && waiting !== blocker.location) setWaiting(blocker.location);
+  const waited = waiting === blocker.location;
+  const ends = !dirty || (waited && failed);
+  const asks = blocker.state === 'blocked' && !saving && !ends;
+  useEffect(() => {
+    if (blocker.state !== 'blocked' || saving || !ends) return;
+    if (waited && !dirty) blocker.proceed();
+    else blocker.reset();
+  }, [blocker, dirty, ends, saving, waited]);
+  useEffect(() => {
+    if (!asks) return undefined;
+    before.current = document.activeElement as HTMLElement | null;
+    box.current?.querySelector('button')?.focus({ preventScroll: true });
+    // The whole question comes into view, not only the button with the focus. After browser Back the
+    // router returns to this address, and the browser then restores the old scroll place. So it is shown again.
+    const show = () => box.current?.scrollIntoView?.({ block: 'nearest' });
+    const showAgain = () => requestAnimationFrame(() => requestAnimationFrame(show));
+    show();
+    window.addEventListener('popstate', showAgain);
+    return () => window.removeEventListener('popstate', showAgain);
+  }, [asks]);
+  if (!asks) return null;
+  return (
+    <div ref={box}>
+      <UnsavedGuard
+        locale={locale}
+        onStay={() => {
+          const last = before.current;
+          // Without an earlier place the focus stays with the record.
+          (last && last !== document.body && last.isConnected
+            ? last
+            : box.current?.closest<HTMLElement>('[tabindex]')
+          )?.focus();
+          blocker.reset?.();
+        }}
+        onLeave={() => blocker.proceed?.()}
+      />
+    </div>
+  );
+}
+
+const leaveGuard = (state: LeaveState) => <LeaveGuard {...state} />;
 
 export interface RecordRouteProps extends RecordAddress {
   /** The session's shared API client. Site root, CSRF store and session expiry handling come from here. */
@@ -142,7 +221,13 @@ export default function RecordRoute({ api, tenant, module, doctype, name }: Reco
             schemaScope: bootstrapScope(getBootstrap, tenant),
           }
         : {};
-    return createDocumentRecordAdapter({ api, locale, ...cached });
+    // Every write of the form (save, submit, cancel, action) reloads the list beside it (VIEW-13).
+    const requestDocument: typeof api.requestDocument = async (request) => {
+      const response = await api.requestDocument(request);
+      if (response.ok && request.method !== 'GET') recordChanges.forEach((tell) => tell());
+      return response;
+    };
+    return createDocumentRecordAdapter({ api: { requestDocument }, locale, ...cached });
   }, [api, tenant, locale]);
   const pageDoctype = doctypeFromSlug(doctype);
   const renderRecordLink = useCallback(
@@ -178,6 +263,17 @@ export default function RecordRoute({ api, tenant, module, doctype, name }: Reco
     [contextKey],
   );
   const recordName = decode(name);
+  // The list beside the record deleted it. The form is built again, and the server answers "not found".
+  const [deletions, setDeletions] = useState(0);
+  useEffect(() => {
+    const check = (deleted?: readonly string[]) => {
+      if (deleted?.includes(recordName)) setDeletions((n) => n + 1);
+    };
+    recordChanges.add(check);
+    return () => {
+      recordChanges.delete(check);
+    };
+  }, [recordName]);
   useDocumentTitle(`${recordName} - ${useDisplayNames().doctype(pageDoctype)}`);
   // A state of the previous record is never sent with this record's address.
   // If the record name is masked, the route carries the `:name` placeholder instead of the name.
@@ -193,22 +289,25 @@ export default function RecordRoute({ api, tenant, module, doctype, name }: Reco
   useScreenSharePart('record', shared);
   // "Amend" saves a copy under a new name. The address moves to the copy, and Back returns to the
   // cancelled record. A normal save never moves the address.
+  const guarded = useContext(DataRouterContext) !== null;
   const navigate = useNavigate();
+  const { search } = useLocation();
   const openCopy = useCallback(
     (saved: RecordDocument) => {
-      void navigate(routes.record(module, doctype, saved.name));
+      void navigate(`${routes.record(module, doctype, saved.name)}${search}`);
     },
-    [navigate, module, doctype],
+    [navigate, module, doctype, search],
   );
   return (
     <RecordView
-      key={contextKey}
+      key={`${contextKey}::${deletions}`}
       doctype={pageDoctype}
       name={recordName}
       locale={locale}
       adapter={adapter}
       renderRecordLink={renderRecordLink}
       onAmended={openCopy}
+      leaveGuard={guarded ? leaveGuard : undefined}
       onScreenState={sharing ? reportShare : undefined}
     />
   );

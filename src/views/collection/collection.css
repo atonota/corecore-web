@@ -365,6 +365,23 @@
   margin: 0;
   color: var(--collection-muted);
 }
+/* VIEW-13: the row of the open record. The dot and the weight carry the meaning without colour.
+ * The dot is a glyph, so it also shows in high contrast mode. The empty text keeps it out of the link name. */
+.collection :is(li, tr):has(.collection-record-link[aria-current='page']) {
+  background: var(--collection-selected);
+}
+.collection-record-link[aria-current='page'] {
+  font-weight: 600;
+}
+/* The link colours are too close to the selected surface in the dark theme. The underline marks the link. */
+.collection
+  :is(li, tr):is([data-selected='true'], :has([aria-current='page']))
+  .collection-record-link:is(a, a:hover, a:active) {
+  color: var(--collection-text);
+}
+.collection-record-link[aria-current='page']::before {
+  content: '\25cf\a0' / '';
+}
 /* CW-P1: the row button's touch layer covers the whole list item.
  * The checkbox and the record link sit above the layer, so they keep their own action. */
 .collection-card {
@@ -384,13 +401,14 @@
   overflow-wrap: break-word;
   cursor: pointer;
 }
-.collection-card-open::after {
+.collection-card-open::after,
+.collection-card[data-beside='true'] .collection-record-link::after {
   content: '';
   position: absolute;
   inset: 0;
 }
 .collection-card > .collection-checkbox,
-.collection-card .collection-card-name .collection-record-link {
+.collection-card[data-beside='false'] .collection-card-name .collection-record-link {
   position: relative;
   z-index: 1;
 }
