@@ -9,6 +9,8 @@ import { mockServer } from '@/mocks/node';
 
 import { AppProviders } from '../AppProviders';
 import { Root } from '../Root';
+import { loadUserLocale } from '../view-data';
+import { localeBundle } from './locale-map';
 
 import { createFormatter } from './format';
 import {
@@ -197,6 +199,8 @@ describe('Root: açılış verisindeki dil etiketinin -u- uzantısı biçime ge�
             formatting: { ...sampleBootstrap.formatting, time_zone: 'UTC' },
             locale: {
               language_tag: 'en-GB-u-hc-h12-fw-mon',
+              formatting_preferences: { fw: 'sun' },
+              content_language: 'de',
               language: 'en',
               region: 'GB',
               time_zone: 'UTC',
@@ -218,6 +222,24 @@ describe('Root: açılış verisindeki dil etiketinin -u- uzantısı biçime ge�
     await waitFor(() =>
       expect(screen.getByRole('status', { name: 'Saat' })).toHaveTextContent(/^2:30\spm$/),
     );
-    expect(screen.getByRole('status', { name: 'Hafta başı' })).toHaveTextContent('1');
+    expect(screen.getByRole('status', { name: 'Hafta başı' })).toHaveTextContent('7');
+    expect(screen.getByLabelText('Kayıt metni')).toHaveAttribute('lang', 'de');
   });
+});
+
+it('applies profile overrides to the record date and calendar only for the signed-in user', async () => {
+  const getBootstrap = vi.fn().mockResolvedValue({
+    ...sampleBootstrap,
+    locale: {
+      language_tag: 'en-GB-u-fw-mon-hc-h12',
+      region: 'GB',
+      formatting_preferences: { fw: 'wed', ca: 'islamic' },
+      content_language: 'de',
+    },
+  });
+  expect(await loadUserLocale({ getBootstrap }, 'other')).toBeUndefined();
+  const data = await loadUserLocale({ getBootstrap }, sampleBootstrap.user.name);
+  expect(data?.country?.fieldText('en-GB', DUE_DAY)).toContain('1448');
+  expect(data?.country?.fieldText('en-GB', '14:30:00')).toMatch(/^2:30\spm$/);
+  expect(localeBundle('en', data?.country).dayjs).toBe('en-gb-wed');
 });

@@ -1,7 +1,10 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render as renderPlain, screen, waitFor } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ApiError, type ApiClient } from '@/api';
+import { sharedSchemaCache } from '@/api/schema-cache';
 import { LanguageProvider } from '@/app/locale';
 import type * as RecordModule from '@/views/record';
 import type { RecordDataAdapter, RecordViewProps } from '@/views/record';
@@ -18,6 +21,9 @@ vi.mock('@/views/record', async (importOriginal) => ({
 }));
 
 const { default: RecordRoute } = await import('./RecordRoute');
+
+/** The route needs the router of the app: it moves the address to an amended copy. */
+const render = (page: ReactElement) => renderPlain(page, { wrapper: MemoryRouter });
 
 const META_PATH = '/api/method/platform_core.api.meta.get_doctype';
 
@@ -121,11 +127,10 @@ describe('RecordRoute: bağlantı alanı', () => {
     target: { doctype: string; name: string },
     modules?: Record<string, string>,
   ) {
-    const { MemoryRouter } = await import('react-router-dom');
     const { api, requestDocument } = fakeApi(modules);
     render(<RecordRoute api={api} {...page} />);
     expect(seen.renderLink).toBeDefined();
-    render(
+    renderPlain(
       <MemoryRouter basename="/panel" initialEntries={['/panel/']}>
         <div data-testid="hedef">{seen.renderLink?.(target, target.name)}</div>
       </MemoryRouter>,
@@ -194,5 +199,40 @@ describe('RecordRoute: bağlantı alanı', () => {
     expect(slugFromDoctype('Örnek Kayıt')).toBe('örnek-kayıt');
     expect(slugFromDoctype('Sales Invoice')).toBe('sales-invoice');
     expect(slugFromDoctype('ToDo')).toBeUndefined();
+  });
+
+  it('şemayı açılış verisindeki meta_hash ile ortak önbelleğe yazar (G-63)', async () => {
+    sharedSchemaCache.clear();
+    const { requestDocument } = fakeApi();
+    const bootstrap = { user: { name: 'ayse@example.test' }, meta_hash: 'a'.repeat(64) };
+    const getBootstrap = vi.fn(async () => bootstrap);
+    const api = { requestDocument, getBootstrap } as unknown as Pick<
+      ApiClient,
+      'requestDocument' | 'getBootstrap'
+    >;
+    render(
+      <RecordRoute
+        api={api}
+        tenant="https://kiraci.example.test"
+        module="hr"
+        doctype="leave-application"
+        name="HR-LAP-2026-00001"
+      />,
+    );
+
+    await seen.adapter?.getDocTypeMeta({ doctype: 'Leave Application' });
+    expect(getBootstrap).toHaveBeenCalled();
+    expect(sharedSchemaCache.size()).toBe(1);
+    expect(
+      sharedSchemaCache.get(
+        {
+          tenant: 'https://kiraci.example.test',
+          user: 'ayse@example.test',
+          metaHash: 'a'.repeat(64),
+        },
+        'Leave Application::',
+      ),
+    ).toBeDefined();
+    sharedSchemaCache.clear();
   });
 });

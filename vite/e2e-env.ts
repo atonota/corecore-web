@@ -3,6 +3,8 @@ import { resolve } from 'node:path';
 import { loadEnv } from 'vite';
 import type { Plugin } from 'vite';
 
+import { FAKE_VENDOR_SETTINGS } from './sahte-satici.ts';
+
 /**
  * Environment values for e2e mode. They are not secrets.
  * Vite provides these values only in `e2e` mode: `npm run build:e2e` and `npm run dev:e2e`.
@@ -17,6 +19,15 @@ import type { Plugin } from 'vite';
 export const E2E_ENV = {
   VITE_API_MOCKS: 'on',
   VITE_IDP_URL: 'https://api.login.atonota.net',
+  // Measurement settings point to the fake vendor on the same origin (CW-P43, CW-P44, vite/sahte-satici.ts).
+  VITE_OLCUM_AYARLARI: FAKE_VENDOR_SETTINGS,
+  // CW-P41: the support screen share is on only in e2e mode. It uses the memory channel there.
+  VITE_SCREEN_SHARE: 'on',
+  // CW-P34: the live invoice setting is on in e2e mode. The Press origin is the mock server's
+  // sample Press origin (`SAMPLE_PRESS_URL` in `src/mocks/press-billing.ts`). The production build
+  // keeps the setting off.
+  VITE_BILLING_LIVE: 'on',
+  VITE_SITE_MANAGER_URL: 'https://press.example.test',
 } as const;
 
 export type E2eEnvKey = keyof typeof E2E_ENV;

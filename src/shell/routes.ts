@@ -22,15 +22,14 @@
 import type { Icon } from '@phosphor-icons/react';
 import {
   Buildings,
-  CalendarCheck,
   FileText,
   Flask,
   House,
   PlugsConnected,
-  Plus,
   Robot,
   Rows,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkle,
   SquaresFour,
   UserCircle,
@@ -96,15 +95,16 @@ const moduleIcons: Record<string, Icon> = {
   account: UserCircle,
   administration: ShieldCheck,
   'ai-providers': PlugsConnected,
-  hr: CalendarCheck,
-  'hr-new': Plus,
+  customization: SlidersHorizontal,
+  identity: UsersThree,
   'site-plan': Buildings,
   'ai-operations': Robot,
   customers: UsersThree,
+  // The invoices page uses an icon already in the bundle.
+  billing: FileText,
   // Settings pages use an icon already in the bundle. A new icon would exceed the total JS limit.
   settings: Wrench,
   'settings-branding': Wrench,
-  'settings-hr': Wrench,
 };
 
 /** The `modules` task's entries (`src/modules/registry.ts`). The shell only converts the format. */
@@ -156,6 +156,12 @@ export const lazyRoutes: RouteEntry[] = [
           load: () => import('@/components/controls/demo/ControlsDemoPage'),
         },
         {
+          path: '/_demo/dialog',
+          label: 'Pencere denemesi',
+          icon: SquaresFour,
+          load: () => import('@/components/dialog/demo/DialogDemoPage'),
+        },
+        {
           path: '/_demo/dil',
           label: 'Dil denemesi',
           icon: Flask,
@@ -186,6 +192,12 @@ export const lazyRoutes: RouteEntry[] = [
           load: () => import('./tour/demo/TourDemoPage'),
         },
         {
+          path: '/_demo/tax-status',
+          label: 'Vergi durumu denemesi',
+          icon: Flask,
+          load: () => import('@/modules/pricing/demo/TaxStatusDemoPage'),
+        },
+        {
           path: '/_demo/billing',
           label: 'Fatura denemesi',
           icon: Flask,
@@ -202,6 +214,12 @@ export const lazyRoutes: RouteEntry[] = [
           label: 'XSS denemesi',
           icon: Flask,
           load: () => import('@/components/safe-html/demo/XssDemoPage'),
+        },
+        {
+          path: '/_demo/olcum',
+          label: 'Reklam ölçümü denemesi',
+          icon: Flask,
+          load: () => import('@/analytics/demo/MeasurementDemoPage'),
         },
       ]
     : []),

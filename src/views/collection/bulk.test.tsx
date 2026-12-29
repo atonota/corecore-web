@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { render } from './test-support/render';
 import { MemoryRouter } from 'react-router-dom';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { CollectionView } from './CollectionView';
 import { mockServer } from '@/mocks/node';
 import { mockState, resetMockState } from '@/mocks/handlers';
@@ -53,46 +54,17 @@ describe('bulk action bar', () => {
     expect(bar).toHaveTextContent('1 kayıt seçildi');
     fireEvent.click(screen.getByRole('checkbox', { name: 'ORNEK-0002 seç' }));
     expect(bar).toHaveTextContent('2 kayıt seçildi');
-    expect(within(bar).getByRole('button', { name: 'Seçilenleri onayla' })).toBeInTheDocument();
+    expect(within(bar).getByRole('button', { name: 'Seçilenleri sil' })).toBeInTheDocument();
     fireEvent.click(within(bar).getByRole('button', { name: 'Seçimi kaldır' }));
     expect(screen.queryByRole('region', { name: 'Toplu işlem' })).not.toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: 'ORNEK-0001 seç' })).not.toBeChecked();
-  });
-
-  it('previews the risk and keeps "Onayla" off until the preview is read', async () => {
-    const list = vi.fn(sampleSource().list);
-    mount({ list });
-    await openSelection();
-    fireEvent.click(screen.getByRole('checkbox', { name: 'ORNEK-0001 seç' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'ORNEK-0002 seç' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Seçilenleri onayla' }));
-    const preview = screen.getByRole('region', { name: 'Toplu işlem önizlemesi' });
-    expect(preview).toHaveTextContent('2 kayıt onaylanır: ORNEK-0001, ORNEK-0002.');
-    expect(preview).toHaveTextContent('Risk düzeyi: R2 Orta. Çok kaydı değiştirir.');
-    const ack = within(preview).getByRole('checkbox', { name: 'Önizlemeyi okudum.' });
-    expect(ack).toHaveFocus();
-    const confirm = within(preview).getByRole('button', { name: 'Onayla' });
-    expect(confirm).toBeDisabled();
-    fireEvent.click(confirm);
-    expect(within(preview).getByRole('status')).toBeEmptyDOMElement();
-    fireEvent.click(ack);
-    expect(confirm).toBeEnabled();
-    const calls = list.mock.calls.length;
-    fireEvent.click(confirm);
-    // There is no change endpoint. The result area says this plainly. No success or progress is shown.
-    expect(within(preview).getByRole('status')).toHaveTextContent(
-      'Kayıtlar değişmedi. Onay işlemi henüz bağlı değil.',
-    );
-    expect(preview).not.toHaveTextContent(/onaylandı|başarı/i);
-    expect(within(preview).queryByRole('progressbar')).not.toBeInTheDocument();
-    expect(list.mock.calls.length).toBe(calls);
   });
 
   it('"Vazgeç" closes the preview, keeps records and returns focus to the opener', async () => {
     mount();
     await openSelection();
     fireEvent.click(screen.getByRole('checkbox', { name: 'ORNEK-0001 seç' }));
-    const opener = screen.getByRole('button', { name: 'Seçilenleri onayla' });
+    const opener = screen.getByRole('button', { name: 'Seçilenleri sil' });
     fireEvent.click(opener);
     fireEvent.click(screen.getByRole('button', { name: 'Vazgeç' }));
     expect(
@@ -110,7 +82,7 @@ describe('bulk action bar', () => {
     mount();
     await openSelection();
     fireEvent.click(screen.getByRole('checkbox', { name: 'ORNEK-0001 seç' }));
-    const opener = screen.getByRole('button', { name: 'Seçilenleri onayla' });
+    const opener = screen.getByRole('button', { name: 'Seçilenleri sil' });
     fireEvent.click(opener);
     fireEvent.keyDown(screen.getByRole('checkbox', { name: 'Önizlemeyi okudum.' }), {
       key: 'Escape',
@@ -125,7 +97,7 @@ describe('bulk action bar', () => {
     mount();
     await openSelection();
     fireEvent.click(screen.getByRole('checkbox', { name: 'ORNEK-0001 seç' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Seçilenleri onayla' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Seçilenleri sil' }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'ORNEK-0002 seç' }));
     expect(
       screen.queryByRole('region', { name: 'Toplu işlem önizlemesi' }),

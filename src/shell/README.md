@@ -130,7 +130,7 @@ Gruplar açılış verisinden (`get_bootstrap`) gelir. Grupta yalnız DocType ba
 
 Menü, kullanıcının açamadığı sayfayı göstermez. Süzgeç `nav.ts` içindeki `permittedNav` işlevidir.
 
-1. Modül kaydı, sayfanın okuduğu DocType adlarını `requires` alanında yazar. Örneğin "İzin talepleri" sayfası `Leave Application` türünü okur.
+1. Modül kaydı, sayfanın okuduğu DocType adlarını `requires` alanında yazar. Örneğin "Genel ayarlar" sayfası `PLT Tenant Settings` türünü okur.
 2. Kabuk bu türleri `viewData.navigation.loadReadable` ile sunucuya sorar.
 3. Uygulama girişi her tür için tanım ucunu (`get_doctype`) çağırır. Sunucu okuma yetkisi yoksa 403 verir.
 4. Sunucunun sidebar grupları Frappe'nin izin süzgecinden geçmiştir. Gruptaki türler okunabilir sayılır.
@@ -255,16 +255,12 @@ Bu uç OpenAPI sözleşmesinde yoktur. API istemcisi OpenAPI sözleşmesinden ü
 
 ### Ana sayfa (Bekleyenler)
 
-- Ana sayfanın adı "Bekleyenler" olur. Veri `get_home_summary` ucundan gelir.
-- Bölüm sırası şöyledir: bekleyen onaylar, sorunlu kayıtlar, son değişiklikler, özet sayılar.
-- Kullanıcı talebi bu ekranda onaylar ya da reddeder. Sonuç aynı satırda görünür.
-- Sonucu ekran okuyucu da duyurur. Duyuru alanının adı "Karar sonucu" olur.
-- Onay ya da ret hata verirse talep listede kalır. Hata satırda yazılır.
-- Yükleme sırasında yüzde, sahte çubuk ve uydurma saat gösterilmez.
-- Bağlantı `ShellHomeData` türündedir. `createShellModuleEnvironment` bağlantıyı da kurar.
-- Uygulama girişi isterse bağlantıyı `viewData.home` alanıyla da verebilir.
-- Bağlantı hiç yoksa sayfa bunu açıkça yazar. Örnek ajan gösterilmez.
-- Testler: `pages/HomePage.test.tsx`, `view-data/home-client.test.ts`, `e2e/home.spec.ts`.
+Ana sayfa “Bekleyen işiniz yok.” mesajını gösterir.
+Kullanıcı mesajın altında açabileceği modülleri görür.
+Menü ve ana sayfa aynı yetki kurallarını kullanır.
+Kenar çubuğu bekleyen iş sayısını göstermez.
+
+Testler `pages/HomePage.test.tsx`, `cw_p30.test.ts` ve `e2e/cw_p30.spec.ts` dosyalarındadır.
 
 ## Yardımcı panel
 
@@ -292,6 +288,18 @@ Odak perdesini yalnız iletişim kutusu açar. Menü, alt menü paneli, çalış
 3. **Adlı değerler.** `shell.css` dosyasının başında adlı değer bölümü vardır. Kaynakta karşılığı olmayan boşluk, ölçü ve süreler oradadır. `foundation` boşluk ve hareket tokenlarını koyunca bölüm oraya taşınır. Bölüm dışında sabit değer yazılmaz. `shellCss.node.test.ts` bunu denetler.
 
 Bileşenler yalnız `useFocusDim` kancasını ve `shellTokens` nesnesini kullanır. Bu yüzden geçişte bileşen kodu değişmez.
+
+## Kabuk metinleri
+
+Kabuk metinleri ortak katalogdadır. İngilizce metin `src/app/locale/messages/en-GB.ts` dosyasındadır. Türkçe metin `tr.ts` dosyasındadır. Kabuk anahtarları `shell.` ile başlar.
+
+Bileşen metni `useMessage` kancasıyla okur. Böylece dil değişince metin de değişir. Modül düzeyinde metin saklamayın.
+
+Yardımcı panelin örnek akışı `assist/sampleMessages.ts` dosyasındadır. Bu dosya iki dili birlikte taşır. Örnek metin böylece dil kataloğuna yük olmaz.
+
+- `shell-language.test.tsx` İngilizce kabukta Türkçe metin arar.
+- `shell-language.node.test.ts` kaynakta tek dilli metin arar.
+- `e2e/shell-language.spec.ts` aynı aramayı tarayıcıda yapar.
 
 ## Denemeler
 
@@ -327,19 +335,30 @@ Ekran genişliği tek başına dokunmatik giriş anlamına gelmez.
 
 Kimlik şeridi kiracıyı, ortamı ve kipi gösterir.
 Kiracı adı açık çalışma alanından gelir.
-Ortam, uygulamanın verdiği `modules.mode` alanından gelir.
-`example` değeri “Deneme”, `live` değeri “Canlı” olarak görünür.
-Bu alan gelmediyse şerit “Doğrulanıyor” yazar.
+
+Ortam yazısı sunucunun açılış yanıtından gelir. Uygulama sonucu `testSite` alanıyla kabuğa verir.
+Beş durum vardır:
+
+| Sunucunun yanıtı                             | `testSite`  | Şeritteki yazı |
+| -------------------------------------------- | ----------- | -------------- |
+| `environment: "test"`                        | `true`      | “Deneme”       |
+| `environment: "live"`                        | `false`     | “Canlı”        |
+| Yanıt geldi ama alan yok (eski sunucu)       | `false`     | “Canlı”        |
+| Yanıtta tanınmayan bir ad var                | `undefined` | “Doğrulanıyor” |
+| Yanıt henüz gelmedi ya da uygulama okuyamadı | `undefined` | “Doğrulanıyor” |
+
+Yanıt geç gelirse kabuk yazıyı düzeltir. İlk istek düşerse kabuk sekmeye dönüşte menüyü yeniden ister. Yazı da bu yanıtla düzelir.
+Panel örnek veriyle çalışıyorsa (`modules.mode` değeri `example`) yazı her durumda “Deneme” olur.
+`testSite` yalnız yazıyı değiştirir. Sayfaların veri kipi değişmez.
 Kabuk ortamı adresten veya derleme türünden tahmin etmez.
 Kip, komut alanındaki seçimi gösterir.
 Dar menüye geçince kip korunur.
 
 Menü bağlantıları önce mevcut yetki süzgecinden geçer.
-`groupNavigation` sonucu üç iş grubuna ayırır.
-Gruplar “Bakmak ve onaylamak”, “İnsan kaynakları” ve “Yönetim” adlarını taşır.
+`groupNavigation` sonucu iki iş grubuna ayırır.
+Gruplar “Bakmak ve onaylamak” ve “Yönetim” adlarını taşır.
 Boş grup görünmez.
 Aynı sayfa yalnız bir kez görünür.
-İzin sayfası varsa genel izin listesi ayrıca gösterilmez.
 Başka bir işi yapan bağlantı korunur.
 Eski açılır menü örnekleri yalnız deneme sayfasında kalır.
 

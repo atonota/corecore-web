@@ -10,11 +10,18 @@ import type {
   ShellViewData,
   ShellWorkspaceData,
 } from '@/shell/view-data';
+import type { DensityProfile } from '@/design/density';
 import type { CollectionSource } from '@/views/collection/source';
-import { capitalizeCode, foldCode } from './locale/code';
+import { buildBillingLiveConfig, type BillingLiveConfig } from '@/modules/billing/live-config';
+import { capitalizeCode, codeSlug } from './locale/code';
 
-import { readBootLocale, type MeasurementSystem } from './locale/market';
+import type { CountryRules } from './locale/country-formats';
+import { profilePreferences, type FormatPreferences } from './locale/preferences';
+import { readBootLocale, type MeasurementSystem, type TrendColors } from './locale/market';
 import { openLanguageCodes } from './locale/language';
+import { readBootBranding, type TenantBranding } from './tenant-branding';
+import { readBootTerms, type TenantTerms } from './locale/messages';
+import { recordCatalogError } from './locale/messages/remote-catalog';
 
 // This file is in the initial-load chunk. The collection source and definition builder must not be in the initial load.
 // The chain is fetched via `import()` only when the list route makes its first request (orchestrator addendum: initial load).
@@ -34,6 +41,14 @@ export function doctypeFromSlug(slug: string): string {
 }
 
 type Bootstrap = Awaited<ReturnType<ApiClient['getBootstrap']>>;
+/**
+ * The generated types do not carry the optional `environment` field yet. Old servers do not send it.
+ * A name that the panel does not know stays undefined. So the shell does not call that site live.
+ */
+const isTestSite = (bootstrap: Bootstrap): boolean | undefined => {
+  const { environment = 'live' } = bootstrap as { environment?: unknown };
+  return environment === 'test' ? true : environment === 'live' ? false : undefined;
+};
 type BootstrapSidebar = Bootstrap['sidebars'][number];
 
 /**
@@ -42,8 +57,8 @@ type BootstrapSidebar = Bootstrap['sidebars'][number];
  */
 export function moduleSlug(name: string): string {
   // Locale-independent lowercasing (G-132): the Turkish rule would turn the leading `I` of `Integrations` into a dotless i (U+0131).
-  // `foldCode` is locale-independent. The URL segment does not vary with the user's language.
-  return foldCode(name).split(/\s+/).filter(Boolean).join('-');
+  // `codeSlug` is locale-independent. The URL segment does not vary with the user's language.
+  return codeSlug(name);
 }
 
 /**
@@ -51,8 +66,8 @@ export function moduleSlug(name: string): string {
  * Returns `undefined` if the segment cannot be converted back to the same name; no link is rendered then.
  */
 export function slugFromDoctype(doctype: string): string | undefined {
-  // `foldCode` is locale-independent. The URL segment does not vary with the user's language (G-132).
-  const slug = foldCode(doctype).split(/\s+/).filter(Boolean).join('-');
+  // `codeSlug` is locale-independent. The URL segment does not vary with the user's language (G-132).
+  const slug = codeSlug(doctype);
   return slug !== '' && doctypeFromSlug(slug) === doctype ? slug : undefined;
 }
 
@@ -151,9 +166,18 @@ export function createShellViewData(
     | 'getFieldHelp'
     | 'getComponentHelp'
   >,
+  /** Origin of the tenant site. It scopes the shared schema cache (G-63). */
+  tenant?: string,
+  /** Live invoice setting (CW-P34). The default reads the build's environment. */
+  options: { billing?: BillingLiveConfig | undefined } = {
+    billing: buildBillingLiveConfig(),
+  },
+  /** Gets the site kind from every menu reply. So a late or repeated reply corrects the label. */
+  onTestSite?: (testSite: boolean | undefined) => void,
 ): ShellViewData {
+  const billing = options.billing;
   function Record(address: RecordAddress) {
-    return createElement(RecordRoute, { ...address, api });
+    return createElement(RecordRoute, { ...address, api, tenant });
   }
   // The shared wiring from the `views-collection` work forwards list requests to the server.
   // The wiring is set up once, on the first request.
@@ -177,7 +201,7 @@ export function createShellViewData(
           loadCollectionSource(),
         ]);
         if (result.status !== 'fresh') throw new Error('DocType bilgisi alınamadı.');
-        // The list title is the DocType's display name. The contract has no separate display name; the name is it.
+        // The contract has no display name. The list route shows the menu name (`useDisplayNames`).
         return module.createDefinition(result.meta, { label: result.meta.schema.name });
       },
       source,
@@ -189,6 +213,7 @@ export function createShellViewData(
       async loadSidebars(signal) {
         try {
           const bootstrap = await api.getBootstrap({ signal });
+          onTestSite?.(isTestSite(bootstrap));
           // G-94: a sidebar owned by an app that is not installed does not enter the menu.
           // A sidebar without an app name, or a response without an app list, is not filtered.
           const installed = new Set(bootstrap.installed_apps ?? []);
@@ -229,6 +254,15 @@ export function createShellViewData(
         if (response.error.kind === 'forbidden' && response.error.status === 403) return 'tenant';
         throw response.error;
       },
+      // CW-P34: Press gives the billing permission. Without the live setting nothing is asked.
+      ...(billing
+        ? {
+            loadBillingAccess: (signal: AbortSignal) =>
+              import('@/modules/billing/invoice-client').then((m) =>
+                m.createInvoiceClient(billing).hasBillingAccess({ signal }),
+              ),
+          }
+        : {}),
     },
     record: { Component: Record },
     // Global search (G-93). The permission filter stays on the server.
@@ -358,6 +392,10 @@ export async function saveUserLanguage(
 export interface UserLocale {
   /** Raw language. The language context resolves it. */
   language: string;
+  /** Display settings for this session, independent of catalogue selection. */
+  preferences?: FormatPreferences;
+  /** Language of the user's record text. */
+  contentLanguage?: string;
   profileLanguageCode: string;
   languageCodes: readonly string[];
   time_zone: string;
@@ -366,6 +404,20 @@ export interface UserLocale {
   region?: string;
   /** Measurement system from the `locale` field. Absent on old servers. */
   measurement_system?: MeasurementSystem;
+  /** Tenant branding from the `branding` field (G-63, G-67). */
+  branding: TenantBranding;
+  /** Colours of a rise and a fall from the `locale` field (CC-P275). Absent on old servers. */
+  trend_colors?: TrendColors;
+  /** Tenant terminology overrides from the `terms` field (CC-P304). Absent on old servers. */
+  terms?: TenantTerms | null;
+  /** Screen density suggestion from the `locale` field (CC-P275). Absent on old servers. */
+  density_hint?: DensityProfile;
+  /** Formats of the user's country. Absent if the server sends neither `formats` nor a region. */
+  country?: CountryRules;
+  /** The server calls this site a trial site (`environment: "test"`). */
+  testSite: boolean | undefined;
+  /** The server has the message catalogue endpoint. Without this flag the panel does not ask for it. */
+  messageCatalog: boolean;
 }
 
 /**
@@ -380,17 +432,41 @@ export async function loadUserLocale(
   try {
     const bootstrap = await api.getBootstrap(signal ? { signal } : {});
     if (bootstrap.user.name === user) {
-      // The `locale` field is new (AJA-1766). The generated types do not carry it yet; it is read with checks.
       // Each new value wins over its old field. A missing value falls back to the old field.
-      const locale = readBootLocale((bootstrap as { locale?: unknown }).locale);
+      const raw = bootstrap.locale;
+      const locale = readBootLocale(raw);
+      const tag = locale.language_tag ?? bootstrap.user.language;
+      const preferences = profilePreferences(tag, raw?.formatting_preferences);
+      const hasPreferences = Object.keys(preferences).length > 0;
+      // The first page does not download the country's code. If it does not arrive, the UI language decides.
+      const country =
+        raw?.formats || locale.region || hasPreferences
+          ? await import('./locale/country-formats').then(
+              ({ readCountry }) => readCountry(raw?.formats, locale.region, preferences),
+              () => undefined,
+            )
+          : undefined;
+      const branding = readBootBranding((bootstrap as { branding?: unknown }).branding);
+      const terms = readBootTerms(bootstrap, (reason) =>
+        recordCatalogError({ locale: bootstrap.user.language || 'unknown', reason }),
+      );
       return {
-        language: locale.language_tag ?? bootstrap.user.language,
+        language: tag.replace(/-u-.*/i, ''),
+        ...(hasPreferences && { preferences }),
+        ...(typeof raw?.content_language === 'string' && { contentLanguage: raw.content_language }),
         profileLanguageCode: bootstrap.user.language,
         languageCodes: openLanguageCodes(bootstrap),
         time_zone: locale.time_zone ?? bootstrap.formatting.time_zone,
         currency: locale.transaction_currency ?? bootstrap.formatting.currency,
         ...(locale.region ? { region: locale.region } : {}),
         ...(locale.measurement_system ? { measurement_system: locale.measurement_system } : {}),
+        branding,
+        ...(locale.trend_colors ? { trend_colors: locale.trend_colors } : {}),
+        terms,
+        ...(locale.density_hint ? { density_hint: locale.density_hint } : {}),
+        ...(country ? { country } : {}),
+        testSite: isTestSite(bootstrap),
+        messageCatalog: (bootstrap as { message_catalog?: unknown }).message_catalog === true,
       };
     }
   } catch {

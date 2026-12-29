@@ -21,6 +21,14 @@ interface ImportMetaEnv {
   readonly VITE_DEV_SITE_NAME?: string;
   /** Dev server only: Host mode, "browser" or "target". */
   readonly VITE_DEV_BACKEND_HOST?: string;
+  /** Platform measurement settings JSON. See src/analytics/settings.ts. Empty in production builds. */
+  readonly VITE_OLCUM_AYARLARI?: string;
+  /** Support screen share (CW-P41): "on" turns it on. Off by default. */
+  readonly VITE_SCREEN_SHARE?: string;
+  /** Press origin. Without it Press is off. See src/api/press.ts */
+  readonly VITE_SITE_MANAGER_URL?: string;
+  /** Live invoice client (CW-P34): "on" turns it on. Off by default. See src/modules/billing/live-config.ts */
+  readonly VITE_BILLING_LIVE?: string;
 }
 
 interface ImportMeta {

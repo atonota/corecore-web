@@ -1,23 +1,32 @@
-import { Button, Flex, Input, Typography } from 'antd';
+import { Button, ConfigProvider, DatePicker, Flex, Input, InputNumber, Typography } from 'antd';
+import dayjs from 'dayjs';
 import { useId, useState } from 'react';
 
 import {
   ContentText,
   LanguageProvider,
+  useApplyLocale,
   useFormat,
   useLanguage,
+  useLocaleBundle,
   useMessage,
   useSetLanguage,
   type MeasurementSystem,
   type SiteFormatting,
 } from './locale';
+import { readCountry } from './locale/country-formats';
+import { defaultLocaleOf } from './locale/language';
+import { shortDate } from './locale/short-date';
+import { UnreadNumber } from './locale/unread-number';
+import { useNumberInput } from './locale/useNumberInput';
 
 import './LocaleDemoPage.css';
 
 /**
  * Locale demo page (AJA-1770). Opens at `/_demo/locale` only in the e2e build.
  * The query string stands in for the boot data's `locale` fields:
- * `region`, `currency` (`transaction_currency`), `tz` (`time_zone`) and `measurement` (`measurement_system`).
+ * `region`, `currency` (`transaction_currency`), `tz` (`time_zone`), `measurement` (`measurement_system`)
+ * and `formats` (the country formats as JSON). With `formats` the page also shows a number field and a calendar.
  * `tag` is the full language tag with `-u-` keywords (`language_tag`, CW-P9). Example: `en-GB-u-hc-h12`.
  * `content` is the content language of the record text (CW-P9). Example: `de`.
  * Without a query the page behaves like an old server: no new fields, fallback language `en-GB`.
@@ -40,7 +49,15 @@ function formattingFromQuery(search: string): SiteFormatting {
   const measurement = query.get('measurement');
   const system: MeasurementSystem | undefined =
     measurement === 'metric' || measurement === 'imperial' ? measurement : undefined;
+  let formats: unknown;
+  try {
+    formats = JSON.parse(query.get('formats') ?? 'null');
+  } catch {
+    formats = null;
+  }
   return {
+    // Without `formats` the page keeps the language's formats, so it can show an old server with a region.
+    country: formats ? readCountry(formats) : undefined,
     region: query.get('region'),
     currency: query.get('currency'),
     time_zone: query.get('tz'),
@@ -93,7 +110,7 @@ function LanguageTag({ initial }: { initial: string }) {
 
 function LanguageButtons() {
   const language = useLanguage();
-  const setLanguage = useSetLanguage();
+  const applyLocale = useApplyLocale();
   const m = useMessage();
   const groupId = useId();
   return (
@@ -105,7 +122,7 @@ function LanguageButtons() {
         <Button
           type={language === 'tr' ? 'primary' : 'default'}
           aria-pressed={language === 'tr'}
-          onClick={() => setLanguage('tr')}
+          onClick={() => applyLocale(defaultLocaleOf('tr'))}
           lang="tr"
         >
           {/* ui-text-gate: allow sahip=AJA-3192 neden=Each language name is shown in its own language in every UI language */}
@@ -114,7 +131,7 @@ function LanguageButtons() {
         <Button
           type={language === 'en' ? 'primary' : 'default'}
           aria-pressed={language === 'en'}
-          onClick={() => setLanguage('en')}
+          onClick={() => applyLocale(defaultLocaleOf('en'))}
           lang="en"
         >
           {/* ui-text-gate: allow sahip=AJA-3192 neden=Each language name is shown in its own language in every UI language */}
@@ -122,6 +139,44 @@ function LanguageButtons() {
         </Button>
       </Flex>
     </div>
+  );
+}
+
+/** A number field and a calendar in the country's format. */
+function CountryFields() {
+  const m = useMessage();
+  const id = useId();
+  const [amount, setAmount] = useState<number | UnreadNumber | null>(1234.5);
+  const numberInput = useNumberInput({ value: amount, onChange: setAmount, precision: 2 });
+  const unread = amount instanceof UnreadNumber;
+  return (
+    <>
+      <Flex vertical gap="small">
+        <Typography.Text strong>
+          <label htmlFor={`${id}-amount`}>{m('localeDemo.amount')}</label>
+        </Typography.Text>
+        <InputNumber<number>
+          id={`${id}-amount`}
+          value={unread ? null : amount}
+          precision={2}
+          {...numberInput}
+          aria-invalid={unread && amount.settled}
+          {...(unread && amount.settled && { status: 'error' as const })}
+          onChange={setAmount}
+          style={{ width: '100%' }}
+        />
+        <output data-testid="amount-value">{unread ? '' : String(amount)}</output>
+      </Flex>
+      <Flex vertical gap="small">
+        <Typography.Text strong>
+          <label htmlFor={`${id}-due`}>{m('localeDemo.due')}</label>
+        </Typography.Text>
+        {/* The page has its own language context, so it also gives antd its own bundle, as `AppProviders` does. */}
+        <ConfigProvider locale={useLocaleBundle().antd}>
+          <DatePicker id={`${id}-due`} defaultValue={dayjs(DUE_DAY)} />
+        </ConfigProvider>
+      </Flex>
+    </>
   );
 }
 
@@ -147,7 +202,7 @@ function Summary({ tag }: { tag: string }) {
         <Row label={m('localeDemo.distance')} value={format.distance(ROAD_KM)} />
         <Row label={m('localeDemo.closes')} value={format.documentDateTime(CLOSES_AT)} />
         <Row label={m('localeDemo.time')} value={format.time(new Date(CLOSES_AT))} />
-        <Row label={m('localeDemo.due')} value={format.date(DUE_DAY)} />
+        <Row label={m('localeDemo.due')} value={shortDate(format, DUE_DAY)} />
         <Row label={m('localeDemo.weekStart')} value={weekStart} />
         <Row label={m('localeDemo.intl')} value={format.intl} />
       </dl>
@@ -157,6 +212,7 @@ function Summary({ tag }: { tag: string }) {
         </figcaption>
         <ContentText as="p">{NOTE}</ContentText>
       </figure>
+      {format.country && <CountryFields />}
       <div>
         <Typography.Text strong>
           <label htmlFor={draftId}>{m('localeDemo.draft')}</label>

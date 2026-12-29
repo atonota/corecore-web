@@ -17,8 +17,9 @@ export function collectionVariables(
     '--collection-focus': mode === 'light' ? source.primary.light.text : source.primary.color,
     '--collection-selected': token.colorPrimaryBg,
     '--collection-border': token.colorBorderSecondary,
-    '--collection-gap': source.cards.padding / 2 + 'px',
-    '--collection-padding': source.cards.padding + 'px',
+    // Spacing follows the density profile (CW-P26). Comfortable: 12 and 24 px (half and full card padding).
+    '--collection-gap': 'var(--space-sm)',
+    '--collection-padding': 'var(--space-lg)',
     '--collection-radius': 'var(--radius)',
     '--collection-font': 'var(--font-default)',
     '--collection-title': source.header.settings.titleSize + 'px',
@@ -45,11 +46,14 @@ export function collectionVariables(
     '--collection-dropdown-duration': 'var(--motion-duration-dropdown)',
     '--collection-dropdown-ease': 'var(--motion-easing-dropdown)',
     '--collection-shadow': 'var(--shadow-dropdown)',
+    // Phone bottom sheet (CW-P1): the dimmed page behind it and the top corners of the sheet.
+    '--collection-mask': token.colorBgMask,
+    '--collection-sheet-radius': 'var(--r-surface-lg)',
   } as CSSProperties;
 }
 export const collectionViewOptions = source.header.viewTypes
   .filter((view) => view.value !== 'form')
-  .map(({ value, label }) => ({ value, label }));
+  .map(({ value }) => ({ value }));
 
 /** Row height levels. On a touch screen the row is at least `lg`. */
 export type CollectionRowHeight = 'sm' | 'md' | 'lg';

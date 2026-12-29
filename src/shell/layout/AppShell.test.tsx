@@ -5,14 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@ant-design/x', () => import('../testing/antdXMock'));
 
-import type { HomeSummary } from '@/api';
 import { LanguageProvider } from '@/app/locale';
 import { ThemeModeProvider } from '@/app/ThemeModeProvider';
 
-import HomePage from '../pages/HomePage';
-import { routes } from '../paths';
-
-import type { AccountKind, ShellHomeData, ShellViewData } from '../view-data';
+import type { AccountKind, ShellViewData } from '../view-data';
 import { ViewDataProvider } from '../view-data';
 import { AppShell } from './AppShell';
 
@@ -113,12 +109,17 @@ function renderShell(viewData: ShellViewData | null = null, language: 'tr' | 'en
 
 describe('AppShell', () => {
   it.each([
-    ['example', 'Deneme'],
-    ['live', 'Canlı'],
-  ] as const)('labels the supplied %s environment', (mode, label) => {
+    ['example', undefined, 'Deneme'],
+    ['example', false, 'Deneme'],
+    ['live', false, 'Canlı'],
+    ['live', true, 'Deneme'],
+    ['live', undefined, 'Doğrulanıyor'],
+  ] as const)('data mode %s with trial site %s is labelled %s', (mode, testSite, label) => {
     mockCompact(false);
-    renderShell({ modules: { tenant: 'example.test', user: 'example', mode } });
-    expect(screen.getByRole('banner', { name: 'Kimlik şeridi' })).toHaveTextContent(label);
+    renderShell({ modules: { tenant: 'example.test', user: 'example', mode }, testSite });
+    expect(screen.getByRole('banner', { name: 'Kimlik şeridi' })).toHaveTextContent(
+      `Ortam${label}Kip`,
+    );
   });
   it.each([true, false])('shows tenant, environment and command mode (compact: %s)', (compact) => {
     mockCompact(compact);
@@ -146,12 +147,12 @@ describe('AppShell', () => {
     renderShell({
       navigation: {
         loadSidebars: vi.fn().mockResolvedValue([]),
-        loadReadable: vi.fn().mockResolvedValue(new Set(['Leave Application'])),
+        loadReadable: vi.fn().mockResolvedValue(new Set(['PLT Tenant Settings'])),
       },
     });
     const navigation = screen.getByRole('navigation', { name: 'Ana gezinme' });
     expect(
-      await within(navigation).findByRole('heading', { name: 'İnsan kaynakları' }),
+      await within(navigation).findByRole('link', { name: 'Genel ayarlar' }),
     ).toBeInTheDocument();
     expect(
       within(navigation).getByRole('heading', { name: 'Bakmak ve onaylamak' }),
@@ -176,7 +177,7 @@ describe('AppShell', () => {
       {
         navigation: {
           loadSidebars: vi.fn().mockResolvedValue([]),
-          loadReadable: vi.fn().mockResolvedValue(new Set(['Leave Application'])),
+          loadReadable: vi.fn().mockResolvedValue(new Set(['PLT Tenant Settings'])),
           loadAccountKind: vi.fn().mockResolvedValue('tenant'),
         },
       },
@@ -184,15 +185,15 @@ describe('AppShell', () => {
     );
     const navigation = screen.getAllByRole('navigation')[0]!;
     expect(
-      await within(navigation).findByRole('heading', { name: 'Human resources' }),
+      await within(navigation).findByRole('link', { name: 'General settings' }),
     ).toBeInTheDocument();
     expect(
       within(navigation).getByRole('heading', { name: 'Review and approve' }),
     ).toBeInTheDocument();
     expect(within(navigation).getByRole('heading', { name: 'Administration' })).toBeInTheDocument();
     expect(within(navigation).getByRole('link', { name: 'Pending' })).toBeInTheDocument();
-    expect(within(navigation).getByRole('link', { name: 'Leave requests' })).toBeInTheDocument();
-    for (const turkish of ['Bekleyenler', 'Yönetim', 'İnsan kaynakları', 'İzin talepleri'])
+    expect(within(navigation).getByRole('link', { name: 'General settings' })).toBeInTheDocument();
+    for (const turkish of ['Bekleyenler', 'Yönetim', 'İnsan kaynakları', 'Genel ayarlar'])
       expect(within(navigation).queryByText(turkish)).not.toBeInTheDocument();
   });
 
@@ -246,10 +247,10 @@ describe('AppShell', () => {
     const loadReadable = vi
       .fn()
       .mockResolvedValueOnce(new Set<string>())
-      .mockResolvedValue(new Set(['Leave Application']));
+      .mockResolvedValue(new Set(['PLT Tenant Settings']));
     renderShell({ navigation: { loadSidebars, loadReadable } });
     expect(await screen.findByRole('link', { name: 'Teklifler' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'İzin talepleri' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Genel ayarlar' })).not.toBeInTheDocument();
 
     const visibility = vi.spyOn(document, 'visibilityState', 'get');
     visibility.mockReturnValue('hidden');
@@ -260,7 +261,7 @@ describe('AppShell', () => {
     act(() => void document.dispatchEvent(new Event('visibilitychange')));
     expect(await screen.findByRole('link', { name: 'Çalışanlar' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Teklifler' })).not.toBeInTheDocument();
-    expect(await screen.findByRole('link', { name: 'İzin talepleri' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Genel ayarlar' })).toBeInTheDocument();
     expect(loadSidebars).toHaveBeenCalledTimes(2);
     expect(loadReadable).toHaveBeenCalledTimes(2);
   });
@@ -289,7 +290,7 @@ describe('AppShell', () => {
       .mockResolvedValue([hr]);
     const loadReadable = vi
       .fn()
-      .mockResolvedValueOnce(new Set(['Leave Application']))
+      .mockResolvedValueOnce(new Set(['PLT Tenant Settings']))
       .mockRejectedValueOnce(offline)
       .mockResolvedValue(new Set<string>());
     const loadAccountKind = vi
@@ -299,7 +300,7 @@ describe('AppShell', () => {
       .mockResolvedValue('tenant');
     renderShell({ navigation: { loadSidebars, loadReadable, loadAccountKind } });
     expect(await screen.findByRole('link', { name: 'Teklifler' })).toBeInTheDocument();
-    expect(await screen.findByRole('link', { name: 'İzin talepleri' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Genel ayarlar' })).toBeInTheDocument();
 
     const visibility = vi.spyOn(document, 'visibilityState', 'get');
     visibility.mockReturnValue('visible');
@@ -307,35 +308,35 @@ describe('AppShell', () => {
     await waitFor(() => expect(loadAccountKind).toHaveBeenCalledTimes(2));
     await act(async () => Promise.resolve());
     expect(screen.getByRole('link', { name: 'Teklifler' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'İzin talepleri' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Genel ayarlar' })).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 
     act(() => void document.dispatchEvent(new Event('visibilitychange')));
     expect(await screen.findByRole('link', { name: 'Çalışanlar' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Teklifler' })).not.toBeInTheDocument();
     await waitFor(() =>
-      expect(screen.queryByRole('link', { name: 'İzin talepleri' })).not.toBeInTheDocument(),
+      expect(screen.queryByRole('link', { name: 'Genel ayarlar' })).not.toBeInTheDocument(),
     );
     expect(loadSidebars).toHaveBeenCalledTimes(3);
   });
 
   it('menü yalnız sunucunun okumaya izin verdiği sayfaları gösterir (G-94)', async () => {
     mockCompact(false);
-    const loadReadable = vi.fn().mockResolvedValue(new Set(['Leave Application']));
+    const loadReadable = vi.fn().mockResolvedValue(new Set(['PLT Tenant Settings']));
     renderShell({ navigation: { loadSidebars: vi.fn().mockResolvedValue([]), loadReadable } });
-    expect(await screen.findByRole('link', { name: 'İzin talepleri' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Genel ayarlar' })).toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: 'Yapay zekâ sağlayıcıları' }),
     ).not.toBeInTheDocument();
     expect(loadReadable).toHaveBeenCalledWith(
-      expect.arrayContaining(['Leave Application', 'PLT AI API']),
+      expect.arrayContaining(['PLT Tenant Settings', 'PLT AI API']),
       expect.any(AbortSignal),
     );
   });
 
   describe('bayi hesabı (AJA-945, G-169, G-170)', () => {
     const TENANT_READABLE = new Set([
-      'Leave Application',
+      'PLT Tenant Settings',
       'PLT AI API',
       'PLT AI Account',
       'PLT AI Provider',
@@ -366,7 +367,7 @@ describe('AppShell', () => {
           loadAccountKind: vi.fn().mockResolvedValue('tenant'),
         },
       });
-      expect(await screen.findByRole('link', { name: 'İzin talepleri' })).toBeInTheDocument();
+      expect(await screen.findByRole('link', { name: 'Genel ayarlar' })).toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'Yönetim' })).toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'Yapay zekâ işlemleri' })).toBeInTheDocument();
       expect(screen.queryByRole('link', { name: 'Müşteriler' })).not.toBeInTheDocument();
@@ -388,7 +389,7 @@ describe('AppShell', () => {
     renderShell({ navigation: { loadSidebars: vi.fn().mockResolvedValue([]), loadReadable } });
     await act(async () => Promise.resolve());
     expect(screen.getByRole('link', { name: 'Hesap' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'İzin talepleri' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Genel ayarlar' })).not.toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: 'Yapay zekâ sağlayıcıları' }),
     ).not.toBeInTheDocument();
@@ -398,7 +399,7 @@ describe('AppShell', () => {
     mockCompact(false);
     renderShell();
     expect(screen.getByRole('link', { name: 'Hesap' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'İzin talepleri' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Genel ayarlar' })).not.toBeInTheDocument();
   });
 
   it('geniş ekranda sidebar görünür, menü düğmesi yoktur', () => {
@@ -696,38 +697,6 @@ describe('AppShell örnek veri yok', () => {
   });
 });
 
-// Home page draft gaps (AJA-4347, mock-up AJA-880 screen 2).
-function summary(pending: number): HomeSummary {
-  return {
-    pending_approvals: Array.from({ length: pending }, (_, i) => ({
-      name: `ORNEK-IZIN-000${i + 1}`,
-      version: `v${i + 1}`,
-      employee_name: `Örnek Kişi ${i + 1}`,
-      leave_type: 'Örnek Yıllık İzin',
-      from_date: '2026-12-08',
-      to_date: '2026-12-12',
-      total_leave_days: 5,
-      leave_balance: 11,
-    })),
-    problems: [],
-    recent_changes: [],
-    counts: { pending_approvals: pending, on_leave_today: 0, opened_this_month: 0, problems: 0 },
-  };
-}
-
-function fakeHome(pending: number): ShellHomeData {
-  return {
-    load: vi.fn(() => Promise.resolve(summary(pending))),
-    approve: vi.fn(() => Promise.resolve()),
-    reject: vi.fn(() => Promise.resolve()),
-  };
-}
-
-const leaveNavigation = {
-  loadSidebars: vi.fn().mockResolvedValue([]),
-  loadReadable: vi.fn().mockResolvedValue(new Set(['Leave Application'])),
-};
-
 function renderDraft(viewData: ShellViewData | null, path = '/asistan', page = <p>İçerik</p>) {
   render(
     <ThemeModeProvider initialChoice="light">
@@ -742,47 +711,9 @@ function renderDraft(viewData: ShellViewData | null, path = '/asistan', page = <
   );
 }
 
-const menu = () => screen.getByRole('navigation', { name: 'Ana gezinme' });
-
 describe('AppShell: home page draft (AJA-4347)', () => {
   beforeEach(() => mockCompact(false));
   afterEach(() => document.documentElement.removeAttribute('data-theme'));
-
-  it('names the home link "Bekleyenler" and shows the pending count beside it', async () => {
-    renderDraft({ home: fakeHome(2) });
-    const link = await within(menu()).findByRole('link', { name: 'Bekleyenler: 2 bekleyen iş' });
-    expect(link).toHaveAttribute('href', '/');
-    expect(within(link).getByText('2')).toHaveClass('shell-badge');
-  });
-
-  it('hides the badge when nothing is pending', async () => {
-    const home = fakeHome(0);
-    renderDraft({ home });
-    await waitFor(() => expect(home.load).toHaveBeenCalled());
-    const link = within(menu()).getByRole('link', { name: 'Bekleyenler' });
-    expect(link.querySelector('.shell-badge')).toBeNull();
-  });
-
-  it('follows the decisions made on the home page', async () => {
-    const home = fakeHome(1);
-    renderDraft({ home }, '/', <HomePage />);
-    await within(menu()).findByRole('link', { name: 'Bekleyenler: 1 bekleyen iş' });
-    // The home page loads the summary itself. The shell does not load it a second time.
-    expect(home.load).toHaveBeenCalledTimes(1);
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Onayla' }));
-    await waitFor(() =>
-      expect(within(menu()).getByRole('link', { name: 'Bekleyenler' })).toBeInTheDocument(),
-    );
-    expect(menu().querySelector('.shell-badge')).toBeNull();
-  });
-
-  it('lists "Yeni izin talebi" under human resources', async () => {
-    renderDraft({ navigation: leaveNavigation });
-    const link = await within(menu()).findByRole('link', { name: 'Yeni izin talebi' });
-    expect(link).toHaveAttribute('href', routes.newLeave());
-    // The link starts a task. It is not the current page, even on the leave list.
-    expect(link).not.toHaveAttribute('aria-current');
-  });
 
   it('has no command field at the top of the wide sidebar', () => {
     renderDraft(null);

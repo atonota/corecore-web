@@ -20,22 +20,21 @@ Salt okunur kayıt, form gönderimiyle kaydedilemez.
 
 ## Yeni kayıt bilgileri
 
-Form, yeni izin talebinde kişinin bilgilerini adaptörden alır.
-Adaptör, sunucudan gelen bilgiyi forma aktarır.
-Adaptör, ortak API istemcisini kullanır.
-API, uygulamanın sunucuyla konuştuğu yoldur.
-İstek yolu `GET /api/method/hrms_tr.api.get_leave_request_context` olur.
-İstekte başka bir kişi seçilmez.
-Sunucu, kişiye bugün ayrılan izin haklarına bakar.
-Tek izin türü varsa sunucu o türü seçer.
-Bu türün kaynağı `Leave Allocation` olur.
-İzin hakkı yoksa veya türler farklıysa tür ve bakiye boş kalır.
-Kullanıcı izin türünü kendisi seçebilir.
+Form, yeni kayıtta bazı alanları önceden doldurabilir.
+Bu bilgiyi formu kullanan uygulama verir.
+Uygulama, adaptörde `getNewRecordContext` yöntemini tanımlar.
+Yöntem her kayıt türü için çalışabilir.
 
-`getNewRecordContext` yöntemi yeni kayıt bilgisini getirir.
-Bu yöntem yalnız yeni izin talebinde veri döner.
-Diğer adaptörlerde bu yöntem bulunmayabilir.
-Bu durumda form, kişiye ait alanları boş bırakır.
+Yöntem şu üç bilgiyi döner:
+
+- `values`: alan adı ve değeri.
+- `sources`: değerin geldiği kayıt türü. Örneğin `Employee`.
+- `readOnly`: kullanıcının değiştiremeyeceği alanlar. Örneğin hesaplanan bakiye.
+
+Bu tip kayıt görünümüne aittir. Tip, hiçbir sunucu ucuna bağlı değildir.
+Ortak adaptör `createDocumentRecordAdapter` bu yöntemi tanımlamaz.
+Bu yüzden form sunucuya ön bilgi isteği göndermez.
+Yöntem yoksa form, alanları boş açar.
 
 Form, yalnız alan tanımında bulunan bilgileri doldurur.
 Kaynağı veya değeri eksik alan boş kalır.
@@ -126,3 +125,37 @@ Tarayıcı kapsamı Chromium ve WebKit olur. Firefox çalıştırılmaz.
 WebKit sonucu, gerçek Safari sonucu sayılmaz.
 
 Gerçek okurla denenmedi.
+
+## Belge yaşam döngüsü (G-71)
+
+Bazı kayıt türleri onaylanır. Sunucu bunu `is_submittable` alanıyla bildirir.
+Alan gelmezse form onay düğmelerini göstermez.
+
+1. Kaydedilmiş ve değişmemiş taslakta "Onayla" düğmesi görünür.
+2. Taslakta değişiklik varsa önce "Kaydet" görünür.
+3. Onaylı kayıtta "İptal et" düğmesi görünür.
+4. İptal edilen kayıtta "Değiştir" düğmesi görünür.
+
+"Onayla" ve "İptal et" önce bir onay penceresi açar.
+Kullanıcı "Vazgeç" derse kayıt değişmez.
+Onay ve iptal isteği kaydın kendi adresine gider. İstek kaydın `modified` değerini taşır.
+"Değiştir" iptal edilen kaydın kopyasını yeni taslak olarak kaydeder.
+Yeni taslak `amended_from` alanıyla eski kayda bağlanır.
+Kopya oluşunca panel yeni kaydın adresini açar. Geri tuşu iptal edilen kaydı açar.
+
+İşlem sürerken form alanları kilitlenir.
+İşlem bitince odak kayıt başlığına gider. Ekran okuyucu sonucu okur.
+Dosya yüklenirken "Kaydet" ve "Onayla" bekler. Düğme "Dosya yükleniyor" yazar.
+Sunucu 403 dönerse form açık kalır. Form "Bu işlem için yetkiniz yok." yazar.
+Kayıt sunucuda değiştiyse ve taslak yoksa form yalnız "Sunucu sürümünü yükle" düğmesini gösterir.
+
+Deneme adresi `?scenario=lifecycle` değeridir. `&result=forbidden` ve `&result=conflict` hata verir.
+
+## Sunucu alan hatası
+
+Sunucu bir değeri reddedebilir. Hata metni ilgili alanın altında görünür.
+
+- `MandatoryError` alan adlarını taşırsa form bu alanları işaretler.
+- Sunucu mesajı bir alanın etiketini içerirse mesaj o alanın altına gelir.
+- İki alan aynı etiketi taşırsa mesaj genel hata alanında kalır.
+- Alan bulunmazsa mesaj yalnız genel hata alanında görünür.

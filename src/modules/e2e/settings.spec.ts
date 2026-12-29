@@ -47,7 +47,7 @@ test('kiracı yöneticisi oturum süresini değiştirir ve kaydeder', async ({ p
   const saved = page.waitForResponse(
     (response) =>
       response.request().method() === 'PUT' &&
-      response.url().includes('/api/resource/Tenant%20Settings/'),
+      response.url().includes('/api/resource/PLT%20Tenant%20Settings/'),
   );
   await page.getByRole('button', { name: 'Ayarları kaydet' }).click();
   const response = await saved;
@@ -70,11 +70,5 @@ test('marka sayfası logo ve renk tokenlarını kayıt formuyla açar', async ({
   await expect(page.getByRole('button', { name: /^Logo/ })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Ana renk' })).toHaveValue('#1F6F5C');
   await expect(page.getByRole('textbox', { name: 'Vurgu rengi' })).toHaveValue('#B35C1E');
-  await noPageOverflow(page);
-});
-
-test('uygulama ayar türü aynı form katmanıyla açılır', async ({ page }) => {
-  await open(page, '/settings/hr', 'İK ayarları');
-  await expect(page.getByRole('checkbox', { name: 'İzin onayında bildirim gönder' })).toBeChecked();
   await noPageOverflow(page);
 });

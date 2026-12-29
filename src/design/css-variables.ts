@@ -4,6 +4,8 @@
  * light/dark values are split into the right blocks.
  */
 import { readCspNonce } from './csp-nonce';
+import { RTL_ICON_SELECTOR } from './icon-direction';
+import { densityCss } from './density';
 import { dropdownAnimation, duration, easing, instantMs } from './motion';
 import {
   popupRadiusSelectors,
@@ -13,6 +15,7 @@ import {
 } from './radius';
 import type { ThemeMode } from './source';
 import {
+  brandTokensFor,
   danger,
   darkPalette,
   layer,
@@ -20,20 +23,23 @@ import {
   space,
   table,
   focusDim,
-  focusIndicator,
   fontFamily,
   fontWeight,
   hitArea,
   hitTarget,
-  link,
-  palette,
-  primary,
+  iconDirection,
   textDescription,
   radius,
   shadowsFor,
   sizes,
   typography,
+  type BrandTokens,
 } from './tokens';
+
+export interface DesignCssOptions {
+  /** Tenant primary colour (`#rrggbb`) from bootstrap data (G-67). */
+  primaryColor?: string | null | undefined;
+}
 
 const px = (n: number) => `${n}px`;
 const ms = (n: number) => `${n}ms`;
@@ -46,8 +52,8 @@ function block(selector: string, lines: Record<string, string>): string {
 }
 
 /** Background, text, line, status, link and focus colours. Light and dark themes produce the same names. */
-function paletteVars(mode: ThemeMode): Record<string, string> {
-  const p = palette[mode];
+function paletteVars(mode: ThemeMode, brand: BrandTokens): Record<string, string> {
+  const p = brand.palette[mode];
   return {
     '--color-bg-layout': p.layout,
     '--color-bg-panel': p.panel,
@@ -66,10 +72,10 @@ function paletteVars(mode: ThemeMode): Record<string, string> {
     '--color-warn': p.warn,
     '--color-draft-bg': p.draftBg,
     '--color-draft-text': p.draftText,
-    '--color-link': link[mode].color,
-    '--color-link-hover': link[mode].hover,
-    '--color-link-active': link[mode].active,
-    '--focus-indicator-color': focusIndicator[mode].color,
+    '--color-link': brand.link[mode].color,
+    '--color-link-hover': brand.link[mode].hover,
+    '--color-link-active': brand.link[mode].active,
+    '--focus-indicator-color': brand.focusIndicator[mode].color,
   };
 }
 
@@ -84,8 +90,10 @@ function shadowVars(mode: ThemeMode): Record<string, string> {
 }
 
 /** Theme-independent variables. */
-export function rootVariables(): Record<string, string> {
+export function rootVariables(options: DesignCssOptions = {}): Record<string, string> {
   const { button, input } = sizes;
+  const brand = brandTokensFor(options.primaryColor);
+  const { primary, focusIndicator } = brand;
   return {
     '--font-ui': fontFamily.ui,
     '--font-code': fontFamily.code,
@@ -171,24 +179,29 @@ export function rootVariables(): Record<string, string> {
     '--topbar-height': px(layout.topbarHeight),
     '--sidebar-width': px(layout.sidebarWidth),
     '--sidebar-rail-width': px(layout.sidebarRailWidth),
+    '--help-panel-width': px(layout.helpPanelWidth),
+    '--content-min-width': px(layout.contentMinWidth),
     '--card-padding': px(layout.cardPadding),
     '--menu-width': px(layout.menuWidth),
     '--assist-width': px(layout.assistWidth),
     '--bar-height': px(layout.barHeight),
     '--rail-width': px(layout.railWidth),
     '--icon-size': px(layout.iconSize),
+    '--icon-rtl-scale': iconDirection.rtlMirrorScale,
     '--table-col-min-action': px(table.columnMinWidth.action),
     '--table-col-min-number': px(table.columnMinWidth.number),
     '--table-col-min-date': px(table.columnMinWidth.date),
     '--table-col-min-text': px(table.columnMinWidth.text),
     '--table-col-min-title': px(table.columnMinWidth.title),
-    ...paletteVars('light'),
+    ...paletteVars('light', brand),
     ...shadowVars('light'),
   };
 }
 
 /** Variables that change only in the dark theme. */
-export function darkVariables(): Record<string, string> {
+export function darkVariables(options: DesignCssOptions = {}): Record<string, string> {
+  const brand = brandTokensFor(options.primaryColor);
+  const { primary } = brand;
   return {
     '--primary-text': primary.dark.text,
     '--primary-text-hover': primary.dark.textHover,
@@ -206,7 +219,7 @@ export function darkVariables(): Record<string, string> {
     '--bg-button': darkPalette.button,
     '--focus-dim-color': focusDim.dark.color,
     '--focus-dim-transparent': focusDim.dark.transparent,
-    ...paletteVars('dark'),
+    ...paletteVars('dark', brand),
     ...shadowVars('dark'),
   };
 }
@@ -366,6 +379,8 @@ function baseCss(): string {
     'code, kbd, pre, samp { font-family: var(--font-code); }',
     '*, *::before, *::after { box-sizing: border-box; }',
     'img, svg, video { max-width: 100%; height: auto; }',
+    '/* Directional icons mirror horizontally in right-to-left layouts via the central token. */',
+    `${RTL_ICON_SELECTOR} { scale: var(--icon-rtl-scale); }`,
     '/* Text links are underlined, so colour is not the only cue (WCAG 1.4.1). */',
     '/* Specificity (0,3,1) beats the antd `a { text-decoration: none }` rule. If `:where()` resets it, antd wins. */',
     `${TEXT_LINK} { text-decoration: underline; text-underline-offset: 0.15em; }`,
@@ -375,10 +390,10 @@ function baseCss(): string {
 export const DESIGN_STYLE_ID = 'atonota-design';
 
 /** All design CSS: variables, base rules, focus, touch area, motion. */
-export function buildDesignCss(): string {
+export function buildDesignCss(options: DesignCssOptions = {}): string {
   return [
-    block(':root', rootVariables()),
-    block('[data-theme="dark"]', darkVariables()),
+    block(':root', rootVariables(options)),
+    block('[data-theme="dark"]', darkVariables(options)),
     baseCss(),
     controlFixCss(),
     primaryButtonCss(),
@@ -389,11 +404,15 @@ export function buildDesignCss(): string {
     segmentedRadiusCss(),
     dropdownMotionCss(),
     reducedMotionCss(),
+    densityCss(),
   ].join('\n\n');
 }
 
 /** Adds the CSS to the document once. A repeat call updates the same element. */
-export function ensureDesignStyles(doc: Document = document): HTMLStyleElement {
+export function ensureDesignStyles(
+  doc: Document = document,
+  options: DesignCssOptions = {},
+): HTMLStyleElement {
   let el = doc.getElementById(DESIGN_STYLE_ID) as HTMLStyleElement | null;
   if (!el) {
     el = doc.createElement('style');
@@ -403,7 +422,7 @@ export function ensureDesignStyles(doc: Document = document): HTMLStyleElement {
     if (nonce) el.nonce = nonce;
     doc.head.appendChild(el);
   }
-  const css = buildDesignCss();
+  const css = buildDesignCss(options);
   if (el.textContent !== css) {
     el.textContent = css;
   }

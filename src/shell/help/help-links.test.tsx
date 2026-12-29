@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -7,6 +7,7 @@ import { AppShell } from '../layout/AppShell';
 import type { ShellHelpAnswer, ShellHelpData, ShellViewData } from '../view-data';
 import { ViewDataProvider } from '../view-data';
 import { HelpDoctype, HelpMarker, SELF_HELP_KEY } from './index';
+import { render } from '../testing/turkish';
 
 const original = window.matchMedia;
 
@@ -45,7 +46,11 @@ function renderShell(help: ShellHelpData | undefined) {
       <ViewDataProvider value={viewData}>
         <AppShell>
           <HelpMarker
-            target={{ kind: 'component', componentId: 'record-form', label: 'Kayıt formu' }}
+            target={{
+              kind: 'component',
+              componentId: 'record-form',
+              labelKey: 'record.helpComponentLabel',
+            }}
           />
           <HelpDoctype.Provider value="Örnek Kayıt">
             <HelpMarker

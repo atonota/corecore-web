@@ -1,14 +1,20 @@
 import { createContext, useContext, useMemo } from 'react';
 
+import type { CountryRules } from './country-formats';
 import type { TextDirection } from './document-language';
 import { createFormatter, type Formatter, type SiteFormatting } from './format';
 import { FALLBACK_LOCALE, catalogLanguage, type AppLanguage, type LocaleTag } from './language';
 import { localeBundle, type LocaleBundle } from './locale-map';
 import { contentLangAttribute, type FormatPreferences } from './preferences';
+import type { TrendColors } from './market';
+import type { CatalogRemoteSource } from './messages/remote-catalog';
+import type { TenantTerms } from './messages/tenant-terms';
 
 export interface LanguageState {
-  /** Full locale tag. Example: `de-DE`. Formats and Ant Design use it. */
+  /** Full locale tag. Example: `tr-TR`. Formats and Ant Design use it. */
   locale: LocaleTag;
+  /** Requested BCP 47 tag before collapsing to `UI_LOCALES`, used for regional variant inheritance. Same language as `locale`. */
+  requestedTag: string;
   /** Text catalogue language of the locale. */
   language: AppLanguage;
   /** Text direction of the language. `<html dir>` and antd use it (IC-14). */
@@ -20,7 +26,7 @@ export interface LanguageState {
   setLanguage: (raw: string | null | undefined, tenant?: string | null | undefined) => void;
   /** Applies the language the user chose. The caller saves the choice to the profile first. */
   applyLocale: (locale: LocaleTag) => void;
-  /** Time zone, currency, region and measurement system from the boot data (IC-13, AJA-1732). */
+  /** Time zone, currency, region, measurement system and country formats from the boot data (IC-13, AJA-1732). */
   formatting: SiteFormatting;
   /** Stores the time zone and currency when the boot data arrives. */
   setFormatting: (formatting: SiteFormatting) => void;
@@ -33,6 +39,18 @@ export interface LanguageState {
   contentLanguage: string | undefined;
   /** Sets the content language. `null` returns to the UI language. The UI language does not change. */
   setContentLanguage: (raw: string | null | undefined) => void;
+  /** Active tenant terminology overrides from the boot data (CC-P304). */
+  terms: TenantTerms | null;
+  /** Updates the active tenant terminology overrides when boot data arrives or changes. */
+  setTerms: (terms: TenantTerms | null) => void;
+  /** Remote server source for versioned message catalogues (CC-P286). */
+  catalogSource: CatalogRemoteSource | null | undefined;
+  /** Connects or disconnects the remote versioned message catalogue source. */
+  setCatalogSource: (source: CatalogRemoteSource | null | undefined) => void;
+  /** True once the first language's text is in memory. It stays true when the language changes. */
+  textReady: boolean;
+  /** The chosen language whose text did not load. `undefined` while loading and after success. */
+  failedLanguage: AppLanguage | undefined;
 }
 
 /**
@@ -41,6 +59,7 @@ export interface LanguageState {
  */
 export const LanguageContext = createContext<LanguageState>({
   locale: FALLBACK_LOCALE,
+  requestedTag: FALLBACK_LOCALE,
   language: catalogLanguage(FALLBACK_LOCALE),
   dir: 'ltr',
   setLanguage: () => undefined,
@@ -50,15 +69,26 @@ export const LanguageContext = createContext<LanguageState>({
   preferences: {},
   contentLanguage: undefined,
   setContentLanguage: () => undefined,
+  terms: null,
+  setTerms: () => undefined,
+  catalogSource: undefined,
+  setCatalogSource: () => undefined,
+  textReady: true,
+  failedLanguage: undefined,
 });
 
 function useLanguageState(): LanguageState {
   return useContext(LanguageContext);
 }
 
-/** The current full locale tag. Example: `de-DE`. */
+/** The current full locale tag. Example: `tr-TR`. */
 export function useLocale(): LocaleTag {
   return useLanguageState().locale;
+}
+
+/** The requested BCP 47 tag, preserving regional variants for catalogue inheritance. */
+export function useRequestedLocaleTag(): string {
+  return useLanguageState().requestedTag;
 }
 
 /** The function that applies the language the user chose. */
@@ -100,6 +130,36 @@ export function useContentLang(): string | undefined {
   return contentLangAttribute(contentLanguage, locale);
 }
 
+/** Active tenant terminology overrides (CC-P304). */
+export function useTenantTerms(): TenantTerms | null {
+  return useLanguageState().terms;
+}
+
+/** Setter for tenant terminology overrides. */
+export function useSetTenantTerms(): LanguageState['setTerms'] {
+  return useLanguageState().setTerms;
+}
+
+/** Active site URL for versioned message catalogue lookups. */
+export function useCatalogSiteUrl(): string | undefined {
+  return useLanguageState().catalogSource?.siteUrl;
+}
+
+/** True once the first language's text is in memory. */
+export function useTextReady(): boolean {
+  return useLanguageState().textReady;
+}
+
+/** The chosen language whose text did not load. The screen keeps the old language. */
+export function useFailedLanguage(): AppLanguage | undefined {
+  return useLanguageState().failedLanguage;
+}
+
+/** Setter for the remote versioned message catalogue source. */
+export function useSetCatalogSource(): LanguageState['setCatalogSource'] {
+  return useLanguageState().setCatalogSource;
+}
+
 /**
  * The formatter for the current language, time zone and currency (IC-13).
  * Example: `useFormat().date('2026-11-27')`.
@@ -111,6 +171,7 @@ export function useFormat(): Formatter {
     currency,
     region,
     measurement_system: measurementSystem,
+    country,
   } = formatting;
   return useMemo(
     () =>
@@ -122,12 +183,27 @@ export function useFormat(): Formatter {
         region,
         measurementSystem,
         preferences,
+        country,
       }),
-    [language, locale, timeZone, currency, region, measurementSystem, preferences],
+    [language, locale, timeZone, currency, region, measurementSystem, preferences, country],
   );
 }
 
-/** The antd, Ant Design X and Day.js objects of the current language. */
+/**
+ * Colours of a rise and a fall from the boot data (CC-P275).
+ * Undefined if the server does not send them. Then the screen keeps its good and bad colours.
+ */
+export function useTrendColors(): TrendColors | undefined {
+  return useLanguageState().formatting.trend_colors ?? undefined;
+}
+
+/** Rules of the user's country from the boot data. Undefined if the server does not send them. */
+export function useCountry(): CountryRules | undefined {
+  return useLanguageState().formatting.country ?? undefined;
+}
+
+/** The antd, Ant Design X and Day.js objects of the current language, with the country's date formats. */
 export function useLocaleBundle(): LocaleBundle {
-  return localeBundle(useLocale());
+  const { locale, formatting } = useLanguageState();
+  return localeBundle(locale, formatting.country);
 }

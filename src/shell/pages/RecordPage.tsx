@@ -1,20 +1,100 @@
 import { Minus, Plus } from '@phosphor-icons/react';
 import { Button, Form, InputNumber, Space } from 'antd';
+import { useLanguage } from '@/app/locale';
+import { UnreadNumber } from '@/app/locale/unread-number';
+import { useNumberInput } from '@/app/locale/useNumberInput';
 import { PlainInput as Input } from '@/components/controls';
-import { useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+
+import { useMessage } from '@/app/locale';
+import { closedRecord } from '@/views/collection';
 
 import { PageHeader } from '../header/PageHeader';
 import type { HeaderState } from '../header/PageHeader';
-import { t } from '../messages';
 import { routes } from '../paths';
 import type { SampleRow } from '../sampleData';
 import { findGroup, findLeaf, sampleRows } from '../sampleData';
 import { useViewData } from '../view-data';
+import CollectionRoute from './CollectionRoute';
+import { recordLayout, useRecordCompact, useRecordRoom } from './recordLayout';
+import './record-split.css';
 
-type Draft = Pick<SampleRow, 'title' | 'party' | 'amount'>;
+type Draft = Pick<SampleRow, 'title' | 'party'> & { amount: number | UnreadNumber };
 
 export default function RecordPage() {
+  const { module = '', doctype = '', name = '' } = useParams();
+  const { search, key } = useLocation();
+  const m = useMessage();
+  const split = useRef<HTMLDivElement>(null);
+  const record = useRef<HTMLDivElement>(null);
+  const room = useRecordRoom(split);
+  const compact = useRecordCompact();
+  const layout = recordLayout(compact || !room, Boolean(useViewData()?.collection));
+  // The first page of the visit has the key `default`. It leaves the focus at the top of the page.
+  const arrived = key !== 'default';
+  useEffect(() => {
+    closedRecord.name = '';
+    // The opened record takes the focus, also from the side list. So the form is one step away, and
+    // "Close" gives the focus back to the row. A control inside the record keeps it.
+    if (arrived && !record.current?.contains(document.activeElement))
+      record.current?.focus({ preventScroll: true });
+    return () => {
+      closedRecord.name = name;
+    };
+  }, [name, arrived]);
+  const side = layout === 'side';
+  // The list loads when it is first shown. Later a narrow screen only hides it, so its selection and typed
+  // search stay. The record keeps its place in the tree, so its unsaved draft stays (VIEW-13).
+  const [opened, setOpened] = useState(side);
+  if (side && !opened) setOpened(true);
+  const list = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!side && list.current?.contains(document.activeElement))
+      record.current?.focus({ preventScroll: true });
+    // A hidden box loses its scroll place.
+    if (side)
+      list.current
+        ?.querySelector('[aria-current="page"]')
+        ?.closest('li, tr')
+        ?.scrollIntoView?.({ block: 'nearest' });
+  }, [side]);
+  return (
+    <div ref={split} className="shell-record-split" data-record-layout={layout}>
+      {opened ? (
+        <div
+          ref={list}
+          hidden={!side}
+          className="shell-record-split-list"
+          data-record-part="list"
+          role="region"
+          aria-label={m('collection.header.eyebrow')}
+        >
+          <CollectionRoute embedded hidden={!side} />
+        </div>
+      ) : null}
+      <div
+        ref={record}
+        className="shell-record-split-record"
+        data-record-part="record"
+        role="region"
+        aria-label={name}
+        tabIndex={-1}
+      >
+        <Link
+          className="shell-record-split-close"
+          to={`${routes.collection(module, doctype)}${search}`}
+        >
+          {m('collection.sheet.close')}
+        </Link>
+        <RecordContent search={search} />
+      </div>
+    </div>
+  );
+}
+
+function RecordContent({ search }: { search: string }): ReactNode {
+  const m = useMessage();
   const { module = '', doctype = '', name = '' } = useParams();
   const navigate = useNavigate();
   const rows = useMemo(() => sampleRows(doctype), [doctype]);
@@ -41,7 +121,7 @@ export default function RecordPage() {
     return (
       <div className="shell-page">
         <div className="shell-body">
-          <h1>{t.pages.notFound}</h1>
+          <h1>{m('shell.page.notFound')}</h1>
         </div>
       </div>
     );
@@ -55,12 +135,12 @@ export default function RecordPage() {
       total={rows.length}
       crumbs={[
         ...(group ? [{ label: group.label }] : []),
-        { label: leaf?.label ?? doctype, to: routes.collection(module, doctype) },
+        { label: leaf?.label ?? doctype, to: `${routes.collection(module, doctype)}${search}` },
         { label: row.name },
       ]}
       onGo={(i) => {
         const r = rows[i - 1];
-        if (r) navigate(routes.record(module, doctype, r.name));
+        if (r) navigate(`${routes.record(module, doctype, r.name)}${search}`);
       }}
       onViewChange={(v) => v !== 'form' && navigate(routes.collection(module, doctype, v))}
     />
@@ -77,9 +157,17 @@ interface RecordFormProps {
 }
 
 function RecordForm({ row, index, total, crumbs, onGo, onViewChange }: RecordFormProps) {
+  const m = useMessage();
   const initial: Draft = { title: row.title, party: row.party, amount: row.amount };
   const [saved, setSaved] = useState<Draft>(initial);
   const [draft, setDraft] = useState<Draft>(initial);
+  const locale = useLanguage();
+  const { amount } = draft;
+  const setAmount = (next: number | UnreadNumber | null) =>
+    setDraft({ ...draft, amount: next ?? 0 });
+  const unread = amount instanceof UnreadNumber;
+  const amountError = unread && amount.settled;
+  const numberInput = useNumberInput({ value: amount, onChange: setAmount, min: 0 });
   const changes = (Object.keys(draft) as (keyof Draft)[]).filter(
     (k) => draft[k] !== saved[k],
   ).length;
@@ -90,7 +178,9 @@ function RecordForm({ row, index, total, crumbs, onGo, onViewChange }: RecordFor
           kind: 'dirty',
           changes,
           onDiscard: () => setDraft(saved),
-          onSave: () => setSaved(draft),
+          onSave: () => {
+            if (!unread) setSaved(draft);
+          },
         }
       : { kind: 'normal', syncedAt: '10:42' };
 
@@ -110,43 +200,58 @@ function RecordForm({ row, index, total, crumbs, onGo, onViewChange }: RecordFor
         }}
       />
       <div className="shell-body">
-        <p className="shell-muted">{t.pages.sample}</p>
+        <p className="shell-muted">{m('shell.page.sample')}</p>
         <Form layout="vertical" className="shell-form">
-          <Form.Item label="Başlık" htmlFor="rec-title">
+          <Form.Item label={m('shell.form.title')} htmlFor="rec-title">
             <Input
               id="rec-title"
               value={draft.title}
               onChange={(e) => setDraft({ ...draft, title: e.target.value })}
             />
           </Form.Item>
-          <Form.Item label="Kişi" htmlFor="rec-party">
+          <Form.Item label={m('shell.form.person')} htmlFor="rec-party">
             <Input
               id="rec-party"
               value={draft.party}
               onChange={(e) => setDraft({ ...draft, party: e.target.value })}
             />
           </Form.Item>
-          <Form.Item label="Tutar" htmlFor="rec-amount">
-            {/* antd's own arrows have English names and are small. Buttons with Turkish names are used (K4). */}
+          <Form.Item
+            label={m('shell.form.amount')}
+            htmlFor="rec-amount"
+            {...(amountError && {
+              validateStatus: 'error',
+              help: (
+                <span id="rec-amount-error">{amount.message(locale, m('shell.form.amount'))}</span>
+              ),
+            })}
+          >
+            {/* antd's own arrows have English names and are small. Buttons named in the open language are used (K4). */}
             <Space.Compact block>
               <InputNumber<number>
                 id="rec-amount"
                 className="shell-wide"
-                value={draft.amount}
+                value={unread ? null : amount}
                 min={0}
+                {...numberInput}
                 controls={false}
-                onChange={(v) => setDraft({ ...draft, amount: v ?? 0 })}
+                {...(amountError && {
+                  'aria-invalid': true,
+                  'aria-describedby': 'rec-amount-error',
+                })}
+                onChange={setAmount}
               />
               <Button
-                aria-label={t.pages.decrease}
+                aria-label={m('shell.page.decrease')}
                 icon={<Minus aria-hidden="true" />}
-                disabled={draft.amount <= 0}
-                onClick={() => setDraft({ ...draft, amount: Math.max(0, draft.amount - 1) })}
+                disabled={unread || amount <= 0}
+                onClick={() => !unread && setAmount(Math.max(0, amount - 1))}
               />
               <Button
-                aria-label={t.pages.increase}
+                aria-label={m('shell.page.increase')}
                 icon={<Plus aria-hidden="true" />}
-                onClick={() => setDraft({ ...draft, amount: draft.amount + 1 })}
+                disabled={unread}
+                onClick={() => !unread && setAmount(amount + 1)}
               />
             </Space.Compact>
           </Form.Item>

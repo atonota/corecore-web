@@ -33,8 +33,9 @@ function supported(kind: 'calendar' | 'numberingSystem', value: string): boolean
   try {
     const resolved =
       kind === 'calendar'
-        ? new Intl.DateTimeFormat('en', { calendar: value }).resolvedOptions().calendar
-        : new Intl.NumberFormat('en', { numberingSystem: value }).resolvedOptions().numberingSystem;
+        ? new Intl.DateTimeFormat(undefined, { calendar: value }).resolvedOptions().calendar
+        : new Intl.NumberFormat(undefined, { numberingSystem: value }).resolvedOptions()
+            .numberingSystem;
     return resolved === value || resolved.startsWith(`${value}-`);
   } catch {
     return false;
@@ -43,7 +44,7 @@ function supported(kind: 'calendar' | 'numberingSystem', value: string): boolean
 
 /** Reads one `-u-` keyword from a canonical tag. Example: `fw` in `en-GB-u-fw-mon` gives `mon`. */
 function unicodeKeyword(tag: string, key: string): string | undefined {
-  const match = /-u((?:-[a-z0-9]{2,8})+)/.exec(tag);
+  const match = /-u((?:-[a-z0-9]{2,8})+)/.exec(tag.split('-x-')[0] ?? '');
   if (!match?.[1]) return undefined;
   const parts = match[1].slice(1).split('-');
   const at = parts.indexOf(key);
@@ -78,6 +79,20 @@ export function readFormatPreferences(tag: string | null | undefined): FormatPre
   const fw = typeof fwProperty === 'string' ? fwProperty : unicodeKeyword(locale.toString(), 'fw');
   if (fw && (WEEK_DAYS as readonly string[]).includes(fw)) out.firstDay = fw as WeekDay;
   return out;
+}
+
+/* Apply each valid profile setting independently. A missing key keeps the tag preference. */
+export function profilePreferences(tag: string, raw: unknown): FormatPreferences {
+  const result = readFormatPreferences(tag);
+  if (!raw || typeof raw !== 'object') return result;
+  const fields = raw as Record<string, unknown>;
+  for (const key of ['hc', 'fw', 'ca', 'nu']) {
+    const value = fields[key];
+    if (typeof value === 'string' && /^[a-z0-9]{3,8}(-[a-z0-9]{3,8})*$/.test(value)) {
+      Object.assign(result, readFormatPreferences(`und-u-${key}-${value}`));
+    }
+  }
+  return result;
 }
 
 /** Tells whether two preference sets are the same. */

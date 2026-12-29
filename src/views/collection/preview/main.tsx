@@ -2,6 +2,7 @@ import '@fontsource-variable/outfit';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { createApiClient, createCsrfStore, readApiConfig } from '@/api';
+import { LanguageProvider } from '@/app/locale';
 import { RESTRICTED_SAMPLE_DOCTYPE, SAMPLE_CSRF_TOKEN } from '@/mocks/fixtures';
 import { createApiSource } from '../api-source';
 import { CollectionView } from '../CollectionView';
@@ -66,19 +67,23 @@ const rowHeight = row === 'sm' || row === 'lg' ? row : 'md';
 const mode = params.get('theme') === 'light' ? 'light' : 'dark';
 const container = document.getElementById('root');
 if (!container) throw new Error('Missing preview root');
+// The preview shows the sample session language (Turkish). `?lang=en-GB` opens the English text (CW-P5).
+const language = params.get('lang') ?? 'tr';
 createRoot(container).render(
-  <TemporaryFoundation mode={mode}>
-    <PreviewTitle />
-    {mocks.active ? <PreviewNotice /> : null}
-    <BrowserRouter>
-      <CollectionView
-        enableExperimentalCollectionViews={params.get('experimentalViews') === '1'}
-        definition={definition}
-        source={source}
-        savedViews={sampleSavedViews}
-        rowHeight={rowHeight}
-        mode={mode}
-      />
-    </BrowserRouter>
-  </TemporaryFoundation>,
+  <LanguageProvider initialLanguage={language}>
+    <TemporaryFoundation mode={mode}>
+      <PreviewTitle />
+      {mocks.active ? <PreviewNotice /> : null}
+      <BrowserRouter>
+        <CollectionView
+          enableExperimentalCollectionViews={params.get('experimentalViews') === '1'}
+          definition={definition}
+          source={source}
+          savedViews={sampleSavedViews}
+          rowHeight={rowHeight}
+          mode={mode}
+        />
+      </BrowserRouter>
+    </TemporaryFoundation>
+  </LanguageProvider>,
 );

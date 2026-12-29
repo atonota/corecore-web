@@ -6,7 +6,7 @@ import { Button } from 'antd';
 import { useMemo, useRef, useState } from 'react';
 
 import { ApiError, createIdempotentRunner, createKeyStore, idempotencyKeyName } from '@/api';
-import { LanguageProvider, useMessage } from '@/app/locale';
+import { useMessage } from '@/app/locale';
 
 import { IdempotentAction } from '../idempotent-action';
 import { useLatestRecord } from '../latest-record';
@@ -108,10 +108,8 @@ function Demo() {
 
 export default function IdempotencyDemoPage() {
   return (
-    <LanguageProvider initialLanguage="tr">
-      <ModuleProvider value={{ tenant: team, user: 'example-user', mode: 'example' }}>
-        <Demo />
-      </ModuleProvider>
-    </LanguageProvider>
+    <ModuleProvider value={{ tenant: team, user: 'example-user', mode: 'example' }}>
+      <Demo />
+    </ModuleProvider>
   );
 }
