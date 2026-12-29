@@ -282,10 +282,22 @@ html[data-focus-mode="keyboard"] .ant-checkbox-wrapper:focus-within, html[data-f
 .ant-segmented.ant-segmented-sm:not(.ant-segmented-shape-round) { border-radius: var(--r-ring); }
 
 @media (forced-colors: active) {
-  .ant-segmented.ant-segmented .ant-segmented-item.ant-segmented-item-disabled { color: GrayText; }
-  .ant-segmented.ant-segmented .ant-segmented-item.ant-segmented-item-selected { forced-color-adjust: none; box-shadow: none; background: linear-gradient(HighlightText, HighlightText) 50% calc(100% - var(--focus-indicator-size)) / 50% calc(var(--focus-indicator-size) * 1.5) no-repeat Highlight; color: HighlightText; }
-  .ant-segmented.ant-segmented .ant-segmented-item.ant-segmented-item-selected.ant-segmented-item-disabled { background: linear-gradient(Canvas, Canvas) 50% calc(100% - var(--focus-indicator-size)) / 50% calc(var(--focus-indicator-size) * 1.5) no-repeat GrayText; color: Canvas; }
-  html[data-focus-mode="keyboard"] .ant-segmented.ant-segmented .ant-segmented-item.ant-segmented-item-selected:focus-within { outline: 2px solid CanvasText; outline-offset: 0; box-shadow: inset 0 0 0 var(--focus-indicator-size) Canvas; }
+  :root:root:root:root :is(.ant-segmented-item, .ant-radio-button-wrapper, .shell-assist-mode, .collection-saved-option, .collection-button, .shell-item, .shell-bar-item, .ant-dropdown-menu-item) { transition: none; }
+  :root:root:root:root :is(.ant-segmented-item, .ant-radio-button-wrapper, .shell-assist-mode, .collection-saved-option, .collection-button, .shell-item, .shell-bar-item, .ant-dropdown-menu-item):is(.ant-segmented-item-disabled, .ant-radio-button-wrapper-disabled) { color: GrayText; }
+  :root:root:root:root :is(.ant-segmented-item:has(:checked), .ant-radio-button-wrapper:has(:checked), .shell-assist-mode:has(:checked), .collection-saved-option:has(:checked), .collection-button[aria-pressed="true"], .shell-item:is([aria-current="page"], [data-active="true"]), .shell-bar-item[aria-current="page"], .ant-dropdown-menu-item.ant-dropdown-menu-item-selected) { forced-color-adjust: none; border-color: CanvasText; box-shadow: none; background: linear-gradient(HighlightText, HighlightText) 50% calc(100% - var(--focus-indicator-size)) / 50% calc(var(--focus-indicator-size) * 1.5) no-repeat Highlight; color: HighlightText; }
+  :root:root:root:root :is(.ant-segmented-item:has(:checked), .ant-radio-button-wrapper:has(:checked), .shell-assist-mode:has(:checked), .collection-saved-option:has(:checked), .collection-button[aria-pressed="true"], .shell-item:is([aria-current="page"], [data-active="true"]), .shell-bar-item[aria-current="page"], .ant-dropdown-menu-item.ant-dropdown-menu-item-selected):is(.ant-segmented-item-disabled, .ant-radio-button-wrapper-disabled) { background: linear-gradient(Canvas, Canvas) 50% calc(100% - var(--focus-indicator-size)) / 50% calc(var(--focus-indicator-size) * 1.5) no-repeat GrayText; color: Canvas; }
+  :root:root:root:root :is(.ant-segmented-item:has(:checked), .ant-radio-button-wrapper:has(:checked), .shell-assist-mode:has(:checked), .collection-saved-option:has(:checked), .collection-button[aria-pressed="true"], .shell-item:is([aria-current="page"], [data-active="true"]), .shell-bar-item[aria-current="page"], .ant-dropdown-menu-item.ant-dropdown-menu-item-selected) * { background-color: transparent; color: inherit; }
+  /* Only these two draw a line with `::before`. In a Segmented it is the clear touch layer over the text. */
+  :root:root:root:root :is(.shell-item, .ant-radio-button-wrapper)::before { background-color: CanvasText; }
+  :root:root:root:root[data-focus-mode="keyboard"] :is(.ant-segmented-item:has(:checked), .ant-radio-button-wrapper:has(:checked), .shell-assist-mode:has(:checked), .collection-saved-option:has(:checked), .collection-button[aria-pressed="true"], .shell-item:is([aria-current="page"], [data-active="true"]), .shell-bar-item[aria-current="page"], .ant-dropdown-menu-item.ant-dropdown-menu-item-selected):focus-within { outline: 2px solid CanvasText; outline-offset: 0; box-shadow: inset 0 0 0 var(--focus-indicator-size) Canvas; }
+  /* The screen edge cuts off an outline outside the bottom bar. So the line, the strip and the bar go inside. */
+  :root:root:root:root[data-focus-mode="keyboard"] .shell-bar-item[aria-current="page"]:focus-within { outline-offset: calc(var(--focus-indicator-size) * -1); background-position-y: calc(100% - var(--focus-indicator-size) * 2.5); box-shadow: inset 0 0 0 calc(var(--focus-indicator-size) * 2) Canvas; }
+  /* These two draw their mark as a ground too. A system colour keeps it. The open tab is marked by thickness. */
+  :root:root:root:root .ant-radio-inner::after { background-color: CanvasText; }
+  :root:root:root:root .ant-radio-disabled .ant-radio-inner::after { background-color: GrayText; }
+  :root:root:root:root .ant-tabs-top > .ant-tabs-nav .ant-tabs-ink-bar { height: calc(var(--focus-indicator-size) * 2); background: CanvasText; }
+  /* antd turns the tab outline off, and the tab row cuts off what lies outside. So the line goes inside. */
+  :root:root:root:root[data-focus-mode="keyboard"] .ant-tabs-tab .ant-tabs-tab-btn:focus-visible { outline: 2px solid CanvasText; outline-offset: calc(var(--focus-indicator-size) * -1); }
 }
 
 @keyframes atonota-dropdown-in {

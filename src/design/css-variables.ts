@@ -338,22 +338,69 @@ function segmentedRadiusCss(): string {
   ].join('\n');
 }
 
+/** Items that mark their chosen state with a ground colour: the base item and its chosen state. */
+const chosenItems: readonly (readonly [item: string, state: string])[] = [
+  ['.ant-segmented-item', ':has(:checked)'],
+  ['.ant-radio-button-wrapper', ':has(:checked)'],
+  ['.shell-assist-mode', ':has(:checked)'],
+  ['.collection-saved-option', ':has(:checked)'],
+  ['.collection-button', '[aria-pressed="true"]'],
+  ['.shell-item', ':is([aria-current="page"], [data-active="true"])'],
+  ['.shell-bar-item', '[aria-current="page"]'],
+  ['.ant-dropdown-menu-item', '.ant-dropdown-menu-item-selected'],
+  ['.ant-select-item-option', '.ant-select-item-option-selected'],
+  ['.ant-conversations-item', '.ant-conversations-item-active'],
+];
+
 /**
- * High contrast mode drops the ground and the shadow that mark the chosen Segmented item. So the item
- * gets a filled system ground and a short bar, a mark that does not depend on colour. Both are
+ * High contrast mode drops the ground and the shadow that mark a chosen item. So every item of the list
+ * above gets a filled system ground and a short bar, a mark that does not depend on colour. Both are
  * backgrounds: nothing moves. On focus a strip of the page ground parts the fill from the outline.
+ * The state comes from the control itself (checked, pressed, current). The antd selected class is
+ * missing while the Segmented thumb slides. Colours do not fade, so the text stays readable.
  */
-function segmentedContrastCss(): string {
-  const chosen = '.ant-segmented.ant-segmented .ant-segmented-item.ant-segmented-item-selected';
+function chosenContrastCss(): string {
+  // The repeated `:root` beats the antd and feature rules with one shared weight.
+  const root = ':root:root:root:root';
+  const items = `${root} :is(${chosenItems.map(([item]) => item).join(', ')})`;
+  const chosen = `${root} :is(${chosenItems.map((parts) => parts.join('')).join(', ')})`;
+  const disabled = ':is(.ant-segmented-item-disabled, .ant-radio-button-wrapper-disabled, .ant-dropdown-menu-item-disabled, .ant-select-item-option-disabled)';
+  const focused = `${root}[data-focus-mode="keyboard"]`;
   const size = 'var(--focus-indicator-size)';
   const look = (ground: string, ink: string) =>
     `background: linear-gradient(${ink}, ${ink}) 50% calc(100% - ${size}) / 50% calc(${size} * 1.5) no-repeat ${ground}; color: ${ink};`;
   return [
     '@media (forced-colors: active) {',
-    '  .ant-segmented.ant-segmented .ant-segmented-item.ant-segmented-item-disabled { color: GrayText; }',
-    `  ${chosen} { forced-color-adjust: none; box-shadow: none; ${look('Highlight', 'HighlightText')} }`,
-    `  ${chosen}.ant-segmented-item-disabled { ${look('GrayText', 'Canvas')} }`,
-    `  html[data-focus-mode="keyboard"] ${chosen}:focus-within { outline: 2px solid CanvasText; outline-offset: 0; box-shadow: inset 0 0 0 ${size} Canvas; }`,
+    `  ${items} { transition: none; }`,
+    `  ${items}${disabled} { color: GrayText; }`,
+    `  ${chosen} { forced-color-adjust: none; border-color: CanvasText; box-shadow: none; ${look('Highlight', 'HighlightText')} }`,
+    `  ${chosen}${disabled} { ${look('GrayText', 'Canvas')} }`,
+    `  ${chosen} * { background-color: transparent; color: inherit; }`,
+    '  /* Only these two draw a line with `::before`. In a Segmented it is the clear touch layer over the text. */',
+    `  ${root} :is(.shell-item, .ant-radio-button-wrapper)::before { background-color: CanvasText; }`,
+    `  ${chosen.replace(root, focused)}:focus-within { outline: 2px solid CanvasText; outline-offset: 0; box-shadow: inset 0 0 0 ${size} Canvas; }`,
+    '  /* The screen edge cuts off an outline outside the bottom bar. So the line, the strip and the bar go inside. */',
+    `  ${focused} .shell-bar-item[aria-current="page"]:focus-within { outline-offset: calc(${size} * -1); background-position-y: calc(100% - ${size} * 2.5); box-shadow: inset 0 0 0 calc(${size} * 2) Canvas; }`,
+    '  /* The focus stays in the Select field. The row that Enter picks gets an underline, and with the keyboard a line, too. */',
+    `  ${root} .ant-select-item-option-active { text-decoration: underline; }`,
+    `  ${focused} .ant-select-item-option-active { outline: 2px solid CanvasText; outline-offset: calc(${size} * -1); }`,
+    `  ${focused} .ant-select-item-option-active.ant-select-item-option-selected { background-position-y: calc(100% - ${size} * 2); box-shadow: inset 0 0 0 calc(${size} * 2) Canvas; }`,
+    '  /* The Switch loses its track and its handle. The place of the handle shows the state. */',
+    `  ${root} .ant-switch { forced-color-adjust: none; background: Canvas; color: CanvasText; box-shadow: inset 0 0 0 1px CanvasText; }`,
+    `  ${root} .ant-switch .ant-switch-inner > span.ant-switch-inner-unchecked { color: CanvasText; }`,
+    `  ${root} .ant-switch .ant-switch-handle::before { background-color: CanvasText; box-shadow: none; }`,
+    `  ${root} .ant-switch.ant-switch-checked { background: Highlight; }`,
+    `  ${root} .ant-switch.ant-switch-checked .ant-switch-inner > span.ant-switch-inner-checked { color: HighlightText; }`,
+    `  ${root} .ant-switch.ant-switch-checked .ant-switch-handle::before { background-color: HighlightText; }`,
+    `  ${root} .ant-switch.ant-switch-disabled { opacity: 1; background: Canvas; box-shadow: inset 0 0 0 1px GrayText; }`,
+    `  ${root} .ant-switch.ant-switch-disabled .ant-switch-inner > span { color: GrayText; }`,
+    `  ${root} .ant-switch.ant-switch-disabled .ant-switch-handle::before { background-color: GrayText; }`,
+    '  /* These two draw their mark as a ground too. A system colour keeps it. The open tab is marked by thickness. */',
+    `  ${root} .ant-radio-inner::after { background-color: CanvasText; }`,
+    `  ${root} .ant-radio-disabled .ant-radio-inner::after { background-color: GrayText; }`,
+    `  ${root} .ant-tabs-top > .ant-tabs-nav .ant-tabs-ink-bar { height: calc(${size} * 2); background: CanvasText; }`,
+    '  /* antd turns the tab outline off, and the tab row cuts off what lies outside. So the line goes inside. */',
+    `  ${focused} .ant-tabs-tab .ant-tabs-tab-btn:focus-visible { outline: 2px solid CanvasText; outline-offset: calc(${size} * -1); }`,
     '}',
   ].join('\n');
 }
@@ -422,7 +469,7 @@ export function buildDesignCss(options: DesignCssOptions = {}): string {
     hitTargetCss(),
     popupRadiusCss(),
     segmentedRadiusCss(),
-    segmentedContrastCss(),
+    chosenContrastCss(),
     dropdownMotionCss(),
     reducedMotionCss(),
     densityCss(),

@@ -1,5 +1,6 @@
 // High contrast mode replaces every author colour. The chosen mode of the command box must still
 // differ from the others, by a filled ground and by a mark that does not depend on colour (WCAG 1.4.1).
+import { fileURLToPath } from 'node:url';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../../../tests/setup/playwright-fixtures';
 
@@ -109,6 +110,122 @@ test.describe('yüksek kontrastta seçili kip', () => {
       });
     }
 
+  test('dokunmatik ekranda dokunma katmanı seçili öğeyi örtmez', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await page.goto('/_demo/shell');
+    // The touch layer is a `::before` box over the whole item. It exists only with a coarse pointer.
+    expect(await page.evaluate(() => matchMedia('(any-pointer: coarse)').matches)).toBe(true);
+    const layers = (box: string) =>
+      page.locator(`${box} .ant-segmented-item`).evaluateAll((els) =>
+        els.map((el) => {
+          const layer = getComputedStyle(el, '::before');
+          return [layer.position, layer.backgroundColor];
+        }),
+      );
+    await page.getByRole('button', { name: 'Menüyü aç' }).press('Enter');
+    await expect(command(page)).toBeVisible();
+    for (const box of ['.shell-cmd-box', '.shell-hd-vsw']) {
+      const found = await layers(box);
+      expect(found.length, box).toBeGreaterThan(1);
+      for (const [position, ground] of found) {
+        expect(position).toBe('absolute');
+        // High contrast mode may report clear white in place of clear black.
+        expect(ground).toMatch(/, 0\)$/);
+      }
+    }
+  });
+
+  test('çalışma alanı listesinde açık alan işaretlidir', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await page.goto('/_demo/shell');
+    await page.getByRole('button', { name: 'Menüyü aç' }).press('Enter');
+    await expect(command(page)).toBeVisible();
+    await page.locator('.shell-ws').first().press('Enter');
+    const rows = page.locator('.ant-dropdown-menu-item');
+    await expect(rows.first()).toBeVisible();
+    const looks = await Promise.all((await rows.all()).map((row) => look(row)));
+    expect(looks.length).toBeGreaterThan(1);
+    expect(looks.filter((row) => row.mark && row.ground === row.highlight)).toHaveLength(1);
+  });
+
+  for (const [by, keyboard] of [
+    ['klavyeyle', true],
+    ['fareyle', false],
+  ] as const)
+    test(`${by} açılan listede okla gelinen satır belli olur`, async ({ page }) => {
+      await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+      await page.goto('/_demo/controls');
+      const row = page.getByTestId('row-middle');
+      const field = row.getByRole('combobox');
+      const popup = page.locator('.atonota-select-popup:not(.ant-select-dropdown-hidden)');
+      await expect(field).toBeVisible();
+      if (keyboard) {
+        await page.keyboard.press('Tab');
+        await field.focus();
+        await page.keyboard.press('ArrowDown');
+      } else await row.locator('.ant-select-selector').click();
+      await expect(popup).toBeVisible();
+      await expect(popup).not.toHaveClass(/\batonota-popup-motion-(appear|enter)\b/);
+      const active = popup.locator('.ant-select-item-option-active');
+      const chosen = popup.locator('.ant-select-item-option-selected');
+      const read = async (item: Locator) => ({
+        ...(await look(item)),
+        line: await item.evaluate((el) => getComputedStyle(el).textDecorationLine),
+      });
+      // The list opens on the chosen row. The arrow leaves it.
+      await expect(active).toHaveText('Açık');
+      const outline = keyboard ? /^solid 2px/ : /^none/;
+      const both = await read(active);
+      expect(both).toMatchObject({ mark: true, ground: both.highlight, line: 'underline' });
+      expect(both.outline).toMatch(outline);
+
+      await page.keyboard.press('ArrowDown');
+      await expect(active).toHaveText('Kapalı');
+      const now = await read(active);
+      expect(now).toMatchObject({ mark: false, line: 'underline' });
+      expect(now.outline).toMatch(outline);
+      const kept = await read(chosen);
+      expect(kept).toMatchObject({ mark: true, ground: kept.highlight, line: 'none' });
+      expect(kept.outline).toMatch(/^none/);
+    });
+
+  test('sohbet listesinde açık sohbet belli olur', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+    await page.goto('/panel/ai');
+    await page.getByRole('button', { name: 'Sohbetleri aç' }).click();
+    const list = page.getByRole('navigation', { name: 'Sohbetler' });
+    await list.getByRole('button', { name: 'Yeni sohbet' }).first().click();
+    if (!(await list.isVisible()))
+      await page.getByRole('button', { name: 'Sohbetleri aç' }).click();
+    await expect(list).toBeVisible();
+    await expect(list.locator('.ant-conversations-item')).not.toHaveCount(1);
+    const rows = list.locator('.ant-conversations-item');
+    expect(await rows.count()).toBeGreaterThan(1);
+    const looks = await Promise.all((await rows.all()).map((item) => look(item)));
+    expect(looks.filter((item) => item.mark && item.ground === item.highlight)).toHaveLength(1);
+  });
+
+  test('anahtarın gövdesi ve düğmesi görünür', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await page.goto('/_demo/controls');
+    const control = page.locator('.ant-switch:not(.ant-switch-disabled)').first();
+    const read = () =>
+      control.evaluate((el) => {
+        const handle = el.querySelector('.ant-switch-handle') ?? el;
+        return {
+          edge: getComputedStyle(el).boxShadow,
+          body: getComputedStyle(el).backgroundColor,
+          handle: getComputedStyle(handle, '::before').backgroundColor,
+        };
+      });
+    for (const _ of [0, 1]) {
+      const now = await read();
+      expect(now.edge).toMatch(/inset/);
+      expect(now.handle).not.toBe(now.body);
+      await control.click();
+    }
+  });
+
   test('devre dışı seçenek soluk sistem rengini alır', async ({ page }) => {
     await page.emulateMedia({ forcedColors: 'active' });
     await openCommand(page, 320);
@@ -135,4 +252,306 @@ test.describe('yüksek kontrastta seçili kip', () => {
     await openCommand(page, 320);
     expect((await look(command(page).locator('.ant-segmented-item').first())).mark).toBe(false);
   });
+});
+
+const RECORDS = `/ornek/${encodeURIComponent('örnek-kayıt')}`;
+const HARNESS = '/src/views/record/harness/';
+
+/** The harness pages stand alone without the shared style of the app. The test adds the same output. */
+const SHARED_STYLE = fileURLToPath(
+  new URL('../../design/__fixtures__/design-css.before.css', import.meta.url),
+);
+async function visit(page: Page, path: string) {
+  await page.goto(path);
+  if (path.startsWith('/src/')) await page.addStyleTag({ path: SHARED_STYLE });
+}
+
+/** Every place that marks an open page, a pressed button or a chosen option with a ground colour. */
+const places: {
+  name: string;
+  path: string;
+  chosen: string;
+  other: string;
+  state: [string, string] | 'checked';
+  widths?: number[];
+  rail?: boolean;
+  open?: (page: Page) => Promise<unknown>;
+}[] = [
+  {
+    name: 'yan menüde açık sayfa',
+    path: '/administration',
+    chosen: '.shell-item[aria-current="page"]',
+    other: '.shell-item:not([aria-current="page"])',
+    state: ['aria-current', 'page'],
+    open: async (page) => {
+      if (page.viewportSize()?.width === 320)
+        await page.getByRole('button', { name: 'Menüyü aç' }).press('Enter');
+    },
+  },
+  {
+    name: 'dar menüde açık sayfa',
+    path: '/administration',
+    chosen: '.shell-item[aria-current="page"]',
+    other: '.shell-item:not([aria-current="page"])',
+    state: ['aria-current', 'page'],
+    widths: [1280],
+    rail: true,
+  },
+  {
+    name: 'alt çubukta açık sayfa',
+    path: '/',
+    chosen: '.shell-bar-item[aria-current="page"]',
+    other: 'a.shell-bar-item:not([aria-current])',
+    state: ['aria-current', 'page'],
+    widths: [320],
+  },
+  {
+    name: 'düğme görünümlü seçenek',
+    path: '/_demo/controls',
+    chosen: '.ant-radio-button-wrapper:has(:checked)',
+    other: '.ant-radio-button-wrapper:not(:has(:checked))',
+    state: 'checked',
+  },
+  {
+    name: 'asistanın kipi',
+    path: '/panel/ai',
+    chosen: '.ai-mode .ant-radio-button-wrapper:has(:checked)',
+    other: '.ai-mode .ant-radio-button-wrapper:not(:has(:checked))',
+    state: 'checked',
+  },
+  {
+    name: 'yan panelin kipi',
+    path: '/_demo/shell',
+    chosen: '.shell-assist-mode:has(:checked)',
+    other: '.shell-assist-mode:not(:has(:checked))',
+    state: 'checked',
+    widths: [1280],
+    open: (page) => page.locator('.shell-assist-btn').first().click(),
+  },
+  {
+    name: 'listenin kayıtlı görünümü',
+    path: '/src/views/collection/preview/',
+    chosen: '.collection-saved-option:has(:checked)',
+    other: '.collection-saved-option:not(:has(:checked))',
+    state: 'checked',
+  },
+  {
+    name: 'listenin basılı "Seç" düğmesi',
+    path: RECORDS,
+    chosen: '.collection-button[aria-pressed="true"]',
+    other: '.collection-button[aria-pressed="false"]',
+    state: ['aria-pressed', 'true'],
+    widths: [1280],
+    open: async (page) => {
+      const button = page.locator('.collection-button[aria-pressed]');
+      expect((await look(button)).mark).toBe(false);
+      await button.click();
+    },
+  },
+];
+
+/** Colours and grounds of everything drawn inside the item. */
+const inner = (item: Locator) =>
+  item.evaluate((el) =>
+    [...el.querySelectorAll('*')]
+      .filter((node) => !(node instanceof HTMLInputElement) && node.getClientRects().length > 0)
+      .map((node) => [getComputedStyle(node).color, getComputedStyle(node).backgroundColor]),
+  );
+
+const size = (item: Locator) =>
+  item.evaluate((el: HTMLElement) => [
+    el.offsetLeft,
+    el.offsetTop,
+    el.offsetWidth,
+    el.offsetHeight,
+  ]);
+
+test.describe('yüksek kontrastta seçili olan her yer', () => {
+  test.beforeEach(({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'yüksek kontrast yalnız Chromium ile denenir');
+    test.skip(page.viewportSize()?.width !== 320, 'boyutu test kendisi değiştirir');
+  });
+
+  for (const place of places)
+    for (const width of place.widths ?? [320, 1280])
+      for (const colorScheme of ['light', 'dark'] as const)
+        test(`${place.name}, ${width} px, ${colorScheme}`, async ({ page }) => {
+          if (place.rail)
+            await page.addInitScript(() => localStorage.setItem('atonota.shell.sidebar', 'rail'));
+          await page.emulateMedia({ forcedColors: 'active', colorScheme, reducedMotion: 'reduce' });
+          await page.setViewportSize({ width, height: 800 });
+          await visit(page, place.path);
+          await expect(page.locator(place.other).first()).toBeAttached();
+          await place.open?.(page);
+          const chosen = page.locator(place.chosen).filter({ visible: true }).first();
+          await expect(chosen).toBeVisible();
+
+          const now = await look(chosen);
+          expect(now.mark, 'renge bağlı olmayan işaret').toBe(true);
+          expect(now.ground).toBe(now.highlight);
+          expect(now.text).toBe(now.highlightText);
+          for (const [color, ground] of await inner(chosen)) {
+            expect(color, 'simge ve sayaç okunur').toBe(now.highlightText);
+            expect(ground).toBe('rgba(0, 0, 0, 0)');
+          }
+          for (const other of await page.locator(place.other).filter({ visible: true }).all()) {
+            const plain = await look(other);
+            expect(plain.mark).toBe(false);
+            expect(plain.ground).not.toBe(now.highlight);
+          }
+          if (place.state === 'checked') await expect(chosen.getByRole('radio')).toBeChecked();
+          else await expect(chosen).toHaveAttribute(...place.state);
+
+          // The focus line stands apart from the choice, and it exists only in keyboard mode.
+          expect(now.outline).toMatch(/^none/);
+          const before = await size(chosen);
+          await page.keyboard.press('Tab');
+          await (place.state === 'checked' ? chosen.getByRole('radio') : chosen).focus();
+          const focused = await look(chosen);
+          expect(focused.outline).toBe(`solid 2px ${focused.canvasText}`);
+          expect(focused.ground).toBe(focused.highlight);
+          expect(focused.mark).toBe(true);
+          expect(await chosen.evaluate((el) => getComputedStyle(el).boxShadow)).toMatch(/inset$/);
+          expect(await size(chosen), 'odak yerleşimi kaydırmaz').toEqual(before);
+
+          await page.emulateMedia({ forcedColors: 'none' });
+          expect(await size(chosen), 'işaret yerleşimi kaydırmaz').toEqual(before);
+          expect((await look(chosen)).mark, 'normal temada işaret yoktur').toBe(false);
+        });
+
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test(`yuvarlak seçenekte nokta görünür, ${colorScheme}`, async ({ page }) => {
+      await page.emulateMedia({ forcedColors: 'active', colorScheme, reducedMotion: 'reduce' });
+      await page.goto('/_demo/controls');
+      const chosen = page.locator('.ant-radio-wrapper:has(:checked)').first();
+      await expect(chosen).toBeVisible();
+      const dot = await chosen
+        .locator('.ant-radio-inner')
+        .evaluate((el) => getComputedStyle(el, '::after').backgroundColor);
+      expect(dot).toBe((await look(chosen)).canvasText);
+    });
+
+    for (const [name, path] of [
+      ['yönetim', '/administration'],
+      ['kayıt', HARNESS],
+    ] as const)
+      test(`açık sekmenin kalın çizgisi görünür, ${name}, ${colorScheme}`, async ({ page }) => {
+        await page.emulateMedia({ forcedColors: 'active', colorScheme, reducedMotion: 'reduce' });
+        await visit(page, path);
+        const tab = page.getByRole('tab', { selected: true }).first();
+        await expect(tab).toBeVisible();
+        const bar = await page
+          .locator('.ant-tabs-ink-bar')
+          .first()
+          .evaluate((el) => {
+            const own = getComputedStyle(el);
+            return { ground: own.backgroundColor, height: el.getBoundingClientRect().height };
+          });
+        expect(bar.ground).toBe((await look(tab)).canvasText);
+        // The line under all tabs is 1 px. The open tab differs by thickness, not by colour.
+        expect(bar.height).toBeGreaterThanOrEqual(4);
+
+        if (path !== HARNESS) {
+          await page.keyboard.press('Tab');
+          await tab.focus();
+          const focused = await look(tab);
+          expect(focused.outline).toBe(`solid 2px ${focused.canvasText}`);
+        }
+      });
+  }
+
+  test('açık sayfanın satırındaki sayaç okunur', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/administration');
+    const open = page.locator('.shell-sb .shell-item[aria-current="page"]');
+    // The sample data has no counter on an open page. The test adds the same element.
+    await open.evaluate((el) => {
+      const badge = document.createElement('span');
+      badge.className = 'shell-badge';
+      badge.textContent = '3';
+      el.append(badge);
+    });
+    const now = await look(open);
+    const badge = await look(open.locator('.shell-badge'));
+    expect(badge.text).toBe(now.highlightText);
+    expect(badge.ground).toBe('rgba(0, 0, 0, 0)');
+  });
+
+  for (const width of [320, 1280])
+    test(`sayfa başlığındaki görünüm seçici, ${width} px`, async ({ page }) => {
+      await page.emulateMedia({ forcedColors: 'active' });
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/_demo/shell');
+      const box = page.locator('.shell-hd-vsw .ant-segmented');
+      const open = box.locator('.ant-segmented-item:has(:checked)');
+      await expect(open).toHaveCount(1);
+      const now = await look(open);
+      expect(now.mark).toBe(true);
+      expect(now.ground).toBe(now.highlight);
+      for (const [color] of await inner(open)) expect(color).toBe(now.highlightText);
+      for (const other of await box.locator('.ant-segmented-item:not(:has(:checked))').all())
+        expect((await look(other)).mark).toBe(false);
+      await page.keyboard.press('Tab');
+      await open.getByRole('radio').focus();
+      expect((await look(open)).outline).toBe(`solid 2px ${now.canvasText}`);
+    });
+
+  for (const [name, open] of [
+    [
+      'komut alanı',
+      async (page: Page, width: number) => {
+        await openCommand(page, width);
+        return command(page).locator('.ant-segmented');
+      },
+    ],
+    [
+      'kayıt ekranının düzenleyicisi',
+      async (page: Page) => {
+        await visit(page, HARNESS);
+        // The shell of the app opens the keyboard mode. This page has no shell.
+        await page.evaluate(() => (document.documentElement.dataset['focusMode'] = 'keyboard'));
+        return page.locator('.rv-editor-toolbar .ant-segmented').first();
+      },
+    ],
+  ] as const)
+    for (const width of [320, 1280])
+      test(`${name}: işaret kayma sırasında da durur, ${width} px`, async ({ page }) => {
+        await page.emulateMedia({ forcedColors: 'active' });
+        await page.setViewportSize({ width, height: 800 });
+        const box = await open(page, width);
+        await box.scrollIntoViewIfNeeded();
+        const items = box.locator('.ant-segmented-item');
+        const first = await look(items.nth(0));
+        expect(first.ground).toBe(first.highlight);
+        // Reads every drawn frame of the slide, not only its end.
+        const frames = await box.evaluate(async (el) => {
+          const nodes = [...el.querySelectorAll<HTMLElement>('.ant-segmented-item')];
+          nodes[1]?.querySelector('input')?.click();
+          const seen: { sliding: boolean; marks: boolean[]; texts: string[] }[] = [];
+          const start = performance.now();
+          while (performance.now() - start < 600) {
+            await new Promise(requestAnimationFrame);
+            seen.push({
+              sliding: !el.querySelector('.ant-segmented-item-selected'),
+              marks: nodes.map((node) => getComputedStyle(node).backgroundImage !== 'none'),
+              texts: nodes.map(
+                (node) =>
+                  getComputedStyle(node.querySelector('.ant-segmented-item-label') ?? node).color,
+              ),
+            });
+          }
+          return seen.slice(1);
+        });
+        expect(frames.some((frame) => frame.sliding)).toBe(true);
+        for (const frame of frames)
+          frame.marks.forEach((mark, i) => {
+            expect(mark).toBe(i === 1);
+            expect(frame.texts[i]).toBe(i === 1 ? first.highlightText : first.canvasText);
+          });
+        await page.keyboard.press('Tab');
+        await items.nth(1).getByRole('radio').focus();
+        const focused = await look(items.nth(1));
+        expect(focused.outline).toBe(`solid 2px ${focused.canvasText}`);
+      });
 });
