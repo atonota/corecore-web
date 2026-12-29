@@ -74,9 +74,21 @@ const TR_CATALOG = catalogOf('tr');
  * Per-language dynamic chunk loaders. Each language catalogue is split into its own chunk so only
  * the selected language downloads on initial open.
  */
+/**
+ * Demo page texts load only outside the production build (CW-P2). The value is fixed at build time,
+ * so the production bundle has no demo chunk.
+ */
+const DEMO_TEXT = import.meta.env.MODE !== 'production';
+
 const BUNDLED_LOADERS: Readonly<Record<string, () => Promise<Catalog<MessageKey>>>> = {
-  [SOURCE_CATALOG]: () => import('./en-GB').then((m) => m.enGB),
-  [TR_CATALOG]: () => import('./tr').then((m) => m.tr),
+  [SOURCE_CATALOG]: () =>
+    Promise.all([import('./en-GB'), DEMO_TEXT ? import('./demo-en-GB') : null]).then(([m, demo]) =>
+      demo ? { ...m.enGB, ...demo.demoEnGB } : m.enGB,
+    ),
+  [TR_CATALOG]: () =>
+    Promise.all([import('./tr'), DEMO_TEXT ? import('./demo-tr') : null]).then(([m, demo]) =>
+      demo ? { ...m.tr, ...demo.demoTr } : m.tr,
+    ),
 };
 
 const BASE_LOADERS: typeof BUNDLED_LOADERS = {

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
+import { enGB } from '@/app/locale/messages/en-GB';
+import { tr } from '@/app/locale/messages/tr';
+
 import { menuEntries, routeRegistry, toRouteObjects } from './routes';
 
 describe('routeRegistry', () => {
@@ -7,8 +10,14 @@ describe('routeRegistry', () => {
     expect(routeRegistry.length).toBeGreaterThan(0);
     for (const r of routeRegistry) {
       // `labels` is optional: the menu label in each language (AJA-3611).
-      const keys = Object.keys(r).filter((key) => key !== 'labels');
+      // `labelKey` is optional: the catalogue key of a shell page's label (CW-P2).
+      const keys = Object.keys(r).filter((key) => key !== 'labels' && key !== 'labelKey');
       expect(keys.sort()).toEqual(['icon', 'label', 'load', 'path']);
+      if (r.labelKey) {
+        expect(r.labels).toBeDefined();
+        expect(tr[r.labelKey]).toBe(r.labels?.tr);
+        expect(enGB[r.labelKey as keyof typeof enGB]).toBe(r.labels?.en);
+      }
       if (r.labels) {
         expect(Object.keys(r.labels).sort()).toEqual(['en', 'tr']);
         expect(r.labels.tr).toBe(r.label);

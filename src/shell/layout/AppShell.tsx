@@ -64,7 +64,6 @@ import type { CommandMode } from '../sidebar/CommandBox';
 import { assistDockMinWidth, helpDockQuery, shellCssVars } from '../tokens';
 import type { AccountKind, ShellCredit, ShellWorkspaceData } from '../view-data';
 import { useViewData } from '../view-data';
-import { workspaceMessages } from '../workspaceMessages';
 import { BottomBar } from './BottomBar';
 import { type FocusSnapshot, restoreFocus, snapshotFocus } from './focusContinuity';
 import { useCompactLayout, useMedia } from './useMedia';
@@ -432,7 +431,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
   const [opener, setOpener] = useState<'header' | 'menu' | 'search'>('header');
   const openerEl = useRef<HTMLElement | null>(null);
   const barRef = useRef<HTMLElement>(null);
-  const [commandMode, setCommandMode] = useState<CommandMode>('ask');
+  const [commandMode, setCommandMode] = useState<CommandMode>('search');
   const menuBtn = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
@@ -440,8 +439,6 @@ export function AppShell({ children, assistant }: AppShellProps) {
   const vars = useThemeVars();
   const { access, accountKindFailed, nav, agents, quickActions, displayNames, demo } =
     useShellNav();
-  const language = useLanguage();
-  const text = workspaceMessages[language];
   const { pathname: currentPath } = useLocation();
   // CW-P20: texts rendered below are tied to this page. The report form lists only them.
   setShownPage(currentPath);
@@ -737,8 +734,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
     const d = drawerRef.current;
     if (!d || d.contains(document.activeElement)) return;
     // The "Ara" (search) button opens the command field. Other buttons open (focus) the close button.
-    const field =
-      opener === 'search' ? d.querySelector<HTMLElement>('.shell-sender textarea') : null;
+    const field = opener === 'search' ? d.querySelector<HTMLElement>('.shell-sender input') : null;
     (field ?? d.querySelector<HTMLElement>('[data-drawer-close]'))?.focus();
   }, [modalOpen, opener]);
 
@@ -816,7 +812,11 @@ export function AppShell({ children, assistant }: AppShellProps) {
             data-assist-mode={assistMode}
             data-help={helpOpen ? helpMode : 'closed'}
           >
-            <header ref={topRef} className="shell-identity" aria-label={text.identity}>
+            <header
+              ref={topRef}
+              className="shell-identity"
+              aria-label={m('shell.workspace.identity')}
+            >
               {isDrawer && (
                 <button
                   ref={menuBtn}
@@ -839,7 +839,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
                       ? undefined
                       : moduleEnvironment
                 }
-                mode={commandMode}
+                mode={viewData?.search ? commandMode : 'menu'}
                 logoUrl={logoUrl}
               />
               <UnreadNotifications />
@@ -855,7 +855,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
               >
                 <Sparkle aria-hidden="true" />
               </button>
-              <ThemeButton label={text.darkTheme} />
+              <ThemeButton label={m('shell.workspace.darkTheme')} />
             </header>
             {isDrawer && (
               <div

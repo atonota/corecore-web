@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
 import { CATALOGS, SOURCE_CATALOG, translate } from './index';
+import { demoEnGB } from './demo-en-GB';
 import { enGB } from './en-GB';
 import { messageArguments } from './format-message';
 
-const source: Readonly<Record<string, string>> = enGB;
+// Outside production the demo page texts join the source catalogue (CW-P2).
+const source: Readonly<Record<string, string>> = { ...enGB, ...demoEnGB };
 
 describe('ürün kataloğu', () => {
   it('kaynak katalog en-GB kataloğudur', () => {
     expect(SOURCE_CATALOG).toBe('en-GB');
-    expect(CATALOGS[SOURCE_CATALOG]).toBe(enGB);
+    expect(CATALOGS[SOURCE_CATALOG]).toEqual(source);
   });
 
   it('anahtarlar İngilizce ve ASCII yazılır', () => {

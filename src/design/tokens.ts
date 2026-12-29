@@ -20,28 +20,47 @@ const s = designSource;
 
 export const SIZE_KEYS: readonly SizeKey[] = ['sm', 'md', 'lg'];
 
+const BASE_LEAD_FONTS = "'Outfit Variable', Outfit, 'Onest Variable', Onest";
+
 export const fontFamily = {
-  /** Outfit is a standing decision. The variable font file comes with the name "Outfit Variable". */
-  ui: "'Outfit Variable', Outfit, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
+  /** Outfit is a standing decision and stays first; Onest Variable covers Cyrillic right after Outfit. */
+  ui: `${BASE_LEAD_FONTS}, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif`,
   code: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
   /** Reduced-data mode (CW-P25): code text uses the system monospace font; nothing is downloaded. */
   codeSystem: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
 } as const;
 
 /**
- * CJK text fonts (CW-P25). Outfit only covers Latin through `unicode-range`, so Latin text keeps
- * Outfit and every CJK character falls to the local system font listed here. No CJK web font is
- * declared: a full CJK font is several megabytes. Han characters differ per language, so each
- * language has its own order. Every list ends with a generic family.
+ * Multi-script system font stacks (CW-P7). Outfit stays first so embedded Latin text keeps the brand font.
+ * CJK stacks are separated by language (`ja`, `zh-Hans`, `zh-Hant`, `ko`) due to Han unification.
+ */
+export const scriptFontStacks = {
+  greek: `${BASE_LEAD_FONTS}, system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Helvetica Neue', 'DejaVu Sans', sans-serif`,
+  arabic: `${BASE_LEAD_FONTS}, system-ui, -apple-system, 'SF Arabic', 'Geeza Pro', 'Segoe UI', Tahoma, 'Noto Sans Arabic', sans-serif`,
+  hebrew: `${BASE_LEAD_FONTS}, system-ui, -apple-system, 'SF Hebrew', 'Arial Hebrew', 'Segoe UI', 'Noto Sans Hebrew', sans-serif`,
+  devanagari: `${BASE_LEAD_FONTS}, system-ui, -apple-system, 'Kohinoor Devanagari', 'Nirmala UI', 'Noto Sans Devanagari', Mangal, sans-serif`,
+  thai: `${BASE_LEAD_FONTS}, system-ui, -apple-system, 'Sukhumvit Set', Thonburi, 'Leelawadee UI', 'Noto Sans Thai', Tahoma, sans-serif`,
+  ja: `${BASE_LEAD_FONTS}, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Yu Gothic', Meiryo, 'Noto Sans CJK JP', 'Noto Sans JP', sans-serif`,
+  zhHans: `${BASE_LEAD_FONTS}, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans SC', sans-serif`,
+  zhHant: `${BASE_LEAD_FONTS}, 'PingFang TC', 'PingFang HK', 'Microsoft JhengHei UI', 'Microsoft JhengHei', 'Noto Sans CJK TC', 'Noto Sans TC', sans-serif`,
+  ko: `${BASE_LEAD_FONTS}, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans CJK KR', 'Noto Sans KR', sans-serif`,
+} as const;
+
+/**
+ * CJK text fonts (CW-P25), derived from the multi-script CJK stacks (CW-P7).
+ * Outfit and Onest only cover Latin and Cyrillic through `unicode-range`, so Latin and Cyrillic keep
+ * their web fonts while every CJK character falls to the local system font listed per language.
+ * No CJK web font is declared: a full CJK font is several megabytes. Every list ends with a generic family.
  */
 export const cjkFontFamily = {
-  ja: "'Outfit Variable', Outfit, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Yu Gothic', Meiryo, 'Noto Sans CJK JP', 'Noto Sans JP', system-ui, sans-serif",
-  ko: "'Outfit Variable', Outfit, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans CJK KR', 'Noto Sans KR', system-ui, sans-serif",
-  'zh-hans':
-    "'Outfit Variable', Outfit, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans SC', system-ui, sans-serif",
-  'zh-hant':
-    "'Outfit Variable', Outfit, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', 'Noto Sans TC', system-ui, sans-serif",
+  ja: scriptFontStacks.ja,
+  ko: scriptFontStacks.ko,
+  'zh-hans': scriptFontStacks.zhHans,
+  'zh-hant': scriptFontStacks.zhHant,
 } as const;
+
+/** Connected scripts must preserve glyph joining. */
+export const cursiveLetterSpacing = '0';
 
 /**
  * Font sizes. Smallest text 14 px, body 16 px (AJA-997, model section 6).

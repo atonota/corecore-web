@@ -22,6 +22,7 @@ createRoot(root).render(
     <MemoryRouter>
       <ViewDataProvider
         value={{
+          ...(params.get('search') === 'on' ? { search: { search: async () => [] } } : {}),
           workspaces: { current: 'example', items: [{ id: 'example', name: tenant }] },
           modules: { tenant: 'example.test', user: 'example', mode },
           testSite: false,

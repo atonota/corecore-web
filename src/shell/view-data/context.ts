@@ -13,6 +13,11 @@ export interface CollectionAddress {
 }
 
 export interface ShellCollectionData {
+  /** The session checks create access before either entry point renders. */
+  creation?: {
+    allowed: (doctype: string, signal: AbortSignal) => Promise<boolean>;
+    Form: ComponentType<CollectionAddress>;
+  };
   /** Fetches the collection definition for the DocType in the URL. Honours the abort signal. */
   loadDefinition: (
     address: CollectionAddress,
@@ -259,7 +264,7 @@ export interface ShellViewData {
   modules?: ModuleEnvironment;
   /** Help content (G-138). Without it the panel draws no links. */
   help?: ShellHelpData;
-  /** Global search (G-93). If absent, the command field sends the text to the assistant. */
+  /** Global search (G-93). Without it the command field offers menu navigation only. */
   search?: ShellSearchData;
   /** Unread notifications (G-93). If absent, the counter is hidden. */
   notifications?: ShellNotificationData;
