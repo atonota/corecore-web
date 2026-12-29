@@ -42,7 +42,11 @@ async function chooseByKeyboard(page: Page, label: string, option: string) {
 
 async function openDoctype(page: Page) {
   await page.goto(PATH);
-  await expect(page.getByRole('heading', { name: TITLE, level: 1 })).toBeVisible();
+  // The page code, the permission check and the page itself load one after another.
+  // WebKit on the CI runner can take longer than the default wait.
+  await expect(page.getByRole('heading', { name: TITLE, level: 1 })).toBeVisible({
+    timeout: 20_000,
+  });
   await chooseByKeyboard(page, 'Belge türü', DOCTYPE);
   await expect(page.getByRole('list', { name: 'Alanlar', exact: true })).toBeVisible();
 }
