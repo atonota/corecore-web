@@ -24,7 +24,10 @@ async function open(page: Page, scenario: string) {
 }
 
 async function openForm(page: Page) {
-  await page.getByRole('button', { name: 'İzin ver', exact: true }).focus();
+  const give = page.getByRole('button', { name: 'İzin ver', exact: true });
+  // The button waits for the first list. A disabled button takes no focus and no key.
+  await expect(give).toBeEnabled();
+  await give.focus();
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
@@ -81,6 +84,8 @@ test('gives a permission with the keyboard, shows it and takes it back', async (
   await page.keyboard.press('ArrowDown');
   const active = page.locator('.ant-select-item-option-active');
   await expect(active).toHaveText('1 saat');
+  // The library puts the mark back on the chosen row up to 50 ms after the list opens.
+  await page.waitForTimeout(150);
   await page.keyboard.press('ArrowDown');
   await expect(active).toHaveText('2 saat');
   await page.keyboard.press('Enter');
