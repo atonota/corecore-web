@@ -118,6 +118,20 @@
   gap: var(--module-gap);
 }
 
+/* A measurement runs (CW-P157). The button waits but keeps the focus. */
+.coverage-action .coverage-refresh[aria-disabled='true'] {
+  color: var(--ant-color-text-disabled);
+  cursor: not-allowed;
+}
+/* The notice sits under the button, so a phone shows it without scrolling. */
+.coverage-action {
+  min-width: 0;
+  max-width: 100%;
+}
+.coverage-notice:not(:empty) {
+  margin-block-start: var(--space-xs);
+}
+
 .guardian-options input[type='checkbox'] {
   font-family: var(--font-ui);
   font-size: var(--module-font);

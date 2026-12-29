@@ -94,7 +94,7 @@ export function createAppModulesClient(
           async measureCoverage(options?: RequestOptions) {
             // The manifest comes first: a role that may not read it gets no matrix and no probes.
             const manifest = await getManifest(options);
-            const { sidebars } = await getBootstrap(options ?? {});
+            const { sidebars, installed_apps } = await getBootstrap(options ?? {});
             const permissions = await readPermissions(
               { getDocType },
               menuDoctypes(sidebars),
@@ -103,6 +103,7 @@ export function createAppModulesClient(
             return measureCoverage({
               manifest,
               sidebars,
+              installedApps: installed_apps ?? [],
               permissions,
               surfaces: PANEL_PACKAGE_SURFACES,
             });

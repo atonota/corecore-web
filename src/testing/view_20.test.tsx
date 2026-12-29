@@ -1,6 +1,6 @@
 // CW-P157 (VIEW-20): the panel measures its API and user action coverage.
 // Isolated sample data only. No production data, no live server.
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -14,8 +14,10 @@ import {
   assertCoverage,
   coverageGaps,
   measureCoverage,
+  menuDoctypes,
   PANEL_PACKAGE_SURFACES,
   type CoverageInput,
+  type CoverageMatrix,
   type CoverageRow,
 } from '@/modules/app-modules/coverage';
 import type { AppModuleManifest } from '@/modules/app-modules/model';
@@ -23,6 +25,7 @@ import { ModuleProvider, type ModuleClient } from '@/modules/runtime';
 
 type Bootstrap = Awaited<ReturnType<ApiClient['getBootstrap']>>;
 type Sidebar = Bootstrap['sidebars'][number];
+type SidebarItem = NonNullable<Sidebar['data']['items']>[number];
 
 const manifest: AppModuleManifest = {
   version: 1,
@@ -63,6 +66,11 @@ const sidebars: Sidebar[] = [
     },
   },
 ];
+
+const sidebar = (name: string, module: string, items: SidebarItem[]): Sidebar => ({
+  name,
+  data: { app: 'sample_core', label: name, module, items },
+});
 
 const input = (over: Partial<CoverageInput> = {}): CoverageInput => ({
   manifest,
@@ -122,6 +130,60 @@ describe('VIEW-20 coverage matrix', () => {
       ['notes', 'action', 'notes_list', 'untested'],
     ]);
     expect(coverageGaps(matrix).map((r) => r.id)).toEqual(['Satış/sample-pos']);
+  });
+
+  it('lists a visible URL row as a gap and leaves the dividers out', () => {
+    const items: SidebarItem[] = [
+      { type: 'Section Break', label: 'Bölüm', link_type: 'DocType' },
+      { type: 'Section Break', label: 'Bağlı bölüm', link_type: 'DocType', link_to: 'Note' },
+      { type: 'Spacer' },
+      { type: 'Link', label: 'Yardım', link_type: 'URL', url: 'https://yardim.example.test' },
+      { type: 'Link', label: 'Gizli', link_type: 'URL', url: '/gizli', hidden: 1 },
+    ];
+    const rows = [sidebar('Destek', 'Support', items)];
+    const matrix = measureCoverage(input({ sidebars: rows }));
+    expect(matrix.core.map((r) => [r.title, r.id, r.status])).toEqual([
+      ['Yardım', 'Destek/https://yardim.example.test', 'missing'],
+    ]);
+    expect(menuDoctypes(rows)).toEqual([]);
+  });
+
+  it('counts a type that the panel menu drops as a gap, not as covered', () => {
+    const readable = new Map([
+      ['Item-Price', true],
+      ['Sample Order', true],
+      ['Sample Quote', true],
+      ['Sample Item', true],
+      ['Refused-Type', false],
+    ]);
+    const link = (doctype: string): SidebarItem => ({ link_type: 'DocType', link_to: doctype });
+    const statuses = (rows: Sidebar[], installedApps: string[] = []) =>
+      measureCoverage(input({ sidebars: rows, permissions: readable, installedApps })).core.map(
+        (r) => r.status,
+      );
+    // The address of this name opens another type. A refused type stays refused.
+    expect(
+      statuses([
+        sidebar('Fiyat', 'Selling', [
+          link('Item-Price'),
+          link('Sample Order'),
+          link('Refused-Type'),
+        ]),
+      ]),
+    ).toEqual(['missing', 'covered', 'unauthorized']);
+    // `/panel/...` is a reserved address, so the menu drops the whole group.
+    expect(statuses([sidebar('Panel', 'Panel', [link('Sample Quote')])])).toEqual(['missing']);
+    // The menu drops the group of an app that is not installed.
+    expect(statuses([sidebar('Satış', 'Selling', [link('Sample Item')])], ['frappe'])).toEqual([
+      'missing',
+    ]);
+    // A type that another group opens still has its list page.
+    expect(
+      statuses([
+        sidebar('Panel', 'Panel', [link('Sample Quote')]),
+        sidebar('Satış', 'Selling', [link('Sample Quote')]),
+      ]),
+    ).toEqual(['covered', 'covered']);
   });
 });
 
@@ -185,9 +247,9 @@ describe('VIEW-20 measurement through the module client', () => {
   });
 });
 
-function openPage(client: ModuleClient) {
+function openPage(client: ModuleClient, language: 'tr' | 'en' = 'tr') {
   return render(
-    <LanguageProvider initialLanguage="tr" allowPseudo={false}>
+    <LanguageProvider initialLanguage={language} allowPseudo={false}>
       <MemoryRouter>
         <ModuleProvider
           value={{ tenant: 'ornek-sirket', user: 'yonetici@example.test', mode: 'example', client }}
@@ -229,5 +291,115 @@ describe('VIEW-20 coverage page', () => {
     expect(screen.queryByRole('list', { name: 'Çekirdek' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Yeniden dene' }));
     expect(c.api.requestDocument).toHaveBeenCalledTimes(2);
+  });
+
+  const row = (over: Partial<CoverageRow> = {}): CoverageRow => ({
+    owner: 'core',
+    kind: 'menu',
+    id: 'Satış/Sample Order',
+    title: 'Siparişler',
+    status: 'covered',
+    ...over,
+  });
+  /** A client whose measurement the test controls. */
+  const openWith = (measure: () => Promise<CoverageMatrix>, language: 'tr' | 'en' = 'tr') => {
+    const client = { ...createAppModulesClient(companyApi({ readable: [] }).api) };
+    client.measureCoverage = measure;
+    const loadClient = () => Promise.resolve(client);
+    return openPage({ appModules: loadClient }, language);
+  };
+
+  it('does not claim full coverage while some paths are untested, and gives their count', async () => {
+    const core = [
+      row(),
+      row({ id: 'a', status: 'untested' }),
+      row({ id: 'b', status: 'untested' }),
+    ];
+    openWith(() => Promise.resolve({ core, external: [] }));
+    const gaps = await screen.findByRole('region', { name: 'Karşılığı olmayan yollar' });
+    expect(gaps).toHaveTextContent('Karşılığı olmayan yol bulunmadı.');
+    expect(gaps).toHaveTextContent(
+      '2 yol sınanmadı. Bu yolların panelde açılıp açılmadığı bilinmiyor.',
+    );
+    expect(gaps).not.toHaveTextContent('her yolun');
+  });
+
+  it('gives the untested count beside the gaps, in English with the right number form', async () => {
+    const core = [row({ id: 'a', status: 'untested' }), row({ id: 'b', status: 'missing' })];
+    openWith(() => Promise.resolve({ core, external: [] }), 'en');
+    const gaps = await screen.findByRole('region', { name: 'Paths without a counterpart' });
+    expect(within(gaps).getAllByRole('listitem')).toHaveLength(1);
+    expect(gaps).toHaveTextContent('1 path was not tested.');
+  });
+
+  it('claims full coverage only when every allowed path is covered', async () => {
+    openWith(() => Promise.resolve({ core: [row()], external: [] }));
+    expect(await screen.findByText('İzin verilen her yolun panelde karşılığı var.')).toBeVisible();
+    expect(screen.queryByText(/sınanmadı/i)).toBeNull();
+  });
+
+  it('does not claim coverage when no path was measured', async () => {
+    openWith(() => Promise.resolve({ core: [], external: [] }));
+    const gaps = await screen.findByRole('region', { name: 'Karşılığı olmayan yollar' });
+    expect(gaps).toHaveTextContent('Ölçülecek yol yok.');
+    expect(gaps).not.toHaveTextContent('her yolun');
+  });
+
+  it('keeps the button, the focus and the old result while it measures again', async () => {
+    let finish: (matrix: CoverageMatrix) => void = () => undefined;
+    const measure = vi
+      .fn<() => Promise<CoverageMatrix>>()
+      .mockResolvedValueOnce({ core: [row({ title: 'Eski yol' })], external: [] })
+      .mockImplementation(() => new Promise((resolve) => (finish = resolve)));
+    openWith(measure);
+    await screen.findByText('Eski yol');
+    const button = screen.getByRole('button', { name: 'Yeniden ölç' });
+    button.focus();
+    await userEvent.keyboard('{Enter}');
+    const notice = await screen.findByText('Yeniden ölçülüyor. Önceki sonuç ekranda kalır.');
+    expect(notice).toHaveAttribute('role', 'status');
+    expect(screen.getByText('Eski yol')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Yeniden ölç' })).toBe(button);
+    expect(button).toHaveFocus();
+    // A second press does not start another measurement.
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(measure).toHaveBeenCalledTimes(2));
+
+    finish({ core: [row({ title: 'Yeni yol' })], external: [] });
+    expect(await screen.findByText('Yeni yol')).toBeVisible();
+    expect(screen.queryByText('Eski yol')).toBeNull();
+    expect(notice).toHaveTextContent('Ölçüm yenilendi.');
+    expect(button).toHaveFocus();
+    expect(button).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('keeps the focus on the measure button after a failure and a retry', async () => {
+    const measure = vi
+      .fn<() => Promise<CoverageMatrix>>()
+      .mockResolvedValueOnce({ core: [row()], external: [] })
+      .mockRejectedValueOnce(new ApiError({ kind: 'network', status: 0 }))
+      .mockResolvedValue({ core: [row({ title: 'Yeni yol' })], external: [] });
+    openWith(measure);
+    await screen.findByText('Siparişler');
+    const button = screen.getByRole('button', { name: 'Yeniden ölç' });
+    await userEvent.click(button);
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(button).toHaveFocus();
+    await userEvent.click(screen.getByRole('button', { name: 'Yeniden dene' }));
+    expect(await screen.findByText('Yeni yol')).toBeVisible();
+    expect(button).toHaveFocus();
+  });
+
+  it('names the core owner in the screen language and draws repeated targets once each', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const core = [row(), row({ title: 'Siparişler (kısayol)' })];
+    openWith(() => Promise.resolve({ core, external: [] }));
+    const list = await screen.findByRole('list', { name: 'Çekirdek' });
+    const items = within(list).getAllByRole('listitem');
+    expect(items).toHaveLength(2);
+    expect(items[0]).toHaveTextContent('Çekirdek · Menü');
+    expect(list).not.toHaveTextContent(/\bcore\b/);
+    expect(errors.mock.calls.filter((c) => String(c[0]).includes('same key'))).toEqual([]);
   });
 });

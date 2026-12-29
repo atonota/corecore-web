@@ -3,11 +3,17 @@
 // Core menus and external packages are measured in separate matrices.
 // A row is `covered` only with a server answer. A visible menu link alone proves nothing.
 import type { ApiClient } from '@/api';
+import { toShellSidebars } from '@/app/sidebar-menu';
+import { menuGroups } from '@/shell/menu-groups';
 
 import type { AppModuleManifest } from './model';
 
 type Bootstrap = Awaited<ReturnType<ApiClient['getBootstrap']>>;
 export type CoverageSidebar = Bootstrap['sidebars'][number];
+type SidebarItem = NonNullable<CoverageSidebar['data']['items']>[number];
+
+/** Owner of a menu that names no app. The page shows it in the user's language. */
+export const CORE_OWNER = 'core';
 
 /** `module` is a whole package the site has closed. The server refuses all of its paths. */
 export type CoverageKind = 'menu' | 'screen' | 'action' | 'module';
@@ -52,6 +58,8 @@ export const PANEL_PACKAGE_SURFACES: PanelSurfaces = {
 export interface CoverageInput {
   manifest: AppModuleManifest;
   sidebars: readonly CoverageSidebar[];
+  /** Installed apps of the site. The menu drops the groups of other apps. Empty means unknown. */
+  installedApps?: readonly string[];
   /** The server's read answer per DocType. A missing key means the server was not asked or did not answer. */
   permissions: ReadonlyMap<string, boolean>;
   surfaces: PanelSurfaces;
@@ -61,15 +69,37 @@ const truthy = (v: number | boolean | null | undefined) => v === true || v === 1
 const fromServer = (allowed: boolean | undefined): CoverageStatus =>
   allowed === true ? 'covered' : allowed === false ? 'unauthorized' : 'untested';
 
+/** Row kinds that only divide the menu. They are not paths, even with a link in the data. */
+const DIVIDERS: ReadonlySet<string> = new Set(['Section Break', 'Spacer']);
+
+interface MenuPath {
+  /** Address or name of the target. */
+  target: string;
+  title: string;
+  /** Set only for a list link. */
+  doctype?: string;
+}
+
+/** The visible paths of a menu. A `URL` row keeps its target in `url`, not in `link_to`. */
+function menuPaths(sidebar: CoverageSidebar): MenuPath[] {
+  return (sidebar.data.items ?? []).flatMap((item: SidebarItem): MenuPath[] => {
+    if (truthy(item.hidden) || DIVIDERS.has(item.type ?? '')) return [];
+    const name = item.link_to?.trim();
+    const target = name || item.url?.trim();
+    if (!target) return [];
+    return [
+      {
+        target,
+        title: item.label?.trim() || target,
+        ...(item.link_type === 'DocType' && name ? { doctype: name } : {}),
+      },
+    ];
+  });
+}
+
 /** DocType targets of the visible menu rows, once each, in menu order. */
 export function menuDoctypes(sidebars: readonly CoverageSidebar[]): string[] {
-  const doctypes = sidebars.flatMap((s) =>
-    (s.data.items ?? []).flatMap((item) => {
-      const target = item.link_to?.trim();
-      return item.link_type === 'DocType' && target && !truthy(item.hidden) ? [target] : [];
-    }),
-  );
-  return [...new Set(doctypes)];
+  return [...new Set(sidebars.flatMap((s) => menuPaths(s).flatMap((p) => p.doctype ?? [])))];
 }
 
 export function measureCoverage(input: CoverageInput): CoverageMatrix {
@@ -81,21 +111,23 @@ export function measureCoverage(input: CoverageInput): CoverageMatrix {
   const add = (row: CoverageRow) =>
     (packages.has(row.owner) ? matrix.external : matrix.core).push(row);
 
+  // The lists the panel menu really opens. The rule is the menu's own code.
+  const opened = new Set(
+    menuGroups(toShellSidebars(input.sidebars, input.installedApps ?? [])).flatMap((group) =>
+      group.links.map((link) => link.doctype),
+    ),
+  );
+  const menuStatus = (doctype: string | undefined): CoverageStatus => {
+    // The panel opens only DocType lists from the menu. Any other link has no screen here.
+    if (!doctype) return 'missing';
+    const answer = fromServer(input.permissions.get(doctype));
+    return answer === 'unauthorized' || opened.has(doctype) ? answer : 'missing';
+  };
   for (const sidebar of input.sidebars) {
-    const owner = sidebar.data.app?.trim() || 'core';
-    for (const item of sidebar.data.items ?? []) {
-      const target = item.link_to?.trim();
-      if (truthy(item.hidden) || !target) continue;
-      // The panel opens only DocType lists from the menu. Any other link has no screen here.
-      const status =
-        item.link_type === 'DocType' ? fromServer(input.permissions.get(target)) : 'missing';
-      add({
-        owner,
-        kind: 'menu',
-        id: `${sidebar.name}/${target}`,
-        title: item.label?.trim() || target,
-        status,
-      });
+    const owner = sidebar.data.app?.trim() || CORE_OWNER;
+    for (const { target, title, doctype } of menuPaths(sidebar)) {
+      const status = menuStatus(doctype);
+      add({ owner, kind: 'menu', id: `${sidebar.name}/${target}`, title, status });
     }
   }
   for (const app of input.manifest.apps) {

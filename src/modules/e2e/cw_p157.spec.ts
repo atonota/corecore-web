@@ -67,6 +67,79 @@ test('CW-P157: coverage matrices keep core and packages apart', async ({ page })
   });
 });
 
+/** Adds core menu rows to the boot data. While `holdBootstrap` is set, the reply waits. */
+async function addCoreMenu(page: Page) {
+  await page.addInitScript(() => {
+    const state = window as unknown as { holdBootstrap?: boolean };
+    const original = window.fetch.bind(window);
+    window.fetch = async (...args: Parameters<typeof fetch>) => {
+      const reply = await original(...args);
+      const url = args[0] instanceof Request ? args[0].url : String(args[0]);
+      if (!url.includes('get_bootstrap') || !reply.ok) return reply;
+      while (state.holdBootstrap) await new Promise((resolve) => setTimeout(resolve, 50));
+      const body = (await reply.json()) as { message: { sidebars: unknown[] } };
+      const note = { type: 'Link', link_type: 'DocType', link_to: 'Note' };
+      body.message.sidebars.push({
+        name: 'Genel',
+        data: {
+          label: 'Genel',
+          module: 'General',
+          items: [
+            { type: 'Section Break', label: 'Ayraç satırı', link_type: 'DocType' },
+            { ...note, label: 'Not listesi' },
+            { ...note, label: 'Not kısayolu' },
+            {
+              type: 'Link',
+              label: 'Yardım sitesi',
+              link_type: 'URL',
+              url: 'https://yardim.example.test',
+            },
+          ],
+        },
+      });
+      return new Response(JSON.stringify(body), { status: reply.status, headers: reply.headers });
+    };
+  });
+}
+
+test('CW-P157: a URL row is a gap and measuring again keeps the button and the result', async ({
+  page,
+}) => {
+  await useScenario(page, 'moduller-acik');
+  await addCoreMenu(page);
+  await page.goto('/administration/coverage');
+  const gaps = page.getByRole('list', { name: 'Karşılığı olmayan yollar' });
+  await expect(gaps.getByText('Yardım sitesi')).toBeVisible({ timeout: 30_000 });
+  const core = page.getByRole('list', { name: 'Çekirdek' });
+  await expect(core.getByRole('listitem')).toHaveCount(3);
+  await expect(core.getByRole('listitem').first()).toContainText('Çekirdek · Menü');
+  await expect(core).not.toContainText('Ayraç satırı');
+
+  await page.evaluate(() => Object.assign(window, { holdBootstrap: true }));
+  const refresh = page.getByRole('button', { name: 'Yeniden ölç' });
+  await refresh.focus();
+  await page.keyboard.press('Enter');
+  const notice = page.getByRole('status').filter({ hasText: 'Yeniden ölçülüyor.' });
+  await expect(notice).toBeInViewport();
+  // The waiting button looks different from a ready one.
+  await expect(refresh).toHaveCSS('cursor', 'not-allowed');
+  await expect(refresh).toBeFocused();
+  await expect(gaps.getByText('Yardım sitesi')).toBeVisible();
+  const measured = await layout(page);
+  expect(measured.overflow).toBeLessThanOrEqual(0);
+  expect(measured.small).toEqual([]);
+  const axe = await new AxeBuilder({ page }).include('.module-page').analyze();
+  expect(axe.violations).toEqual([]);
+  await test.info().attach('cw-p157-measuring', {
+    body: await page.screenshot({ fullPage: true }),
+    contentType: 'image/png',
+  });
+
+  await page.evaluate(() => Object.assign(window, { holdBootstrap: false }));
+  await expect(page.getByText('Ölçüm yenilendi.')).toBeVisible();
+  await expect(refresh).toBeFocused();
+});
+
 test('CW-P157: 200 % text keeps the page inside 320 px', async ({ page }) => {
   await useScenario(page, 'moduller-acik');
   await page.setViewportSize({ width: 320, height: 640 });
