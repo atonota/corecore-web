@@ -129,6 +129,17 @@ describe('RecordRoute: leaving with an unsaved draft', () => {
     await waitFor(() => expect(where()).toBe(LIST));
   });
 
+  it('warns before the tab closes only while there is a draft', async () => {
+    const warned = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    const { user } = open(LIST, A);
+    const title = await screen.findByLabelText(/Başlık/);
+    expect(warned()).toBe(false);
+    await user.type(title, 'x');
+    expect(warned()).toBe(true);
+    await user.type(title, '{Backspace}');
+    expect(warned()).toBe(false);
+  });
+
   it('does not ask without a draft', async () => {
     const { user, where } = open(LIST, A);
     await screen.findByLabelText(/Başlık/);

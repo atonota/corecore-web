@@ -26,6 +26,27 @@ describe('CSS değişkenleri', () => {
     expect(vars['--focus-dim-color']).toBe('rgba(100,116,139,0.33)');
   });
 
+  it('CW-P22: metinli düğme uzun çeviriyi sözcük arasından sarar, sistem yüksekliği en az yükseklik kalır', () => {
+    const lines = buildDesignCss().split('\n');
+    const rule = lines.find((line) => line.startsWith('.ant-btn:not(.ant-btn-icon-only) {'));
+    expect(rule).toBeDefined();
+    expect(rule).toContain('white-space: normal;');
+    expect(rule).toContain('overflow-wrap: break-word;');
+    expect(rule).not.toContain('anywhere');
+    expect(rule).toContain('height: auto;');
+    expect(lines).toContain('.ant-btn:not(.ant-btn-icon-only) > span:not([class]) { min-width: 0; }');
+    // The minimum height has the weight of one class, so a screen's touch height rule wins.
+    expect(lines).toContain(
+      `:where(.ant-btn):not(.ant-btn-icon-only) { min-height: ${designSource.sizes.md.button.height}px; }`,
+    );
+    expect(lines).toContain(
+      `:where(.ant-btn-sm):not(.ant-btn-icon-only) { min-height: ${designSource.sizes.sm.button.height}px; }`,
+    );
+    expect(lines).toContain(
+      `:where(.ant-btn-lg):not(.ant-btn-icon-only) { min-height: ${designSource.sizes.lg.button.height}px; }`,
+    );
+  });
+
   it('kabuk hareket tokenları merkezi değişkenlerle çıkar', () => {
     const vars = rootVariables();
     expect(vars['--motion-duration-glide']).toBe('200ms');

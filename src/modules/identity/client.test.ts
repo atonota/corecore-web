@@ -85,7 +85,7 @@ const cases: Case[] = [
     'invite_member',
     'POST',
     { client_id: APP, email: EMAIL },
-    { client_id: APP, email: EMAIL, status: 'Invited' },
+    { client_id: APP, email: EMAIL, status: 'Invited', email_queued: true },
     (c) => c.inviteMember(APP, EMAIL, { signal }),
   ],
   [
@@ -136,9 +136,30 @@ describe('identity client requests', () => {
 });
 
 describe('identity client replies', () => {
-  it.each([['Invited'], ['Accepted']])('returns the state of an invitation: %s', async (status) => {
-    const { client } = setup({ client_id: APP, email: EMAIL, status });
-    expect(await client.inviteMember(APP, EMAIL, {})).toBe(status);
+  it.each([
+    ['Invited', true, true],
+    ['Invited', false, false],
+    ['Accepted', false, false],
+    // An older site does not send the field.
+    ['Invited', undefined, null],
+    ['Invited', 'x', null],
+  ])('returns the state of an invitation: %s, %s', async (status, sent, email_queued) => {
+    const { client } = setup({ client_id: APP, email: EMAIL, status, email_queued: sent });
+    expect(await client.inviteMember(APP, EMAIL, {})).toEqual({ status, email_queued });
+  });
+
+  it('reads a failed e-mail of the list, and none from an older site', async () => {
+    const { client } = setup({
+      client_id: APP,
+      invitations: [
+        { email: 'a@example.test', status: 'Invited', email_failed: true },
+        { email: 'b@example.test', status: 'Invited' },
+      ],
+    });
+    expect((await client.listInvitations(APP, {})).map((row) => row.email_failed)).toEqual([
+      true,
+      false,
+    ]);
   });
 
   it('refuses an unknown invitation state', async () => {
