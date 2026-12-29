@@ -143,7 +143,7 @@ Sayfa `/data-transfer` adresindedir. Sayfa G-97 kaleminin 3. parçasıdır (AJA-
 Sayfa `/administration/coverage` adresindedir. Sayfa Yönetim bölümünün alt sayfasıdır (CW-P157).
 
 - Sayfa sunucunun izin verdiği yolları paneldeki ekran ve işlemlerle karşılaştırır.
-- Çekirdek menüler ve dış paketler ayrı listelerde görünür. Paket adı modül listesinden gelir.
+- Çekirdek menüler ve dış paketler ayrı listelerde görünür. Paket adı modül listesinden gelir. `frappe` ve `platform_core` bu listede de olsa çekirdek sayılır.
 - Her satırın beş durumu vardır: kapsanıyor, karşılığı yok, yetkisiz, kapalı ve sınanmadı.
 - Menüdeki DocType bağlantısı yalnız tanım ucu izin verirse kapsanmış sayılır. 403 ve 404 yetkisiz sayılır. Öteki hatalar sınanmadı sayılır.
 - DocType dışındaki menü bağlantısının panelde ekranı yoktur. Örneğin `URL` satırı "karşılığı yok" olur. Ayraç satırları ölçülmez.
@@ -157,6 +157,7 @@ Sayfa `/administration/coverage` adresindedir. Sayfa Yönetim bölümünün alt 
 - Sınanmayan yol varsa sayfa sayısını yazar. Sayfa bu durumda "her yolun karşılığı var" demez.
 - "Yeniden ölç" düğmesi ölçüm sürerken yerinde kalır. Eski sonuç yeni sonuç gelene kadar görünür.
 - Yeni ölçüm hata verirse eski sonuç kalır ve sayfa sonucun eski olduğunu yazar. Yetki ya da oturum biterse eski sonuç kalkar.
+- Tür sorgularının hiçbiri yanıt almazsa ölçüm hata verir. Bir kısmı yanıt alırsa öteki satırlar "sınanmadı" olur.
 - Sayfa kayıt verisi okumaz. Modül listesi, açılış verisi ve tanım ucu yanıtını kullanır.
 - Model `app-modules/coverage.ts`, test `src/testing/view_20.test.tsx` dosyasındadır.
 

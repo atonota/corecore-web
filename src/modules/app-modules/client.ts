@@ -55,6 +55,7 @@ const PROBE_BATCH = 5;
 /**
  * Asks the definition endpoint about each menu DocType, like the menu filter (G-94).
  * 403 and 404 mean refused. Any other failure leaves the DocType unanswered (`untested`).
+ * The measurement fails when the session ended or when no question got an answer.
  */
 async function readPermissions(
   api: Pick<ApiClient, 'getDocType'>,
@@ -62,6 +63,7 @@ async function readPermissions(
   signal: AbortSignal | undefined,
 ): Promise<Map<string, TypeAnswer>> {
   const answers = new Map<string, TypeAnswer>();
+  let failure: unknown;
   for (let i = 0; i < doctypes.length; i += PROBE_BATCH) {
     const batch = doctypes.slice(i, i + PROBE_BATCH);
     const results = await Promise.allSettled(
@@ -78,8 +80,11 @@ async function readPermissions(
         (result.reason.kind === 'forbidden' || result.reason.kind === 'not_found')
       )
         answers.set(doctype, false);
+      else failure = result?.reason;
+      if (failure instanceof ApiError && failure.kind === 'session_expired') throw failure;
     });
   }
+  if (failure !== undefined && answers.size === 0) throw failure;
   return answers;
 }
 
@@ -94,7 +99,7 @@ export function createAppModulesClient(
     ...(getBootstrap && getDocType
       ? {
           async measureCoverage(options?: RequestOptions) {
-            // The manifest comes first: a role that may not read it gets no matrix and no probes.
+            // The manifest comes first: when the server refuses it, there is no matrix and no probe.
             const manifest = await getManifest(options);
             const { sidebars, installed_apps, workspaces, truncated } = await getBootstrap(
               options ?? {},

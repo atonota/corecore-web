@@ -14,6 +14,8 @@ type SidebarItem = NonNullable<CoverageSidebar['data']['items']>[number];
 
 /** Owner of a menu that names no app. The page shows it in the user's language. */
 export const CORE_OWNER = 'core';
+/** The server lists these two with the modules, but they are the core. No site can close them. */
+const CORE_APPS: ReadonlySet<string> = new Set(['frappe', 'platform_core']);
 
 /** `module` is a whole package the site has closed. `workspace` is one without a menu row. */
 export type CoverageKind = 'menu' | 'workspace' | 'screen' | 'action' | 'module';
@@ -119,10 +121,11 @@ export function menuDoctypes(sidebars: readonly CoverageSidebar[]): string[] {
 }
 
 export function measureCoverage(input: CoverageInput): CoverageMatrix {
-  const packages = new Set([
-    ...input.manifest.apps.map((a) => a.name),
-    ...input.manifest.closed_apps.map((a) => a.name),
-  ]);
+  const packages = new Set(
+    [...input.manifest.apps, ...input.manifest.closed_apps]
+      .map((a) => a.name)
+      .filter((name) => !CORE_APPS.has(name)),
+  );
   const matrix: CoverageMatrix = {
     core: [],
     external: [],

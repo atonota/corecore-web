@@ -109,6 +109,35 @@ describe('VIEW-20 coverage matrix', () => {
     ]);
   });
 
+  it('keeps the framework and the platform core apart from packages when the server lists them', () => {
+    const own = (name: string): AppModuleManifest['apps'][number] => ({
+      name,
+      screens: [],
+      help_topics: [],
+      tools: [{ name: `${name}_tool` }],
+    });
+    const row = { label: 'Kiracılar', link_type: 'DocType', link_to: 'Sample Order' } as const;
+    const matrix = measureCoverage(
+      input({
+        manifest: { ...manifest, apps: [own('frappe'), own('platform_core'), own('notes')] },
+        sidebars: [
+          { name: 'Platform', data: { app: 'platform_core', label: 'Platform', items: [row] } },
+        ] as unknown as Sidebar[],
+        workspaces: [{ name: 'Home', title: 'Ana sayfa', app: 'frappe' }] as never,
+      }),
+    );
+    expect(pick(matrix.core)).toEqual([
+      ['platform_core', 'menu', 'Platform/Sample Order', 'covered'],
+      ['frappe', 'workspace', 'Home', 'missing'],
+      ['frappe', 'action', 'frappe_tool', 'missing'],
+      ['platform_core', 'action', 'platform_core_tool', 'missing'],
+    ]);
+    expect(pick(matrix.external)).toEqual([
+      ['notes', 'action', 'notes_tool', 'missing'],
+      ['tasks', 'module', 'tasks', 'closed'],
+    ]);
+  });
+
   it('reports an undefined screen and an action without a counterpart apart and fails the gate', () => {
     const matrix = measureCoverage(input());
     expect(coverageGaps(matrix).map((r) => `${r.owner}:${r.kind}:${r.id}`)).toEqual([
@@ -292,6 +321,22 @@ describe('VIEW-20 measurement through the module client', () => {
       'Sample Item',
       'Note',
     ]);
+  });
+
+  it('fails when no type question gets an answer, so the page keeps the old result', async () => {
+    const { api, getDocType } = companyApi({ readable: ['Sample Order'] });
+    getDocType.mockRejectedValue(new ApiError({ kind: 'rate_limited', status: 429 }));
+    await expect(createAppModulesClient(api).measureCoverage?.()).rejects.toMatchObject({
+      kind: 'rate_limited',
+    });
+  });
+
+  it('passes the end of the session on instead of drawing untested rows', async () => {
+    const { api, getDocType } = companyApi({ readable: ['Sample Order'] });
+    getDocType.mockRejectedValueOnce(new ApiError({ kind: 'session_expired', status: 401 }));
+    await expect(createAppModulesClient(api).measureCoverage?.()).rejects.toMatchObject({
+      kind: 'session_expired',
+    });
   });
 
   it('rejects for an unauthorized role instead of drawing a matrix', async () => {
