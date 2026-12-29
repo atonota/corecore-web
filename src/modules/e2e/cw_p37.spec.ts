@@ -134,10 +134,14 @@ test('CW-P37-C: 320 px genişlikte site satırına dokununca alttan %80 pencere 
   );
   expect(ratio).toBeGreaterThan(0.78);
   expect(ratio).toBeLessThan(0.82);
-  const bottom = await sheet.evaluate((element) =>
-    Math.abs(element.getBoundingClientRect().bottom - window.innerHeight),
-  );
-  expect(bottom).toBeLessThan(1);
+  // WebKit may start the slide-in transition a frame late, so wait until the sheet rests at the bottom.
+  await expect
+    .poll(() =>
+      sheet.evaluate((element) =>
+        Math.abs(element.getBoundingClientRect().bottom - window.innerHeight),
+      ),
+    )
+    .toBeLessThan(1);
   await expect(sheet).toContainText('crm, helpdesk');
   await expectReadable(page, '.atonota-sheet');
   await page.keyboard.press('Escape');
