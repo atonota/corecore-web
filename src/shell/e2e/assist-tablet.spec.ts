@@ -186,56 +186,76 @@ test.describe('tablette asistan paneli içeriği ezmez (AJA-4341)', () => {
     await expect(trigger).toBeVisible();
     await settle(page);
     const result = await trigger.evaluate(async (button) => {
-      const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
-      const sliding = (el: Element) =>
-        el
-          .getAnimations()
-          .filter(
-            (a) =>
-              a instanceof CSSTransition &&
-              a.transitionProperty === 'translate' &&
-              a.playState === 'running',
-          );
       const panel = document.getElementById('shell-assist');
       if (!panel) return null;
-      // Wait for the opening slide itself, not for a fixed number of frames. A slow CI browser
-      // may start the slide late, so fixed frames can miss it (AJA-5235, WebKit in CI).
-      const started = new Promise<void>((resolve) => {
-        const onRun = (e: TransitionEvent) => {
-          if (e.target !== panel || e.propertyName !== 'translate') return;
-          panel.removeEventListener('transitionrun', onRun);
-          resolve();
-        };
-        panel.addEventListener('transitionrun', onRun);
+      const slide = () =>
+        panel
+          .getAnimations()
+          .find((a) => a instanceof CSSTransition && a.transitionProperty === 'translate');
+      const durationOf = (a?: Animation) => Number(a?.effect?.getComputedTiming().duration ?? 0);
+      // Runs in the same task as the change, before the next frame.
+      const whenOpenIs = (value: string, act: () => void) =>
+        new Promise<void>((resolve) => {
+          const observer = new MutationObserver(() => {
+            if (panel.dataset['open'] !== value) return;
+            observer.disconnect();
+            resolve();
+          });
+          observer.observe(panel, { attributeFilter: ['data-open'] });
+          act();
+        });
+      // Hold the opening slide half way. On a slow CI runner one frame can take longer than the
+      // whole slide, so a running slide may end before the test can close the panel. Even the
+      // `transitionrun` event can come too late.
+      await whenOpenIs('true', () => (button as HTMLButtonElement).click());
+      const opening = slide();
+      opening?.pause();
+      if (opening) opening.currentTime = durationOf(opening) / 2;
+      const openDuration = durationOf(opening);
+      // The panel also has a timer for the full closing time. Drop it, so only the end of the
+      // motion can hide the panel.
+      const setTimer = window.setTimeout;
+      let droppedTimers = 0;
+      window.setTimeout = ((handler: TimerHandler, delay?: number, ...args: unknown[]) => {
+        if (delay !== openDuration) return setTimer(handler, delay, ...args);
+        droppedTimers += 1;
+        return 0;
+      }) as typeof window.setTimeout;
+      let slideEnded = false;
+      panel.addEventListener('transitionend', (e) => {
+        if (e.target === panel && e.propertyName === 'translate') slideEnded = true;
       });
-      (button as HTMLButtonElement).click();
-      await started;
-      // Close as soon as the slide has really moved, while it still runs.
-      let opening = sliding(panel)[0];
-      for (let i = 0; i < 120 && opening && !(Number(opening.currentTime ?? 0) > 0); i += 1) {
-        await frame();
-        opening = sliding(panel)[0];
-      }
-      const openingRunning = sliding(panel).length;
-      const openingTime = Number(opening?.currentTime ?? 0);
-      panel.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+      await whenOpenIs('false', () =>
+        panel.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+        ),
       );
-      await frame();
-      const closing = sliding(panel);
-      const closeDuration = Number(closing[0]?.effect?.getComputedTiming().duration ?? 0);
-      await Promise.all(closing.map((a) => a.finished.catch(() => undefined)));
-      await frame();
-      await frame();
-      return { openingRunning, openingTime, closeDuration, hidden: panel.hasAttribute('hidden') };
+      const back = slide();
+      const closing = {
+        duration: durationOf(back),
+        reversed: back !== undefined && back !== opening,
+        hidden: panel.hidden,
+      };
+      const hidden = await new Promise<{ hidden: boolean; slideEnded: boolean }>((resolve) => {
+        const report = () => resolve({ hidden: panel.hidden, slideEnded });
+        if (panel.hidden) return report();
+        const observer = new MutationObserver(() => panel.hidden && report());
+        observer.observe(panel, { attributeFilter: ['hidden'] });
+        setTimer(report, 10_000);
+      });
+      window.setTimeout = setTimer;
+      return { openDuration, closing, droppedTimers, hidden };
     });
     expect(result).not.toBeNull();
-    // The panel was still sliding in when it was closed.
-    expect(result?.openingRunning).toBe(1);
-    expect(result?.openingTime).toBeGreaterThan(0);
-    // The browser shortened the way back. The panel is hidden as soon as it ends.
-    expect(result?.closeDuration).toBeLessThan(500);
-    expect(result?.hidden).toBe(true);
+    expect(result?.openDuration).toBeGreaterThan(0);
+    // The panel is still drawn and slides back a shorter way.
+    expect(result?.closing.hidden).toBe(false);
+    expect(result?.closing.reversed).toBe(true);
+    expect(result?.closing.duration).toBeGreaterThan(0);
+    expect(result?.closing.duration).toBeLessThan((result?.openDuration ?? 0) * 0.9);
+    // The full-time timer was dropped, so the end of the motion hid the panel. Not earlier.
+    expect(result?.droppedTimers).toBe(1);
+    expect(result?.hidden).toEqual({ hidden: true, slideEnded: true });
   });
 
   test('hareketi azalt açıkken açılış ve kapanış hareketsizdir, 768 px', async ({ page }) => {
