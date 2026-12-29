@@ -107,7 +107,7 @@ export default function CollectionRoute({
     : names.title(data?.title?.({ module, doctype }) || m('collection.header.eyebrow'));
   useDocumentTitle(embedded ? null : title);
 
-  // Saved views are read after the definition. A failure leaves only the "Tümü" view (G-70).
+  // Saved views are read after the definition. A failure leaves only the view of all records (G-70).
   // The list learns whether the read is still running. An address that only names a view waits for it.
   const ready = loaded?.key === key && loaded.status === 'ready' ? loaded.definition : null;
   const loadSavedViews = data?.loadSavedViews;
