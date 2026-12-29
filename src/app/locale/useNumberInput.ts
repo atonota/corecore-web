@@ -3,6 +3,7 @@ import { useMemo, useState, type FocusEvent } from 'react';
 import { flushSync } from 'react-dom';
 
 import { FALLBACK_LOCALE } from './language';
+import type { CountryRules } from './country-formats';
 import { useCountry } from './language-context';
 import { UnreadNumber, type NumberProblem, type NumberRule } from './unread-number';
 
@@ -18,6 +19,8 @@ export interface NumberInputOptions extends NumberRule {
    * `'read'` for a value that is read with the mark but shown without it. Example: 2026 may be a year.
    */
   grouping?: boolean | 'read' | undefined;
+  /** Format of a field that must never read `3.000` as 3, also when the server sends no format. */
+  fallback?: CountryRules | undefined;
 }
 
 /** What `readNumber` gives for unclear text. The country's code is lazy, so the value is repeated here. */
@@ -68,7 +71,7 @@ function problemOf(read: string, { min, max, precision }: NumberRule): NumberPro
  * rounds the number nor moves it into the limits. The form gets an `UnreadNumber`.
  * The field shows the thousands mark while the user is not in it. Inside the field the number has no
  * mark, because deleting a digit of `1.234` would leave the unclear text `1.23`.
- * An old server sends no country format. Then the field works as before.
+ * An old server sends no country format. Then the field uses `fallback`, or works as before.
  */
 export function useNumberInput({
   value,
@@ -79,8 +82,9 @@ export function useNumberInput({
   max,
   precision,
   labelKey,
+  fallback,
 }: NumberInputOptions): InputNumberProps<number> {
-  const country = useCountry();
+  const country = useCountry() ?? fallback;
   const [editing, setEditing] = useState(false);
   const marks = grouping === true && !editing;
   const format = useMemo(() => {

@@ -31,7 +31,8 @@
     "tokens:shared": "node scripts/shared-tokens.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "report:journeys": "playwright merge-reports --reporter ./scripts/journey-report.ts ./all-blob-reports"
   },
   "dependencies": {
     "@ant-design/x": "1.6.1",

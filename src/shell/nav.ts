@@ -21,7 +21,7 @@ import {
 
 import { BILLING_ACCESS, moduleRegistrations, RESELLER_LINK_DOCTYPE } from '@/modules';
 
-import type { DisplayNames } from './display-names';
+import { type DisplayNames, sharedNames } from './display-names';
 import { routes } from './paths';
 import { isReservedSegment, menuEntries, routeRegistry } from './routes';
 import type { NavEntry, NavGroup, NavLeaf } from './sampleData';
@@ -215,14 +215,28 @@ export function localizeNav(
   });
 }
 
-/** Reads the display names from the menu groups, so a page and its menu link never differ. */
+/**
+ * Reads the display names from the menu groups, so a page and its menu link never differ.
+ * `typeNames` holds the types outside the menu. It is `null` while no menu data is known.
+ * `roleNames` holds the display names of the roles.
+ */
 export function displayNamesFrom(
   menuGroups: readonly NavGroup[],
   language: AppLanguage,
   terms: TenantTerms | null | undefined = getActiveTenantTerms(),
+  typeNames: Readonly<Record<string, string>> | null = {},
+  roleNames: Readonly<Record<string, string>> = {},
 ): DisplayNames {
-  const doctypes = new Map<string, string>();
-  const groups = new Map<string, string>();
+  const intl = localeBundle(language).intl;
+  const glossary = navGlossary(language, intl);
+  // The menu names come later and win.
+  const doctypes = new Map(
+    Object.entries(typeNames ?? {}).map(([doctype, name]) => [
+      doctype,
+      applyTenantTerms(name, { terms, intl, context: 'shell', glossary }),
+    ]),
+  );
+  const groups = new Map<string, { label: string; module: string | undefined }>();
   const modules = new Map<string, string>();
   for (const entry of localizeNav(menuGroups, language, terms)) {
     if (entry.kind !== 'group') continue;
@@ -231,11 +245,22 @@ export function displayNamesFrom(
     for (const leaf of entry.children) {
       for (const doctype of leaf.requires ?? []) {
         doctypes.set(doctype, leaf.label);
-        groups.set(doctype, entry.label);
+        groups.set(doctype, { label: entry.label, module: entry.module });
       }
     }
   }
-  return { doctypes, groups, modules };
+  // Terms are applied by now, so this compares the names that people see.
+  // A name that equals the raw name of another type is not unique either.
+  const distinct = sharedNames(doctypes, intl);
+  const roles = new Map(Object.entries(roleNames));
+  return {
+    known: typeNames !== null,
+    doctypes,
+    distinct,
+    groups,
+    modules,
+    roles: new Map([...roles, ...sharedNames(roles, intl)]),
+  };
 }
 
 /** Presentation only: callers supply the result of the existing permission filter. */
