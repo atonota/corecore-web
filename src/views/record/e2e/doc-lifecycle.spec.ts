@@ -89,9 +89,7 @@ async function expectNoAxeViolations(page: Page) {
   expect(axe.violations).toEqual([]);
 }
 
-test('submit, cancel and amend work with the keyboard and fit at 200% text size', async ({
-  page,
-}, testInfo) => {
+test('submit works with the keyboard and fits at 200% text size', async ({ page }, testInfo) => {
   await open(page);
   await expectFits(page, button(page, 'Onayla'));
 
@@ -113,6 +111,12 @@ test('submit, cancel and amend work with the keyboard and fit at 200% text size'
   await expectFits(page, button(page, 'İptal et'));
   await testInfo.attach('submitted', { body: await page.screenshot(), contentType: 'image/png' });
   await expectNoAxeViolations(page);
+});
+
+test('cancel and amend work with the keyboard and fit at 200% text size', async ({ page }) => {
+  await open(page);
+  await confirmWithKeyboard(page, 'Onayla', 'Kaydı onayla');
+  await expectTitleFocus(page);
 
   await confirmWithKeyboard(page, 'İptal et', 'Kaydı iptal et');
   await expect(page.getByRole('status').filter({ hasText: 'Kayıt iptal edildi.' })).toHaveCount(1);

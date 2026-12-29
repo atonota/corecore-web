@@ -20,6 +20,8 @@ export const routes = {
     `/${encodeURIComponent(module)}/${encodeURIComponent(doctype)}${
       view && view !== 'table' ? `?gorunum=${view}` : ''
     }`,
+  newRecord: (module: string, doctype: string) =>
+    `${routes.collection(module, doctype)}?${queryKeys.create}=1`,
   record: (module: string, doctype: string, name: string) =>
     `/${encodeURIComponent(module)}/${encodeURIComponent(doctype)}/${encodeURIComponent(name)}`,
   agent: (id: string) => `/ajanlar/${encodeURIComponent(id)}`,
@@ -27,6 +29,7 @@ export const routes = {
 
 /** Address parameters. */
 export const queryKeys = {
+  create: 'new',
   view: 'gorunum',
   /** Forces a sample data state. Read only on sample pages. */
   demoState: 'durum',

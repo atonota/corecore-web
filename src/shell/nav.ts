@@ -11,10 +11,10 @@ import { FileText, Rows } from '@phosphor-icons/react';
 
 import {
   applyTenantTerms,
-  applyTermsToRecord,
   deriveBilingualGlossary,
   getActiveTenantTerms,
   localeBundle,
+  translate,
   type AppLanguage,
   type TenantTerms,
 } from '@/app/locale';
@@ -26,7 +26,6 @@ import { routes } from './paths';
 import { isReservedSegment, menuEntries, routeRegistry } from './routes';
 import type { NavEntry, NavGroup, NavLeaf } from './sampleData';
 import type { ShellSidebar } from './view-data';
-import { workspaceMessages } from './workspaceMessages';
 
 /** Menu links from the route registry. `menuEntries` removes the test pages. */
 /** Module path and the DocType names that need read permission. Source: `src/modules/registry.ts`. */
@@ -54,6 +53,7 @@ export const routeNav: NavEntry[] = menuEntries(routeRegistry).map((r): NavEntry
     id: `route-${r.path}`,
     label: r.label,
     ...(r.labels ? { labels: r.labels } : {}),
+    ...(r.labelKey ? { labelKey: r.labelKey } : {}),
     to: r.path,
     icon: r.icon,
     ...(requires.length > 0 ? { requires } : {}),
@@ -165,8 +165,22 @@ export function localizeLeaf(
   language: AppLanguage,
   terms: TenantTerms | null | undefined = getActiveTenantTerms(),
 ): NavLeaf {
-  const baseLabel = leaf.labels?.[language] ?? leaf.label;
   const intl = localeBundle(language).intl;
+  if (leaf.labelKey) {
+    // `translate` already applies the active tenant terms. Other terms are applied here, once.
+    const text = translate(language, leaf.labelKey);
+    const label =
+      terms && terms !== getActiveTenantTerms()
+        ? applyTenantTerms(text, {
+            terms,
+            intl,
+            context: 'shell',
+            sourceText: translate('en', leaf.labelKey),
+          })
+        : text;
+    return label !== leaf.label ? { ...leaf, label } : leaf;
+  }
+  const baseLabel = leaf.labels?.[language] ?? leaf.label;
   const label = applyTenantTerms(baseLabel, {
     terms,
     intl,
@@ -256,19 +270,19 @@ export function groupNavigation(
   terms: TenantTerms | null | undefined = getActiveTenantTerms(),
 ): NavigationSection[] {
   const intl = localeBundle(language).intl;
-  const text = applyTermsToRecord(
-    workspaceMessages[language],
-    workspaceMessages.en,
-    terms,
-    intl,
-    'shell',
-  );
+  // `translate` already applies the active tenant terms. Other terms are applied here, once.
+  const sectionLabel = (key: 'shell.workspace.review' | 'shell.workspace.management') => {
+    const text = translate(language, key);
+    return terms && terms !== getActiveTenantTerms()
+      ? applyTenantTerms(text, { terms, intl, context: 'shell', sourceText: translate('en', key) })
+      : text;
+  };
   const leaves = localizeNav(entries, language, terms).flatMap((entry) =>
     entry.kind === 'link' ? [entry] : entry.children,
   );
   const sections: NavigationSection[] = [
-    { id: 'review', label: text.review, children: [] },
-    { id: 'management', label: text.management, children: [] },
+    { id: 'review', label: sectionLabel('shell.workspace.review'), children: [] },
+    { id: 'management', label: sectionLabel('shell.workspace.management'), children: [] },
   ];
   const seen = new Set<string>();
   const reviewPaths = new Set(['/', '/asistan', '/panel/ai', '/ai-operations']);
@@ -282,7 +296,7 @@ export function groupNavigation(
   return sections.filter((section) => section.children.length > 0);
 }
 
-/** Quick action. With `to` it goes to the page. With `prompt` it sends the request to the assistant. */
+/** Quick action. With `to` it goes to the page. The command box previews `prompt` locally. */
 export interface QuickAction {
   key: string;
   label: string;

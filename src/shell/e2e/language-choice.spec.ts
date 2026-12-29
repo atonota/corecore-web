@@ -114,6 +114,8 @@ test.describe('dil seçimi (AJA-1772)', () => {
     expect(await pageMark(page)).toBe(1);
     await closeMenu(page);
     await expectPageKept(page);
+    // CW-P2-A: the shell and the page take their text from the English catalogue.
+    await expect(page.getByRole('heading', { level: 1, name: 'Language demo' })).toBeVisible();
 
     // The choice is in the profile. A reopened page comes up in the same language.
     await page.reload();
@@ -156,6 +158,8 @@ test.describe('dil seçimi (AJA-1772)', () => {
     expect(await pageMark(page)).toBe(1);
     await closeMenu(page);
     await expectPageKept(page);
+    // CW-P2-B: the Turkish text stays as before.
+    await expect(page.getByRole('heading', { level: 1, name: 'Dil denemesi' })).toBeVisible();
   });
 });
 
