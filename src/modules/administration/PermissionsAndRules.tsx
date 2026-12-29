@@ -16,6 +16,7 @@ import {
   type Scope,
   type UserPermissionEntry,
 } from './contracts';
+import { LinkPicker, type LinkSearch } from './LinkPicker';
 import { AdminResource } from './shared';
 import './admin.css';
 
@@ -27,6 +28,38 @@ function Field({ id, label, children }: { id: string; label: string; children: R
       <label htmlFor={id}>{label}</label>
       {children}
     </div>
+  );
+}
+
+/** A choice of a picker: the technical name and its readable text for the summary. */
+interface Picked {
+  value: string;
+  text: string;
+}
+const NONE: Picked = { value: '', text: '' };
+const USER_DOCTYPE = 'User';
+const DOCTYPE_DOCTYPE = 'DocType';
+
+/**
+ * CW-P66: the readable summary of a form before saving. Each row is a label and the chosen text.
+ * An empty text reads "not chosen yet". The note says the server makes the final decision.
+ */
+function ChoiceSummary({ rows }: { rows: [label: string, text: string][] }) {
+  const m = useMessage();
+  const headingId = useId();
+  return (
+    <section className="module-stack admin-summary" aria-labelledby={headingId}>
+      <h3 id={headingId}>{m('modules.summary.title')}</h3>
+      <dl className="module-stack">
+        {rows.map(([label, text]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{text || m('modules.summary.missing')}</dd>
+          </div>
+        ))}
+      </dl>
+      <p>{m('modules.summary.notFinal')}</p>
+    </section>
   );
 }
 
@@ -43,15 +76,24 @@ function UserPermissionForm({
   const names = useDisplayNames();
   const id = useId();
   const write = useMutation();
-  const [user, setUser] = useState('');
-  const [allow, setAllow] = useState('');
-  const [forValue, setForValue] = useState('');
+  const search = useCallback<LinkSearch>(
+    (query, options) => admin.searchLink(query, options),
+    [admin],
+  );
+  const [user, setUser] = useState<Picked>(NONE);
+  const [allow, setAllow] = useState<Picked>(NONE);
+  const [forValue, setForValue] = useState<Picked>(NONE);
+  // CW-P66-B: a value belongs to its record type. A new type clears it and says which value went.
+  const [cleared, setCleared] = useState<string>();
   const [applyAll, setApplyAll] = useState(true);
-  const [applicableFor, setApplicableFor] = useState('');
+  const [applicableFor, setApplicableFor] = useState<Picked>(NONE);
   const [hideDescendants, setHideDescendants] = useState(false);
   const [isDefault, setIsDefault] = useState(false);
   const ready =
-    user.trim() && allow.trim() && forValue.trim() && (applyAll || applicableFor.trim());
+    user.value.trim() &&
+    allow.value.trim() &&
+    forValue.value.trim() &&
+    (applyAll || applicableFor.value.trim());
   return (
     <form
       className="module-stack module-form"
@@ -62,11 +104,11 @@ function UserPermissionForm({
           .run((signal) =>
             admin.createUserPermission(
               {
-                user: user.trim(),
-                allow: names.find(allow),
-                for_value: forValue.trim(),
+                user: user.value.trim(),
+                allow: names.find(allow.value),
+                for_value: forValue.value.trim(),
                 apply_to_all_doctypes: applyAll ? 1 : 0,
-                ...(applyAll ? {} : { applicable_for: names.find(applicableFor) }),
+                ...(applyAll ? {} : { applicable_for: names.find(applicableFor.value) }),
                 hide_descendants: hideDescendants ? 1 : 0,
                 is_default: isDefault ? 1 : 0,
               },
@@ -79,31 +121,51 @@ function UserPermissionForm({
       }}
     >
       <Field id={`${id}-user`} label={m('modules.common.userField')}>
-        <Input
+        <LinkPicker
           id={`${id}-user`}
-          required
-          maxLength={140}
-          value={user}
-          onChange={(event) => setUser(event.target.value)}
+          doctype={USER_DOCTYPE}
+          value={user.value}
+          onChange={(value, text) => setUser({ value, text })}
+          search={search}
+          example={m('modules.picker.exampleUser')}
         />
       </Field>
       <Field id={`${id}-allow`} label={m('modules.common.doctype')}>
-        <Input
+        <LinkPicker
           id={`${id}-allow`}
-          required
-          maxLength={140}
-          value={allow}
-          onChange={(event) => setAllow(event.target.value)}
+          doctype={DOCTYPE_DOCTYPE}
+          value={allow.value}
+          onChange={(value, text) => {
+            if (value.trim() !== allow.value.trim() && forValue.value.trim()) {
+              setCleared(forValue.value.trim());
+              setForValue(NONE);
+            }
+            setAllow({ value, text });
+          }}
+          search={search}
+          example={m('modules.picker.exampleDoctype')}
         />
       </Field>
       <Field id={`${id}-value`} label={m('modules.common.permissionValue')}>
-        <Input
+        <LinkPicker
+          // The search target changes with the type. A fresh picker starts a fresh search.
+          key={allow.value.trim()}
           id={`${id}-value`}
-          required
-          maxLength={140}
-          value={forValue}
-          onChange={(event) => setForValue(event.target.value)}
+          doctype={allow.value.trim()}
+          value={forValue.value}
+          onChange={(value, text) => {
+            setCleared(undefined);
+            setForValue({ value, text });
+          }}
+          search={search}
+          example={m('modules.picker.exampleValue')}
+          waitingHint={m('modules.picker.chooseTypeFirst')}
         />
+        <div role="status">
+          {cleared !== undefined && (
+            <p className="admin-hint">{m('modules.picker.valueCleared', { value: cleared })}</p>
+          )}
+        </div>
       </Field>
       <div className="admin-switch">
         <Switch id={`${id}-all`} checked={applyAll} onChange={setApplyAll} />
@@ -111,12 +173,13 @@ function UserPermissionForm({
       </div>
       {!applyAll && (
         <Field id={`${id}-for`} label={m('modules.common.applicableFor')}>
-          <Input
+          <LinkPicker
             id={`${id}-for`}
-            required
-            maxLength={140}
-            value={applicableFor}
-            onChange={(event) => setApplicableFor(event.target.value)}
+            doctype={DOCTYPE_DOCTYPE}
+            value={applicableFor.value}
+            onChange={(value, text) => setApplicableFor({ value, text })}
+            search={search}
+            example={m('modules.picker.exampleDoctype')}
           />
         </Field>
       )}
@@ -128,6 +191,33 @@ function UserPermissionForm({
         <Switch id={`${id}-default`} checked={isDefault} onChange={setIsDefault} />
         <label htmlFor={`${id}-default`}>{m('modules.common.isDefault')}</label>
       </div>
+      <ChoiceSummary
+        rows={[
+          [m('modules.common.userField'), user.text],
+          [
+            m('modules.summary.limitedTo'),
+            allow.text && forValue.text ? `${allow.text}: ${forValue.text}` : '',
+          ],
+          [
+            m('modules.summary.appliesIn'),
+            !allow.text
+              ? ''
+              : applyAll
+                ? m('modules.summary.appliesAll', { doctype: allow.text })
+                : applicableFor.text &&
+                  m('modules.summary.appliesOnly', { doctype: applicableFor.text }),
+          ],
+          [
+            m('modules.summary.options'),
+            [
+              hideDescendants && m('modules.common.hideDescendants'),
+              isDefault && m('modules.common.isDefault'),
+            ]
+              .filter(Boolean)
+              .join(', ') || m('modules.summary.noOptions'),
+          ],
+        ]}
+      />
       {write.state.status === 'error' && (
         <Alert
           role="alert"
@@ -300,6 +390,10 @@ function AccessRuleForm({
     [admin],
   );
   const roles = useRead(loadRoles, 'rule-roles');
+  const search = useCallback<LinkSearch>(
+    (query, options) => admin.searchLink(query, options),
+    [admin],
+  );
   const [title, setTitle] = useState('');
   const [active, setActive] = useState(true);
   const [documentType, setDocumentType] = useState('');
@@ -351,12 +445,13 @@ function AccessRuleForm({
         <label htmlFor={`${id}-active`}>{m('modules.rule.active')}</label>
       </div>
       <Field id={`${id}-doctype`} label={m('modules.common.doctype')}>
-        <Input
+        <LinkPicker
           id={`${id}-doctype`}
-          required
-          maxLength={140}
+          doctype={DOCTYPE_DOCTYPE}
           value={documentType}
-          onChange={(event) => setDocumentType(event.target.value)}
+          onChange={setDocumentType}
+          search={search}
+          example={m('modules.picker.exampleDoctype')}
         />
       </Field>
       <Field id={`${id}-role`} label={m('modules.rule.roleField')}>
@@ -399,10 +494,31 @@ function AccessRuleForm({
           </Checkbox>
         ))}
       </fieldset>
-      <section className="module-stack" aria-label={m('modules.common.preview')}>
-        <h3>{m('modules.common.preview')}</h3>
-        <p>{m('modules.common.previewUnavailable')}</p>
-      </section>
+      <ChoiceSummary
+        rows={[
+          [m('modules.common.doctype'), documentType.trim()],
+          [m('modules.rule.role'), role ?? ''],
+          [
+            m('modules.summary.operations'),
+            RULE_OPERATIONS.filter((operation) => operations.has(operation))
+              .map((operation) => m(`modules.common.${operation}`))
+              .join(', ') || m('modules.summary.noOperations'),
+          ],
+          [
+            m('modules.common.scope'),
+            // CW-P66-C: "every record" and a limited scope must not read alike.
+            scope === undefined
+              ? ''
+              : scope === 'all'
+                ? m('modules.summary.scopeAll')
+                : m('modules.summary.scopeLimited', { scope: m(`modules.common.${scope}`) }),
+          ],
+          [
+            m('modules.summary.state'),
+            active ? m('modules.common.active') : m('modules.common.inactive'),
+          ],
+        ]}
+      />
       {write.state.status === 'error' && (
         <Alert role="alert" type="error" message={m(`modules.common.${write.state.error}`)} />
       )}
