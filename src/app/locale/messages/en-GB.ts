@@ -604,7 +604,7 @@ export const enGB = {
   'modules.settings.noClient': 'The settings connection is not set up. This page cannot open yet.',
   'modules.settings.save': 'Save settings',
   'modules.supportReport.about':
-    'The support person reads only the access report, and only while you allow it. The report lists sign-ins, exported files and changed records.',
+    'The support person reads only the access report, and only if the company administrator allows it. The report lists sign-ins, exported files and changed records.',
   'modules.supportReport.action.give': 'Give permission',
   'modules.supportReport.action.replace': 'Give a new permission',
   'modules.supportReport.action.revoke':
@@ -616,7 +616,7 @@ export const enGB = {
     'The permission ends by itself after the time you choose, at most 24 hours. During this time the support person can also read old records. You can take it back at any time.',
   'modules.supportReport.error.input': 'Write a reason and choose a time from 1 to 24 hours.',
   'modules.supportReport.error.refused':
-    'The server did not open the permission. Sign in with your own account as the company administrator. A person who signed in on your behalf cannot give it. This site may also have no support account.',
+    'The server did not give the permission. Sign in with your own administrator account. If no support account is set, ask your service provider to set one.',
   'modules.supportReport.error.revokeUnknown':
     'We could not confirm that the permission is closed. Read the list again.',
   'modules.supportReport.error.unknown':
@@ -635,14 +635,22 @@ export const enGB = {
   'modules.supportReport.reasonHint':
     'Why does the support person need the report? Your reason is kept in the audit records.',
   'modules.supportReport.error.absent': 'The new permission is not in the list. Try again.',
-  'modules.supportReport.error.present': 'The permission is still open. Take it back again.',
+  'modules.supportReport.error.present': 'The permission is still open. Press “{button}” again.',
   'modules.supportReport.formTitle': 'Give support a report permission',
   'modules.supportReport.lost':
-    'You no longer have the right. Only the company administrator sees and changes these permissions.',
+    'You no longer have the right. An open permission ends when its time is over. To close it now, another company administrator is needed.',
   'modules.supportReport.mayReplace': 'If a permission is open, the new one replaces it.',
   'modules.supportReport.replaces': 'The new permission replaces the open one.',
   'modules.supportReport.revoked':
     'The permission is closed. The support person can no longer read the report.',
+  'modules.supportReport.error.soon':
+    'The permission may open soon. We will read the list again in 30 seconds.',
+  'modules.supportReport.error.revokeSoon':
+    'The permission may close soon. We will read the list again in 30 seconds.',
+  'modules.supportReport.error.reading': 'We are reading the list.',
+  'modules.supportReport.action.read': 'Read the list again',
+  'modules.supportReport.waiting':
+    'We are waiting for the answer. You can close this window after it.',
   'modules.supportReport.title': 'Report permission for support',
   'modules.site.status.active': 'Running',
   'modules.site.status.archived': 'Archived',

@@ -12,12 +12,13 @@ type Reply = Awaited<ReturnType<ApiClient['requestDocument']>>;
 const TITLE = 'Destek çalışanına rapor izni';
 const REASON = 'Örnek giriş sorununu incele.';
 
-function approval(seconds = 3600, reason = REASON) {
+function approval(seconds = 3600, reason = REASON, id = 'SUP-1') {
   const now = Date.now() / 1000;
   return {
-    approval_id: 'SUP-1',
+    approval_id: id,
     operator: 'destek@example.test',
     reason,
+    requested_at: now,
     expires_at: now + seconds,
     approved_by: 'yonetici@example.test',
   };
@@ -50,9 +51,9 @@ function server(first: unknown[] = []) {
     }
     state.writes.push(request);
     if (state.write) return state.write();
-    const { reason } = (request.body ?? {}) as { reason?: string };
+    const { reason, hours = 1 } = (request.body ?? {}) as { reason?: string; hours?: number };
     state.list = request.path.endsWith('allow_operator_audit_report')
-      ? [approval(3600, reason)]
+      ? [approval(hours * 3600, reason, `SUP-${state.writes.length + 1}`)]
       : [];
     return ok(state.list);
   });
@@ -80,7 +81,9 @@ function open(requestDocument: ApiClient['requestDocument'], roles = ['Tenant Ad
 
 const section = () => screen.findByRole('region', { name: TITLE });
 async function openForm(button = 'İzin ver') {
-  fireEvent.click(await screen.findByRole('button', { name: button }));
+  const opener = await screen.findByRole('button', { name: button });
+  await waitFor(() => expect(opener).toBeEnabled());
+  fireEvent.click(opener);
   return screen.findByRole('dialog', { name: 'Destek çalışanına rapor izni ver' });
 }
 /** antd adds "loading" to the button name until its icon motion ends. */
@@ -118,7 +121,9 @@ describe('support report permission (CC-P361)', () => {
     open(server().requestDocument);
     const area = screen.getByRole('region', { name: TITLE });
     expect(within(area).getByText('Kayıtlar yükleniyor.')).toBeVisible();
-    expect(area).toHaveTextContent('Destek çalışanı yalnız erişim raporunu okur.');
+    expect(area).toHaveTextContent(
+      'Destek çalışanı yalnız erişim raporunu okur. Şirket yöneticisi izin vermezse',
+    );
     expect(area).toHaveTextContent('Destek çalışanı kişi adlarını ve bağlantı (IP) adreslerini');
     expect(area).toHaveTextContent('Destek çalışanı bu sürede eski kayıtları da okuyabilir.');
     expect(await within(area).findByText(/^Açık izin yok/)).toBeVisible();
@@ -158,7 +163,7 @@ describe('support report permission (CC-P361)', () => {
 
   it.each([
     ['invalid_request', 400, /^Bir gerekçe yazın/],
-    ['forbidden', 403, /^Sunucu izni açmadı.*kendi hesabınızla/],
+    ['forbidden', 403, /^Sunucu izin vermedi.*hizmet sağlayıcınızdan/],
     ['unavailable', 503, /^Yeni izin listede görünmüyor/],
   ] as const)('keeps the reason after %s and can send again', async (kind, status, text) => {
     const { state, requestDocument } = server();
@@ -384,5 +389,229 @@ describe('support report permission (CC-P361)', () => {
     expect(await screen.findByRole('heading', { name: 'Değişiklik kaydı' })).toBeVisible();
     expect(screen.queryByRole('region', { name: TITLE })).toBeNull();
     expect(requestDocument).not.toHaveBeenCalled();
+  });
+
+  /** Fake time for the waits of 30 seconds. `step` also lets the pending answers arrive. */
+  const step = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
+  const fakeTime = () => vi.useFakeTimers({ shouldAdvanceTime: true });
+
+  it('forgets "still open" when the time of the permission ends', async () => {
+    const { state, requestDocument } = server([approval(1.5)]);
+    state.write = () => refuse('unavailable', 503);
+    open(requestDocument);
+    fireEvent.click(await screen.findByRole('button', { name: 'İzni geri al' }));
+    expect(await screen.findByText(/^İzin hâlâ açık.*“İzni geri al” düğmesine/)).toBeVisible();
+    state.list = [];
+    state.read = refuse('unavailable', 503);
+    const retry = await screen.findByRole('button', { name: 'Yeniden dene' }, { timeout: 4000 });
+    // Without a list nobody knows that it is open.
+    expect(screen.queryByText(/^İzin hâlâ açık/)).toBeNull();
+    state.read = undefined;
+    fireEvent.click(retry);
+    expect(await screen.findByText(/^İznin süresi doldu/)).toBeVisible();
+    expect(screen.queryByText(/^İzin hâlâ açık/)).toBeNull();
+  });
+
+  it.each(['timeout', 'network'] as const)(
+    'reads the list a second time before it gives up after %s',
+    async (kind) => {
+      fakeTime();
+      const { state, requestDocument } = server();
+      state.write = () => refuse(kind, 0);
+      open(requestDocument);
+      const dialog = await openForm();
+      type(dialog, REASON);
+      submit(dialog);
+      expect(await within(dialog).findByText(/^İzin birazdan açılabilir/)).toBeInTheDocument();
+      expect(state.reads).toBe(2);
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Vazgeç' }));
+      await dialogGone();
+      expect(within(await section()).getByText(/^İzin birazdan açılabilir/)).toBeVisible();
+      // The open form shows it too.
+      expect(within(await openForm()).getByRole('alert')).toHaveTextContent(/birazdan/);
+      if (kind === 'timeout') state.list = [approval()];
+      await step(30_000);
+      expect(state.reads).toBe(3);
+      expect(screen.queryByText(/birazdan/)).toBeNull();
+      expect(
+        await screen.findByText(kind === 'timeout' ? 'İzin verdiniz.' : /^Yeni izin listede görün/),
+      ).toBeInTheDocument();
+      await step(60_000);
+      expect(state.reads).toBe(3);
+    },
+  );
+
+  it('does not call a late revoke a failure after one read', async () => {
+    fakeTime();
+    const { state, requestDocument } = server([approval()]);
+    state.write = () => refuse('timeout', 0);
+    open(requestDocument);
+    fireEvent.click(await screen.findByRole('button', { name: 'İzni geri al' }));
+    expect(await screen.findByText(/^İzin birazdan kapanabilir/)).toBeVisible();
+    state.list = [];
+    await step(30_000);
+    expect(await screen.findByText(/^İzin kapandı/)).toBeVisible();
+  });
+
+  it('reads the list again from the form when the result is unknown', async () => {
+    const { state, requestDocument } = server();
+    open(requestDocument);
+    const dialog = await openForm();
+    type(dialog, REASON);
+    state.write = () => refuse('unavailable', 503);
+    state.read = refuse('unavailable', 503);
+    submit(dialog);
+    expect(await within(dialog).findByText(/^İznin açıldığını doğrulayamadık/)).toBeInTheDocument();
+    const again = within(dialog).getByRole('button', { name: /Listeyi yeniden oku$/ });
+    await waitFor(() => expect(again).not.toHaveClass('ant-btn-loading'));
+    let answer: (reply: Reply) => void = () => undefined;
+    requestDocument.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    again.focus();
+    fireEvent.click(again);
+    expect(await within(dialog).findByText('Listeyi okuyoruz.')).toBeInTheDocument();
+    expect(within(dialog).queryByText(/doğrulayamadık/)).toBeNull();
+    expect(again).toHaveFocus();
+    await act(async () => answer(ok([])));
+    expect(await within(dialog).findByText(/^Yeni izin listede görünmüyor/)).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Gerekçe')).toHaveFocus();
+  });
+
+  it('starts again with one hour after a permission', async () => {
+    const { requestDocument } = server();
+    open(requestDocument);
+    const dialog = await openForm();
+    type(dialog, REASON);
+    fireEvent.mouseDown(within(dialog).getByLabelText('İzin süresi'));
+    fireEvent.click(await screen.findByTitle('12 saat'));
+    submit(dialog);
+    expect(await screen.findByText('İzin verdiniz.')).toBeVisible();
+    await dialogGone();
+    const again = await openForm('Yeni izin ver');
+    expect(again.querySelector('.ant-select-selection-item')).toHaveTextContent('1 saat');
+  });
+
+  it.each([
+    ['another time span', () => approval(7200, REASON, 'SUP-2'), false],
+    ['another reason', () => approval(3600, 'Başka gerekçe', 'SUP-2'), false],
+    ['other spaces', () => approval(3600, 'Örnek giriş\r\nsorununu  incele.', 'SUP-2'), true],
+    [
+      'a wrong clock on this device',
+      () => {
+        const row = approval(3600, REASON, 'SUP-2');
+        return { ...row, requested_at: row.requested_at - 9e3, expires_at: row.expires_at - 9e3 };
+      },
+      true,
+    ],
+  ])('compares the new permission with the request: %s', async (_, row, found) => {
+    const { state, requestDocument } = server([approval(3600, REASON)]);
+    open(requestDocument);
+    const dialog = await openForm('Yeni izin ver');
+    type(dialog, 'Örnek giriş\nsorununu incele.');
+    state.write = () => {
+      state.list = [row()];
+      return refuse('unavailable', 503);
+    };
+    submit(dialog);
+    expect(
+      await screen.findByText(found ? 'İzin verdiniz.' : /^Yeni izin listede görünmüyor/),
+    ).toBeInTheDocument();
+  });
+
+  it('does not take an old permission for the new one when the first list was unreadable', async () => {
+    const { state, requestDocument } = server();
+    state.read = refuse('unavailable', 503);
+    open(requestDocument);
+    const dialog = await openForm();
+    type(dialog, REASON);
+    state.write = () => {
+      const old = approval();
+      state.read = undefined;
+      state.list = [
+        { ...old, requested_at: old.requested_at - 1800, expires_at: old.expires_at - 1800 },
+      ];
+      return refuse('unavailable', 503);
+    };
+    submit(dialog);
+    expect(await within(dialog).findByText(/^Yeni izin listede görünmüyor/)).toBeInTheDocument();
+  });
+
+  it('keeps the button off until the first list arrives', async () => {
+    const { requestDocument } = server();
+    let answer: (reply: Reply) => void = () => undefined;
+    requestDocument.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    open(requestDocument);
+    const button = await screen.findByRole('button', { name: 'İzin ver' });
+    expect(button).toBeDisabled();
+    await act(async () => answer(ok([])));
+    expect(button).toBeEnabled();
+  });
+
+  it('says that it waits, and opens the buttons when no answer comes', async () => {
+    fakeTime();
+    const { state, requestDocument } = server();
+    // The request layer has its own time limit, but WebKit can lose it.
+    state.write = () => new Promise(() => undefined);
+    open(requestDocument);
+    const dialog = await openForm();
+    expect(within(dialog).queryByText(/^Yanıt bekliyoruz/)).toBeNull();
+    type(dialog, REASON);
+    submit(dialog);
+    expect(await within(dialog).findByText(/^Yanıt bekliyoruz/)).toBeInTheDocument();
+    await step(40_000);
+    expect(within(dialog).queryByText(/^Yanıt bekliyoruz/)).toBeNull();
+    expect(within(dialog).getByText(/^İzin birazdan açılabilir/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Vazgeç' })).toBeEnabled();
+    submit(dialog);
+    await waitFor(() => expect(state.writes).toHaveLength(2));
+  });
+
+  it('reads the list again when the person comes back to the tab', async () => {
+    const { state, requestDocument } = server([approval()]);
+    open(requestDocument);
+    expect(await screen.findByText('destek@example.test')).toBeVisible();
+    let answer: (reply: Reply) => void = () => undefined;
+    requestDocument.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    fireEvent(document, new Event('visibilitychange'));
+    await waitFor(() => expect(requestDocument).toHaveBeenCalledTimes(2));
+    expect(screen.getByText('destek@example.test')).toBeVisible();
+    await act(async () => answer(ok([])));
+    expect(await screen.findByText(/^Açık izin yok/)).toBeVisible();
+    expect(state.writes).toHaveLength(0);
+  });
+
+  it('takes several permissions back with one press', async () => {
+    const { state, requestDocument } = server([
+      approval(),
+      approval(7200, 'İkinci gerekçe', 'SUP-2'),
+    ]);
+    open(requestDocument);
+    const area = await section();
+    expect(await within(area).findAllByRole('listitem')).toHaveLength(2);
+    fireEvent.click(within(area).getByRole('button', { name: 'Bütün izinleri geri al' }));
+    expect(await within(area).findByText(/^İzin kapandı/)).toBeVisible();
+    expect(state.writes).toHaveLength(1);
+  });
+
+  it('shows the state and the buttons before the explanation', async () => {
+    open(server().requestDocument);
+    const area = await section();
+    const button = await within(area).findByRole('button', { name: 'İzin ver' });
+    const about = within(area).getByText(/^Destek çalışanı yalnız erişim raporunu okur/);
+    expect(button.compareDocumentPosition(about)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it('closes the form and moves the focus when the right is lost', async () => {
+    const { state, requestDocument } = server();
+    open(requestDocument);
+    const dialog = await openForm();
+    type(dialog, REASON);
+    state.write = () => refuse('forbidden', 403);
+    state.read = refuse('forbidden', 403);
+    submit(dialog);
+    expect(
+      await screen.findByText(/^Artık yetkiniz yok.*başka bir şirket yöneticisi/),
+    ).toBeVisible();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(screen.getByRole('heading', { name: TITLE })).toHaveFocus());
   });
 });

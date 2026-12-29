@@ -43,14 +43,19 @@ export const adminMockState = {
   /** Types whose first role permission write answers with 503. A scenario sets them (CW-P70). */
   failFirstWrite: new Set<string>(),
   /** Support report approvals (CC-P361). `status` answers the next write with this HTTP status. */
-  supportReport: { approvals: [] as Record<string, JsonBodyType>[], status: 0, delayMs: 0 },
+  supportReport: {
+    approvals: [] as Record<string, JsonBodyType>[],
+    status: 0,
+    listStatus: 0,
+    delayMs: 0,
+  },
 };
 
 export function resetAdminMockState(): void {
   adminMockState.missingDoctypes = new Set(MISSING_DOCTYPES);
   adminMockState.roleWriteDelayMs = 0;
   adminMockState.failFirstWrite = new Set();
-  adminMockState.supportReport = { approvals: [], status: 0, delayMs: 0 };
+  adminMockState.supportReport = { approvals: [], status: 0, listStatus: 0, delayMs: 0 };
 }
 
 /** An approval as the server sends it. Times are Unix seconds. */
@@ -159,6 +164,11 @@ function supportReportHandlers({ guard, message, apiError, roles }: Helpers) {
     adminMockState.supportReport.approvals.filter(
       (item) => Number(item['expires_at']) > Date.now() / 1000,
     );
+  /** Unlike the error of a write, the error of the list stays. */
+  const unreadable = () => {
+    const { listStatus } = adminMockState.supportReport;
+    return listStatus ? apiError(listStatus, 'PermissionError') : undefined;
+  };
   async function fault() {
     const state = adminMockState.supportReport;
     if (state.delayMs > 0) await delay(state.delayMs);
@@ -171,7 +181,7 @@ function supportReportHandlers({ guard, message, apiError, roles }: Helpers) {
   return [
     http.get(
       `${path}list_operator_audit_report_approvals`,
-      ({ request }) => refused(request, false) ?? message(active()),
+      ({ request }) => refused(request, false) ?? unreadable() ?? message(active()),
     ),
     http.post(`${path}allow_operator_audit_report`, async ({ request }) => {
       const denied = refused(request, true) ?? (await fault());

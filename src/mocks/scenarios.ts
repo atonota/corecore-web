@@ -106,6 +106,23 @@ const SCENARIOS: Record<string, () => void> = {
     setSupportReport({ approvals: [sampleReportApproval('Örnek giriş sorununu incele.', 6)] }),
   /** The first write answers 503. Later writes work. */
   'rapor-izni-belirsiz': () => setSupportReport({ status: 503 }),
+  /** Two permissions are open. The server normally keeps one, but the list can carry more. */
+  'rapor-izni-iki': () =>
+    setSupportReport({
+      approvals: [
+        sampleReportApproval('Örnek giriş sorununu incele.', 7200),
+        {
+          ...sampleReportApproval('Örnek dışa aktarma sorununu incele.', 3600),
+          approval_id: 'SUP-2',
+        },
+      ],
+    }),
+  /** The write gets no answer before the time limit of the panel. */
+  'rapor-izni-yanitsiz': () => setSupportReport({ delayMs: 120_000 }),
+  /** The list answers 503 every time. */
+  'rapor-izni-liste-503': () => setSupportReport({ listStatus: 503 }),
+  /** The profile has the role, but the server refuses the list. */
+  'rapor-izni-liste-403': () => setSupportReport({ listStatus: 403 }),
   /**
    * In developer mode, the server rejects sidebar writes with HTTP 403 (AJA-2534).
    */
