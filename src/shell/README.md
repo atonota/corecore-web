@@ -121,7 +121,6 @@ Komut kutusunda kural iki yolla çalışır:
 - Kullanıcı sayfa açan hazır eylem düğmesine klavyeyle basar.
 - Kullanıcı arama sonucunu Enter ile açar.
 
-Ekran klavyesindeki Enter de klavye sayılır.
 Yalnız arama yapınca sayfa değişmez ve odak arama alanında kalır.
 Örnek gösteren hazır eylem sayfa açmaz ve odağı taşımaz.
 Alt çubuktaki "Ara" ve "Menü" düğmeleri panel açar. Bu düğmeler odağı içeriğe taşımaz.

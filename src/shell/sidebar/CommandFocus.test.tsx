@@ -102,12 +102,6 @@ describe('komut kutusundan klavyeyle açılan sayfa', () => {
     expect(main()).not.toHaveFocus();
   });
 
-  it('boş metinde Enter sonraki sayfaya odak vermez', async () => {
-    await press(field());
-    act(() => go('/asistan'));
-    expect(field()).toHaveFocus();
-  });
-
   it('IME yazımını bitiren Enter hiçbir şey açmaz', () => {
     act(() => field().focus());
     fireEvent.compositionStart(field());

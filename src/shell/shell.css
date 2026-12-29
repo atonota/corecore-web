@@ -1838,6 +1838,11 @@ html:has(.shell[data-layout='compact']) {
     transform: translate(-50%, -50%);
   }
 
+  /* A text field cannot hold a touch layer. The field and its button grow. */
+  .shell-sender :is(input, button) {
+    min-height: var(--hit-target);
+  }
+
   /* The scrolling box does not clip the top and bottom of the touch layer. */
   .shell-hd-vsw {
     padding: var(--shell-space-md) var(--shell-space-xs);

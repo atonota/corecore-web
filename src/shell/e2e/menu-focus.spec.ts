@@ -226,6 +226,19 @@ test.describe('menüden klavyeyle açılan sayfa', () => {
     await expect(main(page).getByRole('region', { name: 'ORNEK-0001' })).toBeFocused();
   });
 
+  test('alt çubuk: "Ara" başka kip açıkken de arama alanına gider', async ({ page }) => {
+    await page.goto('/');
+    const opener = bar(page).getByRole('button', { name: 'Ara', exact: true });
+    await opener.press('Enter');
+    const box = command(page).getByRole('searchbox');
+    await command(page).locator('.ant-segmented-item').last().click();
+    await expect(box).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(opener).toBeFocused();
+    await opener.press('Enter');
+    await expect(box).toBeFocused();
+  });
+
   test('alt çubuk: arama bağlantısı yoksa "Ara" odağı menüde tutar, Escape geri verir', async ({
     page,
   }) => {

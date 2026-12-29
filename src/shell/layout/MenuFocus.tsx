@@ -40,8 +40,6 @@ export function MenuFocus() {
       const at = event.target instanceof Element ? event.target : null;
       if ((event.key === 'Tab' || event.key.startsWith('Arrow')) && !asks(at))
         pageRequest.path = null;
-      // Enter in the command field sends no click.
-      pageRequest.byKey = true;
     };
     document.addEventListener('click', onClick, true);
     document.addEventListener('keydown', onKey, true);
