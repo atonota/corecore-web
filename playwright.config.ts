@@ -32,6 +32,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env['CI'],
   retries: process.env['CI'] ? 1 : 0,
+  // The GitHub runner has four CPUs. The default uses half of them, and a part then reaches its time limit.
+  ...(process.env['CI'] ? { workers: 3 } : {}),
   reporter: process.env['CI']
     ? [['list'], ['html', { open: 'never' }], ['./scripts/journey-report.ts']]
     : [['list'], ['./scripts/journey-report.ts']],
