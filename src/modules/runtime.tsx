@@ -230,6 +230,15 @@ export interface AdminClient {
     values: Record<string, string | number>,
     options: RequestOptions,
   ) => Promise<unknown>;
+  /**
+   * Frappe link search (`frappe.desk.search.search_link`, CW-P66). The server returns only the
+   * records this account may read. It answers 403 when the account cannot read the type.
+   * The page checks the rows with `parseLinkOptions`.
+   */
+  searchLink: (
+    query: { doctype: string; txt: string },
+    options: RequestOptions,
+  ) => Promise<unknown>;
 }
 /** Linked account endpoints. The shared client checks responses against the contract. */
 export interface LinkedAccountsClient {
@@ -253,7 +262,10 @@ export interface ModuleEnvironment {
   user: string;
   mode: 'example' | 'live';
   locale?: 'en' | 'tr';
-  /** Full BCP 47 language tag of the active UI language, such as `ru-RU`. */
+  /**
+   * Full BCP 47 language tag of the active UI language (such as `de-DE` or `ru-RU`).
+   * Without it the page uses the app's locale tag; `locale` above selects the module text catalogue.
+   */
   languageTag?: string;
   client?: ModuleClient;
   profile?: { fullName: string; roles: readonly string[]; truncated?: boolean };

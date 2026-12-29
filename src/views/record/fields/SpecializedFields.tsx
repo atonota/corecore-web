@@ -25,6 +25,7 @@ import {
 
 import { formatRecordMessage } from '../messages';
 import type { DocField, RecordLocale } from '../types';
+import { useUploadRound, useUploadWait } from '../uploadWait';
 import type { FieldControlA11yProps } from './FieldShell';
 
 function isSafeAttachmentUrl(rawUrl: string): boolean {
@@ -53,9 +54,15 @@ export interface AttachFieldProps {
   onChange: (nextValue: string | null) => void;
 }
 
+/** A new round builds the field again, so the result of its running upload is dropped. */
 export function AttachField(props: AttachFieldProps) {
+  return <AttachControl key={useUploadRound()} {...props} />;
+}
+
+function AttachControl(props: AttachFieldProps) {
   const { value, isImage, readOnly, locale, a11y, upload, onChange } = props;
   const [uploading, setUploading] = useState(false);
+  useUploadWait(uploading);
   const [uploadFailed, setUploadFailed] = useState(false);
   const mountedRef = useRef(true);
   const uploadSequenceRef = useRef(0);
@@ -146,7 +153,12 @@ export function AttachField(props: AttachFieldProps) {
             </span>
           )
         ) : readOnly ? (
-          <span className="rv-readonly-box" role="textbox" aria-readonly="true">
+          <span
+            className="rv-readonly-box"
+            role="textbox"
+            aria-readonly="true"
+            aria-labelledby={a11y.labelId}
+          >
             {formatRecordMessage(locale, 'readOnlyEmpty')}
           </span>
         ) : null}
@@ -884,9 +896,10 @@ export function ColorField(props: ColorFieldProps) {
       <ColorPicker
         disabled={readOnly}
         allowClear
+        disabledAlpha
         value={hasValidHex ? value.trim() : null}
-        onClear={() => onChange('')}
-        onChange={(_color, cssHex) => onChange(cssHex)}
+        // Frappe accepts only `#rrggbb`. A pasted transparent colour gives eight digits; drop the last two.
+        onChange={(color) => onChange(color.cleared ? '' : color.toHexString().slice(0, 7))}
       />
       <Input
         id={a11y.controlId}

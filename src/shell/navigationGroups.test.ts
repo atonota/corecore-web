@@ -5,7 +5,7 @@ it.each([
   ['tr', 'Yönetim'],
   ['en', 'Administration'],
 ] as const)('groups permitted links in %s', (language, title) => {
-  const nav = buildShellNav([], new Set(['Tenant Settings']));
+  const nav = buildShellNav([], new Set(['PLT Tenant Settings']));
   const groups = groupNavigation([...nav, ...nav], language);
   expect(groups.map((g) => g.id)).toEqual(['review', 'management']);
   expect(groups[1]?.label).toBe(title);

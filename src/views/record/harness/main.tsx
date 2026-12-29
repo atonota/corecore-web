@@ -10,6 +10,7 @@ import '@fontsource/jetbrains-mono/400.css';
 
 import { StrictMode, useEffect, useState } from 'react';
 
+import { AppProviders } from '@/app/AppProviders';
 import { ThemeModeProvider } from '@/app/ThemeModeProvider';
 import { LanguageProvider, resolveLanguage, textMatches } from '@/app/locale';
 import { readCountry } from '@/app/locale/country-formats';
@@ -21,6 +22,7 @@ import { EMPTY_LEAVE_CONTEXT, LEAVE_CONTEXT, LEAVE_META } from './leaveFixture';
 import { COUNTRY_RECORD, countryMeta } from './countryFixture';
 import { CHECKBOX_META } from './checkboxFixture';
 import { HARNESS_META, HARNESS_RECORD } from './expenseFixture';
+import { LifecycleHarness } from './LifecycleHarness';
 
 import {
   RecordApiError,
@@ -34,8 +36,17 @@ import {
  * sample user's language, not the fallback language. The fallback language became English (AJA-1413).
  * `?lang=en` opens the English text (CW-P5).
  */
+const SEARCH = new URLSearchParams(window.location.search);
+
+/**
+ * `?locale=<tag>` opens the page in a profile language (CW-P22). Example: `?locale=en-GB`.
+ * The page then runs inside the app providers: language, Ant Design locale, design CSS and the
+ * touch target engine. Without the parameter the page stays as it was, in the sample user's language.
+ */
+const LOCALE_PARAM = SEARCH.get('locale');
+
 const HARNESS_LANGUAGE = resolveLanguage(
-  new URLSearchParams(window.location.search).get('lang') ?? sampleBootstrap.user.language,
+  SEARCH.get('lang') ?? LOCALE_PARAM ?? sampleBootstrap.user.language,
 );
 
 /** Gives the language of the page to the provider, as the app does after the user's choice. */
@@ -55,7 +66,7 @@ export function HarnessApp() {
     window.addEventListener('harness:language', change);
     return () => window.removeEventListener('harness:language', change);
   }, []);
-  const params = new URLSearchParams(window.location.search);
+  const [params] = useState(() => new URLSearchParams(window.location.search));
   // `?theme=system` has no fixed theme: the form follows the provider, as in the app.
   const followsApp = params.get('theme') === 'system';
   const themeMode = followsApp ? undefined : params.get('theme') === 'dark' ? 'dark' : 'light';
@@ -162,6 +173,8 @@ export function HarnessApp() {
             locale={language}
           />
         </LanguageProvider>
+      ) : scenario === 'lifecycle' ? (
+        <LifecycleHarness params={params} locale={language} themeMode={themeMode} />
       ) : scenario === 'checkbox' ? (
         <RecordView
           doctype={CHECKBOX_META.schema.name}
@@ -188,7 +201,11 @@ export function HarnessApp() {
       ) : (
         <RecordView
           doctype="Expense Claim"
-          {...(scenario === 'empty' ? {} : { name: `HR-EXP-000${currentIndex}` })}
+          {...(scenario === 'empty' || scenario === 'new'
+            ? {}
+            : { name: `HR-EXP-000${currentIndex}` })}
+          // `?scenario=new` opens an empty form for adding a record (CW-P22).
+          {...(scenario === 'new' ? { createMode: true } : {})}
           adapter={adapter}
           themeMode={themeMode}
           locale={language}
@@ -204,6 +221,15 @@ export function HarnessApp() {
   return followsApp ? <ThemeModeProvider>{page}</ThemeModeProvider> : page;
 }
 
+function HarnessRoot() {
+  if (!LOCALE_PARAM) return <HarnessApp />;
+  return (
+    <AppProviders initialLanguage={LOCALE_PARAM} initialThemeChoice="light">
+      <HarnessApp />
+    </AppProviders>
+  );
+}
+
 const root = document.getElementById('root');
 if (!root) {
   throw new Error('Kök öğe bulunamadı: #root');
@@ -213,6 +239,6 @@ if (!root) {
 await preloadBundledCatalogs();
 createRoot(root).render(
   <StrictMode>
-    <HarnessApp />
+    <HarnessRoot />
   </StrictMode>,
 );

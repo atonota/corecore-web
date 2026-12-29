@@ -11,21 +11,21 @@ import { FileText, Rows } from '@phosphor-icons/react';
 
 import {
   applyTenantTerms,
-  applyTermsToRecord,
   deriveBilingualGlossary,
   getActiveTenantTerms,
   localeBundle,
+  translate,
   type AppLanguage,
   type TenantTerms,
 } from '@/app/locale';
 
 import { BILLING_ACCESS, moduleRegistrations, RESELLER_LINK_DOCTYPE } from '@/modules';
 
+import { type DisplayNames, sharedNames } from './display-names';
 import { routes } from './paths';
 import { isReservedSegment, menuEntries, routeRegistry } from './routes';
 import type { NavEntry, NavGroup, NavLeaf } from './sampleData';
 import type { ShellSidebar } from './view-data';
-import { workspaceMessages } from './workspaceMessages';
 
 /** Menu links from the route registry. `menuEntries` removes the test pages. */
 /** Module path and the DocType names that need read permission. Source: `src/modules/registry.ts`. */
@@ -53,6 +53,7 @@ export const routeNav: NavEntry[] = menuEntries(routeRegistry).map((r): NavEntry
     id: `route-${r.path}`,
     label: r.label,
     ...(r.labels ? { labels: r.labels } : {}),
+    ...(r.labelKey ? { labelKey: r.labelKey } : {}),
     to: r.path,
     icon: r.icon,
     ...(requires.length > 0 ? { requires } : {}),
@@ -112,6 +113,7 @@ export function navFromSidebars(sidebars: readonly ShellSidebar[]): NavGroup[] {
       id: `sidebar-${g.id}`,
       label: g.label,
       icon: Rows,
+      module: g.module,
       children: g.links.flatMap((l) => {
         if (seen.has(l.doctype)) return [];
         seen.add(l.doctype);
@@ -139,7 +141,7 @@ export function buildShellNav(
 }
 
 export interface NavigationSection {
-  id: 'review' | 'management';
+  id: 'review' | 'products' | 'management';
   label: string;
   children: NavLeaf[];
 }
@@ -163,8 +165,22 @@ export function localizeLeaf(
   language: AppLanguage,
   terms: TenantTerms | null | undefined = getActiveTenantTerms(),
 ): NavLeaf {
-  const baseLabel = leaf.labels?.[language] ?? leaf.label;
   const intl = localeBundle(language).intl;
+  if (leaf.labelKey) {
+    // `translate` already applies the active tenant terms. Other terms are applied here, once.
+    const text = translate(language, leaf.labelKey);
+    const label =
+      terms && terms !== getActiveTenantTerms()
+        ? applyTenantTerms(text, {
+            terms,
+            intl,
+            context: 'shell',
+            sourceText: translate('en', leaf.labelKey),
+          })
+        : text;
+    return label !== leaf.label ? { ...leaf, label } : leaf;
+  }
+  const baseLabel = leaf.labels?.[language] ?? leaf.label;
   const label = applyTenantTerms(baseLabel, {
     terms,
     intl,
@@ -199,6 +215,54 @@ export function localizeNav(
   });
 }
 
+/**
+ * Reads the display names from the menu groups, so a page and its menu link never differ.
+ * `typeNames` holds the types outside the menu. It is `null` while no menu data is known.
+ * `roleNames` holds the display names of the roles.
+ */
+export function displayNamesFrom(
+  menuGroups: readonly NavGroup[],
+  language: AppLanguage,
+  terms: TenantTerms | null | undefined = getActiveTenantTerms(),
+  typeNames: Readonly<Record<string, string>> | null = {},
+  roleNames: Readonly<Record<string, string>> = {},
+): DisplayNames {
+  const intl = localeBundle(language).intl;
+  const glossary = navGlossary(language, intl);
+  // The menu names come later and win.
+  const doctypes = new Map(
+    Object.entries(typeNames ?? {}).map(([doctype, name]) => [
+      doctype,
+      applyTenantTerms(name, { terms, intl, context: 'shell', glossary }),
+    ]),
+  );
+  const groups = new Map<string, { label: string; module: string | undefined }>();
+  const modules = new Map<string, string>();
+  for (const entry of localizeNav(menuGroups, language, terms)) {
+    if (entry.kind !== 'group') continue;
+    // Several groups can share a module. The first one names it.
+    if (entry.module && !modules.has(entry.module)) modules.set(entry.module, entry.label);
+    for (const leaf of entry.children) {
+      for (const doctype of leaf.requires ?? []) {
+        doctypes.set(doctype, leaf.label);
+        groups.set(doctype, { label: entry.label, module: entry.module });
+      }
+    }
+  }
+  // Terms are applied by now, so this compares the names that people see.
+  // A name that equals the raw name of another type is not unique either.
+  const distinct = sharedNames(doctypes, intl);
+  const roles = new Map(Object.entries(roleNames));
+  return {
+    known: typeNames !== null,
+    doctypes,
+    distinct,
+    groups,
+    modules,
+    roles: new Map([...roles, ...sharedNames(roles, intl)]),
+  };
+}
+
 /** Presentation only: callers supply the result of the existing permission filter. */
 export function groupNavigation(
   entries: readonly NavEntry[],
@@ -206,19 +270,19 @@ export function groupNavigation(
   terms: TenantTerms | null | undefined = getActiveTenantTerms(),
 ): NavigationSection[] {
   const intl = localeBundle(language).intl;
-  const text = applyTermsToRecord(
-    workspaceMessages[language],
-    workspaceMessages.en,
-    terms,
-    intl,
-    'shell',
-  );
+  // `translate` already applies the active tenant terms. Other terms are applied here, once.
+  const sectionLabel = (key: 'shell.workspace.review' | 'shell.workspace.management') => {
+    const text = translate(language, key);
+    return terms && terms !== getActiveTenantTerms()
+      ? applyTenantTerms(text, { terms, intl, context: 'shell', sourceText: translate('en', key) })
+      : text;
+  };
   const leaves = localizeNav(entries, language, terms).flatMap((entry) =>
     entry.kind === 'link' ? [entry] : entry.children,
   );
   const sections: NavigationSection[] = [
-    { id: 'review', label: text.review, children: [] },
-    { id: 'management', label: text.management, children: [] },
+    { id: 'review', label: sectionLabel('shell.workspace.review'), children: [] },
+    { id: 'management', label: sectionLabel('shell.workspace.management'), children: [] },
   ];
   const seen = new Set<string>();
   const reviewPaths = new Set(['/', '/asistan', '/panel/ai', '/ai-operations']);
@@ -232,7 +296,7 @@ export function groupNavigation(
   return sections.filter((section) => section.children.length > 0);
 }
 
-/** Quick action. With `to` it goes to the page. With `prompt` it sends the request to the assistant. */
+/** Quick action. With `to` it goes to the page. The command box previews `prompt` locally. */
 export interface QuickAction {
   key: string;
   label: string;

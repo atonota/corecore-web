@@ -1,5 +1,5 @@
 import { List, Moon, Question, Sparkle, WarningCircle, X } from '@phosphor-icons/react';
-import { theme } from 'antd';
+import { Button, theme } from 'antd';
 import type { CSSProperties, ReactNode } from 'react';
 import {
   lazy,
@@ -22,6 +22,7 @@ import { readableTextOn } from '@/design';
 import { BILLING_ACCESS, RESELLER_LINK_DOCTYPE } from '@/modules';
 
 import { type ShellAccess, ShellAccessContext } from '../access';
+import { type DisplayNames, DisplayNamesContext } from '../display-names';
 import {
   ASSIST_PANEL_ID,
   AssistPanel,
@@ -39,12 +40,14 @@ import { WorkspaceIdentity } from '../header/WorkspaceIdentity';
 import type { QuickAction } from '../nav';
 import {
   buildShellNav,
+  displayNamesFrom,
   navFromSidebars,
   permittedNav,
   quickActionsFrom,
   requiredDocTypes,
   routeNav,
 } from '../nav';
+import type { ShellProduct } from '../products';
 import type { NavEntry, NavGroup } from '../sampleData';
 import {
   sampleAgents,
@@ -53,14 +56,13 @@ import {
   samplePrompts,
   sampleWorkspaces,
 } from '../sampleData';
-import type { SidebarVariant } from '../sidebar/Sidebar';
+import type { ProductsPlace, SidebarVariant } from '../sidebar/Sidebar';
 import { Sidebar } from '../sidebar/Sidebar';
 import { OfflineNotice, UnreadNotifications } from '../status';
 import type { CommandMode } from '../sidebar/CommandBox';
 import { assistDockMinWidth, helpDockQuery, shellCssVars } from '../tokens';
 import type { AccountKind, ShellCredit, ShellWorkspaceData } from '../view-data';
 import { useViewData } from '../view-data';
-import { workspaceMessages } from '../workspaceMessages';
 import { BottomBar } from './BottomBar';
 import { type FocusSnapshot, restoreFocus, snapshotFocus } from './focusContinuity';
 import { useCompactLayout, useMedia } from './useMedia';
@@ -138,6 +140,26 @@ function useThemeVars(): CSSProperties {
 /** Demo pages exist only in the e2e build. The condition is fixed at build time. */
 const DEMO_ENABLED = isDemoEnabled(import.meta.env.MODE);
 
+const NO_PRODUCTS: readonly ShellProduct[] = [];
+/** Milliseconds. The administration group waits for the products no longer than this. */
+const PRODUCTS_WAIT = 500;
+
+interface ProductsState {
+  /** The connection the answer came from. */
+  from: unknown;
+  /** `null` until the server answers. */
+  items: ShellProduct[] | null;
+  /** No answer yet and the last request failed. */
+  failed: boolean;
+  /** The user asked again after a failure. */
+  retrying?: boolean;
+  /**
+   * The administration group was drawn before the products. The products then go to the end of the
+   * menu, so no link moves under the pointer. The place does not change until the next page load.
+   */
+  last: boolean;
+}
+
 /**
  * Menu data. The live menu comes from the route registry and the server's sidebar data.
  * Sample groups and sample agents appear only on the demo page (`/_demo/...`).
@@ -147,8 +169,13 @@ function useShellNav(): {
   access: ShellAccess;
   accountKindFailed: boolean;
   nav: NavEntry[];
+  products: readonly ShellProduct[];
+  productsPlace: ProductsPlace;
+  productsFailed: false | 'failed' | 'loading';
+  retryProducts: () => void;
   agents: typeof sampleAgents;
   quickActions: QuickAction[];
+  displayNames: DisplayNames;
   demo: boolean;
 } {
   const viewData = useViewData();
@@ -158,6 +185,9 @@ function useShellNav(): {
   const { pathname } = useLocation();
   const demo = DEMO_ENABLED && isDemoPath(pathname);
   const [groups, setGroups] = useState<NavGroup[]>([]);
+  // Names of the record types outside the menu. `null` until the menu data arrives.
+  const [typeNames, setTypeNames] = useState<Readonly<Record<string, string>> | null>(null);
+  const [roleNames, setRoleNames] = useState<Readonly<Record<string, string>>>({});
   // DocType names the server allows reading (G-94). The set is empty until the response arrives.
   // With an empty set, pages that need permission do not appear in the menu.
   const [probed, setProbed] = useState<ReadonlySet<string>>(() => new Set());
@@ -203,12 +233,22 @@ function useShellNav(): {
     const ctrl = new AbortController();
     // A failed refetch keeps the old menu. Example: the user comes back to the tab while the network is down.
     // The next return to the tab fetches again.
-    navigation.loadSidebars(ctrl.signal).then(
-      (sidebars) => {
-        if (!ctrl.signal.aborted) setGroups(navFromSidebars(sidebars));
-      },
-      () => undefined,
-    );
+    let names: Readonly<Record<string, string>> | null = {};
+    let roles: Readonly<Record<string, string>> = {};
+    navigation
+      .loadSidebars(ctrl.signal, (sent, sentRoles = {}) => {
+        names = sent;
+        roles = sentRoles;
+      })
+      .then(
+        (sidebars) => {
+          if (ctrl.signal.aborted) return;
+          setGroups(navFromSidebars(sidebars));
+          setTypeNames(names);
+          setRoleNames(roles);
+        },
+        () => undefined,
+      );
     return () => ctrl.abort();
   }, [navigation, refresh, menuRefresh]);
   useEffect(() => {
@@ -261,6 +301,51 @@ function useShellNav(): {
   }, [navigation, refresh]);
   const billingAllowed =
     !!navigation && billingAccess?.from === navigation && billingAccess.allowed === true;
+  // The products come on their own request. The page gate and the page do not wait for it.
+  // The answer is stored with its connection, so another account never sees it.
+  const [products, setProducts] = useState<ProductsState | null>(null);
+  const [productsTry, setProductsTry] = useState(0);
+  useEffect(() => {
+    if (!navigation?.loadProducts) return undefined;
+    const ctrl = new AbortController();
+    const settle = (items: ShellProduct[] | null) =>
+      setProducts((known) => {
+        const old = known?.from === navigation ? known : null;
+        // A failed refetch keeps the old group, like the menu.
+        if (!items && old?.items) return old;
+        return { from: navigation, items, failed: !items, last: old?.last ?? !items?.length };
+      });
+    // The administration group waits this long for the products. Later products go below it.
+    const timer = window.setTimeout(
+      () =>
+        setProducts((known) =>
+          known?.from === navigation
+            ? known
+            : { from: navigation, items: null, failed: false, last: true },
+        ),
+      PRODUCTS_WAIT,
+    );
+    navigation.loadProducts(ctrl.signal).then(
+      (items) => {
+        window.clearTimeout(timer);
+        if (!ctrl.signal.aborted) settle(items);
+      },
+      () => {
+        window.clearTimeout(timer);
+        if (!ctrl.signal.aborted) settle(null);
+      },
+    );
+    return () => {
+      window.clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [navigation, refresh, productsTry]);
+  const retryProducts = useCallback(() => {
+    setProducts((known) => known && { ...known, retrying: true });
+    setProductsTry((n) => n + 1);
+  }, []);
+  const known = !demo && products?.from === navigation ? products : null;
+  const productItems = demo || !navigation?.loadProducts ? NO_PRODUCTS : (known?.items ?? null);
   const kind = navigation && accountKind?.from === navigation ? accountKind.kind : null;
   // The server's sidebar groups have passed Frappe's permission filter (`resolve_sidebar`).
   // DocTypes in a group are therefore treated as readable. Module pages are probed via the definition endpoint.
@@ -288,6 +373,11 @@ function useShellNav(): {
     () => (demo ? samplePrompts : quickActionsFrom(permittedGroups, undefined, language, terms)),
     [demo, permittedGroups, language, terms],
   );
+  const displayNames = useMemo(
+    // Without a menu connection there is nothing to wait for.
+    () => displayNamesFrom(groups, language, terms, navigation ? typeNames : {}, roleNames),
+    [groups, language, terms, navigation, typeNames, roleNames],
+  );
   const access = useMemo(
     () => ({
       ready:
@@ -302,6 +392,7 @@ function useShellNav(): {
           : ('pending' as const),
       readable,
       refresh: refreshNav,
+      products: productItems,
       failed: navigation !== undefined && probeFailedFrom === navigation,
       retry: () => {
         setProbeFailedFrom(null);
@@ -310,14 +401,28 @@ function useShellNav(): {
         setRefresh((n) => n + 1);
       },
     }),
-    [navigation, probedFrom, probeFailedFrom, kind, billingAccess, readable, refreshNav],
+    [
+      navigation,
+      probedFrom,
+      probeFailedFrom,
+      kind,
+      billingAccess,
+      readable,
+      refreshNav,
+      productItems,
+    ],
   );
   return {
     access,
     accountKindFailed: kind === 'failed',
     nav,
+    products: productItems ?? NO_PRODUCTS,
+    productsPlace: known ? (known.last ? 'last' : 'before') : productItems ? 'before' : 'wait',
+    productsFailed: known?.failed ? (known.retrying ? 'loading' : 'failed') : false,
+    retryProducts,
     agents: demo ? sampleAgents : [],
     quickActions,
+    displayNames,
     demo,
   };
 }
@@ -406,15 +511,37 @@ export function AppShell({ children, assistant }: AppShellProps) {
   const [opener, setOpener] = useState<'header' | 'menu' | 'search'>('header');
   const openerEl = useRef<HTMLElement | null>(null);
   const barRef = useRef<HTMLElement>(null);
-  const [commandMode, setCommandMode] = useState<CommandMode>('ask');
+  const [commandMode, setCommandMode] = useState<CommandMode>('search');
   const menuBtn = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
   const topRef = useRef<HTMLElement>(null);
   const vars = useThemeVars();
-  const { access, accountKindFailed, nav, agents, quickActions, demo } = useShellNav();
-  const language = useLanguage();
-  const text = workspaceMessages[language];
+  const {
+    access,
+    accountKindFailed,
+    nav,
+    products,
+    productsPlace,
+    productsFailed,
+    retryProducts,
+    agents,
+    quickActions,
+    displayNames,
+    demo,
+  } = useShellNav();
+  // The retry button goes away when the products arrive. Focus on it then moves to the page.
+  const retryPressed = useRef(false);
+  useLayoutEffect(() => {
+    if (productsFailed || !retryPressed.current) return;
+    retryPressed.current = false;
+    const main = mainRef.current;
+    if (!main || document.activeElement !== document.body) return;
+    // The page is a focus target only for this moment. A later click does not focus it.
+    main.tabIndex = -1;
+    main.focus({ preventScroll: true });
+    main.addEventListener('blur', () => main.removeAttribute('tabindex'), { once: true });
+  }, [productsFailed]);
   const viewData = useViewData();
   const liveWorkspaces = viewData?.workspaces;
   const moduleEnvironment = viewData?.modules?.mode;
@@ -630,6 +757,20 @@ export function AppShell({ children, assistant }: AppShellProps) {
     }
   }, [assistOpen, assistModal, modalOpen, helpModal, isDrawer]);
 
+  // Browser Back closes a modal panel. The page behind it may ask about an unsaved draft (VIEW-13), and
+  // it takes the focus itself.
+  const modal = modalOpen || assistModal || helpModal;
+  useEffect(() => {
+    if (!modal) return undefined;
+    const close = () => {
+      setDrawerOpen(false);
+      setAssistOpen(false);
+      setHelpOpen(false);
+    };
+    window.addEventListener('popstate', close);
+    return () => window.removeEventListener('popstate', close);
+  }, [modal]);
+
   const closeDrawer = useCallback(() => {
     returnFocus.current = true;
     setDrawerOpen(false);
@@ -693,8 +834,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
     const d = drawerRef.current;
     if (!d || d.contains(document.activeElement)) return;
     // The "Ara" (search) button opens the command field. Other buttons open (focus) the close button.
-    const field =
-      opener === 'search' ? d.querySelector<HTMLElement>('.shell-sender textarea') : null;
+    const field = opener === 'search' ? d.querySelector<HTMLElement>('.shell-sender input') : null;
     (field ?? d.querySelector<HTMLElement>('[data-drawer-close]'))?.focus();
   }, [modalOpen, opener]);
 
@@ -758,7 +898,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
   // The top bar shows the open workspace's name. Without data the name is hidden.
   const ws = workspaces?.items.find((w) => w.id === workspaces.current) ?? workspaces?.items[0];
 
-  return (
+  const shell = (
     <FocusDimProvider>
       <AssistPanelContext.Provider value={assistApi}>
         <HelpContext.Provider value={helpApi}>
@@ -772,7 +912,11 @@ export function AppShell({ children, assistant }: AppShellProps) {
             data-assist-mode={assistMode}
             data-help={helpOpen ? helpMode : 'closed'}
           >
-            <header ref={topRef} className="shell-identity" aria-label={text.identity}>
+            <header
+              ref={topRef}
+              className="shell-identity"
+              aria-label={m('shell.workspace.identity')}
+            >
               {isDrawer && (
                 <button
                   ref={menuBtn}
@@ -788,8 +932,14 @@ export function AppShell({ children, assistant }: AppShellProps) {
               )}
               <WorkspaceIdentity
                 tenant={ws?.name}
-                environment={demo ? 'example' : moduleEnvironment}
-                mode={commandMode}
+                environment={
+                  demo || viewData?.testSite
+                    ? 'example'
+                    : viewData?.testSite === undefined && moduleEnvironment === 'live'
+                      ? undefined
+                      : moduleEnvironment
+                }
+                mode={viewData?.search ? commandMode : 'menu'}
                 logoUrl={logoUrl}
               />
               <UnreadNotifications />
@@ -805,7 +955,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
               >
                 <Sparkle aria-hidden="true" />
               </button>
-              <ThemeButton label={text.darkTheme} />
+              <ThemeButton label={m('shell.workspace.darkTheme')} />
             </header>
             {isDrawer && (
               <div
@@ -839,6 +989,8 @@ export function AppShell({ children, assistant }: AppShellProps) {
                 variant={variant}
                 onVariantChange={changeVariant}
                 nav={nav}
+                products={products}
+                productsPlace={productsPlace}
                 agents={agents}
                 workspaces={workspaces}
                 quickActions={quickActions}
@@ -857,6 +1009,27 @@ export function AppShell({ children, assistant }: AppShellProps) {
                 <div className="shell-hd-err" role="alert">
                   <WarningCircle aria-hidden="true" />
                   <span>{m('shell.page.accountKindError')}</span>
+                </div>
+              )}
+              {productsFailed && (
+                <div className="shell-hd-err" role="alert">
+                  <WarningCircle aria-hidden="true" />
+                  <span>
+                    {m(
+                      productsFailed === 'loading'
+                        ? 'shell.products.loading'
+                        : 'shell.products.failed',
+                    )}
+                  </span>
+                  <Button
+                    loading={productsFailed === 'loading'}
+                    onClick={() => {
+                      retryPressed.current = true;
+                      retryProducts();
+                    }}
+                  >
+                    {m('collection.state.retry')}
+                  </Button>
                 </div>
               )}
               {helpFailed && (
@@ -933,4 +1106,5 @@ export function AppShell({ children, assistant }: AppShellProps) {
       </AssistPanelContext.Provider>
     </FocusDimProvider>
   );
+  return <DisplayNamesContext.Provider value={displayNames}>{shell}</DisplayNamesContext.Provider>;
 }

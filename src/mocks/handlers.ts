@@ -1,4 +1,5 @@
 import { consentHandlers, resetConsent } from './consent';
+import { aiSaveHoldHandlers, holdAiSave, resetAiSaveHold } from './ai-save-hold';
 // Contract-compliant mock endpoints (SZ-12). Development and tests do not connect to a real
 // backend.
 // Addresses have the form `*/api/method/...`, so they work on every origin.
@@ -25,6 +26,7 @@ import {
 import { supportShareHandlers } from './support-share';
 import { dataTransferHandlers, resetDataTransferState } from './data-transfer';
 import { pressBillingHandlers, resetPressBillingState } from './press-billing';
+import { billingDetailsHandlers } from './billing-details';
 import type { components as CollectionComponents } from '@/api/generated/platform_core-collection';
 
 import {
@@ -199,6 +201,13 @@ export const mockState: {
    * `hold` never answers. `fail-once` answers 500 to the first request for each type.
    */
   accessCheck: 'ok' | 'hold' | 'fail-once';
+  /**
+   * Open workspace products of the sample user. An empty list stands for a user without the product role.
+   * `null` stands for a site where the module is closed or not installed (403).
+   */
+  products: { id: string; title: string; path: string }[] | null;
+  /** Product list reply. `late` answers after 2 seconds. `fail-once` answers 500 to the first request. */
+  productsReply: 'ok' | 'late' | 'fail-once';
 } = {
   translationDrafts: new Map<string, Map<string, string>>(),
   accessCheck: 'ok',
@@ -231,6 +240,8 @@ export const mockState: {
   deleteDenied: new Set<string>(),
   installations: sampleInstallations.map((item) => ({ ...item })),
   branding: { logo_url: null, primary_color: null },
+  products: [],
+  productsReply: 'ok',
 };
 
 function enabledProviders(): { alias: string; display_name: string }[] {
@@ -274,6 +285,7 @@ export function resetMockState(): void {
   mockState.aiAccounts = new Map(sampleAiAccounts.map((item) => [item.name, { ...item }]));
   mockState.aiConnections = new Map(sampleAiConnections.map((item) => [item.name, { ...item }]));
   mockState.providerBusy = false;
+  resetAiSaveHold();
   mockState.roles = [...sampleBootstrap.user.roles];
   mockState.readableDocTypes = new Set(MENU_READABLE_DOCTYPES);
   mockState.customerRequests = [];
@@ -288,6 +300,8 @@ export function resetMockState(): void {
   mockState.termsVersion = 1;
   mockState.densityHint = undefined;
   mockState.accessCheck = 'ok';
+  mockState.products = [];
+  mockState.productsReply = 'ok';
   accessCheckFailed.clear();
   resetAdminMockState();
   resetAppModulesState();
@@ -761,6 +775,8 @@ export const handlers = [
   ...consentHandlers,
   // CW-P34 Press invoice endpoints (`./press-billing.ts`). They answer only the sample Press origin.
   ...pressBillingHandlers,
+  // CW-P17 billing details endpoints of the panel backend (`./billing-details.ts`).
+  ...billingDetailsHandlers,
   // G-97 part 3 data transfer (`./data-transfer.ts`). Comes before the generic record endpoints.
   ...dataTransferHandlers(guard, message, apiError),
   // G-98 user management. Comes before the generic record endpoints.
@@ -906,6 +922,23 @@ export const handlers = [
     return message(linkedAccounts());
   }),
 
+  // Module action endpoint. The mock server knows only the product list; any other call gets 403.
+  http.post('*/api/method/platform_core.api.app_modules.call', async ({ request }) => {
+    const denied = guard(request, { write: true });
+    if (denied) return denied;
+    const body = (await request.json()) as { module?: unknown; action?: unknown };
+    const known = body.module === 'suite_modules' && body.action === 'list_products';
+    if (!known || !mockState.products) return apiError(403, 'PermissionError');
+    if (mockState.productsReply === 'fail-once') {
+      mockState.productsReply = 'ok';
+      return apiError(500, 'InternalServerError');
+    }
+    if (mockState.productsReply === 'late') {
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    }
+    return message(mockState.products);
+  }),
+
   // Reseller endpoints (G-169, G-170). The shape is the contract of the AJA-831 backend tests.
   // Only reseller roles use them. Only "Reseller Admin" submits a new customer request.
   http.get('*/api/method/platform_core.api.reseller.list_customers', ({ request }) => {
@@ -971,6 +1004,8 @@ export const handlers = [
     };
     return message({
       ...sampleBootstrap,
+      // This server has the catalogue endpoint. The panel asks for it only when this flag is set.
+      message_catalog: true,
       installed_apps: mockInstalledApps(),
       sidebars: [...sampleBootstrap.sidebars, ...mockModuleSidebars(mockState.roles)],
       ...(Object.keys(localePatch).length > 0 ? { locale: localePatch } : {}),
@@ -1320,6 +1355,26 @@ export const handlers = [
     });
   }),
 
+  // Saved list views of the current user (G-70). Only the sample record DocType has a view.
+  // Contract: `atonota/corecore` -> `contracts/platform_core-list-view.openapi.yaml`.
+  http.get('*/api/method/platform_core.api.list_view.get_saved_views', ({ request }) => {
+    if (!mockState.signedIn) {
+      return HttpResponse.json({ exc_type: 'SessionExpired' }, { status: 401 });
+    }
+    const doctype = new URL(request.url).searchParams.get('doctype');
+    const views =
+      doctype === SAMPLE_COLLECTION_DOCTYPE
+        ? [
+            {
+              id: 'baslik-ters',
+              label: 'Başlığa göre tersten',
+              query: { search: '', sort: 'title', direction: 'desc', filter: '', value: '' },
+            },
+          ]
+        : [];
+    return HttpResponse.json({ message: { views } });
+  }),
+
   // Frappe API v2 record delete. Only the sample record DocType is served. The server checks the
   // delete permission per record; names in `deleteDenied` get a permission denial.
   http.delete('*/api/v2/document/:doctype/:name', ({ request, params }) => {
@@ -1610,6 +1665,7 @@ export const handlers = [
     );
   }),
 
+  ...aiSaveHoldHandlers,
   // Provider catalogue, connection save and live check (model gateway contract).
   http.post('*/api/method/platform_core.api.model.provider_catalog', ({ request }) => {
     return guard(request, { write: true }) ?? message(sampleProviderCatalog);
@@ -1626,6 +1682,8 @@ export const handlers = [
     const definition = catalogProvider(body.provider);
     if (!definition) return gatewayError(400, 'unknown_provider');
     const fields = body.fields as Record<string, string>;
+    // CW-P75 hold scenarios: the answer waits for the test, the write still happens once.
+    const hold = await holdAiSave();
 
     let provider = [...mockState.aiProviders.values()].find(
       (item) => item.catalog_provider === definition.id,
@@ -1668,6 +1726,7 @@ export const handlers = [
       if (field.kind === 'secret' && value) connectionSecrets.set(api.name, value);
       if (field.name === 'base_url' && value) connectionSecrets.set(`${api.name}:base_url`, value);
     }
+    if (hold === 'unknown') return gatewayError(503, 'gateway_unavailable');
     return message({
       provider: provider.name,
       account: accountName,

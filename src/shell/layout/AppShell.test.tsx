@@ -109,12 +109,17 @@ function renderShell(viewData: ShellViewData | null = null, language: 'tr' | 'en
 
 describe('AppShell', () => {
   it.each([
-    ['example', 'Deneme'],
-    ['live', 'Canlı'],
-  ] as const)('labels the supplied %s environment', (mode, label) => {
+    ['example', undefined, 'Deneme'],
+    ['example', false, 'Deneme'],
+    ['live', false, 'Canlı'],
+    ['live', true, 'Deneme'],
+    ['live', undefined, 'Doğrulanıyor'],
+  ] as const)('data mode %s with trial site %s is labelled %s', (mode, testSite, label) => {
     mockCompact(false);
-    renderShell({ modules: { tenant: 'example.test', user: 'example', mode } });
-    expect(screen.getByRole('banner', { name: 'Kimlik şeridi' })).toHaveTextContent(label);
+    renderShell({ modules: { tenant: 'example.test', user: 'example', mode }, testSite });
+    expect(screen.getByRole('banner', { name: 'Kimlik şeridi' })).toHaveTextContent(
+      `Ortam${label}Kip`,
+    );
   });
   it.each([true, false])('shows tenant, environment and command mode (compact: %s)', (compact) => {
     mockCompact(compact);
@@ -124,17 +129,17 @@ describe('AppShell', () => {
     const identity = screen.getByRole('banner', { name: 'Kimlik şeridi' });
     expect(identity).toHaveTextContent('KiracıÖrnek Şirket');
     expect(identity).toHaveTextContent('OrtamDoğrulanıyor');
-    expect(identity).toHaveTextContent('KipSor');
+    expect(identity).toHaveTextContent('KipMenü');
   });
 
   it('updates the identity mode from the actual command selection', async () => {
     // The command field lives in the phone menu (mock-up AJA-880, AJA-4347).
     mockCompact(true);
-    renderShell();
+    renderShell({ search: { search: async () => [] } });
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Menüyü aç' }));
-    await user.click(screen.getByText('Ara', { selector: '.ant-segmented-item-label' }));
-    expect(screen.getByRole('banner', { name: 'Kimlik şeridi' })).toHaveTextContent('KipAra');
+    await user.click(screen.getByText('Soru', { selector: '.ant-segmented-item-label' }));
+    expect(screen.getByRole('banner', { name: 'Kimlik şeridi' })).toHaveTextContent('KipSoru');
   });
 
   it('renders only nonempty task headings and keeps permitted links keyboard reachable', async () => {
@@ -142,7 +147,7 @@ describe('AppShell', () => {
     renderShell({
       navigation: {
         loadSidebars: vi.fn().mockResolvedValue([]),
-        loadReadable: vi.fn().mockResolvedValue(new Set(['Tenant Settings'])),
+        loadReadable: vi.fn().mockResolvedValue(new Set(['PLT Tenant Settings'])),
       },
     });
     const navigation = screen.getByRole('navigation', { name: 'Ana gezinme' });
@@ -172,7 +177,7 @@ describe('AppShell', () => {
       {
         navigation: {
           loadSidebars: vi.fn().mockResolvedValue([]),
-          loadReadable: vi.fn().mockResolvedValue(new Set(['Tenant Settings'])),
+          loadReadable: vi.fn().mockResolvedValue(new Set(['PLT Tenant Settings'])),
           loadAccountKind: vi.fn().mockResolvedValue('tenant'),
         },
       },
@@ -218,7 +223,93 @@ describe('AppShell', () => {
     ]);
     renderShell({ navigation: { loadSidebars } });
     expect(await screen.findByRole('link', { name: 'Teklifler' })).toBeInTheDocument();
-    expect(loadSidebars).toHaveBeenCalledWith(expect.any(AbortSignal));
+    expect(loadSidebars).toHaveBeenCalledWith(expect.any(AbortSignal), expect.any(Function));
+  });
+
+  it.each([true, false])('shows the products of the server (compact: %s)', async (compact) => {
+    mockCompact(compact);
+    const loadProducts = vi.fn().mockResolvedValue([{ id: 'mail', path: '/mail' }]);
+    renderShell({ navigation: { loadSidebars: async () => [], loadProducts } });
+    if (compact) await userEvent.setup().click(screen.getByRole('button', { name: 'Menüyü aç' }));
+    expect(await screen.findByRole('link', { name: 'Posta' })).toHaveAttribute('href', '/mail');
+    expect(loadProducts).toHaveBeenCalledWith(expect.any(AbortSignal));
+  });
+
+  it.each([
+    ['an empty list', () => Promise.resolve([])],
+    ['no answer', () => new Promise<never>(() => undefined)],
+  ])('keeps the panel working without the product group on %s', async (_name, loadProducts) => {
+    mockCompact(false);
+    const loadReadable = async () => new Set(['PLT Tenant Settings']);
+    renderShell({ navigation: { loadSidebars: async () => [], loadReadable, loadProducts } });
+    expect(await screen.findByRole('link', { name: 'Genel ayarlar' })).toBeInTheDocument();
+    expect(screen.getByText('İçerik')).toBeInTheDocument();
+    expect(screen.queryByText('Ofis araçları')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  const headings = () =>
+    within(screen.getByRole('navigation', { name: 'Ana gezinme' }))
+      .getAllByRole('heading', { level: 2 })
+      .map((heading) => heading.textContent);
+  const settings = async () => new Set(['PLT Tenant Settings']);
+
+  it('says that the first product list failed and offers a retry', async () => {
+    mockCompact(false);
+    const user = userEvent.setup();
+    let answer: (items: { id: 'mail'; path: string }[]) => void = () => undefined;
+    const loadProducts = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('network'))
+      .mockRejectedValueOnce(new Error('network'))
+      .mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    const loadSidebars = vi.fn().mockResolvedValue([]);
+    renderShell({ navigation: { loadSidebars, loadReadable: settings, loadProducts } });
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Ofis araçları yüklenemedi.');
+    expect(await screen.findByRole('link', { name: 'Genel ayarlar' })).toBeInTheDocument();
+    // The second failure keeps the message and the button.
+    const retry = within(alert).getByRole('button', { name: 'Yeniden dene' });
+    await user.click(retry);
+    await waitFor(() => expect(loadProducts).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(alert).toHaveTextContent('Ofis araçları yüklenemedi.'));
+    await user.click(retry);
+    expect(alert).toHaveTextContent('Ofis araçları yükleniyor.');
+    expect(retry).toHaveFocus();
+    act(() => answer([{ id: 'mail', path: '/mail' }]));
+    expect(await screen.findByRole('link', { name: 'Posta' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    // The button is gone. Focus goes to the page, not to the start of the document.
+    expect(screen.getByRole('main')).toHaveFocus();
+    // Only the product list is asked for again. The group that comes late goes to the end.
+    expect(loadSidebars).toHaveBeenCalledTimes(1);
+    expect(headings()).toEqual(['Bakmak ve onaylamak', 'Yönetim', 'Ofis araçları']);
+  });
+
+  it('keeps the old group without a message when a later request fails', async () => {
+    mockCompact(false);
+    const loadProducts = vi
+      .fn()
+      .mockResolvedValueOnce([{ id: 'mail', path: '/mail' }])
+      .mockRejectedValue(new Error('network'));
+    renderShell({ navigation: { loadSidebars: async () => [], loadProducts } });
+    await screen.findByRole('link', { name: 'Posta' });
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await waitFor(() => expect(loadProducts).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole('link', { name: 'Posta' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('puts the products before the administration group when they come in time', async () => {
+    mockCompact(false);
+    const loadProducts = async () => [{ id: 'mail' as const, path: '/mail' }];
+    renderShell({
+      navigation: { loadSidebars: async () => [], loadReadable: settings, loadProducts },
+    });
+    await screen.findByRole('link', { name: 'Genel ayarlar' });
+    expect(headings()).toEqual(['Bakmak ve onaylamak', 'Ofis araçları', 'Yönetim']);
   });
 
   // G-94: After an app is activated or the role changes, the menu is fetched again.
@@ -242,7 +333,7 @@ describe('AppShell', () => {
     const loadReadable = vi
       .fn()
       .mockResolvedValueOnce(new Set<string>())
-      .mockResolvedValue(new Set(['Tenant Settings']));
+      .mockResolvedValue(new Set(['PLT Tenant Settings']));
     renderShell({ navigation: { loadSidebars, loadReadable } });
     expect(await screen.findByRole('link', { name: 'Teklifler' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Genel ayarlar' })).not.toBeInTheDocument();
@@ -285,7 +376,7 @@ describe('AppShell', () => {
       .mockResolvedValue([hr]);
     const loadReadable = vi
       .fn()
-      .mockResolvedValueOnce(new Set(['Tenant Settings']))
+      .mockResolvedValueOnce(new Set(['PLT Tenant Settings']))
       .mockRejectedValueOnce(offline)
       .mockResolvedValue(new Set<string>());
     const loadAccountKind = vi
@@ -317,21 +408,21 @@ describe('AppShell', () => {
 
   it('menü yalnız sunucunun okumaya izin verdiği sayfaları gösterir (G-94)', async () => {
     mockCompact(false);
-    const loadReadable = vi.fn().mockResolvedValue(new Set(['Tenant Settings']));
+    const loadReadable = vi.fn().mockResolvedValue(new Set(['PLT Tenant Settings']));
     renderShell({ navigation: { loadSidebars: vi.fn().mockResolvedValue([]), loadReadable } });
     expect(await screen.findByRole('link', { name: 'Genel ayarlar' })).toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: 'Yapay zekâ sağlayıcıları' }),
     ).not.toBeInTheDocument();
     expect(loadReadable).toHaveBeenCalledWith(
-      expect.arrayContaining(['Tenant Settings', 'PLT AI API']),
+      expect.arrayContaining(['PLT Tenant Settings', 'PLT AI API']),
       expect.any(AbortSignal),
     );
   });
 
   describe('bayi hesabı (AJA-945, G-169, G-170)', () => {
     const TENANT_READABLE = new Set([
-      'Tenant Settings',
+      'PLT Tenant Settings',
       'PLT AI API',
       'PLT AI Account',
       'PLT AI Provider',

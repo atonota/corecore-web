@@ -30,6 +30,8 @@ const en = {
   test: 'Test',
   live: 'Live',
   applicationAdded: 'The application was added. Now add its return address.',
+  applicationFound: 'The application is in the list. Open it and add its return address.',
+  applicationAbsent: 'The application is not in the list. You can add it again.',
   back: 'Back to applications',
   clientId: 'Client ID',
   clientIdHint: 'Enter this ID in the sign-in settings of your application.',
@@ -58,18 +60,36 @@ const en = {
   noInvitations: 'There are no invitations yet.',
   email: 'E-mail address',
   emailAbout: 'The person can manage the connection settings of this application.',
-  emailHint: 'No e-mail is sent. You must have signed in within the last 5 minutes to invite.',
+  emailHint:
+    'The person gets an e-mail. You must have signed in within the last 5 minutes to invite.',
   emailInvalid: 'Type the full e-mail address. Example: name@example.com',
   invite: 'Invite',
-  invitedOnly: 'The invitation is saved.',
-  invited: 'The invitation is saved. Send the address for accepting to the person yourself.',
-  acceptLabel: 'Address for accepting',
+  invitedOnly: 'The invitation is saved. The person gets an e-mail in a few minutes.',
+  invited:
+    'The invitation is saved. The person gets an e-mail in a few minutes. If the person does not get it, send them the invitation page address yourself.',
+  invitedListed:
+    'The invitation is in the list. We do not know if the e-mail was sent. Send the invitation page address to the person yourself.',
+  invitedListedOnly:
+    'The invitation is in the list. We do not know if the e-mail was sent. Invite the person again after 10 minutes.',
+  invitedRecently:
+    'We prepared an e-mail for this person in the last 10 minutes. No new e-mail was sent. If the person does not get it, invite them again after 10 minutes.',
+  emailFailed: 'The e-mail could not be sent. Invite the person again.',
+  mailFailed: 'The e-mail could not be sent. No new invitation was saved. Try again later.',
+  senderLimit:
+    'You have reached the limit of e-mails for 24 hours. No new invitation was saved. Try again in 24 hours.',
+  personLimit:
+    'Too many invitation e-mails were prepared for this person in the last 24 hours. No new invitation was saved. Try again in 24 hours.',
+  mailRefused:
+    'We cannot send e-mail to this address. No new invitation was saved. Type another e-mail address of the person.',
+  applicationDisabled: 'This application is closed. You cannot invite anyone to it.',
+  acceptLabel: 'Invitation page address',
   acceptAbout:
-    'The person opens this address, signs in with the invited e-mail address and accepts the invitation.',
-  acceptUnknown: 'The address for accepting was not found. Contact your support team.',
-  copyAddress: 'Copy address for accepting',
+    'The person opens this address. Then they sign in with the invited e-mail address. After that they accept the invitation.',
+  acceptUnknown: 'The invitation page address was not found. Contact your support team.',
+  copyAddress: 'Copy invitation page address',
   addressCopied: 'The address was copied.',
-  addressNotCopied: 'Could not copy. Select the address and copy it.',
+  addressNotCopied:
+    'Could not copy. The address is selected now. On a computer use Ctrl+C or Command+C.',
   alreadyAccepted: 'This person has already accepted the invitation.',
   Invited: 'Waiting',
   Accepted: 'Accepted',
@@ -85,7 +105,7 @@ const en = {
   conflict: 'This record already exists. Check the list or use another value.',
   requestRejected: 'The server did not accept this value. Correct it and try again.',
   uncertain: 'The result is unknown. Check the list. If the record is not there, add it again.',
-  uncertainWait: 'The result is unknown. The list will be read again soon.',
+  uncertainWait: 'The result is unknown. Please wait. The list will be read again soon.',
   uncertainStill: 'The result is still unknown.',
   uncertainRetry: 'Select "Try again" in the list.',
   addressAbsent: 'The address is not in the list. You can add it again.',
@@ -132,6 +152,8 @@ const tr: Record<keyof typeof en, string> = {
   test: 'Test',
   live: 'Canlı',
   applicationAdded: 'Uygulama eklendi. Şimdi dönüş adresini ekleyin.',
+  applicationFound: 'Uygulama listede var. Uygulamayı açın ve dönüş adresini ekleyin.',
+  applicationAbsent: 'Uygulama listede yok. Uygulamayı yeniden ekleyebilirsiniz.',
   back: 'Uygulamalara dön',
   clientId: 'İstemci kimliği (client ID)',
   clientIdHint: 'Bu kimliği uygulamanızın giriş ayarlarına yazın.',
@@ -159,18 +181,35 @@ const tr: Record<keyof typeof en, string> = {
   noInvitations: 'Henüz davet yok.',
   email: 'E-posta adresi',
   emailAbout: 'Kişi bu uygulamanın bağlantı ayarlarını yönetebilir.',
-  emailHint: 'E-posta gönderilmez. Davet için son 5 dakika içinde giriş yapmış olmanız gerekir.',
+  emailHint: 'Kişiye e-posta gider. Davet için son 5 dakika içinde giriş yapmış olmanız gerekir.',
   emailInvalid: 'E-posta adresini tam yazın. Örnek: ad@example.com',
   invite: 'Davet et',
-  invitedOnly: 'Davet kaydedildi.',
-  invited: 'Davet kaydedildi. Kabul adresini kişiye siz gönderin.',
+  invitedOnly: 'Davet kaydedildi. Kişiye birkaç dakika içinde e-posta gider.',
+  invited:
+    'Davet kaydedildi. Kişiye birkaç dakika içinde e-posta gider. E-posta kişiye ulaşmazsa kabul adresini kişiye siz gönderin.',
+  invitedListed:
+    'Davet listede var. E-postanın gidip gitmediğini bilmiyoruz. Kabul adresini kişiye siz gönderin.',
+  invitedListedOnly:
+    'Davet listede var. E-postanın gidip gitmediğini bilmiyoruz. Kişiyi 10 dakika sonra yeniden davet edin.',
+  invitedRecently:
+    'Bu kişi için son 10 dakika içinde bir e-posta hazırladık. Yeni e-posta göndermedik. E-posta kişiye ulaşmazsa kişiyi 10 dakika sonra yeniden davet edin.',
+  emailFailed: 'E-posta gönderilemedi. Kişiyi yeniden davet edin.',
+  mailFailed: 'E-posta gönderilemedi. Yeni davet kaydedilmedi. Biraz sonra yeniden deneyin.',
+  senderLimit:
+    '24 saatlik e-posta sınırınız doldu. Yeni davet kaydedilmedi. 24 saat sonra yeniden deneyin.',
+  personLimit:
+    'Son 24 saatte bu kişi için çok sayıda davet e-postası hazırlandı. Yeni davet kaydedilmedi. 24 saat sonra yeniden deneyin.',
+  mailRefused:
+    'Bu adrese e-posta gönderemiyoruz. Yeni davet kaydedilmedi. Kişinin başka bir e-posta adresini yazın.',
+  applicationDisabled: 'Bu uygulama kapalı. Bu uygulamaya kimseyi davet edemezsiniz.',
   acceptLabel: 'Kabul adresi',
   acceptAbout:
-    'Kişi bu adresi açar, davet ettiğiniz e-posta adresiyle giriş yapar ve daveti kabul eder.',
+    'Kişi bu adresi açar. Sonra davet ettiğiniz e-posta adresiyle giriş yapar. Ardından daveti kabul eder.',
   acceptUnknown: 'Kabul adresi bulunamadı. Destek ekibinize başvurun.',
   copyAddress: 'Kabul adresini kopyala',
   addressCopied: 'Adres kopyalandı.',
-  addressNotCopied: 'Adres kopyalanamadı. Adresi seçip kopyalayın.',
+  addressNotCopied:
+    'Adres kopyalanamadı. Adres şimdi seçili. Bilgisayarda Ctrl+C ya da Command+C tuşlarına basın.',
   alreadyAccepted: 'Bu kişi daveti zaten kabul etti.',
   Invited: 'Bekliyor',
   Accepted: 'Kabul edildi',
@@ -186,7 +225,7 @@ const tr: Record<keyof typeof en, string> = {
   conflict: 'Bu kayıt zaten var. Listeye bakın ya da başka bir değer yazın.',
   requestRejected: 'Sunucu bu değeri kabul etmedi. Değeri düzeltip yeniden deneyin.',
   uncertain: 'İşlemin sonucu bilinmiyor. Listeye bakın. Kayıt listede yoksa yeniden ekleyin.',
-  uncertainWait: 'İşlemin sonucu bilinmiyor. Liste birazdan yeniden okunacak.',
+  uncertainWait: 'İşlemin sonucu bilinmiyor. Lütfen bekleyin. Liste birazdan yeniden okunacak.',
   uncertainStill: 'İşlemin sonucu hâlâ bilinmiyor.',
   uncertainRetry: 'Listedeki “Yeniden dene” düğmesine basın.',
   addressAbsent: 'Adres listede yok. Adresi yeniden ekleyebilirsiniz.',
@@ -220,16 +259,11 @@ export const SHARED_TEXTS = [
   'retry',
   'cancel',
   'unavailable',
-  'conflict',
   'csrf',
   'expired',
   'failure',
-  'forbidden',
   'invalid',
   'notFound',
-  'rateLimited',
-  'requestRejected',
-  'uncertain',
 ] as const;
 
 /** The page's own texts over the shared module texts. */

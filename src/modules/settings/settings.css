@@ -1,6 +1,8 @@
 /* Screen density choice (CW-P26). Values come from the design tokens. */
 .settings-density {
   display: grid;
+  /* The column may shrink below the one-line width of the chosen option (CW-P22). */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-xs);
   max-width: var(--form-max-width);
   padding: var(--space-lg) var(--space-md);

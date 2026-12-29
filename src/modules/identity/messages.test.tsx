@@ -109,7 +109,11 @@ function expectEnglish() {
 const OWN = { organization: 'o1', organization_name: 'First Ltd', can_manage: true };
 const SHOP = { client_id: 'c1', application_name: 'Shop', environment: 'live' } as const;
 const refusal = (status: number, exc_type: string) => toApiError(status, { exc_type });
-const listing = { account_ready: true, service_url: 'https://id.example.test/' };
+const listing = {
+  account_ready: true,
+  service_url: 'https://id.example.test/',
+  invitation_url: 'https://id.example.test/invitations',
+};
 
 function draw(overrides: Partial<IdentityClient> = {}) {
   const identity: IdentityClient = {
@@ -123,10 +127,10 @@ function draw(overrides: Partial<IdentityClient> = {}) {
     addReturnAddress: () => Promise.resolve(),
     listInvitations: () =>
       Promise.resolve([
-        { email: 'a@example.test', status: 'Invited' },
-        { email: 'b@example.test', status: 'Accepted' },
+        { email: 'a@example.test', status: 'Invited', email_failed: false },
+        { email: 'b@example.test', status: 'Accepted', email_failed: false },
       ]),
-    inviteMember: () => Promise.resolve('Invited'),
+    inviteMember: () => Promise.resolve({ status: 'Invited' as const, email_queued: true }),
     getUsage: () =>
       Promise.resolve({
         month: '2026-12',
@@ -209,25 +213,60 @@ describe('the page in English', () => {
     await user.clear(email);
     await user.type(email, 'c@example.test{Enter}');
     expect(await screen.findByText(/The invitation is saved/)).toBeVisible();
-    await press(user, 'Copy address for accepting');
+    await press(user, 'Copy invitation page address');
     expect(await screen.findByText('The address was copied.')).toBeVisible();
     expectEnglish();
     vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('blocked'));
-    await press(user, 'Copy address for accepting');
+    await press(user, 'Copy invitation page address');
     expect(await screen.findByText(/Could not copy/)).toBeVisible();
     expectEnglish();
   });
 
-  it('a result that stays unknown, without an address of the service', async () => {
+  it('a result that stays unknown, without an address for accepting', async () => {
     const user = draw({
       listOrganizations: () =>
-        Promise.resolve({ ...listing, service_url: null, organizations: [OWN] }),
+        Promise.resolve({ ...listing, invitation_url: null, organizations: [OWN] }),
       inviteMember: () => Promise.reject(refusal(503, 'IdentityServiceUnavailable')),
     });
     await press(user, /Shop/);
-    expect(await screen.findByText(/address for accepting was not found/)).toBeVisible();
+    expect(await screen.findByText(/invitation page address was not found/)).toBeVisible();
     await user.type(screen.getByLabelText('E-mail address'), 'c@example.test{Enter}');
     expect(await screen.findByText(/The list will be read again soon/)).toBeVisible();
+    expectEnglish();
+  });
+
+  it.each([
+    ['MailFailed', 503, /could not be sent\. No new invitation was saved/],
+    ['SenderLimit', 429, /limit of e-mails for 24 hours/],
+    [
+      'PersonLimit',
+      429,
+      /Too many invitation e-mails were prepared.*No new invitation was saved.*in 24 hours/,
+    ],
+    ['MailRefused', 400, /another e-mail address/],
+    ['ApplicationDisabled', 400, /This application is closed/],
+  ])('an invitation that was refused: %s', async (name, status, text) => {
+    const user = draw({
+      inviteMember: () => Promise.reject(refusal(status, `IdentityConsole${name}`)),
+    });
+    await press(user, /Shop/);
+    await user.type(await screen.findByLabelText('E-mail address'), 'c@example.test{Enter}');
+    expect(await screen.findByRole('alert')).toHaveTextContent(text);
+    // The result is known, so the page does not wait for the list.
+    expect(screen.queryByText(/unknown/)).not.toBeInTheDocument();
+    expectEnglish();
+  });
+
+  it('an invitation without a new e-mail, and one whose e-mail did not leave', async () => {
+    const user = draw({
+      listInvitations: () =>
+        Promise.resolve([{ email: 'a@example.test', status: 'Invited', email_failed: true }]),
+      inviteMember: () => Promise.resolve({ status: 'Invited', email_queued: false }),
+    });
+    await press(user, /Shop/);
+    expect(await screen.findByText(/could not be sent\. Invite the person again/)).toBeVisible();
+    await user.type(screen.getByLabelText('E-mail address'), 'a@example.test{Enter}');
+    expect(await screen.findByText(/No new e-mail was sent/)).toBeVisible();
     expectEnglish();
   });
 

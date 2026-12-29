@@ -1,5 +1,5 @@
 /** What the user types is read with the separators that the screen shows. */
-import { render, renderHook, screen } from '@testing-library/react';
+import { fireEvent, render, renderHook, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -13,6 +13,7 @@ import type { UnreadNumber } from './unread-number';
 import { useNumberInput, type NumberInputOptions } from './useNumberInput';
 
 type Digits = Omit<NumberInputOptions, 'value' | 'onChange'>;
+type Shown = Digits & { start?: number; readOnly?: boolean };
 
 const DE = '#.###,##';
 const US = '#,###.##';
@@ -107,8 +108,8 @@ describe('parseTypedNumber', () => {
 
 type Value = number | UnreadNumber | null;
 
-function Field(props: Digits & { onValue: (value: Value) => void; start?: number }) {
-  const { onValue, start, ...options } = props;
+function Field(props: Shown & { onValue: (value: Value) => void }) {
+  const { onValue, start, readOnly = false, ...options } = props;
   const [value, setValue] = useState<Value>(start ?? null);
   const setFormatting = useSetFormatting();
   const change = (next: Value) => {
@@ -120,6 +121,7 @@ function Field(props: Digits & { onValue: (value: Value) => void; start?: number
     <>
       <InputNumber<number>
         aria-label="Tutar"
+        readOnly={readOnly}
         value={typeof value === 'number' ? value : null}
         {...(options.precision === undefined ? {} : { precision: options.precision })}
         {...numberInput}
@@ -135,7 +137,7 @@ function Field(props: Digits & { onValue: (value: Value) => void; start?: number
   );
 }
 
-function show(code: NumberFormatCode | undefined, options: Digits & { start?: number }) {
+function show(code: NumberFormatCode | undefined, options: Shown) {
   const onValue = vi.fn();
   const country = countryRules(code && { number_format: code });
   render(
@@ -143,33 +145,95 @@ function show(code: NumberFormatCode | undefined, options: Digits & { start?: nu
       <Field {...options} onValue={onValue} />
     </LanguageProvider>,
   );
-  return { onValue, input: screen.getByRole('spinbutton', { name: 'Tutar' }) };
+  return { onValue, input: screen.getByRole<HTMLInputElement>('spinbutton', { name: 'Tutar' }) };
 }
 
+// rc-util runs layout effects late in tests, so `country-formats.spec.ts` checks the selection.
 describe('useNumberInput', () => {
-  it.each<[NumberFormatCode, string, number, string]>([
-    [DE, '1.234,56', 1234.56, '1234,56'],
-    [US, '1,234.56', 1234.56, '1234.56'],
-    [IN, '12,34,567.5', 1234567.5, '1234567.50'],
-    [CH, "1'234.5", 1234.5, '1234.50'],
-    [FR, '1 234,5', 1234.5, '1234,50'],
-    [CH, '1,5', 1.5, '1.50'],
-    [DE, '1.234', 1234, '1234,00'],
-    [IN, '1,234,567', 1234567, '1234567.00'],
-  ])('%s: %j yazılınca değer %d, kutuda %j', async (code, typed, value, shown) => {
+  it.each<[NumberFormatCode, string, number, string, string]>([
+    [DE, '1.234,56', 1234.56, '1.234,56', '1234,56'],
+    [US, '1,234.56', 1234.56, '1,234.56', '1234.56'],
+    [IN, '12,34,567.5', 1234567.5, '12,34,567.50', '1234567.50'],
+    [CH, "1'234.5", 1234.5, '1’234.50', '1234.50'],
+    [FR, '1 234,5', 1234.5, '1\u00a0234,50', '1234,50'],
+    [SPACE_POINT, '1234.5', 1234.5, '1\u00a0234.50', '1234.50'],
+    [CH, '1,5', 1.5, '1.50', '1.50'],
+    [DE, '1.234', 1234, '1.234,00', '1234,00'],
+    [DE, '-1234567,5', -1234567.5, '-1.234.567,50', '-1234567,50'],
+    [DE, '999', 999, '999,00', '999,00'],
+    [IN, '1,234,567', 1234567, '12,34,567.00', '1234567.00'],
+  ])(
+    '%s: %j yazılınca değer %d, kutuda %j, odakta %j',
+    async (code, typed, value, shown, plain) => {
+      const user = userEvent.setup();
+      const { onValue, input } = show(code, { precision: 2 });
+      await user.type(input, typed);
+      // The text stays as typed until the user leaves the field.
+      expect(input).toHaveValue(typed);
+      await user.tab();
+      expect(onValue).toHaveBeenLastCalledWith(value);
+      expect(input).toHaveValue(shown);
+      // Leaving the field again changes nothing.
+      onValue.mockClear();
+      await user.click(input);
+      expect(input).toHaveValue(plain);
+      await user.tab();
+      expect(onValue).not.toHaveBeenCalled();
+      expect(input).toHaveValue(shown);
+    },
+  );
+
+  it('odakta son rakamları silmek sayıyı bozmaz', async () => {
     const user = userEvent.setup();
-    const { onValue, input } = show(code, { precision: 2 });
-    await user.type(input, typed);
-    // The text stays as typed until the user leaves the field.
-    expect(input).toHaveValue(typed);
-    await user.tab();
-    expect(onValue).toHaveBeenLastCalledWith(value);
-    expect(input).toHaveValue(shown);
-    // Leaving the field again changes nothing.
-    onValue.mockClear();
+    const { onValue, input } = show(DE, { start: 1234567 });
+    expect(input).toHaveValue('1.234.567');
     await user.click(input);
+    await user.keyboard('{End}{Backspace}{Backspace}');
+    expect(input).toHaveValue('12345');
+    await user.tab();
+    expect(onValue).toHaveBeenLastCalledWith(12345);
+    expect(input).toHaveValue('12.345');
+  });
+
+  it('Enter alandan çıkmaz, metin düz kalır', async () => {
+    const user = userEvent.setup();
+    const { input } = show(DE, { precision: 2 });
+    await user.type(input, '1.234,5{Enter}');
+    expect(input).toHaveValue('1234,50');
+    await user.tab();
+    expect(input).toHaveValue('1.234,50');
+  });
+
+  it('salt okunur alan odakta da gruplu kalır', async () => {
+    const user = userEvent.setup();
+    const { onValue, input } = show(DE, { precision: 2, start: 1234.5, readOnly: true });
+    expect(input).toHaveValue('1.234,50');
+    await user.click(input);
+    expect(input).toHaveFocus();
+    expect(input).toHaveValue('1.234,50');
     await user.tab();
     expect(onValue).not.toHaveBeenCalled();
+  });
+
+  it('tarayıcı penceresi arkaya geçince metin düz kalır', async () => {
+    const user = userEvent.setup();
+    const { onValue, input } = show(DE, { precision: 2, start: 1234.5 });
+    await user.tab();
+    // The window sends blur, but the field stays the active element of the page.
+    fireEvent.blur(input);
+    expect(document.activeElement).toBe(input);
+    expect(input).toHaveValue('1234,50');
+    fireEvent.focus(input);
+    await user.tab();
+    expect(input).toHaveValue('1.234,50');
+    expect(onValue).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['koordinat', false, 1234.5, '1234,5'],
+    ['yıl gibi okunan tam sayı', 'read', 2026, '2026'],
+  ] as const)('%s alanı binlik işareti göstermez', async (_name, grouping, start, shown) => {
+    const { input } = show(DE, { grouping, start });
     expect(input).toHaveValue(shown);
   });
 
@@ -192,7 +256,7 @@ describe('useNumberInput', () => {
 
   it('tam sayı alanında binlik işareti sayıyı bölmez', async () => {
     const user = userEvent.setup();
-    const { onValue, input } = show(DE, { precision: 0 });
+    const { onValue, input } = show(DE, { precision: 0, grouping: 'read' });
     await user.type(input, '1.234');
     await user.tab();
     expect(onValue).toHaveBeenLastCalledWith(1234);
@@ -228,10 +292,22 @@ describe('useNumberInput', () => {
     expect(onValue).not.toHaveBeenCalled();
   });
 
-  it('ülke biçimi yoksa hiçbir özellik eklenmez', () => {
+  it('biçim kullanıcı alandayken gelirse metin düz kalır, çıkınca gruplanır', async () => {
+    const user = userEvent.setup();
+    const { onValue, input } = show(undefined, { start: 1234.5 });
+    await user.click(input);
+    fireEvent.click(screen.getByRole('button', { name: 'Almanya' }));
+    expect(input).toHaveFocus();
+    expect(input).toHaveValue('1234,5');
+    await user.tab();
+    expect(input).toHaveValue('1.234,5');
+    expect(onValue).not.toHaveBeenCalled();
+  });
+
+  it('ülke biçimi yoksa yalnız odak izlenir, sayıya dokunulmaz', () => {
     const { result } = renderHook(() =>
       useNumberInput({ precision: 2, value: null, onChange: vi.fn() }),
     );
-    expect(result.current).toEqual({});
+    expect(Object.keys(result.current).sort()).toEqual(['onBlur', 'onFocus']);
   });
 });

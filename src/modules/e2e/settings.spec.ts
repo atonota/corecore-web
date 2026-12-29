@@ -47,7 +47,7 @@ test('kiracı yöneticisi oturum süresini değiştirir ve kaydeder', async ({ p
   const saved = page.waitForResponse(
     (response) =>
       response.request().method() === 'PUT' &&
-      response.url().includes('/api/resource/Tenant%20Settings/'),
+      response.url().includes('/api/resource/PLT%20Tenant%20Settings/'),
   );
   await page.getByRole('button', { name: 'Ayarları kaydet' }).click();
   const response = await saved;

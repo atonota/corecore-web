@@ -13,6 +13,8 @@ export interface CollectionField {
   component: string | null;
   choices: { value: string; label: string }[];
   filterable: boolean;
+  /** The value is the name of a record type or a role. The cell shows its display name. */
+  nameOf?: 'DocType' | 'Role';
   /** Frappe permission level. A field above level 0 is masked in a support share (CW-P41). */
   permlevel?: number;
 }
@@ -105,6 +107,8 @@ export type SummaryState =
   | { status: 'ready'; summary: GroupSummary };
 export interface ViewProps {
   definition: CollectionDefinition;
+  /** Title shown instead of `definition.label`. */
+  title?: string | undefined;
   rows: CollectionRow[];
   summary?: SummaryState;
 }

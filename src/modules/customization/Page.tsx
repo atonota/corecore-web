@@ -18,7 +18,8 @@ import {
   useState,
 } from 'react';
 
-import { localeBundle, textMatches, useMessage } from '@/app/locale';
+import { localeBundle, useMessage } from '@/app/locale';
+import { typeMatches, useDisplayNames } from '@/shell/display-names';
 import { ThemeModeContext } from '@/app/theme-mode';
 import { PlainInput as Input } from '@/components/controls';
 import { duration } from '@/design/motion';
@@ -423,6 +424,8 @@ function AddFieldForm({
       doctype={CUSTOM_FIELD_DOCTYPE}
       createMode
       title={c.newField}
+      // The form opens inside this page. A path would only show the technical type name.
+      breadcrumbs={[]}
       saveActionLabel={c.saveField}
       adapter={adapter}
       locale={locale}
@@ -866,6 +869,7 @@ function NoticeLine({ notice }: { notice: Notice | undefined }) {
 
 export default function CustomizationPage() {
   const c = useCustomizationCopy();
+  const names = useDisplayNames();
   const id = useId();
   const mode = useContext(ThemeModeContext)?.resolved ?? 'light';
   // Inline form errors use the central `danger` text colour (at least 4.5:1 on every surface).
@@ -913,7 +917,7 @@ export default function CustomizationPage() {
             <>
               <Section title={c.pickTitle}>
                 <ResourceView state={doctypes.state} retry={doctypes.refresh}>
-                  {(names) => (
+                  {(types) => (
                     <div className="module-stack customization-picker">
                       <label htmlFor={`${id}-doctype`}>{c.doctype}</label>
                       <Select<string>
@@ -923,10 +927,8 @@ export default function CustomizationPage() {
                         placeholder={c.chooseDoctype}
                         showSearch
                         // antd's built-in filter ignores the active user language (GILT 10).
-                        filterOption={(input, option) =>
-                          textMatches(String(option?.label ?? ''), input, intl)
-                        }
-                        options={names.map((name) => ({ value: name, label: name }))}
+                        filterOption={(input, option) => typeMatches(input, option, intl)}
+                        options={names.options(types)}
                         onChange={(value) => {
                           // Clear stale notices on DocType switch; `DoctypeFields` suppresses late field responses
                           // from the previous DocType while pending menu writes still publish their outcome.

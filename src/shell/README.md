@@ -126,11 +126,27 @@ Menü yalnız açılabilen sayfaları gösterir. Menüyü `nav.ts` dosyası kura
 
 Gruplar açılış verisinden (`get_bootstrap`) gelir. Grupta yalnız DocType bağlantıları vardır. Sahte sunucunun açılış verisinde grup yoktur. Bu yüzden sahte sunucuyla menüde grup görünmez.
 
+### Ofis araçları
+
+"Ofis araçları" grubu posta, takvim ve dosyalar gibi ürünleri gösterir. Grup "Yönetim" grubundan önce gelir. Aynı ürünler ana sayfadaki "Açabileceğiniz bölümler" listesinin sonunda da yer alır.
+
+1. Listeyi sunucu verir. İstek `platform_core.api.app_modules.call` ucuna gider. Modül `suite_modules`, eylem `list_products` olur.
+2. Uygulama girişi listeyi `viewData.navigation.loadProducts` ile verir. Sayfa bu isteği beklemez. Menü ve ana sayfa aynı yanıtı kullanır.
+3. `products.ts` yanıtı denetler. Bilinmeyen ürünü ve güvensiz yolu atar. Yol yalnız aynı sitede olabilir. Örnek: `/mail`. Yolun sonunda basit bir sorgu olabilir. Örnek: `/drive/recent?type=drawing`.
+4. Ürün adları ortak katalogdadır. Anahtarlar `shell.products.` ile başlar. Sunucunun gönderdiği başlık gösterilmez.
+5. Boş listede ve 403 yanıtında grup görünmez. Panel ileti göstermez.
+6. İlk istek ağ hatası veya sunucu hatasıyla düşerse panel "Ofis araçları yüklenemedi." iletisini gösterir. İletinin yanında "Yeniden dene" düğmesi vardır. Düğme yalnız ürün listesini yeniden ister.
+7. Sonraki istek düşerse eski grup kalır. Menünün geri kalanı da böyle davranır.
+8. "Yönetim" grubu ürün listesini en çok 500 milisaniye bekler. Liste daha geç gelirse ürünler menünün sonuna eklenir. Böylece "Yönetim" bağlantıları yerinden oynamaz.
+9. Ürün, panelin dışında ayrı bir sayfadır. Bağlantı düz `<a href>` öğesidir. Tarayıcı sayfayı baştan yükler.
+
+Yeni ürün eklemek için `products.ts`, `productNav.ts` ve iki dil kataloğunu değiştirin. Sahte sunucuda ürünleri `urunler-acik` senaryosu açar. `urunler-gec` listeyi 2 saniye geç verir. `urunler-hata` ilk istekte 500 döndürür.
+
 ### Yetki süzgeci (G-94)
 
 Menü, kullanıcının açamadığı sayfayı göstermez. Süzgeç `nav.ts` içindeki `permittedNav` işlevidir.
 
-1. Modül kaydı, sayfanın okuduğu DocType adlarını `requires` alanında yazar. Örneğin "Genel ayarlar" sayfası `Tenant Settings` türünü okur.
+1. Modül kaydı, sayfanın okuduğu DocType adlarını `requires` alanında yazar. Örneğin "Genel ayarlar" sayfası `PLT Tenant Settings` türünü okur.
 2. Kabuk bu türleri `viewData.navigation.loadReadable` ile sunucuya sorar.
 3. Uygulama girişi her tür için tanım ucunu (`get_doctype`) çağırır. Sunucu okuma yetkisi yoksa 403 verir.
 4. Sunucunun sidebar grupları Frappe'nin izin süzgecinden geçmiştir. Gruptaki türler okunabilir sayılır.
@@ -335,9 +351,21 @@ Ekran genişliği tek başına dokunmatik giriş anlamına gelmez.
 
 Kimlik şeridi kiracıyı, ortamı ve kipi gösterir.
 Kiracı adı açık çalışma alanından gelir.
-Ortam, uygulamanın verdiği `modules.mode` alanından gelir.
-`example` değeri “Deneme”, `live` değeri “Canlı” olarak görünür.
-Bu alan gelmediyse şerit “Doğrulanıyor” yazar.
+
+Ortam yazısı sunucunun açılış yanıtından gelir. Uygulama sonucu `testSite` alanıyla kabuğa verir.
+Beş durum vardır:
+
+| Sunucunun yanıtı                             | `testSite`  | Şeritteki yazı |
+| -------------------------------------------- | ----------- | -------------- |
+| `environment: "test"`                        | `true`      | “Deneme”       |
+| `environment: "live"`                        | `false`     | “Canlı”        |
+| Yanıt geldi ama alan yok (eski sunucu)       | `false`     | “Canlı”        |
+| Yanıtta tanınmayan bir ad var                | `undefined` | “Doğrulanıyor” |
+| Yanıt henüz gelmedi ya da uygulama okuyamadı | `undefined` | “Doğrulanıyor” |
+
+Yanıt geç gelirse kabuk yazıyı düzeltir. İlk istek düşerse kabuk sekmeye dönüşte menüyü yeniden ister. Yazı da bu yanıtla düzelir.
+Panel örnek veriyle çalışıyorsa (`modules.mode` değeri `example`) yazı her durumda “Deneme” olur.
+`testSite` yalnız yazıyı değiştirir. Sayfaların veri kipi değişmez.
 Kabuk ortamı adresten veya derleme türünden tahmin etmez.
 Kip, komut alanındaki seçimi gösterir.
 Dar menüye geçince kip korunur.
@@ -345,6 +373,7 @@ Dar menüye geçince kip korunur.
 Menü bağlantıları önce mevcut yetki süzgecinden geçer.
 `groupNavigation` sonucu iki iş grubuna ayırır.
 Gruplar “Bakmak ve onaylamak” ve “Yönetim” adlarını taşır.
+Sunucu ürün verirse araya “Ofis araçları” grubu girer.
 Boş grup görünmez.
 Aynı sayfa yalnız bir kez görünür.
 Başka bir işi yapan bağlantı korunur.
@@ -465,7 +494,7 @@ Bu bölüm 2 Aralık 2026 Çarşamba günü yazıldı. Kaynak iş AJA-6427 kayd�
 - İzin süzgeci sunucuda kalır. Panel sonuçları kendi başına süzmez.
 - Panel her sonucun türünü tanım ucuna sorar. Tanım ucu okunamaz tür için 403 verir. Panel bu türün sonucunu göstermez.
 - Sonuç kayıt sayfasına bağlantı olur. Türün modülü bilinmezse sonuç düz metin kalır.
-- Arama bağlantısı yoksa metin eskisi gibi asistana gider.
+- Arama bağlantısı yoksa menüden bir sayfa seçebilirsiniz. Soru ve işlem örnekleri metninizi göndermez.
 
 ### Testler
 

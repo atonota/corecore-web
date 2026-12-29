@@ -109,6 +109,32 @@ describe('createShellViewData', () => {
   });
 });
 
+describe('kayıtlı görünüm (G-70)', () => {
+  it('kişinin görünümlerini sunucudan okur', async () => {
+    const requestDocument = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      body: {
+        message: {
+          views: [{ id: 'v1', label: 'Açıklar', query: { filter: 'status', value: 'Open' } }],
+        },
+      },
+    });
+    const data = createShellViewData({ requestDocument } as never);
+    const signal = new AbortController().signal;
+    const views = await data.collection?.loadSavedViews?.('ToDo', signal);
+    expect(requestDocument).toHaveBeenCalledWith({
+      method: 'GET',
+      path: '/api/method/platform_core.api.list_view.get_saved_views',
+      query: { doctype: 'ToDo' },
+      signal,
+    });
+    expect(views).toEqual([
+      { id: 'v1', label: 'Açıklar', query: { filter: 'status', value: 'Open' } },
+    ]);
+  });
+});
+
 describe('menü verisi (navigation)', () => {
   const sidebar = (name: string, data: Record<string, unknown>) => ({ name, data });
 
@@ -236,6 +262,53 @@ describe('menü verisi (navigation)', () => {
       .mockRejectedValue(new ApiError({ kind: 'forbidden', status: 403 }));
     const data = createShellViewData({ getBootstrap } as never);
     await expect(data.navigation?.loadSidebars(new AbortController().signal)).resolves.toEqual([]);
+  });
+});
+
+describe('display names outside the menu (`doctype_names`)', () => {
+  const namesOf = async (bootstrap: object) => {
+    const data = createShellViewData({
+      getBootstrap: vi.fn().mockResolvedValue({ sidebars: [], ...bootstrap }),
+    } as never);
+    const onTypeNames = vi.fn();
+    await data.navigation?.loadSidebars(new AbortController().signal, onTypeNames);
+    expect(onTypeNames).toHaveBeenCalledTimes(1);
+    return onTypeNames.mock.calls[0]?.[0] as unknown;
+  };
+
+  it('passes the server names on', async () => {
+    await expect(namesOf({ doctype_names: { 'PLT Quota': ' Kota ' } })).resolves.toEqual({
+      'PLT Quota': 'Kota',
+    });
+  });
+
+  it.each([
+    ['missing', {}],
+    ['null', { doctype_names: null }],
+    ['a list', { doctype_names: ['Kota'] }],
+    ['a text', { doctype_names: 'Kota' }],
+    ['a map without texts', { doctype_names: { A: 1, B: null, C: '', D: { x: 'y' } } }],
+  ])('reads no name when the field is %s', async (_case, bootstrap) => {
+    await expect(namesOf(bootstrap)).resolves.toEqual({});
+  });
+
+  it('keeps the name of a link that the menu drops', async () => {
+    const items = [{ label: 'Müşteri', link_type: 'DocType', link_to: 'Customer', hidden: 1 }];
+    await expect(
+      namesOf({ sidebars: [{ name: 'Satış', data: { module: 'Selling', items } }] }),
+    ).resolves.toEqual({ Customer: 'Müşteri' });
+  });
+
+  it('reports no names when the server refuses the request', async () => {
+    const getBootstrap = vi
+      .fn()
+      .mockRejectedValue(new ApiError({ kind: 'forbidden', status: 403 }));
+    const onTypeNames = vi.fn();
+    await createShellViewData({ getBootstrap } as never).navigation?.loadSidebars(
+      new AbortController().signal,
+      onTypeNames,
+    );
+    expect(onTypeNames).toHaveBeenCalledWith(null);
   });
 });
 
@@ -543,4 +616,66 @@ describe('createShellViewData yardım bağlantısı (G-138)', () => {
     expect(getComponentHelp).toHaveBeenCalledWith('record-form', { signal });
     await expect(data.help?.loadComponent('yok', signal)).resolves.toBeNull();
   });
+});
+
+describe('products of the workspace (navigation.loadProducts)', () => {
+  const signal = new AbortController().signal;
+  const load = (requestDocument: unknown) =>
+    createShellViewData({ requestDocument } as never).navigation?.loadProducts?.(signal);
+
+  it('asks the module endpoint and keeps only safe, known products', async () => {
+    const requestDocument = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      body: {
+        message: [
+          { id: 'mail', title: 'Mail', path: '/mail' },
+          { id: 'drive', title: 'Drive', path: '//evil.example' },
+          { id: 'other', title: 'Other', path: '/other' },
+        ],
+      },
+    });
+    await expect(load(requestDocument)).resolves.toEqual([{ id: 'mail', path: '/mail' }]);
+    expect(requestDocument).toHaveBeenCalledWith({
+      method: 'POST',
+      path: '/api/method/platform_core.api.app_modules.call',
+      body: { module: 'suite_modules', action: 'list_products', params: {} },
+      signal,
+    });
+  });
+
+  it('reads a 403 reply as no product', async () => {
+    const error = new ApiError({ kind: 'forbidden', status: 403 });
+    await expect(load(vi.fn().mockResolvedValue({ ok: false, error }))).resolves.toEqual([]);
+  });
+
+  it('passes any other failure on', async () => {
+    const error = new ApiError({ kind: 'unavailable', status: 500 });
+    await expect(load(vi.fn().mockResolvedValue({ ok: false, error }))).rejects.toBe(error);
+    await expect(load(vi.fn().mockRejectedValue(new Error('network')))).rejects.toThrow('network');
+  });
+});
+
+describe('display names of the roles (`role_names`)', () => {
+  const rolesOf = async (bootstrap: object) => {
+    const data = createShellViewData({
+      getBootstrap: vi.fn().mockResolvedValue({ sidebars: [], ...bootstrap }),
+    } as never);
+    const onTypeNames = vi.fn();
+    await data.navigation?.loadSidebars(new AbortController().signal, onTypeNames);
+    return onTypeNames.mock.calls[0]?.[1] as unknown;
+  };
+
+  it('passes the server names on', async () => {
+    await expect(rolesOf({ role_names: { 'PLT AI Manager': ' AI Manager ' } })).resolves.toEqual({
+      'PLT AI Manager': 'AI Manager',
+    });
+  });
+
+  it.each([{}, { role_names: null }, { role_names: ['A'] }, { role_names: { A: 1 } }])(
+    'reads no name from %j',
+    async (bootstrap) => {
+      await expect(rolesOf(bootstrap)).resolves.toEqual({});
+    },
+  );
 });

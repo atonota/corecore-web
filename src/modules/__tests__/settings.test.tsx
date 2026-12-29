@@ -57,8 +57,8 @@ afterEach(() => {
 
 describe('Kiracı ayarları (G-97)', () => {
   it.each([
-    ['/settings', 'Tenant Settings', 'Genel ayarlar'],
-    ['/settings/branding', 'Tenant Branding', 'Marka'],
+    ['/settings', 'PLT Tenant Settings', 'Genel ayarlar'],
+    ['/settings/branding', 'PLT Tenant Branding', 'Marka'],
   ])('%s sayfası %s türünü kayıt formuyla açar', async (path, doctype, title) => {
     await openPage(path, { records: records() });
     expect(await screen.findByText(`${doctype}|${doctype}|${title}|tr`)).toBeInTheDocument();
@@ -69,7 +69,7 @@ describe('Kiracı ayarları (G-97)', () => {
   it.each(['en-GB', 'de-DE'])('%s için başlık ve kayıt formu İngilizce açılır', async (locale) => {
     await openPage('/settings/branding', { records: records() }, locale);
     expect(
-      await screen.findByText('Tenant Branding|Tenant Branding|Branding|en'),
+      await screen.findByText('PLT Tenant Branding|PLT Tenant Branding|Branding|en'),
     ).toBeInTheDocument();
   });
 
