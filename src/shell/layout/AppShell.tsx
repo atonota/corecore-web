@@ -18,9 +18,11 @@ import { isReducedDataActive } from '@/adaptive/reduced-data';
 import { isDemoEnabled, isDemoPath } from '@/app/demo-mode';
 import { useLanguage, useTenantTerms, useMessage } from '@/app/locale';
 import { ThemeModeContext } from '@/app/theme-mode';
-import { RESELLER_LINK_DOCTYPE } from '@/modules';
+import { readableTextOn } from '@/design';
+import { BILLING_ACCESS, RESELLER_LINK_DOCTYPE } from '@/modules';
 
 import { type ShellAccess, ShellAccessContext } from '../access';
+import { type DisplayNames, DisplayNamesContext } from '../display-names';
 import {
   ASSIST_PANEL_ID,
   AssistPanel,
@@ -38,6 +40,7 @@ import { WorkspaceIdentity } from '../header/WorkspaceIdentity';
 import type { QuickAction } from '../nav';
 import {
   buildShellNav,
+  displayNamesFrom,
   navFromSidebars,
   permittedNav,
   quickActionsFrom,
@@ -117,6 +120,8 @@ function useThemeVars(): CSSProperties {
     '--shell-tx2': token.colorTextSecondary,
     '--shell-tx3': token.colorTextTertiary,
     '--shell-pri': token.colorPrimary,
+    '--shell-pri-fg': readableTextOn(token.colorPrimary),
+    '--shell-focus': token.colorLink,
     '--shell-ok': token.colorSuccess,
     '--shell-warn': token.colorWarning,
     '--shell-err': token.colorError,
@@ -146,6 +151,7 @@ function useShellNav(): {
   nav: NavEntry[];
   agents: typeof sampleAgents;
   quickActions: QuickAction[];
+  displayNames: DisplayNames;
   demo: boolean;
 } {
   const viewData = useViewData();
@@ -161,15 +167,23 @@ function useShellNav(): {
   // The page gate waits for the response. The connection the response came from is stored.
   // If there is no connection or permission endpoint, the gate does not wait and decides with an empty set.
   const [probedFrom, setProbedFrom] = useState<unknown>(null);
+  // The connection whose last permission check failed (CW-P63). The home page shows a retry instead of a guess.
+  const [probeFailedFrom, setProbeFailedFrom] = useState<unknown>(null);
   // Is this a reseller account (AJA-945)? The decision comes from the customer list endpoint. The response source is stored too.
   // If the endpoint returns another error, the account is not treated as a reseller. The shell shows an error note instead.
   const [accountKind, setAccountKind] = useState<{
     from: unknown;
     kind: AccountKind | 'failed';
   } | null>(null);
+  // CW-P34: Press's answer about the billing permission and the connection it came from.
+  const [billingAccess, setBillingAccess] = useState<{
+    from: unknown;
+    allowed: boolean | 'failed';
+  } | null>(null);
   // G-94: the menu is fetched again when the user comes back to the tab.
   // Example: the user activates an app in the store tab, or an admin changes the role. The menu follows the new data.
   const [refresh, setRefresh] = useState(0);
+  const refreshNav = useCallback(() => setRefresh((n) => n + 1), []);
   useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState === 'visible') setRefresh((n) => n + 1);
@@ -208,11 +222,14 @@ function useShellNav(): {
         if (ctrl.signal.aborted) return;
         setProbed(readable);
         setProbedFrom(navigation);
+        setProbeFailedFrom(null);
       },
       // If permission data does not arrive, the set stays as it is: empty on first load, the old set on a refetch.
       // With an empty set the menu hides pages that need permission.
       () => {
-        if (!ctrl.signal.aborted) setProbedFrom(navigation);
+        if (ctrl.signal.aborted) return;
+        setProbedFrom(navigation);
+        setProbeFailedFrom(navigation);
       },
     );
     navigation.loadAccountKind?.(ctrl.signal).then(
@@ -229,8 +246,24 @@ function useShellNav(): {
         );
       },
     );
+    navigation.loadBillingAccess?.(ctrl.signal).then(
+      (allowed) => {
+        if (!ctrl.signal.aborted) setBillingAccess({ from: navigation, allowed });
+      },
+      // Without an answer the invoices page stays hidden. A failed refetch keeps the known answer.
+      () => {
+        if (ctrl.signal.aborted) return;
+        setBillingAccess((known) =>
+          known?.from === navigation && known.allowed !== 'failed'
+            ? known
+            : { from: navigation, allowed: 'failed' },
+        );
+      },
+    );
     return () => ctrl.abort();
   }, [navigation, refresh]);
+  const billingAllowed =
+    !!navigation && billingAccess?.from === navigation && billingAccess.allowed === true;
   const kind = navigation && accountKind?.from === navigation ? accountKind.kind : null;
   // The server's sidebar groups have passed Frappe's permission filter (`resolve_sidebar`).
   // DocTypes in a group are therefore treated as readable. Module pages are probed via the definition endpoint.
@@ -241,8 +274,9 @@ function useShellNav(): {
         ...probed,
         ...groups.flatMap((g) => g.children.flatMap((c) => c.requires ?? [])),
         ...(kind === 'reseller' ? [RESELLER_LINK_DOCTYPE] : []),
+        ...(billingAllowed ? [BILLING_ACCESS] : []),
       ]),
-    [probed, groups, kind],
+    [probed, groups, kind, billingAllowed],
   );
   const permittedGroups = useMemo(
     () => permittedNav(groups, readable).filter((e): e is NavGroup => e.kind === 'group'),
@@ -257,14 +291,33 @@ function useShellNav(): {
     () => (demo ? samplePrompts : quickActionsFrom(permittedGroups, undefined, language, terms)),
     [demo, permittedGroups, language, terms],
   );
+  const displayNames = useMemo(
+    () => displayNamesFrom(groups, language, terms),
+    [groups, language, terms],
+  );
   const access = useMemo(
     () => ({
       ready:
         (!navigation?.loadReadable || probedFrom === navigation) &&
         (!navigation?.loadAccountKind || kind !== null),
+      billing: !navigation?.loadBillingAccess
+        ? ('off' as const)
+        : billingAccess?.from === navigation
+          ? billingAccess.allowed === 'failed'
+            ? ('failed' as const)
+            : ('known' as const)
+          : ('pending' as const),
       readable,
+      refresh: refreshNav,
+      failed: navigation !== undefined && probeFailedFrom === navigation,
+      retry: () => {
+        setProbeFailedFrom(null);
+        setProbedFrom(null);
+        setBillingAccess((known) => (known?.allowed === 'failed' ? null : known));
+        setRefresh((n) => n + 1);
+      },
     }),
-    [navigation, probedFrom, kind, readable],
+    [navigation, probedFrom, probeFailedFrom, kind, billingAccess, readable, refreshNav],
   );
   return {
     access,
@@ -272,6 +325,7 @@ function useShellNav(): {
     nav,
     agents: demo ? sampleAgents : [],
     quickActions,
+    displayNames,
     demo,
   };
 }
@@ -366,11 +420,14 @@ export function AppShell({ children, assistant }: AppShellProps) {
   const mainRef = useRef<HTMLElement>(null);
   const topRef = useRef<HTMLElement>(null);
   const vars = useThemeVars();
-  const { access, accountKindFailed, nav, agents, quickActions, demo } = useShellNav();
+  const { access, accountKindFailed, nav, agents, quickActions, displayNames, demo } =
+    useShellNav();
   const language = useLanguage();
   const text = language === 'tr' ? workspaceMessages.tr : workspaceMessages.en;
-  const liveWorkspaces = useViewData()?.workspaces;
-  const moduleEnvironment = useViewData()?.modules?.mode;
+  const viewData = useViewData();
+  const liveWorkspaces = viewData?.workspaces;
+  const moduleEnvironment = viewData?.modules?.mode;
+  const logoUrl = demo ? null : (viewData?.logoUrl ?? null);
   const workspaces = demo ? DEMO_WORKSPACES : liveWorkspaces;
   const credit = useShellCredit(demo);
   const isDrawer = compact;
@@ -582,6 +639,20 @@ export function AppShell({ children, assistant }: AppShellProps) {
     }
   }, [assistOpen, assistModal, modalOpen, helpModal, isDrawer]);
 
+  // Browser Back closes a modal panel. The page behind it may ask about an unsaved draft (VIEW-13), and
+  // it takes the focus itself.
+  const modal = modalOpen || assistModal || helpModal;
+  useEffect(() => {
+    if (!modal) return undefined;
+    const close = () => {
+      setDrawerOpen(false);
+      setAssistOpen(false);
+      setHelpOpen(false);
+    };
+    window.addEventListener('popstate', close);
+    return () => window.removeEventListener('popstate', close);
+  }, [modal]);
+
   const closeDrawer = useCallback(() => {
     returnFocus.current = true;
     setDrawerOpen(false);
@@ -710,7 +781,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
   // The top bar shows the open workspace's name. Without data the name is hidden.
   const ws = workspaces?.items.find((w) => w.id === workspaces.current) ?? workspaces?.items[0];
 
-  return (
+  const shell = (
     <FocusDimProvider>
       <AssistPanelContext.Provider value={assistApi}>
         <HelpContext.Provider value={helpApi}>
@@ -740,8 +811,15 @@ export function AppShell({ children, assistant }: AppShellProps) {
               )}
               <WorkspaceIdentity
                 tenant={ws?.name}
-                environment={demo ? 'example' : moduleEnvironment}
+                environment={
+                  demo || viewData?.testSite
+                    ? 'example'
+                    : viewData?.testSite === undefined && moduleEnvironment === 'live'
+                      ? undefined
+                      : moduleEnvironment
+                }
                 mode={commandMode}
+                logoUrl={logoUrl}
               />
               <UnreadNotifications />
               {/* The panel opens only on click, touch, Enter and Space. Mouse hover does not open it. */}
@@ -799,6 +877,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
                 grouped={!demo}
                 commandMode={commandMode}
                 onCommandModeChange={setCommandMode}
+                logoUrl={logoUrl}
               />
             </div>
             <main ref={mainRef} className="shell-main" id="main">
@@ -883,4 +962,5 @@ export function AppShell({ children, assistant }: AppShellProps) {
       </AssistPanelContext.Provider>
     </FocusDimProvider>
   );
+  return <DisplayNamesContext.Provider value={displayNames}>{shell}</DisplayNamesContext.Provider>;
 }

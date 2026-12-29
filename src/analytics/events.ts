@@ -1,6 +1,6 @@
 /**
- * Measurement event schema (CW-P44, G-135). Every screen event uses the same shape.
- * Routes are always templates such as `/:module/:doctype/:name`, never raw document URLs.
+ * Measurement event schema (CW-P43, CW-P44, G-135). Every screen event uses the same shape.
+ * Routes are always templates such as `/:module/:doctype`, never raw document URLs.
  * Every event receives a fresh random UUID v4 `event_id`; document names never become ids.
  */
 export const EVENT_NAMES = ['page_view', 'sign_up', 'trial_started', 'purchase'] as const;
@@ -11,23 +11,31 @@ export type Surface = 'public' | 'authenticated';
 
 /** Allowed event parameters. Unknown properties and personal data are dropped. */
 export interface EventParams {
+  /** `sign_up`: sign-in method code (for example `google`). */
   method?: string;
+  /** `trial_started` and `purchase`: plan code. */
   plan?: string;
+  /** `purchase`: numeric amount. */
   value?: number;
+  /** `purchase`: ISO 4217 currency code. */
   currency?: string;
 }
 
 export interface AnalyticsEvent {
   name: EventName;
+  /** Random UUID v4 shared across adapters for the same event. */
   event_id: string;
+  /** Route template, for example `/:module/:doctype`. */
   route: string;
   surface: Surface;
+  /** Event timestamp in milliseconds. */
   at: number;
   params: EventParams;
 }
 
-const ROUTE_TEMPLATE = /^\/(?:|[A-Za-z0-9_.*:-]+(?:\/[A-Za-z0-9_.*:-]+)*)$/;
-const CODE = /^[a-z][a-z0-9_-]{0,31}$/;
+/** A template has only path segments: no scheme, no query and no fragment. */
+const ROUTE_TEMPLATE = /^\/(?:[A-Za-z0-9_.:*-]+(?:\/[A-Za-z0-9_.:*-]+)*\/?)?$/;
+const CODE = /^[A-Za-z0-9_-]{1,40}$/;
 const CURRENCY = /^[A-Z]{3}$/;
 
 export function isRouteTemplate(route: string): boolean {

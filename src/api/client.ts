@@ -20,7 +20,10 @@ import {
   type GroupSummary,
   type GroupSummaryQuery,
 } from './group-summary';
-import type { paths as IdentityPaths } from './generated/platform_core-identity';
+import type {
+  components as IdentityComponents,
+  paths as IdentityPaths,
+} from './generated/platform_core-identity';
 import type { paths as MobilePaths } from './generated/platform_core-mobile';
 import type { paths as GatewayPaths } from './generated/platform_core-model-gateway';
 import type { paths as ShellPaths } from './generated/platform_core-shell';
@@ -301,6 +304,33 @@ function isDocumentPath(path: string): boolean {
   return DOCUMENT_PATH.test(resolved);
 }
 
+export type ConsentRecord = IdentityComponents['schemas']['ConsentPreference'];
+export type Purposes = ConsentRecord['purposes'];
+export const closedPurposes: Purposes = {
+  performance: false,
+  product_analytics: false,
+  advertising_measurement: false,
+  personalization: false,
+};
+
+function isConsent(value: unknown): value is ConsentRecord {
+  if (
+    !isRecord(value) ||
+    typeof value.consent_id !== 'string' ||
+    !/^[A-Za-z0-9_-]{22,64}$/.test(value.consent_id) ||
+    typeof value.has_record !== 'boolean'
+  )
+    return false;
+  const purposes = value.purposes;
+  return (
+    isRecord(purposes) &&
+    Object.keys(closedPurposes).every((key) => typeof purposes[key] === 'boolean') &&
+    [value.updated_at, value.withdrawn_at].every(
+      (time) => time === null || typeof time === 'string',
+    )
+  );
+}
+
 export function createApiClient({ config, csrf, onSessionExpired }: ApiClientDeps) {
   let sessionExpiredNotified = false;
 
@@ -485,6 +515,36 @@ export function createApiClient({ config, csrf, onSessionExpired }: ApiClientDep
   }
 
   return {
+    consent(action: 'read' | 'withdraw' | Purposes, id?: string, signal?: AbortSignal) {
+      const identifier = id ? { consent_id: id } : {};
+      const options = { ...(signal ? { signal } : {}), notifySessionExpired: false };
+      if (action === 'read')
+        return unwrap(
+          identity.GET('/platform_core.identity.consent_preferences.get_preferences', {
+            ...signalOf(options),
+            cache: 'no-store',
+            params: { query: identifier },
+          }),
+          isConsent,
+          options,
+        );
+      if (action === 'withdraw')
+        return unwrap(
+          identity.POST('/platform_core.identity.consent_preferences.withdraw_consent', {
+            body: identifier,
+          }),
+          isConsent,
+          options,
+        );
+      return unwrap(
+        identity.POST('/platform_core.identity.consent_preferences.save_preferences', {
+          body: { ...identifier, preferences: action },
+        }),
+        isConsent,
+        options,
+      );
+    },
+
     /**
      * Returns the name of the signed-in user.
      * This endpoint probes the session. With no session it errors but does not start a redirect to sign-in.

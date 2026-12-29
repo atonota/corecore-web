@@ -6,6 +6,7 @@
  * Those values are parsed from the text below. If the source changes, the value changes too.
  */
 import { designSource as config } from '@/design/source';
+import { layout } from '@/design/tokens';
 
 function num(text: string, pattern: RegExp, name: string): number {
   const m = pattern.exec(text);
@@ -129,13 +130,10 @@ export const shellTokens = {
     ring: secondsToMs(aiItem(/halkası:[^\d]*([\d.]+)\s*s/i), 'aiMotion halka'),
   },
   help: {
-    /** The help panel shares the AI panel's right slot (source: aiStudio.layout.right). */
-    width: num(config.aiStudio.layout.right, /(\d+)\s*px/, 'aiStudio.layout.right'),
-    /**
-     * Narrowest readable width of the content column next to the panel. AI Studio also opens the
-     * right column only when the middle area has this much room (`src/ai/studio/AiStudio.tsx`).
-     */
-    contentMin: 600,
+    /** Help panel width. A shared token: `help-panel-width` (AJA-6226, F7). */
+    width: layout.helpPanelWidth,
+    /** Narrowest readable content column beside the panel. A shared token: `content-min-width`. */
+    contentMin: layout.contentMinWidth,
   },
   /**
    * Assist panel width on wide screens. It is 26rem in the approved draft (AJA-880).
@@ -196,7 +194,6 @@ export function shellCssVars(): Record<`--${string}`, string> {
     '--shell-dd-row': `${t.ddRow}px`,
     '--shell-pulse-dur': `${t.motion.pulse}ms`,
     '--shell-ring-dur': `${t.motion.ring}ms`,
-    '--shell-help-w': `${t.help.width}px`,
     '--shell-assist-w': `${t.assist.width}px`,
     '--shell-assist-dur': `${t.assist.duration}ms`,
     '--shell-assist-ease': t.assist.easing,

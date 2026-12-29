@@ -16,9 +16,8 @@ export function dynamicLinkDependents(
     for (const field of fields) {
       if (
         field.fieldtype === 'Dynamic Link' &&
-        typeof field.options === 'string' &&
-        field.options.trim().length > 0 &&
-        field.options === sourceFieldname &&
+        sourceFieldname !== '' &&
+        normalizeDynamicLinkTarget(field.options) === sourceFieldname &&
         !visited.has(field.fieldname)
       ) {
         visited.add(field.fieldname);

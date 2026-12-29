@@ -105,6 +105,8 @@ export type SummaryState =
   | { status: 'ready'; summary: GroupSummary };
 export interface ViewProps {
   definition: CollectionDefinition;
+  /** Title shown instead of `definition.label`. */
+  title?: string | undefined;
   rows: CollectionRow[];
   summary?: SummaryState;
 }

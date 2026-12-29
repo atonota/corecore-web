@@ -105,6 +105,8 @@ export interface DocTypeSchema {
   sensitivity: Sensitivity;
   /** Fields the DocType hides from a support share (CW-P41). Their values are never shared. */
   support_mask_fields?: readonly string[] | undefined;
+  /** True when records of this type are submitted, cancelled and amended (docstatus). */
+  is_submittable?: boolean | undefined;
 }
 
 export interface DocTypeMeta {
@@ -216,6 +218,20 @@ export interface SaveRecordParams {
   signal?: AbortSignal | undefined;
 }
 
+export interface SubmitRecordParams {
+  doctype: string;
+  /** The saved record as last read. The server checks its `modified` value first. */
+  record: RecordDocument;
+  signal?: AbortSignal | undefined;
+}
+
+export interface CancelRecordParams {
+  doctype: string;
+  /** The submitted record as last read. The server checks its `modified` value first. */
+  record: RecordDocument;
+  signal?: AbortSignal | undefined;
+}
+
 export interface RunDocActionParams {
   doctype: string;
   name: string;
@@ -239,4 +255,8 @@ export interface RecordDataAdapter {
   runDocAction?: ((params: RunDocActionParams) => Promise<RecordDocument | undefined>) | undefined;
   uploadFile?:
     ((params: { file: File; doctype: string; fieldname: string }) => Promise<string>) | undefined;
+  /** Submits a saved draft (docstatus 0 to 1). */
+  submitRecord?: ((params: SubmitRecordParams) => Promise<RecordDocument>) | undefined;
+  /** Cancels a submitted record (docstatus 1 to 2). */
+  cancelRecord?: ((params: CancelRecordParams) => Promise<RecordDocument>) | undefined;
 }

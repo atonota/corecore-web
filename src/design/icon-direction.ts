@@ -56,6 +56,7 @@ export const NON_MIRRORED_ICONS = [
   'CheckCircle',
   'CheckSquare',
   'ListChecks',
+  'SealCheck',
   'ShieldCheck',
   // Question mark
   'Question',

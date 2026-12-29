@@ -196,6 +196,7 @@ describe('CW-P19: versioned message catalogs, chunk splitting and tenant terms',
         HttpResponse.json({
           message: {
             ...sampleBootstrap,
+            message_catalog: true,
             user: {
               ...sampleBootstrap.user,
               language: 'en',
@@ -261,6 +262,7 @@ describe('CW-P19: versioned message catalogs, chunk splitting and tenant terms',
         HttpResponse.json({
           message: {
             ...sampleBootstrap,
+            message_catalog: true,
             user: {
               ...sampleBootstrap.user,
               language: 'tr',
@@ -306,6 +308,7 @@ describe('CW-P19: versioned message catalogs, chunk splitting and tenant terms',
         HttpResponse.json({
           message: {
             ...sampleBootstrap,
+            message_catalog: true,
             user: {
               ...sampleBootstrap.user,
               language,

@@ -1,5 +1,5 @@
 /**
- * Lazy vendor runtime (CW-P44, G-135).
+ * Lazy vendor runtime (CW-P43, CW-P44, G-135).
  * Downloads only when the visitor consents to at least one configured vendor.
  * Deduplicates each `event_id` per vendor across the lifetime of the runtime (including re-consent)
  * and closes connections immediately on revocation.
@@ -11,6 +11,7 @@ import type { AnalyticsEvent, Surface } from './events';
 import type { AnalyticsSettings } from './settings';
 
 export interface Runtime {
+  /** Opens or closes vendor connections according to the current consent. */
   sync(): void;
   dispatch(event: AnalyticsEvent): void;
   stop(): void;

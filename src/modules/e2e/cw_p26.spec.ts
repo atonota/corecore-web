@@ -171,7 +171,7 @@ test('CW-P26-C: Sıkı profil 320 CSS px genişlikte açılınca en küçük met
 test('hesap sayfası: kiracı ayarı izni olmayan kullanıcı da yoğunluğu seçebilir', async ({
   page,
 }) => {
-  // "/account" is open to every user. "/settings" needs the Tenant Settings permission.
+  // "/account" is open to every user. "/settings" needs the PLT Tenant Settings permission.
   await page.goto('/account');
   await expect(page.getByLabel(LABEL, { exact: true })).toBeVisible({ timeout: 20_000 });
   await chooseDensity(page, 'Sıkı');
