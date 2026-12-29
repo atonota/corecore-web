@@ -262,6 +262,11 @@ export function createShellViewData(
         // The contract has no display name. The list route shows it (`useDisplayNames`).
         return module.createDefinition(result.meta, { label: result.meta.schema.name });
       },
+      // Saved views come from the server per user (G-70). The parser is in the list chunk.
+      async loadSavedViews(doctype, signal) {
+        const module = await loadCollectionSource();
+        return module.loadSavedViews(api, doctype, signal);
+      },
       source,
       title: ({ doctype }) => doctypeFromSlug(doctype),
     },

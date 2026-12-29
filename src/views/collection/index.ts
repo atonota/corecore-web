@@ -16,6 +16,7 @@ export type {
   CollectionPage,
   CollectionRow,
   ListRequest,
+  SavedView,
   ViewType,
   ViewRoles,
 } from './types';
