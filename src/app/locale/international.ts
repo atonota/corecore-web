@@ -121,8 +121,8 @@ function getCountryNameMap(): Map<string, string> {
 }
 
 /**
- * Resolves a two-letter ISO 3166-1 alpha-2 country code or a country name (such as `Türkiye`,
- * `Turkey` or `Germany`) to its uppercase two-letter ISO code. Unknown or private codes yield `undefined`.
+ * Resolves a two-letter ISO 3166-1 alpha-2 country code or a country name (such as
+ * `Turkey` or `Germany`, including localized names) to its uppercase two-letter ISO code. Unknown or private codes yield `undefined`.
  */
 export function resolveCountryCode(raw: unknown): string | undefined {
   if (typeof raw !== 'string') return undefined;
