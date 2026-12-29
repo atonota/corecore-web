@@ -167,7 +167,10 @@ export function useRecordDraft(props: RecordViewBodyProps) {
   useEffect(() => {
     if (titleFocusRequest === 0) return;
     // After a save without further edits the Save button stays, but it is disabled.
-    if (focusIsLost() || document.activeElement?.matches(':disabled')) titleRef.current?.focus();
+    // Safari gives a pressed button no focus: it goes to the page part around the form.
+    const active = document.activeElement;
+    if (focusIsLost() || active?.matches(':disabled') || active?.contains(titleRef.current))
+      titleRef.current?.focus();
   }, [titleFocusRequest]);
   useEffect(() => {
     const arrival = arrivalRef.current;

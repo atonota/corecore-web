@@ -11,6 +11,7 @@ import {
 import { Button, ConfigProvider, Tabs } from 'antd';
 import {
   type MutableRefObject,
+  type ReactElement,
   type RefObject,
   useCallback,
   useContext,
@@ -29,7 +30,7 @@ import { CATALOG_VERSION } from './catalogRegistry';
 import { isLayoutBreakFieldType, type LayoutSection } from './layout';
 import { formatRecordMessage, type RecordMessageKey } from './messages';
 import { RecordErrorBoundary } from './RecordErrorBoundary';
-import { RecordNavigator } from './RecordNavigator';
+import { type LeaveState, RecordNavigator } from './RecordNavigator';
 import { RecordLinkProvider, type RecordLinkRenderer } from './recordLink';
 import {
   EmptyRecordState,
@@ -187,6 +188,8 @@ export interface RecordViewProps {
   onSaved?: ((record: RecordDocument) => void) | undefined;
   /** "Amend" saved a copy under a new name. The app opens the address of the copy. */
   onAmended?: ((record: RecordDocument) => void) | undefined;
+  /** Drawn in the header. The app's router asks here before it leaves an unsaved draft. */
+  leaveGuard?: ((state: LeaveState) => ReactElement) | undefined;
   onCreateNew?: (() => void) | undefined;
   onSignIn?: (() => void) | undefined;
   /**
@@ -261,6 +264,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
     navigator: navigatorCfg,
     onSaved,
     onAmended,
+    leaveGuard,
     onCreateNew,
     onSignIn,
     onAssistField,
@@ -693,7 +697,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
 
           <div className="rv-header-actions">
             {isDirty ? (
-              <Button disabled={isSaving} onClick={handleDiscard}>
+              <Button className="rv-discard" disabled={isSaving} onClick={handleDiscard}>
                 {formatRecordMessage(locale, 'discardAction')}
               </Button>
             ) : null}
@@ -766,6 +770,11 @@ function RecordViewBody(props: RecordViewBodyProps) {
             />
           </div>
         ) : null}
+        {leaveGuard?.({
+          dirty: isDirty,
+          saving: isSaving,
+          failed: Boolean(actionError ?? conflict) || Object.keys(fieldErrors).length > 0,
+        })}
       </header>
 
       {/* Field help markers ask the server for help with this document type (G-138). */}

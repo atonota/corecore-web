@@ -1,13 +1,13 @@
 import { Checkbox } from 'antd';
-import { useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useId, useRef, useState } from 'react';
 
 import { useFormat } from '@/app/locale';
 
 import { useCollectionText } from './messages';
 import { displayCell } from './presentation';
+import { RecordLink } from './RecordLink';
 import { RecordSheet } from './RecordSheet';
-import type { ViewProps } from './types';
+import type { CollectionRow, ViewProps } from './types';
 
 /**
  * Phone list (CW-P1). On a phone every table row is one list item. There is no sideways scrolling table.
@@ -23,11 +23,14 @@ export function CardView({
   selected,
   onSelect,
   recordHref,
+  beside = false,
 }: ViewProps & {
   selecting: boolean;
   selected: string[];
   onSelect: (names: string[]) => void;
   recordHref?: ((name: string) => string) | undefined;
+  /** Beside an open record the whole item is the record link, and there is no sheet (VIEW-13). */
+  beside?: boolean | undefined;
 }) {
   const format = useFormat();
   const text = useCollectionText();
@@ -36,6 +39,12 @@ export function CardView({
   const [openName, setOpenName] = useState<string>();
   const triggers = useRef(new Map<string, HTMLButtonElement>());
   const openRow = rows.find((row) => row.name === openName);
+  const id = useId();
+  const leadText = (row: CollectionRow, index: number) => (
+    <strong id={id + index} className="collection-card-lead">
+      {lead ? displayCell(row, lead, format, text) : row.name}
+    </strong>
+  );
   return (
     <>
       {selecting && (
@@ -55,10 +64,11 @@ export function CardView({
         data-view="list"
         aria-label={text('collection.cards.label', { label: title })}
       >
-        {rows.map((row) => (
+        {rows.map((row, index) => (
           <li
             key={row.name}
             className="collection-card"
+            data-beside={beside}
             data-selecting={selecting}
             data-selected={selected.includes(row.name)}
           >
@@ -79,22 +89,24 @@ export function CardView({
             <div className="collection-card-body">
               {/* The button's touch layer covers the whole item. The checkbox and the link sit above it.
                   The button has no `collection-hit` class: that layer would make the button its own anchor. */}
-              <button
-                type="button"
-                className="collection-card-open"
-                aria-haspopup="dialog"
-                ref={(element) => {
-                  if (element) triggers.current.set(row.name, element);
-                  else triggers.current.delete(row.name);
-                }}
-                onClick={() => {
-                  setOpenName(row.name);
-                }}
-              >
-                <strong className="collection-card-lead">
-                  {lead ? displayCell(row, lead, format, text) : row.name}
-                </strong>
-              </button>
+              {beside ? (
+                leadText(row, index)
+              ) : (
+                <button
+                  type="button"
+                  className="collection-card-open"
+                  aria-haspopup="dialog"
+                  ref={(element) => {
+                    if (element) triggers.current.set(row.name, element);
+                    else triggers.current.delete(row.name);
+                  }}
+                  onClick={() => {
+                    setOpenName(row.name);
+                  }}
+                >
+                  {leadText(row, index)}
+                </button>
+              )}
               {rest.length > 0 && (
                 <dl className="collection-card-fields">
                   {rest.map((field) => (
@@ -107,9 +119,9 @@ export function CardView({
               )}
               <p className="collection-card-name">
                 {recordHref ? (
-                  <Link className="collection-record-link" to={recordHref(row.name)}>
+                  <RecordLink name={row.name} to={recordHref(row.name)} describedBy={id + index}>
                     {row.name}
-                  </Link>
+                  </RecordLink>
                 ) : (
                   row.name
                 )}
@@ -124,11 +136,12 @@ export function CardView({
           definition={definition}
           row={openRow}
           recordHref={recordHref}
-          onClose={() => {
+          onClose={(opened) => {
             const trigger = triggers.current.get(openRow.name);
             setOpenName(undefined);
-            // Focus goes back to the row that opened the sheet.
-            trigger?.focus();
+            // Focus goes back to the row that opened the sheet. An opened record takes it instead.
+            if (opened) trigger?.blur();
+            else trigger?.focus();
           }}
         />
       )}

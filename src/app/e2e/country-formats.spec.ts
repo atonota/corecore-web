@@ -400,7 +400,10 @@ for (const hasTouch of [true, false]) {
           expect.soft(size.cutBelow, type).toBe(false);
           expect.soft(size.fontSize, type).toBe(16);
           // A mouse on a wide screen keeps the height of the other fields.
-          if (hasTouch || width < 768)
+          // The form follows its own width: beside the list (VIEW-13) a 1280 px screen gives it a phone column.
+          const phoneForm =
+            (await page.locator('.rv-root').first().getAttribute('data-rv-viewport')) === 'phone';
+          if (hasTouch || width < 768 || phoneForm)
             expect.soft(size.touchHeight, type).toBeGreaterThanOrEqual(48);
           else expect.soft(size.boxHeight, type).toBe(42);
         }
