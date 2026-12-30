@@ -64,10 +64,10 @@ Açık dil listesi henüz açılış verisinde yoktur. Test şimdilik `en-GB` ve
 - Yetkisi olmayan kullanıcıda sunucu `403` döner ve kip açılmaz.
 - Kip açılınca her katalog metnine `data-message-key` özniteliği eklenir.
 - Metne dokununca alttan açılan pencere katalog anahtarını, `en-GB` kaynak metnini, `metadata.ts` içindeki bağlam notunu ve karakter sınırını gösterir.
-- Pencere ortak `BottomSheet` bileşenini kullanır. Pencere metinleri `translate-editor.json` dosyasındadır. Bu metinler ve pencere kodu yalnız `?translate=on` ile iner.
+- Pencere yerel `<dialog>` öğesidir ve `showModal()` ile açılır. Bu yüzden bildirim ve kayıt pencereleri gibi açık bir pencerenin de üstünde durur. Pencere metinleri `translate-editor.json` dosyasındadır. Bu metinler ve pencere kodu yalnız `?translate=on` ile iner.
 - Taslak çeviri `platform_core.api.translation.save_draft` ucuna `status: "draft"` ile gider ve ekran yeni metni hemen gösterir.
 - Deneme sunucusunda (`npm run dev:e2e`) `sessionStorage.setItem('atonota.mock-senaryo', 'rol-translator')` yazılıp sayfa `?translate=on` ile açılarak denenir.
-- Kip açıkken ekranın altında "Çeviri kipi açık" göstergesi ve "Kipi kapat" düğmesi durur. Adrese `?translate=off` yazmak da kipi kapatır.
+- Kip açıkken ekranın altında "Çeviri kipi açık" göstergesi ve "Kipi kapat" düğmesi durur. Sayfada açık bir pencere varsa gösterge o pencerenin sonuna taşınır. Sayfa ve telefon menüsü göstergenin yüksekliği kadar alt boşluk alır. Kip kapanınca odak sayfanın ana içeriğine geçer. Adrese `?translate=off` yazmak da kipi kapatır.
 - Kip açıkken metne dokunmak pencereyi açar. Düğmenin ya da menünün asıl işi için pencerede "Asıl eylemi yap" düğmesi vardır. Bu düğme telefonda da çalışır.
 - Değişmiş metin Escape, arka plan, kapatma ya da Vazgeç ile hemen silinmez. Pencere önce uyarır. İkinci deneme metni siler.
 - Yer tutucunun adı ve türü kaynakla aynı kalmalıdır. Örneğin `plural` biçimi düz değişkene dönerse kayıt yapılmaz.

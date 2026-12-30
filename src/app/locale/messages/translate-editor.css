@@ -201,6 +201,68 @@ html[data-focus-mode='keyboard'] .atonota-sheet .translate-sheet__textarea.ant-i
   }
 }
 
+/* Native modal dialog in the top layer: it stays above page dialogs that are modal themselves.
+   The panel look comes from the shared `.atonota-sheet`; the frame fills the box, so a click on the
+   dialog itself is a click on the backdrop. */
+.translate-dialog.atonota-sheet {
+  position: fixed;
+  inset: auto 0 0;
+  max-block-size: none;
+  padding: 0;
+  margin: auto auto 0;
+  border: 0;
+  overflow: hidden;
+}
+
+.translate-dialog[open] {
+  transform: none;
+}
+
+/* The entry slide starts below the screen; the shared motion tokens are 0 with reduced motion. */
+@starting-style {
+  .translate-dialog[open] {
+    transform: translateY(100%);
+  }
+}
+
+.translate-dialog::backdrop {
+  background: var(--focus-dim-color);
+}
+
+.translate-dialog__frame {
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+  min-block-size: 0;
+}
+
+/* The page and the phone menu keep room below their last controls, so the fixed bar never covers them.
+   The page content already keeps room for the phone bottom bar; the menu covers it, so it adds that room. */
+html[data-translate-mode='on'] {
+  /* The bar keeps one row: the hit target, its padding and border. */
+  --translate-bar-block: calc(var(--hit-target) + 2 * var(--space-xxs) + 2px);
+}
+
+html[data-translate-mode='on'] body {
+  padding-block-end: calc(var(--translate-bar-block, 0px) + 2 * var(--space-xs));
+}
+
+html[data-translate-mode='on'] .shell-sb[data-compact='true'] .shell-sb-body {
+  padding-block-end: calc(
+    var(--shell-pad) + var(--translate-bar-block, 0px) + var(--shell-bar-block, 0px) +
+      var(--space-xs)
+  );
+}
+
+/* Inside a page dialog the bar takes the last row, so it covers none of the dialog's controls. */
+dialog > .translate-mode-bar {
+  position: sticky;
+  inset-block-end: 0;
+  inline-size: fit-content;
+  margin-block-start: var(--space-xs);
+  margin-inline-start: auto;
+}
+
 /* Mode indicator with a visible way out. It stays above the phone bottom bar (measured into
    `--shell-bar-block`); on a landscape phone the bar is on the side, so it sits on the bottom edge. */
 .translate-mode-bar {
@@ -209,10 +271,10 @@ html[data-focus-mode='keyboard'] .atonota-sheet .translate-sheet__textarea.ant-i
   inset-inline-end: var(--space-xs);
   z-index: calc(var(--z-popup-base) - 1);
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-xs);
   max-inline-size: calc(100vw - 2 * var(--space-xs));
+  white-space: nowrap;
   padding-block: var(--space-xxs);
   padding-inline: var(--space-sm) var(--space-xxs);
   border: 1px solid var(--color-line);

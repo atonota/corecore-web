@@ -2,6 +2,7 @@
   "tr": {
     "action": "Asıl eylemi yap",
     "cancel": "Vazgeç",
+    "close": "Kapat",
     "context": "Bağlam notu",
     "empty": "Kaydetmeden önce bir çeviri yazın.",
     "format": "İletideki yer tutucu değişkenleri koruyun.",
@@ -20,6 +21,7 @@
   "en": {
     "action": "Run the original action",
     "cancel": "Cancel",
+    "close": "Close",
     "context": "Context note",
     "empty": "Write a translation before saving.",
     "format": "Keep the message placeholders unchanged.",

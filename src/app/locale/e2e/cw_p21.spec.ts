@@ -32,6 +32,11 @@ async function readServerDrafts(
   }, SESSION_ENDPOINT);
 }
 
+/** The editor, found by its content, so the check does not depend on its markup. */
+function editorOf(page: Page) {
+  return page.getByRole('dialog').filter({ has: page.getByTestId('translate-key') });
+}
+
 test.describe('CW-P21 translator in-context editing mode', () => {
   test('loads translator texts and code only when ?translate=on is asked', async ({ page }) => {
     await page.addInitScript(([key]) => sessionStorage.setItem(key, 'dil-en'), [
@@ -159,7 +164,7 @@ test.describe('CW-P21 translator in-context editing mode', () => {
     await saveButton.click();
 
     await expect(sheet).toBeVisible();
-    await expect(sheet).toHaveAttribute('role', 'dialog');
+    await expect(sheet).toHaveRole('dialog');
 
     await expect(sheet.getByTestId('translate-key')).toHaveText('shell.header.filter');
     await expect(sheet.getByTestId('translate-source')).toHaveText('Filter');
@@ -351,5 +356,117 @@ test.describe('CW-P21 translator in-context editing mode', () => {
     await expect(modeBar).toHaveCount(0);
     await expect(page.locator('[data-message-key]')).toHaveCount(0);
     await expect(page.locator('html')).not.toHaveAttribute('data-translate-mode', 'on');
+  });
+
+  test.describe('independent review at 320 px', () => {
+    test.beforeEach(async ({ page }) => {
+      test.skip(page.viewportSize()?.width !== 320, 'The review cases are measured at 320 CSS px.');
+      await enableTranslatorRole(page);
+    });
+
+    /** Runs the tapped control's own action through the editor, like a translator on a phone. */
+    async function runOriginal(page: Page, target: ReturnType<Page['locator']>, key: string) {
+      await target.click();
+      const sheet = editorOf(page);
+      await expect(sheet.getByTestId('translate-key')).toHaveText(key);
+      await sheet.getByRole('button', { name: 'Asıl eylemi yap' }).click();
+      await expect(sheet).toHaveCount(0);
+    }
+
+    test('edits a text in the notification dialog above it and closes the dialog with X', async ({
+      page,
+    }) => {
+      await page.goto(DEMO_TRANSLATE);
+      const bell = page.locator('[data-message-key="shell.status.settings"].shell-push-open');
+      await expect(bell).toBeVisible({ timeout: 15_000 });
+      await runOriginal(page, bell, 'shell.status.settings');
+      const push = page.locator('.shell-push-dialog');
+      await expect(push).toBeVisible();
+      await expect(push.locator('.translate-mode-bar')).toBeVisible();
+
+      await push.locator('strong[data-message-key="shell.status.settings"]').click();
+      const sheet = editorOf(page);
+      const textbox = sheet.getByRole('textbox');
+      // A real click checks the hit target: an editor behind the page dialog cannot take it.
+      await textbox.click();
+      await textbox.fill('Bildirim seçimi');
+      await sheet.getByRole('button', { name: 'Taslağı kaydet' }).click();
+      await expect(sheet).toHaveCount(0);
+      await expect(push.locator('strong[data-message-key="shell.status.settings"]')).toHaveText(
+        'Bildirim seçimi',
+      );
+
+      await runOriginal(
+        page,
+        push.locator('[data-message-key="shell.status.close"]'),
+        'shell.status.close',
+      );
+      await expect(push).toBeHidden();
+      const bar = page.locator('.translate-mode-bar');
+      await expect(bar).toBeVisible();
+      await bar.getByRole('button', { name: 'Kipi kapat' }).click();
+      await expect(bar).toHaveCount(0);
+      await expect(page.locator('#main')).toBeFocused();
+    });
+
+    test('edits the close text of the record sheet above it and closes the sheet with X', async ({
+      page,
+    }) => {
+      await page.goto(`/ornek/${encodeURIComponent('örnek-kayıt')}?translate=on`);
+      const row = page.locator('.collection-cards').getByRole('listitem').first();
+      await expect(row).toBeVisible({ timeout: 30_000 });
+      // Alt+Click passes the tap through to the row.
+      await row
+        .getByRole('button')
+        .first()
+        .click({ modifiers: ['Alt'] });
+      const record = page.locator('dialog.collection-sheet');
+      await expect(record).toBeVisible();
+      const close = record.locator('.collection-sheet-close');
+      await close.click();
+      const sheet = editorOf(page);
+      await sheet.getByRole('textbox').click();
+      await sheet.getByRole('textbox').fill('Kapat!');
+      await sheet.getByRole('button', { name: 'Taslağı kaydet' }).click();
+      await expect(sheet).toHaveCount(0);
+      await expect(close).toHaveAttribute('aria-label', 'Kapat!');
+      await runOriginal(page, close, await close.getAttribute('data-message-key').then(String));
+      await expect(record).toHaveCount(0);
+    });
+
+    test('the mode bar covers no last control of the page or the menu', async ({ page }) => {
+      await page.goto(DEMO_TRANSLATE);
+      const bar = page.locator('.translate-mode-bar');
+      await expect(bar).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator('#main h1[data-message-key]')).toBeVisible();
+      const covered = (root: string) =>
+        page.evaluate((selector) => {
+          const scope = document.querySelector(selector);
+          const controls = Array.from(
+            scope?.querySelectorAll<HTMLElement>('button, a[href], input, [tabindex="0"]') ?? [],
+          ).filter((el) => el.getClientRects().length > 0 && !el.closest('.translate-mode-bar'));
+          const last = controls.at(-1);
+          if (!last) return 'no control';
+          // Scroll every container to its end, as a user reaching the last control does.
+          for (let el: HTMLElement | null = last; el; el = el.parentElement)
+            el.scrollTop = el.scrollHeight;
+          window.scrollTo(0, document.documentElement.scrollHeight);
+          const a = last.getBoundingClientRect();
+          const b = document.querySelector('.translate-mode-bar')?.getBoundingClientRect();
+          if (!b) return 'no bar';
+          const overlap =
+            a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+          return overlap ? last.outerHTML.slice(0, 120) : '';
+        }, root);
+      expect(await covered('#main')).toBe('');
+      await runOriginal(
+        page,
+        page.locator('.shell-bar [data-message-key="shell.nav.drawer"]'),
+        'shell.nav.drawer',
+      );
+      await expect(page.locator('#shell-drawer')).toBeVisible();
+      await page.waitForTimeout(400);
+      expect(await covered('#shell-drawer')).toBe('');
+    });
   });
 });

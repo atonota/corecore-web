@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { List } from '@phosphor-icons/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { createElement, useEffect, useState } from 'react';
@@ -14,6 +15,7 @@ import { SAMPLE_CSRF_TOKEN, sampleBootstrap } from '@/mocks/fixtures';
 import { resetMockState } from '@/mocks/handlers';
 import { sampleTranslationMetadata } from '@/mocks/translation-metadata';
 import { mockServer } from '@/mocks/node';
+import { FlyoutItem } from '@/shell/sidebar/FlyoutItem';
 import { applyMockScenario } from '@/mocks/scenarios';
 
 import { demoEnGB } from './demo-en-GB';
@@ -618,7 +620,7 @@ function ReviewSurface() {
   }, []);
   return createElement(
     'main',
-    null,
+    { id: 'main' },
     createElement('h1', null, m('shell.languageDemo.title')),
     createElement(
       'ul',
@@ -642,13 +644,13 @@ function ReviewSurface() {
   );
 }
 
-async function renderReview() {
+async function renderReview(surface: () => ReturnType<typeof createElement> = ReviewSurface) {
   applyMockScenario('rol-translator');
   render(
     createElement(
       Root,
       { session: createTestSession('/?translate=on'), engines: false },
-      createElement(ReviewSurface),
+      createElement(surface),
     ),
   );
   return waitFor(
@@ -728,7 +730,7 @@ describe('CW-P21 review findings', () => {
 
     for (const close of [
       () => user.keyboard('{Escape}'),
-      () => user.click(document.querySelector<HTMLElement>('.atonota-sheet-backdrop')!),
+      () => user.click(document.querySelector<HTMLElement>('dialog[data-translate-editor]')!),
       () => user.click(within(dialog).getByRole('button', { name: 'Vazgeç' })),
     ]) {
       await close();
@@ -775,5 +777,139 @@ describe('CW-P21 review findings', () => {
     );
     expect(saveCalls).toBe(1);
     await waitFor(() => expect(textbox).toHaveFocus());
+  });
+});
+
+/** A product surface with its own modal `<dialog>`, like `PushSettings` and `RecordSheet`. */
+function ModalSurface() {
+  const m = useMessage();
+  const [panel, setPanel] = useState(false);
+  useEffect(
+    () => document.querySelector<HTMLDialogElement>('[data-testid="outer"]')?.showModal(),
+    [],
+  );
+  return createElement(
+    'main',
+    { id: 'main' },
+    createElement('h1', null, m('shell.languageDemo.title')),
+    // The real menu item: focus opens its panel, a keyboard click (detail 0) toggles it.
+    createElement(
+      'ul',
+      null,
+      createElement(FlyoutItem, {
+        id: 'fly',
+        flyId: 'fly-panel',
+        open: panel,
+        openedBy: panel ? 'focus' : null,
+        rail: false,
+        compact: true,
+        kit: null,
+        onOpen: () => setPanel(true),
+        onClose: () => setPanel(false),
+        onHoverOpen: () => undefined,
+        onHoverClose: () => undefined,
+        onHoverKeep: () => undefined,
+        label: m('shell.nav.drawer'),
+        icon: List,
+        active: false,
+        content: { title: 'Panel', items: [] },
+      }),
+    ),
+    createElement('output', { 'data-testid': 'panel' }, panel ? 'open' : 'closed'),
+    createElement(
+      'dialog',
+      { 'data-testid': 'outer' },
+      createElement('p', null, m('shell.languageDemo.intro')),
+      createElement('button', {
+        type: 'button',
+        'aria-label': m('shell.status.close'),
+        onClick: (e: { currentTarget: HTMLElement }) => e.currentTarget.closest('dialog')?.close(),
+      }),
+    ),
+  );
+}
+
+describe('CW-P21 independent review', () => {
+  const shown: HTMLDialogElement[] = [];
+  beforeEach(() => {
+    shown.length = 0;
+    // jsdom has no top layer; the stub records which dialogs open as modal.
+    HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+      shown.push(this);
+      this.setAttribute('open', '');
+    };
+    HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+      if (!this.open) return;
+      this.removeAttribute('open');
+      this.dispatchEvent(new Event('close'));
+    };
+  });
+  afterEach(() => {
+    delete (HTMLDialogElement.prototype as Partial<HTMLDialogElement>).showModal;
+    delete (HTMLDialogElement.prototype as Partial<HTMLDialogElement>).close;
+  });
+
+  it('opens the editor as a native modal dialog above a page dialog and moves the mode bar into it', async () => {
+    const user = userEvent.setup();
+    await renderReview(ModalSurface);
+    const outer = screen.getByTestId('outer');
+    const bar = () => screen.getByText('Çeviri kipi açık').parentElement!;
+    await waitFor(() => expect(outer).toContainElement(bar()));
+
+    await user.click(within(outer).getByText(/^Formu doldurun/));
+    const editor = document.querySelector('dialog[data-translate-editor]');
+    expect(editor).not.toBeNull();
+    expect(shown.at(-1)).toBe(editor);
+    const textbox = within(editor as HTMLElement).getByRole('textbox');
+    await user.clear(textbox);
+    await user.type(textbox, 'Yeni giriş');
+    await user.click(within(editor as HTMLElement).getByRole('button', { name: 'Taslağı kaydet' }));
+    await waitFor(() => expect(document.querySelector('dialog[data-translate-editor]')).toBeNull());
+    expect(within(outer).getByText('Yeni giriş')).toBeInTheDocument();
+
+    await user.click(within(outer).getByRole('button', { name: 'Kapat' }));
+    await user.click(screen.getByRole('button', { name: 'Asıl eylemi yap' }));
+    await waitFor(() => expect(outer).not.toHaveAttribute('open'));
+    await waitFor(() => expect(bar().parentElement).toBe(document.body));
+  });
+
+  it('runs the original action once, unaffected by the focus going back', async () => {
+    const user = userEvent.setup();
+    await renderReview(ModalSurface);
+    act(() => screen.getByTestId('outer').removeAttribute('open'));
+    const fly = document.querySelector<HTMLElement>('.shell-fly-host > button')!;
+    await user.click(fly);
+    expect(await screen.findByTestId('translate-key')).toHaveTextContent('shell.nav.drawer');
+    await user.click(screen.getByRole('button', { name: 'Asıl eylemi yap' }));
+    await waitFor(() => expect(screen.queryByTestId('translate-key')).toBeNull());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.getByTestId('panel')).toHaveTextContent('open');
+    expect(fly).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('shows the save error after an Escape warning', async () => {
+    const user = userEvent.setup();
+    mockServer.use(
+      http.post(SAVE_DRAFT_URL, () =>
+        HttpResponse.json({ exc_type: 'ServerError' }, { status: 500 }),
+      ),
+    );
+    await user.click(await renderReview());
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByRole('textbox'), '!');
+    await user.keyboard('{Escape}');
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Kaydedilmemiş değişiklik var');
+    await user.click(within(dialog).getByRole('button', { name: 'Taslağı kaydet' }));
+    await waitFor(() =>
+      expect(within(dialog).getByRole('alert')).toHaveTextContent('kaydedilemedi'),
+    );
+  });
+
+  it('gives the focus to the main content after the mode turns off', async () => {
+    const user = userEvent.setup();
+    await renderReview();
+    await user.click(screen.getByRole('button', { name: 'Kipi kapat' }));
+    await waitFor(() => expect(document.querySelector('[data-message-key]')).toBeNull());
+    expect(document.activeElement).toBe(document.getElementById('main'));
   });
 });

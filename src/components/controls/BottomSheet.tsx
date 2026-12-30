@@ -143,10 +143,8 @@ export function BottomSheet({ open, title, onClose, returnFocus, children }: Bot
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key === 'Escape') {
         const active = document.activeElement;
-        // Safari reports IME composition only as `keyCode` 229.
         if (
           event.isComposing ||
-          event.keyCode === 229 ||
           (active instanceof HTMLElement &&
             panel.current?.contains(active) &&
             active.getAttribute('aria-expanded') === 'true')

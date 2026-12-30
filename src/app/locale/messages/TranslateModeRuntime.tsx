@@ -1,3 +1,4 @@
+import { X } from '@phosphor-icons/react';
 import { Alert } from 'antd';
 import {
   useCallback,
@@ -10,9 +11,10 @@ import {
   type FormEvent,
   type MutableRefObject,
 } from 'react';
+import { createPortal } from 'react-dom';
 
 import type { ApiClient } from '@/api';
-import { BottomSheet, Button, Input } from '@/components/controls';
+import { Button, Input } from '@/components/controls';
 import { countGraphemes } from '@/components/controls/text-count';
 
 import { useLanguage } from '../language-context';
@@ -100,10 +102,6 @@ function isMessageKey(value: string): value is MessageKey {
 
 function isHiddenFromSight(el: HTMLElement): boolean {
   return el.closest(HIDDEN_FROM_SIGHT_SELECTOR) !== null;
-}
-
-function isFocusableElement(el: HTMLElement): boolean {
-  return el.isContentEditable || el.matches(FOCUSABLE_SELECTOR);
 }
 
 /** Gives a catalogue text a tab stop unless it already has one or its widget owns the focus. */
@@ -279,7 +277,7 @@ interface EditorFormProps {
   serverMeta: ServerMessageMetadata | undefined;
   /** The runtime aborts the pending save when the sheet closes. */
   saveAbortRef: MutableRefObject<AbortController | null>;
-  /** The form puts its unsaved-change check here; the sheet's Escape, backdrop and close button use it. */
+  /** The form puts its unsaved-change check here; the dialog's Escape, backdrop and close button use it. */
   guardRef: MutableRefObject<Guard | null>;
   onSelectKey: (nextKey: MessageKey) => void;
   onRunAction: () => void;
@@ -289,7 +287,7 @@ interface EditorFormProps {
 /** Runs `go` now; with a changed text the first try only warns, the next try discards the text. */
 type Guard = (go: () => void) => void;
 
-/** Form inside the shared `BottomSheet`; the sheet gives the modal layer, focus trap and Escape. */
+/** Form inside the editor `<dialog>`; the runtime gives the modal layer, focus trap and Escape. */
 function TranslateEditorForm({
   api,
   catalog,
@@ -325,7 +323,7 @@ function TranslateEditorForm({
     if (!saving && submitError === 'saveFailed') textareaRef.current?.focus();
   }, [saving, submitError]);
 
-  // Runs after the sheet focuses its heading, so the draft field takes the focus.
+  // The draft field takes the focus when the dialog opens.
   // A form that goes away (another key or catalogue) drops its pending save.
   useEffect(() => {
     textareaRef.current?.focus();
@@ -343,6 +341,8 @@ function TranslateEditorForm({
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    // A save try answers the unsaved-change warning, so its own result shows.
+    setWarned(false);
     const trimmed = draft.trim();
     const invalid = overLimit
       ? null
@@ -385,12 +385,7 @@ function TranslateEditorForm({
   };
 
   return (
-    <form
-      className="translate-sheet__form"
-      data-translate-editor="true"
-      onSubmit={(e) => void handleSubmit(e)}
-      noValidate
-    >
+    <form className="translate-sheet__form" onSubmit={(e) => void handleSubmit(e)} noValidate>
       <div className="translate-sheet__body">
         <dl className="translate-sheet__meta">
           <div className="translate-sheet__meta-item">
@@ -489,6 +484,14 @@ function TranslateEditorForm({
   );
 }
 
+/** The topmost open page dialog, or the body. A modal dialog makes everything outside it inert. */
+function topLayerHost(): HTMLElement {
+  return (
+    Array.from(document.querySelectorAll<HTMLElement>(`dialog[open]:not(${EDITOR})`)).at(-1) ??
+    document.body
+  );
+}
+
 export interface TranslateModeRuntimeProps {
   api: Pick<ApiClient, 'requestDocument'>;
   user: string;
@@ -512,6 +515,10 @@ export default function TranslateModeRuntime({ api, user }: TranslateModeRuntime
   const guardRef = useRef<Guard | null>(null);
   /** True while the runtime replays the original click, so the click is not taken over. */
   const passRef = useRef(false);
+  /** Set by "Run the original action": the action runs before the focus goes back. */
+  const replayRef = useRef<HTMLElement | null>(null);
+  const [barHost, setBarHost] = useState<HTMLElement | null>(null);
+  const titleId = useId();
   const active = authorized && !off;
 
   const openEditorForTarget = useCallback(
@@ -522,38 +529,61 @@ export default function TranslateModeRuntime({ api, user }: TranslateModeRuntime
       selectedRef.current = selected;
       selected.setAttribute(SELECTED_ATTR, 'true');
 
-      const candidate =
-        rawFocusSource && isFocusableElement(rawFocusSource) ? rawFocusSource : null;
-      focusReturnRef.current =
-        candidate ??
-        (isFocusableElement(selected)
-          ? selected
-          : selected.closest<HTMLElement>(FOCUSABLE_SELECTOR));
+      // The focus goes back to the tapped control, else to the text or its nearest focusable owner.
+      focusReturnRef.current = rawFocusSource?.matches(FOCUSABLE_SELECTOR)
+        ? rawFocusSource
+        : selected.closest<HTMLElement>(FOCUSABLE_SELECTOR);
       setRelatedKeys(collectRelatedKeys(selected, key));
       setActiveKey(key);
     },
     [],
   );
 
-  // `BottomSheet` returns the focus to `focusReturnRef` after it closes.
+  // The form drops its pending save when it goes away.
   const closeEditor = useCallback(() => {
-    saveAbortRef.current?.abort();
     selectedRef.current?.removeAttribute(SELECTED_ATTR);
     selectedRef.current = null;
     guardRef.current = null;
     setActiveKey(null);
   }, []);
 
-  // Touch screens have no Alt+Click: the sheet replays the original click after it closes.
+  // With no focused element the native close does not move the focus back by itself.
+  const showEditor = useCallback((dialog: HTMLDialogElement | null) => {
+    if (!dialog) return;
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', '');
+  }, []);
+
+  // Touch screens have no Alt+Click: the dialog replays the original click after it closes.
   const runAction = useCallback(() => {
-    const target = selectedRef.current;
+    replayRef.current = selectedRef.current;
     closeEditor();
-    window.setTimeout(() => {
-      passRef.current = true;
-      target?.click();
-      passRef.current = false;
-    });
   }, [closeEditor]);
+
+  const open = active && activeKey !== null;
+  // Runs once the dialog has left the DOM, and with it the top layer. The replayed click runs first
+  // and once. Focus comes back only if the action did not move it, so a control that opens on focus
+  // (`FlyoutItem`) is not toggled shut by the replayed click.
+  useEffect(() => {
+    if (open) return;
+    const target = replayRef.current;
+    replayRef.current = null;
+    if (target?.isConnected) {
+      passRef.current = true;
+      // `detail: 1` is a tap, so a menu item opens instead of toggling like a keyboard click.
+      target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+      passRef.current = false;
+    }
+    const back = focusReturnRef.current;
+    const lost = !document.activeElement || document.activeElement === document.body;
+    if (lost && back?.isConnected) back.focus();
+  }, [open]);
+
+  const requestClose = useCallback(
+    () => (guardRef.current ?? ((go) => go()))(closeEditor),
+    [closeEditor],
+  );
 
   const turnOff = () => {
     readTranslateChoice({ search: `?${TRANSLATE_PARAM}=off`, storage: window.sessionStorage });
@@ -562,6 +592,12 @@ export default function TranslateModeRuntime({ api, user }: TranslateModeRuntime
     window.history.replaceState(window.history.state, '', url);
     resetTranslateMode();
     setOff(true);
+    // The bar and its button go away; the focus goes to the page content (`main` of the shell).
+    const main = document.getElementById('main');
+    if (!main) return;
+    main.tabIndex = -1;
+    main.focus();
+    main.addEventListener('blur', () => main.removeAttribute('tabindex'), { once: true });
   };
 
   useEffect(() => {
@@ -603,17 +639,20 @@ export default function TranslateModeRuntime({ api, user }: TranslateModeRuntime
       return undefined;
     }
     document.documentElement.setAttribute('data-translate-mode', 'on');
-    syncDomMessageKeys(document.body);
 
-    const observer = new MutationObserver(() => {
+    // The mode bar moves into the topmost open page dialog, so it stays usable above its inert page.
+    const sync = () => {
       syncDomMessageKeys(document.body);
-    });
+      setBarHost(topLayerHost());
+    };
+    sync();
+    const observer = new MutationObserver(sync);
     observer.observe(document.body, {
       subtree: true,
       childList: true,
       characterData: true,
       attributes: true,
-      attributeFilter: [...CHECKED_ATTRIBUTES],
+      attributeFilter: [...CHECKED_ATTRIBUTES, 'open'],
     });
     return () => {
       observer.disconnect();
@@ -622,6 +661,7 @@ export default function TranslateModeRuntime({ api, user }: TranslateModeRuntime
 
   useEffect(() => {
     if (!active) return undefined;
+    const editor = () => document.querySelector<HTMLElement>(`dialog${EDITOR}`);
 
     const openFor = (event: Event, target: Element, via: 'pointer' | 'keyboard') => {
       if (target.closest(EDITOR)) return;
@@ -643,6 +683,29 @@ export default function TranslateModeRuntime({ api, user }: TranslateModeRuntime
 
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
       const target = event.target;
+      const dialog = editor();
+      if (dialog) {
+        const at = document.activeElement;
+        if (event.key === 'Escape') {
+          // Also with the focus on the body; the native cancel would skip the change check.
+          event.preventDefault();
+          event.stopPropagation();
+          // Safari reports IME composition only as `keyCode` 229.
+          if (!event.isComposing && event.keyCode !== 229) requestClose();
+        } else if (event.key === 'Tab') {
+          // The native modal lets Tab leave for the browser bar; the focus wraps inside instead.
+          const items = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
+          if (
+            at === dialog ||
+            at === (event.shiftKey ? items[0] : items.at(-1)) ||
+            !dialog.contains(at)
+          ) {
+            event.preventDefault();
+            (event.shiftKey ? items.at(-1) : items[0])?.focus();
+          }
+        }
+        return;
+      }
       if (event.defaultPrevented || event.altKey || event.isComposing || event.keyCode === 229)
         return;
       if (!(target instanceof Element)) return;
@@ -669,40 +732,69 @@ export default function TranslateModeRuntime({ api, user }: TranslateModeRuntime
       document.removeEventListener('click', handleClick, true);
       document.removeEventListener('keydown', handleKeyDown, true);
     };
-  }, [active, openEditorForTarget]);
+  }, [active, openEditorForTarget, requestClose]);
 
   const text = texts[language];
-  const open = active && activeKey !== null;
   return (
     <>
-      {active ? (
-        <div className="translate-mode-bar" data-translate-editor="true" role="status">
-          <span>{text.mode}</span>
-          <Button onClick={turnOff}>{text.turnOff}</Button>
-        </div>
-      ) : null}
-      <BottomSheet
-        open={open}
-        title={text.title}
-        onClose={() => (guardRef.current ?? ((go) => go()))(closeEditor)}
-        returnFocus={focusReturnRef}
-      >
-        {open ? (
-          <TranslateEditorForm
-            key={`${catalog}:${activeKey}`}
-            api={api}
-            catalog={catalog}
-            messageKey={activeKey}
-            relatedKeys={relatedKeys}
-            serverMeta={serverMeta[activeKey]}
-            saveAbortRef={saveAbortRef}
-            guardRef={guardRef}
-            onSelectKey={setActiveKey}
-            onRunAction={runAction}
-            onClose={closeEditor}
-          />
-        ) : null}
-      </BottomSheet>
+      {active
+        ? createPortal(
+            <div className="translate-mode-bar" data-translate-editor="true" role="status">
+              <span>{text.mode}</span>
+              <Button onClick={turnOff}>{text.turnOff}</Button>
+            </div>,
+            barHost ?? document.body,
+          )
+        : null}
+      {open
+        ? createPortal(
+            // Native modal dialog: `showModal()` puts it in the top layer, above a page dialog that is
+            // itself modal (`PushSettings`, `RecordSheet`); a body-level layer would stay inert behind it.
+            <dialog
+              ref={showEditor}
+              className="atonota-sheet translate-dialog"
+              data-translate-editor="true"
+              aria-labelledby={titleId}
+              onCancel={(event) => {
+                event.preventDefault();
+                requestClose();
+              }}
+              // A click on the dialog itself is a click on the dimmed backdrop; the frame fills the box.
+              onClick={(event) => event.target === event.currentTarget && requestClose()}
+            >
+              <div className="translate-dialog__frame">
+                <div className="atonota-sheet-head">
+                  <h2 id={titleId} className="atonota-sheet-title">
+                    {text.title}
+                  </h2>
+                  <Button
+                    type="text"
+                    className="atonota-sheet-close"
+                    aria-label={text.close}
+                    icon={<X aria-hidden="true" />}
+                    onClick={requestClose}
+                  />
+                </div>
+                <div className="atonota-sheet-body">
+                  <TranslateEditorForm
+                    key={`${catalog}:${activeKey}`}
+                    api={api}
+                    catalog={catalog}
+                    messageKey={activeKey}
+                    relatedKeys={relatedKeys}
+                    serverMeta={serverMeta[activeKey]}
+                    saveAbortRef={saveAbortRef}
+                    guardRef={guardRef}
+                    onSelectKey={setActiveKey}
+                    onRunAction={runAction}
+                    onClose={closeEditor}
+                  />
+                </div>
+              </div>
+            </dialog>,
+            document.body,
+          )
+        : null}
     </>
   );
 }
