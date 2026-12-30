@@ -9,7 +9,7 @@ import { useFormat } from '@/app/locale';
 import { useModule } from '../context';
 import { failureKind, useRead } from '../data';
 import { ModuleFrame, ResourceView, Section } from '../shared';
-import { CORE_OWNER, coverageGaps, type CoverageMatrix, type CoverageRow } from './coverage';
+import { coverageGaps, type CoverageMatrix, type CoverageRow } from './coverage';
 import { useCoverageCopy } from './coverage-messages';
 
 type Copy = ReturnType<typeof useCoverageCopy>;
@@ -17,11 +17,13 @@ type Copy = ReturnType<typeof useCoverageCopy>;
 interface RowsProps {
   label: string;
   rows: CoverageRow[];
+  /** Rows of the core. They show the word for the core, not the app name the server sends. */
+  core: ReadonlySet<CoverageRow>;
   empty: string;
   copy: Copy;
 }
 
-function Rows({ label, rows, empty, copy }: RowsProps) {
+function Rows({ label, rows, core, empty, copy }: RowsProps) {
   if (rows.length === 0) return <p>{empty}</p>;
   return (
     <ul className="module-records" aria-label={label}>
@@ -34,7 +36,7 @@ function Rows({ label, rows, empty, copy }: RowsProps) {
           <div>
             <strong>{row.title}</strong>
             <div>
-              {row.owner === CORE_OWNER ? copy.core : row.owner} · {copy.kind[row.kind]}
+              {core.has(row) ? copy.core : row.owner} · {copy.kind[row.kind]}
               {row.group && ` · ${row.group}`}
             </div>
           </div>
@@ -48,6 +50,7 @@ function Rows({ label, rows, empty, copy }: RowsProps) {
 function Matrix({ matrix, copy }: { matrix: CoverageMatrix; copy: Copy }) {
   const format = useFormat();
   const { core, external, menuCut } = matrix;
+  const coreRows = new Set(core);
   const all = [...core, ...external];
   const untested = all.filter((r) => r.status === 'untested').length;
   // Full coverage is claimed only when every allowed path was tested.
@@ -66,14 +69,14 @@ function Matrix({ matrix, copy }: { matrix: CoverageMatrix; copy: Copy }) {
     <>
       <Section title={copy.gaps}>
         {menuCut && gaps.length > 0 && <p>{summary}</p>}
-        <Rows label={copy.gaps} rows={gaps} empty={summary} copy={copy} />
+        <Rows label={copy.gaps} rows={gaps} core={coreRows} empty={summary} copy={copy} />
         {untested > 0 && <p>{copy.untested(untested, format.number(untested))}</p>}
       </Section>
       <Section title={copy.core}>
-        <Rows label={copy.core} rows={core} empty={empty} copy={copy} />
+        <Rows label={copy.core} rows={core} core={coreRows} empty={empty} copy={copy} />
       </Section>
       <Section title={copy.external}>
-        <Rows label={copy.external} rows={external} empty={empty} copy={copy} />
+        <Rows label={copy.external} rows={external} core={coreRows} empty={empty} copy={copy} />
       </Section>
     </>
   );

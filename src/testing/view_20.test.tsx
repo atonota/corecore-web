@@ -380,6 +380,11 @@ describe('VIEW-20 coverage page', () => {
     const external = screen.getByRole('list', { name: 'Dış paketler' });
     expect(within(core).getByText('Kasa').closest('li')).toHaveTextContent('Karşılığı yok');
     expect(within(core).getByText('Teklifler').closest('li')).toHaveTextContent('Yetkisiz');
+    // The reader sees the word for the core, never the internal app name the server sends.
+    for (const item of within(core).getAllByRole('listitem')) {
+      expect(item).toHaveTextContent('Çekirdek ·');
+    }
+    expect(gaps).not.toHaveTextContent('platform_core');
     expect(within(external).getByText('notes_list').closest('li')).toHaveTextContent(
       'Karşılığı yok',
     );
@@ -478,7 +483,7 @@ describe('VIEW-20 coverage page', () => {
     openPage({ appModules: () => Promise.resolve(createAppModulesClient(api)) });
     const core = await screen.findByRole('list', { name: 'Çekirdek' });
     expect(within(core).getByText('Kasa').closest('li')).toHaveTextContent(
-      'sample_core · Menü · Satış',
+      'Çekirdek · Menü · Satış',
     );
   });
 
