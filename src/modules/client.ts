@@ -187,7 +187,7 @@ export function createModuleClient(
           subscription: () =>
             import('./site-plan/subscription-client').then((m) =>
               m.createSubscriptionClient({
-                origin: plans.origin,
+                ...plans,
                 ...(options.fetch ? { fetch: options.fetch } : {}),
               }),
             ),

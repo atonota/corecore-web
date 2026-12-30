@@ -4,6 +4,8 @@
 // The `odeme-basarisiz` scenario makes the payment fail.
 import { http, HttpResponse } from 'msw';
 
+import { SAMPLE_PLAN_ACCESS } from '@/modules/site-plan/live-config';
+
 import { SAMPLE_PRESS_URL } from './press-billing';
 
 export const pressPlansState = {
@@ -37,10 +39,21 @@ async function body(request: Request): Promise<Record<string, unknown>> {
   return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
 }
 
+/** Every POST call of the contract needs the Press CSRF token. */
+const csrf = (request: Request) =>
+  request.headers.get('X-Frappe-CSRF-Token') === SAMPLE_PLAN_ACCESS.csrfToken
+    ? null
+    : HttpResponse.json({ exc_type: 'CSRFTokenError' }, { status: 400 });
+
 export const pressPlansHandlers = [
   http.get(press('press_tr.pricing.get_panel_plans'), () => message(PLANS)),
-  http.post(press('press_tr.renewal.get_subscription_info'), () =>
-    message({
+  http.post(press('press_tr.renewal.get_subscription_info'), async ({ request }) => {
+    const denied = csrf(request);
+    if (denied) return denied;
+    if ((await body(request))['secret_key'] !== SAMPLE_PLAN_ACCESS.secretKey) {
+      return HttpResponse.json({ exc_type: 'AuthenticationError' }, { status: 401 });
+    }
+    return message({
       subscription: 'SUB-0001',
       site: 'example.site',
       app: 'corecore',
@@ -48,9 +61,11 @@ export const pressPlansHandlers = [
       enabled: 1,
       period_end: PERIOD_END,
       renew: pressPlansState.renew,
-    }),
-  ),
+    });
+  }),
   http.post(press('press_tr.renewal.stop_renewal'), async ({ request }) => {
+    const denied = csrf(request);
+    if (denied) return denied;
     if ((await body(request))['subscription'] !== 'SUB-0001') {
       return HttpResponse.json({ exc_type: 'PermissionError' }, { status: 403 });
     }
@@ -58,6 +73,8 @@ export const pressPlansHandlers = [
     return message({ renew: false, period_end: PERIOD_END });
   }),
   http.post(press('press_tr.api.billing.start_plan_checkout'), async ({ request }) => {
+    const denied = csrf(request);
+    if (denied) return denied;
     const key = request.headers.get('Idempotency-Key') ?? '';
     if (!KEY.test(key)) return HttpResponse.json({ exc_type: 'ValidationError' }, { status: 400 });
     const input = await body(request);
@@ -78,6 +95,8 @@ export const pressPlansHandlers = [
     });
   }),
   http.post(press('press_tr.api.billing.get_checkout_status'), async ({ request }) => {
+    const denied = csrf(request);
+    if (denied) return denied;
     const id = (await body(request))['conversation_id'];
     const payment = [...payments.values()].find((item) => item.id === id);
     if (!payment) return HttpResponse.json({ exc_type: 'DoesNotExistError' }, { status: 404 });

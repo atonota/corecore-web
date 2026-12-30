@@ -48,7 +48,7 @@ async function expectReadable(page: Page) {
 
 async function openPreview(page: Page) {
   await page.goto('/site-plan');
-  const card = page.getByRole('article', { name: 'press-tr-business' });
+  const card = page.getByRole('article', { name: 'İşletme' });
   // The first start of the mock server can be slow.
   await expect(card).toBeVisible({ timeout: 15_000 });
   await card.getByRole('button', { name: /Bu planı seç/ }).click();
@@ -59,14 +59,17 @@ async function openPreview(page: Page) {
 
 test('CW-P35: plans and the current subscription come from Press', async ({ page }) => {
   await page.goto('/site-plan');
-  await expect(page.getByRole('article', { name: 'press-tr-starter' })).toBeVisible({
+  await expect(page.getByRole('article', { name: 'Başlangıç' })).toBeVisible({
     timeout: 15_000,
   });
-  await expect(page.getByRole('article', { name: 'press-tr-business' })).toBeVisible();
+  await expect(page.getByRole('article', { name: 'İşletme' })).toBeVisible();
   const current = page.getByRole('region', { name: 'Geçerli abonelik' });
-  await expect(current).toContainText('press-tr-starter');
+  await expect(current).toContainText('Başlangıç');
   await expect(current).toContainText('26 Ocak 2027');
+  await expect(current).toContainText('aylık');
   await expect(page.getByText('Plan ayrıntıları henüz bağlı değil.')).toHaveCount(0);
+  // The customer never sees the internal plan identity.
+  await expect(page.locator('.module-page')).not.toContainText('press-tr-');
   await expectReadable(page);
   expect((await new AxeBuilder({ page }).include('.module-page').analyze()).violations).toEqual([]);
 });
@@ -76,8 +79,14 @@ test('CW-P35-A: the preview shows first and no request goes without confirmation
 }) => {
   const checkout = record(page, CHECKOUT);
   const preview = await openPreview(page);
-  await expect(preview).toContainText('press-tr-starter');
-  await expect(preview).toContainText('press-tr-business');
+  await expect(preview).toContainText('Başlangıç');
+  await expect(preview).toContainText('İşletme');
+  await expect(preview).not.toContainText('press-tr-');
+  await expect(preview.getByRole('heading', { name: 'Plan değişikliği önizlemesi' })).toBeFocused();
+  await expect(preview.getByRole('link', { name: 'Mesafeli satış sözleşmesi' })).toHaveAttribute(
+    'href',
+    /^https:\/\//,
+  );
   await expect(preview).toContainText('Fiyat farkı');
   await expect(preview).toContainText('+');
   await expect(preview).toContainText('26 Ocak 2027');
@@ -90,12 +99,10 @@ test('CW-P35-A: the preview shows first and no request goes without confirmation
   await page.keyboard.press('Space');
   await expect(confirm).toBeEnabled();
   await confirm.click();
-  await expect(page.getByText('Ödeme onaylandı. Planınız artık press-tr-business.')).toBeVisible();
+  await expect(page.getByText('Ödeme onaylandı. Planınız artık İşletme.')).toBeVisible();
   expect(checkout).toHaveLength(1);
   expect(checkout[0]?.headers()['idempotency-key']).toMatch(/^[0-9a-f-]{36}$/);
-  await expect(page.getByRole('region', { name: 'Geçerli abonelik' })).toContainText(
-    'press-tr-business',
-  );
+  await expect(page.getByRole('region', { name: 'Geçerli abonelik' })).toContainText('İşletme');
 });
 
 test('CW-P35-B: a failed payment is written and the plan does not look changed', async ({
@@ -109,8 +116,8 @@ test('CW-P35-B: a failed payment is written and the plan does not look changed',
     page.getByText('Ödeme başarısız oldu. Planınız değişmedi. Yeniden deneyebilirsiniz.'),
   ).toBeVisible();
   const current = page.getByRole('region', { name: 'Geçerli abonelik' });
-  await expect(current).toContainText('press-tr-starter');
-  await expect(current).not.toContainText('press-tr-business');
+  await expect(current).toContainText('Başlangıç');
+  await expect(current).not.toContainText('İşletme');
   await expectReadable(page);
 });
 

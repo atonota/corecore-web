@@ -6,8 +6,9 @@
  * (`live-config.ts`). Errors become the shared `ApiError`, so the idempotency runner can decide
  * whether the same key goes again.
  *
- * `get_subscription_info` needs the app's secret key. The browser never holds it: the access path
- * that the system architect chooses adds it. The panel sends an empty body.
+ * `get_subscription_info` needs the app's secret key and every POST call needs the Press CSRF token.
+ * The access path that the system architect chooses gives both (`live-config.ts`). Without a value
+ * the call is not sent.
  */
 import { ApiError, toApiError } from '@/api';
 
@@ -33,9 +34,10 @@ export const SUBSCRIPTION_PATHS = {
 export interface SubscriptionClientOptions extends PlanLiveConfig {
   /** Tests pass a stand-in. The product uses the browser's `fetch`. */
   fetch?: typeof fetch;
-  /** CSRF token of the Press session for writing calls. The access path provides it. */
-  csrfToken?: () => string | undefined;
 }
+
+/** A required value of the access path is missing. Nothing was sent. */
+const missing = () => new ApiError({ kind: 'csrf', status: 0 });
 
 /** Another request with the same key is running. The runner waits and sends the same key again. */
 const IN_PROGRESS = 'IdempotencyInProgressError';
@@ -43,7 +45,8 @@ const IN_PROGRESS = 'IdempotencyInProgressError';
 export function createSubscriptionClient({
   origin,
   fetch: send = (...args) => globalThis.fetch(...args),
-  csrfToken,
+  access,
+  terms,
 }: SubscriptionClientOptions): SubscriptionClient {
   async function call(
     path: string,
@@ -53,8 +56,9 @@ export function createSubscriptionClient({
     const headers: Record<string, string> = { Accept: 'application/json', ...init.headers };
     if (init.method === 'POST') {
       headers['Content-Type'] = 'application/json';
-      const token = csrfToken?.();
-      if (token) headers['X-Frappe-CSRF-Token'] = token;
+      const token = access.csrfToken();
+      if (!token) throw missing();
+      headers['X-Frappe-CSRF-Token'] = token;
     }
     let response: Response;
     try {
@@ -82,12 +86,16 @@ export function createSubscriptionClient({
   }
 
   return {
+    terms,
     listPlans: async (options) =>
       parsePanelPlans(await call(SUBSCRIPTION_PATHS.plans, options, { method: 'GET' })),
-    getSubscription: async (options) =>
-      parseSubscriptionInfo(
-        await call(SUBSCRIPTION_PATHS.info, options, { method: 'POST', body: {} }),
-      ),
+    getSubscription: async (options) => {
+      const key = access.secretKey();
+      if (!key) throw missing();
+      return parseSubscriptionInfo(
+        await call(SUBSCRIPTION_PATHS.info, options, { method: 'POST', body: { secret_key: key } }),
+      );
+    },
     stopRenewal: async (subscription, options) =>
       parseStopRenewal(
         await call(SUBSCRIPTION_PATHS.stopRenewal, options, {

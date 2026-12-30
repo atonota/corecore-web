@@ -2,7 +2,7 @@
 // The test calls the page through the module client, as the product does. A stand-in answers for
 // Press. No real payment is taken and no live system is reached.
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { idempotencyKeyName, type ApiClient } from '@/api';
 import { LanguageProvider } from '@/app/locale';
@@ -16,6 +16,15 @@ import { parseCheckoutStart, parsePanelPlans, previewPlanChange } from './subscr
 
 const PRESS = 'https://press.example.test';
 
+// jsdom has no Web Locks. One tab needs no real lock, so the stand-in runs the work at once.
+beforeAll(() => {
+  if (!('locks' in navigator)) {
+    Object.defineProperty(navigator, 'locks', {
+      configurable: true,
+      value: { request: (_name: string, work: () => unknown) => Promise.resolve().then(work) },
+    });
+  }
+});
 beforeEach(() => localStorage.clear());
 afterEach(() => {
   cleanup();
@@ -25,10 +34,25 @@ afterEach(() => {
 interface Answers {
   checkout?: 'SUCCESS' | 'Failed' | 'Pending' | 'Review';
   start?: 'Pending' | 'SUCCESS';
+  /** Number of `get_subscription_info` answers before every later one fails. */
+  infoReads?: number;
 }
 
+/** Stand-in access path. The real one adds the app key and the Press CSRF token. */
+const ACCESS = { secretKey: () => 'test-app-key', csrfToken: () => 'test-csrf' };
+const TERMS = {
+  distanceSales: 'https://press.example.test/terms/distance-sales',
+  preliminaryInformation: 'https://press.example.test/terms/preliminary',
+  privacyNotice: 'https://press.example.test/terms/privacy',
+};
+
 /** A stand-in for Press. It answers with Frappe's `{ message }` envelope. */
-function pressFetch({ checkout = 'SUCCESS', start = 'Pending' }: Answers = {}) {
+function pressFetch({
+  checkout = 'SUCCESS',
+  start = 'Pending',
+  infoReads = Infinity,
+}: Answers = {}) {
+  let reads = 0;
   let plan = 'press-tr-starter';
   let renew = true;
   return vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -45,8 +69,12 @@ function pressFetch({ checkout = 'SUCCESS', start = 'Pending' }: Answers = {}) {
           { name: 'press-tr-starter', currency: 'TRY', price: null, price_try: 499 },
           { name: 'press-tr-business', currency: 'TRY', price: null, price_try: 1499 },
           { name: 'broken', currency: 'TRY', price: null, price_try: null },
+          // A plan without a customer name is not shown. Its internal identity never shows.
+          { name: 'press-tr-internal', currency: 'TRY', price: null, price_try: 9 },
         ]);
       case SUBSCRIPTION_PATHS.info:
+        reads += 1;
+        if (reads > infoReads) return new Response('{}', { status: 502 });
         return reply({
           subscription: 'SUB-0001',
           site: 'example.site',
@@ -92,24 +120,33 @@ function env(fetch: PressFetch, extra: Partial<ModuleEnvironment> = {}): ModuleE
     mode: 'live',
     locale: 'en',
     profile: { fullName: 'Example Person', roles: ['Tenant Admin'] },
-    client: createModuleClient({} as ApiClient, { plans: { origin: PRESS }, fetch }),
+    client: createModuleClient({} as ApiClient, {
+      plans: { origin: PRESS, access: ACCESS, terms: TERMS },
+      fetch,
+    }),
     ...extra,
   };
 }
 
-function renderPage(environment: ModuleEnvironment) {
-  return render(
-    <LanguageProvider initialLanguage="en">
-      <ModuleProvider value={environment}>
-        <SitePlanPage />
-      </ModuleProvider>
-    </LanguageProvider>,
-  );
+const page = (environment: ModuleEnvironment) => (
+  <LanguageProvider initialLanguage="en">
+    <ModuleProvider value={environment}>
+      <SitePlanPage />
+    </ModuleProvider>
+  </LanguageProvider>
+);
+
+const renderPage = (environment: ModuleEnvironment) => render(page(environment));
+
+async function choose(name: string) {
+  const card = await screen.findByRole('article', { name });
+  fireEvent.click(within(card).getByRole('button', { name: /Choose this plan/ }));
+  return screen.findByRole('region', { name: 'Plan change preview' });
 }
 
 async function openPreview(fetch: PressFetch, extra: Partial<ModuleEnvironment> = {}) {
   renderPage(env(fetch, extra));
-  const card = await screen.findByRole('article', { name: 'press-tr-business' });
+  const card = await screen.findByRole('article', { name: 'Business' });
   fireEvent.click(within(card).getByRole('button', { name: /Choose this plan/ }));
   return screen.findByRole('region', { name: 'Plan change preview' });
 }
@@ -118,17 +155,22 @@ describe('CW-P35 live setting', () => {
   it('is off by default and the page sends no request', async () => {
     expect(readPlanLiveConfig({})).toBeUndefined();
     expect(readPlanLiveConfig({ VITE_SITE_MANAGER_URL: PRESS })).toBeUndefined();
-    expect(readPlanLiveConfig({ VITE_PLAN_LIVE: 'on', VITE_SITE_MANAGER_URL: PRESS })).toEqual({
-      origin: PRESS,
-    });
+    // Without an access path that gives the app key and the CSRF token the setting stays off.
+    expect(
+      readPlanLiveConfig({ VITE_PLAN_LIVE: 'on', VITE_SITE_MANAGER_URL: PRESS }),
+    ).toBeUndefined();
+    expect(
+      readPlanLiveConfig(
+        { VITE_PLAN_LIVE: 'on', VITE_SITE_MANAGER_URL: PRESS },
+        { access: ACCESS },
+      ),
+    ).toEqual({ origin: PRESS, access: ACCESS, terms: null });
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
     const client = createModuleClient({} as ApiClient, { plans: readPlanLiveConfig({}) });
     expect(client.subscription).toBeUndefined();
     renderPage({ ...env(pressFetch()), client });
     expect(
-      await screen.findByText(
-        'Plans and subscription are not connected yet. The panel sends no request to the plan service.',
-      ),
+      await screen.findByText('Plans are not connected yet. No request is sent.'),
     ).toBeInTheDocument();
     expect(fetchSpy).not.toHaveBeenCalled();
   });
@@ -138,12 +180,14 @@ describe('CW-P35 plans and the current subscription', () => {
   it('lists the plans of get_panel_plans and the plan and renewal date of get_subscription_info', async () => {
     const fetch = pressFetch();
     renderPage(env(fetch));
-    expect(await screen.findByRole('article', { name: 'press-tr-starter' })).toBeInTheDocument();
-    expect(screen.getByRole('article', { name: 'press-tr-business' })).toBeInTheDocument();
+    expect(await screen.findByRole('article', { name: 'Starter' })).toBeInTheDocument();
+    expect(screen.getByRole('article', { name: 'Business' })).toBeInTheDocument();
+    expect(screen.getAllByRole('article')).toHaveLength(2);
+    expect(document.body.textContent).not.toMatch(/press-tr-/);
     // A row without a price is dropped. The screen never guesses an amount.
     expect(screen.queryByRole('article', { name: 'broken' })).not.toBeInTheDocument();
     const current = screen.getByRole('region', { name: 'Current subscription' });
-    expect(within(current).getByText('press-tr-starter')).toBeInTheDocument();
+    expect(within(current).getByText(/^Starter · .*499\.00 per month$/)).toBeInTheDocument();
     expect(within(current).getByText('26 January 2027')).toBeInTheDocument();
     expect(within(current).getByText('The plan renews after this day.')).toBeInTheDocument();
     expect(calls(fetch, SUBSCRIPTION_PATHS.plans)[0]?.[1]).toMatchObject({
@@ -168,7 +212,7 @@ describe('CW-P35 plans and the current subscription', () => {
       { name: 'a', currency: 'TRY', price_try: 0.1 },
       { name: 'b', currency: 'TRY', price_try: 0.3 },
     ]);
-    const info = { subscription: null, plan: 'a', enabled: true, periodEnd: null, renews: null };
+    const info = { subscription: null, plan: 'a', periodEnd: null, renews: null };
     expect(previewPlanChange(plans, info, 'b')?.difference).toBe(0.2);
   });
 });
@@ -179,8 +223,8 @@ describe('CW-P35-A plan change', () => {
     const preview = await openPreview(fetch);
     const facts = (label: string) =>
       within(preview).getByText(label, { selector: 'dt' }).nextElementSibling?.textContent ?? '';
-    expect(facts('Current plan')).toContain('press-tr-starter');
-    expect(facts('New plan')).toContain('press-tr-business');
+    expect(facts('Current plan')).toMatch(/^Starter · .*499\.00 per month$/);
+    expect(facts('New plan')).toMatch(/^Business · .*1,499\.00 per month$/);
     expect(facts('Price difference')).toMatch(/\+.*1,000\.00/);
     expect(facts('Current period ends')).toBe('26 January 2027');
     expect(calls(fetch, SUBSCRIPTION_PATHS.startCheckout)).toHaveLength(0);
@@ -200,7 +244,7 @@ describe('CW-P35-A plan change', () => {
     const confirm = within(preview).getByRole('button', { name: 'Confirm and start payment' });
     fireEvent.click(confirm);
     fireEvent.click(confirm);
-    await screen.findByText('The payment is confirmed. Your plan is now press-tr-business.');
+    await screen.findByText('The payment is confirmed. Your plan is now Business.');
     const started = calls(fetch, SUBSCRIPTION_PATHS.startCheckout);
     expect(started).toHaveLength(1);
     const init = started[0]?.[1];
@@ -213,7 +257,7 @@ describe('CW-P35-A plan change', () => {
     });
     expect(calls(fetch, SUBSCRIPTION_PATHS.checkoutStatus)).toHaveLength(1);
     const current = screen.getByRole('region', { name: 'Current subscription' });
-    await waitFor(() => expect(within(current).getByText('press-tr-business')).toBeInTheDocument());
+    await waitFor(() => expect(within(current).getByText(/^Business · /)).toBeInTheDocument());
   });
 
   it.each(['Pending', 'Review'] as const)('blocks another checkout during %s', async (checkout) => {
@@ -226,7 +270,7 @@ describe('CW-P35-A plan change', () => {
     await waitFor(() => expect(calls(fetch, SUBSCRIPTION_PATHS.checkoutStatus)).toHaveLength(1));
     expect(confirm()).not.toBeInTheDocument();
     if (checkout === 'Pending') {
-      fireEvent.click(await within(preview).findByRole('button', { name: 'Check payment status' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Check payment status' }));
       await waitFor(() => expect(calls(fetch, SUBSCRIPTION_PATHS.checkoutStatus)).toHaveLength(2));
     }
     expect(calls(fetch, SUBSCRIPTION_PATHS.startCheckout)).toHaveLength(1);
@@ -238,7 +282,7 @@ describe('CW-P35-A plan change', () => {
     fireEvent.click(within(preview).getByRole('checkbox'));
     fireEvent.click(within(preview).getByRole('button', { name: 'Confirm and start payment' }));
     const current = screen.getByRole('region', { name: 'Current subscription' });
-    expect(await within(current).findByText('press-tr-business')).toBeInTheDocument();
+    expect(await within(current).findByText(/^Business · /)).toBeInTheDocument();
     expect(calls(fetch, SUBSCRIPTION_PATHS.checkoutStatus)).toHaveLength(1);
     expect(calls(fetch, SUBSCRIPTION_PATHS.startCheckout)).toHaveLength(1);
   });
@@ -246,17 +290,22 @@ describe('CW-P35-A plan change', () => {
   it('keeps the idempotency key inside the tenant', async () => {
     const fetch = pressFetch();
     const preview = await openPreview(fetch, { tenant: 'tenant-a' });
-    let keyName = '';
+    const names: string[] = [];
     const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
       this: Storage,
       name: string,
     ) {
-      keyName = name;
+      names.push(name);
     });
     fireEvent.click(within(preview).getByRole('checkbox'));
     fireEvent.click(within(preview).getByRole('button', { name: 'Confirm and start payment' }));
     await waitFor(() => expect(setItem).toHaveBeenCalled());
-    expect(keyName).toBe(idempotencyKeyName('tenant-a', 'plan-checkout', 'press-tr-business'));
+    await waitFor(() => expect(names).toHaveLength(2));
+    // The idempotency key and the waiting payment are both kept inside the tenant.
+    expect(names).toEqual([
+      idempotencyKeyName('tenant-a', 'plan-checkout', 'press-tr-business'),
+      'atonota.plan-payment:tenant-a',
+    ]);
   });
 
   it('a read-only role sees the preview but has no confirm and no stop button', async () => {
@@ -281,8 +330,8 @@ describe('CW-P35-B failed payment', () => {
       await screen.findByText('The payment failed. Your plan has not changed. You can try again.'),
     ).toBeInTheDocument();
     const current = screen.getByRole('region', { name: 'Current subscription' });
-    expect(within(current).getByText('press-tr-starter')).toBeInTheDocument();
-    expect(within(current).queryByText('press-tr-business')).not.toBeInTheDocument();
+    expect(within(current).getByText(/^Starter · /)).toBeInTheDocument();
+    expect(within(current).queryByText(/Business/)).not.toBeInTheDocument();
   });
 });
 
@@ -326,6 +375,152 @@ describe('CW-P35-D language', () => {
     const plain = (value: string) => value.replace(/\s+/g, ' ');
     expect(within(current).getByText(plain(date))).toBeInTheDocument();
     const price = new Intl.NumberFormat(tag, { style: 'currency', currency: 'TRY' }).format(499);
-    expect(within(current).getByText(plain(price))).toBeInTheDocument();
+    expect(within(current).getByText(`Starter · ${plain(price)} per month`)).toBeInTheDocument();
+  });
+});
+
+const CONFIRM = { name: 'Confirm and start payment' } as const;
+
+async function startPending(fetch: PressFetch) {
+  const preview = await openPreview(fetch);
+  fireEvent.click(within(preview).getByRole('checkbox'));
+  fireEvent.click(within(preview).getByRole('button', CONFIRM));
+  await waitFor(() => expect(calls(fetch, SUBSCRIPTION_PATHS.checkoutStatus)).toHaveLength(1));
+  return preview;
+}
+
+describe('CW-P35 a waiting payment blocks every new payment', () => {
+  it('after cancel the same plan has no confirm button', async () => {
+    const fetch = pressFetch({ checkout: 'Pending' });
+    const preview = await startPending(fetch);
+    fireEvent.click(within(preview).getByRole('button', { name: 'Cancel' }));
+    const again = await choose('Business');
+    expect(within(again).queryByRole('button', CONFIRM)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Check payment status' })).toBeInTheDocument();
+    expect(calls(fetch, SUBSCRIPTION_PATHS.startCheckout)).toHaveLength(1);
+  });
+
+  it('another plan has no confirm button', async () => {
+    const fetch = pressFetch({ checkout: 'Pending' });
+    await startPending(fetch);
+    const other = await choose('Starter');
+    expect(within(other).queryByRole('button', CONFIRM)).not.toBeInTheDocument();
+    expect(calls(fetch, SUBSCRIPTION_PATHS.startCheckout)).toHaveLength(1);
+  });
+
+  it('after a reload the waiting payment comes back and can be checked', async () => {
+    const fetch = pressFetch({ checkout: 'Pending' });
+    await startPending(fetch);
+    cleanup();
+    renderPage(env(fetch));
+    expect(await screen.findByRole('button', { name: 'Check payment status' })).toBeInTheDocument();
+    const preview = await choose('Business');
+    expect(within(preview).queryByRole('button', CONFIRM)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Check payment status' }));
+    await waitFor(() => expect(calls(fetch, SUBSCRIPTION_PATHS.checkoutStatus)).toHaveLength(2));
+    expect(calls(fetch, SUBSCRIPTION_PATHS.startCheckout)).toHaveLength(1);
+  });
+
+  it('a failed payment opens the payment again after a reload', async () => {
+    const fetch = pressFetch({ checkout: 'Failed' });
+    await startPending(fetch);
+    cleanup();
+    renderPage(env(fetch));
+    const preview = await choose('Business');
+    expect(within(preview).getByRole('button', CONFIRM)).toBeInTheDocument();
+  });
+});
+
+describe('CW-P35 contract texts', () => {
+  it('links the three contract texts', async () => {
+    const preview = await openPreview(pressFetch());
+    const links = within(preview).getAllByRole('link');
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      TERMS.distanceSales,
+      TERMS.preliminaryInformation,
+      TERMS.privacyNotice,
+    ]);
+    expect(within(preview).getByRole('link', { name: 'Distance sales contract' })).toHaveAttribute(
+      'target',
+      '_blank',
+    );
+  });
+
+  it('closes the payment without the addresses', async () => {
+    const fetch = pressFetch();
+    renderPage({
+      ...env(fetch),
+      client: createModuleClient({} as ApiClient, {
+        plans: { origin: PRESS, access: ACCESS, terms: null },
+        fetch,
+      }),
+    });
+    const preview = await choose('Business');
+    expect(within(preview).queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(within(preview).queryByRole('button', CONFIRM)).not.toBeInTheDocument();
+    expect(
+      within(preview).getByText('Contract texts are missing. Payment is closed.'),
+    ).toBeInTheDocument();
+    expect(calls(fetch, SUBSCRIPTION_PATHS.startCheckout)).toHaveLength(0);
+  });
+});
+
+describe('CW-P35 access path', () => {
+  it('sends the app key and the CSRF token of the contract', async () => {
+    const fetch = pressFetch();
+    const preview = await openPreview(fetch);
+    const info = calls(fetch, SUBSCRIPTION_PATHS.info)[0]?.[1];
+    expect(JSON.parse(String(info?.body))).toEqual({ secret_key: 'test-app-key' });
+    fireEvent.click(within(preview).getByRole('checkbox'));
+    fireEvent.click(within(preview).getByRole('button', CONFIRM));
+    await waitFor(() => expect(calls(fetch, SUBSCRIPTION_PATHS.checkoutStatus)).toHaveLength(1));
+    for (const path of [SUBSCRIPTION_PATHS.startCheckout, SUBSCRIPTION_PATHS.checkoutStatus]) {
+      const headers = calls(fetch, path)[0]?.[1]?.headers as Record<string, string>;
+      expect(headers['X-Frappe-CSRF-Token']).toBe('test-csrf');
+    }
+  });
+
+  it('sends nothing when the access path gives no key', async () => {
+    const fetch = pressFetch();
+    const access = { secretKey: () => undefined, csrfToken: () => undefined };
+    renderPage({
+      ...env(fetch),
+      client: createModuleClient({} as ApiClient, {
+        plans: { origin: PRESS, access, terms: TERMS },
+        fetch,
+      }),
+    });
+    expect(await screen.findByText('Plans could not be loaded.')).toBeInTheDocument();
+    expect(calls(fetch, SUBSCRIPTION_PATHS.info)).toHaveLength(0);
+  });
+});
+
+describe('CW-P35 success and focus', () => {
+  it('keeps the success message when the next subscription read fails', async () => {
+    const fetch = pressFetch({ infoReads: 1 });
+    const preview = await openPreview(fetch);
+    fireEvent.click(within(preview).getByRole('checkbox'));
+    fireEvent.click(within(preview).getByRole('button', CONFIRM));
+    expect(
+      await screen.findByText('The payment is confirmed. Your plan is now Business.'),
+    ).toBeInTheDocument();
+    // The confirmed plan shows although the second read failed.
+    const current = screen.getByRole('region', { name: 'Current subscription' });
+    expect(await within(current).findByText(/^Business · /)).toBeInTheDocument();
+    expect(
+      screen.getByText('The payment is confirmed. Your plan is now Business.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('The payment status could not be read.')).not.toBeInTheDocument();
+  });
+
+  it('moves the focus to the preview title and back to the chosen card', async () => {
+    const preview = await openPreview(pressFetch());
+    const title = within(preview).getByRole('heading', { name: 'Plan change preview' });
+    await waitFor(() => expect(title).toHaveFocus());
+    fireEvent.click(within(preview).getByRole('button', { name: 'Cancel' }));
+    const card = screen.getByRole('article', { name: 'Business' });
+    await waitFor(() =>
+      expect(within(card).getByRole('button', { name: /Choose this plan/ })).toHaveFocus(),
+    );
   });
 });

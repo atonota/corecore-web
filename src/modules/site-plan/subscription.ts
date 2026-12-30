@@ -8,6 +8,8 @@
  * The parsers never guess an amount, a date or a plan. A row the screen cannot show safely is dropped.
  * The panel never asks for card data and never stores it. iyzico's own page asks for the card.
  */
+import type { MessageKey } from '@/app/locale';
+
 import type { RequestOptions } from '../runtime';
 import type { PlanDetailData } from './plan-types';
 
@@ -27,8 +29,6 @@ export interface SubscriptionInfo {
   subscription: string | null;
   /** Current plan identity. `null` if the team has no plan. */
   plan: string | null;
-  /** True while the subscription gives access. */
-  enabled: boolean;
   /** Last paid day as `YYYY-MM-DD`. `null` if Press does not send a valid date. */
   periodEnd: string | null;
   /** `false` after the renewal was stopped. `null` if Press does not say. */
@@ -52,14 +52,10 @@ export interface CheckoutStart {
   status: CheckoutStatus;
 }
 
-/** The answer of `get_checkout_status`. */
+/** The answer of `get_checkout_status`. The screen needs only the state of the payment. */
 export interface CheckoutState {
   conversationId: string;
   status: CheckoutStatus;
-  plan: string | null;
-  /** Amount as Press writes it, for example `1499.00`. */
-  amount: string;
-  currency: string;
 }
 
 /** Input of the checkout call. The panel sends no amount and no card data. */
@@ -71,14 +67,26 @@ export interface CheckoutInput {
   idempotencyKey: string;
 }
 
+/** Addresses of the contract texts the person accepts before a payment (CC-P214). https only. */
+export interface TermsLinks {
+  distanceSales: string;
+  preliminaryInformation: string;
+  privacyNotice: string;
+}
+
 /** Calls of the plan screen. The server checks the team, the role and the plan on every call. */
 export interface SubscriptionClient {
+  /** `null` while the access path gives no address. The payment then stays closed. */
+  terms: TermsLinks | null;
   listPlans: (options: RequestOptions) => Promise<PanelPlan[]>;
   getSubscription: (options: RequestOptions) => Promise<SubscriptionInfo>;
   stopRenewal: (subscription: string, options: RequestOptions) => Promise<StopRenewalResult>;
   startCheckout: (input: CheckoutInput, options: RequestOptions) => Promise<CheckoutStart>;
   checkoutStatus: (conversationId: string, options: RequestOptions) => Promise<CheckoutState>;
 }
+
+/** An answer the screen cannot trust. The message names the endpoint. */
+const invalid = (endpoint: string) => new TypeError(endpoint);
 
 const STATUSES: readonly CheckoutStatus[] = ['Pending', 'SUCCESS', 'Failed', 'Review'];
 
@@ -105,7 +113,7 @@ const status = (value: unknown): CheckoutStatus | null =>
 
 /** Reads the plan list. The price with both codes wins, then the Turkish lira price. */
 export function parsePanelPlans(body: unknown): PanelPlan[] {
-  if (!Array.isArray(body)) throw new TypeError('get_panel_plans did not return a list.');
+  if (!Array.isArray(body)) throw invalid('get_panel_plans');
   const plans: PanelPlan[] = [];
   for (const row of body) {
     if (!isRecord(row)) continue;
@@ -117,14 +125,13 @@ export function parsePanelPlans(body: unknown): PanelPlan[] {
   return plans;
 }
 
-/** Reads `get_subscription_info`. Press sends `enabled` as 1 or 0. */
+/** Reads `get_subscription_info`. The screen needs no other field of the answer. */
 export function parseSubscriptionInfo(body: unknown): SubscriptionInfo {
-  if (!isRecord(body)) throw new TypeError('get_subscription_info did not return an object.');
+  if (!isRecord(body)) throw invalid('get_subscription_info');
   const renew = body['renew'];
   return {
     subscription: text(body['subscription']),
     plan: text(body['plan']),
-    enabled: body['enabled'] === 1 || body['enabled'] === true,
     periodEnd: calendarDay(body['period_end']),
     renews: renew === true || renew === 1 ? true : renew === false || renew === 0 ? false : null,
   };
@@ -133,7 +140,7 @@ export function parseSubscriptionInfo(body: unknown): SubscriptionInfo {
 /** Reads `stop_renewal`. Without a valid end date the answer is not trusted. */
 export function parseStopRenewal(body: unknown): StopRenewalResult {
   const periodEnd = isRecord(body) ? calendarDay(body['period_end']) : null;
-  if (!periodEnd) throw new TypeError('stop_renewal did not return an end date.');
+  if (!periodEnd) throw invalid('stop_renewal');
   return { periodEnd };
 }
 
@@ -154,7 +161,7 @@ export function parseCheckoutStart(body: unknown): CheckoutStart {
   const value = isRecord(body) ? body : {};
   const conversationId = text(value['conversation_id']);
   const state = status(value['status']);
-  if (!conversationId || !state) throw new TypeError('start_plan_checkout answer is not valid.');
+  if (!conversationId || !state) throw invalid('start_plan_checkout');
   return { conversationId, paymentPageUrl: httpsUrl(value['payment_page_url']), status: state };
 }
 
@@ -163,12 +170,8 @@ export function parseCheckoutState(body: unknown): CheckoutState {
   const value = isRecord(body) ? body : {};
   const conversationId = text(value['conversation_id']);
   const state = status(value['status']);
-  const amount = typeof value['amount'] === 'string' ? value['amount'] : '';
-  const currency = currencyCode(value['currency']);
-  if (!conversationId || !state || !/^\d+\.\d{2}$/.test(amount) || !currency) {
-    throw new TypeError('get_checkout_status answer is not valid.');
-  }
-  return { conversationId, status: state, plan: text(value['plan']), amount, currency };
+  if (!conversationId || !state) throw invalid('get_checkout_status');
+  return { conversationId, status: state };
 }
 
 /** The preview of a plan change (G-30). Nothing is sent while the preview is open. */
@@ -198,17 +201,77 @@ export function previewPlanChange(
 }
 
 /**
+ * Customer name of a plan. A plan identity is `<product>-<market>-<tier>`, for example
+ * `press-tr-business`. Only the tier names the plan for the customer, so the bundle carries no
+ * internal identity. Another shape has no name and the internal identity is never shown.
+ */
+const PLAN_TIER = /^[a-z]+-[a-z]{2}-(starter|business)$/;
+
+/** Catalogue key of the customer name. `null` for a plan without a known name. */
+export const planNameKey = (id: string | null): MessageKey | null => {
+  // The pattern allows only the two tiers of the catalogue.
+  const tier = PLAN_TIER.exec(id ?? '')?.[1] as 'starter' | 'business' | undefined;
+  return tier ? `modules.subscription.planName.${tier}` : null;
+};
+
+/**
  * The card data of a Press plan. Press sends no features and no tax status for panel plans,
  * so the card shows none and says that the tax status is unknown.
  */
-export function toPlanDetail(plan: PanelPlan): PlanDetailData {
+export function toPlanDetail(plan: PanelPlan, name: string): PlanDetailData {
   return {
     id: plan.id,
-    name: plan.id,
-    variant: plan.id,
+    name,
+    variant: name,
     summary: '',
     price: { amount: plan.amount, currency: plan.currency, period: 'month' },
     tax: 'unknown',
     features: [],
   };
+}
+
+/** `Pending` and `Review` wait for a final state. No new payment opens meanwhile. */
+export const waits = (value: CheckoutStatus | undefined) =>
+  value === 'Pending' || value === 'Review';
+
+/** A payment that started and has no final state yet. It survives a reload of the page. */
+export interface StoredPayment {
+  plan: string;
+  start: CheckoutStart;
+  status: CheckoutStatus;
+}
+
+const paymentKey = (tenant: string) => `atonota.plan-payment:${tenant}`;
+
+/** Only a waiting payment (`Pending` or `Review`) is kept. Anything else reads as none. */
+export function readStoredPayment(tenant: string): StoredPayment | null {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(paymentKey(tenant)) ?? 'null');
+    // The stored shape is the contract answer, so the same parser checks it.
+    const start = parseCheckoutStart(value);
+    const plan = isRecord(value) && text(value['plan']);
+    return plan && waits(start.status) ? { plan, start, status: start.status } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Keeps a waiting payment and drops a final one. A full or closed storage changes nothing. */
+export function storePayment(tenant: string, payment: StoredPayment): void {
+  try {
+    if (waits(payment.status)) {
+      const { plan, start, status } = payment;
+      localStorage.setItem(
+        paymentKey(tenant),
+        JSON.stringify({
+          plan,
+          status,
+          conversation_id: start.conversationId,
+          payment_page_url: start.paymentPageUrl,
+        }),
+      );
+    } else localStorage.removeItem(paymentKey(tenant));
+  } catch {
+    // The page still blocks a second payment until it closes.
+  }
 }
