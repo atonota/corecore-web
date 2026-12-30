@@ -14,9 +14,12 @@ import {
   type TrendColors,
 } from './market';
 import { writeNumber } from './number-format';
+import { weekDayNumber, type FormatPreferences } from './preferences';
 
 /** The boot data format fields that the UI uses. */
 export interface SiteFormatting {
+  /** Validated profile preferences, cleared with the session. */
+  preferences?: FormatPreferences | undefined;
   /** The site's IANA time zone. Example: `Europe/Istanbul`. If absent, the browser's time zone is used. */
   time_zone?: string | null | undefined;
   /** The site's default currency. Example: `TRY`. If absent, the amount is written as a plain number. */
@@ -39,6 +42,11 @@ export interface FormatSettings {
   currency?: string | null | undefined;
   region?: string | null | undefined;
   measurementSystem?: MeasurementSystem | null | undefined;
+  /**
+   * Display preferences from the language tag's `-u-` keywords (CW-P9). Example: `{ hourCycle: 'h12' }`.
+   * They change only the shown text. Parsing and stored values stay the same.
+   */
+  preferences?: FormatPreferences | undefined;
   country?: CountryRules | null | undefined;
 }
 
@@ -87,6 +95,10 @@ export interface Formatter {
   distanceUnit: DistanceUnit;
   /** Road distance. The value is in kilometres. Example: in region `GB`, 42.195 -> "26.2 mi". */
   distance: (kilometres: number) => string;
+  /** The display preferences in use. An empty object means the locale defaults. */
+  preferences: FormatPreferences;
+  /** First day of the week, Monday is 1 and Sunday is 7. It comes from `-u-fw-`, else from the locale. */
+  firstDayOfWeek: number;
   /** Lower case according to the user's language. In Turkish `I` becomes dotless i (U+0131). */
   lower: (text: string) => string;
   /** Upper case according to the user's language. In Turkish `i` becomes dotted capital I (U+0130). */
@@ -297,25 +309,48 @@ export function parseDocumentDatetime(
   return new Date(second);
 }
 
+/** First day of the week of a locale. Monday is 1. Engines without week data give Monday. */
+function localeFirstDay(intl: string): number {
+  const locale = new Intl.Locale(intl) as Intl.Locale & {
+    getWeekInfo?: () => { firstDay: number };
+    weekInfo?: { firstDay: number };
+  };
+  const info = locale.getWeekInfo?.() ?? locale.weekInfo;
+  return info?.firstDay ?? 1;
+}
+
 /** Builds a formatter from the language, time zone and currency. */
 export function createFormatter(settings: FormatSettings): Formatter {
   const intl = localeBundle(settings.locale ?? settings.language).intl;
+  const preferences = settings.preferences ?? {};
+  // `ca` changes only the shown date. Parsing below never reads it, so the stored day stays Gregorian.
+  const calendar = preferences.calendar ? { calendar: preferences.calendar } : {};
+  const digits = preferences.numberingSystem
+    ? { numberingSystem: preferences.numberingSystem }
+    : {};
+  // With a 12-hour cycle the hour has no leading zero. Example: "2:30 pm", not "02:30 pm".
+  const twelveHour = preferences.hourCycle === 'h11' || preferences.hourCycle === 'h12';
+  const time: Intl.DateTimeFormatOptions = preferences.hourCycle
+    ? { ...TIME, ...(twelveHour ? { hour: 'numeric' } : {}), hourCycle: preferences.hourCycle }
+    : TIME;
+  const day: Intl.DateTimeFormatOptions = { ...DAY, ...calendar, ...digits };
+
   // Broken boot data does not crash the screen. An unknown time zone or currency code is ignored.
   const timeZone = validTimeZone(settings.timeZone);
   const currencyCode = validCurrency(settings.currency);
   const { country } = settings;
-  const clock = { ...TIME, ...country?.clock };
+  const clock = { ...time, ...(!preferences.hourCycle && country?.clock), ...digits };
   const write = (value: number, options?: Intl.NumberFormatOptions) =>
-    writeNumber(intl, value, options, country);
+    writeNumber(intl, value, { ...digits, ...options }, country);
   const zone = timeZone ? { timeZone } : {};
   const dates = country?.dateTag(intl) ?? intl;
-  const dayFormat = new Intl.DateTimeFormat(dates, { ...DAY, timeZone: 'UTC' });
+  const dayFormat = new Intl.DateTimeFormat(dates, { ...day, timeZone: 'UTC' });
   const timeFormat = new Intl.DateTimeFormat(dates, { ...clock, ...zone });
-  const dateTimeFormat = new Intl.DateTimeFormat(dates, { ...DAY, ...clock, ...zone });
+  const dateTimeFormat = new Intl.DateTimeFormat(dates, { ...day, ...clock, ...zone });
   // On a daylight saving night one hour repeats.
   // The time zone abbreviation tells the two instants apart.
   const zonedDateTimeFormat = new Intl.DateTimeFormat(dates, {
-    ...DAY,
+    ...day,
     ...clock,
     ...zone,
     timeZoneName: 'short',
@@ -369,7 +404,12 @@ export function createFormatter(settings: FormatSettings): Formatter {
     money: (value, code, locale) => {
       // A market's own format wins over the user's country.
       const market = validLocale(locale);
-      return formatMoney(value, code, market ?? intl, market ? null : country);
+      return formatMoney(
+        value,
+        code,
+        market ?? new Intl.Locale(intl, digits).toString(),
+        market ? null : country,
+      );
     },
     list: (items) => listFormat.format(items),
     distanceUnit: unit,
@@ -379,6 +419,10 @@ export function createFormatter(settings: FormatSettings): Formatter {
         unit,
         maximumFractionDigits: 1,
       }),
+    preferences,
+    firstDayOfWeek: preferences.firstDay
+      ? weekDayNumber(preferences.firstDay)
+      : localeFirstDay(intl),
     lower: (text) => text.toLocaleLowerCase(intl),
     upper: (text) => text.toLocaleUpperCase(intl),
   };
