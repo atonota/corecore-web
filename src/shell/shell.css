@@ -282,6 +282,15 @@ html[data-focus-mode='keyboard']
   overflow: auto;
 }
 
+/* A module page has no header strip or `.shell-body`. `ModuleBoundary` puts it in this box, and the
+   whole page scrolls here. In the compact layout the box has no style and the document scrolls.
+   It never scrolls sideways: the invisible touch layer of a full-width button is wider than the page. */
+.shell[data-layout='wide'] .shell-scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden auto;
+}
+
 /* ---------- Assist panel ---------- */
 /* On wide screens the panel is the right-hand grid column. Page content narrows and is not covered.
    This happens only when the page keeps a readable column beside the panel (`assistDockMinWidth`). */
