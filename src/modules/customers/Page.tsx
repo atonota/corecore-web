@@ -2,7 +2,7 @@
 // "Reseller Admin" sends a new customer request. "Reseller Assistant" only reads the page.
 // The menu and page gate do not open this page to a tenant account. The server still checks.
 import { Alert, Button } from 'antd';
-import { isValidEmail, normalizeEmailInput } from '@/app/locale';
+import { isValidEmail, normalizeEmailInput } from '@/app/locale/email';
 import { PlainInput as Input } from '@/components/controls';
 import { useCallback, useId, useState } from 'react';
 

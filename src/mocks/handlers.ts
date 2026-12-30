@@ -6,10 +6,9 @@ import { aiSaveHoldHandlers, holdAiSave, resetAiSaveHold } from './ai-save-hold'
 import { http, HttpResponse, matchRequestUrl, type JsonBodyType } from 'msw';
 
 import { TOOL_RESULT_PREFIX } from '@/api/ai-protocol';
-import { isValidEmail } from '@/app/locale/international';
 import { identityHandlers, resetIdentityState } from './identity';
 import { resetSettingsState, settingsHandlers } from './settings';
-import { resetUserAdminState, userAdminHandlers } from './user-admin';
+import { isEmailShape, resetUserAdminState, userAdminHandlers } from './user-admin';
 import { GROUP_SUMMARY_PATH } from '@/api/group-summary';
 import { adminHandlers, resetAdminMockState } from './admin';
 import {
@@ -968,7 +967,7 @@ export const handlers = [
     } | null;
     const name = typeof body?.customer_name === 'string' ? body.customer_name.trim() : '';
     const email = typeof body?.contact_email === 'string' ? body.contact_email.trim() : '';
-    if (!name || !isValidEmail(email)) return apiError(417, 'ValidationError');
+    if (!name || !isEmailShape(email)) return apiError(417, 'ValidationError');
     const request_name = `RCR-${String(mockState.customerRequests.length + 1).padStart(4, '0')}`;
     mockState.customerRequests.push({
       name: request_name,

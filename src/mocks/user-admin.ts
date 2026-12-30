@@ -3,7 +3,15 @@
 // `get_user_role_profiles` and the
 // Frappe record reads (`/api/v2/document`, `/api/resource`). The names are sample labels.
 import { http, HttpResponse, type JsonBodyType } from 'msw';
-import { formatPersonName, isValidEmail } from '@/app/locale/international';
+import { formatPersonName } from '@/app/locale/person-name';
+
+/**
+ * The sample server checks only the shape of an address, like `name@domain.tld` with Unicode
+ * letters. The panel runs the full EAI and IDNA2008 check (CC-P278). The sample server does not
+ * import that code, so the e2e pages that do not check e-mail do not download it.
+ */
+export const isEmailShape = (value: string): boolean =>
+  /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/u.test(value);
 import { SAMPLE_USER } from './fixtures';
 
 type Guard = (request: Request, options: { write: boolean }) => Response | undefined;
@@ -192,7 +200,7 @@ export function userAdminHandlers(
       if (denied) return denied;
       const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
       const email = typeof body?.['email'] === 'string' ? body['email'] : '';
-      if (!isValidEmail(email)) return apiError(400, 'InvalidInput');
+      if (!isEmailShape(email)) return apiError(400, 'InvalidInput');
       const nameOrder = body?.['name_order'];
       if (
         nameOrder !== undefined &&

@@ -1,4 +1,5 @@
-import { isValidEmail, resolveCountryCode } from '@/app/locale';
+import { resolveCountryCode } from '@/app/locale';
+import { isValidEmail } from '@/app/locale/email';
 import { toE164Phone, type PhoneFormatOptions } from '@/app/locale/phone';
 
 import { indexBaseRows } from './childBase';

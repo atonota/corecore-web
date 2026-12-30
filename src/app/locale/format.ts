@@ -30,14 +30,8 @@ export {
   type PersonNameParts,
   type ServerNameOrder,
 } from './person-name';
-export {
-  isValidEmail,
-  normalizeEmailInput,
-  parseEmailAddress,
-  toAsciiDomain,
-  type ParsedEmailAddress,
-} from './email';
-// Phone code is used only by the record screens, so it stays out of the first load.
+// Phone and e-mail code is imported from `./phone` and `./email` by the screens that use it,
+// so pages that do not use it do not download it.
 export type { PhoneDisplayStyle, PhoneFormatOptions, PhoneRegionRule } from './phone';
 
 /** The boot data format fields that the UI uses. */

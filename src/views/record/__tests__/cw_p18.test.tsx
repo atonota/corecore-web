@@ -5,10 +5,9 @@ import {
   LanguageProvider,
   createFormatter,
   formatPersonName,
-  parseEmailAddress,
-  toAsciiDomain,
   type SiteFormatting as LocaleFormatting,
 } from '@/app/locale';
+import { parseEmailAddress, toAsciiDomain } from '@/app/locale/email';
 import { formatPhone, toE164Phone } from '@/app/locale/phone';
 import { loadUserLocale } from '@/app/view-data';
 import { sampleBootstrap } from '@/mocks/fixtures';
