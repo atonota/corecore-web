@@ -1,13 +1,19 @@
 import { globSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
+import { AggregationColor } from 'antd/es/color-picker/color';
+import { PanelPresetsContext } from 'antd/es/color-picker/context';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
+import NoColorPresets from './replacements/no-color-presets';
 import {
   dropLegacyFonts,
   FILLED_ICONS,
   keepUsedWeights,
   replacementFor,
+  UNUSED_PARTS,
   usedWeights,
 } from './unused-assets-plugin';
 
@@ -140,29 +146,134 @@ describe('unused assets', () => {
     );
   });
 
-  const FILTER_MENU = resolve('node_modules/antd/es/table/hooks/useFilter/FilterDropdown.js');
+  const antdFile = (file: string) => resolve('node_modules/antd/es', file);
 
-  it('replaces the observer polyfill and the filter tree, and nothing else', () => {
+  it('replaces the observer polyfill and the listed antd parts, and nothing else', () => {
     expect(replacementFor('resize-observer-polyfill', undefined)).toMatch(/native-resize-observer/);
-    expect(replacementFor('../../../tree', FILTER_MENU)).toMatch(/no-filter-tree/);
-    expect(replacementFor('../../../tree', resolve('node_modules/antd/es/x/y/z/a.js'))).toBeNull();
-    expect(replacementFor('../../../menu', FILTER_MENU)).toBeNull();
-    expect(replacementFor('antd/es/tree', undefined)).toBeNull();
+    for (const [file, part, standIn] of UNUSED_PARTS)
+      expect(replacementFor(part, antdFile(file)), `${file} ${part}`).toMatch(
+        new RegExp(`/vite/replacements/${standIn}\\.ts$`),
+      );
+    // The same import from another file keeps the real part. antd's transfer list is one.
+    expect(replacementFor('./hooks/useSelection', antdFile('transfer/index.js'))).toBeNull();
+    expect(replacementFor('../pagination', antdFile('list/index.js'))).toBeNull();
+    expect(replacementFor('./hooks/useSorter', antdFile('table/InternalTable.js'))).toBeNull();
+    expect(replacementFor('antd/es/pagination', undefined)).toBeNull();
   });
 
   it('the libraries still import what the plugin replaces', () => {
-    expect(read(FILTER_MENU)).toContain(`import Tree from '../../../tree';`);
-    expect(read(FILTER_MENU)).toContain(`filterMode === 'tree'`);
+    for (const [file, part] of UNUSED_PARTS)
+      expect(read(antdFile(file)), `${file} ${part}`).toContain(` from '${part}';`);
     expect(read('node_modules/rc-resize-observer/es/utils/observerUtil.js')).toContain(
       `from 'resize-observer-polyfill'`,
     );
+    // Both upload boxes of the chat hide the file list.
+    for (const name of ['SilentUploader', 'PlaceholderUploader'])
+      expect(read(`node_modules/@ant-design/x/es/attachments/${name}.js`)).toContain(
+        'showUploadList: false',
+      );
   });
 
-  it('no screen asks for the tree style of the table filter menu', () => {
-    const asking = globSync('src/**/*.{ts,tsx}').filter((file) =>
-      /\bfilterMode\b/.test(read(file)),
-    );
-    expect(asking).toEqual([]);
+  /** Props that ask the antd table for a missing part. No other code of the panel uses these words. */
+  const TABLE_WORDS =
+    /\b(?:rowSelection|filterDropdown\w*|filterMode|filterSearch|filteredValue|defaultFilteredValue|onFilter|SELECTION_[A-Z]+)\b/g;
+  /** The prop that each component must write in its own tag. The color picker must not write `presets`. */
+  const FIXED_PROP = {
+    Table: 'pagination={false}',
+    Upload: 'showUploadList={false}',
+    ColorPicker: '',
+  };
+
+  /** Opening tags of a component. Text inside `{}` may hold `>` and other tags, so it is skipped. */
+  const openingTags = (code: string, name: string) =>
+    [...code.matchAll(new RegExp(`<${name}(?:\\.\\w+)?(?=[\\s/><])`, 'g'))].map(({ index }) => {
+      let depth = 0;
+      let types = 0;
+      let own = '';
+      for (let at = index + 1; at < code.length; at += 1) {
+        const char = code[at]!;
+        if (char === '{') depth += 1;
+        if (depth === 0 && char === '<') types += 1;
+        if (depth === 0 && char === '>' && types-- === 0) break;
+        // Keep a value such as `{false}` or `{...props}`, but not what is nested deeper.
+        if (depth < 2) own += char;
+        if (char === '}') depth -= 1;
+      }
+      return own;
+    });
+
+  /** Uses of an antd part that is not in the bundle. */
+  const missingParts = (code: string) => {
+    const found = [...code.matchAll(TABLE_WORDS)].map(([word]) => word);
+    // These forms hide which component is used, so the checks below would not see it.
+    if (/from ['"]antd\/(?:es|lib)\/(?:table|upload|color-picker)\b/.test(code))
+      found.push('deep import');
+    if (/import \* as \w+ from ['"]antd['"]/.test(code)) found.push('namespace import');
+    const lists = [...code.matchAll(/(import|export)(?: type)? \{([^}]+)\} from ['"]antd['"]/g)];
+    const names = lists.flatMap(([, , list]) => list!.split(',').map((name) => name.trim()));
+    if (lists.some(([, kind]) => kind === 'export')) found.push('re-export');
+    // `filters` opens the menu too. The link search of the row table uses the word for another job.
+    if (
+      names.some((name) => /^(?:type )?(?:Table|Column)/.test(name)) &&
+      /\bfilters\s*:(?!\s*(?:DocField\b|props\.filters\b))/.test(code)
+    )
+      found.push('filters');
+    for (const [name, fixed] of Object.entries(FIXED_PROP)) {
+      if (names.some((entry) => entry.startsWith(`${name} as `))) found.push(`${name} alias`);
+      if (!names.includes(name)) continue;
+      const tags = openingTags(code, name);
+      if (tags.length === 0) found.push(`${name} without a tag`);
+      for (const tag of tags) {
+        if (!tag.includes(fixed)) found.push(`${name} without ${fixed}`);
+        // A choice between objects written in place, `{...(a ? { … } : {})}`, can be read in review.
+        if (/\{\s*\.\.\.(?!\()/.test(tag)) found.push(`${name} spread`);
+        if (/\bpresets\b/.test(tag)) found.push('presets');
+      }
+    }
+    return found;
+  };
+
+  it('no screen uses an antd part that is not in the bundle', () => {
+    const missing = globSync('src/**/*.{ts,tsx}')
+      .filter((file) => !/\.(?:test|spec)\.tsx?$/.test(file))
+      .flatMap((file) => missingParts(read(file)).map((part) => `${file}: ${part}`));
+    expect(missing).toEqual([]);
+  });
+
+  it.each([
+    ['<Table columns={c} />', 'Table without pagination={false}'],
+    ['<Table<Row>\n  columns={c}\n  render={() => <b />}\n/>', 'Table without pagination={false}'],
+    [
+      '<Table expandable={{ render: () => <Table pagination={false} /> }} />',
+      'Table without pagination={false}',
+    ],
+    ['<Table pagination={false} rowSelection={s} />', 'rowSelection'],
+    ['<Table pagination={false} columns={[{ filters: list }]} />', 'filters'],
+    ['<Table pagination={false} {...props} />', 'Table spread'],
+    ['createElement(Table, {})', 'Table without a tag'],
+  ])('sees a missing table part in %s', (code, part) => {
+    expect(missingParts(`import { Table } from 'antd';\n${code}`)).toEqual([part]);
+  });
+
+  it('sees a missing antd part in the other forms it can be written', () => {
+    const from = (names: string, rest = '') =>
+      missingParts(`import ${names} from 'antd';\n${rest}`);
+    expect(from('{ Table }', '<Table<Row> pagination={false} columns={c} />')).toEqual([]);
+    expect(from('type { TableColumnsType }', 'const c = [{ filters: list }];')).toEqual([
+      'filters',
+    ]);
+    expect(from('{ Button, Upload }', '<Upload />')).toEqual([
+      'Upload without showUploadList={false}',
+    ]);
+    expect(from('{ Upload }', '<Upload showUploadList={false} {...rest} />')).toEqual([
+      'Upload spread',
+    ]);
+    expect(from('{ ColorPicker }', '<ColorPicker presets={p} />')).toEqual(['presets']);
+    expect(from('{ Table as Grid }', '<Grid />')).toEqual(['Table alias']);
+    expect(from('* as antd', '<antd.Table />')).toEqual(['namespace import']);
+    expect(missingParts(`export { Table } from 'antd';`)).toContain('re-export');
+    expect(missingParts(`import Table from 'antd/es/table';`)).toEqual(['deep import']);
+    expect(missingParts('const column = { onFilter: match };')).toEqual(['onFilter']);
   });
 
   it('the native observer and the polyfill are the same object in a browser that has it', async () => {
@@ -174,9 +285,44 @@ describe('unused assets', () => {
     vi.unstubAllGlobals();
   });
 
-  it('the filter tree fails loudly instead of drawing an empty menu', async () => {
-    const { default: NoFilterTree } = await import('./replacements/no-filter-tree');
-    expect(() => NoFilterTree()).toThrow(/filterMode/);
+  it('a missing antd part fails loudly instead of drawing an empty space', async () => {
+    const calls = {
+      'no-table-pagination': [{}],
+      'no-table-selection': [{}, {}],
+      'no-table-filter-menu': [{}],
+      'no-upload-list': [{}],
+    };
+    for (const [name, props] of Object.entries(calls)) {
+      const part = (await import(`./replacements/${name}.ts`)) as {
+        default: (...args: unknown[]) => unknown;
+      };
+      expect(() => part.default(...props), name).toThrow(/is not in the bundle/);
+    }
+  });
+
+  it('the color picker opens without a preset list and fails loudly with one', () => {
+    const draw = (presets?: []) =>
+      renderToStaticMarkup(
+        createElement(
+          PanelPresetsContext.Provider,
+          { value: { prefixCls: 'x', value: new AggregationColor('#fff'), presets } },
+          createElement(NoColorPresets),
+        ),
+      );
+    expect(draw()).toBe('');
+    expect(() => draw([])).toThrow(/is not in the bundle/);
+  });
+
+  it('the table without row selection gets its columns back and no selected row', async () => {
+    const { default: useSelection, SELECTION_COLUMN } =
+      await import('./replacements/no-table-selection');
+    const [columns, selected] = useSelection({}, undefined);
+    const name = { dataIndex: 'name' };
+    expect(columns([name, SELECTION_COLUMN])).toEqual([name]);
+    expect(selected.size).toBe(0);
+    // antd keeps these two in a memo. A new value on each render would draw the table again.
+    expect(useSelection({}, undefined)[0]).toBe(columns);
+    expect(useSelection({}, undefined)[1]).toBe(selected);
   });
 
   it('drops only the legacy copy of a font', () => {
