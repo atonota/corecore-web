@@ -29,7 +29,7 @@ export function UnsavedGuard({
   onLeave: () => void;
 }) {
   return (
-    <div className="rv-unsaved-guard" role="alert">
+    <div className="rv-unsaved-guard" role="alert" data-leave-question>
       <span>{formatRecordMessage(locale, 'unsavedNavigationPrompt')}</span>
       <div className="rv-banner-actions">
         <Button onClick={onStay}>{formatRecordMessage(locale, 'unsavedNavigationStay')}</Button>

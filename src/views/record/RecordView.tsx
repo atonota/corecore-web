@@ -83,6 +83,7 @@ import type {
 import { UploadWaitProvider } from './uploadWait';
 import { useFetchFrom } from './useFetchFrom';
 import { computeDirtyFields, describeLostText, validateRecordDraft } from './validation';
+import { isInView, useHeaderHeight } from './useHeaderHeight';
 
 /**
  * Measures container width against central `RECORD_PHONE_MAX_WIDTH_PX` token (Review 3 Minor 9).
@@ -482,13 +483,13 @@ function RecordViewBody(props: RecordViewBodyProps) {
   const [conflict, setConflict] = useState<RecordConflictInfo | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const headerRef = useRef<HTMLElement>(null);
+  useHeaderHeight(headerRef, screenState.status);
   const errorBannerRef = useRef<HTMLDivElement>(null);
   const conflictBannerRef = useRef<HTMLDivElement>(null);
-  // The user may be far down the form. The header is sticky and its height depends on the text, so
-  // the banner stops below it. This runs before the next effect: a wrong field still wins the view.
+  // The user may be far down the form. The scroll padding keeps the banner below the sticky header
+  // (`useHeaderHeight`). This runs before the next effect: a wrong field still wins the view.
   const showBanner = (banner: HTMLElement | null) => {
     if (!banner) return;
-    banner.style.scrollMarginBlockStart = `${headerRef.current?.offsetHeight ?? 0}px`;
     banner.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
   };
   useEffect(() => {
@@ -561,8 +562,14 @@ function RecordViewBody(props: RecordViewBodyProps) {
     // After a save without further edits the Save button stays, but it is disabled.
     // Safari gives a pressed button no focus: it goes to the page part around the form.
     const active = document.activeElement;
-    if (focusIsLost() || active?.matches(':disabled') || active?.contains(titleRef.current))
-      titleRef.current?.focus();
+    if (focusIsLost() || active?.matches(':disabled') || active?.contains(titleRef.current)) {
+      const title = titleRef.current;
+      // The form stays where the user left it while the sticky title is in view.
+      title?.focus({ preventScroll: true });
+      // On a low phone screen the identity strip covers the sticky title. Then the form starts below the strip.
+      if (title && !isInView(title))
+        title.closest('.rv-root')?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
   }, [titleFocusRequest]);
   useEffect(() => {
     const arrival = arrivalRef.current;

@@ -65,6 +65,7 @@ import type { AccountKind, ShellCredit, ShellWorkspaceData } from '../view-data'
 import { useViewData } from '../view-data';
 import { BottomBar } from './BottomBar';
 import { type FocusSnapshot, restoreFocus, snapshotFocus } from './focusContinuity';
+import { SkipLink } from './SkipLink';
 import { useCompactLayout, useMedia } from './useMedia';
 import { useVirtualKeyboard } from './useVirtualKeyboard';
 
@@ -912,6 +913,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
             data-assist-mode={assistMode}
             data-help={helpOpen ? helpMode : 'closed'}
           >
+            {!modal && <SkipLink />}
             <header
               ref={topRef}
               className="shell-identity"

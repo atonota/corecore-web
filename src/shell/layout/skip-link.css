@@ -1,0 +1,79 @@
+/* Skip link. It is fixed, so it never takes space. Without focus it waits above the screen edge. */
+.shell-skip {
+  --shell-skip-top: max(var(--space-xs), env(safe-area-inset-top));
+
+  position: fixed;
+  inset-block-start: var(--shell-skip-top);
+  inset-inline-start: max(var(--space-xs), var(--shell-safe-start));
+  z-index: var(--shell-z-fly);
+  display: flex;
+  align-items: center;
+  max-inline-size: calc(100% - 2 * var(--space-xs));
+  min-block-size: var(--hit-target);
+  padding: var(--space-xs) var(--space-md);
+  background: var(--shell-bg-el);
+  box-shadow: var(--shell-shadow);
+  color: var(--shell-tx);
+  font-size: var(--font-default);
+  text-decoration: none;
+}
+
+/* The whole link sits above the edge, however deep the safe area is. */
+.shell-skip:not(:focus) {
+  inset-block-start: 0;
+  translate: 0 -100%;
+  box-shadow: none;
+  /* Nothing can show it by accident. A transparent link still takes the focus. */
+  opacity: 0;
+}
+
+/* The shared bottom edge line, on top of the lift shadow. The corners are square, so the line is straight. */
+html[data-focus-mode='keyboard'] .shell .shell-skip:focus-visible {
+  box-shadow:
+    inset 0 calc(-1 * var(--focus-indicator-size)) 0 0 var(--focus-indicator-color),
+    var(--shell-shadow);
+}
+
+/* The content is taller than the screen, so its indicator is a line on its top edge.
+   The line takes no space. On phones the page scrolls, so the line sticks below the identity strip. */
+html[data-focus-mode='keyboard'] .shell .shell-main:focus-visible {
+  box-shadow: none;
+}
+
+html[data-focus-mode='keyboard'] .shell-main:focus-visible::before {
+  content: '';
+  position: sticky;
+  inset-block-start: 0;
+  z-index: var(--shell-z-topbar);
+  display: block;
+  flex: none;
+  block-size: var(--focus-indicator-size);
+  margin-block-end: calc(-1 * var(--focus-indicator-size));
+  background: var(--focus-indicator-color);
+}
+
+html[data-focus-mode='keyboard'] .shell[data-layout='compact'] .shell-main:focus-visible::before {
+  inset-block-start: calc(
+    var(--shell-identity-height, var(--topbar-height)) + var(--share-bar-h, 0dvh)
+  );
+}
+
+@media (forced-colors: active) {
+  html[data-focus-mode='keyboard'] .shell .shell-skip:focus-visible {
+    outline: var(--focus-indicator-size) solid CanvasText;
+    box-shadow: none;
+  }
+
+  /* An outline around the content would be off the screen. The top edge line carries it instead.
+     The line is two outlines tall, so the outline fills it. */
+  html[data-focus-mode='keyboard'] .shell .shell-main:focus-visible {
+    outline: none;
+  }
+
+  html[data-focus-mode='keyboard'] .shell-main:focus-visible::before {
+    block-size: calc(2 * var(--focus-indicator-size));
+    margin-block-end: calc(-2 * var(--focus-indicator-size));
+    outline: var(--focus-indicator-size) solid CanvasText;
+    outline-offset: calc(-1 * var(--focus-indicator-size));
+  }
+}

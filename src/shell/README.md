@@ -85,6 +85,56 @@ Geniş ekranda başlık sabit kalır. Sayfa gövdesi başlığın altında kayar
 
 Telefonda başlık sayfayla birlikte kayar. Telefon ekranı kısadır. Sabit başlık içeriğin çoğunu kapatırdı. Telefonda yalnız üst çubuk sabittir. Üst çubukta menü düğmesi vardır.
 
+## İçeriğe geç bağlantısı
+
+Kabuğun ilk Tab durağı “İçeriğe geç” bağlantısıdır. Bağlantı yan menüyü atlatır (WCAG 2.4.1).
+
+- Enter tuşu odağı `main` öğesine taşır. Sonraki Tab içeriğin ilk kontrolüne gider.
+- Bağlantı adresi ve geçmişi değiştirmez. Bu yüzden çıkış uyarısı açılmaz.
+- Bağlantı odakta değilken ekranın dışında durur ve yer kaplamaz.
+- `main` yalnız odaktayken `tabindex` taşır. Böylece sayfaya tıklamak `main` öğesine odak vermez.
+- Odağı `layout/focusContent.ts` taşır. Destek paylaşımı bandı da aynı yardımcıyı kullanır.
+- İçeriğin odak göstergesi, üst kenardaki tek düz çizgidir. Yüksek kontrastta çizgi `CanvasText` rengini alır.
+- Menü ya da tam ekran panel açıkken bağlantı çizilmez.
+
+Kod `layout/SkipLink.tsx` dosyasındadır. Tarayıcı testi `e2e/skip-link.spec.ts` dosyasıdır.
+
+### Menüden klavyeyle açılan sayfa
+
+Kullanıcı menüdeki bağlantıya Enter ile basarsa odak yeni sayfanın içeriğine geçer.
+Böylece kullanıcı menünün kalan bağlantılarını geçmez.
+Aynı kural komut kutusunda ve telefondaki alt çubukta da geçerlidir.
+
+- Odak ancak istenen sayfa gerçekten açılınca taşınır. Taslak sorusu geçişi durdurursa odak içeriğe geçmez.
+- Açık sayfanın bağlantısı da odağı içeriğe taşır.
+- Kural dar şeritte, sağ alt menüde ve telefon çekmecesinde de geçerlidir.
+- Fare, dokunma, yeni sekme ve tarayıcının Geri düğmesi odağı taşımaz.
+- Sayfa odağı kendisi verirse kabuk o odağı değiştirmez.
+- Grubu açıp kapatan düğme odağı taşımaz.
+
+Kod `layout/MenuFocus.tsx` dosyasındadır. Tarayıcı testi `e2e/menu-focus.spec.ts` dosyasıdır.
+
+Kişi sayfa yüklenirken Tab, ok tuşu ya da fareyle başka yere geçerse odak yeni yerinde kalır.
+
+Komut kutusunda kural iki yolla çalışır:
+
+- Kullanıcı sayfa açan hazır eylem düğmesine klavyeyle basar.
+- Kullanıcı arama sonucunu Enter ile açar.
+
+Yalnız arama yapınca sayfa değişmez ve odak arama alanında kalır.
+Örnek gösteren hazır eylem sayfa açmaz ve odağı taşımaz.
+Alt çubuktaki "Ara" ve "Menü" düğmeleri panel açar. Bu düğmeler odağı içeriğe taşımaz.
+"Ara" odağı arama alanına verir. Arama bağlantısı yoksa alan çizilmez ve odak menünün kapatma düğmesine gider.
+
+Bağlantı olmayan bir kontrol sayfa açacaksa `navigate` çağrısından hemen önce `expectPage(adres)` çağırın.
+Bu işlev `layout/pageRequest.ts` dosyasındadır. İkinci bir odak düzeneği kurmayın.
+
+## Metin alanının ölçüm kutusu
+
+Kendiliğinden büyüyen metin alanı, boyunu gizli bir kutuyla ölçer. Kutuyu kütüphane sayfaya ekler.
+Canlı sunucunun CSP kuralı kutunun satır içi stilini engeller. O zaman kutu görünür ve alan yanlış büyür.
+`src/design/textarea-measure.ts` bu stili CSP kuralına uyan yolla yazar. Tarayıcı testi `e2e/textarea-measure.spec.ts` dosyasıdır.
+
 ## Rotalar
 
 Rota kaydı `routes.ts` dosyasındadır. Adres yardımcıları `paths.ts` dosyasındadır.

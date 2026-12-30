@@ -448,6 +448,47 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/platform_core.api.access.list_operator_audit_records': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Returns a page of the access audit report to the support operator (CC-P361, KVKK).
+     * @description The operator screen calls this endpoint on the tenant site through platform_core.
+     *     The panel does not call Press for it.
+     *     The rows are the same “Activity Log”, “Access Log” and “Version” rows as in
+     *     `list_audit_records`, the newest first.
+     *
+     *     Only the support operator of the site calls it. The operator needs an active support
+     *     approval of this tenant site. The approval names the record scope
+     *     `{doctype: "Access Audit Report", record_name: "kvkk"}`. A tenant administrator gives
+     *     the approval with `platform_core.api.support_consent.allow_operator_audit_report`. An approval of another site,
+     *     of another operator, an expired or revoked approval, or an approval of other records
+     *     does not open the report. Every other caller gets 403, before the query is checked.
+     *
+     *     The report holds no personal data as plain text. `user` is a pseudonym like
+     *     `user-3f2a9c...`. The same user has the same pseudonym on the same site.
+     *     `ip_address` is always null. Personal values in `reference_name` and `details`
+     *     are replaced with `[REDACTED]`. A `user` filter is not allowed.
+     *
+     *     Every successful read writes one “Access Log” row on the tenant site, before the rows
+     *     leave. The row names the operator, the record type (`export_from`), the approval
+     *     (`reference_document`), the report name `KVKK Access Audit Report` and the filters.
+     *     The tenant administrator sees this row in `list_audit_records`.
+     *     The endpoint allows 60 calls a minute for each user.
+     */
+    get: operations['listOperatorAuditRecords'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/platform_core.api.access.list_permission_logs': {
     parameters: {
       query?: never;
@@ -883,6 +924,76 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/platform_core.api.support_consent.allow_operator_audit_report': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Lets the support operator read the access audit report for a limited time (CC-P361, KVKK).
+     * @description Only a “Tenant Admin” with an active membership of this site's company calls it. The role check
+     *     comes before the input check. The approval names one support operator (`support_session_user`),
+     *     this site and the scope `{doctype: "Access Audit Report", record_name: "kvkk"}`. It opens no
+     *     other record and gives no role. A new approval replaces the earlier one.
+     *
+     *     The caller must be signed in personally. A support operator who acts as the administrator and a
+     *     request with an `Authorization` header are refused. Each decision is one row of the append-only
+     *     audit history (“Activity Log”).
+     *
+     *     The operator reads the report in a support session with the scope `view`. No site setting is needed.
+     */
+    post: operations['allowOperatorAuditReport'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.support_consent.list_operator_audit_report_approvals': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The active approvals of this site for the access audit report (CC-P361).
+     * @description Only a “Tenant Admin” with an active membership of this site's company calls it.
+     */
+    get: operations['listOperatorAuditReportApprovals'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.support_consent.revoke_operator_audit_report': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Takes every active approval for the access audit report back (CC-P361).
+     * @description The same callers as `allow_operator_audit_report`. The next read of the operator is refused.
+     *     Approvals for other records stay as they are.
+     */
+    post: operations['revokeOperatorAuditReport'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1085,6 +1196,29 @@ export interface components {
       sequence: number;
     } & {
       [key: string]: unknown;
+    };
+    /** @description One approval of the support operator's access audit report. Times are Unix seconds. */
+    OperatorReportApproval: {
+      approval_id: string;
+      approved_at: number;
+      approved_by: string;
+      expires_at: number;
+      /** @description The support user of this site. */
+      operator: string;
+      organization: string;
+      reason: string;
+      requested_at: number;
+      revoked_at: number | null;
+      revoked_by: string | null;
+      scope: {
+        /** @constant */
+        doctype: 'Access Audit Report';
+        /** @constant */
+        record_name: 'kvkk';
+      }[];
+      site: string;
+      /** @enum {string} */
+      status: 'Active' | 'Revoked';
     };
     PermissionLogRow: {
       /** @description The time of the change in the site's time zone. */
@@ -2097,6 +2231,74 @@ export interface operations {
       };
     };
   };
+  listOperatorAuditRecords: {
+    parameters: {
+      query: {
+        /** @description Only rows created on this day or later, in the site's time zone. For example `2026-12-01`. */
+        from_date?: string;
+        /** @description The number of rows in the page. */
+        page_length?: number;
+        /** @description The audit record type to read. */
+        record_type: 'Activity Log' | 'Access Log' | 'Version';
+        /** @description Only rows about this document type. For example `ToDo`. */
+        reference_doctype?: string;
+        /** @description The number of rows to skip. */
+        start?: number;
+        /** @description Only rows created on this day or earlier. It must not be before `from_date`. */
+        to_date?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description A page of masked rows. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              /** @description The support approval that opened the report. */
+              approval_id: string;
+              /** @description True when a next page exists. */
+              has_more: boolean;
+              page_length: number;
+              /** @enum {string} */
+              record_type: 'Activity Log' | 'Access Log' | 'Version';
+              /** @description `AuditRecordRow` items. `user` is a pseudonym, `ip_address` is null. */
+              records: components['schemas']['AuditRecordRow'][];
+              start: number;
+            };
+          };
+        };
+      };
+      /** @description A query field is unknown, `user` is given, a value is not allowed, or a number is out of range. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components['responses']['SessionExpired'];
+      /** @description A guest request, or the caller is not a support operator with an active approval for the report. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description More than 60 calls in a minute. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
   listPermissionLogs: {
     parameters: {
       query?: {
@@ -3094,6 +3296,129 @@ export interface operations {
         content?: never;
       };
       /** @description No scanner is configured, or the scanner did not answer. The file was deleted and not saved. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  allowOperatorAuditReport: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /**
+           * @description The approval ends after this many hours.
+           * @default 1
+           */
+          hours?: number;
+          /** @description Why the operator needs the report. */
+          reason: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The active approval. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: components['schemas']['OperatorReportApproval'];
+          };
+        };
+      };
+      /** @description The reason is empty or too long, or the time is not a whole number from 1 to 24. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components['responses']['SessionExpired'];
+      /** @description The caller is not an administrator of this company who signed in personally, or the site has no single usable support operator. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The approval could not be confirmed. The server tried to close it again. Check the list of active approvals. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  listOperatorAuditReportApprovals: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The active approvals. The list is empty when nobody may read the report. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: components['schemas']['OperatorReportApproval'][];
+          };
+        };
+      };
+      401: components['responses']['SessionExpired'];
+      /** @description The caller is not an administrator of this company. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  revokeOperatorAuditReport: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The revoked approvals. The list is empty when none was active. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: components['schemas']['OperatorReportApproval'][];
+          };
+        };
+      };
+      401: components['responses']['SessionExpired'];
+      /** @description The caller is not an administrator of this company who signed in personally. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The change could not be stored. The approval may still be active, so try again. */
       503: {
         headers: {
           [name: string]: unknown;
