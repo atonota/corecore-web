@@ -115,7 +115,8 @@ export default defineConfig(({ mode }) => {
                     // it was 1 KB larger: each file is compressed alone and has its own HTTP headers.
                     {
                       name: 'app-initial',
-                      test: /\/src\/(app\/locale|design)\//,
+                      // The menu rule is in it too: the lazy coverage page shares the rule (CW-P157).
+                      test: /\/src\/(?:(?:app\/locale|design)\/|app\/sidebar-menu\.)/,
                       tags: ['$initial' as const],
                       includeDependenciesRecursively: false,
                     },

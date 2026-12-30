@@ -5,6 +5,7 @@ import type { TextDirection } from './document-language';
 import { createFormatter, type Formatter, type SiteFormatting } from './format';
 import { FALLBACK_LOCALE, catalogLanguage, type AppLanguage, type LocaleTag } from './language';
 import { localeBundle, type LocaleBundle } from './locale-map';
+import { contentLangAttribute, type FormatPreferences } from './preferences';
 import type { TrendColors } from './market';
 import type { CatalogRemoteSource } from './messages/remote-catalog';
 import type { TenantTerms } from './messages/tenant-terms';
@@ -29,6 +30,15 @@ export interface LanguageState {
   formatting: SiteFormatting;
   /** Stores the time zone and currency when the boot data arrives. */
   setFormatting: (formatting: SiteFormatting) => void;
+  /**
+   * Display preferences from the `-u-` keywords of the raw language tag (CW-P9).
+   * `setLanguage` reads them. Choosing another UI language keeps them.
+   */
+  preferences: FormatPreferences;
+  /** Language of the record text. `undefined` means the UI language (CW-P9). */
+  contentLanguage: string | undefined;
+  /** Sets the content language. `null` returns to the UI language. The UI language does not change. */
+  setContentLanguage: (raw: string | null | undefined) => void;
   /** Active tenant terminology overrides from the boot data (CC-P304). */
   terms: TenantTerms | null;
   /** Updates the active tenant terminology overrides when boot data arrives or changes. */
@@ -56,6 +66,9 @@ export const LanguageContext = createContext<LanguageState>({
   applyLocale: () => undefined,
   formatting: {},
   setFormatting: () => undefined,
+  preferences: {},
+  contentLanguage: undefined,
+  setContentLanguage: () => undefined,
   terms: null,
   setTerms: () => undefined,
   catalogSource: undefined,
@@ -108,6 +121,20 @@ export function useFormatting(): SiteFormatting {
   return useLanguageState().formatting;
 }
 
+/** The function that sets the content language (CW-P9). */
+export function useSetContentLanguage(): LanguageState['setContentLanguage'] {
+  return useLanguageState().setContentLanguage;
+}
+
+/**
+ * The `lang` attribute for record text (CW-P9).
+ * It is set only when the content language differs from the UI language. Example: UI `en-GB`, content `de` gives `de`.
+ */
+export function useContentLang(): string | undefined {
+  const { locale, contentLanguage } = useLanguageState();
+  return contentLangAttribute(contentLanguage, locale);
+}
+
 /** Active tenant terminology overrides (CC-P304). */
 export function useTenantTerms(): TenantTerms | null {
   return useLanguageState().terms;
@@ -143,7 +170,7 @@ export function useSetCatalogSource(): LanguageState['setCatalogSource'] {
  * Example: `useFormat().date('2026-11-27')`.
  */
 export function useFormat(): Formatter {
-  const { locale, language, formatting } = useLanguageState();
+  const { locale, language, formatting, preferences } = useLanguageState();
   const {
     time_zone: timeZone,
     currency,
@@ -164,6 +191,7 @@ export function useFormat(): Formatter {
         countryCode,
         measurementSystem,
         nameOrder,
+        preferences,
         country,
       }),
     [
@@ -175,6 +203,7 @@ export function useFormat(): Formatter {
       countryCode,
       measurementSystem,
       nameOrder,
+      preferences,
       country,
     ],
   );
