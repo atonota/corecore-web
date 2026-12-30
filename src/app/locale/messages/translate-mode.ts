@@ -17,35 +17,23 @@ const TAG_CLOSE = '\u{E007F}';
 /** Offset of the Plane 14 tag block. The runtime adds it back to decode the key. */
 export const TAG_OFFSET = 0xe0000;
 
-interface ModeStorage {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-  removeItem?(key: string): void;
-}
-
 /**
  * Reads whether the URL or tab session asked for translation editing mode.
  * Asking for the mode never grants access on its own: the server must still authorize the session.
  */
 export function readTranslateChoice(input: {
   search: string;
-  storage?: ModeStorage | null;
+  storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null;
 }): boolean {
   const asked = new URLSearchParams(input.search).get(TRANSLATE_PARAM)?.trim().toLowerCase();
   try {
-    if (asked === 'on') {
-      input.storage?.setItem(TRANSLATE_STORAGE_KEY, 'on');
-      return true;
-    }
-    if (asked === 'off') {
-      if (input.storage?.removeItem) input.storage.removeItem(TRANSLATE_STORAGE_KEY);
-      else input.storage?.setItem(TRANSLATE_STORAGE_KEY, 'off');
-      return false;
-    }
-    return input.storage?.getItem(TRANSLATE_STORAGE_KEY) === 'on';
+    if (asked === 'on') input.storage?.setItem(TRANSLATE_STORAGE_KEY, 'on');
+    else if (asked === 'off') input.storage?.removeItem(TRANSLATE_STORAGE_KEY);
+    else return input.storage?.getItem(TRANSLATE_STORAGE_KEY) === 'on';
   } catch {
-    return asked === 'on';
+    // Blocked storage keeps only the URL choice.
   }
+  return asked === 'on';
 }
 
 /** Encodes an ASCII catalogue key as invisible Plane 14 tag characters ahead of the formatted message. */

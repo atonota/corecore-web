@@ -53,7 +53,7 @@ const LEAF_CONTROLS = new Set(['INPUT', 'TEXTAREA', 'BUTTON', 'A', 'IMG', 'SUMMA
  * `tabindex="0"` (keyboard access reaches them through the owning widget).
  */
 const PRESENTATIONAL_WIDGET_SELECTOR =
-  'button, a[href], summary, [role="button"], [role="link"], [role="checkbox"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"], [role="radio"], [role="switch"], [role="tab"]';
+  'button, a[href], summary, [role="button"], [role="link"], [role="checkbox"], [role^="menuitem"], [role="option"], [role="radio"], [role="switch"], [role="tab"]';
 
 /**
  * Hidden or screen-reader-only announcement nodes must still have invisible Plane 14 markers
@@ -185,9 +185,11 @@ function syncDomMessageKeys(root: HTMLElement): void {
 
 const ADDED_ATTRS = [MESSAGE_KEY_ATTR, KEY_SOURCE_ATTR, TABINDEX_ADDED_ATTR, SELECTED_ATTR];
 
+/** Removes the mode flag and every attribute the runtime added to the page. */
 function clearDomMessageKeys(root: HTMLElement): void {
-  for (const el of root.querySelectorAll(
-    `[${MESSAGE_KEY_ATTR}], [${TABINDEX_ADDED_ATTR}], [${SELECTED_ATTR}]`,
+  document.documentElement.removeAttribute('data-translate-mode');
+  for (const el of Array.from(
+    root.querySelectorAll(`[${MESSAGE_KEY_ATTR}], [${TABINDEX_ADDED_ATTR}], [${SELECTED_ATTR}]`),
   )) {
     if (el.hasAttribute(TABINDEX_ADDED_ATTR)) el.removeAttribute('tabindex');
     for (const attr of ADDED_ATTRS) el.removeAttribute(attr);
@@ -199,15 +201,13 @@ function clearDomMessageKeys(root: HTMLElement): void {
  * Multi-state `<Switch>` tracks keep both checked and unchecked labels in the DOM; the currently
  * visible `aria-checked` state opens first while sibling keys remain switchable inside the sheet.
  */
-function resolveMessageTarget(target: Element, via: 'pointer' | 'keyboard'): HTMLElement | null {
+function resolveMessageTarget(target: Element): HTMLElement | null {
   const direct = target.closest<HTMLElement>(`[${MESSAGE_KEY_ATTR}]`);
   const switchRoot = target.closest<HTMLElement>('[role="switch"]');
   if (switchRoot && (!direct || switchRoot.contains(direct))) {
-    const checked = switchRoot.getAttribute('aria-checked') === 'true';
+    const state = switchRoot.getAttribute('aria-checked') === 'true' ? 'checked' : 'unchecked';
     const activeSlot = switchRoot.querySelector<HTMLElement>(
-      checked
-        ? `.ant-switch-inner-checked[${MESSAGE_KEY_ATTR}]`
-        : `.ant-switch-inner-unchecked[${MESSAGE_KEY_ATTR}]`,
+      `.ant-switch-inner-${state}[${MESSAGE_KEY_ATTR}]`,
     );
     if (activeSlot) return activeSlot;
   }
@@ -218,12 +218,14 @@ function resolveMessageTarget(target: Element, via: 'pointer' | 'keyboard'): HTM
       .closest<HTMLElement>('button, a, label, [role="switch"]')
       ?.querySelector<HTMLElement>(`[${MESSAGE_KEY_ATTR}]`) ??
     null;
-  if (!nested || isHiddenFromSight(nested)) return null;
-  if (nested.getAttribute(KEY_SOURCE_ATTR) === 'attr') {
-    // Non-leaf containers with only an accessible attribute key (`<section aria-label>`, `<form aria-label>`)
-    // must not hijack clicks on non-catalogue child text inside them; direct container focus/click still works.
-    if (via === 'pointer' && target !== nested) return null;
-    if (via === 'keyboard' && target !== nested) return null;
+  // Non-leaf containers with only an accessible attribute key (`<section aria-label>`, `<form aria-label>`)
+  // must not hijack clicks on non-catalogue child text inside them; direct container focus/click still works.
+  if (
+    !nested ||
+    isHiddenFromSight(nested) ||
+    (target !== nested && nested.getAttribute(KEY_SOURCE_ATTR) === 'attr')
+  ) {
+    return null;
   }
   return nested;
 }
@@ -245,10 +247,6 @@ function collectRelatedKeys(selected: HTMLElement, activeKey: MessageKey): reado
   }
   if (!keys.includes(activeKey)) keys.unshift(activeKey);
   return keys;
-}
-
-function isImeComposing(event: { isComposing?: boolean; keyCode?: number }): boolean {
-  return Boolean(event.isComposing) || event.keyCode === 229;
 }
 
 function hasMatchingPlaceholders(source: string, candidate: string): boolean {
@@ -534,14 +532,12 @@ export default function TranslateModeRuntime({ api, user }: TranslateModeRuntime
   useEffect(() => {
     return () => {
       resetTranslateMode();
-      document.documentElement.removeAttribute('data-translate-mode');
       clearDomMessageKeys(document.body);
     };
   }, []);
 
   useLayoutEffect(() => {
     if (!authorized) {
-      document.documentElement.removeAttribute('data-translate-mode');
       clearDomMessageKeys(document.body);
       return undefined;
     }
@@ -568,7 +564,7 @@ export default function TranslateModeRuntime({ api, user }: TranslateModeRuntime
 
     const openFor = (event: Event, target: Element, via: 'pointer' | 'keyboard') => {
       if (target.closest(EDITOR)) return;
-      const resolved = resolveMessageTarget(target, via);
+      const resolved = resolveMessageTarget(target);
       if (!resolved || (via === 'pointer' && isTextControl(resolved))) return;
       const rawKey = resolved.getAttribute(MESSAGE_KEY_ATTR);
       if (!rawKey || !isMessageKey(rawKey)) return;
@@ -586,7 +582,8 @@ export default function TranslateModeRuntime({ api, user }: TranslateModeRuntime
 
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
       const target = event.target;
-      if (event.defaultPrevented || event.altKey || isImeComposing(event)) return;
+      if (event.defaultPrevented || event.altKey || event.isComposing || event.keyCode === 229)
+        return;
       if (!(target instanceof Element)) return;
       const modified = event.ctrlKey || event.metaKey;
       const enter = event.key === 'Enter';
