@@ -102,7 +102,7 @@ export async function loadTranslationSession(
     });
     if (!response.ok) return { authorized: false, drafts: {}, metadata: {} };
     const message = isRecord(response.body) ? response.body['message'] : undefined;
-    if (!isRecord(message) || message['authorized'] === false) {
+    if (!isRecord(message) || message['authorized'] !== true) {
       return { authorized: false, drafts: {}, metadata: {} };
     }
     return {

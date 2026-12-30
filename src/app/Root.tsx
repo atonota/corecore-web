@@ -191,7 +191,7 @@ function UserLanguage({
     <TextGate waiting={<CheckingScreen />}>
       {translateRequested ? (
         <Suspense fallback={null}>
-          <TranslateModeRuntime api={session.api} user={user} />
+          <TranslateModeRuntime key={session.config.siteUrl} api={session.api} user={user} />
         </Suspense>
       ) : null}
       {children ?? (

@@ -13,6 +13,7 @@ import { CRITICAL_MESSAGES, criticalKeys } from './critical';
 import type { MessageKey } from './en-GB';
 import {
   formatMessage,
+  messageArguments,
   MessageFormatError,
   type Catalog,
   type MessageValues,
@@ -297,16 +298,30 @@ interface ResolveContext {
   readonly terms?: TenantTerms | null | undefined;
 }
 
+/** Resolve the editable template without substituting values or collapsing ICU branches. */
+export function useMessageTemplate(key: MessageKey): string {
+  const formatLocale = catalogOf(useLanguage());
+  const requestedLocale = useRequestedLocaleTag() || formatLocale;
+  const terms = useTenantTerms() ?? activeTenantTerms;
+  const siteUrl = useCatalogSiteUrl() ?? activeSiteUrl;
+  return resolveLayeredMessage({ requestedLocale, formatLocale, terms, siteUrl }, key, null);
+}
+
 function resolveLayeredMessage(
   ctx: ResolveContext,
   key: MessageKey,
-  values?: MessageValues,
+  values?: MessageValues | null,
 ): string {
+  function render(locale: string, text: string, transform?: (part: string) => string) {
+    if (values === null && messageArguments(text).length) return text;
+    return formatMessage(locale, text, values ?? undefined, transform);
+  }
+
   const draft =
     getTranslationDraft(ctx.requestedLocale, key) ?? getTranslationDraft(ctx.formatLocale, key);
   if (draft !== undefined) {
     try {
-      const formatted = formatMessage(ctx.formatLocale, draft, values);
+      const formatted = render(ctx.formatLocale, draft);
       if (formatted.trim() !== '') return formatted;
     } catch (error) {
       if (!(error instanceof MessageFormatError)) throw error;
@@ -348,7 +363,7 @@ function resolveLayeredMessage(
         (englishSourceText && override.source_text === englishSourceText)
       ) {
         try {
-          const formatted = formatMessage(ctx.formatLocale, override.translated_text, values);
+          const formatted = render(ctx.formatLocale, override.translated_text);
           if (formatted.trim() !== '') return formatted;
         } catch (error) {
           if (!(error instanceof MessageFormatError)) throw error;
@@ -368,7 +383,7 @@ function resolveLayeredMessage(
     for (const rawMessage of layerMessages) {
       if (typeof rawMessage !== 'string' || rawMessage.trim() === '') continue;
       try {
-        const formatted = formatMessage(renderLocale, rawMessage, values, transformPart);
+        const formatted = render(renderLocale, rawMessage, transformPart);
         if (formatted.trim() !== '') return formatted;
       } catch (error) {
         if (!(error instanceof MessageFormatError)) throw error;

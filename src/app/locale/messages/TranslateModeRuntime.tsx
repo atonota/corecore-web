@@ -21,11 +21,16 @@ import { useLanguage } from '../language-context';
 import { localeBundle } from '../locale-map';
 import { enGB, type MessageKey } from './en-GB';
 import { MessageFormatError, messageArguments, type MessageValues } from './format-message';
-import { CATALOGS, loadBundledCatalog, SOURCE_CATALOG, translate } from './index';
+import {
+  CATALOGS,
+  loadBundledCatalog,
+  SOURCE_CATALOG,
+  translate,
+  useMessageTemplate,
+} from './index';
 import { defaultMetadata } from './metadata';
 import {
   extractMarkedMessages,
-  getTranslationDraft,
   hasMessageMarker,
   MESSAGE_KEY_ATTR,
   resetTranslateMode,
@@ -280,10 +285,6 @@ function isImeComposing(event: { isComposing?: boolean; keyCode?: number }): boo
   return Boolean(event.isComposing) || event.keyCode === 229;
 }
 
-function currentCatalogText(catalog: string, key: MessageKey): string {
-  return getTranslationDraft(catalog, key) ?? CATALOGS[catalog]?.[key] ?? sourceTextOf(key);
-}
-
 function hasMatchingPlaceholders(source: string, candidate: string): boolean {
   try {
     const expected = messageArguments(source).sort();
@@ -335,7 +336,7 @@ function TranslateEditorSheet({
   const sourceText = sourceTextOf(messageKey);
   const meta = resolveEntryMetadata(defaultMetadata(sourceText), serverMeta);
 
-  const [draft, setDraft] = useState(() => currentCatalogText(catalog, messageKey));
+  const [draft, setDraft] = useState(useMessageTemplate(messageKey));
   const [submitError, setSubmitError] = useState<'empty' | 'format' | 'save' | null>(null);
   const [saving, setSaving] = useState(false);
 

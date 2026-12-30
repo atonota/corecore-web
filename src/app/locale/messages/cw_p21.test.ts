@@ -10,7 +10,7 @@ import { createPlatformSession } from '@/auth';
 import { Switch } from '@/components/controls/ChoiceControls';
 import { Dropdown } from '@/components/controls/Dropdown';
 import { countGraphemes } from '@/components/controls/text-count';
-import { SAMPLE_CSRF_TOKEN } from '@/mocks/fixtures';
+import { SAMPLE_CSRF_TOKEN, sampleBootstrap } from '@/mocks/fixtures';
 import { resetMockState } from '@/mocks/handlers';
 import { sampleTranslationMetadata } from '@/mocks/translation-metadata';
 import { mockServer } from '@/mocks/node';
@@ -18,17 +18,19 @@ import { applyMockScenario } from '@/mocks/scenarios';
 
 import { demoEnGB } from './demo-en-GB';
 import { enGB, type MessageKey } from './en-GB';
+import { clearServerBundles } from './remote-catalog';
+import { loadTranslationSession } from './translation-client';
 import { defaultMetadata } from './metadata';
 
 const SITE = 'https://kiraci.example.test';
 const SESSION_URL = `${SITE}/api/method/platform_core.api.translation.get_session`;
 const SAVE_DRAFT_URL = `${SITE}/api/method/platform_core.api.translation.save_draft`;
 
-function createTestSession(path = '/?translate=on') {
+function createTestSession(path = '/?translate=on', site = SITE) {
   window.history.replaceState({}, '', path);
   return createPlatformSession({
-    env: { VITE_SITE_URL: SITE },
-    origin: SITE,
+    env: { VITE_SITE_URL: site },
+    origin: site,
     document,
     navigate: vi.fn(),
     currentPath: () => window.location.pathname + window.location.search,
@@ -85,6 +87,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  clearServerBundles();
   mockServer.resetHandlers();
   resetMockState();
   window.sessionStorage.clear();
@@ -121,6 +124,98 @@ describe('CW-P21 in-context translation editing mode', () => {
     await user.click(button);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByTestId('normal-clicks')).toHaveTextContent('1');
+  });
+
+  it('requires explicit translator permission even for a successful response', async () => {
+    mockServer.use(http.get(SESSION_URL, () => HttpResponse.json({ message: {} })));
+    const result = await loadTranslationSession(createTestSession().api, 'tr-TR');
+    expect(result.authorized).toBe(false);
+  });
+
+  it('clears drafts and the open editor while a second tenant checks the same user', async () => {
+    const first = createTestSession();
+    const second = createTestSession('/?translate=on', 'https://second.example.test');
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const check = vi.fn(async () => {
+      await pending;
+      return HttpResponse.json({ message: { authorized: false } });
+    });
+    mockServer.use(
+      http.get(SESSION_URL, () =>
+        HttpResponse.json({
+          message: { authorized: true, drafts: { 'shell.header.filter': 'Özel taslak' } },
+        }),
+      ),
+      http.get(SESSION_URL.replace(SITE, second.config.siteUrl), check),
+    );
+    const page = (session: typeof first) =>
+      createElement(Root, { session, engines: false }, createElement(SampleTranslatorSurface));
+    const view = render(page(first));
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Özel taslak' }, { timeout: 5000 }),
+    );
+    expect(await screen.findByRole('dialog')).toBeVisible();
+    try {
+      view.rerender(page({ ...second, auth: first.auth }));
+      await waitFor(() => expect(check).toHaveBeenCalled());
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.getByTestId('save-action')).not.toHaveTextContent('Özel taslak');
+      expect(document.querySelector('[data-message-key]')).toBeNull();
+    } finally {
+      release();
+    }
+  });
+
+  it.each([false, true])('opens the server label with tenant override %s', async (override) => {
+    applyMockScenario('rol-translator');
+    const key = 'shell.header.filter';
+    const label = override ? 'Kiracı filtresi' : 'Sunucu filtresi';
+    mockServer.use(
+      http.get('*/api/method/platform_core.api.shell.get_bootstrap', () =>
+        HttpResponse.json({
+          message: {
+            ...sampleBootstrap,
+            user: { ...sampleBootstrap.user, language: 'tr' },
+            message_catalog: true,
+            terms: {
+              language: 'tr',
+              version: 'a'.repeat(64),
+              overrides: override
+                ? [{ source_text: key, context: null, translated_text: label }]
+                : [],
+            },
+          },
+        }),
+      ),
+      http.get('*/api/method/platform_core.api.shell.get_message_catalog', ({ request }) =>
+        HttpResponse.json(
+          {
+            message: {
+              locale: new URL(request.url).searchParams.get('locale'),
+              version: '1',
+              messages: { [key]: 'Sunucu filtresi' },
+            },
+          },
+          { headers: { ETag: '"tr-v1"' } },
+        ),
+      ),
+    );
+    render(
+      createElement(
+        Root,
+        { session: createTestSession(), engines: false },
+        createElement(SampleTranslatorSurface),
+      ),
+    );
+    const button = await screen.findByRole('button', { name: label }, { timeout: 5000 });
+    await waitFor(() => expect(button).toHaveAttribute('data-message-key', key));
+    await userEvent.click(button);
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByTestId('translate-source')).toHaveTextContent('Filter');
+    expect(within(dialog).getByRole('textbox')).toHaveValue(label);
   });
 
   it('CW-P21-B: translator edits a button message, sends a draft to the server and updates the screen immediately', async () => {
