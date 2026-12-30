@@ -45,6 +45,13 @@ import './translate-editor.css';
 
 type TextAreaRef = ComponentRef<typeof Input.TextArea>;
 
+// `tsconfig.node.json` reaches this file through `Root.tsx` without the `DOM.Iterable` library.
+// This type-only declaration lets that check iterate node lists; it emits no code.
+declare global {
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- merges with the DOM type.
+  interface NodeListOf<TNode extends Node> extends Iterable<TNode> {}
+}
+
 const CHECKED_ATTRIBUTES = ['aria-label', 'placeholder', 'title', 'alt'] as const;
 /** Marks the editor form so its own text is never tagged or opened as catalogue text. */
 const EDITOR = '[data-translate-editor]';
