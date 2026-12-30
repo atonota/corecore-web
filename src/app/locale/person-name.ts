@@ -35,7 +35,7 @@ function regionName(tag: string, code: string): string | undefined {
   }
 }
 
-/** English and Turkish country names (`Turkey`, `Türkiye`, `Almanya`) mapped to ISO codes. */
+/** Country names in the English and Turkish platform lists, mapped to ISO codes. */
 function nameMap(): Map<string, string> {
   if (countryNames) return countryNames;
   countryNames = new Map([
@@ -54,7 +54,7 @@ function nameMap(): Map<string, string> {
 }
 
 /**
- * Resolves an ISO 3166-1 alpha-2 code or a country name (`Turkey`, `Germany`, `Türkiye`) to the
+ * Resolves an ISO 3166-1 alpha-2 code or a country name (`Turkey`, `Germany`) to the
  * upper-case ISO code. Unknown and private codes give `undefined`.
  */
 export function resolveCountryCode(raw: unknown): string | undefined {
