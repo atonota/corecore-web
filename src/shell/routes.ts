@@ -254,16 +254,7 @@ export const collectionRoutes: RouteEntry[] = [
 /** All routes, in match order. */
 export const routeRegistry: RouteEntry[] = [...lazyRoutes, ...collectionRoutes];
 
-/**
- * These first address segments never fall through to a collection or record page.
- * `_demo` is for sample pages. `panel` is for app pages.
- * Pages under these prefixes open only via their own row in `lazyRoutes`.
- */
-export const reservedFirstSegments: readonly string[] = ['_demo', 'panel'];
-
-export function isReservedSegment(segment: string | undefined): boolean {
-  return segment !== undefined && reservedFirstSegments.includes(segment);
-}
+export { isReservedSegment, reservedFirstSegments } from './menu-groups';
 
 /**
  * Converts entries into router entries. The page is lazy-loaded with `React.lazy`.

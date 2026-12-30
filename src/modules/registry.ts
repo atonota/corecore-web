@@ -89,6 +89,14 @@ export const moduleRegistrations: readonly ModuleRegistration[] = [
     load: () => import('./app-modules/Page'),
   },
   {
+    // Panel coverage matrix (CW-P157): allowed menus, package screens and actions against the panel.
+    id: 'panel-coverage',
+    path: '/administration/coverage',
+    label: { en: 'Panel coverage', tr: 'Panel kapsamı' },
+    excludes: TENANT_ONLY,
+    load: () => import('./app-modules/CoveragePage'),
+  },
+  {
     // Applications that sign people in through the identity service. The menu hides the page from
     // reseller accounts, like "Administration". The server refuses everyone else who may not use it.
     id: 'identity',

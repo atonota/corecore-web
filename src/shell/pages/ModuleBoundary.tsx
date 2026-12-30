@@ -48,6 +48,7 @@ const BILLING_PATH = '/billing';
  * The app entry provides the environment via the `viewData.modules` field.
  * Without the environment the page does not open. It shows a status message instead.
  * The page goes through the same permission gate as the menu (G-94, G-169). If the gate is closed, a permission note appears.
+ * The page's box scrolls in the wide layout, like `.shell-body` does for the shell's own pages.
  * The gate only shapes the screen. The server still checks permission on every request.
  */
 export function ModuleBoundary({ page: Page, path }: { page: ComponentType; path?: string }) {
@@ -73,7 +74,9 @@ export function ModuleBoundary({ page: Page, path }: { page: ComponentType; path
     refresh && env.refreshNavigation !== refresh ? { ...env, refreshNavigation: refresh } : env;
   return (
     <ModuleProvider value={value}>
-      <Page />
+      <div className="shell-scroll">
+        <Page />
+      </div>
     </ModuleProvider>
   );
 }

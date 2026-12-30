@@ -16,5 +16,10 @@ export const base = {
   'localeDemo.intro':
     'Changing the language changes only the words. The amount and your draft stay.',
   'localeDemo.language': 'Language',
+  'localeDemo.note': 'Customer note',
+  'localeDemo.tag': 'Language tag',
+  'localeDemo.tagApply': 'Apply tag',
+  'localeDemo.time': 'Closing time',
+  'localeDemo.weekStart': 'First day of the week',
   'localeDemo.title': 'Offer summary',
 } as const;

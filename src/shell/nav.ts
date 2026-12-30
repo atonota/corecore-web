@@ -27,8 +27,9 @@ import {
 } from '@/modules';
 
 import { type DisplayNames, sharedNames } from './display-names';
+import { menuGroups } from './menu-groups';
 import { routes } from './paths';
-import { isReservedSegment, menuEntries, routeRegistry } from './routes';
+import { menuEntries, routeRegistry } from './routes';
 import type { NavEntry, NavGroup, NavLeaf } from './sampleData';
 import type { ShellSidebar } from './view-data';
 
@@ -108,36 +109,24 @@ export function permittedNav(
 
 /**
  * Converts the server's sidebar data into menu groups.
- * A group with a reserved prefix (`_demo`, `panel`) or without links does not enter the menu.
- * Each DocType list appears once in the menu. The first link stays; later ones are dropped (AJA-807).
- * Example: if `User` is in both Setup and Users, it stays only in Setup.
+ * `menuGroups` decides which groups and links stay. The coverage page uses the same rule.
  */
 export function navFromSidebars(sidebars: readonly ShellSidebar[]): NavGroup[] {
-  const seen = new Set<string>();
-  return sidebars
-    .filter((g) => !isReservedSegment(g.module))
-    .map((g): NavGroup => ({
-      kind: 'group',
-      id: `sidebar-${g.id}`,
-      label: g.label,
-      icon: Rows,
-      module: g.module,
-      children: g.links.flatMap((l) => {
-        if (seen.has(l.doctype)) return [];
-        seen.add(l.doctype);
-        return [
-          {
-            kind: 'link',
-            id: `sidebar-${g.id}-${l.doctype}`,
-            label: l.label,
-            to: routes.collection(g.module, l.doctype),
-            icon: FileText,
-            requires: [l.doctype],
-          },
-        ];
-      }),
-    }))
-    .filter((g) => g.children.length > 0);
+  return menuGroups(sidebars).map((g): NavGroup => ({
+    kind: 'group',
+    id: `sidebar-${g.id}`,
+    label: g.label,
+    icon: Rows,
+    module: g.module,
+    children: g.links.map((l) => ({
+      kind: 'link',
+      id: `sidebar-${g.id}-${l.doctype}`,
+      label: l.label,
+      to: routes.collection(g.module, l.doctype),
+      icon: FileText,
+      requires: [l.doctype],
+    })),
+  }));
 }
 
 /** Live menu: route links and server groups. Both pass through the permission filter. */

@@ -163,6 +163,7 @@ export const enGB = {
   'aiStudio.conversation.delete': 'Delete conversation',
   'aiStudio.conversation.list': 'Conversations',
   'aiStudio.conversation.new': 'New conversation',
+  'aiStudio.conversation.empty': 'Empty conversation',
   'aiStudio.conversation.open': 'Open conversations',
   'aiStudio.conversation.today': 'Today',
   'aiStudio.flow.label': 'Flow steps',
@@ -605,6 +606,55 @@ export const enGB = {
   'modules.settings.general': 'General settings',
   'modules.settings.noClient': 'The settings connection is not set up. This page cannot open yet.',
   'modules.settings.save': 'Save settings',
+  'modules.supportReport.about':
+    'The support person reads only the access report, and only if the company administrator allows it. The report lists sign-ins, exported files and changed records.',
+  'modules.supportReport.action.give': 'Give permission',
+  'modules.supportReport.action.replace': 'Give a new permission',
+  'modules.supportReport.action.revoke':
+    '{count, plural, one {Take the permission back} other {Take all permissions back}}',
+  'modules.supportReport.active': 'The support person can read the report now.',
+  'modules.supportReport.empty':
+    'No permission is open. The support person cannot read the report.',
+  'modules.supportReport.ends':
+    'The permission ends by itself after the time you choose, at most 24 hours. During this time the support person can also read old records. You can take it back at any time.',
+  'modules.supportReport.error.input': 'Write a reason and choose a time from 1 to 24 hours.',
+  'modules.supportReport.error.refused':
+    'The server did not give the permission. Sign in with your own administrator account. If no support account is set, ask your service provider to set one.',
+  'modules.supportReport.error.revokeUnknown':
+    'We could not confirm that the permission is closed. Read the list again.',
+  'modules.supportReport.error.unknown':
+    'We could not confirm that the permission is open. Read the list again. Your reason is kept.',
+  'modules.supportReport.expired':
+    'The time is over. The support person can no longer read the report.',
+  'modules.supportReport.field.end': 'Ends at',
+  'modules.supportReport.field.giver': 'Given by',
+  'modules.supportReport.field.reason': 'Reason',
+  'modules.supportReport.field.support': 'Support account',
+  'modules.supportReport.field.time': 'How long',
+  'modules.supportReport.given': 'You gave the permission.',
+  'modules.supportReport.hidden':
+    "The support person does not see people's names or IP addresses. This permission opens no other record and changes nothing.",
+  'modules.supportReport.hours': '{count, plural, one {# hour} other {# hours}}',
+  'modules.supportReport.reasonHint':
+    'Why does the support person need the report? Your reason is kept in the audit records.',
+  'modules.supportReport.error.absent': 'The new permission is not in the list. Try again.',
+  'modules.supportReport.error.present': 'The permission is still open. Select “{button}” again.',
+  'modules.supportReport.formTitle': 'Give support a report permission',
+  'modules.supportReport.lost':
+    'You no longer have the right. An open permission ends when its time is over. To close it now, another company administrator is needed.',
+  'modules.supportReport.mayReplace': 'If a permission is open, the new one replaces it.',
+  'modules.supportReport.replaces': 'The new permission replaces the open one.',
+  'modules.supportReport.revoked':
+    'The permission is closed. The support person can no longer read the report.',
+  'modules.supportReport.error.soon':
+    'The permission may open soon. We will read the list again in 30 seconds.',
+  'modules.supportReport.error.revokeSoon':
+    'The permission may close soon. We will read the list again in 30 seconds.',
+  'modules.supportReport.error.reading': 'We are reading the list.',
+  'modules.supportReport.action.read': 'Read the list again',
+  'modules.supportReport.waiting':
+    'We are waiting for the answer. You can close this window after it.',
+  'modules.supportReport.title': 'Report permission for support',
   'modules.site.status.active': 'Running',
   'modules.site.status.archived': 'Archived',
   'modules.site.status.pending': 'Being set up',
@@ -910,6 +960,7 @@ export const enGB = {
   'shell.nav.openMenu': 'Open menu',
   'shell.nav.sectionAgents': 'AI agents',
   'shell.nav.sectionMain': 'Navigation',
+  'shell.nav.skipToContent': 'Skip to content',
   'shell.nav.toRail': 'Switch to narrow view',
   'shell.nav.toSolid': 'Switch to wide view',
   'shell.page.accountKindError':

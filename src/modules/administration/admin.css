@@ -102,3 +102,10 @@
 .admin-summary dd {
   overflow-wrap: break-word;
 }
+/* CC-P361: a dialog is outside the module page, so the page's gap value does not reach its form. */
+.support-report-form {
+  --module-gap: var(--space-md);
+}
+.support-report-form > .module-stack {
+  gap: var(--space-xs);
+}
