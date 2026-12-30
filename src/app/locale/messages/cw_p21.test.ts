@@ -12,11 +12,13 @@ import { Dropdown } from '@/components/controls/Dropdown';
 import { countGraphemes } from '@/components/controls/text-count';
 import { SAMPLE_CSRF_TOKEN } from '@/mocks/fixtures';
 import { resetMockState } from '@/mocks/handlers';
+import { sampleTranslationMetadata } from '@/mocks/translation-metadata';
 import { mockServer } from '@/mocks/node';
 import { applyMockScenario } from '@/mocks/scenarios';
 
+import { demoEnGB } from './demo-en-GB';
 import { enGB, type MessageKey } from './en-GB';
-import { MESSAGE_METADATA } from './metadata';
+import { defaultMetadata } from './metadata';
 
 const SITE = 'https://kiraci.example.test';
 const SESSION_URL = `${SITE}/api/method/platform_core.api.translation.get_session`;
@@ -41,16 +43,16 @@ function SampleTranslatorSurface() {
   return createElement(
     'main',
     null,
-    createElement('h1', null, m('tourDemo.title')),
-    createElement('p', null, m('tourDemo.step.intro.body')),
+    createElement('h1', null, m('shell.languageDemo.title')),
+    createElement('p', null, m('shell.languageDemo.intro')),
     createElement(
       'p',
       { className: 'tour-announce', role: 'status', 'data-testid': 'sr-only-announce' },
-      m('tourDemo.step.intro.title'),
+      m('shell.languageDemo.subject'),
     ),
     createElement(
       'section',
-      { 'aria-label': m('tourDemo.form.label'), 'data-testid': 'labeled-region' },
+      { 'aria-label': m('shell.languageDemo.form'), 'data-testid': 'labeled-region' },
       createElement('span', { 'data-testid': 'non-catalog-copy' }, '1 / 3'),
     ),
     createElement(
@@ -60,7 +62,7 @@ function SampleTranslatorSurface() {
         'data-testid': 'save-action',
         onClick: () => setClicks((n) => n + 1),
       },
-      m('tourDemo.form.save'),
+      m('shell.header.filter'),
     ),
     createElement('label', { htmlFor: 'sample-switch' }, 'Sample switch'),
     createElement(Switch, { id: 'sample-switch', checked: false }),
@@ -110,7 +112,7 @@ describe('CW-P21 in-context translation editing mode', () => {
       ),
     );
 
-    const button = await screen.findByRole('button', { name: 'Kaydet' });
+    const button = await screen.findByRole('button', { name: 'Filtre' });
     await waitFor(() => expect(sessionChecks).toBeGreaterThan(0), { timeout: 5_000 });
 
     expect(document.querySelectorAll('[data-message-key]')).toHaveLength(0);
@@ -161,38 +163,38 @@ describe('CW-P21 in-context translation editing mode', () => {
 
     await waitFor(
       () => {
-        expect(document.querySelector('[data-message-key="tourDemo.form.save"]')).not.toBeNull();
+        expect(document.querySelector('[data-message-key="shell.header.filter"]')).not.toBeNull();
       },
       { timeout: 5_000 },
     );
 
     // Visually hidden screen-reader announcement nodes are cleaned of Plane 14 markers without entering tab order.
     const srOnly = screen.getByTestId('sr-only-announce');
-    expect(srOnly).toHaveTextContent('Hoş geldiniz');
+    expect(srOnly).toHaveTextContent('Konu');
     expect(srOnly).not.toHaveAttribute('data-message-key');
     expect(srOnly).not.toHaveAttribute('tabindex');
 
-    const heading = screen.getByRole('heading', { level: 1, name: 'Tur denemesi' });
-    expect(heading).toHaveAttribute('data-message-key', 'tourDemo.title');
+    const heading = screen.getByRole('heading', { level: 1, name: 'Dil denemesi' });
+    expect(heading).toHaveAttribute('data-message-key', 'shell.languageDemo.title');
     expect(heading).toHaveAttribute('tabindex', '0');
 
-    const saveButton = screen.getByRole('button', { name: 'Kaydet' });
-    expect(saveButton).toHaveAttribute('data-message-key', 'tourDemo.form.save');
+    const saveButton = screen.getByRole('button', { name: 'Filtre' });
+    expect(saveButton).toHaveAttribute('data-message-key', 'shell.header.filter');
 
     await user.click(saveButton);
     // Clicking in translate mode opens the editor sheet instead of triggering the underlying button action.
     expect(screen.getByTestId('normal-clicks')).toHaveTextContent('0');
 
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByTestId('translate-key')).toHaveTextContent('tourDemo.form.save');
-    expect(within(dialog).getByTestId('translate-source')).toHaveTextContent('Save');
+    expect(within(dialog).getByTestId('translate-key')).toHaveTextContent('shell.header.filter');
+    expect(within(dialog).getByTestId('translate-source')).toHaveTextContent('Filter');
     expect(
       within(dialog).getByTestId('translate-context').textContent?.trim().length,
     ).toBeGreaterThan(10);
     expect(within(dialog).getByTestId('translate-limit')).toHaveTextContent(/\/\s*20\b/);
 
     const textbox = within(dialog).getByRole('textbox');
-    expect(textbox).toHaveValue('Kaydet');
+    expect(textbox).toHaveValue('Filtre');
 
     // Programmatic guidance connects source text, context note and limit wrapper (with unit label) to the textarea.
     const describedByIds = (textbox.getAttribute('aria-describedby') ?? '').split(/\s+/);
@@ -216,9 +218,9 @@ describe('CW-P21 in-context translation editing mode', () => {
     expect(sentCsrf).toEqual([SAMPLE_CSRF_TOKEN]);
     expect(sentDrafts).toEqual([
       expect.objectContaining({
-        key: 'tourDemo.form.save',
+        key: 'shell.header.filter',
         language: 'tr-TR',
-        source_text: 'Save',
+        source_text: 'Filter',
         translated_text: 'Kaydı sakla',
         status: 'draft',
       }),
@@ -226,7 +228,7 @@ describe('CW-P21 in-context translation editing mode', () => {
 
     expect(screen.getByRole('button', { name: 'Kaydı sakla' })).toHaveAttribute(
       'data-message-key',
-      'tourDemo.form.save',
+      'shell.header.filter',
     );
   });
 
@@ -252,7 +254,7 @@ describe('CW-P21 in-context translation editing mode', () => {
 
     const saveButton = await waitFor(
       () => {
-        const el = document.querySelector<HTMLElement>('[data-message-key="tourDemo.form.save"]');
+        const el = document.querySelector<HTMLElement>('[data-message-key="shell.header.filter"]');
         expect(el).not.toBeNull();
         return el!;
       },
@@ -279,7 +281,7 @@ describe('CW-P21 in-context translation editing mode', () => {
     expect(saveCalls).toBe(0);
     expect(screen.getByRole('dialog')).toBeVisible();
     expect(within(dialog).getByRole('alert')).toBeVisible();
-    expect(saveButton).toHaveTextContent('Kaydet');
+    expect(saveButton).toHaveTextContent('Filtre');
   });
 
   it('supports keyboard editing, multi-state Switch sibling keys, IME Escape guard, container aria-labels and cancelled in-flight saves', async () => {
@@ -296,7 +298,9 @@ describe('CW-P21 in-context translation editing mode', () => {
 
     const heading = await waitFor(
       () => {
-        const el = document.querySelector<HTMLElement>('[data-message-key="tourDemo.title"]');
+        const el = document.querySelector<HTMLElement>(
+          '[data-message-key="shell.languageDemo.title"]',
+        );
         expect(el).not.toBeNull();
         return el!;
       },
@@ -312,7 +316,9 @@ describe('CW-P21 in-context translation editing mode', () => {
     labeledRegion.focus();
     await user.keyboard('{Enter}');
     let dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByTestId('translate-key')).toHaveTextContent('tourDemo.form.label');
+    expect(within(dialog).getByTestId('translate-key')).toHaveTextContent(
+      'shell.languageDemo.form',
+    );
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(labeledRegion).toHaveFocus();
@@ -329,7 +335,7 @@ describe('CW-P21 in-context translation editing mode', () => {
     fireEvent.keyDown(headingInput, { key: 'Escape', isComposing: true });
     fireEvent.keyDown(headingInput, { key: 'Escape', keyCode: 229 });
     expect(screen.getByRole('dialog')).toBeVisible();
-    expect(headingInput).toHaveValue('Tur denemesi!');
+    expect(headingInput).toHaveValue('Dil denemesi!');
 
     // Selecting static source text inside the sheet still preserves non-IME Escape dismissal and focus return.
     await user.click(within(dialog).getByTestId('translate-source'));
@@ -398,11 +404,13 @@ describe('CW-P21 in-context translation editing mode', () => {
     // Open another message immediately before the first network call resolves.
     await user.click(heading);
     dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByTestId('translate-key')).toHaveTextContent('tourDemo.title');
+    expect(within(dialog).getByTestId('translate-key')).toHaveTextContent(
+      'shell.languageDemo.title',
+    );
     resolveDelayed();
     await new Promise((r) => setTimeout(r, 30));
     expect(screen.getByRole('dialog')).toBeVisible();
-    expect(saveAction).toHaveTextContent('Kaydet');
+    expect(saveAction).toHaveTextContent('Filtre');
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
@@ -446,7 +454,7 @@ describe('CW-P21 in-context translation editing mode', () => {
 
     const saveButton = await waitFor(
       () => {
-        const el = document.querySelector<HTMLElement>('[data-message-key="tourDemo.form.save"]');
+        const el = document.querySelector<HTMLElement>('[data-message-key="shell.header.filter"]');
         expect(el).not.toBeNull();
         return el!;
       },
@@ -468,14 +476,25 @@ describe('CW-P21 in-context translation editing mode', () => {
     expect(within(dialog).getByTestId('translate-limit')).toHaveTextContent('20 / 20');
   });
 
-  it('defines a context note and valid character budget for every catalogue key', () => {
-    for (const key of Object.keys(enGB) as MessageKey[]) {
-      const entry = MESSAGE_METADATA[key];
-      expect(entry, key).toBeDefined();
+  it('gives every catalogue key a default context note and a character budget that fits the source', () => {
+    const source = { ...enGB, ...demoEnGB } as Readonly<Record<MessageKey, string>>;
+    for (const key of Object.keys(source) as MessageKey[]) {
+      const entry = defaultMetadata(source[key]);
       expect(entry.context.trim().length, `${key} context`).toBeGreaterThan(10);
       expect(Number.isInteger(entry.maxLength), `${key} integer maxLength`).toBe(true);
       expect(entry.maxLength, `${key} fits source`).toBeGreaterThanOrEqual(
-        countGraphemes(enGB[key], 'en-GB'),
+        countGraphemes(source[key], 'en-GB'),
+      );
+    }
+  });
+
+  it('mock server metadata names only catalogue keys and every budget fits the source', () => {
+    const source = { ...enGB, ...demoEnGB } as Readonly<Record<string, string>>;
+    for (const [key, entry] of Object.entries(sampleTranslationMetadata)) {
+      const text = source[key];
+      expect(text, `${key} is a catalogue key`).toBeDefined();
+      expect(entry.max_length, `${key} fits source`).toBeGreaterThanOrEqual(
+        countGraphemes(text ?? '', 'en-GB'),
       );
     }
   });

@@ -3,7 +3,7 @@ import { expect, test, type Page } from '../../../../tests/setup/playwright-fixt
 
 import { MOCK_SCENARIO_KEY } from '../../../mocks/scenarios';
 
-const TOUR_DEMO_TRANSLATE = '/_demo/tour?translate=on';
+const DEMO_TRANSLATE = '/_demo/dil?translate=on';
 const SESSION_ENDPOINT = '/api/method/platform_core.api.translation.get_session?language=tr-TR';
 
 async function enableTranslatorRole(page: Page): Promise<void> {
@@ -11,14 +11,6 @@ async function enableTranslatorRole(page: Page): Promise<void> {
     MOCK_SCENARIO_KEY,
     'rol-translator',
   ] as const);
-}
-
-/** Postpones the floating demo tour card when the test wants to click underlying form buttons directly. */
-async function dismissFloatingTour(page: Page): Promise<void> {
-  const panel = page.locator('.tour-panel');
-  await expect(panel).toBeVisible({ timeout: 15_000 });
-  await page.keyboard.press('Escape');
-  await expect(panel).toHaveCount(0);
 }
 
 async function horizontalOverflow(page: Page): Promise<number> {
@@ -44,11 +36,10 @@ test.describe('CW-P21 translator in-context editing mode', () => {
   test('CW-P21-A: non-translator user opens ?translate=on and mode does not open', async ({
     page,
   }) => {
-    await page.goto(TOUR_DEMO_TRANSLATE);
-    await dismissFloatingTour(page);
-    const saveButton = page.locator('[data-tour-id="demo-save"]');
-    await expect(saveButton).toBeVisible();
-    await expect(saveButton).toHaveText('Kaydet');
+    await page.goto(DEMO_TRANSLATE);
+    const saveButton = page.locator('.shell-hd-filter');
+    await expect(saveButton).toBeVisible({ timeout: 15_000 });
+    await expect(saveButton).toHaveText('Filtre');
 
     const serverCheck = await readServerDrafts(page);
     expect(serverCheck.status).toBe(403);
@@ -64,27 +55,19 @@ test.describe('CW-P21 translator in-context editing mode', () => {
     page,
   }) => {
     await enableTranslatorRole(page);
-    await page.goto(TOUR_DEMO_TRANSLATE);
+    await page.goto(DEMO_TRANSLATE);
 
-    const tourTitle = page.locator('.tour-panel [data-message-key="tourDemo.step.intro.title"]');
-    await expect(tourTitle).toBeVisible({ timeout: 15_000 });
+    const pageHeading = page.locator('h1[data-message-key="shell.languageDemo.title"]');
+    await expect(pageHeading).toBeVisible({ timeout: 15_000 });
 
-    // Visually hidden `.tour-announce` must not receive `tabindex` or `data-message-key`, and full page passes Axe.
-    await expect(page.locator('.tour-announce')).not.toHaveAttribute('tabindex');
-    await expect(page.locator('.tour-announce')).not.toHaveAttribute('data-message-key');
     const pageAxe = await new AxeBuilder({ page }).include('.shell-page').analyze();
     expect(pageAxe.violations).toEqual([]);
 
-    // Clicking non-catalogue `.tour-progress` inside `.tour-panel[aria-label]` does not mistakenly open the container key.
-    await page.locator('.tour-progress').click();
-    await expect(page.locator('[data-translate-editor]')).toHaveCount(0);
-
-    // Layering check: clicking a catalogue text inside `.tour-panel` opens the editor ABOVE `.tour-panel`.
-    await tourTitle.click();
+    await pageHeading.click();
 
     const sheet = page.locator('[data-translate-editor]');
     await expect(sheet).toBeVisible();
-    await expect(sheet.getByTestId('translate-key')).toHaveText('tourDemo.step.intro.title');
+    await expect(sheet.getByTestId('translate-key')).toHaveText('shell.languageDemo.title');
 
     const viewport = page.viewportSize();
     expect(viewport).not.toBeNull();
@@ -97,14 +80,20 @@ test.describe('CW-P21 translator in-context editing mode', () => {
         .toBeLessThanOrEqual(2);
     }
 
-    // Confirm the primary save button is topmost (`elementFromPoint`) even while `.tour-panel` is open behind the sheet.
+    // The primary save button is topmost (`elementFromPoint`) above the page.
     const saveDraftBtn = sheet.getByRole('button', { name: 'Taslağı kaydet' });
-    const saveOnTop = await saveDraftBtn.evaluate((btn) => {
-      const rect = btn.getBoundingClientRect();
-      const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
-      return Boolean(hit && (hit === btn || btn.contains(hit)));
-    });
-    expect(saveOnTop).toBe(true);
+    await expect
+      .poll(() =>
+        saveDraftBtn.evaluate((btn) => {
+          const rect = btn.getBoundingClientRect();
+          const hit = document.elementFromPoint(
+            rect.left + rect.width / 2,
+            rect.top + rect.height / 2,
+          );
+          return Boolean(hit && (hit === btn || btn.contains(hit)));
+        }),
+      )
+      .toBe(true);
 
     // Selecting static source text inside the sheet still traps Tab focus and closes cleanly on Escape.
     await sheet.getByTestId('translate-source').click();
@@ -115,45 +104,41 @@ test.describe('CW-P21 translator in-context editing mode', () => {
     await sheet.getByTestId('translate-source').click();
     await page.keyboard.press('Escape');
     await expect(sheet).toHaveCount(0);
-    // Escape closed the modal sheet without dismissing `.tour-panel` behind it.
-    await expect(page.locator('.tour-panel')).toBeVisible();
-
-    await dismissFloatingTour(page);
 
     // Keyboard-only activation and focus return on non-button catalogue elements (`<h1>` and `<label>`).
-    const pageHeading = page.locator('[data-message-key="tourDemo.title"]');
-    await expect(pageHeading).toHaveText('Tur denemesi');
+    await expect(pageHeading).toHaveText('Dil denemesi');
     await pageHeading.focus();
     await expect(pageHeading).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(sheet).toBeVisible();
-    await expect(sheet.getByTestId('translate-key')).toHaveText('tourDemo.title');
+    await expect(sheet.getByTestId('translate-key')).toHaveText('shell.languageDemo.title');
     await page.keyboard.press('Escape');
     await expect(sheet).toHaveCount(0);
     await expect(pageHeading).toBeFocused();
 
-    const reasonLabel = page.locator('[data-message-key="tourDemo.form.reason"]');
-    await expect(reasonLabel).toHaveText('Gerekçe');
+    const reasonLabel = page.locator('[data-message-key="shell.languageDemo.subject"]');
+    await expect(reasonLabel).toHaveText('Konu');
     await reasonLabel.focus();
     await expect(reasonLabel).toBeFocused();
     await page.keyboard.press('Space');
     await expect(sheet).toBeVisible();
-    await expect(sheet.getByTestId('translate-key')).toHaveText('tourDemo.form.reason');
+    await expect(sheet.getByTestId('translate-key')).toHaveText('shell.languageDemo.subject');
     await page.keyboard.press('Escape');
     await expect(sheet).toHaveCount(0);
     await expect(reasonLabel).toBeFocused();
 
-    const saveButton = page.locator('[data-message-key="tourDemo.form.save"]');
+    const saveButton = page.locator('.shell-hd-filter');
     await expect(saveButton).toBeVisible();
-    await expect(saveButton).toHaveText('Kaydet');
+    await expect(saveButton).toHaveText('Filtre');
+    await expect(page.locator('[data-message-key="shell.header.filter"]')).toHaveCount(1);
 
     await saveButton.click();
 
     await expect(sheet).toBeVisible();
     await expect(sheet).toHaveAttribute('role', 'dialog');
 
-    await expect(sheet.getByTestId('translate-key')).toHaveText('tourDemo.form.save');
-    await expect(sheet.getByTestId('translate-source')).toHaveText('Save');
+    await expect(sheet.getByTestId('translate-key')).toHaveText('shell.header.filter');
+    await expect(sheet.getByTestId('translate-source')).toHaveText('Filter');
     await expect(sheet.getByTestId('translate-context')).not.toBeEmpty();
     await expect(sheet.getByTestId('translate-context')).toHaveAttribute('lang', 'en-GB');
     await expect(sheet.getByTestId('translate-limit')).toContainText('20');
@@ -225,7 +210,7 @@ test.describe('CW-P21 translator in-context editing mode', () => {
 
     const saved = await readServerDrafts(page);
     expect(saved.status).toBe(200);
-    expect(saved.drafts['tourDemo.form.save']).toBe('Kaydı sakla');
+    expect(saved.drafts['shell.header.filter']).toBe('Kaydı sakla');
   });
 
   test('CW-P21-C: exceeding character limit warns in sheet and does not save to server', async ({
@@ -233,10 +218,10 @@ test.describe('CW-P21 translator in-context editing mode', () => {
   }) => {
     await enableTranslatorRole(page);
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto(TOUR_DEMO_TRANSLATE);
+    await page.goto(DEMO_TRANSLATE);
 
-    // Test on a multi-line body message as well to verify the alert stays visible above the fold on 320x568 phones.
-    const introBody = page.locator('.tour-panel [data-message-key="tourDemo.step.intro.body"]');
+    // A multi-line body message checks that the alert stays visible above the fold on 320x568 phones.
+    const introBody = page.locator('[data-message-key="shell.languageDemo.intro"]');
     await expect(introBody).toBeVisible({ timeout: 15_000 });
     await introBody.click();
 
@@ -298,10 +283,12 @@ test.describe('CW-P21 translator in-context editing mode', () => {
     await sheet.getByRole('button', { name: 'Taslağı kaydet' }).click();
     await expect(sheet).toBeVisible();
     await expect(alert).toBeVisible();
-    await expect(introBody).toHaveText('Bu kısa tur izin isteğini nasıl yazacağınızı gösterir.');
+    await expect(introBody).toHaveText(
+      'Formu doldurun. Sonra menüden dili değiştirin. Yazdıklarınız kalır.',
+    );
 
     const saved = await readServerDrafts(page);
     expect(saved.status).toBe(200);
-    expect(saved.drafts['tourDemo.step.intro.body']).toBeUndefined();
+    expect(saved.drafts['shell.languageDemo.intro']).toBeUndefined();
   });
 });

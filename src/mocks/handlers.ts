@@ -69,6 +69,7 @@ import {
   sampleTools,
 } from './fixtures';
 import { sampleCommunicationMeta, sampleCommunications } from './communication';
+import { sampleTranslationMetadata } from './translation-metadata';
 
 const COMMUNICATION_DOCTYPE = sampleCommunicationMeta.schema.name;
 
@@ -1786,7 +1787,7 @@ export const handlers = [
       mockState.userLanguage ||
       'en-GB';
     const drafts = Object.fromEntries(mockState.translationDrafts.get(language) ?? []);
-    return message({ authorized: true, language, drafts, metadata: {} });
+    return message({ authorized: true, language, drafts, metadata: sampleTranslationMetadata });
   }),
 
   http.post('*/api/method/platform_core.api.translation.save_draft', async ({ request }) => {

@@ -14,16 +14,15 @@ import {
 import { createPortal } from 'react-dom';
 
 import type { ApiClient } from '@/api';
-import { Input } from '@/components/controls/FormControls';
-import { Button } from '@/components/controls/SurfaceControls';
+import { Button, Input } from '@/components/controls';
 import { countGraphemes } from '@/components/controls/text-count';
 
 import { useLanguage } from '../language-context';
 import { localeBundle } from '../locale-map';
 import { enGB, type MessageKey } from './en-GB';
 import { MessageFormatError, messageArguments, type MessageValues } from './format-message';
-import { CATALOGS, SOURCE_CATALOG, translate } from './index';
-import { MESSAGE_METADATA } from './metadata';
+import { CATALOGS, loadBundledCatalog, SOURCE_CATALOG, translate } from './index';
+import { defaultMetadata } from './metadata';
 import {
   extractMarkedMessages,
   getTranslationDraft,
@@ -71,8 +70,15 @@ const HIDDEN_FROM_SIGHT_SELECTOR =
 const FOCUSABLE_SELECTOR =
   'button:not(:disabled), a[href], input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled), summary, [tabindex]:not([tabindex="-1"])';
 
+/** Source (en-GB) text of a key. Demo keys live only in the loaded source catalogue chunk. */
+function sourceTextOf(key: MessageKey): string {
+  const loaded = CATALOGS[SOURCE_CATALOG]?.[key];
+  if (loaded !== undefined) return loaded;
+  return Object.hasOwn(enGB, key) ? enGB[key as keyof typeof enGB] : key;
+}
+
 function isMessageKey(value: string): value is MessageKey {
-  return Object.hasOwn(enGB, value);
+  return Object.hasOwn(enGB, value) || Object.hasOwn(CATALOGS[SOURCE_CATALOG] ?? {}, value);
 }
 
 function isHiddenFromSight(el: HTMLElement): boolean {
@@ -275,7 +281,7 @@ function isImeComposing(event: { isComposing?: boolean; keyCode?: number }): boo
 }
 
 function currentCatalogText(catalog: string, key: MessageKey): string {
-  return getTranslationDraft(catalog, key) ?? CATALOGS[catalog]?.[key] ?? enGB[key];
+  return getTranslationDraft(catalog, key) ?? CATALOGS[catalog]?.[key] ?? sourceTextOf(key);
 }
 
 function hasMatchingPlaceholders(source: string, candidate: string): boolean {
@@ -326,8 +332,8 @@ function TranslateEditorSheet({
   const saveAbortRef = useRef<AbortController | null>(null);
   const mountedRef = useRef(true);
 
-  const sourceText = enGB[messageKey];
-  const meta = resolveEntryMetadata(MESSAGE_METADATA[messageKey], serverMeta);
+  const sourceText = sourceTextOf(messageKey);
+  const meta = resolveEntryMetadata(defaultMetadata(sourceText), serverMeta);
 
   const [draft, setDraft] = useState(() => currentCatalogText(catalog, messageKey));
   const [submitError, setSubmitError] = useState<'empty' | 'format' | 'save' | null>(null);
@@ -528,7 +534,6 @@ function TranslateEditorSheet({
                         <Button
                           key={relatedKey}
                           htmlType="button"
-                          size="small"
                           type={relatedKey === messageKey ? 'primary' : 'default'}
                           aria-pressed={relatedKey === messageKey}
                           disabled={saving}
@@ -560,7 +565,7 @@ function TranslateEditorSheet({
                   id={contextId}
                   className="translate-sheet__meta-value"
                   data-testid="translate-context"
-                  lang={serverMeta?.context ? undefined : SOURCE_CATALOG}
+                  lang={SOURCE_CATALOG}
                 >
                   {meta.context}
                 </dd>
@@ -696,21 +701,25 @@ export default function TranslateModeRuntime({ api, user }: TranslateModeRuntime
 
   useEffect(() => {
     const ctrl = new AbortController();
-    void loadTranslationSession(api, catalog, ctrl.signal).then((result) => {
-      if (ctrl.signal.aborted) return;
-      if (!result.authorized) {
-        setAuthorized(false);
-        setServerMeta({});
-        setRelatedKeys([]);
-        setActiveKey(null);
-        resetTranslateMode();
-        return;
-      }
-      setTranslationDrafts(catalog, result.drafts);
-      setServerMeta(result.metadata);
-      setTranslateModeActive(true);
-      setAuthorized(true);
-    });
+    // The source (en-GB) chunk gives the source text and the key list for demo-only keys too.
+    const sourceReady = loadBundledCatalog(SOURCE_CATALOG).catch(() => undefined);
+    void Promise.all([loadTranslationSession(api, catalog, ctrl.signal), sourceReady]).then(
+      ([result]) => {
+        if (ctrl.signal.aborted) return;
+        if (!result.authorized) {
+          setAuthorized(false);
+          setServerMeta({});
+          setRelatedKeys([]);
+          setActiveKey(null);
+          resetTranslateMode();
+          return;
+        }
+        setTranslationDrafts(catalog, result.drafts);
+        setServerMeta(result.metadata);
+        setTranslateModeActive(true);
+        setAuthorized(true);
+      },
+    );
     return () => {
       ctrl.abort();
     };
