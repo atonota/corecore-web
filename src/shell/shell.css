@@ -159,6 +159,7 @@ html[dir='rtl'] .shell {
     .shell-kb-card,
     .shell-bar-item,
     .shell-help-tab,
+    .shell-chip,
     .shell-help-page
   ) {
   outline: none;
@@ -172,6 +173,7 @@ html[dir='rtl'] .shell {
 .shell-kb-card::after,
 .shell-bar-item::after,
 .shell-help-tab::after,
+.shell-chip::after,
 .shell-help-page::after {
   content: '';
   position: absolute;
@@ -191,12 +193,13 @@ html[data-focus-mode='keyboard'] .shell-fly-ai:focus-visible::after,
 html[data-focus-mode='keyboard'] .shell-kb-card:focus-visible::after,
 html[data-focus-mode='keyboard'] .shell-bar-item:focus-visible::after,
 html[data-focus-mode='keyboard'] .shell-help-tab:focus-visible::after,
-html[data-focus-mode='keyboard'] .shell-help-page:focus-visible::after {
+html[data-focus-mode='keyboard'] .shell-help-page:focus-visible::after,
+html[data-focus-mode='keyboard'] .shell-chip:focus-visible::after {
   opacity: 1;
 }
 
-/* The bottom bar's only indicator is the underline. The general focus shadow does not become a second indicator. */
-html[data-focus-mode='keyboard'] .shell-bar-item:focus-visible {
+/* The only indicator of these buttons is the underline. The general focus shadow does not become a second indicator. */
+html[data-focus-mode='keyboard'] :is(.shell-bar-item, .shell-chip):focus-visible {
   box-shadow: none;
 }
 
@@ -216,8 +219,14 @@ html[data-focus-mode='keyboard']
   html[data-focus-mode='keyboard'] .shell-kb-card:focus-visible,
   html[data-focus-mode='keyboard'] .shell-bar-item:focus-visible,
   html[data-focus-mode='keyboard'] .shell-help-tab:focus-visible,
-  html[data-focus-mode='keyboard'] .shell-help-page:focus-visible {
+  html[data-focus-mode='keyboard'] .shell-help-page:focus-visible,
+  html[data-focus-mode='keyboard'] .shell-chip:focus-visible {
     outline: var(--shell-focus-line) solid CanvasText;
+  }
+  /* The list cuts off what lies outside the chip, and the screen edge what lies outside the bottom bar.
+     So the line goes inside. */
+  html[data-focus-mode='keyboard'] :is(.shell-bar-item, .shell-chip):focus-visible {
+    outline-offset: calc(-1 * var(--shell-focus-line));
   }
   .shell-item::after,
   .shell-ws::after,
@@ -227,6 +236,7 @@ html[data-focus-mode='keyboard']
   .shell-kb-card::after,
   .shell-bar-item::after,
   .shell-help-tab::after,
+  .shell-chip::after,
   .shell-help-page::after {
     display: none;
   }
@@ -678,10 +688,14 @@ html[data-focus-mode='keyboard'] .shell-assist-mode:has(input:focus-visible) {
   min-width: 0;
 }
 
-/* The observed strip height includes wrapping and enlarged text. */
+/*
+ * The observed strip height includes wrapping and enlarged text.
+ * The header of an open record sticks to the same edge. The taller of the two sets the room.
+ */
 html:has(.shell[data-layout='compact']) {
-  scroll-padding-top: calc(
-    var(--shell-identity-height, var(--topbar-height)) + var(--share-bar-h, 0dvh)
+  scroll-padding-top: max(
+    var(--shell-identity-height, var(--topbar-height)) + var(--share-bar-h, 0dvh),
+    var(--record-header-block, 0dvh)
   );
 }
 
@@ -1324,6 +1338,12 @@ html:has(.shell[data-layout='compact']) {
   box-shadow: none;
 }
 
+/* The library animates every property of the field. In a menu that just opened, the field would
+   stay hidden for a moment and could not take the focus. */
+.shell-sender :is(input) {
+  transition: none;
+}
+
 .shell-chips :is(.ant-prompts-list) {
   flex-wrap: wrap;
   gap: var(--shell-space-sm);
@@ -1342,8 +1362,35 @@ html:has(.shell[data-layout='compact']) {
 .shell-chips :is(.ant-prompts-item) {
   flex: 1 1 0;
   justify-content: center;
+  align-items: stretch;
+  /* A long word needs its full width. The chip then moves to the next row. */
+  min-width: min-content;
+  padding: 0;
+}
+
+.shell-chips :is(.ant-prompts-content) {
+  flex: 1;
   min-width: 0;
-  padding: var(--shell-space-xs) var(--shell-space-md);
+}
+
+/* The label passes the chip's size on to the button. */
+.shell-chips :is(.ant-prompts-label) {
+  width: 100%;
+  height: 100%;
+}
+
+/* The button fills the chip, so the whole chip is one press area. */
+.shell-chip {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: var(--hit-target);
+  padding: var(--shell-space-xs);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
 
 /* ---------- Alt kart (B1) ---------- */
@@ -1838,6 +1885,11 @@ html:has(.shell[data-layout='compact']) {
     width: max(100%, var(--hit-target));
     height: max(100%, var(--hit-target));
     transform: translate(-50%, -50%);
+  }
+
+  /* A text field cannot hold a touch layer. The field and its button grow. */
+  .shell-sender :is(input, button) {
+    min-height: var(--hit-target);
   }
 
   /* The scrolling box does not clip the top and bottom of the touch layer. */

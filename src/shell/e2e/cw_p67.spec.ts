@@ -61,6 +61,50 @@ test('search is ready before typing and examples keep drafts private', async ({ 
   expect((await new AxeBuilder({ page }).include('.shell-cmd').analyze()).violations).toEqual([]);
 });
 
+for (const colorScheme of ['light', 'dark'] as const)
+  test(`the search button is readable and easy to touch, ${colorScheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    const box = await openCommand(page);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
+    const button = box.getByRole('button', { name: 'Ara', exact: true });
+    const contrast = () =>
+      button.evaluate((el) => {
+        const own = getComputedStyle(el);
+        const parts = (color: string) => (color.match(/[\d.]+/g) ?? []).map(Number);
+        const ground = parts(own.backgroundColor);
+        const text = parts(own.color);
+        const light = (color: number[]) =>
+          [0.2126, 0.7152, 0.0722].reduce((sum, weight, k) => {
+            const c = (color[k] ?? 0) / 255;
+            return sum + weight * (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+          }, 0);
+        // The text may let the ground through.
+        const seen = text.slice(0, 3).map((v, k) => {
+          const alpha = text[3] ?? 1;
+          return v * alpha + (ground[k] ?? 0) * (1 - alpha);
+        });
+        const [a, b] = [light(ground), light(seen)];
+        return {
+          solid: ground[3] ?? 1,
+          ratio: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05),
+        };
+      });
+    const readable = async () => {
+      const now = await contrast();
+      expect(now.solid).toBe(1);
+      expect(now.ratio).toBeGreaterThanOrEqual(4.5);
+    };
+    await readable();
+    await button.hover();
+    await readable();
+    await page.mouse.down();
+    await readable();
+    await page.mouse.up();
+    if (await page.evaluate(() => matchMedia('(any-pointer: coarse)').matches))
+      for (const target of [button, box.getByRole('searchbox')])
+        expect((await target.boundingBox())?.height).toBeGreaterThanOrEqual(48);
+  });
+
 test('missing connections leave menu navigation available', async ({ page }) => {
   const box = await openCommand(page, '/src/shell/identity/harness/');
   await expect(box.locator('input, textarea')).toHaveCount(0);

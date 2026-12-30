@@ -97,7 +97,8 @@ async function openConversation(user: ReturnType<typeof setupUser>, name: RegExp
 
 async function newConversation(user: ReturnType<typeof setupUser>) {
   await user.click(screen.getByRole('button', { name: 'Sohbetleri aç' }));
-  await user.click(await screen.findByRole('button', { name: /Yeni sohbet/ }));
+  // The open chat has the same name while it is empty. The first button makes a new one.
+  await user.click((await screen.findAllByRole('button', { name: /Yeni sohbet/ }))[0]!);
 }
 
 async function send(text: string) {
@@ -382,7 +383,8 @@ describe('AI Studio', { timeout: 30_000 }, () => {
       screen.getByText('Yalnız dosya adı gönderilir. Dosya içeriği okunmaz.'),
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Sohbetleri aç' }));
-    await user.click(await screen.findByRole('button', { name: /Yeni sohbet/ }));
+    // The open chat has the same name while it is empty. The first button makes a new one.
+    await user.click((await screen.findAllByRole('button', { name: /Yeni sohbet/ }))[0]!);
     await send('merhaba');
     await waitFor(() => expect(requests).toHaveLength(1));
     expect(requests[0]?.message.files).toBeUndefined();

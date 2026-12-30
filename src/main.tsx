@@ -14,6 +14,7 @@ import {
   type TrustedTypesTarget,
 } from '@/components/safe-html/default-policy';
 import { installCspNonce } from '@/design/csp-nonce';
+import { installTextareaMeasureStyle } from '@/design/textarea-measure';
 import { SampleDataNotice } from '@/mocks/SampleDataNotice';
 import { startApiMocks } from '@/mocks/start';
 import { mockWorkerOptions } from '@/mocks/worker-url';
@@ -40,6 +41,9 @@ installDefaultTrustedTypesPolicy(globalThis as TrustedTypesTarget, {
 
 // If the server supplied a CSP nonce, style and script elements added at runtime carry it.
 installCspNonce();
+
+// The text fields' hidden measurement box gets its style in a way the CSP allows.
+installTextareaMeasureStyle();
 
 // Only Outfit loads in reduced-data mode. Otherwise each face loads on glyph demand.
 const { reducedData } = applyFontPolicy({
