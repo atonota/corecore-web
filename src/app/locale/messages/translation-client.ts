@@ -8,7 +8,6 @@
 import { ApiError, type ApiClient } from '@/api';
 
 import type { MessageKey } from './en-GB';
-import type { MessageMetadata } from './metadata';
 
 export const TRANSLATION_SESSION_PATH = '/api/method/platform_core.api.translation.get_session';
 export const TRANSLATION_SAVE_DRAFT_PATH = '/api/method/platform_core.api.translation.save_draft';
@@ -33,55 +32,24 @@ export interface SaveTranslationDraftInput {
   readonly maxLength: number;
 }
 
-export interface SavedTranslationDraft {
-  readonly key: string;
-  readonly language: string;
-  readonly sourceText: string;
-  readonly translatedText: string;
-  readonly status: 'draft';
-}
-
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-function parseDrafts(raw: unknown): Record<string, string> {
-  if (!isRecord(raw)) return {};
-  const out: Record<string, string> = {};
-  for (const [key, value] of Object.entries(raw)) {
-    if (typeof value === 'string' && value.trim() !== '') out[key] = value;
-  }
-  return out;
-}
-
+/** Keeps the server context note and the positive integer `max_length` of each key. */
 function parseMetadata(raw: unknown): Record<string, ServerMessageMetadata> {
-  if (!isRecord(raw)) return {};
   const out: Record<string, ServerMessageMetadata> = {};
-  for (const [key, value] of Object.entries(raw)) {
+  for (const [key, value] of Object.entries(isRecord(raw) ? raw : {})) {
     if (!isRecord(value)) continue;
-    const context = typeof value['context'] === 'string' ? value['context'].trim() : undefined;
-    const maxRaw = value['max_length'] ?? value['maxLength'];
-    const maxLength =
-      typeof maxRaw === 'number' && Number.isInteger(maxRaw) && maxRaw > 0 ? maxRaw : undefined;
-    if (context || maxLength !== undefined) {
-      out[key] = {
-        ...(context ? { context } : {}),
-        ...(maxLength !== undefined ? { maxLength } : {}),
-      };
-    }
+    const context = value['context'];
+    const maxLength = value['max_length'];
+    out[key] = {
+      ...(typeof context === 'string' && context.trim() ? { context: context.trim() } : {}),
+      ...(Number.isInteger(maxLength) && Number(maxLength) > 0
+        ? { maxLength: Number(maxLength) }
+        : {}),
+    };
   }
   return out;
-}
-
-/** Merges optional server metadata overrides on top of the local catalogue metadata entry. */
-export function resolveEntryMetadata(
-  base: MessageMetadata,
-  override: ServerMessageMetadata | undefined,
-): MessageMetadata {
-  if (!override) return base;
-  return {
-    context: override.context || base.context,
-    maxLength: override.maxLength ?? base.maxLength,
-  };
 }
 
 /**
@@ -93,6 +61,7 @@ export async function loadTranslationSession(
   language: string,
   signal?: AbortSignal,
 ): Promise<TranslationSession> {
+  const denied = { authorized: false, drafts: {}, metadata: {} };
   try {
     const response = await api.requestDocument({
       method: 'GET',
@@ -100,27 +69,26 @@ export async function loadTranslationSession(
       query: { language },
       ...(signal ? { signal } : {}),
     });
-    if (!response.ok) return { authorized: false, drafts: {}, metadata: {} };
-    const message = isRecord(response.body) ? response.body['message'] : undefined;
-    if (!isRecord(message) || message['authorized'] !== true) {
-      return { authorized: false, drafts: {}, metadata: {} };
-    }
+    const message = response.ok && isRecord(response.body) ? response.body['message'] : undefined;
+    if (!isRecord(message) || message['authorized'] !== true) return denied;
+    // `setTranslationDrafts` keeps only the non-empty string drafts.
+    const drafts = message['drafts'];
     return {
       authorized: true,
-      drafts: parseDrafts(message['drafts']),
+      drafts: isRecord(drafts) ? (drafts as Record<string, string>) : {},
       metadata: parseMetadata(message['metadata']),
     };
   } catch {
-    return { authorized: false, drafts: {}, metadata: {} };
+    return denied;
   }
 }
 
-/** Sends a draft translation to the server (`status: "draft"`). */
+/** Sends a draft translation to the server (`status: "draft"`) and returns the stored text. */
 export async function saveTranslationDraft(
   api: Pick<ApiClient, 'requestDocument'>,
   input: SaveTranslationDraftInput,
   signal?: AbortSignal,
-): Promise<SavedTranslationDraft> {
+): Promise<string> {
   const response = await api.requestDocument({
     method: 'POST',
     path: TRANSLATION_SAVE_DRAFT_PATH,
@@ -140,16 +108,6 @@ export async function saveTranslationDraft(
   if (!isRecord(message)) {
     throw new ApiError({ kind: 'invalid_response', status: response.status });
   }
-  const translatedText =
-    typeof message['translated_text'] === 'string' && message['translated_text'].trim() !== ''
-      ? message['translated_text']
-      : input.translatedText;
-  return {
-    key: typeof message['key'] === 'string' ? message['key'] : input.key,
-    language: typeof message['language'] === 'string' ? message['language'] : input.language,
-    sourceText:
-      typeof message['source_text'] === 'string' ? message['source_text'] : input.sourceText,
-    translatedText,
-    status: 'draft',
-  };
+  const stored = message['translated_text'];
+  return typeof stored === 'string' && stored.trim() !== '' ? stored : input.translatedText;
 }

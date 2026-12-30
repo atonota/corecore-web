@@ -33,6 +33,30 @@ async function readServerDrafts(
 }
 
 test.describe('CW-P21 translator in-context editing mode', () => {
+  test('loads translator texts and code only when ?translate=on is asked', async ({ page }) => {
+    await page.addInitScript(([key]) => sessionStorage.setItem(key, 'dil-en'), [
+      MOCK_SCENARIO_KEY,
+    ] as const);
+    const scripts: string[] = [];
+    page.on('response', (response) => {
+      if (response.request().resourceType() === 'script') {
+        scripts.push(new URL(response.url()).pathname);
+      }
+    });
+    const runtimeChunks = () => scripts.filter((path) => /\/TranslateModeRuntime-/.test(path));
+
+    await page.goto('/panel/ai');
+    await expect(page.getByRole('heading', { level: 1, name: 'AI Studio' })).toBeVisible();
+    await expect
+      .poll(() => scripts.filter((path) => /\/en-GB-[A-Za-z0-9_-]+\.js$/.test(path)).length)
+      .toBe(1);
+    expect(runtimeChunks()).toEqual([]);
+
+    await page.goto('/panel/ai?translate=on');
+    await expect(page.getByRole('heading', { level: 1, name: 'AI Studio' })).toBeVisible();
+    await expect.poll(() => runtimeChunks().length).toBe(1);
+  });
+
   test('CW-P21-A: non-translator user opens ?translate=on and mode does not open', async ({
     page,
   }) => {
@@ -48,7 +72,7 @@ test.describe('CW-P21 translator in-context editing mode', () => {
     await expect(page.locator('html')).not.toHaveAttribute('data-translate-mode', 'on');
 
     await saveButton.click();
-    await expect(page.locator('[data-translate-editor]')).toHaveCount(0);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
   test('CW-P21-B: translator edits a button message, updates screen immediately and saves draft to server', async ({
@@ -65,7 +89,7 @@ test.describe('CW-P21 translator in-context editing mode', () => {
 
     await pageHeading.click();
 
-    const sheet = page.locator('[data-translate-editor]');
+    const sheet = page.getByRole('dialog');
     await expect(sheet).toBeVisible();
     await expect(sheet.getByTestId('translate-key')).toHaveText('shell.languageDemo.title');
 
@@ -225,7 +249,7 @@ test.describe('CW-P21 translator in-context editing mode', () => {
     await expect(introBody).toBeVisible({ timeout: 15_000 });
     await introBody.click();
 
-    const sheet = page.locator('[data-translate-editor]');
+    const sheet = page.getByRole('dialog');
     await expect(sheet).toBeVisible();
 
     // Motion stops when prefers-reduced-motion: reduce is active.
@@ -263,7 +287,7 @@ test.describe('CW-P21 translator in-context editing mode', () => {
     });
     expect(alertInSheet).toBe(true);
 
-    const lightAxe = await new AxeBuilder({ page }).include('[data-translate-editor]').analyze();
+    const lightAxe = await new AxeBuilder({ page }).include('.atonota-sheet').analyze();
     expect(lightAxe.violations).toEqual([]);
 
     // Verify dark theme surface separation, error border contrast and WCAG AA compliance.
@@ -276,7 +300,7 @@ test.describe('CW-P21 translator in-context editing mode', () => {
       };
     });
     expect(darkSurface.metaBg).not.toBe(darkSurface.sheetBg);
-    const darkAxe = await new AxeBuilder({ page }).include('[data-translate-editor]').analyze();
+    const darkAxe = await new AxeBuilder({ page }).include('.atonota-sheet').analyze();
     expect(darkAxe.violations).toEqual([]);
     await page.evaluate(() => document.documentElement.removeAttribute('data-theme'));
 

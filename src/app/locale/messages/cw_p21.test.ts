@@ -21,6 +21,8 @@ import { enGB, type MessageKey } from './en-GB';
 import { clearServerBundles } from './remote-catalog';
 import { loadTranslationSession } from './translation-client';
 import { defaultMetadata } from './metadata';
+import runtimeSource from './TranslateModeRuntime.tsx?raw';
+import { tr } from './tr';
 
 const SITE = 'https://kiraci.example.test';
 const SESSION_URL = `${SITE}/api/method/platform_core.api.translation.get_session`;
@@ -592,5 +594,12 @@ describe('CW-P21 in-context translation editing mode', () => {
         countGraphemes(text ?? '', 'en-GB'),
       );
     }
+  });
+
+  it('keeps translator texts and code out of the shared language chunks', () => {
+    // A value import of `./en-GB` makes the bundler emit a second en-GB chunk for every English user.
+    expect(runtimeSource).not.toMatch(/import\s*\{[^}]*\benGB\b[^}]*\}\s*from\s*'\.\/en-GB'/);
+    const shared = [...Object.keys(enGB), ...Object.keys(tr)];
+    expect(shared.filter((key) => key.startsWith('translateMode.'))).toEqual([]);
   });
 });

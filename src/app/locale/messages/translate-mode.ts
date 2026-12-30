@@ -14,8 +14,8 @@ export const MESSAGE_KEY_ATTR = 'data-message-key';
 /** Unicode Plane 14 tag delimiters used to carry the message key from `useMessage()` to the DOM cleaner. */
 const TAG_OPEN = '\u{E0001}';
 const TAG_CLOSE = '\u{E007F}';
-const TAG_OFFSET = 0xe0000;
-const TAG_PATTERN = /\u{E0001}([\u{E0020}-\u{E007E}]+)\u{E007F}/gu;
+/** Offset of the Plane 14 tag block. The runtime adds it back to decode the key. */
+export const TAG_OFFSET = 0xe0000;
 
 interface ModeStorage {
   getItem(key: string): string | null;
@@ -61,27 +61,6 @@ export function markMessageWithKey(key: MessageKey, formatted: string): string {
   return `${encoded}${formatted}`;
 }
 
-/** True when a string carries at least one encoded Plane 14 message key marker. */
-export function hasMessageMarker(value: string): boolean {
-  return value.includes(TAG_OPEN);
-}
-
-/** Decodes all Plane 14 message keys from a string and returns the clean text without markers. */
-export function extractMarkedMessages(value: string): { clean: string; keys: string[] } {
-  if (!value.includes(TAG_OPEN)) return { clean: value, keys: [] };
-  const keys: string[] = [];
-  const clean = value.replace(TAG_PATTERN, (_full, payload: string) => {
-    let key = '';
-    for (const ch of payload) {
-      const cp = ch.codePointAt(0);
-      if (cp !== undefined) key += String.fromCharCode(cp - TAG_OFFSET);
-    }
-    if (key && !keys.includes(key)) keys.push(key);
-    return '';
-  });
-  return { clean, keys };
-}
-
 type Listener = () => void;
 
 let modeActive = false;
@@ -99,11 +78,6 @@ function subscribe(listener: Listener): () => void {
   return () => {
     listeners.delete(listener);
   };
-}
-
-/** Whether the server has authorized and activated in-context translation editing mode. */
-export function isTranslateModeActive(): boolean {
-  return modeActive;
 }
 
 /** Sets whether translator editing mode is active after server authorization completes. */

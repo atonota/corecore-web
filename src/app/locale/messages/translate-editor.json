@@ -1,0 +1,30 @@
+{
+  "tr": {
+    "cancel": "Vazgeç",
+    "context": "Bağlam notu",
+    "empty": "Kaydetmeden önce bir çeviri yazın.",
+    "format": "İletideki yer tutucu değişkenleri koruyun.",
+    "key": "Katalog anahtarı",
+    "limit": "Karakter sınırı",
+    "over": "En çok {max} karakter yazılabilir. Kaydetmek için metni kısaltın.",
+    "save": "Taslağı kaydet",
+    "saveFailed": "Taslak kaydedilemedi. Yeniden deneyin.",
+    "source": "Kaynak metin (en-GB)",
+    "title": "Arayüz metnini düzenle",
+    "translation": "Taslak çeviri"
+  },
+  "en": {
+    "cancel": "Cancel",
+    "context": "Context note",
+    "empty": "Write a translation before saving.",
+    "format": "Keep the message placeholders unchanged.",
+    "key": "Catalogue key",
+    "limit": "Character limit",
+    "over": "Maximum {max} characters allowed. Shorten the text to save.",
+    "save": "Save draft",
+    "saveFailed": "The draft could not be saved. Try again.",
+    "source": "Source text (en-GB)",
+    "title": "Edit interface text",
+    "translation": "Draft translation"
+  }
+}
