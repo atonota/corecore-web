@@ -111,12 +111,11 @@ test.describe('CW-P20 çeviri hatası bildirimi', () => {
     const form = panel(page).getByRole('form', { name: 'Report a translation error' });
     await expect(form).toBeVisible();
 
-    // Under load the first tap can land before the list opens. Open it again until it shows.
+    // The virtual list renders only the first rows until the user searches.
+    const search = form.getByRole('combobox', { name: 'Wrong text' });
+    await search.fill('Off');
     const option = page.locator('.ant-select-item-option', { hasText: /^Off$/ });
-    await expect(async () => {
-      if (!(await option.isVisible())) await form.locator('.ant-select-selector').click();
-      await expect(option).toBeVisible({ timeout: 2000 });
-    }).toPass({ timeout: 20_000 });
+    await expect(option).toBeVisible();
     await option.click();
     await expect(form.locator('.ant-select-selection-item')).toHaveText('Off');
     const note = form.getByRole('textbox', { name: 'Short note' });
@@ -146,6 +145,9 @@ test.describe('CW-P20 çeviri hatası bildirimi', () => {
     const form = panel(page).getByRole('form', { name: 'Report a translation error' });
     await expect(form).toBeVisible();
     const audit = await new AxeBuilder({ page }).include('.shell-help-report').analyze();
+    expect(await form.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(
+      0,
+    );
     expect(audit.violations.map(({ id }) => id)).toEqual([]);
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

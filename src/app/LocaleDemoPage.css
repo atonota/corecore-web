@@ -17,3 +17,11 @@
 .locale-demo-row dd {
   margin: 0;
 }
+
+.locale-demo-note {
+  margin: 0;
+}
+
+.locale-demo-note p {
+  margin: var(--space-xs) 0 0;
+}

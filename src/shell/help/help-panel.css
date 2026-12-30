@@ -90,6 +90,9 @@
 
 /* CW-P20: wrong translation report. The form stacks in one column, so it fits at 320 px. */
 .shell-help-report {
+  /* Include the expanded touch targets in the form without moving the fields. */
+  margin-inline: calc(-1 * var(--space-md));
+  padding-inline: var(--space-md);
   display: flex;
   flex-direction: column;
   gap: var(--shell-space-lg);

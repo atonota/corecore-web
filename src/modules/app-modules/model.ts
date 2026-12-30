@@ -3,6 +3,7 @@ import { TOUR_ID_PATTERN, type TourDefinition, type TourStep } from '@/shell/tou
 import type { TourStore } from '@/shell/tour/store';
 
 import type { RequestOptions } from '../runtime';
+import type { CoverageMatrix } from './coverage';
 
 export type AppModuleEntry = components['schemas']['Entry'];
 export type AppModuleManifestItem = components['schemas']['AppModule'];
@@ -71,6 +72,8 @@ export interface AppModulesClient {
   ) => Promise<ModuleStateResult>;
   runSetup: (module: string, options?: RequestOptions) => Promise<ModuleSetupResult>;
   previewRemoval: (module: string, options?: RequestOptions) => Promise<ModuleRemovalPreview>;
+  /** Panel coverage matrix (CW-P157). Present only when the client can read boot data and DocTypes. */
+  measureCoverage?: (options?: RequestOptions) => Promise<CoverageMatrix>;
   tourStore?: TourStore;
 }
 

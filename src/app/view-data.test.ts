@@ -17,6 +17,7 @@ import {
   createShellViewData,
   doctypeFromSlug,
   loadShellAccount,
+  loadUserLocale,
   moduleSlug,
   saveUserLanguage,
 } from './view-data';
@@ -34,6 +35,21 @@ it('CW-P20: rolün bildirim yetkisi yoksa 403 hatası forma döner', async () =>
   };
   await expect(help.reportTranslation!(report, new AbortController().signal)).rejects.toBe(error);
   expect(requestDocument).toHaveBeenCalledTimes(1);
+});
+
+it('CW-P20: biçim tercihleri ve çeviri izinleri aynı oturumda okunur', async () => {
+  const getBootstrap = vi.fn().mockResolvedValue({
+    user: { name: 'test', language: 'en' },
+    formatting: { time_zone: 'UTC', currency: 'GBP' },
+    locale: { language_tag: 'en-GB', formatting_preferences: { fw: 'sun' } },
+    missing_key_report: true,
+    translation_report: true,
+  });
+  expect(await loadUserLocale({ getBootstrap }, 'test')).toMatchObject({
+    preferences: { firstDay: 'sun' },
+    missingKeyReport: true,
+    translationReport: true,
+  });
 });
 
 describe('doctypeFromSlug', () => {

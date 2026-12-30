@@ -13,6 +13,7 @@ import {
   parseTypedNumber,
   writeCountryNumber,
 } from './country-number';
+import { weekDayNumber, type FormatPreferences } from './preferences';
 import type { LocaleBundle } from './locale-map';
 
 type Dayjs = typeof dayjsModule;
@@ -131,28 +132,41 @@ export interface CountryRules {
   applyPaperSize: () => (() => void) | undefined;
 }
 
-function calendarBundle(base: LocaleBundle, formats: CountryFormats, dayjs: Dayjs): LocaleBundle {
+function calendarBundle(
+  base: LocaleBundle,
+  formats: CountryFormats,
+  dayjs: Dayjs,
+  preferences: FormatPreferences,
+): LocaleBundle {
   const { date_format: date, hour_cycle: hours, first_day_of_the_week: firstDay } = formats;
   const picker = base.antd.DatePicker;
   if (!picker) return base;
   let name = base.dayjs;
   // Every UI language starts the week on Monday. Another first day needs its own Day.js locale.
-  const ownWeek = firstDay && firstDay !== 'Monday';
+  const first = preferences.firstDay;
+  const weekStart = first
+    ? weekDayNumber(first) % 7
+    : firstDay === 'Sunday'
+      ? 0
+      : firstDay === 'Saturday'
+        ? 6
+        : 1;
+  const ownWeek = weekStart !== 1;
   if (ownWeek) {
-    name += `-${firstDay.toLowerCase()}`;
-    const weekStart = firstDay === 'Sunday' ? 0 : 6;
+    name += `-${first ?? firstDay?.toLowerCase()}`;
     const own = { ...dayjs.Ls[base.dayjs], name, weekStart, yearStart: 1 };
     dayjs.locale(own as Parameters<Dayjs['locale']>[0], undefined, true);
   }
   const day = date?.toUpperCase();
-  const time = hours === 'h12' ? 'h:mm:ss A' : 'HH:mm:ss';
+  const cycle = preferences.hourCycle ?? hours;
+  const time = cycle === 'h12' || cycle === 'h11' ? 'h:mm:ss A' : 'HH:mm:ss';
   const lang = {
     ...picker.lang,
     // The calendar reads the first weekday from this Day.js locale.
     ...(ownWeek && { locale: name }),
     ...(day && { fieldDateFormat: day }),
-    ...(hours && { fieldTimeFormat: time }),
-    ...(day && hours && { fieldDateTimeFormat: `${day} ${time}` }),
+    ...(cycle && { fieldTimeFormat: time }),
+    ...(day && cycle && { fieldDateTimeFormat: `${day} ${time}` }),
   };
   const DatePicker = { ...picker, lang };
   const own = { DatePicker, Calendar: DatePicker };
@@ -163,17 +177,18 @@ function calendarBundle(base: LocaleBundle, formats: CountryFormats, dayjs: Dayj
 const FIELD_VALUE =
   /^(?=.)(\d{4}-\d{2}-\d{2})?(?:(?:^|[ T])(\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?)?$/;
 
-function createRules(formats: CountryFormats): CountryRules {
+function createRules(formats: CountryFormats, preferences: FormatPreferences = {}): CountryRules {
   const {
     date_format: date,
-    hour_cycle: hourCycle,
+    hour_cycle: defaultCycle,
     number_format: number,
     paper_size: paper,
   } = formats;
+  const hourCycle = preferences.hourCycle ?? defaultCycle;
   // A 12-hour clock has no leading zero: "2:30 pm".
   const clock: Intl.DateTimeFormatOptions = {
     ...(hourCycle && { hourCycle }),
-    ...(hourCycle === 'h12' && { hour: 'numeric' }),
+    ...((hourCycle === 'h12' || hourCycle === 'h11') && { hour: 'numeric' }),
   };
   // The same language gives the same object, so antd does not render again.
   const bundles = new Map<LocaleBundle, LocaleBundle>();
@@ -206,8 +221,8 @@ function createRules(formats: CountryFormats): CountryRules {
       if (Number.isNaN(instant.getTime()) || !instant.toISOString().startsWith(iso) || iso < '1583')
         return '';
       return new Intl.DateTimeFormat(dateTag(intl), {
-        calendar: 'gregory',
-        numberingSystem: 'latn',
+        calendar: preferences.calendar ?? 'gregory',
+        numberingSystem: preferences.numberingSystem ?? 'latn',
         timeZone: 'UTC',
         ...(day && { day: 'numeric', month: 'long', year: 'numeric' }),
         ...(hours && {
@@ -219,7 +234,7 @@ function createRules(formats: CountryFormats): CountryRules {
       }).format(instant);
     },
     bundle: (base, dayjs) => {
-      const done = bundles.get(base) ?? calendarBundle(base, formats, dayjs);
+      const done = bundles.get(base) ?? calendarBundle(base, formats, dayjs, preferences);
       bundles.set(base, done);
       return done;
     },
@@ -245,5 +260,14 @@ export function countryRules(formats: CountryFormats | undefined): CountryRules 
 }
 
 /** Country rules from the `formats` and `region` fields of the boot data. */
-export const readCountry = (formats: unknown, region?: string): CountryRules | undefined =>
-  countryRules(readCountryFormats(formats, region));
+export function readCountry(
+  formats: unknown,
+  region?: string,
+  preferences?: FormatPreferences,
+): CountryRules | undefined {
+  const rules = readCountryFormats(formats, region);
+  // Keep personal overrides out of the shared country cache.
+  return preferences && Object.keys(preferences).length
+    ? createRules(rules ?? {}, preferences)
+    : countryRules(rules);
+}

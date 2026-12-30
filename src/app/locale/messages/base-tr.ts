@@ -8,5 +8,10 @@ export const base = {
   'controls.switch.status.off': 'Kapalı',
   'controls.switch.status.on': 'Açık',
   'localeDemo.language': 'Dil',
+  'localeDemo.note': 'Müşteri notu',
+  'localeDemo.tag': 'Dil etiketi',
+  'localeDemo.tagApply': 'Etiketi uygula',
+  'localeDemo.time': 'Kapanış saati',
+  'localeDemo.weekStart': 'Haftanın ilk günü',
   'localeDemo.title': 'Teklif özeti',
 } as const;
