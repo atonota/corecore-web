@@ -208,6 +208,7 @@ describe('bayi menüsü ve "Müşteriler" sayfası (G-169, G-170)', () => {
       'Yönetim',
       'Yapay zekâ sağlayıcıları',
       'Modüller',
+      'Panel kapsamı',
       'Kimlik',
       'Site ve plan',
       'Yapay zekâ işlemleri',

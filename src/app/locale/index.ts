@@ -31,12 +31,14 @@ export {
 } from './document-language';
 export {
   useApplyLocale,
+  useContentLang,
   useCatalogSiteUrl,
   useFailedLanguage,
   useFormat,
   useLanguage,
   useLocale,
   useLocaleBundle,
+  useSetContentLanguage,
   useRequestedLocaleTag,
   useSetCatalogSource,
   useTextReady,
@@ -81,4 +83,13 @@ export {
   type TrendColor,
   type TrendColors,
 } from './market';
+export {
+  contentLangAttribute,
+  readContentLanguage,
+  readFormatPreferences,
+  type FormatPreferences,
+  type HourCycle,
+  type WeekDay,
+} from './preferences';
+export { ContentText } from './ContentText';
 export type { CountryRules } from './country-formats';

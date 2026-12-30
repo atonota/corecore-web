@@ -14,6 +14,7 @@ import {
   useSetCatalogSource,
   useSetFormatting,
   useSetLanguage,
+  useSetContentLanguage,
   useSetTenantTerms,
   type SaveLanguage,
 } from './locale';
@@ -84,6 +85,7 @@ function UserLanguage({
   children?: ReactNode;
 }) {
   const setLanguage = useSetLanguage();
+  const setContentLanguage = useSetContentLanguage();
   const setFormatting = useSetFormatting();
   const setBranding = useSetTenantBranding();
   const setTerms = useSetTenantTerms();
@@ -130,6 +132,7 @@ function UserLanguage({
         if (locale !== undefined) {
           // The boot language can be one the panel does not offer. Then the user's own profile is next.
           setLanguage(locale.language, locale.profileLanguageCode);
+          setContentLanguage(locale.contentLanguage);
           setBranding(locale.branding);
           setTerms(locale.terms ?? null);
           setSiteLanguages({
@@ -147,6 +150,7 @@ function UserLanguage({
             measurement_system: locale.measurement_system,
             trend_colors: locale.trend_colors,
             country: locale.country,
+            preferences: locale.preferences,
           });
           // The server's regional density suggestion (CC-P275). The user's own choice still wins.
           setDensityHint(locale.density_hint);
@@ -170,12 +174,14 @@ function UserLanguage({
       setTerms(null);
       setBranding(DEFAULT_TENANT_BRANDING);
       // The next user must not see this user's country format, time zone or currency.
+      setContentLanguage(null);
       setFormatting({});
     };
   }, [
     session,
     user,
     setLanguage,
+    setContentLanguage,
     setFormatting,
     setBranding,
     setTerms,

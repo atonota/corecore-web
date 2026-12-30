@@ -20,6 +20,7 @@ import type { SiteFormatting } from './format';
 import { matchLocale, type LocaleTag } from './language';
 import { LanguageContext, type LanguageState } from './language-context';
 import { localeBundle } from './locale-map';
+import { readContentLanguage, readFormatPreferences, samePreferences } from './preferences';
 import {
   activePseudoLocale,
   isCatalogReady,
@@ -85,6 +86,7 @@ const keepSame = (next: ChosenLanguage) => (prev: ChosenLanguage) =>
 export function LanguageProvider({
   initialLanguage,
   initialFormatting,
+  initialContentLanguage,
   initialTerms = null,
   catalogSource: propCatalogSource,
   includeModules = true,
@@ -93,6 +95,8 @@ export function LanguageProvider({
   allowPseudo = PSEUDO_ALLOWED,
   children,
 }: {
+  /** Initial content language (CW-P9). Without it, record text uses the UI language. */
+  initialContentLanguage?: string | null | undefined;
   initialLanguage?: string | null | undefined;
   /** Initial time zone and currency. Tests pass them in here. */
   initialFormatting?: SiteFormatting | undefined;
@@ -135,6 +139,12 @@ export function LanguageProvider({
   const lang = urlPseudo ? urlPseudo.tag : shown.lang;
   const dir = urlPseudo ? urlPseudo.dir : shown.dir;
   const [formatting, setFormattingState] = useState<SiteFormatting>(() => initialFormatting ?? {});
+  // The `-u-` keywords are a separate axis. Example: `en-GB-u-hc-h12` keeps `en-GB` and adds `h12`.
+  const [tagPreferences, setPreferences] = useState(() => readFormatPreferences(initialLanguage));
+  const preferences = formatting.preferences ?? tagPreferences;
+  const [contentLanguage, setContentLanguageState] = useState(() =>
+    readContentLanguage(initialContentLanguage),
+  );
   const [terms, setTermsState] = useState<TenantTerms | null>(() => initialTerms ?? null);
   const [dynamicCatalogSource, setDynamicCatalogSource] = useState<
     CatalogRemoteSource | null | undefined
@@ -155,6 +165,8 @@ export function LanguageProvider({
   // The functions stay stable. Boot data is not re-requested when the language changes.
   const setLanguage = useCallback<LanguageState['setLanguage']>(
     (raw, tenant) => {
+      const nextPreferences = readFormatPreferences(raw);
+      setPreferences((prev) => (samePreferences(prev, nextPreferences) ? prev : nextPreferences));
       const next = resolveDocumentLanguage(raw, { allowPseudo, tenant });
       setResolved(keepSame(chosen(next, raw, tenant)));
       setFailedCatalog(undefined);
@@ -174,10 +186,15 @@ export function LanguageProvider({
         prev.measurement_system === next.measurement_system &&
         prev.trend_colors?.increase === next.trend_colors?.increase &&
         prev.trend_colors?.decrease === next.trend_colors?.decrease &&
+        samePreferences(prev.preferences ?? {}, next.preferences ?? {}) &&
         prev.country === next.country
           ? prev
           : next,
       ),
+    [],
+  );
+  const setContentLanguage = useCallback<LanguageState['setContentLanguage']>(
+    (raw) => setContentLanguageState(readContentLanguage(raw)),
     [],
   );
   const setTerms = useCallback<LanguageState['setTerms']>((next) => {
@@ -251,6 +268,9 @@ export function LanguageProvider({
       applyLocale,
       formatting,
       setFormatting,
+      preferences,
+      contentLanguage,
+      setContentLanguage,
       terms: effectiveTerms,
       setTerms,
       catalogSource: effectiveCatalogSource,
@@ -267,6 +287,9 @@ export function LanguageProvider({
       applyLocale,
       formatting,
       setFormatting,
+      preferences,
+      contentLanguage,
+      setContentLanguage,
       effectiveTerms,
       setTerms,
       effectiveCatalogSource,
