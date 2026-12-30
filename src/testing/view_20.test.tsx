@@ -124,6 +124,7 @@ describe('VIEW-20 coverage matrix', () => {
           { name: 'Platform', data: { app: 'platform_core', label: 'Platform', items: [row] } },
         ] as unknown as Sidebar[],
         workspaces: [{ name: 'Home', title: 'Ana sayfa', app: 'frappe' }] as never,
+        installedApps: ['frappe', 'platform_core', 'notes'],
       }),
     );
     expect(pick(matrix.core)).toEqual([
