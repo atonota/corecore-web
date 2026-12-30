@@ -8,6 +8,7 @@ import { useMessage } from '@/app/locale';
 
 import { useShellAccess } from '../access';
 import { moduleAllowed } from '../nav';
+import { isOperatorPath } from '../operator-mode';
 import { useViewData } from '../view-data';
 
 function Note({ text }: { text: string }) {
@@ -15,6 +16,26 @@ function Note({ text }: { text: string }) {
     <div className="shell-page">
       <div className="shell-body">
         <p role="status">{text}</p>
+      </div>
+    </div>
+  );
+}
+
+/** The permission check did not finish. The page stays closed and offers a new check. */
+function CheckFailed({ retry }: { retry: (() => void) | undefined }) {
+  const m = useMessage();
+  return (
+    <div className="shell-page">
+      <div className="shell-body">
+        <div className="shell-hd-err" role="alert">
+          <WarningCircle aria-hidden="true" />
+          <span>{m('shell.page.checkFailed')}</span>
+          {retry && (
+            <Button icon={<ArrowClockwise aria-hidden="true" />} onClick={retry}>
+              {m('collection.state.retry')}
+            </Button>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -42,21 +63,9 @@ export function ModuleBoundary({ page: Page, path }: { page: ComponentType; path
     if (path === BILLING_PATH && access.billing === 'off')
       return <Note text={m('billing.live.off')} />;
     if (path === BILLING_PATH && access.billing === 'failed')
-      return (
-        <div className="shell-page">
-          <div className="shell-body">
-            <div className="shell-hd-err" role="alert">
-              <WarningCircle aria-hidden="true" />
-              <span>{m('shell.page.checkFailed')}</span>
-              {access.retry && (
-                <Button icon={<ArrowClockwise aria-hidden="true" />} onClick={access.retry}>
-                  {m('collection.state.retry')}
-                </Button>
-              )}
-            </div>
-          </div>
-        </div>
-      );
+      return <CheckFailed retry={access.retry} />;
+    // CW-P37: a network error is not a refusal of the operator role.
+    if (isOperatorPath(path) && access.operatorFailed) return <CheckFailed retry={access.retry} />;
     return <Note text={m('shell.page.denied')} />;
   }
   const refresh = env.refreshNavigation ?? access?.refresh;

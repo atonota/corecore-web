@@ -30,30 +30,36 @@ export function operatorNav(entries: readonly NavEntry[]): NavEntry[] {
 
 /**
  * The operator answer of this connection. `off`: the connection cannot tell, so the mode stays
- * closed. `pending`: no answer yet. A failed check counts as "not an operator".
+ * closed. `pending`: no answer yet. `failed`: the check did not finish (for example a network
+ * error). The mode stays closed then, but the person is not told that the role is missing.
  */
-export type OperatorAccess = 'off' | 'pending' | boolean;
+export type OperatorAccess = 'off' | 'pending' | 'failed' | boolean;
 
 function useOperatorAccess(
   navigation: ShellNavigationData | undefined,
   refresh: number,
 ): OperatorAccess {
-  // AI contract: an earlier role grant cannot authorize a new permission check.
-  const [answer, setAnswer] = useState<{ from: unknown; refresh: number; allowed: boolean } | null>(
-    null,
-  );
+  // AI contract: while a new check runs, the last answer of the same connection stays. Only the
+  // new answer can remove the role, so returning to the tab does not unmount the open page.
+  const [answer, setAnswer] = useState<{
+    from: unknown;
+    refresh: number;
+    allowed: boolean | 'failed';
+  } | null>(null);
   const load = navigation?.loadOperatorAccess;
   useEffect(() => {
     if (!load) return undefined;
     const ctrl = new AbortController();
     load(ctrl.signal).then(
       (allowed) => !ctrl.signal.aborted && setAnswer({ from: load, refresh, allowed }),
-      () => !ctrl.signal.aborted && setAnswer({ from: load, refresh, allowed: false }),
+      () => !ctrl.signal.aborted && setAnswer({ from: load, refresh, allowed: 'failed' }),
     );
     return () => ctrl.abort();
   }, [load, refresh]);
   if (!load) return 'off';
-  return answer?.from === load && answer.refresh === refresh ? answer.allowed : 'pending';
+  if (answer?.from !== load) return 'pending';
+  if (answer.refresh === refresh || answer.allowed !== 'failed') return answer.allowed;
+  return 'pending';
 }
 
 /** AI contract: follow router decoding and case rules. Only operator pages wait for the role. */
@@ -63,6 +69,7 @@ export function useOperatorMode(navigation: ShellNavigationData | undefined, ref
   return {
     operator,
     waiting: matched && operator === 'pending',
+    failed: operator === 'failed',
     operatorMode: matched && operator === true,
   };
 }

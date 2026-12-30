@@ -3,7 +3,7 @@
 // `press_tr.api.ops.customer_overview`, both with `billingOperatorSession`).
 // The Press server is the contract-shaped fake server in `src/mocks/press-ops.ts`.
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ApiClient, DocumentRequest, DocumentResponse } from '@/api';
@@ -56,14 +56,21 @@ function env(client: NonNullable<ModuleEnvironment['client']>): ModuleEnvironmen
   return { tenant: 'example-site', user: 'example-user', mode: 'live', locale: 'en', client };
 }
 
-function renderPage(environment: ModuleEnvironment, path = '/operator') {
+/** Stands in for the browser back button. */
+function HistoryBack() {
+  const navigate = useNavigate();
+  return <button onClick={() => navigate(-1)}>history-back</button>;
+}
+
+function renderPage(environment: ModuleEnvironment, path = '/operator', language = 'en' as const) {
   return render(
-    <LanguageProvider initialLanguage="en">
+    <LanguageProvider initialLanguage={language as 'en' | 'tr'}>
       <MemoryRouter initialEntries={[path]}>
         <ModuleProvider value={environment}>
           <Routes>
             <Route path="/operator" element={<OperatorPage />} />
           </Routes>
+          <HistoryBack />
         </ModuleProvider>
       </MemoryRouter>
     </LanguageProvider>,
@@ -153,6 +160,36 @@ describe('CW-P37-A operatör rolü olmayan kişi', () => {
       </LanguageProvider>,
     );
     expect(await screen.findByText(/You do not have permission to open this page/)).toBeVisible();
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+    expect(requestDocument).not.toHaveBeenCalled();
+  });
+
+  it('yetki denetimi düşerse sayfa kapalı kalır, ayrı hata ve Yeniden dene görünür', async () => {
+    const { environment, requestDocument } = liveEnv();
+    const retry = vi.fn();
+    const access: ShellAccess = {
+      ready: true,
+      readable: new Set(requiredDocTypes),
+      operatorFailed: true,
+      retry,
+    };
+    render(
+      <LanguageProvider initialLanguage="en">
+        <MemoryRouter initialEntries={['/operator']}>
+          <ViewDataProvider value={{ modules: environment } as ShellViewData}>
+            <ShellAccessContext.Provider value={access}>
+              <ModuleBoundary page={OperatorPage} path="/operator" />
+            </ShellAccessContext.Provider>
+          </ViewDataProvider>
+        </MemoryRouter>
+      </LanguageProvider>,
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'We could not check your permission for this page.',
+    );
+    expect(screen.queryByText(/You do not have permission/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(retry).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
     expect(requestDocument).not.toHaveBeenCalled();
   });
@@ -300,6 +337,52 @@ describe('CW-P37-B operatör bir müşteri açar', () => {
     const { environment } = liveEnv();
     renderPage(environment, '/operator?customer=team-none');
     expect(await screen.findByText('This customer was not found.')).toBeVisible();
+  });
+});
+
+describe('CW-P37 sunucu değerleri ve gezinme', () => {
+  it('bilinen durum ve dönem değerlerini katalogdan çevirir', async () => {
+    const { environment } = liveEnv();
+    renderPage(environment, '/operator?customer=team-ornek-yazilim', 'tr' as never);
+    const sites = await screen.findByRole('list', { name: 'Siteler' });
+    expect(within(sites).getByRole('button', { name: /site-a/ })).toHaveTextContent('Çalışıyor');
+    expect(within(sites).getByRole('button', { name: /site-b/ })).toHaveTextContent('Durduruldu');
+    const page = screen.getByRole('region', { name: 'Müşteri 360' });
+    expect(within(page).getByText('Aylık')).toBeVisible();
+    expect(within(page).getByText('Onaylandı')).toBeVisible();
+    for (const raw of ['Active', 'Suspended', 'Monthly', 'Approved']) {
+      expect(within(page).queryByText(raw)).not.toBeInTheDocument();
+    }
+  });
+
+  it('müşteri açılınca odak başlığa, geri dönünce arama sonucuna gider', async () => {
+    const { environment } = liveEnv();
+    renderPage(environment, '/operator?q=örnek');
+    const results = await screen.findByRole('list', { name: 'Search results' });
+    fireEvent.click(within(results).getByRole('link', { name: /Örnek Lojistik/ }));
+    await screen.findByRole('region', { name: 'Team' });
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 1, name: 'Customer 360' })).toHaveFocus(),
+    );
+    fireEvent.click(screen.getByRole('link', { name: 'Back to the search' }));
+    const back = await screen.findByRole('list', { name: 'Search results' });
+    await waitFor(() =>
+      expect(within(back).getByRole('link', { name: /Örnek Lojistik/ })).toHaveFocus(),
+    );
+  });
+
+  it('tarayıcıda geri gidince arama kutusu adresteki aramayla eşitlenir', async () => {
+    const { environment } = liveEnv();
+    renderPage(environment);
+    const box = await screen.findByRole('searchbox', { name: 'Team name' });
+    for (const value of ['örnek', 'lojistik']) {
+      fireEvent.change(box, { target: { value } });
+      fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'history-back' }));
+    await waitFor(() => expect(box).toHaveValue('örnek'));
+    fireEvent.click(screen.getByRole('button', { name: 'history-back' }));
+    await waitFor(() => expect(box).toHaveValue(''));
   });
 });
 

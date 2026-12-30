@@ -10,6 +10,7 @@ import { BottomSheet, Button } from '@/components/controls';
 import { DateValue, Section } from '../shared';
 import { Field } from './Field';
 import type { CustomerOverview, OperatorSite } from './model';
+import { valueText } from './values';
 
 /** The inverse of the phone shell query (`src/shell/layout/useMedia.ts`). */
 const WIDE_QUERY = '(min-width: 768px) and (min-height: 500px)';
@@ -36,7 +37,7 @@ function SiteDetails({ site }: { site: OperatorSite }) {
   const m = useMessage();
   return (
     <dl className="operator-details">
-      <Field label={m('operator.sites.status')}>{site.status}</Field>
+      <Field label={m('operator.sites.status')}>{valueText(m, 'site', site.status)}</Field>
       <Field label={m('operator.sites.plan')}>{site.plan}</Field>
       <Field label={m('operator.sites.trialEnd')}>
         <DateValue value={site.trialEnd} />
@@ -58,7 +59,7 @@ function SiteList({ sites, open }: { sites: OperatorSite[]; open: Opener }) {
             onClick={(event) => open(site, event.currentTarget)}
           >
             <span className="operator-hit-title">{site.name}</span>
-            <span className="operator-muted">{site.status}</span>
+            <span className="operator-muted">{valueText(m, 'site', site.status)}</span>
             <span className="operator-muted">{site.plan ?? m('operator.notGiven')}</span>
           </button>
         </li>
@@ -95,7 +96,7 @@ function SiteTable({ sites, open }: { sites: OperatorSite[]; open: Opener }) {
           {sites.map((site) => (
             <tr key={site.name}>
               <th scope="row">{site.name}</th>
-              <td>{site.status}</td>
+              <td>{valueText(m, 'site', site.status)}</td>
               <td>{site.plan ?? m('operator.notGiven')}</td>
               <td>
                 <DateValue value={site.trialEnd} />

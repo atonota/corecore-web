@@ -187,7 +187,12 @@ export function useShellNav(): {
     );
     return () => ctrl.abort();
   }, [navigation, refresh]);
-  const { operator, waiting, operatorMode } = useOperatorMode(navigation, refresh);
+  const {
+    operator,
+    waiting,
+    failed: operatorFailed,
+    operatorMode,
+  } = useOperatorMode(navigation, refresh);
   const billingAllowed =
     !!navigation && billingAccess?.from === navigation && billingAccess.allowed === true;
   // The products come on their own request. The page gate and the page do not wait for it.
@@ -292,6 +297,7 @@ export function useShellNav(): {
       refresh: refreshNav,
       products: productItems,
       failed: navigation !== undefined && probeFailedFrom === navigation,
+      operatorFailed,
       retry: () => {
         setProbeFailedFrom(null);
         setProbedFrom(null);
@@ -309,6 +315,7 @@ export function useShellNav(): {
       refreshNav,
       productItems,
       waiting,
+      operatorFailed,
     ],
   );
   return {

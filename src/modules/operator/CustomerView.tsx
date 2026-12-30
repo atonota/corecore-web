@@ -4,7 +4,7 @@
  * The view only reads. Collection, credit and refund buttons come with the collection work.
  */
 import { Alert } from 'antd';
-import { useCallback, useLayoutEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
 import { useMessage, type MessageKey } from '@/app/locale';
@@ -14,6 +14,7 @@ import { DateValue, ResourceView, Section } from '../shared';
 import type { CollectionStage, CustomerOverview, OperatorClient } from './model';
 import { Field } from './Field';
 import { SitesSection } from './SitesSection';
+import { valueText } from './values';
 
 const STAGE_KEYS: Record<CollectionStage, MessageKey> = {
   clear: 'operator.collection.stage.clear',
@@ -67,7 +68,9 @@ function SubscriptionSection({ data }: { data: CustomerOverview }) {
                 <Field label={m('operator.subscriptions.subject')}>{s.documentName}</Field>
                 <Field label={m('operator.sites.site')}>{s.site}</Field>
                 <Field label={m('operator.sites.plan')}>{s.plan}</Field>
-                <Field label={m('operator.subscriptions.interval')}>{s.interval}</Field>
+                <Field label={m('operator.subscriptions.interval')}>
+                  {valueText(m, 'interval', s.interval)}
+                </Field>
               </dl>
             </li>
           ))}
@@ -102,7 +105,9 @@ function SupportSection({ data }: { data: CustomerOverview }) {
             <li key={r.name}>
               <dl className="operator-details">
                 <Field label={m('operator.support.record')}>{r.name}</Field>
-                <Field label={m('operator.support.status')}>{r.status}</Field>
+                <Field label={m('operator.support.status')}>
+                  {valueText(m, 'support', r.status)}
+                </Field>
                 <Field label={m('operator.support.administrator')}>
                   {r.administrator ? m('operator.support.yes') : m('operator.support.no')}
                 </Field>
@@ -140,6 +145,13 @@ export function CustomerView({ client, team }: { client: OperatorClient; team: s
     if (read.state.status === 'loading') return;
     backLink.current?.closest('section')?.scrollIntoView?.({ block: 'start' });
   }, [team, read.state.status]);
+  // AI contract: opening a team moves the focus to the page title, without scrolling past it.
+  useEffect(() => {
+    const title = backLink.current?.closest('.module-page')?.querySelector<HTMLElement>('h1');
+    if (!title) return;
+    title.tabIndex = -1;
+    title.focus({ preventScroll: true });
+  }, [team]);
   return (
     <>
       <p>

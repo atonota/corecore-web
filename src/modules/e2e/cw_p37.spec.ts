@@ -113,6 +113,24 @@ test('CW-P37-B: operatör bir müşteri açar, beş bölüm görünür ve yazma 
   expect((await new AxeBuilder({ page }).include('.module-page').analyze()).violations).toEqual([]);
 });
 
+test('müşteri açılınca odak başlıkta, tarayıcıda geri gidince arama ve sonuç yerinde', async ({
+  page,
+}) => {
+  await useScenario(page, 'rol-operator');
+  const customer = await openCustomer(page);
+  await expect(page.getByRole('heading', { level: 1, name: 'Müşteri 360' })).toBeFocused();
+  await expect(
+    customer.getByRole('list', { name: 'Siteler' }).or(customer.getByRole('table')),
+  ).toContainText('Çalışıyor');
+  // Tab return: the role is checked again, the page stays mounted.
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(customer.getByRole('region', { name: 'Takım', exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('searchbox', { name: 'Takım adı' })).toHaveValue('örnek');
+  const results = page.getByRole('list', { name: 'Arama sonuçları' });
+  await expect(results.getByRole('link', { name: /Örnek Yazılım A\.Ş\./ })).toBeFocused();
+});
+
 test('operatör kipinde menüde kiracı sayfaları görünmez', async ({ page }) => {
   await useScenario(page, 'rol-operator');
   await page.goto('/%4Fperator?q=örnek');

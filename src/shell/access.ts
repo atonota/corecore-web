@@ -24,6 +24,8 @@ export interface ShellAccess {
   products?: readonly ShellProduct[] | null;
   /** The last permission check failed. `readable` may be empty or stale (CW-P63). */
   failed?: boolean;
+  /** The operator role check did not finish (CW-P37). Operator pages stay closed with a retry. */
+  operatorFailed?: boolean;
   /** Asks the server for permission information again. */
   retry?: () => void;
 }

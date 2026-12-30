@@ -13,6 +13,9 @@ import type { AccountKind, ShellViewData } from '../view-data';
 import { ViewDataProvider } from '../view-data';
 import { AppShell } from './AppShell';
 
+/** `OPERATOR_ACCESS` of `@/modules/registry`, written out so the test does not load the modules. */
+const OPERATOR_ACCESS = 'operator:ops_billing';
+
 const original = window.matchMedia;
 const measurements = new Set<() => void>();
 beforeEach(() => {
@@ -109,14 +112,16 @@ function renderShell(viewData: ShellViewData | null = null, language: 'tr' | 'en
 }
 
 describe('AppShell', () => {
-  it('suspends operator access while the role is checked again', async () => {
+  it('keeps the operator page and strip while the role is checked again', async () => {
     mockCompact(false);
+    let answer: (allowed: boolean) => void = () => undefined;
     const loadOperatorAccess = vi
-      .fn(() => new Promise<boolean>(() => undefined))
+      .fn(() => new Promise<boolean>((resolve) => (answer = resolve)))
       .mockResolvedValueOnce(true);
     function PageGate() {
       const access = useShellAccess();
-      return <button onClick={access?.refresh}>{String(access?.ready)}</button>;
+      const open = access?.readable.has(OPERATOR_ACCESS);
+      return <button onClick={access?.refresh}>{`${access?.ready} ${open}`}</button>;
     }
     render(
       <MemoryRouter initialEntries={['/operator']}>
@@ -129,9 +134,40 @@ describe('AppShell', () => {
         </ViewDataProvider>
       </MemoryRouter>,
     );
-    await userEvent.click(await screen.findByRole('button', { name: 'true' }));
+    // AI contract: a pending recheck keeps the known answer; only a real role loss closes the page.
+    await userEvent.click(await screen.findByRole('button', { name: 'true true' }));
     expect(loadOperatorAccess).toHaveBeenCalledTimes(2);
-    expect(screen.getByRole('button', { name: 'false' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'true true' })).toBeVisible();
+    expect(screen.getByRole('note', { name: 'Operator mode' })).toBeVisible();
+    act(() => answer(false));
+    expect(await screen.findByRole('button', { name: 'true false' })).toBeVisible();
+    expect(screen.queryByRole('note', { name: 'Operator mode' })).not.toBeInTheDocument();
+  });
+
+  it('reports a failed operator check apart from a refusal and checks again', async () => {
+    mockCompact(false);
+    const loadOperatorAccess = vi
+      .fn(async () => true)
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    function PageGate() {
+      const access = useShellAccess();
+      const open = access?.readable.has(OPERATOR_ACCESS);
+      return <button onClick={access?.retry}>{`${access?.operatorFailed} ${open}`}</button>;
+    }
+    render(
+      <MemoryRouter initialEntries={['/operator']}>
+        <ViewDataProvider
+          value={{ navigation: { loadSidebars: async () => [], loadOperatorAccess } }}
+        >
+          <AppShell>
+            <PageGate />
+          </AppShell>
+        </ViewDataProvider>
+      </MemoryRouter>,
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'true false' }));
+    expect(await screen.findByRole('button', { name: 'false true' })).toBeVisible();
+    expect(loadOperatorAccess).toHaveBeenCalledTimes(2);
   });
 
   it.each([

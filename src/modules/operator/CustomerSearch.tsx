@@ -3,7 +3,7 @@
  * the company name and the number of sites. A hit opens the Customer 360 view.
  * The search text and page live in the address, so the back button returns to the same results.
  */
-import { useCallback, useId, useState } from 'react';
+import { useCallback, useId, useState, type MutableRefObject } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
 import { useMessage } from '@/app/locale';
@@ -21,14 +21,18 @@ function searchable(query: string): boolean {
 const QUERY_KEY = 'q';
 const START_KEY = 'start';
 
+type ReturnTo = MutableRefObject<string | null>;
+
 function Results({
   client,
   query,
   start,
+  returnTo,
 }: {
   client: OperatorClient;
   query: string;
   start: number;
+  returnTo: ReturnTo;
 }) {
   const m = useMessage();
   const [params, setParams] = useSearchParams();
@@ -42,6 +46,11 @@ function Results({
     next.set('customer', team);
     return `?${next.toString()}`;
   };
+  const focusReturned = (team: string) => (link: HTMLAnchorElement | null) => {
+    if (!link || returnTo.current !== team) return;
+    returnTo.current = null;
+    link.focus();
+  };
   return (
     <ResourceView state={read.state} retry={read.refresh}>
       {(page) =>
@@ -52,7 +61,7 @@ function Results({
             <ul className="operator-hits" aria-label={m('operator.search.results')}>
               {page.customers.map((hit) => (
                 <li key={hit.team}>
-                  <Link className="operator-hit" to={open(hit.team)}>
+                  <Link ref={focusReturned(hit.team)} className="operator-hit" to={open(hit.team)}>
                     <span className="operator-hit-title">{hit.title ?? hit.team}</span>
                     <span className="operator-muted">{hit.team}</span>
                     <span>{m('operator.search.siteCount', { count: hit.siteCount })}</span>
@@ -80,7 +89,13 @@ function Results({
   );
 }
 
-export function CustomerSearch({ client }: { client: OperatorClient }) {
+export function CustomerSearch({
+  client,
+  returnTo,
+}: {
+  client: OperatorClient;
+  returnTo: ReturnTo;
+}) {
   const m = useMessage();
   const id = useId();
   const [params, setParams] = useSearchParams();
@@ -89,6 +104,12 @@ export function CustomerSearch({ client }: { client: OperatorClient }) {
   const start = Number(params.get(START_KEY));
   const validPage = Number.isInteger(start) && start >= 0 && start <= 10000;
   const [draft, setDraft] = useState(query);
+  // The browser back button changes the address. The box then shows the search of the address.
+  const [shown, setShown] = useState(query);
+  if (shown !== query) {
+    setShown(query);
+    setDraft(query);
+  }
   const ready = searchable(draft.trim());
   return (
     <Section title={m('operator.search.title')}>
@@ -119,7 +140,9 @@ export function CustomerSearch({ client }: { client: OperatorClient }) {
           </Button>
         </div>
       </form>
-      {validPage && searchable(query) && <Results client={client} query={query} start={start} />}
+      {validPage && searchable(query) && (
+        <Results client={client} query={query} start={start} returnTo={returnTo} />
+      )}
     </Section>
   );
 }
