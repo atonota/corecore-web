@@ -99,15 +99,14 @@ function Facts({ rows }: { rows: [MessageKey, string][] }) {
   );
 }
 
-/** A started payment. `unread`: the last status read failed. */
-type Payment = StoredPayment & { unread?: boolean };
-
 /** The key store uses the browser's lock, as on the other screens with lasting actions. */
 const useRunner = () => useMemo(() => createIdempotentRunner({ store: createKeyStore() }), []);
 
 export function SubscriptionView({ readOnly }: { readOnly: boolean }) {
   const m = useMessage();
-  const loader = useModule()?.client?.subscription;
+  const client = useModule()?.client?.subscription;
+  // The production build has no access path yet (`live-config.ts`), so it keeps only the info text.
+  const loader = import.meta.env.MODE === 'production' ? undefined : client;
   const [attempt, setAttempt] = useState(0);
   // The answer is kept with its attempt number. A new attempt shows the loading text again.
   const [loaded, setLoaded] = useState<{ attempt: number; load: Load } | null>(null);
@@ -172,19 +171,32 @@ interface ReadyProps {
   onInfo: (info: SubscriptionInfo) => void;
 }
 
+/**
+ * The payment area: the payment and a text about it. `seq` grows with every new text, so the same
+ * text is read out again. `null` payment: none started or the last one ended.
+ */
+interface PaymentView {
+  payment: StoredPayment | null;
+  notice?: { text: string; type: 'info' | 'warning' } | undefined;
+  seq: number;
+}
+
+const warn = (text: string) => ({ text, type: 'warning' as const });
+
 function Subscription({ client, plans, info, readOnly, onInfo }: ReadyProps) {
   const m = useMessage();
   const tenant = useModule()?.tenant ?? '';
   const { tag } = useFormatters();
   const [targetId, setTargetId] = useState<string | null>(null);
-  const [payment, setPaymentState] = useState<Payment | null>(() => readStoredPayment(tenant));
+  const [view, setView] = useState<PaymentView>(() => ({
+    payment: readStoredPayment(tenant),
+    seq: 0,
+  }));
   const [busy, setBusy] = useState(false);
-  /** A text about the payment that is not the payment itself, for example "Payment not found". */
-  const [notice, setNotice] = useState<string | null>(null);
   const noticeBox = useRef<HTMLDivElement>(null);
   // A pressed button may leave with the next answer. Its focus then moves to the payment notice.
   const pressed = useRef(false);
-  const initial = useRef(payment);
+  const initial = useRef(view.payment);
   const keys = useRunner();
   // One runner for every plan. The lock opens when the last attempt of a run ends.
   const runner = useMemo<IdempotentRunner>(
@@ -204,25 +216,41 @@ function Subscription({ client, plans, info, readOnly, onInfo }: ReadyProps) {
     [plans, m],
   );
 
-  const setPayment = useCallback(
-    (next: Payment | null) => {
-      setPaymentState(next);
-      storePayment(tenant, next);
+  /**
+   * The one place that changes the payment area. `undefined` keeps the payment. A new payment is
+   * stored for a reload and for a second tab. `focus`: the answer follows a press.
+   */
+  const show = useCallback(
+    (payment: StoredPayment | null | undefined, notice?: PaymentView['notice'], focus = false) => {
+      if (payment !== undefined) storePayment(tenant, payment);
+      pressed.current = focus;
+      setView((last) => ({
+        payment: payment === undefined ? last.payment : payment,
+        notice,
+        seq: last.seq + 1,
+      }));
     },
     [tenant],
   );
 
   // Another tab started or ended a payment. An ended one may have changed the plan, so the plans
-  // stay locked until the subscription is read again.
+  // stay locked until the subscription is read again. The record is read again after the read,
+  // because the other tab may have started a new payment meanwhile.
   useEffect(() => {
+    const sync = () => {
+      const stored = readStoredPayment(tenant);
+      setView((last) => ({
+        ...last,
+        payment: stored ?? (waits(last.payment?.status) ? null : last.payment),
+      }));
+    };
     const listen = (event: StorageEvent) => {
       if (event.key !== paymentKey(tenant)) return;
-      const stored = readStoredPayment(tenant);
-      if (stored) return setPaymentState(stored);
+      if (readStoredPayment(tenant)) return sync();
       void client
         .getSubscription({})
         .then(onInfo, () => undefined)
-        .finally(() => setPaymentState((last) => (last && waits(last.status) ? null : last)));
+        .finally(sync);
     };
     window.addEventListener('storage', listen);
     return () => window.removeEventListener('storage', listen);
@@ -232,28 +260,28 @@ function Subscription({ client, plans, info, readOnly, onInfo }: ReadyProps) {
     const lost = !document.activeElement || document.activeElement === document.body;
     if (pressed.current && lost) noticeBox.current?.focus();
     pressed.current = false;
-  }, [payment, notice]);
+  }, [view]);
 
   // The status read and the plan read after it are separate. A failed plan read keeps the success
   // and shows the plan that Press confirmed with the payment.
   const readStatus = useCallback(
-    async (current: Payment) => {
-      let status: Payment['status'];
+    async (current: StoredPayment, focus = false) => {
+      let status: StoredPayment['status'];
       try {
         status = (await client.checkoutStatus(current.start.conversationId, {})).status;
       } catch (error) {
         // Press does not know the payment. The record goes, so it never locks the plans.
         const gone = error instanceof ApiError && error.kind === 'not_found';
-        setPayment(gone ? null : { ...current, unread: true });
-        if (gone) setNotice(m('modules.subscription.checkout.notFound'));
-        return;
+        const key = gone ? 'notFound' : 'statusFailed';
+        return show(gone ? null : current, warn(m(`modules.subscription.checkout.${key}`)), focus);
       }
-      const next: Payment = { plan: current.plan, start: current.start, status };
-      setPayment(next);
+      const still = focus && waits(status);
+      const checked = { text: m('modules.subscription.checkout.checked'), type: 'info' as const };
+      show({ ...current, status }, still ? checked : undefined, focus);
       if (status !== 'SUCCESS') return;
-      onInfo(await client.getSubscription({}).catch(() => ({ ...info, plan: next.plan })));
+      onInfo(await client.getSubscription({}).catch(() => ({ ...info, plan: current.plan })));
     },
-    [client, info, m, onInfo, setPayment],
+    [client, info, m, onInfo, show],
   );
 
   // A payment kept before the reload is read again at once.
@@ -267,39 +295,36 @@ function Subscription({ client, plans, info, readOnly, onInfo }: ReadyProps) {
     async (plan: string, key: string) =>
       // The shared lock keeps a second tab out until this tab has stored its payment.
       await navigator.locks.request(paymentKey(tenant), async () => {
-        pressed.current = true;
         const stored = readStoredPayment(tenant);
         if (stored) {
-          setPaymentState(stored);
+          show(stored, undefined, true);
           return stored.start;
         }
         // Another tab may have paid already. No payment starts on an old subscription.
-        const fresh = await client.getSubscription({}).catch(() => null);
-        pressed.current = true;
-        if (fresh) onInfo(fresh);
-        if (!fresh || fresh.plan === plan) {
-          setNotice(
-            fresh
-              ? m('modules.subscription.checkout.samePlan', { plan: planName(m, plan) })
-              : m('modules.subscription.checkout.readFailed'),
-          );
+        // A failed read is no answer: an earlier attempt may have opened a payment, so the key stays.
+        const fresh = await client.getSubscription({}).catch(() => {
+          throw new Error('subscription unread');
+        });
+        onInfo(fresh);
+        if (fresh.plan === plan) {
+          const name = planName(m, plan);
+          show(undefined, warn(m('modules.subscription.checkout.samePlan', { plan: name })), true);
           return null;
         }
-        setNotice(null);
         const start = await client.startCheckout(
           { plan, termsAccepted: true, idempotencyKey: key },
           {},
         );
         // Every start is checked, also a settled replay. The status answer is the final word.
-        const next: Payment = { plan, start, status: 'Pending' };
-        pressed.current = true;
-        setPayment(next);
+        const next: StoredPayment = { plan, start, status: 'Pending' };
+        show(next, undefined, true);
         void readStatus(next);
         return start;
       }),
-    [client, m, onInfo, readStatus, setPayment, tenant],
+    [client, m, onInfo, readStatus, show, tenant],
   );
 
+  const { payment, notice } = view;
   return (
     <>
       <CurrentSubscription
@@ -334,16 +359,8 @@ function Subscription({ client, plans, info, readOnly, onInfo }: ReadyProps) {
         />
       )}
       <div aria-live="polite" className="module-stack" ref={noticeBox} tabIndex={-1}>
-        {notice && <Alert type="warning" message={notice} />}
-        {payment && (
-          <PaymentNotice
-            payment={payment}
-            onCheck={(next) => {
-              pressed.current = true;
-              return readStatus(next);
-            }}
-          />
-        )}
+        {notice && <Alert key={view.seq} type={notice.type} message={notice.text} />}
+        {payment && <PaymentNotice payment={payment} onCheck={() => readStatus(payment, true)} />}
       </div>
     </>
   );
@@ -551,11 +568,10 @@ function PaymentNotice({
   payment,
   onCheck,
 }: {
-  payment: Payment;
-  onCheck: (payment: Payment) => Promise<void>;
+  payment: StoredPayment;
+  onCheck: () => Promise<void>;
 }) {
   const m = useMessage();
-  const [checks, setChecks] = useState(0);
   const { start, status } = payment;
   if (status === 'SUCCESS') {
     const plan = planName(m, payment.plan);
@@ -569,14 +585,6 @@ function PaymentNotice({
       {status === 'Review' && (
         <Alert type="warning" message={m('modules.subscription.checkout.review')} />
       )}
-      {payment.unread && (
-        // A new key reads the warning out again after every failed check.
-        <Alert
-          key={checks}
-          type="warning"
-          message={m('modules.subscription.checkout.statusFailed')}
-        />
-      )}
       {status === 'Pending' && <p>{m('modules.subscription.checkout.pending')}</p>}
       {status === 'Pending' && start.paymentPageUrl && (
         <p>
@@ -585,14 +593,8 @@ function PaymentNotice({
           </a>
         </p>
       )}
-      {checks > 0 && !payment.unread && (
-        // A new key reads the same answer out again.
-        <p key={checks}>{m('modules.subscription.checkout.checked')}</p>
-      )}
       <div className="module-actions">
-        <Button onClick={() => void onCheck(payment).then(() => setChecks((n) => n + 1))}>
-          {m('modules.subscription.checkout.check')}
-        </Button>
+        <Button onClick={() => void onCheck()}>{m('modules.subscription.checkout.check')}</Button>
       </div>
     </>
   );

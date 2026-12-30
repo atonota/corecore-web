@@ -1,7 +1,7 @@
 // CW-P35 (G-96): the "Site and plan" page shows real plan data from the Press contract.
 // The test calls the page through the module client, as the product does. A stand-in answers for
 // Press. No real payment is taken and no live system is reached.
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { idempotencyKeyName, type ApiClient } from '@/api';
@@ -36,6 +36,8 @@ interface Answers {
   start?: 'Pending' | 'SUCCESS';
   /** Number of `get_subscription_info` answers before every later one fails. */
   infoReads?: number;
+  /** Numbers of the `get_subscription_info` answers that fail. The first read is number 1. */
+  failReads?: number[];
   /** Error answers of `start_plan_checkout` in order. `0` is a lost answer. Later calls succeed. */
   startErrors?: number[];
   /** HTTP status of `get_checkout_status` instead of an answer. */
@@ -57,6 +59,7 @@ function pressFetch({
   checkout = 'SUCCESS',
   start = 'Pending',
   infoReads = Infinity,
+  failReads = [],
   startErrors = [],
   statusError,
   plan: initialPlan = 'press-tr-starter',
@@ -85,7 +88,8 @@ function pressFetch({
         ]);
       case SUBSCRIPTION_PATHS.info:
         reads += 1;
-        if (reads > infoReads) return new Response('{}', { status: 502 });
+        if (reads > infoReads || failReads.includes(reads))
+          return new Response('{}', { status: 502 });
         return reply({
           subscription: 'SUB-0001',
           site: 'example.site',
@@ -705,8 +709,10 @@ describe('CW-P35 stale subscription', () => {
     const preview = await openPreview(fetch);
     fireEvent.click(within(preview).getByRole('checkbox'));
     fireEvent.click(within(preview).getByRole('button', CONFIRM));
-    const text = 'The subscription could not be read. No payment started. Try again.';
-    expect((await screen.findByText(text)).closest(NOTICE)).not.toBeNull();
+    // The result is not known. The key stays, so the next press sends the same key.
+    const text =
+      'We did not get an answer. Select the button again. The action will not run twice.';
+    expect((await within(preview).findByText(text)).closest(NOTICE)).not.toBeNull();
     expect(calls(fetch, SUBSCRIPTION_PATHS.startCheckout)).toHaveLength(0);
     await waitFor(() => expect(within(preview).getByRole('button', CONFIRM)).toBeEnabled());
   });
@@ -751,5 +757,68 @@ describe('CW-P35 payment notice focus and repeat', () => {
     fireEvent.click(check);
     await waitFor(() => expect(calls(fetch, SUBSCRIPTION_PATHS.checkoutStatus)).toHaveLength(3));
     await waitFor(() => expect(screen.getByText(text)).not.toBe(first));
+  });
+});
+
+describe('CW-P35 unread subscription keeps the key', () => {
+  const sentKey = (call: unknown[]) =>
+    (call[1] as RequestInit).headers as Record<string, string> | undefined;
+  const uncertain =
+    'We did not get an answer. Select the button again. The action will not run twice.';
+
+  it('sends the same key after a lost start and a failed subscription read', async () => {
+    // Read 1 opens the page. Reads 2 to 4 go before the three lost attempts. Read 5 fails.
+    const fetch = pressFetch({ startErrors: [0, 0, 0], failReads: [5] });
+    const preview = await openPreview(fetch);
+    fireEvent.click(within(preview).getByRole('checkbox'));
+    const confirm = within(preview).getByRole('button', CONFIRM);
+    fireEvent.click(confirm);
+    await waitFor(() => expect(calls(fetch, SUBSCRIPTION_PATHS.startCheckout)).toHaveLength(3), {
+      timeout: 5000,
+    });
+    await waitFor(() => expect(confirm).toHaveTextContent(CONFIRM.name));
+    fireEvent.click(confirm);
+    await waitFor(() => expect(calls(fetch, SUBSCRIPTION_PATHS.info)).toHaveLength(5));
+    // The result is not known, so the text never says that no payment started.
+    expect(await within(preview).findByText(uncertain)).toBeInTheDocument();
+    expect(screen.queryByText(/No payment started/)).toBeNull();
+    await waitFor(() => expect(confirm).toHaveTextContent(CONFIRM.name));
+    fireEvent.click(confirm);
+    await waitFor(() => expect(calls(fetch, SUBSCRIPTION_PATHS.startCheckout)).toHaveLength(4));
+    const keys = calls(fetch, SUBSCRIPTION_PATHS.startCheckout).map(
+      (call) => sentKey(call)?.['Idempotency-Key'],
+    );
+    expect(keys[0]).toBeTruthy();
+    expect(new Set(keys).size).toBe(1);
+  }, 10000);
+
+  it('shows the warning again after two failed reads in a row', async () => {
+    const fetch = pressFetch({ failReads: [2, 3] });
+    const preview = await openPreview(fetch);
+    fireEvent.click(within(preview).getByRole('checkbox'));
+    const confirm = within(preview).getByRole('button', CONFIRM);
+    fireEvent.click(confirm);
+    const first = await within(preview).findByText(uncertain);
+    await waitFor(() => expect(confirm).toHaveTextContent(CONFIRM.name));
+    fireEvent.click(confirm);
+    await waitFor(() => expect(calls(fetch, SUBSCRIPTION_PATHS.info)).toHaveLength(3));
+    await waitFor(() => expect(within(preview).getByText(uncertain)).not.toBe(first));
+    expect(within(preview).getAllByText(uncertain)).toHaveLength(1);
+    expect(calls(fetch, SUBSCRIPTION_PATHS.startCheckout)).toHaveLength(0);
+  });
+});
+
+describe('CW-P35 second tab race', () => {
+  it('keeps a new payment of another tab when an older read ends later', async () => {
+    const fetch = pressFetch({ checkout: 'Pending' });
+    await openPreview(fetch);
+    const before = calls(fetch, SUBSCRIPTION_PATHS.info).length;
+    // The other tab ended its payment, then started a new one before this read returned.
+    window.dispatchEvent(new StorageEvent('storage', { key: PAYMENT_KEY, newValue: null }));
+    localStorage.setItem(PAYMENT_KEY, WAITING);
+    window.dispatchEvent(new StorageEvent('storage', { key: PAYMENT_KEY, newValue: WAITING }));
+    await waitFor(() => expect(calls(fetch, SUBSCRIPTION_PATHS.info)).toHaveLength(before + 1));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(screen.getByRole('button', { name: 'Check payment status' })).toBeInTheDocument();
   });
 });

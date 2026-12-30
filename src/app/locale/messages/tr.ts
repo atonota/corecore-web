@@ -675,8 +675,6 @@ export const tr: Catalog<MessageKey> = {
   'modules.subscription.checkout.statusFailed': 'Ödeme durumu okunamadı.',
   'modules.subscription.checkout.notFound': 'Ödeme bulunamadı. Yeni ödeme başlatabilirsiniz.',
   'modules.subscription.checkout.samePlan': 'Planınız zaten {plan}. Ödeme başlamadı.',
-  'modules.subscription.checkout.readFailed':
-    'Abonelik okunamadı. Ödeme başlamadı. Yeniden deneyin.',
   'modules.subscription.planName.business': 'İşletme',
   'modules.subscription.planName.starter': 'Başlangıç',
   'modules.subscription.terms.distanceSales': 'Mesafeli satış sözleşmesi',

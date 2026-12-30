@@ -126,7 +126,8 @@ export function createModuleClient(
   },
 ): ModuleClient {
   const billing = options.billing;
-  const plans = options.plans;
+  // Without an access path the production bundle carries no plan client (`site-plan/live-config.ts`).
+  const plans = import.meta.env.MODE === 'production' ? undefined : options.plans;
   return {
     getGuardianConsent: ({ signal }) => guardianConsent(api, signal),
     requestGuardianConsent: (email, { signal }) => guardianConsent(api, signal, email),

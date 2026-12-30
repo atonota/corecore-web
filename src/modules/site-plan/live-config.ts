@@ -15,6 +15,11 @@
  *   off. Only the e2e build passes the stand-in path of the mock server.
  *
  * An invalid origin keeps the setting off. The panel then sends no plan request.
+ *
+ * Build gate: the production build has no access path yet, so it carries neither the plan client
+ * (`../client.ts`) nor the live plan screen (`SubscriptionView.tsx`). Both check
+ * `import.meta.env.MODE !== 'production'`, which is fixed at build time. The e2e build and the tests
+ * keep both. Remove the gate together with the stand-in path when the architect chooses the path.
  */
 import { serviceOrigin } from '../billing/live-config';
 import type { TermsLinks } from './subscription';
