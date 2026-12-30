@@ -38,6 +38,8 @@ interface Answers {
   infoReads?: number;
   /** Numbers of the `get_subscription_info` answers that fail. The first read is number 1. */
   failReads?: number[];
+  /** Answer of a failed `get_subscription_info` read. The default is a 502. */
+  readError?: { status: number; body?: unknown };
   /** Error answers of `start_plan_checkout` in order. `0` is a lost answer. Later calls succeed. */
   startErrors?: number[];
   /** HTTP status of `get_checkout_status` instead of an answer. */
@@ -60,6 +62,7 @@ function pressFetch({
   start = 'Pending',
   infoReads = Infinity,
   failReads = [],
+  readError = { status: 502 },
   startErrors = [],
   statusError,
   plan: initialPlan = 'press-tr-starter',
@@ -89,7 +92,7 @@ function pressFetch({
       case SUBSCRIPTION_PATHS.info:
         reads += 1;
         if (reads > infoReads || failReads.includes(reads))
-          return new Response('{}', { status: 502 });
+          return new Response(JSON.stringify(readError.body ?? {}), { status: readError.status });
         return reply({
           subscription: 'SUB-0001',
           site: 'example.site',
@@ -820,5 +823,103 @@ describe('CW-P35 second tab race', () => {
     await waitFor(() => expect(calls(fetch, SUBSCRIPTION_PATHS.info)).toHaveLength(before + 1));
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
     expect(screen.getByRole('button', { name: 'Check payment status' })).toBeInTheDocument();
+  });
+});
+
+/** Holds the answer of the next call to `path` until `release`. Press already did the work. */
+function holdNext(fetch: PressFetch, path: string) {
+  const answer = fetch.getMockImplementation()!;
+  let armed = true;
+  let release!: (value?: undefined) => void;
+  const gate = new Promise<undefined>((resolve) => (release = resolve));
+  fetch.mockImplementation(async (input, init) => {
+    const response = await answer(input, init);
+    if (!armed || new URL(String(input)).pathname !== path) return response;
+    armed = false;
+    await gate;
+    return response;
+  });
+  return () => act(async () => release(undefined));
+}
+
+describe('CW-P35 late status answers', () => {
+  const CHECK = { name: 'Check payment status' } as const;
+
+  it('keeps the success when an older Pending answer arrives later', async () => {
+    const fetch = pressFetch({ checkout: 'Pending' });
+    await startPending(fetch);
+    const release = holdNext(fetch, SUBSCRIPTION_PATHS.checkoutStatus);
+    fireEvent.click(await screen.findByRole('button', CHECK));
+    await waitFor(() => expect(calls(fetch, SUBSCRIPTION_PATHS.checkoutStatus)).toHaveLength(2));
+    fetch.setCheckout('SUCCESS');
+    fireEvent.click(screen.getByRole('button', CHECK));
+    const success = await screen.findByText(/Your plan is now Business/);
+    await release();
+    expect(success).toBeInTheDocument();
+    expect(screen.queryByRole('button', CHECK)).toBeNull();
+  });
+
+  it('keeps the payment of another tab when the answer for the old payment arrives later', async () => {
+    const fetch = pressFetch({ checkout: 'Pending' });
+    await startPending(fetch);
+    const release = holdNext(fetch, SUBSCRIPTION_PATHS.checkoutStatus);
+    fetch.setCheckout('Failed');
+    fireEvent.click(await screen.findByRole('button', CHECK));
+    await waitFor(() => expect(calls(fetch, SUBSCRIPTION_PATHS.checkoutStatus)).toHaveLength(2));
+    // The other tab read Failed for the old payment and started a new one.
+    localStorage.setItem(PAYMENT_KEY, WAITING);
+    window.dispatchEvent(new StorageEvent('storage', { key: PAYMENT_KEY, newValue: WAITING }));
+    await release();
+    expect(localStorage.getItem(PAYMENT_KEY)).toContain('PTR-PAY-OTHER');
+    expect(screen.queryByText(/The payment failed/)).toBeNull();
+    expect(screen.getByRole('button', CHECK)).toBeInTheDocument();
+  });
+});
+
+describe('CW-P35 old notices', () => {
+  const checked = 'Status checked. The payment still waits.';
+
+  it('drops the notice when another tab ends the payment', async () => {
+    const fetch = pressFetch({ checkout: 'Pending' });
+    await startPending(fetch);
+    fireEvent.click(await screen.findByRole('button', { name: 'Check payment status' }));
+    await screen.findByText(checked);
+    localStorage.removeItem(PAYMENT_KEY);
+    window.dispatchEvent(new StorageEvent('storage', { key: PAYMENT_KEY, newValue: null }));
+    await waitFor(() => expect(screen.queryByText(checked)).toBeNull());
+  });
+
+  it('drops the notice before a new payment starts', async () => {
+    const fetch = pressFetch({ statusError: 404 });
+    const preview = await openPreview(fetch);
+    fireEvent.click(within(preview).getByRole('checkbox'));
+    fireEvent.click(within(preview).getByRole('button', CONFIRM));
+    const gone = 'Payment not found. You can start a new payment.';
+    await screen.findByText(gone);
+    const release = holdNext(fetch, SUBSCRIPTION_PATHS.startCheckout);
+    fireEvent.click(within(preview).getByRole('button', CONFIRM));
+    await waitFor(() => expect(calls(fetch, SUBSCRIPTION_PATHS.startCheckout)).toHaveLength(2));
+    expect(screen.queryByText(gone)).toBeNull();
+    await release();
+  });
+});
+
+describe('CW-P35 session errors on the subscription read', () => {
+  it.each([
+    [{ status: 401 }, 'Your session has ended. Sign in again.'],
+    [
+      { status: 400, body: { exc_type: 'CSRFTokenError' } },
+      'The security check failed. Sign in again.',
+    ],
+  ])('shows the session text for %j and keeps the payment key', async (readError, text) => {
+    const fetch = pressFetch({ failReads: [2], readError });
+    const preview = await openPreview(fetch);
+    fireEvent.click(within(preview).getByRole('checkbox'));
+    fireEvent.click(within(preview).getByRole('button', CONFIRM));
+    expect(await within(preview).findByText(text)).toBeInTheDocument();
+    expect(within(preview).queryByText(/We did not get an answer/)).toBeNull();
+    const name = idempotencyKeyName('example-site', 'plan-checkout', 'press-tr-business');
+    expect(localStorage.getItem(name)).not.toBeNull();
+    expect(calls(fetch, SUBSCRIPTION_PATHS.startCheckout)).toHaveLength(0);
   });
 });

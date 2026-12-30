@@ -181,6 +181,13 @@ interface PaymentView {
   seq: number;
 }
 
+/** Errors that end the session. The text asks the person to sign in again. */
+const SESSION_ERRORS = new Set<ApiError['kind']>(['session_expired', 'csrf']);
+
+/** Both are the same started payment, or both are none. */
+const samePayment = (a: StoredPayment | null, b: StoredPayment | null) =>
+  a?.start.conversationId === b?.start.conversationId;
+
 const warn = (text: string) => ({ text, type: 'warning' as const });
 
 function Subscription({ client, plans, info, readOnly, onInfo }: ReadyProps) {
@@ -197,6 +204,10 @@ function Subscription({ client, plans, info, readOnly, onInfo }: ReadyProps) {
   // A pressed button may leave with the next answer. Its focus then moves to the payment notice.
   const pressed = useRef(false);
   const initial = useRef(view.payment);
+  // The payment on screen, kept in step with every change. A late answer compares with it.
+  const shown = useRef(view.payment);
+  // Only the answer of the last status check is applied.
+  const lastCheck = useRef(0);
   const keys = useRunner();
   // One runner for every plan. The lock opens when the last attempt of a run ends.
   const runner = useMemo<IdempotentRunner>(
@@ -222,7 +233,10 @@ function Subscription({ client, plans, info, readOnly, onInfo }: ReadyProps) {
    */
   const show = useCallback(
     (payment: StoredPayment | null | undefined, notice?: PaymentView['notice'], focus = false) => {
-      if (payment !== undefined) storePayment(tenant, payment);
+      if (payment !== undefined) {
+        storePayment(tenant, payment);
+        shown.current = payment;
+      }
       pressed.current = focus;
       setView((last) => ({
         payment: payment === undefined ? last.payment : payment,
@@ -238,11 +252,12 @@ function Subscription({ client, plans, info, readOnly, onInfo }: ReadyProps) {
   // because the other tab may have started a new payment meanwhile.
   useEffect(() => {
     const sync = () => {
-      const stored = readStoredPayment(tenant);
-      setView((last) => ({
-        ...last,
-        payment: stored ?? (waits(last.payment?.status) ? null : last.payment),
-      }));
+      const last = shown.current;
+      const payment = readStoredPayment(tenant) ?? (waits(last?.status) ? null : last);
+      shown.current = payment;
+      // A changed payment takes its old notice away.
+      const same = samePayment(payment, last) && payment?.status === last?.status;
+      setView((view) => ({ ...view, payment, notice: same ? view.notice : undefined }));
     };
     const listen = (event: StorageEvent) => {
       if (event.key !== paymentKey(tenant)) return;
@@ -266,22 +281,34 @@ function Subscription({ client, plans, info, readOnly, onInfo }: ReadyProps) {
   // and shows the plan that Press confirmed with the payment.
   const readStatus = useCallback(
     async (current: StoredPayment, focus = false) => {
+      const check = ++lastCheck.current;
+      // A later check, a payment of another tab or a changed screen makes this answer old.
+      const old = () => {
+        const stored = readStoredPayment(tenant);
+        return (
+          check !== lastCheck.current ||
+          !samePayment(shown.current, current) ||
+          (stored !== null && !samePayment(stored, current))
+        );
+      };
       let status: StoredPayment['status'];
       try {
         status = (await client.checkoutStatus(current.start.conversationId, {})).status;
       } catch (error) {
+        if (old()) return;
         // Press does not know the payment. The record goes, so it never locks the plans.
         const gone = error instanceof ApiError && error.kind === 'not_found';
         const key = gone ? 'notFound' : 'statusFailed';
         return show(gone ? null : current, warn(m(`modules.subscription.checkout.${key}`)), focus);
       }
+      if (old()) return;
       const still = focus && waits(status);
       const checked = { text: m('modules.subscription.checkout.checked'), type: 'info' as const };
       show({ ...current, status }, still ? checked : undefined, focus);
       if (status !== 'SUCCESS') return;
       onInfo(await client.getSubscription({}).catch(() => ({ ...info, plan: current.plan })));
     },
-    [client, info, m, onInfo, show],
+    [client, info, m, onInfo, show, tenant],
   );
 
   // A payment kept before the reload is read again at once.
@@ -292,9 +319,11 @@ function Subscription({ client, plans, info, readOnly, onInfo }: ReadyProps) {
   }, [readStatus]);
 
   const startCheckout = useCallback(
-    async (plan: string, key: string) =>
+    async (plan: string, key: string) => {
+      // An old notice never stands next to a new payment.
+      setView((view) => ({ ...view, notice: undefined }));
       // The shared lock keeps a second tab out until this tab has stored its payment.
-      await navigator.locks.request(paymentKey(tenant), async () => {
+      return await navigator.locks.request(paymentKey(tenant), async () => {
         const stored = readStoredPayment(tenant);
         if (stored) {
           show(stored, undefined, true);
@@ -302,7 +331,9 @@ function Subscription({ client, plans, info, readOnly, onInfo }: ReadyProps) {
         }
         // Another tab may have paid already. No payment starts on an old subscription.
         // A failed read is no answer: an earlier attempt may have opened a payment, so the key stays.
-        const fresh = await client.getSubscription({}).catch(() => {
+        // A session error goes as it is: the person signs in again and the runner keeps the key.
+        const fresh = await client.getSubscription({}).catch((error: unknown) => {
+          if (error instanceof ApiError && SESSION_ERRORS.has(error.kind)) throw error;
           throw new Error('subscription unread');
         });
         onInfo(fresh);
@@ -320,7 +351,8 @@ function Subscription({ client, plans, info, readOnly, onInfo }: ReadyProps) {
         show(next, undefined, true);
         void readStatus(next);
         return start;
-      }),
+      });
+    },
     [client, m, onInfo, readStatus, show, tenant],
   );
 

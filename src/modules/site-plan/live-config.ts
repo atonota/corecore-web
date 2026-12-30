@@ -20,6 +20,8 @@
  * (`../client.ts`) nor the live plan screen (`SubscriptionView.tsx`). Both check
  * `import.meta.env.MODE !== 'production'`, which is fixed at build time. The e2e build and the tests
  * keep both. Remove the gate together with the stand-in path when the architect chooses the path.
+ * The production bundle then carries the five contract paths again. Add their five CW-P35 entries
+ * back to `scripts/dist-name-exceptions.json` and measure the bundle size again.
  */
 import { serviceOrigin } from '../billing/live-config';
 import type { TermsLinks } from './subscription';
