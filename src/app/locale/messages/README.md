@@ -67,7 +67,10 @@ Açık dil listesi henüz açılış verisinde yoktur. Test şimdilik `en-GB` ve
 - Pencere ortak `BottomSheet` bileşenini kullanır. Pencere metinleri `translate-editor.json` dosyasındadır. Bu metinler ve pencere kodu yalnız `?translate=on` ile iner.
 - Taslak çeviri `platform_core.api.translation.save_draft` ucuna `status: "draft"` ile gider ve ekran yeni metni hemen gösterir.
 - Deneme sunucusunda (`npm run dev:e2e`) `sessionStorage.setItem('atonota.mock-senaryo', 'rol-translator')` yazılıp sayfa `?translate=on` ile açılarak denenir.
-- Kipi aynı sekmede kapatmak için adresin sonuna `?translate=off` yazılır.
+- Kip açıkken ekranın altında "Çeviri kipi açık" göstergesi ve "Kipi kapat" düğmesi durur. Adrese `?translate=off` yazmak da kipi kapatır.
+- Kip açıkken metne dokunmak pencereyi açar. Düğmenin ya da menünün asıl işi için pencerede "Asıl eylemi yap" düğmesi vardır. Bu düğme telefonda da çalışır.
+- Değişmiş metin Escape, arka plan, kapatma ya da Vazgeç ile hemen silinmez. Pencere önce uyarır. İkinci deneme metni siler.
+- Yer tutucunun adı ve türü kaynakla aynı kalmalıdır. Örneğin `plural` biçimi düz değişkene dönerse kayıt yapılmaz.
 
 ## Katalog kapıları
 

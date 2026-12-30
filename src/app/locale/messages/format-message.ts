@@ -155,12 +155,13 @@ function parseCached(message: string): Part[] {
 /**
  * Names of the variables in a message.
  * The catalogue check compares a translation's variables with the source.
+ * `withKind` adds the variable kind (`arg`, `plural`, `select`...), so a lost plural form also differs.
  */
-export function messageArguments(message: string): string[] {
+export function messageArguments(message: string, withKind = false): string[] {
   const names = new Set<string>();
   const visit = (parts: Part[]) => {
     for (const part of parts) {
-      if ('name' in part) names.add(part.name);
+      if ('name' in part) names.add(withKind ? `${part.name} ${part.kind}` : part.name);
       if ('forms' in part) {
         for (const form of part.forms.values()) visit(form);
       }

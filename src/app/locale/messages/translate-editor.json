@@ -1,30 +1,38 @@
 {
   "tr": {
+    "action": "Asıl eylemi yap",
     "cancel": "Vazgeç",
     "context": "Bağlam notu",
     "empty": "Kaydetmeden önce bir çeviri yazın.",
     "format": "İletideki yer tutucu değişkenleri koruyun.",
     "key": "Katalog anahtarı",
     "limit": "Karakter sınırı",
+    "mode": "Çeviri kipi açık",
     "over": "En çok {max} karakter yazılabilir. Kaydetmek için metni kısaltın.",
     "save": "Taslağı kaydet",
     "saveFailed": "Taslak kaydedilemedi. Yeniden deneyin.",
     "source": "Kaynak metin (en-GB)",
     "title": "Arayüz metnini düzenle",
-    "translation": "Taslak çeviri"
+    "translation": "Taslak çeviri",
+    "turnOff": "Kipi kapat",
+    "unsaved": "Kaydedilmemiş değişiklik var. Silmek için yeniden kapatın."
   },
   "en": {
+    "action": "Run the original action",
     "cancel": "Cancel",
     "context": "Context note",
     "empty": "Write a translation before saving.",
     "format": "Keep the message placeholders unchanged.",
     "key": "Catalogue key",
     "limit": "Character limit",
+    "mode": "Translation mode on",
     "over": "Maximum {max} characters allowed. Shorten the text to save.",
     "save": "Save draft",
     "saveFailed": "The draft could not be saved. Try again.",
     "source": "Source text (en-GB)",
     "title": "Edit interface text",
-    "translation": "Draft translation"
+    "translation": "Draft translation",
+    "turnOff": "Turn mode off",
+    "unsaved": "You have unsaved changes. Close again to discard them."
   }
 }

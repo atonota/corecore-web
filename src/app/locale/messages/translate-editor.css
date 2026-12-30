@@ -200,3 +200,32 @@ html[data-focus-mode='keyboard'] .atonota-sheet .translate-sheet__textarea.ant-i
     box-shadow: none;
   }
 }
+
+/* Mode indicator with a visible way out. It stays above the phone bottom bar (measured into
+   `--shell-bar-block`); on a landscape phone the bar is on the side, so it sits on the bottom edge. */
+.translate-mode-bar {
+  position: fixed;
+  inset-block-end: calc(var(--shell-bar-block, 0px) + var(--space-xs));
+  inset-inline-end: var(--space-xs);
+  z-index: calc(var(--z-popup-base) - 1);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  max-inline-size: calc(100vw - 2 * var(--space-xs));
+  padding-block: var(--space-xxs);
+  padding-inline: var(--space-sm) var(--space-xxs);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  background: var(--color-bg-panel);
+  box-shadow: var(--shadow-dropdown);
+  color: var(--color-text);
+  font-family: var(--font-ui);
+  font-size: var(--font-min);
+}
+
+@media (orientation: landscape) and (max-height: 499px) {
+  .translate-mode-bar {
+    inset-block-end: var(--space-xs);
+  }
+}

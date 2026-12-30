@@ -1,7 +1,7 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { createElement, useState } from 'react';
+import { createElement, useEffect, useState } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useMessage } from '@/app/locale';
@@ -435,7 +435,9 @@ describe('CW-P21 in-context translation editing mode', () => {
     expect(headingInput).toHaveValue('Dil denemesi!');
 
     // Selecting static source text inside the sheet still preserves non-IME Escape dismissal and focus return.
+    // The changed text asks first; the translator discards it.
     await user.click(within(dialog).getByTestId('translate-source'));
+    await user.keyboard('{Escape}');
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(heading).toHaveFocus();
@@ -495,6 +497,7 @@ describe('CW-P21 in-context translation editing mode', () => {
     const cancelTestSubmitBtn = within(dialog).getByRole('button', { name: 'Taslağı kaydet' });
     await user.click(cancelTestSubmitBtn);
     await waitFor(() => expect(cancelTestSubmitBtn).toBeDisabled());
+    await user.click(within(dialog).getByRole('button', { name: 'Vazgeç' }));
     await user.click(within(dialog).getByRole('button', { name: 'Vazgeç' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
@@ -601,5 +604,176 @@ describe('CW-P21 in-context translation editing mode', () => {
     expect(runtimeSource).not.toMatch(/import\s*\{[^}]*\benGB\b[^}]*\}\s*from\s*'\.\/en-GB'/);
     const shared = [...Object.keys(enGB), ...Object.keys(tr)];
     expect(shared.filter((key) => key.startsWith('translateMode.'))).toEqual([]);
+  });
+});
+
+/** Second surface for the review findings: menu rows, changing labels, hidden text and plural messages. */
+let setRailLabel: (rail: boolean) => void = () => undefined;
+function ReviewSurface() {
+  const m = useMessage();
+  const [rail, setRail] = useState(false);
+  const [clicks, setClicks] = useState(0);
+  useEffect(() => {
+    setRailLabel = setRail;
+  }, []);
+  return createElement(
+    'main',
+    null,
+    createElement('h1', null, m('shell.languageDemo.title')),
+    createElement(
+      'ul',
+      { role: 'menu' },
+      createElement(
+        'li',
+        { role: 'menuitem', tabIndex: -1, 'data-testid': 'menu-row' },
+        createElement('svg', { 'aria-hidden': 'true' }),
+        createElement('span', null, m('shell.nav.drawer')),
+      ),
+    ),
+    createElement('button', {
+      type: 'button',
+      'data-testid': 'rail-toggle',
+      'aria-label': rail ? m('shell.nav.toSolid') : m('shell.nav.toRail'),
+      onClick: () => setClicks((n) => n + 1),
+    }),
+    createElement('span', { className: 'shell-vh', 'data-testid': 'vh' }, m('shell.nav.drawer')),
+    createElement('p', { 'data-testid': 'plural' }, m('collection.bulk.deleted', { count: 2 })),
+    createElement('output', { 'data-testid': 'review-clicks' }, String(clicks)),
+  );
+}
+
+async function renderReview() {
+  applyMockScenario('rol-translator');
+  render(
+    createElement(
+      Root,
+      { session: createTestSession('/?translate=on'), engines: false },
+      createElement(ReviewSurface),
+    ),
+  );
+  return waitFor(
+    () => {
+      const el = document.querySelector<HTMLElement>(
+        '[data-message-key="shell.languageDemo.title"]',
+      );
+      expect(el).not.toBeNull();
+      return el!;
+    },
+    { timeout: 5_000 },
+  );
+}
+
+describe('CW-P21 review findings', () => {
+  it('shows the mode, runs the original action from the sheet and turns the mode off', async () => {
+    const user = userEvent.setup();
+    await renderReview();
+    expect(screen.getByText('Çeviri kipi açık')).toBeVisible();
+
+    await user.click(screen.getByTestId('rail-toggle'));
+    let dialog = await screen.findByRole('dialog');
+    expect(screen.getByTestId('review-clicks')).toHaveTextContent('0');
+    await user.click(within(dialog).getByRole('button', { name: 'Asıl eylemi yap' }));
+    await waitFor(() => expect(screen.getByTestId('review-clicks')).toHaveTextContent('1'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Kipi kapat' }));
+    await waitFor(() => expect(document.querySelector('[data-message-key]')).toBeNull());
+    expect(document.documentElement).not.toHaveAttribute('data-translate-mode');
+    expect(window.sessionStorage.getItem('atonota.translate-mode')).toBeNull();
+    expect(window.location.search).not.toContain('translate');
+    await user.click(screen.getByTestId('rail-toggle'));
+    expect(screen.getByTestId('review-clicks')).toHaveTextContent('2');
+    dialog = screen.queryByRole('dialog') as HTMLElement;
+    expect(dialog).toBeNull();
+  });
+
+  it('opens a menu row on Enter, Space and a click on the row padding', async () => {
+    const user = userEvent.setup();
+    await renderReview();
+    const row = screen.getByTestId('menu-row');
+    for (const open of [
+      () => user.click(row),
+      () => user.keyboard('{Enter}'),
+      () => user.keyboard(' '),
+    ]) {
+      row.focus();
+      await open();
+      const dialog = await screen.findByRole('dialog');
+      expect(within(dialog).getByTestId('translate-key')).toHaveTextContent('shell.nav.drawer');
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    }
+  });
+
+  it('updates the key when the aria-label changes and keeps visually hidden text out of the tab order', async () => {
+    await renderReview();
+    const toggle = screen.getByTestId('rail-toggle');
+    expect(toggle).toHaveAttribute('data-message-key', 'shell.nav.toRail');
+    act(() => setRailLabel(true));
+    await waitFor(() => expect(toggle).toHaveAttribute('data-message-key', 'shell.nav.toSolid'));
+
+    const hidden = screen.getByTestId('vh');
+    expect(hidden).toHaveTextContent(/^Menü$/);
+    expect(hidden).not.toHaveAttribute('tabindex');
+    expect(hidden).not.toHaveAttribute('data-message-key');
+  });
+
+  it('warns before Escape, the backdrop or Cancel discards a changed text', async () => {
+    const user = userEvent.setup();
+    const heading = await renderReview();
+    await user.click(heading);
+    const dialog = await screen.findByRole('dialog');
+    const textbox = within(dialog).getByRole('textbox');
+    await user.type(textbox, '!');
+
+    for (const close of [
+      () => user.keyboard('{Escape}'),
+      () => user.click(document.querySelector<HTMLElement>('.atonota-sheet-backdrop')!),
+      () => user.click(within(dialog).getByRole('button', { name: 'Vazgeç' })),
+    ]) {
+      await close();
+      expect(screen.getByRole('dialog')).toBeVisible();
+      expect(within(dialog).getByRole('alert')).toHaveTextContent('Kaydedilmemiş değişiklik var');
+      expect((textbox as HTMLTextAreaElement).value).toMatch(/^Dil denemesi!+$/);
+      // Typing goes on editing and clears the warning.
+      await user.type(textbox, '!');
+      expect(within(dialog).queryByRole('alert')).toBeNull();
+    }
+
+    // The second try after the warning discards the text.
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('dialog')).toBeVisible();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(heading).toHaveTextContent('Dil denemesi');
+  });
+
+  it('keeps the plural form and returns the focus to the field after a failed save', async () => {
+    const user = userEvent.setup();
+    let saveCalls = 0;
+    mockServer.use(
+      http.post(SAVE_DRAFT_URL, () => {
+        saveCalls += 1;
+        return HttpResponse.json({ exc_type: 'ServerError' }, { status: 500 });
+      }),
+    );
+    await renderReview();
+    await user.click(screen.getByTestId('plural'));
+    const dialog = await screen.findByRole('dialog');
+    const textbox = within(dialog).getByRole('textbox');
+    await user.clear(textbox);
+    await user.type(textbox, '{{count} kayıt silindi.');
+    await user.click(within(dialog).getByRole('button', { name: 'Taslağı kaydet' }));
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('yer tutucu');
+    expect(saveCalls).toBe(0);
+
+    await user.clear(textbox);
+    await user.type(textbox, '{{count, plural, other {{# kayıt silindi.}}');
+    await user.click(within(dialog).getByRole('button', { name: 'Taslağı kaydet' }));
+    await waitFor(() =>
+      expect(within(dialog).getByRole('alert')).toHaveTextContent('kaydedilemedi'),
+    );
+    expect(saveCalls).toBe(1);
+    await waitFor(() => expect(textbox).toHaveFocus());
   });
 });

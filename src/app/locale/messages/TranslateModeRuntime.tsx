@@ -24,6 +24,8 @@ import { defaultMetadata } from './metadata';
 import {
   MESSAGE_KEY_ATTR,
   TAG_OFFSET,
+  TRANSLATE_PARAM,
+  readTranslateChoice,
   resetTranslateMode,
   setTranslateModeActive,
   setTranslationDraft,
@@ -60,13 +62,14 @@ const PRESENTATIONAL_WIDGET_SELECTOR =
  * stripped, but must never enter the visible tab order or receive `data-message-key`.
  */
 const HIDDEN_FROM_SIGHT_SELECTOR =
-  '[aria-hidden="true"], [hidden], .tour-announce, .atonota-visually-hidden, .ai-visually-hidden';
+  '[aria-hidden="true"], [hidden], .tour-announce, .atonota-visually-hidden, .ai-visually-hidden, .shell-vh';
 
 const NATIVE_FOCUSABLE =
   'button:not(:disabled), a[href], input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled), summary';
 const FOCUSABLE_SELECTOR = `${NATIVE_FOCUSABLE}, [tabindex]:not([tabindex="-1"])`;
-const TEXT_CONTROL =
-  'textarea:not(:disabled):not([readonly]), input:not(:disabled):not([readonly]):not([type="button"], [type="submit"], [type="reset"], [type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="image"], [type="hidden"])';
+/** Input types that take typed text. */
+const TEXT_INPUT =
+  /^(text|search|email|url|tel|password|number|date|datetime-local|month|time|week)$/;
 
 const TAG_PATTERN = /\u{E0001}([\u{E0020}-\u{E007E}]+)\u{E007F}/gu;
 
@@ -119,7 +122,13 @@ function ensureKeyboardFocusable(host: HTMLElement): void {
 }
 
 function isTextControl(el: HTMLElement): boolean {
-  return el.isContentEditable || el.matches(TEXT_CONTROL);
+  return (
+    el.isContentEditable ||
+    ((el instanceof HTMLTextAreaElement ||
+      (el instanceof HTMLInputElement && TEXT_INPUT.test(el.type))) &&
+      !el.disabled &&
+      !el.readOnly)
+  );
 }
 
 /**
@@ -166,17 +175,18 @@ function syncDomMessageKeys(root: HTMLElement): void {
 
   const elements = [root, ...Array.from(root.querySelectorAll<HTMLElement>('*'))];
   for (const el of elements) {
-    const insideEditor = el.closest(EDITOR) !== null;
+    // A key that came from an attribute follows that attribute (for example a toggled `aria-label`).
+    // A key from visible text wins; the first attribute of one pass wins over the next ones.
+    let free = !el.hasAttribute(MESSAGE_KEY_ATTR) || el.hasAttribute(KEY_SOURCE_ATTR);
     for (const attr of CHECKED_ATTRIBUTES) {
       const { clean, keys } = extractMarkedMessages(el.getAttribute(attr) ?? '');
       if (!keys.length) continue;
       el.setAttribute(attr, clean);
       const key = keys[0];
-      if (!insideEditor && key && !el.hasAttribute(MESSAGE_KEY_ATTR) && !isHiddenFromSight(el)) {
+      if (free && key && !el.closest(EDITOR) && !isHiddenFromSight(el)) {
+        free = false;
         el.setAttribute(MESSAGE_KEY_ATTR, key);
-        if (!LEAF_CONTROLS.has(el.tagName)) {
-          el.setAttribute(KEY_SOURCE_ATTR, 'attr');
-        }
+        el.setAttribute(KEY_SOURCE_ATTR, LEAF_CONTROLS.has(el.tagName) ? 'leaf' : 'attr');
         ensureKeyboardFocusable(el);
       }
     }
@@ -215,7 +225,7 @@ function resolveMessageTarget(target: Element): HTMLElement | null {
   const nested =
     direct ??
     target
-      .closest<HTMLElement>('button, a, label, [role="switch"]')
+      .closest<HTMLElement>('button, a, label, [role="switch"], [role^="menuitem"]')
       ?.querySelector<HTMLElement>(`[${MESSAGE_KEY_ATTR}]`) ??
     null;
   // Non-leaf containers with only an accessible attribute key (`<section aria-label>`, `<form aria-label>`)
@@ -251,9 +261,10 @@ function collectRelatedKeys(selected: HTMLElement, activeKey: MessageKey): reado
 
 function hasMatchingPlaceholders(source: string, candidate: string): boolean {
   try {
-    const expected = messageArguments(source).sort();
-    const actual = messageArguments(candidate).sort();
-    return expected.length === actual.length && expected.every((name, idx) => name === actual[idx]);
+    return (
+      messageArguments(source, true).sort().join() ===
+      messageArguments(candidate, true).sort().join()
+    );
   } catch (error) {
     if (error instanceof MessageFormatError) return false;
     throw error;
@@ -268,9 +279,15 @@ interface EditorFormProps {
   serverMeta: ServerMessageMetadata | undefined;
   /** The runtime aborts the pending save when the sheet closes. */
   saveAbortRef: MutableRefObject<AbortController | null>;
+  /** The form puts its unsaved-change check here; the sheet's Escape, backdrop and close button use it. */
+  guardRef: MutableRefObject<Guard | null>;
   onSelectKey: (nextKey: MessageKey) => void;
+  onRunAction: () => void;
   onClose: () => void;
 }
+
+/** Runs `go` now; with a changed text the first try only warns, the next try discards the text. */
+type Guard = (go: () => void) => void;
 
 /** Form inside the shared `BottomSheet`; the sheet gives the modal layer, focus trap and Escape. */
 function TranslateEditorForm({
@@ -280,35 +297,49 @@ function TranslateEditorForm({
   relatedKeys,
   serverMeta,
   saveAbortRef,
+  guardRef,
   onSelectKey,
+  onRunAction,
   onClose,
 }: EditorFormProps) {
   const text = texts[useLanguage()];
   const id = useId();
   const textareaRef = useRef<TextAreaRef>(null);
-  const mountedRef = useRef(true);
 
   const sourceText = sourceTextOf(messageKey);
   const meta = { ...defaultMetadata(sourceText), ...serverMeta };
 
-  const [draft, setDraft] = useState(useMessageTemplate(messageKey));
+  const [initial] = useState(useMessageTemplate(messageKey));
+  const [draft, setDraft] = useState(initial);
   const [submitError, setSubmitError] = useState<'empty' | 'format' | 'saveFailed' | null>(null);
   const [saving, setSaving] = useState(false);
+  const [warned, setWarned] = useState(false);
+
+  const guard: Guard = (go) => (draft === initial || warned ? go() : setWarned(true));
+  useLayoutEffect(() => {
+    guardRef.current = guard;
+  });
+
+  // A failed save enables the field again; the focus goes back to it.
+  useEffect(() => {
+    if (!saving && submitError === 'saveFailed') textareaRef.current?.focus();
+  }, [saving, submitError]);
 
   // Runs after the sheet focuses its heading, so the draft field takes the focus.
+  // A form that goes away (another key or catalogue) drops its pending save.
   useEffect(() => {
-    mountedRef.current = true;
     textareaRef.current?.focus();
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
+    return () => saveAbortRef.current?.abort();
+  }, [saveAbortRef]);
 
   const charCount = countGraphemes(draft, catalog);
   const overLimit = charCount > meta.maxLength;
-  const warningMessage = overLimit
-    ? formatMessage(catalog, text.over, { max: meta.maxLength })
-    : submitError && text[submitError];
+  const warningMessage = warned
+    ? text.unsaved
+    : overLimit
+      ? formatMessage(catalog, text.over, { max: meta.maxLength })
+      : submitError && text[submitError];
+  const invalid = !warned && !!warningMessage;
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -343,14 +374,13 @@ function TranslateEditorForm({
         },
         ctrl.signal,
       );
-      if (ctrl.signal.aborted || !mountedRef.current) return;
+      if (ctrl.signal.aborted) return;
       setTranslationDraft(catalog, messageKey, saved);
       onClose();
     } catch {
-      if (!ctrl.signal.aborted && mountedRef.current) setSubmitError('saveFailed');
-    } finally {
-      if (saveAbortRef.current === ctrl) saveAbortRef.current = null;
-      if (mountedRef.current && !ctrl.signal.aborted) setSaving(false);
+      if (ctrl.signal.aborted) return;
+      setSubmitError('saveFailed');
+      setSaving(false);
     }
   };
 
@@ -376,7 +406,7 @@ function TranslateEditorForm({
                       type={relatedKey === messageKey ? 'primary' : 'default'}
                       aria-pressed={relatedKey === messageKey}
                       disabled={saving}
-                      onClick={() => onSelectKey(relatedKey)}
+                      onClick={() => guard(() => onSelectKey(relatedKey))}
                     >
                       {relatedKey}
                     </Button>
@@ -419,14 +449,15 @@ function TranslateEditorForm({
             rows={2}
             value={draft}
             disabled={saving}
-            status={warningMessage ? 'error' : ''}
-            aria-invalid={warningMessage ? true : undefined}
+            status={invalid ? 'error' : ''}
+            aria-invalid={invalid || undefined}
             aria-describedby={[id + 'source', id + 'context', id + 'limit']
               .concat(warningMessage ? id + 'alert' : [])
               .join(' ')}
             onChange={(event) => {
               setDraft(event.target.value);
               setSubmitError(null);
+              setWarned(false);
             }}
           />
         </div>
@@ -436,7 +467,7 @@ function TranslateEditorForm({
         <Alert
           id={id + 'alert'}
           className="translate-sheet__alert"
-          type="error"
+          type={invalid ? 'error' : 'warning'}
           showIcon
           role="alert"
           message={warningMessage}
@@ -444,7 +475,10 @@ function TranslateEditorForm({
       ) : null}
 
       <div className="translate-sheet__actions">
-        <Button htmlType="button" onClick={onClose}>
+        <Button htmlType="button" disabled={saving} onClick={() => guard(onRunAction)}>
+          {text.action}
+        </Button>
+        <Button htmlType="button" onClick={() => guard(onClose)}>
           {text.cancel}
         </Button>
         <Button type="primary" htmlType="submit" loading={saving} disabled={saving}>
@@ -471,9 +505,14 @@ export default function TranslateModeRuntime({ api, user }: TranslateModeRuntime
   const [serverMeta, setServerMeta] = useState<Readonly<Record<string, ServerMessageMetadata>>>({});
   const [activeKey, setActiveKey] = useState<MessageKey | null>(null);
   const [relatedKeys, setRelatedKeys] = useState<readonly MessageKey[]>([]);
+  const [off, setOff] = useState(false);
   const selectedRef = useRef<HTMLElement | null>(null);
   const focusReturnRef = useRef<HTMLElement | null>(null);
   const saveAbortRef = useRef<AbortController | null>(null);
+  const guardRef = useRef<Guard | null>(null);
+  /** True while the runtime replays the original click, so the click is not taken over. */
+  const passRef = useRef(false);
+  const active = authorized && !off;
 
   const openEditorForTarget = useCallback(
     (selected: HTMLElement, key: MessageKey, rawFocusSource?: HTMLElement | null) => {
@@ -501,10 +540,32 @@ export default function TranslateModeRuntime({ api, user }: TranslateModeRuntime
     saveAbortRef.current?.abort();
     selectedRef.current?.removeAttribute(SELECTED_ATTR);
     selectedRef.current = null;
+    guardRef.current = null;
     setActiveKey(null);
   }, []);
 
+  // Touch screens have no Alt+Click: the sheet replays the original click after it closes.
+  const runAction = useCallback(() => {
+    const target = selectedRef.current;
+    closeEditor();
+    window.setTimeout(() => {
+      passRef.current = true;
+      target?.click();
+      passRef.current = false;
+    });
+  }, [closeEditor]);
+
+  const turnOff = () => {
+    readTranslateChoice({ search: `?${TRANSLATE_PARAM}=off`, storage: window.sessionStorage });
+    const url = new URL(window.location.href);
+    url.searchParams.delete(TRANSLATE_PARAM);
+    window.history.replaceState(window.history.state, '', url);
+    resetTranslateMode();
+    setOff(true);
+  };
+
   useEffect(() => {
+    if (off) return undefined;
     const ctrl = new AbortController();
     // The source (en-GB) chunk gives the source text and the key list for demo-only keys too.
     const sourceReady = loadBundledCatalog(SOURCE_CATALOG).catch(() => undefined);
@@ -527,7 +588,7 @@ export default function TranslateModeRuntime({ api, user }: TranslateModeRuntime
     return () => {
       ctrl.abort();
     };
-  }, [api, user, catalog]);
+  }, [api, user, catalog, off]);
 
   useEffect(() => {
     return () => {
@@ -537,7 +598,7 @@ export default function TranslateModeRuntime({ api, user }: TranslateModeRuntime
   }, []);
 
   useLayoutEffect(() => {
-    if (!authorized) {
+    if (!active) {
       clearDomMessageKeys(document.body);
       return undefined;
     }
@@ -557,10 +618,10 @@ export default function TranslateModeRuntime({ api, user }: TranslateModeRuntime
     return () => {
       observer.disconnect();
     };
-  }, [authorized, catalog]);
+  }, [active, catalog]);
 
   useEffect(() => {
-    if (!authorized) return undefined;
+    if (!active) return undefined;
 
     const openFor = (event: Event, target: Element, via: 'pointer' | 'keyboard') => {
       if (target.closest(EDITOR)) return;
@@ -575,7 +636,7 @@ export default function TranslateModeRuntime({ api, user }: TranslateModeRuntime
 
     // Alt+Click passes interaction through so translators can also toggle controls on desktop.
     const handleClick = (event: MouseEvent) => {
-      if (!event.altKey && event.target instanceof Element) {
+      if (!event.altKey && !passRef.current && event.target instanceof Element) {
         openFor(event, event.target, 'pointer');
       }
     };
@@ -608,29 +669,40 @@ export default function TranslateModeRuntime({ api, user }: TranslateModeRuntime
       document.removeEventListener('click', handleClick, true);
       document.removeEventListener('keydown', handleKeyDown, true);
     };
-  }, [authorized, openEditorForTarget]);
+  }, [active, openEditorForTarget]);
 
-  const open = authorized && activeKey !== null;
+  const text = texts[language];
+  const open = active && activeKey !== null;
   return (
-    <BottomSheet
-      open={open}
-      title={texts[language].title}
-      onClose={closeEditor}
-      returnFocus={focusReturnRef}
-    >
-      {open ? (
-        <TranslateEditorForm
-          key={`${catalog}:${activeKey}`}
-          api={api}
-          catalog={catalog}
-          messageKey={activeKey}
-          relatedKeys={relatedKeys}
-          serverMeta={serverMeta[activeKey]}
-          saveAbortRef={saveAbortRef}
-          onSelectKey={setActiveKey}
-          onClose={closeEditor}
-        />
+    <>
+      {active ? (
+        <div className="translate-mode-bar" data-translate-editor="true" role="status">
+          <span>{text.mode}</span>
+          <Button onClick={turnOff}>{text.turnOff}</Button>
+        </div>
       ) : null}
-    </BottomSheet>
+      <BottomSheet
+        open={open}
+        title={text.title}
+        onClose={() => (guardRef.current ?? ((go) => go()))(closeEditor)}
+        returnFocus={focusReturnRef}
+      >
+        {open ? (
+          <TranslateEditorForm
+            key={`${catalog}:${activeKey}`}
+            api={api}
+            catalog={catalog}
+            messageKey={activeKey}
+            relatedKeys={relatedKeys}
+            serverMeta={serverMeta[activeKey]}
+            saveAbortRef={saveAbortRef}
+            guardRef={guardRef}
+            onSelectKey={setActiveKey}
+            onRunAction={runAction}
+            onClose={closeEditor}
+          />
+        ) : null}
+      </BottomSheet>
+    </>
   );
 }

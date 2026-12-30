@@ -315,4 +315,41 @@ test.describe('CW-P21 translator in-context editing mode', () => {
     expect(saved.status).toBe(200);
     expect(saved.drafts['shell.languageDemo.intro']).toBeUndefined();
   });
+
+  test('at 320 px the translator opens the menu from the sheet, edits a text inside it and turns the mode off', async ({
+    page,
+  }) => {
+    await enableTranslatorRole(page);
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto(DEMO_TRANSLATE);
+
+    const modeBar = page.locator('.translate-mode-bar');
+    await expect(modeBar).toContainText('Çeviri kipi açık', { timeout: 15_000 });
+    const menuButton = page.locator('.shell-bar [data-message-key="shell.nav.drawer"]');
+    await menuButton.click();
+
+    const sheet = page.locator('.atonota-sheet');
+    await expect(sheet.getByTestId('translate-key')).toHaveText('shell.nav.drawer');
+    await sheet.getByRole('button', { name: 'Asıl eylemi yap' }).click();
+    await expect(sheet).toHaveCount(0);
+
+    const drawer = page.locator('#shell-drawer');
+    const section = drawer.locator('[data-message-key="shell.nav.sectionMain"]');
+    await expect(section).toHaveText('Gezinme');
+    await section.click();
+    await expect(sheet.getByTestId('translate-key')).toHaveText('shell.nav.sectionMain');
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+    await sheet.getByRole('textbox').fill('Gezinti');
+    await sheet.getByRole('button', { name: 'Taslağı kaydet' }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect(section).toHaveText('Gezinti');
+    expect((await readServerDrafts(page)).drafts['shell.nav.sectionMain']).toBe('Gezinti');
+
+    await page.keyboard.press('Escape');
+    await expect(drawer).toBeHidden();
+    await modeBar.getByRole('button', { name: 'Kipi kapat' }).click();
+    await expect(modeBar).toHaveCount(0);
+    await expect(page.locator('[data-message-key]')).toHaveCount(0);
+    await expect(page.locator('html')).not.toHaveAttribute('data-translate-mode', 'on');
+  });
 });
