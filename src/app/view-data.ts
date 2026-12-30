@@ -31,14 +31,6 @@ export { doctypeFromSlug, moduleSlug };
 // The record adapter is likewise fetched only with the record route (`RecordRoute` lazy chunk).
 const loadCollectionSource = () => import('@/views/collection/source');
 
-/**
- * Wrong translation report endpoint (CW-P20). The server side is the CC-P312 task.
- * The endpoint is not in the OpenAPI contract copy yet, so the request uses `requestDocument`.
- * The panel offers it only when the boot data has `translation_report: true`.
- */
-export const TRANSLATION_REPORT_PATH =
-  '/api/method/platform_core.api.locale.report_translation_issue';
-
 type Bootstrap = Awaited<ReturnType<ApiClient['getBootstrap']>>;
 /**
  * The generated types do not carry the optional `environment` field yet. Old servers do not send it.
@@ -166,6 +158,7 @@ export function createShellViewData(
     | 'getBootstrap'
     | 'getFieldHelp'
     | 'getComponentHelp'
+    | 'reportTranslation'
   >,
   /** Origin of the tenant site. It scopes the shared schema cache (G-63). */
   tenant?: string,
@@ -390,15 +383,9 @@ export function createShellViewData(
         const reply = await api.getComponentHelp(componentId, { signal });
         return reply ? toHelpAnswer(reply) : null;
       },
-      // CW-P20: the report has only the key, locale, page path, catalogue version and the user's note.
+      // CW-P20, CC-P312: `report_translation` of the help contract. Any signed-in user may call it.
       async reportTranslation(report, signal) {
-        const response = await api.requestDocument({
-          method: 'POST',
-          path: TRANSLATION_REPORT_PATH,
-          body: report,
-          signal,
-        });
-        if (!response.ok) throw response.error;
+        return { created: (await api.reportTranslation(report, { signal })).created };
       },
     },
   };
@@ -477,8 +464,6 @@ export interface UserLocale {
   messageCatalog: boolean;
   /** The server takes missing key counts (CC-P317, `missing_key_report`). Without it none are sent. */
   missingKeyReport: boolean;
-  /** The server takes wrong translation reports (CC-P312, `translation_report`). Without it the button is hidden. */
-  translationReport: boolean;
 }
 
 /**
@@ -530,8 +515,6 @@ export async function loadUserLocale(
         messageCatalog: (bootstrap as { message_catalog?: unknown }).message_catalog === true,
         missingKeyReport:
           (bootstrap as { missing_key_report?: unknown }).missing_key_report === true,
-        translationReport:
-          (bootstrap as { translation_report?: unknown }).translation_report === true,
       };
     }
   } catch {

@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { createElement, Suspense } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { ApiError } from '@/api';
+import { ApiError, type TranslationReportRequest } from '@/api';
 import { sampleDocTypeMeta as sampleMeta } from '@/mocks/fixtures';
 import { navFromSidebars } from '@/shell/nav';
 
@@ -22,19 +22,23 @@ import {
   saveUserLanguage,
 } from './view-data';
 
-it('CW-P20: rolün bildirim yetkisi yoksa 403 hatası forma döner', async () => {
-  const error = new ApiError({ kind: 'forbidden', status: 403 });
-  const requestDocument = vi.fn().mockResolvedValue({ ok: false, error });
-  const help = createShellViewData({ requestDocument } as never).help!;
+it('CW-P20: bildirim yardım sözleşmesinin ucuna gider; ret hatası forma döner', async () => {
   const report = {
-    key: 'controls.switch.status.on',
-    locale: 'tr-TR',
-    path: '/',
-    catalog_version: '2',
-    note: '',
-  };
-  await expect(help.reportTranslation!(report, new AbortController().signal)).rejects.toBe(error);
-  expect(requestDocument).toHaveBeenCalledTimes(1);
+    source_text: 'On',
+    language: 'tr-TR',
+    suggestion: 'Açık',
+    context: 'controls.switch.status.on|2|/',
+  } satisfies TranslationReportRequest;
+  const reportTranslation = vi
+    .fn()
+    .mockResolvedValueOnce({ name: 'PTR-00001', status: 'Open', created: false });
+  const help = createShellViewData({ reportTranslation } as never).help!;
+  const signal = new AbortController().signal;
+  await expect(help.reportTranslation!(report, signal)).resolves.toEqual({ created: false });
+  expect(reportTranslation).toHaveBeenCalledWith(report, { signal });
+  const error = new ApiError({ kind: 'forbidden', status: 403 });
+  reportTranslation.mockRejectedValueOnce(error);
+  await expect(help.reportTranslation!(report, signal)).rejects.toBe(error);
 });
 
 it('CW-P20: biçim tercihleri ve çeviri izinleri aynı oturumda okunur', async () => {
@@ -43,12 +47,10 @@ it('CW-P20: biçim tercihleri ve çeviri izinleri aynı oturumda okunur', async 
     formatting: { time_zone: 'UTC', currency: 'GBP' },
     locale: { language_tag: 'en-GB', formatting_preferences: { fw: 'sun' } },
     missing_key_report: true,
-    translation_report: true,
   });
   expect(await loadUserLocale({ getBootstrap }, 'test')).toMatchObject({
     preferences: { firstDay: 'sun' },
     missingKeyReport: true,
-    translationReport: true,
   });
 });
 

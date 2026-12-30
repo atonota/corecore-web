@@ -15,7 +15,7 @@ import { expect, test } from '../../../tests/setup/playwright-fixtures';
  */
 const SCENARIO_KEY = 'atonota.mock-senaryo';
 const MISSING_PATH = '/api/method/platform_core.api.locale.record_missing_keys';
-const REPORT_PATH = '/api/method/platform_core.api.locale.report_translation_issue';
+const REPORT_PATH = '/api/method/platform_core.api.help.report_translation';
 const RECORD = `/ornek/${encodeURIComponent('örnek-kayıt')}/ORNEK-0003`;
 const EXPECTED_KEYS = [
   'controls.switch.status.off',
@@ -118,9 +118,9 @@ test.describe('CW-P20 çeviri hatası bildirimi', () => {
     await expect(option).toBeVisible();
     await option.click();
     await expect(form.locator('.ant-select-selection-item')).toHaveText('Off');
-    const note = form.getByRole('textbox', { name: 'Short note' });
-    await note.fill('Väärä sana');
-    await expect(note).toHaveValue('Väärä sana');
+    const suggestion = form.getByRole('textbox', { name: 'Correct translation' });
+    await suggestion.fill('Pois');
+    await expect(suggestion).toHaveValue('Pois');
     await form.getByRole('button', { name: 'Send' }).press('Enter');
 
     await expect(
@@ -128,12 +128,13 @@ test.describe('CW-P20 çeviri hatası bildirimi', () => {
     ).toBeVisible();
     const reports = await received<Record<string, string>>(page, REPORT_PATH);
     expect(reports).toHaveLength(1);
+    // The body is the help contract's `TranslationReportRequest`. The context carries the key,
+    // the catalogue version and the page path.
     expect(reports[0]).toEqual({
-      key: 'controls.switch.status.off',
-      locale: 'fi-FI',
-      path: '/',
-      catalog_version: expect.stringMatching(/^[0-9a-f]{8}$/),
-      note: 'Väärä sana',
+      source_text: 'Off',
+      language: 'fi-FI',
+      suggestion: 'Pois',
+      context: expect.stringMatching(/^controls\.switch\.status\.off\|[0-9a-f]{8}\|\/$/),
     });
   });
 
@@ -191,4 +192,42 @@ test.describe('CW-P20 çeviri hatası bildirimi', () => {
       expect(family.split(',')[0]?.replace(/["']/g, '').trim()).toMatch(/^Outfit/);
     }
   });
+});
+
+/**
+ * At 320 px the help panel is a drawer. Each way of closing it keeps the report draft: the task
+ * link, browser Back, Escape and the Close button. Only "Cancel" and a sent report remove it.
+ */
+test.describe('CW-P20 telefonda panel kapanınca taslak kalır', () => {
+  // The mock site has no frequent tasks, so the task link is tested in `help/cw_p20.test.tsx`.
+  const ways: [string, (page: Page) => Promise<unknown>][] = [
+    ['Geri', (page) => page.goBack()],
+    ['Escape', (page) => page.keyboard.press('Escape')],
+    ['Kapat', (page) => panel(page).getByRole('button', { name: 'Close help' }).click()],
+  ];
+  for (const [name, close] of ways) {
+    test(`${name} paneli kapatır, taslak ve seçilen metin kalır`, async ({ page }, info) => {
+      test.skip(!info.project.name.endsWith('-320'), 'yalnız 320 px projeleri');
+      await page.addInitScript((key) => sessionStorage.setItem(key, 'fince-dil'), SCENARIO_KEY);
+      await page.goto('/');
+      if (name === 'Geri') {
+        // Back needs an in-app page behind this one. The bottom menu makes it.
+        const menu = page.getByRole('navigation', { name: 'Bottom menu' });
+        await menu.locator('a:not([href="/"])').first().click();
+        await expect(page).not.toHaveURL(/\/$/);
+      }
+      await tab(page).click();
+      await reportButton(page).click();
+      const form = panel(page).getByRole('form', { name: 'Report a translation error' });
+      await form.getByRole('combobox', { name: 'Wrong text' }).fill('Off');
+      await page.locator('.ant-select-item-option', { hasText: /^Off$/ }).click();
+      await form.getByRole('textbox', { name: 'Correct translation' }).fill('Pois');
+
+      await close(page);
+      await expect(panel(page)).toBeHidden();
+      await tab(page).click();
+      await expect(form.getByRole('textbox', { name: 'Correct translation' })).toHaveValue('Pois');
+      await expect(form.locator('.ant-select-selection-item')).toHaveText('Off');
+    });
+  }
 });

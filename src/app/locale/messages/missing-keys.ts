@@ -42,11 +42,9 @@ export function createMissingKeyLog(limit = MISSING_KEY_LIMIT): MissingKeyLog {
     record(locale, key, page = '') {
       const id = `${locale}\u0000${key}`;
       const visit = `${id}\u0000${page}`;
-      if (seen.has(visit)) return;
       const entry = counts.get(id);
-      if (!entry && counts.size >= limit) return;
-      // The page memory has an upper bound too. Past it, a key still counts once per send.
-      if (seen.size < limit * 10) seen.add(visit);
+      if (seen.has(visit) || (!entry && counts.size >= limit)) return;
+      seen.add(visit);
       if (entry) entry.count += 1;
       else counts.set(id, { key, locale, count: 1 });
     },
@@ -69,7 +67,6 @@ export interface MissingKeyReporterOptions {
    * before the endpoint runs. The token is not personal data and is never logged.
    */
   csrf?: () => string | undefined;
-  target?: Window;
 }
 
 /**
@@ -81,7 +78,7 @@ export interface MissingKeyReporterOptions {
 export function startMissingKeyReporter(
   log: MissingKeyLog,
   url: string,
-  { csrf, target = window }: MissingKeyReporterOptions = {},
+  { csrf }: MissingKeyReporterOptions = {},
 ): () => void {
   const flush = () => {
     const entries = log.drain();
@@ -99,12 +96,12 @@ export function startMissingKeyReporter(
     }
   };
   const onVisibility = () => {
-    if (target.document.visibilityState === 'hidden') flush();
+    if (document.visibilityState === 'hidden') flush();
   };
-  target.addEventListener('pagehide', flush);
-  target.document.addEventListener('visibilitychange', onVisibility);
+  addEventListener('pagehide', flush);
+  document.addEventListener('visibilitychange', onVisibility);
   return () => {
-    target.removeEventListener('pagehide', flush);
-    target.document.removeEventListener('visibilitychange', onVisibility);
+    removeEventListener('pagehide', flush);
+    document.removeEventListener('visibilitychange', onVisibility);
   };
 }

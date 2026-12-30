@@ -535,9 +535,9 @@ export function AppShell({ children, assistant }: AppShellProps) {
     displayNames,
     demo,
   } = useShellNav();
-  const { pathname: currentPath } = useLocation();
+  const { pathname } = useLocation();
   // CW-P20: texts rendered below are tied to this page. The report form lists only them.
-  setShownPage(currentPath);
+  setShownPage(pathname);
   // The retry button goes away when the products arrive. Focus on it then moves to the page.
   const retryPressed = useRef(false);
   useLayoutEffect(() => {
@@ -652,7 +652,6 @@ export function AppShell({ children, assistant }: AppShellProps) {
   const helpModal = helpOpen && helpMode === 'drawer' && helpPanel !== null;
 
   // On page change the panel drops the old field's help and returns to the page help.
-  const { pathname } = useLocation();
   const [helpPath, setHelpPath] = useState(pathname);
   if (helpPath !== pathname) {
     setHelpPath(pathname);

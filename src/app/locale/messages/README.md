@@ -62,17 +62,24 @@ Bir dilde çeviri yoksa ekranda `en-GB` metni görünür. Bu duruma yedeğe dü�
 - Sayım `missing-keys.ts` dosyasındadır.
 - Kayıtta yalnız anahtar, dil ve sayı bulunur. İletiye giren değerler kayda yazılmaz.
 - Sayfa kapanırken arayüz bütün sayıları tek istekle gönderir. İstek `navigator.sendBeacon` ile gider.
-- Sunucu ucu `platform_core.api.locale.record_missing_keys` adresidir. Ucu CC-P317 işi yazar.
+- Sunucu ucu `platform_core.api.locale.record_missing_keys` adresi olacaktır. Ucu CC-P317 işi yazar. Bu uç sözleşmede henüz yoktur. Sunucu `missing_key_report` bayrağını göndermediği için sayım üründe kapalıdır. Yalnız sahte sunucu bu bayrağı gönderir.
 
 Deneme derlemesinde `fi-FI` adlı bir deneme kataloğu vardır. Bu katalogda 3 anahtar eksiktir. Liste `e2e-catalogs.ts` dosyasındadır. Ürün derlemesinde bu katalog yoktur.
 
 ## Çeviri hatası bildirimi
 
-Kullanıcı yardım panelinde “Çeviri hatasını bildir” düğmesine basar. Sonra hatalı metni seçer ve isterse kısa not yazar.
+Kullanıcı yardım panelinde “Çeviri hatasını bildir” düğmesine basar. Sonra hatalı metni seçer ve “Doğru çeviri” alanını doldurur. Düğme site oturumu açık her kullanıcıya görünür.
 
-Bildirim şu bilgileri taşır: anahtar, dil, sayfa yolu, katalog sürümü ve not. Sayfa yolunda adres sorgusu yoktur.
+Bildirim `platform_core-help` sözleşmesindeki `platform_core.api.help.report_translation` ucuna gider. Ucu CC-P312 işi yazar. Gövde `TranslationReportRequest` tipindedir:
 
-Sunucu çeviri sağladığında bildirim sunucunun katalog sürümünü taşır. Yerel katalogda sürüm metinlerden hesaplanır. Sunucu ucu `platform_core.api.locale.report_translation_issue` adresidir. Ucu CC-P312 işi yazar.
+- `source_text`: ekrandaki metin.
+- `language`: form açılırkenki dil etiketi.
+- `suggestion`: kullanıcının yazdığı doğru çeviri.
+- `context`: `anahtar|katalog sürümü|sayfa yolu`. Metin sözleşmedeki 140 karakter sınırında kesilir. Sayfa yolunda adres sorgusu yoktur.
+
+Sunucu çeviri sağladığında katalog sürümü sunucunun sürümüdür. Yerel katalogda sürüm metinlerden hesaplanır. Sunucu `created: false` dönerse ekranda “Bu metni daha önce bildirdiniz.” yazar. 429 ve 417 yanıtlarının da kendi iletisi vardır.
+
+Panel kapanınca taslak silinmez. Taslağı yalnız “Vazgeç” ve başarılı gönderim siler.
 
 ## Katalog kapıları
 

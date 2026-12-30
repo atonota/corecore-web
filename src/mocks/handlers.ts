@@ -28,6 +28,7 @@ import { dataTransferHandlers, resetDataTransferState } from './data-transfer';
 import { pressBillingHandlers, resetPressBillingState } from './press-billing';
 import { billingDetailsHandlers } from './billing-details';
 import type { components as CollectionComponents } from '@/api/generated/platform_core-collection';
+import type { TranslationReportRequest } from '@/api';
 
 import {
   AI_ACCOUNT_DOCTYPE,
@@ -175,8 +176,8 @@ export const mockState: {
    * Browser tests read them with the mock-only GET on the same path.
    */
   missingKeyBeacons: unknown[];
-  /** Wrong translation reports the panel sent (CW-P20, CC-P312). */
-  translationReports: unknown[];
+  /** Wrong translation reports the panel sent (CW-P20, CC-P312, `report_translation`). */
+  translationReports: TranslationReportRequest[];
   /** Tenant branding fields returned by `get_bootstrap` (G-63, G-67). */
   branding: { logo_url: string | null; primary_color: string | null };
   /**
@@ -691,13 +692,25 @@ function isMissingKeyBody(body: unknown): body is { entries: unknown[] } {
   );
 }
 
-/** The wrong translation report body (CW-P20). */
-function isTranslationReport(body: unknown): boolean {
+/**
+ * The wrong translation report body (CW-P20), checked like `TranslationReportRequest` of the
+ * help contract: required texts, length limits, language pattern and no other field.
+ */
+function isTranslationReport(body: unknown): body is TranslationReportRequest {
   if (!body || typeof body !== 'object') return false;
-  const fields = ['catalog_version', 'key', 'locale', 'note', 'path'];
+  const { source_text, language, suggestion, context, ...rest } = body as Record<string, unknown>;
+  const text = (value: unknown, max: number) =>
+    typeof value === 'string' && value.trim().length > 0 && value.length <= max;
   return (
-    Object.keys(body).sort().join() === fields.join() &&
-    fields.every((field) => typeof (body as Record<string, unknown>)[field] === 'string')
+    Object.keys(rest).length === 0 &&
+    text(source_text, 2000) &&
+    text(suggestion, 2000) &&
+    typeof language === 'string' &&
+    language.length <= 20 &&
+    /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(language) &&
+    (context === undefined ||
+      context === null ||
+      (typeof context === 'string' && context.length <= 140))
   );
 }
 
@@ -1047,9 +1060,9 @@ export const handlers = [
       languages: mockState.languages,
       // This server has the catalogue endpoint. The panel asks for it only when this flag is set.
       message_catalog: true,
-      // This server has the CW-P20 count and report endpoints (CC-P317, CC-P312).
+      // This server takes the CW-P20 missing key counts (CC-P317). The real server has no such flag
+      // yet, so the product keeps the count off there.
       missing_key_report: true,
-      translation_report: true,
       installed_apps: mockInstalledApps(),
       sidebars: [...sampleBootstrap.sidebars, ...mockModuleSidebars(mockState.roles)],
       ...(Object.keys(localePatch).length > 0 ? { locale: localePatch } : {}),
@@ -1619,20 +1632,24 @@ export const handlers = [
   http.get('*/api/method/platform_core.api.locale.record_missing_keys', () =>
     message(mockState.missingKeyBeacons as JsonBodyType),
   ),
-  // Wrong translation report (CW-P20). The server side is CC-P312; it is not in the contract copy yet.
-  http.post(
-    '*/api/method/platform_core.api.locale.report_translation_issue',
-    async ({ request }) => {
-      const denied = guard(request, { write: true });
-      if (denied) return denied;
-      const body = (await request.json().catch(() => null)) as unknown;
-      if (!isTranslationReport(body)) return apiError(417, 'ValidationError');
-      mockState.translationReports.push(body);
-      return message({ status: 'received' });
-    },
-  ),
-  // Mock-only: browser tests read the received reports.
-  http.get('*/api/method/platform_core.api.locale.report_translation_issue', () =>
+  // Wrong translation report (CW-P20, platform_core-help contract, CC-P312). Any signed-in user may
+  // report. The same language, context and source text again returns the first record, `created: false`.
+  http.post('*/api/method/platform_core.api.help.report_translation', async ({ request }) => {
+    const denied = guard(request, { write: true });
+    if (denied) return denied;
+    const body = (await request.json().catch(() => null)) as unknown;
+    if (!isTranslationReport(body)) return apiError(417, 'ValidationError');
+    const same = (item: TranslationReportRequest) =>
+      item.language === body.language &&
+      (item.context ?? null) === (body.context ?? null) &&
+      item.source_text.trim() === body.source_text.trim();
+    const index = mockState.translationReports.findIndex(same);
+    if (index < 0) mockState.translationReports.push(body);
+    const number = (index < 0 ? mockState.translationReports.length : index + 1).toString();
+    return message({ name: `PTR-${number.padStart(5, '0')}`, status: 'Open', created: index < 0 });
+  }),
+  // Mock-only: browser tests read the received reports. The real server has no such GET.
+  http.get('*/api/method/platform_core.api.help.report_translation', () =>
     message(mockState.translationReports as JsonBodyType),
   ),
 

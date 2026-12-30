@@ -2,6 +2,7 @@ import { createContext } from 'react';
 import type { ComponentType } from 'react';
 
 import type { AgentSource, AgentTransport } from '@/ai/agent/types';
+import type { TranslationReportRequest } from '@/api';
 import type { ModuleEnvironment } from '@/modules';
 import type { SaveLanguage } from '@/app/locale';
 import type { CollectionDefinition, CollectionSource, SavedView } from '@/views/collection';
@@ -175,20 +176,10 @@ export interface ShellHelpAnswer {
 }
 
 /**
- * A wrong translation report (CW-P20). Field names match the server endpoint (CC-P312).
- * `path` is the in-app path without the query string, so search text and record filters are not sent.
+ * A wrong translation report (CW-P20). It is the contract's `TranslationReportRequest` (CC-P312).
+ * `context` holds the catalogue key, the catalogue version and the page path without query string.
  */
-export interface TranslationReport {
-  /** Catalogue key of the wrong text. Example: `controls.switch.status.off`. */
-  key: string;
-  /** Locale tag of the screen. Example: `fi-FI`. */
-  locale: string;
-  path: string;
-  /** Version of the catalogue the screen used. */
-  catalog_version: string;
-  /** The user's short note. It can be empty. */
-  note: string;
-}
+export type TranslationReport = TranslationReportRequest;
 
 /** Server connection of the help panel. Without it the panel shows only the field description. */
 export interface ShellHelpData {
@@ -208,10 +199,13 @@ export interface ShellHelpData {
    */
   supportUrl?: string | null;
   /**
-   * Sends a wrong translation report (CW-P20). Rejects if the server refuses it.
-   * Without it the panel draws no report button.
+   * Sends a wrong translation report (CW-P20). Rejects with the HTTP `status` if the server refuses it.
+   * `created` is false when the user had reported the same text before. Without it there is no button.
    */
-  reportTranslation?: (report: TranslationReport, signal: AbortSignal) => Promise<void>;
+  reportTranslation?: (
+    report: TranslationReport,
+    signal: AbortSignal,
+  ) => Promise<{ created: boolean }>;
 }
 
 /** A global search hit (G-93). Fields come from Frappe's `global_search.search` endpoint. */

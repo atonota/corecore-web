@@ -44,6 +44,9 @@ import {
   type FieldHelp,
   isComponentHelpOrNull,
   isFieldHelp,
+  type TranslationReportAnswer,
+  type TranslationReportRequest,
+  isTranslationReportAnswer,
   type Bootstrap,
   type CompletionRequest,
   type GatewayCompletion,
@@ -768,6 +771,21 @@ export function createApiClient({ config, csrf, onSessionExpired }: ApiClientDep
           params: { query },
         }),
         isComponentHelpOrNull,
+        options,
+      );
+    },
+
+    /**
+     * Reports a wrong translation with a suggestion (CC-P312). Any signed-in user may call it.
+     * A repeated report of the same text returns the existing record with `created: false`.
+     */
+    reportTranslation(
+      body: TranslationReportRequest,
+      options: RequestOptions = {},
+    ): Promise<TranslationReportAnswer> {
+      return unwrap(
+        help.POST('/platform_core.api.help.report_translation', { ...signalOf(options), body }),
+        isTranslationReportAnswer,
         options,
       );
     },

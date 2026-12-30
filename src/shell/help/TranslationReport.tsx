@@ -1,17 +1,40 @@
 import { WarningCircle } from '@phosphor-icons/react';
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import { useLocation } from 'react-router-dom';
 
 import { textMatches, useLocale, useMessage, type MessageKey } from '@/app/locale';
 import { catalogVersion, recentMessages, type ShownMessage } from '@/app/locale/messages';
 import { Button, Input, Select } from '@/components/controls';
 
-import type { TranslationReport as Report } from '../view-data/context';
+import type { ShellHelpData } from '../view-data/context';
+import { REPORT_LIMITS } from './report-limits';
 
-/** Upper bound of the note. A short note is enough to say what is wrong. */
-export const REPORT_NOTE_MAX = 280;
+/**
+ * The open form of the report. The help panel keeps it, so closing the panel (task link, Back,
+ * Escape, Close) keeps the draft. Only "Cancel" and a sent report remove it.
+ * `locale`, `path` and `catalog_version` are the values of the moment the form opened.
+ */
+export interface ReportDraft {
+  options: ShownMessage[];
+  key: MessageKey | undefined;
+  suggestion: string;
+  unmatched: boolean;
+  locale: string;
+  path: string;
+  catalog_version: string;
+}
 
-type Status = 'idle' | 'sending' | 'sent' | 'failed';
+/** Form state. Each value except `idle` and `sending` is also the message key of its text. */
+type Status =
+  | 'idle'
+  | 'sending'
+  | 'sent'
+  | 'duplicate'
+  | 'failed'
+  | 'tooMany'
+  | 'invalid'
+  | 'chooseFirst'
+  | 'suggestionFirst';
 
 /** The text the user selected on the page, if any. Read before the button takes focus. */
 function selectedText(): string {
@@ -20,15 +43,21 @@ function selectedText(): string {
 
 /**
  * "Report a translation error" (CW-P20-B). It sits in the help panel.
- * The user picks the wrong text from the texts shown on this page and may write a short note.
+ * The user picks the wrong text from the texts shown on this page and writes the correct one.
  * If the user selected a text on the page first, that text is chosen already.
- * The report carries the key, the locale tag, the page path and the catalogue version.
- * The page path has no query string, so search text and filters stay on the device.
+ * The report follows the help contract (`report_translation`, CC-P312): the shown text, the
+ * language tag, the suggestion and `context` with the key, catalogue version and page path,
+ * cut to the contract's limit. The page path has no query string, so search text and filters
+ * stay on the device. A 429 and a 417 reply get their own message.
  */
 export function TranslationReport({
   send,
+  draft,
+  onDraft,
 }: {
-  send: (report: Report, signal: AbortSignal) => Promise<void>;
+  send: NonNullable<ShellHelpData['reportTranslation']>;
+  draft: ReportDraft | undefined;
+  onDraft: (draft: ReportDraft | undefined) => void;
 }) {
   const m = useMessage();
   const locale = useLocale();
@@ -38,103 +67,103 @@ export function TranslationReport({
   const noteId = formId + 'n';
   const hintId = formId + 'h';
   const errorId = formId + 'e';
-  const [options, setOptions] = useState<ShownMessage[]>();
-  const open = !!options;
-  const [key, setKey] = useState<MessageKey | undefined>(undefined);
   const [status, setStatus] = useState<Status>('idle');
-  const [invalid, setInvalid] = useState(false);
-  // The user selected a text on the page, but it has no catalogue key in the list.
-  const [unmatched, setUnmatched] = useState(false);
   const selection = useRef('');
   const toggle = useRef<HTMLButtonElement | null>(null);
   const pending = useRef<AbortController | null>(null);
-  // Page, locale and catalogue version of the moment the form opened. A later page or language
-  // change while the form is open must not move the report to another page.
-  const opened = useRef<Pick<Report, 'locale' | 'path' | 'catalog_version'>>();
-
-  useEffect(() => () => pending.current?.abort(), []);
 
   function start() {
     const shown = recentMessages(locale, pathname);
     const picked = selection.current || selectedText();
     selection.current = '';
-    opened.current = { locale, path: pathname, catalog_version: catalogVersion(locale) };
-    setOptions(shown);
     // An exact match comes first. Otherwise the text that holds the selected part is chosen.
     const match = picked
       ? (shown.find((item) => item.text === picked) ??
         shown.find((item) => item.text.includes(picked)))
       : undefined;
-    setKey(match?.key);
-    setUnmatched(!!picked && !match);
-    setInvalid(false);
+    onDraft({
+      options: shown,
+      key: match?.key,
+      suggestion: '',
+      unmatched: !!picked && !match,
+      locale,
+      path: pathname,
+      catalog_version: catalogVersion(locale),
+    });
     setStatus('idle');
   }
 
-  /** Closes the form. Focus goes back to the report button, so keyboard users keep their place. */
-  function close() {
+  /** Ends the report. Focus goes back to the report button, so keyboard users keep their place. */
+  function finish(next: Status) {
     pending.current?.abort();
-    setOptions(undefined);
+    onDraft(undefined);
+    setStatus(next);
     toggle.current?.focus();
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (status === 'sending') return;
-    const context = opened.current;
-    if (!key || !context) {
-      setInvalid(true);
-      // Focus moves to the list. The error text is also announced (`role="alert"`).
-      document.getElementById(textId)?.focus();
+    if (status === 'sending' || !draft) return;
+    const suggestion = draft.suggestion.trim();
+    const shown = draft.options.find((item) => item.key === draft.key)?.text;
+    if (!shown || !suggestion) {
+      setStatus(shown ? 'suggestionFirst' : 'chooseFirst');
+      // Focus moves to the field. The error text is also announced (`role="alert"`).
+      document.getElementById(shown ? noteId : textId)?.focus();
       return;
     }
     const controller = new AbortController();
-    pending.current?.abort();
     pending.current = controller;
     setStatus('sending');
     try {
-      await send(
+      const { created } = await send(
         {
-          key,
-          ...context,
-          note: String(new FormData(event.currentTarget).get('note')).trim(),
+          source_text: shown.slice(0, REPORT_LIMITS.source_text),
+          language: draft.locale,
+          suggestion,
+          context: `${draft.key}|${draft.catalog_version}|${draft.path}`.slice(
+            0,
+            REPORT_LIMITS.context,
+          ),
         },
         controller.signal,
       );
-      if (controller.signal.aborted) return;
-      setStatus('sent');
-      setOptions(undefined);
-      toggle.current?.focus();
-    } catch {
-      if (controller.signal.aborted) return;
-      setStatus('failed');
+      if (!controller.signal.aborted) finish(created ? 'sent' : 'duplicate');
+    } catch (error) {
+      const code = (error as { status?: unknown } | null)?.status;
+      if (!controller.signal.aborted)
+        setStatus(code === 429 ? 'tooMany' : code === 417 ? 'invalid' : 'failed');
     }
   }
 
+  const done = status === 'sent' || status === 'duplicate';
+  const alert = !done && status !== 'idle' && status !== 'sending';
+  const describe = (field: Status) => (status === field ? errorId : undefined);
   return (
     <section className="shell-help-sec">
       <button
         ref={toggle}
         type="button"
         className="shell-item"
-        aria-expanded={open}
-        aria-controls={open ? formId : undefined}
+        aria-expanded={!!draft}
+        aria-controls={draft ? formId : undefined}
         // The page selection is read before the button takes focus and the browser clears it.
         onPointerDown={() => {
           selection.current = selectedText();
         }}
-        onClick={() => (open ? close() : start())}
+        // An open form stays open; the button then moves to its first field.
+        onClick={() => (draft ? document.getElementById(textId)?.focus() : start())}
       >
         <WarningCircle aria-hidden="true" />
         <span>{m('help.translationReport.action')}</span>
       </button>
 
       {/* The live region stays in the page, so screen readers announce the text when it arrives. */}
-      <p className={status === 'sent' ? 'shell-muted' : 'shell-vh'} role="status">
-        {status === 'sent' ? m('help.translationReport.sent') : ''}
+      <p className={done ? 'shell-muted' : 'shell-vh'} role="status">
+        {done ? m(`help.translationReport.${status}`) : ''}
       </p>
 
-      {open && (
+      {draft && (
         <form
           id={formId}
           className="shell-help-report"
@@ -148,7 +177,7 @@ export function TranslationReport({
             </label>
             <Select<MessageKey>
               id={textId}
-              value={key ?? null}
+              value={draft.key ?? null}
               showSearch
               // In the phone drawer the panel sits above the page layer. The list opens inside the
               // panel, so it is not drawn under the drawer.
@@ -159,44 +188,42 @@ export function TranslationReport({
               filterOption={(input, option) =>
                 textMatches(String(option?.label ?? ''), input, locale)
               }
-              {...(invalid ? { status: 'error' as const } : {})}
-              aria-invalid={invalid || undefined}
-              aria-describedby={invalid ? errorId : undefined}
+              {...(describe('chooseFirst') ? { status: 'error' as const } : {})}
+              aria-invalid={!!describe('chooseFirst') || undefined}
+              aria-describedby={describe('chooseFirst')}
               onChange={(value) => {
-                setKey(value);
-                setInvalid(false);
-                setUnmatched(false);
+                onDraft({ ...draft, key: value, unmatched: false });
+                setStatus('idle');
               }}
-              options={options.map(({ key, text }) => ({ value: key, label: text }))}
+              options={draft.options.map(({ key, text }) => ({ value: key, label: text }))}
             />
-            {unmatched && <p className="shell-muted">{m('help.translationReport.noMatch')}</p>}
-            {invalid && (
-              <p id={errorId} className="shell-help-invalid" role="alert">
-                {m('help.translationReport.chooseFirst')}
-              </p>
+            {draft.unmatched && (
+              <p className="shell-muted">{m('help.translationReport.noMatch')}</p>
             )}
           </div>
 
           <div className="shell-help-field">
             <label htmlFor={noteId} className="shell-help-label">
-              {m('help.translationReport.note')}
+              {m('help.translationReport.suggestion')}
             </label>
             <Input.TextArea
               id={noteId}
-              name="note"
-              maxLength={REPORT_NOTE_MAX}
-              showCount
+              value={draft.suggestion}
+              onChange={(event) => onDraft({ ...draft, suggestion: event.target.value })}
+              maxLength={REPORT_LIMITS.suggestion}
               autoSize={{ minRows: 2, maxRows: 5 }}
-              aria-describedby={hintId}
+              aria-required
+              aria-invalid={!!describe('suggestionFirst') || undefined}
+              aria-describedby={`${describe('suggestionFirst') ?? ''} ${hintId}`.trim()}
             />
             <p id={hintId} className="shell-muted">
-              {m('help.translationReport.noteHint')}
+              {m('help.translationReport.suggestionHint')}
             </p>
           </div>
 
-          {status === 'failed' && (
-            <p className="shell-help-invalid" role="alert">
-              {m('help.translationReport.failed')}
+          {alert && (
+            <p id={errorId} className="shell-help-invalid" role="alert">
+              {m(`help.translationReport.${status}`)}
             </p>
           )}
 
@@ -204,7 +231,7 @@ export function TranslationReport({
             <Button type="primary" htmlType="submit" loading={status === 'sending'}>
               {m('help.translationReport.send')}
             </Button>
-            <Button htmlType="button" onClick={close}>
+            <Button htmlType="button" onClick={() => finish('idle')}>
               {m('collection.bulk.cancel')}
             </Button>
           </div>

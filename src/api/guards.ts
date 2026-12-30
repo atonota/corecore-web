@@ -23,6 +23,8 @@ export type CompletionResult = GatewayComponents['schemas']['Result'];
 export type JsonRpcResponse = AiComponents['schemas']['JsonRpcResponse'];
 export type FieldHelp = HelpComponents['schemas']['FieldHelp'];
 export type ComponentHelp = HelpComponents['schemas']['ComponentHelp'];
+export type TranslationReportRequest = HelpComponents['schemas']['TranslationReportRequest'];
+export type TranslationReportAnswer = HelpComponents['schemas']['TranslationReportAnswer'];
 
 export type Guard<T> = (value: unknown) => value is T;
 
@@ -425,6 +427,15 @@ export const isFieldHelp: Guard<FieldHelp> = (value): value is FieldHelp =>
   FIELD_HELP_SOURCES.includes(value.source) &&
   isNullableString(value.topic) &&
   hasHelpText(value);
+
+/** Answer of `report_translation` (CC-P312). `created` is false for a repeated report. */
+export const isTranslationReportAnswer: Guard<TranslationReportAnswer> = (
+  value,
+): value is TranslationReportAnswer =>
+  isRecord(value) &&
+  isString(value.name) &&
+  (value.status === 'Open' || value.status === 'Reviewed') &&
+  typeof value.created === 'boolean';
 
 /** Component help or `null`. The server returns `null` if the component has no help. */
 export const isComponentHelpOrNull: Guard<ComponentHelp | null> = (

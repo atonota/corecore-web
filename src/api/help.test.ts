@@ -9,6 +9,7 @@ import { createApiClient } from './client';
 import type { ApiConfig } from './config';
 import { createCsrfStore } from './csrf';
 import { ApiError } from './errors';
+import type { TranslationReportRequest } from './guards';
 
 const SITE = 'https://kiraci.example.test';
 
@@ -121,5 +122,54 @@ describe('yardım istemcisi (G-138)', () => {
     await expect(
       api().getFieldHelp({ doctype: 'Örnek Kayıt', fieldname: 'title' }),
     ).rejects.toMatchObject({ kind: 'invalid_response' });
+  });
+});
+
+describe('çeviri hatası bildirimi (CW-P20, CC-P312)', () => {
+  const report = {
+    source_text: 'Kapalı',
+    language: 'fi-FI',
+    suggestion: 'Pois',
+    context: 'controls.switch.status.off|1a2b3c4d|/',
+  } satisfies TranslationReportRequest;
+
+  it('gövdeyi sözleşmedeki yola TranslationReportRequest olarak gönderir', async () => {
+    let seen: { url: string; body: unknown; csrf: string | null } | null = null;
+    mockServer.events.on('request:start', ({ request }) => {
+      if (!request.url.includes('report_translation')) return;
+      void request
+        .clone()
+        .json()
+        .then((body: unknown) => {
+          seen = { url: request.url, body, csrf: request.headers.get('X-Frappe-CSRF-Token') };
+        });
+    });
+    await expect(api().reportTranslation(report)).resolves.toEqual({
+      name: 'PTR-00001',
+      status: 'Open',
+      created: true,
+    });
+    mockServer.events.removeAllListeners('request:start');
+    expect(seen).toEqual({
+      url: `${SITE}/api/method/platform_core.api.help.report_translation`,
+      body: report,
+      csrf: SAMPLE_CSRF_TOKEN,
+    });
+    // The same text again returns the first record and changes nothing.
+    await expect(api().reportTranslation(report)).resolves.toMatchObject({ created: false });
+  });
+
+  it.each([429, 417])('sunucu %i dönerse hata durum koduyla gelir', async (status) => {
+    mockServer.use(
+      http.post('*/api/method/platform_core.api.help.report_translation', () =>
+        HttpResponse.json({ exc_type: 'ValidationError' }, { status }),
+      ),
+    );
+    await expect(api().reportTranslation(report)).rejects.toMatchObject({ status });
+  });
+
+  it('sözleşmede olmayan alanı sahte sunucu 417 ile reddeder', async () => {
+    const extra = { ...report, key: 'controls.switch.status.off' } as TranslationReportRequest;
+    await expect(api().reportTranslation(extra)).rejects.toMatchObject({ status: 417 });
   });
 });
