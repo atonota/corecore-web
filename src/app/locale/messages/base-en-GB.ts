@@ -8,5 +8,10 @@ export const base = {
   'controls.switch.status.off': 'Off',
   'controls.switch.status.on': 'On',
   'localeDemo.language': 'Language',
+  'localeDemo.note': 'Customer note',
+  'localeDemo.tag': 'Language tag',
+  'localeDemo.tagApply': 'Apply tag',
+  'localeDemo.time': 'Closing time',
+  'localeDemo.weekStart': 'First day of the week',
   'localeDemo.title': 'Offer summary',
 } as const;
