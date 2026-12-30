@@ -112,13 +112,31 @@ function isJsonResponse(response: Response): boolean {
 /** A fetch that converts timeouts and network errors to the shared type. A user abort is passed through unchanged. */
 function timedFetch(timeoutMs: number) {
   return async (request: Request): Promise<Response> => {
-    const timer = AbortSignal.timeout(timeoutMs);
-    const signal = AbortSignal.any([request.signal, timer]);
+    // WebKit never fires `AbortSignal.any` with `AbortSignal.timeout` inside, so the timer is a plain one.
+    const limit = new AbortController();
+    const ended = new Promise<never>((_resolve, reject) => {
+      limit.signal.addEventListener('abort', () => reject(limit.signal.reason as Error), {
+        once: true,
+      });
+    });
+    const user = request.signal;
+    const follow = () => limit.abort(user.reason);
+    if (user.aborted) follow();
+    else user.addEventListener('abort', follow, { once: true });
+    // The timer stays on after the headers arrive, because the body can hang too.
+    setTimeout(() => {
+      user.removeEventListener('abort', follow);
+      limit.abort(new DOMException('The request took too long.', 'TimeoutError'));
+    }, timeoutMs);
     try {
-      return await globalThis.fetch(new Request(request, { signal }));
+      // Behind a service worker, WebKit aborts the request but leaves its promise open. The race ends the wait.
+      return await Promise.race([
+        globalThis.fetch(new Request(request, { signal: limit.signal })),
+        ended,
+      ]);
     } catch (error) {
-      if (request.signal.aborted) throw error;
-      if (timer.aborted) throw new ApiError({ kind: 'timeout', status: 0 });
+      if (user.aborted) throw error;
+      if (limit.signal.aborted) throw new ApiError({ kind: 'timeout', status: 0 });
       throw new ApiError({ kind: 'network', status: 0 });
     }
   };

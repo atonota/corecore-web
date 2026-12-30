@@ -133,6 +133,8 @@ const state = {
   developerMode: false,
   /** Delays rename and workspace writes in the slow-save scenario. */
   slowWrites: false,
+  /** True after the page asked for the workspaces, so the shell's permission check has passed. */
+  pageOpened: false,
   /** Holds field property writes until the test calls the release endpoint. */
   holdFieldWrites: false,
 };
@@ -168,6 +170,7 @@ export function resetCustomizationState() {
   state.workspaces = initialWorkspaces();
   state.developerMode = false;
   state.slowWrites = false;
+  state.pageOpened = false;
   state.holdFieldWrites = false;
   releaseFieldWrites = [];
 }
@@ -244,8 +247,10 @@ export function customizationHandlers({ guard, message, apiError, listRows, read
     http.get('*/api/method/platform_core.api.meta.get_doctype', async ({ request }) => {
       const doctype = new URL(request.url).searchParams.get('doctype') ?? '';
       const fixed = METAS[doctype];
-      // Delay the `Custom Field` schema response in the slow-save scenario.
-      if (state.slowWrites && doctype === 'Custom Field') await delay(SLOW_WRITE_MS);
+      // Delay the `Custom Field` schema of the add-field form in the slow-save scenario.
+      // The shell reads the same schema for its permission check. A delay there only opens the page late.
+      if (state.slowWrites && state.pageOpened && doctype === 'Custom Field')
+        await delay(SLOW_WRITE_MS);
       const changed =
         doctype === TARGET && (state.customFields.size > 0 || state.properties.size > 0);
       if (!fixed && !changed) return undefined;
@@ -363,6 +368,7 @@ export function customizationHandlers({ guard, message, apiError, listRows, read
     http.get(`${METHOD}list_workspaces`, ({ request }) => {
       const denied = manager(request, false);
       if (denied) return denied;
+      state.pageOpened = true;
       const workspaces = [...state.workspaces.values()].sort(
         (a, b) => a.sequence_id - b.sequence_id || a.name.localeCompare(b.name),
       );

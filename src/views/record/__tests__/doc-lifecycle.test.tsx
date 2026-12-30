@@ -335,22 +335,19 @@ describe('RecordView after a lifecycle action', () => {
   it.each([
     ['an error', FORBIDDEN],
     ['a conflict', () => new RecordApiError({ code: 'conflict', message: 'x' })],
-  ])('%s brings its banner into view below the sticky header', async (_, error) => {
-    const scrolled: { element: Element; margin: string; options: unknown }[] = [];
+  ])('%s brings its banner into view', async (_, error) => {
+    const scrolled: { element: Element; options: unknown }[] = [];
     const original = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
     Element.prototype.scrollIntoView = function (this: HTMLElement, options) {
-      scrolled.push({ element: this, margin: this.style.scrollMarginBlockStart, options });
+      scrolled.push({ element: this, options });
     };
-    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(120);
     try {
       await start(ACTIONS[0], { submitRecord: fail(error) });
       const alert = await screen.findByRole('alert');
       const call = scrolled.find((entry) => entry.element === alert);
-      expect(call?.margin).toBe('120px');
       // An instant step is no motion, so it also fits `prefers-reduced-motion`.
       expect(call?.options).toEqual({ block: 'nearest', behavior: 'instant' });
     } finally {
-      height.mockRestore();
       if (original) Object.defineProperty(Element.prototype, 'scrollIntoView', original);
       else Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
     }

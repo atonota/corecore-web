@@ -1,13 +1,14 @@
 import { Prompts } from '@ant-design/x';
 import { useImeSearch } from '@/components/controls/useImeSearch';
 import { LocalizedXProvider } from '@/app/locale/LocalizedXProvider';
-import { Input, Segmented } from 'antd';
+import { Button, Input, Segmented } from 'antd';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { useMessage } from '@/app/locale';
 
 import { COMMAND_MODE_KEYS, type CommandMode } from '../commandMode';
+import { expectPage } from '../layout/pageRequest';
 import type { QuickAction } from '../nav';
 import { useViewData } from '../view-data';
 import { SearchResults, type SearchState } from './SearchResults';
@@ -25,14 +26,13 @@ interface CommandBoxProps {
 /** Scope private drafts, examples and pending requests to the current session. */
 export function CommandBox(props: CommandBoxProps) {
   const data = useViewData();
-  const scope = JSON.stringify([
-    data?.workspaces?.current,
-    data?.modules?.tenant,
-    data?.modules?.user,
-    data?.account?.user,
-    !!data?.search,
-  ]);
-  return <CommandSession key={scope} {...props} />;
+  const scope = JSON.stringify([data?.workspaces?.current, data?.account?.user, !!data?.search]);
+  // The module data has its own chunk and arrives later. Its first arrival is not a new session.
+  const owner = data?.modules && JSON.stringify([data.modules.tenant, data.modules.user]);
+  const [seen, setSeen] = useState({ owner, session: 0 });
+  if (owner && owner !== seen.owner)
+    setSeen({ owner, session: seen.owner ? seen.session + 1 : seen.session });
+  return <CommandSession key={`${scope}${seen.session}`} {...props} />;
 }
 
 /** Only record search has a transport. Example modes never consume or send a draft. */
@@ -87,6 +87,7 @@ function CommandSession({
   const runAction = (action: QuickAction | undefined) => {
     if (!action) return;
     if (action.to) {
+      expectPage(action.to);
       navigate(action.to);
       onSubmitted?.();
       return;
@@ -123,7 +124,8 @@ function CommandSession({
               aria-describedby={notice}
               onChange={(event) => setValue(event.target.value)}
               onSearch={ime.onSearch}
-              enterButton={m(COMMAND_MODE_KEYS.search)}
+              // Text alone gives a button without the primary class. The dark theme would miss it.
+              enterButton={<Button type="primary">{m(COMMAND_MODE_KEYS.search)}</Button>}
               placeholder={m('shell.command.placeholder')}
             />
           )}
@@ -143,14 +145,14 @@ function CommandSession({
         {actions.length > 0 && (
           <div className="shell-chips" role="group" aria-label={m('shell.command.suggestions')}>
             <Prompts
+              // The library draws a plain box. The button inside makes it work with the keyboard, too.
               items={actions.map((a) => ({
                 key: a.key,
-                label: a.prompt ? (
-                  <>
-                    {m('shell.command.example')} · {a.label}
-                  </>
-                ) : (
-                  a.label
+                label: (
+                  <button type="button" className="shell-chip">
+                    {a.prompt && `${m('shell.command.example')} · `}
+                    {a.label}
+                  </button>
                 ),
               }))}
               onItemClick={({ data }) => runAction(actions.find((a) => a.key === data.key))}

@@ -252,6 +252,17 @@ function controlFixCss(): string {
     `.ant-btn.ant-btn-sm { font-size: ${px(button.sm.fontSize)}; line-height: ${px(button.sm.lineBox)}; }`,
     `.ant-btn.ant-btn-lg { font-size: ${px(button.lg.fontSize)}; line-height: ${px(button.lg.lineBox)}; }`,
     '.ant-btn:not(:disabled):active, .ant-btn.ant-dropdown-open { box-shadow: none; }',
+    '/* A text button wraps a long translation between words instead of cutting it (CW-P22). */',
+    '/* A single word wider than the button breaks only as the last resort (`break-word`, not `anywhere`). */',
+    '.ant-btn:not(.ant-btn-icon-only) { white-space: normal; overflow-wrap: break-word; text-align: center; height: auto; }',
+    '/* The label is a flex item. Without `min-width: 0` a long word keeps it wider than the button. */',
+    '/* Only the plain label span: a badge or an icon inside the button keeps its own width. */',
+    '.ant-btn:not(.ant-btn-icon-only) > span:not([class]) { min-width: 0; }',
+    '/* The system height stays the minimum, so a one-line button keeps its size. */',
+    '/* One class of weight only: a screen rule for touch height (for example the record form) still wins. */',
+    `:where(.ant-btn):not(.ant-btn-icon-only) { min-height: ${px(button.md.height)}; }`,
+    `:where(.ant-btn-sm):not(.ant-btn-icon-only) { min-height: ${px(button.sm.height)}; }`,
+    `:where(.ant-btn-lg):not(.ant-btn-icon-only) { min-height: ${px(button.lg.height)}; }`,
     '/* An open Select without search does not fade the selected text. There is no typing, so the value stays readable (AA). */',
     '.ant-select-single:not(.ant-select-show-search).ant-select-open .ant-select-selection-item { color: inherit; }',
     '/* Muted text (Typography type="secondary") gives 4.5:1 outside the theme wrapper too (AJA-1007). */',
@@ -350,6 +361,81 @@ function segmentedRadiusCss(): string {
   ].join('\n');
 }
 
+/** Items that mark their chosen state with a ground colour: the base item and its chosen state. */
+const chosenItems: readonly (readonly [item: string, state: string])[] = [
+  ['.ant-segmented-item', ':has(:checked)'],
+  ['.ant-radio-button-wrapper', ':has(:checked)'],
+  ['.shell-assist-mode', ':has(:checked)'],
+  ['.collection-saved-option', ':has(:checked)'],
+  ['.collection-button', '[aria-pressed="true"]'],
+  ['.shell-item', ':is([aria-current="page"], [data-active="true"])'],
+  ['.shell-bar-item', '[aria-current="page"]'],
+  ['.ant-dropdown-menu-item', '.ant-dropdown-menu-item-selected'],
+  ['.ant-select-item-option', '.ant-select-item-option-selected'],
+  ['.ant-conversations-item', '.ant-conversations-item-active'],
+];
+
+/**
+ * High contrast mode drops the ground and the shadow that mark a chosen item. So every item of the list
+ * above gets a filled system ground and a short bar, a mark that does not depend on colour. Both are
+ * backgrounds: nothing moves. On focus a strip of the page ground parts the fill from the outline.
+ * The state comes from the control itself (checked, pressed, current). The antd selected class is
+ * missing while the Segmented thumb slides. Colours do not fade, so the text stays readable.
+ */
+function chosenContrastCss(): string {
+  // The repeated `:root` beats the antd and feature rules with one shared weight.
+  const root = ':root:root:root:root';
+  const items = `${root} :is(${chosenItems.map(([item]) => item).join(', ')})`;
+  const chosen = `${root} :is(${chosenItems.map((parts) => parts.join('')).join(', ')})`;
+  const disabled = ':is(.ant-segmented-item-disabled, .ant-radio-button-wrapper-disabled, .ant-dropdown-menu-item-disabled, .ant-select-item-option-disabled)';
+  const focused = `${root}[data-focus-mode="keyboard"]`;
+  const size = 'var(--focus-indicator-size)';
+  // A chat row takes no focus. The button inside it does.
+  const notRow = ':where(:not(.ant-conversations-item))';
+  const look = (ground: string, ink: string) =>
+    `background: linear-gradient(${ink}, ${ink}) 50% calc(100% - ${size}) / 50% calc(${size} * 1.5) no-repeat ${ground}; color: ${ink};`;
+  return [
+    '@media (forced-colors: active) {',
+    `  ${items} { transition: none; }`,
+    `  ${items}${disabled} { color: GrayText; }`,
+    `  ${chosen} { forced-color-adjust: none; border-color: CanvasText; box-shadow: none; ${look('Highlight', 'HighlightText')} }`,
+    `  ${chosen}${disabled} { ${look('GrayText', 'Canvas')} }`,
+    `  ${chosen} * { background-color: transparent; color: inherit; }`,
+    '  /* Only these two draw a line with `::before`. In a Segmented it is the clear touch layer over the text. */',
+    `  ${root} :is(.shell-item, .ant-radio-button-wrapper)::before { background-color: CanvasText; }`,
+    `  ${chosen.replace(root, focused)}:focus-within${notRow} { outline: 2px solid CanvasText; outline-offset: 0; box-shadow: inset 0 0 0 ${size} Canvas; }`,
+    '  /* The screen edge cuts off an outline outside the bottom bar. So the line, the strip and the bar go inside. */',
+    `  ${focused} .shell-bar-item[aria-current="page"]:focus-within { outline-offset: calc(${size} * -1); background-position-y: calc(100% - ${size} * 2.5); box-shadow: inset 0 0 0 calc(${size} * 2) Canvas; }`,
+    `  ${focused} .ant-conversations-item-active :is(.ant-btn, button):focus-visible { outline-color: HighlightText; box-shadow: none; }`,
+    '  /* The focus stays in the Select field. The row that Enter picks gets an underline, and with the keyboard a line, too. */',
+    `  ${root} .ant-select-item-option-active { text-decoration: underline; }`,
+    `  ${focused} :is(.ant-select-item-option-active, .ant-dropdown-menu-item:focus) { outline: 2px solid CanvasText; outline-offset: calc(${size} * -1); }`,
+    `  ${focused} :is(.ant-select-item-option-active.ant-select-item-option-selected, .ant-dropdown-menu-item.ant-dropdown-menu-item-selected:focus) { outline-offset: calc(${size} * -1); background-position-y: calc(100% - ${size} * 2); box-shadow: inset 0 0 0 calc(${size} * 2) Canvas; }`,
+    '  /* The Switch loses its track and its handle. The place of the handle shows the state. */',
+    `  ${root} .ant-switch { forced-color-adjust: none; background: Canvas; color: CanvasText; box-shadow: inset 0 0 0 1px CanvasText; }`,
+    `  ${root} .ant-switch .ant-switch-inner > span.ant-switch-inner-unchecked { color: CanvasText; }`,
+    `  ${root} .ant-switch .ant-switch-handle::before { background-color: CanvasText; box-shadow: none; }`,
+    `  ${root} .ant-switch.ant-switch-checked { background: Highlight; }`,
+    `  ${root} .ant-switch.ant-switch-checked .ant-switch-inner > span.ant-switch-inner-checked { color: HighlightText; }`,
+    `  ${root} .ant-switch.ant-switch-checked .ant-switch-handle::before { background-color: HighlightText; }`,
+    `  ${root} .ant-switch.ant-switch-disabled { opacity: 1; background: Canvas; box-shadow: inset 0 0 0 1px GrayText; }`,
+    `  ${root} .ant-switch.ant-switch-disabled.ant-switch-disabled .ant-switch-inner > span { color: GrayText; }`,
+    `  ${root} .ant-switch.ant-switch-disabled .ant-switch-handle::before { background-color: GrayText; }`,
+    '  /* An empty star keeps only its outline. */',
+    `  ${root} .ant-rate-star svg { overflow: visible; fill: Canvas; stroke: CanvasText; stroke-width: 64; }`,
+    `  ${root} :is(.ant-rate-star-full .ant-rate-star-second, .ant-rate-star-half .ant-rate-star-first) svg { fill: CanvasText; }`,
+    `  ${root} .ant-checkbox-indeterminate .ant-checkbox-inner::after { background-color: CanvasText; }`,
+    `  ${root} .ant-checkbox-indeterminate.ant-checkbox-disabled .ant-checkbox-inner::after { background-color: GrayText; }`,
+    '  /* These two draw their mark as a ground too. A system colour keeps it. The open tab is marked by thickness. */',
+    `  ${root} .ant-radio-inner::after { background-color: CanvasText; }`,
+    `  ${root} .ant-radio-disabled .ant-radio-inner::after { background-color: GrayText; }`,
+    `  ${root} .ant-tabs-top > .ant-tabs-nav .ant-tabs-ink-bar { height: calc(${size} * 2); background: CanvasText; }`,
+    '  /* antd turns the tab outline off, and the tab row cuts off what lies outside. So the line goes inside. */',
+    `  ${focused} .ant-tabs-tab .ant-tabs-tab-btn:focus-visible { outline: 2px solid CanvasText; outline-offset: calc(${size} * -1); }`,
+    '}',
+  ].join('\n');
+}
+
 /**
  * Dropdown opening motion (source: dropdown.animation). The Controls task uses this name.
  * The curve is the default curve; the duration is the short dropdown duration (AJA-997). There is no tilt.
@@ -391,6 +477,8 @@ function baseCss(): string {
     'code, kbd, pre, samp { font-family: var(--font-code); }',
     '*, *::before, *::after { box-sizing: border-box; }',
     'img, svg, video { max-width: 100%; height: auto; }',
+    '/* The half star shows one half of a full-size star. The rule above would shrink it into that half. */',
+    '.ant-rate-star-first svg { max-width: none; }',
     '/* Directional icons mirror horizontally in right-to-left layouts via the central token. */',
     `${RTL_ICON_SELECTOR} { scale: var(--icon-rtl-scale); }`,
     '/* Text links are underlined, so colour is not the only cue (WCAG 1.4.1). */',
@@ -414,6 +502,7 @@ export function buildDesignCss(options: DesignCssOptions = {}): string {
     hitTargetCss(),
     popupRadiusCss(),
     segmentedRadiusCss(),
+    chosenContrastCss(),
     dropdownMotionCss(),
     reducedMotionCss(),
     densityCss(),

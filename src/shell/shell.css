@@ -43,9 +43,13 @@
   --shell-avatar: 32px;
   --shell-skel-w: 32px;
   --shell-skel-h: 10px;
-  --shell-lh-tight: 18px;
+  /* No unit: the line grows with the text when the user makes the text bigger. */
+  --shell-lh-tight: 1.25;
   --shell-lh-dense: 16px;
   --shell-hit: 48px;
+  /* Shadow at the edge of a scrolling menu. It shows that more rows follow. */
+  --shell-scroll-cue: 12px;
+  --shell-scroll-cue-tint: 20%;
   --shell-z-topbar: 10;
 
   /* Layout thresholds. Chosen so content stays readable. */
@@ -155,6 +159,7 @@ html[dir='rtl'] .shell {
     .shell-kb-card,
     .shell-bar-item,
     .shell-help-tab,
+    .shell-chip,
     .shell-help-page
   ) {
   outline: none;
@@ -168,6 +173,7 @@ html[dir='rtl'] .shell {
 .shell-kb-card::after,
 .shell-bar-item::after,
 .shell-help-tab::after,
+.shell-chip::after,
 .shell-help-page::after {
   content: '';
   position: absolute;
@@ -187,12 +193,13 @@ html[data-focus-mode='keyboard'] .shell-fly-ai:focus-visible::after,
 html[data-focus-mode='keyboard'] .shell-kb-card:focus-visible::after,
 html[data-focus-mode='keyboard'] .shell-bar-item:focus-visible::after,
 html[data-focus-mode='keyboard'] .shell-help-tab:focus-visible::after,
-html[data-focus-mode='keyboard'] .shell-help-page:focus-visible::after {
+html[data-focus-mode='keyboard'] .shell-help-page:focus-visible::after,
+html[data-focus-mode='keyboard'] .shell-chip:focus-visible::after {
   opacity: 1;
 }
 
-/* The bottom bar's only indicator is the underline. The general focus shadow does not become a second indicator. */
-html[data-focus-mode='keyboard'] .shell-bar-item:focus-visible {
+/* The only indicator of these buttons is the underline. The general focus shadow does not become a second indicator. */
+html[data-focus-mode='keyboard'] :is(.shell-bar-item, .shell-chip):focus-visible {
   box-shadow: none;
 }
 
@@ -212,8 +219,14 @@ html[data-focus-mode='keyboard']
   html[data-focus-mode='keyboard'] .shell-kb-card:focus-visible,
   html[data-focus-mode='keyboard'] .shell-bar-item:focus-visible,
   html[data-focus-mode='keyboard'] .shell-help-tab:focus-visible,
-  html[data-focus-mode='keyboard'] .shell-help-page:focus-visible {
+  html[data-focus-mode='keyboard'] .shell-help-page:focus-visible,
+  html[data-focus-mode='keyboard'] .shell-chip:focus-visible {
     outline: var(--shell-focus-line) solid CanvasText;
+  }
+  /* The list cuts off what lies outside the chip, and the screen edge what lies outside the bottom bar.
+     So the line goes inside. */
+  html[data-focus-mode='keyboard'] :is(.shell-bar-item, .shell-chip):focus-visible {
+    outline-offset: calc(-1 * var(--shell-focus-line));
   }
   .shell-item::after,
   .shell-ws::after,
@@ -223,6 +236,7 @@ html[data-focus-mode='keyboard']
   .shell-kb-card::after,
   .shell-bar-item::after,
   .shell-help-tab::after,
+  .shell-chip::after,
   .shell-help-page::after {
     display: none;
   }
@@ -674,10 +688,14 @@ html[data-focus-mode='keyboard'] .shell-assist-mode:has(input:focus-visible) {
   min-width: 0;
 }
 
-/* The observed strip height includes wrapping and enlarged text. */
+/*
+ * The observed strip height includes wrapping and enlarged text.
+ * The header of an open record sticks to the same edge. The taller of the two sets the room.
+ */
 html:has(.shell[data-layout='compact']) {
-  scroll-padding-top: calc(
-    var(--shell-identity-height, var(--topbar-height)) + var(--share-bar-h, 0dvh)
+  scroll-padding-top: max(
+    var(--shell-identity-height, var(--topbar-height)) + var(--share-bar-h, 0dvh),
+    var(--record-header-block, 0dvh)
   );
 }
 
@@ -909,16 +927,36 @@ html:has(.shell[data-layout='compact']) {
 }
 
 .shell-sb[data-compact='true'] {
+  padding-bottom: 0;
+}
+
+/* On a wide screen the wrapper adds no box. The menu and the footer stay direct flex items. */
+.shell-sb-body {
+  display: contents;
+}
+
+/* On a phone the menu and the footer scroll together. The header stays above, so no row passes
+   behind the close button. */
+.shell-sb[data-compact='true'] .shell-sb-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--shell-space-ml);
+  min-height: 0;
+  margin-inline: calc(-1 * var(--shell-pad));
+  padding: 0 var(--shell-pad) var(--shell-pad);
   overflow: auto;
   overscroll-behavior: contain;
 }
 
 .shell-sb[data-compact='true'] .shell-sb-scroll {
   flex: none;
+  background: none;
   overflow: visible;
 }
 
 .shell-sb[data-compact='true'] .shell-sb-top {
+  flex: none;
   padding-inline-end: calc(var(--shell-hd-btn-h) + var(--shell-space-xs));
 }
 
@@ -927,6 +965,22 @@ html:has(.shell[data-layout='compact']) {
   align-items: center;
   gap: var(--shell-space-xs);
   min-width: 0;
+}
+
+/* The part that scrolls: the menu on a wide screen, the menu with the footer on a phone. */
+.shell-sb-scroll,
+.shell-sb[data-compact='true'] .shell-sb-body {
+  /* The shadows stay at the edges. The covers move with the rows and hide the shadow at each end. */
+  --shell-cue: color-mix(in srgb, var(--shell-tx) var(--shell-scroll-cue-tint), transparent);
+  background:
+    linear-gradient(var(--shell-bg-c) 50%, transparent) top / 100% calc(2 * var(--shell-scroll-cue))
+      no-repeat local,
+    linear-gradient(transparent, var(--shell-bg-c) 50%) bottom / 100%
+      calc(2 * var(--shell-scroll-cue)) no-repeat local,
+    linear-gradient(var(--shell-cue), transparent) top / 100% var(--shell-scroll-cue) no-repeat
+      scroll,
+    linear-gradient(transparent, var(--shell-cue)) bottom / 100% var(--shell-scroll-cue) no-repeat
+      scroll;
 }
 
 .shell-sb-scroll {
@@ -947,7 +1001,7 @@ html:has(.shell[data-layout='compact']) {
   color: var(--shell-tx2);
   font-size: var(--shell-fs-min);
   font-weight: 600;
-  line-height: calc(var(--shell-fs-min) + var(--shell-lh-add));
+  line-height: calc(1em + var(--shell-lh-add));
 }
 
 .shell-list {
@@ -979,7 +1033,8 @@ html:has(.shell[data-layout='compact']) {
   color: var(--shell-tx2);
   font-size: var(--shell-item-fs);
   font-weight: var(--shell-item-fw);
-  line-height: calc(var(--shell-item-fs) + var(--shell-lh-add));
+  /* `em`: the line grows with the text when the user makes the text bigger. */
+  line-height: calc(1em + var(--shell-lh-add));
   cursor: pointer;
   transition:
     background-color var(--shell-fly-dur) var(--shell-ease),
@@ -1005,8 +1060,8 @@ html:has(.shell[data-layout='compact']) {
 }
 
 /* The indicator touches the sidebar's straight outer edge. The indicator has no radius. */
-.shell-sb > .shell-sb-scroll .shell-list > li > .shell-item[aria-current='page']::before,
-.shell-sb > .shell-sb-scroll .shell-list > li > .shell-item[data-active='true']::before {
+.shell-sb-scroll .shell-list > li > .shell-item[aria-current='page']::before,
+.shell-sb-scroll .shell-list > li > .shell-item[data-active='true']::before {
   content: '';
   position: absolute;
   top: var(--shell-space-md);
@@ -1283,6 +1338,12 @@ html:has(.shell[data-layout='compact']) {
   box-shadow: none;
 }
 
+/* The library animates every property of the field. In a menu that just opened, the field would
+   stay hidden for a moment and could not take the focus. */
+.shell-sender :is(input) {
+  transition: none;
+}
+
 .shell-chips :is(.ant-prompts-list) {
   flex-wrap: wrap;
   gap: var(--shell-space-sm);
@@ -1301,8 +1362,35 @@ html:has(.shell[data-layout='compact']) {
 .shell-chips :is(.ant-prompts-item) {
   flex: 1 1 0;
   justify-content: center;
+  align-items: stretch;
+  /* A long word needs its full width. The chip then moves to the next row. */
+  min-width: min-content;
+  padding: 0;
+}
+
+.shell-chips :is(.ant-prompts-content) {
+  flex: 1;
   min-width: 0;
-  padding: var(--shell-space-xs) var(--shell-space-md);
+}
+
+/* The label passes the chip's size on to the button. */
+.shell-chips :is(.ant-prompts-label) {
+  width: 100%;
+  height: 100%;
+}
+
+/* The button fills the chip, so the whole chip is one press area. */
+.shell-chip {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: var(--hit-target);
+  padding: var(--shell-space-xs);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
 
 /* ---------- Alt kart (B1) ---------- */
@@ -1707,6 +1795,10 @@ html:has(.shell[data-layout='compact']) {
   color: var(--shell-tx);
 }
 
+.shell-hd-err > .ant-btn {
+  min-height: var(--hit-target);
+}
+
 .shell-hd-tools {
   display: flex;
   flex-wrap: wrap;
@@ -1793,6 +1885,11 @@ html:has(.shell[data-layout='compact']) {
     width: max(100%, var(--hit-target));
     height: max(100%, var(--hit-target));
     transform: translate(-50%, -50%);
+  }
+
+  /* A text field cannot hold a touch layer. The field and its button grow. */
+  .shell-sender :is(input, button) {
+    min-height: var(--hit-target);
   }
 
   /* The scrolling box does not clip the top and bottom of the touch layer. */

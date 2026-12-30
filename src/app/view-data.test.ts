@@ -109,6 +109,32 @@ describe('createShellViewData', () => {
   });
 });
 
+describe('kayıtlı görünüm (G-70)', () => {
+  it('kişinin görünümlerini sunucudan okur', async () => {
+    const requestDocument = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      body: {
+        message: {
+          views: [{ id: 'v1', label: 'Açıklar', query: { filter: 'status', value: 'Open' } }],
+        },
+      },
+    });
+    const data = createShellViewData({ requestDocument } as never);
+    const signal = new AbortController().signal;
+    const views = await data.collection?.loadSavedViews?.('ToDo', signal);
+    expect(requestDocument).toHaveBeenCalledWith({
+      method: 'GET',
+      path: '/api/method/platform_core.api.list_view.get_saved_views',
+      query: { doctype: 'ToDo' },
+      signal,
+    });
+    expect(views).toEqual([
+      { id: 'v1', label: 'Açıklar', query: { filter: 'status', value: 'Open' } },
+    ]);
+  });
+});
+
 describe('menü verisi (navigation)', () => {
   const sidebar = (name: string, data: Record<string, unknown>) => ({ name, data });
 
@@ -589,6 +615,44 @@ describe('createShellViewData yardım bağlantısı (G-138)', () => {
     });
     expect(getComponentHelp).toHaveBeenCalledWith('record-form', { signal });
     await expect(data.help?.loadComponent('yok', signal)).resolves.toBeNull();
+  });
+});
+
+describe('products of the workspace (navigation.loadProducts)', () => {
+  const signal = new AbortController().signal;
+  const load = (requestDocument: unknown) =>
+    createShellViewData({ requestDocument } as never).navigation?.loadProducts?.(signal);
+
+  it('asks the module endpoint and keeps only safe, known products', async () => {
+    const requestDocument = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      body: {
+        message: [
+          { id: 'mail', title: 'Mail', path: '/mail' },
+          { id: 'drive', title: 'Drive', path: '//evil.example' },
+          { id: 'other', title: 'Other', path: '/other' },
+        ],
+      },
+    });
+    await expect(load(requestDocument)).resolves.toEqual([{ id: 'mail', path: '/mail' }]);
+    expect(requestDocument).toHaveBeenCalledWith({
+      method: 'POST',
+      path: '/api/method/platform_core.api.app_modules.call',
+      body: { module: 'suite_modules', action: 'list_products', params: {} },
+      signal,
+    });
+  });
+
+  it('reads a 403 reply as no product', async () => {
+    const error = new ApiError({ kind: 'forbidden', status: 403 });
+    await expect(load(vi.fn().mockResolvedValue({ ok: false, error }))).resolves.toEqual([]);
+  });
+
+  it('passes any other failure on', async () => {
+    const error = new ApiError({ kind: 'unavailable', status: 500 });
+    await expect(load(vi.fn().mockResolvedValue({ ok: false, error }))).rejects.toBe(error);
+    await expect(load(vi.fn().mockRejectedValue(new Error('network')))).rejects.toThrow('network');
   });
 });
 
