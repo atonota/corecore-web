@@ -849,7 +849,7 @@ export const handlers = [
     );
   }),
   // G-62 and G-98 admin endpoints (`./admin.ts`). They come before the generic record handlers.
-  ...adminHandlers({ guard, message, apiError }),
+  ...adminHandlers({ guard, message, apiError, roles: () => mockState.roles }),
   // G-97 part 2 customisation endpoints (`./customization.ts`). Comes before generic metadata and record endpoints.
   ...customizationHandlers({
     guard,

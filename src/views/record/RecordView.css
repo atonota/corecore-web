@@ -148,13 +148,38 @@
   color: var(--rv-color-text);
 }
 
+/* No shadow is drawn here. The same selectors as above keep the line as strong as the underline rules. */
 @media (forced-colors: active) {
   .rv-root[data-rv-kbd='true'] :focus-visible,
-  .rv-root[data-rv-kbd='true'] .ant-input:focus,
-  .rv-root[data-rv-kbd='true'] .ant-input-affix-wrapper:focus-within,
-  .rv-root[data-rv-kbd='true'] .ant-select-focused .ant-select-selector {
+  .rv-root[data-rv-kbd='true'] .ant-btn.ant-btn:focus-visible,
+  .rv-root[data-rv-kbd='true'] .ant-checkbox-wrapper.ant-checkbox-wrapper:focus-within,
+  .rv-root[data-rv-kbd='true'] .ant-segmented .ant-segmented-item:focus-within,
+  .rv-root[data-rv-kbd='true'] .ant-rate .ant-rate-star > div:focus-visible,
+  .rv-root[data-rv-kbd='true'] .ant-color-picker-trigger.ant-color-picker-trigger:focus-visible,
+  .rv-root[data-rv-kbd='true'] .ant-input.ant-input-outlined:focus,
+  .rv-root[data-rv-kbd='true'] .ant-input-affix-wrapper.ant-input-outlined:focus-within,
+  .rv-root[data-rv-kbd='true'] .ant-input-textarea-affix-wrapper.ant-input-outlined:focus-within,
+  .rv-root[data-rv-kbd='true']
+    .ant-input-number-affix-wrapper.ant-input-number-outlined:focus-within,
+  .rv-root[data-rv-kbd='true'] .ant-input-number.ant-input-number-outlined.ant-input-number-focused,
+  .rv-root[data-rv-kbd='true']
+    .ant-select.ant-select-focused.ant-select-outlined:not(.ant-select-disabled):not(
+      .ant-select-customize-input
+    ):not(.ant-pagination-size-changer)
+    .ant-select-selector {
     outline: 2px solid CanvasText;
     box-shadow: none;
+  }
+
+  /* The frame around the field carries the line. */
+  .rv-root[data-rv-kbd='true'] .ant-input-affix-wrapper .ant-input.ant-input-outlined:focus,
+  .rv-root[data-rv-kbd='true'] .ant-input-affix-wrapper :focus-visible,
+  .rv-root[data-rv-kbd='true'] .ant-input-number-affix-wrapper :focus-visible,
+  .rv-root[data-rv-kbd='true'] .ant-input-number :focus-visible,
+  .rv-root[data-rv-kbd='true'] .ant-select :focus-visible,
+  .rv-root[data-rv-kbd='true'] .ant-checkbox-wrapper :focus-visible,
+  .rv-root[data-rv-kbd='true'] .ant-segmented-item :focus-visible {
+    outline: none;
   }
 }
 
@@ -431,13 +456,26 @@
   color: var(--rv-color-text-secondary);
 }
 
+/*
+ * Focus moves the page. The sticky header must not cover the control that has it.
+ * `scroll-margin` on the fields is not enough: Chromium ignores it for a text caret.
+ * WebKit ignores this padding for some fields. `useHeaderHeight` moves the page for them.
+ * Only the box that scrolls the form gets the room. On a wide screen that is `.shell-body`, or `.shell-main` on a
+ * page without it (settings). On a narrow screen the page scrolls and shell.css sets the room.
+ * The page around a wide form gets none: the focus on the title after a save would move it.
+ */
+html:not(:has(.shell)):has(.rv-header),
+.shell-main:not(:has(.shell-body)):has(.rv-header),
+.shell-body:has(.rv-header) {
+  scroll-padding-top: var(--record-header-block, 0px);
+}
+
 /* Field shell */
 .rv-field {
   display: flex;
   flex-direction: column;
   gap: var(--rv-space-2xs);
   min-width: 0;
-  scroll-margin-top: calc(var(--rv-control-h-lg) * 4);
 }
 
 .rv-field-header {
