@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '../../../../tests/setup/playwright-fixtures';
+import { expect, test, type Locator, type Page } from '../../../../tests/setup/playwright-fixtures';
 
 import { MOCK_SCENARIO_KEY } from '../../../mocks/scenarios';
 
@@ -468,5 +468,79 @@ test.describe('CW-P21 translator in-context editing mode', () => {
       await page.waitForTimeout(400);
       expect(await covered('#shell-drawer')).toBe('');
     });
+  });
+});
+
+const MESSAGE_KEY = 'data-message-key';
+
+test.describe('CW-P21 editor above a BottomSheet and an antd Modal', () => {
+  test.beforeEach(async ({ page }) => {
+    const width = page.viewportSize()?.width;
+    test.skip(width !== 320 && width !== 1440, 'Measured at 320 CSS px and on the desktop.');
+    // WebKit on Linux draws the sheet shadow in software; its frames can take seconds.
+    test.setTimeout(60_000);
+    await enableTranslatorRole(page);
+  });
+
+  async function openBilling(page: Page, path: string) {
+    await page.goto(`${path}?translate=on`);
+    await expect(page.locator('.translate-mode-bar')).toBeVisible({ timeout: 20_000 });
+  }
+
+  /** Edits `text` above `surface`: Escape and Tab stay in the editor, the surface stays open. */
+  async function editAbove(page: Page, surface: Locator, text: Locator, value: string) {
+    await text.click();
+    const editor = editorOf(page);
+    await editor.getByRole('textbox').fill(value);
+    await page.keyboard.press('Escape');
+    await expect(editor.getByRole('alert')).toContainText('Kaydedilmemiş değişiklik var');
+    await expect(surface).toBeVisible();
+    await editor.getByRole('textbox').focus();
+    const save = editor.getByRole('button', { name: 'Taslağı kaydet' });
+    for (let i = 0; i < 8 && !(await save.evaluate((el) => el === document.activeElement)); i++) {
+      await page.keyboard.press('Tab');
+    }
+    await expect(save).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(editor).toHaveCount(0);
+    await expect(surface).toBeVisible();
+    await expect(text).toHaveText(value);
+    await text.click();
+    await expect(editor).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(editor).toHaveCount(0);
+    await expect(surface).toBeVisible();
+
+    await page.getByRole('button', { name: 'Kipi kapat' }).click();
+    await expect(page.locator('html')).not.toHaveAttribute('data-translate-mode', 'on');
+    await expect(surface).toBeVisible();
+    // The focus stays in the window: on its layer or inside it.
+    const at = (el: Element) =>
+      el.contains(document.activeElement) || !!document.activeElement?.contains(el);
+    expect(await surface.evaluate(at)).toBe(true);
+  }
+
+  test('edits a text in the invoice details with the keyboard', async ({ page }) => {
+    await openBilling(page, '/billing');
+    await page
+      .locator('.billing-invoice-row, .billing-table-actions button')
+      .first()
+      .click({ modifiers: ['Alt'] });
+    const invoice = page.locator('div.atonota-sheet');
+    await expect(invoice).toBeVisible();
+    const label = invoice.locator('dt[data-message-key="billing.invoice.status"]');
+    await editAbove(page, invoice, label, 'Durum!');
+  });
+
+  test('edits a text in the card removal Modal with the keyboard', async ({ page }) => {
+    await openBilling(page, '/_demo/billing');
+    const name = 'Son dört hanesi 4242 olan kart, varsayılan';
+    await page.getByRole('button', { name }).click({ modifiers: ['Alt'] });
+    const card = page.getByRole('dialog', { name });
+    await card.getByRole('button', { name: 'Kartı silin' }).click({ modifiers: ['Alt'] });
+    const modal = page.locator('.ant-modal-wrap');
+    const key = await modal.getByText('Bu kart varsayılan kartınızdır.').getAttribute(MESSAGE_KEY);
+    expect(key).toBeTruthy();
+    await editAbove(page, modal, modal.locator(`[${MESSAGE_KEY}="${key}"]`), 'Varsayılan kart!');
   });
 });

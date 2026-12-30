@@ -16,6 +16,7 @@ import { createPortal } from 'react-dom';
 import type { ApiClient } from '@/api';
 import { Button, Input } from '@/components/controls';
 import { countGraphemes } from '@/components/controls/text-count';
+import { setKeyboardFocusMode } from '@/engines/focus-mode';
 
 import { useLanguage } from '../language-context';
 import { localeBundle } from '../locale-map';
@@ -57,18 +58,18 @@ const LEAF_CONTROLS = new Set(['INPUT', 'TEXTAREA', 'BUTTON', 'A', 'IMG', 'SUMMA
  * `tabindex="0"` (keyboard access reaches them through the owning widget).
  */
 const PRESENTATIONAL_WIDGET_SELECTOR =
-  'button, a[href], summary, [role="button"], [role="link"], [role="checkbox"], [role^="menuitem"], [role="option"], [role="radio"], [role="switch"], [role="tab"]';
+  'button,a[href],summary,[role=button],[role=link],[role=checkbox],[role^=menuitem],[role=option],[role=radio],[role=switch],[role=tab]';
 
 /**
  * Hidden or screen-reader-only announcement nodes must still have invisible Plane 14 markers
  * stripped, but must never enter the visible tab order or receive `data-message-key`.
  */
 const HIDDEN_FROM_SIGHT_SELECTOR =
-  '[aria-hidden="true"], [hidden], .tour-announce, .atonota-visually-hidden, .ai-visually-hidden, .shell-vh';
+  '[aria-hidden=true],[hidden],.tour-announce,.atonota-visually-hidden,.ai-visually-hidden,.shell-vh';
 
 const NATIVE_FOCUSABLE =
-  'button:not(:disabled), a[href], input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled), summary';
-const FOCUSABLE_SELECTOR = `${NATIVE_FOCUSABLE}, [tabindex]:not([tabindex="-1"])`;
+  'button:not(:disabled),a[href],input:not(:disabled):not([type=hidden]),select:not(:disabled),textarea:not(:disabled),summary';
+const FOCUSABLE_SELECTOR = `${NATIVE_FOCUSABLE},[tabindex]:not([tabindex="-1"])`;
 /** Input types that take typed text. */
 const TEXT_INPUT =
   /^(text|search|email|url|tel|password|number|date|datetime-local|month|time|week)$/;
@@ -140,7 +141,7 @@ function hostForTextNode(parent: HTMLElement, key: string): HTMLElement {
     const existing = button?.getAttribute(MESSAGE_KEY_ATTR);
     if (
       button &&
-      (button.tagName === 'BUTTON' || button.tagName === 'A') &&
+      /^(BUTTON|A)$/.test(button.tagName) &&
       (existing === null || existing === key) &&
       button.querySelectorAll('span').length === 1
     ) {
@@ -163,7 +164,7 @@ function syncDomMessageKeys(root: HTMLElement): void {
     node.nodeValue = clean;
     const parent = node.parentElement;
     const key = keys[0];
-    if (!parent || !key || parent.closest(`${EDITOR}, script, style, noscript`)) continue;
+    if (!parent || !key || parent.closest(`${EDITOR},script,style,noscript`)) continue;
     const host = hostForTextNode(parent, key);
     if (isHiddenFromSight(host)) continue;
     host.setAttribute(MESSAGE_KEY_ATTR, key);
@@ -171,7 +172,7 @@ function syncDomMessageKeys(root: HTMLElement): void {
     ensureKeyboardFocusable(host);
   }
 
-  const elements = [root, ...Array.from(root.querySelectorAll<HTMLElement>('*'))];
+  const elements = [root, ...root.querySelectorAll<HTMLElement>('*')];
   for (const el of elements) {
     // A key that came from an attribute follows that attribute (for example a toggled `aria-label`).
     // A key from visible text wins; the first attribute of one pass wins over the next ones.
@@ -196,8 +197,8 @@ const ADDED_ATTRS = [MESSAGE_KEY_ATTR, KEY_SOURCE_ATTR, TABINDEX_ADDED_ATTR, SEL
 /** Removes the mode flag and every attribute the runtime added to the page. */
 function clearDomMessageKeys(root: HTMLElement): void {
   document.documentElement.removeAttribute('data-translate-mode');
-  for (const el of Array.from(
-    root.querySelectorAll(`[${MESSAGE_KEY_ATTR}], [${TABINDEX_ADDED_ATTR}], [${SELECTED_ATTR}]`),
+  for (const el of root.querySelectorAll(
+    `[${MESSAGE_KEY_ATTR}],[${TABINDEX_ADDED_ATTR}],[${SELECTED_ATTR}]`,
   )) {
     if (el.hasAttribute(TABINDEX_ADDED_ATTR)) el.removeAttribute('tabindex');
     for (const attr of ADDED_ATTRS) el.removeAttribute(attr);
@@ -211,7 +212,7 @@ function clearDomMessageKeys(root: HTMLElement): void {
  */
 function resolveMessageTarget(target: Element): HTMLElement | null {
   const direct = target.closest<HTMLElement>(`[${MESSAGE_KEY_ATTR}]`);
-  const switchRoot = target.closest<HTMLElement>('[role="switch"]');
+  const switchRoot = target.closest<HTMLElement>('[role=switch]');
   if (switchRoot && (!direct || switchRoot.contains(direct))) {
     const state = switchRoot.getAttribute('aria-checked') === 'true' ? 'checked' : 'unchecked';
     const activeSlot = switchRoot.querySelector<HTMLElement>(
@@ -223,9 +224,8 @@ function resolveMessageTarget(target: Element): HTMLElement | null {
   const nested =
     direct ??
     target
-      .closest<HTMLElement>('button, a, label, [role="switch"], [role^="menuitem"]')
-      ?.querySelector<HTMLElement>(`[${MESSAGE_KEY_ATTR}]`) ??
-    null;
+      .closest<HTMLElement>('button,a,label,[role=switch],[role^=menuitem]')
+      ?.querySelector<HTMLElement>(`[${MESSAGE_KEY_ATTR}]`);
   // Non-leaf containers with only an accessible attribute key (`<section aria-label>`, `<form aria-label>`)
   // must not hijack clicks on non-catalogue child text inside them; direct container focus/click still works.
   if (
@@ -240,12 +240,12 @@ function resolveMessageTarget(target: Element): HTMLElement | null {
 
 /** Collects all distinct catalogue message keys owned by the same multi-state interactive control. */
 function collectRelatedKeys(selected: HTMLElement, activeKey: MessageKey): readonly MessageKey[] {
-  const owner = selected.closest<HTMLElement>('[role="switch"], button, a');
+  const owner = selected.closest<HTMLElement>('[role=switch],button,a');
   if (!owner) return [activeKey];
   const keys: MessageKey[] = [];
   const candidates = [
     ...(owner.hasAttribute(MESSAGE_KEY_ATTR) ? [owner] : []),
-    ...Array.from(owner.querySelectorAll<HTMLElement>(`[${MESSAGE_KEY_ATTR}]`)),
+    ...owner.querySelectorAll<HTMLElement>(`[${MESSAGE_KEY_ATTR}]`),
   ];
   for (const el of candidates) {
     const raw = el.getAttribute(MESSAGE_KEY_ATTR);
@@ -392,7 +392,7 @@ function TranslateEditorForm({
             <dt className="translate-sheet__meta-label">{text.key}</dt>
             <dd className="translate-sheet__meta-value">
               <span data-testid="translate-key">{messageKey}</span>
-              {relatedKeys.length > 1 ? (
+              {relatedKeys.length > 1 && (
                 <div className="translate-sheet__related" data-testid="translate-related-keys">
                   {relatedKeys.map((relatedKey) => (
                     <Button
@@ -407,7 +407,7 @@ function TranslateEditorForm({
                     </Button>
                   ))}
                 </div>
-              ) : null}
+              )}
             </dd>
           </div>
           {(['source', 'context'] as const).map((field) => (
@@ -446,9 +446,7 @@ function TranslateEditorForm({
             disabled={saving}
             status={invalid ? 'error' : ''}
             aria-invalid={invalid || undefined}
-            aria-describedby={[id + 'source', id + 'context', id + 'limit']
-              .concat(warningMessage ? id + 'alert' : [])
-              .join(' ')}
+            aria-describedby={`${id}source ${id}context ${id}limit${warningMessage ? ` ${id}alert` : ''}`}
             onChange={(event) => {
               setDraft(event.target.value);
               setSubmitError(null);
@@ -458,7 +456,7 @@ function TranslateEditorForm({
         </div>
       </div>
 
-      {warningMessage ? (
+      {warningMessage && (
         <Alert
           id={id + 'alert'}
           className="translate-sheet__alert"
@@ -467,7 +465,7 @@ function TranslateEditorForm({
           role="alert"
           message={warningMessage}
         />
-      ) : null}
+      )}
 
       <div className="translate-sheet__actions">
         <Button htmlType="button" disabled={saving} onClick={() => guard(onRunAction)}>
@@ -484,11 +482,14 @@ function TranslateEditorForm({
   );
 }
 
-/** The topmost open page dialog, or the body. A modal dialog makes everything outside it inert. */
+/** The topmost open page dialog, `BottomSheet` or antd modal, or the body: they cover the rest. */
 function topLayerHost(): HTMLElement {
   return (
-    Array.from(document.querySelectorAll<HTMLElement>(`dialog[open]:not(${EDITOR})`)).at(-1) ??
-    document.body
+    [
+      ...document.querySelectorAll<HTMLElement>(
+        `dialog[open]:not(${EDITOR}),.atonota-sheet-layer:not([inert]),.ant-modal-wrap`,
+      ),
+    ].at(-1) ?? document.body
   );
 }
 
@@ -577,7 +578,13 @@ export default function TranslateModeRuntime({ api, user }: TranslateModeRuntime
     }
     const back = focusReturnRef.current;
     const lost = !document.activeElement || document.activeElement === document.body;
-    if (lost && back?.isConnected) back.focus();
+    if (lost && back?.isConnected) {
+      // A restored focus is no new choice: `FlyoutItem` must not open its panel on it.
+      const mute = (event: Event) => event.stopPropagation();
+      window.addEventListener('focusin', mute, true);
+      back.focus();
+      window.removeEventListener('focusin', mute, true);
+    }
   }, [open]);
 
   const requestClose = useCallback(
@@ -586,18 +593,20 @@ export default function TranslateModeRuntime({ api, user }: TranslateModeRuntime
   );
 
   const turnOff = () => {
-    readTranslateChoice({ search: `?${TRANSLATE_PARAM}=off`, storage: window.sessionStorage });
-    const url = new URL(window.location.href);
+    readTranslateChoice({ search: `?${TRANSLATE_PARAM}=off`, storage: sessionStorage });
+    const url = new URL(location.href);
     url.searchParams.delete(TRANSLATE_PARAM);
-    window.history.replaceState(window.history.state, '', url);
+    history.replaceState(history.state, '', url);
     resetTranslateMode();
     setOff(true);
-    // The bar and its button go away; the focus goes to the page content (`main` of the shell).
-    const main = document.getElementById('main');
-    if (!main) return;
-    main.tabIndex = -1;
-    main.focus();
-    main.addEventListener('blur', () => main.removeAttribute('tabindex'), { once: true });
+    // The bar and its button go away; the focus goes to the bar's dialog, else to `main`.
+    const to = barHost === document.body ? document.getElementById('main') : barHost;
+    if (!to) return;
+    if (!to.hasAttribute('tabindex')) {
+      to.setAttribute('tabindex', '-1');
+      to.addEventListener('blur', () => to.removeAttribute('tabindex'), { once: true });
+    }
+    to.focus();
   };
 
   useEffect(() => {
@@ -621,9 +630,7 @@ export default function TranslateModeRuntime({ api, user }: TranslateModeRuntime
         setAuthorized(true);
       },
     );
-    return () => {
-      ctrl.abort();
-    };
+    return () => ctrl.abort();
   }, [api, user, catalog, off]);
 
   useEffect(() => {
@@ -652,21 +659,18 @@ export default function TranslateModeRuntime({ api, user }: TranslateModeRuntime
       childList: true,
       characterData: true,
       attributes: true,
-      attributeFilter: [...CHECKED_ATTRIBUTES, 'open'],
+      attributeFilter: [...CHECKED_ATTRIBUTES, 'open', 'inert'],
     });
-    return () => {
-      observer.disconnect();
-    };
+    return () => observer.disconnect();
   }, [active, catalog]);
 
   useEffect(() => {
     if (!active) return undefined;
-    const editor = () => document.querySelector<HTMLElement>(`dialog${EDITOR}`);
 
-    const openFor = (event: Event, target: Element, via: 'pointer' | 'keyboard') => {
+    const openFor = (event: Event, target: Element, pointer?: boolean) => {
       if (target.closest(EDITOR)) return;
       const resolved = resolveMessageTarget(target);
-      if (!resolved || (via === 'pointer' && isTextControl(resolved))) return;
+      if (!resolved || (pointer && isTextControl(resolved))) return;
       const rawKey = resolved.getAttribute(MESSAGE_KEY_ATTR);
       if (!rawKey || !isMessageKey(rawKey)) return;
       event.preventDefault();
@@ -677,24 +681,27 @@ export default function TranslateModeRuntime({ api, user }: TranslateModeRuntime
     // Alt+Click passes interaction through so translators can also toggle controls on desktop.
     const handleClick = (event: MouseEvent) => {
       if (!event.altKey && !passRef.current && event.target instanceof Element) {
-        openFor(event, event.target, 'pointer');
+        openFor(event, event.target, true);
       }
     };
 
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
       const target = event.target;
-      const dialog = editor();
+      const dialog = document.querySelector<HTMLElement>(`dialog${EDITOR}`);
       if (dialog) {
         const at = document.activeElement;
+        // Window capture runs first, so a page dialog's own document listener never sees these keys.
+        if (event.key === 'Escape' || event.key === 'Tab') event.stopPropagation();
         if (event.key === 'Escape') {
           // Also with the focus on the body; the native cancel would skip the change check.
           event.preventDefault();
-          event.stopPropagation();
           // Safari reports IME composition only as `keyCode` 229.
           if (!event.isComposing && event.keyCode !== 229) requestClose();
         } else if (event.key === 'Tab') {
+          // The focus-mode engine is one of those listeners; Tab turns the visible focus on here.
+          setKeyboardFocusMode(true);
           // The native modal lets Tab leave for the browser bar; the focus wraps inside instead.
-          const items = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
+          const items = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)];
           if (
             at === dialog ||
             at === (event.shiftKey ? items[0] : items.at(-1)) ||
@@ -723,14 +730,14 @@ export default function TranslateModeRuntime({ api, user }: TranslateModeRuntime
       ) {
         return;
       }
-      openFor(event, target, 'keyboard');
+      openFor(event, target);
     };
 
     document.addEventListener('click', handleClick, true);
-    document.addEventListener('keydown', handleKeyDown, true);
+    window.addEventListener('keydown', handleKeyDown, true);
     return () => {
       document.removeEventListener('click', handleClick, true);
-      document.removeEventListener('keydown', handleKeyDown, true);
+      window.removeEventListener('keydown', handleKeyDown, true);
     };
   }, [active, openEditorForTarget, requestClose]);
 

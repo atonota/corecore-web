@@ -16,6 +16,9 @@ import { resetMockState } from '@/mocks/handlers';
 import { sampleTranslationMetadata } from '@/mocks/translation-metadata';
 import { mockServer } from '@/mocks/node';
 import { FlyoutItem } from '@/shell/sidebar/FlyoutItem';
+import { Sidebar } from '@/shell/sidebar/Sidebar';
+import { BottomSheet } from '@/components/controls';
+import { MemoryRouter } from 'react-router-dom';
 import { applyMockScenario } from '@/mocks/scenarios';
 
 import { demoEnGB } from './demo-en-GB';
@@ -885,6 +888,87 @@ describe('CW-P21 independent review', () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(screen.getByTestId('panel')).toHaveTextContent('open');
     expect(fly).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('keeps Tab and Escape in the editor above a BottomSheet and moves the mode bar into it', async () => {
+    const user = userEvent.setup();
+    let closes = 0;
+    await renderReview(function SheetSurface() {
+      const m = useMessage();
+      return createElement(
+        'main',
+        { id: 'main' },
+        createElement('h1', null, m('shell.languageDemo.title')),
+        createElement(BottomSheet, {
+          open: true,
+          title: m('shell.languageDemo.intro'),
+          onClose: () => (closes += 1),
+          children: createElement('button', { type: 'button' }, 'Sheet action'),
+        }),
+      );
+    });
+    const layer = document.querySelector<HTMLElement>('.atonota-sheet-layer')!;
+    await waitFor(() => expect(layer).toContainElement(screen.getByText('Çeviri kipi açık')));
+    await user.click(within(layer).getByRole('heading'));
+    const editor = document.querySelector<HTMLElement>('dialog[data-translate-editor]')!;
+    const textbox = within(editor).getByRole('textbox');
+    await user.type(textbox, '!');
+    await user.keyboard('{Escape}');
+    expect(closes).toBe(0);
+    expect(within(editor).getByRole('alert')).toHaveTextContent('Kaydedilmemiş değişiklik var');
+    const save = within(editor).getByRole('button', { name: 'Taslağı kaydet' });
+    for (let i = 0; i < 6 && document.activeElement !== save; i += 1) await user.tab();
+    expect(save).toHaveFocus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(document.querySelector('dialog[data-translate-editor]')).toBeNull());
+    expect(closes).toBe(0);
+
+    await user.click(within(layer).getByRole('button', { name: 'Kipi kapat' }));
+    await waitFor(() => expect(document.querySelector('[data-message-key]')).toBeNull());
+    expect(layer).toContainElement(document.activeElement as HTMLElement);
+    expect(document.getElementById('main')).not.toHaveAttribute('tabindex');
+  });
+
+  it('keeps the focus in the page dialog after the mode turns off there', async () => {
+    const user = userEvent.setup();
+    await renderReview(ModalSurface);
+    const outer = screen.getByTestId('outer');
+    await user.click(await within(outer).findByRole('button', { name: 'Kipi kapat' }));
+    await waitFor(() => expect(document.querySelector('[data-message-key]')).toBeNull());
+    expect(outer).toContainElement(document.activeElement as HTMLElement);
+    expect(document.getElementById('main')).not.toHaveAttribute('tabindex');
+  });
+
+  it('toggles the real Sidebar panel with the original action, unaffected by the focus going back', async () => {
+    const user = userEvent.setup();
+    await renderReview(function SidebarSurface() {
+      const m = useMessage();
+      const nav = [
+        { kind: 'group' as const, id: 'g', label: m('shell.nav.drawer'), icon: List, children: [] },
+      ];
+      return createElement(
+        MemoryRouter,
+        null,
+        createElement('h1', null, m('shell.languageDemo.title')),
+        createElement(Sidebar, {
+          variant: 'solid',
+          onVariantChange: vi.fn(),
+          nav,
+          agents: [],
+          compact: true,
+        }),
+      );
+    });
+    const fly = document.querySelector<HTMLElement>('.shell-fly-host > button')!;
+    for (const expanded of ['true', 'false']) {
+      await user.click(fly.querySelector('.shell-lb')!);
+      expect(await screen.findByTestId('translate-key')).toHaveTextContent('shell.nav.drawer');
+      await user.click(screen.getByRole('button', { name: 'Asıl eylemi yap' }));
+      await waitFor(() => expect(screen.queryByTestId('translate-key')).toBeNull());
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(fly).toHaveAttribute('aria-expanded', expanded);
+      expect(fly).toHaveFocus();
+    }
   });
 
   it('shows the save error after an Escape warning', async () => {
