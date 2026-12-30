@@ -24,10 +24,14 @@ async function chooseByKeyboard(page: Page, option: string) {
   await page.keyboard.press('ArrowDown');
   const item = page.locator('.ant-select-item-option', { hasText: option }).last();
   await expect(item).toBeVisible();
+  // Just after the list opens, antd moves the active row back to the current value. An arrow key
+  // pressed before that is lost, so wait until the opening motion ends.
+  await expect(page.locator(OPEN_DROPDOWN)).not.toHaveClass(/-(enter|appear)/);
   for (let step = 0; step < 10; step += 1) {
     if ((await item.getAttribute('class'))?.includes('ant-select-item-option-active')) break;
     await page.keyboard.press('ArrowDown');
   }
+  await expect(item).toHaveClass(/ant-select-item-option-active/);
   await page.keyboard.press('Enter');
   await expect(page.locator(OPEN_DROPDOWN)).toHaveCount(0);
 }
