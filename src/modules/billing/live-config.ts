@@ -27,8 +27,8 @@ export interface BillingLiveConfig {
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
-/** The origin of a valid address. `undefined` for an invalid one. */
-function serviceOrigin(raw: string | undefined, dev: boolean): string | undefined {
+/** The origin of a valid address. `undefined` for an invalid one. The plan screen (CW-P35) uses it too. */
+export function serviceOrigin(raw: string | undefined, dev: boolean): string | undefined {
   const value = raw?.trim();
   if (!value) return undefined;
   let url: URL;
