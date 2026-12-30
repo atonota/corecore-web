@@ -94,6 +94,19 @@ function open(...entries: string[]) {
   return { router, where, user: userEvent.setup() };
 }
 
+it('marks record text with its language and keeps the label in the UI language', async () => {
+  const router = createMemoryRouter([{ path: '/:module/:doctype/:name', element: <Page /> }], {
+    initialEntries: [A],
+  });
+  render(
+    <LanguageProvider initialLanguage="en-GB" initialContentLanguage="de">
+      <RouterProvider router={router} />
+    </LanguageProvider>,
+  );
+  expect(await screen.findByDisplayValue('Metin A')).toHaveAttribute('lang', 'de');
+  expect(screen.getByText('Başlık').closest('[lang="de"]')).toBeNull();
+});
+
 describe('RecordRoute: leaving with an unsaved draft', () => {
   it('asks before another record opens, and "stay" keeps the draft and the focus', async () => {
     const { user, where } = open(LIST, A);

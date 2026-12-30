@@ -15,5 +15,10 @@ export const base = {
   'localeDemo.intl': 'Biçim dili',
   'localeDemo.intro': 'Dil değişince yalnız sözcükler değişir. Tutar ve taslağınız aynı kalır.',
   'localeDemo.language': 'Dil',
+  'localeDemo.note': 'Müşteri notu',
+  'localeDemo.tag': 'Dil etiketi',
+  'localeDemo.tagApply': 'Etiketi uygula',
+  'localeDemo.time': 'Kapanış saati',
+  'localeDemo.weekStart': 'Haftanın ilk günü',
   'localeDemo.title': 'Teklif özeti',
 } as const;

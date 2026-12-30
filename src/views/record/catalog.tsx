@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 
 import { localeBundle, textMatches } from '@/app/locale';
 import type { CountryRules } from '@/app/locale';
-import { useCountry } from '@/app/locale/language-context';
+import { useContentLang, useCountry } from '@/app/locale/language-context';
 import { UnreadNumber } from '@/app/locale/unread-number';
 import { useNumberInput } from '@/app/locale/useNumberInput';
 
@@ -203,6 +203,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
 
   const currencyPrecision = parsePrecision(field.precision, 2) ?? 2;
   const country = useCountry();
+  const contentLang = useContentLang();
   // Unclear text stays in the field and stops the save. The error shows once the user leaves the field.
   const error =
     formError ??
@@ -379,6 +380,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             aria-readonly="true"
             aria-describedby={a11y.ariaDescribedBy}
             aria-labelledby={a11y.labelId}
+            lang={typeof value === 'string' && value ? contentLang : undefined}
             className="rv-readonly-box"
           >
             {formatScalarReadOnly(value, locale, country)}
@@ -401,6 +403,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             aria-labelledby={a11y.labelId}
             aria-describedby={a11y.ariaDescribedBy}
             aria-invalid={a11y.ariaInvalid}
+            lang={htmlInputType === 'text' ? contentLang : undefined}
             type={htmlInputType}
             readOnly={state.readOnly}
             {...(typeof field.length === 'number' && field.length > 0
@@ -642,6 +645,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             aria-labelledby={a11y.labelId}
             aria-describedby={a11y.ariaDescribedBy}
             aria-invalid={a11y.ariaInvalid}
+            lang={isCode ? undefined : contentLang}
             rows={rows}
             readOnly={state.readOnly}
             {...(typeof field.length === 'number' && field.length > 0

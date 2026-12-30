@@ -17,6 +17,7 @@ import { buildBillingLiveConfig, type BillingLiveConfig } from '@/modules/billin
 import { capitalizeCode, codeSlug } from './locale/code';
 
 import type { CountryRules } from './locale/country-formats';
+import { profilePreferences, type FormatPreferences } from './locale/preferences';
 import { readBootLocale, type MeasurementSystem, type TrendColors } from './locale/market';
 import { openLanguageCodes } from './locale/language';
 import { readBootBranding, type TenantBranding } from './tenant-branding';
@@ -476,6 +477,10 @@ export async function saveUserLanguage(
 export interface UserLocale {
   /** Raw language. The language context resolves it. */
   language: string;
+  /** Display settings for this session, independent of catalogue selection. */
+  preferences?: FormatPreferences;
+  /** Language of the user's record text. */
+  contentLanguage?: string;
   profileLanguageCode: string;
   languageCodes: readonly string[];
   time_zone: string;
@@ -512,15 +517,17 @@ export async function loadUserLocale(
   try {
     const bootstrap = await api.getBootstrap(signal ? { signal } : {});
     if (bootstrap.user.name === user) {
-      // The `locale` field is new (AJA-1766). The generated types do not carry it yet; it is read with checks.
       // Each new value wins over its old field. A missing value falls back to the old field.
-      const raw = (bootstrap as { locale?: { formats?: unknown } | null }).locale;
+      const raw = bootstrap.locale;
       const locale = readBootLocale(raw);
+      const tag = locale.language_tag ?? bootstrap.user.language;
+      const preferences = profilePreferences(tag, raw?.formatting_preferences);
+      const hasPreferences = Object.keys(preferences).length > 0;
       // The first page does not download the country's code. If it does not arrive, the UI language decides.
       const country =
-        raw?.formats || locale.region
+        raw?.formats || locale.region || hasPreferences
           ? await import('./locale/country-formats').then(
-              ({ readCountry }) => readCountry(raw?.formats, locale.region),
+              ({ readCountry }) => readCountry(raw?.formats, locale.region, preferences),
               () => undefined,
             )
           : undefined;
@@ -529,7 +536,9 @@ export async function loadUserLocale(
         recordCatalogError({ locale: bootstrap.user.language || 'unknown', reason }),
       );
       return {
-        language: locale.language_tag ?? bootstrap.user.language,
+        language: tag.replace(/-u-.*/i, ''),
+        ...(hasPreferences && { preferences }),
+        ...(typeof raw?.content_language === 'string' && { contentLanguage: raw.content_language }),
         profileLanguageCode: bootstrap.user.language,
         languageCodes: openLanguageCodes(bootstrap),
         time_zone: locale.time_zone ?? bootstrap.formatting.time_zone,
