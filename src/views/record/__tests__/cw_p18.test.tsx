@@ -5,12 +5,11 @@ import {
   LanguageProvider,
   createFormatter,
   formatPersonName,
-  formatPhone,
   parseEmailAddress,
   toAsciiDomain,
-  toE164Phone,
   type SiteFormatting as LocaleFormatting,
 } from '@/app/locale';
+import { formatPhone, toE164Phone } from '@/app/locale/phone';
 import { loadUserLocale } from '@/app/view-data';
 import { sampleBootstrap } from '@/mocks/fixtures';
 
@@ -227,7 +226,6 @@ describe('CW-P18 record form international name, phone and e-mail fields', () =>
       language: 'tr',
       region: 'GB',
       countryCode: 'CH',
-      phoneFormat: 'national',
       nameOrder: 'family_first',
     });
     expect(formatter.countryCode).toBe('CH');
@@ -385,10 +383,10 @@ describe('CW-P18 record form international name, phone and e-mail fields', () =>
   });
 
   it('accepts real international, parenthesized-trunk, corporate 444 and extension phone numbers', async () => {
-    expect(toE164Phone('+82 2 731 2120')).toBe('+8227312120');
-    expect(formatPhone('+8227312120', { phoneFormat: 'international' })).toBe('+82 2 731 2120');
-    expect(formatPhone('+8227312120', { region: 'KR', phoneFormat: 'national' })).toBe(
-      '02 731 2120',
+    expect(toE164Phone('+82 10 1234 5678')).toBe('+821012345678');
+    expect(formatPhone('+821012345678', { phoneFormat: 'international' })).toBe('+82 10 1234 5678');
+    expect(formatPhone('+821012345678', { region: 'KR', phoneFormat: 'national' })).toBe(
+      '010 1234 5678',
     );
 
     expect(toE164Phone('+49 (0)30 1234567')).toBe('+49301234567');

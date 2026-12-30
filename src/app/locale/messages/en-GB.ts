@@ -385,7 +385,6 @@ export const enGB = {
     'You cannot manage the permissions of this record type: {doctypes}.',
   'modules.common.doctypeMissing': 'This record type was not found: {doctypes}.',
   'modules.common.documentChanged': 'The record changed. A new proposal is required.',
-  'modules.common.emailInvalid': 'Check the e-mail address.',
   'modules.common.empty': 'No records were found.',
   'modules.common.emptyValue': 'Empty text',
   'modules.common.example': 'Example data',

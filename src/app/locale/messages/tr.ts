@@ -373,7 +373,6 @@ export const tr: Catalog<MessageKey> = {
   'modules.common.doctypeClosed': 'Bu kayıt türünün izinlerini yönetemezsiniz: {doctypes}.',
   'modules.common.doctypeMissing': 'Bu kayıt türü bulunamadı: {doctypes}.',
   'modules.common.documentChanged': 'Kayıt değişti. Yeni bir öneri gereklidir.',
-  'modules.common.emailInvalid': 'E-posta adresini kontrol edin.',
   'modules.common.empty': 'Bu listede kayıt yok.',
   'modules.common.emptyValue': 'Boş metin',
   'modules.common.example': 'Örnek veri',

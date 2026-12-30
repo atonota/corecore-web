@@ -154,16 +154,20 @@ export default defineConfig(({ mode }) => {
                     },
                     // Small files that most module pages share. Other `api/` files belong to the first load.
                     // They stay out, or the sign-in page would download this chunk.
+                    // The e-mail check (CW-P18) serves the module forms and the record screens, which
+                    // already load this file.
                     {
                       name: 'module-shared',
-                      test: /src\/(?:api\/(?:provider|reseller|tour|request-order)|modules\/(?:shared|data|context|contracts|access))/,
+                      test: /src\/(?:api\/(?:provider|reseller|tour|request-order)|modules\/(?:shared|data|context|contracts|access)|app\/locale\/email)/,
                       includeDependenciesRecursively: false,
                     },
                     // List and record screens open one after another, so they share one file.
-                    // The number input code goes with them, because the forms use it.
+                    // Their route files and the number input and phone code go with them, because
+                    // only these screens use them. Small route files cost more as separate files.
+                    // The record page stylesheet joins too; a split stylesheet made a chunk cycle.
                     {
                       name: 'record-views',
-                      test: /src\/(?:views\/(?:record|collection)\/|app\/locale\/(?:useNumberInput|unread-number))/,
+                      test: /src\/(?:views\/(?:record|collection)\/|app\/(?:RecordRoute|NewRecord|record-slug)\.tsx?|shell\/pages\/(?:RecordPage\.tsx|CollectionRoute\.tsx|recordLayout\.ts|record-split\.css)|app\/locale\/(?:useNumberInput|unread-number|phone))/,
                       includeDependenciesRecursively: false,
                     },
                     // The first load reads the billing live setting and the consent panel. They stay out.

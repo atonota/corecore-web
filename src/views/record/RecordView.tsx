@@ -26,12 +26,7 @@ import {
   useState,
 } from 'react';
 
-import {
-  normalizeEmailInput,
-  resolvePersonNameOrder,
-  toE164Phone,
-  useFormatting,
-} from '@/app/locale';
+import { resolvePersonNameOrder, useFormatting } from '@/app/locale';
 import { ThemeModeContext } from '@/app/theme-mode';
 import { ActionDialog } from '@/components/dialog';
 import { focusIsLost } from '@/components/dialog/focus-return';
@@ -90,11 +85,8 @@ import { UploadWaitProvider } from './uploadWait';
 import { useFetchFrom } from './useFetchFrom';
 import {
   computeDirtyFields,
-  isEmailDocField,
-  isPhoneDocField,
-  phoneOptionsFromFormatting,
-  resolveRecordCountry,
   describeLostText,
+  resolveRecordCountry,
   validateRecordDraft,
 } from './validation';
 
@@ -1179,34 +1171,18 @@ function RecordViewBody(props: RecordViewBodyProps) {
     setIsSaving(true);
     setActionError(null);
 
-    const phoneOptions = phoneOptionsFromFormatting(formatting, {
-      locale,
-      doc: effectiveDoc,
-    });
-    const fieldByName = new Map(meta.schema.fields.map((field) => [field.fieldname, field]));
-    // Phone fields go to the server in E.164 form; e-mail fields in their normalized form.
-    const normalizeSavedValue = (fieldname: string, val: unknown): unknown => {
-      const field = fieldByName.get(fieldname);
-      if (!field || typeof val !== 'string' || !val) return val;
-      if (isPhoneDocField(field)) return toE164Phone(val, phoneOptions) ?? val;
-      return isEmailDocField(field) ? normalizeEmailInput(val) : val;
-    };
-
     const payload: Record<string, unknown> = {};
     if (isNewRecord) {
       for (const field of meta.schema.fields) {
         if (!isLayoutBreakFieldType(field.fieldtype) && !field.read_only) {
           if (field.fieldname in effectiveDoc) {
-            payload[field.fieldname] = normalizeSavedValue(
-              field.fieldname,
-              effectiveDoc[field.fieldname],
-            );
+            payload[field.fieldname] = effectiveDoc[field.fieldname];
           }
         }
       }
     } else {
       for (const fname of dirtyFields) {
-        payload[fname] = normalizeSavedValue(fname, effectiveDoc[fname]);
+        payload[fname] = effectiveDoc[fname];
       }
     }
 

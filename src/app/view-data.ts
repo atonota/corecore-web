@@ -16,11 +16,8 @@ import type { CollectionSource } from '@/views/collection/source';
 import { buildBillingLiveConfig, type BillingLiveConfig } from '@/modules/billing/live-config';
 import { capitalizeCode, codeSlug } from './locale/code';
 
-import {
-  resolveCountryCode,
-  type PhoneDisplayStyle,
-  type ServerNameOrder,
-} from './locale/international';
+import { resolveCountryCode, type ServerNameOrder } from './locale/person-name';
+import type { PhoneDisplayStyle } from './locale/phone';
 import type { CountryRules } from './locale/country-formats';
 import { readBootLocale, type MeasurementSystem, type TrendColors } from './locale/market';
 import { openLanguageCodes } from './locale/language';
@@ -527,23 +524,19 @@ export async function loadUserLocale(
       // Each new value wins over its old field. A missing value falls back to the old field.
       const raw = (bootstrap as { locale?: { formats?: unknown } | null }).locale;
       const locale = readBootLocale(raw);
-      const region = locale.region ?? undefined;
-      const bootRecord = bootstrap as unknown as Record<string, unknown>;
-      const field = (source: unknown, key: string): unknown =>
-        typeof source === 'object' && source !== null
-          ? (source as Record<string, unknown>)[key]
-          : undefined;
-      const company = bootRecord['company'];
-      // Phone and person name rules follow the user's or company's country field, never the UI language (`locale.region`).
+      // Phone and person name rules follow the user's, then the company's country, then the
+      // billing country. They never follow the UI language (`locale.region`).
+      const { user, company } = bootstrap as unknown as Record<string, Record<string, unknown>>;
+      const sent = (raw ?? {}) as Record<string, unknown>;
       const countryCode =
         [
-          field(bootstrap.user, 'country'),
-          field(bootstrap.user, 'country_code'),
-          locale.user_country,
-          field(company, 'country'),
-          field(company, 'country_code'),
-          locale.company_country,
-          locale.billing_country,
+          user?.['country'],
+          user?.['country_code'],
+          sent['user_country'],
+          company?.['country'],
+          company?.['country_code'],
+          sent['company_country'],
+          sent['billing_country'],
         ]
           .map(resolveCountryCode)
           .find(Boolean) ?? null;
@@ -565,7 +558,7 @@ export async function loadUserLocale(
         languageCodes: openLanguageCodes(bootstrap),
         time_zone: locale.time_zone ?? bootstrap.formatting.time_zone,
         currency: locale.transaction_currency ?? bootstrap.formatting.currency,
-        ...(region ? { region } : {}),
+        ...(locale.region ? { region: locale.region } : {}),
         country_code: countryCode,
         ...(locale.measurement_system ? { measurement_system: locale.measurement_system } : {}),
         ...(locale.name_order ? { name_order: locale.name_order } : {}),

@@ -1,8 +1,4 @@
-import type {
-  PhoneDisplayStyle,
-  PhoneRegionRule,
-  ServerNameOrder,
-} from '@/app/locale/international';
+import type { PhoneDisplayStyle, ServerNameOrder } from '@/app/locale/international';
 
 export type RecordLocale = 'tr' | 'en';
 
@@ -134,7 +130,6 @@ export interface SiteFormatting {
   country_code?: string | null | undefined;
   name_order?: ServerNameOrder | null | undefined;
   phone_format?: PhoneDisplayStyle | 'local' | null | undefined;
-  phone_rule?: Partial<PhoneRegionRule> | null | undefined;
 }
 
 export interface RecordDocument {

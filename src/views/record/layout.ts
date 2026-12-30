@@ -35,62 +35,28 @@ export interface BuildLayoutOptions extends ConditionContext {
   nameOrder?: PersonNameOrder | undefined;
 }
 
-const GIVEN_FIRST_SEQUENCE = [
-  'first_name',
-  'last_name',
-  'second_last_name',
-  'pronunciation',
-] as const;
-
-const FAMILY_FIRST_SEQUENCE = [
-  'last_name',
-  'second_last_name',
-  'first_name',
-  'pronunciation',
-] as const;
-
-const PERSON_NAME_SET: ReadonlySet<string> = new Set(GIVEN_FIRST_SEQUENCE);
-
 /**
- * In a person schema that carries both `first_name` and `last_name`, a single name (mononym) is
- * valid without requiring a surname (CW-P18-A, CC-P264).
+ * In a person schema with `first_name`, a single name (mononym) is valid without a surname
+ * (CW-P18-A, CC-P264).
  */
-export function isOptionalPersonSurname(
+export const isOptionalPersonSurname = (
   fields: readonly Pick<DocField, 'fieldname'>[],
   field: Pick<DocField, 'fieldname'>,
-): boolean {
-  return (
-    field.fieldname === 'last_name' &&
-    fields.some((candidate) => candidate.fieldname === 'first_name')
+): boolean =>
+  field.fieldname === 'last_name' && fields.some((item) => item.fieldname === 'first_name');
+
+const FAMILY_NAMES = ['last_name', 'second_last_name'];
+
+/** With the `family_first` rule the family name fields move before the given name field. */
+function orderNameFields(fields: DocField[], nameOrder?: PersonNameOrder): DocField[] {
+  const given = fields.findIndex((field) => field.fieldname === 'first_name');
+  if (nameOrder !== 'family_first' || given < 0) return fields;
+  const family = fields.filter(
+    (field, index) => index > given && FAMILY_NAMES.includes(field.fieldname),
   );
-}
-
-function orderColumnFields(
-  fields: readonly DocField[],
-  nameOrder: PersonNameOrder | undefined,
-): DocField[] {
-  const hasFirst = fields.some((field) => field.fieldname === 'first_name');
-  const hasLast = fields.some((field) => field.fieldname === 'last_name');
-  if (!hasFirst || !hasLast) return [...fields];
-
-  const sequence = nameOrder === 'family_first' ? FAMILY_FIRST_SEQUENCE : GIVEN_FIRST_SEQUENCE;
-  const byName = new Map<string, DocField>();
-  for (const field of fields) {
-    if (PERSON_NAME_SET.has(field.fieldname)) {
-      byName.set(field.fieldname, field);
-    }
-  }
-  const orderedNames = sequence
-    .map((key) => byName.get(key))
-    .filter((item): item is DocField => item !== undefined);
-
-  let cursor = 0;
-  return fields.map((field) => {
-    if (!PERSON_NAME_SET.has(field.fieldname)) return field;
-    const replacement = orderedNames[cursor];
-    cursor += 1;
-    return replacement ?? field;
-  });
+  const rest = fields.filter((field) => !family.includes(field));
+  rest.splice(given, 0, ...family);
+  return rest;
 }
 
 export function isLayoutBreakFieldType(fieldtype: string): boolean {
@@ -240,10 +206,7 @@ export function buildFormLayout(
       }
       const nonEmptyColumns = section.columns
         .filter((col) => col.fields.length > 0)
-        .map((col) => ({
-          ...col,
-          fields: orderColumnFields(col.fields, options.nameOrder),
-        }));
+        .map((col) => ({ ...col, fields: orderNameFields(col.fields, options.nameOrder) }));
       if (nonEmptyColumns.length === 0) {
         continue;
       }

@@ -7,7 +7,7 @@
 
 import { isDensityProfile, type DensityProfile } from '@/design/density';
 
-import { resolveCountryCode, type PhoneDisplayStyle, type ServerNameOrder } from './international';
+import type { PhoneDisplayStyle, ServerNameOrder } from './international';
 
 export type MeasurementSystem = 'metric' | 'imperial';
 
@@ -37,10 +37,6 @@ export interface BootLocale {
   transaction_currency: string | null;
   /** Billing country. `null` if there is no billing address. */
   billing_country: string | null;
-  /** User's own country field when supplied by the server. */
-  user_country?: string | undefined;
-  /** Company's own country field when supplied by the server. */
-  company_country?: string | undefined;
   measurement_system: MeasurementSystem;
   /** Colours of a rise and a fall. Old servers do not send this field. */
   trend_colors?: TrendColors;
@@ -109,14 +105,8 @@ export function readBootLocale(raw: unknown): Partial<BootLocale> {
   if (languageTag) out.language_tag = languageTag;
   const language = text(value['language']);
   if (language) out.language = language;
-  const region = text(value['region'])?.toUpperCase();
-  if (region && /^[A-Z]{2}$/.test(region)) out.region = region;
-  const billingCountry = resolveCountryCode(value['billing_country']);
-  if (billingCountry) out.billing_country = billingCountry;
-  const userCountry = resolveCountryCode(value['user_country'] ?? value['country']);
-  if (userCountry) out.user_country = userCountry;
-  const companyCountry = resolveCountryCode(value['company_country']);
-  if (companyCountry) out.company_country = companyCountry;
+  const region = text(value['region']);
+  if (region) out.region = region.toUpperCase();
   const timeZone = text(value['time_zone']);
   if (timeZone && knownTimeZone(timeZone)) out.time_zone = timeZone;
   const currency = text(value['transaction_currency'])?.toUpperCase();
@@ -124,12 +114,12 @@ export function readBootLocale(raw: unknown): Partial<BootLocale> {
   const system = value['measurement_system'];
   if (system === 'metric' || system === 'imperial') out.measurement_system = system;
   const nameOrder = value['name_order'];
-  if (nameOrder === 'auto' || nameOrder === 'given_first' || nameOrder === 'family_first') {
-    out.name_order = nameOrder;
+  if (/^(auto|given_first|family_first)$/.test(String(nameOrder))) {
+    out.name_order = nameOrder as ServerNameOrder;
   }
-  const phoneFormat = value['phone_format'] ?? value['phone_display'];
-  if (phoneFormat === 'national' || phoneFormat === 'local' || phoneFormat === 'international') {
-    out.phone_format = phoneFormat;
+  const phoneFormat = value['phone_format'];
+  if (/^(national|local|international)$/.test(String(phoneFormat))) {
+    out.phone_format = phoneFormat as PhoneDisplayStyle;
   }
   const trend = readTrendColors(value['trend_colors']);
   if (trend) out.trend_colors = trend;

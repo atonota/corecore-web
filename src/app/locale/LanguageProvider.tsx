@@ -173,11 +173,8 @@ export function LanguageProvider({
         prev.region === next.region &&
         prev.country_code === next.country_code &&
         prev.measurement_system === next.measurement_system &&
-        prev.number_format === next.number_format &&
-        prev.rounding_method === next.rounding_method &&
         prev.name_order === next.name_order &&
         prev.phone_format === next.phone_format &&
-        prev.phone_rule === next.phone_rule &&
         prev.trend_colors?.increase === next.trend_colors?.increase &&
         prev.trend_colors?.decrease === next.trend_colors?.decrease &&
         prev.country === next.country

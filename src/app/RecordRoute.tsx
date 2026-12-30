@@ -39,7 +39,7 @@ import {
   UnsavedGuard,
 } from '@/views/record';
 
-import { useFormatting, useLanguage } from './locale';
+import { useLanguage } from './locale';
 import { slugFromDoctype } from './record-slug';
 import { doctypeFromSlug, moduleSlug } from './view-data';
 
@@ -217,7 +217,6 @@ function bootstrapScope(
  */
 export default function RecordRoute({ api, tenant, module, doctype, name }: RecordRouteProps) {
   const locale = useLanguage();
-  const formatting = useFormatting();
   const adapter = useMemo(() => {
     const getBootstrap = api.getBootstrap?.bind(api);
     const cached =
@@ -312,7 +311,6 @@ export default function RecordRoute({ api, tenant, module, doctype, name }: Reco
       doctype={pageDoctype}
       name={recordName}
       locale={locale}
-      formatting={formatting}
       adapter={adapter}
       renderRecordLink={renderRecordLink}
       onAmended={openCopy}

@@ -151,8 +151,6 @@ export function useFormat(): Formatter {
     country_code: countryCode,
     measurement_system: measurementSystem,
     name_order: nameOrder,
-    phone_format: phoneFormat,
-    phone_rule: phoneRule,
     country,
   } = formatting;
   return useMemo(
@@ -166,8 +164,6 @@ export function useFormat(): Formatter {
         countryCode,
         measurementSystem,
         nameOrder,
-        phoneFormat,
-        phoneRule,
         country,
       }),
     [
@@ -179,8 +175,6 @@ export function useFormat(): Formatter {
       countryCode,
       measurementSystem,
       nameOrder,
-      phoneFormat,
-      phoneRule,
       country,
     ],
   );

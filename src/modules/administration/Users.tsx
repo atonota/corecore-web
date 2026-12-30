@@ -4,13 +4,7 @@ import { PlainInput as Input } from '@/components/controls';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { InviteInput, InvitePreview, UserAdminClient, UserRecord } from '../runtime';
 import { failureKind, useMutation, useRead, type FailureKind } from '../data';
-import {
-  isValidEmail,
-  normalizeEmailInput,
-  resolvePersonNameOrder,
-  useFormat,
-  useMessage,
-} from '@/app/locale';
+import { isValidEmail, normalizeEmailInput, useFormat, useMessage } from '@/app/locale';
 import { useModule } from '../context';
 import { DateValue, Pager, ResourceView, Section } from '../shared';
 import { RoleList, RoleProfileDialog } from './role-profile-dialog';
@@ -170,8 +164,8 @@ const fullName = (input: InviteInput) =>
   [input.firstName, input.lastName].filter(Boolean).join(' ');
 
 function InviteForm({ admin, close }: { admin: UserAdminClient; close: () => void }) {
-  const env = useModule();
-  const format = useFormat();
+  // Name field order follows the server country rule (CC-P264).
+  const familyFirst = useFormat().nameOrder === 'family_first';
   const m = useMessage();
   const id = useId();
   const [input, setInput] = useState<InviteInput>({
@@ -186,11 +180,6 @@ function InviteForm({ admin, close }: { admin: UserAdminClient; close: () => voi
   const request = useRequest();
   // One write per preview. A new preview needs a new form (G-98, approval digest).
   const send = useMutation();
-  const nameOrder = resolvePersonNameOrder({
-    nameOrder: env?.nameOrder,
-    region: env?.countryCode !== undefined ? env.countryCode : format.countryCode,
-    language: env?.locale ?? format.language,
-  });
 
   async function submit() {
     const email = normalizeEmailInput(input.email);
@@ -271,20 +260,20 @@ function InviteForm({ admin, close }: { admin: UserAdminClient; close: () => voi
             {emailError}
           </p>
         )}
-        {(nameOrder === 'family_first'
+        {(familyFirst
           ? (['lastName', 'firstName'] as const)
           : (['firstName', 'lastName'] as const)
-        ).map((part) => {
-          const fieldId = part === 'firstName' ? `${id}-first` : `${id}-last`;
-          const fieldLabel =
-            part === 'firstName' ? m('modules.users.firstName') : m('modules.users.lastName');
-          return (
-            <div key={part} className="module-stack">
-              <label htmlFor={fieldId}>{fieldLabel}</label>
-              <Input id={fieldId} maxLength={150} value={input[part]} onChange={change(part)} />
-            </div>
-          );
-        })}
+        ).map((part) => (
+          <div key={part} className="module-stack">
+            <label htmlFor={`${id}-${part}`}>{m(`modules.users.${part}`)}</label>
+            <Input
+              id={`${id}-${part}`}
+              maxLength={150}
+              value={input[part]}
+              onChange={change(part)}
+            />
+          </div>
+        ))}
         <label htmlFor={`${id}-pronunciation`}>{m('modules.users.pronunciation')}</label>
         <Input
           id={`${id}-pronunciation`}

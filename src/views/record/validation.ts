@@ -1,9 +1,5 @@
-import {
-  isValidEmail,
-  resolveCountryCode,
-  toE164Phone,
-  type PhoneFormatOptions,
-} from '@/app/locale/international';
+import { isValidEmail, resolveCountryCode } from '@/app/locale';
+import { toE164Phone, type PhoneFormatOptions } from '@/app/locale/phone';
 
 import { indexBaseRows } from './childBase';
 import { evaluateFieldState, isDocumentTruthy } from './conditions';
@@ -92,61 +88,36 @@ export function computeDirtyFields(
   return dirty;
 }
 
-export function isPhoneDocField(
-  field: Pick<DocField, 'fieldtype' | 'options' | 'component'>,
-): boolean {
-  return (
-    field.fieldtype === 'Phone' ||
-    (field.fieldtype === 'Data' && (field.options === 'Phone' || field.component === 'phone'))
-  );
-}
+type FieldKind = Pick<DocField, 'fieldtype' | 'options' | 'component'>;
 
-export function isEmailDocField(
-  field: Pick<DocField, 'fieldtype' | 'options' | 'component'>,
-): boolean {
-  return field.fieldtype === 'Data' && (field.options === 'Email' || field.component === 'email');
-}
+/** A `Phone` field, or a `Data` field with the phone option or component. */
+export const isPhoneDocField = (field: FieldKind): boolean =>
+  field.fieldtype === 'Phone' ||
+  (field.fieldtype === 'Data' && (field.options === 'Phone' || field.component === 'phone'));
 
-const RECORD_COUNTRY_KEYS = [
-  'user_country',
-  'company_country',
-  'country',
-  'country_code',
-  'billing_country',
-] as const;
+/** A `Data` field with the e-mail option or component. */
+export const isEmailDocField = (field: FieldKind): boolean =>
+  field.fieldtype === 'Data' && (field.options === 'Email' || field.component === 'email');
 
-export function resolveRecordCountry(
-  ...docs: (Readonly<Record<string, unknown>> | undefined)[]
-): string | undefined {
-  for (const doc of docs) {
-    if (!doc) continue;
-    for (const key of RECORD_COUNTRY_KEYS) {
-      if (Object.hasOwn(doc, key)) {
-        const resolved = resolveCountryCode(doc[key]);
-        if (resolved) return resolved;
-      }
-    }
-  }
-  return undefined;
-}
+type Doc = Readonly<Record<string, unknown>> | undefined;
 
-export function phoneOptionsFromFormatting(
+/** The country written on the record (`country` or `country_code`), or on its parent record. */
+export const resolveRecordCountry = (...docs: Doc[]): string | undefined =>
+  docs
+    .flatMap((doc) => [doc?.['country'], doc?.['country_code']])
+    .map(resolveCountryCode)
+    .find(Boolean);
+
+/** Phone rules: the session country comes first, then the country on the record. */
+export const phoneOptionsFromFormatting = (
   formatting: SiteFormatting | undefined,
-  context?: {
-    locale?: RecordLocale | undefined;
-    doc?: Readonly<Record<string, unknown>> | undefined;
-    parentDoc?: Readonly<Record<string, unknown>> | undefined;
-  },
-): PhoneFormatOptions {
-  const sessionCountry = resolveCountryCode(formatting?.country_code);
-  const recordCountry = resolveRecordCountry(context?.doc, context?.parentDoc);
-  return {
-    region: sessionCountry ?? recordCountry,
-    phoneFormat: formatting?.phone_format,
-    phoneRule: formatting?.phone_rule,
-    language: context?.locale,
-  };
-}
+  locale?: RecordLocale,
+  ...docs: Doc[]
+): PhoneFormatOptions => ({
+  region: resolveCountryCode(formatting?.country_code) ?? resolveRecordCountry(...docs),
+  phoneFormat: formatting?.phone_format,
+  language: locale,
+});
 
 function isValidUrlValue(value: string): boolean {
   try {
@@ -172,17 +143,22 @@ function parseNumericDraftValue(rawValue: unknown): number {
   return Number.NaN;
 }
 
-/** Returns the error text of a phone value that has no E.164 form or is too long when stored. */
+/**
+ * The error text of a changed phone value that has no E.164 form or is too long when stored.
+ * A saved value the user did not touch is not checked again.
+ */
 function phoneProblem(
   locale: RecordLocale,
   field: DocField,
   value: string,
+  saved: unknown,
   phoneOptions: PhoneFormatOptions,
 ): string | undefined {
+  if (value === saved) return undefined;
   const label = field.label ?? field.fieldname;
   const e164 = toE164Phone(value, phoneOptions);
   if (e164 === null) return formatRecordMessage(locale, 'validationPhone', { label });
-  if (typeof field.length === 'number' && field.length > 0 && e164.length > field.length) {
+  if (field.length && e164.length > field.length) {
     return formatRecordMessage(locale, 'validationMaxLength', { label, max: field.length });
   }
   return undefined;
@@ -226,12 +202,6 @@ export function validateRecordDraft(
   options?: ValidateDraftOptions,
 ): Record<string, string> {
   const errors: Record<string, string> = {};
-  const isExistingRecord =
-    options?.isExistingRecord ??
-    Boolean(
-      typeof options?.baseRecord?.['name'] === 'string' &&
-      options.baseRecord['name'].trim().length > 0,
-    );
 
   for (const field of meta.schema.fields) {
     if (isLayoutBreakFieldType(field.fieldtype) || NON_DATA_FIELDTYPES.has(field.fieldtype)) {
@@ -240,7 +210,7 @@ export function validateRecordDraft(
 
     const state = evaluateFieldState(field, {
       doc: draftValues,
-      isExistingRecord,
+      isExistingRecord: options?.isExistingRecord,
       baseValue: options?.baseRecord?.[field.fieldname],
     });
 
@@ -301,18 +271,12 @@ export function validateRecordDraft(
 
     if (typeof rawValue === 'string') {
       if (isPhoneDocField(field)) {
-        const isUntouchedExisting =
-          isExistingRecord &&
-          options?.baseRecord !== undefined &&
-          areValuesEqualForField(field, options.baseRecord[field.fieldname], rawValue);
-        if (isUntouchedExisting) {
-          continue;
-        }
         const problem = phoneProblem(
           locale,
           field,
           rawValue,
-          phoneOptionsFromFormatting(options?.formatting, { locale, doc: draftValues }),
+          options?.baseRecord?.[field.fieldname],
+          phoneOptionsFromFormatting(options?.formatting, locale, draftValues),
         );
         if (problem) errors[field.fieldname] = problem;
         continue;
@@ -337,10 +301,9 @@ export function validateRecordDraft(
     if (field.fieldtype === 'Table' && field.options && Array.isArray(rawValue)) {
       const childSchema = meta.child_tables[field.options];
       if (childSchema) {
-        const isUntouchedTable =
-          isExistingRecord &&
-          options?.baseRecord !== undefined &&
-          areValuesEqualForField(field, options.baseRecord[field.fieldname], rawValue);
+        // A table the user did not touch keeps its saved phone numbers as they are.
+        const savedTable = options?.baseRecord?.[field.fieldname];
+        const untouchedTable = areValuesEqualForField(field, savedTable, rawValue);
         // The form finds the saved row by its name. A row without a saved row is a new row.
         const baseRows = indexBaseRows(options?.baseRecord?.[field.fieldname]);
         for (let rowIndex = 0; rowIndex < rawValue.length; rowIndex += 1) {
@@ -361,7 +324,7 @@ export function validateRecordDraft(
             const childState = evaluateFieldState(childField, {
               doc: rowRecord,
               parent: draftValues,
-              isExistingRecord: isExistingRecord && baseRow !== undefined,
+              isExistingRecord: options?.isExistingRecord === true && baseRow !== undefined,
               baseValue: baseRow?.[childField.fieldname],
             });
             if (childState.visible && !childState.readOnly && childState.required) {
@@ -401,37 +364,27 @@ export function validateRecordDraft(
               );
               break;
             }
-            if (
+            const problem =
               childState.visible &&
               !childState.readOnly &&
+              !untouchedTable &&
               typeof cell === 'string' &&
-              cell !== '' &&
+              cell &&
               isPhoneDocField(childField)
-            ) {
-              const isUntouchedCell =
-                isUntouchedTable ||
-                (isExistingRecord &&
-                  baseRow !== undefined &&
-                  areValuesEqualForField(childField, baseRow[childField.fieldname], cell));
-              if (!isUntouchedCell) {
-                const problem = phoneProblem(
-                  locale,
-                  childField,
-                  cell,
-                  phoneOptionsFromFormatting(options?.formatting, {
+                ? phoneProblem(
                     locale,
-                    doc: rowRecord,
-                    parentDoc: draftValues,
-                  }),
-                );
-                if (problem) {
-                  errors[field.fieldname] = formatRecordMessage(locale, 'validationChildRow', {
-                    row: rowIndex + 1,
-                    message: problem,
-                  });
-                  break;
-                }
-              }
+                    childField,
+                    cell,
+                    baseRow?.[childField.fieldname],
+                    phoneOptionsFromFormatting(options?.formatting, locale, rowRecord, draftValues),
+                  )
+                : undefined;
+            if (problem) {
+              errors[field.fieldname] = formatRecordMessage(locale, 'validationChildRow', {
+                row: rowIndex + 1,
+                message: problem,
+              });
+              break;
             }
           }
           if (errors[field.fieldname]) {

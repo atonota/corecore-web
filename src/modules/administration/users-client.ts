@@ -72,9 +72,7 @@ function inviteBody(input: InviteInput, dryRun: boolean): Record<string, unknown
     email: input.email,
     ...(input.firstName ? { first_name: input.firstName } : {}),
     ...(input.lastName ? { last_name: input.lastName } : {}),
-    ...(input.secondLastName ? { second_last_name: input.secondLastName } : {}),
     ...(input.pronunciation ? { pronunciation: input.pronunciation } : {}),
-    ...(input.nameOrder ? { name_order: input.nameOrder } : {}),
     dry_run: dryRun,
   };
 }
@@ -226,10 +224,8 @@ export function createUserAdminClient(api: ApiClient): UserAdminClient {
       const digest = text(result['preview_digest']);
       if (!/^[0-9a-f]{64}$/.test(digest)) return invalid();
       const previews = Array.isArray(result['previews']) ? result['previews'] : invalid();
-      const displayName = optionalText(result['display_name']);
       return {
         digest,
-        ...(displayName ? { displayName } : {}),
         operations: previews.map((row) => {
           if (!isRecord(row)) return invalid();
           const target = optionalText(row['target']);

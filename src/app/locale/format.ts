@@ -9,10 +9,9 @@ import {
   resolveCountryCode,
   resolvePersonNameOrder,
   type PersonNameOrder,
-  type PhoneDisplayStyle,
-  type PhoneRegionRule,
   type ServerNameOrder,
-} from './international';
+} from './person-name';
+import type { PhoneDisplayStyle } from './phone';
 import { FALLBACK_LOCALE, type AppLanguage, type LocaleTag } from './language';
 import { localeBundle } from './locale-map';
 import {
@@ -25,22 +24,21 @@ import { writeNumber } from './number-format';
 
 export {
   formatPersonName,
-  formatPhone,
+  resolveCountryCode,
+  resolvePersonNameOrder,
+  type PersonNameOrder,
+  type PersonNameParts,
+  type ServerNameOrder,
+} from './person-name';
+export {
   isValidEmail,
   normalizeEmailInput,
   parseEmailAddress,
-  resolveCountryCode,
-  resolvePersonNameOrder,
   toAsciiDomain,
-  toE164Phone,
   type ParsedEmailAddress,
-  type PersonNameOrder,
-  type PersonNameParts,
-  type PhoneDisplayStyle,
-  type PhoneFormatOptions,
-  type PhoneRegionRule,
-  type ServerNameOrder,
-} from './international';
+} from './email';
+// Phone code is used only by the record screens, so it stays out of the first load.
+export type { PhoneDisplayStyle, PhoneFormatOptions, PhoneRegionRule } from './phone';
 
 /** The boot data format fields that the UI uses. */
 export interface SiteFormatting {
@@ -62,8 +60,6 @@ export interface SiteFormatting {
   name_order?: ServerNameOrder | null | undefined;
   /** Phone display style from the server (`national`, `local` or `international`). */
   phone_format?: PhoneDisplayStyle | 'local' | null | undefined;
-  /** Optional country phone formatting rule supplied by the server. */
-  phone_rule?: Partial<PhoneRegionRule> | null | undefined;
   /** Colours of a rise and a fall from the `locale` field (CC-P275). If absent, the screen keeps its good and bad colours. */
   trend_colors?: TrendColors | null | undefined;
   /** Formats of the user's country. If absent, formats follow the UI language. */
@@ -80,8 +76,6 @@ export interface FormatSettings {
   countryCode?: string | null | undefined;
   measurementSystem?: MeasurementSystem | null | undefined;
   nameOrder?: ServerNameOrder | null | undefined;
-  phoneFormat?: PhoneDisplayStyle | 'local' | null | undefined;
-  phoneRule?: Partial<PhoneRegionRule> | null | undefined;
   country?: CountryRules | null | undefined;
 }
 

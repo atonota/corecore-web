@@ -1,7 +1,6 @@
 import { Alert } from 'antd';
 import { useMemo } from 'react';
 
-import { useFormatting } from '@/app/locale';
 import { useLocale } from '@/app/locale/language-context';
 import { useLanguage, useMessage, type MessageKey } from '@/app/locale';
 import { createDocumentRecordAdapter, RecordView } from '@/views/record';
@@ -24,7 +23,6 @@ export function SettingsRecord({
   titleKey: Extract<MessageKey, `modules.settings.${string}`>;
 }) {
   const env = useModule();
-  const formatting = useFormatting();
   const m = useMessage();
   const locale = useLanguage();
   const api = env?.client?.records;
@@ -43,7 +41,6 @@ export function SettingsRecord({
       breadcrumbs={[]}
       saveActionLabel={m('modules.settings.save')}
       locale={locale}
-      formatting={formatting}
       adapter={adapter}
     />
   );

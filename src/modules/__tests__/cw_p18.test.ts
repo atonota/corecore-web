@@ -58,7 +58,6 @@ describe('CW-P18 module forms international person name and Unicode e-mail', () 
             user: 'yonetici@example.test',
             mode: 'example',
             locale: 'tr',
-            region: 'GB',
             client,
           },
           children: createElement(AdministrationPage),
@@ -164,9 +163,11 @@ describe('CW-P18 module forms international person name and Unicode e-mail', () 
     );
   });
 
-  it('sends pronunciation and name_order to the identity invitation endpoint (CC-P264)', async () => {
+  it('sends pronunciation to the identity invitation endpoint (CC-P264)', async () => {
+    const sentBodies: Record<string, unknown>[] = [];
     const fetchMock = vi.fn(async (request: Request) => {
       const body = (await request.json()) as Record<string, unknown>;
+      sentBodies.push(body);
       return new Response(
         JSON.stringify({
           message: {
@@ -205,11 +206,11 @@ describe('CW-P18 module forms international person name and Unicode e-mail', () 
         firstName: 'Örnek',
         lastName: 'Soyad',
         pronunciation: 'örnek',
-        nameOrder: 'family_first',
       });
 
-      expect(preview.displayName).toBe('Soyad Örnek');
+      expect(preview.digest).toBe('e'.repeat(64));
       expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(sentBodies[0]).toMatchObject({ pronunciation: 'örnek', first_name: 'Örnek' });
       const sentRequest = fetchMock.mock.calls[0]?.[0];
       expect(sentRequest?.url).toContain('/api/method/platform_core.api.identity.invite_user');
     } finally {

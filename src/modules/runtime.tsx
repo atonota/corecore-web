@@ -171,13 +171,11 @@ export interface InviteInput {
   email: string;
   firstName: string;
   lastName: string;
-  secondLastName?: string | undefined;
+  /** How the name is read aloud (CC-P264). */
   pronunciation?: string | undefined;
-  nameOrder?: 'auto' | 'given_first' | 'family_first' | undefined;
 }
 export interface InvitePreview {
   digest: string;
-  displayName?: string | undefined;
   operations: { operation: string; target?: string; destructive: boolean }[];
 }
 /** User admin endpoints. The server rechecks the role on every request. */
@@ -266,9 +264,6 @@ export interface ModuleEnvironment {
   user: string;
   mode: 'example' | 'live';
   locale?: 'en' | 'tr';
-  region?: string | undefined;
-  countryCode?: string | null | undefined;
-  nameOrder?: 'auto' | 'given_first' | 'family_first' | undefined;
   /**
    * Full BCP 47 language tag of the active UI language (such as `de-DE` or `ru-RU`).
    * Without it the page uses the app's locale tag; `locale` above selects the module text catalogue.

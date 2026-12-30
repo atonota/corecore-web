@@ -59,7 +59,8 @@ function RequestForm({ client }: { client: ResellerClient }) {
   const action = useMutation();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [emailError, setEmailError] = useState<string>();
+  // Own Unicode check instead of the browser `type="email"` check (CW-P18-C).
+  const [badEmail, setBadEmail] = useState(false);
   const [sent, setSent] = useState<string>();
   if (sent) {
     return (
@@ -70,16 +71,13 @@ function RequestForm({ client }: { client: ResellerClient }) {
   return (
     <form
       className="module-stack module-form"
-      noValidate
       onSubmit={(event) => {
         event.preventDefault();
         if (!ready) return;
         const cleanEmail = normalizeEmailInput(email);
-        if (!isValidEmail(cleanEmail)) {
-          setEmailError(m('modules.common.emailInvalid'));
-          return;
-        }
-        setEmailError(undefined);
+        const valid = isValidEmail(cleanEmail);
+        setBadEmail(!valid);
+        if (!valid) return;
         void action
           .run((signal) =>
             client.requestCustomer(
@@ -103,23 +101,19 @@ function RequestForm({ client }: { client: ResellerClient }) {
       <label htmlFor={`${id}-email`}>{m('modules.common.contactEmail')}</label>
       <Input
         id={`${id}-email`}
-        type="text"
         required
         maxLength={140}
         autoComplete="email"
         inputMode="email"
-        status={emailError ? 'error' : ''}
-        aria-invalid={emailError ? true : undefined}
-        aria-describedby={emailError ? `${id}-email-error` : undefined}
+        status={badEmail ? 'error' : ''}
+        aria-invalid={badEmail || undefined}
+        aria-describedby={badEmail ? `${id}-email-error` : undefined}
         value={email}
-        onChange={(event) => {
-          setEmail(event.target.value);
-          setEmailError(undefined);
-        }}
+        onChange={(event) => setEmail(event.target.value)}
       />
-      {emailError && (
+      {badEmail && (
         <p id={`${id}-email-error`} role="alert">
-          {emailError}
+          {m('modules.users.emailInvalid')}
         </p>
       )}
       {action.state.status === 'error' && (

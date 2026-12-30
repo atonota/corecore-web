@@ -1,9 +1,10 @@
 import { CalendarBlank, Clock, Sparkle, WarningCircle } from '@phosphor-icons/react';
 import { Button, Checkbox, InputNumber, Select } from 'antd';
 import { PlainInput as Input } from '@/components/controls';
-import { useState, type ReactNode } from 'react';
+import { useState, type ComponentProps, type ReactNode } from 'react';
 
-import { formatPhone, localeBundle, textMatches, toE164Phone } from '@/app/locale';
+import { localeBundle, textMatches } from '@/app/locale';
+import { formatPhone, toE164Phone, type PhoneFormatOptions } from '@/app/locale/phone';
 import type { CountryRules } from '@/app/locale';
 import { useCountry } from '@/app/locale/language-context';
 import { UnreadNumber } from '@/app/locale/unread-number';
@@ -162,70 +163,35 @@ export interface CatalogFieldProps {
   onAssistField?: ((request: RecordAssistRequest) => void) | undefined;
 }
 
-function PhoneInputControl(props: {
-  a11y: FieldControlA11yProps;
-  cellLabel?: { 'aria-label': string } | false;
-  field: DocField;
-  strVal: string;
-  locale: RecordLocale;
-  doc: Readonly<Record<string, unknown>>;
-  parentDoc: Readonly<Record<string, unknown>> | undefined;
-  formatting: SiteFormatting | undefined;
-  readOnly: boolean;
-  compactCell: boolean;
-  onChange: (fieldname: string, nextValue: unknown) => void;
+/**
+ * Phone input: shows the stored E.164 value in the server display format and stores what the
+ * user types in E.164 form. While the user types, the typed text stays on the screen.
+ */
+function PhoneInput({
+  value,
+  options,
+  onValue,
+  ...input
+}: Omit<ComponentProps<typeof Input>, 'value' | 'onChange'> & {
+  value: string;
+  options: PhoneFormatOptions;
+  onValue: (stored: string) => void;
 }) {
-  const {
-    a11y,
-    cellLabel,
-    field,
-    strVal,
-    locale,
-    doc,
-    parentDoc,
-    formatting,
-    readOnly,
-    compactCell,
-    onChange,
-  } = props;
-  const phoneOptions = phoneOptionsFromFormatting(formatting, { locale, doc, parentDoc });
-  const formatted = strVal ? formatPhone(strVal, phoneOptions) : '';
-  const [activeDraft, setActiveDraft] = useState<{ boundValue: string; text: string } | null>(null);
-
-  const displayed =
-    !readOnly && activeDraft !== null && activeDraft.boundValue === strVal
-      ? activeDraft.text
-      : formatted;
-
+  const [draft, setDraft] = useState<[stored: string, text: string]>();
+  const formatted = value && formatPhone(value, options);
   return (
     <Input
-      id={a11y.controlId}
-      {...cellLabel}
-      aria-labelledby={a11y.labelId}
-      aria-describedby={a11y.ariaDescribedBy}
-      aria-invalid={a11y.ariaInvalid}
-      size={compactCell ? 'small' : 'middle'}
+      {...input}
       type="tel"
       inputMode="tel"
-      readOnly={readOnly}
-      value={displayed}
-      onFocus={() => {
-        if (!readOnly) {
-          setActiveDraft({ boundValue: strVal, text: formatted });
-        }
-      }}
-      onBlur={() => setActiveDraft(null)}
-      onChange={(e) => {
-        const nextText = e.target.value;
-        const trimmed = nextText.trim();
-        if (trimmed === '') {
-          setActiveDraft({ boundValue: '', text: nextText });
-          onChange(field.fieldname, '');
-          return;
-        }
-        const canonical = toE164Phone(nextText, phoneOptions) ?? nextText;
-        setActiveDraft({ boundValue: canonical, text: nextText });
-        onChange(field.fieldname, canonical);
+      value={!input.readOnly && draft?.[0] === value ? draft[1] : formatted}
+      onFocus={() => setDraft([value, formatted])}
+      onBlur={() => setDraft(undefined)}
+      onChange={(event) => {
+        const text = event.target.value;
+        const stored = text.trim() ? (toE164Phone(text, options) ?? text) : '';
+        setDraft([stored, text]);
+        onValue(stored);
       }}
     />
   );
@@ -461,18 +427,17 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
       case 'Phone': {
         if (isPhoneDocField(field)) {
           return (
-            <PhoneInputControl
-              a11y={a11y}
-              cellLabel={cellLabel}
-              field={field}
-              strVal={strVal}
-              locale={locale}
-              doc={doc}
-              parentDoc={parentDoc}
-              formatting={formatting}
+            <PhoneInput
+              id={a11y.controlId}
+              {...cellLabel}
+              aria-labelledby={a11y.labelId}
+              aria-describedby={a11y.ariaDescribedBy}
+              aria-invalid={a11y.ariaInvalid}
+              size={compactCell ? 'small' : 'middle'}
               readOnly={state.readOnly}
-              compactCell={compactCell}
-              onChange={onChange}
+              value={strVal}
+              options={phoneOptionsFromFormatting(formatting, locale, doc, parentDoc)}
+              onValue={(stored) => onChange(field.fieldname, stored)}
             />
           );
         }
@@ -486,11 +451,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             aria-describedby={a11y.ariaDescribedBy}
             aria-invalid={a11y.ariaInvalid}
             type={isUrl ? 'url' : 'text'}
-            {...(isEmail
-              ? { inputMode: 'email' as const }
-              : isUrl
-                ? { inputMode: 'url' as const }
-                : {})}
+            inputMode={isEmail ? 'email' : isUrl ? 'url' : 'text'}
             readOnly={state.readOnly}
             {...(typeof field.length === 'number' && field.length > 0
               ? { maxLength: field.length }
