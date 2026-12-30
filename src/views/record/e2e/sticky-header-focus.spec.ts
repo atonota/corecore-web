@@ -77,6 +77,18 @@ test.describe('sabit başlık odaktaki alanı örtmez', () => {
         expect(seen.bad).toEqual([]);
       });
 
+  // In a low window these forms are longer than the page, so the box around the module page scrolls.
+  for (const path of ['/settings', '/settings/branding'])
+    for (const key of ['Tab', 'Shift+Tab'] as const)
+      test(`alçak pencerede ${path}, ${key}`, async ({ page }) => {
+        await page.setViewportSize({ width: page.viewportSize()?.width ?? 320, height: 520 });
+        await page.goto(path);
+        await expect(page.locator('.rv-root .rv-field').first()).toBeVisible();
+        const seen = await covered(page, key);
+        expect(seen.count).toBeGreaterThan(2);
+        expect(seen.bad).toEqual([]);
+      });
+
   test('tarayıcı payı uygulamasa da uygulama içinde alan örtülmez', async ({ page }) => {
     // A low window: the short sample form must have room to scroll.
     await page.setViewportSize({ width: page.viewportSize()?.width ?? 320, height: 520 });
