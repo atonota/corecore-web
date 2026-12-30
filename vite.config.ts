@@ -115,7 +115,8 @@ export default defineConfig(({ mode }) => {
                     // it was 1 KB larger: each file is compressed alone and has its own HTTP headers.
                     {
                       name: 'app-initial',
-                      test: /\/src\/(app\/locale|design)\//,
+                      // The menu rule is in it too: the lazy coverage page shares the rule (CW-P157).
+                      test: /\/src\/(?:(?:app\/locale|design)\/|app\/sidebar-menu\.)/,
                       tags: ['$initial' as const],
                       includeDependenciesRecursively: false,
                     },
@@ -167,9 +168,11 @@ export default defineConfig(({ mode }) => {
                       includeDependenciesRecursively: false,
                     },
                     // The first load reads the billing live setting and the consent panel. They stay out.
+                    // The plan screen's idempotent action (CW-P35) joins it, or it would land in the page's
+                    // entry chunk and the two chunks would import each other.
                     {
                       name: 'account-pages',
-                      test: /src\/modules\/(?:billing|settings|site-plan)\/(?!live-config|.*onsent)/,
+                      test: /src\/(?:modules\/(?:billing|settings|site-plan)\/(?!live-config|.*onsent)|modules\/idempotent-action|api\/idempotency)/,
                       includeDependenciesRecursively: false,
                     },
                     // The two AI module pages share their model code.

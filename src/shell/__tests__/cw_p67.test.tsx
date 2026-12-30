@@ -30,6 +30,27 @@ it('keeps the search draft local across example selections', async () => {
   expect(search).not.toHaveBeenCalled();
 });
 
+// The module data has its own chunk. Slow networks draw the command box first.
+it('keeps the text and the focus when the module data arrives late', async () => {
+  const search = vi.fn<ShellSearchData['search']>().mockResolvedValue([]);
+  const late = (modules?: { tenant: string; user: string; mode: 'example' }) => (
+    <MemoryRouter>
+      <ViewDataProvider value={{ search: { search }, ...(modules ? { modules } : {}) }}>
+        <CommandBox />
+      </ViewDataProvider>
+    </MemoryRouter>
+  );
+  const { rerender } = render(late());
+  await userEvent.type(screen.getByRole('searchbox'), 'private');
+  rerender(late({ tenant: 'one', user: 'admin', mode: 'example' }));
+  expect(screen.getByRole('searchbox')).toHaveValue('private');
+  expect(screen.getByRole('searchbox')).toHaveFocus();
+  // The data goes away for a moment and comes back for somebody else.
+  rerender(late());
+  rerender(late({ tenant: 'one', user: 'reader', mode: 'example' }));
+  expect(screen.getByRole('searchbox')).toHaveValue('');
+});
+
 it.each([
   ['two', 'admin'],
   ['one', 'reader'],

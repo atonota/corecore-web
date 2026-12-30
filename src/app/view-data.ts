@@ -6,38 +6,30 @@ import type {
   ShellAccount,
   ShellHelpAnswer,
   ShellSearchHit,
-  ShellSidebar,
   ShellViewData,
   ShellWorkspaceData,
 } from '@/shell/view-data';
+import { readProducts } from '@/shell/products';
 import type { DensityProfile } from '@/design/density';
 import type { CollectionSource } from '@/views/collection/source';
 import { buildBillingLiveConfig, type BillingLiveConfig } from '@/modules/billing/live-config';
-import { capitalizeCode, codeSlug } from './locale/code';
+import { codeSlug } from './locale/code';
 
 import type { CountryRules } from './locale/country-formats';
+import { profilePreferences, type FormatPreferences } from './locale/preferences';
 import { readBootLocale, type MeasurementSystem, type TrendColors } from './locale/market';
 import { openLanguageCodes } from './locale/language';
 import { readBootBranding, type TenantBranding } from './tenant-branding';
 import { readBootTerms, type TenantTerms } from './locale/messages';
 import { recordCatalogError } from './locale/messages/remote-catalog';
+import { doctypeFromSlug, moduleSlug, toShellSidebars } from './sidebar-menu';
+
+export { doctypeFromSlug, moduleSlug };
 
 // This file is in the initial-load chunk. The collection source and definition builder must not be in the initial load.
 // The chain is fetched via `import()` only when the list route makes its first request (orchestrator addendum: initial load).
 // The record adapter is likewise fetched only with the record route (`RecordRoute` lazy chunk).
 const loadCollectionSource = () => import('@/views/collection/source');
-
-/**
- * Converts a URL segment to a Frappe DocType name.
- * Example: `sales-invoice` -> `Sales Invoice`.
- */
-export function doctypeFromSlug(slug: string): string {
-  return decodeURIComponent(slug)
-    .split(/[-\s]+/)
-    .filter(Boolean)
-    .map(capitalizeCode)
-    .join(' ');
-}
 
 type Bootstrap = Awaited<ReturnType<ApiClient['getBootstrap']>>;
 /**
@@ -48,7 +40,6 @@ const isTestSite = (bootstrap: Bootstrap): boolean | undefined => {
   const { environment = 'live' } = bootstrap as { environment?: unknown };
   return environment === 'test' ? true : environment === 'live' ? false : undefined;
 };
-type BootstrapSidebar = Bootstrap['sidebars'][number];
 
 /**
  * Display names of the record types that the menu does not show, in the profile language.
@@ -76,16 +67,6 @@ const validNames = (rows: readonly (readonly [unknown, unknown])[]): Record<stri
   Object.fromEntries(
     rows.flatMap(([raw, name]) => (text(raw) && text(name) ? [[raw, name.trim()] as const] : [])),
   );
-
-/**
- * Converts a module name to a URL segment. Example: `Selling` -> `selling`, `Site Plan` -> `site-plan`.
- * The menu group and record link use the same conversion, so the URL matches the group in the menu.
- */
-export function moduleSlug(name: string): string {
-  // Locale-independent lowercasing (G-132): the Turkish rule would turn the leading `I` of `Integrations` into a dotless i (U+0131).
-  // `codeSlug` is locale-independent. The URL segment does not vary with the user's language.
-  return codeSlug(name);
-}
 
 /**
  * Converts a DocType name to a URL segment. Non-ASCII letters are kept. Example: `Exemple Été` -> `exemple-été`.
@@ -132,28 +113,12 @@ function toSearchRows(body: unknown): SearchRow[] {
   });
 }
 
-const truthy = (v: number | boolean | null | undefined) => v === true || v === 1;
-
-/**
- * Converts the sidebar rows in the bootstrap data into menu groups.
- * Only DocType links are taken; the list route opens only those. Hidden rows are skipped.
- * A type that cannot be converted back from the URL to the same name is skipped; its link would open another type.
- */
-function toShellSidebar(sidebar: BootstrapSidebar): ShellSidebar | null {
-  const data = sidebar.data;
-  const links = (data.items ?? []).flatMap((item) => {
-    const doctype = item.link_to?.trim();
-    if (item.link_type !== 'DocType' || !doctype || truthy(item.hidden)) return [];
-    if (doctypeFromSlug(encodeURIComponent(doctype)) !== doctype) return [];
-    return [{ label: item.label?.trim() || doctype, doctype }];
-  });
-  const module = moduleSlug(data.module ?? sidebar.name);
-  if (links.length === 0 || !module) return null;
-  return { id: sidebar.name, label: data.label?.trim() || sidebar.name, module, links };
-}
-
 /** The reseller's list of linked customers. The endpoint returns 200 only for reseller roles (G-169, G-170). */
 const RESELLER_PROBE_PATH = '/api/method/platform_core.api.reseller.list_customers';
+
+/** Module action endpoint. `suite_modules` lists the open products for users with the product role. */
+const MODULE_CALL_PATH = '/api/method/platform_core.api.app_modules.call';
+const LIST_PRODUCTS = { module: 'suite_modules', action: 'list_products', params: {} };
 
 // The record view is fetched in its own chunk; it loads only when the record route opens.
 const NewRecord = lazy(() => import('./NewRecord'));
@@ -262,6 +227,11 @@ export function createShellViewData(
         // The contract has no display name. The list route shows it (`useDisplayNames`).
         return module.createDefinition(result.meta, { label: result.meta.schema.name });
       },
+      // Saved views come from the server per user (G-70). The parser is in the list chunk.
+      async loadSavedViews(doctype, signal) {
+        const module = await loadCollectionSource();
+        return module.loadSavedViews(api, doctype, signal);
+      },
       source,
       title: ({ doctype }) => doctypeFromSlug(doctype),
     },
@@ -273,12 +243,7 @@ export function createShellViewData(
           const bootstrap = await api.getBootstrap({ signal });
           onTestSite?.(isTestSite(bootstrap));
           onTypeNames?.(readTypeNames(bootstrap), readRoleNames(bootstrap));
-          // G-94: a sidebar owned by an app that is not installed does not enter the menu.
-          // A sidebar without an app name, or a response without an app list, is not filtered.
-          const installed = new Set(bootstrap.installed_apps ?? []);
-          return (bootstrap.sidebars ?? [])
-            .filter((s) => !s.data.app || installed.size === 0 || installed.has(s.data.app))
-            .flatMap((s) => toShellSidebar(s) ?? []);
+          return toShellSidebars(bootstrap.sidebars ?? [], bootstrap.installed_apps ?? []);
         } catch (error) {
           if (!isRefusal(error)) throw error;
           onTypeNames?.(null);
@@ -323,6 +288,20 @@ export function createShellViewData(
               ),
           }
         : {}),
+      // A site without the module answers with 403. That is an answer: the menu has no products.
+      async loadProducts(signal) {
+        const response = await api.requestDocument({
+          method: 'POST',
+          path: MODULE_CALL_PATH,
+          body: LIST_PRODUCTS,
+          signal,
+        });
+        if (response.ok) {
+          return readProducts((response.body as { message?: unknown } | null)?.message);
+        }
+        if (isRefusal(response.error)) return [];
+        throw response.error;
+      },
     },
     record: { Component: Record },
     // Global search (G-93). The permission filter stays on the server.
@@ -452,6 +431,10 @@ export async function saveUserLanguage(
 export interface UserLocale {
   /** Raw language. The language context resolves it. */
   language: string;
+  /** Display settings for this session, independent of catalogue selection. */
+  preferences?: FormatPreferences;
+  /** Language of the user's record text. */
+  contentLanguage?: string;
   profileLanguageCode: string;
   languageCodes: readonly string[];
   time_zone: string;
@@ -488,15 +471,17 @@ export async function loadUserLocale(
   try {
     const bootstrap = await api.getBootstrap(signal ? { signal } : {});
     if (bootstrap.user.name === user) {
-      // The `locale` field is new (AJA-1766). The generated types do not carry it yet; it is read with checks.
       // Each new value wins over its old field. A missing value falls back to the old field.
-      const raw = (bootstrap as { locale?: { formats?: unknown } | null }).locale;
+      const raw = bootstrap.locale;
       const locale = readBootLocale(raw);
+      const tag = locale.language_tag ?? bootstrap.user.language;
+      const preferences = profilePreferences(tag, raw?.formatting_preferences);
+      const hasPreferences = Object.keys(preferences).length > 0;
       // The first page does not download the country's code. If it does not arrive, the UI language decides.
       const country =
-        raw?.formats || locale.region
+        raw?.formats || locale.region || hasPreferences
           ? await import('./locale/country-formats').then(
-              ({ readCountry }) => readCountry(raw?.formats, locale.region),
+              ({ readCountry }) => readCountry(raw?.formats, locale.region, preferences),
               () => undefined,
             )
           : undefined;
@@ -505,7 +490,9 @@ export async function loadUserLocale(
         recordCatalogError({ locale: bootstrap.user.language || 'unknown', reason }),
       );
       return {
-        language: locale.language_tag ?? bootstrap.user.language,
+        language: tag.replace(/-u-.*/i, ''),
+        ...(hasPreferences && { preferences }),
+        ...(typeof raw?.content_language === 'string' && { contentLanguage: raw.content_language }),
         profileLanguageCode: bootstrap.user.language,
         languageCodes: openLanguageCodes(bootstrap),
         time_zone: locale.time_zone ?? bootstrap.formatting.time_zone,

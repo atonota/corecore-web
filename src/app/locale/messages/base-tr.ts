@@ -1,6 +1,8 @@
 export const base = {
   'collection.action.leaveDraft': 'Kaydetmeden çıkmak istiyor musunuz?',
   'collection.action.newRecord': 'Yeni kayıt',
+  'collection.savedView.failed': 'Kayıtlı görünümler yüklenemedi.',
+  'collection.savedView.missing': 'Kayıtlı görünüm bulunamadı.',
   'controls.dropdown.noResults': 'Sonuç yok.',
   'controls.dropdown.searchLabel': 'Menüde ara',
   'controls.switch.status.off': 'Kapalı',
@@ -13,5 +15,10 @@ export const base = {
   'localeDemo.intl': 'Biçim dili',
   'localeDemo.intro': 'Dil değişince yalnız sözcükler değişir. Tutar ve taslağınız aynı kalır.',
   'localeDemo.language': 'Dil',
+  'localeDemo.note': 'Müşteri notu',
+  'localeDemo.tag': 'Dil etiketi',
+  'localeDemo.tagApply': 'Etiketi uygula',
+  'localeDemo.time': 'Kapanış saati',
+  'localeDemo.weekStart': 'Haftanın ilk günü',
   'localeDemo.title': 'Teklif özeti',
 } as const;

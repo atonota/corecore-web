@@ -85,6 +85,56 @@ Geniş ekranda başlık sabit kalır. Sayfa gövdesi başlığın altında kayar
 
 Telefonda başlık sayfayla birlikte kayar. Telefon ekranı kısadır. Sabit başlık içeriğin çoğunu kapatırdı. Telefonda yalnız üst çubuk sabittir. Üst çubukta menü düğmesi vardır.
 
+## İçeriğe geç bağlantısı
+
+Kabuğun ilk Tab durağı “İçeriğe geç” bağlantısıdır. Bağlantı yan menüyü atlatır (WCAG 2.4.1).
+
+- Enter tuşu odağı `main` öğesine taşır. Sonraki Tab içeriğin ilk kontrolüne gider.
+- Bağlantı adresi ve geçmişi değiştirmez. Bu yüzden çıkış uyarısı açılmaz.
+- Bağlantı odakta değilken ekranın dışında durur ve yer kaplamaz.
+- `main` yalnız odaktayken `tabindex` taşır. Böylece sayfaya tıklamak `main` öğesine odak vermez.
+- Odağı `layout/focusContent.ts` taşır. Destek paylaşımı bandı da aynı yardımcıyı kullanır.
+- İçeriğin odak göstergesi, üst kenardaki tek düz çizgidir. Yüksek kontrastta çizgi `CanvasText` rengini alır.
+- Menü ya da tam ekran panel açıkken bağlantı çizilmez.
+
+Kod `layout/SkipLink.tsx` dosyasındadır. Tarayıcı testi `e2e/skip-link.spec.ts` dosyasıdır.
+
+### Menüden klavyeyle açılan sayfa
+
+Kullanıcı menüdeki bağlantıya Enter ile basarsa odak yeni sayfanın içeriğine geçer.
+Böylece kullanıcı menünün kalan bağlantılarını geçmez.
+Aynı kural komut kutusunda ve telefondaki alt çubukta da geçerlidir.
+
+- Odak ancak istenen sayfa gerçekten açılınca taşınır. Taslak sorusu geçişi durdurursa odak içeriğe geçmez.
+- Açık sayfanın bağlantısı da odağı içeriğe taşır.
+- Kural dar şeritte, sağ alt menüde ve telefon çekmecesinde de geçerlidir.
+- Fare, dokunma, yeni sekme ve tarayıcının Geri düğmesi odağı taşımaz.
+- Sayfa odağı kendisi verirse kabuk o odağı değiştirmez.
+- Grubu açıp kapatan düğme odağı taşımaz.
+
+Kod `layout/MenuFocus.tsx` dosyasındadır. Tarayıcı testi `e2e/menu-focus.spec.ts` dosyasıdır.
+
+Kişi sayfa yüklenirken Tab, ok tuşu ya da fareyle başka yere geçerse odak yeni yerinde kalır.
+
+Komut kutusunda kural iki yolla çalışır:
+
+- Kullanıcı sayfa açan hazır eylem düğmesine klavyeyle basar.
+- Kullanıcı arama sonucunu Enter ile açar.
+
+Yalnız arama yapınca sayfa değişmez ve odak arama alanında kalır.
+Örnek gösteren hazır eylem sayfa açmaz ve odağı taşımaz.
+Alt çubuktaki "Ara" ve "Menü" düğmeleri panel açar. Bu düğmeler odağı içeriğe taşımaz.
+"Ara" odağı arama alanına verir. Arama bağlantısı yoksa alan çizilmez ve odak menünün kapatma düğmesine gider.
+
+Bağlantı olmayan bir kontrol sayfa açacaksa `navigate` çağrısından hemen önce `expectPage(adres)` çağırın.
+Bu işlev `layout/pageRequest.ts` dosyasındadır. İkinci bir odak düzeneği kurmayın.
+
+## Metin alanının ölçüm kutusu
+
+Kendiliğinden büyüyen metin alanı, boyunu gizli bir kutuyla ölçer. Kutuyu kütüphane sayfaya ekler.
+Canlı sunucunun CSP kuralı kutunun satır içi stilini engeller. O zaman kutu görünür ve alan yanlış büyür.
+`src/design/textarea-measure.ts` bu stili CSP kuralına uyan yolla yazar. Tarayıcı testi `e2e/textarea-measure.spec.ts` dosyasıdır.
+
 ## Rotalar
 
 Rota kaydı `routes.ts` dosyasındadır. Adres yardımcıları `paths.ts` dosyasındadır.
@@ -125,6 +175,22 @@ Menü yalnız açılabilen sayfaları gösterir. Menüyü `nav.ts` dosyası kura
 2. Sonra sunucunun sidebar grupları gelir. Uygulama girişi grupları `viewData.navigation` alanıyla verir.
 
 Gruplar açılış verisinden (`get_bootstrap`) gelir. Grupta yalnız DocType bağlantıları vardır. Sahte sunucunun açılış verisinde grup yoktur. Bu yüzden sahte sunucuyla menüde grup görünmez.
+
+### Ofis araçları
+
+"Ofis araçları" grubu posta, takvim ve dosyalar gibi ürünleri gösterir. Grup "Yönetim" grubundan önce gelir. Aynı ürünler ana sayfadaki "Açabileceğiniz bölümler" listesinin sonunda da yer alır.
+
+1. Listeyi sunucu verir. İstek `platform_core.api.app_modules.call` ucuna gider. Modül `suite_modules`, eylem `list_products` olur.
+2. Uygulama girişi listeyi `viewData.navigation.loadProducts` ile verir. Sayfa bu isteği beklemez. Menü ve ana sayfa aynı yanıtı kullanır.
+3. `products.ts` yanıtı denetler. Bilinmeyen ürünü ve güvensiz yolu atar. Yol yalnız aynı sitede olabilir. Örnek: `/mail`. Yolun sonunda basit bir sorgu olabilir. Örnek: `/drive/recent?type=drawing`.
+4. Ürün adları ortak katalogdadır. Anahtarlar `shell.products.` ile başlar. Sunucunun gönderdiği başlık gösterilmez.
+5. Boş listede ve 403 yanıtında grup görünmez. Panel ileti göstermez.
+6. İlk istek ağ hatası veya sunucu hatasıyla düşerse panel "Ofis araçları yüklenemedi." iletisini gösterir. İletinin yanında "Yeniden dene" düğmesi vardır. Düğme yalnız ürün listesini yeniden ister.
+7. Sonraki istek düşerse eski grup kalır. Menünün geri kalanı da böyle davranır.
+8. "Yönetim" grubu ürün listesini en çok 500 milisaniye bekler. Liste daha geç gelirse ürünler menünün sonuna eklenir. Böylece "Yönetim" bağlantıları yerinden oynamaz.
+9. Ürün, panelin dışında ayrı bir sayfadır. Bağlantı düz `<a href>` öğesidir. Tarayıcı sayfayı baştan yükler.
+
+Yeni ürün eklemek için `products.ts`, `productNav.ts` ve iki dil kataloğunu değiştirin. Sahte sunucuda ürünleri `urunler-acik` senaryosu açar. `urunler-gec` listeyi 2 saniye geç verir. `urunler-hata` ilk istekte 500 döndürür.
 
 ### Yetki süzgeci (G-94)
 
@@ -357,6 +423,7 @@ Dar menüye geçince kip korunur.
 Menü bağlantıları önce mevcut yetki süzgecinden geçer.
 `groupNavigation` sonucu iki iş grubuna ayırır.
 Gruplar “Bakmak ve onaylamak” ve “Yönetim” adlarını taşır.
+Sunucu ürün verirse araya “Ofis araçları” grubu girer.
 Boş grup görünmez.
 Aynı sayfa yalnız bir kez görünür.
 Başka bir işi yapan bağlantı korunur.

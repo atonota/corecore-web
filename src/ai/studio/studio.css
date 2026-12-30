@@ -367,6 +367,34 @@
   padding: 0;
 }
 
+/* The button fills the row, so the whole name is one target and one tab stop. */
+.ai-convs .ai-conv-open {
+  display: block;
+  inline-size: 100%;
+  min-block-size: var(--hit-target);
+  padding: 0 var(--ai-gap-xs);
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* The library's label cuts off a line outside the button. A gap keeps it off the edge of the open row. */
+@media (forced-colors: active) {
+  .ai-convs .ai-conv-open {
+    padding-inline: var(--ai-gap-sm);
+  }
+
+  .ai-convs .ai-conv-open.ai-conv-open:focus-visible {
+    outline-offset: calc(var(--focus-indicator-size) * -2);
+  }
+}
+
 .ai-workspace {
   display: flex;
   flex-direction: column;

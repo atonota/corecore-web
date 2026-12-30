@@ -71,7 +71,9 @@ test('CW-P36-A a card opens in the 80% bottom sheet and removal needs confirmati
   await expect(confirm).toBeVisible();
   await expect(confirm.getByText('Bu kart varsayılan kartınızdır.')).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(confirm).toBeHidden();
+  // WebKit on Linux draws in software. One frame with the sheet's layered shadow can take
+  // seconds there, and the closing motion waits for that frame. WebKit on macOS has no such pause.
+  await expect(confirm).toBeHidden({ timeout: 20_000 });
   expect(await page.evaluate(() => window.__billingRequests ?? [])).toEqual([]);
   await expect(page.getByRole('button', { name })).toBeVisible();
 });

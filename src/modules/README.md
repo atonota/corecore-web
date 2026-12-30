@@ -73,14 +73,14 @@ Sayfa `/identity` adresindedir. Kod `identity/` klasöründedir.
 - Kurum değişince eski veri ekrandan kalkar. Geç gelen eski yanıt ekrana yazılmaz.
 - Yazma sonucu bilinmiyorsa sayfa listeyi yeniden okur. Sayfa yazmayı yinelemez.
 - Kimlik hizmeti kaydı geç yazabilir. Bu yüzden sayfa dönüş adresi ve davet listesini 8 saniye sonra bir kez daha okur. Kayıt listedeyse sayfa başarıyı bildirir. Kayıt listede yoksa kişi yeniden ekleyebilir. Kişi beklerken aynı değeri yeniden gönderemez, başka bir değeri gönderebilir. Değer değişse de sayfa listeyi yine okur.
-- Davet e-posta göndermez. Var olan davette sunucu davetin durumunu döner.
+- Kimlik hizmeti davet edilen kişiye e-posta gönderir. E-posta kabul adresini taşır. Hizmet e-postayı gönderemezse yeni daveti de kaydetmez. Sunucu nedeni hata türünde yazar ve sayfa her neden için ayrı metin gösterir. Yanıttaki `email_queued` alanı yeni e-postanın gidip gitmediğini söyler. Alan boşsa sayfa e-posta sözü vermez. Listedeki `email_failed` alanı gidemeyen e-postayı gösterir.
 - Dönüş adresi eklemek ve davet etmek yeni bir giriş ister. Giriş 300 saniyeden eskiyse sunucu kayıt yapmaz.
 - Bu durumda sayfa "Yeniden giriş yap" bağlantısını gösterir. Bağlantı yalnız bu sitenin giriş adresini açar.
 - Girişten sonra aynı kurum ve uygulama açılır. Numaralar dönüş yolunda durur. Sayfa numarayı yalnız gelen listede varsa kullanır.
 - Yazılan değer girişte kaybolmaz. `draft.ts` değeri yalnız tarayıcı sekmesinde tutar. Değer sayfa adresine yazılmaz.
 - Sayfa değeri bir kez kullanır ve hemen siler. Başka bir hesap değeri görmez.
 - Seçili kurum ve uygulama sayfa adresinde durur. Geri tuşu listeye döner. Yenileme açık uygulamayı korur.
-- Davet formunu yalnız kurumun sahibi görür. Sayfa kabul adresini gösterir. Tam adresi sunucu `invitation_url` alanında verir. Sahip bu adresi kişiye kendisi gönderir. Alan boşsa sayfa adres göstermez.
+- Davet formunu yalnız kurumun sahibi görür. Sayfa kabul adresini gösterir. Tam adresi sunucu `invitation_url` alanında verir. E-posta kişiye ulaşmazsa sahip bu adresi kişiye kendisi gönderir. Kayıt sonradan listede bulunursa sayfa e-postanın gittiğini söylemez. Alan boşsa sayfa adres göstermez.
 - `address.ts` dönüş adresini göndermeden önce denetler. Kural kimlik hizmetinin kuralıyla aynıdır. Son kararı sunucu verir.
 - Bir uygulamada en çok 50 dönüş adresi olur.
 - Bölüm İngilizce ve Türkçe konuşur. `messages.test.tsx` her metnin iki dilini ve İngilizce sayfaları denetler.
@@ -137,6 +137,29 @@ Sayfa `/data-transfer` adresindedir. Sayfa G-97 kaleminin 3. parçasıdır (AJA-
 - Arayüz `/api/resource` yolunu kullanmaz. Frappe panel hesabına bu yolda kayıt açma izni vermez.
 - Talep yalnız oturumdaki kullanıcı için açılır. Dosya hazır olunca Frappe e-postayla bağlantı gönderir.
 - İstemci `data-transfer/client.ts` dosyasındadır. Bu dosya ilk yüke girmez.
+
+## Panel kapsamı
+
+Sayfa `/administration/coverage` adresindedir. Sayfa Yönetim bölümünün alt sayfasıdır (CW-P157).
+
+- Sayfa sunucunun izin verdiği yolları paneldeki ekran ve işlemlerle karşılaştırır.
+- Çekirdek menüler ve dış paketler ayrı listelerde görünür. Paket adı modül listesinden gelir. `frappe` ve `platform_core` bu listede de olsa çekirdek sayılır.
+- Her satırın beş durumu vardır: kapsanıyor, karşılığı yok, yetkisiz, kapalı ve sınanmadı.
+- Menüdeki DocType bağlantısı yalnız tanım ucu izin verirse kapsanmış sayılır. 403 ve 404 yetkisiz sayılır. Öteki hatalar sınanmadı sayılır.
+- DocType dışındaki menü bağlantısının panelde ekranı yoktur. Örneğin `URL` satırı "karşılığı yok" olur. Ayraç satırları ölçülmez.
+- Panel bazı türleri menüden atar. Örneğin `Item-Price` adının adresi başka bir türü açar. Bu satır da "karşılığı yok" olur. Kuralı menü ve ölçüm birlikte kullanır: `toShellSidebars` ve `src/shell/menu-groups.ts`.
+- Paket ekranı ve işlemi `PANEL_PACKAGE_SURFACES` listesinde kayıtlı değilse "karşılığı yok" olur. Kayıtlı olsa da sunucu kanıtı olmadan "sınanmadı" kalır.
+- Site modülü kapattıysa modül satırı "kapalı" olur.
+- Menüde satırı olmayan çalışma alanı "karşılığı yok" olur. Menüde satırı olan çalışma alanı bir kez sayılır.
+- Sunucu tür tanımını çok büyük olduğu için kısaltırsa satır "karşılığı yok" olur. Liste sayfası bu tanımı hep reddeder.
+- Sunucu menüyü çok büyük olduğu için göndermezse sayfa menünün ölçülemediğini yazar. `assertCoverage` hata verir.
+- Karşılığı olmayan yollar sayfanın başında ayrıca listelenir. `assertCoverage` bu yollarda hata verir.
+- Sınanmayan yol varsa sayfa sayısını yazar. Sayfa bu durumda "her yolun karşılığı var" demez.
+- "Yeniden ölç" düğmesi ölçüm sürerken yerinde kalır. Eski sonuç yeni sonuç gelene kadar görünür.
+- Yeni ölçüm hata verirse eski sonuç kalır ve sayfa sonucun eski olduğunu yazar. Yetki ya da oturum biterse eski sonuç kalkar.
+- Tür sorgularının hiçbiri yanıt almazsa ölçüm hata verir. Bir kısmı yanıt alırsa öteki satırlar "sınanmadı" olur.
+- Sayfa kayıt verisi okumaz. Modül listesi, açılış verisi ve tanım ucu yanıtını kullanır.
+- Model `app-modules/coverage.ts`, test `src/testing/view_20.test.tsx` dosyasındadır.
 
 ## Eksik sözleşmeler
 

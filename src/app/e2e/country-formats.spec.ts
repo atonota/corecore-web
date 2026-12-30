@@ -85,7 +85,7 @@ test('a typed amount is read as it is shown, and the language does not change it
   await expect(input).toHaveValue('1.234,56');
   await page.getByRole('button', { name: 'Türkçe' }).click();
   await expect(page.getByRole('status', { name: 'Tutar' })).toContainText('1.234.567,89');
-  await expect(page.getByRole('status', { name: 'Kapanış' })).toContainText('Kasım');
+  await expect(page.getByRole('status', { name: 'Kapanış', exact: true })).toContainText('Kasım');
   await expect(input).toHaveValue('1.234,56');
   await expect(value).toHaveText('1234.56');
   await expect(draft).toHaveValue('Yarım kalan taslak');
@@ -95,8 +95,10 @@ test('US format in Turkish: Turkish words, US numbers and typing', async ({ page
   await open(page, 'US');
   await page.getByRole('button', { name: 'Türkçe' }).click();
   await expect(page.getByRole('status', { name: 'Tutar' })).toContainText('1,234,567.89');
-  await expect(page.getByRole('status', { name: 'Kapanış' })).toContainText('27 Kasım 2026 Cuma');
-  await expect(page.getByRole('status', { name: 'Kapanış' })).toContainText('ÖS 5:30');
+  await expect(page.getByRole('status', { name: 'Kapanış', exact: true })).toContainText(
+    '27 Kasım 2026 Cuma',
+  );
+  await expect(page.getByRole('status', { name: 'Kapanış', exact: true })).toContainText('ÖS 5:30');
   const input = page.getByRole('spinbutton', { name: 'Tutar' });
   await input.fill('');
   await input.pressSequentially('1,234.56');

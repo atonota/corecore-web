@@ -18,6 +18,7 @@ import {
 
 import { useMessage } from '@/app/locale';
 
+import { focusContent } from '../layout/focusContent';
 import type { OperatorPresence, ScreenShareChannel, SharedScreenState } from './channel';
 import { type Parts, ShareContext, type ShareContextValue } from './share-context';
 import type { SupportSession } from './session';
@@ -200,7 +201,8 @@ export function ScreenShareProvider({
           session={session}
           onDismiss={() => {
             setDismissed(true);
-            focusMain();
+            // After the band closes, focus goes to the main content, not to the page body.
+            focusContent({ preventScroll: true });
           }}
         />
       )}
@@ -211,14 +213,6 @@ export function ScreenShareProvider({
 }
 
 type BarMode = 'pending' | 'live' | 'ended' | 'declined';
-
-/** After the band closes, focus goes to the main content, not to the page body. */
-function focusMain() {
-  const main = document.getElementById('main');
-  if (!main) return;
-  if (!main.hasAttribute('tabindex')) main.setAttribute('tabindex', '-1');
-  main.focus({ preventScroll: true });
-}
 
 function SupportShareBar({
   mode,

@@ -26,6 +26,7 @@ import {
 import { supportShareHandlers } from './support-share';
 import { dataTransferHandlers, resetDataTransferState } from './data-transfer';
 import { pressBillingHandlers, resetPressBillingState } from './press-billing';
+import { pressPlansHandlers, resetPressPlansState } from './press-plans';
 import { pressSupportHandlers, resetPressSupportState } from './press-support';
 import { billingDetailsHandlers } from './billing-details';
 import type { components as CollectionComponents } from '@/api/generated/platform_core-collection';
@@ -200,7 +201,16 @@ export const mockState: {
    * `hold` never answers. `fail-once` answers 500 to the first request for each type.
    */
   accessCheck: 'ok' | 'hold' | 'fail-once';
+  /**
+   * Open workspace products of the sample user. An empty list stands for a user without the product role.
+   * `null` stands for a site where the module is closed or not installed (403).
+   */
+  products: { id: string; title: string; path: string }[] | null;
+  /** Product list reply. `late` answers after 2 seconds. `fail-once` answers 500 to the first request. */
+  productsReply: 'ok' | 'late' | 'fail-once';
 } = {
+  products: [],
+  productsReply: 'ok',
   unreadNotifications: 0,
   branding: { logo_url: null, primary_color: null },
   userLanguage: storedUserLanguage(),
@@ -258,6 +268,7 @@ export function resetMockState(): void {
   resetConsent();
   mockState.signedIn = true;
   resetPressBillingState();
+  resetPressPlansState();
   resetPressSupportState();
   mockState.gatewayFailure = undefined;
   mockState.logoutOutcome = 'ok';
@@ -289,6 +300,8 @@ export function resetMockState(): void {
   mockState.termsVersion = 1;
   mockState.densityHint = undefined;
   mockState.accessCheck = 'ok';
+  mockState.products = [];
+  mockState.productsReply = 'ok';
   accessCheckFailed.clear();
   resetAdminMockState();
   resetAppModulesState();
@@ -762,6 +775,8 @@ export const handlers = [
   ...consentHandlers,
   // CW-P34 Press invoice endpoints (`./press-billing.ts`). They answer only the sample Press origin.
   ...pressBillingHandlers,
+  // CW-P35 Press plan and subscription endpoints (`./press-plans.ts`).
+  ...pressPlansHandlers,
   // CW-P40 Press support access endpoints (`./press-support.ts`). Sample Press origin only.
   ...pressSupportHandlers,
   // CW-P17 billing details endpoints of the panel backend (`./billing-details.ts`).
@@ -798,7 +813,7 @@ export const handlers = [
     );
   }),
   // G-62 and G-98 admin endpoints (`./admin.ts`). They come before the generic record handlers.
-  ...adminHandlers({ guard, message, apiError }),
+  ...adminHandlers({ guard, message, apiError, roles: () => mockState.roles }),
   // G-97 part 2 customisation endpoints (`./customization.ts`). Comes before generic metadata and record endpoints.
   ...customizationHandlers({
     guard,
@@ -909,6 +924,23 @@ export const handlers = [
     }
     mockState.linkedAccounts.delete(provider);
     return message(linkedAccounts());
+  }),
+
+  // Module action endpoint. The mock server knows only the product list; any other call gets 403.
+  http.post('*/api/method/platform_core.api.app_modules.call', async ({ request }) => {
+    const denied = guard(request, { write: true });
+    if (denied) return denied;
+    const body = (await request.json()) as { module?: unknown; action?: unknown };
+    const known = body.module === 'suite_modules' && body.action === 'list_products';
+    if (!known || !mockState.products) return apiError(403, 'PermissionError');
+    if (mockState.productsReply === 'fail-once') {
+      mockState.productsReply = 'ok';
+      return apiError(500, 'InternalServerError');
+    }
+    if (mockState.productsReply === 'late') {
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    }
+    return message(mockState.products);
   }),
 
   // Reseller endpoints (G-169, G-170). The shape is the contract of the AJA-831 backend tests.
@@ -1325,6 +1357,26 @@ export const handlers = [
       data: page as JsonBodyType,
       has_next_page: rows.length > start + limit,
     });
+  }),
+
+  // Saved list views of the current user (G-70). Only the sample record DocType has a view.
+  // Contract: `atonota/corecore` -> `contracts/platform_core-list-view.openapi.yaml`.
+  http.get('*/api/method/platform_core.api.list_view.get_saved_views', ({ request }) => {
+    if (!mockState.signedIn) {
+      return HttpResponse.json({ exc_type: 'SessionExpired' }, { status: 401 });
+    }
+    const doctype = new URL(request.url).searchParams.get('doctype');
+    const views =
+      doctype === SAMPLE_COLLECTION_DOCTYPE
+        ? [
+            {
+              id: 'baslik-ters',
+              label: 'Başlığa göre tersten',
+              query: { search: '', sort: 'title', direction: 'desc', filter: '', value: '' },
+            },
+          ]
+        : [];
+    return HttpResponse.json({ message: { views } });
   }),
 
   // Frappe API v2 record delete. Only the sample record DocType is served. The server checks the

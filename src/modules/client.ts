@@ -1,5 +1,6 @@
 import type { ApiClient } from '../api';
 import { buildBillingLiveConfig, type BillingLiveConfig } from './billing/live-config';
+import { buildPlanLiveConfig, type PlanLiveConfig } from './site-plan/live-config';
 import type { AdminClient, ModuleClient } from './runtime';
 
 export const USER_PERMISSION_DOCTYPE = 'User Permission';
@@ -111,15 +112,22 @@ export interface ModuleClientOptions {
    * no request to Press. The default reads the build's environment.
    */
   billing?: BillingLiveConfig | undefined;
+  /** Live plan setting (CW-P35). Without it the client has no plan calls. */
+  plans?: PlanLiveConfig | undefined;
   /** Tests pass a stand-in for Press. The product uses the browser's `fetch`. */
   fetch?: typeof fetch;
 }
 
 export function createModuleClient(
   api: ApiClient,
-  options: ModuleClientOptions = { billing: buildBillingLiveConfig() },
+  options: ModuleClientOptions = {
+    billing: buildBillingLiveConfig(),
+    plans: buildPlanLiveConfig(),
+  },
 ): ModuleClient {
   const billing = options.billing;
+  // Without an access path the production bundle carries no plan client (`site-plan/live-config.ts`).
+  const plans = import.meta.env.MODE === 'production' ? undefined : options.plans;
   return {
     getGuardianConsent: ({ signal }) => guardianConsent(api, signal),
     requestGuardianConsent: (email, { signal }) => guardianConsent(api, signal, email),
@@ -174,5 +182,17 @@ export function createModuleClient(
     // The payment method client is a separate chunk. It loads only when the plan screen asks for methods.
     planMarket: () =>
       import('./site-plan/payment-methods-client').then((m) => m.createPlanMarketClient(api)),
+    // CW-P35: the plan client is a separate chunk and exists only when the live setting is on.
+    ...(plans
+      ? {
+          subscription: () =>
+            import('./site-plan/subscription-client').then((m) =>
+              m.createSubscriptionClient({
+                ...plans,
+                ...(options.fetch ? { fetch: options.fetch } : {}),
+              }),
+            ),
+        }
+      : {}),
   };
 }

@@ -94,6 +94,19 @@ function open(...entries: string[]) {
   return { router, where, user: userEvent.setup() };
 }
 
+it('marks record text with its language and keeps the label in the UI language', async () => {
+  const router = createMemoryRouter([{ path: '/:module/:doctype/:name', element: <Page /> }], {
+    initialEntries: [A],
+  });
+  render(
+    <LanguageProvider initialLanguage="en-GB" initialContentLanguage="de">
+      <RouterProvider router={router} />
+    </LanguageProvider>,
+  );
+  expect(await screen.findByDisplayValue('Metin A')).toHaveAttribute('lang', 'de');
+  expect(screen.getByText('Başlık').closest('[lang="de"]')).toBeNull();
+});
+
 describe('RecordRoute: leaving with an unsaved draft', () => {
   it('asks before another record opens, and "stay" keeps the draft and the focus', async () => {
     const { user, where } = open(LIST, A);
@@ -127,6 +140,17 @@ describe('RecordRoute: leaving with an unsaved draft', () => {
     expect(where()).toBe('/demo/visit/A?page=3');
     await user.click(await screen.findByRole('button', { name: 'Değişiklikleri silin' }));
     await waitFor(() => expect(where()).toBe(LIST));
+  });
+
+  it('warns before the tab closes only while there is a draft', async () => {
+    const warned = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    const { user } = open(LIST, A);
+    const title = await screen.findByLabelText(/Başlık/);
+    expect(warned()).toBe(false);
+    await user.type(title, 'x');
+    expect(warned()).toBe(true);
+    await user.type(title, '{Backspace}');
+    expect(warned()).toBe(false);
   });
 
   it('does not ask without a draft', async () => {

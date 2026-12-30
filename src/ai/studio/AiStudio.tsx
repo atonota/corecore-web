@@ -189,13 +189,14 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
   );
 
   const switchTo = (key: string) => {
+    // The open chat needs no change. The drawer still closes, so the choice has an answer.
+    setLeftOpen(false);
     if (key === activeKey) return;
     // The running reply stops here. Its late chunks do not reach the next conversation.
     store.current[activeKey] = detach();
     inFlight.current = false;
     setMessages(store.current[key] ?? []);
     setActiveKey(key);
-    setLeftOpen(false);
   };
 
   const createConversation = () => {
@@ -370,7 +371,7 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
     <ConversationsPanel
       items={conversations.map((c) => ({
         ...c,
-        label: c.label || t.newConversation,
+        label: c.label || t.emptyConversation,
         group: t.today,
       }))}
       activeKey={activeKey}
