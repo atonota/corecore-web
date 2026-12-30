@@ -36,6 +36,12 @@ interface Answers {
   start?: 'Pending' | 'SUCCESS';
   /** Number of `get_subscription_info` answers before every later one fails. */
   infoReads?: number;
+  /** Error answers of `start_plan_checkout` in order. `0` is a lost answer. Later calls succeed. */
+  startErrors?: number[];
+  /** HTTP status of `get_checkout_status` instead of an answer. */
+  statusError?: number;
+  /** Current plan of `get_subscription_info`. */
+  plan?: string;
 }
 
 /** Stand-in access path. The real one adds the app key and the Press CSRF token. */
@@ -51,9 +57,13 @@ function pressFetch({
   checkout = 'SUCCESS',
   start = 'Pending',
   infoReads = Infinity,
+  startErrors = [],
+  statusError,
+  plan: initialPlan = 'press-tr-starter',
 }: Answers = {}) {
   let reads = 0;
-  let plan = 'press-tr-starter';
+  let plan = initialPlan;
+  const errors = [...startErrors];
   let renew = true;
   return vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = new URL(String(input)).pathname;
@@ -86,14 +96,19 @@ function pressFetch({
       case SUBSCRIPTION_PATHS.stopRenewal:
         renew = false;
         return reply({ renew: false, period_end: '2027-01-26' });
-      case SUBSCRIPTION_PATHS.startCheckout:
+      case SUBSCRIPTION_PATHS.startCheckout: {
+        const error = errors.shift();
+        if (error === 0) throw new TypeError('lost');
+        if (error) return new Response('{}', { status: error });
         return reply({
           conversation_id: 'PTR-PAY-0001',
           token: 'form-token',
           payment_page_url: 'https://pay.example.test/form',
           status: start,
         });
+      }
       case SUBSCRIPTION_PATHS.checkoutStatus:
+        if (statusError) return new Response('{}', { status: statusError });
         if (checkout === 'SUCCESS') plan = 'press-tr-business';
         return reply({
           conversation_id: body['conversation_id'],
@@ -414,10 +429,14 @@ describe('CW-P35 a waiting payment blocks every new payment', () => {
     cleanup();
     renderPage(env(fetch));
     expect(await screen.findByRole('button', { name: 'Check payment status' })).toBeInTheDocument();
+    // The page reads the status again by itself after the reload.
+    await waitFor(() => expect(calls(fetch, SUBSCRIPTION_PATHS.checkoutStatus)).toHaveLength(2));
     const preview = await choose('Business');
     expect(within(preview).queryByRole('button', CONFIRM)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Check payment status' }));
-    await waitFor(() => expect(calls(fetch, SUBSCRIPTION_PATHS.checkoutStatus)).toHaveLength(2));
+    await waitFor(() => expect(calls(fetch, SUBSCRIPTION_PATHS.checkoutStatus)).toHaveLength(3));
+    // The same answer is announced too.
+    expect(await screen.findByText('Status checked. The payment still waits.')).toBeInTheDocument();
     expect(calls(fetch, SUBSCRIPTION_PATHS.startCheckout)).toHaveLength(1);
   });
 
@@ -522,5 +541,115 @@ describe('CW-P35 success and focus', () => {
     await waitFor(() =>
       expect(within(card).getByRole('button', { name: /Choose this plan/ })).toHaveFocus(),
     );
+  });
+});
+
+const PAYMENT_KEY = 'atonota.plan-payment:example-site';
+const WAITING = JSON.stringify({
+  plan: 'press-tr-starter',
+  status: 'Pending',
+  conversation_id: 'PTR-PAY-OTHER',
+  payment_page_url: null,
+});
+
+describe('CW-P35 second tab', () => {
+  it('hides the confirm button when another tab starts a payment', async () => {
+    const preview = await openPreview(pressFetch({ checkout: 'Pending' }));
+    fireEvent.click(within(preview).getByRole('checkbox'));
+    localStorage.setItem(PAYMENT_KEY, WAITING);
+    window.dispatchEvent(new StorageEvent('storage', { key: PAYMENT_KEY, newValue: WAITING }));
+    await waitFor(() => expect(within(preview).queryByRole('button', CONFIRM)).toBeNull());
+    expect(screen.getByRole('button', { name: 'Check payment status' })).toBeInTheDocument();
+  });
+
+  it('reads the stored payment again before it sends and opens no second payment', async () => {
+    const fetch = pressFetch({ checkout: 'Pending' });
+    const preview = await openPreview(fetch);
+    fireEvent.click(within(preview).getByRole('checkbox'));
+    // The other tab wrote its payment, but the storage event has not arrived yet.
+    localStorage.setItem(PAYMENT_KEY, WAITING);
+    fireEvent.click(within(preview).getByRole('button', CONFIRM));
+    expect(await screen.findByRole('button', { name: 'Check payment status' })).toBeInTheDocument();
+    expect(calls(fetch, SUBSCRIPTION_PATHS.startCheckout)).toHaveLength(0);
+  });
+});
+
+describe('CW-P35 failed start', () => {
+  it.each([403, 422, 429, 503])('keeps the button and shows the %s message', async (code) => {
+    const fetch = pressFetch({ startErrors: [code] });
+    const preview = await openPreview(fetch);
+    fireEvent.click(within(preview).getByRole('checkbox'));
+    fireEvent.click(within(preview).getByRole('button', CONFIRM));
+    expect(await within(preview).findByRole('alert')).toBeInTheDocument();
+    expect(within(preview).getByRole('button', CONFIRM)).toBeEnabled();
+  });
+
+  it('keeps the button during retries and every plan locked until the last attempt ends', async () => {
+    const fetch = pressFetch({ startErrors: [0, 0, 0] });
+    const preview = await openPreview(fetch);
+    fireEvent.click(within(preview).getByRole('checkbox'));
+    fireEvent.click(within(preview).getByRole('button', CONFIRM));
+    await waitFor(() => expect(calls(fetch, SUBSCRIPTION_PATHS.startCheckout)).toHaveLength(1));
+    // Between the attempts the button stays and says that it is working.
+    expect(within(preview).getByRole('button', { name: 'Processing' })).toBeInTheDocument();
+    fireEvent.click(within(preview).getByRole('button', { name: 'Cancel' }));
+    const other = await choose('Business');
+    fireEvent.click(within(other).getByRole('checkbox'));
+    expect(within(other).getByRole('button', CONFIRM)).toBeDisabled();
+    await waitFor(() => expect(calls(fetch, SUBSCRIPTION_PATHS.startCheckout)).toHaveLength(3), {
+      timeout: 5000,
+    });
+    await waitFor(() => expect(within(other).getByRole('button', CONFIRM)).toBeEnabled());
+  }, 10000);
+});
+
+describe('CW-P35 unknown payment', () => {
+  it('drops the stored payment when Press does not know it', async () => {
+    const fetch = pressFetch({ statusError: 404 });
+    const preview = await openPreview(fetch);
+    fireEvent.click(within(preview).getByRole('checkbox'));
+    fireEvent.click(within(preview).getByRole('button', CONFIRM));
+    await waitFor(() => expect(localStorage.getItem(PAYMENT_KEY)).toBeNull());
+    fireEvent.click(within(preview).getByRole('button', { name: 'Cancel' }));
+    const other = await choose('Business');
+    fireEvent.click(within(other).getByRole('checkbox'));
+    expect(within(other).getByRole('button', CONFIRM)).toBeEnabled();
+  });
+});
+
+describe('CW-P35 preview rows', () => {
+  const fact = (preview: HTMLElement, label: string) =>
+    within(preview).getByText(label, { selector: 'dt' }).nextElementSibling?.textContent ?? '';
+
+  it('shows the amount due now', async () => {
+    const preview = await openPreview(pressFetch());
+    expect(fact(preview, 'Due now')).toMatch(/^.*1,499\.00$/);
+  });
+
+  it('writes Not known for a current plan that is not in the list', async () => {
+    const preview = await openPreview(pressFetch({ plan: 'press-tr-legacy' }));
+    expect(fact(preview, 'Current plan')).toBe('Not known');
+  });
+
+  it('uses price_try only on a Turkish lira row', () => {
+    expect(
+      parsePanelPlans([{ name: 'press-us-starter', currency: 'USD', price: null, price_try: 499 }]),
+    ).toEqual([]);
+  });
+});
+
+describe('CW-P35 stop renewal focus', () => {
+  it('moves the focus into the question, back to the button and to the title', async () => {
+    renderPage(env(pressFetch()));
+    fireEvent.click(await screen.findByRole('button', { name: 'Stop renewal' }));
+    const group = screen.getByRole('group', { name: 'Stop the renewal?' });
+    expect(group).toHaveFocus();
+    fireEvent.click(within(group).getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('button', { name: 'Stop renewal' })).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'Stop renewal' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm stop' }));
+    const current = screen.getByRole('region', { name: 'Current subscription' });
+    const title = within(current).getByRole('heading', { name: 'Current subscription' });
+    await waitFor(() => expect(title).toHaveFocus());
   });
 });

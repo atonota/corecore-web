@@ -111,7 +111,7 @@ export const calendarDay = (value: unknown): string | null =>
 const status = (value: unknown): CheckoutStatus | null =>
   STATUSES.find((item) => item === value) ?? null;
 
-/** Reads the plan list. The price with both codes wins, then the Turkish lira price. */
+/** Reads the plan list. The price with both codes wins, then the Turkish lira price on a TRY row. */
 export function parsePanelPlans(body: unknown): PanelPlan[] {
   if (!Array.isArray(body)) throw invalid('get_panel_plans');
   const plans: PanelPlan[] = [];
@@ -119,7 +119,7 @@ export function parsePanelPlans(body: unknown): PanelPlan[] {
     if (!isRecord(row)) continue;
     const id = text(row['name']);
     const currency = currencyCode(row['currency']);
-    const amount = finite(row['price']) ?? finite(row['price_try']);
+    const amount = finite(row['price']) ?? (currency === 'TRY' ? finite(row['price_try']) : null);
     if (id && currency && amount !== null) plans.push({ id, amount, currency });
   }
   return plans;
@@ -241,7 +241,7 @@ export interface StoredPayment {
   status: CheckoutStatus;
 }
 
-const paymentKey = (tenant: string) => `atonota.plan-payment:${tenant}`;
+export const paymentKey = (tenant: string) => `atonota.plan-payment:${tenant}`;
 
 /** Only a waiting payment (`Pending` or `Review`) is kept. Anything else reads as none. */
 export function readStoredPayment(tenant: string): StoredPayment | null {
@@ -256,10 +256,10 @@ export function readStoredPayment(tenant: string): StoredPayment | null {
   }
 }
 
-/** Keeps a waiting payment and drops a final one. A full or closed storage changes nothing. */
-export function storePayment(tenant: string, payment: StoredPayment): void {
+/** Keeps a waiting payment and drops a final or unknown one. A full or closed storage changes nothing. */
+export function storePayment(tenant: string, payment: StoredPayment | null): void {
   try {
-    if (waits(payment.status)) {
+    if (payment && waits(payment.status)) {
       const { plan, start, status } = payment;
       localStorage.setItem(
         paymentKey(tenant),

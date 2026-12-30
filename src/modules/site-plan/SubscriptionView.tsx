@@ -8,7 +8,8 @@
  * - Stopping the renewal goes with `stop_renewal` after the person confirms.
  * - Writing requests go once through the idempotency runner (`../idempotent-action.tsx`).
  * - A started payment lives in the page, not in the preview. While it waits (`Pending`, `Review`)
- *   no plan opens another payment, also after cancel, another plan or a reload of the page.
+ *   no plan opens another payment, also after cancel, another plan, a reload or in a second tab.
+ *   A second tab hears the storage event and reads the record again under a shared lock.
  * - The customer sees the plan's customer name. A plan without one is not shown.
  * The server checks the team, the role and the price on every request.
  */
@@ -16,7 +17,13 @@ import { Alert } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
-import { createIdempotentRunner, createKeyStore, idempotencyKeyName } from '@/api';
+import {
+  ApiError,
+  createIdempotentRunner,
+  createKeyStore,
+  idempotencyKeyName,
+  type IdempotentRunner,
+} from '@/api';
 import { useFormat, useLocale, useMessage, type MessageKey } from '@/app/locale';
 import { Button, Checkbox } from '@/components/controls';
 
@@ -25,6 +32,7 @@ import { IdempotentAction } from '../idempotent-action';
 import { Section } from '../shared';
 import { PlanSlot } from './PlanDetail';
 import {
+  paymentKey,
   planNameKey,
   previewPlanChange,
   readStoredPayment,
@@ -56,10 +64,12 @@ function useFormatters() {
   const tag = env?.languageTag ?? appLocale;
   return useMemo(() => {
     const dayFormat = new Intl.DateTimeFormat(tag, { dateStyle: 'long', timeZone: 'UTC' });
+    const money = (amount: number, currency: string) => format.money(amount, currency, tag);
     const monthly = (amount: number, currency: string, signed = false) =>
-      `${signed && amount > 0 ? '+' : ''}${format.money(amount, currency, tag)} ${m('modules.plan.perMonth')}`;
+      `${signed && amount > 0 ? '+' : ''}${money(amount, currency)} ${m('modules.plan.perMonth')}`;
     return {
       tag,
+      money,
       monthly,
       priced: (plan: PanelPlan) =>
         `${planName(m, plan.id)} · ${monthly(plan.amount, plan.currency)}`,
@@ -167,7 +177,19 @@ function Subscription({ client, plans, info, readOnly, onInfo }: ReadyProps) {
   const { tag } = useFormatters();
   const [targetId, setTargetId] = useState<string | null>(null);
   const [payment, setPaymentState] = useState<Payment | null>(() => readStoredPayment(tenant));
-  const [sending, setSending] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const initial = useRef(payment);
+  const keys = useRunner();
+  // One runner for every plan. The lock opens when the last attempt of a run ends.
+  const runner = useMemo<IdempotentRunner>(
+    () => ({
+      run: (name, send) => {
+        setBusy(true);
+        return keys.run(name, send).finally(() => setBusy(false));
+      },
+    }),
+    [keys],
+  );
   const cards = useMemo(
     () =>
       plans.flatMap((plan) =>
@@ -177,12 +199,21 @@ function Subscription({ client, plans, info, readOnly, onInfo }: ReadyProps) {
   );
 
   const setPayment = useCallback(
-    (next: Payment) => {
+    (next: Payment | null) => {
       setPaymentState(next);
       storePayment(tenant, next);
     },
     [tenant],
   );
+
+  // Another tab started or ended a payment.
+  useEffect(() => {
+    const listen = (event: StorageEvent) => {
+      if (event.key === paymentKey(tenant)) setPaymentState(readStoredPayment(tenant));
+    };
+    window.addEventListener('storage', listen);
+    return () => window.removeEventListener('storage', listen);
+  }, [tenant]);
 
   // The status read and the plan read after it are separate. A failed plan read keeps the success
   // and shows the plan that Press confirmed with the payment.
@@ -191,8 +222,10 @@ function Subscription({ client, plans, info, readOnly, onInfo }: ReadyProps) {
       let status: Payment['status'];
       try {
         status = (await client.checkoutStatus(current.start.conversationId, {})).status;
-      } catch {
-        setPayment({ ...current, unread: true });
+      } catch (error) {
+        // Press does not know the payment. The record goes, so it never locks the plans.
+        const gone = error instanceof ApiError && error.kind === 'not_found';
+        setPayment(gone ? null : { ...current, unread: true });
         return;
       }
       const next: Payment = { plan: current.plan, start: current.start, status };
@@ -203,10 +236,22 @@ function Subscription({ client, plans, info, readOnly, onInfo }: ReadyProps) {
     [client, info, onInfo, setPayment],
   );
 
+  // A payment kept before the reload is read again at once.
+  useEffect(() => {
+    const first = initial.current;
+    initial.current = null;
+    if (first) void readStatus(first);
+  }, [readStatus]);
+
   const startCheckout = useCallback(
-    async (plan: string, key: string) => {
-      setSending(true);
-      try {
+    async (plan: string, key: string) =>
+      // The shared lock keeps a second tab out until this tab has stored its payment.
+      await navigator.locks.request(paymentKey(tenant), async () => {
+        const stored = readStoredPayment(tenant);
+        if (stored) {
+          setPaymentState(stored);
+          return stored.start;
+        }
         const start = await client.startCheckout(
           { plan, termsAccepted: true, idempotencyKey: key },
           {},
@@ -216,11 +261,8 @@ function Subscription({ client, plans, info, readOnly, onInfo }: ReadyProps) {
         setPayment(next);
         void readStatus(next);
         return start;
-      } finally {
-        setSending(false);
-      }
-    },
-    [client, readStatus, setPayment],
+      }),
+    [client, readStatus, setPayment, tenant],
   );
 
   return (
@@ -243,7 +285,9 @@ function Subscription({ client, plans, info, readOnly, onInfo }: ReadyProps) {
           terms={client.terms}
           targetId={targetId}
           readOnly={readOnly}
-          blocked={sending || waits(payment?.status)}
+          waiting={waits(payment?.status)}
+          busy={busy}
+          runner={runner}
           send={startCheckout}
           onCancel={() => {
             // The focus goes back to the card. Only named plans have a card, so the id is plain.
@@ -267,13 +311,21 @@ function CurrentSubscription({ client, plans, info, readOnly, onInfo }: ReadyPro
   const runner = useRunner();
   const { priced, day } = useFormatters();
   const [confirming, setConfirming] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const stopButton = useRef<HTMLButtonElement>(null);
+  const question = useRef<HTMLDivElement>(null);
+  // The pressed button leaves the page, so the focus moves to what takes its place.
+  const toggle = (open: boolean) => {
+    flushSync(() => setConfirming(open));
+    (open ? question : stopButton).current?.focus();
+  };
   const current = plans.find((plan) => plan.id === info.plan);
   // Only a renewing subscription with a record name can stop. A read-only role cannot.
   const subscription = !readOnly && info.renews !== false && info.subscription;
   const title = m('modules.subscription.current');
   const stopTitle = m('modules.subscription.stop.title');
   return (
-    <Section title={title}>
+    <Section title={title} headingRef={heading}>
       {!info.plan ? (
         <p>{m('modules.subscription.noPlan')}</p>
       ) : (
@@ -295,13 +347,19 @@ function CurrentSubscription({ client, plans, info, readOnly, onInfo }: ReadyPro
       )}
       {subscription && !confirming && (
         <div className="module-actions">
-          <Button onClick={() => setConfirming(true)}>
+          <Button ref={stopButton} onClick={() => toggle(true)}>
             {m('modules.subscription.stop.action')}
           </Button>
         </div>
       )}
       {subscription && confirming && (
-        <div role="group" aria-label={stopTitle} className="module-stack">
+        <div
+          ref={question}
+          tabIndex={-1}
+          role="group"
+          aria-label={stopTitle}
+          className="module-stack"
+        >
           <p>
             <strong>{stopTitle}</strong>
           </p>
@@ -312,12 +370,15 @@ function CurrentSubscription({ client, plans, info, readOnly, onInfo }: ReadyPro
             runner={runner}
             send={() => client.stopRenewal(subscription, {})}
             onDone={(result) => {
-              setConfirming(false);
-              onInfo({ ...info, renews: false, periodEnd: result.periodEnd });
+              flushSync(() => {
+                setConfirming(false);
+                onInfo({ ...info, renews: false, periodEnd: result.periodEnd });
+              });
+              heading.current?.focus();
             }}
           />
           <div className="module-actions">
-            <Button onClick={() => setConfirming(false)}>{m('modules.common.cancel')}</Button>
+            <Button onClick={() => toggle(false)}>{m('modules.common.cancel')}</Button>
           </div>
         </div>
       )}
@@ -331,7 +392,9 @@ function PlanChange({
   terms,
   targetId,
   readOnly,
-  blocked,
+  waiting,
+  busy,
+  runner,
   send,
   onCancel,
 }: {
@@ -340,15 +403,17 @@ function PlanChange({
   terms: TermsLinks | null;
   targetId: string;
   readOnly: boolean;
-  /** A payment is being sent or waits for its final state. No new payment opens. */
-  blocked: boolean;
+  /** A payment waits for its final state. No new payment opens. */
+  waiting: boolean;
+  /** A payment is being sent. Every confirm button stays closed until its last attempt ends. */
+  busy: boolean;
+  runner: IdempotentRunner;
   send: (plan: string, key: string) => Promise<CheckoutStart>;
   onCancel: () => void;
 }) {
   const m = useMessage();
   const env = useModule();
-  const runner = useRunner();
-  const { monthly, priced, day } = useFormatters();
+  const { money, monthly, priced, day } = useFormatters();
   const [accepted, setAccepted] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const preview = previewPlanChange(plans, info, targetId);
@@ -376,7 +441,9 @@ function PlanChange({
         rows={[
           [
             'modules.subscription.change.current',
-            current ? priced(current) : m('modules.subscription.noPlan'),
+            current
+              ? priced(current)
+              : m(info.plan ? 'modules.subscription.unknown' : 'modules.subscription.noPlan'),
           ],
           ['modules.subscription.change.new', priced(target)],
           [
@@ -386,14 +453,21 @@ function PlanChange({
               : monthly(difference, target.currency, true),
           ],
           [
+            // Press takes the Turkish lira price of the new plan now.
+            'modules.subscription.change.dueNow',
+            target.currency === 'TRY'
+              ? money(target.amount, 'TRY')
+              : m('modules.subscription.unknown'),
+          ],
+          [
             'modules.subscription.change.periodEnd',
             periodEnd ? day(periodEnd) : m('modules.subscription.unknown'),
           ],
         ]}
       />
       <p>{m('modules.subscription.change.card')}</p>
-      {!readOnly && !blocked && !terms && <p>{m('modules.subscription.terms.missing')}</p>}
-      {!readOnly && !blocked && terms && (
+      {!readOnly && !waiting && !terms && <p>{m('modules.subscription.terms.missing')}</p>}
+      {!readOnly && !waiting && terms && (
         <>
           <ul className="module-stack">
             {(
@@ -418,7 +492,7 @@ function PlanChange({
             label={m('modules.subscription.change.confirm')}
             runner={runner}
             send={(key) => send(targetId, key)}
-            disabled={!accepted}
+            disabled={!accepted || busy}
             quietDone
           />
         </>
@@ -436,6 +510,7 @@ function PaymentNotice({
   onCheck: (payment: Payment) => Promise<void>;
 }) {
   const m = useMessage();
+  const [checks, setChecks] = useState(0);
   const { start, status } = payment;
   if (status === 'SUCCESS') {
     const plan = planName(m, payment.plan);
@@ -460,8 +535,12 @@ function PaymentNotice({
           </a>
         </p>
       )}
+      {checks > 0 && !payment.unread && (
+        // A new key reads the same answer out again.
+        <p key={checks}>{m('modules.subscription.checkout.checked')}</p>
+      )}
       <div className="module-actions">
-        <Button onClick={() => void onCheck(payment)}>
+        <Button onClick={() => void onCheck(payment).then(() => setChecks((n) => n + 1))}>
           {m('modules.subscription.checkout.check')}
         </Button>
       </div>

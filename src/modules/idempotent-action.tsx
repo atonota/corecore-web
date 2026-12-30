@@ -69,7 +69,8 @@ export function IdempotentAction<T>({
       <Button
         type="primary"
         onClick={press}
-        disabled={disabled}
+        // A running action keeps its focus and its outcome. `press` ignores it meanwhile.
+        disabled={disabled && !pending}
         aria-disabled={pending || undefined}
         aria-busy={pending || undefined}
       >

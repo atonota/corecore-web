@@ -679,6 +679,7 @@ export const enGB = {
   'modules.subscription.change.new': 'New plan',
   'modules.subscription.change.difference': 'Price difference',
   'modules.subscription.change.periodEnd': 'Current period ends',
+  'modules.subscription.change.dueNow': 'Due now',
   'modules.subscription.change.samePlan': 'This is your current plan.',
   'modules.subscription.change.card':
     'The payment page asks for the card. The panel keeps no card data.',
@@ -687,6 +688,7 @@ export const enGB = {
   'modules.subscription.checkout.pending': 'Pay on the payment page. Then check the status.',
   'modules.subscription.checkout.open': 'Open the payment page',
   'modules.subscription.checkout.check': 'Check payment status',
+  'modules.subscription.checkout.checked': 'Status checked. The payment still waits.',
   'modules.subscription.checkout.success': 'The payment is confirmed. Your plan is now {plan}.',
   'modules.subscription.checkout.failed':
     'The payment failed. Your plan has not changed. You can try again.',

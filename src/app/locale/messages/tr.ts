@@ -659,6 +659,7 @@ export const tr: Catalog<MessageKey> = {
   'modules.subscription.change.new': 'Yeni plan',
   'modules.subscription.change.difference': 'Fiyat farkı',
   'modules.subscription.change.periodEnd': 'Geçerli dönemin bitişi',
+  'modules.subscription.change.dueNow': 'Şimdi ödenecek tutar',
   'modules.subscription.change.samePlan': 'Bu plan sizin geçerli planınızdır.',
   'modules.subscription.change.card': 'Kartı ödeme sayfası ister. Panel kartı saklamaz.',
   'modules.subscription.change.terms': 'Yukarıdaki üç sözleşme metnini kabul ediyorum.',
@@ -666,6 +667,7 @@ export const tr: Catalog<MessageKey> = {
   'modules.subscription.checkout.pending': 'Ödeme sayfasında ödeyin. Sonra durumu denetleyin.',
   'modules.subscription.checkout.open': 'Ödeme sayfasını aç',
   'modules.subscription.checkout.check': 'Ödeme durumunu denetle',
+  'modules.subscription.checkout.checked': 'Durum denetlendi. Ödeme hâlâ bekliyor.',
   'modules.subscription.checkout.success': 'Ödeme onaylandı. Planınız artık {plan}.',
   'modules.subscription.checkout.failed':
     'Ödeme başarısız oldu. Planınız değişmedi. Yeniden deneyebilirsiniz.',
