@@ -2,7 +2,7 @@
 // "Reseller Admin" sends a new customer request. "Reseller Assistant" only reads the page.
 // The menu and page gate do not open this page to a tenant account. The server still checks.
 import { Alert, Button } from 'antd';
-import { isValidEmail, normalizeEmailInput } from '@/app/locale/email';
+import { EMAIL_TYPING, isValidEmail, normalizeEmailInput } from '@/app/locale/email';
 import { PlainInput as Input } from '@/components/controls';
 import { useCallback, useId, useState } from 'react';
 
@@ -105,11 +105,16 @@ function RequestForm({ client }: { client: ResellerClient }) {
         maxLength={140}
         autoComplete="email"
         inputMode="email"
+        {...EMAIL_TYPING}
         status={badEmail ? 'error' : ''}
         aria-invalid={badEmail || undefined}
         aria-describedby={badEmail ? `${id}-email-error` : undefined}
         value={email}
-        onChange={(event) => setEmail(event.target.value)}
+        onChange={(event) => {
+          setEmail(event.target.value);
+          // A corrected address clears the error at once.
+          if (badEmail) setBadEmail(!isValidEmail(event.target.value));
+        }}
       />
       {badEmail && (
         <p id={`${id}-email-error`} role="alert">

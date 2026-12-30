@@ -99,6 +99,10 @@ export function toE164Phone(raw: string, options?: PhoneFormatOptions): string |
   return base && match ? `${base};ext=${match[2]}` : base;
 }
 
+/** True when a national number has no country rule, so it must be written with `+` and the code. */
+export const needsCountryCode = (raw: string, options?: PhoneFormatOptions): boolean =>
+  !activeRule(options) && !/^\s*\(?\s*(?:\+|00)/.test(raw);
+
 /**
  * Formats a phone number in the server style (`national` or `international`).
  * An unparseable value comes back unchanged, so broken data never breaks the screen.

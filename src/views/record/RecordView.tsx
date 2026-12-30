@@ -86,6 +86,7 @@ import { useFetchFrom } from './useFetchFrom';
 import {
   computeDirtyFields,
   describeLostText,
+  normalizeEmailFields,
   resolveRecordCountry,
   validateRecordDraft,
 } from './validation';
@@ -1198,7 +1199,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
         doctype,
         name: isNewRecord ? undefined : record.name,
         modified: record.modified,
-        data: payload,
+        data: normalizeEmailFields(meta, payload),
       });
 
       // Review 3 Finding 4: Validate saveRecord response against DocTypeMeta before applying (SZ-4).

@@ -4,6 +4,7 @@ import { PlainInput as Input } from '@/components/controls';
 import { useState, type ComponentProps, type ReactNode } from 'react';
 
 import { localeBundle, textMatches } from '@/app/locale';
+import { EMAIL_TYPING } from '@/app/locale/email';
 import { formatPhone, toE164Phone, type PhoneFormatOptions } from '@/app/locale/phone';
 import type { CountryRules } from '@/app/locale';
 import { useContentLang, useCountry } from '@/app/locale/language-context';
@@ -452,9 +453,10 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             aria-labelledby={a11y.labelId}
             aria-describedby={a11y.ariaDescribedBy}
             aria-invalid={a11y.ariaInvalid}
-            lang={htmlInputType === 'text' ? contentLang : undefined}
+            lang={isEmail || isUrl ? undefined : contentLang}
             type={isUrl ? 'url' : 'text'}
             inputMode={isEmail ? 'email' : isUrl ? 'url' : 'text'}
+            {...(isEmail ? EMAIL_TYPING : {})}
             readOnly={state.readOnly}
             {...(typeof field.length === 'number' && field.length > 0
               ? { maxLength: field.length }

@@ -78,3 +78,6 @@ export function normalizeEmailInput(rawEmail: string): string {
   const trimmed = rawEmail.trim().normalize('NFC');
   return parseEmailAddress(trimmed)?.display ?? trimmed;
 }
+
+/** Without `type="email"` the phone keyboard must not change the typed address. */
+export const EMAIL_TYPING = { autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false };

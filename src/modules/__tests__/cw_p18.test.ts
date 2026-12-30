@@ -81,11 +81,26 @@ describe('CW-P18 module forms international person name and Unicode e-mail', () 
       givenNameInput.compareDocumentPosition(readingInput) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
 
+    expect(emailInput).toHaveAttribute('autocapitalize', 'none');
+    expect(emailInput).toHaveAttribute('autocorrect', 'off');
+    expect(emailInput).toHaveAttribute('spellcheck', 'false');
+
     fireEvent.change(emailInput, { target: { value: 'kullanıcı@örnek.com.tr' } });
+    fireEvent.change(surnameInput, { target: { value: 'Soyad' } });
+    fireEvent.change(givenNameInput, { target: { value: 'Örnek' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Daveti gönder' }));
+    expect(await screen.findByText('Ad soyad: Soyad Örnek')).toBeVisible();
+    expect(admin.previewInvite).toHaveBeenLastCalledWith(
+      expect.objectContaining({ lastName: 'Soyad', nameOrder: 'family_first' }),
+      expect.anything(),
+    );
+    fireEvent.change(surnameInput, { target: { value: '' } });
+
     fireEvent.change(givenNameInput, { target: { value: 'Örnek' } });
     fireEvent.change(readingInput, { target: { value: 'örnek' } });
     fireEvent.click(screen.getByRole('button', { name: 'Daveti gönder' }));
 
+    expect(await screen.findByText('Ad soyad: Örnek')).toBeVisible();
     expect(await screen.findByText('Davet şu işlemleri yapacak:')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Onayla ve gönder' }));
     expect(await screen.findByText('Davet gönderildi.')).toBeVisible();
@@ -144,6 +159,9 @@ describe('CW-P18 module forms international person name and Unicode e-mail', () 
 
     expect(emailInput).toHaveAttribute('type', 'text');
     expect(emailInput).toHaveAttribute('inputmode', 'email');
+    expect(emailInput).toHaveAttribute('autocapitalize', 'none');
+    expect(emailInput).toHaveAttribute('autocorrect', 'off');
+    expect(emailInput).toHaveAttribute('spellcheck', 'false');
 
     fireEvent.change(customerInput, { target: { value: 'Örnek Müşteri' } });
     fireEvent.change(emailInput, { target: { value: 'kullanıcı@tekalan' } });
@@ -152,7 +170,11 @@ describe('CW-P18 module forms international person name and Unicode e-mail', () 
     expect(reseller.requestCustomer).not.toHaveBeenCalled();
     expect(emailInput).toHaveAttribute('aria-invalid', 'true');
 
+    expect(screen.getByRole('alert')).toHaveTextContent('E-posta adresini kontrol edin.');
+
     fireEvent.change(emailInput, { target: { value: 'kullanıcı@örnek.com.tr' } });
+    expect(emailInput).not.toHaveAttribute('aria-invalid');
+    expect(screen.queryByRole('alert')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'İsteği gönder' }));
 
     await waitFor(() =>
@@ -206,11 +228,16 @@ describe('CW-P18 module forms international person name and Unicode e-mail', () 
         firstName: 'Örnek',
         lastName: 'Soyad',
         pronunciation: 'örnek',
+        nameOrder: 'family_first',
       });
 
       expect(preview.digest).toBe('e'.repeat(64));
       expect(fetchMock).toHaveBeenCalledTimes(1);
-      expect(sentBodies[0]).toMatchObject({ pronunciation: 'örnek', first_name: 'Örnek' });
+      expect(sentBodies[0]).toMatchObject({
+        pronunciation: 'örnek',
+        first_name: 'Örnek',
+        name_order: 'family_first',
+      });
       const sentRequest = fetchMock.mock.calls[0]?.[0];
       expect(sentRequest?.url).toContain('/api/method/platform_core.api.identity.invite_user');
     } finally {

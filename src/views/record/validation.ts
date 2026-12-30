@@ -1,6 +1,6 @@
 import { resolveCountryCode } from '@/app/locale';
-import { isValidEmail } from '@/app/locale/email';
-import { toE164Phone, type PhoneFormatOptions } from '@/app/locale/phone';
+import { isValidEmail, normalizeEmailInput } from '@/app/locale/email';
+import { needsCountryCode, toE164Phone, type PhoneFormatOptions } from '@/app/locale/phone';
 
 import { indexBaseRows } from './childBase';
 import { evaluateFieldState, isDocumentTruthy } from './conditions';
@@ -145,10 +145,10 @@ function parseNumericDraftValue(rawValue: unknown): number {
 }
 
 /**
- * The error text of a changed phone value that has no E.164 form or is too long when stored.
+ * The error text of a changed phone or e-mail value that is invalid or too long when stored.
  * A saved value the user did not touch is not checked again.
  */
-function phoneProblem(
+function contactProblem(
   locale: RecordLocale,
   field: DocField,
   value: string,
@@ -157,12 +157,47 @@ function phoneProblem(
 ): string | undefined {
   if (value === saved) return undefined;
   const label = field.label ?? field.fieldname;
-  const e164 = toE164Phone(value, phoneOptions);
-  if (e164 === null) return formatRecordMessage(locale, 'validationPhone', { label });
-  if (field.length && e164.length > field.length) {
+  const email = isEmailDocField(field);
+  const stored = email
+    ? isValidEmail(value)
+      ? normalizeEmailInput(value)
+      : null
+    : toE164Phone(value, phoneOptions);
+  if (stored === null) {
+    const key = email
+      ? 'validationEmail'
+      : needsCountryCode(value, phoneOptions)
+        ? 'validationPhoneCountry'
+        : 'validationPhone';
+    return formatRecordMessage(locale, key, { label });
+  }
+  if (field.length && stored.length > field.length) {
     return formatRecordMessage(locale, 'validationMaxLength', { label, max: field.length });
   }
   return undefined;
+}
+
+/** Writes every e-mail value of the payload and its table rows in normalized form (CC-P278). */
+export function normalizeEmailFields(
+  meta: DocTypeMeta,
+  data: Record<string, unknown>,
+  fields: readonly DocField[] = meta.schema.fields,
+): Record<string, unknown> {
+  const out = { ...data };
+  for (const field of fields) {
+    const value = out[field.fieldname];
+    const child = field.fieldtype === 'Table' && meta.child_tables[field.options ?? ''];
+    if (typeof value === 'string' && isEmailDocField(field)) {
+      out[field.fieldname] = normalizeEmailInput(value);
+    } else if (child && Array.isArray(value)) {
+      out[field.fieldname] = value.map((row: unknown) =>
+        row && typeof row === 'object'
+          ? normalizeEmailFields(meta, row as Record<string, unknown>, child.fields)
+          : row,
+      );
+    }
+  }
+  return out;
 }
 
 /**
@@ -271,8 +306,8 @@ export function validateRecordDraft(
     }
 
     if (typeof rawValue === 'string') {
-      if (isPhoneDocField(field)) {
-        const problem = phoneProblem(
+      if (isPhoneDocField(field) || isEmailDocField(field)) {
+        const problem = contactProblem(
           locale,
           field,
           rawValue,
@@ -289,10 +324,6 @@ export function validateRecordDraft(
         });
         continue;
       }
-      if (isEmailDocField(field) && !isValidEmail(rawValue)) {
-        errors[field.fieldname] = formatRecordMessage(locale, 'validationEmail', { label });
-        continue;
-      }
       if (field.fieldtype === 'Data' && field.options === 'URL' && !isValidUrlValue(rawValue)) {
         errors[field.fieldname] = formatRecordMessage(locale, 'validationUrl', { label });
         continue;
@@ -302,7 +333,7 @@ export function validateRecordDraft(
     if (field.fieldtype === 'Table' && field.options && Array.isArray(rawValue)) {
       const childSchema = meta.child_tables[field.options];
       if (childSchema) {
-        // A table the user did not touch keeps its saved phone numbers as they are.
+        // A table the user did not touch keeps its saved phone numbers and e-mails as they are.
         const savedTable = options?.baseRecord?.[field.fieldname];
         const untouchedTable = areValuesEqualForField(field, savedTable, rawValue);
         // The form finds the saved row by its name. A row without a saved row is a new row.
@@ -371,8 +402,8 @@ export function validateRecordDraft(
               !untouchedTable &&
               typeof cell === 'string' &&
               cell &&
-              isPhoneDocField(childField)
-                ? phoneProblem(
+              (isPhoneDocField(childField) || isEmailDocField(childField))
+                ? contactProblem(
                     locale,
                     childField,
                     cell,

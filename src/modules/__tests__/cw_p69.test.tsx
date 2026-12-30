@@ -122,7 +122,12 @@ describe('CW-P69 invitation preview matches the current form', () => {
 
     preview();
     await waitFor(() => expect(calls).toHaveLength(2));
-    expect(calls[1]?.input).toEqual({ email: B, firstName: 'Yeni', lastName: '' });
+    expect(calls[1]?.input).toEqual({
+      email: B,
+      firstName: 'Yeni',
+      lastName: '',
+      nameOrder: 'given_first',
+    });
     await act(async () => calls[1]?.answer.resolve(previewOf(B, DIGEST_B)));
     expect(await screen.findByRole('button', { name: 'Onayla ve gönder' })).toBeVisible();
   });
@@ -165,7 +170,7 @@ describe('CW-P69 invitation preview matches the current form', () => {
     expect(await screen.findByText('Davet gönderildi.')).toBeVisible();
     expect(admin.sendInvite).toHaveBeenCalledTimes(1);
     expect(admin.sendInvite).toHaveBeenCalledWith(
-      { email: B, firstName: 'Yeni', lastName: '' },
+      { email: B, firstName: 'Yeni', lastName: '', nameOrder: 'given_first' },
       DIGEST_B,
       expect.anything(),
     );

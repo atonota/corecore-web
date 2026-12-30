@@ -845,6 +845,8 @@ export const tr: Catalog<MessageKey> = {
   'record.validationNonNegative': '{label} alanı negatif olamaz.',
   'record.validationNumber': '{label} alanı geçerli bir sayı olmalıdır.',
   'record.validationPhone': '{label} alanı geçerli bir telefon numarası olmalıdır.',
+  'record.validationPhoneCountry':
+    '{label} alanına numarayı ülke koduyla yazın. Örnek: +41 44 668 18 00',
   'record.validationPair': '{label} boş. İki kutuyu da doldurun ya da ikisini de boşaltın.',
   'record.validationRange': '{label} {min} ile {max} arasında olmalıdır.',
   'record.validationRequired': '{label} alanı zorunludur.',

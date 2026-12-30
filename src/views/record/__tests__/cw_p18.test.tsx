@@ -9,6 +9,7 @@ import {
 } from '@/app/locale';
 import { parseEmailAddress, toAsciiDomain } from '@/app/locale/email';
 import { formatPhone, toE164Phone } from '@/app/locale/phone';
+import { formatRecordMessage } from '../messages';
 import { loadUserLocale } from '@/app/view-data';
 import { sampleBootstrap } from '@/mocks/fixtures';
 
@@ -651,5 +652,138 @@ describe('CW-P18 record form international name, phone and e-mail fields', () =>
         }),
       }),
     );
+  });
+
+  it('review 1 and 6: draws plain Data fields with the content language and e-mail without auto-correction', async () => {
+    render(
+      <LanguageProvider initialLanguage="tr" initialContentLanguage="de">
+        <RecordView doctype="Contact" createMode locale="tr" adapter={createAdapter().adapter} />
+      </LanguageProvider>,
+    );
+
+    const givenNameInput = await screen.findByLabelText(/^Ad/);
+    const emailInput = screen.getByLabelText(/^E-posta/);
+
+    expect(givenNameInput).toHaveAttribute('lang', 'de');
+    expect(emailInput).not.toHaveAttribute('lang');
+    expect(emailInput).toHaveAttribute('autocapitalize', 'none');
+    expect(emailInput).toHaveAttribute('autocorrect', 'off');
+    expect(emailInput).toHaveAttribute('spellcheck', 'false');
+  });
+
+  it('review 2 and 3: keeps untouched legacy e-mails, checks changed rows and sends the normalized address', async () => {
+    const meta: DocTypeMeta = {
+      ...PERSON_CONTACT_META,
+      schema: {
+        ...PERSON_CONTACT_META.schema,
+        fields: [
+          ...PERSON_CONTACT_META.schema.fields,
+          {
+            fieldname: 'email_ids',
+            fieldtype: 'Table',
+            options: 'Contact Email',
+            label: 'Adresler',
+            read_only: false,
+            component: 'table',
+            sensitivity: 'standard',
+          },
+        ],
+      },
+      child_tables: {
+        'Contact Email': {
+          name: 'Contact Email',
+          module: 'Contacts',
+          sensitivity: 'standard',
+          title_field: null,
+          search_fields: '',
+          sort_field: null,
+          fields: [
+            {
+              fieldname: 'email_id',
+              fieldtype: 'Data',
+              options: 'Email',
+              label: 'Adres',
+              in_list_view: true,
+              read_only: false,
+              component: 'email',
+              sensitivity: 'standard',
+            },
+          ],
+        },
+      },
+    };
+    const existingRecord: RecordDocument = {
+      name: 'CNT-0200',
+      modified: '2026-12-26 10:00:00.000000',
+      first_name: 'Eski',
+      email_id: 'eski@yerel',
+      email_ids: [{ name: 'row-1', email_id: 'eski@yerel' }],
+    };
+    const saveRecord = vi.fn(async ({ data }) => ({
+      ...existingRecord,
+      modified: '2026-12-26 10:05:00.000000',
+      ...data,
+    }));
+    render(
+      <LanguageProvider initialLanguage="tr" initialFormatting={{}}>
+        <RecordView
+          doctype="Contact"
+          name="CNT-0200"
+          locale="tr"
+          adapter={{
+            getDocTypeMeta: vi.fn(async () => meta),
+            getRecord: vi.fn(async () => existingRecord),
+            saveRecord,
+            searchLink: vi.fn(async () => []),
+          }}
+        />
+      </LanguageProvider>,
+    );
+
+    fireEvent.change(await screen.findByLabelText(/^Ad(?!res)/), { target: { value: 'Yeni' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
+    await waitFor(() => expect(saveRecord).toHaveBeenCalledTimes(1));
+    expect(saveRecord.mock.calls[0]?.[0].data).toEqual({ first_name: 'Yeni' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Satır ekle' }));
+    const rows = screen.getAllByRole('textbox', { name: 'Adres' });
+    fireEvent.change(rows[rows.length - 1] as HTMLElement, { target: { value: 'yanlış' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
+    expect(saveRecord).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(rows[rows.length - 1] as HTMLElement, {
+      target: { value: ' ikinci@ÖRNEK.com.tr ' },
+    });
+    fireEvent.change(screen.getByLabelText(/^E-posta/), {
+      target: { value: '  Kullanıcı@ÖRNEK.com.tr  ' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
+    await waitFor(() => expect(saveRecord).toHaveBeenCalledTimes(2));
+    const sent = saveRecord.mock.calls[1]?.[0].data;
+    expect(sent.email_id).toBe('Kullanıcı@örnek.com.tr');
+    expect(sent.email_ids).toEqual([
+      expect.objectContaining({ email_id: 'eski@yerel' }),
+      expect.objectContaining({ email_id: 'ikinci@örnek.com.tr' }),
+    ]);
+  });
+
+  it('review 5: asks for the country code with an example when no country rule exists', async () => {
+    const example = '+41 44 668 18 00';
+    expect(formatRecordMessage('en', 'validationPhoneCountry', { label: 'Phone' })).toContain(
+      `country code, for example ${example}`,
+    );
+    for (const formatting of [{}, { country_code: 'IS' }]) {
+      const { saveRecord } = renderContactForm({ formatting });
+      fireEvent.change(await screen.findByLabelText(/^Ad/), { target: { value: 'Örnek' } });
+      fireEvent.change(screen.getByLabelText(/^Telefon/), { target: { value: '555 1234' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
+      expect(
+        await screen.findAllByText(
+          `Telefon alanına numarayı ülke koduyla yazın. Örnek: ${example}`,
+        ),
+      ).not.toHaveLength(0);
+      expect(saveRecord).not.toHaveBeenCalled();
+      cleanup();
+    }
   });
 });

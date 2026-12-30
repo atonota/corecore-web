@@ -4,8 +4,8 @@ import { PlainInput as Input } from '@/components/controls';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { InviteInput, InvitePreview, UserAdminClient, UserRecord } from '../runtime';
 import { failureKind, useMutation, useRead, type FailureKind } from '../data';
-import { useFormat, useMessage } from '@/app/locale';
-import { isValidEmail, normalizeEmailInput } from '@/app/locale/email';
+import { formatPersonName, useFormat, useMessage } from '@/app/locale';
+import { EMAIL_TYPING, isValidEmail, normalizeEmailInput } from '@/app/locale/email';
 import { useModule } from '../context';
 import { DateValue, Pager, ResourceView, Section } from '../shared';
 import { RoleList, RoleProfileDialog } from './role-profile-dialog';
@@ -161,12 +161,12 @@ function useRequest() {
 }
 
 /** The name the confirmation shows. Empty when the form has no name. */
-const fullName = (input: InviteInput) =>
-  [input.firstName, input.lastName].filter(Boolean).join(' ');
+const fullName = (input: InviteInput) => formatPersonName(input, input);
 
 function InviteForm({ admin, close }: { admin: UserAdminClient; close: () => void }) {
   // Name field order follows the server country rule (CC-P264).
-  const familyFirst = useFormat().nameOrder === 'family_first';
+  const nameOrder = useFormat().nameOrder;
+  const familyFirst = nameOrder === 'family_first';
   const m = useMessage();
   const id = useId();
   const [input, setInput] = useState<InviteInput>({
@@ -196,6 +196,7 @@ function InviteForm({ admin, close }: { admin: UserAdminClient; close: () => voi
       firstName: input.firstName.trim(),
       lastName: input.lastName.trim(),
       ...(pronunciation ? { pronunciation } : {}),
+      nameOrder,
     };
     const result = await request.run((signal) => admin.previewInvite(clean, { signal }));
     if (result.ok) setPreview({ input: clean, value: result.value });
@@ -248,6 +249,7 @@ function InviteForm({ admin, close }: { admin: UserAdminClient; close: () => voi
           id={`${id}-email`}
           type="text"
           inputMode="email"
+          {...EMAIL_TYPING}
           autoComplete="off"
           maxLength={254}
           value={input.email}

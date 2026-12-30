@@ -870,6 +870,8 @@ export const enGB = {
   'record.validationNonNegative': '{label} cannot be negative.',
   'record.validationNumber': '{label} must be a valid number.',
   'record.validationPhone': '{label} must be a valid phone number.',
+  'record.validationPhoneCountry':
+    'Write {label} with the country code, for example +41 44 668 18 00.',
   'record.validationPair': '{label} is empty. Fill in both boxes or clear both.',
   'record.validationRange': '{label} must be between {min} and {max}.',
   'record.validationRequired': '{label} is required.',
