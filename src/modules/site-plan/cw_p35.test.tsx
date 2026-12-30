@@ -23,11 +23,12 @@ afterEach(() => {
 });
 
 interface Answers {
-  checkout?: 'SUCCESS' | 'Failed';
+  checkout?: 'SUCCESS' | 'Failed' | 'Pending' | 'Review';
+  start?: 'Pending' | 'SUCCESS';
 }
 
 /** A stand-in for Press. It answers with Frappe's `{ message }` envelope. */
-function pressFetch({ checkout = 'SUCCESS' }: Answers = {}) {
+function pressFetch({ checkout = 'SUCCESS', start = 'Pending' }: Answers = {}) {
   let plan = 'press-tr-starter';
   let renew = true;
   return vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -62,7 +63,7 @@ function pressFetch({ checkout = 'SUCCESS' }: Answers = {}) {
           conversation_id: 'PTR-PAY-0001',
           token: 'form-token',
           payment_page_url: 'https://pay.example.test/form',
-          status: 'Pending',
+          status: start,
         });
       case SUBSCRIPTION_PATHS.checkoutStatus:
         if (checkout === 'SUCCESS') plan = 'press-tr-business';
@@ -213,6 +214,33 @@ describe('CW-P35-A plan change', () => {
     expect(calls(fetch, SUBSCRIPTION_PATHS.checkoutStatus)).toHaveLength(1);
     const current = screen.getByRole('region', { name: 'Current subscription' });
     await waitFor(() => expect(within(current).getByText('press-tr-business')).toBeInTheDocument());
+  });
+
+  it.each(['Pending', 'Review'] as const)('blocks another checkout during %s', async (checkout) => {
+    const fetch = pressFetch({ checkout });
+    const preview = await openPreview(fetch);
+    fireEvent.click(within(preview).getByRole('checkbox'));
+    const confirm = () =>
+      within(preview).queryByRole('button', { name: 'Confirm and start payment' });
+    fireEvent.click(within(preview).getByRole('button', { name: 'Confirm and start payment' }));
+    await waitFor(() => expect(calls(fetch, SUBSCRIPTION_PATHS.checkoutStatus)).toHaveLength(1));
+    expect(confirm()).not.toBeInTheDocument();
+    if (checkout === 'Pending') {
+      fireEvent.click(await within(preview).findByRole('button', { name: 'Check payment status' }));
+      await waitFor(() => expect(calls(fetch, SUBSCRIPTION_PATHS.checkoutStatus)).toHaveLength(2));
+    }
+    expect(calls(fetch, SUBSCRIPTION_PATHS.startCheckout)).toHaveLength(1);
+  });
+
+  it('checks a settled checkout replay and refreshes the current subscription', async () => {
+    const fetch = pressFetch({ start: 'SUCCESS' });
+    const preview = await openPreview(fetch);
+    fireEvent.click(within(preview).getByRole('checkbox'));
+    fireEvent.click(within(preview).getByRole('button', { name: 'Confirm and start payment' }));
+    const current = screen.getByRole('region', { name: 'Current subscription' });
+    expect(await within(current).findByText('press-tr-business')).toBeInTheDocument();
+    expect(calls(fetch, SUBSCRIPTION_PATHS.checkoutStatus)).toHaveLength(1);
+    expect(calls(fetch, SUBSCRIPTION_PATHS.startCheckout)).toHaveLength(1);
   });
 
   it('keeps the idempotency key inside the tenant', async () => {

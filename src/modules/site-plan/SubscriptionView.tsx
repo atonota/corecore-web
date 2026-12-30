@@ -366,7 +366,7 @@ function PlanChange({
         </div>
       </dl>
       <p>{m('modules.subscription.change.card')}</p>
-      {!readOnly && status !== 'SUCCESS' && (
+      {!readOnly && (!payment || status === 'Failed') && (
         <>
           <Checkbox checked={accepted} onChange={(event) => setAccepted(event.target.checked)}>
             {m('modules.subscription.change.terms')}
@@ -380,7 +380,7 @@ function PlanChange({
             quietDone
             onDone={(start) => {
               setPayment({ step: 'started', start });
-              if (start.status === 'Pending') void readStatus(start);
+              if (start.status === 'Pending' || start.status === 'SUCCESS') void readStatus(start);
               else
                 setPayment({
                   step: 'read',
@@ -440,8 +440,8 @@ function PaymentNotice({
       {payment.step === 'unread' && (
         <Alert type="warning" message={m('modules.subscription.checkout.statusFailed')} />
       )}
-      <p>{m('modules.subscription.checkout.pending')}</p>
-      {start.paymentPageUrl && (
+      {payment.step === 'read' && <p>{m('modules.subscription.checkout.pending')}</p>}
+      {payment.step === 'read' && start.paymentPageUrl && (
         <p>
           <a href={start.paymentPageUrl} target="_blank" rel="noopener noreferrer">
             {m('modules.subscription.checkout.open')}
