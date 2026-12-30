@@ -47,9 +47,10 @@ export function Prompts({ items = [], onItemClick }: PromptsProps) {
   return (
     <div>
       {items.map((it) => (
-        <button key={it.key} type="button" onClick={() => onItemClick?.({ data: it })}>
+        // The real component draws a plain box, not a button.
+        <div key={it.key} onClick={() => onItemClick?.({ data: it })}>
           {it.label}
-        </button>
+        </div>
       ))}
     </div>
   );

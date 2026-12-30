@@ -161,6 +161,9 @@ test('klavyeyle onay ve bitişte odak bantta kalır', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(band).toHaveCount(0);
   await expect(page.locator('#main')).toBeFocused();
+  // The content is a focus target only while it holds the focus.
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#main')).not.toHaveAttribute('tabindex');
   // The status region is for screen readers only. It is not drawn on the page.
   const hidden = await page.locator('.share-vh').boundingBox();
   expect((hidden?.width ?? 0) <= 1 && (hidden?.height ?? 0) <= 1).toBe(true);

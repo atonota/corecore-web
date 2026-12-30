@@ -22,7 +22,8 @@
     },
     {
       "path": "openapi/platform_core-access.openapi.yaml",
-      "sha256": "b0cd04a307d79b2238b5d925e64539643690a00839b57e4a8935e70b0a465f7e"
+      "sha256": "6a5e8b1f89cbc7cd4fa6ac60ed2593e49fce196fec0fefbd24176b58348b9d1c",
+      "commit": "10656c6084f472e94c11fee6b194d6d13f1c9cd7"
     },
     {
       "path": "openapi/platform_core-ai.openapi.yaml",
