@@ -47,14 +47,24 @@ export function dropLegacyFonts(code: string): string {
 
 const replacement = (name: string) =>
   fileURLToPath(new URL(`./replacements/${name}.ts`, import.meta.url));
-const FILTER_MENU = /\/antd\/es\/table\/hooks\/useFilter\/FilterDropdown\.js$/;
+
+/** antd parts that no screen shows: the file that imports the part, the import, and the stand-in. */
+export const UNUSED_PARTS = [
+  ['table/InternalTable.js', '../pagination', 'no-table-pagination'],
+  ['table/InternalTable.js', './hooks/useSelection', 'no-table-selection'],
+  ['table/Table.js', './hooks/useSelection', 'no-table-selection'],
+  ['table/hooks/useFilter/index.js', './FilterDropdown', 'no-table-filter-menu'],
+  ['upload/Upload.js', './UploadList', 'no-upload-list'],
+  ['color-picker/ColorPickerPanel.js', './components/PanelPresets', 'no-color-presets'],
+] as const;
 
 /** The small file that stands in for a library file the panel never runs, or null. */
 export function replacementFor(source: string, importer: string | undefined): string | null {
   if (source === 'resize-observer-polyfill') return replacement('native-resize-observer');
-  if (source === '../../../tree' && importer && FILTER_MENU.test(importer))
-    return replacement('no-filter-tree');
-  return null;
+  const part = UNUSED_PARTS.find(
+    ([file, name]) => source === name && importer?.endsWith(`/antd/es/${file}`),
+  );
+  return part ? replacement(part[2]) : null;
 }
 
 /** Keeps library files that no screen uses out of the production bundle. */
