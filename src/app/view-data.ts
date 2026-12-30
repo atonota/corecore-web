@@ -31,6 +31,7 @@ const loadCollectionSource = () => import('@/views/collection/source');
 /**
  * Wrong translation report endpoint (CW-P20). The server side is the CC-P312 task.
  * The endpoint is not in the OpenAPI contract copy yet, so the request uses `requestDocument`.
+ * The panel offers it only when the boot data has `translation_report: true`.
  */
 export const TRANSLATION_REPORT_PATH =
   '/api/method/platform_core.api.locale.report_translation_issue';
@@ -515,6 +516,10 @@ export interface UserLocale {
   testSite: boolean | undefined;
   /** The server has the message catalogue endpoint. Without this flag the panel does not ask for it. */
   messageCatalog: boolean;
+  /** The server takes missing key counts (CC-P317, `missing_key_report`). Without it none are sent. */
+  missingKeyReport: boolean;
+  /** The server takes wrong translation reports (CC-P312, `translation_report`). Without it the button is hidden. */
+  translationReport: boolean;
 }
 
 /**
@@ -560,6 +565,10 @@ export async function loadUserLocale(
         ...(country ? { country } : {}),
         testSite: isTestSite(bootstrap),
         messageCatalog: (bootstrap as { message_catalog?: unknown }).message_catalog === true,
+        missingKeyReport:
+          (bootstrap as { missing_key_report?: unknown }).missing_key_report === true,
+        translationReport:
+          (bootstrap as { translation_report?: unknown }).translation_report === true,
       };
     }
   } catch {

@@ -4,6 +4,7 @@ import { AuthGate, CheckingScreen, TextGate, type PlatformSession } from '@/auth
 import { productTag } from '@/auth/product/path';
 import { useAuthState } from '@/auth/useAuthState';
 import type { ModuleEnvironment } from '@/modules';
+import type { ShellHelpData } from '@/shell/view-data';
 
 import { AppContent } from './App';
 import { appPathname } from './base-path';
@@ -93,6 +94,7 @@ function UserLanguage({
     profileCode: string;
     logoUrl: string | null;
     testSite: boolean | undefined;
+    translationReport: boolean;
   }>();
   const activeLanguages =
     siteLanguages?.session === session && siteLanguages.user === user ? siteLanguages : undefined;
@@ -112,14 +114,9 @@ function UserLanguage({
     },
     [session, setTerms, user],
   );
-  // CW-P20: keys that fell back to `en-GB` are counted. The counts go to the server
-  // in one beacon request when the page closes. Only the key, locale tag and count are sent.
-  useEffect(
-    () => startMissingKeyReporter(`${session.config.siteUrl}${MISSING_KEYS_PATH}`),
-    [session],
-  );
   useEffect(() => {
     const ctrl = new AbortController();
+    let stopReporter: (() => void) | undefined;
     const refreshTerms = () => {
       if (ctrl.signal.aborted) return;
       void loadUserLocale(session.api, user, ctrl.signal).then((locale) => {
@@ -142,6 +139,7 @@ function UserLanguage({
             profileCode: locale.profileLanguageCode,
             logoUrl: locale.branding.logoUrl,
             testSite: locale.testSite,
+            translationReport: locale.translationReport,
           });
           setFormatting({
             time_zone: locale.time_zone,
@@ -154,6 +152,12 @@ function UserLanguage({
           // The server's regional density suggestion (CC-P275). The user's own choice still wins.
           setDensityHint(locale.density_hint);
         }
+        // CW-P20: keys that fell back to `en-GB` go to the server in one beacon when the page
+        // closes. Only a server that reports the endpoint gets them. The CSRF token goes along.
+        if (locale?.missingKeyReport)
+          stopReporter = startMissingKeyReporter(`${session.config.siteUrl}${MISSING_KEYS_PATH}`, {
+            csrf: () => session.csrf.get(),
+          });
         // Frappe answers 417 for a missing method. So only a server that reports the endpoint is asked.
         if (locale?.messageCatalog)
           setCatalogSource({
@@ -169,6 +173,7 @@ function UserLanguage({
     return () => {
       ctrl.abort();
       stopListening();
+      stopReporter?.();
       setCatalogSource(null);
       setTerms(null);
       setBranding(DEFAULT_TENANT_BRANDING);
@@ -199,10 +204,16 @@ function UserLanguage({
           profileLanguageCode={activeLanguages?.profileCode}
           logoUrl={activeLanguages?.logoUrl}
           testSite={activeLanguages?.testSite}
+          translationReport={activeLanguages?.translationReport === true}
         />
       )}
     </TextGate>
   );
+}
+
+/** Help wiring without the wrong translation report (CW-P20). The panel then draws no button. */
+function withoutReport({ reportTranslation: _hidden, ...help }: ShellHelpData): ShellHelpData {
+  return help;
 }
 
 /** While the session is open, sets up the shell's data wiring: collection source and module environment. */
@@ -215,6 +226,7 @@ function SignedIn({
   profileLanguageCode,
   logoUrl,
   testSite,
+  translationReport,
 }: {
   session: PlatformSession;
   user: string;
@@ -224,6 +236,8 @@ function SignedIn({
   profileLanguageCode: string | undefined;
   logoUrl: string | null | undefined;
   testSite: boolean | undefined;
+  /** The server takes wrong translation reports. Without it the help panel has no report button. */
+  translationReport: boolean;
 }) {
   const locale = useLanguage();
   // The menu's reply is newer than the boot reply. It also arrives when the boot request failed.
@@ -286,6 +300,7 @@ function SignedIn({
       ...(profileLanguageCode !== undefined ? { profileLanguageCode } : {}),
       ...(logoUrl ? { logoUrl } : {}),
       testSite: menuTestSite ?? testSite,
+      ...(translationReport || !base.help ? {} : { help: withoutReport(base.help) }),
     }),
     [
       base,
@@ -299,6 +314,7 @@ function SignedIn({
       logoUrl,
       menuTestSite,
       testSite,
+      translationReport,
     ],
   );
   return <AppContent viewData={viewData} />;

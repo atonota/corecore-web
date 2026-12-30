@@ -1047,6 +1047,9 @@ export const handlers = [
       languages: mockState.languages,
       // This server has the catalogue endpoint. The panel asks for it only when this flag is set.
       message_catalog: true,
+      // This server has the CW-P20 count and report endpoints (CC-P317, CC-P312).
+      missing_key_report: true,
+      translation_report: true,
       installed_apps: mockInstalledApps(),
       sidebars: [...sampleBootstrap.sidebars, ...mockModuleSidebars(mockState.roles)],
       ...(Object.keys(localePatch).length > 0 ? { locale: localePatch } : {}),
@@ -1597,13 +1600,17 @@ export const handlers = [
   }),
 
   // Missing key counts (CW-P20). The server side is CC-P317; it is not in the contract copy yet.
-  // The panel sends them with `navigator.sendBeacon`. A beacon cannot set headers, so there is
-  // no CSRF header. The mock accepts only a signed-in session and the agreed body shape:
-  // `{ entries: [{ key, locale, count }] }`. Any other field is refused.
+  // The panel sends them with `navigator.sendBeacon`. A beacon cannot set headers, so the CSRF
+  // token is in the body as `csrf_token`, as Frappe reads it. The mock refuses a wrong token and
+  // then removes it like Frappe does. Only `{ entries: [{ key, locale, count }] }` may remain.
   http.post('*/api/method/platform_core.api.locale.record_missing_keys', async ({ request }) => {
     const denied = guard(request, { write: false });
     if (denied) return denied;
-    const body = (await request.json().catch(() => null)) as { entries?: unknown } | null;
+    const raw = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+    const { csrf_token: token, ...body } = raw ?? {};
+    if ((request.headers.get('X-Frappe-CSRF-Token') ?? token) !== SAMPLE_CSRF_TOKEN) {
+      return apiError(400, 'CSRFTokenError');
+    }
     if (!isMissingKeyBody(body)) return apiError(417, 'ValidationError');
     mockState.missingKeyBeacons.push(body);
     return new HttpResponse(null, { status: 204 });

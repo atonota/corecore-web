@@ -65,10 +65,9 @@ function withLanguage(language: string) {
 beforeEach(() => {
   beacon = vi.fn<(url: string, data?: BodyInit | null) => boolean>(() => true);
   Object.defineProperty(navigator, 'sendBeacon', { configurable: true, value: beacon });
-  // Earlier tests may have left counts behind. A page close empties the log.
-  const clear = startMissingKeyReporter(ENDPOINT);
-  window.dispatchEvent(new Event('pagehide'));
-  clear();
+  // Earlier tests may have left counts and counted pages behind. A site change forgets both.
+  setActiveCatalogSiteUrl('https://onceki.invalid');
+  setActiveCatalogSiteUrl(undefined);
   beacon.mockClear();
 });
 
@@ -134,12 +133,53 @@ describe('CW-P20-A: eksik anahtar sayılır ve tek istekte gider', () => {
     translate('fi-FI', MISSING[0]!);
     expect(log.drain()).toEqual(
       expect.arrayContaining([
-        { key: MISSING[0], locale: 'fi-FI', count: 2 },
+        // The second fall back of the same key on the same page is not counted again.
+        { key: MISSING[0], locale: 'fi-FI', count: 1 },
         { key: MISSING[1], locale: 'fi-FI', count: 1 },
         { key: MISSING[2], locale: 'fi-FI', count: 1 },
       ]),
     );
     expect(log.drain()).toEqual([]);
+  });
+
+  it('anahtar sayfa ve dil başına bir kez sayılır; yeniden çizim sayıyı artırmaz', async () => {
+    stop = startMissingKeyReporter(ENDPOINT);
+    function Screen() {
+      const m = useMessage();
+      return createElement('p', null, m(MISSING[0]!));
+    }
+    try {
+      setShownPage('/a');
+      const { rerender } = render(createElement(Screen), { wrapper: withLanguage('fi-FI') });
+      for (let i = 0; i < 4; i += 1) rerender(createElement(Screen));
+      // A hidden page sends the count. Coming back and drawing again on the same page adds nothing.
+      window.dispatchEvent(new Event('pagehide'));
+      rerender(createElement(Screen));
+      setShownPage('/b');
+      rerender(createElement(Screen));
+      rerender(createElement(Screen));
+      window.dispatchEvent(new Event('pagehide'));
+    } finally {
+      setShownPage('');
+    }
+    expect(beacon).toHaveBeenCalledTimes(2);
+    const sent = await Promise.all(beacon.mock.calls.map((call) => bodyOf(call)));
+    expect(sent.map((body) => (body as { entries: unknown[] }).entries)).toEqual([
+      [{ key: MISSING[0], locale: 'fi-FI', count: 1 }],
+      [{ key: MISSING[0], locale: 'fi-FI', count: 1 }],
+    ]);
+  });
+
+  it('sayım isteği oturumun CSRF belirtecini taşır', async () => {
+    stop = startMissingKeyReporter(ENDPOINT, { csrf: () => 'ornek-csrf' });
+    translateIn('fi-FI', MISSING[1]!);
+    window.dispatchEvent(new Event('pagehide'));
+    expect(beacon).toHaveBeenCalledTimes(1);
+    // A beacon cannot set headers. Frappe reads `csrf_token` from the body instead of the header.
+    expect(await bodyOf(beacon.mock.calls[0]!)).toEqual({
+      csrf_token: 'ornek-csrf',
+      entries: [{ key: MISSING[1], locale: 'fi-FI', count: 1 }],
+    });
   });
 
   it('sayfa yeniden görünür olursa sayım sürer; boş günlükte istek gitmez', () => {

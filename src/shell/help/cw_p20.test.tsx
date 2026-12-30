@@ -5,10 +5,11 @@
  */
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { act, useEffect } from 'react';
+import { MemoryRouter, useNavigate } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { LanguageProvider, translate } from '@/app/locale';
+import { LanguageProvider, translate, useSetLanguage } from '@/app/locale';
 import { catalogVersion } from '@/app/locale/messages';
 
 import { AppShell } from '../layout/AppShell';
@@ -36,6 +37,18 @@ afterEach(() => {
   localStorage.clear();
 });
 
+/** Lets a test move to another page or language while the form is open. */
+const drive: { navigate?: (path: string) => void; setLanguage?: (code: string) => void } = {};
+function Driver() {
+  const navigate = useNavigate();
+  const setLanguage = useSetLanguage();
+  useEffect(() => {
+    drive.navigate = navigate;
+    drive.setLanguage = (code) => setLanguage(code);
+  }, [navigate, setLanguage]);
+  return null;
+}
+
 function renderShell(help: ShellHelpData) {
   mockMedia();
   const viewData: ShellViewData = { help };
@@ -43,6 +56,7 @@ function renderShell(help: ShellHelpData) {
     <MemoryRouter initialEntries={['/ornek/kayit?ara=gizli']}>
       <LanguageProvider initialLanguage="tr">
         <ViewDataProvider value={viewData}>
+          <Driver />
           <AppShell>
             <p>Sayfa içeriği</p>
           </AppShell>
@@ -167,5 +181,35 @@ describe('CW-P20-B: çeviri hatasını bildir', { timeout: 15_000 }, () => {
     renderShell(rest);
     const panel = await openPanel();
     expect(panel.queryByRole('button', { name: 'Çeviri hatasını bildir' })).toBeNull();
+  });
+
+  it('form açıkken sayfa ya da dil değişirse bildirim formun açıldığı sayfayı taşır', async () => {
+    const help = fakeHelp();
+    renderShell(help);
+    const panel = await openPanel();
+    const openedVersion = catalogVersion('tr-TR');
+    await userEvent.click(panel.getByRole('button', { name: 'Çeviri hatasını bildir' }));
+    await userEvent.click(panel.getByRole('combobox', { name: 'Hatalı metin' }));
+    await userEvent.click(await screen.findByText(SWITCH_TEXT, { selector: OPTION }));
+    await userEvent.type(panel.getByRole('textbox', { name: 'Kısa not' }), 'Eski sayfa');
+
+    act(() => drive.navigate?.('/baska/sayfa'));
+    act(() => drive.setLanguage?.('en'));
+
+    // The note the user wrote stays. The form keeps the page, language and version it opened with.
+    const note = await screen.findByRole('textbox', { name: /Short note|Kısa not/ });
+    expect(note).toHaveValue('Eski sayfa');
+    await userEvent.click(screen.getByRole('button', { name: /^(Send|Gönder)$/ }));
+    await waitFor(() => expect(help.reportTranslation).toHaveBeenCalledTimes(1));
+    expect(help.reportTranslation).toHaveBeenCalledWith(
+      {
+        key: 'controls.switch.status.off',
+        locale: 'tr-TR',
+        path: '/ornek/kayit',
+        catalog_version: openedVersion,
+        note: 'Eski sayfa',
+      },
+      expect.any(AbortSignal),
+    );
   });
 });

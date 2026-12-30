@@ -76,7 +76,9 @@ test.describe('CW-P20 eksik çeviri sayımı', () => {
     const keys = entries.map(({ key }) => key).sort();
     expect(keys).toEqual(EXPECTED_KEYS);
     expect(entries.every(({ locale }) => locale === 'fi-FI')).toBe(true);
-    expect(entries.every(({ count }) => Number.isInteger(count) && count > 0)).toBe(true);
+    // The panel draws these texts many times. A key counts once per page and language.
+    // The mock server refuses a count without the session's CSRF token, so it arrived too.
+    expect(entries.map(({ count }) => count)).toEqual([1, 1, 1]);
 
     // A second close with no new fallback sends nothing. Counts are not sent twice.
     await closePage(page);

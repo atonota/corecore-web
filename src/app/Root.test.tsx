@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { createPlatformSession } from '@/auth';
 import { SAMPLE_CSRF_TOKEN, sampleBootstrap, sampleLocaleFormats } from '@/mocks/fixtures';
 import { getActiveTenantTerms } from '@/app/locale';
+import { MISSING_KEYS_PATH, translateIn } from '@/app/locale/messages';
 import { mockState, resetMockState } from '@/mocks/handlers';
 import { mockServer } from '@/mocks/node';
 
@@ -23,6 +24,9 @@ vi.mock('./App', async () => {
             {timeZone} {currencyCode}
           </output>
           <output aria-label="Profile language">{viewData?.profileLanguageCode}</output>
+          <output aria-label="Translation report">
+            {viewData?.help?.reportTranslation ? 'on' : 'off'}
+          </output>
           <output aria-label="Environment">
             {viewData?.modules &&
               `${viewData.modules.mode} ${{ true: 'test', false: 'plain', undefined: 'unknown' }[`${viewData.testSite}`]}`}
@@ -393,3 +397,41 @@ it.each([
     mockServer.events.removeListener('request:start', record);
   }
 });
+
+// CW-P20: the count and report endpoints (CC-P317, CC-P312) are not in the contract yet.
+// The panel uses them only when the server says it has them. Otherwise the button stays hidden.
+it.each([
+  [true, 'on', 1],
+  [undefined, 'off', 0],
+])(
+  'translation feedback flag %s: report button %s, %i count request',
+  async (flag, shown, sent) => {
+    const beacon = vi.fn<(url: string, data?: BodyInit | null) => boolean>(() => true);
+    Object.defineProperty(navigator, 'sendBeacon', { configurable: true, value: beacon });
+    const platform = session();
+    vi.spyOn(platform.api, 'getBootstrap').mockResolvedValue({
+      ...sampleBootstrap,
+      ...(flag ? { missing_key_report: flag, translation_report: flag } : {}),
+    } as typeof sampleBootstrap);
+    render(<Root session={platform} engines={false} />);
+    await waitFor(() =>
+      expect(screen.getByLabelText('Profile language')).toHaveTextContent(
+        sampleBootstrap.user.language,
+      ),
+    );
+    await waitFor(() =>
+      expect(screen.getByLabelText('Translation report')).toHaveTextContent(shown),
+    );
+    translateIn('fi-FI', 'controls.switch.status.on');
+    window.dispatchEvent(new Event('pagehide'));
+    expect(beacon).toHaveBeenCalledTimes(sent);
+    if (sent) {
+      expect(beacon.mock.calls[0]![0]).toBe(`${SITE}${MISSING_KEYS_PATH}`);
+      const body = JSON.parse(await (beacon.mock.calls[0]![1] as Blob).text()) as {
+        csrf_token: string;
+      };
+      // The beacon follows the project's CSRF rule: the session token goes with the request.
+      expect(body.csrf_token).toBe(SAMPLE_CSRF_TOKEN);
+    }
+  },
+);

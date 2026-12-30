@@ -48,6 +48,9 @@ export function TranslationReport({
   const selection = useRef('');
   const toggle = useRef<HTMLButtonElement | null>(null);
   const pending = useRef<AbortController | null>(null);
+  // Page, locale and catalogue version of the moment the form opened. A later page or language
+  // change while the form is open must not move the report to another page.
+  const opened = useRef<Pick<Report, 'locale' | 'path' | 'catalog_version'>>();
 
   useEffect(() => () => pending.current?.abort(), []);
 
@@ -55,6 +58,7 @@ export function TranslationReport({
     const shown = recentMessages(locale, pathname);
     const picked = selection.current || selectedText();
     selection.current = '';
+    opened.current = { locale, path: pathname, catalog_version: catalogVersion(locale) };
     setOptions(shown);
     // An exact match comes first. Otherwise the text that holds the selected part is chosen.
     const match = picked
@@ -77,7 +81,8 @@ export function TranslationReport({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (status === 'sending') return;
-    if (!key) {
+    const context = opened.current;
+    if (!key || !context) {
       setInvalid(true);
       // Focus moves to the list. The error text is also announced (`role="alert"`).
       document.getElementById(textId)?.focus();
@@ -91,9 +96,7 @@ export function TranslationReport({
       await send(
         {
           key,
-          locale,
-          path: pathname,
-          catalog_version: catalogVersion(locale),
+          ...context,
           note: String(new FormData(event.currentTarget).get('note')).trim(),
         },
         controller.signal,

@@ -24,27 +24,52 @@ export const MISSING_KEY_LIMIT = 500;
 export const MISSING_KEYS_PATH = '/api/method/platform_core.api.locale.record_missing_keys';
 
 export interface MissingKeyLog {
-  /** Counts one fallback. A new pair over the limit is dropped; a known pair is still counted. */
-  record: (locale: string, key: string) => void;
-  /** Returns the counts and empties the log. */
+  /**
+   * Counts one fallback. A key counts once per page and language, so redrawing the same screen
+   * does not raise the count. A new pair over the limit is dropped.
+   */
+  record: (locale: string, key: string, page?: string) => void;
+  /** Returns the counts and empties the log. Pages already counted stay counted. */
   drain: () => MissingKeyEntry[];
+  /** Forgets the counts and the counted pages. Used when the site changes. */
+  clear: () => void;
 }
 
 export function createMissingKeyLog(limit = MISSING_KEY_LIMIT): MissingKeyLog {
   const counts = new Map<string, MissingKeyEntry>();
+  const seen = new Set<string>();
   return {
-    record(locale, key) {
+    record(locale, key, page = '') {
       const id = `${locale}\u0000${key}`;
+      const visit = `${id}\u0000${page}`;
+      if (seen.has(visit)) return;
       const entry = counts.get(id);
+      if (!entry && counts.size >= limit) return;
+      // The page memory has an upper bound too. Past it, a key still counts once per send.
+      if (seen.size < limit * 10) seen.add(visit);
       if (entry) entry.count += 1;
-      else if (counts.size < limit) counts.set(id, { key, locale, count: 1 });
+      else counts.set(id, { key, locale, count: 1 });
     },
     drain() {
       const entries = [...counts.values()];
       counts.clear();
       return entries;
     },
+    clear() {
+      counts.clear();
+      seen.clear();
+    },
   };
+}
+
+export interface MissingKeyReporterOptions {
+  /**
+   * Reads the session's CSRF token at send time. A beacon cannot set the `X-Frappe-CSRF-Token`
+   * header, so the token goes in the body as `csrf_token`. Frappe reads it there and removes it
+   * before the endpoint runs. The token is not personal data and is never logged.
+   */
+  csrf?: () => string | undefined;
+  target?: Window;
 }
 
 /**
@@ -56,15 +81,18 @@ export function createMissingKeyLog(limit = MISSING_KEY_LIMIT): MissingKeyLog {
 export function startMissingKeyReporter(
   log: MissingKeyLog,
   url: string,
-  target: Window = window,
+  { csrf, target = window }: MissingKeyReporterOptions = {},
 ): () => void {
   const flush = () => {
     const entries = log.drain();
     if (!entries.length) return;
+    const token = csrf?.();
     try {
       navigator.sendBeacon(
         url,
-        new Blob([JSON.stringify({ entries })], { type: 'application/json' }),
+        new Blob([JSON.stringify(token ? { csrf_token: token, entries } : { entries })], {
+          type: 'application/json',
+        }),
       );
     } catch {
       // Reporting is optional when the browser blocks beacons.

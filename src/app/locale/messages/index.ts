@@ -23,7 +23,11 @@ import {
   type Catalog,
   type MessageValues,
 } from './format-message';
-import { createMissingKeyLog, startMissingKeyReporter as listenForPageClose } from './missing-keys';
+import {
+  createMissingKeyLog,
+  startMissingKeyReporter as listenForPageClose,
+  type MissingKeyReporterOptions,
+} from './missing-keys';
 import { startPseudoLocale } from './pseudo-runtime';
 import {
   clearCatalogErrors,
@@ -47,7 +51,7 @@ export { formatMessage, messageArguments, MessageFormatError } from './format-me
 export type { MessageKey } from './en-GB';
 export type { MessageValues } from './format-message';
 export { MISSING_KEYS_PATH, createMissingKeyLog } from './missing-keys';
-export type { MissingKeyEntry, MissingKeyLog } from './missing-keys';
+export type { MissingKeyEntry, MissingKeyLog, MissingKeyReporterOptions } from './missing-keys';
 export {
   applyTenantTerms,
   applyTermsToRecord,
@@ -159,7 +163,7 @@ export function getActiveTenantTerms(): TenantTerms | null {
 export function setActiveCatalogSiteUrl(siteUrl: string | undefined): void {
   if (activeSiteUrl === siteUrl) return;
   if (activeSiteUrl) {
-    missingKeys.drain();
+    missingKeys.clear();
     recent.clear();
   }
   activeSiteUrl = siteUrl;
@@ -275,8 +279,11 @@ const missingKeys = createMissingKeyLog();
  * `url` is the full endpoint address: the site origin and `MISSING_KEYS_PATH`.
  * Returns the function that stops listening.
  */
-export function startMissingKeyReporter(url: string, target?: Window): () => void {
-  return listenForPageClose(missingKeys, url, target);
+export function startMissingKeyReporter(
+  url: string,
+  options?: MissingKeyReporterOptions,
+): () => void {
+  return listenForPageClose(missingKeys, url, options);
 }
 
 /** A text shown on screen, with its key and language. The wrong translation report uses it. */
@@ -456,7 +463,7 @@ function resolveLayeredMessage(
             fallbackLocale !== SOURCE_CATALOG &&
             targetCatalogReady
           ) {
-            missingKeys.record(fallbackLocale, key);
+            missingKeys.record(fallbackLocale, key, shownPage);
           }
           return formatted;
         }
