@@ -695,6 +695,10 @@ export const enGB = {
   'modules.subscription.checkout.review':
     'The payment is in review. Your plan has not changed yet.',
   'modules.subscription.checkout.statusFailed': 'The payment status could not be read.',
+  'modules.subscription.checkout.notFound': 'Payment not found. You can start a new payment.',
+  'modules.subscription.checkout.samePlan': 'Your plan is already {plan}. No payment started.',
+  'modules.subscription.checkout.readFailed':
+    'The subscription could not be read. No payment started. Try again.',
   'modules.subscription.planName.business': 'Business',
   'modules.subscription.planName.starter': 'Starter',
   'modules.subscription.terms.distanceSales': 'Distance sales contract',

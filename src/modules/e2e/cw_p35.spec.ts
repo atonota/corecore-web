@@ -2,7 +2,7 @@
 // The e2e build turns the live plan setting on. The mock server stands in for Press
 // (`src/mocks/press-plans.ts`). The real Press server is never reached and no payment is taken.
 import AxeBuilder from '@axe-core/playwright';
-import type { Page, Request } from '@playwright/test';
+import type { Locator, Page, Request } from '@playwright/test';
 
 import { expect, test } from '../../../tests/setup/playwright-fixtures';
 
@@ -156,5 +156,27 @@ test('CW-P35-D: in ru-RU at 320 px the price and the date follow the language', 
   await expect(current).toContainText(expected.price);
   // The date carries Cyrillic letters. The page font stack has a Cyrillic face (CW-P6).
   expect(expected.date).toMatch(/[Ѐ-ӿ]/);
+  await expectReadable(page);
+});
+
+test('CW-P35: the preview and the payment notice fit 320 px in Turkish', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const fits = async (box: Locator) => {
+    await expect(box).toBeVisible();
+    const size = await box.evaluate((element) => ({
+      inner: element.clientWidth,
+      outer: element.scrollWidth,
+      right: element.getBoundingClientRect().right,
+    }));
+    expect(size.outer).toBeLessThanOrEqual(size.inner);
+    expect(size.right).toBeLessThanOrEqual(320);
+  };
+  const preview = await openPreview(page);
+  await fits(preview);
+  await expectReadable(page);
+  await preview.getByRole('checkbox').check();
+  await preview.getByRole('button', { name: 'Onayla ve ödemeyi başlat' }).click();
+  await expect(page.getByText('Ödeme onaylandı. Planınız artık İşletme.')).toBeVisible();
+  await fits(page.locator('.module-stack[aria-live="polite"]').last());
   await expectReadable(page);
 });
