@@ -52,7 +52,17 @@ function useOperatorAccess(
     const ctrl = new AbortController();
     load(ctrl.signal).then(
       (allowed) => !ctrl.signal.aborted && setAnswer({ from: load, refresh, allowed }),
-      () => !ctrl.signal.aborted && setAnswer({ from: load, refresh, allowed: 'failed' }),
+      (error: unknown) => {
+        if (ctrl.signal.aborted) return;
+        // AI contract: only transport failures may reuse a grant from this connection.
+        const kind = error instanceof Error && 'kind' in error ? error.kind : undefined;
+        const offline = error instanceof TypeError || kind === 'network' || kind === 'timeout';
+        setAnswer((known) =>
+          offline && known?.from === load && known.allowed === true
+            ? known
+            : { from: load, refresh, allowed: 'failed' },
+        );
+      },
     );
     return () => ctrl.abort();
   }, [load, refresh]);

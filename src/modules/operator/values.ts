@@ -25,9 +25,13 @@ const SUPPORT_STATUS: Readonly<Record<string, MessageKey>> = {
   Revoked: 'operator.support.state.revoked',
 };
 
-export type ValueKind = 'site' | 'interval' | 'support';
+export type ValueKind = 'site' | 'interval' | 'support' | 'documentType';
 
 const TABLES: Readonly<Record<ValueKind, Readonly<Record<string, MessageKey>>>> = {
+  documentType: {
+    Site: 'operator.sites.site',
+    'Marketplace App': 'operator.subscriptions.marketplaceApp',
+  },
   site: SITE_STATUS,
   interval: INTERVAL,
   support: SUPPORT_STATUS,

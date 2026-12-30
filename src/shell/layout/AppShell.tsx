@@ -694,6 +694,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
                 quickActions={quickActions}
                 credit={credit}
                 compact={isDrawer}
+                operatorMode={operatorMode}
                 onNavigate={isDrawer ? closeDrawer : undefined}
                 grouped={!demo}
                 commandMode={commandMode}

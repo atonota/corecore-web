@@ -3,7 +3,8 @@
  * the company name and the number of sites. A hit opens the Customer 360 view.
  * The search text and page live in the address, so the back button returns to the same results.
  */
-import { useCallback, useId, useState, type MutableRefObject } from 'react';
+import type { InputRef } from 'antd';
+import { useCallback, useEffect, useId, useRef, useState, type MutableRefObject } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
 import { useMessage } from '@/app/locale';
@@ -27,11 +28,13 @@ function Results({
   client,
   query,
   start,
+  focusSearch,
   returnTo,
 }: {
   client: OperatorClient;
   query: string;
   start: number;
+  focusSearch: () => void;
   returnTo: ReturnTo;
 }) {
   const m = useMessage();
@@ -41,6 +44,10 @@ function Results({
     [client, query, start],
   );
   const read = useRead(load, `operator-search:${query}:${start}`);
+  // Matching link refs consume the team before this effect runs.
+  useEffect(() => {
+    if (read.state.status !== 'loading') focusSearch();
+  }, [read.state.status, focusSearch]);
   const open = (team: string) => {
     const next = new URLSearchParams(params);
     next.set('customer', team);
@@ -91,7 +98,7 @@ function Results({
 
 export function CustomerSearch({
   client,
-  returnTo,
+  returnTo: returnToRef,
 }: {
   client: OperatorClient;
   returnTo: ReturnTo;
@@ -110,6 +117,17 @@ export function CustomerSearch({
     setShown(query);
     setDraft(query);
   }
+  // AI contract: consume an unmatched return once, before a later search can steal focus.
+  const input = useRef<InputRef>(null);
+  const focusSearch = useCallback(() => {
+    if (!returnToRef.current) return;
+    returnToRef.current = null;
+    input.current?.focus();
+  }, [returnToRef]);
+  const showResults = validPage && searchable(query);
+  useEffect(() => {
+    if (!showResults) focusSearch();
+  }, [showResults, focusSearch]);
   const ready = searchable(draft.trim());
   return (
     <Section title={m('operator.search.title')}>
@@ -124,6 +142,7 @@ export function CustomerSearch({
       >
         <label htmlFor={`${id}-q`}>{m('operator.search.label')}</label>
         <Input
+          ref={input}
           id={`${id}-q`}
           type="search"
           maxLength={140}
@@ -140,8 +159,14 @@ export function CustomerSearch({
           </Button>
         </div>
       </form>
-      {validPage && searchable(query) && (
-        <Results client={client} query={query} start={start} returnTo={returnTo} />
+      {showResults && (
+        <Results
+          client={client}
+          query={query}
+          start={start}
+          returnTo={returnToRef}
+          focusSearch={focusSearch}
+        />
       )}
     </Section>
   );

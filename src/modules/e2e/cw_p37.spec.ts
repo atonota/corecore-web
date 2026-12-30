@@ -144,6 +144,12 @@ test('operatör kipinde menüde kiracı sayfaları görünmez', async ({ page })
   await expect(menu.getByRole('link', { name: 'Operatör' })).toBeVisible();
   await expect(menu.getByRole('link', { name: 'Hesap' })).toHaveCount(0);
   await expect(menu.getByRole('link', { name: 'Bekleyenler' })).toHaveCount(0);
+  if (!isCompact(page)) {
+    await menu.getByRole('button', { name: 'Dar görünüme geç' }).click();
+    await expect(menu).toHaveAttribute('data-variant', 'rail');
+  }
+  await expect(menu.getByRole('region', { name: 'Komut alanı' })).toHaveCount(0);
+  await expect(menu.getByRole('button', { name: 'Komut alanı' })).toHaveCount(0);
 });
 
 test('CW-P37-C: 320 px genişlikte site satırına dokununca alttan %80 pencere açılır', async ({

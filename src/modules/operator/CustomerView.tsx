@@ -64,7 +64,9 @@ function SubscriptionSection({ data }: { data: CustomerOverview }) {
             <li key={s.name}>
               <dl className="operator-details">
                 <Field label={m('operator.subscriptions.record')}>{s.name}</Field>
-                <Field label={m('operator.subscriptions.type')}>{s.documentType}</Field>
+                <Field label={m('operator.subscriptions.type')}>
+                  {valueText(m, 'documentType', s.documentType)}
+                </Field>
                 <Field label={m('operator.subscriptions.subject')}>{s.documentName}</Field>
                 <Field label={m('operator.sites.site')}>{s.site}</Field>
                 <Field label={m('operator.sites.plan')}>{s.plan}</Field>

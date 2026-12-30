@@ -55,6 +55,7 @@ const customer = {
   'operator.subscriptions.record': 'Abonelik',
   'operator.subscriptions.subject': 'Abone olunan kayıt',
   'operator.subscriptions.title': 'Abonelik ve modüller',
+  'operator.subscriptions.marketplaceApp': 'Pazar yeri uygulaması',
   'operator.subscriptions.type': 'Kayıt türü',
   'operator.support.administrator': 'Yönetici erişimi',
   'operator.support.approved': 'Onay',

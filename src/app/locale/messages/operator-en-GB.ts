@@ -54,6 +54,7 @@ const customer = {
   'operator.subscriptions.record': 'Subscription',
   'operator.subscriptions.subject': 'Subscribed record',
   'operator.subscriptions.title': 'Subscription and modules',
+  'operator.subscriptions.marketplaceApp': 'Marketplace App',
   'operator.subscriptions.type': 'Record type',
   'operator.support.administrator': 'Administrator access',
   'operator.support.approved': 'Approved',

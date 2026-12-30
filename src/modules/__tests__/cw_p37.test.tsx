@@ -16,7 +16,8 @@ import {
   sampleOperatorCustomers,
   SESSION_OPERATOR_ROLE,
 } from '@/mocks/press-ops';
-import { ShellAccessContext, type ShellAccess } from '@/shell/access';
+import { AppShell } from '@/shell/layout/AppShell';
+import { ShellAccessContext, useShellAccess, type ShellAccess } from '@/shell/access';
 import { buildShellNav, moduleAllowed, requiredDocTypes } from '@/shell/nav';
 import { operatorNav } from '@/shell/operator-mode';
 import { ModuleBoundary } from '@/shell/pages/ModuleBoundary';
@@ -194,6 +195,41 @@ describe('CW-P37-A operatör rolü olmayan kişi', () => {
     expect(requestDocument).not.toHaveBeenCalled();
   });
 
+  it('yenilemede ağ hatası sayfayı korur, rol kaldırılınca sayfa kapanır', async () => {
+    const { environment } = liveEnv();
+    const loadOperatorAccess = vi
+      .fn(async () => false)
+      .mockResolvedValueOnce(true)
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const navigation = { loadSidebars: async () => [], loadOperatorAccess };
+    function Refresh() {
+      return <button onClick={useShellAccess()?.refresh}>Refresh</button>;
+    }
+    render(
+      <LanguageProvider initialLanguage="en">
+        <MemoryRouter initialEntries={['/operator']}>
+          <ViewDataProvider value={{ modules: environment, navigation }}>
+            <AppShell>
+              <Refresh />
+              <ModuleBoundary page={OperatorPage} path="/operator" />
+            </AppShell>
+          </ViewDataProvider>
+        </MemoryRouter>
+      </LanguageProvider>,
+    );
+    const box = await screen.findByRole('searchbox', { name: 'Team name' });
+    fireEvent.change(box, { target: { value: 'örnek' } });
+    const refresh = screen.getByText('Refresh');
+    fireEvent.click(refresh);
+    await waitFor(() => expect(loadOperatorAccess).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole('note', { name: 'Operator mode' })).toBeVisible();
+    expect(screen.getByRole('searchbox', { name: 'Team name' })).toHaveValue('örnek');
+    fireEvent.click(refresh);
+    await screen.findByText(/You do not have permission to open this page/);
+    expect(screen.queryByRole('note', { name: 'Operator mode' })).toBeNull();
+    expect(screen.queryByRole('searchbox', { name: 'Team name' })).toBeNull();
+  });
+
   it('sunucu da operatör olmayanı reddeder', () => {
     expect(answerPressOps(OPS_METHODS.search, { query: 'ex' }, ['Tenant Admin']).status).toBe(403);
   });
@@ -350,10 +386,26 @@ describe('CW-P37 sunucu değerleri ve gezinme', () => {
     const page = screen.getByRole('region', { name: 'Müşteri 360' });
     expect(within(page).getByText('Aylık')).toBeVisible();
     expect(within(page).getByText('Onaylandı')).toBeVisible();
-    for (const raw of ['Active', 'Suspended', 'Monthly', 'Approved']) {
+    expect(within(page).getByText('Pazar yeri uygulaması')).toBeVisible();
+    for (const raw of ['Marketplace App', 'Active', 'Suspended', 'Monthly', 'Approved']) {
       expect(within(page).queryByText(raw)).not.toBeInTheDocument();
     }
   });
+
+  it.each(['', '&q=zzzz', '&q=lojistik'])(
+    'doğrudan açılan takıma dönüş sonucu yoksa arama odaklanır %s',
+    async (query) => {
+      const { environment } = liveEnv();
+      renderPage(environment, '/operator?customer=team-ornek-yazilim' + query);
+      fireEvent.click(await screen.findByRole('link', { name: 'Back to the search' }));
+      const box = await screen.findByRole('searchbox', { name: 'Team name' });
+      await waitFor(() => expect(box).toHaveFocus());
+      fireEvent.change(box, { target: { value: 'örnek' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+      await screen.findByRole('link', { name: /Örnek Yazılım/ });
+      expect(box).toHaveFocus();
+    },
+  );
 
   it('müşteri açılınca odak başlığa, geri dönünce arama sonucuna gider', async () => {
     const { environment } = liveEnv();
