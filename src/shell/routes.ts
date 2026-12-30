@@ -216,6 +216,12 @@ export const lazyRoutes: RouteEntry[] = [
           load: () => import('@/modules/site-plan/demo/PlanDetailDemoPage'),
         },
         {
+          path: '/_demo/site-plan',
+          label: 'Site ve plan denemesi',
+          icon: Flask,
+          load: () => import('@/modules/site-plan/demo/SitePlanDemoPage'),
+        },
+        {
           path: '/_demo/xss',
           label: 'XSS denemesi',
           icon: Flask,
