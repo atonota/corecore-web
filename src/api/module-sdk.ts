@@ -3,6 +3,9 @@
 // The module gets only `request` and `runOnce`. Transport, the session cookie, the CSRF token,
 // session expiry and error translation stay in the shared API client. The module never sees a token.
 import type { ApiClient, DocumentRequest } from './client';
+// Bundle placement only: the errors file then shares a chunk with the API client. Without it the
+// bundler splits the errors into their own file and the total JS size budget fails.
+import './client';
 import {
   createIdempotentRunner,
   createKeyStore,
