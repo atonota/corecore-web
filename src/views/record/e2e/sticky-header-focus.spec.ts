@@ -121,7 +121,7 @@ test.describe('sabit başlık odaktaki alanı örtmez', () => {
   });
 
   test('kaydedince form kullanıcının bıraktığı yerde kalır', async ({ page }) => {
-    // On a phone the identity strip can cover the record name. Then the form moves to show it (next test).
+    // The desktop record has its own scrolling area.
     test.skip((page.viewportSize()?.width ?? 0) < 1280, 'Form yalnız geniş ekranda yerinde kalır.');
     await page.goto(APP);
     const field = page.locator('.rv-body').getByRole('textbox', { name: /Örnek başlık/ });
@@ -165,9 +165,55 @@ test.describe('sabit başlık odaktaki alanı örtmez', () => {
     const seen = await title.evaluate((el) => {
       const box = el.getBoundingClientRect();
       const hit = document.elementFromPoint(box.left + 1, box.top + box.height / 2);
-      return hit !== null && (el.contains(hit) || hit.contains(el));
+      return el.contains(hit);
     });
     expect(seen).toBe(true);
+  });
+
+  test('kaydırınca kayıt adı ve Kaydet düğmesi üst şeridin altında görünür', async ({
+    page,
+  }, testInfo) => {
+    await page.goto(APP);
+    const field = page.locator('.rv-body').getByRole('textbox', { name: /Örnek başlık/ });
+    await field.fill('Örnek şube için hazırlanan aylık harcama ve ödeme kayıtları');
+    await page.evaluate(() => document.fonts.ready);
+    await page.evaluate(() => window.scrollTo(0, 300));
+    await settle(page);
+    const title = page.locator('.rv-header-title');
+    const save = page.locator('.rv-header').getByRole('button', { name: 'Kaydet' });
+    await expect(save).toBeEnabled();
+    await page.screenshot({
+      animations: 'disabled',
+      path: testInfo.outputPath('record-header.png'),
+    });
+    const strip = page.locator('.shell[data-layout="compact"] .shell-identity');
+    const top = (await strip.count())
+      ? await strip.evaluate((el) => el.getBoundingClientRect().bottom)
+      : 0;
+    const firstLine = () => title.evaluate((el) => el.getBoundingClientRect().top);
+    await expect(title).toHaveText('Örnek şube için hazırlanan aylık harcama ve ödeme kayıtları');
+    expect.soft(await firstLine()).toBeGreaterThanOrEqual(top - 0.5);
+    await expect(save).toBeInViewport({ ratio: 1 });
+    // Enlarge a long title. Its first row can scroll away while the middle is still visible.
+    if ((page.viewportSize()?.width ?? 0) === 320) {
+      await title.evaluate((el) => {
+        const style = getComputedStyle(el);
+        el.style.fontSize = `${2 * parseFloat(style.fontSize)}px`;
+        el.style.lineHeight = `${2 * parseFloat(style.lineHeight)}px`;
+        el.parentElement?.scrollBy(0, 16);
+      });
+      await settle(page);
+    }
+    const box = await save.boundingBox();
+    if (!box) throw new Error('Kaydet düğmesi görünmüyor.');
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(title).toBeFocused();
+    expect(await firstLine()).toBeGreaterThanOrEqual(top - 0.5);
+    const firstVisible = await title.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(box.left + 1, box.top + 1));
+    });
+    expect(firstVisible).toBe(true);
   });
 
   test('başlık uzayınca da örtmez', async ({ page }) => {
@@ -198,6 +244,33 @@ test.describe('sabit başlık odaktaki alanı örtmez', () => {
       await settle(page);
       const { top } = await field.evaluate((el) => el.getBoundingClientRect());
       expect(Math.abs(top - place.top)).toBeLessThanOrEqual(1);
+    });
+
+  for (const move of ['Shift+Tab', 'tarayıcı kaydırmadan'] as const)
+    test(`yardım metnine tıkladıktan sonra alan görünür kalır (${move})`, async ({ page }) => {
+      await page.goto(`${HARNESS}?scenario=leave-prefill`);
+      const field = page.getByLabel('Açıklama');
+      const help = page.getByText('Yöneticiniz bu metni okur.');
+      await expect(help).toBeVisible();
+      // The last field needs room below it to scroll underneath the sticky header.
+      await page.locator('.rv-body').evaluate((el: HTMLElement) => {
+        el.style.paddingBottom = '100vh';
+      });
+      await underHeader(field, 20);
+      await help.click();
+      await expect(field).not.toBeFocused();
+      await settle(page);
+      if (move === 'Shift+Tab') await page.keyboard.press(move);
+      // Some browsers leave the field under the header when focus changes.
+      else await field.evaluate((el: HTMLElement) => el.focus({ preventScroll: true }));
+      await expect(field).toBeFocused();
+      await settle(page);
+      const hidden = await field.evaluate(
+        (el) =>
+          (document.querySelector('.rv-header')?.getBoundingClientRect().bottom ?? 0) -
+          el.getBoundingClientRect().top,
+      );
+      expect(hidden).toBeLessThanOrEqual(0.5);
     });
 
   test('telefon klavyesinin oku gibi, tuşsuz gelen odak da örtülmez', async ({ page }) => {

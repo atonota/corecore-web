@@ -4,10 +4,20 @@ import {
   Eraser,
   ImageSquare,
   Lightning,
+  Prohibit,
   Trash,
   UploadSimple,
 } from '@phosphor-icons/react';
-import { Button, ColorPicker, InputNumber, Rate, Segmented, Upload } from 'antd';
+import {
+  Button,
+  ColorPicker,
+  type ColorPickerProps,
+  ConfigProvider,
+  InputNumber,
+  Rate,
+  Segmented,
+  Upload,
+} from 'antd';
 import { isReducedDataActive } from '@/adaptive/reduced-data';
 import { localeBundle } from '@/app/locale';
 import { writeActiveNumber } from '@/app/locale/number-format';
@@ -24,8 +34,10 @@ import {
 } from 'react';
 
 import { formatRecordMessage } from '../messages';
+import { colorPickerTheme } from '../tokens';
 import type { DocField, RecordLocale } from '../types';
 import { useUploadRound, useUploadWait } from '../uploadWait';
+import { isColorCode } from '../validation';
 import type { FieldControlA11yProps } from './FieldShell';
 
 function isSafeAttachmentUrl(rawUrl: string): boolean {
@@ -889,18 +901,118 @@ export interface ColorFieldProps {
 
 export function ColorField(props: ColorFieldProps) {
   const { value, readOnly, locale, a11y, onChange } = props;
-  const hasValidHex = /^#[0-9a-fA-F]{6}$/.test(value.trim());
+  const color = isColorCode(value) ? value : null;
+  const [format, setFormat] = useState<NonNullable<ColorPickerProps['format']>>('hex');
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const keyboard = useRef(false);
+  const preparePanel = useCallback(
+    (panel: HTMLDivElement | null) => {
+      if (!panel || !open) return;
+      // Ant Design 5 exposes no label props for the popup controls. A format change replaces the inputs.
+      panel
+        .querySelector('[role="slider"]')
+        ?.setAttribute('aria-label', formatRecordMessage(locale, 'colorHue'));
+      panel
+        .querySelector('[role="combobox"]')
+        ?.setAttribute('aria-label', formatRecordMessage(locale, 'colorFormat'));
+      const labels =
+        format === 'rgb'
+          ? (['colorRed', 'colorGreen', 'colorBlue'] as const)
+          : format === 'hsb'
+            ? (['colorHue', 'colorSaturation', 'colorBrightness'] as const)
+            : (['colorCode'] as const);
+      const inputs = panel.querySelectorAll<HTMLInputElement>('.ant-color-picker-input input');
+      labels.forEach((label, index) =>
+        inputs[index]?.setAttribute('aria-label', formatRecordMessage(locale, label)),
+      );
+      // The popup is hidden while Ant Design measures it.
+      if (keyboard.current) {
+        keyboard.current = false;
+        requestAnimationFrame(() => {
+          if (trigger.current?.getAttribute('aria-expanded') === 'true') {
+            inputs[0]?.focus({ preventScroll: true });
+          }
+        });
+      }
+    },
+    [format, locale, open],
+  );
 
   return (
-    <div className="rv-color-row">
-      <ColorPicker
-        disabled={readOnly}
-        allowClear
-        disabledAlpha
-        value={hasValidHex ? value.trim() : null}
-        // Frappe accepts only `#rrggbb`. A pasted transparent colour gives eight digits; drop the last two.
-        onChange={(color) => onChange(color.cleared ? '' : color.toHexString().slice(0, 7))}
-      />
+    <div
+      className="rv-color-row"
+      onKeyDown={(event) => {
+        if (!open || !(event.target instanceof Element)) return;
+        // The popup is a portal after the form. Tab should continue in this field.
+        const fields = event.target.closest('.ant-color-picker-input')?.querySelectorAll('input');
+        const next =
+          event.key === 'Tab' &&
+          !event.shiftKey &&
+          (event.target.closest('.rv-color-clear') ||
+            (!value && fields?.[fields.length - 1] === event.target));
+        if (!next && event.key !== 'Escape') return;
+        event.preventDefault();
+        event.stopPropagation();
+        setOpen(false);
+        if (next) document.getElementById(a11y.controlId)?.focus();
+        else trigger.current?.focus({ preventScroll: true });
+      }}
+    >
+      <ConfigProvider theme={colorPickerTheme}>
+        <ColorPicker
+          disabled={readOnly}
+          disabledAlpha
+          format={format}
+          onFormatChange={(next) => setFormat(next ?? 'hex')}
+          value={color}
+          placement="bottom"
+          arrow={false}
+          rootClassName="rv-color-popup"
+          getPopupContainer={(anchor) => anchor.closest<HTMLElement>('.rv-root') ?? document.body}
+          open={open && !readOnly}
+          onOpenChange={setOpen}
+          destroyOnHidden
+          panelRender={(panel) => (
+            <div ref={preparePanel} role="dialog" aria-labelledby={a11y.labelId}>
+              {panel}
+              <Button
+                block
+                className="rv-color-clear"
+                disabled={!value || readOnly}
+                onClick={() => {
+                  onChange('');
+                  setOpen(false);
+                  trigger.current?.focus({ preventScroll: true });
+                }}
+              >
+                {formatRecordMessage(locale, 'colorClear')}
+              </Button>
+            </div>
+          )}
+          // Frappe accepts only `#rrggbb`. A pasted transparent colour gives eight digits; drop the last two.
+          onChange={(next) => onChange(next.cleared ? '' : next.toHexString().slice(0, 7))}
+        >
+          <Button
+            ref={trigger}
+            className="rv-color-trigger"
+            aria-labelledby={a11y.labelId}
+            aria-haspopup="dialog"
+            aria-expanded={open && !readOnly}
+            disabled={readOnly}
+            onClick={(event) => {
+              keyboard.current = event.detail === 0;
+            }}
+            icon={
+              color ? (
+                <span className="rv-color-swatch" style={{ backgroundColor: color }} />
+              ) : (
+                <Prohibit aria-hidden="true" />
+              )
+            }
+          />
+        </ColorPicker>
+      </ConfigProvider>
       <Input
         id={a11y.controlId}
         aria-labelledby={a11y.labelId}

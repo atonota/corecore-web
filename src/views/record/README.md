@@ -18,6 +18,23 @@ Gönderim düğmesinin yazısı `saveActionLabel` özelliğiyle verilebilir.
 Bu özellikler verilmezse önceki başlık ve düğme yazısı korunur.
 Salt okunur kayıt, form gönderimiyle kaydedilemez.
 
+## Renk alanı ve telefon başlığı
+
+Renk kodu `#` ile başlar. Sonra altı karakter gelir.
+Bu karakterler 0 ile 9 arasındaki rakamlar ve A ile F arasındaki harflerdir.
+Örneğin `#00aacc` geçerli bir renk kodudur.
+Kullanıcı yeni bir kod yazınca form, kaydetmeden önce kodu denetler.
+Kod geçersizse form hatayı gösterir. Kullanıcı kodu düzeltip yeniden kaydedebilir.
+Kullanıcı eski rengi değiştirmezse form diğer alanları kaydetmesine izin verir.
+
+1. Tab tuşuyla renk düğmesine gidin.
+2. Enter veya Boşluk tuşuyla seçiciyi açın.
+3. Renk kodunu yazın.
+4. Escape tuşuyla renk düğmesine dönün.
+
+Telefonda kayıt yolu sayfayla birlikte kayar. Kayıt başlığı üst şeridin altında kalır.
+Kayıt adı uzarsa kullanıcı başlıkta aşağı kayabilir. “Kaydet” düğmesi görünür kalır.
+
 ## Yeni kayıt bilgileri
 
 Form, yeni kayıtta bazı alanları önceden doldurabilir.
@@ -114,6 +131,8 @@ npm run typecheck
 npm test -- --maxWorkers=2
 npm run build
 E2E_PORT=4286 npm run test:e2e -- src/views/record/e2e --workers=2
+npm test -- src/views/record/__tests__/color-field.test.tsx
+E2E_PORT=4286 npm run test:e2e -- src/views/record/e2e/color-field.spec.ts src/views/record/e2e/sticky-header-focus.spec.ts --workers=2
 ```
 
 Bölüm ve hata testleri `__tests__/form-validation.test.tsx` dosyasındadır.

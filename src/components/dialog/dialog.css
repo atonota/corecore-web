@@ -20,6 +20,9 @@
  *    Reason: Drawer `classNames` reaches the header, not the title inside it. The title needs
  *    `min-inline-size: 0` as a flex item, so a long title wraps instead of pushing the button.
  *    Remove when: antd gives the title a `classNames` slot.
+ * 4. `.ant-modal-close`: the close button of the modal.
+ *    Reason: Modal `classNames` has no slot for the button around the close icon.
+ *    Remove when: Modal exposes a `classNames` slot for the close button.
  */
 
 /* Each dialog box is a size container, so a narrow side panel also stacks the buttons. */
@@ -76,7 +79,13 @@
   }
 }
 
-/* The close icon of the side panel does not shrink when the title is long. */
+/* The modal close button is positioned over the header. Keep the title clear of its target. */
+.atonota-dialog .atonota-modal .atonota-dialog-header {
+  padding-inline-end: var(--hit-target);
+}
+
+/* Neither close button may shrink when the title is long. */
+.atonota-dialog .ant-modal-close,
 .atonota-dialog .ant-drawer-close {
   flex: none;
   min-block-size: var(--hit-target);

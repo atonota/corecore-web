@@ -14,7 +14,7 @@ test.beforeEach(({ page }) => {
 
 test('the color picker opens and changes the color', async ({ page }) => {
   await page.goto(HARNESS);
-  const trigger = page.locator('.ant-color-picker-trigger').first();
+  const trigger = page.getByRole('button', { name: /Etiket Rengi/ });
   await trigger.scrollIntoViewIfNeeded();
   await trigger.click();
   const panel = page.locator('.ant-color-picker');

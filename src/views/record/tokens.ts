@@ -25,6 +25,9 @@ const LIGHT_SHADOWS = controlSizeConfig.derived.shadowCss;
 const DARK_SHADOWS = controlSizeConfig.derived.shadowCssDark;
 const BASE_ANTD_TOKENS = antdTheme.getDesignToken();
 
+// Ant Design retains the trigger gap when it moves the colour popup to the viewport edge.
+export const colorPickerTheme: ThemeConfig = { token: { marginXXS: 0 } };
+
 /**
  * Central phone breakpoint (<= screenSMMax) and link search debounce delay from design tokens.
  * The design source has no dedicated search-delay token yet. The debounce reuses the shortest

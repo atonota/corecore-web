@@ -575,9 +575,9 @@ function RecordViewBody(props: RecordViewBodyProps) {
       const title = titleRef.current;
       // The form stays where the user left it while the sticky title is in view.
       title?.focus({ preventScroll: true });
-      // On a low phone screen the identity strip covers the sticky title. Then the form starts below the strip.
+      // A long title can also scroll inside the header on a short phone.
       if (title && !isInView(title))
-        title.closest('.rv-root')?.scrollIntoView({ block: 'start', behavior: 'instant' });
+        title.scrollIntoView?.({ block: 'start', behavior: 'instant' });
     }
   }, [titleFocusRequest]);
   useEffect(() => {
@@ -1514,6 +1514,22 @@ function RecordViewBody(props: RecordViewBodyProps) {
     setTitleFocusRequest((n) => n + 1);
   };
 
+  // On a phone the path scrolls away, leaving the record name and actions in view.
+  const trail =
+    crumbItems.length > 0 ? (
+      <nav
+        className="rv-header-breadcrumbs"
+        aria-label={formatRecordMessage(locale, 'breadcrumbLabel')}
+      >
+        {crumbItems.map((crumb, idx) => (
+          <span key={`${crumb}-${idx}`}>
+            {idx > 0 ? ' / ' : ''}
+            {crumb}
+          </span>
+        ))}
+      </nav>
+    ) : null;
+
   const renderSections = (sections: readonly LayoutSection[]) =>
     sections.map((sec) => (
       <RecordSectionCard
@@ -1583,20 +1599,9 @@ function RecordViewBody(props: RecordViewBodyProps) {
           lifecycleAsk === 'submit' ? 'submitConfirmBody' : 'cancelConfirmBody',
         )}
       </ActionDialog>
+      {isPhoneViewport ? trail : null}
       <header ref={headerRef} className="rv-header">
-        {crumbItems.length > 0 ? (
-          <nav
-            className="rv-header-breadcrumbs"
-            aria-label={formatRecordMessage(locale, 'breadcrumbLabel')}
-          >
-            {crumbItems.map((crumb, idx) => (
-              <span key={`${crumb}-${idx}`}>
-                {idx > 0 ? ' / ' : ''}
-                {crumb}
-              </span>
-            ))}
-          </nav>
-        ) : null}
+        {isPhoneViewport ? null : trail}
 
         <div className="rv-header-top">
           <div className="rv-header-title-group">

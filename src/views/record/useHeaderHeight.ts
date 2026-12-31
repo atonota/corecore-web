@@ -9,13 +9,15 @@ function scrollerOf(element: Element): Element {
   return document.documentElement;
 }
 
-/** Is the middle of the element on the screen, with nothing above it? */
+/** A wrapped title can have its first line covered even if its middle is visible. */
 export function isInView(element: Element): boolean {
   const box = element.getBoundingClientRect();
   // jsdom has no layout, so it cannot say what is on top.
   if (!document.elementFromPoint) return true;
-  const hit = document.elementFromPoint(box.left + 1, box.top + box.height / 2);
-  return hit !== null && (element.contains(hit) || hit.contains(element));
+  return [box.top + 1, box.top + box.height / 2].every((y) => {
+    const hit = document.elementFromPoint(box.left + 1, y);
+    return element.contains(hit);
+  });
 }
 
 /**
@@ -43,7 +45,17 @@ export function useHeaderHeight(headerRef: RefObject<HTMLElement | null>, screen
 
     let frame = 0;
     let pressed: Element | null = null;
+    let releaseFrame = 0;
+    const clearPress = () => {
+      cancelAnimationFrame(releaseFrame);
+      pressed = null;
+    };
+    const release = () => {
+      // Keep label clicks through their default focus action, then forget a press on help text.
+      if (pressed) releaseFrame = requestAnimationFrame(clearPress);
+    };
     const press = ({ target }: Event) => {
+      clearPress();
       const at = target instanceof Element ? target : null;
       // A press on the label gives the focus to the field.
       pressed = at?.closest('.rv-field') ?? at;
@@ -73,12 +85,20 @@ export function useHeaderHeight(headerRef: RefObject<HTMLElement | null>, screen
       });
     };
     root.addEventListener('pointerdown', press, true);
+    // A release or a subsequent Tab can start outside the form.
+    document.addEventListener('pointerup', release, true);
+    document.addEventListener('pointercancel', clearPress, true);
+    document.addEventListener('keydown', clearPress, true);
     root.addEventListener('focusin', uncover);
     return () => {
       observer.disconnect();
       page.removeProperty(PROPERTY);
       cancelAnimationFrame(frame);
+      clearPress();
       root.removeEventListener('pointerdown', press, true);
+      document.removeEventListener('pointerup', release, true);
+      document.removeEventListener('pointercancel', clearPress, true);
+      document.removeEventListener('keydown', clearPress, true);
       root.removeEventListener('focusin', uncover);
     };
   }, [headerRef, screen]);
