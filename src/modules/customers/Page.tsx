@@ -2,6 +2,7 @@
 // "Reseller Admin" sends a new customer request. "Reseller Assistant" only reads the page.
 // The menu and page gate do not open this page to a tenant account. The server still checks.
 import { Alert, Button } from 'antd';
+import { EMAIL_TYPING, isValidEmail, normalizeEmailInput } from '@/app/locale/email';
 import { PlainInput as Input } from '@/components/controls';
 import { useCallback, useId, useState } from 'react';
 
@@ -58,6 +59,8 @@ function RequestForm({ client }: { client: ResellerClient }) {
   const action = useMutation();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  // Own Unicode check instead of the browser `type="email"` check (CW-P18-C).
+  const [badEmail, setBadEmail] = useState(false);
   const [sent, setSent] = useState<string>();
   if (sent) {
     return (
@@ -71,10 +74,14 @@ function RequestForm({ client }: { client: ResellerClient }) {
       onSubmit={(event) => {
         event.preventDefault();
         if (!ready) return;
+        const cleanEmail = normalizeEmailInput(email);
+        const valid = isValidEmail(cleanEmail);
+        setBadEmail(!valid);
+        if (!valid) return;
         void action
           .run((signal) =>
             client.requestCustomer(
-              { customer_name: name.trim(), contact_email: email.trim() },
+              { customer_name: name.trim(), contact_email: cleanEmail },
               { signal },
             ),
           )
@@ -94,14 +101,26 @@ function RequestForm({ client }: { client: ResellerClient }) {
       <label htmlFor={`${id}-email`}>{m('modules.common.contactEmail')}</label>
       <Input
         id={`${id}-email`}
-        type="email"
         required
         maxLength={140}
         autoComplete="email"
         inputMode="email"
+        {...EMAIL_TYPING}
+        status={badEmail ? 'error' : ''}
+        aria-invalid={badEmail || undefined}
+        aria-describedby={badEmail ? `${id}-email-error` : undefined}
         value={email}
-        onChange={(event) => setEmail(event.target.value)}
+        onChange={(event) => {
+          setEmail(event.target.value);
+          // A corrected address clears the error at once.
+          if (badEmail) setBadEmail(!isValidEmail(event.target.value));
+        }}
       />
+      {badEmail && (
+        <p id={`${id}-email-error`} role="alert">
+          {m('modules.users.emailInvalid')}
+        </p>
+      )}
       {action.state.status === 'error' && (
         <Alert role="alert" type="error" message={m(`modules.common.${action.state.error}`)} />
       )}

@@ -98,11 +98,11 @@ describe('user management (G-98)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Onayla ve gönder' }));
     expect(await screen.findByText('Davet gönderildi.')).toBeVisible();
     expect(admin.previewInvite).toHaveBeenCalledWith(
-      { email: 'yeni@example.test', firstName: 'Yeni', lastName: '' },
+      { email: 'yeni@example.test', firstName: 'Yeni', lastName: '', nameOrder: 'given_first' },
       expect.anything(),
     );
     expect(admin.sendInvite).toHaveBeenCalledWith(
-      { email: 'yeni@example.test', firstName: 'Yeni', lastName: '' },
+      { email: 'yeni@example.test', firstName: 'Yeni', lastName: '', nameOrder: 'given_first' },
       'd'.repeat(64),
       expect.anything(),
     );

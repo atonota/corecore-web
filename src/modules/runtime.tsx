@@ -14,6 +14,7 @@ import type {
   SavedConnection,
 } from '../api';
 import type { DocTypeMeta, Realtime } from '../api';
+import type { PersonNameOrder } from '@/app/locale';
 import type { AppModulesClient } from './app-modules/model';
 import type { BillingClient } from './billing/model';
 import type { IdentityClient } from './identity/model';
@@ -178,6 +179,10 @@ export interface InviteInput {
   email: string;
   firstName: string;
   lastName: string;
+  /** How the name is read aloud (CC-P264). */
+  pronunciation?: string | undefined;
+  /** Name order resolved from the server country rule, sent as `name_order` (CC-P264). */
+  nameOrder?: PersonNameOrder | undefined;
 }
 export interface InvitePreview {
   digest: string;

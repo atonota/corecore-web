@@ -4,15 +4,12 @@ import { PlainInput as Input } from '@/components/controls';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { InviteInput, InvitePreview, UserAdminClient, UserRecord } from '../runtime';
 import { failureKind, useMutation, useRead, type FailureKind } from '../data';
-import { useMessage } from '@/app/locale';
+import { formatPersonName, useFormat, useMessage } from '@/app/locale';
+import { EMAIL_TYPING, isValidEmail, normalizeEmailInput } from '@/app/locale/email';
 import { useModule } from '../context';
 import { DateValue, Pager, ResourceView, Section } from '../shared';
-import './users.css';
 import { RoleList, RoleProfileDialog } from './role-profile-dialog';
-import { foldCode } from '@/app/locale/code';
-
-// The same shape the server checks (`user_admin.invite_user`). The server checks again.
-const EMAIL = /^[^@\s]{1,64}@[^@\s]{1,189}$/;
+import './users.css';
 
 /** `user_admin` raises this type when identity-sync is not set up or does not answer. */
 const SERVICE_DOWN = 'IdentityServiceUnavailable';
@@ -164,13 +161,20 @@ function useRequest() {
 }
 
 /** The name the confirmation shows. Empty when the form has no name. */
-const fullName = (input: InviteInput) =>
-  [input.firstName, input.lastName].filter(Boolean).join(' ');
+const fullName = (input: InviteInput) => formatPersonName(input, input);
 
 function InviteForm({ admin, close }: { admin: UserAdminClient; close: () => void }) {
+  // Name field order follows the server country rule (CC-P264).
+  const nameOrder = useFormat().nameOrder;
+  const familyFirst = nameOrder === 'family_first';
   const m = useMessage();
   const id = useId();
-  const [input, setInput] = useState<InviteInput>({ email: '', firstName: '', lastName: '' });
+  const [input, setInput] = useState<InviteInput>({
+    email: '',
+    firstName: '',
+    lastName: '',
+    pronunciation: '',
+  });
   const [emailError, setEmailError] = useState<string>();
   const [preview, setPreview] = useState<{ input: InviteInput; value: InvitePreview }>();
   const [previewError, setPreviewError] = useState<FailureKind | 'serviceDown'>();
@@ -179,15 +183,21 @@ function InviteForm({ admin, close }: { admin: UserAdminClient; close: () => voi
   const send = useMutation();
 
   async function submit() {
-    // An email address is an identifier. Its case does not depend on the user's language.
-    const email = foldCode(input.email);
-    if (!EMAIL.test(email)) {
+    const email = normalizeEmailInput(input.email);
+    if (!isValidEmail(email)) {
       setEmailError(m('modules.users.emailInvalid'));
       return;
     }
     setEmailError(undefined);
     setPreviewError(undefined);
-    const clean = { email, firstName: input.firstName.trim(), lastName: input.lastName.trim() };
+    const pronunciation = (input.pronunciation ?? '').trim();
+    const clean: InviteInput = {
+      email,
+      firstName: input.firstName.trim(),
+      lastName: input.lastName.trim(),
+      ...(pronunciation ? { pronunciation } : {}),
+      nameOrder,
+    };
     const result = await request.run((signal) => admin.previewInvite(clean, { signal }));
     if (result.ok) setPreview({ input: clean, value: result.value });
     else if (result.error !== undefined) {
@@ -237,7 +247,9 @@ function InviteForm({ admin, close }: { admin: UserAdminClient; close: () => voi
         <label htmlFor={`${id}-email`}>{m('modules.users.email')}</label>
         <Input
           id={`${id}-email`}
-          type="email"
+          type="text"
+          inputMode="email"
+          {...EMAIL_TYPING}
           autoComplete="off"
           maxLength={254}
           value={input.email}
@@ -251,19 +263,26 @@ function InviteForm({ admin, close }: { admin: UserAdminClient; close: () => voi
             {emailError}
           </p>
         )}
-        <label htmlFor={`${id}-first`}>{m('modules.users.firstName')}</label>
+        {(familyFirst
+          ? (['lastName', 'firstName'] as const)
+          : (['firstName', 'lastName'] as const)
+        ).map((part) => (
+          <div key={part} className="module-stack">
+            <label htmlFor={`${id}-${part}`}>{m(`modules.users.${part}`)}</label>
+            <Input
+              id={`${id}-${part}`}
+              maxLength={150}
+              value={input[part]}
+              onChange={change(part)}
+            />
+          </div>
+        ))}
+        <label htmlFor={`${id}-pronunciation`}>{m('modules.users.pronunciation')}</label>
         <Input
-          id={`${id}-first`}
+          id={`${id}-pronunciation`}
           maxLength={150}
-          value={input.firstName}
-          onChange={change('firstName')}
-        />
-        <label htmlFor={`${id}-last`}>{m('modules.users.lastName')}</label>
-        <Input
-          id={`${id}-last`}
-          maxLength={150}
-          value={input.lastName}
-          onChange={change('lastName')}
+          value={input.pronunciation ?? ''}
+          onChange={change('pronunciation')}
         />
         {previewError && (
           <Alert

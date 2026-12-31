@@ -761,6 +761,7 @@ export const enGB = {
   'modules.users.noRoleProfile': 'No role profile',
   'modules.users.noUsers': 'There are no users yet. Invite the first person.',
   'modules.users.profileRoles': 'Roles of this profile',
+  'modules.users.pronunciation': 'Pronunciation',
   'modules.users.removed': '{role} is removed.',
   'modules.users.roleProfile': 'Role profile',
   'modules.users.roleProfileAssign': 'Assign profile',
@@ -914,6 +915,9 @@ export const enGB = {
   'record.validationMaxLength': '{label} must be at most {max} characters.',
   'record.validationNonNegative': '{label} cannot be negative.',
   'record.validationNumber': '{label} must be a valid number.',
+  'record.validationPhone': '{label} must be a valid phone number.',
+  'record.validationPhoneCountry':
+    'Write {label} with the country code, for example +41 44 668 18 00.',
   'record.validationPair': '{label} is empty. Fill in both boxes or clear both.',
   'record.validationRange': '{label} must be between {min} and {max}.',
   'record.validationRequired': '{label} is required.',

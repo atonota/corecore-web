@@ -15,6 +15,8 @@ import type { CollectionSource } from '@/views/collection/source';
 import { buildBillingLiveConfig, type BillingLiveConfig } from '@/modules/billing/live-config';
 import { codeSlug } from './locale/code';
 
+import { resolveCountryCode, type ServerNameOrder } from './locale/person-name';
+import type { PhoneDisplayStyle } from './locale/phone';
 import type { CountryRules } from './locale/country-formats';
 import { profilePreferences, type FormatPreferences } from './locale/preferences';
 import { readBootLocale, type MeasurementSystem, type TrendColors } from './locale/market';
@@ -439,10 +441,16 @@ export interface UserLocale {
   languageCodes: readonly string[];
   time_zone: string;
   currency: string | null;
-  /** Region from the `locale` field. Absent on old servers. */
+  /** Region subtag of the UI language from the `locale` field. Absent on old servers. */
   region?: string;
+  /** ISO 3166-1 alpha-2 country of the user or company. Never derived from the UI language. */
+  country_code: string | null;
   /** Measurement system from the `locale` field. Absent on old servers. */
   measurement_system?: MeasurementSystem;
+  /** Person name order from the `locale` field. Absent on old servers. */
+  name_order?: ServerNameOrder;
+  /** Phone display style from the `locale` field. Absent on old servers. */
+  phone_format?: PhoneDisplayStyle | 'local';
   /** Tenant branding from the `branding` field (G-63, G-67). */
   branding: TenantBranding;
   /** Colours of a rise and a fall from the `locale` field (CC-P275). Absent on old servers. */
@@ -474,6 +482,22 @@ export async function loadUserLocale(
       // Each new value wins over its old field. A missing value falls back to the old field.
       const raw = bootstrap.locale;
       const locale = readBootLocale(raw);
+      // Phone and person name rules follow the user's, then the company's country, then the
+      // billing country. They never follow the UI language (`locale.region`).
+      const { user, company } = bootstrap as unknown as Record<string, Record<string, unknown>>;
+      const sent = (raw ?? {}) as Record<string, unknown>;
+      const countryCode =
+        [
+          user?.['country'],
+          user?.['country_code'],
+          sent['user_country'],
+          company?.['country'],
+          company?.['country_code'],
+          sent['company_country'],
+          sent['billing_country'],
+        ]
+          .map(resolveCountryCode)
+          .find(Boolean) ?? null;
       const tag = locale.language_tag ?? bootstrap.user.language;
       const preferences = profilePreferences(tag, raw?.formatting_preferences);
       const hasPreferences = Object.keys(preferences).length > 0;
@@ -498,7 +522,10 @@ export async function loadUserLocale(
         time_zone: locale.time_zone ?? bootstrap.formatting.time_zone,
         currency: locale.transaction_currency ?? bootstrap.formatting.currency,
         ...(locale.region ? { region: locale.region } : {}),
+        country_code: countryCode,
         ...(locale.measurement_system ? { measurement_system: locale.measurement_system } : {}),
+        ...(locale.name_order ? { name_order: locale.name_order } : {}),
+        ...(locale.phone_format ? { phone_format: locale.phone_format } : {}),
         branding,
         ...(locale.trend_colors ? { trend_colors: locale.trend_colors } : {}),
         terms,

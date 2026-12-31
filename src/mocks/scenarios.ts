@@ -225,6 +225,20 @@ const SCENARIOS: Record<string, () => void> = {
   'moduller-acik': () => {
     appModulesMockState.exposeSidebars = true;
   },
+  /** Country rule scenario for family-name-first ordering (CW-P18). */
+  'ulke-jp': () => {
+    mockState.bootLocale = {
+      language_tag: 'tr-TR',
+      language: 'tr',
+      region: 'TR',
+      time_zone: 'Asia/Tokyo',
+      transaction_currency: 'TRY',
+      billing_country: 'JP',
+      measurement_system: 'metric',
+      selected_market: 'TR',
+      open_markets: ['TR'],
+    };
+  },
   // The next role profile write fails in one of four ways (CW-P77, `./user-admin.ts`).
   'rol-profili-yanit-kaybi': () => setAssignFault('lost-response'),
   'rol-profili-uygulanmadi': () => setAssignFault('not-applied'),
