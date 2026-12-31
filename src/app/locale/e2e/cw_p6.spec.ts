@@ -96,7 +96,7 @@ test.describe('CW-P6 target market locales', () => {
     await expect(page.locator('main')).toContainText('Draft');
   });
 
-  test('CW-P6-D: initial load fetches only the active locale antd and Day.js chunk', async ({
+  test('CW-P6-D: initial load fetches only the active locale antd chunk and no Day.js language file', async ({
     page,
   }) => {
     const loadedJs: string[] = [];
@@ -115,22 +115,20 @@ test.describe('CW-P6 target market locales', () => {
     });
 
     // The session's own language (Turkish in the mock server) and the page's English may load. No other.
-    const otherLanguages = (skip: string) =>
-      loadedJs.filter((name) => {
-        const language = /^(?:locale-)?([a-z]{2})[-_]/.exec(name)?.[1];
-        return (
-          language !== undefined &&
-          'ru fi sv nb es fr it de'.includes(language) &&
-          language !== skip
-        );
-      });
-    expect(loadedJs.some((name) => name.startsWith('locale-en-'))).toBe(true);
-    expect(otherLanguages('')).toEqual([]);
+    const localeChunks = () =>
+      loadedJs.filter(
+        (name) => /^locale-[a-z]{2}[-_]/.test(name) && !/^locale-(?:tr|en)_/.test(name),
+      );
+    expect(loadedJs.some((name) => name.startsWith('locale-en_GB'))).toBe(true);
+    expect(localeChunks()).toEqual([]);
 
+    // Swiss German takes its calendar words from the browser: no file downloads. Region US keeps Sunday first.
     await chooseDemoLanguage(page, 'Deutsch (Schweiz)');
     await expect(page.getByRole('status', { name: /Format locale/ })).toHaveText('de-CH');
-    expect(loadedJs.some((name) => name.startsWith('locale-de-'))).toBe(true);
-    expect(otherLanguages('de')).toEqual([]);
+    await page.locator('.ant-picker').first().click();
+    await expect(page.locator('.ant-picker-content thead th').first()).toHaveText('So');
+    await expect(page.locator('.ant-picker-content thead th').nth(1)).toHaveText('Mo');
+    expect(localeChunks()).toEqual([]);
   });
 
   for (const tag of ['ru-RU', 'fi-FI', 'de-DE'] as const) {

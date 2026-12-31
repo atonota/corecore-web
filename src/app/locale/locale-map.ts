@@ -2,7 +2,7 @@
  * The locale map file. Ant Design and Day.js locale objects are imported only here.
  * Components get the language from the `useLanguage` and `useLocaleBundle` hooks (IC-12).
  * When a new language is added, only this file and `language.ts` change.
- * Each tag's antd and Day.js files are a separate chunk (CW-P6). Only the chosen tag's chunk downloads.
+ * Turkish antd text is a separate chunk; it downloads only for `tr-TR`. Day.js words come from `Intl` (CW-P6).
  */
 import type { Locale as AntdLocale } from 'antd/es/locale';
 import dayjs from 'dayjs';
@@ -21,44 +21,75 @@ export interface LocaleBundle {
   antd: AntdLocale;
   /** Ant Design X `XProvider` locale object. Merged with the antd fields. */
   x: XLocale;
-  /** Day.js locale name. The locale file is loaded in this module. */
+  /** Day.js locale name. The locale is registered in this module. */
   dayjs: string;
   /** Language tag for `Intl` formats. Dates, numbers, currency and lists are formatted with this tag (IC-13). */
   intl: string;
 }
 
-type Module<T> = Promise<{ default: T }>;
-type Files = Promise<[{ default: AntdLocale }, { default: ILocale } | null]>;
-const files = (antd: Module<AntdLocale>, day: Module<ILocale> | null = null): Files =>
-  Promise.all([antd, day]);
-
 /**
- * The files of each tag. antd has no `de_CH`, `en_CA`, `en_AU`, `fr_CH` or `it_CH` file:
- * these tags use the file of their root language. Day.js has `en` built in, so `en-US` loads none.
+ * antd text file of a tag (CW-P6). Turkish, the main market, has its own file. English uses the
+ * British file (AJA-1407), except `en-US`, which uses antd's own American text.
+ * The total JS limit (`scripts/size-budget.json`) has no room for antd and Day.js files of the other tags.
+ * They use antd's English text: their message catalogues also fall back to `en-GB` until the translations
+ * come. Their calendar words and first weekday come from the browser (`dayjsLocale`).
  */
-const LOADERS: Record<LocaleTag, () => Files> = {
-  'tr-TR': () => files(import('antd/es/locale/tr_TR'), import('dayjs/locale/tr')),
-  'ru-RU': () => files(import('antd/es/locale/ru_RU'), import('dayjs/locale/ru')),
-  'en-GB': () => files(import('antd/es/locale/en_GB'), import('dayjs/locale/en-gb')),
-  'en-US': () => files(import('antd/es/locale/en_US')),
-  'en-CA': () => files(import('antd/es/locale/en_GB'), import('dayjs/locale/en-ca')),
-  'fr-CA': () => files(import('antd/es/locale/fr_CA'), import('dayjs/locale/fr-ca')),
-  'de-CH': () => files(import('antd/es/locale/de_DE'), import('dayjs/locale/de-ch')),
-  'fr-CH': () => files(import('antd/es/locale/fr_FR'), import('dayjs/locale/fr-ch')),
-  'it-CH': () => files(import('antd/es/locale/it_IT'), import('dayjs/locale/it-ch')),
-  'sv-SE': () => files(import('antd/es/locale/sv_SE'), import('dayjs/locale/sv')),
-  'nb-NO': () => files(import('antd/es/locale/nb_NO'), import('dayjs/locale/nb')),
-  'fi-FI': () => files(import('antd/es/locale/fi_FI'), import('dayjs/locale/fi')),
-  'fr-FR': () => files(import('antd/es/locale/fr_FR'), import('dayjs/locale/fr')),
-  'de-DE': () => files(import('antd/es/locale/de_DE'), import('dayjs/locale/de')),
-  'es-ES': () => files(import('antd/es/locale/es_ES'), import('dayjs/locale/es')),
-  'en-AU': () => files(import('antd/es/locale/en_GB'), import('dayjs/locale/en-au')),
-};
+const antdFile = (tag: LocaleTag): Promise<{ default: AntdLocale }> =>
+  tag === 'tr-TR'
+    ? import('antd/es/locale/tr_TR')
+    : /^en-(?:GB|CA|AU)$/.test(tag)
+      ? import('antd/es/locale/en_GB')
+      : import('antd/es/locale/en_US');
 
-/** Day.js name of a tag. Regional files keep the region. Example: `de-ch`, but `sv` for `sv-SE`. */
+/** Day.js name of a tag. Regional names keep the region. Example: `de-ch`, but `sv` for `sv-SE`. */
 const REGIONAL_DAYJS = new Set(['en-gb', 'en-ca', 'en-au', 'fr-ca', 'fr-ch', 'de-ch', 'it-ch']);
 const dayjsName = (tag: LocaleTag) =>
   REGIONAL_DAYJS.has(tag.toLowerCase()) ? tag.toLowerCase() : tag.slice(0, 2);
+
+type WeekLocale = Intl.Locale & {
+  getWeekInfo?: () => { firstDay: number };
+  weekInfo?: { firstDay: number };
+};
+
+/** First weekday of a tag: 0 is Sunday. A browser without week data uses Sunday only in the US and Canada. */
+export function tagWeekStart(tag: string): number {
+  const locale = new Intl.Locale(tag) as WeekLocale;
+  const first = (locale.getWeekInfo?.() ?? locale.weekInfo)?.firstDay;
+  return first ? first % 7 : /-(?:US|CA)$/.test(tag) ? 0 : 1;
+}
+
+/**
+ * Registers the Day.js locale of a tag, built from the browser's `Intl` data (CW-P6).
+ * Month and weekday names and the first weekday need no language file. `en` is built into Day.js.
+ */
+function dayjsLocale(tag: LocaleTag, name: string): void {
+  if (name === 'en' || dayjs.Ls[name]) return;
+  const names = (
+    options: Intl.DateTimeFormatOptions,
+    count: number,
+    day: (i: number) => number,
+  ) => {
+    const format = new Intl.DateTimeFormat(tag, { ...options, timeZone: 'UTC' });
+    return Array.from({ length: count }, (_, i) => format.format(day(i)));
+  };
+  // 4 January 2026 is a Sunday: Day.js lists the weekdays from Sunday.
+  const days = (weekday: 'long' | 'short') =>
+    names({ weekday }, 7, (i) => Date.UTC(2026, 0, 4 + i));
+  const months = (month: 'long' | 'short') => names({ month }, 12, (i) => Date.UTC(2026, i, 15));
+  const weekdaysShort = days('short');
+  const locale: ILocale = {
+    name,
+    weekdays: days('long'),
+    weekdaysShort,
+    weekdaysMin: weekdaysShort.map((day) => day.replace('.', '').slice(0, 2)),
+    months: months('long'),
+    monthsShort: months('short'),
+    weekStart: tagWeekStart(tag),
+    formats: {},
+    relativeTime: {},
+  };
+  dayjs.locale(locale, undefined, true);
+}
 
 /** A CommonJS file can arrive wrapped twice: `{ default: { default: value } }`. */
 const unwrap = <T>(value: T): T => (value as { default?: T }).default ?? value;
@@ -71,6 +102,7 @@ const tagOf = (locale: AppLanguage | LocaleTag): LocaleTag =>
 /** The calendar reads its first weekday from the Day.js locale of the tag. Example: Sunday in `en-ca`. */
 function build(tag: LocaleTag, antd: AntdLocale): LocaleBundle {
   const name = dayjsName(tag);
+  dayjsLocale(tag, name);
   const picker = antd.DatePicker && {
     ...antd.DatePicker,
     lang: { ...antd.DatePicker.lang, locale: name },
@@ -92,22 +124,20 @@ export function subscribeLocaleBundles(listener: () => void): () => void {
   };
 }
 
-/** True when the antd and Day.js files of the tag are in memory. */
+/** True when the antd text of the tag is in memory. */
 export function isLocaleBundleReady(locale: AppLanguage | LocaleTag): boolean {
   return loaded.has(tagOf(locale));
 }
 
-/** Loads the antd and Day.js files of one tag. A failed load can be asked for again. */
+/** Loads the antd text of one tag. A failed load can be asked for again. */
 export function loadLocaleBundle(locale: AppLanguage | LocaleTag): Promise<LocaleBundle> {
   const tag = tagOf(locale);
   const done = loaded.get(tag);
   if (done) return Promise.resolve(done);
   let load = pending.get(tag);
   if (!load) {
-    load = LOADERS[tag]().then(
-      ([antd, day]) => {
-        // The file registers itself too. This call also reaches a test runner's separate Day.js copy.
-        if (day) dayjs.locale(unwrap(day.default), undefined, true);
+    load = antdFile(tag).then(
+      (antd) => {
         const bundle = build(tag, unwrap(antd.default));
         loaded.set(tag, bundle);
         for (const listener of listeners) listener();

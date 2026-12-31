@@ -71,7 +71,9 @@ describe('sabit dil yalnız eşleme dosyasındadır', () => {
     expect(map).toMatch(/antd\/(?:es\/)?locale\/tr_TR/);
     // The UI's English is British English (AJA-1407).
     expect(map).toMatch(/antd\/(?:es\/)?locale\/en_GB/);
-    expect(map).toMatch(/dayjs\/locale\/en-gb/);
+    // Day.js words come from `Intl` under the British name (CW-P6). No Day.js language file is imported.
+    expect(map).toMatch(/'en-gb'/);
+    expect(map).not.toMatch(/dayjs\/locale\//);
   });
 
   it('oturum açılınca modül ortamına sabit dil verilmez', () => {

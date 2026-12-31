@@ -206,13 +206,13 @@ describe('CW-P6-C: fr-CA fallback chain resolves full tag, then root language fr
   });
 });
 
-describe('CW-P6-D: lazy locale chunk loading and root antd fallback', () => {
-  it('does not statically import antd or Day.js locale files in locale-map.ts', () => {
+describe('CW-P6-D: lazy locale chunk loading within the size limit', () => {
+  it('loads only the Turkish and British antd files lazily and imports no Day.js language file', () => {
     const source = readFileSync(join(import.meta.dirname, 'locale-map.ts'), 'utf8');
     expect(source).not.toMatch(/^\s*import\s+[\w*{}\s,]+\s+from\s+['"]antd\/(?:es\/)?locale\//m);
-    expect(source).not.toMatch(/^\s*import\s+['"]dayjs\/locale\//m);
-    expect(source).toMatch(/import\(\s*['"]antd\/(?:es\/)?locale\//);
-    expect(source).toMatch(/import\(\s*['"]dayjs\/locale\//);
+    expect(source).toMatch(/import\(\s*['"]antd\/es\/locale\/tr_TR['"]\)/);
+    expect(source).toMatch(/import\(\s*['"]antd\/es\/locale\/en_GB['"]\)/);
+    expect(source).not.toMatch(/dayjs\/locale\//);
   });
 
   it('provides an antd and Day.js bundle for all 16 locales including de-CH, en-CA and en-AU', () => {
@@ -223,5 +223,16 @@ describe('CW-P6-D: lazy locale chunk loading and root antd fallback', () => {
       expect(bundle.antd.locale).toBeTruthy();
       expect(bundle.dayjs).toBeTruthy();
     }
+  });
+
+  it('builds the Day.js words and first weekday of a tag from Intl', () => {
+    const words = (tag: (typeof UI_LOCALES)[number]['tag']) =>
+      dayjs.Ls[localeBundle(tag).dayjs] as ILocale;
+    expect(words('de-CH').months?.[2]).toBe('März');
+    expect(words('de-CH').weekStart).toBe(1);
+    expect(words('fi-FI').weekdaysMin?.[1]).toBe('ma');
+    expect(words('ru-RU').monthsShort).toHaveLength(12);
+    expect(words('en-CA').weekStart).toBe(0);
+    expect(words('en-AU').weekStart).toBe(1);
   });
 });
