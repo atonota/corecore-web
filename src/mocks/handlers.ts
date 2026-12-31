@@ -8,7 +8,7 @@ import { http, HttpResponse, matchRequestUrl, type JsonBodyType } from 'msw';
 import { TOOL_RESULT_PREFIX } from '@/api/ai-protocol';
 import { identityHandlers, resetIdentityState } from './identity';
 import { resetSettingsState, settingsHandlers } from './settings';
-import { resetUserAdminState, userAdminHandlers } from './user-admin';
+import { isEmailShape, resetUserAdminState, userAdminHandlers } from './user-admin';
 import { GROUP_SUMMARY_PATH } from '@/api/group-summary';
 import { adminHandlers, resetAdminMockState } from './admin';
 import {
@@ -26,6 +26,8 @@ import {
 import { supportShareHandlers } from './support-share';
 import { dataTransferHandlers, resetDataTransferState } from './data-transfer';
 import { pressBillingHandlers, resetPressBillingState } from './press-billing';
+import { pressOpsHandlers } from './press-ops';
+import { pressPlansHandlers, resetPressPlansState } from './press-plans';
 import { billingDetailsHandlers } from './billing-details';
 import type { components as CollectionComponents } from '@/api/generated/platform_core-collection';
 
@@ -171,6 +173,8 @@ export const mockState: {
   unreadNotifications: number;
   /** Saved draft translations keyed by catalogue tag and message key (CW-P21). */
   translationDrafts: Map<string, Map<string, string>>;
+  /** Optional `locale` object returned in the mock bootstrap response for country scenarios. */
+  bootLocale: Record<string, unknown> | undefined;
   /** Tenant branding fields returned by `get_bootstrap` (G-63, G-67). */
   branding: { logo_url: string | null; primary_color: string | null };
   /**
@@ -242,6 +246,7 @@ export const mockState: {
   termsVersion: 1,
   densityHint: undefined,
   guardian: { country: 'SE', age: 14, guardian_consent_required: false, status: 'not_required' },
+  bootLocale: undefined,
   accessCheck: 'ok',
 };
 
@@ -270,6 +275,7 @@ export function resetMockState(): void {
   resetConsent();
   mockState.signedIn = true;
   resetPressBillingState();
+  resetPressPlansState();
   mockState.gatewayFailure = undefined;
   mockState.logoutOutcome = 'ok';
   mockState.helpFailures = 0;
@@ -294,6 +300,7 @@ export function resetMockState(): void {
   mockState.languageSaveRejected = false;
   mockState.unreadNotifications = 0;
   mockState.translationDrafts.clear();
+  mockState.bootLocale = undefined;
   mockState.branding = { logo_url: null, primary_color: null };
   mockState.trendColors = null;
   mockState.messageCatalogs.clear();
@@ -776,6 +783,10 @@ export const handlers = [
   ...consentHandlers,
   // CW-P34 Press invoice endpoints (`./press-billing.ts`). They answer only the sample Press origin.
   ...pressBillingHandlers,
+  // CW-P35 Press plan and subscription endpoints (`./press-plans.ts`).
+  ...pressPlansHandlers,
+  // CW-P37 Press operator endpoints (`./press-ops.ts`). Only the operator role gets data.
+  ...pressOpsHandlers(() => mockState.roles, SAMPLE_CSRF_TOKEN),
   // CW-P17 billing details endpoints of the panel backend (`./billing-details.ts`).
   ...billingDetailsHandlers,
   // G-97 part 3 data transfer (`./data-transfer.ts`). Comes before the generic record endpoints.
@@ -968,7 +979,7 @@ export const handlers = [
     } | null;
     const name = typeof body?.customer_name === 'string' ? body.customer_name.trim() : '';
     const email = typeof body?.contact_email === 'string' ? body.contact_email.trim() : '';
-    if (!name || !/^[^@\s]+@[^@\s]+$/.test(email)) return apiError(417, 'ValidationError');
+    if (!name || !isEmailShape(email)) return apiError(417, 'ValidationError');
     const request_name = `RCR-${String(mockState.customerRequests.length + 1).padStart(4, '0')}`;
     mockState.customerRequests.push({
       name: request_name,
@@ -1000,16 +1011,18 @@ export const handlers = [
           }
         : {};
     const localePatch = {
+      ...(mockState.bootLocale ?? {}),
       ...(mockState.trendColors ? { trend_colors: mockState.trendColors } : {}),
       ...(mockState.densityHint ? { density_hint: mockState.densityHint } : {}),
     };
+    const hasLocale = mockState.bootLocale !== undefined || Object.keys(localePatch).length > 0;
     return message({
       ...sampleBootstrap,
       // This server has the catalogue endpoint. The panel asks for it only when this flag is set.
       message_catalog: true,
       installed_apps: mockInstalledApps(),
       sidebars: [...sampleBootstrap.sidebars, ...mockModuleSidebars(mockState.roles)],
-      ...(Object.keys(localePatch).length > 0 ? { locale: localePatch } : {}),
+      ...(hasLocale ? { locale: localePatch as JsonBodyType } : {}),
       user: { ...sampleBootstrap.user, roles: mockState.roles, language: mockState.userLanguage },
       branding: { ...mockState.branding },
       ...termsPatch,

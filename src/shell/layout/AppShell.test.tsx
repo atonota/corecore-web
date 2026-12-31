@@ -8,9 +8,13 @@ vi.mock('@ant-design/x', () => import('../testing/antdXMock'));
 import { LanguageProvider } from '@/app/locale';
 import { ThemeModeProvider } from '@/app/ThemeModeProvider';
 
+import { useShellAccess } from '../access';
 import type { AccountKind, ShellViewData } from '../view-data';
 import { ViewDataProvider } from '../view-data';
 import { AppShell } from './AppShell';
+
+/** `OPERATOR_ACCESS` of `@/modules/registry`, written out so the test does not load the modules. */
+const OPERATOR_ACCESS = 'operator:ops_billing';
 
 const original = window.matchMedia;
 const measurements = new Set<() => void>();
@@ -108,6 +112,97 @@ function renderShell(viewData: ShellViewData | null = null, language: 'tr' | 'en
 }
 
 describe('AppShell', () => {
+  it('keeps the operator page and strip while the role is checked again', async () => {
+    mockCompact(false);
+    let answer: (allowed: boolean) => void = () => undefined;
+    const loadOperatorAccess = vi
+      .fn(() => new Promise<boolean>((resolve) => (answer = resolve)))
+      .mockResolvedValueOnce(true);
+    function PageGate() {
+      const access = useShellAccess();
+      const open = access?.readable.has(OPERATOR_ACCESS);
+      return <button onClick={access?.refresh}>{`${access?.ready} ${open}`}</button>;
+    }
+    render(
+      <MemoryRouter initialEntries={['/operator']}>
+        <ViewDataProvider
+          value={{ navigation: { loadSidebars: async () => [], loadOperatorAccess } }}
+        >
+          <AppShell>
+            <PageGate />
+          </AppShell>
+        </ViewDataProvider>
+      </MemoryRouter>,
+    );
+    // AI contract: a pending recheck keeps the known answer; only a real role loss closes the page.
+    await userEvent.click(await screen.findByRole('button', { name: 'true true' }));
+    expect(loadOperatorAccess).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('button', { name: 'true true' })).toBeVisible();
+    expect(screen.getByRole('note', { name: 'Operator mode' })).toBeVisible();
+    act(() => answer(false));
+    expect(await screen.findByRole('button', { name: 'true false' })).toBeVisible();
+    expect(screen.queryByRole('note', { name: 'Operator mode' })).not.toBeInTheDocument();
+  });
+
+  it('reports a failed operator check apart from a refusal and checks again', async () => {
+    mockCompact(false);
+    const loadOperatorAccess = vi
+      .fn(async () => true)
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    function PageGate() {
+      const access = useShellAccess();
+      const open = access?.readable.has(OPERATOR_ACCESS);
+      return <button onClick={access?.retry}>{`${access?.operatorFailed} ${open}`}</button>;
+    }
+    render(
+      <MemoryRouter initialEntries={['/operator']}>
+        <ViewDataProvider
+          value={{ navigation: { loadSidebars: async () => [], loadOperatorAccess } }}
+        >
+          <AppShell>
+            <PageGate />
+          </AppShell>
+        </ViewDataProvider>
+      </MemoryRouter>,
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'true false' }));
+    expect(await screen.findByRole('button', { name: 'false true' })).toBeVisible();
+    expect(loadOperatorAccess).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['/administration/customization', true],
+    ['/operator', false],
+    ['/Operator', false],
+    ['/%6fperator', false],
+  ] as const)('only operator routes wait for the operator role at %s', async (path, ready) => {
+    mockCompact(false);
+    const loadOperatorAccess = vi.fn(() => new Promise<boolean>(() => undefined));
+    const navigation = {
+      loadSidebars: async () => [],
+      loadReadable: async () => new Set(['Custom Field']),
+      loadOperatorAccess,
+    };
+    // AI contract: tenant access resolves independently while the operator gate stays closed.
+    function PageGate() {
+      const access = useShellAccess();
+      return access?.readable.has('Custom Field') ? <output>{String(access.ready)}</output> : null;
+    }
+    render(
+      <LanguageProvider initialLanguage="en">
+        <MemoryRouter initialEntries={[path]}>
+          <ViewDataProvider value={{ navigation }}>
+            <AppShell>
+              <PageGate />
+            </AppShell>
+          </ViewDataProvider>
+        </MemoryRouter>
+      </LanguageProvider>,
+    );
+    expect(await screen.findByText(String(ready))).toBeInTheDocument();
+    expect(loadOperatorAccess).toHaveBeenCalled();
+  });
+
   it.each([
     ['example', undefined, 'Deneme'],
     ['example', false, 'Deneme'],
@@ -224,6 +319,28 @@ describe('AppShell', () => {
     renderShell({ navigation: { loadSidebars } });
     expect(await screen.findByRole('link', { name: 'Teklifler' })).toBeInTheDocument();
     expect(loadSidebars).toHaveBeenCalledWith(expect.any(AbortSignal), expect.any(Function));
+  });
+
+  it('hides workspace products in operator mode', async () => {
+    mockCompact(false);
+    const navigation = {
+      loadSidebars: async () => [],
+      loadProducts: async () => [{ id: 'mail' as const, path: '/mail' }],
+      loadOperatorAccess: async () => true,
+    };
+    render(
+      <LanguageProvider initialLanguage="tr">
+        <MemoryRouter initialEntries={['/operator']}>
+          <ViewDataProvider value={{ navigation }}>
+            <AppShell>
+              <p>İçerik</p>
+            </AppShell>
+          </ViewDataProvider>
+        </MemoryRouter>
+      </LanguageProvider>,
+    );
+    expect(await screen.findByRole('note', { name: 'Operatör kipi' })).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Posta' })).not.toBeInTheDocument();
   });
 
   it.each([true, false])('shows the products of the server (compact: %s)', async (compact) => {

@@ -7,6 +7,8 @@
 
 import { isDensityProfile, type DensityProfile } from '@/design/density';
 
+import type { PhoneDisplayStyle, ServerNameOrder } from './international';
+
 export type MeasurementSystem = 'metric' | 'imperial';
 
 /** Colour of a rising or a falling value (CC-P275). */
@@ -23,7 +25,7 @@ export interface TrendColors {
 
 /** The `locale` field of the boot data. Every value is a separate field. */
 export interface BootLocale {
-  /** Full language tag. Example: `en-GB`. */
+  /** Full language tag. Example: `en` with a region subtag. */
   language_tag: string;
   /** Language. Example: `en`. */
   language: string;
@@ -42,6 +44,10 @@ export interface BootLocale {
   selected_market: string | null;
   /** Open markets. Today only `TR`. */
   open_markets: string[];
+  /** Optional person name order supplied by the server country rule. */
+  name_order?: ServerNameOrder | undefined;
+  /** Optional phone display style supplied by the server. */
+  phone_format?: PhoneDisplayStyle | 'local' | undefined;
   /**
    * Screen density suggestion (CC-P275). The user's server-side choice comes first,
    * then the region. Example: `JP` gives `compact`. Old servers do not send it.
@@ -107,6 +113,14 @@ export function readBootLocale(raw: unknown): Partial<BootLocale> {
   if (currency && /^[A-Z]{3}$/.test(currency)) out.transaction_currency = currency;
   const system = value['measurement_system'];
   if (system === 'metric' || system === 'imperial') out.measurement_system = system;
+  const nameOrder = value['name_order'];
+  if (/^(auto|given_first|family_first)$/.test(String(nameOrder))) {
+    out.name_order = nameOrder as ServerNameOrder;
+  }
+  const phoneFormat = value['phone_format'];
+  if (/^(national|local|international)$/.test(String(phoneFormat))) {
+    out.phone_format = phoneFormat as PhoneDisplayStyle;
+  }
   const trend = readTrendColors(value['trend_colors']);
   if (trend) out.trend_colors = trend;
   const density = value['density_hint'];

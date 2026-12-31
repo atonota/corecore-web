@@ -102,6 +102,8 @@ const moduleIcons: Record<string, Icon> = {
   'site-plan': Buildings,
   'ai-operations': Robot,
   customers: UsersThree,
+  // The operator page uses an icon already in the bundle (CW-P37).
+  operator: ShieldCheck,
   // The invoices page uses an icon already in the bundle.
   billing: FileText,
   // Settings pages use an icon already in the bundle. A new icon would exceed the total JS limit.
@@ -212,6 +214,12 @@ export const lazyRoutes: RouteEntry[] = [
           label: 'Plan ayrıntısı denemesi',
           icon: Flask,
           load: () => import('@/modules/site-plan/demo/PlanDetailDemoPage'),
+        },
+        {
+          path: '/_demo/site-plan',
+          label: 'Site ve plan denemesi',
+          icon: Flask,
+          load: () => import('@/modules/site-plan/demo/SitePlanDemoPage'),
         },
         {
           path: '/_demo/xss',

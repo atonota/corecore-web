@@ -1,4 +1,5 @@
 import { base } from './base-en-GB';
+import { operatorEnGB, type CustomerMessageKey } from './operator-en-GB';
 import type { DemoMessageKey } from './demo-en-GB';
 /**
  * Source catalogue: British English (Decision 44, AJA-1407).
@@ -9,6 +10,7 @@ import type { DemoMessageKey } from './demo-en-GB';
  */
 export const enGB = {
   ...base,
+  ...operatorEnGB,
   'aiStudio.notConnected.body':
     'This panel is not connected to the model gateway yet. So the assistant cannot answer.',
   'aiStudio.notConnected.next': 'When the connection is set up, the chat opens on this page.',
@@ -657,6 +659,52 @@ export const enGB = {
   'modules.site.status.archived': 'Archived',
   'modules.site.status.pending': 'Being set up',
   'modules.site.status.suspended': 'Stopped',
+  'modules.subscription.liveOff': 'Plans are not connected yet. No request is sent.',
+  'modules.subscription.loading': 'Loading plans.',
+  'modules.subscription.loadFailed': 'Plans could not be loaded.',
+  'modules.subscription.retry': 'Try again',
+  'modules.subscription.current': 'Current subscription',
+  'modules.subscription.plan': 'Plan',
+  'modules.subscription.noPlan': 'You have no plan yet.',
+  'modules.subscription.periodEnd': 'Paid through',
+  'modules.subscription.renewal': 'Renewal',
+  'modules.subscription.renews': 'The plan renews after this day.',
+  'modules.subscription.endsOn': 'Your subscription ends on {date}.',
+  'modules.subscription.unknown': 'Not known',
+  'modules.subscription.stop.action': 'Stop renewal',
+  'modules.subscription.stop.title': 'Stop the renewal?',
+  'modules.subscription.stop.body':
+    'The plan stays open until the last paid day. Then it does not renew.',
+  'modules.subscription.stop.confirm': 'Confirm stop',
+  'modules.subscription.change.title': 'Plan change preview',
+  'modules.subscription.change.current': 'Current plan',
+  'modules.subscription.change.new': 'New plan',
+  'modules.subscription.change.difference': 'Price difference',
+  'modules.subscription.change.periodEnd': 'Current period ends',
+  'modules.subscription.change.dueNow': 'Due now',
+  'modules.subscription.change.samePlan': 'This is your current plan.',
+  'modules.subscription.change.card':
+    'The payment page asks for the card. The panel keeps no card data.',
+  'modules.subscription.change.terms': 'I accept the three contract texts above.',
+  'modules.subscription.change.confirm': 'Confirm and start payment',
+  'modules.subscription.checkout.pending': 'Pay on the payment page. Then check the status.',
+  'modules.subscription.checkout.open': 'Open the payment page',
+  'modules.subscription.checkout.check': 'Check payment status',
+  'modules.subscription.checkout.checked': 'Status checked. The payment still waits.',
+  'modules.subscription.checkout.success': 'The payment is confirmed. Your plan is now {plan}.',
+  'modules.subscription.checkout.failed':
+    'The payment failed. Your plan has not changed. You can try again.',
+  'modules.subscription.checkout.review':
+    'The payment is in review. Your plan has not changed yet.',
+  'modules.subscription.checkout.statusFailed': 'The payment status could not be read.',
+  'modules.subscription.checkout.notFound': 'Payment not found. You can start a new payment.',
+  'modules.subscription.checkout.samePlan': 'Your plan is already {plan}. No payment started.',
+  'modules.subscription.planName.business': 'Business',
+  'modules.subscription.planName.starter': 'Starter',
+  'modules.subscription.terms.distanceSales': 'Distance sales contract',
+  'modules.subscription.terms.missing': 'Contract texts are missing. Payment is closed.',
+  'modules.subscription.terms.preliminary': 'Preliminary information form',
+  'modules.subscription.terms.privacy': 'Privacy notice',
   'modules.summary.appliesAll': 'Every record type that links to {doctype}',
   'modules.summary.appliesIn': 'Applies in',
   'modules.summary.appliesOnly': 'Only {doctype} records',
@@ -715,6 +763,7 @@ export const enGB = {
   'modules.users.noRoleProfile': 'No role profile',
   'modules.users.noUsers': 'There are no users yet. Invite the first person.',
   'modules.users.profileRoles': 'Roles of this profile',
+  'modules.users.pronunciation': 'Pronunciation',
   'modules.users.removed': '{role} is removed.',
   'modules.users.roleProfile': 'Role profile',
   'modules.users.roleProfileAssign': 'Assign profile',
@@ -868,6 +917,9 @@ export const enGB = {
   'record.validationMaxLength': '{label} must be at most {max} characters.',
   'record.validationNonNegative': '{label} cannot be negative.',
   'record.validationNumber': '{label} must be a valid number.',
+  'record.validationPhone': '{label} must be a valid phone number.',
+  'record.validationPhoneCountry':
+    'Write {label} with the country code, for example +41 44 668 18 00.',
   'record.validationPair': '{label} is empty. Fill in both boxes or clear both.',
   'record.validationRange': '{label} must be between {min} and {max}.',
   'record.validationRequired': '{label} is required.',
@@ -1301,4 +1353,4 @@ export const enGB = {
 } as const;
 
 /** Product keys and the keys of the demo pages (`demo-en-GB.ts`). */
-export type MessageKey = keyof typeof enGB | DemoMessageKey;
+export type MessageKey = keyof typeof enGB | DemoMessageKey | CustomerMessageKey;

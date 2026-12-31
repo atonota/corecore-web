@@ -13,8 +13,11 @@ import { readProducts } from '@/shell/products';
 import type { DensityProfile } from '@/design/density';
 import type { CollectionSource } from '@/views/collection/source';
 import { buildBillingLiveConfig, type BillingLiveConfig } from '@/modules/billing/live-config';
+import { isOperator } from '@/modules/operator/model';
 import { codeSlug } from './locale/code';
 
+import { resolveCountryCode, type ServerNameOrder } from './locale/person-name';
+import type { PhoneDisplayStyle } from './locale/phone';
 import type { CountryRules } from './locale/country-formats';
 import { profilePreferences, type FormatPreferences } from './locale/preferences';
 import { readBootLocale, type MeasurementSystem, type TrendColors } from './locale/market';
@@ -169,6 +172,9 @@ export function createShellViewData(
   onTestSite?: (testSite: boolean | undefined) => void,
 ): ShellViewData {
   const billing = options.billing;
+  // CW-P37: the menu's boot request in flight. The operator check reuses it, so a refresh still
+  // sends one boot request for the menu and the operator role together.
+  let menuBoot: Promise<Bootstrap> | undefined;
   function Record(address: RecordAddress) {
     return createElement(RecordRoute, { ...address, api, tenant });
   }
@@ -240,7 +246,9 @@ export function createShellViewData(
       // Any other failure is rejected instead, so the shell can keep the menu it already has.
       async loadSidebars(signal, onTypeNames) {
         try {
-          const bootstrap = await api.getBootstrap({ signal });
+          const boot = api.getBootstrap({ signal });
+          menuBoot = boot;
+          const bootstrap = await boot;
           onTestSite?.(isTestSite(bootstrap));
           onTypeNames?.(readTypeNames(bootstrap), readRoleNames(bootstrap));
           return toShellSidebars(bootstrap.sidebars ?? [], bootstrap.installed_apps ?? []);
@@ -278,6 +286,20 @@ export function createShellViewData(
         if (response.ok) return 'reseller';
         if (response.error.kind === 'forbidden' && response.error.status === 403) return 'tenant';
         throw response.error;
+      },
+      // CW-P37: operator mode opens only for the operator role in the boot data. A truncated boot
+      // response has no roles, so the mode stays closed. No operator endpoint is called here.
+      async loadOperatorAccess(signal) {
+        const shared = menuBoot;
+        if (shared) {
+          try {
+            return isOperator((await shared).user.roles);
+          } catch (error) {
+            // The menu request may be cancelled by a menu refresh. Then this check asks on its own.
+            if (signal.aborted) throw error;
+          }
+        }
+        return isOperator((await api.getBootstrap({ signal })).user.roles);
       },
       // CW-P34: Press gives the billing permission. Without the live setting nothing is asked.
       ...(billing
@@ -439,10 +461,16 @@ export interface UserLocale {
   languageCodes: readonly string[];
   time_zone: string;
   currency: string | null;
-  /** Region from the `locale` field. Absent on old servers. */
+  /** Region subtag of the UI language from the `locale` field. Absent on old servers. */
   region?: string;
+  /** ISO 3166-1 alpha-2 country of the user or company. Never derived from the UI language. */
+  country_code: string | null;
   /** Measurement system from the `locale` field. Absent on old servers. */
   measurement_system?: MeasurementSystem;
+  /** Person name order from the `locale` field. Absent on old servers. */
+  name_order?: ServerNameOrder;
+  /** Phone display style from the `locale` field. Absent on old servers. */
+  phone_format?: PhoneDisplayStyle | 'local';
   /** Tenant branding from the `branding` field (G-63, G-67). */
   branding: TenantBranding;
   /** Colours of a rise and a fall from the `locale` field (CC-P275). Absent on old servers. */
@@ -474,6 +502,22 @@ export async function loadUserLocale(
       // Each new value wins over its old field. A missing value falls back to the old field.
       const raw = bootstrap.locale;
       const locale = readBootLocale(raw);
+      // Phone and person name rules follow the user's, then the company's country, then the
+      // billing country. They never follow the UI language (`locale.region`).
+      const { user, company } = bootstrap as unknown as Record<string, Record<string, unknown>>;
+      const sent = (raw ?? {}) as Record<string, unknown>;
+      const countryCode =
+        [
+          user?.['country'],
+          user?.['country_code'],
+          sent['user_country'],
+          company?.['country'],
+          company?.['country_code'],
+          sent['company_country'],
+          sent['billing_country'],
+        ]
+          .map(resolveCountryCode)
+          .find(Boolean) ?? null;
       const tag = locale.language_tag ?? bootstrap.user.language;
       const preferences = profilePreferences(tag, raw?.formatting_preferences);
       const hasPreferences = Object.keys(preferences).length > 0;
@@ -498,7 +542,10 @@ export async function loadUserLocale(
         time_zone: locale.time_zone ?? bootstrap.formatting.time_zone,
         currency: locale.transaction_currency ?? bootstrap.formatting.currency,
         ...(locale.region ? { region: locale.region } : {}),
+        country_code: countryCode,
         ...(locale.measurement_system ? { measurement_system: locale.measurement_system } : {}),
+        ...(locale.name_order ? { name_order: locale.name_order } : {}),
+        ...(locale.phone_format ? { phone_format: locale.phone_format } : {}),
         branding,
         ...(locale.trend_colors ? { trend_colors: locale.trend_colors } : {}),
         terms,

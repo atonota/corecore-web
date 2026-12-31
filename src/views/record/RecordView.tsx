@@ -26,6 +26,7 @@ import {
   useState,
 } from 'react';
 
+import { resolvePersonNameOrder, useFormatting } from '@/app/locale';
 import { ThemeModeContext } from '@/app/theme-mode';
 import { ActionDialog } from '@/components/dialog';
 import { focusIsLost } from '@/components/dialog/focus-return';
@@ -82,7 +83,13 @@ import type {
 } from './types';
 import { UploadWaitProvider } from './uploadWait';
 import { useFetchFrom } from './useFetchFrom';
-import { computeDirtyFields, describeLostText, validateRecordDraft } from './validation';
+import {
+  computeDirtyFields,
+  describeLostText,
+  normalizeEmailFields,
+  resolveRecordCountry,
+  validateRecordDraft,
+} from './validation';
 import { isInView, useHeaderHeight } from './useHeaderHeight';
 
 /**
@@ -445,6 +452,7 @@ interface RecordViewBodyProps extends RecordViewProps {
 }
 
 function RecordViewBody(props: RecordViewBodyProps) {
+  const contextFormatting = useFormatting();
   const {
     doctype,
     title,
@@ -453,7 +461,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
     createMode = false,
     adapter,
     locale = 'tr',
-    formatting,
+    formatting: propFormatting,
     breadcrumbs,
     navigator: navigatorCfg,
     onSaved,
@@ -466,6 +474,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
     isPhoneViewport,
     arrivalRef,
   } = props;
+  const formatting = propFormatting ?? contextFormatting;
 
   const [screenState, setScreenState] = useState<RecordScreenState>(() =>
     !name && !createMode ? { status: 'empty', reason: 'no_record' } : { status: 'loading' },
@@ -994,14 +1003,25 @@ function RecordViewBody(props: RecordViewBodyProps) {
     const current = validateRecordDraft(readyMeta, effectiveDoc, locale, {
       isExistingRecord: baseRecord.name.length > 0,
       baseRecord,
+      formatting,
     });
     return Object.fromEntries(
       Object.entries(fieldErrors).map(([key, text]) => [key, current[key] ?? text]),
     );
-  }, [baseRecord, effectiveDoc, fieldErrors, locale, readyMeta]);
+  }, [baseRecord, effectiveDoc, fieldErrors, formatting, locale, readyMeta]);
 
   const dirtySet = useMemo(() => new Set(dirtyFields), [dirtyFields]);
   const dirtyCount = dirtyFields.length;
+
+  const nameOrder = useMemo(
+    () =>
+      resolvePersonNameOrder({
+        nameOrder: formatting?.name_order,
+        region: formatting?.country_code ?? resolveRecordCountry(effectiveDoc),
+        language: locale,
+      }),
+    [effectiveDoc, formatting?.country_code, formatting?.name_order, locale],
+  );
 
   const layout = useMemo(() => {
     if (!readyMeta) {
@@ -1011,8 +1031,9 @@ function RecordViewBody(props: RecordViewBodyProps) {
       doc: effectiveDoc,
       isPhoneViewport,
       defaultTabLabel: formatRecordMessage(locale, 'defaultTabLabel'),
+      nameOrder,
     });
-  }, [effectiveDoc, isPhoneViewport, locale, readyMeta]);
+  }, [effectiveDoc, isPhoneViewport, locale, nameOrder, readyMeta]);
 
   // Unclear number text in a field that is hidden or locked now. It stops every save.
   const lostText = useMemo(() => {
@@ -1146,6 +1167,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
     const validationErrors = validateRecordDraft(meta, effectiveDoc, locale, {
       isExistingRecord: !isNewRecord,
       baseRecord: record,
+      formatting,
     });
 
     if (Object.keys(validationErrors).length > 0 || lostText.length > 0) {
@@ -1177,7 +1199,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
         doctype,
         name: isNewRecord ? undefined : record.name,
         modified: record.modified,
-        data: payload,
+        data: normalizeEmailFields(meta, payload),
       });
 
       // Review 3 Finding 4: Validate saveRecord response against DocTypeMeta before applying (SZ-4).
@@ -1244,6 +1266,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
     doctype,
     draftEdits,
     effectiveDoc,
+    formatting,
     handleActionError,
     keepDraftOver,
     locale,

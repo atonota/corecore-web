@@ -72,6 +72,8 @@ function inviteBody(input: InviteInput, dryRun: boolean): Record<string, unknown
     email: input.email,
     ...(input.firstName ? { first_name: input.firstName } : {}),
     ...(input.lastName ? { last_name: input.lastName } : {}),
+    ...(input.pronunciation ? { pronunciation: input.pronunciation } : {}),
+    ...(input.nameOrder ? { name_order: input.nameOrder } : {}),
     dry_run: dryRun,
   };
 }

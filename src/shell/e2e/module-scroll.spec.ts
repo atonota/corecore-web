@@ -21,11 +21,18 @@ async function boxOf(item: Locator) {
   return box;
 }
 
+const SCENARIOS: Readonly<Record<string, string>> = {
+  '/customers': 'rol-reseller-admin',
+  '/operator': 'rol-operator',
+};
+
 async function open(page: Page, path: string) {
-  // Only a reseller account may open the customers page.
-  if (path === '/customers')
-    await page.addInitScript(() =>
-      sessionStorage.setItem('atonota.mock-senaryo', 'rol-reseller-admin'),
+  // Only a reseller account may open the customers page, and only an operator the operator page.
+  const scenario = SCENARIOS[path];
+  if (scenario)
+    await page.addInitScript(
+      (value) => sessionStorage.setItem('atonota.mock-senaryo', value),
+      scenario,
     );
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(path);

@@ -11,6 +11,8 @@ import { PANEL_ROLE_PROFILES, SAMPLE_PRODUCTS } from './fixtures';
 import { type LogoutOutcome, mockState } from './handlers';
 import { resetIdentityState } from './identity';
 import { pressBillingState } from './press-billing';
+import { SESSION_OPERATOR_ROLE } from './press-ops';
+import { pressPlansState } from './press-plans';
 import { type AssignFault, userAdminState } from './user-admin';
 
 export const MOCK_SCENARIO_KEY = 'atonota.mock-senaryo';
@@ -67,6 +69,10 @@ const SCENARIOS: Record<string, () => void> = {
   'fatura-yetkisi-yok': () => {
     pressBillingState.allowBilling = false;
   },
+  /** The plan payment fails (CW-P35). The plan stays the same. */
+  'odeme-basarisiz': () => {
+    pressPlansState.checkout = 'Failed';
+  },
   // Four panel roles (AJA-831). The scenario changes the boot data roles and the readable types.
   'rol-tenant-admin': () => setRole('Tenant Admin'),
   'rol-tenant-admin-assistant': () => setRole('Tenant Admin Assistant'),
@@ -78,6 +84,11 @@ const SCENARIOS: Record<string, () => void> = {
   },
   cevirmen: () => {
     mockState.roles = ['Website User', 'Translator'];
+  },
+  /** A platform operator with the Press operator role (CW-P37). No tenant type is readable. */
+  'rol-operator': () => {
+    mockState.roles = ['Website User', SESSION_OPERATOR_ROLE];
+    mockState.readableDocTypes = new Set();
   },
   /** The first help request gets a server error (500). Later requests get a response. */
   'yardim-ilk-istek-hatasi': () => {
@@ -226,6 +237,20 @@ const SCENARIOS: Record<string, () => void> = {
   /** Exposes open module sidebars in `get_bootstrap` for module activation tests (CW-P33). */
   'moduller-acik': () => {
     appModulesMockState.exposeSidebars = true;
+  },
+  /** Country rule scenario for family-name-first ordering (CW-P18). */
+  'ulke-jp': () => {
+    mockState.bootLocale = {
+      language_tag: 'tr-TR',
+      language: 'tr',
+      region: 'TR',
+      time_zone: 'Asia/Tokyo',
+      transaction_currency: 'TRY',
+      billing_country: 'JP',
+      measurement_system: 'metric',
+      selected_market: 'TR',
+      open_markets: ['TR'],
+    };
   },
   // The next role profile write fails in one of four ways (CW-P77, `./user-admin.ts`).
   'rol-profili-yanit-kaybi': () => setAssignFault('lost-response'),

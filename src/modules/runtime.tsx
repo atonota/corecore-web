@@ -14,10 +14,13 @@ import type {
   SavedConnection,
 } from '../api';
 import type { DocTypeMeta, Realtime } from '../api';
+import type { PersonNameOrder } from '@/app/locale';
 import type { AppModulesClient } from './app-modules/model';
 import type { BillingClient } from './billing/model';
+import type { OperatorClient } from './operator/model';
 import type { IdentityClient } from './identity/model';
 import type { PlanMarketClient } from './site-plan/plan-market';
+import type { SubscriptionClient } from './site-plan/subscription';
 import { ModuleContext } from './context';
 import type { ImportFailure, ImportPreview, ImportStatus } from './data-transfer/model';
 
@@ -92,6 +95,11 @@ export interface ModuleClient {
    */
   billing?: () => Promise<BillingClient>;
   /**
+   * Loads the read-only Press operator client (CW-P37). `createModuleClient` adds it only when the
+   * live operator setting is on. Otherwise the page shows an information text.
+   */
+  operator?: () => Promise<OperatorClient>;
+  /**
    * Loads the application module management client (CW-P33). The client code stays out of the first load;
    * it downloads only when the `/administration/modules` page opens.
    */
@@ -106,6 +114,12 @@ export interface ModuleClient {
    * it downloads only when the plan screen calls it.
    */
   planMarket?: () => Promise<PlanMarketClient>;
+  /**
+   * Loads the plan and subscription client (CW-P35). `createModuleClient` adds it only when the
+   * live setting is on (`site-plan/live-config.ts`). Otherwise this entry is absent, the plan screen
+   * shows an information text and the panel sends no plan request.
+   */
+  subscription?: () => Promise<SubscriptionClient>;
 }
 /**
  * Data transfer endpoints (G-97 part 3). The server checks permission on every request.
@@ -171,6 +185,10 @@ export interface InviteInput {
   email: string;
   firstName: string;
   lastName: string;
+  /** How the name is read aloud (CC-P264). */
+  pronunciation?: string | undefined;
+  /** Name order resolved from the server country rule, sent as `name_order` (CC-P264). */
+  nameOrder?: PersonNameOrder | undefined;
 }
 export interface InvitePreview {
   digest: string;

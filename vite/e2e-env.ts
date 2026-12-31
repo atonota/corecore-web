@@ -27,7 +27,12 @@ export const E2E_ENV = {
   // sample Press origin (`SAMPLE_PRESS_URL` in `src/mocks/press-billing.ts`). The production build
   // keeps the setting off.
   VITE_BILLING_LIVE: 'on',
+  // CW-P35: the live plan setting is on in e2e mode only. It uses the same sample Press origin.
+  VITE_PLAN_LIVE: 'on',
   VITE_SITE_MANAGER_URL: 'https://press.example.test',
+  // CW-P37: the live operator client is on in e2e mode. Its calls reach the mock server
+  // (`src/mocks/press-ops.ts`). The production build keeps the setting off.
+  VITE_OPERATOR_LIVE: 'on',
 } as const;
 
 export type E2eEnvKey = keyof typeof E2E_ENV;
