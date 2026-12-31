@@ -23,6 +23,7 @@ import {
   mockModuleSidebars,
   resetAppModulesState,
 } from './app-modules';
+import { purchasingHandlers } from './purchasing';
 import { supportShareHandlers } from './support-share';
 import { dataTransferHandlers, resetDataTransferState } from './data-transfer';
 import { pressBillingHandlers, resetPressBillingState } from './press-billing';
@@ -883,6 +884,11 @@ export const handlers = [
     readable: () => mockState.readableDocTypes,
   }),
   ...appModulesHandlers({ guard, message, apiError, roles: () => mockState.roles }),
+  ...purchasingHandlers({
+    readable: () => mockState.readableDocTypes,
+    signedIn: () => mockState.signedIn,
+    listRows,
+  }),
   // CW-P41 sample account type with hidden fields. Comes before the generic schema endpoint.
   ...supportShareHandlers({ guard, message }),
   http.get('*/api/method/frappe.auth.get_logged_user', () =>

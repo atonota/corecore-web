@@ -16,6 +16,7 @@ import {
   localeBundle,
   translate,
   type AppLanguage,
+  type MessageKey,
   type TenantTerms,
 } from '@/app/locale';
 
@@ -23,6 +24,10 @@ import {
   BILLING_ACCESS,
   moduleRegistrations,
   OPERATOR_ACCESS,
+  PURCHASING_DOCTYPES,
+  PURCHASING_MODULE,
+  PURCHASING_SECTION_LABEL,
+  purchasingDocuments,
   RESELLER_LINK_DOCTYPE,
 } from '@/modules';
 
@@ -49,7 +54,10 @@ const moduleRules = new Map(
  * The billing permission is not a DocType either. Press gives it (`loadBillingAccess`, CW-P34).
  */
 export const requiredDocTypes: readonly string[] = [
-  ...new Set(moduleRegistrations.flatMap((m) => [...(m.requires ?? []), ...(m.excludes ?? [])])),
+  ...new Set([
+    ...moduleRegistrations.flatMap((m) => [...(m.requires ?? []), ...(m.excludes ?? [])]),
+    ...PURCHASING_DOCTYPES,
+  ]),
 ].filter(
   (doctype) =>
     doctype !== RESELLER_LINK_DOCTYPE && doctype !== BILLING_ACCESS && doctype !== OPERATOR_ACCESS,
@@ -129,16 +137,44 @@ export function navFromSidebars(sidebars: readonly ShellSidebar[]): NavGroup[] {
   }));
 }
 
-/** Live menu: route links and server groups. Both pass through the permission filter. */
+/** Purchasing documents (CW-P58). Each link opens the shared list of its type. */
+const purchasingNav: NavGroup = {
+  kind: 'group',
+  id: 'purchasing',
+  label: translate('en', PURCHASING_SECTION_LABEL),
+  icon: Rows,
+  module: PURCHASING_MODULE,
+  children: purchasingDocuments.map(({ doctype, labelKey }) => ({
+    kind: 'link',
+    id: `purchasing-${doctype}`,
+    label: translate('en', labelKey),
+    labelKey,
+    to: routes.collection(PURCHASING_MODULE, doctype),
+    icon: FileText,
+    requires: [doctype],
+  })),
+};
+
+const isPurchasing = (leaf: NavLeaf) =>
+  (leaf.requires ?? []).some((doctype) => PURCHASING_DOCTYPES.includes(doctype));
+
+/**
+ * Live menu: route links, purchasing documents and server groups. All pass the permission filter.
+ * A purchasing type in a server group appears once, in the purchasing group.
+ */
 export function buildShellNav(
   groups: readonly NavGroup[],
   readable: ReadonlySet<string>,
 ): NavEntry[] {
-  return permittedNav([...routeNav, ...groups], readable);
+  const server = groups.map((g) => ({
+    ...g,
+    children: g.children.filter((l) => !isPurchasing(l)),
+  }));
+  return permittedNav([...routeNav, purchasingNav, ...server], readable);
 }
 
 export interface NavigationSection {
-  id: 'review' | 'products' | 'management';
+  id: 'review' | 'purchasing' | 'products' | 'management';
   label: string;
   children: NavLeaf[];
 }
@@ -268,7 +304,7 @@ export function groupNavigation(
 ): NavigationSection[] {
   const intl = localeBundle(language).intl;
   // `translate` already applies the active tenant terms. Other terms are applied here, once.
-  const sectionLabel = (key: 'shell.workspace.review' | 'shell.workspace.management') => {
+  const sectionLabel = (key: MessageKey) => {
     const text = translate(language, key);
     return terms && terms !== getActiveTenantTerms()
       ? applyTenantTerms(text, { terms, intl, context: 'shell', sourceText: translate('en', key) })
@@ -279,6 +315,7 @@ export function groupNavigation(
   );
   const sections: NavigationSection[] = [
     { id: 'review', label: sectionLabel('shell.workspace.review'), children: [] },
+    { id: 'purchasing', label: sectionLabel(PURCHASING_SECTION_LABEL), children: [] },
     { id: 'management', label: sectionLabel('shell.workspace.management'), children: [] },
   ];
   const seen = new Set<string>();
@@ -287,7 +324,11 @@ export function groupNavigation(
     const path = leaf.to.replace(/\/+$/, '') || '/';
     if (seen.has(path)) continue;
     seen.add(path);
-    const sectionId = reviewPaths.has(path) ? 'review' : 'management';
+    const sectionId = reviewPaths.has(path)
+      ? 'review'
+      : isPurchasing(leaf)
+        ? 'purchasing'
+        : 'management';
     sections.find((section) => section.id === sectionId)?.children.push(leaf);
   }
   return sections.filter((section) => section.children.length > 0);

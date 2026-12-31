@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
+import { PURCHASING_DOCTYPES } from '@/modules/purchasing';
 import { requiredDocTypes } from '@/shell/nav';
 
 import {
@@ -31,7 +32,10 @@ describe('sahte sunucu: menü yetkisi (G-94)', () => {
     expect(requiredDocTypes.length).toBeGreaterThan(0);
     // The menu asks the definition endpoint about module types. The reseller link type is not asked
     // (AJA-945).
-    expect([...MENU_READABLE_DOCTYPES].sort()).toEqual([...requiredDocTypes].sort());
+    // Purchasing types are readable only in the `satin-alma` scenario (CW-P58).
+    expect([...MENU_READABLE_DOCTYPES, ...PURCHASING_DOCTYPES].sort()).toEqual(
+      [...requiredDocTypes].sort(),
+    );
     expect(RESELLER_READABLE_DOCTYPES).toEqual([]);
     // Like the real server, the definition endpoint returns 403 for the link type.
     expect((await fetch(metaUrl('Reseller Customer Link'))).status).toBe(403);
