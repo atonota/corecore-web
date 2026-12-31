@@ -72,6 +72,7 @@ import {
   sampleTools,
 } from './fixtures';
 import { sampleCommunicationMeta, sampleCommunications } from './communication';
+import { crmHandlers, crmSidebars, resetCrmState } from './crm';
 
 const COMMUNICATION_DOCTYPE = sampleCommunicationMeta.schema.name;
 
@@ -282,6 +283,7 @@ function sampleRecords(): Map<string, CollectionRow> {
 
 export function resetMockState(): void {
   resetConsent();
+  resetCrmState();
   mockState.signedIn = true;
   resetPressBillingState();
   resetPressPlansState();
@@ -855,6 +857,8 @@ export const handlers = [
     (body) => HttpResponse.json(body),
     () => mockState.readableDocTypes,
   ),
+  // CW-P61 sample leads and opportunities (`./crm.ts`). Comes before the generic endpoints.
+  ...crmHandlers(guard, message, apiError),
   // Communication list (AJA-812, G-63). Comes before the generic schema endpoint, which rejects
   // other types.
   http.get('*/api/method/platform_core.api.meta.get_doctype', ({ request }) => {
@@ -1077,7 +1081,11 @@ export const handlers = [
       // yet, so the product keeps the count off there.
       missing_key_report: true,
       installed_apps: mockInstalledApps(),
-      sidebars: [...sampleBootstrap.sidebars, ...mockModuleSidebars(mockState.roles)],
+      sidebars: [
+        ...sampleBootstrap.sidebars,
+        ...crmSidebars(mockState.roles),
+        ...mockModuleSidebars(mockState.roles),
+      ],
       ...(hasLocale ? { locale: localePatch as JsonBodyType } : {}),
       user: { ...sampleBootstrap.user, roles: mockState.roles, language: mockState.userLanguage },
       branding: { ...mockState.branding },
