@@ -661,6 +661,8 @@ export const enGB = {
   'shell.nav.skipToContent': 'Skip to content',
   'shell.nav.toRail': 'Switch to narrow view',
   'shell.nav.toSolid': 'Switch to wide view',
+  'shell.moduleScreen.digestMismatch': 'This screen failed its safety check, so it was not opened.',
+  'shell.moduleScreen.loading': 'Opening the screen.',
   'shell.page.accountKindError':
     'The account type could not be checked. Reseller pages are hidden for now. Refresh the page and try again.',
   'shell.page.assistantReceived': 'Your question was received.',

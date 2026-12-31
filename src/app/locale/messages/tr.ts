@@ -637,6 +637,9 @@ export const tr: Catalog<MessageKey> = {
   'shell.nav.skipToContent': 'İçeriğe geç',
   'shell.nav.toRail': 'Dar görünüme geç',
   'shell.nav.toSolid': 'Geniş görünüme geç',
+  'shell.moduleScreen.digestMismatch':
+    'Bu ekran güvenlik denetiminden geçmedi. Bu yüzden açılmadı.',
+  'shell.moduleScreen.loading': 'Ekran açılıyor.',
   'shell.page.accountKindError':
     'Hesap türü denetlenemedi. Bayi sayfaları şimdilik gizli. Sayfayı yenileyip yeniden deneyin.',
   'shell.page.assistantReceived': 'Sorunuz alındı.',
