@@ -261,6 +261,12 @@ describe('üretim derlemesi (vite build)', () => {
     expect(bundled('modal/confirm.js')).toBe(false);
   });
 
+  it('ships the ordinary table without the unused virtual renderer', () => {
+    const modules = [...chunkModules.values()].flat();
+    expect(modules.some((id) => id.endsWith('/rc-table/es/Table.js'))).toBe(true);
+    expect(modules.filter((id) => id.includes('/rc-table/es/VirtualTable/'))).toEqual([]);
+  });
+
   it('initial JS chunks do not import each other in a cycle (AJA-3891)', () => {
     // A cycle between chunks runs one chunk before the other is ready. The page then stays blank
     // with "E is not a function". The browser gate (npm run perf:budget) opens the page as well.

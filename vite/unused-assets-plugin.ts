@@ -52,6 +52,7 @@ const replacement = (name: string) =>
 export const UNUSED_PARTS = [
   ['app/App.js', '../modal/useModal', 'no-app-overlay'],
   ['app/App.js', '../notification/useNotification', 'no-app-overlay'],
+  ['table/InternalTable.js', './RcTable/VirtualTable', 'no-virtual-table'],
   ['table/InternalTable.js', '../pagination', 'no-table-pagination'],
   ['table/InternalTable.js', './hooks/useSelection', 'no-table-selection'],
   ['table/Table.js', './hooks/useSelection', 'no-table-selection'],
@@ -63,6 +64,10 @@ export const UNUSED_PARTS = [
 /** The small file that stands in for a library file the panel never runs, or null. */
 export function replacementFor(source: string, importer: string | undefined): string | null {
   if (source === 'resize-observer-polyfill') return replacement('native-resize-observer');
+  // rc-table constructs its virtual renderer on import, even when no table uses it.
+  if (source === './VirtualTable' && importer?.endsWith('/rc-table/es/index.js')) {
+    return replacement('no-virtual-table');
+  }
   const part = UNUSED_PARTS.find(
     ([file, name]) => source === name && importer?.endsWith(`/antd/es/${file}`),
   );
