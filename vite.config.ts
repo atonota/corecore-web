@@ -201,7 +201,7 @@ export default defineConfig(({ mode }) => {
                     // 0.6 KB smaller than the three split chunks the bundler made without this group.
                     {
                       name: 'conductor',
-                      test: /src\/(?:shell\/assist\/(?:ConductorChat|conductor)|api\/conductor-client|genui\/(?:blocks\/(?:ConfirmView|ChangeTable|useDecision|ServerText)|useGenuiStrings|strings\.ts))/,
+                      test: /src\/(?:shell\/assist\/(?:ConductorChat|conductor)|genui\/(?:blocks\/(?:ConfirmView|ChangeTable|useDecision|ServerText)|useGenuiStrings|strings\.ts|reply-language))/,
                       includeDependenciesRecursively: false,
                     },
                   ]),
