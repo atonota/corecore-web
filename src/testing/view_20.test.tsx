@@ -384,11 +384,14 @@ describe('VIEW-20 coverage page', () => {
     for (const item of within(core).getAllByRole('listitem')) {
       expect(item).toHaveTextContent('Çekirdek ·');
     }
-    expect(gaps).not.toHaveTextContent('platform_core');
-    expect(within(external).getByText('notes_list').closest('li')).toHaveTextContent(
-      'Karşılığı yok',
-    );
-    expect(within(external).getByText('tasks').closest('li')).toHaveTextContent('Kapalı');
+    for (const list of [gaps, external]) {
+      expect(list).not.toHaveTextContent(/platform_core|notes|tasks/);
+      expect(within(list).getByText('Not özeti').closest('li')).toHaveTextContent('Dış paket 1');
+      const action = within(list).getByText('İşlem 1').closest('li');
+      expect(action).toHaveTextContent('Dış paket 1');
+      expect(action).toHaveTextContent('Karşılığı yok');
+    }
+    expect(within(external).getByText('Dış paket 2').closest('li')).toHaveTextContent('Kapalı');
   });
 
   it('shows the refusal and retries when the role may not read the manifest', async () => {
@@ -416,6 +419,125 @@ describe('VIEW-20 coverage page', () => {
     const loadClient = () => Promise.resolve(client);
     return openPage({ appModules: loadClient }, language);
   };
+
+  it('keeps names distinct and hides internal names when the installed app list is cut', async () => {
+    const matrix = measureCoverage(
+      input({
+        menuCut: true,
+        sidebars: [],
+        installedApps: [],
+        manifest: {
+          ...manifest,
+          apps: [
+            {
+              name: 'frappe',
+              screens: [{ id: 'home', title: 'frappe' }],
+              help_topics: [],
+              tools: [{ name: 'frappe_sync' }, { name: 'frappe_check' }],
+            },
+            ...manifest.apps,
+          ],
+        },
+      }),
+    );
+    openWith(() => Promise.resolve(matrix), 'en');
+    const gaps = await screen.findByRole('list', { name: 'Paths without a counterpart' });
+    const external = screen.getByRole('list', { name: 'External packages' });
+    expect(screen.getByText(/The menu could not be measured\. The server/)).toBeVisible();
+    for (const list of [gaps, external]) {
+      expect(list).not.toHaveTextContent(/frappe|notes|tasks/);
+      for (const name of ['Screen 1', 'Action 1', 'Action 2']) {
+        expect(within(list).getByText(name).closest('li')).toHaveTextContent('External package 1');
+      }
+      expect(within(list).getByText('Not özeti').closest('li')).toHaveTextContent(
+        'External package 2',
+      );
+    }
+    expect(within(external).getByText('External package 3').closest('li')).toHaveTextContent(
+      'Closed',
+    );
+    expect(() => assertCoverage(matrix)).toThrow(/menu_cut/);
+  });
+
+  it('hides technical fallbacks without removing readable titles shared with their ids', async () => {
+    const matrix = measureCoverage(
+      input({
+        sidebars: [
+          {
+            name: 'notes_group',
+            data: {
+              app: 'notes',
+              label: ' ',
+              items: [
+                { link_type: 'Page', link_to: 'notes_list' },
+                { link_type: 'Page', link_to: 'notes-list' },
+                { link_type: 'Page', link_to: 'notes_edit', label: 'Notu düzenle' },
+              ],
+            },
+          },
+          {
+            name: 'Notlar',
+            data: { app: 'notes', items: [{ link_type: 'Page', link_to: 'Not arşivi' }] },
+          },
+        ],
+        workspaces: [
+          workspace('notes_workspace', { app: 'notes', title: '' }),
+          workspace('Örnek Çalışma Alanı', { app: 'notes' }),
+        ],
+        manifest: {
+          version: 1,
+          closed_apps: [],
+          apps: [
+            {
+              name: 'notes',
+              screens: [
+                { id: 'notes_list', title: 'notes_list' },
+                { id: 'Özet', title: 'Özet' },
+              ],
+              help_topics: [],
+              tools: [],
+            },
+          ],
+        },
+      }),
+    );
+    openWith(() => Promise.resolve(matrix));
+    const gaps = await screen.findByRole('list', { name: 'Karşılığı olmayan yollar' });
+    const external = screen.getByRole('list', { name: 'Dış paketler' });
+    for (const list of [gaps, external]) {
+      expect(list).not.toHaveTextContent(/notes_|notes-list/i);
+      for (const fallback of ['Menü 1', 'Menü 2', 'Çalışma alanı 1', 'Ekran 1']) {
+        expect(within(list).getByText(fallback).closest('li')).toHaveTextContent('Dış paket 1');
+      }
+      expect(within(list).getByText('Notu düzenle')).toBeVisible();
+      expect(within(list).getByText('Not arşivi').closest('li')).toHaveTextContent('Notlar');
+      expect(within(list).getByText('Örnek Çalışma Alanı')).toBeVisible();
+      expect(within(list).getByText('Özet')).toBeVisible();
+    }
+    expect(() => assertCoverage(matrix)).toThrow(/notes:menu:notes_group\/notes_list/);
+  });
+
+  it('filters technical labels even when they differ from the target and keeps public names', async () => {
+    const addresses = ['not_listesi@example.test', 'https://ornek.test/not_listesi', 'e-posta'];
+    const external = [
+      row({ kind: 'screen', id: 'home', title: 'notes_list' }),
+      row({ kind: 'screen', id: 'start', title: 'sample_framework.home' }),
+      row({ kind: 'screen', id: 'desk', title: 'frappe.desk' }),
+      row({ id: 'General/Intro', title: 'notes_intro', group: 'notes_group' }),
+      row({ id: 'General/Info', title: 'Notlar hakkında', group: 'sample_framework.home' }),
+      ...addresses.map((title) => row({ id: `General/${title}`, title })),
+    ].map((item) => ({ ...item, owner: 'notes', status: 'missing' as const }));
+    openWith(() => Promise.resolve({ core: [], external }));
+    const gaps = await screen.findByRole('list', { name: 'Karşılığı olmayan yollar' });
+    const packages = screen.getByRole('list', { name: 'Dış paketler' });
+    for (const list of [gaps, packages]) {
+      expect(list).not.toHaveTextContent(/notes_|sample_framework|frappe\.desk/i);
+      const titles = ['Ekran 1', 'Ekran 2', 'Ekran 3', 'Menü 1', 'Notlar hakkında', ...addresses];
+      for (const title of titles) {
+        expect(within(list).getByText(title)).toBeVisible();
+      }
+    }
+  });
 
   it('does not claim full coverage while some paths are untested, and gives their count', async () => {
     const core = [

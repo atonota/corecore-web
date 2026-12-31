@@ -29,20 +29,28 @@ async function layout(page: Page) {
   });
 }
 
-test('CW-P157: coverage matrices keep core and packages apart', async ({ page }) => {
+test('CW-P157: coverage matrices keep core and packages apart', async ({ page, browserName }) => {
   await useScenario(page, 'moduller-acik');
   await page.goto('/administration/coverage');
   await expect(page.getByRole('heading', { level: 1, name: 'Panel kapsamı' })).toBeVisible({
     timeout: 30_000,
   });
   const gaps = page.getByRole('list', { name: 'Karşılığı olmayan yollar' });
-  await expect(gaps.getByText('notes_list')).toBeVisible();
+  await expect(gaps.getByText('İşlem 1')).toBeVisible();
   await expect(gaps.getByText('Not özeti')).toBeVisible();
   const external = page.getByRole('list', { name: 'Dış paketler' });
   await expect(external.getByRole('listitem').filter({ hasText: 'Notlar' })).toContainText(
     'Kapsanıyor',
   );
-  await expect(external.getByRole('listitem').filter({ hasText: 'tasks' })).toContainText('Kapalı');
+  for (const list of [gaps, external]) {
+    await expect(list).not.toContainText(/notes|tasks|platform_core/);
+    await expect(list.getByRole('listitem').filter({ hasText: 'Not özeti' })).toContainText(
+      'Dış paket 1',
+    );
+  }
+  for (const name of ['Dış paket 2', 'Dış paket 3']) {
+    await expect(external.getByRole('listitem').filter({ hasText: name })).toContainText('Kapalı');
+  }
   // The sample core has no menu row. Its only path is a workspace that the panel cannot open.
   const workspaces = page.getByRole('list', { name: 'Çekirdek' }).getByRole('listitem');
   await expect(workspaces).toHaveCount(1);
@@ -53,16 +61,75 @@ test('CW-P157: coverage matrices keep core and packages apart', async ({ page })
   expect(measured.overflow).toBeLessThanOrEqual(0);
   expect(measured.small).toEqual([]);
 
-  // Keyboard: the refresh action is reachable and measures again.
+  // macOS'ta WebKit, düğmelere Option ve Tab tuşlarıyla gider.
+  const optionTab = browserName === 'webkit' && process.platform === 'darwin';
   const refresh = page.getByRole('button', { name: 'Yeniden ölç' });
   await refresh.focus();
+  await page.keyboard.press(optionTab ? 'Alt+Shift+Tab' : 'Shift+Tab');
+  await expect(refresh).not.toBeFocused();
+  await page.keyboard.press(optionTab ? 'Alt+Tab' : 'Tab');
   await expect(refresh).toBeFocused();
+  await expect(page.locator('html')).toHaveAttribute('data-focus-mode', 'keyboard');
+  await expect(refresh).toHaveCSS('box-shadow', /inset/);
+  await expect(refresh).toHaveCSS('outline-style', 'none');
   await page.keyboard.press('Enter');
-  await expect(gaps.getByText('notes_list')).toBeVisible();
+  await expect(page.getByText('Ölçüm yenilendi.')).toBeVisible();
+  await expect(refresh).toBeFocused();
+  await expect(gaps.getByText('İşlem 1')).toBeVisible();
 
   const axe = await new AxeBuilder({ page }).include('.module-page').analyze();
   expect(axe.violations).toEqual([]);
   await test.info().attach('cw-p157', {
+    body: await page.screenshot({ fullPage: true }),
+    contentType: 'image/png',
+  });
+});
+
+test('CW-P157: a cut menu never exposes the underlying app or tool names', async ({ page }) => {
+  await useScenario(page, 'moduller-acik');
+  await page.addInitScript(() => {
+    const original = window.fetch.bind(window);
+    window.fetch = async (...args: Parameters<typeof fetch>) => {
+      const reply = await original(...args);
+      const url = args[0] instanceof Request ? args[0].url : String(args[0]);
+      const boot = url.includes('get_bootstrap');
+      if (!reply.ok || (!boot && !url.includes('app_modules.get_manifest'))) return reply;
+      const body = (await reply.json()) as { message: { apps: unknown[] } };
+      if (boot) {
+        Object.assign(body.message, {
+          sidebars: [],
+          workspaces: [],
+          installed_apps: [],
+          truncated: true,
+        });
+      } else {
+        body.message.apps.unshift({
+          name: 'sample_framework',
+          screens: [
+            { id: 'home', title: 'Sample_Framework' },
+            { id: 'details', title: 'sample_framework.home' },
+            { id: 'list', title: 'notes_list' },
+          ],
+          help_topics: [],
+          tools: [{ name: ' sample_sync ' }],
+        });
+      }
+      return new Response(JSON.stringify(body), { status: reply.status, headers: reply.headers });
+    };
+  });
+  await page.goto('/administration/coverage');
+  const gaps = page.getByRole('list', { name: 'Karşılığı olmayan yollar' });
+  const external = page.getByRole('list', { name: 'Dış paketler' });
+  await expect(page.getByText(/Sunucu menüyü çok büyük olduğu için göndermedi/)).toBeVisible();
+  for (const list of [gaps, external]) {
+    await expect(list).not.toContainText(/sample_framework|sample_sync|notes|tasks/i);
+    await expect(list.getByText('Ekran 1')).toBeVisible();
+    await expect(list.getByText('Ekran 2')).toBeVisible();
+    await expect(list.getByText('Ekran 3')).toBeVisible();
+    await expect(list.getByText('İşlem 1')).toBeVisible();
+    await expect(list.getByText('Not özeti')).toBeVisible();
+  }
+  await test.info().attach('cw-p157-cut', {
     body: await page.screenshot({ fullPage: true }),
     contentType: 'image/png',
   });
@@ -81,6 +148,13 @@ async function addCoreMenu(page: Page) {
       if (state.failBootstrap) throw new TypeError('network');
       const body = (await reply.json()) as { message: { sidebars: unknown[] } };
       const note = { type: 'Link', link_type: 'DocType', link_to: 'Note' };
+      body.message.sidebars.push({
+        name: 'notes_group',
+        data: {
+          app: 'notes',
+          items: [{ type: 'Link', link_type: 'Page', link_to: 'notes_list' }],
+        },
+      });
       body.message.sidebars.push({
         name: 'Genel',
         data: {
@@ -112,6 +186,10 @@ test('CW-P157: a URL row is a gap and measuring again keeps the button and the r
   await page.goto('/administration/coverage');
   const gaps = page.getByRole('list', { name: 'Karşılığı olmayan yollar' });
   await expect(gaps.getByText('Yardım sitesi')).toBeVisible({ timeout: 30_000 });
+  for (const list of [gaps, page.getByRole('list', { name: 'Dış paketler' })]) {
+    await expect(list).not.toContainText(/notes_list|notes_group/);
+    await expect(list.getByText('Menü 1')).toBeVisible();
+  }
   const core = page.getByRole('list', { name: 'Çekirdek' });
   await expect(core.getByRole('listitem')).toHaveCount(4);
   await expect(core.getByRole('listitem').first()).toContainText('Çekirdek · Menü · Genel');
