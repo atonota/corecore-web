@@ -161,11 +161,26 @@ describe('unused assets', () => {
     expect(replacementFor('antd/es/pagination', undefined)).toBeNull();
   });
 
+  it('omits only unused App overlays and keeps the message API', () => {
+    const app = antdFile('app/App.js');
+    for (const source of ['../modal/useModal', '../notification/useNotification']) {
+      expect(replacementFor(source, app)).toMatch(/no-app-overlay/);
+      expect(replacementFor(source, antdFile('modal/index.js'))).toBeNull();
+    }
+    expect(replacementFor('../message/useMessage', app)).toBeNull();
+  });
+
   it('the libraries still import what the plugin replaces', () => {
     for (const [file, part] of UNUSED_PARTS)
       expect(read(antdFile(file)), `${file} ${part}`).toContain(` from '${part}';`);
     expect(read('node_modules/rc-resize-observer/es/utils/observerUtil.js')).toContain(
       `from 'resize-observer-polyfill'`,
+    );
+    expect(read(antdFile('form/context.js'))).toContain(
+      "import { FormProvider as RcFormProvider } from 'rc-field-form';",
+    );
+    expect(read('node_modules/rc-field-form/es/index.js')).toContain(
+      'import { FormProvider } from "./FormContext";',
     );
     // Both upload boxes of the chat hide the file list.
     for (const name of ['SilentUploader', 'PlaceholderUploader'])
@@ -205,6 +220,11 @@ describe('unused assets', () => {
   /** Uses of an antd part that is not in the bundle. */
   const missingParts = (code: string) => {
     const found = [...code.matchAll(TABLE_WORDS)].map(([word]) => word);
+    // Only message remains on antd's App context. Reject indirect access as well.
+    const otherAppAccess = code
+      .replace(/\{\s*message(?:\s*:\s*\w+)?\s*\}\s*=\s*\w+\.useApp\(\)/g, '')
+      .replace(/\w+\.useApp\(\)\.message\b/g, '');
+    if (/\buseApp\b/.test(otherAppAccess)) found.push('App overlay');
     // These forms hide which component is used, so the checks below would not see it.
     if (/from ['"]antd\/(?:es|lib)\/(?:table|upload|color-picker)\b/.test(code))
       found.push('deep import');
@@ -255,6 +275,20 @@ describe('unused assets', () => {
     expect(missingParts(`import { Table } from 'antd';\n${code}`)).toEqual([part]);
   });
 
+  it('permits message but rejects App overlays or indirect access', () => {
+    expect(missingParts('const { message: toast } = App.useApp();')).toEqual([]);
+    expect(missingParts('const toast = AntApp.useApp().message;')).toEqual([]);
+    for (const code of [
+      'const { modal } = App.useApp();',
+      'const { message, notification } = AntApp.useApp();',
+      'App.useApp().notification.open({});',
+      'const api = App.useApp();',
+      'const { useApp } = App;',
+    ]) {
+      expect(missingParts(code), code).toEqual(['App overlay']);
+    }
+  });
+
   it('sees a missing antd part in the other forms it can be written', () => {
     const from = (names: string, rest = '') =>
       missingParts(`import ${names} from 'antd';\n${rest}`);
@@ -298,6 +332,14 @@ describe('unused assets', () => {
       };
       expect(() => part.default(...props), name).toThrow(/is not in the bundle/);
     }
+  });
+
+  it('creates no App overlay and fails loudly if a new screen asks for one', async () => {
+    const { default: useNoAppOverlay } = await import('./replacements/no-app-overlay');
+    const [api, holder] = useNoAppOverlay();
+    expect(holder).toBeNull();
+    expect(() => Reflect.get(api, 'confirm')).toThrow(/is not in the bundle/);
+    expect(() => Reflect.get(api, 'open')).toThrow(/is not in the bundle/);
   });
 
   it('the color picker opens without a preset list and fails loudly with one', () => {

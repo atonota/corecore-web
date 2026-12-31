@@ -50,6 +50,8 @@ const replacement = (name: string) =>
 
 /** antd parts that no screen shows: the file that imports the part, the import, and the stand-in. */
 export const UNUSED_PARTS = [
+  ['app/App.js', '../modal/useModal', 'no-app-overlay'],
+  ['app/App.js', '../notification/useNotification', 'no-app-overlay'],
   ['table/InternalTable.js', '../pagination', 'no-table-pagination'],
   ['table/InternalTable.js', './hooks/useSelection', 'no-table-selection'],
   ['table/Table.js', './hooks/useSelection', 'no-table-selection'],
@@ -73,7 +75,18 @@ export function unusedAssetsPlugin(): Plugin {
     name: 'unused-assets',
     apply: 'build',
     enforce: 'pre',
-    resolveId: (source, importer) => replacementFor(source, importer),
+    resolveId(source, importer) {
+      // The login screen needs form context, not the field engine. Resolve the same provider
+      // directly so the rest of rc-field-form stays with pages that actually render forms.
+      if (source === 'rc-field-form' && importer?.endsWith('/antd/es/form/context.js')) {
+        return this.resolve('rc-field-form/es/FormContext', importer);
+      }
+      // The shared dialog renders Modal directly. Its static helpers would bring back useModal.
+      if (source === './modal' && importer?.endsWith('/antd/es/index.js')) {
+        return this.resolve('./modal/Modal', importer);
+      }
+      return replacementFor(source, importer);
+    },
     transform(code, id) {
       const icon = ICON_DEFINITION.exec(id)?.[1];
       if (icon) return { code: keepUsedWeights(code, icon), map: null };
