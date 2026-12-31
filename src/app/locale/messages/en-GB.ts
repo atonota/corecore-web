@@ -89,7 +89,7 @@ export const enGB = {
   'collection.saveView.cancel': 'Cancel',
   'collection.saveView.failed': 'The view could not be saved.',
   'collection.saveView.name': 'View name',
-  'collection.saveView.open': 'Save view',
+  'collection.saveView.open': 'Add as view',
   'collection.saveView.submit': 'Save',
   'collection.savedView.all': 'All',
   'collection.savedView.legend': 'Saved view',

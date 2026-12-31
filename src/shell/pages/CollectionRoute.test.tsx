@@ -129,7 +129,10 @@ describe('CollectionRoute', () => {
         `/satis/teklif?filter=status&value=${encodeURIComponent('Açık')}&sort=title`,
       );
     const save = async (name: string) => {
-      fireEvent.click(await screen.findByRole('button', { name: /Görünümü kaydet/ }));
+      const add = await screen.findByRole('button', { name: /Görünüm olarak ekle/ });
+      // The record form beside the list has its own "Kaydet". The list action must not share it.
+      expect(screen.queryByRole('button', { name: /kaydet/i })).not.toBeInTheDocument();
+      fireEvent.click(add);
       fireEvent.change(screen.getByRole('textbox', { name: 'Görünüm adı' }), {
         target: { value: name },
       });
@@ -155,7 +158,7 @@ describe('CollectionRoute', () => {
       );
       // The server reset the filter the user may no longer read. The list does not show it.
       expect(screen.queryByText('Durum: Açık')).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Görünümü kaydet/ })).toHaveFocus();
+      expect(screen.getByRole('button', { name: /Görünüm olarak ekle/ })).toHaveFocus();
     });
 
     it('keeps the name and says so when the save fails', async () => {

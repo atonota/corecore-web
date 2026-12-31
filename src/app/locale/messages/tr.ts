@@ -84,7 +84,7 @@ export const tr: Catalog<MessageKey> = {
   'collection.saveView.cancel': 'Vazgeç',
   'collection.saveView.failed': 'Görünüm kaydedilemedi.',
   'collection.saveView.name': 'Görünüm adı',
-  'collection.saveView.open': 'Görünümü kaydet',
+  'collection.saveView.open': 'Görünüm olarak ekle',
   'collection.saveView.submit': 'Kaydet',
   'collection.savedView.all': 'Tümü',
   'collection.savedView.legend': 'Kayıtlı görünüm',
