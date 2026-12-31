@@ -63,6 +63,18 @@ export interface ShellSidebar {
   links: ShellSidebarLink[];
 }
 
+/** A versioned module screen from the manifest (CC-P404). The server checked its file digest. */
+export interface ModuleScreen {
+  app: string;
+  id: string;
+  title: string;
+  /** Panel path. */
+  route: string;
+  file: string;
+  version: string;
+  sha256: string;
+}
+
 export interface ShellNavigationData {
   /**
    * Fetches the menu groups. Returns an empty list if there is no data or the server refuses the request.
@@ -108,6 +120,11 @@ export interface ShellNavigationData {
    * Returns an empty list if the server refuses the request. On any other failure the promise is rejected.
    */
   loadProducts?: (signal: AbortSignal) => Promise<ShellProduct[]>;
+  /**
+   * Reads the module screens of manifest version 1 (CW-P80). The server leaves out refused screens and
+   * screens the user may not see. A refused request gives an empty list; other failures reject.
+   */
+  loadModuleScreens?: (signal: AbortSignal) => Promise<ModuleScreen[]>;
 }
 
 /** Account type. `reseller` is a reseller account, `tenant` is a tenant account. */
