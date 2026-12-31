@@ -12,6 +12,7 @@ import { type LogoutOutcome, mockState } from './handlers';
 import { resetIdentityState } from './identity';
 import { pressBillingState } from './press-billing';
 import { openSampleSupportRequest } from './press-support';
+import { SESSION_OPERATOR_ROLE } from './press-ops';
 import { pressPlansState } from './press-plans';
 import { type AssignFault, userAdminState } from './user-admin';
 
@@ -82,6 +83,11 @@ const SCENARIOS: Record<string, () => void> = {
   'rol-tenant-admin-assistant': () => setRole('Tenant Admin Assistant'),
   'rol-reseller-admin': () => setRole('Reseller Admin'),
   'rol-reseller-assistant': () => setRole('Reseller Assistant'),
+  /** A platform operator with the Press operator role (CW-P37). No tenant type is readable. */
+  'rol-operator': () => {
+    mockState.roles = ['Website User', SESSION_OPERATOR_ROLE];
+    mockState.readableDocTypes = new Set();
+  },
   /** The first help request gets a server error (500). Later requests get a response. */
   'yardim-ilk-istek-hatasi': () => {
     mockState.helpFailures = 1;
@@ -229,6 +235,20 @@ const SCENARIOS: Record<string, () => void> = {
   /** Exposes open module sidebars in `get_bootstrap` for module activation tests (CW-P33). */
   'moduller-acik': () => {
     appModulesMockState.exposeSidebars = true;
+  },
+  /** Country rule scenario for family-name-first ordering (CW-P18). */
+  'ulke-jp': () => {
+    mockState.bootLocale = {
+      language_tag: 'tr-TR',
+      language: 'tr',
+      region: 'TR',
+      time_zone: 'Asia/Tokyo',
+      transaction_currency: 'TRY',
+      billing_country: 'JP',
+      measurement_system: 'metric',
+      selected_market: 'TR',
+      open_markets: ['TR'],
+    };
   },
   // The next role profile write fails in one of four ways (CW-P77, `./user-admin.ts`).
   'rol-profili-yanit-kaybi': () => setAssignFault('lost-response'),

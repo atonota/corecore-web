@@ -1,4 +1,5 @@
 import { base } from './base-en-GB';
+import { operatorEnGB, type CustomerMessageKey } from './operator-en-GB';
 import type { DemoMessageKey } from './demo-en-GB';
 /**
  * Source catalogue: British English (Decision 44, AJA-1407).
@@ -9,6 +10,7 @@ import type { DemoMessageKey } from './demo-en-GB';
  */
 export const enGB = {
   ...base,
+  ...operatorEnGB,
   'aiStudio.notConnected.body':
     'This panel is not connected to the model gateway yet. So the assistant cannot answer.',
   'aiStudio.notConnected.next': 'When the connection is set up, the chat opens on this page.',
@@ -761,6 +763,7 @@ export const enGB = {
   'modules.users.noRoleProfile': 'No role profile',
   'modules.users.noUsers': 'There are no users yet. Invite the first person.',
   'modules.users.profileRoles': 'Roles of this profile',
+  'modules.users.pronunciation': 'Pronunciation',
   'modules.users.removed': '{role} is removed.',
   'modules.users.roleProfile': 'Role profile',
   'modules.users.roleProfileAssign': 'Assign profile',
@@ -914,6 +917,9 @@ export const enGB = {
   'record.validationMaxLength': '{label} must be at most {max} characters.',
   'record.validationNonNegative': '{label} cannot be negative.',
   'record.validationNumber': '{label} must be a valid number.',
+  'record.validationPhone': '{label} must be a valid phone number.',
+  'record.validationPhoneCountry':
+    'Write {label} with the country code, for example +41 44 668 18 00.',
   'record.validationPair': '{label} is empty. Fill in both boxes or clear both.',
   'record.validationRange': '{label} must be between {min} and {max}.',
   'record.validationRequired': '{label} is required.',
@@ -1367,4 +1373,4 @@ export const enGB = {
 } as const;
 
 /** Product keys and the keys of the demo pages (`demo-en-GB.ts`). */
-export type MessageKey = keyof typeof enGB | DemoMessageKey;
+export type MessageKey = keyof typeof enGB | DemoMessageKey | CustomerMessageKey;

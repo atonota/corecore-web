@@ -1,4 +1,5 @@
 import { base } from './base-tr';
+import { operatorTr } from './operator-tr';
 import type { Catalog } from './format-message';
 import type { MessageKey } from './en-GB';
 
@@ -8,6 +9,7 @@ import type { MessageKey } from './en-GB';
  */
 export const tr: Catalog<MessageKey> = {
   ...base,
+  ...operatorTr,
   'aiStudio.notConnected.body':
     'Bu panel henüz model geçidine bağlı değil. Bu yüzden asistan yanıt veremez.',
   'aiStudio.notConnected.next': 'Bağlantı kurulunca sohbet bu sayfada açılır.',
@@ -737,6 +739,7 @@ export const tr: Catalog<MessageKey> = {
   'modules.users.noRoleProfile': 'Rol profili yok',
   'modules.users.noUsers': 'Henüz kullanıcı yok. İlk kişiyi davet edin.',
   'modules.users.profileRoles': 'Bu profilin verdiği roller',
+  'modules.users.pronunciation': 'Okunuş',
   'modules.users.removed': '{role} kalkar.',
   'modules.users.roleProfile': 'Rol profili',
   'modules.users.roleProfileAssign': 'Profili ata',
@@ -886,6 +889,9 @@ export const tr: Catalog<MessageKey> = {
   'record.validationMaxLength': '{label} alanı en çok {max} karakter olabilir.',
   'record.validationNonNegative': '{label} alanı negatif olamaz.',
   'record.validationNumber': '{label} alanı geçerli bir sayı olmalıdır.',
+  'record.validationPhone': '{label} alanı geçerli bir telefon numarası olmalıdır.',
+  'record.validationPhoneCountry':
+    '{label} alanına numarayı ülke koduyla yazın. Örnek: +41 44 668 18 00',
   'record.validationPair': '{label} boş. İki kutuyu da doldurun ya da ikisini de boşaltın.',
   'record.validationRange': '{label} {min} ile {max} arasında olmalıdır.',
   'record.validationRequired': '{label} alanı zorunludur.',

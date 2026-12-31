@@ -19,7 +19,12 @@ import {
   type TenantTerms,
 } from '@/app/locale';
 
-import { BILLING_ACCESS, moduleRegistrations, RESELLER_LINK_DOCTYPE } from '@/modules';
+import {
+  BILLING_ACCESS,
+  moduleRegistrations,
+  OPERATOR_ACCESS,
+  RESELLER_LINK_DOCTYPE,
+} from '@/modules';
 
 import { type DisplayNames, sharedNames } from './display-names';
 import { menuGroups } from './menu-groups';
@@ -45,7 +50,10 @@ const moduleRules = new Map(
  */
 export const requiredDocTypes: readonly string[] = [
   ...new Set(moduleRegistrations.flatMap((m) => [...(m.requires ?? []), ...(m.excludes ?? [])])),
-].filter((doctype) => doctype !== RESELLER_LINK_DOCTYPE && doctype !== BILLING_ACCESS);
+].filter(
+  (doctype) =>
+    doctype !== RESELLER_LINK_DOCTYPE && doctype !== BILLING_ACCESS && doctype !== OPERATOR_ACCESS,
+);
 
 export const routeNav: NavEntry[] = menuEntries(routeRegistry).map((r): NavEntry => {
   const { requires = [], excludes = [] } = moduleRules.get(r.path) ?? {};
