@@ -28,6 +28,7 @@
     "eslint.config.js",
     "tests/e2e",
     "scripts",
+    "packages/*/vite.config.ts",
     "src/**/*.node.test.ts"
   ]
 }

@@ -1,0 +1,16 @@
+{
+  "version": "1.0.0",
+  "exports": [
+    "AppProviders",
+    "Button",
+    "Card",
+    "Checkbox",
+    "Input",
+    "InputNumber",
+    "Radio",
+    "Select",
+    "Switch",
+    "Tabs",
+    "Tag"
+  ]
+}
