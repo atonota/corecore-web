@@ -121,6 +121,7 @@ const RESELLER_PROBE_PATH = '/api/method/platform_core.api.reseller.list_custome
 
 /** Module action endpoint. `suite_modules` lists the open products for users with the product role. */
 const MODULE_CALL_PATH = '/api/method/platform_core.api.app_modules.call';
+const MANIFEST_PATH = '/api/method/platform_core.api.app_modules.get_manifest';
 const LIST_PRODUCTS = { module: 'suite_modules', action: 'list_products', params: {} };
 
 // The record view is fetched in its own chunk; it loads only when the record route opens.
@@ -311,6 +312,29 @@ export function createShellViewData(
               ),
           }
         : {}),
+      // CW-P80: module screens of the versioned manifest (CC-P404). The parser stays in its own chunk.
+      async loadModuleScreens(signal) {
+        const response = await api.requestDocument({
+          method: 'GET',
+          path: MANIFEST_PATH,
+          query: { version: '1' },
+          signal,
+        });
+        if (!response.ok) {
+          if (isRefusal(response.error)) return [];
+          throw response.error;
+        }
+        const { parseManifest, isVersionedScreen } = await import('@/modules/app-modules/model');
+        let manifest;
+        try {
+          manifest = parseManifest((response.body as { message?: unknown } | null)?.message);
+        } catch {
+          throw new ApiError({ kind: 'invalid_response', status: response.status });
+        }
+        return manifest.apps.flatMap(({ name, screens }) =>
+          screens.filter(isVersionedScreen).map(({ permission: _, ...s }) => ({ app: name, ...s })),
+        );
+      },
       // A site without the module answers with 403. That is an answer: the menu has no products.
       async loadProducts(signal) {
         const response = await api.requestDocument({
