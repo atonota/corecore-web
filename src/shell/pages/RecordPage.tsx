@@ -3,11 +3,12 @@ import { Button, Form, InputNumber, Space } from 'antd';
 import { useLanguage } from '@/app/locale';
 import { UnreadNumber } from '@/app/locale/unread-number';
 import { useNumberInput } from '@/app/locale/useNumberInput';
-import { PlainInput as Input } from '@/components/controls';
+import { PlainInput as Input, Tabs } from '@/components/controls';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import { useMessage } from '@/app/locale';
+import { moduleRegistrations } from '@/modules/registry';
 import { closedRecord } from '@/views/collection';
 
 import { useDisplayNames } from '../display-names';
@@ -32,7 +33,10 @@ export default function RecordPage() {
   const record = useRef<HTMLDivElement>(null);
   const room = useRecordRoom(split);
   const compact = useRecordCompact();
-  const layout = recordLayout(compact || !room, Boolean(useViewData()?.collection));
+  const declared = moduleRegistrations.find(({ id }) => id === module)?.recordLayout;
+  const layout = recordLayout(compact, Boolean(useViewData()?.collection), declared, room);
+  const navigate = useNavigate();
+  const collection = `${routes.collection(module, doctype)}${search}`;
   // The first page of the visit has the key `default`. It leaves the focus at the top of the page.
   const arrived = key !== 'default';
   useEffect(() => {
@@ -83,10 +87,19 @@ export default function RecordPage() {
         aria-label={names.record(doctype, name)}
         tabIndex={-1}
       >
-        <Link
-          className="shell-record-split-close"
-          to={`${routes.collection(module, doctype)}${search}`}
-        >
+        {layout === 'tab' && (
+          <Tabs
+            value="form"
+            options={[
+              { value: 'list', label: m('collection.header.eyebrow') },
+              { value: 'form', label: m('collection.viewType.option.form') },
+            ]}
+            onChange={(value) => {
+              if (value === 'list') void navigate(collection);
+            }}
+          />
+        )}
+        <Link className="shell-record-split-close" to={collection}>
           {m('collection.sheet.close')}
         </Link>
         <RecordContent search={search} />
