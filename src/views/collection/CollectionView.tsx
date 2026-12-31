@@ -129,10 +129,7 @@ export interface CollectionViewProps {
    * If not given, Pivot and Report summarise only the loaded page.
    */
   summarySource?: CollectionSummarySource | undefined;
-  /**
-   * Turns on the views other than the table. Off by default.
-   * It stays off in the main app until the typed `group_summary` client reaches `main`.
-   */
+  /** Preview fallback only when the module supplies no view declarations. */
   enableExperimentalCollectionViews?: boolean;
   /**
    * Returns the record's address. If given, the record name in the table links to the record.
@@ -220,12 +217,22 @@ export function CollectionView({
     () => readQuery(params, definition, savedViews),
     [params, definition, savedViews],
   );
+  const viewOptions = useMemo(
+    () =>
+      collectionViewOptions.filter(({ value }) => {
+        if (value === 'table') return true;
+        if (!definition.views) return enableExperimentalCollectionViews;
+        const view = definition.views[value as ViewType];
+        return view?.providerAvailable === true && view.allowed === true;
+      }),
+    [definition.views, enableExperimentalCollectionViews],
+  );
   const query = useMemo(
     () =>
-      enableExperimentalCollectionViews
+      viewOptions.some(({ value }) => value === requestedQuery.view)
         ? requestedQuery
         : { ...requestedQuery, view: 'table' as const },
-    [requestedQuery, enableExperimentalCollectionViews],
+    [requestedQuery, viewOptions],
   );
   // The address only names a view that is not known yet. The query is unknown, so nothing is requested.
   const waiting = savedViewsStatus === 'loading' && namesOnlySavedView(params);
@@ -470,16 +477,13 @@ export function CollectionView({
                 )}
             </p>
           )}
-          {(!narrow || enableExperimentalCollectionViews) && (
+          {(!narrow || viewOptions.length > 1) && (
             <label className="collection-view-type">
               <span>{text('collection.viewType.label')}</span>
               <Select
                 aria-label={text('collection.viewType.label')}
                 value={query.view}
-                options={(enableExperimentalCollectionViews
-                  ? collectionViewOptions
-                  : collectionViewOptions.filter((option) => option.value === 'table')
-                ).map((option) => ({
+                options={viewOptions.map((option) => ({
                   value: option.value,
                   label: text(`collection.viewType.option.${option.value as ViewType}`),
                 }))}
@@ -535,7 +539,7 @@ export function CollectionView({
               </Button>
             )}
           </div>
-          {!enableExperimentalCollectionViews && requestedQuery.view !== 'table' && (
+          {requestedQuery.view !== query.view && (
             <p role="status">{text('collection.viewType.disabled')}</p>
           )}
         </div>

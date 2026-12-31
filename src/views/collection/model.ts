@@ -115,6 +115,7 @@ export function createDefinition(input: unknown, roles: ViewRoles = {}): Collect
     titleField,
     sensitivity: recordSensitivity,
   };
+  if (roles.views) definition.views = roles.views;
   const maskFields = schema['support_mask_fields'];
   if (maskFields !== undefined && maskFields !== null) {
     if (!Array.isArray(maskFields) || maskFields.some((name) => typeof name !== 'string'))

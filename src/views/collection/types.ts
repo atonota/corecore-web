@@ -18,7 +18,18 @@ export interface CollectionField {
   /** Frappe permission level. A field above level 0 is masked in a support share (CW-P41). */
   permlevel?: number;
 }
+/** Effective view declarations supplied by the module for this record type. */
+type CollectionViews = Partial<
+  Record<
+    ViewType,
+    {
+      providerAvailable?: boolean;
+      allowed?: boolean;
+    }
+  >
+>;
 export interface CollectionDefinition {
+  views?: CollectionViews;
   label: string;
   sensitivity: Sensitivity;
   doctype: string;
@@ -32,6 +43,7 @@ export interface CollectionDefinition {
   durationField?: string;
 }
 export interface ViewRoles {
+  views?: CollectionViews;
   label?: string;
   groupField?: string;
   startField?: string;

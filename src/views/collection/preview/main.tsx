@@ -58,10 +58,16 @@ const source: CollectionSource =
       : state === 'error'
         ? { list: () => Promise.reject(new Error('Önizleme hatası')) }
         : api;
+const enabled = { providerAvailable: true, allowed: true };
 const definition =
   state === 'unauthorized'
     ? { ...sampleDefinition, doctype: RESTRICTED_SAMPLE_DOCTYPE }
-    : sampleDefinition;
+    : params.get('manifest') === '1'
+      ? {
+          ...sampleDefinition,
+          views: { table: enabled, kanban: enabled, pivot: enabled, report: enabled },
+        }
+      : sampleDefinition;
 const row = params.get('row');
 const rowHeight = row === 'sm' || row === 'lg' ? row : 'md';
 const mode = params.get('theme') === 'light' ? 'light' : 'dark';
