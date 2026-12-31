@@ -110,7 +110,6 @@ export function TableView({
               {recordHref && (
                 <td>
                   <Button
-                    size="small"
                     aria-haspopup="dialog"
                     onClick={(event) =>
                       setPreview({ name: row.name, trigger: event.currentTarget })
