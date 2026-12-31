@@ -358,20 +358,44 @@ test.describe('CW-P21 translator in-context editing mode', () => {
     await expect(page.locator('html')).not.toHaveAttribute('data-translate-mode', 'on');
   });
 
+  async function runOriginal(page: Page, target: Locator, key: string) {
+    await target.click();
+    const sheet = editorOf(page);
+    await expect(sheet.getByTestId('translate-key')).toHaveText(key);
+    await sheet.getByRole('button', { name: 'Asıl eylemi yap' }).click();
+    await expect(sheet).toHaveCount(0);
+  }
+
+  test('the original action opens the sidebar rail panel and keeps it closed on the second click', async ({
+    page,
+  }) => {
+    test.skip(page.viewportSize()?.width !== 1440, 'The sidebar rail needs a wide screen.');
+    await enableTranslatorRole(page);
+    await page.addInitScript(() => localStorage.setItem('atonota.shell.sidebar', 'rail'));
+    await page.goto(DEMO_TRANSLATE);
+    const rail = page.locator('.shell-sb[data-variant="rail"]');
+    const trigger = rail.getByRole('button', { name: 'Komut alanı', exact: true });
+    const panel = rail.locator('[data-fly-host="command"] .shell-fly');
+    await expect(trigger).toHaveAttribute('data-message-key', 'shell.command.label');
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    await runOriginal(page, trigger, 'shell.command.label');
+    await expect(trigger).toBeFocused();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    await expect(panel).toBeVisible();
+    await expect(panel).toHaveCSS('opacity', '1');
+
+    await runOriginal(page, trigger, 'shell.command.label');
+    await expect(panel).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  });
+
   test.describe('independent review at 320 px', () => {
     test.beforeEach(async ({ page }) => {
       test.skip(page.viewportSize()?.width !== 320, 'The review cases are measured at 320 CSS px.');
       await enableTranslatorRole(page);
     });
-
-    /** Runs the tapped control's own action through the editor, like a translator on a phone. */
-    async function runOriginal(page: Page, target: ReturnType<Page['locator']>, key: string) {
-      await target.click();
-      const sheet = editorOf(page);
-      await expect(sheet.getByTestId('translate-key')).toHaveText(key);
-      await sheet.getByRole('button', { name: 'Asıl eylemi yap' }).click();
-      await expect(sheet).toHaveCount(0);
-    }
 
     test('edits a text in the notification dialog above it and closes the dialog with X', async ({
       page,
