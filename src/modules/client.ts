@@ -116,6 +116,11 @@ export interface ModuleClientOptions {
   plans?: PlanLiveConfig | undefined;
   /** Tests pass a stand-in for Press. The product uses the browser's `fetch`. */
   fetch?: typeof fetch;
+  /**
+   * AI contract (CW-P37): callers may disable reads. Only the build can enable them.
+   * The static guard lets Vite omit the live client when the access path is undecided.
+   */
+  operator?: boolean | undefined;
 }
 
 export function createModuleClient(
@@ -192,6 +197,12 @@ export function createModuleClient(
                 ...(options.fetch ? { fetch: options.fetch } : {}),
               }),
             ),
+        }
+      : {}),
+    // CW-P37: the operator client is a separate chunk. It exists only when the live setting is on.
+    ...(import.meta.env.VITE_OPERATOR_LIVE === 'on' && options.operator !== false
+      ? {
+          operator: () => import('./operator/ops-client').then((m) => m.createOperatorClient(api)),
         }
       : {}),
   };

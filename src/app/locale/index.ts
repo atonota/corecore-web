@@ -15,9 +15,18 @@ export { localeBundle, type LocaleBundle, type XLocale } from './locale-map';
 export {
   createFormatter,
   formatMoney,
+  formatPersonName,
   parseDocumentDatetime,
+  resolveCountryCode,
+  resolvePersonNameOrder,
   type FormatSettings,
   type Formatter,
+  type PersonNameOrder,
+  type PersonNameParts,
+  type PhoneDisplayStyle,
+  type PhoneFormatOptions,
+  type PhoneRegionRule,
+  type ServerNameOrder,
   type SiteFormatting,
 } from './format';
 export { LanguageProvider } from './LanguageProvider';
@@ -35,6 +44,7 @@ export {
   useCatalogSiteUrl,
   useFailedLanguage,
   useFormat,
+  useFormatting,
   useLanguage,
   useLocale,
   useLocaleBundle,

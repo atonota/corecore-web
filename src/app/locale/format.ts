@@ -5,6 +5,13 @@
  * Components do not build `Intl` objects with a hard-coded locale; they use the `useFormat()` hook.
  */
 import type { CountryRules } from './country-formats';
+import {
+  resolveCountryCode,
+  resolvePersonNameOrder,
+  type PersonNameOrder,
+  type ServerNameOrder,
+} from './person-name';
+import type { PhoneDisplayStyle } from './phone';
 import { FALLBACK_LOCALE, type AppLanguage, type LocaleTag } from './language';
 import { localeBundle } from './locale-map';
 import {
@@ -16,6 +23,18 @@ import {
 import { writeNumber } from './number-format';
 import { weekDayNumber, type FormatPreferences } from './preferences';
 
+export {
+  formatPersonName,
+  resolveCountryCode,
+  resolvePersonNameOrder,
+  type PersonNameOrder,
+  type PersonNameParts,
+  type ServerNameOrder,
+} from './person-name';
+// Phone and e-mail code is imported from `./phone` and `./email` by the screens that use it,
+// so pages that do not use it do not download it.
+export type { PhoneDisplayStyle, PhoneFormatOptions, PhoneRegionRule } from './phone';
+
 /** The boot data format fields that the UI uses. */
 export interface SiteFormatting {
   /** Validated profile preferences, cleared with the session. */
@@ -24,10 +43,20 @@ export interface SiteFormatting {
   time_zone?: string | null | undefined;
   /** The site's default currency. Example: `TRY`. If absent, the amount is written as a plain number. */
   currency?: string | null | undefined;
-  /** The region in the `locale` field. Example: `GB`. Used for the distance unit. */
+  /** The region subtag of the UI language in the `locale` field. Example: `GB`. Used for the distance unit fallback. */
   region?: string | null | undefined;
+  /** ISO 3166-1 alpha-2 country of the user or company. Used for phone and person name rules, never derived from the UI language. */
+  country_code?: string | null | undefined;
   /** The measurement system in the `locale` field. It takes precedence over the region. */
   measurement_system?: MeasurementSystem | null | undefined;
+  /** Site number format pattern from bootstrap `formatting`. */
+  number_format?: string | null | undefined;
+  /** Site rounding method from bootstrap `formatting`. */
+  rounding_method?: string | null | undefined;
+  /** Person name field order from the server country rule (`given_first`, `family_first` or `auto`). */
+  name_order?: ServerNameOrder | null | undefined;
+  /** Phone display style from the server (`national`, `local` or `international`). */
+  phone_format?: PhoneDisplayStyle | 'local' | null | undefined;
   /** Colours of a rise and a fall from the `locale` field (CC-P275). If absent, the screen keeps its good and bad colours. */
   trend_colors?: TrendColors | null | undefined;
   /** Formats of the user's country. If absent, formats follow the UI language. */
@@ -41,7 +70,9 @@ export interface FormatSettings {
   timeZone?: string | null | undefined;
   currency?: string | null | undefined;
   region?: string | null | undefined;
+  countryCode?: string | null | undefined;
   measurementSystem?: MeasurementSystem | null | undefined;
+  nameOrder?: ServerNameOrder | null | undefined;
   /**
    * Display preferences from the language tag's `-u-` keywords (CW-P9). Example: `{ hourCycle: 'h12' }`.
    * They change only the shown text. Parsing and stored values stay the same.
@@ -95,6 +126,10 @@ export interface Formatter {
   distanceUnit: DistanceUnit;
   /** Road distance. The value is in kilometres. Example: in region `GB`, 42.195 -> "26.2 mi". */
   distance: (kilometres: number) => string;
+  /** Active ISO 3166-1 alpha-2 country of the user or company, never derived from the UI language. */
+  countryCode: string | undefined;
+  /** Person name field order from the server country rule (`given_first` or `family_first`). */
+  nameOrder: PersonNameOrder;
   /** The display preferences in use. An empty object means the locale defaults. */
   preferences: FormatPreferences;
   /** First day of the week, Monday is 1 and Sunday is 7. It comes from `-u-fw-`, else from the locale. */
@@ -372,6 +407,12 @@ export function createFormatter(settings: FormatSettings): Formatter {
     region: settings.region,
     measurementSystem: settings.measurementSystem,
   });
+  const activeCountryCode = resolveCountryCode(settings.countryCode);
+  const resolvedNameOrder = resolvePersonNameOrder({
+    nameOrder: settings.nameOrder,
+    region: activeCountryCode,
+    language: settings.locale ?? settings.language,
+  });
 
   return {
     language: settings.language,
@@ -419,6 +460,8 @@ export function createFormatter(settings: FormatSettings): Formatter {
         unit,
         maximumFractionDigits: 1,
       }),
+    countryCode: activeCountryCode,
+    nameOrder: resolvedNameOrder,
     preferences,
     firstDayOfWeek: preferences.firstDay
       ? weekDayNumber(preferences.firstDay)

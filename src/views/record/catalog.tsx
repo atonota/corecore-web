@@ -1,9 +1,11 @@
 import { CalendarBlank, Clock, Sparkle, WarningCircle } from '@phosphor-icons/react';
 import { Button, Checkbox, InputNumber, Select } from 'antd';
 import { PlainInput as Input } from '@/components/controls';
-import type { ReactNode } from 'react';
+import { useState, type ComponentProps, type ReactNode } from 'react';
 
 import { localeBundle, textMatches } from '@/app/locale';
+import { EMAIL_TYPING } from '@/app/locale/email';
+import { formatPhone, toE164Phone, type PhoneFormatOptions } from '@/app/locale/phone';
 import type { CountryRules } from '@/app/locale';
 import { useContentLang, useCountry } from '@/app/locale/language-context';
 import { UnreadNumber } from '@/app/locale/unread-number';
@@ -15,6 +17,8 @@ import { evaluateFieldState, isDocumentTruthy } from './conditions';
 import { normalizeDynamicLinkTarget } from './dynamicLink';
 import { ChildTableField, TableMultiSelectField } from './fields/ChildTableField';
 import { type FieldControlA11yProps, FieldShell } from './fields/FieldShell';
+import { isOptionalPersonSurname } from './layout';
+import { isEmailDocField, isPhoneDocField, phoneOptionsFromFormatting } from './validation';
 import { LinkField } from './fields/LinkField';
 import { LinkValue } from './fields/LinkValue';
 import { RichEditorField, SafeFormattedView } from './fields/RichContentFields';
@@ -160,6 +164,40 @@ export interface CatalogFieldProps {
   onAssistField?: ((request: RecordAssistRequest) => void) | undefined;
 }
 
+/**
+ * Phone input: shows the stored E.164 value in the server display format and stores what the
+ * user types in E.164 form. While the user types, the typed text stays on the screen.
+ */
+function PhoneInput({
+  value,
+  options,
+  onValue,
+  ...input
+}: Omit<ComponentProps<typeof Input>, 'value' | 'onChange'> & {
+  value: string;
+  options: PhoneFormatOptions;
+  onValue: (stored: string) => void;
+}) {
+  const [draft, setDraft] = useState<[stored: string, text: string]>();
+  const formatted = value && formatPhone(value, options);
+  return (
+    <Input
+      {...input}
+      type="tel"
+      inputMode="tel"
+      value={!input.readOnly && draft?.[0] === value ? draft[1] : formatted}
+      onFocus={() => setDraft([value, formatted])}
+      onBlur={() => setDraft(undefined)}
+      onChange={(event) => {
+        const text = event.target.value;
+        const stored = text.trim() ? (toE164Phone(text, options) ?? text) : '';
+        setDraft([stored, text]);
+        onValue(stored);
+      }}
+    />
+  );
+}
+
 /** Hard fields that open the assistant: free long text. Code and JSON are out of scope. */
 const ASSISTABLE_TYPES: ReadonlySet<string> = new Set([
   'Small Text',
@@ -235,6 +273,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
     baseValue,
     parentReadOnly,
   });
+  const effectiveRequired = state.required && !isOptionalPersonSurname(meta.schema.fields, field);
 
   if (!state.visible) {
     return null;
@@ -251,7 +290,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
       <FieldShell
         field={field}
         locale={locale}
-        required={state.required}
+        required={effectiveRequired}
         isDirty={isDirty}
         error={error}
         sourceNote={sourceNote}
@@ -264,7 +303,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
             value,
             doc,
             readOnly: state.readOnly,
-            required: state.required,
+            required: effectiveRequired,
             locale,
             onChange: (nextValue) => onChange(field.fieldname, nextValue),
           })
@@ -389,22 +428,35 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
 
       case 'Data':
       case 'Phone': {
-        const htmlInputType =
-          entry.canonicalType === 'Phone' || field.options === 'Phone'
-            ? 'tel'
-            : field.options === 'Email'
-              ? 'email'
-              : field.options === 'URL'
-                ? 'url'
-                : 'text';
+        if (isPhoneDocField(field)) {
+          return (
+            <PhoneInput
+              id={a11y.controlId}
+              {...cellLabel}
+              aria-labelledby={a11y.labelId}
+              aria-describedby={a11y.ariaDescribedBy}
+              aria-invalid={a11y.ariaInvalid}
+              size={compactCell ? 'small' : 'middle'}
+              readOnly={state.readOnly}
+              value={strVal}
+              options={phoneOptionsFromFormatting(formatting, locale, doc, parentDoc)}
+              onValue={(stored) => onChange(field.fieldname, stored)}
+            />
+          );
+        }
+        const isEmail = isEmailDocField(field);
+        const isUrl = field.options === 'URL';
         return (
           <Input
             id={a11y.controlId}
+            {...cellLabel}
             aria-labelledby={a11y.labelId}
             aria-describedby={a11y.ariaDescribedBy}
             aria-invalid={a11y.ariaInvalid}
-            lang={htmlInputType === 'text' ? contentLang : undefined}
-            type={htmlInputType}
+            lang={isEmail || isUrl ? undefined : contentLang}
+            type={isUrl ? 'url' : 'text'}
+            inputMode={isEmail ? 'email' : isUrl ? 'url' : 'text'}
+            {...(isEmail ? EMAIL_TYPING : {})}
             readOnly={state.readOnly}
             {...(typeof field.length === 'number' && field.length > 0
               ? { maxLength: field.length }
@@ -851,7 +903,7 @@ export function CatalogField(props: CatalogFieldProps): ReactNode {
     <FieldShell
       field={field}
       locale={locale}
-      required={state.required}
+      required={effectiveRequired}
       isDirty={isDirty}
       error={error}
       sourceNote={sourceNote}

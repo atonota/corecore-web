@@ -341,6 +341,7 @@ export const moduleMessages = {
   'modules.users.noRoleProfile': 'No role profile',
   'modules.users.noUsers': 'There are no users yet. Invite the first person.',
   'modules.users.profileRoles': 'Roles of this profile',
+  'modules.users.pronunciation': 'Pronunciation',
   'modules.users.removed': '{role} is removed.',
   'modules.users.roleProfile': 'Role profile',
   'modules.users.roleProfileAssign': 'Assign profile',

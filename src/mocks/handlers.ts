@@ -8,7 +8,7 @@ import { http, HttpResponse, matchRequestUrl, type JsonBodyType } from 'msw';
 import { TOOL_RESULT_PREFIX } from '@/api/ai-protocol';
 import { identityHandlers, resetIdentityState } from './identity';
 import { resetSettingsState, settingsHandlers } from './settings';
-import { resetUserAdminState, userAdminHandlers } from './user-admin';
+import { isEmailShape, resetUserAdminState, userAdminHandlers } from './user-admin';
 import { GROUP_SUMMARY_PATH } from '@/api/group-summary';
 import { adminHandlers, resetAdminMockState } from './admin';
 import {
@@ -26,6 +26,7 @@ import {
 import { supportShareHandlers } from './support-share';
 import { dataTransferHandlers, resetDataTransferState } from './data-transfer';
 import { pressBillingHandlers, resetPressBillingState } from './press-billing';
+import { pressOpsHandlers } from './press-ops';
 import { pressPlansHandlers, resetPressPlansState } from './press-plans';
 import { billingDetailsHandlers } from './billing-details';
 import type { components as CollectionComponents } from '@/api/generated/platform_core-collection';
@@ -179,6 +180,8 @@ export const mockState: {
   missingKeyBeacons: unknown[];
   /** Wrong translation reports the panel sent (CW-P20, CC-P312, `report_translation`). */
   translationReports: TranslationReportRequest[];
+  /** Optional `locale` object returned in the mock bootstrap response for country scenarios. */
+  bootLocale: Record<string, unknown> | undefined;
   /** Tenant branding fields returned by `get_bootstrap` (G-63, G-67). */
   branding: { logo_url: string | null; primary_color: string | null };
   /**
@@ -218,12 +221,18 @@ export const mockState: {
   /** Product list reply. `late` answers after 2 seconds. `fail-once` answers 500 to the first request. */
   productsReply: 'ok' | 'late' | 'fail-once';
 } = {
+  bootLocale: undefined,
+  trendColors: null,
   products: [],
   productsReply: 'ok',
   unreadNotifications: 0,
   languages: sampleBootstrap.languages.map((item) => ({ ...item })),
   missingKeyBeacons: [],
   translationReports: [],
+  messageCatalogs: new Map(),
+  termOverrides: [],
+  termsVersion: 1,
+  densityHint: undefined,
   userLanguage: storedUserLanguage(),
   languageSaveRejected: false,
   roles: [...sampleBootstrap.user.roles],
@@ -240,19 +249,14 @@ export const mockState: {
   aiAccounts: new Map(sampleAiAccounts.map((item) => [item.name, { ...item }])),
   aiConnections: new Map(sampleAiConnections.map((item) => [item.name, { ...item }])),
   providerBusy: false,
+  guardian: { country: 'SE', age: 14, guardian_consent_required: false, status: 'not_required' },
   signedIn: true,
   proposals: new Map<string, ReturnType<typeof sampleProposal>>(),
   records: sampleRecords(),
   deleteDenied: new Set<string>(),
   installations: sampleInstallations.map((item) => ({ ...item })),
-  trendColors: null,
-  messageCatalogs: new Map(),
-  termOverrides: [],
-  termsVersion: 1,
-  densityHint: undefined,
-  guardian: { country: 'SE', age: 14, guardian_consent_required: false, status: 'not_required' },
-  accessCheck: 'ok',
   branding: { logo_url: null, primary_color: null },
+  accessCheck: 'ok',
 };
 
 function enabledProviders(): { alias: string; display_name: string }[] {
@@ -307,6 +311,7 @@ export function resetMockState(): void {
   mockState.languages = sampleBootstrap.languages.map((item) => ({ ...item }));
   mockState.missingKeyBeacons = [];
   mockState.translationReports = [];
+  mockState.bootLocale = undefined;
   mockState.branding = { logo_url: null, primary_color: null };
   mockState.trendColors = null;
   mockState.messageCatalogs.clear();
@@ -832,6 +837,8 @@ export const handlers = [
   ...pressBillingHandlers,
   // CW-P35 Press plan and subscription endpoints (`./press-plans.ts`).
   ...pressPlansHandlers,
+  // CW-P37 Press operator endpoints (`./press-ops.ts`). Only the operator role gets data.
+  ...pressOpsHandlers(() => mockState.roles, SAMPLE_CSRF_TOKEN),
   // CW-P17 billing details endpoints of the panel backend (`./billing-details.ts`).
   ...billingDetailsHandlers,
   // G-97 part 3 data transfer (`./data-transfer.ts`). Comes before the generic record endpoints.
@@ -1024,7 +1031,7 @@ export const handlers = [
     } | null;
     const name = typeof body?.customer_name === 'string' ? body.customer_name.trim() : '';
     const email = typeof body?.contact_email === 'string' ? body.contact_email.trim() : '';
-    if (!name || !/^[^@\s]+@[^@\s]+$/.test(email)) return apiError(417, 'ValidationError');
+    if (!name || !isEmailShape(email)) return apiError(417, 'ValidationError');
     const request_name = `RCR-${String(mockState.customerRequests.length + 1).padStart(4, '0')}`;
     mockState.customerRequests.push({
       name: request_name,
@@ -1056,9 +1063,11 @@ export const handlers = [
           }
         : {};
     const localePatch = {
+      ...(mockState.bootLocale ?? {}),
       ...(mockState.trendColors ? { trend_colors: mockState.trendColors } : {}),
       ...(mockState.densityHint ? { density_hint: mockState.densityHint } : {}),
     };
+    const hasLocale = mockState.bootLocale !== undefined || Object.keys(localePatch).length > 0;
     return message({
       ...sampleBootstrap,
       languages: mockState.languages,
@@ -1069,7 +1078,7 @@ export const handlers = [
       missing_key_report: true,
       installed_apps: mockInstalledApps(),
       sidebars: [...sampleBootstrap.sidebars, ...mockModuleSidebars(mockState.roles)],
-      ...(Object.keys(localePatch).length > 0 ? { locale: localePatch } : {}),
+      ...(hasLocale ? { locale: localePatch as JsonBodyType } : {}),
       user: { ...sampleBootstrap.user, roles: mockState.roles, language: mockState.userLanguage },
       branding: { ...mockState.branding },
       ...termsPatch,

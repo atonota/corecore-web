@@ -335,6 +335,7 @@ export const moduleMessages = {
   'modules.users.noRoleProfile': 'Rol profili yok',
   'modules.users.noUsers': 'Henüz kullanıcı yok. İlk kişiyi davet edin.',
   'modules.users.profileRoles': 'Bu profilin verdiği roller',
+  'modules.users.pronunciation': 'Okunuş',
   'modules.users.removed': '{role} kalkar.',
   'modules.users.roleProfile': 'Rol profili',
   'modules.users.roleProfileAssign': 'Profili ata',
