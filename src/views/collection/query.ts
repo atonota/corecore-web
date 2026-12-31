@@ -100,7 +100,12 @@ export function toListRequest(
     ]);
   if (safe.filter && safe.value) filters.push([safe.filter, '=', safe.value]);
   if (definition.startField && safe.from) filters.push([definition.startField, '>=', safe.from]);
-  if (definition.startField && safe.to) filters.push([definition.startField, '<=', safe.to]);
+  if (definition.startField && safe.to) {
+    // A Datetime start on the end day is later than midnight. The range covers the whole day.
+    const start = definition.columns.find((field) => field.fieldname === definition.startField);
+    const end = start?.fieldtype === 'Datetime' ? safe.to + ' 23:59:59' : safe.to;
+    filters.push([definition.startField, '<=', end]);
+  }
   return {
     doctype: definition.doctype,
     fields: definition.columns.map((field) => field.fieldname),

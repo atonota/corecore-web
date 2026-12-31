@@ -16,8 +16,9 @@ export default function CalendarView({ definition, rows }: ViewProps) {
   if (!field) return <p data-view="calendar">{text('collection.calendar.missingField')}</p>;
   const days = new Map<string, CollectionRow[]>();
   for (const row of rows) {
-    const value = row[field.fieldname];
-    if (typeof value !== 'string' || dateValue(value) === undefined) continue;
+    // A Datetime value (`YYYY-MM-DD HH:mm:ss`) belongs to the day of its date part.
+    const value = String(row[field.fieldname] ?? '').slice(0, 10);
+    if (dateValue(value) === undefined) continue;
     days.set(value, [...(days.get(value) ?? []), row]);
   }
   const sorted = [...days].sort(([a], [b]) => (a < b ? -1 : 1));

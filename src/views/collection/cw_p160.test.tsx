@@ -31,6 +31,13 @@ const datedDefinition = createDefinition(
   },
   { label: 'Etkinlikler', startField: 'starts_on' },
 );
+/** The same type with a Datetime start, as `starts_on` is in the Frappe Event type. */
+const datetimeDefinition: CollectionDefinition = {
+  ...datedDefinition,
+  columns: datedDefinition.columns.map((field) =>
+    field.fieldname === 'starts_on' ? { ...field, fieldtype: 'Datetime' } : field,
+  ),
+};
 const rows = [
   { name: 'E-2', title: 'İkinci toplantı', status: 'Açık', starts_on: '2026-12-05' },
   { name: 'E-1', title: 'İlk toplantı', status: 'Açık', starts_on: '2026-12-02' },
@@ -118,5 +125,34 @@ describe('CW-P160 calendar view of dated records', () => {
         .getAllByRole('listitem')
         .map((item) => item.textContent),
     ).toEqual(['İkinci toplantı', 'Aynı gün']);
+  });
+
+  it('covers the whole end day and groups datetime starts by day', async () => {
+    const query = readQuery(
+      new URLSearchParams('from=2026-12-01&to=2026-12-31'),
+      datetimeDefinition,
+    );
+    expect(toListRequest(datetimeDefinition, query).filters).toEqual([
+      ['starts_on', '>=', '2026-12-01'],
+      ['starts_on', '<=', '2026-12-31 23:59:59'],
+    ]);
+    const list = vi.fn((_request: ListRequest) =>
+      Promise.resolve({
+        data: rows.map((row) => ({ ...row, starts_on: row.starts_on + ' 09:30:00' })),
+        hasNextPage: false,
+      }),
+    );
+    render(
+      <MemoryRouter initialEntries={['/?view=calendar']}>
+        <CollectionView
+          definition={datetimeDefinition}
+          source={{ list }}
+          enableExperimentalCollectionViews
+        />
+      </MemoryRouter>,
+    );
+    const agenda = await screen.findByRole('list', { name: 'Gündem' }, LAZY_VIEW);
+    expect(within(agenda).getAllByRole('heading', { level: 3 })).toHaveLength(2);
+    expect(screen.queryByText(/başlangıç tarihi eksik/)).not.toBeInTheDocument();
   });
 });
