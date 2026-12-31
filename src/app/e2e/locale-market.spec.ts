@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '../../../tests/setup/playwright-fixtures';
+import { chooseDemoLanguage } from './demo-language';
 
 /**
  * AJA-1770: changing only the language keeps the amount and the draft; the road distance follows the region.
@@ -13,15 +14,6 @@ async function noHorizontalOverflow(page: Page) {
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
   expect(overflow).toBeLessThanOrEqual(0);
-}
-
-async function chooseDemoLanguage(page: Page, optionName: string) {
-  const select = page.locator('.ant-select').first();
-  await select.evaluate((el) => el.scrollIntoView({ block: 'start' }));
-  await select.click();
-  await expect(page.locator('.ant-select-dropdown')).toBeVisible();
-  await page.locator('.ant-select-item-option', { hasText: optionName }).click();
-  await expect(page.locator('.ant-select-dropdown')).toBeHidden();
 }
 
 test.describe('locale market demo', () => {

@@ -303,7 +303,7 @@ describe('CW-P19: versioned message catalogs, chunk splitting and tenant terms',
   });
 
   // `terms.language` is the language of the user's profile. The panel no longer offers German.
-  it.each(['de', 'de-DE'])('keeps %s tenant terms out of the English screen', async (language) => {
+  it.each(['pl', 'pl-PL'])('keeps %s tenant terms out of the English screen', async (language) => {
     mockState.roles = ['Website User', 'Reseller Admin'];
     mockServer.use(
       http.get(BOOTSTRAP_PATH, () =>

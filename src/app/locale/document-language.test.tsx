@@ -41,7 +41,7 @@ describe('resolveDocumentLanguage: dilden lang ve dir', () => {
     });
   });
 
-  it.each([[undefined], [null], [''], ['   '], ['fr'], ['de'], ['de-DE']])(
+  it.each([[undefined], [null], [''], ['   '], ['pl'], ['cs'], ['pl-PL']])(
     'dil verisi %j olunca lang en-GB ve dir ltr olur; lang boş kalmaz',
     (raw) => {
       expect(resolveDocumentLanguage(raw)).toEqual({

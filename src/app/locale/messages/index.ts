@@ -1,8 +1,10 @@
 import { useCallback, useSyncExternalStore } from 'react';
 
 import {
+  CANADIAN_FRENCH,
   FALLBACK_LANGUAGE,
   FINNISH_TEST_TAG,
+  SWISS_GERMAN,
   SUPPORTED_LANGUAGES,
   type AppLanguage,
 } from '../language';
@@ -88,7 +90,44 @@ const TR_CATALOG = catalogOf('tr');
  */
 const DEMO_TEXT = import.meta.env.MODE !== 'production';
 
-const BUNDLED_LOADERS: Readonly<Record<string, () => Promise<Catalog<MessageKey>>>> = {
+type Loader = () => Promise<Catalog<MessageKey>>;
+const demoMarket = () => import('./market-catalogs');
+const empty: Loader = () => Promise.resolve({});
+
+/**
+ * The `de-CH` variant keeps only its difference from `de`: the lines with `ß`, written with `ss` (CW-P6).
+ * A line without `ß` is not copied; the chain finds it in `de`.
+ */
+export function swissGerman(german: Catalog<MessageKey>): Catalog<MessageKey> {
+  return Object.fromEntries(
+    Object.entries(german).flatMap(([key, text]) =>
+      typeof text === 'string' && text.includes('ß') ? [[key, text.replaceAll('ß', 'ss')]] : [],
+    ),
+  );
+}
+
+/**
+ * Root catalogues of the target market languages and their variants (CW-P6). The translations come later,
+ * so a root is empty in the product build. A variant loads its root first: `fr-CA` needs `fr` in memory.
+ */
+const MARKET_LOADERS: Readonly<Record<string, Loader>> = {
+  ru: empty,
+  de: DEMO_TEXT ? () => demoMarket().then((m) => m.demoGerman) : empty,
+  [SWISS_GERMAN]: () => loadBundledCatalog('de').then((de) => swissGerman(de ?? {})),
+  fr: DEMO_TEXT ? () => demoMarket().then((m) => m.demoFrench) : empty,
+  [CANADIAN_FRENCH]: () =>
+    loadBundledCatalog('fr').then(() =>
+      DEMO_TEXT ? demoMarket().then((m) => m.demoCanadianFrench) : {},
+    ),
+  it: empty,
+  sv: empty,
+  nb: empty,
+  fi: empty,
+  es: empty,
+};
+
+const BUNDLED_LOADERS: Readonly<Record<string, Loader>> = {
+  ...MARKET_LOADERS,
   [SOURCE_CATALOG]: () =>
     Promise.all([import('./en-GB'), DEMO_TEXT ? import('./demo-en-GB') : null]).then(([m, demo]) =>
       demo ? { ...m.enGB, ...demo.demoEnGB } : m.enGB,
@@ -108,6 +147,7 @@ const BUNDLED_LOADERS: Readonly<Record<string, () => Promise<Catalog<MessageKey>
 };
 
 const BASE_LOADERS: typeof BUNDLED_LOADERS = {
+  ...MARKET_LOADERS,
   [SOURCE_CATALOG]: () => import('./base-en-GB').then((m) => m.base),
   [TR_CATALOG]: () => import('./base-tr').then((m) => m.base),
 };
@@ -170,14 +210,16 @@ export function setActiveCatalogSiteUrl(siteUrl: string | undefined): void {
 }
 
 /**
- * Catalogue name of an open language. Example: `tr` gives `tr-TR`, `en-GB` gives `en-GB`.
+ * Catalogue name of an open language. Example: `tr` gives `tr-TR`, `en-US` gives `en-GB`,
+ * Swiss German gives its own variant and Swiss French gives `fr` (CW-P6).
  * A language the UI does not support has no catalogue. The release gate uses this (`critical.ts`).
  */
 export function catalogNameFor(locale: string): string | undefined {
   if (locale in BUNDLED_LOADERS) return locale;
   const base = locale.trim().toLowerCase().split(/[-_]/)[0] ?? '';
   const language = SUPPORTED_LANGUAGES.find((supported) => supported === base);
-  return language ? catalogOf(language) : undefined;
+  if (language) return catalogOf(language);
+  return base in MARKET_LOADERS ? base : undefined;
 }
 
 /** True when the language's own text chunk is in memory. A screen opens only after this. */

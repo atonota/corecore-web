@@ -1,18 +1,18 @@
 import { expect, test, type Page } from '../../../../tests/setup/playwright-fixtures';
 
+import { chooseDemoLanguage } from '../../e2e/demo-language';
 import { PSEUDO_LOCALES, PSEUDO_MARKERS, PSEUDO_PARAM, findEmbeddedText } from '../messages/pseudo';
+
+/** The `@page` rules of the document. The print page size is one of them. */
+const pageRules = (page: Page) =>
+  page.evaluate(() =>
+    Array.from(document.querySelectorAll('style'), (style) => style.textContent ?? '')
+      .filter((text) => text.startsWith('@page'))
+      .join(' '),
+  );
 
 const HARNESS = '/src/app/locale/harness/';
 const DEMO = '/_demo/locale';
-
-async function chooseLanguage(page: Page, optionName: string): Promise<void> {
-  const select = page.locator('.ant-select').first();
-  await select.evaluate((el) => el.scrollIntoView({ block: 'start' }));
-  await select.click();
-  await expect(page.locator('.ant-select-dropdown')).toBeVisible();
-  await page.locator('.ant-select-item-option', { hasText: optionName }).click();
-  await expect(page.locator('.ant-select-dropdown')).toBeHidden();
-}
 
 async function visibleTexts(page: Page): Promise<string[]> {
   return page.evaluate(() => {
@@ -56,14 +56,9 @@ test.describe('CW-P6 target market locales', () => {
     });
     expect(await page.locator('select').count()).toBe(0);
 
-    await chooseLanguage(page, 'English (US)');
+    await chooseDemoLanguage(page, 'English (US)');
     await expect(page.getByRole('status', { name: 'Format locale' })).toHaveText('en-US');
-    await expect(page.locator('html')).toHaveAttribute('data-print-page', 'Letter');
-
-    const printRule = await page.evaluate(
-      () => document.getElementById('corecore-print-page')?.textContent ?? '',
-    );
-    expect(printRule).toContain('@page { size: Letter; }');
+    await expect.poll(() => pageRules(page)).toBe('@page { size: Letter; }');
 
     await page.locator('.ant-picker').first().click();
     await expect(page.locator('.ant-picker-dropdown')).toBeVisible();
@@ -73,15 +68,15 @@ test.describe('CW-P6 target market locales', () => {
   test('CW-P6-B: choosing Deutsch (Schweiz) formats 1234567.89 with apostrophe and dot and starts week on Monday', async ({
     page,
   }) => {
-    await page.goto(DEMO);
+    await page.goto(`${DEMO}?region=CH`);
     await expect(page.getByRole('status', { name: 'Format locale' })).toHaveText('en-GB', {
       timeout: 15_000,
     });
-    await chooseLanguage(page, 'Deutsch (Schweiz)');
+    await chooseDemoLanguage(page, 'Deutsch (Schweiz)');
     await expect(page.getByRole('status', { name: /Format locale/ })).toHaveText('de-CH');
     await expect(page.locator('main')).toContainText(/1['\u2019]234['\u2019]567\.89/);
     await expect(page.locator('main')).toContainText('Schliesst');
-    await expect(page.locator('html')).toHaveAttribute('data-print-page', 'A4');
+    await expect.poll(() => pageRules(page)).toBe('@page { size: A4; }');
 
     await page.locator('.ant-picker').first().click();
     await expect(page.locator('.ant-picker-dropdown')).toBeVisible();
@@ -95,7 +90,7 @@ test.describe('CW-P6 target market locales', () => {
     await expect(page.getByRole('status', { name: 'Format locale' })).toHaveText('en-GB', {
       timeout: 15_000,
     });
-    await chooseLanguage(page, 'Français (Canada)');
+    await chooseDemoLanguage(page, 'Français (Canada)');
     await expect(page.getByRole('status', { name: /Format locale/ })).toHaveText('fr-CA');
     await expect(page.locator('main')).toContainText('Langue');
     await expect(page.locator('main')).toContainText('Draft');
@@ -119,17 +114,23 @@ test.describe('CW-P6 target market locales', () => {
       timeout: 15_000,
     });
 
-    const unselectedChunks = loadedJs.filter((name) =>
-      /^(ru_RU|fi_FI|sv_SE|nb_NO|es_ES|fr_CA|fr_FR|it_IT|de_DE|tr_TR)-/.test(name),
-    );
-    expect(unselectedChunks).toEqual([]);
+    // The session's own language (Turkish in the mock server) and the page's English may load. No other.
+    const otherLanguages = (skip: string) =>
+      loadedJs.filter((name) => {
+        const language = /^(?:locale-)?([a-z]{2})[-_]/.exec(name)?.[1];
+        return (
+          language !== undefined &&
+          'ru fi sv nb es fr it de'.includes(language) &&
+          language !== skip
+        );
+      });
+    expect(loadedJs.some((name) => name.startsWith('locale-en-'))).toBe(true);
+    expect(otherLanguages('')).toEqual([]);
 
-    await chooseLanguage(page, 'Deutsch (Schweiz)');
+    await chooseDemoLanguage(page, 'Deutsch (Schweiz)');
     await expect(page.getByRole('status', { name: /Format locale/ })).toHaveText('de-CH');
-    const otherAfterSwitch = loadedJs.filter((name) =>
-      /^(ru_RU|fi_FI|sv_SE|nb_NO|es_ES|fr_CA|fr_FR|it_IT|tr_TR)-/.test(name),
-    );
-    expect(otherAfterSwitch).toEqual([]);
+    expect(loadedJs.some((name) => name.startsWith('locale-de-'))).toBe(true);
+    expect(otherLanguages('de')).toEqual([]);
   });
 
   for (const tag of ['ru-RU', 'fi-FI', 'de-DE'] as const) {
@@ -146,7 +147,7 @@ test.describe('CW-P6 target market locales', () => {
       expect(findEmbeddedText(texts)).toEqual([]);
       await expectNoHorizontalOverflow(page);
 
-      await page.goto(`${DEMO}?locale=${tag}&${PSEUDO_PARAM}=${PSEUDO_LOCALES.ltr.tag}`);
+      await page.goto(`${DEMO}?tag=${tag}&${PSEUDO_PARAM}=${PSEUDO_LOCALES.ltr.tag}`);
       await expect(
         page.getByRole('status', { name: new RegExp(PSEUDO_MARKERS.open) }).first(),
       ).toBeVisible({ timeout: 15_000 });

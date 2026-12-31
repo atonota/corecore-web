@@ -166,12 +166,12 @@ test.describe('dil seçimi (AJA-1772)', () => {
 test.describe('tarayıcı dili kayıtlı seçimi ezmez', () => {
   test.use({ locale: 'tr-TR' });
 
-  test('profil de-DE, tarayıcı tr-TR ise arayüz İngilizce açılır, hata çıkmaz', async ({
+  test('profil pl-PL, tarayıcı tr-TR ise arayüz İngilizce açılır, hata çıkmaz', async ({
     page,
   }) => {
     await page.addInitScript(({ key, value }) => sessionStorage.setItem(key, value), {
       key: STORED_LANGUAGE_KEY,
-      value: 'de-DE',
+      value: 'pl-PL',
     });
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
@@ -187,7 +187,8 @@ test.describe('tarayıcı dili kayıtlı seçimi ezmez', () => {
     await languageSelect(page);
     await expect(page.locator('.shell-foot .ant-select-selection-item')).toHaveText('English (UK)');
     await openList(page);
-    await expect(page.locator('.ant-select-item-option')).toHaveText(['English (UK)', 'Türkçe']);
+    // Turkey is the home market, so Turkish comes first (CW-P6).
+    await expect(page.locator('.ant-select-item-option')).toHaveText(['Türkçe', 'English (UK)']);
     expect([...catalogs]).toEqual(['en-GB']);
     expect(errors).toEqual([]);
   });

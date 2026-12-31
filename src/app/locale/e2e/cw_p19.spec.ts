@@ -2,6 +2,7 @@ import { expect, test } from '../../../../tests/setup/playwright-fixtures';
 
 import { SAMPLE_CSRF_TOKEN } from '../../../mocks/fixtures';
 import { MOCK_SCENARIO_KEY } from '../../../mocks/scenarios';
+import { chooseDemoLanguage } from '../../e2e/demo-language';
 
 /**
  * Browser verification for CW-P19 across Chromium and WebKit:
@@ -66,7 +67,7 @@ test.describe('CW-P19 versioned message catalogues and tenant terms', () => {
     page,
   }) => {
     await page.goto('/_demo/locale');
-    await page.getByRole('button', { name: 'Türkçe' }).click();
+    await chooseDemoLanguage(page, 'Türkçe');
     await expect(page.getByRole('heading', { level: 1, name: 'Teklif özeti' })).toBeVisible();
 
     // Fill a draft to prove the page is not reloaded when the server bumps the catalogue version.
@@ -143,7 +144,7 @@ test.describe('CW-P19 versioned message catalogues and tenant terms', () => {
     });
 
     await page.goto('/_demo/locale');
-    await page.getByRole('button', { name: 'Türkçe' }).click();
+    await chooseDemoLanguage(page, 'Türkçe');
     await expect(page.getByRole('heading', { level: 1, name: 'Teklif özeti' })).toBeVisible();
 
     await page.evaluate(async () => {

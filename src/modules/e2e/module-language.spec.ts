@@ -4,7 +4,7 @@ import { expect, test } from '../../../tests/setup/playwright-fixtures';
 /**
  * CW-P3: module texts come from the shared message catalogue.
  * The language switch is in the sidebar footer. On a phone it is in the menu drawer.
- * German has no catalogue, so the module text falls back to British English, not Turkish.
+ * Polish has no catalogue, so the module text falls back to British English, not Turkish.
  */
 const DEMO = '/_demo/idempotency';
 const LANGUAGE = /^(Dil|Language)$/;
@@ -63,12 +63,12 @@ test('English (UK) from the language button shows module texts in English (CW-P3
 test.describe('a language without a catalogue', () => {
   test.use({ locale: 'tr-TR' });
 
-  test('de-DE falls back to English, not Turkish (CW-P3-B)', async ({ page }) => {
-    // The mock site enables only `en` and `tr`, so the button does not offer German.
-    // The saved profile language is German. The mock server reads it from session storage.
+  test('pl-PL falls back to English, not Turkish (CW-P3-B)', async ({ page }) => {
+    // The panel does not offer Polish. The saved profile language is Polish.
+    // The mock server reads it from session storage.
     await page.addInitScript(({ key, value }) => sessionStorage.setItem(key, value), {
       key: STORED_LANGUAGE_KEY,
-      value: 'de-DE',
+      value: 'pl-PL',
     });
     await page.goto(DEMO);
     const main = page.getByRole('main');

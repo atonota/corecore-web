@@ -142,20 +142,19 @@ function calendarBundle(
   const picker = base.antd.DatePicker;
   if (!picker) return base;
   let name = base.dayjs;
-  // Every UI language starts the week on Monday. Another first day needs its own Day.js locale.
+  // A first day other than the Day.js locale's own needs its own Day.js locale. `en` and `en-ca` start on Sunday.
   const first = preferences.firstDay;
+  const usual = (dayjs.Ls[base.dayjs] as { weekStart?: number } | undefined)?.weekStart ?? 0;
   const weekStart = first
     ? weekDayNumber(first) % 7
-    : firstDay === 'Sunday'
-      ? 0
-      : firstDay === 'Saturday'
-        ? 6
-        : 1;
-  const ownWeek = weekStart !== 1;
+    : firstDay
+      ? { Sunday: 0, Monday: 1, Saturday: 6 }[firstDay]
+      : usual;
+  const ownWeek = weekStart !== usual;
   if (ownWeek) {
     name += `-${first ?? firstDay?.toLowerCase()}`;
-    const own = { ...dayjs.Ls[base.dayjs], name, weekStart, yearStart: 1 };
-    dayjs.locale(own as Parameters<Dayjs['locale']>[0], undefined, true);
+    const week = { ...dayjs.Ls[base.dayjs], name, weekStart, yearStart: 1 };
+    dayjs.locale(week as Parameters<Dayjs['locale']>[0], undefined, true);
   }
   const day = date?.toUpperCase();
   const cycle = preferences.hourCycle ?? hours;
@@ -257,6 +256,20 @@ export function countryRules(formats: CountryFormats | undefined): CountryRules 
   const rules = known.get(key) ?? createRules(formats);
   known.set(key, rules);
   return rules;
+}
+
+/**
+ * Only the first weekday and the paper size (CW-P6). The first weekday comes from `region`, else from the tag.
+ * The paper size comes only from `region`. Example: region `US` gives Sunday and `Letter`.
+ * Without a region, `en-US` gives Sunday and `de-CH` Monday; the browser keeps its paper size.
+ */
+export function regionCalendar(region: string | null | undefined, tag: string): CountryRules {
+  const code = (region ?? '').trim().toUpperCase();
+  const country = isCountry(code);
+  const { first_day_of_the_week, paper_size } = formatsOfTag(country ? `und-${code}` : tag);
+  const formats = pick({ first_day_of_the_week, ...(country && { paper_size }) });
+  // The same formats give the same object, so the screen does not render again.
+  return countryRules(formats) ?? createRules(formats);
 }
 
 /** Country rules from the `formats` and `region` fields of the boot data. */

@@ -8,9 +8,10 @@ import { localeBundle } from '@/app/locale/locale-map';
 import { productUrl, type ProductTag } from './path';
 
 const dismissedKey = 'product.language.dismissed';
+// The product page keeps its own order. The panel list starts with Turkey (CW-P6).
 const options = UI_LOCALES.flatMap(({ tag, name }) =>
   tag === PRODUCT_TAGS.en || tag === PRODUCT_TAGS.tr ? [{ value: tag, label: name }] : [],
-);
+).sort((a, b) => (a.value === PRODUCT_TAGS.en ? -1 : b.value === PRODUCT_TAGS.en ? 1 : 0));
 
 function suggestion(tag: ProductTag) {
   if (/bot|spider|crawler|slurp|bingpreview|google-inspectiontool/i.test(navigator.userAgent))
