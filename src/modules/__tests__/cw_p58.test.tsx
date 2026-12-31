@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import { doctypeFromSlug } from '@/app/sidebar-menu';
-import { buildShellNav, groupNavigation, navFromSidebars, requiredDocTypes } from '@/shell/nav';
+import {
+  buildShellNav,
+  groupNavigation,
+  localizeNav,
+  navFromSidebars,
+  requiredDocTypes,
+} from '@/shell/nav';
 import type { NavLeaf } from '@/shell/sampleData';
 
 const PURCHASING = ['Supplier', 'Request for Quotation', 'Purchase Order', 'Purchase Invoice'];
@@ -33,6 +39,14 @@ describe('CW-P58 purchasing menu', () => {
       'Purchase orders',
       'Purchase invoices',
     ]);
+  });
+
+  it('names the purchasing menu group in the user language', () => {
+    const nav = buildShellNav(navFromSidebars([]), new Set(PURCHASING));
+    const group = (language: 'en' | 'tr') =>
+      localizeNav(nav, language, null).find((e) => e.kind === 'group' && e.id === 'purchasing');
+    expect(group('tr')?.label).toBe('Satın alma');
+    expect(group('en')?.label).toBe('Purchasing');
   });
 
   it('opens each document in the shared list under the buying module', () => {

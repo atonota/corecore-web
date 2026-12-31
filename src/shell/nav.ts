@@ -141,13 +141,15 @@ export function navFromSidebars(sidebars: readonly ShellSidebar[]): NavGroup[] {
 const purchasingNav: NavGroup = {
   kind: 'group',
   id: 'purchasing',
-  label: translate('en', PURCHASING_SECTION_LABEL),
+  // `localizeNav` reads the catalogue. Translating here would load a catalogue at start.
+  label: PURCHASING_SECTION_LABEL,
+  labelKey: PURCHASING_SECTION_LABEL,
   icon: Rows,
   module: PURCHASING_MODULE,
   children: purchasingDocuments.map(({ doctype, labelKey }) => ({
     kind: 'link',
     id: `purchasing-${doctype}`,
-    label: translate('en', labelKey),
+    label: labelKey,
     labelKey,
     to: routes.collection(PURCHASING_MODULE, doctype),
     icon: FileText,
@@ -216,6 +218,19 @@ function navGlossary(language: AppLanguage, intl: string): ReadonlyMap<string, s
     : new Map();
 }
 
+/** A catalogue text in this language. `translate` applies the active tenant terms; other terms are applied once here. */
+function catalogLabel(
+  key: MessageKey,
+  language: AppLanguage,
+  terms: TenantTerms | null | undefined,
+  intl: ReturnType<typeof localeBundle>['intl'],
+): string {
+  const text = translate(language, key);
+  return terms && terms !== getActiveTenantTerms()
+    ? applyTenantTerms(text, { terms, intl, context: 'shell', sourceText: translate('en', key) })
+    : text;
+}
+
 /** The label of a link in this language, with active tenant terminology applied. */
 export function localizeLeaf(
   leaf: NavLeaf,
@@ -224,17 +239,7 @@ export function localizeLeaf(
 ): NavLeaf {
   const intl = localeBundle(language).intl;
   if (leaf.labelKey) {
-    // `translate` already applies the active tenant terms. Other terms are applied here, once.
-    const text = translate(language, leaf.labelKey);
-    const label =
-      terms && terms !== getActiveTenantTerms()
-        ? applyTenantTerms(text, {
-            terms,
-            intl,
-            context: 'shell',
-            sourceText: translate('en', leaf.labelKey),
-          })
-        : text;
+    const label = catalogLabel(leaf.labelKey, language, terms, intl);
     return label !== leaf.label ? { ...leaf, label } : leaf;
   }
   const baseLabel = leaf.labels?.[language] ?? leaf.label;
@@ -258,12 +263,9 @@ export function localizeNav(
   const glossary = navGlossary(language, intl);
   return entries.map((entry) => {
     if (entry.kind === 'link') return localizeLeaf(entry, language, terms);
-    const groupLabel = applyTenantTerms(entry.label, {
-      terms,
-      intl,
-      context: 'shell',
-      glossary,
-    });
+    const groupLabel = entry.labelKey
+      ? catalogLabel(entry.labelKey, language, terms, intl)
+      : applyTenantTerms(entry.label, { terms, intl, context: 'shell', glossary });
     return {
       ...entry,
       label: groupLabel,
