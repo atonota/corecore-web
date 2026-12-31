@@ -113,16 +113,24 @@ test('renk tonu, biçimi ve temizleme düğmesi klavyeyle kullanılır', async (
   await expect.soft(format).toHaveAccessibleName('Renk biçimi');
   await expect(clear).toBeDisabled();
   const code = panel.getByRole('textbox', { name: 'Renk kodu' });
+  await expect(code).toBeFocused();
   await code.fill('1a2b3c');
+  await expect(page.locator('.rv-color-input')).toHaveValue('#1a2b3c');
+  await expect(clear).toBeEnabled();
   await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
   await expect(clear).toBeFocused();
   await expect(clear).toHaveCSS('outline-style', 'none');
   await expect(clear).toHaveCSS('box-shadow', /inset/);
-  await page.screenshot({ animations: 'disabled', path: testInfo.outputPath('color-clear.png') });
-  const size = await clear.boundingBox();
-  expect(size?.width).toBeGreaterThanOrEqual(48);
-  expect(size?.height).toBeGreaterThanOrEqual(48);
+  // The picker scales in. Measure the rendered target after it reaches its full size.
+  await expect
+    .poll(async () => {
+      const size = await clear.boundingBox();
+      return size ? Math.min(size.width, size.height) : 0;
+    })
+    .toBeGreaterThanOrEqual(48);
   await expect(clear).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: testInfo.outputPath('color-clear.png') });
+  await expect(clear).toBeFocused();
   await page.keyboard.press('Space');
   await expect(page.locator('.rv-color-input')).toHaveValue('');
   await expect(trigger).toBeFocused();
@@ -137,13 +145,18 @@ test('renk biçimi değiştiğinde yeni alanlar kendi adlarını alır', async (
   await hue.press('ArrowRight');
   await expect(hue).not.toHaveAttribute('aria-valuenow', before ?? '');
   const format = panel.getByRole('combobox', { name: 'Renk biçimi' });
-  for (const names of [
-    ['Renk tonu', 'Doygunluk', 'Parlaklık'],
-    ['Kırmızı', 'Yeşil', 'Mavi'],
+  const active = page.locator('.ant-select-item-option-active:visible');
+  for (const { current, next, names } of [
+    { current: 'HEX', next: 'HSB', names: ['Renk tonu', 'Doygunluk', 'Parlaklık'] },
+    { current: 'HSB', next: 'RGB', names: ['Kırmızı', 'Yeşil', 'Mavi'] },
   ]) {
     await format.press('Enter');
+    await expect(format).toHaveAttribute('aria-expanded', 'true');
+    await expect(active).toHaveText(current);
     await format.press('ArrowDown');
+    await expect(active).toHaveText(next);
     await format.press('Enter');
+    await expect(format).toHaveAttribute('aria-expanded', 'false');
     for (const name of names) await expect(panel.getByRole('spinbutton', { name })).toBeVisible();
   }
 });
