@@ -14,7 +14,7 @@ async function useScenario(page: Page, name: string) {
 }
 
 /** Opens the sample worker record and assigns the leave approver profile with the keyboard. */
-async function assignOnce(page: Page): Promise<Locator> {
+async function assignOnce(page: Page, browserName: string): Promise<Locator> {
   await page.goto('/administration');
   const list = page.getByRole('list', { name: 'Kullanıcı listesi' });
   await list.getByRole('button', { name: /Örnek Çalışan/ }).click();
@@ -32,14 +32,14 @@ async function assignOnce(page: Page): Promise<Locator> {
   }
   await page.keyboard.press('Enter');
   await expect(dialog.getByText('Leave Approver')).toBeVisible();
-  // Tab moves to the assign button and turns on the keyboard focus mode.
+  // WebKit uses Option+Tab to include buttons in the keyboard order.
   const assign = dialog.getByRole('button', { name: 'Profili ata' });
   for (
     let step = 0;
     step < 5 && !(await assign.evaluate((el) => el === document.activeElement));
     step += 1
   )
-    await page.keyboard.press('Tab');
+    await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
   await expect(assign).toBeFocused();
   await page.keyboard.press('Enter');
   return dialog;
@@ -83,10 +83,11 @@ function countWrites(page: Page) {
 
 test('CW-P77-A applied after a lost answer: the profile is confirmed, no second write', async ({
   page,
+  browserName,
 }, testInfo) => {
   await useScenario(page, 'rol-profili-yanit-kaybi');
   const writes = countWrites(page);
-  const dialog = await assignOnce(page);
+  const dialog = await assignOnce(page, browserName);
   await expect(dialog.getByText('Profil zaten atanmış. İstek yeniden gönderilmedi.')).toBeVisible();
   await expect(dialog.getByRole('button', { name: /ata$/ })).toHaveCount(0);
   await expectFocusLine(page, dialog.getByRole('button', { name: 'Kapat', exact: true }));
@@ -102,10 +103,11 @@ test('CW-P77-A applied after a lost answer: the profile is confirmed, no second 
 
 test('CW-P77-B not applied: a fresh difference and a new confirmation allow one write', async ({
   page,
+  browserName,
 }, testInfo) => {
   await useScenario(page, 'rol-profili-uygulanmadi');
   const writes = countWrites(page);
-  const dialog = await assignOnce(page);
+  const dialog = await assignOnce(page, browserName);
   await expect(
     dialog.getByText('Profil atanmadı. Güncel farkı inceleyin ve yeniden onaylayın.'),
   ).toBeVisible();
@@ -113,8 +115,8 @@ test('CW-P77-B not applied: a fresh difference and a new confirmation allow one 
   const again = dialog.getByRole('button', { name: 'Onayla ve yeniden ata' });
   await expectFocusLine(page, again);
   // Shift+Tab and Tab keep the focus line visible on the way back.
-  await page.keyboard.press('Shift+Tab');
-  await page.keyboard.press('Tab');
+  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Shift+Tab' : 'Shift+Tab');
+  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
   await expectFocusLine(page, again);
   await expectFits(page);
   await page.screenshot({ path: testInfo.outputPath('cw-p77-b.png') });
@@ -126,10 +128,11 @@ test('CW-P77-B not applied: a fresh difference and a new confirmation allow one 
 
 test('CW-P77-C right removed: writing stays closed with the reason and the next step', async ({
   page,
+  browserName,
 }) => {
   await useScenario(page, 'rol-profili-yetki-kalkti');
   const writes = countWrites(page);
-  const dialog = await assignOnce(page);
+  const dialog = await assignOnce(page, browserName);
   await expect(dialog.getByRole('alert')).toContainText(
     'Bu kullanıcının rol profilini artık değiştiremezsiniz. Yetkiniz kalkmış olabilir.',
   );
@@ -142,10 +145,13 @@ test('CW-P77-C right removed: writing stays closed with the reason and the next 
   expect(writes).toHaveLength(1);
 });
 
-test('CW-P77-C read fails: writing stays closed until a read succeeds', async ({ page }) => {
+test('CW-P77-C read fails: writing stays closed until a read succeeds', async ({
+  page,
+  browserName,
+}) => {
   await useScenario(page, 'rol-profili-okuma-hatasi');
   const writes = countWrites(page);
-  const dialog = await assignOnce(page);
+  const dialog = await assignOnce(page, browserName);
   await expect(dialog.getByRole('alert')).toContainText('Güncel rolleri okuyamadık.');
   await expect(dialog.getByRole('button', { name: /ata$/ })).toHaveCount(0);
   const reread = dialog.getByRole('button', { name: 'Rolleri yeniden oku' });
