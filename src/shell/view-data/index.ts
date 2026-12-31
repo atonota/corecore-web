@@ -3,6 +3,7 @@ export { useViewData } from './useViewData';
 export type {
   AccountKind,
   CollectionAddress,
+  ModuleScreen,
   RecordAddress,
   ShellAccount,
   ShellAiData,
