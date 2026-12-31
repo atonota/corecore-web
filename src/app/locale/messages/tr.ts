@@ -52,6 +52,14 @@ export const tr: Catalog<MessageKey> = {
   'collection.filters.listLabel': 'Etkin süzgeçler',
   'collection.filters.none': 'Etkin süzgeç yok.',
   'collection.filters.remove': 'Kaldır',
+  'collection.calendar.intro': 'Gündem yalnız bu sayfadaki kayıtları kapsar.',
+  'collection.calendar.invalid':
+    '{count, plural, other {# kaydın başlangıç tarihi eksik veya geçersiz.}}',
+  'collection.calendar.label': 'Gündem',
+  'collection.calendar.missingField': 'Bu görünüm için başlangıç tarihi alanı tanımlanmamış.',
+  'collection.range.from': 'Başlangıç tarihi',
+  'collection.range.to': 'Bitiş tarihi',
+  'collection.viewType.option.calendar': 'Takvim',
   'collection.gantt.caption': 'İşlerin başlangıç ve bitiş tarihleri',
   'collection.gantt.intro': 'Zaman çizelgesi yalnız bu sayfadaki kayıtları kapsar.',
   'collection.gantt.invalid':

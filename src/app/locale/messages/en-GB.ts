@@ -57,6 +57,14 @@ export const enGB = {
   'collection.filters.listLabel': 'Active filters',
   'collection.filters.none': 'No active filter.',
   'collection.filters.remove': 'Remove',
+  'collection.calendar.intro': 'The agenda covers only the records on this page.',
+  'collection.calendar.invalid':
+    '{count, plural, one {# record has no valid start date.} other {# records have no valid start date.}}',
+  'collection.calendar.label': 'Agenda',
+  'collection.calendar.missingField': 'No start date field is defined for this view.',
+  'collection.range.from': 'Start date',
+  'collection.range.to': 'End date',
+  'collection.viewType.option.calendar': 'Calendar',
   'collection.gantt.caption': 'Start and end dates of the tasks',
   'collection.gantt.intro': 'The timeline covers only the records on this page.',
   'collection.gantt.invalid':
