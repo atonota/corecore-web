@@ -23,7 +23,6 @@ import {
   BILLING_ACCESS,
   moduleRegistrations,
   OPERATOR_ACCESS,
-  recordBlockRegistrations,
   RESELLER_LINK_DOCTYPE,
 } from '@/modules';
 
@@ -50,11 +49,7 @@ const moduleRules = new Map(
  * The billing permission is not a DocType either. Press gives it (`loadBillingAccess`, CW-P34).
  */
 export const requiredDocTypes: readonly string[] = [
-  ...new Set([
-    ...moduleRegistrations.flatMap((m) => [...(m.requires ?? []), ...(m.excludes ?? [])]),
-    // Module blocks on record screens use the same permission answer (CW-P161).
-    ...recordBlockRegistrations.flatMap((b) => b.requires ?? []),
-  ]),
+  ...new Set(moduleRegistrations.flatMap((m) => [...(m.requires ?? []), ...(m.excludes ?? [])])),
 ].filter(
   (doctype) =>
     doctype !== RESELLER_LINK_DOCTYPE && doctype !== BILLING_ACCESS && doctype !== OPERATOR_ACCESS,

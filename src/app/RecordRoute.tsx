@@ -1,6 +1,4 @@
 import {
-  lazy,
-  Suspense,
   useCallback,
   useContext,
   useEffect,
@@ -19,6 +17,8 @@ import {
 
 import type { ApiClient } from '@/api';
 import { type SchemaCache, type SchemaScope, sharedSchemaCache } from '@/api/schema-cache';
+// Module blocks below the form (CW-P161). Each block's own code loads when its record opens.
+import ModuleRecordBlocks from '@/modules/record-blocks';
 import { useDisplayNames } from '@/shell/display-names';
 import { routes } from '@/shell/paths';
 import {
@@ -44,9 +44,6 @@ import {
 import { useLanguage } from './locale';
 import { slugFromDoctype } from './record-slug';
 import { doctypeFromSlug, moduleSlug } from './view-data';
-
-// Module blocks below the form (CW-P161). Lazy: a static import makes a chunk cycle.
-const ModuleRecordBlocks = lazy(() => import('@/modules/record-blocks'));
 
 /** A number per API client, so a form of one session is never reused for another. */
 const clientIds = new WeakMap<object, number>();
@@ -321,11 +318,7 @@ export default function RecordRoute({ api, tenant, module, doctype, name }: Reco
       onAmended={openCopy}
       leaveGuard={guarded ? leaveGuard : undefined}
       onScreenState={sharing ? reportShare : undefined}
-      blocks={
-        <Suspense fallback={null}>
-          <ModuleRecordBlocks doctype={pageDoctype} name={recordName} />
-        </Suspense>
-      }
+      blocks={<ModuleRecordBlocks doctype={pageDoctype} name={recordName} />}
     />
   );
 }

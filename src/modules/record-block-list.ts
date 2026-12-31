@@ -12,7 +12,7 @@ export interface RecordBlockRegistration {
   id: string;
   doctype: string;
   label: MessageKey;
-  /** DocType names that must all be readable, as in the menu (G-94). */
+  /** DocType names that must all be readable, as in the menu (G-94). The menu must ask for them. */
   requires?: readonly string[];
   load: () => Promise<{ default: ComponentType<RecordBlockProps> }>;
 }
