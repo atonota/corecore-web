@@ -128,3 +128,60 @@ test('read-only session cannot enter creation by URL', async ({ page }) => {
   ).toBeVisible();
   await expect(page.getByRole('textbox', { name: /Customer title/ })).toHaveCount(0);
 });
+
+test('quick add keeps the mounted draft on expansion and returns focus on cancel', async ({
+  page,
+}) => {
+  await customerSession(page, true);
+  await page.goto('/selling/customer?size=20');
+  const quick = page.getByRole('button', { name: /Hızlı ekle|Quick add/ });
+  await quick.press('Enter', { timeout: 15000 });
+  const title = page.getByRole('textbox', { name: /Customer title/ });
+  await title.fill('Örnek taslak');
+  const field = await title.elementHandle();
+  await page.getByRole('button', { name: /Tam sayfa|Full page/ }).press('Enter');
+  await expect(page.getByRole('button', { name: /Tam sayfa|Full page/ })).toBeFocused();
+  await expect(title).toHaveValue('Örnek taslak');
+  expect(await field?.evaluate((input) => input.isConnected)).toBe(true);
+  await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  const cancel = page.getByRole('button', { name: /Vazgeç|Cancel/ }).first();
+  const dismiss = page.waitForEvent('dialog');
+  await cancel.press('Enter');
+  await (await dismiss).dismiss();
+  await expect(cancel).toBeFocused();
+  await expect(title).toHaveValue('Örnek taslak');
+  const accept = page.waitForEvent('dialog');
+  await cancel.press('Enter');
+  await (await accept).accept();
+  await expect(quick).toBeFocused();
+  await expect(page).toHaveURL(/customer\?size=20$/);
+});
+
+test('table preview returns focus and opens the existing editor without losing a dirty draft', async ({
+  page,
+}) => {
+  test.skip((page.viewportSize()?.width ?? 0) < 1440);
+  await page.goto('/ornek/örnek-kayıt?size=20');
+  const preview = page
+    .getByRole('row')
+    .filter({ hasText: 'ORNEK-0003' })
+    .getByRole('button', { name: /Önizle|Preview/ });
+  await preview.press('Enter', { timeout: 15000 });
+  const sheet = page.getByRole('dialog');
+  await expect(sheet).toContainText('Örnek veri 3');
+  await expect(sheet.getByRole('button', { name: 'Kapat' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(preview).toBeFocused();
+  await preview.press('Enter');
+  await sheet.getByRole('link').press('Enter');
+  const title = page.getByRole('textbox', { name: /Örnek başlık/ });
+  await title.fill('Örnek taslak');
+  const other = page.getByRole('link', { name: 'ORNEK-0002' }).first();
+  await other.press('Enter');
+  await page.getByRole('button', { name: 'Düzenlemeye devam edin' }).press('Enter');
+  await expect(other).toBeFocused();
+  await expect(title).toHaveValue('Örnek taslak');
+  await expect(page).toHaveURL(/ORNEK-0003\?size=20$/);
+});
