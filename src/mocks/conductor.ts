@@ -85,7 +85,7 @@ export function conductorReply(scenario: ConductorScenario): ConductorAnswer {
   };
 }
 
-/** Picks the fake reply from the message: "kapalı" or "closed", "değiştir" or "change", else two specialists. */
+/** Picks the fake reply from the message: a "closed" word, a "change" word (English or Turkish), else two specialists. */
 export function conductorScenario(text: string): ConductorScenario {
   if (/kapalı|closed/i.test(text)) return 'closed';
   if (/değiştir|change/i.test(text)) return 'write';
