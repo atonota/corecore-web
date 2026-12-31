@@ -8,6 +8,9 @@ export type PrefillSource = string;
 /** A value a host can place in a new record field. Null leaves the field empty. */
 export type PrefillValue = string | number | null;
 
+/** One child table row a host places in a new record, for example a quotation item. */
+export type PrefillRow = Readonly<Record<string, PrefillValue>>;
+
 /**
  * Defaults a host adapter supplies for a new record. The record view owns this shape. It is not
  * bound to any backend endpoint.
@@ -17,6 +20,11 @@ export interface NewRecordContext {
   values: Readonly<Record<string, PrefillValue>>;
   /** Field name to source DocType. A value without a source is not filled. */
   sources: Readonly<Record<string, PrefillSource | null>>;
+  /**
+   * Table field name to rows. Rows without a source are not filled. Only child fields known to
+   * metadata are kept, so source row names never reach the new record.
+   */
+  rows?: Readonly<Record<string, readonly PrefillRow[]>> | undefined;
   /** Fields the user must not edit, for example a calculated balance. */
   readOnly?: readonly string[] | undefined;
 }

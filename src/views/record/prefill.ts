@@ -6,7 +6,9 @@ import type { RecordMessageKey } from './messages';
 import type {
   DocTypeMeta,
   NewRecordContext,
+  PrefillRow,
   PrefillSource,
+  PrefillValue,
   RecordDocument,
   RecordLocale,
 } from './types';
@@ -25,8 +27,16 @@ export function applyNewRecordContext(
   const record = { ...initial };
   const prefillSources: Record<string, PrefillSource> = {};
   const readOnly = new Set(context.readOnly ?? []);
+  const rows = context.rows ?? {};
   const fields = meta.schema.fields.map((field) => {
     const key = field.fieldname;
+    if (Object.hasOwn(rows, key) && field.fieldtype === 'Table') {
+      const source = context.sources[key];
+      const childFields = field.options ? meta.child_tables[field.options]?.fields : undefined;
+      record[key] = source && childFields ? copyRows(rows[key] ?? [], childFields) : [];
+      if (source && childFields) prefillSources[key] = source;
+      return readOnly.has(key) ? { ...field, read_only: true } : field;
+    }
     if (!Object.hasOwn(context.values, key)) return field;
     const value = context.values[key];
     const source = context.sources[key];
@@ -39,6 +49,21 @@ export function applyNewRecordContext(
     return readOnly.has(key) ? { ...field, read_only: true } : field;
   });
   return { meta: { ...meta, schema: { ...meta.schema, fields } }, record, prefillSources };
+}
+
+/** Keep only child fields known to metadata. Row identity of the source document is dropped. */
+function copyRows(
+  rows: readonly PrefillRow[],
+  childFields: readonly { fieldname: string }[],
+): Record<string, PrefillValue>[] {
+  return rows.map((row) => {
+    const copy: Record<string, PrefillValue> = {};
+    for (const { fieldname } of childFields) {
+      if (fieldname !== 'name' && Object.hasOwn(row, fieldname))
+        copy[fieldname] = row[fieldname] ?? null;
+    }
+    return copy;
+  });
 }
 
 const SOURCE_NOTES: Readonly<Record<string, RecordMessageKey>> = {

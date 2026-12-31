@@ -71,6 +71,7 @@ export type {
   LinkOption,
   LinkSearchParams,
   NewRecordContext,
+  PrefillRow,
   PrefillSource,
   PrefillValue,
   RecordConflictInfo,
