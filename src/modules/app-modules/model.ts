@@ -6,6 +6,8 @@ import type { RequestOptions } from '../runtime';
 import type { CoverageMatrix } from './coverage';
 
 export type AppModuleEntry = components['schemas']['Entry'];
+export type VersionedScreen = components['schemas']['VersionedScreen'];
+export type RejectedScreen = components['schemas']['RejectedScreen'];
 export type AppModuleManifestItem = components['schemas']['AppModule'];
 export type AppModuleManifest = components['schemas']['Manifest'];
 
@@ -100,6 +102,49 @@ const parseEntry = (v: unknown): AppModuleEntry => {
   return { id: nonEmpty(r['id']), title: nonEmpty(r['title']) };
 };
 
+const REJECT_REASONS: ReadonlySet<string> = new Set<RejectedScreen['reason']>([
+  'external_file',
+  'foreign_app_file',
+  'file_outside_app',
+  'invalid_file',
+  'missing_file',
+  'file_too_large',
+  'digest_mismatch',
+  'invalid_route',
+  'invalid_version',
+  'invalid_digest',
+  'invalid_permission',
+]);
+const match = (v: unknown, pattern: RegExp) => (pattern.test(text(v)) ? (v as string) : fail());
+
+/** A screen keeps the old `{ id, title }` form unless it declares a file (CC-P404). */
+const parseScreen = (v: unknown): AppModuleEntry | VersionedScreen => {
+  const r = object(v);
+  const entry = parseEntry(r);
+  if (r['route'] === undefined && r['file'] === undefined) return entry;
+  return {
+    ...entry,
+    route: match(r['route'], /^\/[a-z0-9][a-z0-9_-]*(\/[a-z0-9][a-z0-9_-]*)*$/),
+    file: match(
+      r['file'],
+      /^\/assets\/[^/]+\/([A-Za-z0-9][A-Za-z0-9._-]*\/)*[A-Za-z0-9][A-Za-z0-9._-]*\.m?js$/,
+    ),
+    version: match(r['version'], /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z.-]+)?$/),
+    sha256: match(r['sha256'], /^[0-9a-f]{64}$/),
+    permission: optStr(r['permission'] ?? null),
+  };
+};
+
+const parseRejected = (v: unknown): RejectedScreen => {
+  const r = object(v);
+  const reason = text(r['reason']);
+  if (!REJECT_REASONS.has(reason)) return fail();
+  return { id: nonEmpty(r['id']), reason: reason as RejectedScreen['reason'] };
+};
+
+export const isVersionedScreen = (s: AppModuleEntry | VersionedScreen): s is VersionedScreen =>
+  'route' in s;
+
 export function parseManifest(value: unknown): AppModuleManifest {
   const r = object(value);
   if (r['version'] !== 1) return fail();
@@ -109,7 +154,10 @@ export function parseManifest(value: unknown): AppModuleManifest {
       const a = object(item);
       return {
         name: nonEmpty(a['name']),
-        screens: list(a['screens'], parseEntry),
+        screens: list(a['screens'], parseScreen),
+        ...(a['rejected_screens'] === undefined
+          ? {}
+          : { rejected_screens: list(a['rejected_screens'], parseRejected) }),
         help_topics: list(a['help_topics'], parseEntry),
         tools: list(a['tools'], (t) => ({ name: nonEmpty(object(t)['name']) })),
       };

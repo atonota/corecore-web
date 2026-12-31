@@ -15,6 +15,7 @@ import type { QuickAction } from '../nav';
 import {
   buildShellNav,
   displayNamesFrom,
+  navFromModuleScreens,
   navFromSidebars,
   permittedNav,
   quickActionsFrom,
@@ -22,12 +23,13 @@ import {
   routeNav,
 } from '../nav';
 import type { ShellProduct } from '../products';
-import type { NavEntry, NavGroup } from '../sampleData';
+import type { NavEntry, NavGroup, NavLeaf } from '../sampleData';
 
 /** Demo pages exist only in the e2e build. The condition is fixed at build time. */
 const DEMO_ENABLED = isDemoEnabled(import.meta.env.MODE);
 
 const NO_PRODUCTS: readonly ShellProduct[] = [];
+const NO_SCREENS: NavLeaf[] = [];
 /** Milliseconds. The administration group waits for the products no longer than this. */
 const PRODUCTS_WAIT = 500;
 
@@ -187,6 +189,21 @@ export function useShellNav(): {
     );
     return () => ctrl.abort();
   }, [navigation, refresh]);
+  // CW-P80: module screens from the versioned manifest. A failed refetch keeps the old links.
+  const [screens, setScreens] = useState<{ from: unknown; links: NavLeaf[] } | null>(null);
+  useEffect(() => {
+    if (!navigation?.loadModuleScreens) return undefined;
+    const ctrl = new AbortController();
+    navigation.loadModuleScreens(ctrl.signal).then(
+      (list) => {
+        if (!ctrl.signal.aborted)
+          setScreens({ from: navigation, links: navFromModuleScreens(list) });
+      },
+      () => undefined,
+    );
+    return () => ctrl.abort();
+  }, [navigation, refresh]);
+  const screenLinks = screens && screens.from === navigation ? screens.links : NO_SCREENS;
   const {
     operator,
     waiting,
@@ -262,9 +279,9 @@ export function useShellNav(): {
   );
   const nav = useMemo(() => {
     if (demo) return [...routeNav, ...sampleNav];
-    const live = buildShellNav(permittedGroups, readable);
+    const live = buildShellNav(permittedGroups, readable, screenLinks);
     return operatorMode ? operatorNav(live) : live;
-  }, [demo, permittedGroups, readable, operatorMode]);
+  }, [demo, permittedGroups, readable, operatorMode, screenLinks]);
   // Quick actions pass the same filter as the menu. Sample requests appear only in the demo.
   const quickActions = useMemo(
     () =>
