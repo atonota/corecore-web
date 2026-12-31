@@ -8,7 +8,7 @@ import { preloadBundledCatalogs } from '@/app/locale/messages';
 import '@fontsource-variable/outfit';
 import '@fontsource/jetbrains-mono/400.css';
 
-import { StrictMode, useEffect, useState } from 'react';
+import { StrictMode, useRef, useEffect, useState } from 'react';
 
 import { AppProviders } from '@/app/AppProviders';
 import { ThemeModeProvider } from '@/app/ThemeModeProvider';
@@ -25,10 +25,13 @@ import { HARNESS_META, HARNESS_RECORD } from './expenseFixture';
 import { LifecycleHarness } from './LifecycleHarness';
 
 import {
+  type DocTypeMeta,
+  type NewRecordContext,
   RecordApiError,
   type RecordDataAdapter,
+  type RecordDocument,
   RecordView,
-  type NewRecordContext,
+  type SiteFormatting,
 } from '../index';
 
 /**
@@ -48,6 +51,93 @@ const LOCALE_PARAM = SEARCH.get('locale');
 const HARNESS_LANGUAGE = resolveLanguage(
   SEARCH.get('lang') ?? LOCALE_PARAM ?? sampleBootstrap.user.language,
 );
+
+const CW_P18_META: DocTypeMeta = {
+  schema: {
+    name: 'Contact',
+    module: 'Contacts',
+    sensitivity: 'standard',
+    title_field: 'first_name',
+    search_fields: 'first_name,email_id',
+    sort_field: 'modified',
+    fields: [
+      {
+        fieldname: 'person_section',
+        fieldtype: 'Section Break',
+        label: 'Kişi ve iletişim',
+        read_only: false,
+        component: 'section',
+        sensitivity: 'standard',
+      },
+      {
+        fieldname: 'first_name',
+        fieldtype: 'Data',
+        label: 'Ad',
+        reqd: true,
+        read_only: false,
+        component: 'input',
+        sensitivity: 'standard',
+      },
+      {
+        fieldname: 'last_name',
+        fieldtype: 'Data',
+        label: 'Soyad',
+        reqd: true,
+        read_only: false,
+        component: 'input',
+        sensitivity: 'standard',
+      },
+      {
+        fieldname: 'pronunciation',
+        fieldtype: 'Data',
+        label: 'Okunuş',
+        read_only: false,
+        component: 'input',
+        sensitivity: 'standard',
+      },
+      {
+        fieldname: 'phone',
+        fieldtype: 'Phone',
+        label: 'Telefon',
+        read_only: false,
+        component: 'phone',
+        sensitivity: 'standard',
+      },
+      {
+        fieldname: 'email_id',
+        fieldtype: 'Data',
+        options: 'Email',
+        label: 'E-posta',
+        read_only: false,
+        component: 'email',
+        sensitivity: 'standard',
+      },
+    ],
+  },
+  child_tables: {},
+  catalog_version: 2,
+  meta_hash: 'cccc',
+  perm_version: 'dddd',
+  mobile_cache_allowed: false,
+};
+
+const CW_P18_RECORD: RecordDocument = {
+  name: 'CNT-0001',
+  modified: '2026-12-26 09:00:00.000001',
+  docstatus: 0,
+  first_name: 'Örnek',
+  last_name: '',
+  pronunciation: '',
+  phone: '+41446681800',
+  email_id: 'kullanıcı@örnek.com.tr',
+};
+
+const CW_P18_LEGACY_PHONE_RECORD: RecordDocument = {
+  ...CW_P18_RECORD,
+  name: 'CNT-0099',
+  first_name: 'Örnek',
+  phone: '212-555',
+};
 
 /** Gives the language of the page to the provider, as the app does after the user's choice. */
 function ProviderLanguage({ language }: { language: string }) {
@@ -74,6 +164,19 @@ export function HarnessApp() {
   const isCountry = scenario === 'country';
   const [saved, setSaved] = useState('');
   const isLeave = scenario === 'leave' || scenario === 'leave-prefill';
+  const isCwP18 = scenario === 'cw-p18';
+  const cwP18CountryParam = params.get('country') ?? params.get('region');
+  const cwP18CountryCode = cwP18CountryParam === 'none' ? null : (cwP18CountryParam ?? 'CH');
+  const cwP18Formatting: SiteFormatting | undefined = isCwP18
+    ? {
+        region: params.get('uiRegion') ?? 'GB',
+        country_code: cwP18CountryCode,
+        phone_format: params.get('phoneFormat') === 'national' ? 'national' : 'international',
+        ...(params.get('nameOrder') === 'family_first' || params.get('nameOrder') === 'given_first'
+          ? { name_order: params.get('nameOrder') as 'family_first' | 'given_first' }
+          : {}),
+      }
+    : undefined;
   // Host-supplied defaults for a new record. No network request is made.
   const getLeaveContext = async (): Promise<NewRecordContext> => {
     const context = params.get('context');
@@ -106,6 +209,7 @@ export function HarnessApp() {
   const [linkFailOnce, setLinkFailOnce] = useState(params.get('linkError') === '1');
   const [currentIndex, setCurrentIndex] = useState(3);
   const [assistCalls, setAssistCalls] = useState(0);
+  const mainRef = useRef<HTMLElement | null>(null);
 
   const adapter: RecordDataAdapter = {
     getDocTypeMeta: async () =>
@@ -115,7 +219,9 @@ export function HarnessApp() {
           ? CHECKBOX_META
           : isLeave
             ? LEAVE_META
-            : HARNESS_META,
+            : isCwP18
+              ? CW_P18_META
+              : HARNESS_META,
     getNewRecordContext: scenario === 'leave-prefill' ? getLeaveContext : undefined,
     getRecord: async () => {
       if (scenario === 'error') {
@@ -131,12 +237,25 @@ export function HarnessApp() {
           message: 'Bu kaydı görüntüleme yetkiniz bulunmuyor.',
         });
       }
+      if (isCwP18) {
+        return params.get('legacyPhone') === '1' ? CW_P18_LEGACY_PHONE_RECORD : CW_P18_RECORD;
+      }
       return isCountry ? COUNTRY_RECORD : HARNESS_RECORD;
     },
     saveRecord: async (saveParams) => {
-      setSaved(JSON.stringify(saveParams.data));
+      const payload = JSON.stringify(saveParams.data);
+      mainRef.current?.setAttribute('data-last-saved', payload);
+      if (!isCwP18) {
+        setSaved(payload);
+      }
       return {
-        ...(isCountry ? COUNTRY_RECORD : HARNESS_RECORD),
+        ...(isCountry
+          ? COUNTRY_RECORD
+          : isCwP18
+            ? params.get('legacyPhone') === '1'
+              ? CW_P18_LEGACY_PHONE_RECORD
+              : CW_P18_RECORD
+            : HARNESS_RECORD),
         ...saveParams.data,
         modified: '2026-11-22 10:15:00.000001',
       };
@@ -158,7 +277,7 @@ export function HarnessApp() {
   };
 
   const page = (
-    <main data-assist-calls={assistCalls} data-saved={saved}>
+    <main ref={mainRef} data-assist-calls={assistCalls} data-saved={saved}>
       {isCountry ? (
         <LanguageProvider
           initialLanguage={HARNESS_LANGUAGE}
@@ -173,6 +292,23 @@ export function HarnessApp() {
             locale={language}
           />
         </LanguageProvider>
+      ) : isCwP18 ? (
+        <RecordView
+          doctype="Contact"
+          {...(params.get('mode') === 'edit'
+            ? {
+                name:
+                  params.get('legacyPhone') === '1'
+                    ? CW_P18_LEGACY_PHONE_RECORD.name
+                    : CW_P18_RECORD.name,
+              }
+            : { createMode: true })}
+          adapter={adapter}
+          themeMode={themeMode}
+          locale={language}
+          formatting={cwP18Formatting}
+          breadcrumbs={[]}
+        />
       ) : scenario === 'lifecycle' ? (
         <LifecycleHarness params={params} locale={language} themeMode={themeMode} />
       ) : scenario === 'checkbox' ? (

@@ -14,6 +14,7 @@ import type { ShellHelpAnswer, ShellHelpData } from '../view-data/context';
 import { useViewData } from '../view-data/useViewData';
 import type { HelpTarget } from './context';
 import { helpLinks, safeHelpHref, type HelpLink } from './links';
+import { TranslationReport, type ReportDraft } from './TranslationReport';
 
 import './help-panel.css';
 
@@ -210,6 +211,9 @@ export const HelpPanel = forwardRef<HTMLElement, HelpPanelProps>(function HelpPa
   }, [server.loading, server.failed]);
   const showRetry = server.failed || (retrying && server.loading);
   const canRequest = target.kind === 'field' && !!server.answer?.requestHelp && !!onRequestHelp;
+  const reportTranslation = useViewData()?.help?.reportTranslation;
+  // The panel stays mounted while closed. So the report draft survives every way of closing it.
+  const [reportDraft, setReportDraft] = useState<ReportDraft>();
 
   return (
     <aside
@@ -316,6 +320,15 @@ export const HelpPanel = forwardRef<HTMLElement, HelpPanelProps>(function HelpPa
             {m(selfHelp ? 'shell.help.pageEmptyModeOn' : 'shell.help.pageEmpty')}
           </p>
         </section>
+
+        {/* CW-P20: the report lists texts shown on this page. The draft lives in the panel. */}
+        {reportTranslation && open && (
+          <TranslationReport
+            send={reportTranslation}
+            draft={reportDraft}
+            onDraft={setReportDraft}
+          />
+        )}
 
         <section className="shell-help-sec" aria-labelledby={`${titleId}-tasks`}>
           <h3 id={`${titleId}-tasks`} className="shell-help-h">

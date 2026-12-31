@@ -1,10 +1,14 @@
+import { resolveCountryCode } from '@/app/locale';
+import { isValidEmail, normalizeEmailInput } from '@/app/locale/email';
+import { needsCountryCode, toE164Phone, type PhoneFormatOptions } from '@/app/locale/phone';
+
 import { indexBaseRows } from './childBase';
 import { evaluateFieldState, isDocumentTruthy } from './conditions';
-import { isLayoutBreakFieldType } from './layout';
+import { isLayoutBreakFieldType, isOptionalPersonSurname } from './layout';
 import { formatRecordMessage } from './messages';
 import { UnreadNumber } from '@/app/locale/unread-number';
 import { deriveSelectChoices } from './selectChoices';
-import type { DocField, DocTypeMeta, RecordLocale } from './types';
+import type { DocField, DocTypeMeta, RecordLocale, SiteFormatting } from './types';
 
 const NON_DATA_FIELDTYPES = new Set([
   'Section Break',
@@ -85,7 +89,36 @@ export function computeDirtyFields(
   return dirty;
 }
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+type FieldKind = Pick<DocField, 'fieldtype' | 'options' | 'component'>;
+
+/** A `Phone` field, or a `Data` field with the phone option or component. */
+export const isPhoneDocField = (field: FieldKind): boolean =>
+  field.fieldtype === 'Phone' ||
+  (field.fieldtype === 'Data' && (field.options === 'Phone' || field.component === 'phone'));
+
+/** A `Data` field with the e-mail option or component. */
+export const isEmailDocField = (field: FieldKind): boolean =>
+  field.fieldtype === 'Data' && (field.options === 'Email' || field.component === 'email');
+
+type Doc = Readonly<Record<string, unknown>> | undefined;
+
+/** The country written on the record (`country` or `country_code`), or on its parent record. */
+export const resolveRecordCountry = (...docs: Doc[]): string | undefined =>
+  docs
+    .flatMap((doc) => [doc?.['country'], doc?.['country_code']])
+    .map(resolveCountryCode)
+    .find(Boolean);
+
+/** Phone rules: the session country comes first, then the country on the record. */
+export const phoneOptionsFromFormatting = (
+  formatting: SiteFormatting | undefined,
+  locale?: RecordLocale,
+  ...docs: Doc[]
+): PhoneFormatOptions => ({
+  region: resolveCountryCode(formatting?.country_code) ?? resolveRecordCountry(...docs),
+  phoneFormat: formatting?.phone_format,
+  language: locale,
+});
 
 function isValidUrlValue(value: string): boolean {
   try {
@@ -109,6 +142,62 @@ function parseNumericDraftValue(rawValue: unknown): number {
     return Number(trimmed);
   }
   return Number.NaN;
+}
+
+/**
+ * The error text of a changed phone or e-mail value that is invalid or too long when stored.
+ * A saved value the user did not touch is not checked again.
+ */
+function contactProblem(
+  locale: RecordLocale,
+  field: DocField,
+  value: string,
+  saved: unknown,
+  phoneOptions: PhoneFormatOptions,
+): string | undefined {
+  if (value === saved) return undefined;
+  const label = field.label ?? field.fieldname;
+  const email = isEmailDocField(field);
+  const stored = email
+    ? isValidEmail(value)
+      ? normalizeEmailInput(value)
+      : null
+    : toE164Phone(value, phoneOptions);
+  if (stored === null) {
+    const key = email
+      ? 'validationEmail'
+      : needsCountryCode(value, phoneOptions)
+        ? 'validationPhoneCountry'
+        : 'validationPhone';
+    return formatRecordMessage(locale, key, { label });
+  }
+  if (field.length && stored.length > field.length) {
+    return formatRecordMessage(locale, 'validationMaxLength', { label, max: field.length });
+  }
+  return undefined;
+}
+
+/** Writes every e-mail value of the payload and its table rows in normalized form (CC-P278). */
+export function normalizeEmailFields(
+  meta: DocTypeMeta,
+  data: Record<string, unknown>,
+  fields: readonly DocField[] = meta.schema.fields,
+): Record<string, unknown> {
+  const out = { ...data };
+  for (const field of fields) {
+    const value = out[field.fieldname];
+    const child = field.fieldtype === 'Table' && meta.child_tables[field.options ?? ''];
+    if (typeof value === 'string' && isEmailDocField(field)) {
+      out[field.fieldname] = normalizeEmailInput(value);
+    } else if (child && Array.isArray(value)) {
+      out[field.fieldname] = value.map((row: unknown) =>
+        row && typeof row === 'object'
+          ? normalizeEmailFields(meta, row as Record<string, unknown>, child.fields)
+          : row,
+      );
+    }
+  }
+  return out;
 }
 
 /**
@@ -139,6 +228,7 @@ function isUnknownSelectValue(field: DocField, rawValue: unknown): boolean {
 export interface ValidateDraftOptions {
   isExistingRecord?: boolean | undefined;
   baseRecord?: Readonly<Record<string, unknown>> | undefined;
+  formatting?: SiteFormatting | undefined;
 }
 
 export function validateRecordDraft(
@@ -166,8 +256,9 @@ export function validateRecordDraft(
 
     const label = field.label ?? field.fieldname;
     const rawValue = draftValues[field.fieldname];
+    const required = state.required && !isOptionalPersonSurname(meta.schema.fields, field);
 
-    if (state.required && !isDocumentTruthy(rawValue)) {
+    if (required && !isDocumentTruthy(rawValue)) {
       errors[field.fieldname] = formatRecordMessage(locale, 'validationRequired', { label });
       continue;
     }
@@ -215,19 +306,22 @@ export function validateRecordDraft(
     }
 
     if (typeof rawValue === 'string') {
+      if (isPhoneDocField(field) || isEmailDocField(field)) {
+        const problem = contactProblem(
+          locale,
+          field,
+          rawValue,
+          options?.baseRecord?.[field.fieldname],
+          phoneOptionsFromFormatting(options?.formatting, locale, draftValues),
+        );
+        if (problem) errors[field.fieldname] = problem;
+        continue;
+      }
       if (typeof field.length === 'number' && field.length > 0 && rawValue.length > field.length) {
         errors[field.fieldname] = formatRecordMessage(locale, 'validationMaxLength', {
           label,
           max: field.length,
         });
-        continue;
-      }
-      if (
-        field.fieldtype === 'Data' &&
-        field.options === 'Email' &&
-        !EMAIL_PATTERN.test(rawValue)
-      ) {
-        errors[field.fieldname] = formatRecordMessage(locale, 'validationEmail', { label });
         continue;
       }
       if (field.fieldtype === 'Data' && field.options === 'URL' && !isValidUrlValue(rawValue)) {
@@ -239,6 +333,9 @@ export function validateRecordDraft(
     if (field.fieldtype === 'Table' && field.options && Array.isArray(rawValue)) {
       const childSchema = meta.child_tables[field.options];
       if (childSchema) {
+        // A table the user did not touch keeps its saved phone numbers and e-mails as they are.
+        const savedTable = options?.baseRecord?.[field.fieldname];
+        const untouchedTable = areValuesEqualForField(field, savedTable, rawValue);
         // The form finds the saved row by its name. A row without a saved row is a new row.
         const baseRows = indexBaseRows(options?.baseRecord?.[field.fieldname]);
         for (let rowIndex = 0; rowIndex < rawValue.length; rowIndex += 1) {
@@ -297,6 +394,28 @@ export function validateRecordDraft(
                   label: childField.label ?? childField.fieldname,
                 },
               );
+              break;
+            }
+            const problem =
+              childState.visible &&
+              !childState.readOnly &&
+              !untouchedTable &&
+              typeof cell === 'string' &&
+              cell &&
+              (isPhoneDocField(childField) || isEmailDocField(childField))
+                ? contactProblem(
+                    locale,
+                    childField,
+                    cell,
+                    baseRow?.[childField.fieldname],
+                    phoneOptionsFromFormatting(options?.formatting, locale, rowRecord, draftValues),
+                  )
+                : undefined;
+            if (problem) {
+              errors[field.fieldname] = formatRecordMessage(locale, 'validationChildRow', {
+                row: rowIndex + 1,
+                message: problem,
+              });
               break;
             }
           }

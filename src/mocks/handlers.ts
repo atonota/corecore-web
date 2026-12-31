@@ -8,7 +8,7 @@ import { http, HttpResponse, matchRequestUrl, type JsonBodyType } from 'msw';
 import { TOOL_RESULT_PREFIX } from '@/api/ai-protocol';
 import { identityHandlers, resetIdentityState } from './identity';
 import { resetSettingsState, settingsHandlers } from './settings';
-import { resetUserAdminState, userAdminHandlers } from './user-admin';
+import { isEmailShape, resetUserAdminState, userAdminHandlers } from './user-admin';
 import { GROUP_SUMMARY_PATH } from '@/api/group-summary';
 import { adminHandlers, resetAdminMockState } from './admin';
 import {
@@ -26,9 +26,11 @@ import {
 import { supportShareHandlers } from './support-share';
 import { dataTransferHandlers, resetDataTransferState } from './data-transfer';
 import { pressBillingHandlers, resetPressBillingState } from './press-billing';
+import { pressOpsHandlers } from './press-ops';
 import { pressPlansHandlers, resetPressPlansState } from './press-plans';
 import { billingDetailsHandlers } from './billing-details';
 import type { components as CollectionComponents } from '@/api/generated/platform_core-collection';
+import type { TranslationReportRequest } from '@/api';
 
 import {
   AI_ACCOUNT_DOCTYPE,
@@ -169,6 +171,17 @@ export const mockState: {
   languageSaveRejected: boolean;
   /** Unread `Notification Log` count of the sample user (G-93). */
   unreadNotifications: number;
+  /** Enabled site languages in the boot data. A scenario adds Finnish (CW-P20). */
+  languages: { code: string; name: string }[];
+  /**
+   * Missing key counts the panel sent (CW-P20, CC-P317). Each item is one beacon body.
+   * Browser tests read them with the mock-only GET on the same path.
+   */
+  missingKeyBeacons: unknown[];
+  /** Wrong translation reports the panel sent (CW-P20, CC-P312, `report_translation`). */
+  translationReports: TranslationReportRequest[];
+  /** Optional `locale` object returned in the mock bootstrap response for country scenarios. */
+  bootLocale: Record<string, unknown> | undefined;
   /** Tenant branding fields returned by `get_bootstrap` (G-63, G-67). */
   branding: { logo_url: string | null; primary_color: string | null };
   /**
@@ -208,10 +221,18 @@ export const mockState: {
   /** Product list reply. `late` answers after 2 seconds. `fail-once` answers 500 to the first request. */
   productsReply: 'ok' | 'late' | 'fail-once';
 } = {
+  bootLocale: undefined,
+  trendColors: null,
   products: [],
   productsReply: 'ok',
   unreadNotifications: 0,
-  branding: { logo_url: null, primary_color: null },
+  languages: sampleBootstrap.languages.map((item) => ({ ...item })),
+  missingKeyBeacons: [],
+  translationReports: [],
+  messageCatalogs: new Map(),
+  termOverrides: [],
+  termsVersion: 1,
+  densityHint: undefined,
   userLanguage: storedUserLanguage(),
   languageSaveRejected: false,
   roles: [...sampleBootstrap.user.roles],
@@ -228,17 +249,13 @@ export const mockState: {
   aiAccounts: new Map(sampleAiAccounts.map((item) => [item.name, { ...item }])),
   aiConnections: new Map(sampleAiConnections.map((item) => [item.name, { ...item }])),
   providerBusy: false,
+  guardian: { country: 'SE', age: 14, guardian_consent_required: false, status: 'not_required' },
   signedIn: true,
   proposals: new Map<string, ReturnType<typeof sampleProposal>>(),
   records: sampleRecords(),
   deleteDenied: new Set<string>(),
   installations: sampleInstallations.map((item) => ({ ...item })),
-  trendColors: null,
-  messageCatalogs: new Map(),
-  termOverrides: [],
-  termsVersion: 1,
-  densityHint: undefined,
-  guardian: { country: 'SE', age: 14, guardian_consent_required: false, status: 'not_required' },
+  branding: { logo_url: null, primary_color: null },
   accessCheck: 'ok',
 };
 
@@ -291,6 +308,10 @@ export function resetMockState(): void {
   mockState.userLanguage = sampleBootstrap.user.language;
   mockState.languageSaveRejected = false;
   mockState.unreadNotifications = 0;
+  mockState.languages = sampleBootstrap.languages.map((item) => ({ ...item }));
+  mockState.missingKeyBeacons = [];
+  mockState.translationReports = [];
+  mockState.bootLocale = undefined;
   mockState.branding = { logo_url: null, primary_color: null };
   mockState.trendColors = null;
   mockState.messageCatalogs.clear();
@@ -659,6 +680,47 @@ const LONG_FIELD_HELP = [
   'Adı sonradan değiştirebilirsiniz. Eski ad kayıt geçmişinde kalır.',
 ].join(' ');
 
+/** The missing key beacon body: only key, locale and a positive whole count per line (CW-P20). */
+function isMissingKeyBody(body: unknown): body is { entries: unknown[] } {
+  if (!body || typeof body !== 'object' || Object.keys(body).join() !== 'entries') return false;
+  const { entries } = body as { entries: unknown };
+  return (
+    Array.isArray(entries) &&
+    entries.every(
+      (entry: unknown) =>
+        !!entry &&
+        typeof entry === 'object' &&
+        Object.keys(entry).sort().join() === 'count,key,locale' &&
+        typeof (entry as { key: unknown }).key === 'string' &&
+        typeof (entry as { locale: unknown }).locale === 'string' &&
+        Number.isInteger((entry as { count: unknown }).count) &&
+        (entry as { count: number }).count > 0,
+    )
+  );
+}
+
+/**
+ * The wrong translation report body (CW-P20), checked like `TranslationReportRequest` of the
+ * help contract: required texts, length limits, language pattern and no other field.
+ */
+function isTranslationReport(body: unknown): body is TranslationReportRequest {
+  if (!body || typeof body !== 'object') return false;
+  const { source_text, language, suggestion, context, ...rest } = body as Record<string, unknown>;
+  const text = (value: unknown, max: number) =>
+    typeof value === 'string' && value.trim().length > 0 && value.length <= max;
+  return (
+    Object.keys(rest).length === 0 &&
+    text(source_text, 2000) &&
+    text(suggestion, 2000) &&
+    typeof language === 'string' &&
+    language.length <= 20 &&
+    /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(language) &&
+    (context === undefined ||
+      context === null ||
+      (typeof context === 'string' && context.length <= 140))
+  );
+}
+
 /** If the next help request should fail, returns a server error and decrements the counter. */
 function helpFailure(): Response | undefined {
   if (mockState.helpFailures <= 0) return undefined;
@@ -775,6 +837,8 @@ export const handlers = [
   ...pressBillingHandlers,
   // CW-P35 Press plan and subscription endpoints (`./press-plans.ts`).
   ...pressPlansHandlers,
+  // CW-P37 Press operator endpoints (`./press-ops.ts`). Only the operator role gets data.
+  ...pressOpsHandlers(() => mockState.roles, SAMPLE_CSRF_TOKEN),
   // CW-P17 billing details endpoints of the panel backend (`./billing-details.ts`).
   ...billingDetailsHandlers,
   // G-97 part 3 data transfer (`./data-transfer.ts`). Comes before the generic record endpoints.
@@ -967,7 +1031,7 @@ export const handlers = [
     } | null;
     const name = typeof body?.customer_name === 'string' ? body.customer_name.trim() : '';
     const email = typeof body?.contact_email === 'string' ? body.contact_email.trim() : '';
-    if (!name || !/^[^@\s]+@[^@\s]+$/.test(email)) return apiError(417, 'ValidationError');
+    if (!name || !isEmailShape(email)) return apiError(417, 'ValidationError');
     const request_name = `RCR-${String(mockState.customerRequests.length + 1).padStart(4, '0')}`;
     mockState.customerRequests.push({
       name: request_name,
@@ -999,16 +1063,22 @@ export const handlers = [
           }
         : {};
     const localePatch = {
+      ...(mockState.bootLocale ?? {}),
       ...(mockState.trendColors ? { trend_colors: mockState.trendColors } : {}),
       ...(mockState.densityHint ? { density_hint: mockState.densityHint } : {}),
     };
+    const hasLocale = mockState.bootLocale !== undefined || Object.keys(localePatch).length > 0;
     return message({
       ...sampleBootstrap,
+      languages: mockState.languages,
       // This server has the catalogue endpoint. The panel asks for it only when this flag is set.
       message_catalog: true,
+      // This server takes the CW-P20 missing key counts (CC-P317). The real server has no such flag
+      // yet, so the product keeps the count off there.
+      missing_key_report: true,
       installed_apps: mockInstalledApps(),
       sidebars: [...sampleBootstrap.sidebars, ...mockModuleSidebars(mockState.roles)],
-      ...(Object.keys(localePatch).length > 0 ? { locale: localePatch } : {}),
+      ...(hasLocale ? { locale: localePatch as JsonBodyType } : {}),
       user: { ...sampleBootstrap.user, roles: mockState.roles, language: mockState.userLanguage },
       branding: { ...mockState.branding },
       ...termsPatch,
@@ -1162,7 +1232,7 @@ export const handlers = [
       !body ||
       typeof body.language !== 'string' ||
       Object.keys(body).length !== 1 ||
-      !sampleBootstrap.languages.some(({ code }) => code === body.language)
+      !mockState.languages.some(({ code }) => code === body.language)
     ) {
       return HttpResponse.json({ errors: [{ type: 'ValidationError' }] }, { status: 417 });
     }
@@ -1554,6 +1624,47 @@ export const handlers = [
       ? message(sampleAccessSummary)
       : apiError(403, 'PermissionError');
   }),
+
+  // Missing key counts (CW-P20). The server side is CC-P317; it is not in the contract copy yet.
+  // The panel sends them with `navigator.sendBeacon`. A beacon cannot set headers, so the CSRF
+  // token is in the body as `csrf_token`, as Frappe reads it. The mock refuses a wrong token and
+  // then removes it like Frappe does. Only `{ entries: [{ key, locale, count }] }` may remain.
+  http.post('*/api/method/platform_core.api.locale.record_missing_keys', async ({ request }) => {
+    const denied = guard(request, { write: false });
+    if (denied) return denied;
+    const raw = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+    const { csrf_token: token, ...body } = raw ?? {};
+    if ((request.headers.get('X-Frappe-CSRF-Token') ?? token) !== SAMPLE_CSRF_TOKEN) {
+      return apiError(400, 'CSRFTokenError');
+    }
+    if (!isMissingKeyBody(body)) return apiError(417, 'ValidationError');
+    mockState.missingKeyBeacons.push(body);
+    return new HttpResponse(null, { status: 204 });
+  }),
+  // Mock-only: browser tests read what the mock server received. The real server has no such GET.
+  http.get('*/api/method/platform_core.api.locale.record_missing_keys', () =>
+    message(mockState.missingKeyBeacons as JsonBodyType),
+  ),
+  // Wrong translation report (CW-P20, platform_core-help contract, CC-P312). Any signed-in user may
+  // report. The same language, context and source text again returns the first record, `created: false`.
+  http.post('*/api/method/platform_core.api.help.report_translation', async ({ request }) => {
+    const denied = guard(request, { write: true });
+    if (denied) return denied;
+    const body = (await request.json().catch(() => null)) as unknown;
+    if (!isTranslationReport(body)) return apiError(417, 'ValidationError');
+    const same = (item: TranslationReportRequest) =>
+      item.language === body.language &&
+      (item.context ?? null) === (body.context ?? null) &&
+      item.source_text.trim() === body.source_text.trim();
+    const index = mockState.translationReports.findIndex(same);
+    if (index < 0) mockState.translationReports.push(body);
+    const number = (index < 0 ? mockState.translationReports.length : index + 1).toString();
+    return message({ name: `PTR-${number.padStart(5, '0')}`, status: 'Open', created: index < 0 });
+  }),
+  // Mock-only: browser tests read the received reports. The real server has no such GET.
+  http.get('*/api/method/platform_core.api.help.report_translation', () =>
+    message(mockState.translationReports as JsonBodyType),
+  ),
 
   // Help content (platform_core-help contract, G-138).
   // An unknown component gets `null`. An unknown field gets the generic "no help" response.

@@ -15,7 +15,7 @@ import {
   useMessage,
   useSetLanguage,
 } from '@/app/locale';
-import { applyTenantTerms } from '@/app/locale/messages';
+import { applyTenantTerms, catalogVersion } from '@/app/locale/messages';
 import { CRITICAL_MESSAGES, criticalKeys } from '@/app/locale/messages/critical';
 import { createPlatformSession, type PlatformSession } from '@/auth';
 import { SAMPLE_CSRF_TOKEN, sampleBootstrap } from '@/mocks/fixtures';
@@ -163,6 +163,7 @@ describe('CW-P19: versioned message catalogs, chunk splitting and tenant terms',
     expect(screen.getByTestId('probe-amount')).toHaveTextContent('Güncel tutar v1');
     expect(screen.getByTestId('probe-due')).toHaveTextContent('Son gün');
     expect(requestedLocales).toEqual(['tr-TR']);
+    expect(catalogVersion('tr-TR')).toBe('1');
 
     // Revalidating when version is unchanged compares ETag via If-None-Match and receives 304.
     await act(async () => {
@@ -187,6 +188,7 @@ describe('CW-P19: versioned message catalogs, chunk splitting and tenant terms',
       expect(screen.getByTestId('probe-title')).toHaveTextContent('Güncel teklif özeti v2'),
     );
     expect(screen.getByTestId('probe-amount')).toHaveTextContent('Tutar');
+    expect(catalogVersion('tr-TR')).toBe('2');
   });
 
   it('CW-P19-B: applies tenant Customer -> Patient term override across shell, module and layered catalog', async () => {

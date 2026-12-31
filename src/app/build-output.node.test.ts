@@ -45,6 +45,7 @@ const LAZY_CHUNKS = [
   { name: 'Ant Design X', test: /^antd-x-/ },
   // The G-137 help panel loads when its tab is first opened.
   { name: 'yardım paneli', test: /^HelpPanel-/ },
+  { name: 'yardım panelinin ortak denetimleri', test: /^shared-controls-/ },
 ];
 
 let outDir = '';
