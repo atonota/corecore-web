@@ -2,6 +2,7 @@ import { createContext } from 'react';
 import type { ComponentType } from 'react';
 
 import type { AgentSource, AgentTransport } from '@/ai/agent/types';
+import type { TranslationReportRequest } from '@/api';
 import type { ModuleEnvironment } from '@/modules';
 import type { SaveLanguage } from '@/app/locale';
 import type { CollectionDefinition, CollectionSource, SavedView } from '@/views/collection';
@@ -179,6 +180,12 @@ export interface ShellHelpAnswer {
   requestHelp?: boolean;
 }
 
+/**
+ * A wrong translation report (CW-P20). It is the contract's `TranslationReportRequest` (CC-P312).
+ * `context` holds the catalogue key, the catalogue version and the page path without query string.
+ */
+export type TranslationReport = TranslationReportRequest;
+
 /** Server connection of the help panel. Without it the panel shows only the field description. */
 export interface ShellHelpData {
   /**
@@ -196,6 +203,14 @@ export interface ShellHelpData {
    * A topic without help shows this link as the "Support request" row. Without it there is no row.
    */
   supportUrl?: string | null;
+  /**
+   * Sends a wrong translation report (CW-P20). Rejects with the HTTP `status` if the server refuses it.
+   * `created` is false when the user had reported the same text before. Without it there is no button.
+   */
+  reportTranslation?: (
+    report: TranslationReport,
+    signal: AbortSignal,
+  ) => Promise<{ created: boolean }>;
 }
 
 /** A global search hit (G-93). Fields come from Frappe's `global_search.search` endpoint. */

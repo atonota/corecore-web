@@ -161,6 +161,7 @@ export function createShellViewData(
     | 'getBootstrap'
     | 'getFieldHelp'
     | 'getComponentHelp'
+    | 'reportTranslation'
   >,
   /** Origin of the tenant site. It scopes the shared schema cache (G-63). */
   tenant?: string,
@@ -404,6 +405,10 @@ export function createShellViewData(
         const reply = await api.getComponentHelp(componentId, { signal });
         return reply ? toHelpAnswer(reply) : null;
       },
+      // CW-P20, CC-P312: `report_translation` of the help contract. Any signed-in user may call it.
+      async reportTranslation(report, signal) {
+        return { created: (await api.reportTranslation(report, { signal })).created };
+      },
     },
   };
 }
@@ -485,6 +490,8 @@ export interface UserLocale {
   testSite: boolean | undefined;
   /** The server has the message catalogue endpoint. Without this flag the panel does not ask for it. */
   messageCatalog: boolean;
+  /** The server takes missing key counts (CC-P317, `missing_key_report`). Without it none are sent. */
+  missingKeyReport: boolean;
 }
 
 /**
@@ -553,6 +560,8 @@ export async function loadUserLocale(
         ...(country ? { country } : {}),
         testSite: isTestSite(bootstrap),
         messageCatalog: (bootstrap as { message_catalog?: unknown }).message_catalog === true,
+        missingKeyReport:
+          (bootstrap as { missing_key_report?: unknown }).missing_key_report === true,
       };
     }
   } catch {

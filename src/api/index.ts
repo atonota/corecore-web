@@ -61,6 +61,7 @@ export type { AccessScope, AccessSummary, PermissionExplanation, PermissionType 
 export { pressAccountDeletionUrl, readSiteManagerConfig } from './press';
 export type { SiteManagerConfig, SiteManagerEnv } from './press';
 export type { Installation, InstallationPage, Revoked } from './guards';
+export type { TranslationReportAnswer, TranslationReportRequest } from './guards';
 export { PROVIDER_ALIAS_PATTERN, isProviderAlias } from './guards';
 export type { LinkedAccounts, LinkedProvider, LoginClient, LoginProvider } from './login-client';
 export type {

@@ -3,6 +3,24 @@
  * The loader in `index.ts` adds this chunk only outside production, so it is not in the product bundle.
  */
 export const demoEnGB = {
+  'demo.idempotency.changeElsewhere.action': 'Change in another tab',
+  'demo.idempotency.create.action': 'Open ticket',
+  'demo.idempotency.create.title': 'Open a support ticket',
+  'demo.idempotency.requestCount': 'Requests sent: {count}',
+  'demo.idempotency.title': 'Support ticket',
+  'demo.idempotency.update.action': 'Save',
+  'demo.idempotency.update.title': 'Edit the support ticket',
+  'modules.plan.demoMarket': 'Market',
+  'modules.plan.demoSelectedId': 'Selected ID:',
+  'modules.plan.demoTitle': 'Plan detail demo',
+  'localeDemo.amount': 'Amount',
+  'localeDemo.closes': 'Closes',
+  'localeDemo.distance': 'Road distance',
+  'localeDemo.draft': 'Draft',
+  'localeDemo.due': 'Due day',
+  'localeDemo.intl': 'Format locale',
+  'localeDemo.intro':
+    'Changing the language changes only the words. The amount and your draft stay.',
   'controlsDemo.card': 'Sample card',
   'controlsDemo.dropdown.classic': 'Actions',
   'controlsDemo.dropdown.described': 'described',
