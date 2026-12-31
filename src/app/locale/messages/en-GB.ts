@@ -1,3 +1,4 @@
+import { conductorEnGB } from './conductor-en-GB';
 import { moduleMessages } from './modules-en-GB';
 import { base } from './base-en-GB';
 import { operatorEnGB, type CustomerMessageKey } from './operator-en-GB';
@@ -12,6 +13,7 @@ import type { DemoMessageKey } from './demo-en-GB';
 export const enGB = {
   ...base,
   ...operatorEnGB,
+  ...conductorEnGB,
   'aiStudio.notConnected.body':
     'This panel is not connected to the model gateway yet. So the assistant cannot answer.',
   'aiStudio.notConnected.next': 'When the connection is set up, the chat opens on this page.',

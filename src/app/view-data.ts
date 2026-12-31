@@ -1,6 +1,7 @@
 import { createElement, lazy } from 'react';
 
 import { type ApiClient, ApiError } from '@/api';
+import type { ConductorClient } from '@/api/conductor-client';
 import type {
   RecordAddress,
   ShellAccount,
@@ -33,6 +34,7 @@ export { doctypeFromSlug, moduleSlug };
 // The chain is fetched via `import()` only when the list route makes its first request (orchestrator addendum: initial load).
 // The record adapter is likewise fetched only with the record route (`RecordRoute` lazy chunk).
 const loadCollectionSource = () => import('@/views/collection/source');
+const loadConductorClient = () => import('@/api/conductor-client');
 
 type Bootstrap = Awaited<ReturnType<ApiClient['getBootstrap']>>;
 /**
@@ -163,6 +165,9 @@ export function createShellViewData(
     | 'getFieldHelp'
     | 'getComponentHelp'
     | 'reportTranslation'
+    | 'getProposal'
+    | 'approveProposal'
+    | 'rejectProposal'
   >,
   /** Origin of the tenant site. It scopes the shared schema cache (G-63). */
   tenant?: string,
@@ -194,7 +199,15 @@ export function createShellViewData(
       await (await pending).remove?.(doctype, name, signal);
     },
   };
+  // The conductor client is loaded on the first message, not with the shell (CW-P53).
+  let conductorClient: Promise<ConductorClient> | undefined;
+  const conductor = () =>
+    (conductorClient ??= loadConductorClient().then((module) => module.createConductorClient(api)));
   return {
+    conductor: {
+      ask: async (message, history, signal) => (await conductor()).ask(message, history, signal),
+      decide: async (id, decision, signal) => (await conductor()).decide(id, decision, signal),
+    },
     collection: {
       creation: {
         async allowed(doctype, signal) {

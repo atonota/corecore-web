@@ -1,3 +1,4 @@
+import { conductorTr } from './conductor-tr';
 import { moduleMessages } from './modules-tr';
 import { base } from './base-tr';
 import { operatorTr } from './operator-tr';
@@ -11,6 +12,7 @@ import type { MessageKey } from './en-GB';
 export const tr: Catalog<MessageKey> = {
   ...base,
   ...operatorTr,
+  ...conductorTr,
   'aiStudio.notConnected.body':
     'Bu panel henüz model geçidine bağlı değil. Bu yüzden asistan yanıt veremez.',
   'aiStudio.notConnected.next': 'Bağlantı kurulunca sohbet bu sayfada açılır.',
