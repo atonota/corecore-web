@@ -1,4 +1,5 @@
 import { base } from './base-en-GB';
+import { operatorEnGB, type CustomerMessageKey } from './operator-en-GB';
 import type { DemoMessageKey } from './demo-en-GB';
 /**
  * Source catalogue: British English (Decision 44, AJA-1407).
@@ -9,6 +10,7 @@ import type { DemoMessageKey } from './demo-en-GB';
  */
 export const enGB = {
   ...base,
+  ...operatorEnGB,
   'aiStudio.notConnected.body':
     'This panel is not connected to the model gateway yet. So the assistant cannot answer.',
   'aiStudio.notConnected.next': 'When the connection is set up, the chat opens on this page.',
@@ -1351,4 +1353,4 @@ export const enGB = {
 } as const;
 
 /** Product keys and the keys of the demo pages (`demo-en-GB.ts`). */
-export type MessageKey = keyof typeof enGB | DemoMessageKey;
+export type MessageKey = keyof typeof enGB | DemoMessageKey | CustomerMessageKey;

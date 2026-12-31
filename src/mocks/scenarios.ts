@@ -11,6 +11,7 @@ import { PANEL_ROLE_PROFILES, SAMPLE_PRODUCTS } from './fixtures';
 import { type LogoutOutcome, mockState } from './handlers';
 import { resetIdentityState } from './identity';
 import { pressBillingState } from './press-billing';
+import { SESSION_OPERATOR_ROLE } from './press-ops';
 import { pressPlansState } from './press-plans';
 import { type AssignFault, userAdminState } from './user-admin';
 
@@ -77,6 +78,11 @@ const SCENARIOS: Record<string, () => void> = {
   'rol-tenant-admin-assistant': () => setRole('Tenant Admin Assistant'),
   'rol-reseller-admin': () => setRole('Reseller Admin'),
   'rol-reseller-assistant': () => setRole('Reseller Assistant'),
+  /** A platform operator with the Press operator role (CW-P37). No tenant type is readable. */
+  'rol-operator': () => {
+    mockState.roles = ['Website User', SESSION_OPERATOR_ROLE];
+    mockState.readableDocTypes = new Set();
+  },
   /** The first help request gets a server error (500). Later requests get a response. */
   'yardim-ilk-istek-hatasi': () => {
     mockState.helpFailures = 1;

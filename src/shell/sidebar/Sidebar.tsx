@@ -46,6 +46,8 @@ export interface SidebarProps {
   credit?: ShellCredit | null;
   /** Phone shell. The flyout opens below the item. */
   compact?: boolean;
+  /** AI contract: neither menu variant may offer tenant record search to operators. */
+  operatorMode?: boolean;
   /** Called on navigating to a page. On phones it closes the drawer. */
   onNavigate?: (() => void) | undefined;
   /** Live work is grouped by task. The isolated legacy demo retains its flyouts. */
@@ -74,6 +76,7 @@ export function Sidebar({
   quickActions = [],
   credit = null,
   compact = false,
+  operatorMode = false,
   onNavigate,
   grouped = false,
   commandMode,
@@ -378,7 +381,7 @@ export function Sidebar({
       <div className="shell-sb-body">
         <div className="shell-sb-scroll">
           {/* Mock-up AJA-880: the wide sidebar has no command field. The phone menu keeps it for "Ara". */}
-          {compact && (
+          {compact && !operatorMode && (
             <CommandBox
               actions={quickActions}
               mode={commandMode}
@@ -393,7 +396,7 @@ export function Sidebar({
             onKeyDown={onNavKeyDown}
           >
             {kit && <kit.GlideLayer />}
-            {rail && (
+            {rail && !operatorMode && (
               <ul className="shell-list">
                 <FlyoutItem
                   {...flyProps(COMMAND_ID)}

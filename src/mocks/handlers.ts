@@ -26,6 +26,7 @@ import {
 import { supportShareHandlers } from './support-share';
 import { dataTransferHandlers, resetDataTransferState } from './data-transfer';
 import { pressBillingHandlers, resetPressBillingState } from './press-billing';
+import { pressOpsHandlers } from './press-ops';
 import { pressPlansHandlers, resetPressPlansState } from './press-plans';
 import { billingDetailsHandlers } from './billing-details';
 import type { components as CollectionComponents } from '@/api/generated/platform_core-collection';
@@ -779,6 +780,8 @@ export const handlers = [
   ...pressBillingHandlers,
   // CW-P35 Press plan and subscription endpoints (`./press-plans.ts`).
   ...pressPlansHandlers,
+  // CW-P37 Press operator endpoints (`./press-ops.ts`). Only the operator role gets data.
+  ...pressOpsHandlers(() => mockState.roles, SAMPLE_CSRF_TOKEN),
   // CW-P17 billing details endpoints of the panel backend (`./billing-details.ts`).
   ...billingDetailsHandlers,
   // G-97 part 3 data transfer (`./data-transfer.ts`). Comes before the generic record endpoints.
