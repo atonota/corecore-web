@@ -264,6 +264,12 @@ export const moduleMessages = {
   'modules.proposal.runFailed': 'The server started the operation. It did not finish.',
   'modules.proposal.success': 'The server confirmed the operation.',
   'modules.proposal.unknown': 'The outcome is unknown. Check the record.',
+  'modules.recordBlocks.customization.body':
+    "You can change this workspace's menu and fields on the customisation page.",
+  'modules.recordBlocks.customization.open': 'Open the customisation page',
+  'modules.recordBlocks.customization.title': 'Customisation',
+  'modules.recordBlocks.failed': 'This section could not load right now.',
+  'modules.recordBlocks.loading': 'Loading the section…',
   'modules.rule.active': 'Rule is active',
   'modules.rule.role': 'Role',
   'modules.rule.roleField': 'Role of the rule',
