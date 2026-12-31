@@ -239,6 +239,10 @@ export function createShellViewData(
         const module = await loadCollectionSource();
         return module.loadSavedViews(api, doctype, signal);
       },
+      async saveSavedView(doctype, view, signal) {
+        const module = await loadCollectionSource();
+        return module.saveSavedView(api, doctype, view, signal);
+      },
       source,
       title: ({ doctype }) => doctypeFromSlug(doctype),
     },

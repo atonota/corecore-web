@@ -52,3 +52,29 @@ export async function loadSavedViews(
   if (!response.ok) throw response.error;
   return parseSavedViews(response.body, response.status);
 }
+
+export const SAVE_SAVED_VIEW_PATH = '/api/method/platform_core.api.list_view.save_saved_view';
+
+/** A view to create: the name the user typed and the list query it keeps. */
+export type SavedViewInput = Pick<SavedView, 'label' | 'query'>;
+
+/**
+ * Creates one saved view with a single write. The server answers with every view of the DocType.
+ * The answer goes through the same reader as `loadSavedViews`, so a part the user may no longer
+ * read is dropped the same way on both paths.
+ */
+export async function saveSavedView(
+  api: Pick<ApiClient, 'requestDocument'>,
+  doctype: string,
+  view: SavedViewInput,
+  signal: AbortSignal,
+): Promise<SavedView[]> {
+  const response = await api.requestDocument({
+    method: 'POST',
+    path: SAVE_SAVED_VIEW_PATH,
+    body: { doctype, view: { label: view.label.trim(), query: view.query } },
+    signal,
+  });
+  if (!response.ok) throw response.error;
+  return parseSavedViews(response.body, response.status);
+}

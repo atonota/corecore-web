@@ -1,6 +1,6 @@
 import { ArrowClockwise } from '@phosphor-icons/react';
 import { Button, theme } from 'antd';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useLocation, useParams, useSearchParams } from 'react-router-dom';
 
 import { scopedKey } from '@/api/request-order';
@@ -129,6 +129,17 @@ export default function CollectionRoute({
     );
     return () => ctrl.abort();
   }, [ready, loadSavedViews, key]);
+  const saveSavedView = data?.saveSavedView;
+  // One write names the view. The answer replaces the known list, so the view opens from it.
+  const saveView = useCallback(
+    async (view: Pick<SavedView, 'label' | 'query'>) => {
+      if (!ready || !saveSavedView) return [];
+      const list = await saveSavedView(ready.doctype, view, new AbortController().signal);
+      setViews({ key, list });
+      return list;
+    },
+    [ready, saveSavedView, key],
+  );
   const read = views?.key === key ? views : null;
   const savedViewsStatus = !loadSavedViews || read?.list ? 'ready' : read ? 'error' : 'loading';
 
@@ -211,6 +222,7 @@ export default function CollectionRoute({
           beside={embedded}
           savedViews={read?.list ?? undefined}
           savedViewsStatus={savedViewsStatus}
+          onSaveView={saveSavedView ? saveView : undefined}
           workspace={workspace}
           onScreenState={sharing ? setShare : undefined}
         />

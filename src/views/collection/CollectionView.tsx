@@ -28,6 +28,7 @@ import { BulkActions } from './BulkActions';
 import { fieldLabel, useCollectionText } from './messages';
 import { CardView } from './CardView';
 import { recordChanges } from './closedRecord';
+import { SaveViewForm } from './SaveViewForm';
 import { CollectionState } from './CollectionState';
 import { TableView } from './TableView';
 import {
@@ -158,6 +159,12 @@ export interface CollectionViewProps {
    */
   savedViewsStatus?: 'loading' | 'ready' | 'error' | undefined;
   /**
+   * Saves the current search, filter and sort under a name (CW-P168). Resolves with every view
+   * after the write. The list then opens the new view. If absent, no save action is shown.
+   */
+  onSaveView?:
+    ((view: Pick<SavedView, 'label' | 'query'>) => Promise<readonly SavedView[]>) | undefined;
+  /**
    * Table row height: `sm` 36, `md` 42, `lg` 48 px. Default is `md`.
    * On a touch screen (`any-pointer: coarse`) the row is at least `lg`.
    */
@@ -180,6 +187,7 @@ export function CollectionView({
   workspace = '',
   savedViews: givenSavedViews,
   savedViewsStatus = 'ready',
+  onSaveView,
   rowHeight = 'md',
   onScreenState,
 }: CollectionViewProps) {
@@ -369,6 +377,21 @@ export function CollectionView({
     const saved = savedViewsStatus === 'loading' ? (savedName ?? '') : query.saved;
     navigate({ ...(custom ? { ...query, saved: '' } : { saved }), page: 1, ...patch });
   }
+  async function saveView(label: string) {
+    if (!onSaveView) return;
+    const { search: s, sort, direction, filter, value } = query;
+    const kept = {
+      ...(s && { search: s }),
+      sort,
+      direction,
+      ...(filter && value && { filter, value }),
+    };
+    const known = new Set(savedViews.map((view) => view.id));
+    const views = await onSaveView({ label, query: kept });
+    // The new view is the one the list did not know. The server may have reset a part of it.
+    const saved = views.find((view) => !known.has(view.id) && view.label === label);
+    if (saved) navigate(applySavedView(query, saved));
+  }
   const ime = useImeSearch((value) => update({ search: value }));
   const { pathname } = useLocation();
   // `selected` is a new array on every render. Its content is the dependency.
@@ -460,6 +483,7 @@ export function CollectionView({
               </label>
             ))}
           </fieldset>
+          {onSaveView && !waiting && <SaveViewForm onSave={saveView} />}
           {savedName && (
             <p role="status" className="collection-saved-status">
               {savedViewMissing &&

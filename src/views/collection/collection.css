@@ -123,6 +123,18 @@
   background: var(--collection-selected);
   font-weight: 600;
 }
+/* The naming form wraps on a phone. The name field takes the free room. */
+.collection-save-view {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: calc(var(--collection-gap) / 2);
+  flex: 1 1 100%;
+}
+.collection-save-view label {
+  display: grid;
+  flex: 1 1 12em;
+}
 /* The empty status stays in the page so a screen reader hears the text when it comes. It takes no room. */
 .collection-saved-status {
   margin: 0;
