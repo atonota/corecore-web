@@ -711,7 +711,7 @@ html:has(.shell[data-layout='compact']) {
 /* On a portrait phone the bar covers the bottom edge. Focused content stops above it. */
 @media not ((orientation: landscape) and (max-height: 499px)) {
   html:has(.shell[data-layout='compact']) {
-    --shell-compact-bottom: var(--shell-bar-block, 0px);
+    --shell-compact-bottom: var(--shell-bar-block, 0dvh);
     scroll-padding-bottom: var(--shell-compact-bottom);
   }
 }
