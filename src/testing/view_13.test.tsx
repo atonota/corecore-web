@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ModuleRegistration } from '@/modules/registry';
 import { COMPACT_QUERY } from '@/shell/layout/useMedia';
 import CollectionRoute from '@/shell/pages/CollectionRoute';
-import RecordPage from '@/shell/pages/RecordPage';
+import { collectionRoutes } from '@/shell/routes';
 import {
   DEFAULT_RECORD_LAYOUT,
   RECORD_COMPACT_QUERY,
@@ -25,15 +25,20 @@ import { sampleDefinition } from '@/views/collection/sample';
 
 vi.mock('@/modules/registry', async (original) => {
   const registry = await original<{ moduleRegistrations: readonly ModuleRegistration[] }>();
+  const sample = registry.moduleRegistrations[0];
   return {
     ...registry,
     moduleRegistrations: [
       ...registry.moduleRegistrations,
-      { id: 'ui01', recordLayout: 'side' },
-      { id: 'unknown', recordLayout: 'floating' },
+      { ...sample, path: '/ui01', id: 'ui01', recordLayout: 'side' },
+      { ...sample, path: '/unknown', id: 'unknown', recordLayout: 'floating' },
     ],
   };
 });
+
+const recordRoute = collectionRoutes.find(({ path }) => path === '/:module/:doctype/:name');
+if (!recordRoute) throw new Error('Missing record route');
+const { default: RecordPage } = await recordRoute.load();
 
 /** Controllable `matchMedia`: only the phone shell query follows `compact`. */
 let compact = false;

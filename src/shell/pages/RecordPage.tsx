@@ -8,7 +8,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import { useMessage } from '@/app/locale';
-import { moduleRegistrations } from '@/modules/registry';
+import type { ModuleRegistration } from '@/modules/registry';
 import { closedRecord } from '@/views/collection';
 
 import { useDisplayNames } from '../display-names';
@@ -24,7 +24,7 @@ import './record-split.css';
 
 type Draft = Pick<SampleRow, 'title' | 'party'> & { amount: number | UnreadNumber };
 
-export default function RecordPage() {
+export default function RecordPage({ modules = [] }: { modules?: readonly ModuleRegistration[] }) {
   const { module = '', doctype = '', name = '' } = useParams();
   const { search, key } = useLocation();
   const m = useMessage();
@@ -33,7 +33,7 @@ export default function RecordPage() {
   const record = useRef<HTMLDivElement>(null);
   const room = useRecordRoom(split);
   const compact = useRecordCompact();
-  const declared = moduleRegistrations.find(({ id }) => id === module)?.recordLayout;
+  const declared = modules.find(({ id }) => id === module)?.recordLayout;
   const layout = recordLayout(compact, Boolean(useViewData()?.collection), declared, room);
   const navigate = useNavigate();
   const collection = `${routes.collection(module, doctype)}${search}`;
